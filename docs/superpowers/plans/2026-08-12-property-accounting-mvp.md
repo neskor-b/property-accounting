@@ -1,0 +1,750 @@
+# Property Accounting MVP Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Build an offline macOS/Windows desktop application that tracks inventory-number balances, documents, statuses, receipts, transfers, write-offs, backups, and the one-time migration of the current Excel workbook.
+
+**Architecture:** Use Electron Forge with its Vite TypeScript template, React in a sandboxed renderer, a narrow typed preload bridge, and Node.js application services in the main process. Keep accounting rules in a framework-independent domain package; persist operations and derived balances atomically in SQLite through repositories and migrations.
+
+**Tech Stack:** Electron, Electron Forge, Vite, React, TypeScript, Zod, better-sqlite3, Drizzle ORM/Kit, Vitest, React Testing Library, Playwright, pnpm.
+
+## Global Constraints
+
+- The application works fully offline and never requires a cloud service or external database server.
+- One local user works with one database at a time.
+- The installed application includes all runtimes and SQLite support; users do not install Node.js or SQLite.
+- Inventory numbers are strings and must never be parsed as JavaScript numbers.
+- The operation ledger is the source of truth; the balance table is a transactionally maintained read model that can be rebuilt.
+- One operation is atomic: either every line is applied or no line is applied.
+- A posted operation may be edited without a visible reversal entry, but only by reversing and reapplying it inside one database transaction.
+- UI copy and user-facing validation messages are Ukrainian.
+- The renderer has no direct Node.js, filesystem, or SQLite access; all access goes through a typed preload API.
+- No authentication, encryption, scanned-document storage, document generation, or in-app Excel import in the MVP.
+- Every implementation task follows red-green-refactor TDD and ends in a focused commit.
+
+---
+
+## Planned File Structure
+
+```text
+property-accounting/
+├── docs/superpowers/specs/
+├── docs/superpowers/plans/
+├── package.json
+├── pnpm-lock.yaml
+├── forge.config.ts
+├── vite.main.config.ts
+├── vite.preload.config.ts
+├── vite.renderer.config.ts
+├── drizzle.config.ts
+├── playwright.config.ts
+├── src/
+│   ├── main.ts                         # Electron lifecycle and composition root
+│   ├── preload.ts                      # narrow contextBridge implementation
+│   ├── renderer.tsx                    # React entry point
+│   ├── app/
+│   │   ├── App.tsx                     # routes and application shell
+│   │   └── navigation.ts               # route definitions
+│   ├── shared/
+│   │   ├── contracts.ts                # serializable DTOs and API interface
+│   │   ├── schemas.ts                  # shared Zod request schemas
+│   │   └── result.ts                   # typed success/failure result
+│   ├── domain/
+│   │   ├── inventory.ts                # inventory-number invariants
+│   │   ├── documents.ts                # document/status invariants
+│   │   ├── operations.ts               # operation types and validation
+│   │   └── accounting.ts               # pure balance-delta calculation
+│   ├── infrastructure/
+│   │   ├── paths.ts                    # platform app-data paths
+│   │   ├── database/
+│   │   │   ├── schema.ts               # Drizzle SQLite schema
+│   │   │   ├── connection.ts           # SQLite open/close and pragmas
+│   │   │   ├── migrate.ts              # packaged migrations runner
+│   │   │   ├── repositories.ts         # typed repository interfaces
+│   │   │   └── sqlite-repositories.ts  # repository implementations
+│   │   ├── backup/
+│   │   │   ├── manifest.ts             # backup manifest schema/checksum
+│   │   │   └── backup-service.ts       # safe backup/restore workflow
+│   │   └── logging.ts                  # local redacted diagnostic log
+│   ├── services/
+│   │   ├── inventory-service.ts
+│   │   ├── document-service.ts
+│   │   ├── operation-service.ts
+│   │   ├── reference-service.ts
+│   │   └── data-service.ts
+│   ├── ipc/
+│   │   ├── channels.ts                 # allowlisted channel constants
+│   │   └── register-handlers.ts        # request validation and dispatch
+│   ├── features/
+│   │   ├── dashboard/
+│   │   ├── inventory/
+│   │   ├── operations/
+│   │   ├── documents/
+│   │   ├── references/
+│   │   └── data-management/
+│   └── styles/
+│       └── app.css
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   ├── renderer/
+│   └── e2e/
+└── tools/
+    └── excel-migration/
+        ├── migrate.ts                   # one-time developer CLI, not packaged
+        ├── parse-workbook.ts
+        ├── reconcile.ts
+        └── types.ts
+```
+
+---
+
+### Task 1: Secure Electron/React application shell
+
+**Files:**
+- Create: `package.json`, `forge.config.ts`, `vite.*.config.ts`, `tsconfig.json`, `index.html`
+- Create: `src/main.ts`, `src/preload.ts`, `src/renderer.tsx`, `src/app/App.tsx`, `src/styles/app.css`
+- Create: `src/shared/contracts.ts`, `src/ipc/channels.ts`
+- Create: `tests/e2e/app-launch.spec.ts`, `playwright.config.ts`
+
+**Interfaces:**
+- Produces: `window.accountingApi: AccountingApi` with no methods initially; the stable interface is extended in later tasks.
+- Security invariant: `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, no remote content.
+
+- [ ] **Step 1: Scaffold the pinned project and remove demo code**
+
+Run:
+
+```bash
+pnpm create electron-app@latest . --template=vite-typescript
+pnpm add react react-dom zod
+pnpm add -D @types/react @types/react-dom vitest @playwright/test electron-playwright-helpers
+```
+
+Replace the generated renderer with `renderer.tsx`; configure Forge makers for DMG/ZIP on macOS and Squirrel/ZIP on Windows. Keep dependency versions exactly as resolved in `pnpm-lock.yaml`.
+
+- [ ] **Step 2: Write the failing launch/security test**
+
+```ts
+test('opens the Ukrainian application shell without privileged renderer APIs', async () => {
+  const { page } = await launchElectron();
+  await expect(page.getByRole('heading', { name: 'Облік майна' })).toBeVisible();
+  expect(await page.evaluate(() => typeof window.require)).toBe('undefined');
+  expect(await page.evaluate(() => typeof window.accountingApi)).toBe('object');
+});
+```
+
+- [ ] **Step 3: Run the test and confirm the shell is missing**
+
+Run: `pnpm test:e2e -- app-launch.spec.ts`
+
+Expected: FAIL because the React heading and preload API do not exist.
+
+- [ ] **Step 4: Implement the secure window and React shell**
+
+```ts
+const mainWindow = new BrowserWindow({
+  width: 1280,
+  height: 800,
+  minWidth: 1024,
+  minHeight: 680,
+  webPreferences: {
+    preload: path.join(__dirname, 'preload.js'),
+    nodeIntegration: false,
+    contextIsolation: true,
+    sandbox: true,
+  },
+});
+```
+
+Expose `Object.freeze({})` as `accountingApi`, render the title and six navigation destinations: «Головна», «Майно», «Операції», «Документи», «Довідники», «Дані».
+
+- [ ] **Step 5: Verify and commit the application shell**
+
+Run: `pnpm lint && pnpm typecheck && pnpm test:e2e -- app-launch.spec.ts`
+
+Expected: all commands pass.
+
+```bash
+git add package.json pnpm-lock.yaml forge.config.ts vite.*.config.ts tsconfig.json index.html src tests playwright.config.ts
+git commit -m "build: scaffold secure Electron React shell"
+```
+
+---
+
+### Task 2: SQLite schema, migrations, and database lifecycle
+
+**Files:**
+- Create: `drizzle.config.ts`
+- Create: `src/infrastructure/paths.ts`
+- Create: `src/infrastructure/database/schema.ts`
+- Create: `src/infrastructure/database/connection.ts`
+- Create: `src/infrastructure/database/migrate.ts`
+- Create: `tests/integration/database-schema.test.ts`
+- Modify: `src/main.ts`
+
+**Interfaces:**
+- Produces: `openDatabase(path: string): DatabaseContext`
+- Produces: `DatabaseContext = { sqlite: BetterSqlite3.Database; db: BetterSQLite3Database<typeof schema>; close(): void }`
+- Produces tables: `inventory_items`, `locations`, `responsible_people`, `document_types`, `statuses`, `document_type_statuses`, `documents`, `document_links`, `operations`, `operation_lines`, `balances`, `app_metadata`.
+
+- [ ] **Step 1: Install database dependencies and write the failing schema test**
+
+Run:
+
+```bash
+pnpm add better-sqlite3 drizzle-orm
+pnpm add -D @types/better-sqlite3 drizzle-kit
+```
+
+Test required constraints:
+
+```ts
+it('stores inventory numbers as text and rejects duplicate active numbers', () => {
+  const ctx = openTestDatabase();
+  ctx.sqlite.prepare(`INSERT INTO inventory_items
+    (id, inventory_number, name, unit, unit_price_minor, is_active)
+    VALUES (?, ?, ?, ?, ?, 1)`).run('a', '11160641706814400000', 'Тренажер', 'к-т', 900000000);
+  expect(() => ctx.sqlite.prepare(`INSERT INTO inventory_items
+    (id, inventory_number, name, unit, unit_price_minor, is_active)
+    VALUES (?, ?, ?, ?, ?, 1)`).run('b', '11160641706814400000', 'Дубль', 'к-т', 900000000))
+    .toThrow();
+});
+```
+
+- [ ] **Step 2: Run the schema test and verify it fails**
+
+Run: `pnpm vitest run tests/integration/database-schema.test.ts`
+
+Expected: FAIL because schema and connection modules do not exist.
+
+- [ ] **Step 3: Define schema and money/quantity storage rules**
+
+Store prices as integer minor units (`unit_price_minor`) to avoid floating-point errors. Store quantities as integer units in the MVP because the observed workbook uses count-like units; add a database `CHECK(quantity > 0)` on operation lines and `CHECK(quantity >= 0)` on balances. Use UUID text primary keys and ISO-8601 UTC timestamps.
+
+Create a partial unique index:
+
+```sql
+CREATE UNIQUE INDEX inventory_active_number_unique
+ON inventory_items(inventory_number)
+WHERE is_active = 1;
+```
+
+- [ ] **Step 4: Implement connection pragmas and packaged migrations**
+
+Set `foreign_keys = ON`, `journal_mode = WAL`, `synchronous = FULL`, and `busy_timeout = 5000`. Run migrations before registering IPC handlers. Store `schema_version` in `app_metadata`.
+
+- [ ] **Step 5: Verify fresh and reopened databases**
+
+Run: `pnpm vitest run tests/integration/database-schema.test.ts && pnpm typecheck`
+
+Expected: schema tests pass, including closing and reopening the same temporary database.
+
+- [ ] **Step 6: Commit database foundation**
+
+```bash
+git add drizzle.config.ts src/infrastructure tests/integration package.json pnpm-lock.yaml src/main.ts
+git commit -m "feat: add SQLite schema and migrations"
+```
+
+---
+
+### Task 3: Pure accounting domain and balance deltas
+
+**Files:**
+- Create: `src/domain/inventory.ts`
+- Create: `src/domain/operations.ts`
+- Create: `src/domain/accounting.ts`
+- Create: `src/shared/result.ts`
+- Create: `tests/unit/accounting.test.ts`
+
+**Interfaces:**
+- Produces: `type Holder = { locationId: string; personId: string | null }`
+- Produces: `type OperationKind = 'OPENING' | 'RECEIPT' | 'TRANSFER' | 'WRITEOFF' | 'DISPOSAL'`
+- Produces: `calculateDeltas(input: OperationDraft): Result<BalanceDelta[], DomainError>`
+- Produces: `BalanceDelta = { inventoryItemId: string; holder: Holder; quantityDelta: number }`
+
+- [ ] **Step 1: Write failing table-driven tests for every operation kind**
+
+```ts
+it.each([
+  ['RECEIPT', null, warehouse, 5, [{ holder: warehouse, quantityDelta: 5 }]],
+  ['TRANSFER', warehouse, unitA, 3, [
+    { holder: warehouse, quantityDelta: -3 },
+    { holder: unitA, quantityDelta: 3 },
+  ]],
+  ['WRITEOFF', unitA, null, 2, [{ holder: unitA, quantityDelta: -2 }]],
+])('%s produces balanced deltas', (kind, source, destination, quantity, expected) => {
+  expect(calculateDeltas(draft(kind, source, destination, quantity))).toEqual(ok(expected));
+});
+```
+
+Add explicit failures for zero quantity, identical transfer endpoints, missing source, missing destination, duplicate inventory item lines, and blank inventory IDs.
+
+- [ ] **Step 2: Run tests and verify missing implementation**
+
+Run: `pnpm vitest run tests/unit/accounting.test.ts`
+
+Expected: FAIL on missing domain modules.
+
+- [ ] **Step 3: Implement pure validation and delta generation**
+
+Do not import Electron, SQLite, Drizzle, React, or Node filesystem modules. Return stable error codes such as `QUANTITY_NOT_POSITIVE`, `SOURCE_REQUIRED`, `DESTINATION_REQUIRED`, and `SAME_ENDPOINT` with Ukrainian messages.
+
+- [ ] **Step 4: Add conservation property tests**
+
+For every transfer, assert that the sum of deltas per inventory item equals zero. For receipts assert a positive sum; for write-off/disposal assert a negative sum.
+
+- [ ] **Step 5: Verify and commit domain accounting**
+
+Run: `pnpm vitest run tests/unit/accounting.test.ts && pnpm typecheck`
+
+```bash
+git add src/domain src/shared/result.ts tests/unit/accounting.test.ts
+git commit -m "feat: implement accounting domain rules"
+```
+
+---
+
+### Task 4: Transactional operation service and balance rebuild
+
+**Files:**
+- Create: `src/infrastructure/database/repositories.ts`
+- Create: `src/infrastructure/database/sqlite-repositories.ts`
+- Create: `src/services/operation-service.ts`
+- Create: `tests/integration/operation-service.test.ts`
+
+**Interfaces:**
+- Produces: `OperationService.post(draft: OperationDraft): Promise<Result<OperationDto, AppError>>`
+- Produces: `OperationService.update(id: string, draft: OperationDraft): Promise<Result<OperationDto, AppError>>`
+- Produces: `OperationService.deletePosted(id: string): Promise<Result<void, AppError>>`
+- Produces: `OperationService.rebuildBalances(): Promise<Result<BalanceCheckDto, AppError>>`
+
+- [ ] **Step 1: Write failing receipt/transfer/write-off integration tests**
+
+Seed one inventory item, warehouse, unit, and person. Post a receipt of 10, transfer 4, and write off 1. Assert balances are warehouse 6 and unit/person 3, total 9, and every ledger row retains its document link.
+
+- [ ] **Step 2: Write the atomic insufficient-balance test**
+
+```ts
+const result = await service.post(transferWithTwoLines([
+  { itemId: itemA, quantity: 2 },
+  { itemId: itemB, quantity: 999 },
+]));
+expect(result).toMatchObject({ ok: false, error: { code: 'INSUFFICIENT_BALANCE' } });
+expect(await readAllBalances()).toEqual(before);
+expect(await countOperations()).toBe(0);
+```
+
+- [ ] **Step 3: Run tests and verify they fail**
+
+Run: `pnpm vitest run tests/integration/operation-service.test.ts`
+
+- [ ] **Step 4: Implement post in one immediate SQLite transaction**
+
+Within the transaction: validate referenced records, calculate deltas, read every affected balance, reject negative results, insert operation/lines, then upsert balances. Sort affected balance keys before reads/updates for deterministic behavior.
+
+- [ ] **Step 5: Implement edit by reverse-and-reapply**
+
+Load the previous posted operation, calculate inverse deltas, apply them in memory, validate the replacement against that intermediate state, replace header/lines, then write final balances in the same transaction. Preserve operation ID and `created_at`; update `updated_at`.
+
+- [ ] **Step 6: Implement posted deletion and balance rebuild**
+
+Deletion first verifies that reversing the operation cannot create negative downstream balances. `rebuildBalances()` scans posted operations in chronological `created_at, id` order into a temporary table, compares it with `balances`, and swaps only when consistent.
+
+- [ ] **Step 7: Verify rollback, editing, deletion, and rebuild**
+
+Run: `pnpm vitest run tests/integration/operation-service.test.ts`
+
+Expected: all scenarios pass and `PRAGMA integrity_check` returns `ok`.
+
+- [ ] **Step 8: Commit transaction engine**
+
+```bash
+git add src/infrastructure/database src/services/operation-service.ts tests/integration/operation-service.test.ts
+git commit -m "feat: add transactional operation service"
+```
+
+---
+
+### Task 5: Inventory, references, documents, and dynamic statuses
+
+**Files:**
+- Create: `src/domain/documents.ts`
+- Create: `src/services/inventory-service.ts`
+- Create: `src/services/reference-service.ts`
+- Create: `src/services/document-service.ts`
+- Create: `tests/integration/catalog-services.test.ts`
+
+**Interfaces:**
+- Produces: `InventoryService.search(query: InventorySearch): Promise<Page<InventorySummaryDto>>`
+- Produces: `InventoryService.getCard(id: string): Promise<InventoryCardDto | null>`
+- Produces: `InventoryService.create/update/archive`
+- Produces: `ReferenceService` CRUD/deactivate methods for locations, people, document types, statuses, and type-status ordering.
+- Produces: `DocumentService.create/update/setStatus/link/list/getCard`
+
+- [ ] **Step 1: Write failing inventory tests**
+
+Test exact inventory-number lookup, case-insensitive name lookup, book/sheet lookup, computed total quantity, integer-minor-unit total value, holder distribution, operation history, and document list.
+
+- [ ] **Step 2: Write failing reference and status tests**
+
+Verify two responsible people can belong to one location, one item can have balances with both people, only configured statuses are accepted for a document type, and used references are deactivated rather than deleted.
+
+- [ ] **Step 3: Write failing document tests**
+
+Verify type/number/date/status/notes, document-to-document links, document-to-operation links, and a non-blocking duplicate warning for the same type/number/date.
+
+- [ ] **Step 4: Implement services with paginated repository queries**
+
+Use bounded `limit` values (default 50, maximum 200). Return duplicate warnings as `warnings: [{ code: 'POSSIBLE_DUPLICATE_DOCUMENT', message: 'Можливий дублікат документа' }]` while still allowing save.
+
+- [ ] **Step 5: Verify service behavior and commit**
+
+Run: `pnpm vitest run tests/integration/catalog-services.test.ts && pnpm typecheck`
+
+```bash
+git add src/domain/documents.ts src/services tests/integration/catalog-services.test.ts
+git commit -m "feat: add inventory document and reference services"
+```
+
+---
+
+### Task 6: Typed IPC boundary and redacted diagnostics
+
+**Files:**
+- Modify: `src/shared/contracts.ts`, `src/shared/schemas.ts`, `src/preload.ts`, `src/main.ts`
+- Create: `src/ipc/register-handlers.ts`
+- Create: `src/infrastructure/logging.ts`
+- Create: `tests/integration/ipc-handlers.test.ts`
+
+**Interfaces:**
+- Produces complete `AccountingApi` namespaces: `inventory`, `operations`, `documents`, `references`, `data`.
+- Every method returns a serializable `Result<T, PublicError>`; no raw exception or database row crosses IPC.
+
+- [ ] **Step 1: Define and test request schemas**
+
+Create Zod schemas for every create/update/search request. Assert an invalid negative quantity is rejected before the service is called and unknown object keys are stripped or rejected consistently.
+
+- [ ] **Step 2: Write the failing allowlist test**
+
+Verify preload exposes only methods in `AccountingApi`, never exposes raw `ipcRenderer`, and `registerHandlers` registers only constants from `ipc/channels.ts`.
+
+- [ ] **Step 3: Implement IPC adapters and preload bridge**
+
+Example bridge shape:
+
+```ts
+contextBridge.exposeInMainWorld('accountingApi', Object.freeze({
+  inventory: {
+    search: (request) => ipcRenderer.invoke(CHANNELS.inventorySearch, request),
+    getCard: (id) => ipcRenderer.invoke(CHANNELS.inventoryGetCard, { id }),
+  },
+  operations: {
+    post: (request) => ipcRenderer.invoke(CHANNELS.operationPost, request),
+    update: (id, request) => ipcRenderer.invoke(CHANNELS.operationUpdate, { id, request }),
+  },
+} satisfies AccountingApi));
+```
+
+- [ ] **Step 4: Implement redacted logging**
+
+Log timestamp, severity, stable error code, module, and stack trace. Do not log inventory numbers, names, responsible-person names, document numbers, quantities, prices, or notes. Rotate at 5 MB and retain three files.
+
+- [ ] **Step 5: Verify and commit IPC boundary**
+
+Run: `pnpm vitest run tests/integration/ipc-handlers.test.ts && pnpm typecheck`
+
+```bash
+git add src/shared src/ipc src/preload.ts src/main.ts src/infrastructure/logging.ts tests/integration/ipc-handlers.test.ts
+git commit -m "feat: expose typed secure application API"
+```
+
+---
+
+### Task 7: Inventory search and card UI
+
+**Files:**
+- Create: `src/features/inventory/InventoryPage.tsx`
+- Create: `src/features/inventory/InventoryCardPage.tsx`
+- Create: `src/features/inventory/InventoryForm.tsx`
+- Create: `src/features/inventory/useInventorySearch.ts`
+- Create: `tests/renderer/inventory-page.test.tsx`
+- Modify: `src/app/App.tsx`, `src/styles/app.css`
+
+**Interfaces:**
+- Consumes: `AccountingApi.inventory.search/getCard/create/update/archive`.
+- Produces routes: `/inventory`, `/inventory/:id`.
+
+- [ ] **Step 1: Write failing search-page tests**
+
+Test debounced search by number/name/book/sheet, loading/empty/error states, pagination, and preservation of the full long inventory number in the DOM and clipboard.
+
+- [ ] **Step 2: Write failing card tests**
+
+Assert the card renders properties, total quantity/value, holder distribution, operation history, linked documents, and an edit form for name/unit/price/book/sheet.
+
+- [ ] **Step 3: Implement accessible search and card screens**
+
+Use semantic tables, labels, keyboard-focusable rows, and Ukrainian messages. Format money from integer minor units with `Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' })`.
+
+- [ ] **Step 4: Verify renderer tests and commit**
+
+Run: `pnpm vitest run tests/renderer/inventory-page.test.tsx && pnpm typecheck`
+
+```bash
+git add src/features/inventory src/app/App.tsx src/styles/app.css tests/renderer/inventory-page.test.tsx
+git commit -m "feat: add inventory search and detail screens"
+```
+
+---
+
+### Task 8: Operation wizard and editing UI
+
+**Files:**
+- Create: `src/features/operations/OperationsPage.tsx`
+- Create: `src/features/operations/OperationWizard.tsx`
+- Create: `src/features/operations/OperationLinesEditor.tsx`
+- Create: `src/features/operations/OperationPreview.tsx`
+- Create: `tests/renderer/operation-wizard.test.tsx`
+- Modify: `src/app/App.tsx`
+
+**Interfaces:**
+- Consumes: operation post/update/delete/list, inventory search, document list, reference list, and source-balance lookup.
+- Produces routes: `/operations`, `/operations/new`, `/operations/:id/edit`.
+
+- [ ] **Step 1: Write failing receipt/transfer/write-off form tests**
+
+Test that fields adapt by kind: receipt requires destination; transfer requires source and destination; write-off requires source. Test adding/removing multiple inventory rows and displaying source availability beside each row.
+
+- [ ] **Step 2: Write failing preview and validation tests**
+
+Assert preview says, for example, «Склад: −4; Підрозділ А / Особа: +4», disables confirmation for insufficient balance, focuses the invalid row, and preserves all entered valid rows.
+
+- [ ] **Step 3: Implement wizard with explicit draft/post actions**
+
+Keep form state in React; do not mutate balances optimistically. After a successful post, reload the operation and affected inventory cards from the API.
+
+- [ ] **Step 4: Implement guarded edit and posted-delete flows**
+
+Edit reuses the wizard. Posted deletion requires a consequences dialog, exact operation summary, checkbox «Я розумію наслідки», and second confirmation button.
+
+- [ ] **Step 5: Verify and commit operation UI**
+
+Run: `pnpm vitest run tests/renderer/operation-wizard.test.tsx && pnpm typecheck`
+
+```bash
+git add src/features/operations src/app/App.tsx tests/renderer/operation-wizard.test.tsx
+git commit -m "feat: add operation creation and editing workflow"
+```
+
+---
+
+### Task 9: Documents, dynamic status configuration, and dashboard
+
+**Files:**
+- Create: `src/features/documents/DocumentsPage.tsx`
+- Create: `src/features/documents/DocumentCardPage.tsx`
+- Create: `src/features/references/ReferencesPage.tsx`
+- Create: `src/features/dashboard/DashboardPage.tsx`
+- Create: `tests/renderer/documents-dashboard.test.tsx`
+- Modify: `src/app/App.tsx`
+
+**Interfaces:**
+- Consumes: document/reference APIs and dashboard queries for recent operations and non-final documents.
+
+- [ ] **Step 1: Write failing document-list/card tests**
+
+Test filters for type/number/date/status, create/edit form, status selector limited to type mappings, related-document links, and related operations/items.
+
+- [ ] **Step 2: Write failing reference-management tests**
+
+Test add/rename/reorder/deactivate statuses, assign statuses to a type, add locations and people, and block physical deletion of used records with a Ukrainian explanation.
+
+- [ ] **Step 3: Write failing dashboard tests**
+
+Test recent operations, documents whose configured status is not final, quick-action links, and integrity warnings returned by the data service.
+
+- [ ] **Step 4: Implement documents, references, and dashboard screens**
+
+Mark a type-status mapping with `is_final`; use it to classify unfinished documents. Show possible duplicate warnings without blocking document save.
+
+- [ ] **Step 5: Verify and commit workflow screens**
+
+Run: `pnpm vitest run tests/renderer/documents-dashboard.test.tsx && pnpm typecheck`
+
+```bash
+git add src/features/documents src/features/references src/features/dashboard src/app/App.tsx tests/renderer/documents-dashboard.test.tsx
+git commit -m "feat: add documents references and dashboard"
+```
+
+---
+
+### Task 10: Safe backup, restore, new database, and integrity checks
+
+**Files:**
+- Create: `src/infrastructure/backup/manifest.ts`
+- Create: `src/infrastructure/backup/backup-service.ts`
+- Create: `src/services/data-service.ts`
+- Create: `src/features/data-management/DataManagementPage.tsx`
+- Create: `tests/integration/backup-service.test.ts`
+- Create: `tests/renderer/data-management.test.tsx`
+- Modify: `src/shared/contracts.ts`, `src/ipc/register-handlers.ts`, `src/preload.ts`, `src/app/App.tsx`
+
+**Interfaces:**
+- Produces: `DataService.createBackup(destination): Result<BackupInfo, PublicError>`
+- Produces: `DataService.restoreBackup(source): Result<RestoreInfo, PublicError>`
+- Produces: `DataService.createNewDatabase(destination): Result<void, PublicError>`
+- Produces: `DataService.checkIntegrity(): IntegrityReportDto`
+
+- [ ] **Step 1: Define the portable backup format and failing tests**
+
+Use a ZIP with exactly `manifest.json` and `database.sqlite`. Manifest fields: `format: 'property-accounting-backup'`, `formatVersion: 1`, `schemaVersion`, `createdAt`, `databaseSha256`, and `appVersion`.
+
+Tests must reject wrong format, unknown newer format version, checksum mismatch, failed `PRAGMA integrity_check`, and a schema newer than the app.
+
+- [ ] **Step 2: Implement safe backup creation**
+
+Checkpoint WAL, use SQLite's backup API to a temporary file, run `integrity_check`, hash it with SHA-256, build ZIP in a temporary path beside the destination, then atomically rename it.
+
+- [ ] **Step 3: Implement guarded restore**
+
+Extract to a temporary directory; validate manifest/hash/schema/integrity; create an emergency backup of the current database; close current connections; atomically swap; reopen and migrate; roll back to the emergency copy on any failure.
+
+- [ ] **Step 4: Implement the data-management screen**
+
+Provide «Створити резервну копію», «Відновити», «Створити нову базу», «Показати розташування» and «Перевірити цілісність». Restore and new database actions require clear destructive confirmation.
+
+- [ ] **Step 5: Verify backup round-trip and commit**
+
+Run: `pnpm vitest run tests/integration/backup-service.test.ts tests/renderer/data-management.test.tsx`
+
+Expected: a database backed up in one temporary directory restores byte-logically equivalent records in another.
+
+```bash
+git add src/infrastructure/backup src/services/data-service.ts src/features/data-management src/shared/contracts.ts src/ipc src/preload.ts src/app/App.tsx tests
+git commit -m "feat: add portable backup and restore"
+```
+
+---
+
+### Task 11: One-time Excel-to-SQLite migration tool
+
+**Files:**
+- Create: `tools/excel-migration/types.ts`
+- Create: `tools/excel-migration/parse-workbook.ts`
+- Create: `tools/excel-migration/reconcile.ts`
+- Create: `tools/excel-migration/migrate.ts`
+- Create: `tests/unit/excel-reconcile.test.ts`
+- Create: `tests/fixtures/migration-sample.xlsx`
+- Modify: `package.json`
+
+**Interfaces:**
+- Produces CLI: `pnpm migrate:excel --input <xlsx> --output <sqlite> --report <json>`
+- Produces report: counts/totals by location plus `issues[]` with source sheet, row, field, raw value, and stable issue code.
+- This tool is excluded from Electron packaging.
+
+- [ ] **Step 1: Create a sanitized fixture and failing parser tests**
+
+Fixture includes two location sections, the same inventory number in both, two responsible people in one location, a long number stored as text, a long number already damaged into scientific notation, and conflicting prices for one number.
+
+- [ ] **Step 2: Implement workbook parsing without numeric coercion**
+
+Read displayed and raw cell values. Accept only exact digit/text inventory numbers. Flag scientific-notation identifiers as `POSSIBLY_LOST_DIGITS`; never invent their missing digits.
+
+- [ ] **Step 3: Implement reconciliation rules**
+
+Group by inventory number; require consistent name, unit, price, book, and sheet. Aggregate only exact duplicates of item/location/person. Put conflicts in the report and exclude them from the output database.
+
+- [ ] **Step 4: Implement opening-balance database creation**
+
+Create references and inventory records through application services, then one posted `OPENING` operation per location/person grouping with no document. Run balance rebuild and integrity check before closing output.
+
+- [ ] **Step 5: Verify totals against the fixture and commit**
+
+Run: `pnpm vitest run tests/unit/excel-reconcile.test.ts && pnpm migrate:excel --input tests/fixtures/migration-sample.xlsx --output /tmp/migration-test.sqlite --report /tmp/migration-report.json`
+
+Expected: clean rows reconcile exactly; ambiguous rows appear only in the report.
+
+```bash
+git add tools/excel-migration tests/unit/excel-reconcile.test.ts tests/fixtures/migration-sample.xlsx package.json pnpm-lock.yaml
+git commit -m "feat: add one-time Excel migration tool"
+```
+
+---
+
+### Task 12: End-to-end workflow, packaging, and cross-platform handoff
+
+**Files:**
+- Create: `tests/e2e/accounting-workflow.spec.ts`
+- Create: `tests/e2e/backup-portability.spec.ts`
+- Create: `scripts/build-local.mjs`
+- Modify: `forge.config.ts`, `package.json`, `README.md`
+
+**Interfaces:**
+- Consumes the complete application.
+- Produces installable macOS and Windows artifacts and documented manual verification steps.
+
+- [ ] **Step 1: Write the end-to-end accounting scenario**
+
+Automate: create references → create inventory item → create and progress a document → receive 10 → transfer 4 → write off 1 → open inventory card → assert total 9 and distribution 6/3 → edit transfer to 5 → assert 5/4 → create backup.
+
+- [ ] **Step 2: Run the workflow and fix only observed integration defects**
+
+Run: `pnpm test:e2e -- accounting-workflow.spec.ts`
+
+Expected: PASS without external network access.
+
+- [ ] **Step 3: Add production packaging configuration**
+
+Exclude tests, migration sources, source maps, and development dependencies from the package. Include SQLite native bindings and migrations. Configure application ID `ua.local.property-accounting` and product name `Облік майна`.
+
+- [ ] **Step 4: Build and smoke-test the macOS artifact**
+
+Run: `pnpm make`
+
+Install the artifact in a clean macOS user account. Verify launch, database creation, one operation, quit/reopen persistence, backup, and restore without Node.js or SQLite installed separately.
+
+- [ ] **Step 5: Build and smoke-test the Windows artifact**
+
+Run the same locked commit in a Windows environment: `pnpm install --frozen-lockfile && pnpm test && pnpm make`.
+
+Install on a clean supported 64-bit Windows VM and repeat the smoke test. Restore the backup created on macOS and verify the same inventory totals and document links.
+
+- [ ] **Step 6: Run the final verification suite**
+
+Run:
+
+```bash
+pnpm lint
+pnpm typecheck
+pnpm vitest run
+pnpm test:e2e
+pnpm make
+```
+
+Expected: all checks pass; no test requires internet.
+
+- [ ] **Step 7: Document operator and developer workflows**
+
+README sections: supported platforms, install, first launch, create/restore backup, database location, developer setup, tests, packaging, migration CLI, and explicit warning that paper journals remain authoritative.
+
+- [ ] **Step 8: Commit the release-ready MVP**
+
+```bash
+git add tests/e2e forge.config.ts package.json README.md scripts/build-local.mjs
+git commit -m "test: verify packaged cross-platform accounting workflow"
+```
+
+---
+
+## Final Acceptance Checklist
+
+- [ ] The app installs and runs offline on macOS and supported 64-bit Windows without separate runtimes.
+- [ ] Long inventory numbers round-trip exactly as strings.
+- [ ] Inventory cards show total quantity/value, holder distribution, operations, and documents.
+- [ ] Multi-line receipts, transfers, write-offs, edits, and guarded deletions are atomic.
+- [ ] Dynamic document statuses are configurable per document type.
+- [ ] Backups validate checksum/schema/integrity and transfer between macOS and Windows.
+- [ ] The current workbook migration produces a reconciliation report and imports no ambiguous row silently.
+- [ ] All unit, integration, renderer, E2E, integrity, and packaging checks pass.
