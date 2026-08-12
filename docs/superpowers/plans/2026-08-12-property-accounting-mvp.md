@@ -4,7 +4,7 @@
 
 **Goal:** Build an offline macOS/Windows desktop application that tracks inventory-number balances, documents, statuses, receipts, transfers, write-offs, backups, and the one-time migration of the current Excel workbook.
 
-**Architecture:** Use Electron Forge with its Vite TypeScript template, React in a sandboxed renderer, a narrow typed preload bridge, and Node.js application services in the main process. Keep accounting rules in a framework-independent domain package; persist operations and derived balances atomically in SQLite through repositories and migrations.
+**Architecture:** Use a modular feature-first structure around Electron's main, preload, and sandboxed renderer boundaries. Keep accounting rules in a framework-independent domain, orchestrate them through application use cases and owned ports, implement those ports in infrastructure adapters, and expose only narrow typed capabilities to renderer features.
 
 **Tech Stack:** Electron, Electron Forge, Vite, React, TypeScript, Ant Design, Ant Design Icons, Zod, better-sqlite3, Drizzle ORM/Kit, Vitest, React Testing Library, Playwright, pnpm.
 
@@ -25,6 +25,10 @@
 - No authentication, encryption, scanned-document storage, document generation, or in-app Excel import in the MVP.
 - Every implementation task follows red-green-refactor TDD and ends in a focused commit.
 - Strict SOLID compliance is mandatory for every task and every checkbox step, including tests, refactoring, fixes, and review. A step or task is not complete while any SOLID violation remains.
+- Follow `AGENTS.md` and sections 3.1–3.5 of the approved design specification for every file, folder, import, component, hook, use case, adapter, and review.
+- Organize renderer code by business feature and expose only minimal feature public APIs through `index.ts`; cross-feature deep imports and dependency cycles are prohibited.
+- Do not create global `components`, `hooks`, `services`, `helpers`, `utils`, `common`, or `misc` dumping grounds. Create only folders and abstractions justified by a current responsibility and consumer.
+- Architectural enforcement is manual for the MVP: do not add boundary linters or architecture-only tests. Every step must include the architecture review defined below.
 
 ### Mandatory SOLID Gate for Every Step
 
@@ -34,9 +38,13 @@ Before marking any checkbox step complete, inspect all code introduced or change
 - **OCP:** variation is introduced behind stable contracts and composed extensions. Adding a document type, status, operation rule, repository, or platform implementation must not require unrelated edits to stable domain code.
 - **LSP:** every implementation preserves its declared contract, domain invariants, result/error semantics, and observable behavior. Contract tests are required when multiple implementations of one port exist.
 - **ISP:** expose narrow consumer-specific ports and preload capabilities. Split an interface when a consumer would otherwise depend on a method it does not use.
-- **DIP:** domain and application services depend only on domain types and owned abstractions. Electron, React, SQLite, Drizzle, filesystem, and packaging details are injected at the composition root and must not leak inward.
+- **DIP:** domain and application use cases depend only on domain types and application-owned ports. Electron, React, SQLite, Drizzle, filesystem, and packaging details are injected at the composition root and must not leak inward.
 
 The implementer must include a brief SOLID review in each task's commit/review notes, naming the responsibility boundaries, extension points, substitutable contracts, segregated interfaces, and dependency direction affected by that task. Do not add speculative abstractions: every interface must protect an identified boundary or enable an identified implementation substitution.
+
+### Mandatory Architecture Gate for Every Step
+
+Before marking a checkbox complete, inspect the changed files against `AGENTS.md` and specification sections 3.2–3.5. Confirm the architectural zone and owner of every new file, inward dependency direction, minimal public APIs, absence of cross-feature deep imports and cycles, correct state and side-effect ownership, and absence of god modules, vague shared folders, dead code, duplicate code, or speculative abstractions. Record any justified exception with its reason, scope, and revisit condition; silent exceptions are prohibited.
 
 ---
 
@@ -44,6 +52,7 @@ The implementer must include a brief SOLID review in each task's commit/review n
 
 ```text
 property-accounting/
+├── AGENTS.md                         # mandatory repository instructions for agents/review
 ├── docs/superpowers/specs/
 ├── docs/superpowers/plans/
 ├── package.json
@@ -55,52 +64,60 @@ property-accounting/
 ├── drizzle.config.ts
 ├── playwright.config.ts
 ├── src/
-│   ├── main.ts                         # Electron lifecycle and composition root
-│   ├── preload.ts                      # narrow contextBridge implementation
-│   ├── renderer.tsx                    # React entry point
-│   ├── app/
-│   │   ├── App.tsx                     # routes and application shell
-│   │   ├── navigation.ts               # route definitions
-│   │   └── theme.ts                    # Ant Design theme tokens
+│   ├── main/
+│   │   ├── index.ts                    # Electron lifecycle entry point
+│   │   ├── create-main-window.ts       # secure BrowserWindow construction
+│   │   ├── register-ipc.ts             # validated IPC registration
+│   │   └── composition-root.ts          # dependency construction
+│   ├── preload/
+│   │   ├── index.ts                    # narrow contextBridge implementation
+│   │   └── accounting-api.ts           # typed capability adapters
+│   ├── renderer/
+│   │   ├── index.tsx                   # React entry point
+│   │   ├── app/
+│   │   │   ├── App.tsx                 # routes and application shell
+│   │   │   ├── navigation.ts           # route definitions
+│   │   │   └── theme.ts                # Ant Design theme tokens
+│   │   └── styles/
+│   │       └── app.css
 │   ├── shared/
 │   │   ├── contracts.ts                # serializable DTOs and API interface
 │   │   ├── schemas.ts                  # shared Zod request schemas
-│   │   └── result.ts                   # typed success/failure result
+│   │   └── ipc/
+│   │       └── channels.ts             # allowlisted channel constants
 │   ├── domain/
+│   │   ├── result.ts                   # framework-independent success/failure type
 │   │   ├── inventory.ts                # inventory-number invariants
 │   │   ├── documents.ts                # document/status invariants
 │   │   ├── operations.ts               # operation types and validation
 │   │   └── accounting.ts               # pure balance-delta calculation
+│   ├── application/
+│   │   ├── ports/                       # narrow owned dependency contracts
+│   │   └── use-cases/
+│   │       ├── inventory/
+│   │       ├── documents/
+│   │       ├── operations/
+│   │       ├── references/
+│   │       └── data-management/
 │   ├── infrastructure/
 │   │   ├── paths.ts                    # platform app-data paths
 │   │   ├── database/
 │   │   │   ├── schema.ts               # Drizzle SQLite schema
 │   │   │   ├── connection.ts           # SQLite open/close and pragmas
 │   │   │   ├── migrate.ts              # packaged migrations runner
-│   │   │   ├── repositories.ts         # typed repository interfaces
-│   │   │   └── sqlite-repositories.ts  # repository implementations
+│   │   │   ├── sqlite-operation-repository.ts
+│   │   │   └── sqlite-catalog-repositories.ts
 │   │   ├── backup/
 │   │   │   ├── manifest.ts             # backup manifest schema/checksum
 │   │   │   └── backup-service.ts       # safe backup/restore workflow
 │   │   └── logging.ts                  # local redacted diagnostic log
-│   ├── services/
-│   │   ├── inventory-service.ts
-│   │   ├── document-service.ts
-│   │   ├── operation-service.ts
-│   │   ├── reference-service.ts
-│   │   └── data-service.ts
-│   ├── ipc/
-│   │   ├── channels.ts                 # allowlisted channel constants
-│   │   └── register-handlers.ts        # request validation and dispatch
 │   ├── features/
-│   │   ├── dashboard/
+│   │   ├── dashboard/                  # only required ui/model/api/lib segments
 │   │   ├── inventory/
 │   │   ├── operations/
 │   │   ├── documents/
 │   │   ├── references/
 │   │   └── data-management/
-│   └── styles/
-│       └── app.css
 ├── tests/
 │   ├── unit/
 │   ├── integration/
@@ -191,7 +208,59 @@ git commit -m "build: scaffold secure Electron React shell"
 
 ---
 
-### Task 2: SQLite schema, migrations, and database lifecycle
+### Task 2: Adopt the repository architecture contract and migrate the completed shell
+
+**Files:**
+- Create: `AGENTS.md`
+- Create: `src/main/index.ts`, `src/main/create-main-window.ts`
+- Create: `src/preload/index.ts`
+- Create: `src/renderer/index.tsx`, `src/renderer/app/App.tsx`, `src/renderer/app/theme.ts`, `src/renderer/styles/app.css`
+- Move: `src/ipc/channels.ts` → `src/shared/ipc/channels.ts`
+- Modify: `forge.config.ts`, `vite.main.config.ts`, `vite.preload.config.ts`, `vite.renderer.config.ts`, `index.html`, `tests/e2e/app-launch.spec.ts`
+- Delete after migration: `src/main.ts`, `src/preload.ts`, `src/renderer.tsx`, `src/app/App.tsx`, `src/app/theme.ts`, `src/styles/app.css`, empty `src/app`, `src/styles`, and `src/ipc` directories
+
+**Interfaces:**
+- Preserves: `window.accountingApi: AccountingApi`, the Ukrainian application shell, and all Task 1 security invariants.
+- Produces: `createMainWindow(): BrowserWindow` as the single owner of secure window construction.
+- Produces: repository-wide agent and code-review instructions in `AGENTS.md`.
+- Establishes: `main`, `preload`, `renderer`, `features`, `application`, `domain`, `infrastructure`, and `shared` as the only top-level source zones permitted by the approved architecture.
+
+- [x] **Step 1: Record the durable repository instructions**
+
+Completed 2026-08-12. Created the approved root `AGENTS.md` with the source-of-truth link, dependency rules, feature public-API rules, Electron privilege boundary, React decomposition rules, file/folder checklist, manual architecture gate, and code-review rules. No architecture linters, boundary-test packages, or CI enforcement were introduced.
+
+- [ ] **Step 2: Capture the pre-migration verification baseline**
+
+Run: `pnpm lint && pnpm typecheck && pnpm test:e2e -- app-launch.spec.ts`
+
+Expected: all existing Task 1 checks pass before paths move. If the baseline fails, diagnose it before migration and do not weaken an assertion to accommodate the move.
+
+- [ ] **Step 3: Move the shell into process-owned modules**
+
+Move the Electron lifecycle to `src/main/index.ts` and extract BrowserWindow construction to `src/main/create-main-window.ts`. Move the context bridge to `src/preload/index.ts`. Move the React entry point, shell, theme, and stylesheet under `src/renderer`. Move the allowlisted channel constants to `src/shared/ipc/channels.ts` because both privileged boundaries will consume them.
+
+Update Forge/Vite/HTML entry paths and every import in the same change. Preserve behavior exactly; this step changes ownership and paths, not UI or runtime behavior. Do not create unused `application`, `domain`, `infrastructure`, feature segment, or barrel files merely to make the planned tree exist.
+
+- [ ] **Step 4: Remove obsolete paths and perform the manual architecture review**
+
+Confirm the old files and now-empty directories are gone. Review every moved file against `AGENTS.md`: one owner and responsibility, no renderer import of Electron/Node/SQLite, no business logic in entry points, no generic bridge, and no speculative abstractions. Record this review in the commit notes.
+
+- [ ] **Step 5: Verify the migrated shell**
+
+Run: `pnpm lint && pnpm typecheck && pnpm test:e2e -- app-launch.spec.ts`
+
+Expected: all commands pass with the same Ukrainian shell and security assertions as the baseline; the packaged application resolves the new main and preload entry points.
+
+- [ ] **Step 6: Commit the architecture foundation**
+
+```bash
+git add AGENTS.md forge.config.ts vite.*.config.ts index.html src tests/e2e/app-launch.spec.ts
+git commit -m "refactor: adopt modular feature-first structure"
+```
+
+---
+
+### Task 3: SQLite schema, migrations, and database lifecycle
 
 **Files:**
 - Create: `drizzle.config.ts`
@@ -200,7 +269,7 @@ git commit -m "build: scaffold secure Electron React shell"
 - Create: `src/infrastructure/database/connection.ts`
 - Create: `src/infrastructure/database/migrate.ts`
 - Create: `tests/integration/database-schema.test.ts`
-- Modify: `src/main.ts`
+- Modify: `src/main/index.ts`, `src/main/composition-root.ts`
 
 **Interfaces:**
 - Produces: `openDatabase(path: string): DatabaseContext`
@@ -262,19 +331,19 @@ Expected: schema tests pass, including closing and reopening the same temporary 
 - [ ] **Step 6: Commit database foundation**
 
 ```bash
-git add drizzle.config.ts src/infrastructure tests/integration package.json pnpm-lock.yaml src/main.ts
+git add drizzle.config.ts src/infrastructure src/main tests/integration package.json pnpm-lock.yaml
 git commit -m "feat: add SQLite schema and migrations"
 ```
 
 ---
 
-### Task 3: Pure accounting domain and balance deltas
+### Task 4: Pure accounting domain and balance deltas
 
 **Files:**
 - Create: `src/domain/inventory.ts`
 - Create: `src/domain/operations.ts`
 - Create: `src/domain/accounting.ts`
-- Create: `src/shared/result.ts`
+- Create: `src/domain/result.ts`
 - Create: `tests/unit/accounting.test.ts`
 
 **Interfaces:**
@@ -319,25 +388,26 @@ For every transfer, assert that the sum of deltas per inventory item equals zero
 Run: `pnpm vitest run tests/unit/accounting.test.ts && pnpm typecheck`
 
 ```bash
-git add src/domain src/shared/result.ts tests/unit/accounting.test.ts
+git add src/domain tests/unit/accounting.test.ts
 git commit -m "feat: implement accounting domain rules"
 ```
 
 ---
 
-### Task 4: Transactional operation service and balance rebuild
+### Task 5: Transactional operation use case and balance rebuild
 
 **Files:**
-- Create: `src/infrastructure/database/repositories.ts`
-- Create: `src/infrastructure/database/sqlite-repositories.ts`
-- Create: `src/services/operation-service.ts`
+- Create: `src/infrastructure/database/sqlite-operation-repository.ts`
+- Create: `src/application/ports/operation-repository.ts`
+- Create: `src/application/use-cases/operations/post-operation.ts`
+- Create: `src/application/use-cases/operations/rebuild-balances.ts`
 - Create: `tests/integration/operation-service.test.ts`
 
 **Interfaces:**
-- Produces: `OperationService.post(draft: OperationDraft): Promise<Result<OperationDto, AppError>>`
-- Produces: `OperationService.update(id: string, draft: OperationDraft): Promise<Result<OperationDto, AppError>>`
-- Produces: `OperationService.deletePosted(id: string): Promise<Result<void, AppError>>`
-- Produces: `OperationService.rebuildBalances(): Promise<Result<BalanceCheckDto, AppError>>`
+- Produces: `PostOperation.execute(draft: OperationDraft): Promise<Result<OperationDto, AppError>>`
+- Produces: `PostOperation.update(id: string, draft: OperationDraft): Promise<Result<OperationDto, AppError>>`
+- Produces: `PostOperation.deletePosted(id: string): Promise<Result<void, AppError>>`
+- Produces: `RebuildBalances.execute(): Promise<Result<BalanceCheckDto, AppError>>`
 
 - [ ] **Step 1: Write failing receipt/transfer/write-off integration tests**
 
@@ -380,27 +450,29 @@ Expected: all scenarios pass and `PRAGMA integrity_check` returns `ok`.
 - [ ] **Step 8: Commit transaction engine**
 
 ```bash
-git add src/infrastructure/database src/services/operation-service.ts tests/integration/operation-service.test.ts
-git commit -m "feat: add transactional operation service"
+git add src/application src/infrastructure/database tests/integration/operation-service.test.ts
+git commit -m "feat: add transactional operation use cases"
 ```
 
 ---
 
-### Task 5: Inventory, references, documents, and dynamic statuses
+### Task 6: Inventory, references, documents, and dynamic statuses
 
 **Files:**
 - Create: `src/domain/documents.ts`
-- Create: `src/services/inventory-service.ts`
-- Create: `src/services/reference-service.ts`
-- Create: `src/services/document-service.ts`
+- Create: `src/application/ports/catalog-repositories.ts`
+- Create: `src/infrastructure/database/sqlite-catalog-repositories.ts`
+- Create: `src/application/use-cases/inventory/manage-inventory.ts`
+- Create: `src/application/use-cases/references/manage-references.ts`
+- Create: `src/application/use-cases/documents/manage-documents.ts`
 - Create: `tests/integration/catalog-services.test.ts`
 
 **Interfaces:**
-- Produces: `InventoryService.search(query: InventorySearch): Promise<Page<InventorySummaryDto>>`
-- Produces: `InventoryService.getCard(id: string): Promise<InventoryCardDto | null>`
-- Produces: `InventoryService.create/update/archive`
-- Produces: `ReferenceService` CRUD/deactivate methods for locations, people, document types, statuses, and type-status ordering.
-- Produces: `DocumentService.create/update/setStatus/link/list/getCard`
+- Produces: `ManageInventory.search(query: InventorySearch): Promise<Page<InventorySummaryDto>>`
+- Produces: `ManageInventory.getCard(id: string): Promise<InventoryCardDto | null>`
+- Produces: `ManageInventory.create/update/archive`
+- Produces: `ManageReferences` CRUD/deactivate methods for locations, people, document types, statuses, and type-status ordering.
+- Produces: `ManageDocuments.create/update/setStatus/link/list/getCard`
 
 - [ ] **Step 1: Write failing inventory tests**
 
@@ -414,7 +486,7 @@ Verify two responsible people can belong to one location, one item can have bala
 
 Verify type/number/date/status/notes, document-to-document links, document-to-operation links, and a non-blocking duplicate warning for the same type/number/date.
 
-- [ ] **Step 4: Implement services with paginated repository queries**
+- [ ] **Step 4: Implement use cases with paginated repository queries**
 
 Use bounded `limit` values (default 50, maximum 200). Return duplicate warnings as `warnings: [{ code: 'POSSIBLE_DUPLICATE_DOCUMENT', message: 'Можливий дублікат документа' }]` while still allowing save.
 
@@ -423,17 +495,17 @@ Use bounded `limit` values (default 50, maximum 200). Return duplicate warnings 
 Run: `pnpm vitest run tests/integration/catalog-services.test.ts && pnpm typecheck`
 
 ```bash
-git add src/domain/documents.ts src/services tests/integration/catalog-services.test.ts
-git commit -m "feat: add inventory document and reference services"
+git add src/domain/documents.ts src/application src/infrastructure/database/sqlite-catalog-repositories.ts tests/integration/catalog-services.test.ts
+git commit -m "feat: add inventory document and reference use cases"
 ```
 
 ---
 
-### Task 6: Typed IPC boundary and redacted diagnostics
+### Task 7: Typed IPC boundary and redacted diagnostics
 
 **Files:**
-- Modify: `src/shared/contracts.ts`, `src/shared/schemas.ts`, `src/preload.ts`, `src/main.ts`
-- Create: `src/ipc/register-handlers.ts`
+- Modify: `src/shared/contracts.ts`, `src/shared/schemas.ts`, `src/preload/accounting-api.ts`, `src/main/composition-root.ts`
+- Create: `src/main/register-ipc.ts`
 - Create: `src/infrastructure/logging.ts`
 - Create: `tests/integration/ipc-handlers.test.ts`
 
@@ -447,7 +519,7 @@ Create Zod schemas for every create/update/search request. Assert an invalid neg
 
 - [ ] **Step 2: Write the failing allowlist test**
 
-Verify preload exposes only methods in `AccountingApi`, never exposes raw `ipcRenderer`, and `registerHandlers` registers only constants from `ipc/channels.ts`.
+Verify preload exposes only methods in `AccountingApi`, never exposes raw `ipcRenderer`, and `registerHandlers` registers only constants from `shared/ipc/channels.ts`.
 
 - [ ] **Step 3: Implement IPC adapters and preload bridge**
 
@@ -475,21 +547,22 @@ Log timestamp, severity, stable error code, module, and stack trace. Do not log 
 Run: `pnpm vitest run tests/integration/ipc-handlers.test.ts && pnpm typecheck`
 
 ```bash
-git add src/shared src/ipc src/preload.ts src/main.ts src/infrastructure/logging.ts tests/integration/ipc-handlers.test.ts
+git add src/shared src/preload src/main src/infrastructure/logging.ts tests/integration/ipc-handlers.test.ts
 git commit -m "feat: expose typed secure application API"
 ```
 
 ---
 
-### Task 7: Inventory search and card UI
+### Task 8: Inventory search and card UI
 
 **Files:**
-- Create: `src/features/inventory/InventoryPage.tsx`
-- Create: `src/features/inventory/InventoryCardPage.tsx`
-- Create: `src/features/inventory/InventoryForm.tsx`
-- Create: `src/features/inventory/useInventorySearch.ts`
+- Create: `src/features/inventory/ui/InventoryPage.tsx`
+- Create: `src/features/inventory/ui/InventoryCardPage.tsx`
+- Create: `src/features/inventory/ui/InventoryForm.tsx`
+- Create: `src/features/inventory/model/useInventorySearch.ts`
+- Create: `src/features/inventory/api/inventory-api.ts`, `src/features/inventory/index.ts`
 - Create: `tests/renderer/inventory-page.test.tsx`
-- Modify: `src/app/App.tsx`, `src/styles/app.css`
+- Modify: `src/renderer/app/App.tsx`, `src/renderer/styles/app.css`
 
 **Interfaces:**
 - Consumes: `AccountingApi.inventory.search/getCard/create/update/archive`.
@@ -512,21 +585,23 @@ Use Ant Design `Form`, search inputs, filters, `Table`, `Descriptions`, `Tabs`, 
 Run: `pnpm vitest run tests/renderer/inventory-page.test.tsx && pnpm typecheck`
 
 ```bash
-git add src/features/inventory src/app/App.tsx src/styles/app.css tests/renderer/inventory-page.test.tsx
+git add src/features/inventory src/renderer tests/renderer/inventory-page.test.tsx
 git commit -m "feat: add inventory search and detail screens"
 ```
 
 ---
 
-### Task 8: Operation wizard and editing UI
+### Task 9: Operation wizard and editing UI
 
 **Files:**
-- Create: `src/features/operations/OperationsPage.tsx`
-- Create: `src/features/operations/OperationWizard.tsx`
-- Create: `src/features/operations/OperationLinesEditor.tsx`
-- Create: `src/features/operations/OperationPreview.tsx`
+- Create: `src/features/operations/ui/OperationsPage.tsx`
+- Create: `src/features/operations/ui/OperationWizard.tsx`
+- Create: `src/features/operations/ui/OperationLinesEditor.tsx`
+- Create: `src/features/operations/ui/OperationPreview.tsx`
+- Create: `src/features/operations/model/operation-wizard-reducer.ts`
+- Create: `src/features/operations/api/operations-api.ts`, `src/features/operations/index.ts`
 - Create: `tests/renderer/operation-wizard.test.tsx`
-- Modify: `src/app/App.tsx`
+- Modify: `src/renderer/app/App.tsx`
 
 **Interfaces:**
 - Consumes: operation post/update/delete/list, inventory search, document list, reference list, and source-balance lookup.
@@ -553,21 +628,20 @@ Edit reuses the wizard. Posted deletion uses an Ant Design `Modal` with `Alert`,
 Run: `pnpm vitest run tests/renderer/operation-wizard.test.tsx && pnpm typecheck`
 
 ```bash
-git add src/features/operations src/app/App.tsx tests/renderer/operation-wizard.test.tsx
+git add src/features/operations src/renderer/app/App.tsx tests/renderer/operation-wizard.test.tsx
 git commit -m "feat: add operation creation and editing workflow"
 ```
 
 ---
 
-### Task 9: Documents, dynamic status configuration, and dashboard
+### Task 10: Documents, dynamic status configuration, and dashboard
 
 **Files:**
-- Create: `src/features/documents/DocumentsPage.tsx`
-- Create: `src/features/documents/DocumentCardPage.tsx`
-- Create: `src/features/references/ReferencesPage.tsx`
-- Create: `src/features/dashboard/DashboardPage.tsx`
+- Create: `src/features/documents/ui/DocumentsPage.tsx`, `src/features/documents/ui/DocumentCardPage.tsx`, `src/features/documents/index.ts`
+- Create: `src/features/references/ui/ReferencesPage.tsx`, `src/features/references/index.ts`
+- Create: `src/features/dashboard/ui/DashboardPage.tsx`, `src/features/dashboard/index.ts`
 - Create: `tests/renderer/documents-dashboard.test.tsx`
-- Modify: `src/app/App.tsx`
+- Modify: `src/renderer/app/App.tsx`
 
 **Interfaces:**
 - Consumes: document/reference APIs and dashboard queries for recent operations and non-final documents.
@@ -593,28 +667,29 @@ Use Ant Design `Table`, `Form`, `Drawer` or `Modal`, `Tag`, and `Alert` consiste
 Run: `pnpm vitest run tests/renderer/documents-dashboard.test.tsx && pnpm typecheck`
 
 ```bash
-git add src/features/documents src/features/references src/features/dashboard src/app/App.tsx tests/renderer/documents-dashboard.test.tsx
+git add src/features/documents src/features/references src/features/dashboard src/renderer/app/App.tsx tests/renderer/documents-dashboard.test.tsx
 git commit -m "feat: add documents references and dashboard"
 ```
 
 ---
 
-### Task 10: Safe backup, restore, new database, and integrity checks
+### Task 11: Safe backup, restore, new database, and integrity checks
 
 **Files:**
 - Create: `src/infrastructure/backup/manifest.ts`
 - Create: `src/infrastructure/backup/backup-service.ts`
-- Create: `src/services/data-service.ts`
-- Create: `src/features/data-management/DataManagementPage.tsx`
+- Create: `src/application/ports/backup-store.ts`
+- Create: `src/application/use-cases/data-management/manage-database.ts`
+- Create: `src/features/data-management/ui/DataManagementPage.tsx`, `src/features/data-management/index.ts`
 - Create: `tests/integration/backup-service.test.ts`
 - Create: `tests/renderer/data-management.test.tsx`
-- Modify: `src/shared/contracts.ts`, `src/ipc/register-handlers.ts`, `src/preload.ts`, `src/app/App.tsx`
+- Modify: `src/shared/contracts.ts`, `src/main/register-ipc.ts`, `src/preload/accounting-api.ts`, `src/renderer/app/App.tsx`
 
 **Interfaces:**
-- Produces: `DataService.createBackup(destination): Result<BackupInfo, PublicError>`
-- Produces: `DataService.restoreBackup(source): Result<RestoreInfo, PublicError>`
-- Produces: `DataService.createNewDatabase(destination): Result<void, PublicError>`
-- Produces: `DataService.checkIntegrity(): IntegrityReportDto`
+- Produces: `ManageDatabase.createBackup(destination): Result<BackupInfo, PublicError>`
+- Produces: `ManageDatabase.restoreBackup(source): Result<RestoreInfo, PublicError>`
+- Produces: `ManageDatabase.createNewDatabase(destination): Result<void, PublicError>`
+- Produces: `ManageDatabase.checkIntegrity(): IntegrityReportDto`
 
 - [ ] **Step 1: Define the portable backup format and failing tests**
 
@@ -641,13 +716,13 @@ Run: `pnpm vitest run tests/integration/backup-service.test.ts tests/renderer/da
 Expected: a database backed up in one temporary directory restores byte-logically equivalent records in another.
 
 ```bash
-git add src/infrastructure/backup src/services/data-service.ts src/features/data-management src/shared/contracts.ts src/ipc src/preload.ts src/app/App.tsx tests
+git add src/infrastructure/backup src/application src/features/data-management src/shared/contracts.ts src/main src/preload src/renderer/app/App.tsx tests
 git commit -m "feat: add portable backup and restore"
 ```
 
 ---
 
-### Task 11: One-time Excel-to-SQLite migration tool
+### Task 12: One-time Excel-to-SQLite migration tool
 
 **Files:**
 - Create: `tools/excel-migration/types.ts`
@@ -692,7 +767,7 @@ git commit -m "feat: add one-time Excel migration tool"
 
 ---
 
-### Task 12: End-to-end workflow, packaging, and cross-platform handoff
+### Task 13: End-to-end workflow, packaging, and cross-platform handoff
 
 **Files:**
 - Create: `tests/e2e/accounting-workflow.spec.ts`
