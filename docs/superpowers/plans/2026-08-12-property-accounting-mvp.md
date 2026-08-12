@@ -25,7 +25,8 @@
 - No authentication, encryption, scanned-document storage, document generation, or in-app Excel import in the MVP.
 - Every implementation task follows red-green-refactor TDD and ends in a focused commit.
 - Strict SOLID compliance is mandatory for every task and every checkbox step, including tests, refactoring, fixes, and review. A step or task is not complete while any SOLID violation remains.
-- Follow `AGENTS.md` and sections 3.1–3.5 of the approved design specification for every file, folder, import, component, hook, use case, adapter, and review.
+- Pragmatic Clean Code compliance is mandatory for every task and checkbox step: precise domain names, focused functions, explicit effects and typed failures, no duplicated knowledge, and semantic ownership of configuration, protocol identifiers, limits, and other knowledge-bearing literals.
+- Follow `AGENTS.md` and sections 3.1–3.6 of the approved design specification for every file, folder, import, component, hook, use case, adapter, and review.
 - Organize renderer code by business feature and expose only minimal feature public APIs through `index.ts`; cross-feature deep imports and dependency cycles are prohibited.
 - Do not create global `components`, `hooks`, `services`, `helpers`, `utils`, `common`, or `misc` dumping grounds. Create only folders and abstractions justified by a current responsibility and consumer.
 - Architectural enforcement is manual for the MVP: do not add boundary linters or architecture-only tests. Every step must include the architecture review defined below.
@@ -45,6 +46,21 @@ The implementer must include a brief SOLID review in each task's commit/review n
 ### Mandatory Architecture Gate for Every Step
 
 Before marking a checkbox complete, inspect the changed files against `AGENTS.md` and specification sections 3.2–3.5. Confirm the architectural zone and owner of every new file, inward dependency direction, minimal public APIs, absence of cross-feature deep imports and cycles, correct state and side-effect ownership, and absence of god modules, vague shared folders, dead code, duplicate code, or speculative abstractions. Record any justified exception with its reason, scope, and revisit condition; silent exceptions are prohibited.
+
+### Mandatory Clean Code Gate for Every Step
+
+Before marking any checkbox step complete, inspect all code introduced or changed by that step against specification section 3.6. If a check fails, refactor the changed area and rerun the focused tests before continuing.
+
+- **Names:** modules, types, functions, variables, and parameters reveal domain intent, use consistent terminology, and avoid vague containers or unexplained abbreviations.
+- **Functions and abstraction:** each function performs one named operation at one level of abstraction. Extraction follows responsibility or policy, not an arbitrary line limit.
+- **Arguments and modes:** prefer zero to two arguments; group one conceptual input in a typed object or domain value. Replace boolean control flags with named operations or explicit discriminated types.
+- **Effects and state:** mutation, temporal coupling, and side effects are explicit. Queries do not secretly change state; transactional commands expose their result and failure semantics.
+- **Duplication and APIs:** business knowledge, validation policy, mappings, formulas, and protocol identifiers have one owner. Public APIs stay minimal; coincidentally similar syntax is not abstracted without a shared concept and current consumer.
+- **Errors and comments:** expected failures use typed results or stable domain/application errors; exceptions are neither swallowed nor leaked across boundaries. Comments explain non-obvious intent or constraints and never preserve dead code or narrate obvious implementation.
+- **Literals and configuration:** user-configurable business values live in persisted reference data/configuration. Stable boundary identifiers use typed semantic registries, and limits/timeouts/units use named constants near the owning policy. Obvious one-use literals may remain local; global `constants.ts`, `strings.ts`, or mixed configuration dumping grounds are prohibited.
+- **Scope:** leave the changed area cleaner and remove obsolete code, but do not expand the task into unrelated refactoring or introduce speculative abstractions.
+
+The implementer must include a brief Clean Code review in each task's commit/review notes, naming any knowledge-bearing values introduced, where their ownership resides, and confirming the applicable checks above.
 
 ---
 
