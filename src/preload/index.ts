@@ -1,5 +1,5 @@
 import { contextBridge } from 'electron';
-import type { AccountingApi } from './shared/contracts';
+import type { AccountingApi } from '../shared/contracts';
 
 const accountingApi: AccountingApi = Object.freeze({});
 
