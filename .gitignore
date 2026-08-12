@@ -1,2 +1,9 @@
 .worktrees/
 .superpowers/
+node_modules/
+.vite/
+out/
+test-results/
+playwright-report/
+*.log
+.DS_Store
