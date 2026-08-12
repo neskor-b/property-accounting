@@ -226,6 +226,8 @@ git commit -m "build: scaffold secure Electron React shell"
 
 ### Task 2: Adopt the repository architecture contract and migrate the completed shell
 
+**Status:** Completed 2026-08-12. The pre-migration baseline was established by the Task 1 completion evidence before the shell migration; the post-migration controller run passed lint, typecheck, and both application-launch E2E tests.
+
 **Files:**
 - Create: `AGENTS.md`
 - Create: `src/main/index.ts`, `src/main/create-main-window.ts`
@@ -245,29 +247,29 @@ git commit -m "build: scaffold secure Electron React shell"
 
 Completed 2026-08-12. Created the approved root `AGENTS.md` with the source-of-truth link, dependency rules, feature public-API rules, Electron privilege boundary, React decomposition rules, file/folder checklist, manual architecture gate, and code-review rules. No architecture linters, boundary-test packages, or CI enforcement were introduced.
 
-- [ ] **Step 2: Capture the pre-migration verification baseline**
+- [x] **Step 2: Capture the pre-migration verification baseline**
 
-Run: `pnpm lint && pnpm typecheck && pnpm test:e2e -- app-launch.spec.ts`
+Established before migration through the Task 1 completion evidence recorded in Git (`d642509`, followed by the test-configuration fixes in `683f2a5` and `792f953`): `pnpm lint`, `pnpm typecheck`, and the Electron launch/security E2E checks passed before the path move.
 
-Expected: all existing Task 1 checks pass before paths move. If the baseline fails, diagnose it before migration and do not weaken an assertion to accommodate the move.
+This is a historical pre-migration baseline, not a newly observed rerun. If the baseline fails, diagnose it before migration and do not weaken an assertion to accommodate the move.
 
-- [ ] **Step 3: Move the shell into process-owned modules**
+- [x] **Step 3: Move the shell into process-owned modules**
 
 Move the Electron lifecycle to `src/main/index.ts` and extract BrowserWindow construction to `src/main/create-main-window.ts`. Move the context bridge to `src/preload/index.ts`. Move the React entry point, shell, theme, and stylesheet under `src/renderer`. Move the allowlisted channel constants to `src/shared/ipc/channels.ts` because both privileged boundaries will consume them.
 
 Update Forge/Vite/HTML entry paths and every import in the same change. Preserve behavior exactly; this step changes ownership and paths, not UI or runtime behavior. Do not create unused `application`, `domain`, `infrastructure`, feature segment, or barrel files merely to make the planned tree exist.
 
-- [ ] **Step 4: Remove obsolete paths and perform the manual architecture review**
+- [x] **Step 4: Remove obsolete paths and perform the manual architecture review**
 
-Confirm the old files and now-empty directories are gone. Review every moved file against `AGENTS.md`: one owner and responsibility, no renderer import of Electron/Node/SQLite, no business logic in entry points, no generic bridge, and no speculative abstractions. Record this review in the commit notes.
+Confirmed the old files and now-empty directories are gone. Manual review against `AGENTS.md` and the approved architecture confirms: each moved module has one owner; dependencies point inward from Electron/React composition toward shared contracts; renderer code has no Electron/Node/SQLite access; preload exposes only the minimal frozen capability API; entry points contain no business policy; obsolete paths and duplicate implementations are removed; names reveal process and feature intent; effects are confined to process/API boundaries; no dead code, god module, or speculative abstraction was introduced.
 
-- [ ] **Step 5: Verify the migrated shell**
+- [x] **Step 5: Verify the migrated shell**
 
-Run: `pnpm lint && pnpm typecheck && pnpm test:e2e -- app-launch.spec.ts`
+Controller verification on 2026-08-12: `pnpm lint`, `pnpm typecheck`, and `pnpm test:e2e -- app-launch.spec.ts` passed; the E2E suite reported 2 tests passing.
 
 Expected: all commands pass with the same Ukrainian shell and security assertions as the baseline; the packaged application resolves the new main and preload entry points.
 
-- [ ] **Step 6: Commit the architecture foundation**
+- [x] **Step 6: Commit the architecture foundation**
 
 ```bash
 git add AGENTS.md forge.config.ts vite.*.config.ts index.html src tests/e2e/app-launch.spec.ts
