@@ -24,6 +24,19 @@
 - The renderer has no direct Node.js, filesystem, or SQLite access; all access goes through a typed preload API.
 - No authentication, encryption, scanned-document storage, document generation, or in-app Excel import in the MVP.
 - Every implementation task follows red-green-refactor TDD and ends in a focused commit.
+- Strict SOLID compliance is mandatory for every task and every checkbox step, including tests, refactoring, fixes, and review. A step or task is not complete while any SOLID violation remains.
+
+### Mandatory SOLID Gate for Every Step
+
+Before marking any checkbox step complete, inspect all code introduced or changed by that step and confirm every applicable item below. If a check fails, refactor and rerun the task's focused tests before continuing.
+
+- **SRP:** every module, class, React component, service, and function has one explicit responsibility and one primary reason to change; presentation, use-case orchestration, domain policy, and infrastructure remain separated.
+- **OCP:** variation is introduced behind stable contracts and composed extensions. Adding a document type, status, operation rule, repository, or platform implementation must not require unrelated edits to stable domain code.
+- **LSP:** every implementation preserves its declared contract, domain invariants, result/error semantics, and observable behavior. Contract tests are required when multiple implementations of one port exist.
+- **ISP:** expose narrow consumer-specific ports and preload capabilities. Split an interface when a consumer would otherwise depend on a method it does not use.
+- **DIP:** domain and application services depend only on domain types and owned abstractions. Electron, React, SQLite, Drizzle, filesystem, and packaging details are injected at the composition root and must not leak inward.
+
+The implementer must include a brief SOLID review in each task's commit/review notes, naming the responsibility boundaries, extension points, substitutable contracts, segregated interfaces, and dependency direction affected by that task. Do not add speculative abstractions: every interface must protect an identified boundary or enable an identified implementation substitution.
 
 ---
 
@@ -752,3 +765,4 @@ git commit -m "test: verify packaged cross-platform accounting workflow"
 - [ ] Backups validate checksum/schema/integrity and transfer between macOS and Windows.
 - [ ] The current workbook migration produces a reconciliation report and imports no ambiguous row silently.
 - [ ] All unit, integration, renderer, E2E, integrity, and packaging checks pass.
+- [ ] Every task and every checkbox step passed the mandatory SOLID gate for SRP, OCP, LSP, ISP, and DIP; the final architecture review finds no unresolved violation or dependency directed from the domain/application layers toward framework or infrastructure details.
