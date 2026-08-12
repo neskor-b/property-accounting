@@ -1,6 +1,7 @@
 .worktrees/
 .superpowers/
 node_modules/
+.pnpm-store/
 .vite/
 out/
 test-results/
