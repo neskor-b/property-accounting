@@ -118,6 +118,8 @@ property-accounting/
 
 ### Task 1: Secure Electron/React application shell
 
+**Status:** Completed 2026-08-12. Verified with `pnpm lint`, `pnpm typecheck`, and the two Electron launch/security E2E tests.
+
 **Files:**
 - Create: `package.json`, `forge.config.ts`, `vite.*.config.ts`, `tsconfig.json`, `index.html`
 - Create: `src/main.ts`, `src/preload.ts`, `src/renderer.tsx`, `src/app/App.tsx`, `src/app/theme.ts`, `src/styles/app.css`
@@ -128,7 +130,7 @@ property-accounting/
 - Produces: `window.accountingApi: AccountingApi` with no methods initially; the stable interface is extended in later tasks.
 - Security invariant: `nodeIntegration: false`, `contextIsolation: true`, `sandbox: true`, no remote content.
 
-- [ ] **Step 1: Scaffold the pinned project and remove demo code**
+- [x] **Step 1: Scaffold the pinned project and remove demo code**
 
 Run:
 
@@ -140,7 +142,7 @@ pnpm add -D @types/react @types/react-dom vitest @playwright/test electron-playw
 
 Replace the generated renderer with `renderer.tsx`; configure Forge makers for DMG/ZIP on macOS and Squirrel/ZIP on Windows. Keep dependency versions exactly as resolved in `pnpm-lock.yaml`.
 
-- [ ] **Step 2: Write the failing launch/security test**
+- [x] **Step 2: Write the failing launch/security test**
 
 ```ts
 test('opens the Ukrainian application shell without privileged renderer APIs', async () => {
@@ -151,13 +153,13 @@ test('opens the Ukrainian application shell without privileged renderer APIs', a
 });
 ```
 
-- [ ] **Step 3: Run the test and confirm the shell is missing**
+- [x] **Step 3: Run the test and confirm the shell is missing**
 
 Run: `pnpm test:e2e -- app-launch.spec.ts`
 
 Expected: FAIL because the React heading and preload API do not exist.
 
-- [ ] **Step 4: Implement the secure window and themed React shell**
+- [x] **Step 4: Implement the secure window and themed React shell**
 
 ```ts
 const mainWindow = new BrowserWindow({
@@ -176,7 +178,7 @@ const mainWindow = new BrowserWindow({
 
 Expose `Object.freeze({})` as `accountingApi`. Wrap the renderer in Ant Design `ConfigProvider` with the Ukrainian locale and the approved light theme from `src/app/theme.ts`. Use `Layout` and `Menu` to render the title and six navigation destinations: «Головна», «Майно», «Операції», «Документи», «Довідники», «Дані». Use only system fonts and local package assets.
 
-- [ ] **Step 5: Verify theme, offline assets, and application shell**
+- [x] **Step 5: Verify theme, offline assets, and application shell**
 
 Run: `pnpm lint && pnpm typecheck && pnpm test:e2e -- app-launch.spec.ts`
 
