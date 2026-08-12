@@ -6,7 +6,7 @@
 
 **Architecture:** Use Electron Forge with its Vite TypeScript template, React in a sandboxed renderer, a narrow typed preload bridge, and Node.js application services in the main process. Keep accounting rules in a framework-independent domain package; persist operations and derived balances atomically in SQLite through repositories and migrations.
 
-**Tech Stack:** Electron, Electron Forge, Vite, React, TypeScript, Zod, better-sqlite3, Drizzle ORM/Kit, Vitest, React Testing Library, Playwright, pnpm.
+**Tech Stack:** Electron, Electron Forge, Vite, React, TypeScript, Ant Design, Ant Design Icons, Zod, better-sqlite3, Drizzle ORM/Kit, Vitest, React Testing Library, Playwright, pnpm.
 
 ## Global Constraints
 
@@ -18,6 +18,9 @@
 - One operation is atomic: either every line is applied or no line is applied.
 - A posted operation may be edited without a visible reversal entry, but only by reversing and reapplying it inside one database transaction.
 - UI copy and user-facing validation messages are Ukrainian.
+- Use `antd` and `@ant-design/icons` as the single shared UI component system. Both must remain on MIT-licensed packages; do not introduce paid UI features or another general-purpose component library.
+- Apply the approved calm professional theme through Ant Design `ConfigProvider` design tokens: neutral light surfaces, blue-graphite accents, normal form density, and compact data-table density.
+- Use system fonts and bundle every UI asset locally; the packaged application must not fetch fonts, icons, styles, or other interface resources from the network.
 - The renderer has no direct Node.js, filesystem, or SQLite access; all access goes through a typed preload API.
 - No authentication, encryption, scanned-document storage, document generation, or in-app Excel import in the MVP.
 - Every implementation task follows red-green-refactor TDD and ends in a focused commit.
@@ -44,7 +47,8 @@ property-accounting/
 │   ├── renderer.tsx                    # React entry point
 │   ├── app/
 │   │   ├── App.tsx                     # routes and application shell
-│   │   └── navigation.ts               # route definitions
+│   │   ├── navigation.ts               # route definitions
+│   │   └── theme.ts                    # Ant Design theme tokens
 │   ├── shared/
 │   │   ├── contracts.ts                # serializable DTOs and API interface
 │   │   ├── schemas.ts                  # shared Zod request schemas
@@ -103,7 +107,7 @@ property-accounting/
 
 **Files:**
 - Create: `package.json`, `forge.config.ts`, `vite.*.config.ts`, `tsconfig.json`, `index.html`
-- Create: `src/main.ts`, `src/preload.ts`, `src/renderer.tsx`, `src/app/App.tsx`, `src/styles/app.css`
+- Create: `src/main.ts`, `src/preload.ts`, `src/renderer.tsx`, `src/app/App.tsx`, `src/app/theme.ts`, `src/styles/app.css`
 - Create: `src/shared/contracts.ts`, `src/ipc/channels.ts`
 - Create: `tests/e2e/app-launch.spec.ts`, `playwright.config.ts`
 
@@ -117,7 +121,7 @@ Run:
 
 ```bash
 pnpm create electron-app@latest . --template=vite-typescript
-pnpm add react react-dom zod
+pnpm add react react-dom antd @ant-design/icons zod
 pnpm add -D @types/react @types/react-dom vitest @playwright/test electron-playwright-helpers
 ```
 
@@ -140,7 +144,7 @@ Run: `pnpm test:e2e -- app-launch.spec.ts`
 
 Expected: FAIL because the React heading and preload API do not exist.
 
-- [ ] **Step 4: Implement the secure window and React shell**
+- [ ] **Step 4: Implement the secure window and themed React shell**
 
 ```ts
 const mainWindow = new BrowserWindow({
@@ -157,13 +161,13 @@ const mainWindow = new BrowserWindow({
 });
 ```
 
-Expose `Object.freeze({})` as `accountingApi`, render the title and six navigation destinations: «Головна», «Майно», «Операції», «Документи», «Довідники», «Дані».
+Expose `Object.freeze({})` as `accountingApi`. Wrap the renderer in Ant Design `ConfigProvider` with the Ukrainian locale and the approved light theme from `src/app/theme.ts`. Use `Layout` and `Menu` to render the title and six navigation destinations: «Головна», «Майно», «Операції», «Документи», «Довідники», «Дані». Use only system fonts and local package assets.
 
-- [ ] **Step 5: Verify and commit the application shell**
+- [ ] **Step 5: Verify theme, offline assets, and application shell**
 
 Run: `pnpm lint && pnpm typecheck && pnpm test:e2e -- app-launch.spec.ts`
 
-Expected: all commands pass.
+Expected: all commands pass. The test also verifies the Ukrainian Ant Design locale, visible keyboard focus, and that initial rendering makes no HTTP(S) requests.
 
 ```bash
 git add package.json pnpm-lock.yaml forge.config.ts vite.*.config.ts tsconfig.json index.html src tests playwright.config.ts
@@ -486,7 +490,7 @@ Assert the card renders properties, total quantity/value, holder distribution, o
 
 - [ ] **Step 3: Implement accessible search and card screens**
 
-Use semantic tables, labels, keyboard-focusable rows, and Ukrainian messages. Format money from integer minor units with `Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' })`.
+Use Ant Design `Form`, search inputs, filters, `Table`, `Descriptions`, `Tabs`, and `Timeline`. Configure the table's sorting, filtering, pagination, loading, empty, and error states instead of rebuilding them as custom controls. Keep labels, keyboard-focusable rows, and Ukrainian messages. Format money from integer minor units with `Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' })`.
 
 - [ ] **Step 4: Verify renderer tests and commit**
 
@@ -523,11 +527,11 @@ Assert preview says, for example, «Склад: −4; Підрозділ А / О
 
 - [ ] **Step 3: Implement wizard with explicit draft/post actions**
 
-Keep form state in React; do not mutate balances optimistically. After a successful post, reload the operation and affected inventory cards from the API.
+Build the wizard with Ant Design `Steps`, `Form`, and `Form.List`; keep draft form state in React and do not mutate balances optimistically. After a successful post, reload the operation and affected inventory cards from the API.
 
 - [ ] **Step 4: Implement guarded edit and posted-delete flows**
 
-Edit reuses the wizard. Posted deletion requires a consequences dialog, exact operation summary, checkbox «Я розумію наслідки», and second confirmation button.
+Edit reuses the wizard. Posted deletion uses an Ant Design `Modal` with `Alert`, the exact operation summary, checkbox «Я розумію наслідки», and second confirmation button. A generic `Popconfirm` is insufficient for this destructive flow.
 
 - [ ] **Step 5: Verify and commit operation UI**
 
@@ -567,7 +571,7 @@ Test recent operations, documents whose configured status is not final, quick-ac
 
 - [ ] **Step 4: Implement documents, references, and dashboard screens**
 
-Mark a type-status mapping with `is_final`; use it to classify unfinished documents. Show possible duplicate warnings without blocking document save.
+Use Ant Design `Table`, `Form`, `Drawer` or `Modal`, `Tag`, and `Alert` consistently across these screens. Mark a type-status mapping with `is_final`; use it to classify unfinished documents. Show possible duplicate warnings without blocking document save.
 
 - [ ] **Step 5: Verify and commit workflow screens**
 
