@@ -21,10 +21,11 @@
 
 ## 2. Технологічний напрям
 
-Застосунок створюється на Electron, TypeScript і React із локальною базою SQLite.
+Застосунок створюється на Electron, TypeScript і React із локальною базою SQLite. TanStack Query (`@tanstack/react-query`, major version 5) керує асинхронним станом і кешем даних у renderer.
 
 - Electron надає настільну оболонку для macOS і Windows.
 - React і TypeScript реалізують інтерфейс.
+- TanStack Query координує читання, mutations, кешування та цільову інвалідацію серіалізованих даних, отриманих через feature API adapters.
 - Node.js/TypeScript реалізують прикладні сценарії, роботу з файлами, резервні копії та доступ до SQLite.
 - SQLite зберігає всі робочі дані в одному локальному файлі.
 
@@ -108,7 +109,7 @@ src/
 - `domain` не імпортує жодну іншу архітектурну зону й не знає про середовище виконання;
 - `application` імпортує `domain` і власні вузькі порти, але не конкретні адаптери;
 - `infrastructure` реалізує порти `application` і може використовувати `domain`;
-- `features` використовують React, публічні API інших UI-модулів і серіалізовані контракти, але не імпортують Electron, Node.js, SQLite чи `infrastructure`;
+- `features` використовують React, TanStack Query, публічні API інших UI-модулів і серіалізовані контракти, але не імпортують Electron, Node.js, SQLite чи `infrastructure`;
 - `preload` адаптує конкретні дозволені IPC-виклики до `shared`-контрактів; він не містить господарських правил і не відкриває сирі `ipcRenderer`, файлову систему або універсальний `send`;
 - `main` є composition root: створює інфраструктурні реалізації, підключає application-сценарії та реєструє IPC; логіка життєвого циклу в entry point має залишатися короткою;
 - `shared` не стає складом випадкових функцій: сюди потрапляє лише код зі стабільною семантикою, який справді має щонайменше двох споживачів з різних зон.
@@ -124,8 +125,8 @@ src/
 ```text
 features/inventory/
 ├── ui/               # компоненти представлення фічі
-├── model/            # локальний стан, reducer, selectors і hooks
-├── api/              # адаптація typed preload API для фічі
+├── model/            # локальний UI/form state, reducer і selectors
+├── api/              # typed API adapter, query options/keys і mutation hooks
 ├── lib/              # чисті локальні допоміжні функції
 └── index.ts           # мінімальний публічний API фічі
 ```
@@ -160,9 +161,46 @@ React-компонент відповідає або за композицію �
 
 Декомпозиція виконується за відповідальністю, а не за довільним лімітом рядків. Кількість рядків є сигналом для review, але не самостійним архітектурним правилом. Не слід створювати компоненти-обгортки, що лише перейменовують один елемент Ant Design і не додають семантики, політики або повторюваної композиції.
 
-State ownership залишається у найближчого спільного власника. Не дублюється похідний стан: значення, яке можна надійно обчислити з props або state під час render, обчислюється, а не синхронізується через `useEffect`. Простий локальний стан використовує `useState`; пов'язані переходи складного стану виносяться в чистий reducer. Stateful-логіка, що повторюється або приховує інтеграцію з API чи життєвим циклом, виноситься в предметно названий custom hook. Custom hook поширює логіку, але не створюється лише для скорочення файла.
+State ownership залишається у найближчого спільного власника. Не дублюється похідний стан: значення, яке можна надійно обчислити з props або state під час render, обчислюється, а не синхронізується через `useEffect`. Серіалізовані DTO, отримані через feature API adapters, належать query cache і не копіюються в component state. Простий локальний UI-стан використовує `useState`; пов'язані переходи складного стану форми або майстра виносяться в чистий reducer. Stateful-логіка, що повторюється або приховує локальний життєвий цикл, виноситься в предметно названий custom hook. Серверний/IPC-стан читається й змінюється через feature-owned query options і mutation hooks, а не через самописний fetch/reload hook. Custom hook поширює логіку, але не створюється лише для скорочення файла.
 
 Side effects виконуються тільки на межах: у feature `api`, application-сценарії або цільовому hook. Render і reducers залишаються чистими. Бізнес-інваріанти не реалізуються у JSX, event handler або Ant Design validator; UI може повторювати перевірку для швидкого feedback, але авторитетне правило належить `domain` або `application`.
+
+#### 3.4.1. TanStack Query і асинхронний стан renderer
+
+TanStack Query є єдиним власником асинхронного стану, прочитаного через typed preload API. Один `QueryClient` створюється в renderer composition root і передається застосунку через `QueryClientProvider`. Він не експортується як mutable singleton і не використовується в `domain`, `application`, `infrastructure`, `main`, `preload` або `shared`.
+
+Feature API adapter приховує поточний транспорт. Зараз він викликає вузький typed preload API; у майбутньому його можна замінити HTTP adapter без зміни компонентів, query keys або правил локального стану. Adapter перетворює `Result<T, PublicError>` на успішне значення `T` або стабільну предметно названу renderer-помилку. Компонент не розбирає transport response і не знає, чи джерелом є IPC або HTTP.
+
+Кожна фіча володіє власною фабрикою query keys, query options і mutation hooks. Ключі описують бізнес-ресурс, а не транспорт, та включають усі параметри, що змінюють результат. Мінімальна ієрархія:
+
+```text
+['inventory', 'list', search]
+['inventory', 'detail', inventoryId]
+['operations', 'list', filters]
+['operations', 'detail', operationId]
+['documents', 'list', filters]
+['documents', 'detail', documentId]
+['references', referenceKind]
+['dashboard', 'summary']
+```
+
+Query keys або внутрішні hooks іншої фічі не імпортуються напряму. Фіча може експортувати вузьку invalidation-функцію, яка приймає `QueryClient` і предметний ідентифікатор, але приховує власні key arrays. Якщо одна mutation впливає на кілька бізнес-фіч, її власник викликає renderer-level coordinator з явною предметною операцією; coordinator залежить лише від цих публічних invalidation-функцій, не містить бізнес-правил і не стає універсальним event bus. Мінімальний public API фічі не реекспортує mutable `QueryClient`, сирі key arrays або transport adapter.
+
+Успішна mutation повинна завершити цільову інвалідацію до переходу зі стану pending. Активні залежні queries після інвалідації повторно читають авторитетні дані й автоматично оновлюють підписані компоненти. Політика мінімально охоплює:
+
+- створення або редагування майна — відповідну картку, усі списки майна та залежний dashboard;
+- створення, редагування, проведення, скасування або видалення операції — відповідну операцію, журнали операцій, картки заторкнутого майна, залишки та dashboard;
+- створення або редагування документа — відповідну картку, списки документів, пов'язані картки майна/операцій і dashboard;
+- зміна довідника або політики типу операції — відповідний довідник і queries форм/майстрів, що споживають його;
+- створення нової бази або успішне відновлення резервної копії — скасування активних queries, знищення старого `QueryClient`, монтування нового provider instance та завантаження даних поточної бази без жодного DTO з попередньої бази.
+
+Глобальне `invalidateQueries()` після звичайної CRUD-операції заборонене: залежності фіксуються явно та тестуються. Прямий `setQueryData` дозволений лише коли mutation повертає повний авторитетний DTO і локальне оновлення не може приховати зміни інших queries; базовий шлях MVP — інвалідація та повторне читання. Optimistic updates не використовуються для облікових mutations, оскільки залишки, зв'язки та допустимість операції визначає транзакційний application/domain сценарій.
+
+Локальними залишаються незбережені значення форми, крок майстра, відкритий діалог, вибрана вкладка та інший ephemeral UI state. Query cache не використовується як сховище чернетки форми, а component state не дублює query result. Параметри пошуку, фільтри й пагінація є частиною query key; введення пошуку debounce-иться до зміни query parameter, а не через ручне керування завантаженням.
+
+Для локального single-user MVP queries і mutations мають `retry: false`: validation, policy або storage failure не виправляється негайним повтором. Дані не оновлюються через focus/reconnect polling; `refetchOnWindowFocus` і `refetchOnReconnect` вимкнені. Значення `staleTime: Infinity` дозволене для queries, коректність яких повністю забезпечує явна інвалідація; воно не скасовує ручну інвалідацію. Якщо з'явиться віддалений багатокористувацький backend, freshness/retry policy змінюється в renderer composition та query options без зміни компонентів або бізнес-шарів.
+
+Renderer-тести перевіряють не внутрішні виклики бібліотеки, а спостережувану поведінку: початкове завантаження, loading/empty/error states, відсутність безумовних retries, збереження введених значень після typed mutation failure, цільове повторне читання після success і оновлення всіх залежних екранів без ручного `reload` у компонентах.
 
 ### 3.5. Контракт для AI-агентів і code review
 
@@ -247,6 +285,9 @@ Clean Code є обов'язковою методологією реалізац�
 - React, [Thinking in React](https://react.dev/learn/thinking-in-react) — декомпозиція UI за відповідальностями й володіння станом.
 - React, [Extracting State Logic into a Reducer](https://react.dev/learn/extracting-state-logic-into-a-reducer) — винесення складних переходів стану в чисті reducers.
 - React, [Reusing Logic with Custom Hooks](https://react.dev/learn/reusing-logic-with-custom-hooks) — повторне використання stateful-логіки без змішування компонентних обов'язків.
+- TanStack Query, [Query Invalidation](https://tanstack.com/query/latest/docs/framework/react/guides/query-invalidation) — цільове позначення кешованих queries як застарілих і повторне читання активних queries.
+- TanStack Query, [Invalidations from Mutations](https://tanstack.com/query/latest/docs/framework/react/guides/invalidations-from-mutations) — очікування інвалідації залежних queries у mutation lifecycle.
+- TanStack Query, [Important Defaults](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults) — явна конфігурація freshness, retries, focus/reconnect refetch і garbage collection.
 - Robert C. Martin, *Clean Code: A Handbook of Agile Software Craftsmanship* — предметні імена, сфокусовані функції, явні помилки, змістовні коментарі та усунення дублювання знань; правила адаптовано прагматично, без механічних лімітів і speculative abstractions.
 
 Правила свідомо не копіюють одну методологію дослівно. Вони адаптують Clean Architecture, SOLID, Clean Code і feature-first під фактичну процесну модель Electron та потреби цього локального застосунку.
