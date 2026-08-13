@@ -1,4 +1,8 @@
-import { validateQuantity, type QuantityError } from './quantity';
+import {
+  quantityScale,
+  validateQuantityMilli,
+  type QuantityError,
+} from './quantity';
 import { err, ok, type Result } from './result';
 
 export type InventoryDetailsInput = {
@@ -60,12 +64,12 @@ export type Holder = {
 export type BalanceDelta = {
   inventoryItemId: string;
   holder: Holder;
-  quantityDelta: number;
+  quantityDeltaMilli: number;
 };
 
 export type LineTotalInput = {
   unitPriceMinor: number;
-  quantity: number;
+  quantityMilli: number;
 };
 
 export type LineTotalError =
@@ -77,6 +81,13 @@ export type LineTotalError =
         | 'LINE_TOTAL_OVERFLOW';
       readonly message: string;
     };
+
+const scale = BigInt(quantityScale);
+
+/** Half-up rounding of a non-negative rational to the nearest kopiyka. */
+function roundHalfUp(numerator: bigint, denominator: bigint): bigint {
+  return (numerator * 2n + denominator) / (denominator * 2n);
+}
 
 export function calculateLineTotal(
   input: LineTotalInput,
@@ -94,18 +105,21 @@ export function calculateLineTotal(
     });
   }
 
-  const quantityValidation = validateQuantity(input.quantity);
+  const quantityValidation = validateQuantityMilli(input.quantityMilli);
   if (!quantityValidation.ok) {
     return quantityValidation;
   }
 
-  const lineTotalMinor = input.unitPriceMinor * input.quantity;
-  if (!Number.isSafeInteger(lineTotalMinor)) {
+  const lineTotalMinor = roundHalfUp(
+    BigInt(input.unitPriceMinor) * BigInt(input.quantityMilli),
+    scale,
+  );
+  if (lineTotalMinor > BigInt(Number.MAX_SAFE_INTEGER)) {
     return err({
       code: 'LINE_TOTAL_OVERFLOW',
       message: 'Сума рядка перевищує безпечний числовий діапазон',
     });
   }
 
-  return ok(lineTotalMinor);
+  return ok(Number(lineTotalMinor));
 }
