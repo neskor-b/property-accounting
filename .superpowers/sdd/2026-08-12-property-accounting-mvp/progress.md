@@ -28,3 +28,7 @@ Task 7 pre-creation ownership:
 - `.superpowers/sdd/2026-08-12-property-accounting-mvp/task-7-report.md` — Task 7 process evidence; records ownership, RED/GREEN runs, final verification, manual architecture/Clean Code gates, review disposition, and concerns. Documentation-only; no public API.
 
 Existing files retain their owners: `src/shared/contracts.ts`, `src/shared/schemas.ts`, and `src/shared/ipc/channels.ts` own serializable cross-zone transport types, request schemas, and protocol identifiers used by main/preload/renderer/tests; `src/preload/accounting-api.ts` owns construction of the frozen narrow capability object; `src/preload/index.ts` owns the single contextBridge exposure; `src/main/composition-root.ts` owns concrete dependency assembly and lifecycle registration.
+
+Task 7 fix round 1: complete (URL-bound sender/navigation/redirect trust, best-effort diagnostics, allowlisted stack metadata, exhaustive 23-capability routing, sender mismatch and disposal coverage; 21 focused, 141 total, arm64 package/manual gates verified)
+
+Task 7 fix-round ownership: no new production file or folder. `src/main/create-main-window.ts` owns the expected application URL plus top-level navigation/window-open policy; `src/main/composition-root.ts` owns URL-bound sender authorization and allowlisted handler disposal; `src/main/register-ipc.ts` owns containment of both service and diagnostics failures; `src/infrastructure/logging.ts` owns allowlisted diagnostic metadata/stack selection; the existing Task 7 integration test/report own regression evidence.

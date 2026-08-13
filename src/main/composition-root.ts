@@ -1,5 +1,10 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import { app, ipcMain, type BrowserWindow } from 'electron';
+import {
+  app,
+  ipcMain,
+  type BrowserWindow,
+  type IpcMainInvokeEvent,
+} from 'electron';
 import { ManageDocuments } from '../application/use-cases/documents/manage-documents';
 import { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
 import { PostOperation } from '../application/use-cases/operations/post-operation';
@@ -18,12 +23,32 @@ import { SqliteOperationRepository } from '../infrastructure/database/sqlite-ope
 import { createDiagnosticsLogger } from '../infrastructure/logging';
 import { getDatabasePath } from '../infrastructure/paths';
 import { ipcChannels } from '../shared/ipc/channels';
-import { createMainWindow } from './create-main-window';
+import {
+  createMainWindow,
+  isExpectedApplicationUrl,
+  resolveApplicationUrl,
+} from './create-main-window';
 import { registerHandlers, type IpcServices } from './register-ipc';
 
 let databaseContext: DatabaseContext | undefined;
 let mainWindow: BrowserWindow | undefined;
+let applicationUrl: string | undefined;
 let handlersRegistered = false;
+
+export function isTrustedIpcSender(input: {
+  readonly event: Pick<IpcMainInvokeEvent, 'sender' | 'senderFrame'>;
+  readonly mainWindow: Pick<BrowserWindow, 'webContents'>;
+  readonly applicationUrl: string;
+}): boolean {
+  return (
+    input.event.sender === input.mainWindow.webContents &&
+    input.event.senderFrame === input.mainWindow.webContents.mainFrame &&
+    isExpectedApplicationUrl(
+      input.event.senderFrame.url,
+      input.applicationUrl,
+    )
+  );
+}
 
 export function createIpcServices(
   sqlite: BetterSqlite3.Database,
@@ -38,6 +63,14 @@ export function createIpcServices(
   };
 }
 
+export function removeRegisteredHandlers(
+  registrar: Pick<typeof ipcMain, 'removeHandler'>,
+): void {
+  for (const channel of Object.values(ipcChannels)) {
+    registrar.removeHandler(channel);
+  }
+}
+
 function registerApplicationHandlers(context: DatabaseContext): void {
   if (handlersRegistered) {
     return;
@@ -46,8 +79,9 @@ function registerApplicationHandlers(context: DatabaseContext): void {
     registrar: ipcMain,
     services: createIpcServices(context.sqlite),
     isTrustedSender: (event) =>
-      event.sender === mainWindow?.webContents &&
-      event.senderFrame === mainWindow.webContents.mainFrame,
+      mainWindow !== undefined &&
+      applicationUrl !== undefined &&
+      isTrustedIpcSender({ event, mainWindow, applicationUrl }),
     diagnostics: createDiagnosticsLogger({
       directory: app.getPath('logs'),
     }),
@@ -57,17 +91,17 @@ function registerApplicationHandlers(context: DatabaseContext): void {
 
 export function startApplication(): BrowserWindow {
   databaseContext ??= openDatabase(getDatabasePath(app.getPath('userData')));
-  mainWindow = createMainWindow();
+  applicationUrl = resolveApplicationUrl();
+  mainWindow = createMainWindow(applicationUrl);
   registerApplicationHandlers(databaseContext);
   return mainWindow;
 }
 
 export function disposeApplication(): void {
-  for (const channel of Object.values(ipcChannels)) {
-    ipcMain.removeHandler(channel);
-  }
+  removeRegisteredHandlers(ipcMain);
   handlersRegistered = false;
   mainWindow = undefined;
+  applicationUrl = undefined;
   databaseContext?.close();
   databaseContext = undefined;
 }

@@ -130,6 +130,17 @@ function publicResult<Value>(result: ApplicationResult<Value>): Result<Value> {
     : failure({ code: result.error.code, message: result.error.message });
 }
 
+function recordUnexpectedFailure(
+  diagnostics: Diagnostics,
+  diagnostic: Parameters<Diagnostics['error']>[0],
+): void {
+  try {
+    diagnostics.error(diagnostic);
+  } catch {
+    // Diagnostics are best-effort and must never replace the stable IPC result.
+  }
+}
+
 function secureHandler<Request, Value>(input: {
   readonly channel: IpcChannel;
   readonly schema: ZodType<Request>;
@@ -153,7 +164,7 @@ function secureHandler<Request, Value>(input: {
       if (error instanceof CatalogQueryError) {
         return failure({ code: error.code, message: error.message });
       }
-      input.diagnostics.error({
+      recordUnexpectedFailure(input.diagnostics, {
         code: internalError.code,
         module: input.channel,
         error,

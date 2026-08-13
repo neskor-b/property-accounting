@@ -101,3 +101,63 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm vitest run tests/integration/ip
 The Task 7 API intentionally covers only existing application capabilities. Backup/restore/export/import operations belong to their later application task; adding placeholder data methods now would create broad speculative contracts and handlers without a use case.
 
 No Task 7 correctness, architecture, security, or verification concern remains open.
+
+## Fix round 1 — security and reliability review resolution
+
+### Root causes
+
+- IPC authorization compared only `webContents` and `mainFrame` identities. Electron keeps those identities across a same-frame navigation, so the prior policy could authorize a now-untrusted document.
+- The BrowserWindow loaded the application without navigation, redirect, or popup guards.
+- The unexpected-service-error catch called diagnostics before returning its stable result; a synchronous logging failure therefore replaced `INTERNAL_ERROR` with a rejected infrastructure exception.
+- Logging copied every raw stack line. Later lines could contain arbitrary business content even though the exception message itself was omitted.
+- Preload routing asserted only five representative calls, and allowlisted handler disposal was embedded directly in global lifecycle code.
+
+### Strict RED/GREEN evidence
+
+#### URL-bound sender and BrowserWindow policy
+
+RED focused run: 3/3 security tests failed because `applicationUrlFrom`, `isTrustedIpcSender`, and `configureWindowSecurity` did not exist. The tests reproduced same-frame authorization after the frame URL changed and absence of navigation/window-open guards.
+
+GREEN: development URLs normalize through `URL` and permit only HTTP(S); packaged URLs use `pathToFileURL` and encode spaces. The same expected document URL drives `loadURL`, navigation/redirect guards, and IPC sender authorization. Hash-only same-document navigation is allowed, while path/query/origin changes, other senders, subframes, redirects, and every new window are denied.
+
+An additional RED hardening run proved the first implementation accepted a non-HTTP development URL and lacked `will-redirect`; both cases are now covered and GREEN.
+
+#### Best-effort diagnostics and safe stack metadata
+
+RED focused run: all 3 diagnostic regressions failed. A throwing diagnostics implementation rejected the IPC promise; a filesystem error escaped the logger; and arbitrary later stack lines were serialized.
+
+GREEN: the IPC boundary independently contains diagnostic errors and always returns stable `INTERNAL_ERROR`. The filesystem logger contains all local write/rotation failures. Stack handling selects only the first frame in a fixed `main`, `application`, `infrastructure`, `domain`, `shared`, `preload`, or `tests` zone and records only `zone:line:column`; error messages, filenames, paths, function names, and later lines are omitted.
+
+An additional RED mutation placed inventory number/name content in the first frame filename. The zone mapping now emits `main:151:20` and none of the filename content.
+
+#### Exhaustive capability routing, sender mismatch, and disposal
+
+The preload test now executes every existing capability and compares its exact channel/payload in registry order. The implemented API contains 23 capabilities: 5 inventory, 4 operations, 6 documents, 7 references, and 1 data. The review note called this 24, but no 24th application capability exists; no speculative later-task method was added.
+
+The routing characterization has one entry per channel and asserts table length equals the registry length, so omitted, duplicated, or copy-pasted routes fail. Sender tests cover wrong `webContents`, a subframe, and the same main frame after URL change. Disposal RED failed because `removeRegisteredHandlers` did not exist; GREEN proves it removes every registry channel exactly through the same typed allowlist.
+
+### Fix-round final verification
+
+Fresh commands and evidence:
+
+```text
+pnpm lint && pnpm typecheck && pnpm test && pnpm vitest run tests/integration/ipc-handlers.test.ts && pnpm package && git diff --check
+```
+
+- lint: exit 0, no warnings;
+- typecheck: exit 0;
+- full non-E2E suite: exit 0, 5 files and 141/141 tests passed;
+- focused Task 7 suite: exit 0, 21/21 tests passed;
+- package: sandboxed run built every Vite target but GitHub DNS was blocked; the approved network-enabled rerun completed the arm64 Electron package with exit 0;
+- `git diff --check`: exit 0.
+
+### Fix-round manual gates
+
+- **Electron boundary:** BrowserWindow remains sandboxed with context isolation and no Node integration. It loads one normalized expected URL; unexpected top-level navigation/redirect and all child windows are blocked. IPC requires the exact window, exact main frame, and exact current app document URL.
+- **Dependency direction:** no domain, application, shared, preload, renderer, or persistence boundary changed. Electron/Node policy remains in main/infrastructure only.
+- **Failure semantics:** sender/input validation still precedes use-case invocation. Known typed errors keep their public code/message; unexpected service and diagnostic failures cannot reject across IPC or expose exception/filesystem details.
+- **Redaction:** records contain only timestamp, severity, stable code, channel/module, and one allowlisted zone/line/column. Distinct inventory/document/person/quantity/price/note content in messages and later/first-frame text is absent.
+- **Protocol ownership:** routing, registration, and disposal all derive from the same typed channel registry. Exhaustive tests cover all 23 current API methods without adding backup/restore/import placeholders.
+- **Clean Code/SOLID:** URL resolution, window security, sender authorization, handler cleanup, unexpected-failure containment, and diagnostic sanitization each have a named owner and focused function. No broad trust predicate, generic IPC API, boolean mode argument, global helper/constants dump, compatibility wrapper, dead code, or unrelated refactor was introduced.
+
+No Task 7 fix-round concern remains open.

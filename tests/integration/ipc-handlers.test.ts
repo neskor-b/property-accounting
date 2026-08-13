@@ -6,7 +6,15 @@ import { createAccountingApi } from '../../src/preload/accounting-api';
 import { ipcChannels } from '../../src/shared/ipc/channels';
 import { createDiagnosticsLogger } from '../../src/infrastructure/logging';
 import { openDatabase } from '../../src/infrastructure/database/connection';
-import { createIpcServices } from '../../src/main/composition-root';
+import {
+  createIpcServices,
+  isTrustedIpcSender,
+  removeRegisteredHandlers,
+} from '../../src/main/composition-root';
+import {
+  applicationUrlFrom,
+  configureWindowSecurity,
+} from '../../src/main/create-main-window';
 import { CatalogQueryError } from '../../src/application/ports/catalog-repositories';
 import {
   registerHandlers,
@@ -16,6 +24,7 @@ import {
 import {
   inventorySearchRequestSchema,
   operationPostRequestSchema,
+  type OperationPostRequest,
 } from '../../src/shared/schemas';
 
 describe('typed IPC request schemas', () => {
@@ -93,15 +102,13 @@ describe('preload accounting API', () => {
     expect(Object.values(api).every(Object.isFrozen)).toBe(true);
   });
 
-  it('routes each capability through its dedicated channel and serializable payload', async () => {
+  it('routes every capability through its exact channel and serializable payload', async () => {
     const invocations: { channel: string; request: unknown }[] = [];
     const api = createAccountingApi(async (channel, request) => {
       invocations.push({ channel, request });
       return { ok: true, value: undefined };
     });
-
-    await api.inventory.getCard('inventory-1');
-    await api.operations.update('operation-1', {
+    const operationRequest: OperationPostRequest = {
       kind: 'OPENING',
       state: 'DRAFT',
       operationDate: '2026-08-13',
@@ -110,45 +117,192 @@ describe('preload accounting API', () => {
       source: null,
       destination: { locationId: 'location-1', personId: null },
       lines: [{ inventoryItemId: 'inventory-1', quantity: 1 }],
-    });
-    await api.documents.setStatus('document-1', 'status-1');
-    await api.references.list({ kind: 'LOCATION' });
-    await api.data.rebuildBalances();
-
-    expect(invocations).toEqual([
+    };
+    const inventoryCreateRequest = {
+      inventoryNumber: 'INV-1',
+      name: 'Printer',
+      unit: 'piece',
+      unitPriceMinor: 100,
+      bookNumber: null,
+      sheet: null,
+    } as const;
+    const inventoryUpdateRequest = {
+      name: 'Updated printer',
+      bookNumber: 'B-1',
+      sheet: 'S-1',
+    } as const;
+    const documentRequest = {
+      documentTypeId: 'type-1',
+      number: 'DOC-1',
+      documentDate: '2026-08-13',
+      statusId: 'status-1',
+      note: null,
+    } as const;
+    const routes = [
       {
+        invoke: () => api.inventory.search({ query: 'printer' }),
+        channel: ipcChannels.inventorySearch,
+        request: { query: 'printer' },
+      },
+      {
+        invoke: () => api.inventory.getCard('inventory-1'),
         channel: ipcChannels.inventoryGetCard,
         request: { id: 'inventory-1' },
       },
       {
-        channel: ipcChannels.operationUpdate,
-        request: {
-          id: 'operation-1',
-          request: {
-            kind: 'OPENING',
-            state: 'DRAFT',
-            operationDate: '2026-08-13',
-            note: null,
-            documentId: null,
-            source: null,
-            destination: { locationId: 'location-1', personId: null },
-            lines: [{ inventoryItemId: 'inventory-1', quantity: 1 }],
-          },
-        },
+        invoke: () => api.inventory.create(inventoryCreateRequest),
+        channel: ipcChannels.inventoryCreate,
+        request: inventoryCreateRequest,
       },
       {
+        invoke: () => api.inventory.update('inventory-1', inventoryUpdateRequest),
+        channel: ipcChannels.inventoryUpdate,
+        request: { id: 'inventory-1', request: inventoryUpdateRequest },
+      },
+      {
+        invoke: () => api.inventory.archive('inventory-1'),
+        channel: ipcChannels.inventoryArchive,
+        request: { id: 'inventory-1' },
+      },
+      {
+        invoke: () => api.operations.post(operationRequest),
+        channel: ipcChannels.operationPost,
+        request: operationRequest,
+      },
+      {
+        invoke: () => api.operations.update('operation-1', operationRequest),
+        channel: ipcChannels.operationUpdate,
+        request: { id: 'operation-1', request: operationRequest },
+      },
+      {
+        invoke: () => api.operations.deletePosted('operation-1'),
+        channel: ipcChannels.operationDeletePosted,
+        request: { id: 'operation-1' },
+      },
+      {
+        invoke: () =>
+          api.operations.setBasisDocument('operation-1', 'document-1'),
+        channel: ipcChannels.operationSetBasisDocument,
+        request: { operationId: 'operation-1', documentId: 'document-1' },
+      },
+      {
+        invoke: () => api.documents.list({ query: 'DOC' }),
+        channel: ipcChannels.documentList,
+        request: { query: 'DOC' },
+      },
+      {
+        invoke: () => api.documents.getCard('document-1'),
+        channel: ipcChannels.documentGetCard,
+        request: { id: 'document-1' },
+      },
+      {
+        invoke: () => api.documents.create(documentRequest),
+        channel: ipcChannels.documentCreate,
+        request: documentRequest,
+      },
+      {
+        invoke: () => api.documents.update('document-1', documentRequest),
+        channel: ipcChannels.documentUpdate,
+        request: { id: 'document-1', request: documentRequest },
+      },
+      {
+        invoke: () => api.documents.setStatus('document-1', 'status-1'),
         channel: ipcChannels.documentSetStatus,
         request: { id: 'document-1', statusId: 'status-1' },
       },
       {
+        invoke: () =>
+          api.documents.link({
+            sourceDocumentId: 'document-1',
+            targetDocumentId: 'document-2',
+          }),
+        channel: ipcChannels.documentLink,
+        request: {
+          sourceDocumentId: 'document-1',
+          targetDocumentId: 'document-2',
+        },
+      },
+      {
+        invoke: () => api.references.list({ kind: 'LOCATION' }),
         channel: ipcChannels.referenceList,
         request: { kind: 'LOCATION' },
       },
       {
+        invoke: () =>
+          api.references.create({ kind: 'RESPONSIBLE_PERSON', name: 'Person' }),
+        channel: ipcChannels.referenceCreate,
+        request: { kind: 'RESPONSIBLE_PERSON', name: 'Person' },
+      },
+      {
+        invoke: () =>
+          api.references.update({
+            kind: 'DOCUMENT_TYPE',
+            id: 'type-1',
+            name: 'Updated type',
+          }),
+        channel: ipcChannels.referenceUpdate,
+        request: {
+          kind: 'DOCUMENT_TYPE',
+          id: 'type-1',
+          name: 'Updated type',
+        },
+      },
+      {
+        invoke: () =>
+          api.references.deactivate({ kind: 'STATUS', id: 'status-1' }),
+        channel: ipcChannels.referenceDeactivate,
+        request: { kind: 'STATUS', id: 'status-1' },
+      },
+      {
+        invoke: () =>
+          api.references.listDocumentTypeStatuses({
+            documentTypeId: 'type-1',
+            includeInactive: true,
+          }),
+        channel: ipcChannels.referenceListDocumentTypeStatuses,
+        request: { documentTypeId: 'type-1', includeInactive: true },
+      },
+      {
+        invoke: () =>
+          api.references.setDocumentTypeStatusOrder({
+            documentTypeId: 'type-1',
+            statusIds: ['status-1', 'status-2'],
+          }),
+        channel: ipcChannels.referenceSetDocumentTypeStatusOrder,
+        request: {
+          documentTypeId: 'type-1',
+          statusIds: ['status-1', 'status-2'],
+        },
+      },
+      {
+        invoke: () =>
+          api.references.setDocumentTypeStatusFinality({
+            documentTypeId: 'type-1',
+            statusId: 'status-1',
+            isFinal: true,
+          }),
+        channel: ipcChannels.referenceSetDocumentTypeStatusFinality,
+        request: {
+          documentTypeId: 'type-1',
+          statusId: 'status-1',
+          isFinal: true,
+        },
+      },
+      {
+        invoke: () => api.data.rebuildBalances(),
         channel: ipcChannels.dataRebuildBalances,
         request: undefined,
       },
-    ]);
+    ];
+
+    for (const route of routes) {
+      await route.invoke();
+    }
+
+    expect(routes).toHaveLength(Object.values(ipcChannels).length);
+    expect(invocations).toEqual(
+      routes.map(({ channel, request }) => ({ channel, request })),
+    );
   });
 });
 
@@ -356,6 +510,37 @@ describe('main-process IPC handlers', () => {
     });
   });
 
+  it('returns INTERNAL_ERROR even when diagnostics also fail', async () => {
+    const services = createStubIpcServices();
+    services.inventory.search = async () => {
+      throw new Error('database failure');
+    };
+    const handlers = new Map<string, IpcHandler>();
+    registerHandlers({
+      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+      services,
+      isTrustedSender: () => true,
+      diagnostics: {
+        error: () => {
+          throw new Error('read-only log directory');
+        },
+      },
+    });
+
+    await expect(
+      handlers.get(ipcChannels.inventorySearch)?.(
+        {} as never,
+        { query: '' },
+      ),
+    ).resolves.toEqual({
+      ok: false,
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'Не вдалося виконати запит',
+      },
+    });
+  });
+
   it('translates typed query failures without exposing exception details', async () => {
     const services = createStubIpcServices();
     services.inventory.search = async () => {
@@ -380,6 +565,126 @@ describe('main-process IPC handlers', () => {
     });
     expect(result).not.toHaveProperty('error.stack');
     expect(diagnostics.error).not.toHaveBeenCalled();
+  });
+});
+
+describe('Electron window trust boundary', () => {
+  it('builds narrow development and encoded packaged application URLs', () => {
+    expect(
+      applicationUrlFrom({
+        developmentServerUrl: 'http://127.0.0.1:5173/',
+        rendererDirectory: '/unused',
+        rendererName: 'main_window',
+      }),
+    ).toBe('http://127.0.0.1:5173/');
+    expect(
+      applicationUrlFrom({
+        rendererDirectory: '/Applications/Property Accounting/resources/app/.vite/build',
+        rendererName: 'main_window',
+      }),
+    ).toBe(
+      'file:///Applications/Property%20Accounting/resources/app/.vite/renderer/main_window/index.html',
+    );
+    expect(() =>
+      applicationUrlFrom({
+        developmentServerUrl: 'file:///tmp/untrusted.html',
+        rendererDirectory: '/unused',
+        rendererName: 'main_window',
+      }),
+    ).toThrow('Development server URL must use HTTP or HTTPS');
+  });
+
+  it('rejects the same main frame after its URL changes', () => {
+    const mainFrame = { url: 'file:///tmp/app/index.html' };
+    const webContents = { mainFrame };
+    const mainWindow = { webContents };
+    const event = { sender: webContents, senderFrame: mainFrame };
+
+    expect(
+      isTrustedIpcSender({
+        event: event as never,
+        mainWindow: mainWindow as never,
+        applicationUrl: 'file:///tmp/app/index.html',
+      }),
+    ).toBe(true);
+
+    mainFrame.url = 'https://attacker.example/';
+
+    expect(
+      isTrustedIpcSender({
+        event: event as never,
+        mainWindow: mainWindow as never,
+        applicationUrl: 'file:///tmp/app/index.html',
+      }),
+    ).toBe(false);
+  });
+
+  it('rejects a different sender or subframe even on the application URL', () => {
+    const mainFrame = { url: 'http://127.0.0.1:5173/' };
+    const webContents = { mainFrame };
+    const mainWindow = { webContents };
+    const applicationUrl = 'http://127.0.0.1:5173/';
+
+    expect(
+      isTrustedIpcSender({
+        event: { sender: {}, senderFrame: mainFrame } as never,
+        mainWindow: mainWindow as never,
+        applicationUrl,
+      }),
+    ).toBe(false);
+    expect(
+      isTrustedIpcSender({
+        event: {
+          sender: webContents,
+          senderFrame: { url: applicationUrl },
+        } as never,
+        mainWindow: mainWindow as never,
+        applicationUrl,
+      }),
+    ).toBe(false);
+  });
+
+  it('blocks unexpected top-level navigation and every new window', () => {
+    const navigationHandlers = new Map<
+      string,
+      (event: { preventDefault(): void }, url: string) => void
+    >();
+    let windowOpenHandler: (() => { action: string }) | undefined;
+    const target = {
+      webContents: {
+        on: (
+          eventName: string,
+          handler: (event: { preventDefault(): void }, url: string) => void,
+        ) => {
+          navigationHandlers.set(eventName, handler);
+        },
+        setWindowOpenHandler: (handler: () => { action: string }) => {
+          windowOpenHandler = handler;
+        },
+      },
+    };
+    configureWindowSecurity(
+      target as never,
+      'http://127.0.0.1:5173/app/index.html',
+    );
+    const sameDocumentEvent = { preventDefault: vi.fn() };
+    const externalEvent = { preventDefault: vi.fn() };
+
+    navigationHandlers.get('will-navigate')?.(
+      sameDocumentEvent,
+      'http://127.0.0.1:5173/app/index.html#inventory',
+    );
+    navigationHandlers
+      .get('will-redirect')
+      ?.(externalEvent, 'http://127.0.0.1:5173/other');
+
+    expect([...navigationHandlers.keys()].sort()).toEqual([
+      'will-navigate',
+      'will-redirect',
+    ]);
+    expect(sameDocumentEvent.preventDefault).not.toHaveBeenCalled();
+    expect(externalEvent.preventDefault).toHaveBeenCalledOnce();
+    expect(windowOpenHandler?.()).toEqual({ action: 'deny' });
   });
 });
 
@@ -415,7 +720,10 @@ describe('redacted diagnostics', () => {
         code: 'INTERNAL_ERROR',
         module: ipcChannels.inventorySearch,
       });
-      expect(record).toContain('ipc-handlers.test.ts');
+      expect(JSON.parse(record).stack).toEqual([
+        expect.stringMatching(/^tests:\d+:\d+$/),
+      ]);
+      expect(record).not.toContain('ipc-handlers.test.ts');
       expect(record).not.toContain(inventoryNumber);
       expect(record).not.toContain(inventoryName);
       expect(record).not.toContain(responsiblePerson);
@@ -423,6 +731,57 @@ describe('redacted diagnostics', () => {
       expect(record).not.toContain('87654321');
       expect(record).not.toContain('987654321');
       expect(record).not.toContain(note);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps only one sanitized application frame', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'accounting-log-'));
+    try {
+      const logger = createDiagnosticsLogger({ directory });
+      const error = new Error('hidden');
+      error.stack = [
+        'Error: hidden',
+        '    at secureHandler (/app/src/main/INV-SECRET-777 Sensitive Printer.ts:151:20)',
+        '    at inventory INV-SECRET-777 named Sensitive Printer',
+        '    at responsible Secret Person document DOC-42 quantity=87654321 price=987654321 note=confidential',
+      ].join('\n');
+
+      logger.error({
+        code: 'INTERNAL_ERROR',
+        module: ipcChannels.inventorySearch,
+        error,
+      });
+
+      const record = readFileSync(path.join(directory, 'accounting.log'), 'utf8');
+      expect(JSON.parse(record).stack).toEqual(['main:151:20']);
+      expect(record).not.toContain('INV-SECRET-777');
+      expect(record).not.toContain('Sensitive Printer');
+      expect(record).not.toContain('Secret Person');
+      expect(record).not.toContain('DOC-42');
+      expect(record).not.toContain('87654321');
+      expect(record).not.toContain('987654321');
+      expect(record).not.toContain('confidential');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('contains filesystem failures as best-effort diagnostics', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'accounting-log-'));
+    const fileInsteadOfDirectory = path.join(directory, 'not-a-directory');
+    try {
+      writeFileSync(fileInsteadOfDirectory, 'occupied');
+      const logger = createDiagnosticsLogger({ directory: fileInsteadOfDirectory });
+
+      expect(() =>
+        logger.error({
+          code: 'INTERNAL_ERROR',
+          module: ipcChannels.inventorySearch,
+          error: new Error('hidden'),
+        }),
+      ).not.toThrow();
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -459,6 +818,18 @@ describe('redacted diagnostics', () => {
 });
 
 describe('IPC composition', () => {
+  it('removes every registered channel during disposal', () => {
+    const removedChannels: string[] = [];
+
+    removeRegisteredHandlers({
+      removeHandler: (channel) => removedChannels.push(channel),
+    });
+
+    expect(removedChannels.sort()).toEqual(
+      [...Object.values(ipcChannels)].sort(),
+    );
+  });
+
   it('wires real SQLite adapters into application capabilities', async () => {
     const database = openDatabase(':memory:');
     try {

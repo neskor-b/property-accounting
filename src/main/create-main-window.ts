@@ -1,7 +1,79 @@
 import { BrowserWindow } from 'electron';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-export function createMainWindow(): BrowserWindow {
+type ApplicationUrlInput = {
+  readonly developmentServerUrl?: string;
+  readonly rendererDirectory: string;
+  readonly rendererName: string;
+};
+
+type WindowSecurityTarget = Pick<BrowserWindow, 'webContents'>;
+
+export function applicationUrlFrom(input: ApplicationUrlInput): string {
+  if (input.developmentServerUrl) {
+    const developmentUrl = new URL(input.developmentServerUrl);
+    if (!['http:', 'https:'].includes(developmentUrl.protocol)) {
+      throw new Error('Development server URL must use HTTP or HTTPS');
+    }
+    return developmentUrl.href;
+  }
+  return pathToFileURL(
+    path.join(
+      input.rendererDirectory,
+      `../renderer/${input.rendererName}/index.html`,
+    ),
+  ).href;
+}
+
+export function resolveApplicationUrl(): string {
+  return applicationUrlFrom({
+    developmentServerUrl: MAIN_WINDOW_VITE_DEV_SERVER_URL,
+    rendererDirectory: __dirname,
+    rendererName: MAIN_WINDOW_VITE_NAME,
+  });
+}
+
+function isExpectedApplicationDocument(
+  navigationUrl: string,
+  applicationUrl: string,
+): boolean {
+  try {
+    const navigation = new URL(navigationUrl);
+    const expected = new URL(applicationUrl);
+    navigation.hash = '';
+    expected.hash = '';
+    return navigation.href === expected.href;
+  } catch {
+    return false;
+  }
+}
+
+export function configureWindowSecurity(
+  target: WindowSecurityTarget,
+  applicationUrl: string,
+): void {
+  const guardNavigation = (
+    event: Electron.Event,
+    navigationUrl: string,
+  ): void => {
+    if (!isExpectedApplicationDocument(navigationUrl, applicationUrl)) {
+      event.preventDefault();
+    }
+  };
+  target.webContents.on('will-navigate', guardNavigation);
+  target.webContents.on('will-redirect', guardNavigation);
+  target.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+}
+
+export function isExpectedApplicationUrl(
+  candidateUrl: string,
+  applicationUrl: string,
+): boolean {
+  return isExpectedApplicationDocument(candidateUrl, applicationUrl);
+}
+
+export function createMainWindow(applicationUrl: string): BrowserWindow {
   const mainWindow = new BrowserWindow({
     width: 1280,
     height: 800,
@@ -16,13 +88,8 @@ export function createMainWindow(): BrowserWindow {
     },
   });
 
-  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-    void mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
-  } else {
-    void mainWindow.loadFile(
-      path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`),
-    );
-  }
+  configureWindowSecurity(mainWindow, applicationUrl);
+  void mainWindow.loadURL(applicationUrl);
 
   return mainWindow;
 }
