@@ -384,7 +384,11 @@ git commit -m "feat: add SQLite schema and migrations"
 - Produces: `calculateDeltas(input: OperationDraft): Result<BalanceDelta[], DomainError>`
 - Produces: `BalanceDelta = { inventoryItemId: string; holder: Holder; quantityDelta: number }`
 
-- [ ] **Step 1: Write failing table-driven tests for every operation kind**
+**Status:** Complete (2026-08-13).
+
+**Evidence:** RED failed on the missing `src/domain/accounting` module. Review-driven RED then caught unsafe/fractional quantities and shared error mutation. Final `pnpm vitest run tests/unit/accounting.test.ts && pnpm typecheck` passed 31 tests and TypeScript validation; the full non-E2E suite passed 52 tests and lint passed.
+
+- [x] **Step 1: Write failing table-driven tests for every operation kind**
 
 ```ts
 it.each([
@@ -401,21 +405,21 @@ it.each([
 
 Add explicit failures for zero quantity, identical transfer endpoints, missing source, missing destination, duplicate inventory item lines, and blank inventory IDs.
 
-- [ ] **Step 2: Run tests and verify missing implementation**
+- [x] **Step 2: Run tests and verify missing implementation**
 
 Run: `pnpm vitest run tests/unit/accounting.test.ts`
 
 Expected: FAIL on missing domain modules.
 
-- [ ] **Step 3: Implement pure validation and delta generation**
+- [x] **Step 3: Implement pure validation and delta generation**
 
 Do not import Electron, SQLite, Drizzle, React, or Node filesystem modules. Return stable error codes such as `QUANTITY_NOT_POSITIVE`, `SOURCE_REQUIRED`, `DESTINATION_REQUIRED`, and `SAME_ENDPOINT` with Ukrainian messages.
 
-- [ ] **Step 4: Add conservation property tests**
+- [x] **Step 4: Add conservation property tests**
 
 For every transfer, assert that the sum of deltas per inventory item equals zero. For receipts assert a positive sum; for write-off/disposal assert a negative sum.
 
-- [ ] **Step 5: Verify and commit domain accounting**
+- [x] **Step 5: Verify and commit domain accounting**
 
 Run: `pnpm vitest run tests/unit/accounting.test.ts && pnpm typecheck`
 
