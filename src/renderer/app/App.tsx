@@ -8,9 +8,10 @@ import {
 } from '@ant-design/icons';
 import { ConfigProvider, Layout, Menu, Typography } from 'antd';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import ukUA from 'antd/locale/uk_UA';
-import { InventoryCardPage, InventoryPage } from '../../features/inventory';
+import { RendererRoutes } from './RendererRoutes';
 import { appTheme } from './theme';
 
 const { Header, Content, Sider } = Layout;
@@ -33,54 +34,22 @@ function createRendererQueryClient(): QueryClient {
   });
 }
 
-function routePath(): string {
-  return window.location.pathname;
-}
-
-function inventoryRouteId(pathname: string): string | null {
-  const inventoryRoute = /^\/inventory\/([^/]+)$/.exec(pathname);
-  return inventoryRoute ? decodeURIComponent(inventoryRoute[1]) : null;
-}
-
-function useRendererRoute(): [string, (pathname: string) => void] {
-  const [pathname, setPathname] = useState(routePath);
-  useEffect(() => {
-    const syncRouteFromBrowserHistory = () => setPathname(routePath());
-    window.addEventListener('popstate', syncRouteFromBrowserHistory);
-    return () => window.removeEventListener('popstate', syncRouteFromBrowserHistory);
-  }, []);
-
-  function navigate(path: string): void {
-    window.history.pushState({}, '', path);
-    setPathname(path);
-  }
-
-  return [pathname, navigate];
-}
-
 export function App() {
   const [queryClient] = useState(createRendererQueryClient);
-  const [pathname, navigate] = useRendererRoute();
-  const inventoryId = inventoryRouteId(pathname);
-  const content = inventoryId ? (
-    <InventoryCardPage inventoryId={inventoryId} />
-  ) : pathname === '/inventory' ? (
-    <InventoryPage openInventoryCard={(id) => navigate(`/inventory/${encodeURIComponent(id)}`)} />
-  ) : (
-    <section className="welcome-card" aria-labelledby="page-title">
-      <Typography.Title id="page-title" level={1}>
-        Облік майна
-      </Typography.Title>
-      <Typography.Paragraph>
-        Керуйте майном, операціями та документами в одному місці.
-      </Typography.Paragraph>
-    </section>
-  );
-
   return (
     <QueryClientProvider client={queryClient}>
       <ConfigProvider locale={ukUA} theme={appTheme}>
-        <Layout className="app-shell">
+        <ApplicationShell />
+      </ConfigProvider>
+    </QueryClientProvider>
+  );
+}
+
+function ApplicationShell() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <Layout className="app-shell">
         <Sider width={240} className="app-sidebar">
           <div className="app-brand" aria-label="Облік майна">
             <InboxOutlined aria-hidden="true" />
@@ -90,7 +59,7 @@ export function App() {
             <Menu
               theme="dark"
               mode="inline"
-              selectedKeys={[pathname.startsWith('/inventory') ? 'inventory' : 'home']}
+              selectedKeys={[location.pathname.startsWith('/inventory') ? 'inventory' : 'home']}
               items={navigationItems}
               onClick={({ key }) => {
                 if (key === 'inventory') {
@@ -105,11 +74,9 @@ export function App() {
             <Typography.Text type="secondary">Локальна база даних</Typography.Text>
           </Header>
           <Content className="app-content">
-            {content}
+            <RendererRoutes />
           </Content>
         </Layout>
       </Layout>
-      </ConfigProvider>
-    </QueryClientProvider>
   );
 }

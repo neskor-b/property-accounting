@@ -1,34 +1,54 @@
 import { z } from 'zod';
 
-const moneyMinorUnitMultiplier = 100;
-
-function requiresAtMostTwoDecimalPlaces(value: number): boolean {
-  const minorUnits = Math.round(value * moneyMinorUnitMultiplier);
-  return Math.abs(value - minorUnits / moneyMinorUnitMultiplier) < Number.EPSILON;
-}
+const minorUnitsPerHryvnia = 100n;
+const maximumSafeMinorUnits = BigInt(Number.MAX_SAFE_INTEGER);
 
 function blankTextToNull(value: string): string | null {
   const trimmedValue = value.trim();
   return trimmedValue.length === 0 ? null : trimmedValue;
 }
 
+function validateHryvniaText(value: string, context: z.RefinementCtx): number | typeof z.NEVER {
+  const trimmedValue = value.trim();
+  if (trimmedValue.length === 0) {
+    context.addIssue({ code: 'custom', message: 'Вкажіть коректну ціну' });
+    return z.NEVER;
+  }
+  if (trimmedValue.startsWith('-')) {
+    context.addIssue({ code: 'custom', message: 'Ціна не може бути від’ємною' });
+    return z.NEVER;
+  }
+  if (/^\d+[.,]\d{3,}$/.test(trimmedValue)) {
+    context.addIssue({ code: 'custom', message: 'Вкажіть ціну не більш як з двома знаками після коми' });
+    return z.NEVER;
+  }
+
+  const hryvniaParts = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(trimmedValue);
+  if (!hryvniaParts) {
+    context.addIssue({ code: 'custom', message: 'Вкажіть коректну ціну' });
+    return z.NEVER;
+  }
+
+  const [, wholeHryvnias, fractionalHryvnias = ''] = hryvniaParts;
+  const fractionalMinorUnits = fractionalHryvnias.padEnd(2, '0');
+  const minorUnits = BigInt(wholeHryvnias) * minorUnitsPerHryvnia + BigInt(fractionalMinorUnits);
+  if (minorUnits > maximumSafeMinorUnits) {
+    context.addIssue({ code: 'custom', message: 'Ціна занадто велика' });
+    return z.NEVER;
+  }
+  return Number(minorUnits);
+}
+
+function minorUnitsToHryvniaText(minorUnits: number): string {
+  const value = String(minorUnits).padStart(3, '0');
+  return `${value.slice(0, -2)}.${value.slice(-2)}`;
+}
+
 export const inventoryFormSchema = z.strictObject({
   inventoryNumber: z.string().trim().min(1, 'Вкажіть інвентарний номер'),
   name: z.string().trim().min(1, 'Вкажіть найменування'),
   unit: z.string().trim().min(1, 'Вкажіть одиницю виміру'),
-  unitPrice: z.number({ error: 'Вкажіть коректну ціну' }).nullable()
-    .transform((value, context) => {
-      if (value === null) {
-        context.addIssue({ code: 'custom', message: 'Вкажіть коректну ціну' });
-        return z.NEVER;
-      }
-      return value;
-    })
-    .refine(Number.isFinite, 'Вкажіть коректну ціну')
-    .refine((value) => value >= 0, 'Ціна не може бути від’ємною')
-    .refine(requiresAtMostTwoDecimalPlaces, 'Вкажіть ціну не більш як з двома знаками після коми')
-    .transform((value) => Math.round(value * moneyMinorUnitMultiplier))
-    .refine(Number.isSafeInteger, 'Ціна занадто велика'),
+  unitPrice: z.string().transform(validateHryvniaText),
   bookNumber: z.string().transform(blankTextToNull),
   sheet: z.string().transform(blankTextToNull),
 });
@@ -49,7 +69,7 @@ export function inventoryFormDefaults(inventory: {
     inventoryNumber: inventory.inventoryNumber,
     name: inventory.name,
     unit: inventory.unit,
-    unitPrice: inventory.unitPriceMinor / moneyMinorUnitMultiplier,
+    unitPrice: minorUnitsToHryvniaText(inventory.unitPriceMinor),
     bookNumber: inventory.bookNumber ?? '',
     sheet: inventory.sheet ?? '',
   };

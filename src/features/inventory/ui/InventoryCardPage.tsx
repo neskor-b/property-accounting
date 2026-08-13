@@ -64,21 +64,27 @@ export function InventoryCardPage({ inventoryId }: InventoryCardPageProps) {
       ]} />
       <Tabs className="inventory-card-tabs" activeKey={activeTab} onChange={setActiveTab} items={[
         {
-          key: 'holders', label: 'Розподіл', children: (
+          key: 'holders', label: 'Розподіл', children: inventory.holderDistribution.length === 0 ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Розподіл відсутній" />
+          ) : (
             <Timeline items={inventory.holderDistribution.map((holder) => ({
               content: `${holder.locationName}${holder.personName ? ` — ${holder.personName}` : ''}: ${holder.quantity} ${inventory.unit}`,
             }))} />
           ),
         },
         {
-          key: 'history', label: 'Історія операцій', children: (
+          key: 'history', label: 'Історія операцій', children: inventory.operationHistory.length === 0 ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Історія операцій відсутня" />
+          ) : (
             <Timeline items={inventory.operationHistory.map((operation) => ({
               content: `${operation.operationDate}: ${operation.note ?? inventoryOperationKindLabel[operation.kind]} (${operation.quantity} ${inventory.unit})`,
             }))} />
           ),
         },
         {
-          key: 'documents', label: 'Документи', children: (
+          key: 'documents', label: 'Документи', children: inventory.documents.length === 0 ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Документи відсутні" />
+          ) : (
             <Timeline items={inventory.documents.map((document) => ({
               content: `${document.documentTypeName} ${document.number} від ${document.documentDate}`,
             }))} />

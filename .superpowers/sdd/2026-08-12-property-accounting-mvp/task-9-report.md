@@ -91,3 +91,26 @@ The worktree already contained a user-owned modification to `progress.md`; it is
 - `invalidateInventoryQueries` is now private to the inventory API adapter because no production consumer requires it. The mutation hook remains the only production call path.
 - Mutation-check RED: temporarily removed just `['dashboard', 'summary']` from the mutation invalidation. `pnpm vitest run tests/renderer/inventory-page.test.tsx -t 'refreshes the observed dashboard' --reporter=verbose` failed because the rendered dashboard summary remained `Поточна вартість: 3 050,00 ₴` instead of changing to `Поточна вартість: 4 000,00 ₴`.
 - GREEN after restoring the exact invalidation: focused renderer test 13/13 passed; `pnpm typecheck`, `pnpm lint`, and `pnpm test` passed (188 tests); scoped `git diff --check` passed.
+
+## Final review fix wave
+
+### Changes
+
+- Replaced floating-point price conversion with strict text input and exact `BigInt` decimal parsing in the feature-owned form schema. The schema accepts only nonnegative decimal text with up to two fractional digits, reports Ukrainian validation copy, and rejects minor-unit values above `Number.MAX_SAFE_INTEGER` before IPC.
+- Reworked UAH rendering to substitute integer and fractional currency parts without dividing cents by 100, preserving `Number.MAX_SAFE_INTEGER` cents as `90 071 992 547 409,91 ₴`.
+- Added `react-router-dom` 7. `BrowserRouter` now owns browser integration; `RendererRoutes` owns declarative inventory routes using `Routes`, `Route`, `useNavigate`, and `useParams`. Tests use `MemoryRouter`, with no application path parsing, `pushState`, or `popstate` analogue.
+- Normalized rejected preload promises in the inventory API adapter into stable `InventoryRendererError` messages. The form preserves its draft and displays the Ukrainian error without rethrowing an unknown error.
+- Strengthened behavioral DOM coverage: exactly one failed search call/no retry, full long-number clipboard payload, exact six-field update request and warning, exact-cent display plus round-trip, and rejected preload behavior.
+- Added Ukrainian empty states for holder distribution, operation history, and documents; clarified the copy control’s accessible name and row keyboard activation instruction.
+
+### TDD and mutation evidence
+
+- RED: `pnpm test -- tests/renderer/inventory-page.test.tsx` failed before implementation: clipboard payload spy received no long number, the maximum-safe-cent display was rounded, the text price field was absent, and the raw rejected preload promise produced an unhandled rejection.
+- Mutation RED: temporarily restored floating division in `formatInventoryHryvnia`; `pnpm exec vitest run tests/renderer/inventory-page.test.tsx` failed exactly the maximum-safe-cent DOM test because `90 071 992 547 409,91` was no longer rendered.
+- GREEN: restored exact formatter and ran `pnpm test -- tests/renderer/inventory-page.test.tsx` — 6 files, 190 tests passed; `pnpm typecheck` passed.
+
+### Manual review
+
+- SOLID/ownership: exact money syntax and conversion remain feature-schema policy; formatting remains a two-consumer feature-local presentation utility; router selection is isolated from feature UI. Query retains all server lifecycle ownership and RHF retains the draft.
+- Architecture/Electron boundary: renderer imports no Electron, Node, SQLite, or infrastructure code. `window.accountingApi` continues to be consumed only in the inventory transport adapter, which now protects UI from unknown rejection details.
+- Clean Code/dead code: removed the manual route parser/history listener and lossy numeric price pathway. No router compatibility wrapper or global helper was added; the route module has the single public `RendererRoutes` API.

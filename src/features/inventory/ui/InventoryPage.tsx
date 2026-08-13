@@ -27,6 +27,7 @@ export function InventoryPage({ openInventoryCard }: InventoryPageProps) {
         <Button
           type="link"
           icon={<CopyOutlined aria-hidden="true" />}
+          aria-label={`Скопіювати інвентарний номер ${inventoryNumber}`}
           onClick={(event) => {
             event.stopPropagation();
             copyInventoryNumber(inventoryNumber);
@@ -65,6 +66,7 @@ export function InventoryPage({ openInventoryCard }: InventoryPageProps) {
           locale={{ emptyText: search.isError ? null : 'Майно не знайдено' }}
           onRow={(inventory) => ({
             tabIndex: 0,
+            'aria-label': `Відкрити картку майна ${inventory.name}; натисніть Enter або Пробіл`,
             onClick: () => openInventoryCard(inventory.id),
             onKeyDown: (event) => {
               if (event.target instanceof Element && event.target.closest('button, a, input, select, textarea, [role="button"], [role="link"]')) {

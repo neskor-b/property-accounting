@@ -32,6 +32,17 @@ function unwrapInventoryResult<Value>(result: Result<Value>): Value {
   return result.value;
 }
 
+async function invokeInventoryApi<Value>(operation: () => Promise<Result<Value>>, failureMessage: string): Promise<Value> {
+  try {
+    return unwrapInventoryResult(await operation());
+  } catch (error) {
+    if (error instanceof InventoryRendererError) {
+      throw error;
+    }
+    throw new InventoryRendererError({ code: 'INTERNAL_ERROR', message: failureMessage });
+  }
+}
+
 function inventorySearchQueryKey(parameters: InventorySearchParameters) {
   return ['inventory', 'list', parameters] as const;
 }
@@ -43,8 +54,8 @@ function inventoryCardQueryKey(inventoryId: string) {
 function inventorySearchOptions(parameters: InventorySearchParameters) {
   return queryOptions({
     queryKey: inventorySearchQueryKey(parameters),
-    queryFn: async (): Promise<PageDto<InventorySummaryDto>> =>
-      unwrapInventoryResult(await window.accountingApi.inventory.search(parameters)),
+    queryFn: (): Promise<PageDto<InventorySummaryDto>> =>
+      invokeInventoryApi(() => window.accountingApi.inventory.search(parameters), 'Не вдалося завантажити майно'),
     retry: false,
   });
 }
@@ -52,8 +63,8 @@ function inventorySearchOptions(parameters: InventorySearchParameters) {
 function inventoryCardOptions(inventoryId: string) {
   return queryOptions({
     queryKey: inventoryCardQueryKey(inventoryId),
-    queryFn: async (): Promise<InventoryCardDto | null> =>
-      unwrapInventoryResult(await window.accountingApi.inventory.getCard(inventoryId)),
+    queryFn: (): Promise<InventoryCardDto | null> =>
+      invokeInventoryApi(() => window.accountingApi.inventory.getCard(inventoryId), 'Не вдалося завантажити картку майна'),
     retry: false,
   });
 }
@@ -77,8 +88,8 @@ async function invalidateInventoryQueries(queryClient: QueryClient, inventoryId:
 export function useInventoryUpdateMutation(inventoryId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (request: InventoryCreateRequest) =>
-      unwrapInventoryResult(await window.accountingApi.inventory.update(inventoryId, request)),
+    mutationFn: (request: InventoryCreateRequest) =>
+      invokeInventoryApi(() => window.accountingApi.inventory.update(inventoryId, request), 'Не вдалося зберегти зміни'),
     onSuccess: async () => invalidateInventoryQueries(queryClient, inventoryId),
     retry: false,
   });

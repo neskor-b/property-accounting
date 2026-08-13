@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Form, Input, InputNumber, Space } from 'antd';
+import { Alert, Button, Form, Input, Space } from 'antd';
 import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { InventoryCardDto } from '../../../shared/contracts';
@@ -34,7 +34,7 @@ export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSa
   const inventoryNumber = watch('inventoryNumber');
   const unitPrice = watch('unitPrice');
   const hasPriceOrNumberChange = inventoryNumber !== inventory.inventoryNumber
-    || unitPrice !== inventory.unitPriceMinor / 100;
+    || unitPrice !== inventoryFormDefaults(inventory).unitPrice;
 
   useEffect(() => {
     const receivedAuthoritativeInventory = loadedInventoryUpdatedAt.current !== inventory.updatedAt;
@@ -52,7 +52,7 @@ export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSa
     } catch (error) {
       resetAfterSuccessfulSave.current = false;
       if (!(error instanceof InventoryRendererError)) {
-        throw error;
+        return;
       }
     }
   }
@@ -72,7 +72,7 @@ export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSa
         <Controller
           control={control}
           name="unitPrice"
-          render={({ field }) => <InputNumber id="inventory-unit-price" {...field} value={field.value} min={0} precision={2} className="inventory-price-input" />}
+          render={({ field }) => <Input id="inventory-unit-price" {...field} inputMode="decimal" className="inventory-price-input" />}
         />
       </Form.Item>
       <Form.Item label="Номер книги" htmlFor="inventory-book-number">

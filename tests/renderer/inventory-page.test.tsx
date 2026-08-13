@@ -3,10 +3,18 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InventoryCardPage } from '../../src/features/inventory';
 import { App } from '../../src/renderer/app/App';
 import type { AccountingApi, InventoryCardDto, InventorySummaryDto, Result } from '../../src/shared/contracts';
+
+const { copyInventoryNumber } = vi.hoisted(() => ({ copyInventoryNumber: vi.fn(() => true) }));
+
+vi.mock('react-use', async (importOriginal) => ({
+  ...await importOriginal<typeof import('react-use')>(),
+  useCopyToClipboard: () => [null, copyInventoryNumber],
+}));
 
 const longInventoryNumber = '0000000000000000000000000000042';
 const getComputedStyleWithoutPseudoElements = window.getComputedStyle;
@@ -64,13 +72,11 @@ function installAccountingApi(inventory: Partial<AccountingApi['inventory']>): v
 }
 
 function renderInventorySearch(): void {
-  window.history.pushState({}, '', '/inventory');
-  render(<App />);
+  render(<MemoryRouter initialEntries={['/inventory']}><App /></MemoryRouter>);
 }
 
 afterEach(() => {
   cleanup();
-  window.history.pushState({}, '', '/');
   vi.restoreAllMocks();
 });
 
@@ -109,6 +115,7 @@ describe('inventory search page', () => {
     installAccountingApi({ search: errorSearch });
     await userEvent.type(screen.getByRole('searchbox', { name: 'Пошук майна' }), 'помилка');
     expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
+    expect(errorSearch).toHaveBeenCalledTimes(1);
   });
 
   it('requests the next page when table pagination changes', async () => {
@@ -127,14 +134,12 @@ describe('inventory search page', () => {
 
   it('keeps a long inventory number as text in the table and clipboard', async () => {
     // Catches a production change that coerces inventory identifiers to numbers and loses leading zeroes.
-    const clipboardWrite = vi.fn(() => true);
-    document.execCommand = clipboardWrite;
     installAccountingApi({ search: vi.fn(async () => ok({ items: [inventoryItems[0]], total: 1, limit: 20, offset: 0 })) });
     renderInventorySearch();
 
     const inventoryNumber = await screen.findByText(longInventoryNumber);
     fireEvent.click(inventoryNumber);
-    expect(clipboardWrite).toHaveBeenCalledWith('copy');
+    expect(copyInventoryNumber).toHaveBeenCalledWith(longInventoryNumber);
   });
 
   it('does not navigate from Enter or Space pressed on the nested copy control', async () => {
@@ -143,11 +148,11 @@ describe('inventory search page', () => {
     installAccountingApi({ search: vi.fn(async () => ok({ items: [inventoryItems[0]], total: 1, limit: 20, offset: 0 })), getCard });
     renderInventorySearch();
 
-    const copyButton = await screen.findByRole('button', { name: longInventoryNumber });
+    const copyButton = await screen.findByRole('button', { name: `Скопіювати інвентарний номер ${longInventoryNumber}` });
     copyButton.focus();
     await userEvent.keyboard('{Enter}{Space}');
     expect(getCard).not.toHaveBeenCalled();
-    expect(window.location.pathname).toBe('/inventory');
+    expect(screen.getByRole('searchbox', { name: 'Пошук майна' })).toBeTruthy();
   });
 });
 
@@ -159,8 +164,7 @@ const inventoryCard: InventoryCardDto = {
 };
 
 function renderInventoryCard(): void {
-  window.history.pushState({}, '', '/inventory/inventory-1');
-  render(<App />);
+  render(<MemoryRouter initialEntries={['/inventory/inventory-1']}><App /></MemoryRouter>);
 }
 
 function renderRefreshableInventoryCard(): QueryClient {
@@ -208,7 +212,7 @@ describe('inventory card page', () => {
     renderInventoryCardWithObservedDashboard(loadDashboardSummary);
 
     await waitFor(() => expect(screen.getByLabelText('Підсумок панелі').textContent).toBe('Поточна вартість: 3 050,00 ₴'));
-    const priceField = await screen.findByRole('spinbutton', { name: 'Ціна за одиницю, грн' });
+    const priceField = await screen.findByRole('textbox', { name: 'Ціна за одиницю, грн' });
     await userEvent.clear(priceField);
     await userEvent.type(priceField, '2000');
     await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
@@ -250,13 +254,47 @@ describe('inventory card page', () => {
     expect((screen.getByRole('textbox', { name: 'Назва' }) as HTMLInputElement).value).toBe('Оновлена назва');
   });
 
+  it('retains its draft and shows a safe Ukrainian message when preload rejects unexpectedly', async () => {
+    // Catches a production change that leaks an unknown preload rejection or loses RHF draft state.
+    installAccountingApi({
+      getCard: vi.fn(async () => ok(inventoryCard)),
+      update: vi.fn(async () => Promise.reject(new Error('SQLite details must not reach the renderer'))),
+    });
+    renderInventoryCard();
+
+    const nameField = await screen.findByRole('textbox', { name: 'Назва' });
+    await userEvent.clear(nameField);
+    await userEvent.type(nameField, 'Чернетка після відмови');
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+    expect(await screen.findByText('Не вдалося зберегти зміни')).toBeTruthy();
+    expect((screen.getByRole('textbox', { name: 'Назва' }) as HTMLInputElement).value).toBe('Чернетка після відмови');
+  });
+
+  it('displays and submits Number.MAX_SAFE_INTEGER minor units without losing cents', async () => {
+    // Catches a production change that converts exact integer cents through floating-point hryvnia values.
+    const maxSafePriceCard = {
+      ...inventoryCard,
+      unitPriceMinor: Number.MAX_SAFE_INTEGER,
+      totalValueMinor: Number.MAX_SAFE_INTEGER,
+      updatedAt: '2026-08-13T12:00:00.000Z',
+    };
+    const update = vi.fn(async () => ok(maxSafePriceCard));
+    installAccountingApi({ getCard: vi.fn(async () => ok(maxSafePriceCard)), update });
+    renderInventoryCard();
+
+    expect(await screen.findByText(/90\s*071\s*992\s*547\s*409,91/)).toBeTruthy();
+    expect((screen.getByRole('textbox', { name: 'Ціна за одиницю, грн' }) as HTMLInputElement).value).toBe('90071992547409.91');
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith('inventory-1', expect.objectContaining({ unitPriceMinor: Number.MAX_SAFE_INTEGER })));
+  });
+
   it('shows Ukrainian validation and does not update when price is empty', async () => {
     // Catches a production change that forwards empty InputNumber values or exposes a default English Zod error.
     const update = vi.fn(async () => ok(inventoryItems[0]));
     installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)), update });
     renderInventoryCard();
 
-    const priceField = await screen.findByRole('spinbutton', { name: 'Ціна за одиницю, грн' });
+    const priceField = await screen.findByRole('textbox', { name: 'Ціна за одиницю, грн' });
     await userEvent.clear(priceField);
     await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
     expect(await screen.findByText('Вкажіть коректну ціну')).toBeTruthy();
@@ -269,7 +307,7 @@ describe('inventory card page', () => {
     installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)), update });
     renderInventoryCard();
 
-    const priceField = await screen.findByRole('spinbutton', { name: 'Ціна за одиницю, грн' });
+    const priceField = await screen.findByRole('textbox', { name: 'Ціна за одиницю, грн' });
     await userEvent.clear(priceField);
     await userEvent.type(priceField, '90071992547410');
     await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
@@ -309,8 +347,12 @@ describe('inventory card page', () => {
     // Catches a production change that omits a field, coerces the inventory number, or locally recalculates card totals.
     const updatedCard = {
       ...inventoryCard,
+      inventoryNumber: '0000000000000000000000000000043',
       name: 'Авторитетна назва',
+      unit: 'компл.',
       unitPriceMinor: 200_000,
+      bookNumber: 'Книга-8',
+      sheet: 'Аркуш-13',
       totalValueMinor: 400_000,
       updatedAt: '2026-08-13T11:00:00.000Z',
     };
@@ -321,21 +363,34 @@ describe('inventory card page', () => {
     installAccountingApi({ getCard, update });
     renderInventoryCard();
 
-    const nameField = await screen.findByRole('textbox', { name: 'Назва' });
+    const inventoryNumberField = await screen.findByRole('textbox', { name: 'Інвентарний номер' });
+    await userEvent.clear(inventoryNumberField);
+    await userEvent.type(inventoryNumberField, '0000000000000000000000000000043');
+    const nameField = screen.getByRole('textbox', { name: 'Назва' });
     await userEvent.clear(nameField);
     await userEvent.type(nameField, 'Оновлений ноутбук');
     expect((nameField as HTMLInputElement).value).toBe('Оновлений ноутбук');
-    const priceField = screen.getByRole('spinbutton', { name: 'Ціна за одиницю, грн' });
+    const unitField = screen.getByRole('textbox', { name: 'Одиниця виміру' });
+    await userEvent.clear(unitField);
+    await userEvent.type(unitField, 'компл.');
+    const priceField = screen.getByRole('textbox', { name: 'Ціна за одиницю, грн' });
     await userEvent.clear(priceField);
     await userEvent.type(priceField, '2000');
+    const bookField = screen.getByRole('textbox', { name: 'Номер книги' });
+    await userEvent.clear(bookField);
+    await userEvent.type(bookField, 'Книга-8');
+    const sheetField = screen.getByRole('textbox', { name: 'Аркуш' });
+    await userEvent.clear(sheetField);
+    await userEvent.type(sheetField, 'Аркуш-13');
+    expect(screen.getByText('Зв’язки та кількість залишаються незмінними; нова ціна перераховує поточну вартість.')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
 
     await waitFor(() => expect(update).toHaveBeenCalledWith('inventory-1', {
-      inventoryNumber: longInventoryNumber, name: 'Оновлений ноутбук', unit: 'шт.', unitPriceMinor: 200_000, bookNumber: 'Книга-7', sheet: 'Аркуш-12',
+      inventoryNumber: '0000000000000000000000000000043', name: 'Оновлений ноутбук', unit: 'компл.', unitPriceMinor: 200_000, bookNumber: 'Книга-8', sheet: 'Аркуш-13',
     }));
     expect(await screen.findByText(/4\s*000,00/)).toBeTruthy();
     expect((screen.getByRole('textbox', { name: 'Назва' }) as HTMLInputElement).value).toBe('Авторитетна назва');
-    expect(screen.getByText('2 шт.')).toBeTruthy();
+    expect(screen.getByText('2 компл.')).toBeTruthy();
     await userEvent.click(screen.getByRole('tab', { name: 'Історія операцій' }));
     expect(await screen.findByText(/Надходження/)).toBeTruthy();
   });
