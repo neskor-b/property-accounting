@@ -1,0 +1,291 @@
+import type { IpcMainInvokeEvent } from 'electron';
+import { z, type ZodType } from 'zod';
+import { CatalogQueryError } from '../application/ports/catalog-repositories';
+import type { ManageDocuments } from '../application/use-cases/documents/manage-documents';
+import type { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
+import type { PostOperation } from '../application/use-cases/operations/post-operation';
+import type { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
+import type { ManageReferences } from '../application/use-cases/references/manage-references';
+import type { Result as DomainResult } from '../domain/result';
+import type { PublicError, Result } from '../shared/contracts';
+import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
+import {
+  documentCreateRequestSchema,
+  documentLinkRequestSchema,
+  documentSearchRequestSchema,
+  documentStatusRequestSchema,
+  documentTypeStatusFinalityRequestSchema,
+  documentTypeStatusOrderRequestSchema,
+  documentTypeStatusesRequestSchema,
+  documentUpdateRequestSchema,
+  identifierRequestSchema,
+  inventoryCreateRequestSchema,
+  inventorySearchRequestSchema,
+  inventoryUpdateRequestSchema,
+  operationBasisDocumentRequestSchema,
+  operationPostRequestSchema,
+  operationUpdateRequestSchema,
+  referenceCreateRequestSchema,
+  referenceDeactivateRequestSchema,
+  referenceListRequestSchema,
+  referenceUpdateRequestSchema,
+  type ReferenceKind,
+} from '../shared/schemas';
+
+type ApplicationFailure = {
+  readonly code: PublicError['code'];
+  readonly message: string;
+};
+
+type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
+
+export type IpcServices = {
+  inventory: Pick<
+    ManageInventory,
+    'search' | 'getCard' | 'create' | 'update' | 'archive'
+  >;
+  operations: Pick<
+    PostOperation,
+    'execute' | 'update' | 'deletePosted' | 'setBasisDocument'
+  >;
+  documents: Pick<
+    ManageDocuments,
+    'list' | 'getCard' | 'create' | 'update' | 'setStatus' | 'linkDocuments'
+  >;
+  references: Pick<
+    ManageReferences,
+    | 'listLocations'
+    | 'listResponsiblePeople'
+    | 'listDocumentTypes'
+    | 'listStatuses'
+    | 'createLocation'
+    | 'createResponsiblePerson'
+    | 'createDocumentType'
+    | 'createStatus'
+    | 'updateLocation'
+    | 'updateResponsiblePerson'
+    | 'updateDocumentType'
+    | 'updateStatus'
+    | 'deactivateLocation'
+    | 'deactivateResponsiblePerson'
+    | 'deactivateDocumentType'
+    | 'deactivateStatus'
+    | 'listDocumentTypeStatuses'
+    | 'setDocumentTypeStatusOrder'
+    | 'setDocumentTypeStatusFinality'
+  >;
+  data: Pick<RebuildBalances, 'execute'>;
+};
+
+export type IpcHandler = (
+  event: IpcMainInvokeEvent,
+  request: unknown,
+) => Promise<Result<unknown>>;
+
+type IpcRegistrar = {
+  handle(channel: string, handler: IpcHandler): void;
+};
+
+type Diagnostics = {
+  error(input: {
+    readonly code: PublicError['code'];
+    readonly module: IpcChannel;
+    readonly error: unknown;
+  }): void;
+};
+
+export type RegisterIpcHandlersInput = {
+  readonly registrar: IpcRegistrar;
+  readonly services: IpcServices;
+  readonly isTrustedSender: (event: IpcMainInvokeEvent) => boolean;
+  readonly diagnostics: Diagnostics;
+};
+
+const invalidRequest: PublicError = {
+  code: 'INVALID_REQUEST',
+  message: 'Некоректні дані запиту',
+};
+
+const unauthorizedSender: PublicError = {
+  code: 'UNAUTHORIZED_IPC_SENDER',
+  message: 'Запит надійшов із недозволеного контексту',
+};
+
+const internalError: PublicError = {
+  code: 'INTERNAL_ERROR',
+  message: 'Не вдалося виконати запит',
+};
+
+function success<Value>(value: Value): Result<Value> {
+  return { ok: true, value };
+}
+
+function failure(error: PublicError): Result<never> {
+  return { ok: false, error };
+}
+
+function publicResult<Value>(result: ApplicationResult<Value>): Result<Value> {
+  return result.ok
+    ? success(result.value)
+    : failure({ code: result.error.code, message: result.error.message });
+}
+
+function secureHandler<Request, Value>(input: {
+  readonly channel: IpcChannel;
+  readonly schema: ZodType<Request>;
+  readonly isTrustedSender: RegisterIpcHandlersInput['isTrustedSender'];
+  readonly diagnostics: Diagnostics;
+  readonly invoke: (request: Request) => Promise<Value>;
+  readonly mapValue?: (value: Value) => Result<unknown>;
+}): IpcHandler {
+  return async (event, rawRequest) => {
+    if (!input.isTrustedSender(event)) {
+      return failure(unauthorizedSender);
+    }
+    const request = input.schema.safeParse(rawRequest);
+    if (!request.success) {
+      return failure(invalidRequest);
+    }
+    try {
+      const value = await input.invoke(request.data);
+      return input.mapValue ? input.mapValue(value) : success(value);
+    } catch (error) {
+      if (error instanceof CatalogQueryError) {
+        return failure({ code: error.code, message: error.message });
+      }
+      input.diagnostics.error({
+        code: internalError.code,
+        module: input.channel,
+        error,
+      });
+      return failure(internalError);
+    }
+  };
+}
+
+function register<Request, Value>(
+  input: RegisterIpcHandlersInput,
+  definition: {
+    readonly channel: IpcChannel;
+    readonly schema: ZodType<Request>;
+    readonly invoke: (request: Request) => Promise<Value>;
+    readonly mapValue?: (value: Value) => Result<unknown>;
+  },
+): void {
+  input.registrar.handle(
+    definition.channel,
+    secureHandler({
+      ...definition,
+      isTrustedSender: input.isTrustedSender,
+      diagnostics: input.diagnostics,
+    }),
+  );
+}
+
+function listReferences(
+  references: IpcServices['references'],
+  kind: ReferenceKind,
+  includeInactive: boolean,
+) {
+  switch (kind) {
+    case 'LOCATION':
+      return references.listLocations(includeInactive);
+    case 'RESPONSIBLE_PERSON':
+      return references.listResponsiblePeople(includeInactive);
+    case 'DOCUMENT_TYPE':
+      return references.listDocumentTypes(includeInactive);
+    case 'STATUS':
+      return references.listStatuses(includeInactive);
+  }
+}
+
+function createReference(
+  input: {
+    readonly references: IpcServices['references'];
+    readonly kind: ReferenceKind;
+    readonly name: string;
+  },
+) {
+  switch (input.kind) {
+    case 'LOCATION':
+      return input.references.createLocation(input.name);
+    case 'RESPONSIBLE_PERSON':
+      return input.references.createResponsiblePerson(input.name);
+    case 'DOCUMENT_TYPE':
+      return input.references.createDocumentType(input.name);
+    case 'STATUS':
+      return input.references.createStatus(input.name);
+  }
+}
+
+function updateReference(
+  input: {
+    readonly references: IpcServices['references'];
+    readonly kind: ReferenceKind;
+    readonly id: string;
+    readonly name: string;
+  },
+) {
+  switch (input.kind) {
+    case 'LOCATION':
+      return input.references.updateLocation(input.id, input.name);
+    case 'RESPONSIBLE_PERSON':
+      return input.references.updateResponsiblePerson(input.id, input.name);
+    case 'DOCUMENT_TYPE':
+      return input.references.updateDocumentType(input.id, input.name);
+    case 'STATUS':
+      return input.references.updateStatus(input.id, input.name);
+  }
+}
+
+function deactivateReference(
+  input: {
+    readonly references: IpcServices['references'];
+    readonly kind: ReferenceKind;
+    readonly id: string;
+  },
+) {
+  switch (input.kind) {
+    case 'LOCATION':
+      return input.references.deactivateLocation(input.id);
+    case 'RESPONSIBLE_PERSON':
+      return input.references.deactivateResponsiblePerson(input.id);
+    case 'DOCUMENT_TYPE':
+      return input.references.deactivateDocumentType(input.id);
+    case 'STATUS':
+      return input.references.deactivateStatus(input.id);
+  }
+}
+
+export function registerHandlers(input: RegisterIpcHandlersInput): void {
+  const { inventory, operations, documents, references, data } = input.services;
+  const command = <Value>(value: ApplicationResult<Value>) => publicResult(value);
+
+  register(input, { channel: ipcChannels.inventorySearch, schema: inventorySearchRequestSchema, invoke: (request) => inventory.search(request) });
+  register(input, { channel: ipcChannels.inventoryGetCard, schema: identifierRequestSchema, invoke: ({ id }) => inventory.getCard(id) });
+  register(input, { channel: ipcChannels.inventoryCreate, schema: inventoryCreateRequestSchema, invoke: (request) => inventory.create(request), mapValue: command });
+  register(input, { channel: ipcChannels.inventoryUpdate, schema: inventoryUpdateRequestSchema, invoke: ({ id, request }) => inventory.update(id, request), mapValue: command });
+  register(input, { channel: ipcChannels.inventoryArchive, schema: identifierRequestSchema, invoke: ({ id }) => inventory.archive(id), mapValue: command });
+
+  register(input, { channel: ipcChannels.operationPost, schema: operationPostRequestSchema, invoke: (request) => operations.execute(request), mapValue: command });
+  register(input, { channel: ipcChannels.operationUpdate, schema: operationUpdateRequestSchema, invoke: ({ id, request }) => operations.update(id, request), mapValue: command });
+  register(input, { channel: ipcChannels.operationDeletePosted, schema: identifierRequestSchema, invoke: ({ id }) => operations.deletePosted(id), mapValue: command });
+  register(input, { channel: ipcChannels.operationSetBasisDocument, schema: operationBasisDocumentRequestSchema, invoke: ({ operationId, documentId }) => operations.setBasisDocument(operationId, documentId), mapValue: command });
+
+  register(input, { channel: ipcChannels.documentList, schema: documentSearchRequestSchema, invoke: (request) => documents.list(request) });
+  register(input, { channel: ipcChannels.documentGetCard, schema: identifierRequestSchema, invoke: ({ id }) => documents.getCard(id) });
+  register(input, { channel: ipcChannels.documentCreate, schema: documentCreateRequestSchema, invoke: (request) => documents.create(request), mapValue: command });
+  register(input, { channel: ipcChannels.documentUpdate, schema: documentUpdateRequestSchema, invoke: ({ id, request }) => documents.update(id, request), mapValue: command });
+  register(input, { channel: ipcChannels.documentSetStatus, schema: documentStatusRequestSchema, invoke: ({ id, statusId }) => documents.setStatus(id, statusId), mapValue: command });
+  register(input, { channel: ipcChannels.documentLink, schema: documentLinkRequestSchema, invoke: (request) => documents.linkDocuments(request), mapValue: command });
+
+  register(input, { channel: ipcChannels.referenceList, schema: referenceListRequestSchema, invoke: ({ kind, includeInactive }) => listReferences(references, kind, includeInactive ?? false) });
+  register(input, { channel: ipcChannels.referenceCreate, schema: referenceCreateRequestSchema, invoke: ({ kind, name }) => createReference({ references, kind, name }), mapValue: command });
+  register(input, { channel: ipcChannels.referenceUpdate, schema: referenceUpdateRequestSchema, invoke: ({ kind, id, name }) => updateReference({ references, kind, id, name }), mapValue: command });
+  register(input, { channel: ipcChannels.referenceDeactivate, schema: referenceDeactivateRequestSchema, invoke: ({ kind, id }) => deactivateReference({ references, kind, id }), mapValue: command });
+  register(input, { channel: ipcChannels.referenceListDocumentTypeStatuses, schema: documentTypeStatusesRequestSchema, invoke: ({ documentTypeId, includeInactive }) => references.listDocumentTypeStatuses(documentTypeId, includeInactive ?? false) });
+  register(input, { channel: ipcChannels.referenceSetDocumentTypeStatusOrder, schema: documentTypeStatusOrderRequestSchema, invoke: ({ documentTypeId, statusIds }) => references.setDocumentTypeStatusOrder(documentTypeId, statusIds), mapValue: command });
+  register(input, { channel: ipcChannels.referenceSetDocumentTypeStatusFinality, schema: documentTypeStatusFinalityRequestSchema, invoke: (request) => references.setDocumentTypeStatusFinality(request), mapValue: command });
+
+  register(input, { channel: ipcChannels.dataRebuildBalances, schema: z.undefined(), invoke: () => data.execute(), mapValue: command });
+}

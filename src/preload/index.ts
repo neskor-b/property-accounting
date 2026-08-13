@@ -1,6 +1,8 @@
-import { contextBridge } from 'electron';
-import type { AccountingApi } from '../shared/contracts';
+import { contextBridge, ipcRenderer } from 'electron';
+import { createAccountingApi } from './accounting-api';
 
-const accountingApi: AccountingApi = Object.freeze({});
+const accountingApi = createAccountingApi((channel, request) =>
+  ipcRenderer.invoke(channel, request),
+);
 
 contextBridge.exposeInMainWorld('accountingApi', accountingApi);
