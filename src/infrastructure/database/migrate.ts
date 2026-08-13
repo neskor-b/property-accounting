@@ -12,6 +12,8 @@ const migrations = [
         name TEXT NOT NULL,
         unit TEXT NOT NULL,
         unit_price_minor INTEGER NOT NULL
+          CONSTRAINT inventory_unit_price_integer
+            CHECK (typeof(unit_price_minor) = 'integer')
           CONSTRAINT inventory_unit_price_nonnegative CHECK (unit_price_minor >= 0),
         book_number TEXT,
         sheet TEXT,
@@ -110,8 +112,10 @@ const migrations = [
         id TEXT PRIMARY KEY NOT NULL,
         operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE,
         inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
-        quantity INTEGER NOT NULL CONSTRAINT operation_line_quantity_positive
-          CHECK (quantity > 0),
+        quantity INTEGER NOT NULL
+          CONSTRAINT operation_line_quantity_integer
+            CHECK (typeof(quantity) = 'integer')
+          CONSTRAINT operation_line_quantity_positive CHECK (quantity > 0),
         created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
       );
 
@@ -119,8 +123,9 @@ const migrations = [
         inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
         location_id TEXT NOT NULL REFERENCES locations(id),
         responsible_person_id TEXT REFERENCES responsible_people(id),
-        quantity INTEGER NOT NULL CONSTRAINT balance_quantity_nonnegative
-          CHECK (quantity >= 0),
+        quantity INTEGER NOT NULL
+          CONSTRAINT balance_quantity_integer CHECK (typeof(quantity) = 'integer')
+          CONSTRAINT balance_quantity_nonnegative CHECK (quantity >= 0),
         updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
       );
 
@@ -135,6 +140,9 @@ const migrations = [
   },
 ] as const;
 
+const SUPPORTED_SCHEMA_VERSION = migrations[migrations.length - 1]?.version ?? 0;
+const CANONICAL_SCHEMA_VERSION = /^(0|[1-9]\d*)$/u;
+
 function readSchemaVersion(sqlite: BetterSqlite3.Database): number {
   const row = sqlite
     .prepare('SELECT value FROM app_metadata WHERE key = ?')
@@ -144,9 +152,18 @@ function readSchemaVersion(sqlite: BetterSqlite3.Database): number {
     return 0;
   }
 
-  const version = Number.parseInt(row.value, 10);
-  if (!Number.isSafeInteger(version) || version < 0) {
+  if (!CANONICAL_SCHEMA_VERSION.test(row.value)) {
     throw new Error(`Invalid database schema version: ${row.value}`);
+  }
+
+  const version = Number(row.value);
+  if (!Number.isSafeInteger(version)) {
+    throw new Error(`Invalid database schema version: ${row.value}`);
+  }
+  if (version > SUPPORTED_SCHEMA_VERSION) {
+    throw new Error(
+      `Database schema version ${version} is newer than supported version ${SUPPORTED_SCHEMA_VERSION}`,
+    );
   }
   return version;
 }

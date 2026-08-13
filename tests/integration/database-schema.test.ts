@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   openDatabase,
@@ -39,6 +40,23 @@ function seedBalanceReferences(context: DatabaseContext): void {
   context.sqlite
     .prepare('INSERT INTO locations (id, name) VALUES (?, ?)')
     .run('location-a', 'Склад');
+}
+
+function writeSchemaVersionFixture(path: string, version: string): void {
+  const sqlite = new BetterSqlite3(path);
+  try {
+    sqlite.exec(`
+      CREATE TABLE app_metadata (
+        key TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL
+      );
+    `);
+    sqlite
+      .prepare('INSERT INTO app_metadata (key, value) VALUES (?, ?)')
+      .run('schema_version', version);
+  } finally {
+    sqlite.close();
+  }
 }
 
 afterEach(() => {
@@ -113,6 +131,20 @@ describe('database schema', () => {
         1,
       ),
     ).not.toThrow();
+  });
+
+  it('rejects fractional inventory prices', () => {
+    const context = openTestDatabase();
+
+    expect(() =>
+      context.sqlite
+        .prepare(
+          `INSERT INTO inventory_items
+            (id, inventory_number, name, unit, unit_price_minor)
+            VALUES (?, ?, ?, ?, ?)`,
+        )
+        .run('fractional-price', '10003', 'Шафа', 'шт.', 125.5),
+    ).toThrow();
   });
 
   it('creates the complete schema and preserves it when the database is reopened', () => {
@@ -212,6 +244,33 @@ describe('database schema', () => {
     ).toEqual({ quantity: 3, storage_type: 'integer' });
   });
 
+  it('rejects fractional operation quantities', () => {
+    const context = openTestDatabase();
+    seedBalanceReferences(context);
+    context.sqlite
+      .prepare(
+        `INSERT INTO operations
+          (id, kind, state, operation_date, destination_location_id)
+          VALUES (?, ?, ?, ?, ?)`,
+      )
+      .run('operation-fractional', 'RECEIPT', 'DRAFT', '2026-08-12', 'location-a');
+
+    expect(() =>
+      context.sqlite
+        .prepare(
+          `INSERT INTO operation_lines
+            (id, operation_id, inventory_item_id, quantity)
+            VALUES (?, ?, ?, ?)`,
+        )
+        .run(
+          'line-fractional',
+          'operation-fractional',
+          'inventory-a',
+          1.5,
+        ),
+    ).toThrow();
+  });
+
   it('allows zero balances and rejects negative balances', () => {
     const context = openTestDatabase();
     seedBalanceReferences(context);
@@ -231,6 +290,38 @@ describe('database schema', () => {
         )
         .run(-1, 'inventory-a', 'location-a'),
     ).toThrow();
+  });
+
+  it('rejects fractional balances', () => {
+    const context = openTestDatabase();
+    seedBalanceReferences(context);
+
+    expect(() =>
+      context.sqlite
+        .prepare(
+          `INSERT INTO balances
+            (inventory_item_id, location_id, quantity)
+            VALUES (?, ?, ?)`,
+        )
+        .run('inventory-a', 'location-a', 0.5),
+    ).toThrow();
+  });
+
+  it.each(['1junk', '01', '1.0', ' 1'])(
+    'rejects noncanonical schema version metadata %j',
+    (schemaVersion) => {
+      const databasePath = createTestDatabasePath();
+      writeSchemaVersionFixture(databasePath, schemaVersion);
+
+      expect(() => openTrackedDatabase(databasePath)).toThrow();
+    },
+  );
+
+  it('rejects a schema version newer than this application supports', () => {
+    const databasePath = createTestDatabasePath();
+    writeSchemaVersionFixture(databasePath, '2');
+
+    expect(() => openTrackedDatabase(databasePath)).toThrow();
   });
 
   it('configures foreign keys and full-durability WAL settings', () => {

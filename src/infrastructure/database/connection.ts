@@ -6,6 +6,8 @@ import {
 import { migrateDatabase } from './migrate';
 import { schema } from './schema';
 
+const DATABASE_BUSY_TIMEOUT_MILLISECONDS = 5_000;
+
 export interface DatabaseContext {
   sqlite: BetterSqlite3.Database;
   db: BetterSQLite3Database<typeof schema>;
@@ -16,7 +18,9 @@ function configureConnection(sqlite: BetterSqlite3.Database): void {
   sqlite.pragma('foreign_keys = ON');
   sqlite.pragma('journal_mode = WAL');
   sqlite.pragma('synchronous = FULL');
-  sqlite.pragma('busy_timeout = 5000');
+  sqlite.pragma(
+    `busy_timeout = ${DATABASE_BUSY_TIMEOUT_MILLISECONDS}`,
+  );
 }
 
 export function openDatabase(path: string): DatabaseContext {

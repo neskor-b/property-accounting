@@ -29,6 +29,10 @@ export const inventoryItems = sqliteTable(
     uniqueIndex('inventory_active_number_unique')
       .on(table.inventoryNumber)
       .where(sql`${table.isActive} = 1`),
+    check(
+      'inventory_unit_price_integer',
+      sql`typeof(${table.unitPriceMinor}) = 'integer'`,
+    ),
     check('inventory_unit_price_nonnegative', sql`${table.unitPriceMinor} >= 0`),
   ],
 );
@@ -178,6 +182,10 @@ export const operationLines = sqliteTable(
     createdAt: text('created_at').notNull().default(utcTimestampDefault),
   },
   (table) => [
+    check(
+      'operation_line_quantity_integer',
+      sql`typeof(${table.quantity}) = 'integer'`,
+    ),
     check('operation_line_quantity_positive', sql`${table.quantity} > 0`),
   ],
 );
@@ -198,6 +206,10 @@ export const balances = sqliteTable(
     updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
   },
   (table) => [
+    check(
+      'balance_quantity_integer',
+      sql`typeof(${table.quantity}) = 'integer'`,
+    ),
     check('balance_quantity_nonnegative', sql`${table.quantity} >= 0`),
     uniqueIndex('balance_named_holder_unique')
       .on(
