@@ -34,40 +34,68 @@ export const inventoryItems = sqliteTable(
       sql`typeof(${table.unitPriceMinor}) = 'integer'`,
     ),
     check('inventory_unit_price_nonnegative', sql`${table.unitPriceMinor} >= 0`),
+    check('inventory_is_active_boolean', sql`${table.isActive} IN (0, 1)`),
   ],
 );
 
-export const locations = sqliteTable('locations', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
-  createdAt: text('created_at').notNull().default(utcTimestampDefault),
-  updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
-});
+export const locations = sqliteTable(
+  'locations',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: text('created_at').notNull().default(utcTimestampDefault),
+    updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
+  },
+  (table) => [
+    check('location_is_active_boolean', sql`${table.isActive} IN (0, 1)`),
+  ],
+);
 
-export const responsiblePeople = sqliteTable('responsible_people', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
-  createdAt: text('created_at').notNull().default(utcTimestampDefault),
-  updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
-});
+export const responsiblePeople = sqliteTable(
+  'responsible_people',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: text('created_at').notNull().default(utcTimestampDefault),
+    updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
+  },
+  (table) => [
+    check(
+      'responsible_person_is_active_boolean',
+      sql`${table.isActive} IN (0, 1)`,
+    ),
+  ],
+);
 
-export const documentTypes = sqliteTable('document_types', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
-  createdAt: text('created_at').notNull().default(utcTimestampDefault),
-  updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
-});
+export const documentTypes = sqliteTable(
+  'document_types',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: text('created_at').notNull().default(utcTimestampDefault),
+    updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
+  },
+  (table) => [
+    check('document_type_is_active_boolean', sql`${table.isActive} IN (0, 1)`),
+  ],
+);
 
-export const statuses = sqliteTable('statuses', {
-  id: text('id').primaryKey(),
-  name: text('name').notNull(),
-  isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
-  createdAt: text('created_at').notNull().default(utcTimestampDefault),
-  updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
-});
+export const statuses = sqliteTable(
+  'statuses',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: text('created_at').notNull().default(utcTimestampDefault),
+    updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
+  },
+  (table) => [
+    check('status_is_active_boolean', sql`${table.isActive} IN (0, 1)`),
+  ],
+);
 
 export const documentTypeStatuses = sqliteTable(
   'document_type_statuses',

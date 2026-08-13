@@ -2,11 +2,19 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
+import { getTableConfig, SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   openDatabase,
   type DatabaseContext,
 } from '../../src/infrastructure/database/connection';
+import {
+  documentTypes,
+  inventoryItems,
+  locations,
+  responsiblePeople,
+  statuses,
+} from '../../src/infrastructure/database/schema';
 import { getDatabasePath } from '../../src/infrastructure/paths';
 
 const testDatabaseContexts: DatabaseContext[] = [];
@@ -44,6 +52,22 @@ function seedBalanceReferences(context: DatabaseContext): void {
   context.sqlite
     .prepare('INSERT INTO locations (id, name) VALUES (?, ?)')
     .run('location-a', 'Склад');
+}
+
+function seedInactiveActiveFlagRows(context: DatabaseContext): void {
+  context.sqlite.exec(`
+    INSERT INTO inventory_items
+      (id, inventory_number, name, unit, unit_price_minor, is_active)
+      VALUES ('inventory-active-flag', 'active-flag', 'Стіл', 'шт.', 120000, 0);
+    INSERT INTO locations (id, name, is_active)
+      VALUES ('location-active-flag', 'Склад', 0);
+    INSERT INTO responsible_people (id, name, is_active)
+      VALUES ('person-active-flag', 'Відповідальна особа', 0);
+    INSERT INTO document_types (id, name, is_active)
+      VALUES ('document-type-active-flag', 'Накладна', 0);
+    INSERT INTO statuses (id, name, is_active)
+      VALUES ('status-active-flag', 'Чернетка', 0);
+  `);
 }
 
 function writeSchemaVersionFixture(path: string, version: string): void {
@@ -145,6 +169,123 @@ describe('database schema', () => {
         1,
       ),
     ).not.toThrow();
+  });
+
+  it('declares a typed boolean check for every active flag', () => {
+    const activeFlagCheckContracts = [
+      [
+        inventoryItems,
+        'inventory_is_active_boolean',
+        '"inventory_items"."is_active" IN (0, 1)',
+      ],
+      [
+        locations,
+        'location_is_active_boolean',
+        '"locations"."is_active" IN (0, 1)',
+      ],
+      [
+        responsiblePeople,
+        'responsible_person_is_active_boolean',
+        '"responsible_people"."is_active" IN (0, 1)',
+      ],
+      [
+        documentTypes,
+        'document_type_is_active_boolean',
+        '"document_types"."is_active" IN (0, 1)',
+      ],
+      [
+        statuses,
+        'status_is_active_boolean',
+        '"statuses"."is_active" IN (0, 1)',
+      ],
+    ] as const;
+    const dialect = new SQLiteSyncDialect();
+
+    for (const [table, checkName, expectedSql] of activeFlagCheckContracts) {
+      const configuredCheck = getTableConfig(table).checks.find(
+        (tableCheck) => tableCheck.name === checkName,
+      );
+      expect.soft(configuredCheck, `${checkName} exists`).toBeDefined();
+      if (configuredCheck) {
+        expect.soft(dialect.sqlToQuery(configuredCheck.value).sql).toBe(expectedSql);
+      }
+    }
+  });
+
+  it('maps every persisted active flag to a boolean', () => {
+    const context = openTestDatabase();
+    seedInactiveActiveFlagRows(context);
+    const readActiveFlags = () => ({
+      inventoryItem: context.db
+        .select({ isActive: inventoryItems.isActive })
+        .from(inventoryItems)
+        .get()?.isActive,
+      location: context.db
+        .select({ isActive: locations.isActive })
+        .from(locations)
+        .get()?.isActive,
+      responsiblePerson: context.db
+        .select({ isActive: responsiblePeople.isActive })
+        .from(responsiblePeople)
+        .get()?.isActive,
+      documentType: context.db
+        .select({ isActive: documentTypes.isActive })
+        .from(documentTypes)
+        .get()?.isActive,
+      status: context.db
+        .select({ isActive: statuses.isActive })
+        .from(statuses)
+        .get()?.isActive,
+    });
+
+    expect(readActiveFlags()).toEqual({
+      inventoryItem: false,
+      location: false,
+      responsiblePerson: false,
+      documentType: false,
+      status: false,
+    });
+
+    context.sqlite.exec(`
+      UPDATE inventory_items SET is_active = 1;
+      UPDATE locations SET is_active = 1;
+      UPDATE responsible_people SET is_active = 1;
+      UPDATE document_types SET is_active = 1;
+      UPDATE statuses SET is_active = 1;
+    `);
+    expect(readActiveFlags()).toEqual({
+      inventoryItem: true,
+      location: true,
+      responsiblePerson: true,
+      documentType: true,
+      status: true,
+    });
+  });
+
+  it('rejects non-boolean integers for every active flag', () => {
+    const context = openTestDatabase();
+    seedInactiveActiveFlagRows(context);
+    const invalidActiveFlagUpdates = [
+      context.sqlite.prepare(
+        "UPDATE inventory_items SET is_active = 2 WHERE id = 'inventory-active-flag'",
+      ),
+      context.sqlite.prepare(
+        "UPDATE locations SET is_active = 2 WHERE id = 'location-active-flag'",
+      ),
+      context.sqlite.prepare(
+        "UPDATE responsible_people SET is_active = 2 WHERE id = 'person-active-flag'",
+      ),
+      context.sqlite.prepare(
+        "UPDATE document_types SET is_active = 2 WHERE id = 'document-type-active-flag'",
+      ),
+      context.sqlite.prepare(
+        "UPDATE statuses SET is_active = 2 WHERE id = 'status-active-flag'",
+      ),
+    ];
+
+    for (const updateActiveFlag of invalidActiveFlagUpdates) {
+      expect.soft(() => updateActiveFlag.run()).toThrow();
+    }
   });
 
   it('rejects fractional inventory prices', () => {
