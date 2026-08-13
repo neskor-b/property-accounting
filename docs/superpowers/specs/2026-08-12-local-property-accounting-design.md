@@ -21,11 +21,13 @@
 
 ## 2. Технологічний напрям
 
-Застосунок створюється на Electron, TypeScript і React із локальною базою SQLite. TanStack Query (`@tanstack/react-query`, major version 5) керує асинхронним станом і кешем даних у renderer.
+Застосунок створюється на Electron, TypeScript і React із локальною базою SQLite. TanStack Query (`@tanstack/react-query`, major version 5) керує асинхронним станом і кешем даних у renderer. React Hook Form (`react-hook-form`, major version 7) керує станом і життєвим циклом форм; Zod 4 є єдиною renderer-схемою їх runtime-валідації через `@hookform/resolvers/zod`. `react-use` (major version 17) надає перевірені загальні hooks для конкретних UI-потреб.
 
 - Electron надає настільну оболонку для macOS і Windows.
 - React і TypeScript реалізують інтерфейс.
 - TanStack Query координує читання, mutations, кешування та цільову інвалідацію серіалізованих даних, отриманих через feature API adapters.
+- React Hook Form координує поля, touched/dirty state, field arrays і submit; Zod-схеми виводять типи form values і повертають помилки через офіційний resolver.
+- `react-use` використовується для готових загальних hooks, коли вони не дублюють React, TanStack Query, React Hook Form або предметний reducer.
 - Node.js/TypeScript реалізують прикладні сценарії, роботу з файлами, резервні копії та доступ до SQLite.
 - SQLite зберігає всі робочі дані в одному локальному файлі.
 
@@ -35,7 +37,7 @@
 
 ### 2.1. Дизайн-система та UI-бібліотека
 
-Інтерфейс будується на безкоштовній React-бібліотеці Ant Design (`antd`) та офіційному пакеті іконок `@ant-design/icons`. Використовуються лише пакети з MIT-ліцензією; платні компоненти або функції не допускаються. Ant Design є єдиною базовою UI-бібліотекою першої версії, щоб не дублювати стилі, поведінку й доступність однакових компонентів.
+Інтерфейс будується на безкоштовній React-бібліотеці Ant Design (`antd`) та офіційному пакеті іконок `@ant-design/icons`. Дозволені permissive open-source ліцензії MIT та Unlicense; пакет з іншою ліцензією потребує окремого письмового погодження в специфікації або implementation plan. Платні компоненти або функції не допускаються. Ant Design є єдиною базовою UI-бібліотекою першої версії, щоб не дублювати стилі, поведінку й доступність однакових компонентів.
 
 Візуальний напрям — спокійний професійний desktop-інтерфейс:
 
@@ -52,14 +54,22 @@
 Основні відповідності:
 
 - оболонка й навігація — `Layout`, `Menu`, `Breadcrumb`;
-- пошук і фільтри — `Form`, `Input`, `Select`, `DatePicker`;
+- пошук і фільтри — `Input`, `Select`, `DatePicker`, скомпоновані через React Hook Form там, де потрібні submit, validation або dirty state;
 - списки та журнали — `Table` з вбудованими сортуванням, фільтрами й пагінацією;
 - картки сутностей — `Descriptions`, `Card`, `Tabs`, `Timeline`;
-- майстер операції — `Steps`, `Form`, `Form.List`;
+- майстер операції — `Steps` та React Hook Form `useFieldArray`; Ant Design надає поля й layout, але не володіє form state;
 - підтвердження й небезпечні дії — `Modal`, `Popconfirm`, `Alert`;
 - результат дії та системний зворотний зв'язок — `App`, `Message`, `Notification`, `Result`, `Spin`, `Empty`.
 
 Інтерфейс і повідомлення повністю україномовні. Компоненти мають зберігати семантичну розмітку, видимий клавіатурний фокус, керування з клавіатури й достатній контраст. Іконка не замінює текстову назву критичної або незворотної дії.
+
+### 2.2. Library-first contract
+
+Перед створенням власного технічного механізму перевіряється, чи задачу повністю закриває вже затверджена бібліотека або стандартна платформа. Не створюються власні form engine, schema validator, query cache, router, debounce/clipboard/hotkey hooks, date engine, ZIP/XLSX parser, table primitives чи аналоги можливостей затвердженого пакета.
+
+Нова залежність додається лише для конкретного поточного сценарію. Вона повинна мати активну підтримку, TypeScript API або якісні типи, сумісні peer dependencies, дозволену ліцензію та чітку архітектурну зону. Перед фіксацією версії перевіряється сумісність з React 19, Electron runtime, Node.js і Vite. Дві бібліотеки не володіють одночасно тим самим станом або життєвим циклом.
+
+Водночас бібліотека не замінює простий стандартний API. Для грошей і чисел використовується `Intl.NumberFormat`; для URL, cancellation і криптографічних ідентифікаторів — стандартні `URL`, `AbortController` і `crypto`, якщо вони повністю покривають вимогу. Загальний пакет не додається заради одного тривіального перетворення.
 
 ## 3. Архітектура
 
@@ -125,7 +135,7 @@ src/
 ```text
 features/inventory/
 ├── ui/               # компоненти представлення фічі
-├── model/            # локальний UI/form state, reducer і selectors
+├── model/            # локальний UI state, React Hook Form schema і reducers
 ├── api/              # typed API adapter, query options/keys і mutation hooks
 ├── lib/              # чисті локальні допоміжні функції
 └── index.ts           # мінімальний публічний API фічі
@@ -161,11 +171,27 @@ React-компонент відповідає або за композицію �
 
 Декомпозиція виконується за відповідальністю, а не за довільним лімітом рядків. Кількість рядків є сигналом для review, але не самостійним архітектурним правилом. Не слід створювати компоненти-обгортки, що лише перейменовують один елемент Ant Design і не додають семантики, політики або повторюваної композиції.
 
-State ownership залишається у найближчого спільного власника. Не дублюється похідний стан: значення, яке можна надійно обчислити з props або state під час render, обчислюється, а не синхронізується через `useEffect`. Серіалізовані DTO, отримані через feature API adapters, належать query cache і не копіюються в component state. Простий локальний UI-стан використовує `useState`; пов'язані переходи складного стану форми або майстра виносяться в чистий reducer. Stateful-логіка, що повторюється або приховує локальний життєвий цикл, виноситься в предметно названий custom hook. Серверний/IPC-стан читається й змінюється через feature-owned query options і mutation hooks, а не через самописний fetch/reload hook. Custom hook поширює логіку, але не створюється лише для скорочення файла.
+State ownership залишається у найближчого спільного власника. Не дублюється похідний стан: значення, яке можна надійно обчислити з props або state під час render, обчислюється, а не синхронізується через `useEffect`. Серіалізовані DTO, отримані через feature API adapters, належать query cache і не копіюються в component state. React Hook Form володіє незбереженими form values, touched/dirty state, field arrays і submit lifecycle; component state їх не дублює. Простий локальний UI-стан поза формою використовує `useState`; окремий чистий reducer створюється лише для складних UI-переходів, які не належать React Hook Form. Серверний/IPC-стан читається й змінюється через feature-owned query options і mutation hooks, а не через самописний fetch/reload hook. Загальний lifecycle hook береться з `react-use`, якщо його контракт точно відповідає потребі; предметна композиція може мати вузький custom hook, але він не дублює готовий hook і не створюється лише для скорочення файла.
 
 Side effects виконуються тільки на межах: у feature `api`, application-сценарії або цільовому hook. Render і reducers залишаються чистими. Бізнес-інваріанти не реалізуються у JSX, event handler або Ant Design validator; UI може повторювати перевірку для швидкого feedback, але авторитетне правило належить `domain` або `application`.
 
-#### 3.4.1. TanStack Query і асинхронний стан renderer
+#### 3.4.1. React Hook Form, Zod і Ant Design
+
+React Hook Form є єдиним form engine renderer. Ant Design `Form`, `Form.List` та Ant Design validation rules не використовуються для керування станом або валідацією: це створило б другого власника form state. Ant Design залишається presentation layer для `Input`, `InputNumber`, `Select`, `DatePicker`, layout, labels і error presentation.
+
+Нативно uncontrolled поля реєструються через `register`. Controlled Ant Design components інтегруються через React Hook Form `Controller` або `useController`; предметно названий adapter допускається лише для повторюваної нетривіальної інтеграції щонайменше двох реальних полів. Динамічними рядками операції володіє `useFieldArray`, а не ручні array mutations чи Ant Design `Form.List`.
+
+Кожна форма має feature-owned strict Zod schema. Тип значень виводиться через `z.infer`, а `zodResolver` є єдиним bridge між схемою та React Hook Form. Не підтримуються паралельні handwritten form interfaces або дублікати тих самих validation rules в JSX. UI-схема відповідає за синтаксис, required fields, безпечне перетворення control values та швидкий україномовний feedback; авторитетні господарські інваріанти залишаються в `domain`/`application` і повторно перевіряються незалежно від renderer.
+
+Query DTO використовується тільки для одноразового `reset` форми під час завантаження або успішної зміни сутності. Background refetch не перезаписує dirty form values без явного рішення користувача. Typed mutation failure зберігає введені значення; після success форма reset-иться авторитетним повторно прочитаним DTO або закривається згідно зі сценарієм.
+
+#### 3.4.2. Межі `react-use`
+
+`react-use` застосовується без локальних копій його реалізацій. Затверджені поточні сценарії: `useDebounce` для параметрів пошуку, `useCopyToClipboard` для копіювання довгих номерів та `useKey` для явно запланованих клавіатурних команд. Новий hook із пакета використовується лише після перевірки його семантики, browser/Electron support і відсутності перетину з React 19 або затвердженим власником стану.
+
+`react-use` не виконує fetching, mutations, кешування, синхронізацію form state або бізнес-оркестрацію. Для цих відповідальностей залишаються TanStack Query, React Hook Form і application use cases. Власний wrapper над hook не створюється, якщо він не додає предметної політики або стабільного контракту для двох реальних споживачів.
+
+#### 3.4.3. TanStack Query і асинхронний стан renderer
 
 TanStack Query є єдиним власником асинхронного стану, прочитаного через typed preload API. Один `QueryClient` створюється в renderer composition root і передається застосунку через `QueryClientProvider`. Він не експортується як mutable singleton і не використовується в `domain`, `application`, `infrastructure`, `main`, `preload` або `shared`.
 
@@ -285,6 +311,9 @@ Clean Code є обов'язковою методологією реалізац�
 - React, [Thinking in React](https://react.dev/learn/thinking-in-react) — декомпозиція UI за відповідальностями й володіння станом.
 - React, [Extracting State Logic into a Reducer](https://react.dev/learn/extracting-state-logic-into-a-reducer) — винесення складних переходів стану в чисті reducers.
 - React, [Reusing Logic with Custom Hooks](https://react.dev/learn/reusing-logic-with-custom-hooks) — повторне використання stateful-логіки без змішування компонентних обов'язків.
+- React Hook Form, [Get Started](https://react-hook-form.com/get-started) — єдиний form state, field arrays і submit lifecycle у renderer.
+- React Hook Form Resolvers, [Zod](https://github.com/react-hook-form/resolvers#zod) — стандартна інтеграція Zod schema з React Hook Form і виведення типів.
+- `react-use`, [npm package](https://www.npmjs.com/package/react-use) — готові загальні lifecycle, debounce, clipboard і keyboard hooks у погоджених межах.
 - TanStack Query, [Query Invalidation](https://tanstack.com/query/latest/docs/framework/react/guides/query-invalidation) — цільове позначення кешованих queries як застарілих і повторне читання активних queries.
 - TanStack Query, [Invalidations from Mutations](https://tanstack.com/query/latest/docs/framework/react/guides/invalidations-from-mutations) — очікування інвалідації залежних queries у mutation lifecycle.
 - TanStack Query, [Important Defaults](https://tanstack.com/query/latest/docs/framework/react/guides/important-defaults) — явна конфігурація freshness, retries, focus/reconnect refetch і garbage collection.
