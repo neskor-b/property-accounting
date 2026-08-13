@@ -1,21 +1,28 @@
 import type { Holder } from './inventory';
-
-export type OperationKind =
-  | 'OPENING'
-  | 'RECEIPT'
-  | 'TRANSFER'
-  | 'WRITEOFF'
-  | 'DISPOSAL';
+import type { MovementPrimitive } from './movement';
 
 export type OperationState = 'DRAFT' | 'POSTED';
 
 export type OperationLine = {
   inventoryItemId: string;
-  quantity: number;
+  quantityMilli: number;
 };
 
+/**
+ * What the domain needs to compute balance deltas. It carries a primitive, not
+ * an operation type id: the domain must not know that types are configurable.
+ */
+export type PostedMovement = {
+  primitive: MovementPrimitive;
+  operationDate: string;
+  source: Holder | null;
+  destination: Holder | null;
+  lines: OperationLine[];
+};
+
+/** What the user submits and what is persisted, draft or posted. */
 export type OperationDraft = {
-  kind: OperationKind;
+  operationTypeId: string;
   state: OperationState;
   operationDate: string;
   note: string | null;
