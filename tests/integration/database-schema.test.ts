@@ -332,7 +332,7 @@ describe('database schema', () => {
     const schemaMetadata = initialContext.sqlite
       .prepare('SELECT value FROM app_metadata WHERE key = ?')
       .get('schema_version');
-    expect(schemaMetadata).toEqual({ value: '3' });
+    expect(schemaMetadata).toEqual({ value: '4' });
 
     initialContext.sqlite
       .prepare('INSERT INTO locations (id, name) VALUES (?, ?)')
@@ -349,7 +349,7 @@ describe('database schema', () => {
       reopenedContext.sqlite
         .prepare('SELECT value FROM app_metadata WHERE key = ?')
         .get('schema_version'),
-    ).toEqual({ value: '3' });
+    ).toEqual({ value: '4' });
   });
 
   it('upgrades a populated v1 database without losing relational data', () => {
@@ -405,7 +405,7 @@ describe('database schema', () => {
       context.sqlite
         .prepare('SELECT value FROM app_metadata WHERE key = ?')
         .get('schema_version'),
-    ).toEqual({ value: '3' });
+    ).toEqual({ value: '4' });
   });
 
   it('enforces integer storage after upgrading a v1 database', () => {
@@ -620,7 +620,7 @@ describe('database schema', () => {
 
   it('rejects a schema version newer than this application supports', () => {
     const databasePath = createTestDatabasePath();
-    writeSchemaVersionFixture(databasePath, '4');
+    writeSchemaVersionFixture(databasePath, '5');
 
     expect(() => openTrackedDatabase(databasePath)).toThrow();
   });

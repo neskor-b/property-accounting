@@ -45,4 +45,11 @@ export class PostOperation {
   ): Promise<Result<void, AppError>> {
     return this.repository.deletePosted(operationId);
   }
+
+  public setBasisDocument(
+    operationId: string,
+    documentId: string,
+  ): Promise<Result<OperationDto, AppError>> {
+    return this.repository.setBasisDocument(operationId, documentId);
+  }
 }

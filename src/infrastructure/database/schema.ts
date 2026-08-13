@@ -107,6 +107,7 @@ export const documentTypeStatuses = sqliteTable(
       .notNull()
       .references(() => statuses.id),
     sortOrder: integer('sort_order').notNull(),
+    isFinal: integer('is_final', { mode: 'boolean' }).notNull().default(false),
     createdAt: text('created_at').notNull().default(utcTimestampDefault),
     updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
   },
@@ -117,6 +118,7 @@ export const documentTypeStatuses = sqliteTable(
       table.sortOrder,
     ),
     check('document_type_status_order_nonnegative', sql`${table.sortOrder} >= 0`),
+    check('document_type_status_is_final_boolean', sql`${table.isFinal} IN (0, 1)`),
   ],
 );
 

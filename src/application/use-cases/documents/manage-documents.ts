@@ -11,7 +11,6 @@ import type {
   DocumentRepository,
   DocumentSearch,
   LinkDocumentsInput,
-  LinkOperationInput,
   Page,
 } from '../../ports/catalog-repositories';
 
@@ -40,12 +39,15 @@ function withWarnings(
 }
 
 function normalizeSearch(query: DocumentSearch): DocumentSearch {
-  const requestedLimit = query.limit ?? DEFAULT_PAGE_LIMIT;
+  const requestedLimit = Number.isFinite(query.limit)
+    ? query.limit ?? DEFAULT_PAGE_LIMIT
+    : DEFAULT_PAGE_LIMIT;
+  const requestedOffset = Number.isFinite(query.offset) ? query.offset ?? 0 : 0;
   return {
     ...query,
     query: query.query.trim(),
     limit: Math.min(Math.max(Math.trunc(requestedLimit), 1), MAXIMUM_PAGE_LIMIT),
-    offset: Math.max(Math.trunc(query.offset ?? 0), 0),
+    offset: Math.max(Math.trunc(requestedOffset), 0),
   };
 }
 
@@ -110,9 +112,4 @@ export class ManageDocuments {
     return this.repository.linkDocuments(input);
   }
 
-  public linkOperation(
-    input: LinkOperationInput,
-  ): Promise<Result<void, DocumentCatalogError>> {
-    return this.repository.linkOperation(input);
-  }
 }

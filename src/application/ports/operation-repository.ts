@@ -94,6 +94,10 @@ export interface OperationRepository {
     input: ReplaceOperationInput,
   ): Promise<Result<OperationDto, AppError>>;
   deletePosted(operationId: string): Promise<Result<void, AppError>>;
+  setBasisDocument(
+    operationId: string,
+    documentId: string,
+  ): Promise<Result<OperationDto, AppError>>;
 }
 
 export interface BalanceRebuildRepository {

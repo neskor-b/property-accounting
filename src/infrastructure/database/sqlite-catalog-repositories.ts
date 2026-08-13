@@ -23,8 +23,9 @@ import type {
   DocumentSaveResult,
   DocumentSearch,
   LinkedOperationDto,
+  LinkedOperationLineDto,
   LinkDocumentsInput,
-  LinkOperationInput,
+  SetDocumentTypeStatusFinalityInput,
   UpdateInventoryInput,
 } from '../../application/ports/catalog-repositories';
 import { CatalogQueryError } from '../../application/ports/catalog-repositories';
@@ -510,7 +511,11 @@ export class SqliteReferenceRepository implements ReferenceRepository {
       }
       for (const statusId of statusIds) {
         const status = this.read('STATUS', statusId);
-        if (!status || !status.isActive) {
+        const existingMapping = this.sqlite.prepare(
+          `SELECT 1 FROM document_type_statuses
+           WHERE document_type_id = ? AND status_id = ?`,
+        ).get(documentTypeId, statusId);
+        if (!status || (!status.isActive && existingMapping === undefined)) {
           return err(this.notFound('STATUS', statusId));
         }
       }
@@ -610,7 +615,8 @@ export class SqliteReferenceRepository implements ReferenceRepository {
            document_type_statuses.status_id AS statusId,
            statuses.name AS statusName,
            statuses.is_active AS statusIsActive,
-           document_type_statuses.sort_order AS sortOrder
+           document_type_statuses.sort_order AS sortOrder,
+           document_type_statuses.is_final AS isFinal
          FROM document_type_statuses
          JOIN statuses ON statuses.id = document_type_statuses.status_id
          WHERE document_type_statuses.document_type_id = ? ${activeClause}
@@ -618,11 +624,34 @@ export class SqliteReferenceRepository implements ReferenceRepository {
       )
       .all(documentTypeId)
       .map((row) => {
-        const typed = row as Omit<DocumentTypeStatusDto, 'statusIsActive'> & {
+        const typed = row as Omit<DocumentTypeStatusDto, 'statusIsActive' | 'isFinal'> & {
           statusIsActive: number;
+          isFinal: number;
         };
-        return { ...typed, statusIsActive: typed.statusIsActive === 1 };
+        return { ...typed, statusIsActive: typed.statusIsActive === 1, isFinal: typed.isFinal === 1 };
       });
+  }
+
+  public async setDocumentTypeStatusFinality(
+    input: SetDocumentTypeStatusFinalityInput,
+  ): Promise<Result<DocumentTypeStatusDto, ReferenceError>> {
+    try {
+      const result = this.sqlite.prepare(
+        `UPDATE document_type_statuses SET is_final = ?, updated_at = ?
+         WHERE document_type_id = ? AND status_id = ?`,
+      ).run(input.isFinal ? 1 : 0, this.system.now(), input.documentTypeId, input.statusId);
+      if (result.changes === 0) {
+        return err({
+          code: 'STATUS_CONFIGURATION_NOT_FOUND',
+          message: 'Налаштування статусу для типу документа не знайдено',
+        });
+      }
+      const configured = this.readDocumentTypeStatuses(input.documentTypeId, true)
+        .find(({ statusId }) => statusId === input.statusId);
+      return configured ? ok(configured) : err(storageFailure());
+    } catch {
+      return err(storageFailure());
+    }
   }
 
   private hasUsedOmittedStatus(
@@ -691,6 +720,18 @@ export class SqliteDocumentRepository implements DocumentRepository {
         clauses.push('documents.status_id = ?');
         parameters.push(query.statusId);
       }
+      if (query.dateFrom) {
+        clauses.push('documents.document_date >= ?');
+        parameters.push(query.dateFrom);
+      }
+      if (query.dateTo) {
+        clauses.push('documents.document_date <= ?');
+        parameters.push(query.dateTo);
+      }
+      if (query.completion) {
+        clauses.push('document_type_statuses.is_final = ?');
+        parameters.push(query.completion === 'FINAL' ? 1 : 0);
+      }
       const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
       const total = this.sqlite
         .prepare(
@@ -698,6 +739,9 @@ export class SqliteDocumentRepository implements DocumentRepository {
            FROM documents
            JOIN document_types ON document_types.id = documents.document_type_id
            JOIN statuses ON statuses.id = documents.status_id
+           JOIN document_type_statuses
+             ON document_type_statuses.document_type_id = documents.document_type_id
+            AND document_type_statuses.status_id = documents.status_id
            ${where}`,
         )
         .get(...parameters) as { count: number };
@@ -791,12 +835,14 @@ export class SqliteDocumentRepository implements DocumentRepository {
   ): Promise<Result<DocumentSaveResult, DocumentCatalogError>> {
     try {
       const save = this.sqlite.transaction(() => {
-        if (!this.readDocument(id)) {
+        const previous = this.readDocument(id);
+        if (!previous) {
           return err(this.notFound('DOCUMENT', id));
         }
         const statusValidation = this.validateStatus(
           input.documentTypeId,
           input.statusId,
+          { documentTypeId: previous.documentTypeId, statusId: previous.statusId },
         );
         if (!statusValidation.ok) {
           return statusValidation;
@@ -890,30 +936,6 @@ export class SqliteDocumentRepository implements DocumentRepository {
     }
   }
 
-  public async linkOperation(
-    input: LinkOperationInput,
-  ): Promise<Result<void, DocumentCatalogError>> {
-    try {
-      if (!this.readDocument(input.documentId)) {
-        return err(this.notFound('DOCUMENT', input.documentId));
-      }
-      const operation = this.sqlite
-        .prepare('SELECT id FROM operations WHERE id = ?')
-        .get(input.operationId) as { id: string } | undefined;
-      if (!operation) {
-        return err(this.notFound('OPERATION', input.operationId));
-      }
-      this.sqlite
-        .prepare(
-          'UPDATE operations SET document_id = ?, updated_at = ? WHERE id = ?',
-        )
-        .run(input.documentId, this.system.now(), input.operationId);
-      return ok(undefined);
-    } catch {
-      return err(storageFailure());
-    }
-  }
-
   private readDocument(id: string): DocumentDto | undefined {
     return this.sqlite
       .prepare(`${this.documentSelect()} WHERE documents.id = ?`)
@@ -937,7 +959,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
   }
 
   private readLinkedOperations(documentId: string): LinkedOperationDto[] {
-    return this.sqlite
+    const operations = this.sqlite
       .prepare(
         `SELECT
            id, kind, state, operation_date AS operationDate, note
@@ -945,12 +967,31 @@ export class SqliteDocumentRepository implements DocumentRepository {
          WHERE document_id = ?
          ORDER BY operation_date DESC, created_at DESC, id`,
       )
-      .all(documentId) as LinkedOperationDto[];
+      .all(documentId) as Omit<LinkedOperationDto, 'lines'>[];
+    return operations.map((operation) => ({
+      ...operation,
+      lines: this.readLinkedOperationLines(operation.id),
+    }));
+  }
+
+  private readLinkedOperationLines(operationId: string): LinkedOperationLineDto[] {
+    return this.sqlite.prepare(
+      `SELECT operation_lines.inventory_item_id AS inventoryItemId,
+              inventory_items.inventory_number AS inventoryNumber,
+              inventory_items.name AS inventoryName,
+              inventory_items.unit,
+              operation_lines.quantity
+       FROM operation_lines
+       JOIN inventory_items ON inventory_items.id = operation_lines.inventory_item_id
+       WHERE operation_lines.operation_id = ?
+       ORDER BY operation_lines.created_at, operation_lines.id`,
+    ).all(operationId) as LinkedOperationLineDto[];
   }
 
   private validateStatus(
     documentTypeId: string,
     statusId: string,
+    retained?: { documentTypeId: string; statusId: string },
   ): Result<void, DocumentCatalogError> {
     const allowed = this.sqlite
       .prepare(
@@ -962,9 +1003,13 @@ export class SqliteDocumentRepository implements DocumentRepository {
          WHERE document_type_statuses.document_type_id = ?
            AND document_type_statuses.status_id = ?
            AND document_types.is_active = 1
-           AND statuses.is_active = 1`,
+           AND (
+             statuses.is_active = 1
+             OR (? = document_type_statuses.document_type_id
+                 AND ? = document_type_statuses.status_id)
+           )`,
       )
-      .get(documentTypeId, statusId);
+      .get(documentTypeId, statusId, retained?.documentTypeId ?? '', retained?.statusId ?? '');
     return allowed
       ? ok(undefined)
       : err({
@@ -1005,18 +1050,19 @@ export class SqliteDocumentRepository implements DocumentRepository {
       documents.updated_at AS updatedAt
     FROM documents
     JOIN document_types ON document_types.id = documents.document_type_id
-    JOIN statuses ON statuses.id = documents.status_id`;
+    JOIN statuses ON statuses.id = documents.status_id
+    JOIN document_type_statuses
+      ON document_type_statuses.document_type_id = documents.document_type_id
+     AND document_type_statuses.status_id = documents.status_id`;
   }
 
   private notFound(
-    recordType: 'DOCUMENT' | 'OPERATION',
+    recordType: 'DOCUMENT',
     recordId: string,
   ): DocumentCatalogError {
     return {
       code: 'CATALOG_RECORD_NOT_FOUND',
-      message: recordType === 'DOCUMENT'
-        ? 'Документ не знайдено'
-        : 'Операцію не знайдено',
+      message: 'Документ не знайдено',
       recordType,
       recordId,
     };

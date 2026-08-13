@@ -262,6 +262,14 @@ const migrations = [
           '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z';
     `,
   },
+  {
+    version: 4,
+    sql: `
+      ALTER TABLE document_type_statuses
+      ADD COLUMN is_final INTEGER NOT NULL DEFAULT 0
+        CONSTRAINT document_type_status_is_final_boolean CHECK (is_final IN (0, 1));
+    `,
+  },
 ] as const;
 
 const SUPPORTED_SCHEMA_VERSION = migrations[migrations.length - 1]?.version ?? 0;
@@ -326,7 +334,12 @@ export function migrateDatabase(sqlite: BetterSqlite3.Database): void {
         if (migration.version <= currentVersion) {
           continue;
         }
-        sqlite.exec(migration.sql);
+        const finalStatusColumnAlreadyExists = migration.version === 4 &&
+          (sqlite.pragma('table_info(document_type_statuses)') as { name: string }[])
+            .some(({ name }) => name === 'is_final');
+        if (!finalStatusColumnAlreadyExists) {
+          sqlite.exec(migration.sql);
+        }
         writeSchemaVersion(sqlite, migration.version);
         currentVersion = migration.version;
       }

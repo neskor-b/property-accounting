@@ -14,11 +14,14 @@ const DEFAULT_PAGE_LIMIT = 50;
 const MAXIMUM_PAGE_LIMIT = 200;
 
 function normalizeSearch(query: InventorySearch): InventorySearch {
-  const requestedLimit = query.limit ?? DEFAULT_PAGE_LIMIT;
+  const requestedLimit = Number.isFinite(query.limit)
+    ? query.limit ?? DEFAULT_PAGE_LIMIT
+    : DEFAULT_PAGE_LIMIT;
+  const requestedOffset = Number.isFinite(query.offset) ? query.offset ?? 0 : 0;
   return {
     query: query.query.trim(),
     limit: Math.min(Math.max(Math.trunc(requestedLimit), 1), MAXIMUM_PAGE_LIMIT),
-    offset: Math.max(Math.trunc(query.offset ?? 0), 0),
+    offset: Math.max(Math.trunc(requestedOffset), 0),
     includeArchived: query.includeArchived ?? false,
   };
 }

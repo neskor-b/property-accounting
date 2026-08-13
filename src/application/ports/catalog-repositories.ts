@@ -117,7 +117,8 @@ export type ReferenceError = StorageError
       readonly code:
         | 'REFERENCE_NAME_REQUIRED'
         | 'DUPLICATE_STATUS_CONFIGURATION'
-        | 'STATUS_CONFIGURATION_IN_USE';
+        | 'STATUS_CONFIGURATION_IN_USE'
+        | 'STATUS_CONFIGURATION_NOT_FOUND';
       readonly message: string;
     }
   | RecordNotFoundError<ReferenceKind>;
@@ -131,7 +132,7 @@ export type DocumentCatalogError = DocumentError
         | 'DOCUMENT_ALREADY_LINKED';
       readonly message: string;
     }
-  | RecordNotFoundError<'DOCUMENT' | 'OPERATION'>;
+  | RecordNotFoundError<'DOCUMENT'>;
 
 export class CatalogQueryError extends Error {
   public readonly code: 'STORAGE_FAILURE' | 'CATALOG_VALUE_OVERFLOW';
@@ -165,6 +166,15 @@ export type LinkedOperationDto = {
   readonly state: OperationState;
   readonly operationDate: string;
   readonly note: string | null;
+  readonly lines: readonly LinkedOperationLineDto[];
+};
+
+export type LinkedOperationLineDto = {
+  readonly inventoryItemId: string;
+  readonly inventoryNumber: string;
+  readonly inventoryName: string;
+  readonly unit: string;
+  readonly quantity: number;
 };
 
 export type DocumentCardDto = DocumentDto & {
@@ -176,6 +186,9 @@ export type DocumentSearch = {
   readonly query: string;
   readonly documentTypeId?: string;
   readonly statusId?: string;
+  readonly dateFrom?: string;
+  readonly dateTo?: string;
+  readonly completion?: 'UNFINISHED' | 'FINAL';
   readonly limit?: number;
   readonly offset?: number;
 };
@@ -195,11 +208,6 @@ export type LinkDocumentsInput = {
   readonly targetDocumentId: string;
 };
 
-export type LinkOperationInput = {
-  readonly documentId: string;
-  readonly operationId: string;
-};
-
 export interface DocumentRepository {
   list(query: DocumentSearch): Promise<Page<DocumentDto>>;
   getCard(id: string): Promise<DocumentCardDto | null>;
@@ -216,9 +224,6 @@ export interface DocumentRepository {
   ): Promise<Result<DocumentDto, DocumentCatalogError>>;
   linkDocuments(
     input: LinkDocumentsInput,
-  ): Promise<Result<void, DocumentCatalogError>>;
-  linkOperation(
-    input: LinkOperationInput,
   ): Promise<Result<void, DocumentCatalogError>>;
 }
 
@@ -249,6 +254,13 @@ export type DocumentTypeStatusDto = {
   readonly statusName: string;
   readonly statusIsActive: boolean;
   readonly sortOrder: number;
+  readonly isFinal: boolean;
+};
+
+export type SetDocumentTypeStatusFinalityInput = {
+  readonly documentTypeId: string;
+  readonly statusId: string;
+  readonly isFinal: boolean;
 };
 
 export interface ReferenceRepository {
@@ -274,4 +286,7 @@ export interface ReferenceRepository {
     documentTypeId: string,
     includeInactive: boolean,
   ): Promise<readonly DocumentTypeStatusDto[]>;
+  setDocumentTypeStatusFinality(
+    input: SetDocumentTypeStatusFinalityInput,
+  ): Promise<Result<DocumentTypeStatusDto, ReferenceError>>;
 }

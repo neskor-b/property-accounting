@@ -147,6 +147,21 @@ afterEach(() => {
 });
 
 describe('transactional operation service', () => {
+  it('rejects a basis document for opening stock without mutating journal or balances', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    const service = createOperationService(context);
+    const opening = await service.execute(postedDraft({ kind: 'OPENING', documentId: null, source: null, destination: { locationId: 'warehouse', personId: null }, lines: [{ inventoryItemId: 'inventory-a', quantity: 2 }] }));
+    if (!opening.ok) throw new Error('fixture');
+    const before = readAllBalances(context);
+
+    const linked = await service.setBasisDocument(opening.value.id, 'receipt-document');
+
+    expect(linked).toMatchObject({ ok: false, error: { code: 'DOCUMENT_NOT_ALLOWED' } });
+    expect(readAllBalances(context)).toEqual(before);
+    expect(context.sqlite.prepare(`SELECT document_id AS documentId, updated_at AS updatedAt FROM operations WHERE id = ?`).get(opening.value.id)).toEqual({ documentId: null, updatedAt: opening.value.updatedAt });
+    expect(context.sqlite.pragma('foreign_key_check')).toEqual([]);
+  });
   it('posts receipt, transfer, and write-off with correct balances and document-linked ledger rows', async () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
@@ -919,7 +934,7 @@ describe('transactional operation service', () => {
       context.sqlite
         .prepare("SELECT value FROM app_metadata WHERE key = 'schema_version'")
         .get(),
-    ).toEqual({ value: '3' });
+    ).toEqual({ value: '4' });
     const journal = new SqliteOperationJournal(context.sqlite, () => 'unused');
     expect(journal.find('legacy-receipt-a')).toMatchObject({
       operationDate: '2026-08-03',

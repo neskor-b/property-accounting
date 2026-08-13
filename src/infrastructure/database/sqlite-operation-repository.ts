@@ -167,6 +167,25 @@ export class SqliteOperationRepository
     }
   }
 
+  public async setBasisDocument(
+    operationId: string,
+    documentId: string,
+  ): Promise<Result<OperationDto, AppError>> {
+    try {
+      const updateImmediately = this.sqlite.transaction(() => {
+        const previous = this.journal.find(operationId);
+        if (!previous) return err(operationNotFound(operationId));
+        const draft = { ...operationDraftOf(previous), documentId };
+        const deltas = calculateDeltas(draft);
+        if (!deltas.ok) return deltas;
+        return this.updateInTransaction({ operationId, draft, deltas: deltas.value });
+      });
+      return updateImmediately.immediate();
+    } catch {
+      return err(storageFailure());
+    }
+  }
+
   public async rebuildBalances(): Promise<Result<BalanceCheckDto, AppError>> {
     try {
       const rebuildImmediately = this.sqlite.transaction(() =>

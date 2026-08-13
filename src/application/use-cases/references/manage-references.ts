@@ -5,6 +5,7 @@ import type {
   ReferenceKind,
   ReferenceError,
   ReferenceRepository,
+  SetDocumentTypeStatusFinalityInput,
 } from '../../ports/catalog-repositories';
 
 function validateName(name: string): Result<string, ReferenceError> {
@@ -135,6 +136,12 @@ export class ManageReferences {
       documentTypeId,
       includeInactive,
     );
+  }
+
+  public setDocumentTypeStatusFinality(
+    input: SetDocumentTypeStatusFinalityInput,
+  ): Promise<Result<DocumentTypeStatusDto, ReferenceError>> {
+    return this.repository.setDocumentTypeStatusFinality(input);
   }
 
   private create(

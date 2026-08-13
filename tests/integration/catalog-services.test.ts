@@ -6,6 +6,7 @@ import { CatalogQueryError } from '../../src/application/ports/catalog-repositor
 import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
 import { ManageDocuments } from '../../src/application/use-cases/documents/manage-documents';
 import { ManageReferences } from '../../src/application/use-cases/references/manage-references';
+import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import {
   openDatabase,
   type DatabaseContext,
@@ -15,6 +16,7 @@ import {
   SqliteDocumentRepository,
   SqliteReferenceRepository,
 } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 
 const databaseContexts: DatabaseContext[] = [];
 const databaseDirectories = new Set<string>();
@@ -245,6 +247,11 @@ describe('inventory catalog service', () => {
       sheet: null,
     });
     const page = await inventory.search({ query: '', limit: 500 });
+    const nonFinitePage = await inventory.search({
+      query: '',
+      limit: Number.NaN,
+      offset: Number.POSITIVE_INFINITY,
+    });
 
     expect(updated).toMatchObject({
       ok: true,
@@ -266,6 +273,7 @@ describe('inventory catalog service', () => {
       error: { code: 'INVENTORY_IDENTITY_IMMUTABLE' },
     });
     expect(page.limit).toBe(200);
+    expect(nonFinitePage).toMatchObject({ limit: 50, offset: 0 });
     expect(
       context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
     ).toEqual({ count: 0 });
@@ -761,6 +769,58 @@ describe('document catalog service', () => {
     });
   });
 
+  it('retains an inactive current status during field edits but rejects selecting it anew', async () => {
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documents = createDocumentService(context);
+    const documentType = await references.createDocumentType('Акт історії');
+    const inactive = await references.createStatus('Старий статус');
+    const active = await references.createStatus('Новий статус');
+    if (!documentType.ok || !inactive.ok || !active.ok) throw new Error('fixture');
+    await references.setDocumentTypeStatusOrder(documentType.value.id, [inactive.value.id, active.value.id]);
+    const historical = await documents.create({ documentTypeId: documentType.value.id, number: 'H-1', documentDate: '2026-08-10', statusId: inactive.value.id, note: null });
+    const current = await documents.create({ documentTypeId: documentType.value.id, number: 'H-2', documentDate: '2026-08-10', statusId: active.value.id, note: null });
+    if (!historical.ok || !current.ok) throw new Error('fixture');
+    await references.deactivateStatus(inactive.value.id);
+
+    const reordered = await references.setDocumentTypeStatusOrder(documentType.value.id, [active.value.id, inactive.value.id]);
+    const retained = await documents.update(historical.value.document.id, { documentTypeId: documentType.value.id, number: 'H-1A', documentDate: '2026-08-11', statusId: inactive.value.id, note: 'Історичний статус збережено' });
+    const rejected = await documents.setStatus(current.value.document.id, inactive.value.id);
+
+    expect(reordered).toMatchObject({ ok: true, value: [
+      { statusId: active.value.id, sortOrder: 0 },
+      { statusId: inactive.value.id, sortOrder: 1 },
+    ] });
+    expect(retained).toMatchObject({ ok: true, value: { document: { number: 'H-1A', statusId: inactive.value.id } } });
+    expect(rejected).toMatchObject({ ok: false, error: { code: 'STATUS_NOT_ALLOWED_FOR_DOCUMENT_TYPE' } });
+  });
+
+  it('configures final statuses per type and lists only unfinished documents', async () => {
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documents = createDocumentService(context);
+    const type = await references.createDocumentType('Контрольний тип');
+    const otherType = await references.createDocumentType('Інший тип');
+    const working = await references.createStatus('В роботі');
+    const done = await references.createStatus('Завершено');
+    if (!type.ok || !otherType.ok || !working.ok || !done.ok) throw new Error('fixture');
+    await references.setDocumentTypeStatusOrder(type.value.id, [working.value.id, done.value.id]);
+    await references.setDocumentTypeStatusOrder(otherType.value.id, [done.value.id]);
+    const finality = await references.setDocumentTypeStatusFinality({ documentTypeId: type.value.id, statusId: done.value.id, isFinal: true });
+    await documents.create({ documentTypeId: type.value.id, number: 'U-1', documentDate: '2026-08-10', statusId: working.value.id, note: null });
+    await documents.create({ documentTypeId: type.value.id, number: 'F-1', documentDate: '2026-08-11', statusId: done.value.id, note: null });
+    await documents.create({ documentTypeId: otherType.value.id, number: 'O-1', documentDate: '2026-08-12', statusId: done.value.id, note: null });
+
+    const unfinished = await documents.list({ query: '', completion: 'UNFINISHED' });
+    const configured = await references.listDocumentTypeStatuses(type.value.id, true);
+    expect(finality).toMatchObject({ ok: true, value: { isFinal: true, sortOrder: 1 } });
+    expect(configured).toMatchObject([
+      { statusId: working.value.id, sortOrder: 0, isFinal: false },
+      { statusId: done.value.id, sortOrder: 1, isFinal: true },
+    ]);
+    expect(unfinished.items.map(({ number }) => number)).toEqual(['O-1', 'U-1']);
+  });
+
   it('links documents and operations and returns both relationships on the card', async () => {
     const context = openTestDatabase();
     const references = createReferenceService(context);
@@ -821,19 +881,25 @@ describe('document catalog service', () => {
          VALUES ('linked-line', 'linked-operation', ?, 1)`,
       )
       .run(inventoryItem.value.id);
+    context.sqlite
+      .prepare(
+        `INSERT INTO balances
+          (inventory_item_id, location_id, responsible_person_id, quantity)
+         VALUES (?, ?, NULL, 1)`,
+      )
+      .run(inventoryItem.value.id, location.value.id);
 
     const documentLink = await documents.linkDocuments({
       sourceDocumentId: source.value.document.id,
       targetDocumentId: target.value.document.id,
     });
-    const operationLink = await documents.linkOperation({
-      documentId: source.value.document.id,
-      operationId: 'linked-operation',
-    });
+    const operationLink = await new PostOperation(
+      new SqliteOperationRepository(context.sqlite),
+    ).setBasisDocument('linked-operation', source.value.document.id);
     const card = await documents.getCard(source.value.document.id);
 
     expect(documentLink).toEqual({ ok: true, value: undefined });
-    expect(operationLink).toEqual({ ok: true, value: undefined });
+    expect(operationLink).toMatchObject({ ok: true, value: { documentId: source.value.document.id } });
     expect(card?.linkedDocuments).toEqual([
       expect.objectContaining({ id: target.value.document.id, number: 'R-2' }),
     ]);
@@ -841,6 +907,13 @@ describe('document catalog service', () => {
       expect.objectContaining({
         id: 'linked-operation',
         operationDate: '2026-08-12',
+        lines: [expect.objectContaining({
+          inventoryItemId: inventoryItem.value.id,
+          inventoryNumber: '10010',
+          inventoryName: 'Принтер',
+          unit: 'шт.',
+          quantity: 1,
+        })],
       }),
     ]);
     expect(
@@ -848,6 +921,13 @@ describe('document catalog service', () => {
         .prepare('SELECT document_id AS documentId FROM operations WHERE id = ?')
         .get('linked-operation'),
     ).toEqual({ documentId: source.value.document.id });
+    expect(context.sqlite.prepare(
+      `SELECT quantity FROM balances
+       WHERE inventory_item_id = ? AND location_id = ?`,
+    ).get(inventoryItem.value.id, location.value.id)).toEqual({ quantity: 1 });
+    expect(context.sqlite.prepare(
+      `SELECT COUNT(*) AS count FROM operation_lines WHERE operation_id = ?`,
+    ).get('linked-operation')).toEqual({ count: 1 });
   });
 
   it('lists documents with bounded pagination', async () => {
@@ -871,12 +951,15 @@ describe('document catalog service', () => {
       note: null,
     });
 
-    const page = await documents.list({ query: 'l-1', limit: 500 });
+    await documents.create({ documentTypeId: documentType.value.id, number: 'L-2', documentDate: '2026-08-01', statusId: status.value.id, note: null });
+    const page = await documents.list({ query: '', dateFrom: '2026-08-10', dateTo: '2026-08-20', limit: 500 });
+    const nonFinitePage = await documents.list({ query: '', limit: Number.POSITIVE_INFINITY, offset: Number.NaN });
 
     expect(page.limit).toBe(200);
     expect(page.items).toEqual([
       expect.objectContaining({ number: 'L-1', statusName: 'Готово' }),
     ]);
+    expect(nonFinitePage).toMatchObject({ limit: 50, offset: 0 });
   });
 });
 
