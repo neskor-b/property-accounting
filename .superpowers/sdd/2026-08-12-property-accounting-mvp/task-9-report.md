@@ -114,3 +114,22 @@ The worktree already contained a user-owned modification to `progress.md`; it is
 - SOLID/ownership: exact money syntax and conversion remain feature-schema policy; formatting remains a two-consumer feature-local presentation utility; router selection is isolated from feature UI. Query retains all server lifecycle ownership and RHF retains the draft.
 - Architecture/Electron boundary: renderer imports no Electron, Node, SQLite, or infrastructure code. `window.accountingApi` continues to be consumed only in the inventory transport adapter, which now protects UI from unknown rejection details.
 - Clean Code/dead code: removed the manual route parser/history listener and lossy numeric price pathway. No router compatibility wrapper or global helper was added; the route module has the single public `RendererRoutes` API.
+
+## Final routing fix wave
+
+### Changes and evidence
+
+- Replaced the production entrypoint `BrowserRouter` with React Router 7 `HashRouter`. The feature route module remains declarative (`Routes`, `Route`, `useNavigate`, `useParams`); normal component tests continue to use `MemoryRouter`.
+- Inspected the installed React Router 7 declarations locally: `HashRouterProps` and its `HashRouter` export explicitly support the maintained DOM router API used here.
+- Added a production-entrypoint DOM regression. It creates an actual `index.html#/inventory`-style packaged path, imports the real `src/renderer/index.tsx` composition, loads the inventory list, opens a card through row navigation, and asserts the physical `index.html` pathname remains unchanged while the hash becomes `#/inventory/inventory-1`.
+- RED: with `BrowserRouter`, `pnpm exec vitest run tests/renderer/inventory-page.test.tsx -t 'production renderer routing'` failed at the real entrypoint because the physical `/packaged/.vite/renderer/main_window/index.html` pathname selected the welcome route rather than the inventory list.
+- GREEN: after switching only the production router to `HashRouter`, the same focused routing test passed.
+
+### Verification and manual review
+
+- `pnpm exec vitest run tests/renderer/inventory-page.test.tsx` — 16 renderer DOM tests passed.
+- `pnpm typecheck` — passed.
+- `pnpm lint` — passed.
+- `pnpm test` — 6 files, 191 tests passed.
+- Scoped `git diff --check` — passed.
+- SOLID/architecture/Clean Code: production browser-location ownership is now confined to the standard router at the entrypoint; app and feature routes retain their narrow responsibilities, there is no custom history/parser code, and renderer Electron boundaries are unchanged.

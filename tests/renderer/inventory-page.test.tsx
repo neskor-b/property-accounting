@@ -395,3 +395,26 @@ describe('inventory card page', () => {
     expect(await screen.findByText(/Надходження/)).toBeTruthy();
   });
 });
+
+describe('production renderer routing', () => {
+  it('keeps the packaged index path while resolving inventory list and card routes from the hash', async () => {
+    // Catches a production change that uses pathname routing and makes file:// packaged navigation resolve index.html as an app route.
+    window.history.replaceState({}, '', '/packaged/.vite/renderer/main_window/index.html#/inventory');
+    installAccountingApi({
+      search: vi.fn(async () => ok({ items: [inventoryItems[0]], total: 1, limit: 20, offset: 0 })),
+      getCard: vi.fn(async () => ok(inventoryCard)),
+    });
+    const rootElement = document.createElement('div');
+    rootElement.id = 'root';
+    document.body.append(rootElement);
+
+    await import('../../src/renderer/index');
+
+    expect(await screen.findByRole('searchbox', { name: 'Пошук майна' })).toBeTruthy();
+    expect(window.location.pathname).toBe('/packaged/.vite/renderer/main_window/index.html');
+    fireEvent.click(await screen.findByText('Ноутбук'));
+    expect(await screen.findByRole('heading', { name: 'Ноутбук' })).toBeTruthy();
+    expect(window.location.pathname).toBe('/packaged/.vite/renderer/main_window/index.html');
+    expect(window.location.hash).toBe('#/inventory/inventory-1');
+  });
+});
