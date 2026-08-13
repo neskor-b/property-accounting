@@ -1,0 +1,97 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Alert, Button, Form, Input, Space } from 'antd';
+import { useEffect, useRef } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import type { InventoryCardDto } from '../../../shared/contracts';
+import { InventoryRendererError } from '../api/inventory-api';
+import {
+  inventoryFormDefaults,
+  inventoryFormSchema,
+  type InventoryFormInput,
+  type InventoryFormValues,
+} from '../model/inventory-form-schema';
+
+type InventoryFormProps = {
+  readonly inventory: InventoryCardDto;
+  readonly saveInventoryDetails: (values: InventoryFormValues) => Promise<void>;
+  readonly saveError: string | null;
+  readonly isSaving: boolean;
+};
+
+export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSaving }: InventoryFormProps) {
+  const {
+    control,
+    formState: { errors, isDirty },
+    handleSubmit,
+    reset,
+    watch,
+  } = useForm<InventoryFormInput, undefined, InventoryFormValues>({
+    resolver: zodResolver(inventoryFormSchema),
+    defaultValues: inventoryFormDefaults(inventory),
+  });
+  const loadedInventoryUpdatedAt = useRef(inventory.updatedAt);
+  const resetAfterSuccessfulSave = useRef(false);
+  const inventoryNumber = watch('inventoryNumber');
+  const unitPrice = watch('unitPrice');
+  const hasPriceOrNumberChange = inventoryNumber !== inventory.inventoryNumber
+    || unitPrice !== inventoryFormDefaults(inventory).unitPrice;
+
+  useEffect(() => {
+    const receivedAuthoritativeInventory = loadedInventoryUpdatedAt.current !== inventory.updatedAt;
+    if (receivedAuthoritativeInventory && (resetAfterSuccessfulSave.current || !isDirty)) {
+      reset(inventoryFormDefaults(inventory));
+      resetAfterSuccessfulSave.current = false;
+      loadedInventoryUpdatedAt.current = inventory.updatedAt;
+    }
+  }, [inventory, isDirty, reset]);
+
+  async function submitInventoryDetails(values: InventoryFormValues): Promise<void> {
+    resetAfterSuccessfulSave.current = true;
+    try {
+      await saveInventoryDetails(values);
+    } catch (error) {
+      resetAfterSuccessfulSave.current = false;
+      if (!(error instanceof InventoryRendererError)) {
+        return;
+      }
+    }
+  }
+
+  return (
+    <Form layout="vertical" onFinish={handleSubmit(submitInventoryDetails)}>
+      <Form.Item label="Інвентарний номер" htmlFor="inventory-number" validateStatus={errors.inventoryNumber ? 'error' : ''} help={errors.inventoryNumber?.message}>
+        <Controller control={control} name="inventoryNumber" render={({ field }) => <Input id="inventory-number" {...field} />} />
+      </Form.Item>
+      <Form.Item label="Назва" htmlFor="inventory-name" validateStatus={errors.name ? 'error' : ''} help={errors.name?.message}>
+        <Controller control={control} name="name" render={({ field }) => <Input id="inventory-name" {...field} />} />
+      </Form.Item>
+      <Form.Item label="Одиниця виміру" htmlFor="inventory-unit" validateStatus={errors.unit ? 'error' : ''} help={errors.unit?.message}>
+        <Controller control={control} name="unit" render={({ field }) => <Input id="inventory-unit" {...field} />} />
+      </Form.Item>
+      <Form.Item label="Ціна за одиницю, грн" htmlFor="inventory-unit-price" validateStatus={errors.unitPrice ? 'error' : ''} help={errors.unitPrice?.message}>
+        <Controller
+          control={control}
+          name="unitPrice"
+          render={({ field }) => <Input id="inventory-unit-price" {...field} inputMode="decimal" className="inventory-price-input" />}
+        />
+      </Form.Item>
+      <Form.Item label="Номер книги" htmlFor="inventory-book-number">
+        <Controller control={control} name="bookNumber" render={({ field }) => <Input id="inventory-book-number" {...field} />} />
+      </Form.Item>
+      <Form.Item label="Аркуш" htmlFor="inventory-sheet">
+        <Controller control={control} name="sheet" render={({ field }) => <Input id="inventory-sheet" {...field} />} />
+      </Form.Item>
+      {hasPriceOrNumberChange ? (
+        <Alert
+          type="warning"
+          showIcon
+          title="Зв’язки та кількість залишаються незмінними; нова ціна перераховує поточну вартість."
+        />
+      ) : null}
+      {saveError ? <Alert className="inventory-form-error" type="error" showIcon title={saveError} /> : null}
+      <Space className="inventory-form-actions">
+        <Button htmlType="submit" type="primary" loading={isSaving}>Зберегти зміни</Button>
+      </Space>
+    </Form>
+  );
+}
