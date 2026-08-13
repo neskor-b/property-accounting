@@ -1,0 +1,185 @@
+import type BetterSqlite3 from 'better-sqlite3';
+
+const SCHEMA_VERSION_KEY = 'schema_version';
+
+const migrations = [
+  {
+    version: 1,
+    sql: `
+      CREATE TABLE inventory_items (
+        id TEXT PRIMARY KEY NOT NULL,
+        inventory_number TEXT NOT NULL,
+        name TEXT NOT NULL,
+        unit TEXT NOT NULL,
+        unit_price_minor INTEGER NOT NULL
+          CONSTRAINT inventory_unit_price_nonnegative CHECK (unit_price_minor >= 0),
+        book_number TEXT,
+        sheet TEXT,
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      CREATE UNIQUE INDEX inventory_active_number_unique
+      ON inventory_items(inventory_number)
+      WHERE is_active = 1;
+
+      CREATE TABLE locations (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      CREATE TABLE responsible_people (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      CREATE TABLE document_types (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      CREATE TABLE statuses (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      CREATE TABLE document_type_statuses (
+        document_type_id TEXT NOT NULL REFERENCES document_types(id),
+        status_id TEXT NOT NULL REFERENCES statuses(id),
+        sort_order INTEGER NOT NULL
+          CONSTRAINT document_type_status_order_nonnegative CHECK (sort_order >= 0),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        PRIMARY KEY (document_type_id, status_id),
+        UNIQUE (document_type_id, sort_order)
+      );
+
+      CREATE TABLE documents (
+        id TEXT PRIMARY KEY NOT NULL,
+        document_type_id TEXT NOT NULL,
+        number TEXT NOT NULL,
+        document_date TEXT NOT NULL,
+        status_id TEXT NOT NULL,
+        note TEXT,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        FOREIGN KEY (document_type_id, status_id)
+          REFERENCES document_type_statuses(document_type_id, status_id)
+      );
+
+      CREATE TABLE document_links (
+        source_document_id TEXT NOT NULL REFERENCES documents(id),
+        target_document_id TEXT NOT NULL REFERENCES documents(id),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        PRIMARY KEY (source_document_id, target_document_id),
+        CONSTRAINT document_link_distinct_documents
+          CHECK (source_document_id <> target_document_id)
+      );
+
+      CREATE TABLE operations (
+        id TEXT PRIMARY KEY NOT NULL,
+        kind TEXT NOT NULL CONSTRAINT operation_kind_valid
+          CHECK (kind IN ('OPENING', 'RECEIPT', 'TRANSFER', 'WRITEOFF', 'DISPOSAL')),
+        state TEXT NOT NULL CONSTRAINT operation_state_valid
+          CHECK (state IN ('DRAFT', 'POSTED')),
+        operation_date TEXT NOT NULL,
+        document_id TEXT REFERENCES documents(id),
+        note TEXT,
+        source_location_id TEXT REFERENCES locations(id),
+        source_person_id TEXT REFERENCES responsible_people(id),
+        destination_location_id TEXT REFERENCES locations(id),
+        destination_person_id TEXT REFERENCES responsible_people(id),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      CREATE TABLE operation_lines (
+        id TEXT PRIMARY KEY NOT NULL,
+        operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE,
+        inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
+        quantity INTEGER NOT NULL CONSTRAINT operation_line_quantity_positive
+          CHECK (quantity > 0),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      CREATE TABLE balances (
+        inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
+        location_id TEXT NOT NULL REFERENCES locations(id),
+        responsible_person_id TEXT REFERENCES responsible_people(id),
+        quantity INTEGER NOT NULL CONSTRAINT balance_quantity_nonnegative
+          CHECK (quantity >= 0),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      CREATE UNIQUE INDEX balance_named_holder_unique
+      ON balances(inventory_item_id, location_id, responsible_person_id)
+      WHERE responsible_person_id IS NOT NULL;
+
+      CREATE UNIQUE INDEX balance_unassigned_holder_unique
+      ON balances(inventory_item_id, location_id)
+      WHERE responsible_person_id IS NULL;
+    `,
+  },
+] as const;
+
+function readSchemaVersion(sqlite: BetterSqlite3.Database): number {
+  const row = sqlite
+    .prepare('SELECT value FROM app_metadata WHERE key = ?')
+    .get(SCHEMA_VERSION_KEY) as { value: string } | undefined;
+
+  if (row === undefined) {
+    return 0;
+  }
+
+  const version = Number.parseInt(row.value, 10);
+  if (!Number.isSafeInteger(version) || version < 0) {
+    throw new Error(`Invalid database schema version: ${row.value}`);
+  }
+  return version;
+}
+
+function writeSchemaVersion(
+  sqlite: BetterSqlite3.Database,
+  version: number,
+): void {
+  sqlite
+    .prepare(
+      `INSERT INTO app_metadata (key, value) VALUES (?, ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    )
+    .run(SCHEMA_VERSION_KEY, String(version));
+}
+
+export function migrateDatabase(sqlite: BetterSqlite3.Database): void {
+  sqlite.transaction(() => {
+    sqlite.exec(`
+      CREATE TABLE IF NOT EXISTS app_metadata (
+        key TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL
+      );
+    `);
+
+    let currentVersion = readSchemaVersion(sqlite);
+    for (const migration of migrations) {
+      if (migration.version <= currentVersion) {
+        continue;
+      }
+      sqlite.exec(migration.sql);
+      writeSchemaVersion(sqlite, migration.version);
+      currentVersion = migration.version;
+    }
+  })();
+}

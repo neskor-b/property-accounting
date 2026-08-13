@@ -280,6 +280,8 @@ git commit -m "refactor: adopt modular feature-first structure"
 
 ### Task 3: SQLite schema, migrations, and database lifecycle
 
+**Status:** Completed 2026-08-13. Implemented the typed 12-table SQLite schema, embedded versioned migration, required constraints/pragmas, reopen-safe lifecycle, Electron composition, and packaged native-addon loading. Focused integration tests, typecheck, lint, package, and the launch/security E2E pass.
+
 **Files:**
 - Create: `drizzle.config.ts`
 - Create: `src/infrastructure/paths.ts`
@@ -294,7 +296,9 @@ git commit -m "refactor: adopt modular feature-first structure"
 - Produces: `DatabaseContext = { sqlite: BetterSqlite3.Database; db: BetterSQLite3Database<typeof schema>; close(): void }`
 - Produces tables: `inventory_items`, `locations`, `responsible_people`, `document_types`, `statuses`, `document_type_statuses`, `documents`, `document_links`, `operations`, `operation_lines`, `balances`, `app_metadata`.
 
-- [ ] **Step 1: Install database dependencies and write the failing schema test**
+- [x] **Step 1: Install database dependencies and write the failing schema test**
+
+Installed `better-sqlite3`, `drizzle-orm`, `@types/better-sqlite3`, and `drizzle-kit`; allowlisted the native build in pnpm. Before implementation, added the real-file integration test for text inventory numbers and duplicate active-number rejection. The production mutation it catches is removing the text/partial-unique storage contract.
 
 Run:
 
@@ -318,13 +322,17 @@ it('stores inventory numbers as text and rejects duplicate active numbers', () =
 });
 ```
 
-- [ ] **Step 2: Run the schema test and verify it fails**
+- [x] **Step 2: Run the schema test and verify it fails**
+
+RED evidence: `pnpm vitest run tests/integration/database-schema.test.ts` exited 1 because `src/infrastructure/database/connection.ts` could not be resolved. Later strict cycles also proved the complete table list/reopen contract (1/2 failed with only two tables present), quantity boundaries (2/4 failed when zero/negative values were admitted), connection pragmas (1/5 failed with `journal_mode = delete`), path policy (missing module), and partial-index semantics (1/7 failed under a deliberately global unique-index mutation).
 
 Run: `pnpm vitest run tests/integration/database-schema.test.ts`
 
 Expected: FAIL because schema and connection modules do not exist.
 
-- [ ] **Step 3: Define schema and money/quantity storage rules**
+- [x] **Step 3: Define schema and money/quantity storage rules**
+
+Created all 12 required tables with text IDs and ISO-8601 UTC timestamp defaults. Prices use integer `unit_price_minor`; operation-line and balance quantities use integers with the required positive/nonnegative checks. The active inventory number uses the required partial unique index, including a test proving an archived number can be reused.
 
 Store prices as integer minor units (`unit_price_minor`) to avoid floating-point errors. Store quantities as integer units in the MVP because the observed workbook uses count-like units; add a database `CHECK(quantity > 0)` on operation lines and `CHECK(quantity >= 0)` on balances. Use UUID text primary keys and ISO-8601 UTC timestamps.
 
@@ -336,17 +344,23 @@ ON inventory_items(inventory_number)
 WHERE is_active = 1;
 ```
 
-- [ ] **Step 4: Implement connection pragmas and packaged migrations**
+- [x] **Step 4: Implement connection pragmas and packaged migrations**
+
+`openDatabase` applies foreign keys, WAL, FULL synchronous mode, and a 5000 ms busy timeout before running the embedded transactionally applied migration. `app_metadata.schema_version` records version 1. The main composition root opens/migrates the database before creating the first window or any future IPC registration, and closes it on `before-quit`. `better-sqlite3` is externalized from the Vite main bundle so its rebuilt native binary resolves in packaged Electron.
 
 Set `foreign_keys = ON`, `journal_mode = WAL`, `synchronous = FULL`, and `busy_timeout = 5000`. Run migrations before registering IPC handlers. Store `schema_version` in `app_metadata`.
 
-- [ ] **Step 5: Verify fresh and reopened databases**
+- [x] **Step 5: Verify fresh and reopened databases**
+
+GREEN evidence: the focused suite reached 7/7 passing tests, including fresh creation, exact table inventory, persisted `schema_version`, close/reopen data retention, quantity boundaries, partial active-number uniqueness, path policy, and pragmas. `pnpm typecheck`, `pnpm lint`, `pnpm package`, and `pnpm test:e2e -- app-launch.spec.ts` also pass; E2E reports 2/2 and preserves renderer security assertions.
+
+Manual review: schema, migration, connection, path, and main lifecycle modules each retain one responsibility; concrete SQLite/Node dependencies remain in infrastructure/main; domain/application/renderer/preload do not import infrastructure; no preload capability was widened; migrations precede the future IPC boundary; there are no cross-feature imports, cycles, god modules, broad ports, dumping-ground folders, dead code, or speculative abstractions. Names expose accounting intent, side effects stay at lifecycle/database boundaries, public APIs are limited to the required schema/context/path/composition contracts, and the intentional schema/migration duplication preserves immutable historical migration SQL for packaged upgrades.
 
 Run: `pnpm vitest run tests/integration/database-schema.test.ts && pnpm typecheck`
 
 Expected: schema tests pass, including closing and reopening the same temporary database.
 
-- [ ] **Step 6: Commit database foundation**
+- [x] **Step 6: Commit database foundation**
 
 ```bash
 git add drizzle.config.ts src/infrastructure src/main tests/integration package.json pnpm-lock.yaml
