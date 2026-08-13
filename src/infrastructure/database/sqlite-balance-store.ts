@@ -26,6 +26,30 @@ export class SqliteBalanceStore {
     });
   }
 
+  public latestUpdatedAt(keys: readonly BalanceKey[]): string | null {
+    const readTimestamp = this.sqlite.prepare(
+      `SELECT updated_at AS updatedAt
+       FROM balances
+       WHERE inventory_item_id = ?
+         AND location_id = ?
+         AND responsible_person_id IS ?`,
+    );
+    let latest: string | null = null;
+
+    for (const key of keys) {
+      const row = readTimestamp.get(
+        key.inventoryItemId,
+        key.holder.locationId,
+        key.holder.personId,
+      ) as { updatedAt: string } | undefined;
+      if (row && (latest === null || row.updatedAt > latest)) {
+        latest = row.updatedAt;
+      }
+    }
+
+    return latest;
+  }
+
   public write(
     balances: readonly BalanceSnapshot[],
     timestamp: string,

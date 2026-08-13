@@ -17,6 +17,8 @@ export type OperationLine = {
 export type OperationDraft = {
   kind: OperationKind;
   state: OperationState;
+  operationDate: string;
+  note: string | null;
   documentId: string | null;
   source: Holder | null;
   destination: Holder | null;

@@ -42,6 +42,8 @@ function operationDraftOf(operation: OperationDto): OperationDraft {
   return {
     kind: operation.kind,
     state: operation.state,
+    operationDate: operation.operationDate,
+    note: operation.note,
     documentId: operation.documentId,
     source: operation.source,
     destination: operation.destination,
@@ -58,6 +60,8 @@ function replacementPreview(
     id: input.operationId,
     kind: input.draft.kind,
     state: input.draft.state,
+    operationDate: input.draft.operationDate,
+    note: input.draft.note,
     documentId: input.draft.documentId,
     source: input.draft.source,
     destination: input.draft.destination,
@@ -272,6 +276,7 @@ export class SqliteOperationRepository
     const reversal = invertDeltas(currentDeltas.value);
     const balanceKeys = affectedBalanceKeys([reversal]);
     const currentBalances = this.balanceStore.read(balanceKeys);
+    const latestBalanceUpdatedAt = this.balanceStore.latestUpdatedAt(balanceKeys);
     const reversedBalances = applyBalanceStages(currentBalances, [reversal]);
     if (!reversedBalances.ok) {
       return reversedBalances;
@@ -285,7 +290,15 @@ export class SqliteOperationRepository
     }
 
     this.journal.delete(operationId);
-    this.balanceStore.write(reversedBalances.value, this.system.now());
+    const previousMutationAt = latestBalanceUpdatedAt === null
+      || operation.updatedAt > latestBalanceUpdatedAt
+      ? operation.updatedAt
+      : latestBalanceUpdatedAt;
+    const deletionTimestamp = this.journal.nextUpdatedAt(
+      this.system.now(),
+      previousMutationAt,
+    );
+    this.balanceStore.write(reversedBalances.value, deletionTimestamp);
     return ok(undefined);
   }
 

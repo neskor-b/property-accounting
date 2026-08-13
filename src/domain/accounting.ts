@@ -8,6 +8,7 @@ export type DomainError =
   | {
       readonly code:
         | 'OPERATION_LINES_REQUIRED'
+        | 'OPERATION_DATE_INVALID'
         | 'INVENTORY_ITEM_ID_REQUIRED'
         | 'DUPLICATE_INVENTORY_ITEM'
         | 'SOURCE_REQUIRED'
@@ -19,6 +20,10 @@ export type DomainError =
     };
 
 const accountingErrors = {
+  operationDateInvalid: (): DomainError => ({
+    code: 'OPERATION_DATE_INVALID',
+    message: 'Дата операції має бути календарною датою у форматі YYYY-MM-DD',
+  }),
   operationLinesRequired: (): DomainError => ({
     code: 'OPERATION_LINES_REQUIRED',
     message: 'Операція має містити щонайменше один рядок майна',
@@ -52,6 +57,32 @@ const accountingErrors = {
     message: 'Джерело й отримувач мають відрізнятися',
   }),
 } as const satisfies Record<string, () => DomainError>;
+
+const ISO_CALENDAR_DATE = /^(?!0000)(\d{4})-(\d{2})-(\d{2})$/u;
+const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] as const;
+
+function isLeapYear(year: number): boolean {
+  return year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+}
+
+function isValidOperationDate(operationDate: string): boolean {
+  const matched = ISO_CALENDAR_DATE.exec(operationDate);
+  if (!matched) {
+    return false;
+  }
+
+  const year = Number(matched[1]);
+  const month = Number(matched[2]);
+  const day = Number(matched[3]);
+  const standardMaximumDay = DAYS_IN_MONTH[month - 1];
+  if (standardMaximumDay === undefined) {
+    return false;
+  }
+  const maximumDay = month === 2 && isLeapYear(year)
+    ? standardMaximumDay + 1
+    : standardMaximumDay;
+  return day >= 1 && day <= maximumDay;
+}
 
 function validateLines(lines: OperationLine[]): Result<void, DomainError> {
   if (lines.length === 0) {
@@ -131,6 +162,10 @@ function transferDeltas(input: TransferDeltaInput): BalanceDelta[] {
 export function calculateDeltas(
   input: OperationDraft,
 ): Result<BalanceDelta[], DomainError> {
+  if (!isValidOperationDate(input.operationDate)) {
+    return err(accountingErrors.operationDateInvalid());
+  }
+
   const lineValidation = validateLines(input.lines);
   if (!lineValidation.ok) {
     return lineValidation;

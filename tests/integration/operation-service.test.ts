@@ -10,6 +10,7 @@ import {
   type DatabaseContext,
 } from '../../src/infrastructure/database/connection';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
+import { SqliteOperationJournal } from '../../src/infrastructure/database/sqlite-operation-journal';
 
 const databaseContexts: DatabaseContext[] = [];
 const databaseDirectories = new Set<string>();
@@ -20,6 +21,21 @@ function openTestDatabase(): DatabaseContext {
   const context = openDatabase(join(directory, 'accounting.sqlite'));
   databaseContexts.push(context);
   return context;
+}
+
+function reopenTestDatabase(context: DatabaseContext): DatabaseContext {
+  const database = context.sqlite.pragma('database_list') as {
+    name: string;
+    file: string;
+  }[];
+  const databasePath = database.find(({ name }) => name === 'main')?.file;
+  if (!databasePath) {
+    throw new Error('Test database path could not be read');
+  }
+  context.close();
+  const reopened = openDatabase(databasePath);
+  databaseContexts.push(reopened);
+  return reopened;
 }
 
 function seedAccountingReferences(context: DatabaseContext): void {
@@ -57,10 +73,20 @@ function seedAccountingReferences(context: DatabaseContext): void {
   `);
 }
 
+type OperationMetadata = Pick<OperationDraft, 'operationDate' | 'note'>;
+
 function postedDraft(
-  draft: Omit<OperationDraft, 'state'>,
+  draft: Omit<
+    OperationDraft,
+    'state' | 'operationDate' | 'note'
+  > & Partial<OperationMetadata>,
 ): OperationDraft {
-  return { ...draft, state: 'POSTED' };
+  return {
+    ...draft,
+    state: 'POSTED',
+    operationDate: draft.operationDate ?? '2026-08-13',
+    note: draft.note ?? null,
+  };
 }
 
 function readAllBalances(context: DatabaseContext): unknown[] {
@@ -572,6 +598,63 @@ describe('transactional operation service', () => {
     ).toEqual({ count: 3 });
   });
 
+  it('advances affected balance timestamps when deleting under a fixed clock', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    let nextId = 1;
+    const service = new PostOperation(
+      new SqliteOperationRepository(context.sqlite, {
+        createId: () => `delete-timestamp-id-${nextId++}`,
+        now: () => '2026-08-13T10:00:00.000Z',
+      }),
+    );
+    await service.execute(
+      postedDraft({
+        kind: 'RECEIPT',
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 10 }],
+      }),
+    );
+    const transfer = await service.execute(
+      postedDraft({
+        kind: 'TRANSFER',
+        documentId: 'transfer-document',
+        source: { locationId: 'warehouse', personId: null },
+        destination: { locationId: 'unit-a', personId: 'person-a' },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 4 }],
+      }),
+    );
+    if (!transfer.ok) {
+      throw new Error('Operation fixture could not be posted');
+    }
+    expect(
+      context.sqlite
+        .prepare(
+          `SELECT DISTINCT updated_at AS updatedAt
+           FROM balances
+           ORDER BY updated_at`,
+        )
+        .all(),
+    ).toEqual([{ updatedAt: '2026-08-13T10:00:00.001Z' }]);
+
+    expect(await service.deletePosted(transfer.value.id)).toEqual({
+      ok: true,
+      value: undefined,
+    });
+
+    expect(
+      context.sqlite
+        .prepare(
+          `SELECT DISTINCT updated_at AS updatedAt
+           FROM balances
+           ORDER BY updated_at`,
+        )
+        .all(),
+    ).toEqual([{ updatedAt: '2026-08-13T10:00:00.002Z' }]);
+  });
+
   it('rebuilds corrupted balances from the posted journal and reports the prior mismatch', async () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
@@ -722,5 +805,203 @@ describe('transactional operation service', () => {
         message: 'Не вдалося виконати операцію з даними',
       },
     });
+  });
+
+  it('round-trips business date and note through post, find, edit, and rebuild', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    const repository = new SqliteOperationRepository(context.sqlite);
+    const service = new PostOperation(repository);
+
+    const posted = await service.execute(
+      postedDraft({
+        kind: 'RECEIPT',
+        operationDate: '2024-02-29',
+        note: 'Отримано за річною заявкою',
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 10 }],
+      }),
+    );
+
+    expect(posted).toMatchObject({
+      ok: true,
+      value: {
+        operationDate: '2024-02-29',
+        note: 'Отримано за річною заявкою',
+      },
+    });
+    if (!posted.ok) {
+      throw new Error('Operation fixture could not be posted');
+    }
+    const journal = new SqliteOperationJournal(context.sqlite, () => 'unused');
+    expect(journal.find(posted.value.id)).toMatchObject({
+      operationDate: '2024-02-29',
+      note: 'Отримано за річною заявкою',
+    });
+
+    const updated = await service.update(
+      posted.value.id,
+      postedDraft({
+        kind: 'RECEIPT',
+        operationDate: '2026-12-31',
+        note: null,
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 8 }],
+      }),
+    );
+
+    expect(updated).toMatchObject({
+      ok: true,
+      value: { operationDate: '2026-12-31', note: null },
+    });
+    expect(await new RebuildBalances(repository).execute()).toMatchObject({
+      ok: true,
+    });
+    expect(journal.find(posted.value.id)).toMatchObject({
+      operationDate: '2026-12-31',
+      note: null,
+    });
+    expect(
+      context.sqlite
+        .prepare(
+          `SELECT operation_date AS operationDate, note
+           FROM operations WHERE id = ?`,
+        )
+        .get(posted.value.id),
+    ).toEqual({ operationDate: '2026-12-31', note: null });
+  });
+
+  it('migrates base-writer timestamps before find, edit, rebuild, and delete', async () => {
+    let context = openTestDatabase();
+    seedAccountingReferences(context);
+    context.sqlite.exec(`
+      INSERT INTO operations (
+        id, kind, state, operation_date, document_id,
+        destination_location_id, created_at, updated_at
+      ) VALUES
+        (
+          'legacy-receipt-a', 'RECEIPT', 'POSTED',
+          '2026-08-03T09:00:00.123Z', 'receipt-document', 'warehouse',
+          '2026-08-03T09:00:00.123Z', '2026-08-03T09:00:00.123Z'
+        ),
+        (
+          'legacy-receipt-b', 'RECEIPT', 'POSTED',
+          '2026-08-04T10:30:00.456Z', 'receipt-document', 'warehouse',
+          '2026-08-04T10:30:00.456Z', '2026-08-04T10:30:00.456Z'
+        );
+      INSERT INTO operation_lines (
+        id, operation_id, inventory_item_id, quantity, created_at
+      ) VALUES
+        (
+          'legacy-line-a', 'legacy-receipt-a', 'inventory-a', 10,
+          '2026-08-03T09:00:00.123Z'
+        ),
+        (
+          'legacy-line-b', 'legacy-receipt-b', 'inventory-a', 5,
+          '2026-08-04T10:30:00.456Z'
+        );
+      INSERT INTO balances (
+        inventory_item_id, location_id, responsible_person_id,
+        quantity, updated_at
+      ) VALUES (
+        'inventory-a', 'warehouse', NULL, 15,
+        '2026-08-04T10:30:00.456Z'
+      );
+      UPDATE app_metadata SET value = '2' WHERE key = 'schema_version';
+    `);
+
+    context = reopenTestDatabase(context);
+    expect(
+      context.sqlite
+        .prepare("SELECT value FROM app_metadata WHERE key = 'schema_version'")
+        .get(),
+    ).toEqual({ value: '3' });
+    const journal = new SqliteOperationJournal(context.sqlite, () => 'unused');
+    expect(journal.find('legacy-receipt-a')).toMatchObject({
+      operationDate: '2026-08-03',
+      note: null,
+    });
+    expect(journal.find('legacy-receipt-b')).toMatchObject({
+      operationDate: '2026-08-04',
+      note: null,
+    });
+
+    const repository = new SqliteOperationRepository(context.sqlite);
+    const service = new PostOperation(repository);
+    expect(
+      await service.update(
+        'legacy-receipt-a',
+        postedDraft({
+          kind: 'RECEIPT',
+          operationDate: '2026-09-01',
+          note: 'Уточнено після міграції',
+          documentId: 'receipt-document',
+          source: null,
+          destination: { locationId: 'warehouse', personId: null },
+          lines: [{ inventoryItemId: 'inventory-a', quantity: 8 }],
+        }),
+      ),
+    ).toMatchObject({
+      ok: true,
+      value: {
+        operationDate: '2026-09-01',
+        note: 'Уточнено після міграції',
+      },
+    });
+    expect(await new RebuildBalances(repository).execute()).toMatchObject({
+      ok: true,
+      value: { wasConsistent: true, operationCount: 2, balanceCount: 1 },
+    });
+    expect(await service.deletePosted('legacy-receipt-b')).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect(readAllBalances(context)).toEqual([
+      {
+        inventoryItemId: 'inventory-a',
+        locationId: 'warehouse',
+        personId: null,
+        quantity: 8,
+      },
+    ]);
+  });
+
+  it.each([
+    '2026-02-29',
+    '2024-02-30',
+    '2026-2-03',
+    '0000-01-01',
+    '2026-01-01T00:00:00.000Z',
+  ])('rejects invalid operation date %j without writing', async (operationDate) => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+
+    const result = await createOperationService(context).execute(
+      postedDraft({
+        kind: 'RECEIPT',
+        operationDate,
+        note: null,
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 1 }],
+      }),
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'OPERATION_DATE_INVALID',
+        message: 'Дата операції має бути календарною датою у форматі YYYY-MM-DD',
+      },
+    });
+    expect(readAllBalances(context)).toEqual([]);
+    expect(
+      context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
+    ).toEqual({ count: 0 });
   });
 });

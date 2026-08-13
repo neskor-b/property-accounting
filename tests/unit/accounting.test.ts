@@ -28,6 +28,8 @@ function draft(fixture: DraftFixture): OperationDraft {
   return {
     kind: fixture.kind,
     state: fixture.state ?? 'POSTED',
+    operationDate: '2026-08-13',
+    note: null,
     documentId: fixture.documentId ?? null,
     source: fixture.source,
     destination: fixture.destination,
@@ -46,6 +48,29 @@ function sumDeltasByInventoryItem(
 }
 
 describe('calculateDeltas', () => {
+  it.each([
+    '2026-02-29',
+    '2024-02-30',
+    '2026-2-03',
+    '0000-01-01',
+    '2026-01-01T00:00:00.000Z',
+  ])('rejects invalid operation date %j', (operationDate) => {
+    const operation = draft({
+      kind: 'RECEIPT',
+      source: null,
+      destination: warehouse,
+      quantity: 1,
+    });
+    operation.operationDate = operationDate;
+
+    expect(calculateDeltas(operation)).toEqual(
+      err({
+        code: 'OPERATION_DATE_INVALID',
+        message: 'Дата операції має бути календарною датою у форматі YYYY-MM-DD',
+      }),
+    );
+  });
+
   it.each([
     [
       'OPENING',

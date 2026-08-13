@@ -14,6 +14,8 @@ type PersistedOperationRow = {
   readonly id: string;
   readonly kind: OperationKind;
   readonly state: OperationState;
+  readonly operationDate: string;
+  readonly note: string | null;
   readonly documentId: string | null;
   readonly sourceLocationId: string | null;
   readonly sourcePersonId: string | null;
@@ -41,6 +43,7 @@ export class SqliteOperationJournal {
           kind,
           state,
           operation_date,
+          note,
           document_id,
           source_location_id,
           source_person_id,
@@ -48,13 +51,14 @@ export class SqliteOperationJournal {
           destination_person_id,
           created_at,
           updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         operationId,
         input.draft.kind,
         input.draft.state,
-        timestamp,
+        input.draft.operationDate,
+        input.draft.note,
         input.draft.documentId,
         input.draft.source?.locationId ?? null,
         input.draft.source?.personId ?? null,
@@ -83,6 +87,8 @@ export class SqliteOperationJournal {
          SET
            kind = ?,
            state = ?,
+           operation_date = ?,
+           note = ?,
            document_id = ?,
            source_location_id = ?,
            source_person_id = ?,
@@ -94,6 +100,8 @@ export class SqliteOperationJournal {
       .run(
         input.draft.kind,
         input.draft.state,
+        input.draft.operationDate,
+        input.draft.note,
         input.draft.documentId,
         input.draft.source?.locationId ?? null,
         input.draft.source?.personId ?? null,
@@ -125,6 +133,8 @@ export class SqliteOperationJournal {
           id,
           kind,
           state,
+          operation_date AS operationDate,
+          note,
           document_id AS documentId,
           source_location_id AS sourceLocationId,
           source_person_id AS sourcePersonId,
@@ -155,6 +165,8 @@ export class SqliteOperationJournal {
       id: row.id,
       kind: row.kind,
       state: row.state,
+      operationDate: row.operationDate,
+      note: row.note,
       documentId: row.documentId,
       source:
         row.sourceLocationId === null
@@ -244,6 +256,8 @@ export class SqliteOperationJournal {
       id: operationId,
       kind: draft.kind,
       state: draft.state,
+      operationDate: draft.operationDate,
+      note: draft.note,
       documentId: draft.documentId,
       source: draft.source,
       destination: draft.destination,

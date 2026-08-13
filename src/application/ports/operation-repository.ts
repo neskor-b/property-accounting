@@ -52,6 +52,8 @@ export type OperationDto = {
   readonly id: string;
   readonly kind: OperationKind;
   readonly state: OperationState;
+  readonly operationDate: string;
+  readonly note: string | null;
   readonly documentId: string | null;
   readonly source: Holder | null;
   readonly destination: Holder | null;

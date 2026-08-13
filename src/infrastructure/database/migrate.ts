@@ -250,6 +250,18 @@ const migrations = [
 
     `,
   },
+  {
+    version: 3,
+    sql: `
+      -- The first operation writer stored its technical UTC timestamp here.
+      -- The date prefix is the only recoverable business-date fallback.
+      UPDATE operations
+      SET operation_date = substr(operation_date, 1, 10)
+      WHERE length(operation_date) = 24
+        AND operation_date GLOB
+          '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z';
+    `,
+  },
 ] as const;
 
 const SUPPORTED_SCHEMA_VERSION = migrations[migrations.length - 1]?.version ?? 0;

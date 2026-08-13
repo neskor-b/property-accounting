@@ -61,6 +61,8 @@ function operationDraftOf(operation: OperationDto) {
   return {
     kind: operation.kind,
     state: operation.state,
+    operationDate: operation.operationDate,
+    note: operation.note,
     documentId: operation.documentId,
     source: operation.source,
     destination: operation.destination,

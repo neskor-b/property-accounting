@@ -435,6 +435,8 @@ git commit -m "feat: implement accounting domain rules"
 
 ### Task 5: Transactional operation use case and balance rebuild
 
+**Implementation status:** Complete in `81972df`; fix round 1 adds mandatory business date/note round-trip, monotonic posted-deletion balance timestamps, and schema v3 compatibility for timestamps written by the base implementation.
+
 **Files:**
 - Create: `src/infrastructure/database/sqlite-operation-repository.ts`
 - Create: `src/application/ports/operation-repository.ts`
@@ -448,11 +450,11 @@ git commit -m "feat: implement accounting domain rules"
 - Produces: `PostOperation.deletePosted(id: string): Promise<Result<void, AppError>>`
 - Produces: `RebuildBalances.execute(): Promise<Result<BalanceCheckDto, AppError>>`
 
-- [ ] **Step 1: Write failing receipt/transfer/write-off integration tests**
+- [x] **Step 1: Write failing receipt/transfer/write-off integration tests**
 
 Seed one inventory item, warehouse, unit, and person. Post a receipt of 10, transfer 4, and write off 1. Assert balances are warehouse 6 and unit/person 3, total 9, and every ledger row retains its document link.
 
-- [ ] **Step 2: Write the atomic insufficient-balance test**
+- [x] **Step 2: Write the atomic insufficient-balance test**
 
 ```ts
 const result = await service.post(transferWithTwoLines([
@@ -464,34 +466,36 @@ expect(await readAllBalances()).toEqual(before);
 expect(await countOperations()).toBe(0);
 ```
 
-- [ ] **Step 3: Run tests and verify they fail**
+- [x] **Step 3: Run tests and verify they fail**
 
 Run: `pnpm vitest run tests/integration/operation-service.test.ts`
 
-- [ ] **Step 4: Implement post in one immediate SQLite transaction**
+- [x] **Step 4: Implement post in one immediate SQLite transaction**
 
 Within the transaction: validate referenced records, calculate deltas, read every affected balance, reject negative results, insert operation/lines, then upsert balances. Sort affected balance keys before reads/updates for deterministic behavior.
 
-- [ ] **Step 5: Implement edit by reverse-and-reapply**
+- [x] **Step 5: Implement edit by reverse-and-reapply**
 
 Load the previous posted operation, calculate inverse deltas, apply them in memory, validate the replacement against that intermediate state, replace header/lines, then write final balances in the same transaction. Preserve operation ID and `created_at`; update `updated_at`.
 
-- [ ] **Step 6: Implement posted deletion and balance rebuild**
+- [x] **Step 6: Implement posted deletion and balance rebuild**
 
 Deletion first verifies that reversing the operation cannot create negative downstream balances. `rebuildBalances()` scans posted operations in chronological `created_at, id` order into a temporary table, compares it with `balances`, and swaps only when consistent.
 
-- [ ] **Step 7: Verify rollback, editing, deletion, and rebuild**
+- [x] **Step 7: Verify rollback, editing, deletion, and rebuild**
 
 Run: `pnpm vitest run tests/integration/operation-service.test.ts`
 
 Expected: all scenarios pass and `PRAGMA integrity_check` returns `ok`.
 
-- [ ] **Step 8: Commit transaction engine**
+- [x] **Step 8: Commit transaction engine**
 
 ```bash
 git add src/application src/infrastructure/database tests/integration/operation-service.test.ts
 git commit -m "feat: add transactional operation use cases"
 ```
+
+**Fix round 1 evidence (2026-08-13):** RED proved that business date/note were dropped and five malformed/non-calendar dates were committed (`6 failed | 12 passed` integration; `5 failed | 55 passed` domain). A separate fixed-clock RED proved posted deletion moved affected balance timestamps from `.001Z` back to `.000Z` (`1 failed | 18 passed`). Independent review then identified that schema-v2 databases written by `81972df` retained technical timestamps that the new domain rule would reject; a v2 lifecycle RED failed schema-version and migration expectations before v3 existed. GREEN adds required `operationDate`, nullable `note`, explicit typed ISO calendar-date validation, symmetric SQLite post/find/edit mapping retained through rebuild, deletion timestamps strictly later than affected prior mutations via the existing monotonic policy, and schema v3 normalization of only the exact legacy UTC timestamp shape to its recoverable date prefix. Exact commands and manual SOLID/Clean Code gates are recorded in the Task 5 execution report.
 
 ---
 
