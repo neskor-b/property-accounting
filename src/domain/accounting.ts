@@ -1,6 +1,6 @@
 import type { BalanceDelta, Holder } from './inventory';
-import type { OperationDraft, OperationLine } from './operations';
-import { validateQuantity, type QuantityError } from './quantity';
+import type { OperationLine, PostedMovement } from './operations';
+import { validateQuantityMilli, type QuantityError } from './quantity';
 import { err, ok, type Result } from './result';
 import { isValidCalendarDate } from './calendar-date';
 
@@ -13,9 +13,7 @@ export type DomainError =
         | 'INVENTORY_ITEM_ID_REQUIRED'
         | 'DUPLICATE_INVENTORY_ITEM'
         | 'SOURCE_REQUIRED'
-        | 'SOURCE_NOT_ALLOWED'
         | 'DESTINATION_REQUIRED'
-        | 'DOCUMENT_NOT_ALLOWED'
         | 'SAME_ENDPOINT';
       readonly message: string;
     };
@@ -41,17 +39,9 @@ const accountingErrors = {
     code: 'SOURCE_REQUIRED',
     message: 'Для операції потрібно вказати джерело',
   }),
-  sourceNotAllowed: (): DomainError => ({
-    code: 'SOURCE_NOT_ALLOWED',
-    message: 'Початковий залишок не може мати джерело',
-  }),
   destinationRequired: (): DomainError => ({
     code: 'DESTINATION_REQUIRED',
     message: 'Для операції потрібно вказати отримувача',
-  }),
-  documentNotAllowed: (): DomainError => ({
-    code: 'DOCUMENT_NOT_ALLOWED',
-    message: 'Початковий залишок не може мати документ-підставу',
   }),
   sameEndpoint: (): DomainError => ({
     code: 'SAME_ENDPOINT',
@@ -73,7 +63,7 @@ function validateLines(lines: OperationLine[]): Result<void, DomainError> {
     if (encounteredInventoryItemIds.has(line.inventoryItemId)) {
       return err(accountingErrors.duplicateInventoryItem());
     }
-    const quantityValidation = validateQuantity(line.quantity);
+    const quantityValidation = validateQuantityMilli(line.quantityMilli);
     if (!quantityValidation.ok) {
       return quantityValidation;
     }
@@ -91,115 +81,67 @@ function holdersAreEqual(source: Holder, destination: Holder): boolean {
   );
 }
 
-function incomingDeltas(
+function creditDeltas(
   lines: OperationLine[],
   destination: Holder,
 ): BalanceDelta[] {
   return lines.map((line) => ({
     inventoryItemId: line.inventoryItemId,
     holder: destination,
-    quantityDelta: line.quantity,
+    quantityDeltaMilli: line.quantityMilli,
   }));
 }
 
-function outgoingDeltas(
-  lines: OperationLine[],
-  source: Holder,
-): BalanceDelta[] {
+function debitDeltas(lines: OperationLine[], source: Holder): BalanceDelta[] {
   return lines.map((line) => ({
     inventoryItemId: line.inventoryItemId,
     holder: source,
-    quantityDelta: -line.quantity,
+    quantityDeltaMilli: -line.quantityMilli,
   }));
 }
 
-type TransferDeltaInput = {
-  lines: OperationLine[];
-  source: Holder;
-  destination: Holder;
-};
-
-function transferDeltas(input: TransferDeltaInput): BalanceDelta[] {
-  return input.lines.flatMap((line) => [
-    {
-      inventoryItemId: line.inventoryItemId,
-      holder: input.source,
-      quantityDelta: -line.quantity,
-    },
-    {
-      inventoryItemId: line.inventoryItemId,
-      holder: input.destination,
-      quantityDelta: line.quantity,
-    },
-  ]);
-}
-
+/**
+ * Computes the balance effect of a movement that is being posted. Drafts never
+ * reach this function: whether to apply an effect is the use case's decision.
+ */
 export function calculateDeltas(
-  input: OperationDraft,
+  movement: PostedMovement,
 ): Result<BalanceDelta[], DomainError> {
-  if (!isValidCalendarDate(input.operationDate)) {
+  if (!isValidCalendarDate(movement.operationDate)) {
     return err(accountingErrors.operationDateInvalid());
   }
 
-  const lineValidation = validateLines(input.lines);
+  const lineValidation = validateLines(movement.lines);
   if (!lineValidation.ok) {
     return lineValidation;
   }
 
-  switch (input.kind) {
-    case 'OPENING':
-      if (input.source) {
-        return err(accountingErrors.sourceNotAllowed());
-      }
-      if (input.documentId !== null) {
-        return err(accountingErrors.documentNotAllowed());
-      }
-      if (!input.destination) {
+  switch (movement.primitive) {
+    case 'INCOMING':
+      if (!movement.destination) {
         return err(accountingErrors.destinationRequired());
       }
-      if (input.state === 'DRAFT') {
-        return ok([]);
-      }
-      return ok(incomingDeltas(input.lines, input.destination));
+      return ok(creditDeltas(movement.lines, movement.destination));
 
-    case 'RECEIPT':
-      if (!input.destination) {
-        return err(accountingErrors.destinationRequired());
+    case 'OUTGOING':
+      if (!movement.source) {
+        return err(accountingErrors.sourceRequired());
       }
-      if (input.state === 'DRAFT') {
-        return ok([]);
-      }
-      return ok(incomingDeltas(input.lines, input.destination));
+      return ok(debitDeltas(movement.lines, movement.source));
 
     case 'TRANSFER':
-      if (!input.source) {
+      if (!movement.source) {
         return err(accountingErrors.sourceRequired());
       }
-      if (!input.destination) {
+      if (!movement.destination) {
         return err(accountingErrors.destinationRequired());
       }
-      if (holdersAreEqual(input.source, input.destination)) {
+      if (holdersAreEqual(movement.source, movement.destination)) {
         return err(accountingErrors.sameEndpoint());
       }
-      if (input.state === 'DRAFT') {
-        return ok([]);
-      }
-      return ok(
-        transferDeltas({
-          lines: input.lines,
-          source: input.source,
-          destination: input.destination,
-        }),
-      );
-
-    case 'WRITEOFF':
-    case 'DISPOSAL':
-      if (!input.source) {
-        return err(accountingErrors.sourceRequired());
-      }
-      if (input.state === 'DRAFT') {
-        return ok([]);
-      }
-      return ok(outgoingDeltas(input.lines, input.source));
+      return ok([
+        ...debitDeltas(movement.lines, movement.source),
+        ...creditDeltas(movement.lines, movement.destination),
+      ]);
   }
 }
