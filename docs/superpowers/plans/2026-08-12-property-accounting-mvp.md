@@ -6,7 +6,7 @@
 
 **Architecture:** Use a modular feature-first structure around Electron's main, preload, and sandboxed renderer boundaries. Keep accounting rules in a framework-independent domain, orchestrate them through application use cases and owned ports, implement those ports in infrastructure adapters, and expose only narrow typed capabilities to renderer features.
 
-**Tech Stack:** Electron, Electron Forge, Vite, React, TypeScript, Ant Design, Ant Design Icons, Zod, better-sqlite3, Drizzle ORM/Kit, Vitest, React Testing Library, Playwright, pnpm.
+**Tech Stack:** Electron, Electron Forge, Vite, React, TypeScript, React Router 7, TanStack Query 5, React Hook Form 7, `@hookform/resolvers`, `react-use` 17, Ant Design, Ant Design Icons, Zod 4, better-sqlite3, Drizzle ORM/Kit, Vitest, React Testing Library, Playwright, pnpm.
 
 ## Global Constraints
 
@@ -21,6 +21,10 @@
 - Use `antd` and `@ant-design/icons` as the single shared UI component system. Both must remain on MIT-licensed packages; do not introduce paid UI features or another general-purpose component library.
 - Apply the approved calm professional theme through Ant Design `ConfigProvider` design tokens: neutral light surfaces, blue-graphite accents, normal form density, and compact data-table density.
 - Use system fonts and bundle every UI asset locally; the packaged application must not fetch fonts, icons, styles, or other interface resources from the network.
+- Use `react-router` major 7 with `HashRouter` as the renderer route owner so packaged `file://` navigation requires no server fallback. Keep logical route paths in `src/renderer/app/navigation.ts`; do not implement a custom router or scatter route literals through features.
+- Use one `QueryClient` created in the renderer composition root. TanStack Query owns all typed preload reads, mutations, cache freshness, and targeted invalidation with `retry: false`, `refetchOnWindowFocus: false`, and `refetchOnReconnect: false`; components must not implement manual fetch/reload state.
+- Use React Hook Form major 7 as the only owner of form values, dirty/touched state, field arrays, and submit lifecycle. Every renderer form has a feature-owned strict Zod 4 schema connected through `@hookform/resolvers/zod`; Ant Design controls provide presentation only, and Ant Design `Form` validation/state plus `Form.List` are prohibited.
+- Use `react-use` major 17 directly for the approved debounce and clipboard scenarios; do not copy or wrap its implementation without a current domain-specific reason.
 - The renderer has no direct Node.js, filesystem, or SQLite access; all access goes through a typed preload API.
 - No authentication, encryption, scanned-document storage, document generation, or in-app Excel import in the MVP.
 - Every implementation task follows red-green-refactor TDD and ends in a focused commit.
@@ -93,6 +97,7 @@ property-accounting/
 │   │   ├── app/
 │   │   │   ├── App.tsx                 # routes and application shell
 │   │   │   ├── navigation.ts           # route definitions
+│   │   │   ├── query-client.ts          # renderer-owned async-state policy
 │   │   │   └── theme.ts                # Ant Design theme tokens
 │   │   └── styles/
 │   │       └── app.css
@@ -435,6 +440,8 @@ git commit -m "feat: implement accounting domain rules"
 
 ### Task 5: Transactional operation use case and balance rebuild
 
+**Status:** Completed 2026-08-13, including the recorded lifecycle, timestamp, migration, and review fixes.
+
 **Implementation status:** Complete in `81972df`; fix round 1 adds mandatory business date/note round-trip, monotonic posted-deletion balance timestamps, and schema v3 compatibility for timestamps written by the base implementation.
 
 **Files:**
@@ -501,6 +508,8 @@ git commit -m "feat: add transactional operation use cases"
 
 ### Task 6: Inventory, references, documents, and dynamic statuses
 
+**Status:** Completed 2026-08-13, including the recorded review fix batch and final verification.
+
 **Files:**
 - Create: `src/domain/documents.ts`
 - Create: `src/application/ports/catalog-repositories.ts`
@@ -517,23 +526,23 @@ git commit -m "feat: add transactional operation use cases"
 - Produces: `ManageReferences` CRUD/deactivate methods for locations, people, document types, statuses, and type-status ordering.
 - Produces: `ManageDocuments.create/update/setStatus/link/list/getCard`
 
-- [ ] **Step 1: Write failing inventory tests**
+- [x] **Step 1: Write failing inventory tests**
 
 Test exact inventory-number lookup, case-insensitive name lookup, book/sheet lookup, computed total quantity, integer-minor-unit total value, holder distribution, operation history, and document list.
 
-- [ ] **Step 2: Write failing reference and status tests**
+- [x] **Step 2: Write failing reference and status tests**
 
 Verify two responsible people can belong to one location, one item can have balances with both people, only configured statuses are accepted for a document type, and used references are deactivated rather than deleted.
 
-- [ ] **Step 3: Write failing document tests**
+- [x] **Step 3: Write failing document tests**
 
 Verify type/number/date/status/notes, document-to-document links, document-to-operation links, and a non-blocking duplicate warning for the same type/number/date.
 
-- [ ] **Step 4: Implement use cases with paginated repository queries**
+- [x] **Step 4: Implement use cases with paginated repository queries**
 
 Use bounded `limit` values (default 50, maximum 200). Return duplicate warnings as `warnings: [{ code: 'POSSIBLE_DUPLICATE_DOCUMENT', message: 'Можливий дублікат документа' }]` while still allowing save.
 
-- [ ] **Step 5: Verify service behavior and commit**
+- [x] **Step 5: Verify service behavior and commit**
 
 Run: `pnpm vitest run tests/integration/catalog-services.test.ts && pnpm typecheck`
 
@@ -546,6 +555,8 @@ git commit -m "feat: add inventory document and reference use cases"
 
 ### Task 7: Typed IPC boundary and redacted diagnostics
 
+**Status:** Completed 2026-08-13, including sender/navigation hardening, exhaustive capability routing, diagnostic safety, and the recorded final review fix batch.
+
 **Files:**
 - Modify: `src/shared/contracts.ts`, `src/shared/schemas.ts`, `src/preload/accounting-api.ts`, `src/main/composition-root.ts`
 - Create: `src/main/register-ipc.ts`
@@ -556,15 +567,15 @@ git commit -m "feat: add inventory document and reference use cases"
 - Produces complete `AccountingApi` namespaces: `inventory`, `operations`, `documents`, `references`, `data`.
 - Every method returns a serializable `Result<T, PublicError>`; no raw exception or database row crosses IPC.
 
-- [ ] **Step 1: Define and test request schemas**
+- [x] **Step 1: Define and test request schemas**
 
 Create Zod schemas for every create/update/search request. Assert an invalid negative quantity is rejected before the service is called and unknown object keys are stripped or rejected consistently.
 
-- [ ] **Step 2: Write the failing allowlist test**
+- [x] **Step 2: Write the failing allowlist test**
 
 Verify preload exposes only methods in `AccountingApi`, never exposes raw `ipcRenderer`, and `registerHandlers` registers only constants from `shared/ipc/channels.ts`.
 
-- [ ] **Step 3: Implement IPC adapters and preload bridge**
+- [x] **Step 3: Implement IPC adapters and preload bridge**
 
 Example bridge shape:
 
@@ -581,11 +592,11 @@ contextBridge.exposeInMainWorld('accountingApi', Object.freeze({
 } satisfies AccountingApi));
 ```
 
-- [ ] **Step 4: Implement redacted logging**
+- [x] **Step 4: Implement redacted logging**
 
 Log timestamp, severity, stable error code, module, and stack trace. Do not log inventory numbers, names, responsible-person names, document numbers, quantities, prices, or notes. Rotate at 5 MB and retain three files.
 
-- [ ] **Step 5: Verify and commit IPC boundary**
+- [x] **Step 5: Verify and commit IPC boundary**
 
 Run: `pnpm vitest run tests/integration/ipc-handlers.test.ts && pnpm typecheck`
 
@@ -596,7 +607,7 @@ git commit -m "feat: expose typed secure application API"
 
 #### Final Tasks 2–7 review fix batch (2026-08-13)
 
-**Status:** Complete on 2026-08-13. This batch is limited to the completed architecture, database, domain, operation, catalog, and IPC work; Tasks 8–14 remain out of scope.
+**Status:** Complete on 2026-08-13. This historical batch was limited to the then-completed architecture, database, domain, operation, catalog, and IPC work; Tasks 8–14 were outside that review batch.
 
 **Architecture:** Keep safe cumulative balance arithmetic and basis-document validation in domain/application policy, keep transactional lifecycle/reference enforcement in the operation repository adapter, and persist per-kind basis-document requirements through a narrow application-owned port implemented by SQLite. Preserve the existing narrow preload boundary while adding only the draft-delete and operation-policy capabilities required by the corrected backend contract.
 
@@ -655,6 +666,8 @@ Expected: all commands exit 0; focused operation, schema, and IPC suites are inc
 
 ### Task 8: Editable inventory details contract
 
+**Status:** Completed 2026-08-13 in commit `54f0332`. RED/GREEN covered the full application/SQLite and typed IPC contracts; 175 tests, lint without warnings, typecheck, and `git diff --check` passed.
+
 **Files:**
 - Modify: `src/domain/inventory.ts`
 - Modify: `src/application/ports/catalog-repositories.ts`
@@ -671,35 +684,35 @@ Expected: all commands exit 0; focused operation, schema, and IPC suites are inc
 - Preserves: the inventory item's internal ID, balances, operation lines, document links, `createdAt`, and active/archive state.
 - Applies: `docs/superpowers/specs/2026-08-13-editable-inventory-details-design.md` as the authoritative correction to the earlier immutable-field rule.
 
-- [ ] **Step 1: Write failing application and SQLite integration tests**
+- [x] **Step 1: Write failing application and SQLite integration tests**
 
 Add tests that create a card with balances, operation history, and a linked document, then update all six editable fields. Assert the same internal ID and `createdAt`, unchanged quantity/holders/operations/documents, a changed `updatedAt`, and `totalValueMinor = new unitPriceMinor × unchanged totalQuantity`. Assert no operation row is added. Add focused failures for empty number/name/unit, negative/fractional/unsafe price, conflict with another active number, retaining the card's own number, exact round-trip of a long text number, and reuse of an archived number regardless of its former unit or price. For every validation or uniqueness failure, assert all persisted fields remain unchanged.
 
-- [ ] **Step 2: Run the focused catalog tests and verify RED**
+- [x] **Step 2: Run the focused catalog tests and verify RED**
 
 Run: `pnpm vitest run tests/integration/catalog-services.test.ts`
 
 Expected: FAIL because `UpdateInventoryInput`, validation, and SQLite update currently exclude inventory number, unit, and price, while archived-number creation still enforces the obsolete identity rule.
 
-- [ ] **Step 3: Implement the domain, application, and SQLite update contract**
+- [x] **Step 3: Implement the domain, application, and SQLite update contract**
 
 Use one domain-owned normalization/validation policy for create and update. Remove `INVENTORY_IDENTITY_IMMUTABLE`; active-number uniqueness is the only cross-card identity restriction. Normalize number/name/unit as text, validate price as a nonnegative safe integer, and pass the complete input through the application-owned port. Update all six columns plus `updated_at` in one SQLite statement selected by immutable internal ID. Translate the partial-unique-index conflict to `ACTIVE_INVENTORY_NUMBER_EXISTS`; return typed validation/not-found/storage failures without leaking SQLite details. Do not write balances, operations, operation lines, documents, or links. Let card queries derive current value from the updated price and unchanged quantity.
 
-- [ ] **Step 4: Write failing typed boundary tests**
+- [x] **Step 4: Write failing typed boundary tests**
 
 Extend IPC tests to send the complete update request and assert exact long-number serialization, unknown-key rejection, sender validation, public conflict/validation errors, and delegation of all six fields. Assert that an invalid boundary request never calls the application capability.
 
-- [ ] **Step 5: Run the focused IPC tests and verify RED**
+- [x] **Step 5: Run the focused IPC tests and verify RED**
 
 Run: `pnpm vitest run tests/integration/ipc-handlers.test.ts`
 
 Expected: FAIL because the shared schema and `AccountingApi.inventory.update` currently expose only name, book number, and sheet.
 
-- [ ] **Step 6: Extend the shared schema, IPC, and preload contract**
+- [x] **Step 6: Extend the shared schema, IPC, and preload contract**
 
 Define the update payload from the same serializable field shape as `InventoryCreateRequest`; keep the `id` in the channel envelope. Preserve strict Zod unknown-key rejection, sender validation, the allowlisted IPC channel, frozen narrow preload capabilities, stable public results, and best-effort redacted diagnostics. Do not expose generic IPC or add renderer, Electron, Node.js, or SQLite dependencies to domain/application/shared code.
 
-- [ ] **Step 7: Verify, manually review, and commit**
+- [x] **Step 7: Verify, manually review, and commit**
 
 Run: `pnpm vitest run tests/integration/catalog-services.test.ts tests/integration/ipc-handlers.test.ts && pnpm test && pnpm lint && pnpm typecheck && git diff --check`
 
@@ -715,35 +728,51 @@ git commit -m "feat: allow inventory detail corrections"
 ### Task 9: Inventory search and card UI
 
 **Files:**
+- Create: `src/renderer/app/navigation.ts`, `src/renderer/app/query-client.ts`
 - Create: `src/features/inventory/ui/InventoryPage.tsx`
 - Create: `src/features/inventory/ui/InventoryCardPage.tsx`
 - Create: `src/features/inventory/ui/InventoryForm.tsx`
-- Create: `src/features/inventory/model/useInventorySearch.ts`
-- Create: `src/features/inventory/api/inventory-api.ts`, `src/features/inventory/index.ts`
+- Create: `src/features/inventory/ui/CreateInventoryDialog.tsx`
+- Create: `src/features/inventory/model/inventory-form-schema.ts`
+- Create: `src/features/inventory/api/inventory-api.ts`, `src/features/inventory/api/inventory-queries.ts`, `src/features/inventory/index.ts`
 - Create: `tests/renderer/inventory-page.test.tsx`
-- Modify: `src/renderer/app/App.tsx`, `src/renderer/styles/app.css`
+- Modify: `src/renderer/index.tsx`, `src/renderer/app/App.tsx`, `src/renderer/styles/app.css`
 - Modify: `package.json`, `pnpm-lock.yaml`
 
 **Interfaces:**
 - Consumes: `AccountingApi.inventory.search/getCard/create/update/archive`.
-- Produces routes: `/inventory`, `/inventory/:id`.
+- Produces logical routes `/inventory` and `/inventory/:id` through renderer-owned `HashRouter`; features use React Router APIs and never own or concatenate hashes.
+- Produces `inventoryApi`, which converts public `Result` values to DTOs or a stable `InventoryApiError`, plus feature-owned query options, mutations, and targeted inventory invalidation.
+- Produces create and edit forms for the same six-field details shape. React Hook Form owns form state; `inventoryFormSchema` owns strict renderer syntax validation and safe major-UAH-to-minor-unit conversion; domain/application remain authoritative.
 - Consumes: Task 8's complete editable-details update contract while preserving the card's internal ID and linked records.
 
-- [ ] **Step 1: Write failing search-page tests**
+- [ ] **Step 1: Install and configure the approved renderer foundations**
 
-Test debounced search by number/name/book/sheet, loading/empty/error states, pagination, and preservation of the full long inventory number in the DOM and clipboard.
+Install runtime dependencies `react-router@^7`, `@tanstack/react-query@^5`, `react-hook-form@^7`, `@hookform/resolvers`, and `react-use@^17`; install only `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom`, and `jsdom` as renderer-test development dependencies. Verify the resolved packages remain compatible with React 19, Electron/Vite, and the permitted license policy before accepting the lockfile.
 
-- [ ] **Step 2: Write failing card tests**
+Create `navigation.ts` as the sole registry of route IDs, logical paths, and menu metadata. Create `query-client.ts` as the owner of the local single-user defaults (`retry: false`, no focus/reconnect refetch). Create one `QueryClient` in `src/renderer/index.tsx`, then compose `QueryClientProvider` and `HashRouter` around `App`; do not export a mutable query-client singleton.
 
-Assert the card renders properties, total quantity/value, holder distribution, operation history, linked documents, and an edit form for inventory number/name/unit/price/book/sheet. Assert that saving sends all six fields, preserves the full long inventory number as text, keeps entered values after a typed failure, and reloads the card after success. Changing price must display the value recalculated by the API while quantity and linked history remain unchanged.
+- [ ] **Step 2: Write failing shell and search-page tests**
 
-- [ ] **Step 3: Implement accessible search and card screens**
+Test that the «Майно» menu opens `/inventory`, direct hash navigation opens `/inventory/:id`, selected menu state follows the current location, and an unknown route shows a Ukrainian not-found result. Test debounced search through `react-use` by number/name/book/sheet, loading/empty/typed-error states, pagination in the query key, keyboard-accessible row navigation, and preservation of the full long inventory number in the DOM and clipboard.
 
-Install only the renderer-test dependencies required by the planned real DOM tests (`@testing-library/react`, `@testing-library/user-event`, and `jsdom`) as development dependencies. Use Ant Design `Form`, search inputs, filters, `Table`, `Descriptions`, `Tabs`, and `Timeline`. Configure the table's sorting, filtering, pagination, loading, empty, and error states instead of rebuilding them as custom controls. Keep labels, keyboard-focusable rows, and Ukrainian messages. Format money from integer minor units with `Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' })`. The edit form exposes all six fields. Keep minor-unit conversion explicit and safe. When number or price changes, show the Ukrainian inline warning that links and quantities remain unchanged and that the new price recalculates current value; no double confirmation is required. Do not optimistically recalculate or mutate card data: reload it after a successful API result.
+- [ ] **Step 3: Write failing create and card tests**
 
-- [ ] **Step 4: Verify renderer tests and commit**
+Assert «Створити картку» opens a modal form for inventory number/name/unit/price/book/sheet, sends all six normalized fields, keeps the long number as text, preserves entered values after a typed validation/conflict/storage failure, closes only after success, invalidates all inventory lists, and navigates to the created card.
 
-Run: `pnpm vitest run tests/renderer/inventory-page.test.tsx && pnpm typecheck`
+Assert the card renders properties, total quantity/value, holder distribution, operation history, linked documents, and an edit form for the same six fields. Saving must send all six fields, preserve the full long number as text, keep dirty values after a typed failure, invalidate the card and inventory lists after success, refetch the authoritative card, and then reset the form from that DTO. A changed price must display only the API-recalculated value while quantity and linked history remain unchanged. Test archive confirmation and post-success invalidation without optimistic mutation.
+
+- [ ] **Step 4: Implement accessible inventory screens**
+
+Use Ant Design `Input`, `InputNumber`, `Table`, `Descriptions`, `Tabs`, `Timeline`, `Modal`, `Alert`, and layout/feedback components. Connect controls to React Hook Form through `register` or `Controller`; do not use Ant Design `Form` rules/state. Configure the table's sorting, pagination, loading, empty, and error presentation instead of rebuilding table primitives. Keep labels, keyboard-focusable rows, Ukrainian messages, and explicit copy feedback. Format money from integer minor units with `Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' })`; parse displayed major-unit price into a nonnegative safe integer number of minor units in the feature-owned Zod transform without floating-point rounding surprises.
+
+When number or price changes, show the Ukrainian inline warning that links and quantities remain unchanged and that the new price recalculates current value; no double confirmation is required. Mutations await targeted invalidation/refetch. Do not optimistically calculate value, mutate query DTOs, call manual component `reload`, overwrite dirty form values on background refetch, or copy query results into component state.
+
+- [ ] **Step 5: Verify, manually review, and commit**
+
+Run: `pnpm vitest run tests/renderer/inventory-page.test.tsx && pnpm test && pnpm lint && pnpm typecheck && git diff --check`
+
+Confirm the route registry has one owner; the `QueryClient` is renderer-owned and not exported as a mutable singleton; query parameters include debounced search and pagination; mutations invalidate inventory lists plus the affected card and await active refetches; RHF/Zod are the sole form-state/validation owners; the feature adapter is the only direct `window.accountingApi` consumer; `src/features/inventory/index.ts` exposes only route components needed by the renderer shell; and no renderer module imports Electron, Node.js, SQLite, application, or infrastructure code.
 
 ```bash
 git add src/features/inventory src/renderer tests/renderer/inventory-page.test.tsx package.json pnpm-lock.yaml
@@ -755,41 +784,58 @@ git commit -m "feat: add inventory search and detail screens"
 ### Task 10: Operation wizard and editing UI
 
 **Files:**
+- Create: `src/application/ports/operation-query-repository.ts`, `src/application/use-cases/operations/query-operations.ts`
+- Create: `src/infrastructure/database/sqlite-operation-query-repository.ts`
+- Modify: `src/shared/contracts.ts`, `src/shared/schemas.ts`, `src/shared/ipc/channels.ts`
+- Modify: `src/main/register-ipc.ts`, `src/main/composition-root.ts`, `src/preload/accounting-api.ts`
 - Create: `src/features/operations/ui/OperationsPage.tsx`
 - Create: `src/features/operations/ui/OperationWizard.tsx`
 - Create: `src/features/operations/ui/OperationLinesEditor.tsx`
 - Create: `src/features/operations/ui/OperationPreview.tsx`
-- Create: `src/features/operations/model/operation-wizard-reducer.ts`
-- Create: `src/features/operations/api/operations-api.ts`, `src/features/operations/index.ts`
+- Create: `src/features/operations/model/operation-form-schema.ts`
+- Create: `src/features/operations/api/operations-api.ts`, `src/features/operations/api/operation-queries.ts`, `src/features/operations/index.ts`
+- Create: `tests/integration/operation-queries.test.ts`
 - Create: `tests/renderer/operation-wizard.test.tsx`
-- Modify: `src/renderer/app/App.tsx`
+- Modify: `src/renderer/app/App.tsx`, `src/renderer/app/navigation.ts`
 
 **Interfaces:**
-- Consumes: operation post/update/delete/list, inventory search, document list, reference list, and source-balance lookup.
-- Produces routes: `/operations`, `/operations/new`, `/operations/:id/edit`.
+- Produces typed paginated operation list/get queries and a source-availability query through application-owned ports, SQLite adapters, strict shared schemas, sender-validated IPC, and the narrow frozen preload API; these capabilities must exist before renderer tests consume them.
+- Consumes: operation post/update/delete/list/get, persisted operation policies, inventory search/card balances, document list, and reference list.
+- Produces logical routes `/operations`, `/operations/new`, and `/operations/:id/edit` through the renderer-owned route registry.
+- Produces a feature API adapter plus TanStack query options/mutations. Operation mutations await targeted invalidation for operation lists/cards, affected inventory cards/lists, documents linked by the operation, and dashboard public invalidation functions when those consumers exist.
 
-- [ ] **Step 1: Write failing operation-kind form tests**
+- [ ] **Step 1: Write failing operation-query boundary tests**
+
+Test paginated journal reads, exact operation-card reads, source availability by `inventoryItemId + locationId + personId`, stable not-found/storage/invalid-request errors, strict unknown-key rejection, sender validation, full long-number serialization, and preload allowlisting. Run the focused integration tests and verify RED because these read capabilities are absent.
+
+- [ ] **Step 2: Implement narrow operation read capabilities**
+
+Add only the application-owned `OperationQueryRepository` inputs/DTOs and `QueryOperations` use case required by the current wizard and journal. Implement the separate SQLite query adapter without changing balances or operations; pass reads through strict shared schemas, allowlisted IPC, and the frozen preload API. Do not broaden the transactional command repository, expose repository internals, add generic SQL/query IPC, or create a broad catalog service. Run focused integration tests, typecheck, and the manual boundary review before renderer work.
+
+- [ ] **Step 3: Write failing operation-kind form tests**
 
 Test all specification operation kinds and their fields: opening balance and receipt require a destination; transfer requires source and destination; write-off and other disposal require a source. Opening balance does not require a basis document. For every other kind, assert that the document requirement follows the persisted operation-type policy instead of a renderer constant. Test adding/removing multiple inventory rows and displaying source availability beside each row when a source is required.
 
-- [ ] **Step 2: Write failing preview and validation tests**
+- [ ] **Step 4: Write failing preview and validation tests**
 
 Assert preview says, for example, «Склад: −4; Підрозділ А / Особа: +4», disables confirmation for insufficient balance, focuses the invalid row, and preserves all entered valid rows.
 
-- [ ] **Step 3: Implement wizard with explicit draft/post actions**
+- [ ] **Step 5: Implement wizard with explicit draft/post actions**
 
-Build the wizard with Ant Design `Steps`, `Form`, and `Form.List`; keep draft form state in React and do not mutate balances optimistically. After a successful post, reload the operation and affected inventory cards from the API.
+Build the wizard with Ant Design `Steps` and presentation controls, React Hook Form, a feature-owned strict Zod schema, and `useFieldArray`; do not use Ant Design `Form` validation/state or `Form.List`. RHF owns the unsaved wizard values and step validation. TanStack Query owns policy/reference/inventory/document reads and mutations. After a successful draft save or post, await the relevant targeted invalidations and use the authoritative refetched DTO; do not mutate balances optimistically or call manual component reloads.
 
-- [ ] **Step 4: Implement guarded edit and posted-delete flows**
+- [ ] **Step 6: Implement guarded edit and posted-delete flows**
 
 Edit reuses the wizard and relies on the application transaction to reverse, validate, and reapply a posted operation without a visible reversal entry. Draft deletion uses an ordinary confirmation. Posted deletion uses an Ant Design `Modal` with `Alert`, the exact operation summary, checkbox «Я розумію наслідки», and second confirmation button. A generic `Popconfirm` is insufficient for this destructive flow.
 
-- [ ] **Step 5: Verify and commit operation UI**
+- [ ] **Step 7: Verify, manually review, and commit operation UI**
 
-Run: `pnpm vitest run tests/renderer/operation-wizard.test.tsx && pnpm typecheck`
+Run: `pnpm vitest run tests/integration/operation-queries.test.ts tests/renderer/operation-wizard.test.tsx && pnpm test && pnpm lint && pnpm typecheck && git diff --check`
+
+Confirm read operations are side-effect-free, IPC schemas/sender checks are strict, form/query state have one owner each, cross-feature imports use public `index.ts` APIs only, invalidations are targeted and awaited, and operation UI has no direct Electron/Node/SQLite/application/infrastructure imports.
 
 ```bash
-git add src/features/operations src/renderer/app/App.tsx tests/renderer/operation-wizard.test.tsx
+git add src/application/ports/operation-query-repository.ts src/application/use-cases/operations/query-operations.ts src/infrastructure/database/sqlite-operation-query-repository.ts src/shared src/main src/preload src/features/operations src/renderer/app tests/integration/operation-queries.test.ts tests/renderer/operation-wizard.test.tsx
 git commit -m "feat: add operation creation and editing workflow"
 ```
 
@@ -798,14 +844,20 @@ git commit -m "feat: add operation creation and editing workflow"
 ### Task 11: Documents, dynamic status configuration, and dashboard
 
 **Files:**
-- Create: `src/features/documents/ui/DocumentsPage.tsx`, `src/features/documents/ui/DocumentCardPage.tsx`, `src/features/documents/index.ts`
-- Create: `src/features/references/ui/ReferencesPage.tsx`, `src/features/references/index.ts`
-- Create: `src/features/dashboard/ui/DashboardPage.tsx`, `src/features/dashboard/index.ts`
+- Create: `src/application/ports/data-integrity-repository.ts`, `src/application/use-cases/data-management/check-data-integrity.ts`
+- Create: `src/infrastructure/database/sqlite-data-integrity-repository.ts`
+- Modify: `src/shared/contracts.ts`, `src/shared/schemas.ts`, `src/shared/ipc/channels.ts`, `src/main/register-ipc.ts`, `src/main/composition-root.ts`, `src/preload/accounting-api.ts`
+- Create: `src/features/documents/ui/DocumentsPage.tsx`, `src/features/documents/ui/DocumentCardPage.tsx`, `src/features/documents/model/document-form-schema.ts`, `src/features/documents/api/documents-api.ts`, `src/features/documents/api/document-queries.ts`, `src/features/documents/index.ts`
+- Create: `src/features/references/ui/ReferencesPage.tsx`, `src/features/references/model/reference-form-schemas.ts`, `src/features/references/api/references-api.ts`, `src/features/references/api/reference-queries.ts`, `src/features/references/index.ts`
+- Create: `src/features/dashboard/ui/DashboardPage.tsx`, `src/features/dashboard/api/dashboard-queries.ts`, `src/features/dashboard/index.ts`
+- Create: `tests/integration/data-integrity.test.ts`
 - Create: `tests/renderer/documents-dashboard.test.tsx`
-- Modify: `src/renderer/app/App.tsx`
+- Modify: `src/renderer/app/App.tsx`, `src/renderer/app/navigation.ts`
 
 **Interfaces:**
-- Consumes: document/reference APIs and dashboard queries for recent operations and non-final documents.
+- Consumes: existing document/reference APIs, Task 10 operation list API, and a new read-only typed integrity report capability.
+- Produces logical routes `/`, `/documents`, `/documents/:id`, and `/references` through the renderer route registry.
+- Produces feature adapters/query options and narrow public invalidation functions. Cross-feature consumers import only those public functions/components through each feature's `index.ts`, never raw query keys or internal hooks.
 
 - [ ] **Step 1: Write failing document-list/card tests**
 
@@ -819,16 +871,24 @@ Test add/rename/deactivate document types and statuses, reorder and assign allow
 
 Test recent operations, documents whose configured type-status mapping is not final, quick-action links for receipt/transfer/write-off, and integrity warnings returned by the data service.
 
-- [ ] **Step 4: Implement documents, references, and dashboard screens**
+- [ ] **Step 4: Implement the missing read-only integrity boundary**
 
-Use Ant Design `Table`, `Form`, `Drawer` or `Modal`, `Tag`, and `Alert` consistently across these screens. Document status choices and progression come only from the selected document type's persisted ordered mappings. Mark a type-status mapping with `is_final`; use it to classify unfinished documents. Changing document status must not create an operation or alter balances. Show possible duplicate warnings for the same type, number, and date without blocking document save.
+Add a focused application-owned `DataIntegrityRepository` and read-only `CheckDataIntegrity` query. The SQLite adapter compares journal-derived quantities with the balance read model and runs SQLite integrity/schema checks without writing either source; expose only a serializable `IntegrityReportDto` through strict allowlisted sender-validated IPC. Keep balance rebuild a separate explicit command; a dashboard read must not repair data. Add focused integration tests for healthy, inconsistent-balance, invalid-SQLite/schema, and storage-failure states plus public error sanitization.
 
-- [ ] **Step 5: Verify and commit workflow screens**
+- [ ] **Step 5: Implement documents, references, and dashboard screens**
 
-Run: `pnpm vitest run tests/renderer/documents-dashboard.test.tsx && pnpm typecheck`
+Use Ant Design `Table`, input/select controls, `Drawer` or `Modal`, `Tag`, and `Alert` consistently across these screens. React Hook Form plus feature-owned strict Zod schemas own every create/edit/configuration form; Ant Design provides labels/layout/controls only and does not own validation or form state. TanStack Query owns all reads and mutations. Document status choices and progression come only from the selected document type's persisted ordered mappings. Mark a type-status mapping with `is_final`; use it to classify unfinished documents. Changing document status must not create an operation or alter balances. Show possible duplicate warnings for the same type, number, and date without blocking document save.
+
+Every successful document/reference mutation awaits targeted invalidation of its own lists/cards plus affected public consumers (linked inventory/operation cards and dashboard). Do not import another feature's raw keys or deep-import its adapters/hooks.
+
+- [ ] **Step 6: Verify, manually review, and commit workflow screens**
+
+Run: `pnpm vitest run tests/integration/data-integrity.test.ts tests/renderer/documents-dashboard.test.tsx && pnpm test && pnpm lint && pnpm typecheck && git diff --check`
+
+Confirm dashboard queries are read-only, route/menu definitions have one owner, RHF/Zod and TanStack Query own form/async state respectively, dynamic mappings are never compiled into renderer constants, cross-feature access goes through public APIs, and no feature leaks transport or privileged dependencies.
 
 ```bash
-git add src/features/documents src/features/references src/features/dashboard src/renderer/app/App.tsx tests/renderer/documents-dashboard.test.tsx
+git add src/application/ports/data-integrity-repository.ts src/application/use-cases/data-management src/infrastructure/database/sqlite-data-integrity-repository.ts src/shared src/main src/preload src/features/documents src/features/references src/features/dashboard src/renderer/app tests/integration/data-integrity.test.ts tests/renderer/documents-dashboard.test.tsx
 git commit -m "feat: add documents references and dashboard"
 ```
 
@@ -841,20 +901,23 @@ git commit -m "feat: add documents references and dashboard"
 - Create: `src/infrastructure/backup/backup-service.ts`
 - Create: `src/application/ports/backup-store.ts`
 - Create: `src/application/use-cases/data-management/manage-database.ts`
-- Create: `src/features/data-management/ui/DataManagementPage.tsx`, `src/features/data-management/index.ts`
+- Create: `src/main/electron-database-file-selection.ts`
+- Create: `src/features/data-management/ui/DataManagementPage.tsx`, `src/features/data-management/api/data-management-api.ts`, `src/features/data-management/api/data-management-queries.ts`, `src/features/data-management/index.ts`
 - Create: `tests/integration/backup-service.test.ts`
 - Create: `tests/renderer/data-management.test.tsx`
-- Modify: `src/shared/contracts.ts`, `src/main/register-ipc.ts`, `src/preload/accounting-api.ts`, `src/renderer/app/App.tsx`
+- Modify: `src/shared/contracts.ts`, `src/shared/schemas.ts`, `src/shared/ipc/channels.ts`, `src/main/register-ipc.ts`, `src/main/composition-root.ts`, `src/preload/accounting-api.ts`, `src/renderer/app/App.tsx`, `src/renderer/app/navigation.ts`, `package.json`, `pnpm-lock.yaml`
 
 **Interfaces:**
-- Produces: `ManageDatabase.createBackup(destination): Result<BackupInfo, PublicError>`
-- Produces: `ManageDatabase.restoreBackup(source): Result<RestoreInfo, PublicError>`
-- Produces: `ManageDatabase.createNewDatabase(destination): Result<void, PublicError>`
-- Produces: `ManageDatabase.checkIntegrity(): IntegrityReportDto`
+- Produces application operations `ManageDatabase.createBackup(destination)`, `restoreBackup(source)`, and `createNewDatabase(destination)` over the application-owned backup/storage port. Electron file dialogs remain main-process input adapters: they select a path first and then call these use cases; application code does not depend on Electron dialog abstractions.
+- Produces renderer capabilities `AccountingApi.data.createBackup()`, `restoreBackup()`, `createNewDatabase()`, `showDatabaseLocation()`, and `checkIntegrity()` without accepting arbitrary renderer-supplied paths. Main owns native save/open dialog and reveal-in-folder adapters, then passes the selected path inward.
+- Consumes: Task 11's read-only `AccountingApi.data.checkIntegrity()` capability and `IntegrityReportDto`; Task 12 reuses it rather than creating a second integrity policy owner.
+- Preserves: the existing working database/composition remains usable after cancel or any failed restore/new-database attempt; successful replacement swaps the active database context and invalidates every renderer query.
 
 - [ ] **Step 1: Define the portable backup format and failing tests**
 
 Use a ZIP with exactly `manifest.json` and `database.sqlite`. Manifest fields: `format: 'property-accounting-backup'`, `formatVersion: 1`, `schemaVersion`, `createdAt`, `databaseSha256`, and `appVersion`.
+
+Before installation, select one maintained TypeScript-capable ZIP library with an MIT or Unlicense-compatible license and verify Node/Electron support; record the selected package/version in the lockfile and Task 12 review notes. Do not implement a custom ZIP container or use a package with an unapproved license.
 
 Tests must reject wrong format, unknown newer format version, checksum mismatch, failed `PRAGMA integrity_check`, and a schema newer than the app.
 
@@ -868,16 +931,18 @@ Extract to a temporary directory; validate manifest/hash/schema/integrity before
 
 - [ ] **Step 4: Implement the data-management screen**
 
-Provide «Створити резервну копію», «Відновити», «Створити нову базу», «Показати розташування» and «Перевірити цілісність». Restore and new database actions require clear destructive confirmation.
+Expose each operation through a distinct strict shared schema/channel/preload method with sender validation and stable public errors; never expose generic dialog, shell, filesystem, path, or IPC methods. Main invokes the native file picker/reveal operation, treats cancellation as a typed non-error outcome, and passes only the selected path to the application use case.
+
+Provide «Створити резервну копію», «Відновити», «Створити нову базу», «Показати розташування» and «Перевірити цілісність». Restore and new database actions require clear destructive confirmation. TanStack Query owns integrity reads and commands; after successful restore/new database, clear or invalidate all queries before rendering the reopened database. Component state owns only modal visibility; no filesystem path is retained in renderer state.
 
 - [ ] **Step 5: Verify backup round-trip and commit**
 
-Run: `pnpm vitest run tests/integration/backup-service.test.ts tests/renderer/data-management.test.tsx`
+Run: `pnpm vitest run tests/integration/backup-service.test.ts tests/renderer/data-management.test.tsx && pnpm test && pnpm lint && pnpm typecheck && git diff --check`
 
 Expected: a database backed up in one temporary directory restores logically equivalent records and relationships in another; the portable archive contains no platform-specific path and remains suitable for macOS/Windows interchange.
 
 ```bash
-git add src/infrastructure/backup src/application src/features/data-management src/shared/contracts.ts src/main src/preload src/renderer/app/App.tsx tests
+git add src/infrastructure/backup src/application src/features/data-management src/shared src/main src/preload src/renderer/app package.json pnpm-lock.yaml tests
 git commit -m "feat: add portable backup and restore"
 ```
 
@@ -892,7 +957,7 @@ git commit -m "feat: add portable backup and restore"
 - Create: `tools/excel-migration/migrate.ts`
 - Create: `tests/unit/excel-reconcile.test.ts`
 - Create: `tests/fixtures/migration-sample.xlsx`
-- Modify: `package.json`
+- Modify: `package.json`, `pnpm-lock.yaml`
 
 **Interfaces:**
 - Produces analysis CLI: `pnpm migrate:excel --input <xlsx> --report <json>`; it never creates a database.
@@ -903,6 +968,8 @@ git commit -m "feat: add portable backup and restore"
 - [ ] **Step 1: Create a sanitized fixture and failing parser tests**
 
 Fixture includes two location sections, the same inventory number in both, two responsible people in one location, a long number stored as text, a long number already damaged into scientific notation, and conflicting prices for one number.
+
+Before installing a workbook parser, verify that the selected maintained package can expose both raw and displayed XLSX cell values, supports the current Node/TypeScript tool runtime, and has an MIT or Unlicense-compatible license. Record the package/version/license decision in Task 13 review notes; do not use an unapproved-license package or implement an XLSX parser.
 
 - [ ] **Step 2: Implement workbook parsing without numeric coercion**
 
@@ -943,13 +1010,15 @@ git commit -m "feat: add one-time Excel migration tool"
 
 - [ ] **Step 1: Write the end-to-end accounting scenario**
 
-Automate: create references → create inventory item → create and progress a document through an allowed non-final and final status without changing balances → receive 10 at the warehouse → transfer 4 from the warehouse to «Підрозділ А / Особа» → write off 1 from «Підрозділ А / Особа» → open inventory card → assert total 9 and distribution 6/3 → correct all six inventory details including a long number and a new price → assert the same linked operation/document history, quantity 9, and current value from the new price → edit the posted transfer to 5 → assert total 9 and distribution 5/4 with no visible reversal entry → create backup.
+Automate through visible navigation and user-facing controls: open each menu route → create references → create inventory item through «Створити картку» → create and progress a document through an allowed non-final and final status without changing balances → receive 10 at the warehouse → transfer 4 from the warehouse to «Підрозділ А / Особа» → write off 1 from «Підрозділ А / Особа» → open inventory card → assert total 9 and distribution 6/3 → correct all six inventory details including a long number and a new price → assert the same linked operation/document history, quantity 9, and current value from the new price → edit the posted transfer to 5 → assert total 9 and distribution 5/4 with no visible reversal entry → create backup. Assert back/forward and direct hash routes preserve the expected screen and selected navigation item.
 
 - [ ] **Step 2: Run the workflow and fix only observed integration defects**
 
 Run: `pnpm test:e2e -- accounting-workflow.spec.ts`
 
 Expected: PASS without external network access.
+
+Fail the test on any HTTP(S) request so renderer dependencies, fonts, icons, styles, and application data are proven local during the complete workflow.
 
 - [ ] **Step 3: Add production packaging configuration**
 
@@ -998,6 +1067,10 @@ git commit -m "test: verify packaged cross-platform accounting workflow"
 
 - [ ] The app installs and runs offline on macOS and supported 64-bit Windows without separate runtimes.
 - [ ] Long inventory numbers round-trip exactly as strings.
+- [ ] Renderer navigation is owned by the approved router and route registry; every first-version screen is reachable by keyboard-visible navigation in packaged `file://` builds.
+- [ ] TanStack Query is the sole owner of preload-derived async state and uses explicit local-app retry/refetch policy plus awaited targeted invalidation.
+- [ ] React Hook Form plus feature-owned strict Zod schemas are the sole owners of renderer form state and validation; Ant Design remains presentation-only.
+- [ ] Users can create an inventory card from the inventory list and continue directly to the authoritative saved card.
 - [ ] Number, name, unit, current price, book, and sheet can be corrected atomically without changing the internal ID, quantity, operation history, or document links; changing price recalculates current value.
 - [ ] Inventory cards show total quantity/value, holder distribution, operations, and documents.
 - [ ] Multi-line receipts, transfers, write-offs, edits, and guarded deletions are atomic.
