@@ -159,7 +159,7 @@ describe('database schema', () => {
     ).toThrow();
   });
 
-  it('allows an archived inventory number to be reused by an active item', () => {
+  it('rejects a reused inventory number even when the card is archived', () => {
     const context = openTestDatabase();
     const insertInventoryItem = context.sqlite.prepare(
       `INSERT INTO inventory_items
@@ -167,10 +167,7 @@ describe('database schema', () => {
         VALUES (?, ?, ?, ?, ?, ?)`,
     );
 
-    insertInventoryItem.run('archived', '10002', 'Старий стіл', 'шт.', 10000, 1);
-    context.sqlite
-      .prepare('UPDATE inventory_items SET is_active = 0 WHERE id = ?')
-      .run('archived');
+    insertInventoryItem.run('archived', '10002', 'Старий стіл', 'шт.', 10000, 0);
 
     expect(() =>
       insertInventoryItem.run(
@@ -181,7 +178,7 @@ describe('database schema', () => {
         12000,
         1,
       ),
-    ).not.toThrow();
+    ).toThrow();
   });
 
   it('declares a typed boolean check for every active flag', () => {
@@ -336,8 +333,8 @@ describe('database schema', () => {
       'documents',
       'inventory_items',
       'locations',
-      'operation_kind_policies',
       'operation_lines',
+      'operation_types',
       'operations',
       'responsible_people',
       'statuses',
@@ -346,16 +343,16 @@ describe('database schema', () => {
     const schemaMetadata = initialContext.sqlite
       .prepare('SELECT value FROM app_metadata WHERE key = ?')
       .get('schema_version');
-    expect(schemaMetadata).toEqual({ value: '5' });
+    expect(schemaMetadata).toEqual({ value: '6' });
 
     initialContext.sqlite
       .prepare('INSERT INTO locations (id, name) VALUES (?, ?)')
       .run('location-a', 'Склад');
     initialContext.sqlite
       .prepare(
-        `UPDATE operation_kind_policies
+        `UPDATE operation_types
          SET basis_document_required = 0
-         WHERE kind = 'RECEIPT'`,
+         WHERE id = 'receipt-external'`,
       )
       .run();
     initialContext.close();
@@ -370,54 +367,16 @@ describe('database schema', () => {
       reopenedContext.sqlite
         .prepare('SELECT value FROM app_metadata WHERE key = ?')
         .get('schema_version'),
-    ).toEqual({ value: '5' });
+    ).toEqual({ value: '6' });
     expect(
       reopenedContext.sqlite
         .prepare(
           `SELECT basis_document_required AS required
-           FROM operation_kind_policies
-           WHERE kind = 'RECEIPT'`,
+           FROM operation_types
+           WHERE id = 'receipt-external'`,
         )
         .get(),
     ).toEqual({ required: 0 });
-  });
-
-  it('seeds persisted basis-document requirements and keeps opening document-free', () => {
-    const context = openTestDatabase();
-
-    expect(
-      context.sqlite
-        .prepare(
-          `SELECT kind, basis_document_required AS basisDocumentRequired
-           FROM operation_kind_policies
-           ORDER BY kind`,
-        )
-        .all(),
-    ).toEqual([
-      { kind: 'DISPOSAL', basisDocumentRequired: 1 },
-      { kind: 'OPENING', basisDocumentRequired: 0 },
-      { kind: 'RECEIPT', basisDocumentRequired: 1 },
-      { kind: 'TRANSFER', basisDocumentRequired: 1 },
-      { kind: 'WRITEOFF', basisDocumentRequired: 1 },
-    ]);
-    expect(() =>
-      context.sqlite
-        .prepare(
-          `UPDATE operation_kind_policies
-           SET basis_document_required = 2
-           WHERE kind = 'RECEIPT'`,
-        )
-        .run(),
-    ).toThrow();
-    expect(() =>
-      context.sqlite
-        .prepare(
-          `UPDATE operation_kind_policies
-           SET basis_document_required = 1
-           WHERE kind = 'OPENING'`,
-        )
-        .run(),
-    ).toThrow();
   });
 
   it('requires posting timestamps to match operation lifecycle state', () => {
@@ -426,8 +385,8 @@ describe('database schema', () => {
     expect(() =>
       context.sqlite
         .prepare(
-          `INSERT INTO operations (id, kind, state, operation_date)
-           VALUES ('posted-without-time', 'OPENING', 'POSTED', '2026-08-13')`,
+          `INSERT INTO operations (id, operation_type_id, state, operation_date)
+           VALUES ('posted-without-time', 'opening', 'POSTED', '2026-08-13')`,
         )
         .run(),
     ).toThrow('operation posted_at must match state');
@@ -435,9 +394,9 @@ describe('database schema', () => {
       context.sqlite
         .prepare(
           `INSERT INTO operations
-             (id, kind, state, operation_date, posted_at)
+             (id, operation_type_id, state, operation_date, posted_at)
            VALUES
-             ('timed-draft', 'OPENING', 'DRAFT', '2026-08-13',
+             ('timed-draft', 'opening', 'DRAFT', '2026-08-13',
               '2026-08-13T10:00:00.000Z')`,
         )
         .run(),
@@ -458,11 +417,11 @@ describe('database schema', () => {
            inventory_items.book_number,
            inventory_items.sheet,
            inventory_items.created_at AS inventory_created_at,
-           operations.kind,
+           operations.operation_type_id,
            operations.state,
            operations.posted_at,
-           operation_lines.quantity AS line_quantity,
-           balances.quantity AS balance_quantity,
+           operation_lines.quantity_milli AS line_quantity_milli,
+           balances.quantity_milli AS balance_quantity_milli,
            locations.name AS location_name,
            responsible_people.name AS person_name
          FROM operation_lines
@@ -485,11 +444,11 @@ describe('database schema', () => {
       book_number: '7',
       sheet: '12',
       inventory_created_at: '2026-08-01T10:20:30.000Z',
-      kind: 'RECEIPT',
+      operation_type_id: 'receipt-external',
       state: 'POSTED',
       posted_at: '2026-08-03T09:00:00.000Z',
-      line_quantity: 3,
-      balance_quantity: 3,
+      line_quantity_milli: 3000,
+      balance_quantity_milli: 3000,
       location_name: 'Склад v1',
       person_name: 'Відповідальна особа v1',
     });
@@ -499,7 +458,7 @@ describe('database schema', () => {
       context.sqlite
         .prepare('SELECT value FROM app_metadata WHERE key = ?')
         .get('schema_version'),
-    ).toEqual({ value: '5' });
+    ).toEqual({ value: '6' });
   });
 
   it('refuses to certify a malformed pre-existing v4 finality column', () => {
@@ -534,13 +493,13 @@ describe('database schema', () => {
     ).toThrow();
     expect.soft(() =>
       context.sqlite
-        .prepare('UPDATE operation_lines SET quantity = ? WHERE id = ?')
+        .prepare('UPDATE operation_lines SET quantity_milli = ? WHERE id = ?')
         .run(3.5, 'line-v1'),
     ).toThrow();
     expect.soft(() =>
       context.sqlite
         .prepare(
-          `UPDATE balances SET quantity = ?
+          `UPDATE balances SET quantity_milli = ?
            WHERE inventory_item_id = ?
              AND location_id = ?
              AND responsible_person_id = ?`,
@@ -567,7 +526,7 @@ describe('database schema', () => {
       context.sqlite
         .prepare(
           `INSERT INTO balances
-            (inventory_item_id, location_id, responsible_person_id, quantity)
+            (inventory_item_id, location_id, responsible_person_id, quantity_milli)
             VALUES (?, ?, ?, ?)`,
         )
         .run('inventory-v1', 'location-v1', 'person-v1', 1),
@@ -575,7 +534,7 @@ describe('database schema', () => {
 
     const insertUnassignedBalance = context.sqlite.prepare(
       `INSERT INTO balances
-        (inventory_item_id, location_id, responsible_person_id, quantity)
+        (inventory_item_id, location_id, responsible_person_id, quantity_milli)
         VALUES (?, ?, NULL, ?)`,
     );
     insertUnassignedBalance.run('inventory-v1', 'location-v1', 1);
@@ -587,7 +546,7 @@ describe('database schema', () => {
       context.sqlite
         .prepare(
           `INSERT INTO operation_lines
-            (id, operation_id, inventory_item_id, quantity)
+            (id, operation_id, inventory_item_id, quantity_milli)
             VALUES (?, ?, ?, ?)`,
         )
         .run('line-broken', 'missing-operation', 'inventory-v1', 1),
@@ -596,7 +555,7 @@ describe('database schema', () => {
       context.sqlite
         .prepare(
           `INSERT INTO balances
-            (inventory_item_id, location_id, responsible_person_id, quantity)
+            (inventory_item_id, location_id, responsible_person_id, quantity_milli)
             VALUES (?, ?, ?, ?)`,
         )
         .run('inventory-v1', 'missing-location', 'person-v1', 1),
@@ -612,22 +571,22 @@ describe('database schema', () => {
     ).toEqual({ count: 0 });
   });
 
-  it('stores operation quantities as positive integer units', () => {
+  it('stores operation quantities as positive integer milli-units', () => {
     const context = openTestDatabase();
     seedBalanceReferences(context);
     context.sqlite
       .prepare(
         `INSERT INTO operations
-          (id, kind, state, operation_date, destination_location_id)
+          (id, operation_type_id, state, operation_date, destination_location_id)
           VALUES (?, ?, ?, ?, ?)`,
       )
-      .run('operation-a', 'RECEIPT', 'DRAFT', '2026-08-12', 'location-a');
+      .run('operation-a', 'receipt-external', 'DRAFT', '2026-08-12', 'location-a');
 
     expect(() =>
       context.sqlite
         .prepare(
           `INSERT INTO operation_lines
-            (id, operation_id, inventory_item_id, quantity)
+            (id, operation_id, inventory_item_id, quantity_milli)
             VALUES (?, ?, ?, ?)`,
         )
         .run('line-zero', 'operation-a', 'inventory-a', 0),
@@ -636,7 +595,7 @@ describe('database schema', () => {
       context.sqlite
         .prepare(
           `INSERT INTO operation_lines
-            (id, operation_id, inventory_item_id, quantity)
+            (id, operation_id, inventory_item_id, quantity_milli)
             VALUES (?, ?, ?, ?)`,
         )
         .run('line-negative', 'operation-a', 'inventory-a', -1),
@@ -645,18 +604,18 @@ describe('database schema', () => {
     context.sqlite
       .prepare(
         `INSERT INTO operation_lines
-          (id, operation_id, inventory_item_id, quantity)
+          (id, operation_id, inventory_item_id, quantity_milli)
           VALUES (?, ?, ?, ?)`,
       )
-      .run('line-positive', 'operation-a', 'inventory-a', 3);
+      .run('line-positive', 'operation-a', 'inventory-a', 3000);
     expect(
       context.sqlite
         .prepare(
-          `SELECT quantity, typeof(quantity) AS storage_type
+          `SELECT quantity_milli, typeof(quantity_milli) AS storage_type
            FROM operation_lines WHERE id = ?`,
         )
         .get('line-positive'),
-    ).toEqual({ quantity: 3, storage_type: 'integer' });
+    ).toEqual({ quantity_milli: 3000, storage_type: 'integer' });
   });
 
   it('rejects fractional operation quantities', () => {
@@ -665,16 +624,22 @@ describe('database schema', () => {
     context.sqlite
       .prepare(
         `INSERT INTO operations
-          (id, kind, state, operation_date, destination_location_id)
+          (id, operation_type_id, state, operation_date, destination_location_id)
           VALUES (?, ?, ?, ?, ?)`,
       )
-      .run('operation-fractional', 'RECEIPT', 'DRAFT', '2026-08-12', 'location-a');
+      .run(
+        'operation-fractional',
+        'receipt-external',
+        'DRAFT',
+        '2026-08-12',
+        'location-a',
+      );
 
     expect(() =>
       context.sqlite
         .prepare(
           `INSERT INTO operation_lines
-            (id, operation_id, inventory_item_id, quantity)
+            (id, operation_id, inventory_item_id, quantity_milli)
             VALUES (?, ?, ?, ?)`,
         )
         .run(
@@ -693,14 +658,14 @@ describe('database schema', () => {
     context.sqlite
       .prepare(
         `INSERT INTO balances
-          (inventory_item_id, location_id, quantity)
+          (inventory_item_id, location_id, quantity_milli)
           VALUES (?, ?, ?)`,
       )
       .run('inventory-a', 'location-a', 0);
     expect(() =>
       context.sqlite
         .prepare(
-          `UPDATE balances SET quantity = ?
+          `UPDATE balances SET quantity_milli = ?
            WHERE inventory_item_id = ? AND location_id = ?`,
         )
         .run(-1, 'inventory-a', 'location-a'),
@@ -715,11 +680,56 @@ describe('database schema', () => {
       context.sqlite
         .prepare(
           `INSERT INTO balances
-            (inventory_item_id, location_id, quantity)
+            (inventory_item_id, location_id, quantity_milli)
             VALUES (?, ?, ?)`,
         )
         .run('inventory-a', 'location-a', 0.5),
     ).toThrow();
+  });
+
+  describe('schema version 6', () => {
+    it('seeds six operation types mapped to three primitives', () => {
+      const context = openTestDatabase();
+      const rows = context.sqlite
+        .prepare('SELECT id, primitive FROM operation_types ORDER BY id')
+        .all();
+
+      expect(rows).toEqual([
+        { id: 'issue-consumables', primitive: 'OUTGOING' },
+        { id: 'issue-to-unit', primitive: 'TRANSFER' },
+        { id: 'opening', primitive: 'INCOMING' },
+        { id: 'receipt-external', primitive: 'INCOMING' },
+        { id: 'transfer-to-other-unit', primitive: 'OUTGOING' },
+        { id: 'write-off', primitive: 'OUTGOING' },
+      ]);
+    });
+
+    it('rejects a fourth primitive', () => {
+      const context = openTestDatabase();
+
+      expect(() =>
+        context.sqlite
+          .prepare(
+            `INSERT INTO operation_types (id, name, primitive, basis_document_required)
+             VALUES ('bogus', 'Вигадка', 'REVALUATION', 0)`,
+          )
+          .run(),
+      ).toThrow();
+    });
+
+    it('rejects a fractional quantity in balances', () => {
+      const context = openTestDatabase();
+      seedBalanceReferences(context);
+
+      expect(() =>
+        context.sqlite
+          .prepare(
+            `INSERT INTO balances (inventory_item_id, location_id, quantity_milli)
+             VALUES ('inventory-a', 'location-a', 1.5)`,
+          )
+          .run(),
+      ).toThrow();
+    });
   });
 
   it.each(['1junk', '01', '1.0', ' 1'])(
@@ -734,7 +744,7 @@ describe('database schema', () => {
 
   it('rejects a schema version newer than this application supports', () => {
     const databasePath = createTestDatabasePath();
-    writeSchemaVersionFixture(databasePath, '6');
+    writeSchemaVersionFixture(databasePath, '7');
 
     expect(() => openTrackedDatabase(databasePath)).toThrow();
   });

@@ -26,9 +26,7 @@ export const inventoryItems = sqliteTable(
     updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
   },
   (table) => [
-    uniqueIndex('inventory_active_number_unique')
-      .on(table.inventoryNumber)
-      .where(sql`${table.isActive} = 1`),
+    uniqueIndex('inventory_number_unique').on(table.inventoryNumber),
     check(
       'inventory_unit_price_integer',
       sql`typeof(${table.unitPriceMinor}) = 'integer'`,
@@ -165,13 +163,44 @@ export const documentLinks = sqliteTable(
   ],
 );
 
+export const operationTypes = sqliteTable(
+  'operation_types',
+  {
+    id: text('id').primaryKey(),
+    name: text('name').notNull(),
+    primitive: text('primitive', {
+      enum: ['INCOMING', 'TRANSFER', 'OUTGOING'],
+    }).notNull(),
+    basisDocumentRequired: integer('basis_document_required', {
+      mode: 'boolean',
+    })
+      .notNull()
+      .default(false),
+    isActive: integer('is_active', { mode: 'boolean' }).notNull().default(true),
+    createdAt: text('created_at').notNull().default(utcTimestampDefault),
+    updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
+  },
+  (table) => [
+    uniqueIndex('operation_type_name_unique').on(table.name),
+    check(
+      'operation_type_primitive_valid',
+      sql`${table.primitive} IN ('INCOMING', 'TRANSFER', 'OUTGOING')`,
+    ),
+    check(
+      'operation_type_basis_document_required_boolean',
+      sql`${table.basisDocumentRequired} IN (0, 1)`,
+    ),
+    check('operation_type_is_active_boolean', sql`${table.isActive} IN (0, 1)`),
+  ],
+);
+
 export const operations = sqliteTable(
   'operations',
   {
     id: text('id').primaryKey(),
-    kind: text('kind', {
-      enum: ['OPENING', 'RECEIPT', 'TRANSFER', 'WRITEOFF', 'DISPOSAL'],
-    }).notNull(),
+    operationTypeId: text('operation_type_id')
+      .notNull()
+      .references(() => operationTypes.id),
     state: text('state', { enum: ['DRAFT', 'POSTED'] }).notNull(),
     operationDate: text('operation_date').notNull(),
     documentId: text('document_id').references(() => documents.id),
@@ -187,42 +216,12 @@ export const operations = sqliteTable(
       () => responsiblePeople.id,
     ),
     postedAt: text('posted_at'),
+    editedAt: text('edited_at'),
     createdAt: text('created_at').notNull().default(utcTimestampDefault),
     updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
   },
   (table) => [
-    check(
-      'operation_kind_valid',
-      sql`${table.kind} IN ('OPENING', 'RECEIPT', 'TRANSFER', 'WRITEOFF', 'DISPOSAL')`,
-    ),
     check('operation_state_valid', sql`${table.state} IN ('DRAFT', 'POSTED')`),
-  ],
-);
-
-export const operationKindPolicies = sqliteTable(
-  'operation_kind_policies',
-  {
-    kind: text('kind', {
-      enum: ['OPENING', 'RECEIPT', 'TRANSFER', 'WRITEOFF', 'DISPOSAL'],
-    }).primaryKey(),
-    basisDocumentRequired: integer('basis_document_required', {
-      mode: 'boolean',
-    }).notNull(),
-    updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
-  },
-  (table) => [
-    check(
-      'operation_policy_kind_valid',
-      sql`${table.kind} IN ('OPENING', 'RECEIPT', 'TRANSFER', 'WRITEOFF', 'DISPOSAL')`,
-    ),
-    check(
-      'operation_policy_basis_document_required_boolean',
-      sql`${table.basisDocumentRequired} IN (0, 1)`,
-    ),
-    check(
-      'opening_basis_document_not_required',
-      sql`${table.kind} <> 'OPENING' OR ${table.basisDocumentRequired} = 0`,
-    ),
   ],
 );
 
@@ -236,15 +235,15 @@ export const operationLines = sqliteTable(
     inventoryItemId: text('inventory_item_id')
       .notNull()
       .references(() => inventoryItems.id),
-    quantity: integer('quantity').notNull(),
+    quantityMilli: integer('quantity_milli').notNull(),
     createdAt: text('created_at').notNull().default(utcTimestampDefault),
   },
   (table) => [
     check(
       'operation_line_quantity_integer',
-      sql`typeof(${table.quantity}) = 'integer'`,
+      sql`typeof(${table.quantityMilli}) = 'integer'`,
     ),
-    check('operation_line_quantity_positive', sql`${table.quantity} > 0`),
+    check('operation_line_quantity_positive', sql`${table.quantityMilli} > 0`),
   ],
 );
 
@@ -260,15 +259,15 @@ export const balances = sqliteTable(
     responsiblePersonId: text('responsible_person_id').references(
       () => responsiblePeople.id,
     ),
-    quantity: integer('quantity').notNull(),
+    quantityMilli: integer('quantity_milli').notNull(),
     updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
   },
   (table) => [
     check(
       'balance_quantity_integer',
-      sql`typeof(${table.quantity}) = 'integer'`,
+      sql`typeof(${table.quantityMilli}) = 'integer'`,
     ),
-    check('balance_quantity_nonnegative', sql`${table.quantity} >= 0`),
+    check('balance_quantity_nonnegative', sql`${table.quantityMilli} >= 0`),
     uniqueIndex('balance_named_holder_unique')
       .on(
         table.inventoryItemId,
@@ -296,8 +295,8 @@ export const schema = {
   documentTypeStatuses,
   documents,
   documentLinks,
+  operationTypes,
   operations,
-  operationKindPolicies,
   operationLines,
   balances,
   appMetadata,
