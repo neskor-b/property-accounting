@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
@@ -11,6 +11,10 @@ import { getDatabasePath } from '../../src/infrastructure/paths';
 
 const testDatabaseContexts: DatabaseContext[] = [];
 const testDatabaseDirectories = new Set<string>();
+const databaseV1Fixture = readFileSync(
+  join(process.cwd(), 'tests/integration/fixtures/database-v1.sql'),
+  'utf8',
+);
 
 function createTestDatabasePath(): string {
   const directory = mkdtempSync(join(tmpdir(), 'property-accounting-db-'));
@@ -54,6 +58,16 @@ function writeSchemaVersionFixture(path: string, version: string): void {
     sqlite
       .prepare('INSERT INTO app_metadata (key, value) VALUES (?, ?)')
       .run('schema_version', version);
+  } finally {
+    sqlite.close();
+  }
+}
+
+function createDatabaseV1Fixture(path: string): void {
+  const sqlite = new BetterSqlite3(path);
+  try {
+    sqlite.pragma('foreign_keys = ON');
+    sqlite.exec(databaseV1Fixture);
   } finally {
     sqlite.close();
   }
@@ -177,7 +191,7 @@ describe('database schema', () => {
     const schemaMetadata = initialContext.sqlite
       .prepare('SELECT value FROM app_metadata WHERE key = ?')
       .get('schema_version');
-    expect(schemaMetadata).toEqual({ value: '1' });
+    expect(schemaMetadata).toEqual({ value: '2' });
 
     initialContext.sqlite
       .prepare('INSERT INTO locations (id, name) VALUES (?, ?)')
@@ -194,7 +208,153 @@ describe('database schema', () => {
       reopenedContext.sqlite
         .prepare('SELECT value FROM app_metadata WHERE key = ?')
         .get('schema_version'),
-    ).toEqual({ value: '1' });
+    ).toEqual({ value: '2' });
+  });
+
+  it('upgrades a populated v1 database without losing relational data', () => {
+    const databasePath = createTestDatabasePath();
+    createDatabaseV1Fixture(databasePath);
+
+    const context = openTrackedDatabase(databasePath);
+    const retainedRelation = context.sqlite
+      .prepare(
+        `SELECT
+           inventory_items.inventory_number,
+           inventory_items.name AS inventory_name,
+           inventory_items.unit_price_minor,
+           inventory_items.book_number,
+           inventory_items.sheet,
+           inventory_items.created_at AS inventory_created_at,
+           operations.kind,
+           operations.state,
+           operation_lines.quantity AS line_quantity,
+           balances.quantity AS balance_quantity,
+           locations.name AS location_name,
+           responsible_people.name AS person_name
+         FROM operation_lines
+         JOIN operations ON operations.id = operation_lines.operation_id
+         JOIN inventory_items
+           ON inventory_items.id = operation_lines.inventory_item_id
+         JOIN balances
+           ON balances.inventory_item_id = inventory_items.id
+         JOIN locations ON locations.id = balances.location_id
+         JOIN responsible_people
+           ON responsible_people.id = balances.responsible_person_id
+         WHERE operation_lines.id = ?`,
+      )
+      .get('line-v1');
+
+    expect(retainedRelation).toEqual({
+      inventory_number: '10004',
+      inventory_name: 'Стілець v1',
+      unit_price_minor: 25000,
+      book_number: '7',
+      sheet: '12',
+      inventory_created_at: '2026-08-01T10:20:30.000Z',
+      kind: 'RECEIPT',
+      state: 'POSTED',
+      line_quantity: 3,
+      balance_quantity: 3,
+      location_name: 'Склад v1',
+      person_name: 'Відповідальна особа v1',
+    });
+    expect(context.sqlite.pragma('foreign_key_check')).toEqual([]);
+    expect(context.sqlite.pragma('foreign_keys', { simple: true })).toBe(1);
+    expect(
+      context.sqlite
+        .prepare('SELECT value FROM app_metadata WHERE key = ?')
+        .get('schema_version'),
+    ).toEqual({ value: '2' });
+  });
+
+  it('enforces integer storage after upgrading a v1 database', () => {
+    const databasePath = createTestDatabasePath();
+    createDatabaseV1Fixture(databasePath);
+    const context = openTrackedDatabase(databasePath);
+
+    expect.soft(() =>
+      context.sqlite
+        .prepare('UPDATE inventory_items SET unit_price_minor = ? WHERE id = ?')
+        .run(25000.5, 'inventory-v1'),
+    ).toThrow();
+    expect.soft(() =>
+      context.sqlite
+        .prepare('UPDATE operation_lines SET quantity = ? WHERE id = ?')
+        .run(3.5, 'line-v1'),
+    ).toThrow();
+    expect.soft(() =>
+      context.sqlite
+        .prepare(
+          `UPDATE balances SET quantity = ?
+           WHERE inventory_item_id = ?
+             AND location_id = ?
+             AND responsible_person_id = ?`,
+        )
+        .run(3.5, 'inventory-v1', 'location-v1', 'person-v1'),
+    ).toThrow();
+  });
+
+  it('preserves foreign-key and uniqueness policies when upgrading v1', () => {
+    const databasePath = createTestDatabasePath();
+    createDatabaseV1Fixture(databasePath);
+    const context = openTrackedDatabase(databasePath);
+
+    expect.soft(() =>
+      context.sqlite
+        .prepare(
+          `INSERT INTO inventory_items
+            (id, inventory_number, name, unit, unit_price_minor)
+            VALUES (?, ?, ?, ?, ?)`,
+        )
+        .run('inventory-duplicate', '10004', 'Дубль', 'шт.', 25000),
+    ).toThrow();
+    expect.soft(() =>
+      context.sqlite
+        .prepare(
+          `INSERT INTO balances
+            (inventory_item_id, location_id, responsible_person_id, quantity)
+            VALUES (?, ?, ?, ?)`,
+        )
+        .run('inventory-v1', 'location-v1', 'person-v1', 1),
+    ).toThrow();
+
+    const insertUnassignedBalance = context.sqlite.prepare(
+      `INSERT INTO balances
+        (inventory_item_id, location_id, responsible_person_id, quantity)
+        VALUES (?, ?, NULL, ?)`,
+    );
+    insertUnassignedBalance.run('inventory-v1', 'location-v1', 1);
+    expect.soft(() =>
+      insertUnassignedBalance.run('inventory-v1', 'location-v1', 1),
+    ).toThrow();
+
+    expect.soft(() =>
+      context.sqlite
+        .prepare(
+          `INSERT INTO operation_lines
+            (id, operation_id, inventory_item_id, quantity)
+            VALUES (?, ?, ?, ?)`,
+        )
+        .run('line-broken', 'missing-operation', 'inventory-v1', 1),
+    ).toThrow();
+    expect.soft(() =>
+      context.sqlite
+        .prepare(
+          `INSERT INTO balances
+            (inventory_item_id, location_id, responsible_person_id, quantity)
+            VALUES (?, ?, ?, ?)`,
+        )
+        .run('inventory-v1', 'missing-location', 'person-v1', 1),
+    ).toThrow();
+
+    context.sqlite
+      .prepare('DELETE FROM operations WHERE id = ?')
+      .run('operation-v1');
+    expect(
+      context.sqlite
+        .prepare('SELECT COUNT(*) AS count FROM operation_lines WHERE id = ?')
+        .get('line-v1'),
+    ).toEqual({ count: 0 });
   });
 
   it('stores operation quantities as positive integer units', () => {
@@ -319,7 +479,7 @@ describe('database schema', () => {
 
   it('rejects a schema version newer than this application supports', () => {
     const databasePath = createTestDatabasePath();
-    writeSchemaVersionFixture(databasePath, '2');
+    writeSchemaVersionFixture(databasePath, '3');
 
     expect(() => openTrackedDatabase(databasePath)).toThrow();
   });
