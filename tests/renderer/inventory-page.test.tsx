@@ -1,0 +1,212 @@
+// @vitest-environment jsdom
+
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../src/renderer/app/App';
+import type { AccountingApi, InventoryCardDto, InventorySummaryDto, Result } from '../../src/shared/contracts';
+
+const longInventoryNumber = '0000000000000000000000000000042';
+const getComputedStyleWithoutPseudoElements = window.getComputedStyle;
+
+window.getComputedStyle = ((element: Element) => getComputedStyleWithoutPseudoElements(element)) as typeof window.getComputedStyle;
+
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }),
+});
+
+class TestResizeObserver {
+  public observe(): void { return undefined; }
+  public unobserve(): void { return undefined; }
+  public disconnect(): void { return undefined; }
+}
+
+Object.assign(globalThis, { ResizeObserver: TestResizeObserver });
+
+const inventoryItems: readonly InventorySummaryDto[] = [
+  {
+    id: 'inventory-1', inventoryNumber: longInventoryNumber, name: 'Ноутбук', unit: 'шт.',
+    unitPriceMinor: 152_500, bookNumber: 'Книга-7', sheet: 'Аркуш-12', isActive: true,
+    totalQuantity: 2, totalValueMinor: 305_000, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
+  },
+  {
+    id: 'inventory-2', inventoryNumber: 'INV-2', name: 'Принтер', unit: 'шт.',
+    unitPriceMinor: 8_000, bookNumber: 'Книга-2', sheet: 'Аркуш-4', isActive: true,
+    totalQuantity: 1, totalValueMinor: 8_000, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
+  },
+];
+
+function ok<Value>(value: Value): Result<Value> {
+  return { ok: true, value };
+}
+
+function installAccountingApi(inventory: Partial<AccountingApi['inventory']>): void {
+  Object.defineProperty(window, 'accountingApi', {
+    configurable: true,
+    value: {
+      inventory: {
+        search: vi.fn(),
+        getCard: vi.fn(),
+        create: vi.fn(),
+        update: vi.fn(),
+        archive: vi.fn(),
+        ...inventory,
+      },
+      operations: {},
+      documents: {},
+      references: {},
+      data: {},
+    } as AccountingApi,
+  });
+}
+
+function renderInventorySearch(): void {
+  window.history.pushState({}, '', '/inventory');
+  render(<App />);
+}
+
+afterEach(() => {
+  cleanup();
+  window.history.pushState({}, '', '/');
+  vi.restoreAllMocks();
+});
+
+describe('inventory search page', () => {
+  it('debounces searches by number, name, book, and sheet before replacing the results', async () => {
+    // Catches a production change that searches immediately or omits the typed query from the request.
+    const search = vi.fn(async ({ query }: { readonly query: string }) => ok({
+      items: inventoryItems.filter((entry) => [entry.inventoryNumber, entry.name, entry.bookNumber, entry.sheet]
+        .some((searchableValue) => searchableValue?.toLowerCase().includes(query.toLowerCase()))),
+      total: 1, limit: 20, offset: 0,
+    }));
+    installAccountingApi({ search });
+    renderInventorySearch();
+
+    const searchField = await screen.findByRole('searchbox', { name: 'Пошук майна' });
+    await userEvent.type(searchField, 'Аркуш-12');
+    expect(search).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(search).toHaveBeenCalledWith({ query: 'Аркуш-12', limit: 20, offset: 0 }));
+    expect(await screen.findByText(longInventoryNumber)).toBeTruthy();
+    expect(screen.queryByText('Принтер')).toBeNull();
+  });
+
+  it('renders loading, empty, and typed error outcomes without retrying a failed search', async () => {
+    // Catches a production change that hides query lifecycle outcomes or silently retries storage failures.
+    let resolveSearch: ((result: Result<{ readonly items: readonly InventorySummaryDto[]; readonly total: number; readonly limit: number; readonly offset: number }>) => void) | undefined;
+    const search = vi.fn(() => new Promise<Result<{ readonly items: readonly InventorySummaryDto[]; readonly total: number; readonly limit: number; readonly offset: number }>>((resolve) => { resolveSearch = resolve; }));
+    installAccountingApi({ search });
+    renderInventorySearch();
+
+    expect(await screen.findByText('Завантаження майна…')).toBeTruthy();
+    resolveSearch?.(ok({ items: [], total: 0, limit: 20, offset: 0 }));
+    expect(await screen.findByText('Майно не знайдено')).toBeTruthy();
+
+    const errorSearch = vi.fn(async (): Promise<Result<{ readonly items: readonly InventorySummaryDto[]; readonly total: number; readonly limit: number; readonly offset: number }>> => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'Сховище недоступне' } }));
+    installAccountingApi({ search: errorSearch });
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Пошук майна' }), 'помилка');
+    expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
+  });
+
+  it('requests the next page when table pagination changes', async () => {
+    // Catches a production change that changes the visual page but retains the first-page query offset.
+    const search: AccountingApi['inventory']['search'] = vi.fn(async ({ offset = 0 }) => ok({
+      items: offset === 20 ? [inventoryItems[1]] : [inventoryItems[0]], total: 21, limit: 20, offset,
+    }));
+    installAccountingApi({ search });
+    renderInventorySearch();
+
+    expect(await screen.findByText(longInventoryNumber)).toBeTruthy();
+    await userEvent.click(screen.getByTitle('Наступна сторінка'));
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({ query: '', limit: 20, offset: 20 }));
+    expect(await screen.findByText('Принтер')).toBeTruthy();
+  });
+
+  it('keeps a long inventory number as text in the table and clipboard', async () => {
+    // Catches a production change that coerces inventory identifiers to numbers and loses leading zeroes.
+    const clipboardWrite = vi.fn(() => true);
+    document.execCommand = clipboardWrite;
+    installAccountingApi({ search: vi.fn(async () => ok({ items: [inventoryItems[0]], total: 1, limit: 20, offset: 0 })) });
+    renderInventorySearch();
+
+    const inventoryNumber = await screen.findByText(longInventoryNumber);
+    fireEvent.click(inventoryNumber);
+    expect(clipboardWrite).toHaveBeenCalledWith('copy');
+  });
+});
+
+const inventoryCard: InventoryCardDto = {
+  ...inventoryItems[0],
+  holderDistribution: [{ locationId: 'location-1', locationName: 'Кабінет 21', personId: 'person-1', personName: 'Олена Коваль', quantity: 2 }],
+  operationHistory: [{ id: 'operation-1', kind: 'RECEIPT', state: 'POSTED', operationDate: '2026-08-12', quantity: 2, documentId: 'document-1', note: 'Надходження' }],
+  documents: [{ id: 'document-1', documentTypeId: 'type-1', documentTypeName: 'Накладна', number: 'НК-42', documentDate: '2026-08-12', statusId: 'status-1', statusName: 'Проведено', note: 'Первинний документ' }],
+};
+
+function renderInventoryCard(): void {
+  window.history.pushState({}, '', '/inventory/inventory-1');
+  render(<App />);
+}
+
+describe('inventory card page', () => {
+  it('renders authoritative properties, balances, holders, operation history, and documents', async () => {
+    // Catches a production change that omits linked accounting records or renders a stale derived card.
+    installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)) });
+    renderInventoryCard();
+
+    expect(await screen.findByText(longInventoryNumber)).toBeTruthy();
+    expect(screen.getByText('2 шт.')).toBeTruthy();
+    expect(screen.getByText(/3\s*050,00/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('tab', { name: 'Розподіл' }));
+    expect(await screen.findByText(/Кабінет 21/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('tab', { name: 'Історія операцій' }));
+    expect(await screen.findByText(/Надходження/)).toBeTruthy();
+    await userEvent.click(screen.getByRole('tab', { name: 'Документи' }));
+    expect(await screen.findByText(/НК-42/)).toBeTruthy();
+  });
+
+  it('retains entered values after a typed update failure', async () => {
+    // Catches a production change that resets RHF state after an expected mutation failure.
+    const update: AccountingApi['inventory']['update'] = vi.fn(async (): Promise<Result<InventorySummaryDto>> => ({
+      ok: false,
+      error: { code: 'ACTIVE_INVENTORY_NUMBER_EXISTS', message: 'Номер вже використовується' },
+    }));
+    installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)), update });
+    renderInventoryCard();
+
+    const nameField = await screen.findByRole('textbox', { name: 'Назва' });
+    await userEvent.clear(nameField);
+    await userEvent.type(nameField, 'Оновлена назва');
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+    expect(await screen.findByText('Номер вже використовується')).toBeTruthy();
+    expect((screen.getByRole('textbox', { name: 'Назва' }) as HTMLInputElement).value).toBe('Оновлена назва');
+  });
+
+  it('sends all editable text fields and reloads API-calculated value after a successful update', async () => {
+    // Catches a production change that omits a field, coerces the inventory number, or locally recalculates card totals.
+    const updatedCard = { ...inventoryCard, name: 'Оновлений ноутбук', unitPriceMinor: 200_000, totalValueMinor: 400_000 };
+    const getCard = vi.fn()
+      .mockResolvedValueOnce(ok(inventoryCard))
+      .mockResolvedValueOnce(ok(updatedCard));
+    const update = vi.fn(async () => ok(updatedCard));
+    installAccountingApi({ getCard, update });
+    renderInventoryCard();
+
+    const nameField = await screen.findByRole('textbox', { name: 'Назва' });
+    await userEvent.clear(nameField);
+    await userEvent.type(nameField, 'Оновлений ноутбук');
+    expect((nameField as HTMLInputElement).value).toBe('Оновлений ноутбук');
+    const priceField = screen.getByRole('spinbutton', { name: 'Ціна за одиницю, грн' });
+    await userEvent.clear(priceField);
+    await userEvent.type(priceField, '2000');
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+
+    await waitFor(() => expect(update).toHaveBeenCalledWith('inventory-1', {
+      inventoryNumber: longInventoryNumber, name: 'Оновлений ноутбук', unit: 'шт.', unitPriceMinor: 200_000, bookNumber: 'Книга-7', sheet: 'Аркуш-12',
+    }));
+    expect(await screen.findByText(/4\s*000,00/)).toBeTruthy();
+    expect(screen.getByText('2 шт.')).toBeTruthy();
+    await userEvent.click(screen.getByRole('tab', { name: 'Історія операцій' }));
+    expect(await screen.findByText(/Надходження/)).toBeTruthy();
+  });
+});

@@ -38,6 +38,8 @@
     "@electron-forge/plugin-vite": "^7.11.2",
     "@electron/fuses": "^1.8.0",
     "@playwright/test": "^1.62.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.4",
     "@types/better-sqlite3": "^9.6.0",
     "@types/electron-squirrel-startup": "^1.0.2",
     "@types/react": "^19.2.18",
@@ -49,18 +51,23 @@
     "electron-playwright-helpers": "^3.1.2",
     "eslint": "^8.57.1",
     "eslint-plugin-import": "^2.32.0",
+    "jsdom": "^30.0.1",
     "typescript": "~5.9.2",
     "vite": "^5.4.21",
     "vitest": "^3.2.4"
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.2",
+    "@hookform/resolvers": "^5.7.1",
+    "@tanstack/react-query": "^5.101.4",
     "antd": "^6.6.0",
     "better-sqlite3": "^13.0.3",
     "drizzle-orm": "^0.45.2",
     "electron-squirrel-startup": "^1.0.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
+    "react-hook-form": "^7.85.0",
+    "react-use": "^17.6.1",
     "zod": "^4.4.3"
   }
 }
