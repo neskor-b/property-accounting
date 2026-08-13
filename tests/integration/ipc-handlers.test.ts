@@ -23,6 +23,7 @@ import {
 } from '../../src/main/register-ipc';
 import {
   inventorySearchRequestSchema,
+  inventoryUpdateRequestSchema,
   operationPostRequestSchema,
   type OperationPostRequest,
 } from '../../src/shared/schemas';
@@ -48,6 +49,39 @@ describe('typed IPC request schemas', () => {
       query: '',
       includeArchived: false,
       unexpectedPrivilege: 'ipcRenderer',
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it('accepts every editable inventory field as exact serializable values', () => {
+    const request = {
+      id: 'inventory-1',
+      request: {
+        inventoryNumber: '0000000000000000000000000000042',
+        name: 'Printer',
+        unit: 'шт.',
+        unitPriceMinor: 100,
+        bookNumber: null,
+        sheet: '9',
+      },
+    };
+
+    expect(inventoryUpdateRequestSchema.parse(request)).toEqual(request);
+  });
+
+  it('rejects unknown inventory update fields', () => {
+    const result = inventoryUpdateRequestSchema.safeParse({
+      id: 'inventory-1',
+      request: {
+        inventoryNumber: 'INV-1',
+        name: 'Printer',
+        unit: 'шт.',
+        unitPriceMinor: 100,
+        bookNumber: null,
+        sheet: null,
+        privilegedPath: '/tmp/database.sqlite',
+      },
     });
 
     expect(result.success).toBe(false);
@@ -130,7 +164,10 @@ describe('preload accounting API', () => {
       sheet: null,
     } as const;
     const inventoryUpdateRequest = {
+      inventoryNumber: '0000000000000000000000000000042',
       name: 'Updated printer',
+      unit: 'piece',
+      unitPriceMinor: 200,
       bookNumber: 'B-1',
       sheet: 'S-1',
     } as const;
@@ -459,6 +496,127 @@ describe('main-process IPC handlers', () => {
       },
     });
     expect(services.operations.execute).not.toHaveBeenCalled();
+  });
+
+  it('delegates all inventory details and preserves typed public failures', async () => {
+    const services = createStubIpcServices();
+    const update = vi.fn(async () => ({
+      ok: false as const,
+      error: {
+        code: 'ACTIVE_INVENTORY_NUMBER_EXISTS' as const,
+        message: 'Активна картка з таким інвентарним номером уже існує',
+      },
+    }));
+    services.inventory.update = update;
+    const { handlers } = registerForTest(services);
+    const request = {
+      inventoryNumber: '0000000000000000000000000000042',
+      name: 'Оновлений принтер',
+      unit: 'шт.',
+      unitPriceMinor: 200,
+      bookNumber: 'B-2',
+      sheet: 'S-2',
+    };
+
+    const result = await handlers.get(ipcChannels.inventoryUpdate)?.(
+      {} as never,
+      { id: 'inventory-1', request },
+    );
+
+    expect(update).toHaveBeenCalledWith('inventory-1', request);
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'ACTIVE_INVENTORY_NUMBER_EXISTS',
+        message: 'Активна картка з таким інвентарним номером уже існує',
+      },
+    });
+  });
+
+  it('preserves domain validation failures at the public boundary', async () => {
+    const services = createStubIpcServices();
+    services.inventory.update = async () => ({
+      ok: false,
+      error: {
+        code: 'INVENTORY_NAME_REQUIRED',
+        message: 'Найменування майна є обов’язковим',
+      },
+    });
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.inventoryUpdate)?.(
+      {} as never,
+      {
+        id: 'inventory-1',
+        request: {
+          inventoryNumber: 'INV-1',
+          name: '',
+          unit: 'шт.',
+          unitPriceMinor: 100,
+          bookNumber: null,
+          sheet: null,
+        },
+      },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'INVENTORY_NAME_REQUIRED',
+        message: 'Найменування майна є обов’язковим',
+      },
+    });
+  });
+
+  it('rejects invalid inventory updates before application delegation', async () => {
+    const services = createStubIpcServices();
+    services.inventory.update = vi.fn(services.inventory.update);
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.inventoryUpdate)?.(
+      {} as never,
+      {
+        id: 'inventory-1',
+        request: {
+          inventoryNumber: 'INV-1',
+          name: 'Printer',
+          unit: 'шт.',
+          unitPriceMinor: -1,
+          bookNumber: null,
+          sheet: null,
+        },
+      },
+    );
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    expect(services.inventory.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects an untrusted inventory update sender before delegation', async () => {
+    const services = createStubIpcServices();
+    services.inventory.update = vi.fn(services.inventory.update);
+    const { handlers } = registerForTest(services, false);
+
+    const result = await handlers.get(ipcChannels.inventoryUpdate)?.(
+      {} as never,
+      {
+        id: 'inventory-1',
+        request: {
+          inventoryNumber: 'INV-1',
+          name: 'Printer',
+          unit: 'шт.',
+          unitPriceMinor: 100,
+          bookNumber: null,
+          sheet: null,
+        },
+      },
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'UNAUTHORIZED_IPC_SENDER' },
+    });
+    expect(services.inventory.update).not.toHaveBeenCalled();
   });
 
   it('rejects an untrusted sender before calling a query', async () => {

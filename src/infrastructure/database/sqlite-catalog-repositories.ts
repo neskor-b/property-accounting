@@ -41,12 +41,6 @@ type InventoryRow = Omit<InventorySummaryDto, 'isActive' | 'totalValueMinor'> & 
   readonly isActive: number;
 };
 
-type InventoryIdentityRow = {
-  readonly isActive: number;
-  readonly unit: string;
-  readonly unitPriceMinor: number;
-};
-
 type InventoryDocumentRow = InventoryDocumentDto & {
   readonly latestOperationCreatedAt: string;
 };
@@ -84,6 +78,20 @@ function inventoryNotFound(inventoryId: string): InventoryError {
     recordType: 'INVENTORY_ITEM',
     recordId: inventoryId,
   };
+}
+
+function activeInventoryNumberExists(): InventoryError {
+  return {
+    code: 'ACTIVE_INVENTORY_NUMBER_EXISTS',
+    message: 'Активна картка з таким інвентарним номером уже існує',
+  };
+}
+
+function isInventoryNumberConflict(error: unknown): boolean {
+  return error instanceof Error &&
+    error.message.includes(
+      'UNIQUE constraint failed: inventory_items.inventory_number',
+    );
 }
 
 function totalValueMinor(unitPriceMinor: number, totalQuantity: number): number {
@@ -238,33 +246,15 @@ export class SqliteInventoryRepository implements InventoryRepository {
     input: CreateInventoryInput,
   ): Promise<Result<InventorySummaryDto, InventoryError>> {
     try {
-      const identities = this.sqlite
+      const activeIdentity = this.sqlite
         .prepare(
-          `SELECT
-             is_active AS isActive,
-             unit,
-             unit_price_minor AS unitPriceMinor
+          `SELECT id
            FROM inventory_items
-           WHERE inventory_number = ?`,
+           WHERE inventory_number = ? AND is_active = 1`,
         )
-        .all(input.inventoryNumber) as InventoryIdentityRow[];
-      if (identities.some(({ isActive }) => isActive === 1)) {
-        return err({
-          code: 'ACTIVE_INVENTORY_NUMBER_EXISTS',
-          message: 'Активна картка з таким інвентарним номером уже існує',
-        });
-      }
-      if (
-        identities.some(
-          (identity) =>
-            identity.unit !== input.unit ||
-            identity.unitPriceMinor !== input.unitPriceMinor,
-        )
-      ) {
-        return err({
-          code: 'INVENTORY_IDENTITY_IMMUTABLE',
-          message: 'Одиницю виміру та ціну для інвентарного номера змінювати не можна',
-        });
+        .get(input.inventoryNumber);
+      if (activeIdentity) {
+        return err(activeInventoryNumberExists());
       }
       const id = this.system.createId();
       const timestamp = this.system.now();
@@ -288,8 +278,12 @@ export class SqliteInventoryRepository implements InventoryRepository {
         );
       const created = this.readInventoryRow(id);
       return created ? ok(inventorySummary(created)) : err(storageFailure());
-    } catch {
-      return err(storageFailure());
+    } catch (error) {
+      return err(
+        isInventoryNumberConflict(error)
+          ? activeInventoryNumberExists()
+          : storageFailure(),
+      );
     }
   }
 
@@ -301,17 +295,32 @@ export class SqliteInventoryRepository implements InventoryRepository {
       const result = this.sqlite
         .prepare(
           `UPDATE inventory_items
-           SET name = ?, book_number = ?, sheet = ?, updated_at = ?
+           SET
+             inventory_number = ?, name = ?, unit = ?, unit_price_minor = ?,
+             book_number = ?, sheet = ?, updated_at = ?
            WHERE id = ?`,
         )
-        .run(input.name, input.bookNumber, input.sheet, this.system.now(), id);
+        .run(
+          input.inventoryNumber,
+          input.name,
+          input.unit,
+          input.unitPriceMinor,
+          input.bookNumber,
+          input.sheet,
+          this.system.now(),
+          id,
+        );
       if (result.changes === 0) {
         return err(inventoryNotFound(id));
       }
       const updated = this.readInventoryRow(id);
       return updated ? ok(inventorySummary(updated)) : err(storageFailure());
-    } catch {
-      return err(storageFailure());
+    } catch (error) {
+      return err(
+        isInventoryNumberConflict(error)
+          ? activeInventoryNumberExists()
+          : storageFailure(),
+      );
     }
   }
 

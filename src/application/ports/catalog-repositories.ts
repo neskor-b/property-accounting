@@ -76,7 +76,10 @@ export type CreateInventoryInput = {
 };
 
 export type UpdateInventoryInput = {
+  readonly inventoryNumber: string;
   readonly name: string;
+  readonly unit: string;
+  readonly unitPriceMinor: number;
   readonly bookNumber: string | null;
   readonly sheet: string | null;
 };
@@ -100,8 +103,7 @@ export type InventoryError = StorageError
         | 'INVENTORY_NAME_REQUIRED'
         | 'INVENTORY_UNIT_REQUIRED'
         | 'INVENTORY_PRICE_INVALID'
-        | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
-        | 'INVENTORY_IDENTITY_IMMUTABLE';
+        | 'ACTIVE_INVENTORY_NUMBER_EXISTS';
       readonly message: string;
     }
   | RecordNotFoundError<'INVENTORY_ITEM'>;

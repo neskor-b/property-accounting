@@ -22,7 +22,7 @@ export const inventorySearchRequestSchema = z.strictObject({
   includeArchived: z.boolean().optional(),
 });
 
-export const inventoryCreateRequestSchema = z.strictObject({
+const inventoryDetailsRequestSchema = z.strictObject({
   inventoryNumber: z.string(),
   name: z.string(),
   unit: z.string(),
@@ -31,13 +31,11 @@ export const inventoryCreateRequestSchema = z.strictObject({
   sheet: optionalTextSchema,
 });
 
+export const inventoryCreateRequestSchema = inventoryDetailsRequestSchema;
+
 export const inventoryUpdateRequestSchema = z.strictObject({
   id: identifierSchema,
-  request: z.strictObject({
-    name: z.string(),
-    bookNumber: optionalTextSchema,
-    sheet: optionalTextSchema,
-  }),
+  request: inventoryDetailsRequestSchema,
 });
 
 export const identifierRequestSchema = z.strictObject({ id: identifierSchema });

@@ -1,4 +1,5 @@
-import { err, type Result } from '../../../domain/result';
+import type { Result } from '../../../domain/result';
+import { validateInventoryDetails } from '../../../domain/inventory';
 import type {
   CreateInventoryInput,
   InventoryCardDto,
@@ -26,48 +27,6 @@ function normalizeSearch(query: InventorySearch): InventorySearch {
   };
 }
 
-function validateCreateInput(
-  input: CreateInventoryInput,
-): Result<void, InventoryError> {
-  if (input.inventoryNumber.trim().length === 0) {
-    return err({
-      code: 'INVENTORY_NUMBER_REQUIRED',
-      message: 'Інвентарний номер є обов’язковим',
-    });
-  }
-  if (input.name.trim().length === 0) {
-    return err({
-      code: 'INVENTORY_NAME_REQUIRED',
-      message: 'Найменування майна є обов’язковим',
-    });
-  }
-  if (input.unit.trim().length === 0) {
-    return err({
-      code: 'INVENTORY_UNIT_REQUIRED',
-      message: 'Одиниця виміру є обов’язковою',
-    });
-  }
-  if (!Number.isSafeInteger(input.unitPriceMinor) || input.unitPriceMinor < 0) {
-    return err({
-      code: 'INVENTORY_PRICE_INVALID',
-      message: 'Ціна має бути невід’ємним цілим безпечним числом',
-    });
-  }
-  return { ok: true, value: undefined };
-}
-
-function validateUpdateInput(
-  input: UpdateInventoryInput,
-): Result<void, InventoryError> {
-  if (input.name.trim().length === 0) {
-    return err({
-      code: 'INVENTORY_NAME_REQUIRED',
-      message: 'Найменування майна є обов’язковим',
-    });
-  }
-  return { ok: true, value: undefined };
-}
-
 export class ManageInventory {
   public constructor(private readonly repository: InventoryRepository) {}
 
@@ -82,27 +41,22 @@ export class ManageInventory {
   public create(
     input: CreateInventoryInput,
   ): Promise<Result<InventorySummaryDto, InventoryError>> {
-    const validation = validateCreateInput(input);
+    const validation = validateInventoryDetails(input);
     if (!validation.ok) {
       return Promise.resolve(validation);
     }
-    return this.repository.create({
-      ...input,
-      inventoryNumber: input.inventoryNumber.trim(),
-      name: input.name.trim(),
-      unit: input.unit.trim(),
-    });
+    return this.repository.create(validation.value);
   }
 
   public update(
     id: string,
     input: UpdateInventoryInput,
   ): Promise<Result<InventorySummaryDto, InventoryError>> {
-    const validation = validateUpdateInput(input);
+    const validation = validateInventoryDetails(input);
     if (!validation.ok) {
       return Promise.resolve(validation);
     }
-    return this.repository.update(id, { ...input, name: input.name.trim() });
+    return this.repository.update(id, validation.value);
   }
 
   public archive(id: string): Promise<Result<void, InventoryError>> {

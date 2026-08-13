@@ -103,6 +103,12 @@ function seedInventoryCard(context: DatabaseContext): void {
     VALUES
       ('inventory-main', 'location-a', 'person-a', 2),
       ('inventory-main', 'location-a', 'person-b', 3);
+
+    UPDATE inventory_items
+    SET
+      created_at = '2026-08-01T09:00:00.000Z',
+      updated_at = '2026-08-01T09:00:00.000Z'
+    WHERE id = 'inventory-main';
   `);
 }
 
@@ -213,7 +219,133 @@ describe('inventory catalog service', () => {
     expect(card?.documents.map(({ number }) => number)).toEqual(['R-1', 'R-2']);
   });
 
-  it('bounds pages and preserves a number identity while book and sheet edits create no operation', async () => {
+  it('updates all editable details without changing accounting history or relationships', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const inventory = createInventoryService(context);
+    const before = await inventory.getCard('inventory-main');
+    const operationCountBefore = context.sqlite
+      .prepare('SELECT COUNT(*) AS count FROM operations')
+      .get();
+
+    const updated = await inventory.update('inventory-main', {
+      inventoryNumber: ' 0000000000000000000000000000042 ',
+      name: ' Офісне крісло ',
+      unit: ' од. ',
+      unitPriceMinor: 20000,
+      bookNumber: '12',
+      sheet: '34',
+    });
+    const after = await inventory.getCard('inventory-main');
+
+    expect(updated).toMatchObject({
+      ok: true,
+      value: {
+        id: 'inventory-main',
+        inventoryNumber: '0000000000000000000000000000042',
+        name: 'Офісне крісло',
+        unit: 'од.',
+        unitPriceMinor: 20000,
+        bookNumber: '12',
+        sheet: '34',
+        totalQuantity: 5,
+        totalValueMinor: 100000,
+        createdAt: '2026-08-01T09:00:00.000Z',
+      },
+    });
+    expect(after).toMatchObject({
+      id: before?.id,
+      createdAt: before?.createdAt,
+      isActive: before?.isActive,
+      totalQuantity: before?.totalQuantity,
+      totalValueMinor: 100000,
+      holderDistribution: before?.holderDistribution,
+      operationHistory: before?.operationHistory,
+      documents: before?.documents,
+    });
+    expect(after?.updatedAt).not.toBe(before?.updatedAt);
+    expect(
+      context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
+    ).toEqual(operationCountBefore);
+  });
+
+  it.each([
+    ['empty inventory number', { inventoryNumber: '  ' }, 'INVENTORY_NUMBER_REQUIRED'],
+    ['empty name', { name: '  ' }, 'INVENTORY_NAME_REQUIRED'],
+    ['empty unit', { unit: '  ' }, 'INVENTORY_UNIT_REQUIRED'],
+    ['negative price', { unitPriceMinor: -1 }, 'INVENTORY_PRICE_INVALID'],
+    ['fractional price', { unitPriceMinor: 1.5 }, 'INVENTORY_PRICE_INVALID'],
+    ['unsafe price', { unitPriceMinor: Number.MAX_SAFE_INTEGER + 1 }, 'INVENTORY_PRICE_INVALID'],
+  ])('rejects %s without partially updating persisted details', async (_, override, errorCode) => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const inventory = createInventoryService(context);
+    const before = await inventory.getCard('inventory-main');
+
+    const result = await inventory.update('inventory-main', {
+      inventoryNumber: 'changed-number',
+      name: 'Changed name',
+      unit: 'компл.',
+      unitPriceMinor: 999,
+      bookNumber: 'changed-book',
+      sheet: 'changed-sheet',
+      ...override,
+    });
+
+    expect(result).toMatchObject({ ok: false, error: { code: errorCode } });
+    expect(await inventory.getCard('inventory-main')).toEqual(before);
+  });
+
+  it('rejects another active number but permits retaining the card own number', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const inventory = createInventoryService(context);
+    const before = await inventory.getCard('inventory-main');
+
+    const conflict = await inventory.update('inventory-main', {
+      inventoryNumber: '111606417068144000001',
+      name: 'Змінена назва',
+      unit: 'компл.',
+      unitPriceMinor: 1,
+      bookNumber: null,
+      sheet: null,
+    });
+    expect(conflict).toMatchObject({
+      ok: false,
+      error: { code: 'ACTIVE_INVENTORY_NUMBER_EXISTS' },
+    });
+    expect(await inventory.getCard('inventory-main')).toEqual(before);
+    const retained = await inventory.update('inventory-main', {
+      inventoryNumber: '11160641706814400000',
+      name: 'Оновлена назва',
+      unit: 'шт.',
+      unitPriceMinor: 12345,
+      bookNumber: '7',
+      sheet: '19',
+    });
+    expect(retained).toMatchObject({
+      ok: true,
+      value: { id: 'inventory-main', inventoryNumber: '11160641706814400000' },
+    });
+    expect(await inventory.getCard('inventory-main')).toMatchObject({
+      id: before?.id,
+      inventoryNumber: before?.inventoryNumber,
+      name: 'Оновлена назва',
+      unit: before?.unit,
+      unitPriceMinor: before?.unitPriceMinor,
+      bookNumber: before?.bookNumber,
+      sheet: before?.sheet,
+      createdAt: before?.createdAt,
+      isActive: before?.isActive,
+      totalQuantity: before?.totalQuantity,
+      totalValueMinor: before?.totalValueMinor,
+      holderDistribution: before?.holderDistribution,
+      operationHistory: before?.operationHistory,
+      documents: before?.documents,
+    });
+  });
+
+  it('bounds pages and reuses an archived number regardless of former unit or price', async () => {
     const context = openTestDatabase();
     const inventory = createInventoryService(context);
     const created = await inventory.create({
@@ -229,7 +361,10 @@ describe('inventory catalog service', () => {
     }
 
     const updated = await inventory.update(created.value.id, {
+      inventoryNumber: '00000000000000123',
       name: 'Ноутбук службовий',
+      unit: 'шт.',
+      unitPriceMinor: 250050,
       bookNumber: '10',
       sheet: '25',
     });
@@ -242,7 +377,7 @@ describe('inventory catalog service', () => {
       sheet: null,
     });
     const archived = await inventory.archive(created.value.id);
-    const incompatibleReuse = await inventory.create({
+    const reused = await inventory.create({
       inventoryNumber: '00000000000000123',
       name: 'Нова картка',
       unit: 'компл.',
@@ -272,9 +407,13 @@ describe('inventory catalog service', () => {
       error: { code: 'ACTIVE_INVENTORY_NUMBER_EXISTS' },
     });
     expect(archived).toEqual({ ok: true, value: undefined });
-    expect(incompatibleReuse).toMatchObject({
-      ok: false,
-      error: { code: 'INVENTORY_IDENTITY_IMMUTABLE' },
+    expect(reused).toMatchObject({
+      ok: true,
+      value: {
+        inventoryNumber: '00000000000000123',
+        unit: 'компл.',
+        unitPriceMinor: 250051,
+      },
     });
     expect(page.limit).toBe(200);
     expect(nonFinitePage).toMatchObject({ limit: 50, offset: 0 });

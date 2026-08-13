@@ -46,7 +46,6 @@ export type PublicErrorCode =
   | 'INVENTORY_UNIT_REQUIRED'
   | 'INVENTORY_PRICE_INVALID'
   | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
-  | 'INVENTORY_IDENTITY_IMMUTABLE'
   | 'CATALOG_RECORD_NOT_FOUND'
   | 'REFERENCE_NAME_REQUIRED'
   | 'DUPLICATE_STATUS_CONFIGURATION'
@@ -215,7 +214,7 @@ export type AccountingApi = Readonly<{
     search(request: InventorySearchRequest): Promise<Result<PageDto<InventorySummaryDto>>>;
     getCard(id: string): Promise<Result<InventoryCardDto | null>>;
     create(request: InventoryCreateRequest): Promise<Result<InventorySummaryDto>>;
-    update(id: string, request: Omit<InventoryCreateRequest, 'inventoryNumber' | 'unit' | 'unitPriceMinor'>): Promise<Result<InventorySummaryDto>>;
+    update(id: string, request: InventoryCreateRequest): Promise<Result<InventorySummaryDto>>;
     archive(id: string): Promise<Result<void>>;
   }>;
   operations: Readonly<{
