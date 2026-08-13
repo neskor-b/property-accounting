@@ -66,7 +66,7 @@ export function useInventoryCardQuery(inventoryId: string) {
   return useQuery(inventoryCardOptions(inventoryId));
 }
 
-export async function invalidateInventoryQueries(queryClient: QueryClient, inventoryId: string): Promise<void> {
+async function invalidateInventoryQueries(queryClient: QueryClient, inventoryId: string): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ['inventory', 'list'] }),
     queryClient.invalidateQueries({ queryKey: inventoryCardQueryKey(inventoryId) }),

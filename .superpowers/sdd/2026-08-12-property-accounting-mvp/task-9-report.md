@@ -84,3 +84,10 @@ The worktree already contained a user-owned modification to `progress.md`; it is
 - The feature still imports only shared serializable contracts/schemas and typed preload access; no Node, Electron, SQLite, or renderer privilege expansion was added.
 - Query cache remains the only remote-state owner. The form owns reset intent and draft values; it does not cache DTO copies. Targeted mutation invalidations, including the normative dashboard dependency, are awaited.
 - The added lib has two current feature-local consumers and no broad export. The operation label registry is exhaustive at the DTO enum type and remains card-presentation policy.
+
+## Review fix round 2/5
+
+- Replaced the dashboard invalidation implementation-detail test with an integration test that mounts an observed dashboard-summary query beside the real `InventoryCardPage`, edits price through the rendered RHF form, and observes the dashboard result update after the real mutation completes.
+- `invalidateInventoryQueries` is now private to the inventory API adapter because no production consumer requires it. The mutation hook remains the only production call path.
+- Mutation-check RED: temporarily removed just `['dashboard', 'summary']` from the mutation invalidation. `pnpm vitest run tests/renderer/inventory-page.test.tsx -t 'refreshes the observed dashboard' --reporter=verbose` failed because the rendered dashboard summary remained `Поточна вартість: 3 050,00 ₴` instead of changing to `Поточна вартість: 4 000,00 ₴`.
+- GREEN after restoring the exact invalidation: focused renderer test 13/13 passed; `pnpm typecheck`, `pnpm lint`, and `pnpm test` passed (188 tests); scoped `git diff --check` passed.

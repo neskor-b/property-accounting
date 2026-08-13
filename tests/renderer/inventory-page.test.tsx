@@ -2,10 +2,9 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InventoryCardPage } from '../../src/features/inventory';
-import { invalidateInventoryQueries } from '../../src/features/inventory/api/inventory-api';
 import { App } from '../../src/renderer/app/App';
 import type { AccountingApi, InventoryCardDto, InventorySummaryDto, Result } from '../../src/shared/contracts';
 
@@ -174,18 +173,48 @@ function renderRefreshableInventoryCard(): QueryClient {
   return queryClient;
 }
 
-describe('inventory card page', () => {
-  it('invalidates the dashboard summary after an inventory edit', async () => {
-    // Catches a production change that leaves the dependent dashboard query authoritative but stale.
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    await queryClient.fetchQuery({
-      queryKey: ['dashboard', 'summary'],
-      queryFn: async () => ({ inventoryValueMinor: 305_000 }),
-      staleTime: Infinity,
-    });
+function DashboardSummaryObserver({ loadDashboardSummary }: { readonly loadDashboardSummary: () => Promise<string> }) {
+  const dashboardSummary = useQuery({
+    queryKey: ['dashboard', 'summary'],
+    queryFn: loadDashboardSummary,
+    staleTime: Infinity,
+  });
+  return <output aria-label="Підсумок панелі">{dashboardSummary.data ?? 'Завантаження панелі'}</output>;
+}
 
-    await invalidateInventoryQueries(queryClient, 'inventory-1');
-    expect(queryClient.getQueryState(['dashboard', 'summary'])?.isInvalidated).toBe(true);
+function renderInventoryCardWithObservedDashboard(
+  loadDashboardSummary: () => Promise<string>,
+): void {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <DashboardSummaryObserver loadDashboardSummary={loadDashboardSummary} />
+      <InventoryCardPage inventoryId="inventory-1" />
+    </QueryClientProvider>,
+  );
+}
+
+describe('inventory card page', () => {
+  it('refreshes the observed dashboard summary after saving an inventory edit', async () => {
+    // Catches a production change that bypasses dashboard invalidation in the real edit mutation flow.
+    const updatedCard = { ...inventoryCard, unitPriceMinor: 200_000, totalValueMinor: 400_000, updatedAt: '2026-08-13T11:00:00.000Z' };
+    const loadDashboardSummary = vi.fn()
+      .mockResolvedValueOnce('Поточна вартість: 3 050,00 ₴')
+      .mockResolvedValueOnce('Поточна вартість: 4 000,00 ₴');
+    installAccountingApi({
+      getCard: vi.fn().mockResolvedValueOnce(ok(inventoryCard)).mockResolvedValueOnce(ok(updatedCard)),
+      update: vi.fn(async () => ok(updatedCard)),
+    });
+    renderInventoryCardWithObservedDashboard(loadDashboardSummary);
+
+    await waitFor(() => expect(screen.getByLabelText('Підсумок панелі').textContent).toBe('Поточна вартість: 3 050,00 ₴'));
+    const priceField = await screen.findByRole('spinbutton', { name: 'Ціна за одиницю, грн' });
+    await userEvent.clear(priceField);
+    await userEvent.type(priceField, '2000');
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+
+    await waitFor(() => expect(screen.getByLabelText('Підсумок панелі').textContent).toBe('Поточна вартість: 4 000,00 ₴'));
+    expect(loadDashboardSummary).toHaveBeenCalledTimes(2);
   });
 
   it('renders authoritative properties, balances, holders, operation history, and documents', async () => {
