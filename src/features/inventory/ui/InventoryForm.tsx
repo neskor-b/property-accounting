@@ -30,22 +30,27 @@ export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSa
     defaultValues: inventoryFormDefaults(inventory),
   });
   const loadedInventoryUpdatedAt = useRef(inventory.updatedAt);
+  const resetAfterSuccessfulSave = useRef(false);
   const inventoryNumber = watch('inventoryNumber');
   const unitPrice = watch('unitPrice');
   const hasPriceOrNumberChange = inventoryNumber !== inventory.inventoryNumber
     || unitPrice !== inventory.unitPriceMinor / 100;
 
   useEffect(() => {
-    if (loadedInventoryUpdatedAt.current !== inventory.updatedAt && !isDirty) {
+    const receivedAuthoritativeInventory = loadedInventoryUpdatedAt.current !== inventory.updatedAt;
+    if (receivedAuthoritativeInventory && (resetAfterSuccessfulSave.current || !isDirty)) {
       reset(inventoryFormDefaults(inventory));
+      resetAfterSuccessfulSave.current = false;
       loadedInventoryUpdatedAt.current = inventory.updatedAt;
     }
   }, [inventory, isDirty, reset]);
 
   async function submitInventoryDetails(values: InventoryFormValues): Promise<void> {
+    resetAfterSuccessfulSave.current = true;
     try {
       await saveInventoryDetails(values);
     } catch (error) {
+      resetAfterSuccessfulSave.current = false;
       if (!(error instanceof InventoryRendererError)) {
         throw error;
       }

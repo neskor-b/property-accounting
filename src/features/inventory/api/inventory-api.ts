@@ -23,6 +23,8 @@ export class InventoryRendererError extends Error {
 
 type InventorySearchParameters = Required<Pick<InventorySearchRequest, 'query' | 'limit' | 'offset'>>;
 
+const dashboardSummaryQueryKey = ['dashboard', 'summary'] as const;
+
 function unwrapInventoryResult<Value>(result: Result<Value>): Value {
   if (!result.ok) {
     throw new InventoryRendererError(result.error);
@@ -68,6 +70,7 @@ export async function invalidateInventoryQueries(queryClient: QueryClient, inven
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: ['inventory', 'list'] }),
     queryClient.invalidateQueries({ queryKey: inventoryCardQueryKey(inventoryId) }),
+    queryClient.invalidateQueries({ queryKey: dashboardSummaryQueryKey }),
   ]);
 }
 

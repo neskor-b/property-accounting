@@ -47,3 +47,40 @@
 ## Concern
 
 The worktree already contained a user-owned modification to `progress.md`; it is not staged or included in the commit.
+
+## Review fix round 1/5
+
+### Changes
+
+- Hardened the feature Zod price schema: empty `InputNumber` values now receive Ukrainian feedback, values are finite/nonnegative with at most two decimal places, and the converted integer minor-unit value must be safe before it reaches IPC.
+- Removed the card timestamp form key. A dirty form now survives an unrelated authoritative background refetch. A successful save sets a one-shot form-owned reset intent; when the awaited invalidation supplies the new card DTO, the form explicitly resets to that DTO.
+- Added an exhaustive feature-owned Ukrainian label mapping for operation kinds, so an unnamed `RECEIPT` displays as `Надходження`.
+- Row keyboard activation now ignores nested interactive controls, preventing Enter/Space on copy from opening the card.
+- Consolidated the two real UAH format consumers in `lib/formatInventoryHryvnia.ts`; the module has one narrow presentation-conversion responsibility.
+- The specification requires an inventory edit to invalidate `['dashboard', 'summary']`. Repository inspection found no dashboard renderer feature, dashboard query options, or existing owner/key outside the normative specification reference. No speculative dashboard feature/API was created. The inventory mutation therefore holds only the exact future-safe semantic invalidation key and awaits it with its other targeted invalidations; the renderer test verifies that a cached dashboard summary becomes invalidated.
+
+### Regression tests
+
+`tests/renderer/inventory-page.test.tsx` now additionally proves:
+
+- keyboard activation on the nested copy button does not navigate;
+- empty and unsafe minor-unit prices show Ukrainian errors and never invoke update;
+- a dirty draft survives a real TanStack Query invalidation/refetch;
+- unnamed operation history renders Ukrainian rather than the raw enum;
+- inventory invalidation marks the dashboard summary stale;
+- successful refetch resets the form to its authoritative DTO.
+
+### Commands and outcomes
+
+- RED: `pnpm vitest run tests/renderer/inventory-page.test.tsx --reporter=verbose` — 4 review regressions failed before the fixes: row navigation, empty price Ukrainian validation, unsafe price validation, and raw `RECEIPT` rendering. The dashboard-specific RED command failed with `expected false to be true` before its exact invalidation was added.
+- GREEN: `pnpm vitest run tests/renderer/inventory-page.test.tsx` — 13 tests passed.
+- `pnpm typecheck` — passed.
+- `pnpm lint` — passed.
+- `pnpm test` — 6 files and 188 tests passed.
+- `git diff --check -- src/features/inventory src/renderer/app/App.tsx src/renderer/styles/app.css tests/renderer/inventory-page.test.tsx package.json pnpm-lock.yaml .superpowers/sdd/2026-08-12-property-accounting-mvp/task-9-report.md` — passed; this scopes around the still user-owned dirty progress ledger.
+
+### Manual review
+
+- The feature still imports only shared serializable contracts/schemas and typed preload access; no Node, Electron, SQLite, or renderer privilege expansion was added.
+- Query cache remains the only remote-state owner. The form owns reset intent and draft values; it does not cache DTO copies. Targeted mutation invalidations, including the normative dashboard dependency, are awaited.
+- The added lib has two current feature-local consumers and no broad export. The operation label registry is exhaustive at the DTO enum type and remains card-presentation policy.

@@ -4,17 +4,12 @@ import type { ColumnsType } from 'antd/es/table';
 import { useCopyToClipboard } from 'react-use';
 import type { InventorySummaryDto } from '../../../shared/contracts';
 import { InventoryRendererError } from '../api/inventory-api';
+import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
 import { useInventorySearch } from '../model/useInventorySearch';
 
 type InventoryPageProps = {
   readonly openInventoryCard: (inventoryId: string) => void;
 };
-
-const hryvnia = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' });
-
-function formatMoney(minorUnits: number): string {
-  return hryvnia.format(minorUnits / 100);
-}
 
 function inventorySearchErrorMessage(error: Error | null): string {
   return error instanceof InventoryRendererError ? error.message : 'Не вдалося завантажити майно';
@@ -45,7 +40,7 @@ export function InventoryPage({ openInventoryCard }: InventoryPageProps) {
     { title: 'Книга', dataIndex: 'bookNumber', render: (value: string | null) => value ?? '—' },
     { title: 'Аркуш', dataIndex: 'sheet', render: (value: string | null) => value ?? '—' },
     { title: 'Кількість', render: (_, inventory) => `${inventory.totalQuantity} ${inventory.unit}` },
-    { title: 'Вартість', render: (_, inventory) => formatMoney(inventory.totalValueMinor) },
+    { title: 'Вартість', render: (_, inventory) => formatInventoryHryvnia(inventory.totalValueMinor) },
   ];
 
   return (
@@ -72,6 +67,9 @@ export function InventoryPage({ openInventoryCard }: InventoryPageProps) {
             tabIndex: 0,
             onClick: () => openInventoryCard(inventory.id),
             onKeyDown: (event) => {
+              if (event.target instanceof Element && event.target.closest('button, a, input, select, textarea, [role="button"], [role="link"]')) {
+                return;
+              }
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
                 openInventoryCard(inventory.id);

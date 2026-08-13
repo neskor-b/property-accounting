@@ -1,7 +1,9 @@
 import { Alert, Card, Descriptions, Empty, Spin, Tabs, Timeline, Typography } from 'antd';
 import { useState } from 'react';
+import type { InventoryCardDto } from '../../../shared/contracts';
 import type { InventoryCreateRequest } from '../../../shared/schemas';
 import { InventoryRendererError, useInventoryCardQuery, useInventoryUpdateMutation } from '../api/inventory-api';
+import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
 import { InventoryForm } from './InventoryForm';
 
@@ -9,11 +11,13 @@ type InventoryCardPageProps = {
   readonly inventoryId: string;
 };
 
-const hryvnia = new Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' });
-
-function formatMoney(minorUnits: number): string {
-  return hryvnia.format(minorUnits / 100);
-}
+const inventoryOperationKindLabel: Record<InventoryCardDto['operationHistory'][number]['kind'], string> = {
+  OPENING: 'Початковий залишок',
+  RECEIPT: 'Надходження',
+  TRANSFER: 'Переміщення',
+  WRITEOFF: 'Списання',
+  DISPOSAL: 'Інше вибуття',
+};
 
 function updateErrorMessage(error: Error | null): string | null {
   return error instanceof InventoryRendererError ? error.message : error ? 'Не вдалося зберегти зміни' : null;
@@ -54,7 +58,7 @@ export function InventoryCardPage({ inventoryId }: InventoryCardPageProps) {
         { key: 'number', label: 'Інвентарний номер', children: inventory.inventoryNumber },
         { key: 'unit', label: 'Одиниця виміру', children: inventory.unit },
         { key: 'quantity', label: 'Загальна кількість', children: `${inventory.totalQuantity} ${inventory.unit}` },
-        { key: 'value', label: 'Поточна вартість', children: formatMoney(inventory.totalValueMinor) },
+        { key: 'value', label: 'Поточна вартість', children: formatInventoryHryvnia(inventory.totalValueMinor) },
         { key: 'book', label: 'Номер книги', children: inventory.bookNumber ?? '—' },
         { key: 'sheet', label: 'Аркуш', children: inventory.sheet ?? '—' },
       ]} />
@@ -69,7 +73,7 @@ export function InventoryCardPage({ inventoryId }: InventoryCardPageProps) {
         {
           key: 'history', label: 'Історія операцій', children: (
             <Timeline items={inventory.operationHistory.map((operation) => ({
-              content: `${operation.operationDate}: ${operation.note ?? operation.kind} (${operation.quantity} ${inventory.unit})`,
+              content: `${operation.operationDate}: ${operation.note ?? inventoryOperationKindLabel[operation.kind]} (${operation.quantity} ${inventory.unit})`,
             }))} />
           ),
         },
@@ -84,7 +88,6 @@ export function InventoryCardPage({ inventoryId }: InventoryCardPageProps) {
           key: 'edit', label: 'Редагувати реквізити', children: (
             <Card>
               <InventoryForm
-                key={inventory.updatedAt}
                 inventory={inventory}
                 saveInventoryDetails={saveInventoryDetails}
                 saveError={updateErrorMessage(update.error)}

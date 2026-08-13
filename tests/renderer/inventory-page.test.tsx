@@ -2,7 +2,10 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { InventoryCardPage } from '../../src/features/inventory';
+import { invalidateInventoryQueries } from '../../src/features/inventory/api/inventory-api';
 import { App } from '../../src/renderer/app/App';
 import type { AccountingApi, InventoryCardDto, InventorySummaryDto, Result } from '../../src/shared/contracts';
 
@@ -134,6 +137,19 @@ describe('inventory search page', () => {
     fireEvent.click(inventoryNumber);
     expect(clipboardWrite).toHaveBeenCalledWith('copy');
   });
+
+  it('does not navigate from Enter or Space pressed on the nested copy control', async () => {
+    // Catches a production change where row keyboard handling treats nested interactive controls as row activation.
+    const getCard = vi.fn(async () => ok(inventoryCard));
+    installAccountingApi({ search: vi.fn(async () => ok({ items: [inventoryItems[0]], total: 1, limit: 20, offset: 0 })), getCard });
+    renderInventorySearch();
+
+    const copyButton = await screen.findByRole('button', { name: longInventoryNumber });
+    copyButton.focus();
+    await userEvent.keyboard('{Enter}{Space}');
+    expect(getCard).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe('/inventory');
+  });
 });
 
 const inventoryCard: InventoryCardDto = {
@@ -148,7 +164,30 @@ function renderInventoryCard(): void {
   render(<App />);
 }
 
+function renderRefreshableInventoryCard(): QueryClient {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <InventoryCardPage inventoryId="inventory-1" />
+    </QueryClientProvider>,
+  );
+  return queryClient;
+}
+
 describe('inventory card page', () => {
+  it('invalidates the dashboard summary after an inventory edit', async () => {
+    // Catches a production change that leaves the dependent dashboard query authoritative but stale.
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    await queryClient.fetchQuery({
+      queryKey: ['dashboard', 'summary'],
+      queryFn: async () => ({ inventoryValueMinor: 305_000 }),
+      staleTime: Infinity,
+    });
+
+    await invalidateInventoryQueries(queryClient, 'inventory-1');
+    expect(queryClient.getQueryState(['dashboard', 'summary'])?.isInvalidated).toBe(true);
+  });
+
   it('renders authoritative properties, balances, holders, operation history, and documents', async () => {
     // Catches a production change that omits linked accounting records or renders a stale derived card.
     installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)) });
@@ -182,9 +221,70 @@ describe('inventory card page', () => {
     expect((screen.getByRole('textbox', { name: 'Назва' }) as HTMLInputElement).value).toBe('Оновлена назва');
   });
 
+  it('shows Ukrainian validation and does not update when price is empty', async () => {
+    // Catches a production change that forwards empty InputNumber values or exposes a default English Zod error.
+    const update = vi.fn(async () => ok(inventoryItems[0]));
+    installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)), update });
+    renderInventoryCard();
+
+    const priceField = await screen.findByRole('spinbutton', { name: 'Ціна за одиницю, грн' });
+    await userEvent.clear(priceField);
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+    expect(await screen.findByText('Вкажіть коректну ціну')).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('shows Ukrainian validation and does not update when minor units exceed a safe integer', async () => {
+    // Catches a production change that rounds an unsafe minor-unit price and sends it through the IPC boundary.
+    const update = vi.fn(async () => ok(inventoryItems[0]));
+    installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)), update });
+    renderInventoryCard();
+
+    const priceField = await screen.findByRole('spinbutton', { name: 'Ціна за одиницю, грн' });
+    await userEvent.clear(priceField);
+    await userEvent.type(priceField, '90071992547410');
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+    expect(await screen.findByText('Ціна занадто велика')).toBeTruthy();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('keeps a dirty form intact after a background card refresh', async () => {
+    // Catches a production change that remounts the form from a timestamp key and discards unsaved edits.
+    const refreshedCard = { ...inventoryCard, updatedAt: '2026-08-13T11:00:00.000Z' };
+    const getCard = vi.fn()
+      .mockResolvedValueOnce(ok(inventoryCard))
+      .mockResolvedValueOnce(ok(refreshedCard));
+    installAccountingApi({ getCard });
+    const queryClient = renderRefreshableInventoryCard();
+
+    const nameField = await screen.findByRole('textbox', { name: 'Назва' });
+    await userEvent.clear(nameField);
+    await userEvent.type(nameField, 'Чернетка без збереження');
+    await queryClient.invalidateQueries({ queryKey: ['inventory', 'detail', 'inventory-1'] });
+    await waitFor(() => expect(getCard).toHaveBeenCalledTimes(2));
+    expect((screen.getByRole('textbox', { name: 'Назва' }) as HTMLInputElement).value).toBe('Чернетка без збереження');
+  });
+
+  it('uses a Ukrainian operation kind label when history has no note', async () => {
+    // Catches a production change that leaks the raw application enum as renderer copy.
+    const cardWithUnnamedReceipt = { ...inventoryCard, operationHistory: [{ ...inventoryCard.operationHistory[0], note: null, kind: 'RECEIPT' as const }] };
+    installAccountingApi({ getCard: vi.fn(async () => ok(cardWithUnnamedReceipt)) });
+    renderInventoryCard();
+
+    await userEvent.click(await screen.findByRole('tab', { name: 'Історія операцій' }));
+    expect(await screen.findByText(/Надходження/)).toBeTruthy();
+    expect(screen.queryByText(/RECEIPT/)).toBeNull();
+  });
+
   it('sends all editable text fields and reloads API-calculated value after a successful update', async () => {
     // Catches a production change that omits a field, coerces the inventory number, or locally recalculates card totals.
-    const updatedCard = { ...inventoryCard, name: 'Оновлений ноутбук', unitPriceMinor: 200_000, totalValueMinor: 400_000 };
+    const updatedCard = {
+      ...inventoryCard,
+      name: 'Авторитетна назва',
+      unitPriceMinor: 200_000,
+      totalValueMinor: 400_000,
+      updatedAt: '2026-08-13T11:00:00.000Z',
+    };
     const getCard = vi.fn()
       .mockResolvedValueOnce(ok(inventoryCard))
       .mockResolvedValueOnce(ok(updatedCard));
@@ -205,6 +305,7 @@ describe('inventory card page', () => {
       inventoryNumber: longInventoryNumber, name: 'Оновлений ноутбук', unit: 'шт.', unitPriceMinor: 200_000, bookNumber: 'Книга-7', sheet: 'Аркуш-12',
     }));
     expect(await screen.findByText(/4\s*000,00/)).toBeTruthy();
+    expect((screen.getByRole('textbox', { name: 'Назва' }) as HTMLInputElement).value).toBe('Авторитетна назва');
     expect(screen.getByText('2 шт.')).toBeTruthy();
     await userEvent.click(screen.getByRole('tab', { name: 'Історія операцій' }));
     expect(await screen.findByText(/Надходження/)).toBeTruthy();
