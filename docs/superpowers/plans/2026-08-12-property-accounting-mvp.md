@@ -596,7 +596,7 @@ git commit -m "feat: expose typed secure application API"
 
 #### Final Tasks 2–7 review fix batch (2026-08-13)
 
-**Status:** Complete on 2026-08-13. This batch is limited to the completed architecture, database, domain, operation, catalog, and IPC work; Tasks 8–13 remain out of scope.
+**Status:** Complete on 2026-08-13. This batch is limited to the completed architecture, database, domain, operation, catalog, and IPC work; Tasks 8–14 remain out of scope.
 
 **Architecture:** Keep safe cumulative balance arithmetic and basis-document validation in domain/application policy, keep transactional lifecycle/reference enforcement in the operation repository adapter, and persist per-kind basis-document requirements through a narrow application-owned port implemented by SQLite. Preserve the existing narrow preload boundary while adding only the draft-delete and operation-policy capabilities required by the corrected backend contract.
 
@@ -653,7 +653,66 @@ Expected: all commands exit 0; focused operation, schema, and IPC suites are inc
 
 ---
 
-### Task 8: Inventory search and card UI
+### Task 8: Editable inventory details contract
+
+**Files:**
+- Modify: `src/domain/inventory.ts`
+- Modify: `src/application/ports/catalog-repositories.ts`
+- Modify: `src/application/use-cases/inventory/manage-inventory.ts`
+- Modify: `src/infrastructure/database/sqlite-catalog-repositories.ts`
+- Modify: `src/shared/contracts.ts`, `src/shared/schemas.ts`
+- Modify: `src/preload/accounting-api.ts`, `src/main/register-ipc.ts`
+- Modify: `tests/integration/catalog-services.test.ts`, `tests/integration/ipc-handlers.test.ts`
+
+**Interfaces:**
+- Produces: `InventoryDetailsInput = { inventoryNumber: string; name: string; unit: string; unitPriceMinor: number; bookNumber: string | null; sheet: string | null }`, `InventoryDetailsValidationError = { code: 'INVENTORY_NUMBER_REQUIRED' | 'INVENTORY_NAME_REQUIRED' | 'INVENTORY_UNIT_REQUIRED' | 'INVENTORY_PRICE_INVALID'; message: string }`, and `validateInventoryDetails(input): Result<InventoryDetailsInput, InventoryDetailsValidationError>` in `domain`, with trimmed number/name/unit in the success value.
+- Produces: `UpdateInventoryInput = { inventoryNumber: string; name: string; unit: string; unitPriceMinor: number; bookNumber: string | null; sheet: string | null }`.
+- Changes: `AccountingApi.inventory.update(id, request: InventoryCreateRequest): Promise<Result<InventorySummaryDto>>`.
+- Preserves: the inventory item's internal ID, balances, operation lines, document links, `createdAt`, and active/archive state.
+- Applies: `docs/superpowers/specs/2026-08-13-editable-inventory-details-design.md` as the authoritative correction to the earlier immutable-field rule.
+
+- [ ] **Step 1: Write failing application and SQLite integration tests**
+
+Add tests that create a card with balances, operation history, and a linked document, then update all six editable fields. Assert the same internal ID and `createdAt`, unchanged quantity/holders/operations/documents, a changed `updatedAt`, and `totalValueMinor = new unitPriceMinor × unchanged totalQuantity`. Assert no operation row is added. Add focused failures for empty number/name/unit, negative/fractional/unsafe price, conflict with another active number, retaining the card's own number, exact round-trip of a long text number, and reuse of an archived number regardless of its former unit or price. For every validation or uniqueness failure, assert all persisted fields remain unchanged.
+
+- [ ] **Step 2: Run the focused catalog tests and verify RED**
+
+Run: `pnpm vitest run tests/integration/catalog-services.test.ts`
+
+Expected: FAIL because `UpdateInventoryInput`, validation, and SQLite update currently exclude inventory number, unit, and price, while archived-number creation still enforces the obsolete identity rule.
+
+- [ ] **Step 3: Implement the domain, application, and SQLite update contract**
+
+Use one domain-owned normalization/validation policy for create and update. Remove `INVENTORY_IDENTITY_IMMUTABLE`; active-number uniqueness is the only cross-card identity restriction. Normalize number/name/unit as text, validate price as a nonnegative safe integer, and pass the complete input through the application-owned port. Update all six columns plus `updated_at` in one SQLite statement selected by immutable internal ID. Translate the partial-unique-index conflict to `ACTIVE_INVENTORY_NUMBER_EXISTS`; return typed validation/not-found/storage failures without leaking SQLite details. Do not write balances, operations, operation lines, documents, or links. Let card queries derive current value from the updated price and unchanged quantity.
+
+- [ ] **Step 4: Write failing typed boundary tests**
+
+Extend IPC tests to send the complete update request and assert exact long-number serialization, unknown-key rejection, sender validation, public conflict/validation errors, and delegation of all six fields. Assert that an invalid boundary request never calls the application capability.
+
+- [ ] **Step 5: Run the focused IPC tests and verify RED**
+
+Run: `pnpm vitest run tests/integration/ipc-handlers.test.ts`
+
+Expected: FAIL because the shared schema and `AccountingApi.inventory.update` currently expose only name, book number, and sheet.
+
+- [ ] **Step 6: Extend the shared schema, IPC, and preload contract**
+
+Define the update payload from the same serializable field shape as `InventoryCreateRequest`; keep the `id` in the channel envelope. Preserve strict Zod unknown-key rejection, sender validation, the allowlisted IPC channel, frozen narrow preload capabilities, stable public results, and best-effort redacted diagnostics. Do not expose generic IPC or add renderer, Electron, Node.js, or SQLite dependencies to domain/application/shared code.
+
+- [ ] **Step 7: Verify, manually review, and commit**
+
+Run: `pnpm vitest run tests/integration/catalog-services.test.ts tests/integration/ipc-handlers.test.ts && pnpm test && pnpm lint && pnpm typecheck && git diff --check`
+
+Perform the mandatory SOLID, architecture, Electron-boundary, Clean Code, side-effect, public-API, naming, dead-code, and abstraction review. Confirm that validation has one owner, the application port remains narrow, the SQLite adapter is substitutable, the update is atomic, and the obsolete immutable-field error and duplicated policy are removed.
+
+```bash
+git add src/domain/inventory.ts src/application/ports/catalog-repositories.ts src/application/use-cases/inventory/manage-inventory.ts src/infrastructure/database/sqlite-catalog-repositories.ts src/shared/contracts.ts src/shared/schemas.ts src/preload/accounting-api.ts src/main/register-ipc.ts tests/integration/catalog-services.test.ts tests/integration/ipc-handlers.test.ts
+git commit -m "feat: allow inventory detail corrections"
+```
+
+---
+
+### Task 9: Inventory search and card UI
 
 **Files:**
 - Create: `src/features/inventory/ui/InventoryPage.tsx`
@@ -668,7 +727,7 @@ Expected: all commands exit 0; focused operation, schema, and IPC suites are inc
 **Interfaces:**
 - Consumes: `AccountingApi.inventory.search/getCard/create/update/archive`.
 - Produces routes: `/inventory`, `/inventory/:id`.
-- Preserves: the specification's immutable inventory number, unit, and unit price; `inventory.update` changes only name, book number, and sheet.
+- Consumes: Task 8's complete editable-details update contract while preserving the card's internal ID and linked records.
 
 - [ ] **Step 1: Write failing search-page tests**
 
@@ -676,11 +735,11 @@ Test debounced search by number/name/book/sheet, loading/empty/error states, pag
 
 - [ ] **Step 2: Write failing card tests**
 
-Assert the card renders properties, total quantity/value, holder distribution, operation history, linked documents, and an edit form for name/book/sheet. Assert that inventory number, unit, and unit price remain visible read-only values and are absent from the update request.
+Assert the card renders properties, total quantity/value, holder distribution, operation history, linked documents, and an edit form for inventory number/name/unit/price/book/sheet. Assert that saving sends all six fields, preserves the full long inventory number as text, keeps entered values after a typed failure, and reloads the card after success. Changing price must display the value recalculated by the API while quantity and linked history remain unchanged.
 
 - [ ] **Step 3: Implement accessible search and card screens**
 
-Install only the renderer-test dependencies required by the planned real DOM tests (`@testing-library/react`, `@testing-library/user-event`, and `jsdom`) as development dependencies. Use Ant Design `Form`, search inputs, filters, `Table`, `Descriptions`, `Tabs`, and `Timeline`. Configure the table's sorting, filtering, pagination, loading, empty, and error states instead of rebuilding them as custom controls. Keep labels, keyboard-focusable rows, and Ukrainian messages. Format money from integer minor units with `Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' })`. Display inventory number, unit, and unit price as immutable properties; the edit form exposes only name, book number, and sheet, matching `AccountingApi.inventory.update` and specification sections 4.1 and 11.
+Install only the renderer-test dependencies required by the planned real DOM tests (`@testing-library/react`, `@testing-library/user-event`, and `jsdom`) as development dependencies. Use Ant Design `Form`, search inputs, filters, `Table`, `Descriptions`, `Tabs`, and `Timeline`. Configure the table's sorting, filtering, pagination, loading, empty, and error states instead of rebuilding them as custom controls. Keep labels, keyboard-focusable rows, and Ukrainian messages. Format money from integer minor units with `Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' })`. The edit form exposes all six fields. Keep minor-unit conversion explicit and safe. When number or price changes, show the Ukrainian inline warning that links and quantities remain unchanged and that the new price recalculates current value; no double confirmation is required. Do not optimistically recalculate or mutate card data: reload it after a successful API result.
 
 - [ ] **Step 4: Verify renderer tests and commit**
 
@@ -693,7 +752,7 @@ git commit -m "feat: add inventory search and detail screens"
 
 ---
 
-### Task 9: Operation wizard and editing UI
+### Task 10: Operation wizard and editing UI
 
 **Files:**
 - Create: `src/features/operations/ui/OperationsPage.tsx`
@@ -736,7 +795,7 @@ git commit -m "feat: add operation creation and editing workflow"
 
 ---
 
-### Task 10: Documents, dynamic status configuration, and dashboard
+### Task 11: Documents, dynamic status configuration, and dashboard
 
 **Files:**
 - Create: `src/features/documents/ui/DocumentsPage.tsx`, `src/features/documents/ui/DocumentCardPage.tsx`, `src/features/documents/index.ts`
@@ -775,7 +834,7 @@ git commit -m "feat: add documents references and dashboard"
 
 ---
 
-### Task 11: Safe backup, restore, new database, and integrity checks
+### Task 12: Safe backup, restore, new database, and integrity checks
 
 **Files:**
 - Create: `src/infrastructure/backup/manifest.ts`
@@ -824,7 +883,7 @@ git commit -m "feat: add portable backup and restore"
 
 ---
 
-### Task 12: One-time Excel-to-SQLite migration tool
+### Task 13: One-time Excel-to-SQLite migration tool
 
 **Files:**
 - Create: `tools/excel-migration/types.ts`
@@ -870,7 +929,7 @@ git commit -m "feat: add one-time Excel migration tool"
 
 ---
 
-### Task 13: End-to-end workflow, packaging, and cross-platform handoff
+### Task 14: End-to-end workflow, packaging, and cross-platform handoff
 
 **Files:**
 - Create: `tests/e2e/accounting-workflow.spec.ts`
@@ -884,7 +943,7 @@ git commit -m "feat: add one-time Excel migration tool"
 
 - [ ] **Step 1: Write the end-to-end accounting scenario**
 
-Automate: create references → create inventory item → create and progress a document through an allowed non-final and final status without changing balances → receive 10 at the warehouse → transfer 4 from the warehouse to «Підрозділ А / Особа» → write off 1 from «Підрозділ А / Особа» → open inventory card → assert total 9 and distribution 6/3 → edit the posted transfer to 5 → assert total 9 and distribution 5/4 with no visible reversal entry → create backup.
+Automate: create references → create inventory item → create and progress a document through an allowed non-final and final status without changing balances → receive 10 at the warehouse → transfer 4 from the warehouse to «Підрозділ А / Особа» → write off 1 from «Підрозділ А / Особа» → open inventory card → assert total 9 and distribution 6/3 → correct all six inventory details including a long number and a new price → assert the same linked operation/document history, quantity 9, and current value from the new price → edit the posted transfer to 5 → assert total 9 and distribution 5/4 with no visible reversal entry → create backup.
 
 - [ ] **Step 2: Run the workflow and fix only observed integration defects**
 
@@ -939,6 +998,7 @@ git commit -m "test: verify packaged cross-platform accounting workflow"
 
 - [ ] The app installs and runs offline on macOS and supported 64-bit Windows without separate runtimes.
 - [ ] Long inventory numbers round-trip exactly as strings.
+- [ ] Number, name, unit, current price, book, and sheet can be corrected atomically without changing the internal ID, quantity, operation history, or document links; changing price recalculates current value.
 - [ ] Inventory cards show total quantity/value, holder distribution, operations, and documents.
 - [ ] Multi-line receipts, transfers, write-offs, edits, and guarded deletions are atomic.
 - [ ] Dynamic document statuses are configurable per document type.
