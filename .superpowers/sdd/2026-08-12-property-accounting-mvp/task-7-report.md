@@ -161,3 +161,37 @@ pnpm lint && pnpm typecheck && pnpm test && pnpm vitest run tests/integration/ip
 - **Clean Code/SOLID:** URL resolution, window security, sender authorization, handler cleanup, unexpected-failure containment, and diagnostic sanitization each have a named owner and focused function. No broad trust predicate, generic IPC API, boolean mode argument, global helper/constants dump, compatibility wrapper, dead code, or unrelated refactor was introduced.
 
 No Task 7 fix-round concern remains open.
+
+## Fix round 2 — loopback-only development origin
+
+### Root cause and strict TDD
+
+The development URL policy parsed and normalized the Forge URL and restricted its protocol to HTTP(S), but never checked parsed credentials or hostname. Consequently any external HTTPS origin could become the expected trusted document, and deceptive userinfo forms could visually resemble localhost.
+
+RED command:
+
+```text
+pnpm vitest run tests/integration/ipc-handlers.test.ts -t 'credential-free loopback'
+```
+
+The focused test failed because `http://attacker.example:5173/` was accepted. The regression table also covers `localhost.attacker.example`, `127.0.0.1.attacker.example`, `localhost@attacker.example`, `attacker.example@localhost`, username/password on IPv4 loopback, and username/password on IPv6 loopback. Positive controls cover normalized Forge-style URLs on `localhost`, `127.0.0.1`, and `[::1]`.
+
+GREEN adds only parsed-URL admission checks in the existing window-policy owner:
+
+1. protocol is HTTP or HTTPS;
+2. username and password are both empty;
+3. hostname is exactly `localhost`, `127.0.0.1`, or `[::1]`.
+
+Credential validation intentionally precedes hostname validation, so deceptive userinfo is classified and rejected as credentials even when its parsed hostname is also external. The exact normalized-document comparison, hash behavior, packaged `file:` URL construction, navigation/redirect guards, sender/frame identity policy, and preload API are unchanged.
+
+### Fix-round verification and manual gates
+
+- focused Task 7 suite: 22/22 passed;
+- full non-E2E suite: 5 files and 142/142 passed;
+- lint and typecheck: exit 0;
+- arm64 Electron package: sandboxed run built all Vite targets but GitHub DNS was blocked; approved network-enabled rerun completed with exit 0;
+- `git diff --check`: exit 0.
+
+Manual review confirms the policy compares parsed hostname equality rather than string prefixes/suffixes, rejects all URL credentials, preserves all three required loopback forms, and introduces no broad trust, renderer privilege, domain/application dependency, schema/API, logging, or unrelated change.
+
+No Task 7 fix-round 2 concern remains open.

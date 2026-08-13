@@ -10,11 +10,23 @@ type ApplicationUrlInput = {
 
 type WindowSecurityTarget = Pick<BrowserWindow, 'webContents'>;
 
+const developmentLoopbackHosts = new Set([
+  'localhost',
+  '127.0.0.1',
+  '[::1]',
+]);
+
 export function applicationUrlFrom(input: ApplicationUrlInput): string {
   if (input.developmentServerUrl) {
     const developmentUrl = new URL(input.developmentServerUrl);
     if (!['http:', 'https:'].includes(developmentUrl.protocol)) {
       throw new Error('Development server URL must use HTTP or HTTPS');
+    }
+    if (developmentUrl.username || developmentUrl.password) {
+      throw new Error('Development server URL must not include credentials');
+    }
+    if (!developmentLoopbackHosts.has(developmentUrl.hostname)) {
+      throw new Error('Development server URL must use a loopback host');
     }
     return developmentUrl.href;
   }

@@ -594,6 +594,53 @@ describe('Electron window trust boundary', () => {
     ).toThrow('Development server URL must use HTTP or HTTPS');
   });
 
+  it('accepts only credential-free loopback development URLs', () => {
+    const developmentInput = {
+      rendererDirectory: '/unused',
+      rendererName: 'main_window',
+    };
+
+    expect(
+      applicationUrlFrom({
+        ...developmentInput,
+        developmentServerUrl: 'http://localhost:5173/app?mode=dev',
+      }),
+    ).toBe('http://localhost:5173/app?mode=dev');
+    expect(
+      applicationUrlFrom({
+        ...developmentInput,
+        developmentServerUrl: 'https://127.0.0.1:5173/',
+      }),
+    ).toBe('https://127.0.0.1:5173/');
+    expect(
+      applicationUrlFrom({
+        ...developmentInput,
+        developmentServerUrl: 'http://[::1]:5173/',
+      }),
+    ).toBe('http://[::1]:5173/');
+
+    for (const developmentServerUrl of [
+      'http://attacker.example:5173/',
+      'http://localhost.attacker.example:5173/',
+      'http://127.0.0.1.attacker.example:5173/',
+    ]) {
+      expect(() =>
+        applicationUrlFrom({ ...developmentInput, developmentServerUrl }),
+      ).toThrow('Development server URL must use a loopback host');
+    }
+
+    for (const developmentServerUrl of [
+      'http://localhost@attacker.example:5173/',
+      'http://attacker.example@localhost:5173/',
+      'http://localhost:secret@127.0.0.1:5173/',
+      'http://user:secret@[::1]:5173/',
+    ]) {
+      expect(() =>
+        applicationUrlFrom({ ...developmentInput, developmentServerUrl }),
+      ).toThrow('Development server URL must not include credentials');
+    }
+  });
+
   it('rejects the same main frame after its URL changes', () => {
     const mainFrame = { url: 'file:///tmp/app/index.html' };
     const webContents = { mainFrame };
