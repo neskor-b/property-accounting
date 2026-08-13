@@ -594,6 +594,63 @@ git add src/shared src/preload src/main src/infrastructure/logging.ts tests/inte
 git commit -m "feat: expose typed secure application API"
 ```
 
+#### Final Tasks 2–7 review fix batch (2026-08-13)
+
+**Status:** Complete on 2026-08-13. This batch is limited to the completed architecture, database, domain, operation, catalog, and IPC work; Tasks 8–13 remain out of scope.
+
+**Architecture:** Keep safe cumulative balance arithmetic and basis-document validation in domain/application policy, keep transactional lifecycle/reference enforcement in the operation repository adapter, and persist per-kind basis-document requirements through a narrow application-owned port implemented by SQLite. Preserve the existing narrow preload boundary while adding only the draft-delete and operation-policy capabilities required by the corrected backend contract.
+
+**New-file ownership:**
+
+- `src/application/ports/operation-policy-repository.ts` is owned by operation configuration in the application zone. It defines only the persisted policy query/update boundary and may depend on domain operation types, `Result`, and application errors.
+- `src/application/use-cases/operations/manage-operation-policies.ts` is owned by operation-policy commands/queries in the application zone. It validates the immutable opening-balance rule and delegates through the narrow policy port.
+- `src/infrastructure/database/sqlite-operation-policy-repository.ts` is owned by SQLite operation-policy persistence in the infrastructure zone. It implements the application port and exposes only `SqliteOperationPolicyRepository`.
+- `.superpowers/sdd/2026-08-12-property-accounting-mvp/final-fix-report.md` is owned by SDD process evidence. It has no runtime dependency or public API.
+
+**Persisted defaults:** `OPENING` is optional and continues to reject any supplied document. `RECEIPT`, `TRANSFER`, `WRITEOFF`, and `DISPOSAL` initially require a basis document. This follows specification section 5, Task 5's required document-linked ledger scenarios for receipt/transfer/write-off, and Task 12's explicit opening-without-document rule; later changes use persisted configuration rather than source edits.
+
+- [x] **Step 1: Prove safe cumulative arithmetic and lifecycle failures**
+
+Add real operation-service tests that fill a balance to `Number.MAX_SAFE_INTEGER`, reject the next receipt with `BALANCE_QUANTITY_OUT_OF_RANGE` without changing journal/balances, and reject a replay whose cumulative posted total exceeds the safe range without replacing current balances. Add draft tests covering create-without-balances, draft edit, draft-to-posted transition, posted-to-draft reversal followed by re-post, ordinary draft deletion, and rejection of the dangerous posted-delete command for drafts.
+
+Run: `pnpm vitest run tests/integration/operation-service.test.ts`
+
+Expected RED: unchecked addition accepts a lossy balance; draft update/delete returns `OPERATION_NOT_POSTED`.
+
+- [x] **Step 2: Implement safe arithmetic and explicit lifecycle commands**
+
+Return `BALANCE_QUANTITY_OUT_OF_RANGE` before any unsafe addition is persisted or reported as consistent. Let `update` handle both states transactionally, include a newly posted former draft in chronological prospective replay, add `deleteDraft`, and keep `deletePosted` restricted to posted operations with its existing downstream replay guard.
+
+Run: `pnpm vitest run tests/integration/operation-service.test.ts && pnpm typecheck`
+
+- [x] **Step 3: Prove active-reference and configurable document-policy behavior**
+
+Add integration tests that reject inactive inventory/location/person references when first introduced, allow unchanged references on an existing draft or historical posted operation after deactivation, require active replacements, reject required-document posting atomically, allow an optional configured kind, and keep opening document-free. Add database tests for v5 seed rows and boolean/opening constraints, plus IPC tests for policy list/update and draft deletion.
+
+Run: `pnpm vitest run tests/integration/database-schema.test.ts tests/integration/operation-service.test.ts tests/integration/ipc-handlers.test.ts`
+
+- [x] **Step 4: Add immutable v5 operation policy storage and narrow APIs**
+
+Create `operation_kind_policies(kind, basis_document_required, updated_at)` with one row per supported kind and a database constraint that keeps `OPENING` optional. Inject its query port into posting validation; expose separate list/update policy use cases and strict IPC requests. Add nullable `operations.posted_at` plus state-consistency triggers so creation metadata remains stable while draft posting/re-posting receives monotonic journal order. Reference validation requires active rows only when a reference is first introduced or changed, so deactivation cannot invalidate an unchanged saved draft or historical journal entry.
+
+Run: `pnpm vitest run tests/integration/database-schema.test.ts tests/integration/operation-service.test.ts tests/integration/ipc-handlers.test.ts && pnpm typecheck`
+
+- [x] **Step 5: Prove and fix migration/diagnostic safety**
+
+Add a malformed schema-v3 fixture whose pre-existing `is_final` column lacks the required shape/check; reopening must fail and leave `schema_version = 3`. Add IPC tests proving `CatalogQueryError` and typed `STORAGE_FAILURE` results emit only code/module/error metadata, remain stable public results, and remain best-effort when diagnostics throws. Validate a pre-existing v4 column outside the immutable v4 SQL body before certification, and record routine failures before returning them.
+
+Run: `pnpm vitest run tests/integration/database-schema.test.ts tests/integration/ipc-handlers.test.ts`
+
+- [x] **Step 6: Complete manual gates, evidence, and verification**
+
+Update this plan, the progress ledger, and the final-fix report with RED/GREEN evidence and the required SOLID, dependency-direction, Electron-boundary, public-API, side-effect, naming, dead-code, and abstraction review.
+
+Run: `pnpm test && pnpm lint && pnpm typecheck && pnpm package && git diff --check`
+
+Expected: all commands exit 0; focused operation, schema, and IPC suites are included in the full test result.
+
+**Completion evidence:** 161 tests pass across 60 domain unit, 34 operation integration, 24 schema integration, 19 catalog integration, and 24 IPC/security integration tests. Lint has zero warnings, typecheck succeeds, Electron Forge packages the arm64 application, and `git diff --check` succeeds. The final report records RED/GREEN evidence, the manual architecture/Clean Code review, and independent-review dispositions.
+
 ---
 
 ### Task 8: Inventory search and card UI

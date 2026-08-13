@@ -11,6 +11,7 @@ import {
 } from '../../src/infrastructure/database/connection';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationJournal } from '../../src/infrastructure/database/sqlite-operation-journal';
+import { SqliteOperationPolicyRepository } from '../../src/infrastructure/database/sqlite-operation-policy-repository';
 
 const databaseContexts: DatabaseContext[] = [];
 const databaseDirectories = new Set<string>();
@@ -89,6 +90,20 @@ function postedDraft(
   };
 }
 
+function draftOperation(
+  draft: Omit<
+    OperationDraft,
+    'state' | 'operationDate' | 'note'
+  > & Partial<OperationMetadata>,
+): OperationDraft {
+  return {
+    ...draft,
+    state: 'DRAFT',
+    operationDate: draft.operationDate ?? '2026-08-13',
+    note: draft.note ?? null,
+  };
+}
+
 function readAllBalances(context: DatabaseContext): unknown[] {
   return context.sqlite
     .prepare(
@@ -104,7 +119,10 @@ function readAllBalances(context: DatabaseContext): unknown[] {
 }
 
 function createOperationService(context: DatabaseContext): PostOperation {
-  return new PostOperation(new SqliteOperationRepository(context.sqlite));
+  return new PostOperation(
+    new SqliteOperationRepository(context.sqlite),
+    new SqliteOperationPolicyRepository(context.sqlite),
+  );
 }
 
 async function postReceiptAndTransfer(
@@ -162,12 +180,107 @@ describe('transactional operation service', () => {
     expect(context.sqlite.prepare(`SELECT document_id AS documentId, updated_at AS updatedAt FROM operations WHERE id = ?`).get(opening.value.id)).toEqual({ documentId: null, updatedAt: opening.value.updatedAt });
     expect(context.sqlite.pragma('foreign_key_check')).toEqual([]);
   });
+  it('enforces persisted basis-document requirements only when posting', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    const service = createOperationService(context);
+
+    const draft = await service.execute(
+      draftOperation({
+        kind: 'RECEIPT',
+        documentId: null,
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 2 }],
+      }),
+    );
+    expect(draft).toMatchObject({ ok: true, value: { state: 'DRAFT' } });
+    if (!draft.ok) {
+      throw new Error('Draft fixture could not be created');
+    }
+
+    const rejectedPost = await service.update(
+      draft.value.id,
+      postedDraft({
+        kind: 'RECEIPT',
+        documentId: null,
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 2 }],
+      }),
+    );
+    expect(rejectedPost).toMatchObject({
+      ok: false,
+      error: { code: 'BASIS_DOCUMENT_REQUIRED' },
+    });
+    expect(readAllBalances(context)).toEqual([]);
+    expect(
+      context.sqlite
+        .prepare('SELECT state FROM operations WHERE id = ?')
+        .get(draft.value.id),
+    ).toEqual({ state: 'DRAFT' });
+
+    context.sqlite
+      .prepare(
+        `UPDATE operation_kind_policies
+         SET basis_document_required = 0
+         WHERE kind = 'RECEIPT'`,
+      )
+      .run();
+    expect(
+      await service.update(
+        draft.value.id,
+        postedDraft({
+          kind: 'RECEIPT',
+          documentId: null,
+          source: null,
+          destination: { locationId: 'warehouse', personId: null },
+          lines: [{ inventoryItemId: 'inventory-a', quantity: 2 }],
+        }),
+      ),
+    ).toMatchObject({ ok: true, value: { state: 'POSTED', documentId: null } });
+  });
+
+  it('does not invalidate historical document-free journal replay after policy changes', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    context.sqlite
+      .prepare(
+        `UPDATE operation_kind_policies
+         SET basis_document_required = 0
+         WHERE kind = 'RECEIPT'`,
+      )
+      .run();
+    const service = createOperationService(context);
+    expect(
+      await service.execute(
+        postedDraft({
+          kind: 'RECEIPT',
+          documentId: null,
+          source: null,
+          destination: { locationId: 'warehouse', personId: null },
+          lines: [{ inventoryItemId: 'inventory-a', quantity: 2 }],
+        }),
+      ),
+    ).toMatchObject({ ok: true });
+    context.sqlite
+      .prepare(
+        `UPDATE operation_kind_policies
+         SET basis_document_required = 1
+         WHERE kind = 'RECEIPT'`,
+      )
+      .run();
+
+    expect(
+      await new RebuildBalances(
+        new SqliteOperationRepository(context.sqlite),
+      ).execute(),
+    ).toMatchObject({ ok: true, value: { wasConsistent: true } });
+  });
   it('posts receipt, transfer, and write-off with correct balances and document-linked ledger rows', async () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
-    const service = new PostOperation(
-      new SqliteOperationRepository(context.sqlite),
-    );
+    const service = createOperationService(context);
 
     const receipt = await service.execute(
       postedDraft({
@@ -250,9 +363,7 @@ describe('transactional operation service', () => {
         ('inventory-b', 'warehouse', NULL, 5);
     `);
     const before = readAllBalances(context);
-    const service = new PostOperation(
-      new SqliteOperationRepository(context.sqlite),
-    );
+    const service = createOperationService(context);
 
     const result = await service.execute(
       postedDraft({
@@ -279,6 +390,38 @@ describe('transactional operation service', () => {
       context.sqlite
         .prepare('SELECT COUNT(*) AS count FROM operation_lines')
         .get(),
+    ).toEqual({ count: 0 });
+  });
+
+  it('rejects a cumulative balance above the safe-integer boundary before writing', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    context.sqlite
+      .prepare(
+        `INSERT INTO balances (
+          inventory_item_id, location_id, responsible_person_id, quantity
+        ) VALUES (?, ?, NULL, ?)`,
+      )
+      .run('inventory-a', 'warehouse', Number.MAX_SAFE_INTEGER);
+    const beforeBalances = readAllBalances(context);
+
+    const result = await createOperationService(context).execute(
+      postedDraft({
+        kind: 'RECEIPT',
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 1 }],
+      }),
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'BALANCE_QUANTITY_OUT_OF_RANGE' },
+    });
+    expect(readAllBalances(context)).toEqual(beforeBalances);
+    expect(
+      context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
     ).toEqual({ count: 0 });
   });
 
@@ -342,6 +485,280 @@ describe('transactional operation service', () => {
     ).toEqual([{ inventoryItemId: 'inventory-a', quantity: 6 }]);
   });
 
+  it('edits, posts, returns, and re-posts a draft without duplicating balance effects', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    const service = createOperationService(context);
+    const created = await service.execute(
+      draftOperation({
+        kind: 'RECEIPT',
+        documentId: null,
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 5 }],
+      }),
+    );
+    if (!created.ok) {
+      throw new Error('Draft fixture could not be created');
+    }
+    expect(readAllBalances(context)).toEqual([]);
+
+    const edited = await service.update(
+      created.value.id,
+      draftOperation({
+        kind: 'RECEIPT',
+        note: 'Уточнена чернетка',
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 6 }],
+      }),
+    );
+    expect(edited).toMatchObject({
+      ok: true,
+      value: {
+        id: created.value.id,
+        state: 'DRAFT',
+        note: 'Уточнена чернетка',
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 6 }],
+      },
+    });
+    expect(readAllBalances(context)).toEqual([]);
+
+    const posted = await service.update(
+      created.value.id,
+      postedDraft({
+        kind: 'RECEIPT',
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 6 }],
+      }),
+    );
+    expect(posted).toMatchObject({ ok: true, value: { state: 'POSTED' } });
+    expect(readAllBalances(context)).toEqual([
+      {
+        inventoryItemId: 'inventory-a',
+        locationId: 'warehouse',
+        personId: null,
+        quantity: 6,
+      },
+    ]);
+
+    const returnedToDraft = await service.update(
+      created.value.id,
+      draftOperation({
+        kind: 'RECEIPT',
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 4 }],
+      }),
+    );
+    expect(returnedToDraft).toMatchObject({
+      ok: true,
+      value: { state: 'DRAFT' },
+    });
+    expect(readAllBalances(context)).toEqual([
+      {
+        inventoryItemId: 'inventory-a',
+        locationId: 'warehouse',
+        personId: null,
+        quantity: 0,
+      },
+    ]);
+
+    const reposted = await service.update(
+      created.value.id,
+      postedDraft({
+        kind: 'RECEIPT',
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 4 }],
+      }),
+    );
+    expect(reposted).toMatchObject({ ok: true, value: { state: 'POSTED' } });
+    expect(readAllBalances(context)).toEqual([
+      {
+        inventoryItemId: 'inventory-a',
+        locationId: 'warehouse',
+        personId: null,
+        quantity: 4,
+      },
+    ]);
+    expect(
+      await new RebuildBalances(
+        new SqliteOperationRepository(context.sqlite),
+      ).execute(),
+    ).toMatchObject({ ok: true, value: { wasConsistent: true } });
+  });
+
+  it('posts an earlier-created draft in its actual posting order', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    const service = createOperationService(context);
+    const earlierDraft = await service.execute(
+      draftOperation({
+        kind: 'WRITEOFF',
+        documentId: 'writeoff-document',
+        source: { locationId: 'warehouse', personId: null },
+        destination: null,
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 1 }],
+      }),
+    );
+    await service.execute(
+      postedDraft({
+        kind: 'RECEIPT',
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 10 }],
+      }),
+    );
+    if (!earlierDraft.ok) {
+      throw new Error('Draft fixture could not be created');
+    }
+    const result = await service.update(
+      earlierDraft.value.id,
+      postedDraft({
+        kind: 'WRITEOFF',
+        documentId: 'writeoff-document',
+        source: { locationId: 'warehouse', personId: null },
+        destination: null,
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 1 }],
+      }),
+    );
+
+    expect(result).toMatchObject({ ok: true, value: { state: 'POSTED' } });
+    expect(readAllBalances(context)).toEqual([
+      {
+        inventoryItemId: 'inventory-a',
+        locationId: 'warehouse',
+        personId: null,
+        quantity: 9,
+      },
+    ]);
+    expect(
+      context.sqlite
+        .prepare('SELECT state, posted_at AS postedAt FROM operations WHERE id = ?')
+        .get(earlierDraft.value.id),
+    ).toEqual({ state: 'POSTED', postedAt: expect.any(String) });
+    expect(
+      await new RebuildBalances(
+        new SqliteOperationRepository(context.sqlite),
+      ).execute(),
+    ).toMatchObject({ ok: true, value: { wasConsistent: true } });
+  });
+
+  it('orders a new posted operation after a re-post under a fixed clock', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    let nextId = 1;
+    const repository = new SqliteOperationRepository(context.sqlite, {
+      createId: () => `posting-order-id-${nextId++}`,
+      now: () => '2026-08-13T10:00:00.000Z',
+    });
+    const service = new PostOperation(
+      repository,
+      new SqliteOperationPolicyRepository(context.sqlite),
+    );
+    const receiptDraft = postedDraft({
+      kind: 'RECEIPT',
+      documentId: 'receipt-document',
+      source: null,
+      destination: { locationId: 'warehouse', personId: null },
+      lines: [{ inventoryItemId: 'inventory-a', quantity: 2 }],
+    });
+    const receipt = await service.execute(receiptDraft);
+    if (!receipt.ok) {
+      throw new Error('Receipt fixture could not be posted');
+    }
+    expect(
+      await service.update(receipt.value.id, {
+        ...receiptDraft,
+        state: 'DRAFT',
+      }),
+    ).toMatchObject({ ok: true });
+    expect(
+      await service.update(receipt.value.id, receiptDraft),
+    ).toMatchObject({ ok: true });
+    expect(
+      await service.execute(
+        postedDraft({
+          kind: 'WRITEOFF',
+          documentId: 'writeoff-document',
+          source: { locationId: 'warehouse', personId: null },
+          destination: null,
+          lines: [{ inventoryItemId: 'inventory-a', quantity: 1 }],
+        }),
+      ),
+    ).toMatchObject({ ok: true });
+
+    expect(await new RebuildBalances(repository).execute()).toMatchObject({
+      ok: true,
+      value: { wasConsistent: true },
+    });
+  });
+
+  it('deletes drafts ordinarily while keeping posted deletion as a separate command', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    const service = createOperationService(context);
+    const draft = await service.execute(
+      draftOperation({
+        kind: 'RECEIPT',
+        documentId: null,
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 3 }],
+      }),
+    );
+    const posted = await service.execute(
+      postedDraft({
+        kind: 'RECEIPT',
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 5 }],
+      }),
+    );
+    if (!draft.ok || !posted.ok) {
+      throw new Error('Operation fixtures could not be created');
+    }
+
+    expect(await service.deletePosted(draft.value.id)).toMatchObject({
+      ok: false,
+      error: { code: 'OPERATION_NOT_POSTED' },
+    });
+    expect(await service.deleteDraft(posted.value.id)).toMatchObject({
+      ok: false,
+      error: { code: 'OPERATION_NOT_DRAFT' },
+    });
+    expect(await service.deleteDraft(draft.value.id)).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect(
+      context.sqlite
+        .prepare('SELECT COUNT(*) AS count FROM operations WHERE id = ?')
+        .get(draft.value.id),
+    ).toEqual({ count: 0 });
+    expect(
+      context.sqlite
+        .prepare('SELECT COUNT(*) AS count FROM operation_lines WHERE operation_id = ?')
+        .get(draft.value.id),
+    ).toEqual({ count: 0 });
+    expect(readAllBalances(context)).toEqual([
+      {
+        inventoryItemId: 'inventory-a',
+        locationId: 'warehouse',
+        personId: null,
+        quantity: 5,
+      },
+    ]);
+  });
+
   it('advances updatedAt when an edit occurs within the creation clock tick', async () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
@@ -350,7 +767,10 @@ describe('transactional operation service', () => {
       createId: () => `operation-test-id-${nextId++}`,
       now: () => '2026-08-13T10:00:00.000Z',
     });
-    const service = new PostOperation(repository);
+    const service = new PostOperation(
+      repository,
+      new SqliteOperationPolicyRepository(context.sqlite),
+    );
     const posted = await service.execute(
       postedDraft({
         kind: 'RECEIPT',
@@ -622,6 +1042,7 @@ describe('transactional operation service', () => {
         createId: () => `delete-timestamp-id-${nextId++}`,
         now: () => '2026-08-13T10:00:00.000Z',
       }),
+      new SqliteOperationPolicyRepository(context.sqlite),
     );
     await service.execute(
       postedDraft({
@@ -743,10 +1164,11 @@ describe('transactional operation service', () => {
     context.sqlite.exec(`
       INSERT INTO operations (
         id, kind, state, operation_date, document_id,
-        source_location_id, created_at, updated_at
+        source_location_id, posted_at, created_at, updated_at
       ) VALUES (
         'earlier-writeoff', 'WRITEOFF', 'POSTED', '2025-01-01',
         'writeoff-document', 'warehouse',
+        '2025-01-01T00:00:00.000Z',
         '2025-01-01T00:00:00.000Z', '2025-01-01T00:00:00.000Z'
       );
       INSERT INTO operation_lines (
@@ -767,6 +1189,54 @@ describe('transactional operation service', () => {
       error: { code: 'INCONSISTENT_JOURNAL' },
     });
     expect(readAllBalances(context)).toEqual(before);
+  });
+
+  it('does not report consistency or replace balances after lossy journal arithmetic', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    context.sqlite.exec(`
+      INSERT INTO operations (
+        id, kind, state, operation_date, document_id,
+        destination_location_id, posted_at, created_at, updated_at
+      ) VALUES
+        (
+          'safe-limit-receipt', 'RECEIPT', 'POSTED', '2026-08-12',
+          'receipt-document', 'warehouse',
+          '2026-08-12T00:00:00.000Z',
+          '2026-08-12T00:00:00.000Z', '2026-08-12T00:00:00.000Z'
+        ),
+        (
+          'overflow-receipt', 'RECEIPT', 'POSTED', '2026-08-13',
+          'receipt-document', 'warehouse',
+          '2026-08-13T00:00:00.000Z',
+          '2026-08-13T00:00:00.000Z', '2026-08-13T00:00:00.000Z'
+        );
+      INSERT INTO operation_lines (
+        id, operation_id, inventory_item_id, quantity, created_at
+      ) VALUES
+        (
+          'safe-limit-line', 'safe-limit-receipt', 'inventory-a',
+          ${Number.MAX_SAFE_INTEGER}, '2026-08-12T00:00:00.000Z'
+        ),
+        (
+          'overflow-line', 'overflow-receipt', 'inventory-a', 1,
+          '2026-08-13T00:00:00.000Z'
+        );
+      INSERT INTO balances (
+        inventory_item_id, location_id, responsible_person_id, quantity
+      ) VALUES ('inventory-a', 'warehouse', NULL, 7);
+    `);
+    const beforeBalances = readAllBalances(context);
+
+    const result = await new RebuildBalances(
+      new SqliteOperationRepository(context.sqlite),
+    ).execute();
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'BALANCE_QUANTITY_OUT_OF_RANGE' },
+    });
+    expect(readAllBalances(context)).toEqual(beforeBalances);
   });
 
   it('returns a typed reference failure without inserting journal rows', async () => {
@@ -795,6 +1265,215 @@ describe('transactional operation service', () => {
     expect(
       context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
     ).toEqual({ count: 0 });
+  });
+
+  it.each([
+    {
+      referenceType: 'INVENTORY_ITEM',
+      deactivate: "UPDATE inventory_items SET is_active = 0 WHERE id = 'inventory-a'",
+      draft: postedDraft({
+        kind: 'RECEIPT',
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 1 }],
+      }),
+    },
+    {
+      referenceType: 'LOCATION',
+      deactivate: "UPDATE locations SET is_active = 0 WHERE id = 'warehouse'",
+      draft: postedDraft({
+        kind: 'RECEIPT',
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 1 }],
+      }),
+    },
+    {
+      referenceType: 'RESPONSIBLE_PERSON',
+      deactivate: "UPDATE responsible_people SET is_active = 0 WHERE id = 'person-a'",
+      draft: postedDraft({
+        kind: 'RECEIPT',
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'unit-a', personId: 'person-a' },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 1 }],
+      }),
+    },
+  ])('rejects a newly selected inactive $referenceType', async ({
+    referenceType,
+    deactivate,
+    draft,
+  }) => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    context.sqlite.exec(deactivate);
+
+    const result = await createOperationService(context).execute(draft);
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'REFERENCE_INACTIVE', referenceType },
+    });
+    expect(readAllBalances(context)).toEqual([]);
+    expect(
+      context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
+    ).toEqual({ count: 0 });
+  });
+
+  it('retains unchanged deactivated draft references but rejects an inactive replacement', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    const service = createOperationService(context);
+    const draft = await service.execute(
+      draftOperation({
+        kind: 'RECEIPT',
+        documentId: null,
+        source: null,
+        destination: { locationId: 'unit-a', personId: 'person-a' },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 2 }],
+      }),
+    );
+    if (!draft.ok) {
+      throw new Error('Draft fixture could not be created');
+    }
+    context.sqlite.exec(`
+      UPDATE inventory_items SET is_active = 0 WHERE id = 'inventory-a';
+      UPDATE locations SET is_active = 0 WHERE id = 'unit-a';
+      UPDATE responsible_people SET is_active = 0 WHERE id = 'person-a';
+    `);
+
+    const retained = await service.update(
+      draft.value.id,
+      draftOperation({
+        kind: 'RECEIPT',
+        note: 'Збережено після архівації',
+        documentId: null,
+        source: null,
+        destination: { locationId: 'unit-a', personId: 'person-a' },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 3 }],
+      }),
+    );
+    expect(retained).toMatchObject({ ok: true, value: { state: 'DRAFT' } });
+
+    const changedLocationWithRetainedPerson = await service.update(
+      draft.value.id,
+      draftOperation({
+        kind: 'RECEIPT',
+        documentId: null,
+        source: null,
+        destination: { locationId: 'warehouse', personId: 'person-a' },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 3 }],
+      }),
+    );
+    expect(changedLocationWithRetainedPerson).toMatchObject({
+      ok: true,
+      value: {
+        destination: { locationId: 'warehouse', personId: 'person-a' },
+      },
+    });
+
+    const changedPersonWithRetainedLocation = await service.update(
+      draft.value.id,
+      draftOperation({
+        kind: 'RECEIPT',
+        documentId: null,
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 3 }],
+      }),
+    );
+    expect(changedPersonWithRetainedLocation).toMatchObject({
+      ok: true,
+      value: {
+        destination: { locationId: 'warehouse', personId: null },
+      },
+    });
+
+    context.sqlite
+      .prepare("UPDATE locations SET is_active = 0 WHERE id = 'warehouse'")
+      .run();
+    const changed = await service.update(
+      draft.value.id,
+      draftOperation({
+        kind: 'RECEIPT',
+        documentId: null,
+        source: null,
+        destination: { locationId: 'unit-a', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 3 }],
+      }),
+    );
+    expect(changed).toMatchObject({
+      ok: false,
+      error: { code: 'REFERENCE_INACTIVE', referenceType: 'LOCATION' },
+    });
+    expect(
+      context.sqlite
+        .prepare(
+          `SELECT destination_location_id AS locationId,
+                  destination_person_id AS personId
+           FROM operations WHERE id = ?`,
+        )
+        .get(draft.value.id),
+    ).toEqual({ locationId: 'warehouse', personId: null });
+
+    expect(
+      await service.update(
+        draft.value.id,
+        postedDraft({
+          kind: 'RECEIPT',
+          documentId: 'receipt-document',
+          source: null,
+          destination: { locationId: 'warehouse', personId: null },
+          lines: [{ inventoryItemId: 'inventory-a', quantity: 3 }],
+        }),
+      ),
+    ).toMatchObject({ ok: true, value: { state: 'POSTED' } });
+    expect(readAllBalances(context)).toEqual([
+      {
+        inventoryItemId: 'inventory-a',
+        locationId: 'warehouse',
+        personId: null,
+        quantity: 3,
+      },
+    ]);
+  });
+
+  it('allows historical rebuild, basis linking, and posted deletion after reference deactivation', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    const service = createOperationService(context);
+    const posted = await service.execute(
+      postedDraft({
+        kind: 'RECEIPT',
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'unit-a', personId: 'person-a' },
+        lines: [{ inventoryItemId: 'inventory-a', quantity: 2 }],
+      }),
+    );
+    if (!posted.ok) {
+      throw new Error('Posted fixture could not be created');
+    }
+    context.sqlite.exec(`
+      UPDATE inventory_items SET is_active = 0 WHERE id = 'inventory-a';
+      UPDATE locations SET is_active = 0 WHERE id = 'unit-a';
+      UPDATE responsible_people SET is_active = 0 WHERE id = 'person-a';
+    `);
+
+    expect(
+      await service.setBasisDocument(posted.value.id, 'transfer-document'),
+    ).toMatchObject({ ok: true });
+    expect(
+      await new RebuildBalances(
+        new SqliteOperationRepository(context.sqlite),
+      ).execute(),
+    ).toMatchObject({ ok: true, value: { wasConsistent: true } });
+    expect(await service.deletePosted(posted.value.id)).toEqual({
+      ok: true,
+      value: undefined,
+    });
   });
 
   it('translates unexpected SQLite failures without leaking infrastructure details', async () => {
@@ -826,7 +1505,10 @@ describe('transactional operation service', () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
     const repository = new SqliteOperationRepository(context.sqlite);
-    const service = new PostOperation(repository);
+    const service = new PostOperation(
+      repository,
+      new SqliteOperationPolicyRepository(context.sqlite),
+    );
 
     const posted = await service.execute(
       postedDraft({
@@ -896,16 +1578,18 @@ describe('transactional operation service', () => {
     context.sqlite.exec(`
       INSERT INTO operations (
         id, kind, state, operation_date, document_id,
-        destination_location_id, created_at, updated_at
+        destination_location_id, posted_at, created_at, updated_at
       ) VALUES
         (
           'legacy-receipt-a', 'RECEIPT', 'POSTED',
           '2026-08-03T09:00:00.123Z', 'receipt-document', 'warehouse',
+          '2026-08-03T09:00:00.123Z',
           '2026-08-03T09:00:00.123Z', '2026-08-03T09:00:00.123Z'
         ),
         (
           'legacy-receipt-b', 'RECEIPT', 'POSTED',
           '2026-08-04T10:30:00.456Z', 'receipt-document', 'warehouse',
+          '2026-08-04T10:30:00.456Z',
           '2026-08-04T10:30:00.456Z', '2026-08-04T10:30:00.456Z'
         );
       INSERT INTO operation_lines (
@@ -926,6 +1610,10 @@ describe('transactional operation service', () => {
         'inventory-a', 'warehouse', NULL, 15,
         '2026-08-04T10:30:00.456Z'
       );
+      DROP TRIGGER operation_posted_at_insert_valid;
+      DROP TRIGGER operation_posted_at_update_valid;
+      DROP TABLE operation_kind_policies;
+      ALTER TABLE operations DROP COLUMN posted_at;
       UPDATE app_metadata SET value = '2' WHERE key = 'schema_version';
     `);
 
@@ -934,7 +1622,7 @@ describe('transactional operation service', () => {
       context.sqlite
         .prepare("SELECT value FROM app_metadata WHERE key = 'schema_version'")
         .get(),
-    ).toEqual({ value: '4' });
+    ).toEqual({ value: '5' });
     const journal = new SqliteOperationJournal(context.sqlite, () => 'unused');
     expect(journal.find('legacy-receipt-a')).toMatchObject({
       operationDate: '2026-08-03',
@@ -946,7 +1634,10 @@ describe('transactional operation service', () => {
     });
 
     const repository = new SqliteOperationRepository(context.sqlite);
-    const service = new PostOperation(repository);
+    const service = new PostOperation(
+      repository,
+      new SqliteOperationPolicyRepository(context.sqlite),
+    );
     expect(
       await service.update(
         'legacy-receipt-a',

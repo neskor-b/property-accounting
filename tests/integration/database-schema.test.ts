@@ -97,6 +97,19 @@ function createDatabaseV1Fixture(path: string): void {
   }
 }
 
+function createMalformedDatabaseV3Fixture(path: string): void {
+  const sqlite = new BetterSqlite3(path);
+  try {
+    sqlite.exec(databaseV1Fixture);
+    sqlite.exec(`
+      ALTER TABLE document_type_statuses ADD COLUMN is_final TEXT;
+      UPDATE app_metadata SET value = '3' WHERE key = 'schema_version';
+    `);
+  } finally {
+    sqlite.close();
+  }
+}
+
 afterEach(() => {
   for (const context of testDatabaseContexts.splice(0)) {
     context.close();
@@ -323,6 +336,7 @@ describe('database schema', () => {
       'documents',
       'inventory_items',
       'locations',
+      'operation_kind_policies',
       'operation_lines',
       'operations',
       'responsible_people',
@@ -332,11 +346,18 @@ describe('database schema', () => {
     const schemaMetadata = initialContext.sqlite
       .prepare('SELECT value FROM app_metadata WHERE key = ?')
       .get('schema_version');
-    expect(schemaMetadata).toEqual({ value: '4' });
+    expect(schemaMetadata).toEqual({ value: '5' });
 
     initialContext.sqlite
       .prepare('INSERT INTO locations (id, name) VALUES (?, ?)')
       .run('location-a', 'Склад');
+    initialContext.sqlite
+      .prepare(
+        `UPDATE operation_kind_policies
+         SET basis_document_required = 0
+         WHERE kind = 'RECEIPT'`,
+      )
+      .run();
     initialContext.close();
 
     const reopenedContext = openTrackedDatabase(databasePath);
@@ -349,7 +370,78 @@ describe('database schema', () => {
       reopenedContext.sqlite
         .prepare('SELECT value FROM app_metadata WHERE key = ?')
         .get('schema_version'),
-    ).toEqual({ value: '4' });
+    ).toEqual({ value: '5' });
+    expect(
+      reopenedContext.sqlite
+        .prepare(
+          `SELECT basis_document_required AS required
+           FROM operation_kind_policies
+           WHERE kind = 'RECEIPT'`,
+        )
+        .get(),
+    ).toEqual({ required: 0 });
+  });
+
+  it('seeds persisted basis-document requirements and keeps opening document-free', () => {
+    const context = openTestDatabase();
+
+    expect(
+      context.sqlite
+        .prepare(
+          `SELECT kind, basis_document_required AS basisDocumentRequired
+           FROM operation_kind_policies
+           ORDER BY kind`,
+        )
+        .all(),
+    ).toEqual([
+      { kind: 'DISPOSAL', basisDocumentRequired: 1 },
+      { kind: 'OPENING', basisDocumentRequired: 0 },
+      { kind: 'RECEIPT', basisDocumentRequired: 1 },
+      { kind: 'TRANSFER', basisDocumentRequired: 1 },
+      { kind: 'WRITEOFF', basisDocumentRequired: 1 },
+    ]);
+    expect(() =>
+      context.sqlite
+        .prepare(
+          `UPDATE operation_kind_policies
+           SET basis_document_required = 2
+           WHERE kind = 'RECEIPT'`,
+        )
+        .run(),
+    ).toThrow();
+    expect(() =>
+      context.sqlite
+        .prepare(
+          `UPDATE operation_kind_policies
+           SET basis_document_required = 1
+           WHERE kind = 'OPENING'`,
+        )
+        .run(),
+    ).toThrow();
+  });
+
+  it('requires posting timestamps to match operation lifecycle state', () => {
+    const context = openTestDatabase();
+
+    expect(() =>
+      context.sqlite
+        .prepare(
+          `INSERT INTO operations (id, kind, state, operation_date)
+           VALUES ('posted-without-time', 'OPENING', 'POSTED', '2026-08-13')`,
+        )
+        .run(),
+    ).toThrow('operation posted_at must match state');
+    expect(() =>
+      context.sqlite
+        .prepare(
+          `INSERT INTO operations
+             (id, kind, state, operation_date, posted_at)
+           VALUES
+             ('timed-draft', 'OPENING', 'DRAFT', '2026-08-13',
+              '2026-08-13T10:00:00.000Z')`,
+        )
+        .run(),
+    ).toThrow('operation posted_at must match state');
   });
 
   it('upgrades a populated v1 database without losing relational data', () => {
@@ -368,6 +460,7 @@ describe('database schema', () => {
            inventory_items.created_at AS inventory_created_at,
            operations.kind,
            operations.state,
+           operations.posted_at,
            operation_lines.quantity AS line_quantity,
            balances.quantity AS balance_quantity,
            locations.name AS location_name,
@@ -394,6 +487,7 @@ describe('database schema', () => {
       inventory_created_at: '2026-08-01T10:20:30.000Z',
       kind: 'RECEIPT',
       state: 'POSTED',
+      posted_at: '2026-08-03T09:00:00.000Z',
       line_quantity: 3,
       balance_quantity: 3,
       location_name: 'Склад v1',
@@ -405,7 +499,27 @@ describe('database schema', () => {
       context.sqlite
         .prepare('SELECT value FROM app_metadata WHERE key = ?')
         .get('schema_version'),
-    ).toEqual({ value: '4' });
+    ).toEqual({ value: '5' });
+  });
+
+  it('refuses to certify a malformed pre-existing v4 finality column', () => {
+    const databasePath = createTestDatabasePath();
+    createMalformedDatabaseV3Fixture(databasePath);
+
+    expect(() => openTrackedDatabase(databasePath)).toThrow(
+      'Invalid is_final column contract',
+    );
+
+    const sqlite = new BetterSqlite3(databasePath);
+    try {
+      expect(
+        sqlite
+          .prepare("SELECT value FROM app_metadata WHERE key = 'schema_version'")
+          .get(),
+      ).toEqual({ value: '3' });
+    } finally {
+      sqlite.close();
+    }
   });
 
   it('enforces integer storage after upgrading a v1 database', () => {
@@ -620,7 +734,7 @@ describe('database schema', () => {
 
   it('rejects a schema version newer than this application supports', () => {
     const databasePath = createTestDatabasePath();
-    writeSchemaVersionFixture(databasePath, '5');
+    writeSchemaVersionFixture(databasePath, '6');
 
     expect(() => openTrackedDatabase(databasePath)).toThrow();
   });

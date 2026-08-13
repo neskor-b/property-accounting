@@ -12,6 +12,7 @@ import type {
   ReferenceListRequest,
   ReferenceUpdateRequest,
   OperationPostRequest,
+  OperationPolicyUpdateRequest,
 } from './schemas';
 
 export type PublicErrorCode =
@@ -32,9 +33,13 @@ export type PublicErrorCode =
   | 'DOCUMENT_NOT_ALLOWED'
   | 'SAME_ENDPOINT'
   | 'REFERENCE_NOT_FOUND'
+  | 'REFERENCE_INACTIVE'
+  | 'BASIS_DOCUMENT_REQUIRED'
   | 'INSUFFICIENT_BALANCE'
+  | 'BALANCE_QUANTITY_OUT_OF_RANGE'
   | 'OPERATION_NOT_FOUND'
   | 'OPERATION_NOT_POSTED'
+  | 'OPERATION_NOT_DRAFT'
   | 'INCONSISTENT_JOURNAL'
   | 'INVENTORY_NUMBER_REQUIRED'
   | 'INVENTORY_NAME_REQUIRED'
@@ -199,6 +204,12 @@ export type BalanceCheckDto = {
   readonly balanceCount: number;
 };
 
+export type OperationKindPolicyDto = {
+  readonly kind: OperationPostRequest['kind'];
+  readonly basisDocumentRequired: boolean;
+  readonly updatedAt: string;
+};
+
 export type AccountingApi = Readonly<{
   inventory: Readonly<{
     search(request: InventorySearchRequest): Promise<Result<PageDto<InventorySummaryDto>>>;
@@ -210,8 +221,14 @@ export type AccountingApi = Readonly<{
   operations: Readonly<{
     post(request: OperationPostRequest): Promise<Result<OperationDto>>;
     update(id: string, request: OperationPostRequest): Promise<Result<OperationDto>>;
+    deleteDraft(id: string): Promise<Result<void>>;
     deletePosted(id: string): Promise<Result<void>>;
     setBasisDocument(operationId: string, documentId: string): Promise<Result<OperationDto>>;
+    listOperationPolicies(): Promise<Result<readonly OperationKindPolicyDto[]>>;
+    setBasisDocumentRequired(
+      kind: OperationPolicyUpdateRequest['kind'],
+      required: boolean,
+    ): Promise<Result<OperationKindPolicyDto>>;
   }>;
   documents: Readonly<{
     list(request: DocumentSearchRequest): Promise<Result<PageDto<DocumentDto>>>;

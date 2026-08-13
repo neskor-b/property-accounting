@@ -19,15 +19,25 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     archive: (id) => call(ipcChannels.inventoryArchive, { id }),
   });
 
-  const operations: AccountingApi['operations'] = Object.freeze({
+  const operationCapabilities = {
     post: (request) => call(ipcChannels.operationPost, request),
     update: (id, request) =>
       call(ipcChannels.operationUpdate, { id, request }),
+    deleteDraft: (id) => call(ipcChannels.operationDeleteDraft, { id }),
     deletePosted: (id) =>
       call(ipcChannels.operationDeletePosted, { id }),
     setBasisDocument: (operationId, documentId) =>
       call(ipcChannels.operationSetBasisDocument, { operationId, documentId }),
-  });
+    listOperationPolicies: () => call(ipcChannels.operationPolicyList),
+    setBasisDocumentRequired: (kind, required) =>
+      call(ipcChannels.operationPolicySetBasisDocumentRequired, {
+        kind,
+        required,
+      }),
+  } satisfies AccountingApi['operations'];
+  const operations: AccountingApi['operations'] = Object.freeze(
+    operationCapabilities,
+  );
 
   const documents: AccountingApi['documents'] = Object.freeze({
     list: (request) => call(ipcChannels.documentList, request),

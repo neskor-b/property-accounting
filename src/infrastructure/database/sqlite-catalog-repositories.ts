@@ -94,7 +94,25 @@ function totalValueMinor(unitPriceMinor: number, totalQuantity: number): number 
   return value;
 }
 
+function addCatalogQuantity(total: number, next: number | null): number {
+  if (next === null) {
+    return total;
+  }
+  const sum = total + next;
+  if (
+    !Number.isSafeInteger(total) ||
+    !Number.isSafeInteger(next) ||
+    !Number.isSafeInteger(sum)
+  ) {
+    throw new Error('Catalog total exceeds the safe integer range');
+  }
+  return sum;
+}
+
 function inventorySummary(row: InventoryRow): InventorySummaryDto {
+  if (!Number.isSafeInteger(row.totalQuantity)) {
+    throw new Error('Catalog total exceeds the safe integer range');
+  }
   return {
     ...row,
     isActive: row.isActive === 1,
@@ -112,6 +130,11 @@ export class SqliteInventoryRepository implements InventoryRepository {
       { deterministic: true },
       (value: unknown) => String(value).toLocaleLowerCase('uk-UA'),
     );
+    this.sqlite.aggregate<number>('catalog_safe_sum', {
+      deterministic: true,
+      start: 0,
+      step: addCatalogQuantity,
+    });
   }
 
   public async search(
@@ -154,7 +177,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
              inventory_items.is_active AS isActive,
              inventory_items.created_at AS createdAt,
              inventory_items.updated_at AS updatedAt,
-             COALESCE(SUM(balances.quantity), 0) AS totalQuantity
+             catalog_safe_sum(balances.quantity) AS totalQuantity
            FROM inventory_items
            LEFT JOIN balances
              ON balances.inventory_item_id = inventory_items.id
@@ -173,7 +196,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
     } catch (error) {
       const message =
         error instanceof Error && error.message.includes('safe integer')
-          ? 'Загальна вартість перевищує безпечний числовий діапазон'
+          ? 'Облікове значення перевищує безпечний числовий діапазон'
           : 'Не вдалося прочитати каталог майна';
       const code = error instanceof Error && error.message.includes('safe integer')
         ? 'CATALOG_VALUE_OVERFLOW'
@@ -201,7 +224,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
       if (error instanceof Error && error.message.includes('safe integer')) {
         throw new CatalogQueryError(
           'CATALOG_VALUE_OVERFLOW',
-          'Загальна вартість перевищує безпечний числовий діапазон',
+          'Облікове значення перевищує безпечний числовий діапазон',
         );
       }
       throw new CatalogQueryError(
@@ -323,7 +346,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
            inventory_items.is_active AS isActive,
            inventory_items.created_at AS createdAt,
            inventory_items.updated_at AS updatedAt,
-           COALESCE(SUM(balances.quantity), 0) AS totalQuantity
+           catalog_safe_sum(balances.quantity) AS totalQuantity
          FROM inventory_items
          LEFT JOIN balances ON balances.inventory_item_id = inventory_items.id
          WHERE inventory_items.id = ?

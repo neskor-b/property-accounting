@@ -63,6 +63,11 @@ export const operationBasisDocumentRequestSchema = z.strictObject({
   documentId: identifierSchema,
 });
 
+export const operationPolicyUpdateRequestSchema = z.strictObject({
+  kind: z.enum(['OPENING', 'RECEIPT', 'TRANSFER', 'WRITEOFF', 'DISPOSAL']),
+  required: z.boolean(),
+});
+
 export const documentSearchRequestSchema = z.strictObject({
   query: z.string(),
   documentTypeId: identifierSchema.optional(),
@@ -148,6 +153,7 @@ export type IdentifierRequest = z.infer<typeof identifierRequestSchema>;
 export type OperationPostRequest = z.infer<typeof operationPostRequestSchema>;
 export type OperationUpdateRequest = z.infer<typeof operationUpdateRequestSchema>;
 export type OperationBasisDocumentRequest = z.infer<typeof operationBasisDocumentRequestSchema>;
+export type OperationPolicyUpdateRequest = z.infer<typeof operationPolicyUpdateRequestSchema>;
 export type DocumentSearchRequest = z.infer<typeof documentSearchRequestSchema>;
 export type DocumentCreateRequest = z.infer<typeof documentCreateRequestSchema>;
 export type DocumentUpdateRequest = z.infer<typeof documentUpdateRequestSchema>;

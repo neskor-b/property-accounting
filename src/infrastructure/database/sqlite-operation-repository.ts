@@ -16,7 +16,6 @@ import {
   replayPostedOperations,
 } from '../../application/use-cases/operations/operation-balance-policy';
 import { calculateDeltas } from '../../domain/accounting';
-import type { Holder } from '../../domain/inventory';
 import type { OperationDraft } from '../../domain/operations';
 import { err, ok, type Result } from '../../domain/result';
 import { SqliteBalanceStore } from './sqlite-balance-store';
@@ -83,6 +82,18 @@ function referenceNotFound(
   };
 }
 
+function referenceInactive(
+  referenceType: Extract<AppError, { code: 'REFERENCE_INACTIVE' }>['referenceType'],
+  referenceId: string,
+): AppError {
+  return {
+    code: 'REFERENCE_INACTIVE',
+    message: 'Пов’язаний запис деактивовано',
+    referenceType,
+    referenceId,
+  };
+}
+
 function storageFailure(): AppError {
   return {
     code: 'STORAGE_FAILURE',
@@ -102,6 +113,14 @@ function operationNotPosted(operationId: string): AppError {
   return {
     code: 'OPERATION_NOT_POSTED',
     message: 'Операція не є проведеною',
+    operationId,
+  };
+}
+
+function operationNotDraft(operationId: string): AppError {
+  return {
+    code: 'OPERATION_NOT_DRAFT',
+    message: 'Операція не є чернеткою',
     operationId,
   };
 }
@@ -167,6 +186,19 @@ export class SqliteOperationRepository
     }
   }
 
+  public async deleteDraft(
+    operationId: string,
+  ): Promise<Result<void, AppError>> {
+    try {
+      const deleteImmediately = this.sqlite.transaction(() =>
+        this.deleteDraftInTransaction(operationId),
+      );
+      return deleteImmediately.immediate();
+    } catch {
+      return err(storageFailure());
+    }
+  }
+
   public async setBasisDocument(
     operationId: string,
     documentId: string,
@@ -200,7 +232,7 @@ export class SqliteOperationRepository
   private postInTransaction(
     input: PersistOperationInput,
   ): Result<OperationDto, AppError> {
-    const referenceValidation = this.validateReferences(input.draft);
+    const referenceValidation = this.validateReferences(input.draft, null);
     if (!referenceValidation.ok) {
       return referenceValidation;
     }
@@ -212,13 +244,16 @@ export class SqliteOperationRepository
       return appliedBalances;
     }
 
-    const timestamp = this.journal.nextCreatedAt(this.system.now());
-    const operation = this.journal.insert(
-      this.system.createId(),
+    const createdAt = this.journal.nextCreatedAt(this.system.now());
+    const operation = this.journal.insert({
+      operationId: this.system.createId(),
       input,
-      timestamp,
-    );
-    this.balanceStore.write(appliedBalances.value, timestamp);
+      createdAt,
+      postedAt: input.draft.state === 'POSTED'
+        ? this.journal.nextPostedAt(createdAt)
+        : null,
+    });
+    this.balanceStore.write(appliedBalances.value, createdAt);
     return ok(operation);
   }
 
@@ -229,11 +264,8 @@ export class SqliteOperationRepository
     if (!previous) {
       return err(operationNotFound(input.operationId));
     }
-    if (previous.state !== 'POSTED') {
-      return err(operationNotPosted(input.operationId));
-    }
 
-    const referenceValidation = this.validateReferences(input.draft);
+    const referenceValidation = this.validateReferences(input.draft, previous);
     if (!referenceValidation.ok) {
       return referenceValidation;
     }
@@ -254,27 +286,72 @@ export class SqliteOperationRepository
       this.system.now(),
       previous.updatedAt,
     );
-    const prospectiveJournal = this.journal
-      .readPostedChronologically()
-      .flatMap((postedOperation) => {
-        if (postedOperation.id !== input.operationId) {
-          return [postedOperation];
-        }
-        return input.draft.state === 'POSTED'
-          ? [replacementPreview(input, previous, timestamp)]
-          : [];
-      });
+    const prospectiveJournal = this.journal.readPostedChronologically();
+    const previousJournalIndex = prospectiveJournal.findIndex(
+      (operation) => operation.id === input.operationId,
+    );
+    const prospectiveReplacement = replacementPreview(
+      input,
+      previous,
+      timestamp,
+    );
+    if (previousJournalIndex >= 0) {
+      prospectiveJournal.splice(
+        previousJournalIndex,
+        1,
+        ...(input.draft.state === 'POSTED' ? [prospectiveReplacement] : []),
+      );
+    } else if (input.draft.state === 'POSTED') {
+      prospectiveJournal.push(prospectiveReplacement);
+    }
     const replayedJournal = replayPostedOperations(prospectiveJournal);
     if (!replayedJournal.ok) {
       return replayedJournal;
     }
-    const replacement = this.journal.replace(
+    const replacement = this.journal.replace({
       input,
-      previous.createdAt,
-      timestamp,
-    );
+      createdAt: previous.createdAt,
+      updatedAt: timestamp,
+      postedAt: this.postingTimestampForReplacement(
+        previous,
+        input.draft,
+        timestamp,
+      ),
+    });
     this.balanceStore.write(appliedBalances.value, timestamp);
     return ok(replacement);
+  }
+
+  private deleteDraftInTransaction(
+    operationId: string,
+  ): Result<void, AppError> {
+    const operation = this.journal.find(operationId);
+    if (!operation) {
+      return err(operationNotFound(operationId));
+    }
+    if (operation.state !== 'DRAFT') {
+      return err(operationNotDraft(operationId));
+    }
+    this.journal.delete(operationId);
+    return ok(undefined);
+  }
+
+  private postingTimestampForReplacement(
+    previous: OperationDto,
+    replacementDraft: OperationDraft,
+    updatedAt: string,
+  ): string | null {
+    if (replacementDraft.state === 'DRAFT') {
+      return null;
+    }
+    if (previous.state === 'POSTED') {
+      const existingPostedAt = this.journal.findPostedAt(previous.id);
+      if (existingPostedAt === null) {
+        throw new Error('Posted operation has no posting timestamp');
+      }
+      return existingPostedAt;
+    }
+    return this.journal.nextPostedAt(updatedAt);
   }
 
   private deleteInTransaction(
@@ -340,6 +417,7 @@ export class SqliteOperationRepository
 
   private validateReferences(
     draft: OperationDraft,
+    previous: OperationDto | null,
   ): Result<void, AppError> {
     const inventoryItemIds = [...new Set(
       draft.lines.map((line) => line.inventoryItemId),
@@ -348,28 +426,47 @@ export class SqliteOperationRepository
       if (!this.referenceExists('inventory_items', inventoryItemId)) {
         return err(referenceNotFound('INVENTORY_ITEM', inventoryItemId));
       }
-    }
-
-    const holders = [draft.source, draft.destination].filter(
-      (holder): holder is Holder => holder !== null,
-    );
-    const locationIds = [...new Set(
-      holders.map((holder) => holder.locationId),
-    )].sort();
-    for (const locationId of locationIds) {
-      if (!this.referenceExists('locations', locationId)) {
-        return err(referenceNotFound('LOCATION', locationId));
+      const retainedInventoryItem = previous?.lines.some(
+        (line) => line.inventoryItemId === inventoryItemId,
+      ) ?? false;
+      if (
+        !retainedInventoryItem &&
+        !this.activeReferenceExists('inventory_items', inventoryItemId)
+      ) {
+        return err(referenceInactive('INVENTORY_ITEM', inventoryItemId));
       }
     }
 
-    const personIds = [...new Set(
-      holders.flatMap((holder) =>
-        holder.personId === null ? [] : [holder.personId],
-      ),
-    )].sort();
-    for (const personId of personIds) {
+    const holderSlots = [
+      { proposed: draft.source, retained: previous?.source ?? null },
+      { proposed: draft.destination, retained: previous?.destination ?? null },
+    ];
+    for (const { proposed, retained } of holderSlots) {
+      if (proposed === null) {
+        continue;
+      }
+      const locationId = proposed.locationId;
+      if (!this.referenceExists('locations', locationId)) {
+        return err(referenceNotFound('LOCATION', locationId));
+      }
+      if (
+        retained?.locationId !== locationId &&
+        !this.activeReferenceExists('locations', locationId)
+      ) {
+        return err(referenceInactive('LOCATION', locationId));
+      }
+      const personId = proposed.personId;
+      if (personId === null) {
+        continue;
+      }
       if (!this.referenceExists('responsible_people', personId)) {
         return err(referenceNotFound('RESPONSIBLE_PERSON', personId));
+      }
+      if (
+        retained?.personId !== personId &&
+        !this.activeReferenceExists('responsible_people', personId)
+      ) {
+        return err(referenceInactive('RESPONSIBLE_PERSON', personId));
       }
     }
 
@@ -386,6 +483,16 @@ export class SqliteOperationRepository
   private referenceExists(tableName: ReferenceTable, id: string): boolean {
     const row = this.sqlite
       .prepare(`SELECT 1 FROM ${tableName} WHERE id = ?`)
+      .get(id);
+    return row !== undefined;
+  }
+
+  private activeReferenceExists(
+    tableName: Exclude<ReferenceTable, 'documents'>,
+    id: string,
+  ): boolean {
+    const row = this.sqlite
+      .prepare(`SELECT 1 FROM ${tableName} WHERE id = ? AND is_active = 1`)
       .get(id);
     return row !== undefined;
   }

@@ -25,17 +25,28 @@ type PersistedOperationRow = {
   readonly updatedAt: string;
 };
 
+type JournalReplacement = {
+  readonly input: ReplaceOperationInput;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly postedAt: string | null;
+};
+
+type JournalInsertion = {
+  readonly operationId: string;
+  readonly input: PersistOperationInput;
+  readonly createdAt: string;
+  readonly postedAt: string | null;
+};
+
 export class SqliteOperationJournal {
   public constructor(
     private readonly sqlite: BetterSqlite3.Database,
     private readonly createId: () => string,
   ) {}
 
-  public insert(
-    operationId: string,
-    input: PersistOperationInput,
-    timestamp: string,
-  ): OperationDto {
+  public insert(insertion: JournalInsertion): OperationDto {
+    const { operationId, input, createdAt, postedAt } = insertion;
     this.sqlite
       .prepare(
         `INSERT INTO operations (
@@ -49,9 +60,10 @@ export class SqliteOperationJournal {
           source_person_id,
           destination_location_id,
           destination_person_id,
+          posted_at,
           created_at,
           updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         operationId,
@@ -64,23 +76,21 @@ export class SqliteOperationJournal {
         input.draft.source?.personId ?? null,
         input.draft.destination?.locationId ?? null,
         input.draft.destination?.personId ?? null,
-        timestamp,
-        timestamp,
+        postedAt,
+        createdAt,
+        createdAt,
       );
-    this.insertLines(operationId, input.draft, timestamp);
+    this.insertLines(operationId, input.draft, createdAt);
     return this.dtoFromDraft(
       operationId,
       input.draft,
-      timestamp,
-      timestamp,
+      createdAt,
+      createdAt,
     );
   }
 
-  public replace(
-    input: ReplaceOperationInput,
-    createdAt: string,
-    updatedAt: string,
-  ): OperationDto {
+  public replace(replacement: JournalReplacement): OperationDto {
+    const { input, createdAt, updatedAt, postedAt } = replacement;
     this.sqlite
       .prepare(
         `UPDATE operations
@@ -94,6 +104,7 @@ export class SqliteOperationJournal {
            source_person_id = ?,
            destination_location_id = ?,
            destination_person_id = ?,
+           posted_at = ?,
            updated_at = ?
          WHERE id = ?`,
       )
@@ -107,6 +118,7 @@ export class SqliteOperationJournal {
         input.draft.source?.personId ?? null,
         input.draft.destination?.locationId ?? null,
         input.draft.destination?.personId ?? null,
+        postedAt,
         updatedAt,
         input.operationId,
       );
@@ -194,7 +206,7 @@ export class SqliteOperationJournal {
         `SELECT id
          FROM operations
          WHERE state = 'POSTED'
-         ORDER BY created_at, id`,
+         ORDER BY posted_at, id`,
       )
       .all() as { id: string }[];
 
@@ -205,6 +217,13 @@ export class SqliteOperationJournal {
       }
       return operation;
     });
+  }
+
+  public findPostedAt(operationId: string): string | null {
+    const row = this.sqlite
+      .prepare('SELECT posted_at AS postedAt FROM operations WHERE id = ?')
+      .get(operationId) as { postedAt: string | null } | undefined;
+    return row?.postedAt ?? null;
   }
 
   public nextCreatedAt(proposedTimestamp: string): string {
@@ -223,6 +242,16 @@ export class SqliteOperationJournal {
     previousUpdatedAt: string,
   ): string {
     return this.timestampAfter(proposedTimestamp, previousUpdatedAt);
+  }
+
+  public nextPostedAt(proposedTimestamp: string): string {
+    const latest = this.sqlite
+      .prepare('SELECT MAX(posted_at) AS postedAt FROM operations')
+      .get() as { postedAt: string | null };
+    if (latest.postedAt === null) {
+      return proposedTimestamp;
+    }
+    return this.timestampAfter(proposedTimestamp, latest.postedAt);
   }
 
   private insertLines(

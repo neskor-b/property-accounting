@@ -17,6 +17,7 @@ import {
   SqliteReferenceRepository,
 } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
+import { SqliteOperationPolicyRepository } from '../../src/infrastructure/database/sqlite-operation-policy-repository';
 
 const databaseContexts: DatabaseContext[] = [];
 const databaseDirectories = new Set<string>();
@@ -76,16 +77,18 @@ function seedInventoryCard(context: DatabaseContext): void {
       id, kind, state, operation_date, document_id,
       source_location_id, source_person_id,
       destination_location_id, destination_person_id,
-      created_at, updated_at
+      posted_at, created_at, updated_at
     ) VALUES
       (
         'operation-a', 'RECEIPT', 'POSTED', '2026-08-10', 'document-a',
         NULL, NULL, 'location-a', 'person-a',
+        '2026-08-10T10:00:00.000Z',
         '2026-08-10T10:00:00.000Z', '2026-08-10T10:00:00.000Z'
       ),
       (
         'operation-b', 'RECEIPT', 'POSTED', '2026-08-11', 'document-b',
         NULL, NULL, 'location-a', 'person-b',
+        '2026-08-11T10:00:00.000Z',
         '2026-08-11T10:00:00.000Z', '2026-08-11T10:00:00.000Z'
       );
 
@@ -190,10 +193,11 @@ describe('inventory catalog service', () => {
       INSERT INTO operations (
         id, kind, state, operation_date, document_id,
         destination_location_id, destination_person_id,
-        created_at, updated_at
+        posted_at, created_at, updated_at
       ) VALUES (
         'operation-c', 'RECEIPT', 'POSTED', '2026-08-12', 'document-a',
         'location-a', 'person-a',
+        '2026-08-12T10:00:00.000Z',
         '2026-08-12T10:00:00.000Z', '2026-08-12T10:00:00.000Z'
       );
       INSERT INTO operation_lines
@@ -334,6 +338,40 @@ describe('reference catalog service', () => {
         quantity: 2,
       },
     ]);
+  });
+
+  it('rejects an unsafe aggregate quantity even when zero price hides product overflow', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor)
+      VALUES ('inventory-overflow', 'overflow', 'Переповнення', 'шт.', 0);
+    `);
+    const insertLocation = context.sqlite.prepare(
+      'INSERT INTO locations (id, name) VALUES (?, ?)',
+    );
+    const insertBalance = context.sqlite.prepare(
+      `INSERT INTO balances
+        (inventory_item_id, location_id, responsible_person_id, quantity)
+       VALUES ('inventory-overflow', ?, NULL, ?)`,
+    );
+    context.sqlite.transaction(() => {
+      for (let index = 0; index < 1_026; index += 1) {
+        const locationId = `location-overflow-${index}`;
+        insertLocation.run(locationId, `Location ${index}`);
+        insertBalance.run(locationId, Number.MAX_SAFE_INTEGER);
+      }
+    })();
+    const inventory = createInventoryService(context);
+
+    await expect(inventory.search({ query: 'overflow' })).rejects.toMatchObject({
+      name: 'CatalogQueryError',
+      code: 'CATALOG_VALUE_OVERFLOW',
+    });
+    await expect(inventory.getCard('inventory-overflow')).rejects.toMatchObject({
+      name: 'CatalogQueryError',
+      code: 'CATALOG_VALUE_OVERFLOW',
+    });
   });
 
   it('persists dynamic type-status order without relying on built-in status names', async () => {
@@ -867,10 +905,11 @@ describe('document catalog service', () => {
       .prepare(
         `INSERT INTO operations (
            id, kind, state, operation_date, document_id,
-           destination_location_id, created_at, updated_at
+           destination_location_id, posted_at, created_at, updated_at
          ) VALUES (
            'linked-operation', 'RECEIPT', 'POSTED', '2026-08-12', NULL,
-           ?, '2026-08-12T10:00:00.000Z', '2026-08-12T10:00:00.000Z'
+           ?, '2026-08-12T10:00:00.000Z',
+           '2026-08-12T10:00:00.000Z', '2026-08-12T10:00:00.000Z'
          )`,
       )
       .run(location.value.id);
@@ -895,6 +934,7 @@ describe('document catalog service', () => {
     });
     const operationLink = await new PostOperation(
       new SqliteOperationRepository(context.sqlite),
+      new SqliteOperationPolicyRepository(context.sqlite),
     ).setBasisDocument('linked-operation', source.value.document.id);
     const card = await documents.getCard(source.value.document.id);
 

@@ -4,6 +4,7 @@ import { CatalogQueryError } from '../application/ports/catalog-repositories';
 import type { ManageDocuments } from '../application/use-cases/documents/manage-documents';
 import type { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
 import type { PostOperation } from '../application/use-cases/operations/post-operation';
+import type { ManageOperationPolicies } from '../application/use-cases/operations/manage-operation-policies';
 import type { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
 import type { ManageReferences } from '../application/use-cases/references/manage-references';
 import type { Result as DomainResult } from '../domain/result';
@@ -23,6 +24,7 @@ import {
   inventorySearchRequestSchema,
   inventoryUpdateRequestSchema,
   operationBasisDocumentRequestSchema,
+  operationPolicyUpdateRequestSchema,
   operationPostRequestSchema,
   operationUpdateRequestSchema,
   referenceCreateRequestSchema,
@@ -46,7 +48,10 @@ export type IpcServices = {
   >;
   operations: Pick<
     PostOperation,
-    'execute' | 'update' | 'deletePosted' | 'setBasisDocument'
+    'execute' | 'update' | 'deleteDraft' | 'deletePosted' | 'setBasisDocument'
+  > & Pick<
+    ManageOperationPolicies,
+    'list' | 'setBasisDocumentRequired'
   >;
   documents: Pick<
     ManageDocuments,
@@ -124,12 +129,6 @@ function failure(error: PublicError): Result<never> {
   return { ok: false, error };
 }
 
-function publicResult<Value>(result: ApplicationResult<Value>): Result<Value> {
-  return result.ok
-    ? success(result.value)
-    : failure({ code: result.error.code, message: result.error.message });
-}
-
 function recordUnexpectedFailure(
   diagnostics: Diagnostics,
   diagnostic: Parameters<Diagnostics['error']>[0],
@@ -139,6 +138,27 @@ function recordUnexpectedFailure(
   } catch {
     // Diagnostics are best-effort and must never replace the stable IPC result.
   }
+}
+
+function publicResult<Value>(input: {
+  readonly result: ApplicationResult<Value>;
+  readonly diagnostics: Diagnostics;
+  readonly channel: IpcChannel;
+}): Result<Value> {
+  if (input.result.ok) {
+    return success(input.result.value);
+  }
+  if (input.result.error.code === 'STORAGE_FAILURE') {
+    recordUnexpectedFailure(input.diagnostics, {
+      code: input.result.error.code,
+      module: input.channel,
+      error: new Error(input.result.error.code),
+    });
+  }
+  return failure({
+    code: input.result.error.code,
+    message: input.result.error.message,
+  });
 }
 
 function secureHandler<Request, Value>(input: {
@@ -162,6 +182,11 @@ function secureHandler<Request, Value>(input: {
       return input.mapValue ? input.mapValue(value) : success(value);
     } catch (error) {
       if (error instanceof CatalogQueryError) {
+        recordUnexpectedFailure(input.diagnostics, {
+          code: error.code,
+          module: input.channel,
+          error,
+        });
         return failure({ code: error.code, message: error.message });
       }
       recordUnexpectedFailure(input.diagnostics, {
@@ -270,33 +295,38 @@ function deactivateReference(
 
 export function registerHandlers(input: RegisterIpcHandlersInput): void {
   const { inventory, operations, documents, references, data } = input.services;
-  const command = <Value>(value: ApplicationResult<Value>) => publicResult(value);
+  const command = (channel: IpcChannel) =>
+    <Value>(value: ApplicationResult<Value>) =>
+      publicResult({ result: value, diagnostics: input.diagnostics, channel });
 
   register(input, { channel: ipcChannels.inventorySearch, schema: inventorySearchRequestSchema, invoke: (request) => inventory.search(request) });
   register(input, { channel: ipcChannels.inventoryGetCard, schema: identifierRequestSchema, invoke: ({ id }) => inventory.getCard(id) });
-  register(input, { channel: ipcChannels.inventoryCreate, schema: inventoryCreateRequestSchema, invoke: (request) => inventory.create(request), mapValue: command });
-  register(input, { channel: ipcChannels.inventoryUpdate, schema: inventoryUpdateRequestSchema, invoke: ({ id, request }) => inventory.update(id, request), mapValue: command });
-  register(input, { channel: ipcChannels.inventoryArchive, schema: identifierRequestSchema, invoke: ({ id }) => inventory.archive(id), mapValue: command });
+  register(input, { channel: ipcChannels.inventoryCreate, schema: inventoryCreateRequestSchema, invoke: (request) => inventory.create(request), mapValue: command(ipcChannels.inventoryCreate) });
+  register(input, { channel: ipcChannels.inventoryUpdate, schema: inventoryUpdateRequestSchema, invoke: ({ id, request }) => inventory.update(id, request), mapValue: command(ipcChannels.inventoryUpdate) });
+  register(input, { channel: ipcChannels.inventoryArchive, schema: identifierRequestSchema, invoke: ({ id }) => inventory.archive(id), mapValue: command(ipcChannels.inventoryArchive) });
 
-  register(input, { channel: ipcChannels.operationPost, schema: operationPostRequestSchema, invoke: (request) => operations.execute(request), mapValue: command });
-  register(input, { channel: ipcChannels.operationUpdate, schema: operationUpdateRequestSchema, invoke: ({ id, request }) => operations.update(id, request), mapValue: command });
-  register(input, { channel: ipcChannels.operationDeletePosted, schema: identifierRequestSchema, invoke: ({ id }) => operations.deletePosted(id), mapValue: command });
-  register(input, { channel: ipcChannels.operationSetBasisDocument, schema: operationBasisDocumentRequestSchema, invoke: ({ operationId, documentId }) => operations.setBasisDocument(operationId, documentId), mapValue: command });
+  register(input, { channel: ipcChannels.operationPost, schema: operationPostRequestSchema, invoke: (request) => operations.execute(request), mapValue: command(ipcChannels.operationPost) });
+  register(input, { channel: ipcChannels.operationUpdate, schema: operationUpdateRequestSchema, invoke: ({ id, request }) => operations.update(id, request), mapValue: command(ipcChannels.operationUpdate) });
+  register(input, { channel: ipcChannels.operationDeleteDraft, schema: identifierRequestSchema, invoke: ({ id }) => operations.deleteDraft(id), mapValue: command(ipcChannels.operationDeleteDraft) });
+  register(input, { channel: ipcChannels.operationDeletePosted, schema: identifierRequestSchema, invoke: ({ id }) => operations.deletePosted(id), mapValue: command(ipcChannels.operationDeletePosted) });
+  register(input, { channel: ipcChannels.operationSetBasisDocument, schema: operationBasisDocumentRequestSchema, invoke: ({ operationId, documentId }) => operations.setBasisDocument(operationId, documentId), mapValue: command(ipcChannels.operationSetBasisDocument) });
+  register(input, { channel: ipcChannels.operationPolicyList, schema: z.undefined(), invoke: () => Promise.resolve(operations.list()), mapValue: command(ipcChannels.operationPolicyList) });
+  register(input, { channel: ipcChannels.operationPolicySetBasisDocumentRequired, schema: operationPolicyUpdateRequestSchema, invoke: ({ kind, required }) => Promise.resolve(operations.setBasisDocumentRequired(kind, required)), mapValue: command(ipcChannels.operationPolicySetBasisDocumentRequired) });
 
   register(input, { channel: ipcChannels.documentList, schema: documentSearchRequestSchema, invoke: (request) => documents.list(request) });
   register(input, { channel: ipcChannels.documentGetCard, schema: identifierRequestSchema, invoke: ({ id }) => documents.getCard(id) });
-  register(input, { channel: ipcChannels.documentCreate, schema: documentCreateRequestSchema, invoke: (request) => documents.create(request), mapValue: command });
-  register(input, { channel: ipcChannels.documentUpdate, schema: documentUpdateRequestSchema, invoke: ({ id, request }) => documents.update(id, request), mapValue: command });
-  register(input, { channel: ipcChannels.documentSetStatus, schema: documentStatusRequestSchema, invoke: ({ id, statusId }) => documents.setStatus(id, statusId), mapValue: command });
-  register(input, { channel: ipcChannels.documentLink, schema: documentLinkRequestSchema, invoke: (request) => documents.linkDocuments(request), mapValue: command });
+  register(input, { channel: ipcChannels.documentCreate, schema: documentCreateRequestSchema, invoke: (request) => documents.create(request), mapValue: command(ipcChannels.documentCreate) });
+  register(input, { channel: ipcChannels.documentUpdate, schema: documentUpdateRequestSchema, invoke: ({ id, request }) => documents.update(id, request), mapValue: command(ipcChannels.documentUpdate) });
+  register(input, { channel: ipcChannels.documentSetStatus, schema: documentStatusRequestSchema, invoke: ({ id, statusId }) => documents.setStatus(id, statusId), mapValue: command(ipcChannels.documentSetStatus) });
+  register(input, { channel: ipcChannels.documentLink, schema: documentLinkRequestSchema, invoke: (request) => documents.linkDocuments(request), mapValue: command(ipcChannels.documentLink) });
 
   register(input, { channel: ipcChannels.referenceList, schema: referenceListRequestSchema, invoke: ({ kind, includeInactive }) => listReferences(references, kind, includeInactive ?? false) });
-  register(input, { channel: ipcChannels.referenceCreate, schema: referenceCreateRequestSchema, invoke: ({ kind, name }) => createReference({ references, kind, name }), mapValue: command });
-  register(input, { channel: ipcChannels.referenceUpdate, schema: referenceUpdateRequestSchema, invoke: ({ kind, id, name }) => updateReference({ references, kind, id, name }), mapValue: command });
-  register(input, { channel: ipcChannels.referenceDeactivate, schema: referenceDeactivateRequestSchema, invoke: ({ kind, id }) => deactivateReference({ references, kind, id }), mapValue: command });
+  register(input, { channel: ipcChannels.referenceCreate, schema: referenceCreateRequestSchema, invoke: ({ kind, name }) => createReference({ references, kind, name }), mapValue: command(ipcChannels.referenceCreate) });
+  register(input, { channel: ipcChannels.referenceUpdate, schema: referenceUpdateRequestSchema, invoke: ({ kind, id, name }) => updateReference({ references, kind, id, name }), mapValue: command(ipcChannels.referenceUpdate) });
+  register(input, { channel: ipcChannels.referenceDeactivate, schema: referenceDeactivateRequestSchema, invoke: ({ kind, id }) => deactivateReference({ references, kind, id }), mapValue: command(ipcChannels.referenceDeactivate) });
   register(input, { channel: ipcChannels.referenceListDocumentTypeStatuses, schema: documentTypeStatusesRequestSchema, invoke: ({ documentTypeId, includeInactive }) => references.listDocumentTypeStatuses(documentTypeId, includeInactive ?? false) });
-  register(input, { channel: ipcChannels.referenceSetDocumentTypeStatusOrder, schema: documentTypeStatusOrderRequestSchema, invoke: ({ documentTypeId, statusIds }) => references.setDocumentTypeStatusOrder(documentTypeId, statusIds), mapValue: command });
-  register(input, { channel: ipcChannels.referenceSetDocumentTypeStatusFinality, schema: documentTypeStatusFinalityRequestSchema, invoke: (request) => references.setDocumentTypeStatusFinality(request), mapValue: command });
+  register(input, { channel: ipcChannels.referenceSetDocumentTypeStatusOrder, schema: documentTypeStatusOrderRequestSchema, invoke: ({ documentTypeId, statusIds }) => references.setDocumentTypeStatusOrder(documentTypeId, statusIds), mapValue: command(ipcChannels.referenceSetDocumentTypeStatusOrder) });
+  register(input, { channel: ipcChannels.referenceSetDocumentTypeStatusFinality, schema: documentTypeStatusFinalityRequestSchema, invoke: (request) => references.setDocumentTypeStatusFinality(request), mapValue: command(ipcChannels.referenceSetDocumentTypeStatusFinality) });
 
-  register(input, { channel: ipcChannels.dataRebuildBalances, schema: z.undefined(), invoke: () => data.execute(), mapValue: command });
+  register(input, { channel: ipcChannels.dataRebuildBalances, schema: z.undefined(), invoke: () => data.execute(), mapValue: command(ipcChannels.dataRebuildBalances) });
 }

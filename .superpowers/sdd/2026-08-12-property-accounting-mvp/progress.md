@@ -12,6 +12,10 @@ Task 5: complete (81972df, fix fa97db2; fix round 1 re-review RESOLVED; 101 test
 
 Task 6: complete (e9b4234, fix 81ceb29; fix round 1 re-review RESOLVED; user decision: documents C/R/U only)
 
+Task 7: complete (c858bb5, fixes 84f993c 9fbeb73; fix round 2 re-review RESOLVED; 142 tests)
+
+Execution stopped after Task 7 by user request. Tasks 8–13 remain pending.
+
 Task 5: complete (81972df, fix fa97db2; 20 operation integration tests, 21 schema integration tests, 60 domain tests, legacy v2 lifecycle and package verified; independent re-review RESOLVED)
 
 Task 6: complete (e9b4234; 16 catalog integration tests, 117 total tests, package and manual architecture/Clean Code gates verified)
@@ -34,3 +38,5 @@ Task 7 fix round 1: complete (URL-bound sender/navigation/redirect trust, best-e
 Task 7 fix-round ownership: no new production file or folder. `src/main/create-main-window.ts` owns the expected application URL plus top-level navigation/window-open policy; `src/main/composition-root.ts` owns URL-bound sender authorization and allowlisted handler disposal; `src/main/register-ipc.ts` owns containment of both service and diagnostics failures; `src/infrastructure/logging.ts` owns allowlisted diagnostic metadata/stack selection; the existing Task 7 integration test/report own regression evidence.
 
 Task 7 fix round 2: complete (credential-free loopback-only development URL admission; attacker/deceptive userinfo and hostname regressions; valid localhost/IPv4/IPv6 loopback controls; 22 focused, 142 total, arm64 package/manual gates verified)
+
+Final Tasks 2–7 fix batch: complete (safe cumulative balance/catalog arithmetic; complete draft lifecycle with monotonic posting order; active new/changed reference policy with historical retention; persisted per-kind basis-document requirements and typed IPC; safe v4 certification; routine sanitized diagnostics; independent review resolved; 161 tests, lint/typecheck/package/diff-check and manual architecture/Clean Code gates verified). Tasks 8–13 remain pending.

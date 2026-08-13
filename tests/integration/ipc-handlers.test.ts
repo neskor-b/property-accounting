@@ -75,8 +75,11 @@ describe('preload accounting API', () => {
     expect(Object.keys(api.operations)).toEqual([
       'post',
       'update',
+      'deleteDraft',
       'deletePosted',
       'setBasisDocument',
+      'listOperationPolicies',
+      'setBasisDocumentRequired',
     ]);
     expect(Object.keys(api.documents)).toEqual([
       'list',
@@ -175,6 +178,11 @@ describe('preload accounting API', () => {
         request: { id: 'operation-1', request: operationRequest },
       },
       {
+        invoke: () => api.operations.deleteDraft('operation-1'),
+        channel: ipcChannels.operationDeleteDraft,
+        request: { id: 'operation-1' },
+      },
+      {
         invoke: () => api.operations.deletePosted('operation-1'),
         channel: ipcChannels.operationDeletePosted,
         request: { id: 'operation-1' },
@@ -184,6 +192,17 @@ describe('preload accounting API', () => {
           api.operations.setBasisDocument('operation-1', 'document-1'),
         channel: ipcChannels.operationSetBasisDocument,
         request: { operationId: 'operation-1', documentId: 'document-1' },
+      },
+      {
+        invoke: () => api.operations.listOperationPolicies(),
+        channel: ipcChannels.operationPolicyList,
+        request: undefined,
+      },
+      {
+        invoke: () =>
+          api.operations.setBasisDocumentRequired('RECEIPT', false),
+        channel: ipcChannels.operationPolicySetBasisDocumentRequired,
+        request: { kind: 'RECEIPT', required: false },
       },
       {
         invoke: () => api.documents.list({ query: 'DOC' }),
@@ -334,7 +353,13 @@ function createStubIpcServices(): IpcServices {
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
       deletePosted: successfulVoid,
+      deleteDraft: successfulVoid,
       setBasisDocument: async () => ({
+        ok: false,
+        error: { code: 'STORAGE_FAILURE', message: 'failure' },
+      }),
+      list: () => ({ ok: true, value: [] }),
+      setBasisDocumentRequired: () => ({
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
@@ -541,7 +566,7 @@ describe('main-process IPC handlers', () => {
     });
   });
 
-  it('translates typed query failures without exposing exception details', async () => {
+  it('diagnoses typed query failures without exposing exception details', async () => {
     const services = createStubIpcServices();
     services.inventory.search = async () => {
       throw new CatalogQueryError(
@@ -564,7 +589,70 @@ describe('main-process IPC handlers', () => {
       },
     });
     expect(result).not.toHaveProperty('error.stack');
-    expect(diagnostics.error).not.toHaveBeenCalled();
+    expect(diagnostics.error).toHaveBeenCalledWith({
+      code: 'CATALOG_VALUE_OVERFLOW',
+      module: ipcChannels.inventorySearch,
+      error: expect.any(CatalogQueryError),
+    });
+  });
+
+  it('diagnoses routine storage results while keeping a stable public failure', async () => {
+    const services = createStubIpcServices();
+    const { handlers, diagnostics } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.inventoryCreate)?.(
+      {} as never,
+      {
+        inventoryNumber: 'INV-SECRET',
+        name: 'Sensitive printer',
+        unit: 'шт.',
+        unitPriceMinor: 100,
+        bookNumber: null,
+        sheet: null,
+      },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'STORAGE_FAILURE', message: 'failure' },
+    });
+    expect(diagnostics.error).toHaveBeenCalledWith({
+      code: 'STORAGE_FAILURE',
+      module: ipcChannels.inventoryCreate,
+      error: expect.any(Error),
+    });
+  });
+
+  it('keeps routine storage results stable when diagnostics also fail', async () => {
+    const services = createStubIpcServices();
+    const handlers = new Map<string, IpcHandler>();
+    registerHandlers({
+      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+      services,
+      isTrustedSender: () => true,
+      diagnostics: {
+        error: () => {
+          throw new Error('read-only log directory');
+        },
+      },
+    });
+
+    await expect(
+      handlers.get(ipcChannels.inventoryCreate)?.(
+        {} as never,
+        {
+          inventoryNumber: 'INV-SECRET',
+          name: 'Sensitive printer',
+          unit: 'шт.',
+          unitPriceMinor: 100,
+          bookNumber: null,
+          sheet: null,
+        },
+      ),
+    ).resolves.toEqual({
+      ok: false,
+      error: { code: 'STORAGE_FAILURE', message: 'failure' },
+    });
   });
 });
 
@@ -889,6 +977,32 @@ describe('IPC composition', () => {
         offset: 0,
       });
       await expect(services.references.listLocations()).resolves.toEqual([]);
+      const policies = services.operations.list();
+      expect(policies).toMatchObject({ ok: true });
+      if (!policies.ok) {
+        throw new Error('Operation policies could not be listed');
+      }
+      expect(policies.value).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            kind: 'OPENING',
+            basisDocumentRequired: false,
+          }),
+          expect.objectContaining({
+            kind: 'RECEIPT',
+            basisDocumentRequired: true,
+          }),
+        ]),
+      );
+      expect(
+        services.operations.setBasisDocumentRequired('RECEIPT', false),
+      ).toMatchObject({
+        ok: true,
+        value: { kind: 'RECEIPT', basisDocumentRequired: false },
+      });
+      expect(
+        services.operations.setBasisDocumentRequired('OPENING', true),
+      ).toMatchObject({ ok: false, error: { code: 'DOCUMENT_NOT_ALLOWED' } });
       await expect(services.data.execute()).resolves.toEqual({
         ok: true,
         value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },

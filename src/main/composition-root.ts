@@ -9,6 +9,7 @@ import { ManageDocuments } from '../application/use-cases/documents/manage-docum
 import { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
 import { PostOperation } from '../application/use-cases/operations/post-operation';
 import { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
+import { ManageOperationPolicies } from '../application/use-cases/operations/manage-operation-policies';
 import { ManageReferences } from '../application/use-cases/references/manage-references';
 import {
   openDatabase,
@@ -20,6 +21,7 @@ import {
   SqliteReferenceRepository,
 } from '../infrastructure/database/sqlite-catalog-repositories';
 import { SqliteOperationRepository } from '../infrastructure/database/sqlite-operation-repository';
+import { SqliteOperationPolicyRepository } from '../infrastructure/database/sqlite-operation-policy-repository';
 import { createDiagnosticsLogger } from '../infrastructure/logging';
 import { getDatabasePath } from '../infrastructure/paths';
 import { ipcChannels } from '../shared/ipc/channels';
@@ -54,9 +56,24 @@ export function createIpcServices(
   sqlite: BetterSqlite3.Database,
 ): IpcServices {
   const operationRepository = new SqliteOperationRepository(sqlite);
+  const operationPolicyRepository = new SqliteOperationPolicyRepository(sqlite);
+  const operationPolicies = new ManageOperationPolicies(operationPolicyRepository);
+  const operationCommands = new PostOperation(
+    operationRepository,
+    operationPolicyRepository,
+  );
   return {
     inventory: new ManageInventory(new SqliteInventoryRepository(sqlite)),
-    operations: new PostOperation(operationRepository),
+    operations: {
+      execute: operationCommands.execute.bind(operationCommands),
+      update: operationCommands.update.bind(operationCommands),
+      deleteDraft: operationCommands.deleteDraft.bind(operationCommands),
+      deletePosted: operationCommands.deletePosted.bind(operationCommands),
+      setBasisDocument: operationCommands.setBasisDocument.bind(operationCommands),
+      list: operationPolicies.list.bind(operationPolicies),
+      setBasisDocumentRequired:
+        operationPolicies.setBasisDocumentRequired.bind(operationPolicies),
+    },
     documents: new ManageDocuments(new SqliteDocumentRepository(sqlite)),
     references: new ManageReferences(new SqliteReferenceRepository(sqlite)),
     data: new RebuildBalances(operationRepository),

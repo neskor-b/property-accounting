@@ -186,6 +186,7 @@ export const operations = sqliteTable(
     destinationPersonId: text('destination_person_id').references(
       () => responsiblePeople.id,
     ),
+    postedAt: text('posted_at'),
     createdAt: text('created_at').notNull().default(utcTimestampDefault),
     updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
   },
@@ -195,6 +196,33 @@ export const operations = sqliteTable(
       sql`${table.kind} IN ('OPENING', 'RECEIPT', 'TRANSFER', 'WRITEOFF', 'DISPOSAL')`,
     ),
     check('operation_state_valid', sql`${table.state} IN ('DRAFT', 'POSTED')`),
+  ],
+);
+
+export const operationKindPolicies = sqliteTable(
+  'operation_kind_policies',
+  {
+    kind: text('kind', {
+      enum: ['OPENING', 'RECEIPT', 'TRANSFER', 'WRITEOFF', 'DISPOSAL'],
+    }).primaryKey(),
+    basisDocumentRequired: integer('basis_document_required', {
+      mode: 'boolean',
+    }).notNull(),
+    updatedAt: text('updated_at').notNull().default(utcTimestampDefault),
+  },
+  (table) => [
+    check(
+      'operation_policy_kind_valid',
+      sql`${table.kind} IN ('OPENING', 'RECEIPT', 'TRANSFER', 'WRITEOFF', 'DISPOSAL')`,
+    ),
+    check(
+      'operation_policy_basis_document_required_boolean',
+      sql`${table.basisDocumentRequired} IN (0, 1)`,
+    ),
+    check(
+      'opening_basis_document_not_required',
+      sql`${table.kind} <> 'OPENING' OR ${table.basisDocumentRequired} = 0`,
+    ),
   ],
 );
 
@@ -269,6 +297,7 @@ export const schema = {
   documents,
   documentLinks,
   operations,
+  operationKindPolicies,
   operationLines,
   balances,
   appMetadata,

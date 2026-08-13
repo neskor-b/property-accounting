@@ -21,12 +21,32 @@ export type AppError =
       readonly referenceId: string;
     }
   | {
+      readonly code: 'REFERENCE_INACTIVE';
+      readonly message: string;
+      readonly referenceType:
+        | 'INVENTORY_ITEM'
+        | 'LOCATION'
+        | 'RESPONSIBLE_PERSON';
+      readonly referenceId: string;
+    }
+  | {
+      readonly code: 'BASIS_DOCUMENT_REQUIRED';
+      readonly message: string;
+      readonly operationKind: OperationKind;
+    }
+  | {
       readonly code: 'INSUFFICIENT_BALANCE';
       readonly message: string;
       readonly inventoryItemId: string;
       readonly holder: Holder;
       readonly available: number;
       readonly requested: number;
+    }
+  | {
+      readonly code: 'BALANCE_QUANTITY_OUT_OF_RANGE';
+      readonly message: string;
+      readonly inventoryItemId: string;
+      readonly holder: Holder;
     }
   | {
       readonly code: 'STORAGE_FAILURE';
@@ -39,6 +59,11 @@ export type AppError =
     }
   | {
       readonly code: 'OPERATION_NOT_POSTED';
+      readonly message: string;
+      readonly operationId: string;
+    }
+  | {
+      readonly code: 'OPERATION_NOT_DRAFT';
       readonly message: string;
       readonly operationId: string;
     }
@@ -94,6 +119,7 @@ export interface OperationRepository {
     input: ReplaceOperationInput,
   ): Promise<Result<OperationDto, AppError>>;
   deletePosted(operationId: string): Promise<Result<void, AppError>>;
+  deleteDraft(operationId: string): Promise<Result<void, AppError>>;
   setBasisDocument(
     operationId: string,
     documentId: string,

@@ -1,6 +1,7 @@
 import { calculateDeltas } from '../../../domain/accounting';
 import type { OperationDraft } from '../../../domain/operations';
-import type { Result } from '../../../domain/result';
+import { err, ok, type Result } from '../../../domain/result';
+import type { OperationPolicyQuery } from '../../ports/operation-policy-repository';
 import type {
   AppError,
   OperationDto,
@@ -8,7 +9,10 @@ import type {
 } from '../../ports/operation-repository';
 
 export class PostOperation {
-  public constructor(private readonly repository: OperationRepository) {}
+  public constructor(
+    private readonly repository: OperationRepository,
+    private readonly operationPolicies: OperationPolicyQuery,
+  ) {}
 
   public execute(
     draft: OperationDraft,
@@ -16,6 +20,10 @@ export class PostOperation {
     const calculatedDeltas = calculateDeltas(draft);
     if (!calculatedDeltas.ok) {
       return Promise.resolve(calculatedDeltas);
+    }
+    const policyValidation = this.validateBasisDocumentPolicy(draft);
+    if (!policyValidation.ok) {
+      return Promise.resolve(policyValidation);
     }
 
     return this.repository.post({
@@ -32,6 +40,10 @@ export class PostOperation {
     if (!calculatedDeltas.ok) {
       return Promise.resolve(calculatedDeltas);
     }
+    const policyValidation = this.validateBasisDocumentPolicy(draft);
+    if (!policyValidation.ok) {
+      return Promise.resolve(policyValidation);
+    }
 
     return this.repository.update({
       operationId,
@@ -46,10 +58,36 @@ export class PostOperation {
     return this.repository.deletePosted(operationId);
   }
 
+  public deleteDraft(
+    operationId: string,
+  ): Promise<Result<void, AppError>> {
+    return this.repository.deleteDraft(operationId);
+  }
+
   public setBasisDocument(
     operationId: string,
     documentId: string,
   ): Promise<Result<OperationDto, AppError>> {
     return this.repository.setBasisDocument(operationId, documentId);
+  }
+
+  private validateBasisDocumentPolicy(
+    draft: OperationDraft,
+  ): Result<void, AppError> {
+    if (draft.state === 'DRAFT' || draft.kind === 'OPENING') {
+      return ok(undefined);
+    }
+    const policy = this.operationPolicies.find(draft.kind);
+    if (!policy.ok) {
+      return policy;
+    }
+    if (policy.value.basisDocumentRequired && draft.documentId === null) {
+      return err({
+        code: 'BASIS_DOCUMENT_REQUIRED',
+        message: 'Для проведення операції потрібен документ-підстава',
+        operationKind: draft.kind,
+      });
+    }
+    return ok(undefined);
   }
 }

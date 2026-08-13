@@ -270,6 +270,52 @@ const migrations = [
         CONSTRAINT document_type_status_is_final_boolean CHECK (is_final IN (0, 1));
     `,
   },
+  {
+    version: 5,
+    sql: `
+      ALTER TABLE operations ADD COLUMN posted_at TEXT;
+
+      UPDATE operations
+      SET posted_at = created_at
+      WHERE state = 'POSTED';
+
+      CREATE TRIGGER operation_posted_at_insert_valid
+      BEFORE INSERT ON operations
+      WHEN (NEW.state = 'POSTED' AND NEW.posted_at IS NULL)
+        OR (NEW.state = 'DRAFT' AND NEW.posted_at IS NOT NULL)
+      BEGIN
+        SELECT RAISE(ABORT, 'operation posted_at must match state');
+      END;
+
+      CREATE TRIGGER operation_posted_at_update_valid
+      BEFORE UPDATE OF state, posted_at ON operations
+      WHEN (NEW.state = 'POSTED' AND NEW.posted_at IS NULL)
+        OR (NEW.state = 'DRAFT' AND NEW.posted_at IS NOT NULL)
+      BEGIN
+        SELECT RAISE(ABORT, 'operation posted_at must match state');
+      END;
+
+      CREATE TABLE operation_kind_policies (
+        kind TEXT PRIMARY KEY NOT NULL
+          CONSTRAINT operation_policy_kind_valid
+            CHECK (kind IN ('OPENING', 'RECEIPT', 'TRANSFER', 'WRITEOFF', 'DISPOSAL')),
+        basis_document_required INTEGER NOT NULL
+          CONSTRAINT operation_policy_basis_document_required_boolean
+            CHECK (basis_document_required IN (0, 1)),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        CONSTRAINT opening_basis_document_not_required
+          CHECK (kind <> 'OPENING' OR basis_document_required = 0)
+      );
+
+      INSERT INTO operation_kind_policies (kind, basis_document_required)
+      VALUES
+        ('OPENING', 0),
+        ('RECEIPT', 1),
+        ('TRANSFER', 1),
+        ('WRITEOFF', 1),
+        ('DISPOSAL', 1);
+    `,
+  },
 ] as const;
 
 const SUPPORTED_SCHEMA_VERSION = migrations[migrations.length - 1]?.version ?? 0;
@@ -312,6 +358,54 @@ function writeSchemaVersion(
     .run(SCHEMA_VERSION_KEY, String(version));
 }
 
+type TableColumn = {
+  readonly name: string;
+  readonly type: string;
+  readonly notnull: number;
+  readonly dflt_value: string | null;
+};
+
+function hasFinalStatusColumn(sqlite: BetterSqlite3.Database): boolean {
+  return (sqlite.pragma('table_info(document_type_statuses)') as TableColumn[])
+    .some(({ name }) => name === 'is_final');
+}
+
+function validateFinalStatusColumn(sqlite: BetterSqlite3.Database): void {
+  const column = (
+    sqlite.pragma('table_info(document_type_statuses)') as TableColumn[]
+  ).find(({ name }) => name === 'is_final');
+  const table = sqlite
+    .prepare(
+      `SELECT sql FROM sqlite_master
+       WHERE type = 'table' AND name = 'document_type_statuses'`,
+    )
+    .get() as { sql: string } | undefined;
+  const hasBooleanCheck = table !== undefined &&
+    /\bCHECK\s*\(\s*is_final\s+IN\s*\(\s*0\s*,\s*1\s*\)\s*\)/iu.test(
+      table.sql,
+    );
+  const invalidStoredValue = column === undefined
+    ? undefined
+    : sqlite
+        .prepare(
+          `SELECT 1 FROM document_type_statuses
+           WHERE typeof(is_final) <> 'integer' OR is_final NOT IN (0, 1)
+           LIMIT 1`,
+        )
+        .get();
+
+  if (
+    column === undefined ||
+    column.type.toUpperCase() !== 'INTEGER' ||
+    column.notnull !== 1 ||
+    column.dflt_value !== '0' ||
+    !hasBooleanCheck ||
+    invalidStoredValue !== undefined
+  ) {
+    throw new Error('Invalid is_final column contract');
+  }
+}
+
 export function migrateDatabase(sqlite: BetterSqlite3.Database): void {
   const foreignKeysWereEnabled =
     sqlite.pragma('foreign_keys', { simple: true }) === 1;
@@ -330,15 +424,20 @@ export function migrateDatabase(sqlite: BetterSqlite3.Database): void {
       `);
 
       let currentVersion = readSchemaVersion(sqlite);
+      if (currentVersion >= 4) {
+        validateFinalStatusColumn(sqlite);
+      }
       for (const migration of migrations) {
         if (migration.version <= currentVersion) {
           continue;
         }
         const finalStatusColumnAlreadyExists = migration.version === 4 &&
-          (sqlite.pragma('table_info(document_type_statuses)') as { name: string }[])
-            .some(({ name }) => name === 'is_final');
+          hasFinalStatusColumn(sqlite);
         if (!finalStatusColumnAlreadyExists) {
           sqlite.exec(migration.sql);
+        }
+        if (migration.version === 4) {
+          validateFinalStatusColumn(sqlite);
         }
         writeSchemaVersion(sqlite, migration.version);
         currentVersion = migration.version;

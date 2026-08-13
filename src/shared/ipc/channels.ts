@@ -6,8 +6,12 @@ export const ipcChannels = Object.freeze({
   inventoryArchive: 'accounting:inventory:archive',
   operationPost: 'accounting:operations:post',
   operationUpdate: 'accounting:operations:update',
+  operationDeleteDraft: 'accounting:operations:delete-draft',
   operationDeletePosted: 'accounting:operations:delete-posted',
   operationSetBasisDocument: 'accounting:operations:set-basis-document',
+  operationPolicyList: 'accounting:operations:policy-list',
+  operationPolicySetBasisDocumentRequired:
+    'accounting:operations:policy-set-basis-document-required',
   documentList: 'accounting:documents:list',
   documentGetCard: 'accounting:documents:get-card',
   documentCreate: 'accounting:documents:create',

@@ -13,6 +13,11 @@ type InsufficientBalanceError = Extract<
   { code: 'INSUFFICIENT_BALANCE' }
 >;
 
+type BalanceQuantityRangeError = Extract<
+  AppError,
+  { code: 'BALANCE_QUANTITY_OUT_OF_RANGE' }
+>;
+
 type InconsistentJournalError = Extract<
   AppError,
   { code: 'INCONSISTENT_JOURNAL' }
@@ -41,19 +46,58 @@ function keyOf(delta: BalanceDelta): BalanceKey {
   };
 }
 
-function groupDeltas(deltas: readonly BalanceDelta[]): BalanceDelta[] {
+function balanceQuantityOutOfRange(
+  delta: BalanceDelta,
+): BalanceQuantityRangeError {
+  return {
+    code: 'BALANCE_QUANTITY_OUT_OF_RANGE',
+    message: 'Кількість залишку перевищує безпечний числовий діапазон',
+    inventoryItemId: delta.inventoryItemId,
+    holder: delta.holder,
+  };
+}
+
+function addBalanceQuantity(
+  currentQuantity: number,
+  quantityDelta: number,
+  delta: BalanceDelta,
+): Result<number, BalanceQuantityRangeError> {
+  const quantity = currentQuantity + quantityDelta;
+  if (
+    !Number.isSafeInteger(currentQuantity) ||
+    !Number.isSafeInteger(quantityDelta) ||
+    !Number.isSafeInteger(quantity)
+  ) {
+    return err(balanceQuantityOutOfRange(delta));
+  }
+  return ok(quantity);
+}
+
+function groupDeltas(
+  deltas: readonly BalanceDelta[],
+): Result<BalanceDelta[], BalanceQuantityRangeError> {
   const grouped = new Map<string, BalanceDelta>();
   for (const delta of deltas) {
     const identity = balanceIdentity(keyOf(delta));
     const current = grouped.get(identity);
+    const groupedQuantity = addBalanceQuantity(
+      current?.quantityDelta ?? 0,
+      delta.quantityDelta,
+      delta,
+    );
+    if (!groupedQuantity.ok) {
+      return groupedQuantity;
+    }
     grouped.set(identity, {
       inventoryItemId: delta.inventoryItemId,
       holder: delta.holder,
-      quantityDelta: (current?.quantityDelta ?? 0) + delta.quantityDelta,
+      quantityDelta: groupedQuantity.value,
     });
   }
-  return [...grouped.values()].sort((left, right) =>
-    compareBalanceKeys(keyOf(left), keyOf(right)),
+  return ok(
+    [...grouped.values()].sort((left, right) =>
+      compareBalanceKeys(keyOf(left), keyOf(right)),
+    ),
   );
 }
 
@@ -117,20 +161,34 @@ export function invertDeltas(
 export function applyBalanceStages(
   currentBalances: readonly BalanceSnapshot[],
   stages: readonly (readonly BalanceDelta[])[],
-): Result<BalanceSnapshot[], InsufficientBalanceError> {
+): Result<
+  BalanceSnapshot[],
+  InsufficientBalanceError | BalanceQuantityRangeError
+> {
   const balances = new Map(
     currentBalances.map((balance) => [balanceIdentity(balance), balance]),
   );
 
   for (const stage of stages) {
-    for (const delta of groupDeltas(stage)) {
+    const groupedDeltas = groupDeltas(stage);
+    if (!groupedDeltas.ok) {
+      return groupedDeltas;
+    }
+    for (const delta of groupedDeltas.value) {
       const identity = balanceIdentity(keyOf(delta));
       const available = balances.get(identity)?.quantity ?? 0;
-      const quantity = available + delta.quantityDelta;
-      if (quantity < 0) {
+      const quantity = addBalanceQuantity(
+        available,
+        delta.quantityDelta,
+        delta,
+      );
+      if (!quantity.ok) {
+        return quantity;
+      }
+      if (quantity.value < 0) {
         return err(insufficientBalance(delta, available));
       }
-      balances.set(identity, { ...keyOf(delta), quantity });
+      balances.set(identity, { ...keyOf(delta), quantity: quantity.value });
     }
   }
 
@@ -139,7 +197,10 @@ export function applyBalanceStages(
 
 export function replayPostedOperations(
   operations: readonly OperationDto[],
-): Result<BalanceSnapshot[], InconsistentJournalError> {
+): Result<
+  BalanceSnapshot[],
+  InconsistentJournalError | BalanceQuantityRangeError
+> {
   let balances: BalanceSnapshot[] = [];
 
   for (const operation of operations) {
@@ -149,6 +210,9 @@ export function replayPostedOperations(
     }
     const applied = applyBalanceStages(balances, [deltas.value]);
     if (!applied.ok) {
+      if (applied.error.code === 'BALANCE_QUANTITY_OUT_OF_RANGE') {
+        return err(applied.error);
+      }
       return err(inconsistentJournal(operation.id));
     }
     balances = applied.value;
