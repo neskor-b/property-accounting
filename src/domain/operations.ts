@@ -7,6 +7,8 @@ export type OperationKind =
   | 'WRITEOFF'
   | 'DISPOSAL';
 
+export type OperationState = 'DRAFT' | 'POSTED';
+
 export type OperationLine = {
   inventoryItemId: string;
   quantity: number;
@@ -14,6 +16,8 @@ export type OperationLine = {
 
 export type OperationDraft = {
   kind: OperationKind;
+  state: OperationState;
+  documentId: string | null;
   source: Holder | null;
   destination: Holder | null;
   lines: OperationLine[];

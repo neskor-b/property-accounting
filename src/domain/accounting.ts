@@ -1,19 +1,22 @@
 import type { BalanceDelta, Holder } from './inventory';
 import type { OperationDraft, OperationLine } from './operations';
+import { validateQuantity, type QuantityError } from './quantity';
 import { err, ok, type Result } from './result';
 
-export type DomainError = {
-  readonly code:
-    | 'OPERATION_LINES_REQUIRED'
-    | 'INVENTORY_ITEM_ID_REQUIRED'
-    | 'DUPLICATE_INVENTORY_ITEM'
-    | 'QUANTITY_NOT_INTEGER'
-    | 'QUANTITY_NOT_POSITIVE'
-    | 'SOURCE_REQUIRED'
-    | 'DESTINATION_REQUIRED'
-    | 'SAME_ENDPOINT';
-  readonly message: string;
-};
+export type DomainError =
+  | QuantityError
+  | {
+      readonly code:
+        | 'OPERATION_LINES_REQUIRED'
+        | 'INVENTORY_ITEM_ID_REQUIRED'
+        | 'DUPLICATE_INVENTORY_ITEM'
+        | 'SOURCE_REQUIRED'
+        | 'SOURCE_NOT_ALLOWED'
+        | 'DESTINATION_REQUIRED'
+        | 'DOCUMENT_NOT_ALLOWED'
+        | 'SAME_ENDPOINT';
+      readonly message: string;
+    };
 
 const accountingErrors = {
   operationLinesRequired: (): DomainError => ({
@@ -28,21 +31,21 @@ const accountingErrors = {
     code: 'DUPLICATE_INVENTORY_ITEM',
     message: 'Інвентарний номер не можна дублювати в операції',
   }),
-  quantityNotInteger: (): DomainError => ({
-    code: 'QUANTITY_NOT_INTEGER',
-    message: 'Кількість має бути цілим безпечним числом',
-  }),
-  quantityNotPositive: (): DomainError => ({
-    code: 'QUANTITY_NOT_POSITIVE',
-    message: 'Кількість має бути більшою за нуль',
-  }),
   sourceRequired: (): DomainError => ({
     code: 'SOURCE_REQUIRED',
     message: 'Для операції потрібно вказати джерело',
   }),
+  sourceNotAllowed: (): DomainError => ({
+    code: 'SOURCE_NOT_ALLOWED',
+    message: 'Початковий залишок не може мати джерело',
+  }),
   destinationRequired: (): DomainError => ({
     code: 'DESTINATION_REQUIRED',
     message: 'Для операції потрібно вказати отримувача',
+  }),
+  documentNotAllowed: (): DomainError => ({
+    code: 'DOCUMENT_NOT_ALLOWED',
+    message: 'Початковий залишок не може мати документ-підставу',
   }),
   sameEndpoint: (): DomainError => ({
     code: 'SAME_ENDPOINT',
@@ -64,11 +67,9 @@ function validateLines(lines: OperationLine[]): Result<void, DomainError> {
     if (encounteredInventoryItemIds.has(line.inventoryItemId)) {
       return err(accountingErrors.duplicateInventoryItem());
     }
-    if (!Number.isSafeInteger(line.quantity)) {
-      return err(accountingErrors.quantityNotInteger());
-    }
-    if (line.quantity <= 0) {
-      return err(accountingErrors.quantityNotPositive());
+    const quantityValidation = validateQuantity(line.quantity);
+    if (!quantityValidation.ok) {
+      return quantityValidation;
     }
 
     encounteredInventoryItemIds.add(line.inventoryItemId);
@@ -137,9 +138,26 @@ export function calculateDeltas(
 
   switch (input.kind) {
     case 'OPENING':
+      if (input.source) {
+        return err(accountingErrors.sourceNotAllowed());
+      }
+      if (input.documentId !== null) {
+        return err(accountingErrors.documentNotAllowed());
+      }
+      if (!input.destination) {
+        return err(accountingErrors.destinationRequired());
+      }
+      if (input.state === 'DRAFT') {
+        return ok([]);
+      }
+      return ok(incomingDeltas(input.lines, input.destination));
+
     case 'RECEIPT':
       if (!input.destination) {
         return err(accountingErrors.destinationRequired());
+      }
+      if (input.state === 'DRAFT') {
+        return ok([]);
       }
       return ok(incomingDeltas(input.lines, input.destination));
 
@@ -153,6 +171,9 @@ export function calculateDeltas(
       if (holdersAreEqual(input.source, input.destination)) {
         return err(accountingErrors.sameEndpoint());
       }
+      if (input.state === 'DRAFT') {
+        return ok([]);
+      }
       return ok(
         transferDeltas({
           lines: input.lines,
@@ -165,6 +186,9 @@ export function calculateDeltas(
     case 'DISPOSAL':
       if (!input.source) {
         return err(accountingErrors.sourceRequired());
+      }
+      if (input.state === 'DRAFT') {
+        return ok([]);
       }
       return ok(outgoingDeltas(input.lines, input.source));
   }

@@ -381,12 +381,15 @@ git commit -m "feat: add SQLite schema and migrations"
 **Interfaces:**
 - Produces: `type Holder = { locationId: string; personId: string | null }`
 - Produces: `type OperationKind = 'OPENING' | 'RECEIPT' | 'TRANSFER' | 'WRITEOFF' | 'DISPOSAL'`
+- Produces: `type OperationState = 'DRAFT' | 'POSTED'`
+- Produces: `OperationDraft` with lifecycle state and nullable basis-document reference
 - Produces: `calculateDeltas(input: OperationDraft): Result<BalanceDelta[], DomainError>`
 - Produces: `BalanceDelta = { inventoryItemId: string; holder: Holder; quantityDelta: number }`
+- Produces: `calculateLineTotal(input: LineTotalInput): Result<number, LineTotalError>`
 
 **Status:** Complete (2026-08-13).
 
-**Evidence:** RED failed on the missing `src/domain/accounting` module. Review-driven RED then caught unsafe/fractional quantities and shared error mutation. Final `pnpm vitest run tests/unit/accounting.test.ts && pnpm typecheck` passed 31 tests and TypeScript validation; the full non-E2E suite passed 52 tests and lint passed.
+**Evidence:** RED failed on the missing `src/domain/accounting` module. Review-driven RED cycles caught unsafe/fractional quantities, shared error mutation, missing lifecycle/document fields, invalid OPENING source/document acceptance, missing minor-unit line-total calculation, and non-null empty document references. Final focused tests passed 55/55; the full non-E2E suite passed 76/76; typecheck, lint, and diff check passed.
 
 - [x] **Step 1: Write failing table-driven tests for every operation kind**
 

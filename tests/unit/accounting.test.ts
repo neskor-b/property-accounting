@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { calculateDeltas } from '../../src/domain/accounting';
-import type { BalanceDelta, Holder } from '../../src/domain/inventory';
+import {
+  calculateLineTotal,
+  type BalanceDelta,
+  type Holder,
+} from '../../src/domain/inventory';
 import type {
   OperationDraft,
   OperationKind,
+  OperationState,
 } from '../../src/domain/operations';
 import { err, ok } from '../../src/domain/result';
 
@@ -12,6 +17,8 @@ const unitA: Holder = { locationId: 'unit-a', personId: 'person-a' };
 
 type DraftFixture = {
   kind: OperationKind;
+  state?: OperationState;
+  documentId?: string | null;
   source: Holder | null;
   destination: Holder | null;
   quantity: number;
@@ -20,6 +27,8 @@ type DraftFixture = {
 function draft(fixture: DraftFixture): OperationDraft {
   return {
     kind: fixture.kind,
+    state: fixture.state ?? 'POSTED',
+    documentId: fixture.documentId ?? null,
     source: fixture.source,
     destination: fixture.destination,
     lines: [{ inventoryItemId: 'inventory-a', quantity: fixture.quantity }],
@@ -117,6 +126,29 @@ describe('calculateDeltas', () => {
     },
   );
 
+  it.each([
+    ['OPENING', null, warehouse],
+    ['RECEIPT', null, warehouse],
+    ['TRANSFER', warehouse, unitA],
+    ['WRITEOFF', unitA, null],
+    ['DISPOSAL', unitA, null],
+  ] as const)(
+    '%s does not produce balance deltas while in draft state',
+    (kind, source, destination) => {
+      expect(
+        calculateDeltas(
+          draft({
+            kind,
+            state: 'DRAFT',
+            source,
+            destination,
+            quantity: 5,
+          }),
+        ),
+      ).toEqual(ok([]));
+    },
+  );
+
   it.each([0.5, Number.MAX_SAFE_INTEGER + 1, Number.NaN, Infinity, -Infinity])(
     'rejects a quantity that is not a safe integer: %s',
     (quantity) => {
@@ -189,9 +221,11 @@ describe('calculateDeltas', () => {
   it.each(['OPENING', 'RECEIPT', 'TRANSFER'] as const)(
     '%s rejects a missing destination',
     (kind) => {
+      const source = kind === 'OPENING' ? null : warehouse;
+
       expect(
         calculateDeltas(
-          draft({ kind, source: warehouse, destination: null, quantity: 1 }),
+          draft({ kind, source, destination: null, quantity: 1 }),
         ),
       ).toEqual(
         err({
@@ -203,12 +237,17 @@ describe('calculateDeltas', () => {
   );
 
   it('rejects a transfer between identical endpoints', () => {
+    const structurallyEqualWarehouse: Holder = {
+      locationId: 'warehouse',
+      personId: null,
+    };
+
     expect(
       calculateDeltas(
         draft({
           kind: 'TRANSFER',
           source: warehouse,
-          destination: warehouse,
+          destination: structurallyEqualWarehouse,
           quantity: 1,
         }),
       ),
@@ -219,6 +258,46 @@ describe('calculateDeltas', () => {
       }),
     );
   });
+
+  it('rejects an opening balance with a source', () => {
+    expect(
+      calculateDeltas(
+        draft({
+          kind: 'OPENING',
+          source: warehouse,
+          destination: unitA,
+          quantity: 1,
+        }),
+      ),
+    ).toEqual(
+      err({
+        code: 'SOURCE_NOT_ALLOWED',
+        message: 'Початковий залишок не може мати джерело',
+      }),
+    );
+  });
+
+  it.each(['document-a', ''])(
+    'rejects an opening balance with a non-null basis document: %j',
+    (documentId) => {
+      expect(
+        calculateDeltas(
+          draft({
+            kind: 'OPENING',
+            documentId,
+            source: null,
+            destination: warehouse,
+            quantity: 1,
+          }),
+        ),
+      ).toEqual(
+        err({
+          code: 'DOCUMENT_NOT_ALLOWED',
+          message: 'Початковий залишок не може мати документ-підставу',
+        }),
+      );
+    },
+  );
 
   it('allows a transfer between different people at the same location', () => {
     const sameLocationOtherPerson: Holder = {
@@ -379,4 +458,77 @@ describe('calculateDeltas', () => {
       }
     },
   );
+});
+
+describe('calculateLineTotal', () => {
+  it('multiplies an integer minor-unit price by quantity', () => {
+    expect(calculateLineTotal({ unitPriceMinor: 120_000, quantity: 3 })).toEqual(
+      ok(360_000),
+    );
+  });
+
+  it('allows a zero minor-unit price', () => {
+    expect(calculateLineTotal({ unitPriceMinor: 0, quantity: 3 })).toEqual(
+      ok(0),
+    );
+  });
+
+  it.each([0.5, Number.MAX_SAFE_INTEGER + 1, Number.NaN, Infinity, -Infinity])(
+    'rejects a minor-unit price that is not a safe integer: %s',
+    (unitPriceMinor) => {
+      expect(calculateLineTotal({ unitPriceMinor, quantity: 1 })).toEqual(
+        err({
+          code: 'UNIT_PRICE_NOT_INTEGER',
+          message: 'Ціна за одиницю має бути цілим безпечним числом',
+        }),
+      );
+    },
+  );
+
+  it('rejects a negative minor-unit price', () => {
+    expect(calculateLineTotal({ unitPriceMinor: -1, quantity: 1 })).toEqual(
+      err({
+        code: 'UNIT_PRICE_NEGATIVE',
+        message: 'Ціна за одиницю не може бути від’ємною',
+      }),
+    );
+  });
+
+  it.each([0.5, Number.MAX_SAFE_INTEGER + 1, Number.NaN, Infinity, -Infinity])(
+    'rejects a line-total quantity that is not a safe integer: %s',
+    (quantity) => {
+      expect(calculateLineTotal({ unitPriceMinor: 1, quantity })).toEqual(
+        err({
+          code: 'QUANTITY_NOT_INTEGER',
+          message: 'Кількість має бути цілим безпечним числом',
+        }),
+      );
+    },
+  );
+
+  it.each([0, -1])(
+    'rejects a line-total quantity that is not positive: %s',
+    (quantity) => {
+      expect(calculateLineTotal({ unitPriceMinor: 1, quantity })).toEqual(
+        err({
+          code: 'QUANTITY_NOT_POSITIVE',
+          message: 'Кількість має бути більшою за нуль',
+        }),
+      );
+    },
+  );
+
+  it('rejects a line total outside the safe-integer range', () => {
+    expect(
+      calculateLineTotal({
+        unitPriceMinor: Number.MAX_SAFE_INTEGER,
+        quantity: 2,
+      }),
+    ).toEqual(
+      err({
+        code: 'LINE_TOTAL_OVERFLOW',
+        message: 'Сума рядка перевищує безпечний числовий діапазон',
+      }),
+    );
+  });
 });
