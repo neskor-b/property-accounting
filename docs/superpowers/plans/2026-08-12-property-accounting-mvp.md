@@ -663,10 +663,12 @@ Expected: all commands exit 0; focused operation, schema, and IPC suites are inc
 - Create: `src/features/inventory/api/inventory-api.ts`, `src/features/inventory/index.ts`
 - Create: `tests/renderer/inventory-page.test.tsx`
 - Modify: `src/renderer/app/App.tsx`, `src/renderer/styles/app.css`
+- Modify: `package.json`, `pnpm-lock.yaml`
 
 **Interfaces:**
 - Consumes: `AccountingApi.inventory.search/getCard/create/update/archive`.
 - Produces routes: `/inventory`, `/inventory/:id`.
+- Preserves: the specification's immutable inventory number, unit, and unit price; `inventory.update` changes only name, book number, and sheet.
 
 - [ ] **Step 1: Write failing search-page tests**
 
@@ -674,18 +676,18 @@ Test debounced search by number/name/book/sheet, loading/empty/error states, pag
 
 - [ ] **Step 2: Write failing card tests**
 
-Assert the card renders properties, total quantity/value, holder distribution, operation history, linked documents, and an edit form for name/unit/price/book/sheet.
+Assert the card renders properties, total quantity/value, holder distribution, operation history, linked documents, and an edit form for name/book/sheet. Assert that inventory number, unit, and unit price remain visible read-only values and are absent from the update request.
 
 - [ ] **Step 3: Implement accessible search and card screens**
 
-Use Ant Design `Form`, search inputs, filters, `Table`, `Descriptions`, `Tabs`, and `Timeline`. Configure the table's sorting, filtering, pagination, loading, empty, and error states instead of rebuilding them as custom controls. Keep labels, keyboard-focusable rows, and Ukrainian messages. Format money from integer minor units with `Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' })`.
+Install only the renderer-test dependencies required by the planned real DOM tests (`@testing-library/react`, `@testing-library/user-event`, and `jsdom`) as development dependencies. Use Ant Design `Form`, search inputs, filters, `Table`, `Descriptions`, `Tabs`, and `Timeline`. Configure the table's sorting, filtering, pagination, loading, empty, and error states instead of rebuilding them as custom controls. Keep labels, keyboard-focusable rows, and Ukrainian messages. Format money from integer minor units with `Intl.NumberFormat('uk-UA', { style: 'currency', currency: 'UAH' })`. Display inventory number, unit, and unit price as immutable properties; the edit form exposes only name, book number, and sheet, matching `AccountingApi.inventory.update` and specification sections 4.1 and 11.
 
 - [ ] **Step 4: Verify renderer tests and commit**
 
 Run: `pnpm vitest run tests/renderer/inventory-page.test.tsx && pnpm typecheck`
 
 ```bash
-git add src/features/inventory src/renderer tests/renderer/inventory-page.test.tsx
+git add src/features/inventory src/renderer tests/renderer/inventory-page.test.tsx package.json pnpm-lock.yaml
 git commit -m "feat: add inventory search and detail screens"
 ```
 
@@ -707,9 +709,9 @@ git commit -m "feat: add inventory search and detail screens"
 - Consumes: operation post/update/delete/list, inventory search, document list, reference list, and source-balance lookup.
 - Produces routes: `/operations`, `/operations/new`, `/operations/:id/edit`.
 
-- [ ] **Step 1: Write failing receipt/transfer/write-off form tests**
+- [ ] **Step 1: Write failing operation-kind form tests**
 
-Test that fields adapt by kind: receipt requires destination; transfer requires source and destination; write-off requires source. Test adding/removing multiple inventory rows and displaying source availability beside each row.
+Test all specification operation kinds and their fields: opening balance and receipt require a destination; transfer requires source and destination; write-off and other disposal require a source. Opening balance does not require a basis document. For every other kind, assert that the document requirement follows the persisted operation-type policy instead of a renderer constant. Test adding/removing multiple inventory rows and displaying source availability beside each row when a source is required.
 
 - [ ] **Step 2: Write failing preview and validation tests**
 
@@ -721,7 +723,7 @@ Build the wizard with Ant Design `Steps`, `Form`, and `Form.List`; keep draft fo
 
 - [ ] **Step 4: Implement guarded edit and posted-delete flows**
 
-Edit reuses the wizard. Posted deletion uses an Ant Design `Modal` with `Alert`, the exact operation summary, checkbox «Я розумію наслідки», and second confirmation button. A generic `Popconfirm` is insufficient for this destructive flow.
+Edit reuses the wizard and relies on the application transaction to reverse, validate, and reapply a posted operation without a visible reversal entry. Draft deletion uses an ordinary confirmation. Posted deletion uses an Ant Design `Modal` with `Alert`, the exact operation summary, checkbox «Я розумію наслідки», and second confirmation button. A generic `Popconfirm` is insufficient for this destructive flow.
 
 - [ ] **Step 5: Verify and commit operation UI**
 
@@ -752,15 +754,15 @@ Test filters for type/number/date/status, create/edit form, status selector limi
 
 - [ ] **Step 2: Write failing reference-management tests**
 
-Test add/rename/reorder/deactivate statuses, assign statuses to a type, add locations and people, and block physical deletion of used records with a Ukrainian explanation.
+Test add/rename/deactivate document types and statuses, reorder and assign allowed statuses to each document type, mark a type-status mapping final, and add/rename/deactivate locations and responsible people. Used reference records must be deactivated rather than physically deleted; show a Ukrainian explanation when deletion is attempted.
 
 - [ ] **Step 3: Write failing dashboard tests**
 
-Test recent operations, documents whose configured status is not final, quick-action links, and integrity warnings returned by the data service.
+Test recent operations, documents whose configured type-status mapping is not final, quick-action links for receipt/transfer/write-off, and integrity warnings returned by the data service.
 
 - [ ] **Step 4: Implement documents, references, and dashboard screens**
 
-Use Ant Design `Table`, `Form`, `Drawer` or `Modal`, `Tag`, and `Alert` consistently across these screens. Mark a type-status mapping with `is_final`; use it to classify unfinished documents. Show possible duplicate warnings without blocking document save.
+Use Ant Design `Table`, `Form`, `Drawer` or `Modal`, `Tag`, and `Alert` consistently across these screens. Document status choices and progression come only from the selected document type's persisted ordered mappings. Mark a type-status mapping with `is_final`; use it to classify unfinished documents. Changing document status must not create an operation or alter balances. Show possible duplicate warnings for the same type, number, and date without blocking document save.
 
 - [ ] **Step 5: Verify and commit workflow screens**
 
@@ -803,7 +805,7 @@ Checkpoint WAL, use SQLite's backup API to a temporary file, run `integrity_chec
 
 - [ ] **Step 3: Implement guarded restore**
 
-Extract to a temporary directory; validate manifest/hash/schema/integrity; create an emergency backup of the current database; close current connections; atomically swap; reopen and migrate; roll back to the emergency copy on any failure.
+Extract to a temporary directory; validate manifest/hash/schema/integrity before touching the working database; create an emergency backup of the current database; close current connections; atomically swap; reopen and migrate. On any failure, restore the emergency copy, reopen the original database, and return a typed failure without leaving a partial replacement.
 
 - [ ] **Step 4: Implement the data-management screen**
 
@@ -813,7 +815,7 @@ Provide «Створити резервну копію», «Відновити»
 
 Run: `pnpm vitest run tests/integration/backup-service.test.ts tests/renderer/data-management.test.tsx`
 
-Expected: a database backed up in one temporary directory restores byte-logically equivalent records in another.
+Expected: a database backed up in one temporary directory restores logically equivalent records and relationships in another; the portable archive contains no platform-specific path and remains suitable for macOS/Windows interchange.
 
 ```bash
 git add src/infrastructure/backup src/application src/features/data-management src/shared/contracts.ts src/main src/preload src/renderer/app/App.tsx tests
@@ -834,7 +836,8 @@ git commit -m "feat: add portable backup and restore"
 - Modify: `package.json`
 
 **Interfaces:**
-- Produces CLI: `pnpm migrate:excel --input <xlsx> --output <sqlite> --report <json>`
+- Produces analysis CLI: `pnpm migrate:excel --input <xlsx> --report <json>`; it never creates a database.
+- Produces confirmed-import CLI: `pnpm migrate:excel --input <xlsx> --report <json> --output <sqlite> --backup <backup> --confirm`; `--output`, `--backup`, and `--confirm` are all required to create the first working database.
 - Produces report: counts/totals by location plus `issues[]` with source sheet, row, field, raw value, and stable issue code.
 - This tool is excluded from Electron packaging.
 
@@ -848,17 +851,17 @@ Read displayed and raw cell values. Accept only exact digit/text inventory numbe
 
 - [ ] **Step 3: Implement reconciliation rules**
 
-Group by inventory number; require consistent name, unit, price, book, and sheet. Aggregate only exact duplicates of item/location/person. Put conflicts in the report and exclude them from the output database.
+Group by inventory number; require consistent name, unit, price, book, and sheet. Aggregate only exact duplicates of item/location/person. Put conflicts in the report and exclude them from the confirmed output database. The report contains quantity and value totals per location and overall, so the operator can review them before confirmation.
 
 - [ ] **Step 4: Implement opening-balance database creation**
 
-Create references and inventory records through application services, then one posted `OPENING` operation per location/person grouping with no document. Run balance rebuild and integrity check before closing output.
+Without `--confirm`, stop after writing the reconciliation report and do not create or replace a database. With explicit confirmation, require new non-existing output and backup paths, create references and inventory records through application services, then one posted `OPENING` operation per location/person grouping with no document. Run balance rebuild and integrity check, compare database quantity/value totals per location and overall with the confirmed report, close the database, and create the first portable backup before reporting success. If any check or backup step fails, remove the incomplete new artifacts and leave any pre-existing path untouched.
 
 - [ ] **Step 5: Verify totals against the fixture and commit**
 
-Run: `pnpm vitest run tests/unit/excel-reconcile.test.ts && pnpm migrate:excel --input tests/fixtures/migration-sample.xlsx --output /tmp/migration-test.sqlite --report /tmp/migration-report.json`
+Run: `pnpm vitest run tests/unit/excel-reconcile.test.ts && pnpm migrate:excel --input tests/fixtures/migration-sample.xlsx --report /tmp/migration-report.json && pnpm migrate:excel --input tests/fixtures/migration-sample.xlsx --report /tmp/migration-confirmed-report.json --output /tmp/migration-test.sqlite --backup /tmp/migration-test.backup --confirm`
 
-Expected: clean rows reconcile exactly; ambiguous rows appear only in the report.
+Expected: the analysis invocation creates only the report; the confirmed invocation imports clean rows exactly, keeps ambiguous rows only in the report, matches quantity/value totals by location and overall, and creates a validated portable backup.
 
 ```bash
 git add tools/excel-migration tests/unit/excel-reconcile.test.ts tests/fixtures/migration-sample.xlsx package.json pnpm-lock.yaml
@@ -881,7 +884,7 @@ git commit -m "feat: add one-time Excel migration tool"
 
 - [ ] **Step 1: Write the end-to-end accounting scenario**
 
-Automate: create references → create inventory item → create and progress a document → receive 10 → transfer 4 → write off 1 → open inventory card → assert total 9 and distribution 6/3 → edit transfer to 5 → assert 5/4 → create backup.
+Automate: create references → create inventory item → create and progress a document through an allowed non-final and final status without changing balances → receive 10 at the warehouse → transfer 4 from the warehouse to «Підрозділ А / Особа» → write off 1 from «Підрозділ А / Особа» → open inventory card → assert total 9 and distribution 6/3 → edit the posted transfer to 5 → assert total 9 and distribution 5/4 with no visible reversal entry → create backup.
 
 - [ ] **Step 2: Run the workflow and fix only observed integration defects**
 
@@ -897,13 +900,13 @@ Exclude tests, migration sources, source maps, and development dependencies from
 
 Run: `pnpm make`
 
-Install the artifact in a clean macOS user account. Verify launch, database creation, one operation, quit/reopen persistence, backup, and restore without Node.js or SQLite installed separately.
+Install the artifact in a clean macOS user account. Verify offline launch, database creation, one operation, quit/reopen persistence, integrity check, backup, and restore without Node.js, SQLite, or developer tools installed separately.
 
 - [ ] **Step 5: Build and smoke-test the Windows artifact**
 
 Run the same locked commit in a Windows environment: `pnpm install --frozen-lockfile && pnpm test && pnpm make`.
 
-Install on a clean supported 64-bit Windows VM and repeat the smoke test. Restore the backup created on macOS and verify the same inventory totals and document links.
+Install on a clean supported 64-bit Windows VM and repeat the smoke test. Restore the backup created on macOS and verify the same inventory totals, holder distribution, operation history, and document links. Create a backup on Windows, restore it on macOS, and verify the same records and relationships in the reverse direction.
 
 - [ ] **Step 6: Run the final verification suite**
 
