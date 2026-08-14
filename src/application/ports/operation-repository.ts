@@ -131,7 +131,7 @@ export type BalanceKey = {
 };
 
 export type BalanceSnapshot = BalanceKey & {
-  readonly quantity: number;
+  readonly quantityMilli: number;
 };
 
 export interface OperationRepository {
