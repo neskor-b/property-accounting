@@ -1,5 +1,6 @@
 import { calculateDeltas } from '../../../domain/accounting';
 import type { BalanceDelta } from '../../../domain/inventory';
+import type { PostedMovement } from '../../../domain/operations';
 import { err, ok, type Result } from '../../../domain/result';
 import type {
   AppError,
@@ -58,19 +59,19 @@ function balanceQuantityOutOfRange(
 }
 
 function addBalanceQuantity(
-  currentQuantity: number,
-  quantityDelta: number,
+  currentQuantityMilli: number,
+  quantityDeltaMilli: number,
   delta: BalanceDelta,
 ): Result<number, BalanceQuantityRangeError> {
-  const quantity = currentQuantity + quantityDelta;
+  const quantityMilli = currentQuantityMilli + quantityDeltaMilli;
   if (
-    !Number.isSafeInteger(currentQuantity) ||
-    !Number.isSafeInteger(quantityDelta) ||
-    !Number.isSafeInteger(quantity)
+    !Number.isSafeInteger(currentQuantityMilli) ||
+    !Number.isSafeInteger(quantityDeltaMilli) ||
+    !Number.isSafeInteger(quantityMilli)
   ) {
     return err(balanceQuantityOutOfRange(delta));
   }
-  return ok(quantity);
+  return ok(quantityMilli);
 }
 
 function groupDeltas(
@@ -81,8 +82,8 @@ function groupDeltas(
     const identity = balanceIdentity(keyOf(delta));
     const current = grouped.get(identity);
     const groupedQuantity = addBalanceQuantity(
-      current?.quantityDelta ?? 0,
-      delta.quantityDelta,
+      current?.quantityDeltaMilli ?? 0,
+      delta.quantityDeltaMilli,
       delta,
     );
     if (!groupedQuantity.ok) {
@@ -91,7 +92,7 @@ function groupDeltas(
     grouped.set(identity, {
       inventoryItemId: delta.inventoryItemId,
       holder: delta.holder,
-      quantityDelta: groupedQuantity.value,
+      quantityDeltaMilli: groupedQuantity.value,
     });
   }
   return ok(
@@ -101,13 +102,10 @@ function groupDeltas(
   );
 }
 
-function operationDraftOf(operation: OperationDto) {
+function movementOf(operation: OperationDto): PostedMovement {
   return {
-    kind: operation.kind,
-    state: operation.state,
+    primitive: operation.primitive,
     operationDate: operation.operationDate,
-    note: operation.note,
-    documentId: operation.documentId,
     source: operation.source,
     destination: operation.destination,
     lines: [...operation.lines],
@@ -124,7 +122,7 @@ function insufficientBalance(
     inventoryItemId: delta.inventoryItemId,
     holder: delta.holder,
     available,
-    requested: -delta.quantityDelta,
+    requested: -delta.quantityDeltaMilli,
   };
 }
 
@@ -154,7 +152,7 @@ export function invertDeltas(
 ): BalanceDelta[] {
   return deltas.map((delta) => ({
     ...delta,
-    quantityDelta: -delta.quantityDelta,
+    quantityDeltaMilli: -delta.quantityDeltaMilli,
   }));
 }
 
@@ -176,19 +174,22 @@ export function applyBalanceStages(
     }
     for (const delta of groupedDeltas.value) {
       const identity = balanceIdentity(keyOf(delta));
-      const available = balances.get(identity)?.quantity ?? 0;
-      const quantity = addBalanceQuantity(
+      const available = balances.get(identity)?.quantityMilli ?? 0;
+      const quantityMilli = addBalanceQuantity(
         available,
-        delta.quantityDelta,
+        delta.quantityDeltaMilli,
         delta,
       );
-      if (!quantity.ok) {
-        return quantity;
+      if (!quantityMilli.ok) {
+        return quantityMilli;
       }
-      if (quantity.value < 0) {
+      if (quantityMilli.value < 0) {
         return err(insufficientBalance(delta, available));
       }
-      balances.set(identity, { ...keyOf(delta), quantity: quantity.value });
+      balances.set(identity, {
+        ...keyOf(delta),
+        quantityMilli: quantityMilli.value,
+      });
     }
   }
 
@@ -204,7 +205,7 @@ export function replayPostedOperations(
   let balances: BalanceSnapshot[] = [];
 
   for (const operation of operations) {
-    const deltas = calculateDeltas(operationDraftOf(operation));
+    const deltas = calculateDeltas(movementOf(operation));
     if (!deltas.ok) {
       return err(inconsistentJournal(operation.id));
     }

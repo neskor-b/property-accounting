@@ -1,8 +1,8 @@
 import type { DomainError } from '../../domain/accounting';
 import type { BalanceDelta, Holder } from '../../domain/inventory';
+import type { MovementPrimitive } from '../../domain/movement';
 import type {
   OperationDraft,
-  OperationKind,
   OperationLine,
   OperationState,
 } from '../../domain/operations';
@@ -32,7 +32,22 @@ export type AppError =
   | {
       readonly code: 'BASIS_DOCUMENT_REQUIRED';
       readonly message: string;
-      readonly operationKind: OperationKind;
+      readonly operationTypeId: string;
+    }
+  | {
+      readonly code: 'OPERATION_TYPE_NOT_FOUND';
+      readonly message: string;
+      readonly operationTypeId: string;
+    }
+  | {
+      readonly code: 'OPERATION_TYPE_NAME_TAKEN';
+      readonly message: string;
+      readonly name: string;
+    }
+  | {
+      readonly code: 'OPERATION_TYPE_PRIMITIVE_LOCKED';
+      readonly message: string;
+      readonly operationTypeId: string;
     }
   | {
       readonly code: 'INSUFFICIENT_BALANCE';
@@ -75,7 +90,14 @@ export type AppError =
 
 export type OperationDto = {
   readonly id: string;
-  readonly kind: OperationKind;
+  readonly operationTypeId: string;
+  /**
+   * The movement primitive resolved from the operation type at read time. It is
+   * carried on the read model so that delta recomputation (rebuild, delete,
+   * update-preview) can reconstruct a PostedMovement without re-resolving the
+   * configurable type, keeping the domain free of type ids.
+   */
+  readonly primitive: MovementPrimitive;
   readonly state: OperationState;
   readonly operationDate: string;
   readonly note: string | null;
@@ -83,6 +105,7 @@ export type OperationDto = {
   readonly source: Holder | null;
   readonly destination: Holder | null;
   readonly lines: readonly OperationLine[];
+  readonly editedAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 };
@@ -108,7 +131,7 @@ export type BalanceKey = {
 };
 
 export type BalanceSnapshot = BalanceKey & {
-  readonly quantity: number;
+  readonly quantityMilli: number;
 };
 
 export interface OperationRepository {

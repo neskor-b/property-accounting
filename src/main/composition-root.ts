@@ -9,7 +9,7 @@ import { ManageDocuments } from '../application/use-cases/documents/manage-docum
 import { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
 import { PostOperation } from '../application/use-cases/operations/post-operation';
 import { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
-import { ManageOperationPolicies } from '../application/use-cases/operations/manage-operation-policies';
+import { ManageOperationTypes } from '../application/use-cases/operations/manage-operation-types';
 import { ManageReferences } from '../application/use-cases/references/manage-references';
 import {
   openDatabase,
@@ -21,7 +21,7 @@ import {
   SqliteReferenceRepository,
 } from '../infrastructure/database/sqlite-catalog-repositories';
 import { SqliteOperationRepository } from '../infrastructure/database/sqlite-operation-repository';
-import { SqliteOperationPolicyRepository } from '../infrastructure/database/sqlite-operation-policy-repository';
+import { SqliteOperationTypeRepository } from '../infrastructure/database/sqlite-operation-type-repository';
 import { createDiagnosticsLogger } from '../infrastructure/logging';
 import { getDatabasePath } from '../infrastructure/paths';
 import { ipcChannels } from '../shared/ipc/channels';
@@ -56,11 +56,11 @@ export function createIpcServices(
   sqlite: BetterSqlite3.Database,
 ): IpcServices {
   const operationRepository = new SqliteOperationRepository(sqlite);
-  const operationPolicyRepository = new SqliteOperationPolicyRepository(sqlite);
-  const operationPolicies = new ManageOperationPolicies(operationPolicyRepository);
+  const operationTypeRepository = new SqliteOperationTypeRepository(sqlite);
+  const operationTypes = new ManageOperationTypes(operationTypeRepository);
   const operationCommands = new PostOperation(
     operationRepository,
-    operationPolicyRepository,
+    operationTypeRepository,
   );
   return {
     inventory: new ManageInventory(new SqliteInventoryRepository(sqlite)),
@@ -70,9 +70,14 @@ export function createIpcServices(
       deleteDraft: operationCommands.deleteDraft.bind(operationCommands),
       deletePosted: operationCommands.deletePosted.bind(operationCommands),
       setBasisDocument: operationCommands.setBasisDocument.bind(operationCommands),
-      list: operationPolicies.list.bind(operationPolicies),
+    },
+    operationTypes: {
+      list: operationTypes.list.bind(operationTypes),
+      create: operationTypes.create.bind(operationTypes),
+      rename: operationTypes.rename.bind(operationTypes),
       setBasisDocumentRequired:
-        operationPolicies.setBasisDocumentRequired.bind(operationPolicies),
+        operationTypes.setBasisDocumentRequired.bind(operationTypes),
+      deactivate: operationTypes.deactivate.bind(operationTypes),
     },
     documents: new ManageDocuments(new SqliteDocumentRepository(sqlite)),
     references: new ManageReferences(new SqliteReferenceRepository(sqlite)),

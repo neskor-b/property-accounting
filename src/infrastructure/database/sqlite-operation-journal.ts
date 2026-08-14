@@ -4,15 +4,13 @@ import type {
   PersistOperationInput,
   ReplaceOperationInput,
 } from '../../application/ports/operation-repository';
-import type {
-  OperationDraft,
-  OperationKind,
-  OperationState,
-} from '../../domain/operations';
+import type { MovementPrimitive } from '../../domain/movement';
+import type { OperationDraft, OperationState } from '../../domain/operations';
 
 type PersistedOperationRow = {
   readonly id: string;
-  readonly kind: OperationKind;
+  readonly operationTypeId: string;
+  readonly primitive: MovementPrimitive;
   readonly state: OperationState;
   readonly operationDate: string;
   readonly note: string | null;
@@ -21,6 +19,7 @@ type PersistedOperationRow = {
   readonly sourcePersonId: string | null;
   readonly destinationLocationId: string | null;
   readonly destinationPersonId: string | null;
+  readonly editedAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 };
@@ -30,6 +29,7 @@ type JournalReplacement = {
   readonly createdAt: string;
   readonly updatedAt: string;
   readonly postedAt: string | null;
+  readonly editedAt: string | null;
 };
 
 type JournalInsertion = {
@@ -51,7 +51,7 @@ export class SqliteOperationJournal {
       .prepare(
         `INSERT INTO operations (
           id,
-          kind,
+          operation_type_id,
           state,
           operation_date,
           note,
@@ -61,13 +61,14 @@ export class SqliteOperationJournal {
           destination_location_id,
           destination_person_id,
           posted_at,
+          edited_at,
           created_at,
           updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         operationId,
-        input.draft.kind,
+        input.draft.operationTypeId,
         input.draft.state,
         input.draft.operationDate,
         input.draft.note,
@@ -77,6 +78,7 @@ export class SqliteOperationJournal {
         input.draft.destination?.locationId ?? null,
         input.draft.destination?.personId ?? null,
         postedAt,
+        null,
         createdAt,
         createdAt,
       );
@@ -84,18 +86,20 @@ export class SqliteOperationJournal {
     return this.dtoFromDraft(
       operationId,
       input.draft,
+      this.resolvePrimitive(input.draft.operationTypeId),
+      null,
       createdAt,
       createdAt,
     );
   }
 
   public replace(replacement: JournalReplacement): OperationDto {
-    const { input, createdAt, updatedAt, postedAt } = replacement;
+    const { input, createdAt, updatedAt, postedAt, editedAt } = replacement;
     this.sqlite
       .prepare(
         `UPDATE operations
          SET
-           kind = ?,
+           operation_type_id = ?,
            state = ?,
            operation_date = ?,
            note = ?,
@@ -105,11 +109,12 @@ export class SqliteOperationJournal {
            destination_location_id = ?,
            destination_person_id = ?,
            posted_at = ?,
+           edited_at = ?,
            updated_at = ?
          WHERE id = ?`,
       )
       .run(
-        input.draft.kind,
+        input.draft.operationTypeId,
         input.draft.state,
         input.draft.operationDate,
         input.draft.note,
@@ -119,6 +124,7 @@ export class SqliteOperationJournal {
         input.draft.destination?.locationId ?? null,
         input.draft.destination?.personId ?? null,
         postedAt,
+        editedAt,
         updatedAt,
         input.operationId,
       );
@@ -129,6 +135,8 @@ export class SqliteOperationJournal {
     return this.dtoFromDraft(
       input.operationId,
       input.draft,
+      this.resolvePrimitive(input.draft.operationTypeId),
+      editedAt,
       createdAt,
       updatedAt,
     );
@@ -138,24 +146,38 @@ export class SqliteOperationJournal {
     this.sqlite.prepare('DELETE FROM operations WHERE id = ?').run(operationId);
   }
 
+  public resolvePrimitive(operationTypeId: string): MovementPrimitive {
+    const row = this.sqlite
+      .prepare('SELECT primitive FROM operation_types WHERE id = ?')
+      .get(operationTypeId) as { primitive: MovementPrimitive } | undefined;
+    if (!row) {
+      throw new Error('Operation type disappeared during transaction');
+    }
+    return row.primitive;
+  }
+
   public find(operationId: string): OperationDto | undefined {
     const row = this.sqlite
       .prepare(
         `SELECT
-          id,
-          kind,
-          state,
-          operation_date AS operationDate,
-          note,
-          document_id AS documentId,
-          source_location_id AS sourceLocationId,
-          source_person_id AS sourcePersonId,
-          destination_location_id AS destinationLocationId,
-          destination_person_id AS destinationPersonId,
-          created_at AS createdAt,
-          updated_at AS updatedAt
+          operations.id,
+          operations.operation_type_id AS operationTypeId,
+          operation_types.primitive AS primitive,
+          operations.state,
+          operations.operation_date AS operationDate,
+          operations.note,
+          operations.document_id AS documentId,
+          operations.source_location_id AS sourceLocationId,
+          operations.source_person_id AS sourcePersonId,
+          operations.destination_location_id AS destinationLocationId,
+          operations.destination_person_id AS destinationPersonId,
+          operations.edited_at AS editedAt,
+          operations.created_at AS createdAt,
+          operations.updated_at AS updatedAt
         FROM operations
-        WHERE id = ?`,
+        JOIN operation_types
+          ON operation_types.id = operations.operation_type_id
+        WHERE operations.id = ?`,
       )
       .get(operationId) as PersistedOperationRow | undefined;
     if (!row) {
@@ -166,7 +188,7 @@ export class SqliteOperationJournal {
       .prepare(
         `SELECT
           inventory_item_id AS inventoryItemId,
-          quantity
+          quantity_milli AS quantityMilli
         FROM operation_lines
         WHERE operation_id = ?
         ORDER BY created_at, id`,
@@ -175,7 +197,8 @@ export class SqliteOperationJournal {
 
     return {
       id: row.id,
-      kind: row.kind,
+      operationTypeId: row.operationTypeId,
+      primitive: row.primitive,
       state: row.state,
       operationDate: row.operationDate,
       note: row.note,
@@ -195,6 +218,7 @@ export class SqliteOperationJournal {
               personId: row.destinationPersonId,
             },
       lines,
+      editedAt: row.editedAt,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
@@ -261,7 +285,7 @@ export class SqliteOperationJournal {
   ): void {
     const insertLine = this.sqlite.prepare(
       `INSERT INTO operation_lines (
-        id, operation_id, inventory_item_id, quantity, created_at
+        id, operation_id, inventory_item_id, quantity_milli, created_at
       ) VALUES (?, ?, ?, ?, ?)`,
     );
     for (const line of draft.lines) {
@@ -269,7 +293,7 @@ export class SqliteOperationJournal {
         this.createId(),
         operationId,
         line.inventoryItemId,
-        line.quantity,
+        line.quantityMilli,
         timestamp,
       );
     }
@@ -278,12 +302,15 @@ export class SqliteOperationJournal {
   private dtoFromDraft(
     operationId: string,
     draft: OperationDraft,
+    primitive: MovementPrimitive,
+    editedAt: string | null,
     createdAt: string,
     updatedAt: string,
   ): OperationDto {
     return {
       id: operationId,
-      kind: draft.kind,
+      operationTypeId: draft.operationTypeId,
+      primitive,
       state: draft.state,
       operationDate: draft.operationDate,
       note: draft.note,
@@ -291,6 +318,7 @@ export class SqliteOperationJournal {
       source: draft.source,
       destination: draft.destination,
       lines: draft.lines,
+      editedAt,
       createdAt,
       updatedAt,
     };

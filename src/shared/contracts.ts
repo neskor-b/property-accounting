@@ -12,7 +12,8 @@ import type {
   ReferenceListRequest,
   ReferenceUpdateRequest,
   OperationPostRequest,
-  OperationPolicyUpdateRequest,
+  OperationTypeCreateRequest,
+  MovementPrimitive,
 } from './schemas';
 
 export type PublicErrorCode =
@@ -35,6 +36,10 @@ export type PublicErrorCode =
   | 'REFERENCE_NOT_FOUND'
   | 'REFERENCE_INACTIVE'
   | 'BASIS_DOCUMENT_REQUIRED'
+  | 'OPERATION_TYPE_NOT_FOUND'
+  | 'OPERATION_TYPE_NAME_TAKEN'
+  | 'OPERATION_TYPE_PRIMITIVE_LOCKED'
+  | 'QUANTITY_TOO_LARGE'
   | 'INSUFFICIENT_BALANCE'
   | 'BALANCE_QUANTITY_OUT_OF_RANGE'
   | 'OPERATION_NOT_FOUND'
@@ -84,7 +89,7 @@ export type InventorySummaryDto = {
   readonly bookNumber: string | null;
   readonly sheet: string | null;
   readonly isActive: boolean;
-  readonly totalQuantity: number;
+  readonly totalQuantityMilli: number;
   readonly totalValueMinor: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -96,7 +101,7 @@ export type InventoryCardDto = InventorySummaryDto & {
     readonly locationName: string;
     readonly personId: string | null;
     readonly personName: string | null;
-    readonly quantity: number;
+    readonly quantityMilli: number;
   }[];
   readonly operationHistory: readonly InventoryOperationDto[];
   readonly documents: readonly InventoryDocumentDto[];
@@ -104,12 +109,14 @@ export type InventoryCardDto = InventorySummaryDto & {
 
 export type InventoryOperationDto = {
   readonly id: string;
-  readonly kind: OperationPostRequest['kind'];
+  readonly operationTypeId: string;
+  readonly operationTypeName: string;
   readonly state: OperationPostRequest['state'];
   readonly operationDate: string;
-  readonly quantity: number;
+  readonly quantityMilli: number;
   readonly documentId: string | null;
   readonly note: string | null;
+  readonly editedAt: string | null;
 };
 
 export type InventoryDocumentDto = {
@@ -125,7 +132,8 @@ export type InventoryDocumentDto = {
 
 export type OperationDto = {
   readonly id: string;
-  readonly kind: OperationPostRequest['kind'];
+  readonly operationTypeId: string;
+  readonly primitive: MovementPrimitive;
   readonly state: OperationPostRequest['state'];
   readonly operationDate: string;
   readonly note: string | null;
@@ -133,6 +141,7 @@ export type OperationDto = {
   readonly source: OperationPostRequest['source'];
   readonly destination: OperationPostRequest['destination'];
   readonly lines: OperationPostRequest['lines'];
+  readonly editedAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 };
@@ -157,7 +166,8 @@ export type DocumentCardDto = DocumentDto & {
 
 export type LinkedOperationDto = {
   readonly id: string;
-  readonly kind: OperationPostRequest['kind'];
+  readonly operationTypeId: string;
+  readonly operationTypeName: string;
   readonly state: OperationPostRequest['state'];
   readonly operationDate: string;
   readonly note: string | null;
@@ -169,7 +179,7 @@ export type LinkedOperationLineDto = {
   readonly inventoryNumber: string;
   readonly inventoryName: string;
   readonly unit: string;
-  readonly quantity: number;
+  readonly quantityMilli: number;
 };
 
 export type DocumentSaveDto = {
@@ -203,9 +213,12 @@ export type BalanceCheckDto = {
   readonly balanceCount: number;
 };
 
-export type OperationKindPolicyDto = {
-  readonly kind: OperationPostRequest['kind'];
+export type OperationTypeDto = {
+  readonly id: string;
+  readonly name: string;
+  readonly primitive: MovementPrimitive;
   readonly basisDocumentRequired: boolean;
+  readonly isActive: boolean;
   readonly updatedAt: string;
 };
 
@@ -223,11 +236,16 @@ export type AccountingApi = Readonly<{
     deleteDraft(id: string): Promise<Result<void>>;
     deletePosted(id: string): Promise<Result<void>>;
     setBasisDocument(operationId: string, documentId: string): Promise<Result<OperationDto>>;
-    listOperationPolicies(): Promise<Result<readonly OperationKindPolicyDto[]>>;
+  }>;
+  operationTypes: Readonly<{
+    list(includeInactive?: boolean): Promise<Result<readonly OperationTypeDto[]>>;
+    create(request: OperationTypeCreateRequest): Promise<Result<OperationTypeDto>>;
+    rename(operationTypeId: string, name: string): Promise<Result<OperationTypeDto>>;
     setBasisDocumentRequired(
-      kind: OperationPolicyUpdateRequest['kind'],
+      operationTypeId: string,
       required: boolean,
-    ): Promise<Result<OperationKindPolicyDto>>;
+    ): Promise<Result<OperationTypeDto>>;
+    deactivate(operationTypeId: string): Promise<Result<OperationTypeDto>>;
   }>;
   documents: Readonly<{
     list(request: DocumentSearchRequest): Promise<Result<PageDto<DocumentDto>>>;

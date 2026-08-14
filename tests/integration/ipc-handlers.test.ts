@@ -31,14 +31,14 @@ import {
 describe('typed IPC request schemas', () => {
   it('rejects a negative operation quantity at the transport boundary', () => {
     const result = operationPostRequestSchema.safeParse({
-      kind: 'RECEIPT',
+      operationTypeId: 'receipt-external',
       state: 'POSTED',
       operationDate: '2026-08-13',
       note: null,
       documentId: null,
       source: null,
       destination: { locationId: 'location-1', personId: null },
-      lines: [{ inventoryItemId: 'inventory-1', quantity: -1 }],
+      lines: [{ inventoryItemId: 'inventory-1', quantityMilli: -1 }],
     });
 
     expect(result.success).toBe(false);
@@ -95,6 +95,7 @@ describe('preload accounting API', () => {
     expect(Object.keys(api)).toEqual([
       'inventory',
       'operations',
+      'operationTypes',
       'documents',
       'references',
       'data',
@@ -112,8 +113,13 @@ describe('preload accounting API', () => {
       'deleteDraft',
       'deletePosted',
       'setBasisDocument',
-      'listOperationPolicies',
+    ]);
+    expect(Object.keys(api.operationTypes)).toEqual([
+      'list',
+      'create',
+      'rename',
       'setBasisDocumentRequired',
+      'deactivate',
     ]);
     expect(Object.keys(api.documents)).toEqual([
       'list',
@@ -146,14 +152,14 @@ describe('preload accounting API', () => {
       return { ok: true, value: undefined };
     });
     const operationRequest: OperationPostRequest = {
-      kind: 'OPENING',
+      operationTypeId: 'opening',
       state: 'DRAFT',
       operationDate: '2026-08-13',
       note: null,
       documentId: null,
       source: null,
       destination: { locationId: 'location-1', personId: null },
-      lines: [{ inventoryItemId: 'inventory-1', quantity: 1 }],
+      lines: [{ inventoryItemId: 'inventory-1', quantityMilli: 1000 }],
     };
     const inventoryCreateRequest = {
       inventoryNumber: 'INV-1',
@@ -231,15 +237,39 @@ describe('preload accounting API', () => {
         request: { operationId: 'operation-1', documentId: 'document-1' },
       },
       {
-        invoke: () => api.operations.listOperationPolicies(),
-        channel: ipcChannels.operationPolicyList,
-        request: undefined,
+        invoke: () => api.operationTypes.list(true),
+        channel: ipcChannels.operationTypeList,
+        request: { includeInactive: true },
       },
       {
         invoke: () =>
-          api.operations.setBasisDocumentRequired('RECEIPT', false),
-        channel: ipcChannels.operationPolicySetBasisDocumentRequired,
-        request: { kind: 'RECEIPT', required: false },
+          api.operationTypes.create({
+            name: 'Повернення',
+            primitive: 'TRANSFER',
+            basisDocumentRequired: true,
+          }),
+        channel: ipcChannels.operationTypeCreate,
+        request: {
+          name: 'Повернення',
+          primitive: 'TRANSFER',
+          basisDocumentRequired: true,
+        },
+      },
+      {
+        invoke: () => api.operationTypes.rename('write-off', 'Акт списання'),
+        channel: ipcChannels.operationTypeRename,
+        request: { operationTypeId: 'write-off', name: 'Акт списання' },
+      },
+      {
+        invoke: () =>
+          api.operationTypes.setBasisDocumentRequired('receipt-external', false),
+        channel: ipcChannels.operationTypeSetBasisDocumentRequired,
+        request: { operationTypeId: 'receipt-external', required: false },
+      },
+      {
+        invoke: () => api.operationTypes.deactivate('issue-consumables'),
+        channel: ipcChannels.operationTypeDeactivate,
+        request: { operationTypeId: 'issue-consumables' },
       },
       {
         invoke: () => api.documents.list({ query: 'DOC' }),
@@ -395,8 +425,22 @@ function createStubIpcServices(): IpcServices {
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
+    },
+    operationTypes: {
       list: () => ({ ok: true, value: [] }),
+      create: () => ({
+        ok: false,
+        error: { code: 'STORAGE_FAILURE', message: 'failure' },
+      }),
+      rename: () => ({
+        ok: false,
+        error: { code: 'STORAGE_FAILURE', message: 'failure' },
+      }),
       setBasisDocumentRequired: () => ({
+        ok: false,
+        error: { code: 'STORAGE_FAILURE', message: 'failure' },
+      }),
+      deactivate: () => ({
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
@@ -477,14 +521,14 @@ describe('main-process IPC handlers', () => {
     const result = await handlers.get(ipcChannels.operationPost)?.(
       {} as never,
       {
-        kind: 'RECEIPT',
+        operationTypeId: 'receipt-external',
         state: 'POSTED',
         operationDate: '2026-08-13',
         note: null,
         documentId: null,
         source: null,
         destination: { locationId: 'location-1', personId: null },
-        lines: [{ inventoryItemId: 'inventory-1', quantity: -1 }],
+        lines: [{ inventoryItemId: 'inventory-1', quantityMilli: -1 }],
       },
     );
 
@@ -496,6 +540,68 @@ describe('main-process IPC handlers', () => {
       },
     });
     expect(services.operations.execute).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unknown movement primitive at the operation-type boundary', async () => {
+    const services = createStubIpcServices();
+    services.operationTypes.create = vi.fn(services.operationTypes.create);
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.operationTypeCreate)?.(
+      {} as never,
+      {
+        name: 'Переоцінка',
+        primitive: 'REVALUATION',
+        basisDocumentRequired: false,
+      },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'INVALID_REQUEST', message: 'Некоректні дані запиту' },
+    });
+    expect(services.operationTypes.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects an operation line with a fractional quantity', async () => {
+    const services = createStubIpcServices();
+    services.operations.execute = vi.fn(services.operations.execute);
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.operationPost)?.(
+      {} as never,
+      {
+        operationTypeId: 'receipt-external',
+        state: 'POSTED',
+        operationDate: '2026-08-13',
+        note: null,
+        documentId: 'document-a',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1.5 }],
+      },
+    );
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    expect(services.operations.execute).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unknown field in an operation-type request', async () => {
+    const services = createStubIpcServices();
+    services.operationTypes.rename = vi.fn(services.operationTypes.rename);
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.operationTypeRename)?.(
+      {} as never,
+      {
+        operationTypeId: 'write-off',
+        name: 'Нова назва',
+        primitive: 'INCOMING',
+      },
+    );
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    expect(services.operationTypes.rename).not.toHaveBeenCalled();
   });
 
   it('delegates all inventory details and preserves typed public failures', async () => {
@@ -1135,32 +1241,37 @@ describe('IPC composition', () => {
         offset: 0,
       });
       await expect(services.references.listLocations()).resolves.toEqual([]);
-      const policies = services.operations.list();
-      expect(policies).toMatchObject({ ok: true });
-      if (!policies.ok) {
-        throw new Error('Operation policies could not be listed');
+      const operationTypes = services.operationTypes.list(false);
+      expect(operationTypes).toMatchObject({ ok: true });
+      if (!operationTypes.ok) {
+        throw new Error('Operation types could not be listed');
       }
-      expect(policies.value).toEqual(
+      expect(operationTypes.value).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            kind: 'OPENING',
+            id: 'opening',
+            primitive: 'INCOMING',
             basisDocumentRequired: false,
           }),
           expect.objectContaining({
-            kind: 'RECEIPT',
+            id: 'receipt-external',
+            primitive: 'INCOMING',
             basisDocumentRequired: true,
           }),
         ]),
       );
       expect(
-        services.operations.setBasisDocumentRequired('RECEIPT', false),
+        services.operationTypes.setBasisDocumentRequired('receipt-external', false),
       ).toMatchObject({
         ok: true,
-        value: { kind: 'RECEIPT', basisDocumentRequired: false },
+        value: { id: 'receipt-external', basisDocumentRequired: false },
       });
       expect(
-        services.operations.setBasisDocumentRequired('OPENING', true),
-      ).toMatchObject({ ok: false, error: { code: 'DOCUMENT_NOT_ALLOWED' } });
+        services.operationTypes.rename('write-off', 'Акт списання майна'),
+      ).toMatchObject({
+        ok: true,
+        value: { id: 'write-off', name: 'Акт списання майна' },
+      });
       await expect(services.data.execute()).resolves.toEqual({
         ok: true,
         value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },

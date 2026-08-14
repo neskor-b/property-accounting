@@ -15,8 +15,10 @@ import {
   invertDeltas,
   replayPostedOperations,
 } from '../../application/use-cases/operations/operation-balance-policy';
-import { calculateDeltas } from '../../domain/accounting';
-import type { OperationDraft } from '../../domain/operations';
+import { calculateDeltas, type DomainError } from '../../domain/accounting';
+import type { BalanceDelta } from '../../domain/inventory';
+import type { MovementPrimitive } from '../../domain/movement';
+import type { OperationDraft, PostedMovement } from '../../domain/operations';
 import { err, ok, type Result } from '../../domain/result';
 import { SqliteBalanceStore } from './sqlite-balance-store';
 import { SqliteOperationJournal } from './sqlite-operation-journal';
@@ -37,9 +39,32 @@ const defaultSystem: RepositorySystem = {
   now: () => new Date().toISOString(),
 };
 
-function operationDraftOf(operation: OperationDto): OperationDraft {
+function movementOf(operation: OperationDto): PostedMovement {
   return {
-    kind: operation.kind,
+    primitive: operation.primitive,
+    operationDate: operation.operationDate,
+    source: operation.source,
+    destination: operation.destination,
+    lines: [...operation.lines],
+  };
+}
+
+/**
+ * A stored draft never produced a balance effect, so its deltas are empty. Only
+ * a posted operation is handed to the domain for recomputation. This mirrors the
+ * draft decision the use case owns on the forward path.
+ */
+function movementDeltas(
+  operation: OperationDto,
+): Result<BalanceDelta[], DomainError> {
+  return operation.state === 'DRAFT'
+    ? ok([])
+    : calculateDeltas(movementOf(operation));
+}
+
+function draftOf(operation: OperationDto): OperationDraft {
+  return {
+    operationTypeId: operation.operationTypeId,
     state: operation.state,
     operationDate: operation.operationDate,
     note: operation.note,
@@ -54,10 +79,13 @@ function replacementPreview(
   input: ReplaceOperationInput,
   previous: OperationDto,
   updatedAt: string,
+  primitive: MovementPrimitive,
+  editedAt: string | null,
 ): OperationDto {
   return {
     id: input.operationId,
-    kind: input.draft.kind,
+    operationTypeId: input.draft.operationTypeId,
+    primitive,
     state: input.draft.state,
     operationDate: input.draft.operationDate,
     note: input.draft.note,
@@ -65,6 +93,7 @@ function replacementPreview(
     source: input.draft.source,
     destination: input.draft.destination,
     lines: input.draft.lines,
+    editedAt,
     createdAt: previous.createdAt,
     updatedAt,
   };
@@ -207,8 +236,8 @@ export class SqliteOperationRepository
       const updateImmediately = this.sqlite.transaction(() => {
         const previous = this.journal.find(operationId);
         if (!previous) return err(operationNotFound(operationId));
-        const draft = { ...operationDraftOf(previous), documentId };
-        const deltas = calculateDeltas(draft);
+        const draft = { ...draftOf(previous), documentId };
+        const deltas = movementDeltas(previous);
         if (!deltas.ok) return deltas;
         return this.updateInTransaction({ operationId, draft, deltas: deltas.value });
       });
@@ -269,7 +298,7 @@ export class SqliteOperationRepository
     if (!referenceValidation.ok) {
       return referenceValidation;
     }
-    const previousDeltas = calculateDeltas(operationDraftOf(previous));
+    const previousDeltas = movementDeltas(previous);
     if (!previousDeltas.ok) {
       return err(inconsistentJournal(input.operationId));
     }
@@ -286,6 +315,11 @@ export class SqliteOperationRepository
       this.system.now(),
       previous.updatedAt,
     );
+    const editedAt =
+      previous.state === 'POSTED' ? timestamp : previous.editedAt;
+    const primitive = this.journal.resolvePrimitive(
+      input.draft.operationTypeId,
+    );
     const prospectiveJournal = this.journal.readPostedChronologically();
     const previousJournalIndex = prospectiveJournal.findIndex(
       (operation) => operation.id === input.operationId,
@@ -294,6 +328,8 @@ export class SqliteOperationRepository
       input,
       previous,
       timestamp,
+      primitive,
+      editedAt,
     );
     if (previousJournalIndex >= 0) {
       prospectiveJournal.splice(
@@ -317,6 +353,7 @@ export class SqliteOperationRepository
         input.draft,
         timestamp,
       ),
+      editedAt,
     });
     this.balanceStore.write(appliedBalances.value, timestamp);
     return ok(replacement);
@@ -365,7 +402,7 @@ export class SqliteOperationRepository
       return err(operationNotPosted(operationId));
     }
 
-    const currentDeltas = calculateDeltas(operationDraftOf(operation));
+    const currentDeltas = movementDeltas(operation);
     if (!currentDeltas.ok) {
       return err(inconsistentJournal(operationId));
     }

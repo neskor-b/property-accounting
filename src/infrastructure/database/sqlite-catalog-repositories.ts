@@ -30,6 +30,7 @@ import type {
 } from '../../application/ports/catalog-repositories';
 import { CatalogQueryError } from '../../application/ports/catalog-repositories';
 import type { DocumentInput } from '../../domain/documents';
+import { quantityScale } from '../../domain/quantity';
 import { err, ok, type Result } from '../../domain/result';
 
 type CatalogSystem = {
@@ -94,12 +95,25 @@ function isInventoryNumberConflict(error: unknown): boolean {
     );
 }
 
-function totalValueMinor(unitPriceMinor: number, totalQuantity: number): number {
-  const value = unitPriceMinor * totalQuantity;
-  if (!Number.isSafeInteger(value)) {
+const scale = BigInt(quantityScale);
+
+/** Half-up rounding of a non-negative rational to the nearest kopiyka. */
+function roundHalfUp(numerator: bigint, denominator: bigint): bigint {
+  return (numerator * 2n + denominator) / (denominator * 2n);
+}
+
+function totalValueMinor(
+  unitPriceMinor: number,
+  totalQuantityMilli: number,
+): number {
+  const value = roundHalfUp(
+    BigInt(unitPriceMinor) * BigInt(totalQuantityMilli),
+    scale,
+  );
+  if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
     throw new Error('Catalog total exceeds the safe integer range');
   }
-  return value;
+  return Number(value);
 }
 
 function addCatalogQuantity(total: number, next: number | null): number {
@@ -118,13 +132,16 @@ function addCatalogQuantity(total: number, next: number | null): number {
 }
 
 function inventorySummary(row: InventoryRow): InventorySummaryDto {
-  if (!Number.isSafeInteger(row.totalQuantity)) {
+  if (!Number.isSafeInteger(row.totalQuantityMilli)) {
     throw new Error('Catalog total exceeds the safe integer range');
   }
   return {
     ...row,
     isActive: row.isActive === 1,
-    totalValueMinor: totalValueMinor(row.unitPriceMinor, row.totalQuantity),
+    totalValueMinor: totalValueMinor(
+      row.unitPriceMinor,
+      row.totalQuantityMilli,
+    ),
   };
 }
 
@@ -185,7 +202,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
              inventory_items.is_active AS isActive,
              inventory_items.created_at AS createdAt,
              inventory_items.updated_at AS updatedAt,
-             catalog_safe_sum(balances.quantity) AS totalQuantity
+             catalog_safe_sum(balances.quantity_milli) AS totalQuantityMilli
            FROM inventory_items
            LEFT JOIN balances
              ON balances.inventory_item_id = inventory_items.id
@@ -355,7 +372,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
            inventory_items.is_active AS isActive,
            inventory_items.created_at AS createdAt,
            inventory_items.updated_at AS updatedAt,
-           catalog_safe_sum(balances.quantity) AS totalQuantity
+           catalog_safe_sum(balances.quantity_milli) AS totalQuantityMilli
          FROM inventory_items
          LEFT JOIN balances ON balances.inventory_item_id = inventory_items.id
          WHERE inventory_items.id = ?
@@ -372,12 +389,12 @@ export class SqliteInventoryRepository implements InventoryRepository {
            locations.name AS locationName,
            balances.responsible_person_id AS personId,
            responsible_people.name AS personName,
-           balances.quantity
+           balances.quantity_milli AS quantityMilli
          FROM balances
          JOIN locations ON locations.id = balances.location_id
          LEFT JOIN responsible_people
            ON responsible_people.id = balances.responsible_person_id
-         WHERE balances.inventory_item_id = ? AND balances.quantity > 0
+         WHERE balances.inventory_item_id = ? AND balances.quantity_milli > 0
          ORDER BY locations.name, responsible_people.name, balances.location_id`,
       )
       .all(inventoryId) as InventoryHolderDto[];
@@ -388,14 +405,17 @@ export class SqliteInventoryRepository implements InventoryRepository {
       .prepare(
         `SELECT
            operations.id,
-           operations.kind,
+           operations.operation_type_id AS operationTypeId,
+           operation_types.name AS operationTypeName,
            operations.state,
            operations.operation_date AS operationDate,
-           operation_lines.quantity,
+           operation_lines.quantity_milli AS quantityMilli,
            operations.document_id AS documentId,
-           operations.note
+           operations.note,
+           operations.edited_at AS editedAt
          FROM operation_lines
          JOIN operations ON operations.id = operation_lines.operation_id
+         JOIN operation_types ON operation_types.id = operations.operation_type_id
          WHERE operation_lines.inventory_item_id = ?
          ORDER BY operations.created_at DESC, operations.id DESC`,
       )
@@ -994,10 +1014,16 @@ export class SqliteDocumentRepository implements DocumentRepository {
     const operations = this.sqlite
       .prepare(
         `SELECT
-           id, kind, state, operation_date AS operationDate, note
+           operations.id,
+           operations.operation_type_id AS operationTypeId,
+           operation_types.name AS operationTypeName,
+           operations.state,
+           operations.operation_date AS operationDate,
+           operations.note
          FROM operations
-         WHERE document_id = ?
-         ORDER BY operation_date DESC, created_at DESC, id`,
+         JOIN operation_types ON operation_types.id = operations.operation_type_id
+         WHERE operations.document_id = ?
+         ORDER BY operations.operation_date DESC, operations.created_at DESC, operations.id`,
       )
       .all(documentId) as Omit<LinkedOperationDto, 'lines'>[];
     return operations.map((operation) => ({
@@ -1012,7 +1038,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
               inventory_items.inventory_number AS inventoryNumber,
               inventory_items.name AS inventoryName,
               inventory_items.unit,
-              operation_lines.quantity
+              operation_lines.quantity_milli AS quantityMilli
        FROM operation_lines
        JOIN inventory_items ON inventory_items.id = operation_lines.inventory_item_id
        WHERE operation_lines.operation_id = ?

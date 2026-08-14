@@ -17,7 +17,7 @@ import {
   SqliteReferenceRepository,
 } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
-import { SqliteOperationPolicyRepository } from '../../src/infrastructure/database/sqlite-operation-policy-repository';
+import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 
 const databaseContexts: DatabaseContext[] = [];
 const databaseDirectories = new Set<string>();
@@ -74,35 +74,35 @@ function seedInventoryCard(context: DatabaseContext): void {
       ('document-b', 'type-receipt', 'R-2', '2026-08-11', 'status-posted', NULL);
 
     INSERT INTO operations (
-      id, kind, state, operation_date, document_id,
+      id, operation_type_id, state, operation_date, document_id,
       source_location_id, source_person_id,
       destination_location_id, destination_person_id,
       posted_at, created_at, updated_at
     ) VALUES
       (
-        'operation-a', 'RECEIPT', 'POSTED', '2026-08-10', 'document-a',
+        'operation-a', 'receipt-external', 'POSTED', '2026-08-10', 'document-a',
         NULL, NULL, 'location-a', 'person-a',
         '2026-08-10T10:00:00.000Z',
         '2026-08-10T10:00:00.000Z', '2026-08-10T10:00:00.000Z'
       ),
       (
-        'operation-b', 'RECEIPT', 'POSTED', '2026-08-11', 'document-b',
+        'operation-b', 'receipt-external', 'POSTED', '2026-08-11', 'document-b',
         NULL, NULL, 'location-a', 'person-b',
         '2026-08-11T10:00:00.000Z',
         '2026-08-11T10:00:00.000Z', '2026-08-11T10:00:00.000Z'
       );
 
     INSERT INTO operation_lines
-      (id, operation_id, inventory_item_id, quantity, created_at)
+      (id, operation_id, inventory_item_id, quantity_milli, created_at)
     VALUES
-      ('line-a', 'operation-a', 'inventory-main', 2, '2026-08-10T10:00:00.000Z'),
-      ('line-b', 'operation-b', 'inventory-main', 3, '2026-08-11T10:00:00.000Z');
+      ('line-a', 'operation-a', 'inventory-main', 2000, '2026-08-10T10:00:00.000Z'),
+      ('line-b', 'operation-b', 'inventory-main', 3000, '2026-08-11T10:00:00.000Z');
 
     INSERT INTO balances
-      (inventory_item_id, location_id, responsible_person_id, quantity)
+      (inventory_item_id, location_id, responsible_person_id, quantity_milli)
     VALUES
-      ('inventory-main', 'location-a', 'person-a', 2),
-      ('inventory-main', 'location-a', 'person-b', 3);
+      ('inventory-main', 'location-a', 'person-a', 2000),
+      ('inventory-main', 'location-a', 'person-b', 3000);
 
     UPDATE inventory_items
     SET
@@ -142,7 +142,7 @@ describe('inventory catalog service', () => {
     expect(sheet.items.map(({ id }) => id)).toEqual(['inventory-main']);
     expect(exactNumber.items[0]).toMatchObject({
       inventoryNumber: '11160641706814400000',
-      totalQuantity: 5,
+      totalQuantityMilli: 5000,
       totalValueMinor: 61725,
     });
   });
@@ -156,7 +156,7 @@ describe('inventory catalog service', () => {
 
     expect(card).toMatchObject({
       id: 'inventory-main',
-      totalQuantity: 5,
+      totalQuantityMilli: 5000,
       totalValueMinor: 61725,
     });
     expect(card?.holderDistribution).toEqual([
@@ -165,28 +165,34 @@ describe('inventory catalog service', () => {
         locationName: 'Підрозділ А',
         personId: 'person-b',
         personName: 'Іван Петренко',
-        quantity: 3,
+        quantityMilli: 3000,
       },
       {
         locationId: 'location-a',
         locationName: 'Підрозділ А',
         personId: 'person-a',
         personName: 'Олена Коваль',
-        quantity: 2,
+        quantityMilli: 2000,
       },
     ]);
     expect(card?.operationHistory).toEqual([
       expect.objectContaining({
         id: 'operation-b',
+        operationTypeId: 'receipt-external',
+        operationTypeName: 'Надходження ззовні',
         operationDate: '2026-08-11',
-        quantity: 3,
+        quantityMilli: 3000,
         documentId: 'document-b',
+        editedAt: null,
       }),
       expect.objectContaining({
         id: 'operation-a',
+        operationTypeId: 'receipt-external',
+        operationTypeName: 'Надходження ззовні',
         operationDate: '2026-08-10',
-        quantity: 2,
+        quantityMilli: 2000,
         documentId: 'document-a',
+        editedAt: null,
       }),
     ]);
     expect(card?.documents.map(({ number }) => number)).toEqual(['R-2', 'R-1']);
@@ -197,19 +203,19 @@ describe('inventory catalog service', () => {
     seedInventoryCard(context);
     context.sqlite.exec(`
       INSERT INTO operations (
-        id, kind, state, operation_date, document_id,
+        id, operation_type_id, state, operation_date, document_id,
         destination_location_id, destination_person_id,
         posted_at, created_at, updated_at
       ) VALUES (
-        'operation-c', 'RECEIPT', 'POSTED', '2026-08-12', 'document-a',
+        'operation-c', 'receipt-external', 'POSTED', '2026-08-12', 'document-a',
         'location-a', 'person-a',
         '2026-08-12T10:00:00.000Z',
         '2026-08-12T10:00:00.000Z', '2026-08-12T10:00:00.000Z'
       );
       INSERT INTO operation_lines
-        (id, operation_id, inventory_item_id, quantity, created_at)
+        (id, operation_id, inventory_item_id, quantity_milli, created_at)
       VALUES (
-        'line-c', 'operation-c', 'inventory-main', 1,
+        'line-c', 'operation-c', 'inventory-main', 1000,
         '2026-08-12T10:00:00.000Z'
       );
     `);
@@ -248,7 +254,7 @@ describe('inventory catalog service', () => {
         unitPriceMinor: 20000,
         bookNumber: '12',
         sheet: '34',
-        totalQuantity: 5,
+        totalQuantityMilli: 5000,
         totalValueMinor: 100000,
         createdAt: '2026-08-01T09:00:00.000Z',
       },
@@ -257,7 +263,7 @@ describe('inventory catalog service', () => {
       id: before?.id,
       createdAt: before?.createdAt,
       isActive: before?.isActive,
-      totalQuantity: before?.totalQuantity,
+      totalQuantityMilli: before?.totalQuantityMilli,
       totalValueMinor: 100000,
       holderDistribution: before?.holderDistribution,
       operationHistory: before?.operationHistory,
@@ -337,7 +343,7 @@ describe('inventory catalog service', () => {
       sheet: before?.sheet,
       createdAt: before?.createdAt,
       isActive: before?.isActive,
-      totalQuantity: before?.totalQuantity,
+      totalQuantityMilli: before?.totalQuantityMilli,
       totalValueMinor: before?.totalValueMinor,
       holderDistribution: before?.holderDistribution,
       operationHistory: before?.operationHistory,
@@ -345,7 +351,7 @@ describe('inventory catalog service', () => {
     });
   });
 
-  it('bounds pages and reuses an archived number regardless of former unit or price', async () => {
+  it('bounds pages and rejects reusing a globally unique archived number', async () => {
     const context = openTestDatabase();
     const inventory = createInventoryService(context);
     const created = await inventory.create({
@@ -408,12 +414,8 @@ describe('inventory catalog service', () => {
     });
     expect(archived).toEqual({ ok: true, value: undefined });
     expect(reused).toMatchObject({
-      ok: true,
-      value: {
-        inventoryNumber: '00000000000000123',
-        unit: 'компл.',
-        unitPriceMinor: 250051,
-      },
+      ok: false,
+      error: { code: 'ACTIVE_INVENTORY_NUMBER_EXISTS' },
     });
     expect(page.limit).toBe(200);
     expect(nonFinitePage).toMatchObject({ limit: 50, offset: 0 });
@@ -446,18 +448,18 @@ describe('reference catalog service', () => {
     context.sqlite
       .prepare(
         `INSERT INTO balances
-          (inventory_item_id, location_id, responsible_person_id, quantity)
+          (inventory_item_id, location_id, responsible_person_id, quantity_milli)
          VALUES (?, ?, ?, ?), (?, ?, ?, ?)`,
       )
       .run(
         inventoryItem.value.id,
         location.value.id,
         firstPerson.value.id,
-        2,
+        2000,
         inventoryItem.value.id,
         location.value.id,
         secondPerson.value.id,
-        3,
+        3000,
       );
 
     const card = await inventory.getCard(inventoryItem.value.id);
@@ -467,14 +469,14 @@ describe('reference catalog service', () => {
         locationName: 'Підрозділ А',
         personId: secondPerson.value.id,
         personName: 'Іван Петренко',
-        quantity: 3,
+        quantityMilli: 3000,
       },
       {
         locationId: location.value.id,
         locationName: 'Підрозділ А',
         personId: firstPerson.value.id,
         personName: 'Олена Коваль',
-        quantity: 2,
+        quantityMilli: 2000,
       },
     ]);
   });
@@ -491,7 +493,7 @@ describe('reference catalog service', () => {
     );
     const insertBalance = context.sqlite.prepare(
       `INSERT INTO balances
-        (inventory_item_id, location_id, responsible_person_id, quantity)
+        (inventory_item_id, location_id, responsible_person_id, quantity_milli)
        VALUES ('inventory-overflow', ?, NULL, ?)`,
     );
     context.sqlite.transaction(() => {
@@ -585,14 +587,14 @@ describe('reference catalog service', () => {
     context.sqlite
       .prepare(
         `INSERT INTO balances
-          (inventory_item_id, location_id, responsible_person_id, quantity)
+          (inventory_item_id, location_id, responsible_person_id, quantity_milli)
          VALUES (?, ?, ?, ?)`,
       )
       .run(
         inventoryItem.value.id,
         location.value.id,
         person.value.id,
-        1,
+        1000,
       );
     context.sqlite
       .prepare(
@@ -1043,10 +1045,10 @@ describe('document catalog service', () => {
     context.sqlite
       .prepare(
         `INSERT INTO operations (
-           id, kind, state, operation_date, document_id,
+           id, operation_type_id, state, operation_date, document_id,
            destination_location_id, posted_at, created_at, updated_at
          ) VALUES (
-           'linked-operation', 'RECEIPT', 'POSTED', '2026-08-12', NULL,
+           'linked-operation', 'receipt-external', 'POSTED', '2026-08-12', NULL,
            ?, '2026-08-12T10:00:00.000Z',
            '2026-08-12T10:00:00.000Z', '2026-08-12T10:00:00.000Z'
          )`,
@@ -1055,15 +1057,15 @@ describe('document catalog service', () => {
     context.sqlite
       .prepare(
         `INSERT INTO operation_lines
-          (id, operation_id, inventory_item_id, quantity)
-         VALUES ('linked-line', 'linked-operation', ?, 1)`,
+          (id, operation_id, inventory_item_id, quantity_milli)
+         VALUES ('linked-line', 'linked-operation', ?, 1000)`,
       )
       .run(inventoryItem.value.id);
     context.sqlite
       .prepare(
         `INSERT INTO balances
-          (inventory_item_id, location_id, responsible_person_id, quantity)
-         VALUES (?, ?, NULL, 1)`,
+          (inventory_item_id, location_id, responsible_person_id, quantity_milli)
+         VALUES (?, ?, NULL, 1000)`,
       )
       .run(inventoryItem.value.id, location.value.id);
 
@@ -1073,7 +1075,7 @@ describe('document catalog service', () => {
     });
     const operationLink = await new PostOperation(
       new SqliteOperationRepository(context.sqlite),
-      new SqliteOperationPolicyRepository(context.sqlite),
+      new SqliteOperationTypeRepository(context.sqlite),
     ).setBasisDocument('linked-operation', source.value.document.id);
     const card = await documents.getCard(source.value.document.id);
 
@@ -1091,7 +1093,7 @@ describe('document catalog service', () => {
           inventoryNumber: '10010',
           inventoryName: 'Принтер',
           unit: 'шт.',
-          quantity: 1,
+          quantityMilli: 1000,
         })],
       }),
     ]);
@@ -1101,9 +1103,9 @@ describe('document catalog service', () => {
         .get('linked-operation'),
     ).toEqual({ documentId: source.value.document.id });
     expect(context.sqlite.prepare(
-      `SELECT quantity FROM balances
+      `SELECT quantity_milli AS quantity FROM balances
        WHERE inventory_item_id = ? AND location_id = ?`,
-    ).get(inventoryItem.value.id, location.value.id)).toEqual({ quantity: 1 });
+    ).get(inventoryItem.value.id, location.value.id)).toEqual({ quantity: 1000 });
     expect(context.sqlite.prepare(
       `SELECT COUNT(*) AS count FROM operation_lines WHERE operation_id = ?`,
     ).get('linked-operation')).toEqual({ count: 1 });

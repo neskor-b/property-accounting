@@ -28,16 +28,25 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
       call(ipcChannels.operationDeletePosted, { id }),
     setBasisDocument: (operationId, documentId) =>
       call(ipcChannels.operationSetBasisDocument, { operationId, documentId }),
-    listOperationPolicies: () => call(ipcChannels.operationPolicyList),
-    setBasisDocumentRequired: (kind, required) =>
-      call(ipcChannels.operationPolicySetBasisDocumentRequired, {
-        kind,
-        required,
-      }),
   } satisfies AccountingApi['operations'];
   const operations: AccountingApi['operations'] = Object.freeze(
     operationCapabilities,
   );
+
+  const operationTypes: AccountingApi['operationTypes'] = Object.freeze({
+    list: (includeInactive) =>
+      call(ipcChannels.operationTypeList, { includeInactive }),
+    create: (request) => call(ipcChannels.operationTypeCreate, request),
+    rename: (operationTypeId, name) =>
+      call(ipcChannels.operationTypeRename, { operationTypeId, name }),
+    setBasisDocumentRequired: (operationTypeId, required) =>
+      call(ipcChannels.operationTypeSetBasisDocumentRequired, {
+        operationTypeId,
+        required,
+      }),
+    deactivate: (operationTypeId) =>
+      call(ipcChannels.operationTypeDeactivate, { operationTypeId }),
+  });
 
   const documents: AccountingApi['documents'] = Object.freeze({
     list: (request) => call(ipcChannels.documentList, request),
@@ -67,5 +76,12 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
       call(ipcChannels.dataRebuildBalances),
   });
 
-  return Object.freeze({ inventory, operations, documents, references, data });
+  return Object.freeze({
+    inventory,
+    operations,
+    operationTypes,
+    documents,
+    references,
+    data,
+  });
 }

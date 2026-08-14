@@ -9,7 +9,7 @@ export class SqliteBalanceStore {
 
   public read(keys: readonly BalanceKey[]): BalanceSnapshot[] {
     const readBalance = this.sqlite.prepare(
-      `SELECT quantity
+      `SELECT quantity_milli AS quantityMilli
        FROM balances
        WHERE inventory_item_id = ?
          AND location_id = ?
@@ -21,8 +21,8 @@ export class SqliteBalanceStore {
         key.inventoryItemId,
         key.holder.locationId,
         key.holder.personId,
-      ) as { quantity: number } | undefined;
-      return { ...key, quantity: row?.quantity ?? 0 };
+      ) as { quantityMilli: number } | undefined;
+      return { ...key, quantityMilli: row?.quantityMilli ?? 0 };
     });
   }
 
@@ -56,7 +56,7 @@ export class SqliteBalanceStore {
   ): void {
     const updateBalance = this.sqlite.prepare(
       `UPDATE balances
-       SET quantity = ?, updated_at = ?
+       SET quantity_milli = ?, updated_at = ?
        WHERE inventory_item_id = ?
          AND location_id = ?
          AND responsible_person_id IS ?`,
@@ -66,14 +66,14 @@ export class SqliteBalanceStore {
         inventory_item_id,
         location_id,
         responsible_person_id,
-        quantity,
+        quantity_milli,
         updated_at
       ) VALUES (?, ?, ?, ?, ?)`,
     );
 
     for (const balance of balances) {
       const updated = updateBalance.run(
-        balance.quantity,
+        balance.quantityMilli,
         timestamp,
         balance.inventoryItemId,
         balance.holder.locationId,
@@ -84,7 +84,7 @@ export class SqliteBalanceStore {
           balance.inventoryItemId,
           balance.holder.locationId,
           balance.holder.personId,
-          balance.quantity,
+          balance.quantityMilli,
           timestamp,
         );
       }
@@ -106,14 +106,14 @@ export class SqliteBalanceStore {
             inventory_item_id,
             location_id,
             responsible_person_id,
-            quantity,
+            quantity_milli,
             updated_at
           )
           SELECT
             inventory_item_id,
             location_id,
             responsible_person_id,
-            quantity,
+            quantity_milli,
             ?
           FROM temp.rebuilt_balances
           ORDER BY inventory_item_id, location_id, responsible_person_id`,
@@ -132,7 +132,7 @@ export class SqliteBalanceStore {
         inventory_item_id TEXT NOT NULL,
         location_id TEXT NOT NULL,
         responsible_person_id TEXT,
-        quantity INTEGER NOT NULL
+        quantity_milli INTEGER NOT NULL
       );
     `);
   }
@@ -145,7 +145,7 @@ export class SqliteBalanceStore {
         inventory_item_id,
         location_id,
         responsible_person_id,
-        quantity
+        quantity_milli
       ) VALUES (?, ?, ?, ?)`,
     );
     for (const balance of balances) {
@@ -153,7 +153,7 @@ export class SqliteBalanceStore {
         balance.inventoryItemId,
         balance.holder.locationId,
         balance.holder.personId,
-        balance.quantity,
+        balance.quantityMilli,
       );
     }
   }
@@ -167,14 +167,14 @@ export class SqliteBalanceStore {
              inventory_item_id,
              location_id,
              responsible_person_id,
-             quantity
+             quantity_milli
            FROM balances
            EXCEPT
            SELECT
              inventory_item_id,
              location_id,
              responsible_person_id,
-             quantity
+             quantity_milli
            FROM temp.rebuilt_balances
          )
          UNION ALL
@@ -184,14 +184,14 @@ export class SqliteBalanceStore {
              inventory_item_id,
              location_id,
              responsible_person_id,
-             quantity
+             quantity_milli
            FROM temp.rebuilt_balances
            EXCEPT
            SELECT
              inventory_item_id,
              location_id,
              responsible_person_id,
-             quantity
+             quantity_milli
            FROM balances
          )
          LIMIT 1`,

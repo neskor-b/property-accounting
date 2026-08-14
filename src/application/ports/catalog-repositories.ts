@@ -1,4 +1,4 @@
-import type { OperationKind, OperationState } from '../../domain/operations';
+import type { OperationState } from '../../domain/operations';
 import type { DocumentError, DocumentInput } from '../../domain/documents';
 import type { Result } from '../../domain/result';
 
@@ -25,7 +25,7 @@ export type InventorySummaryDto = {
   readonly bookNumber: string | null;
   readonly sheet: string | null;
   readonly isActive: boolean;
-  readonly totalQuantity: number;
+  readonly totalQuantityMilli: number;
   readonly totalValueMinor: number;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -36,17 +36,19 @@ export type InventoryHolderDto = {
   readonly locationName: string;
   readonly personId: string | null;
   readonly personName: string | null;
-  readonly quantity: number;
+  readonly quantityMilli: number;
 };
 
 export type InventoryOperationDto = {
   readonly id: string;
-  readonly kind: OperationKind;
+  readonly operationTypeId: string;
+  readonly operationTypeName: string;
   readonly state: OperationState;
   readonly operationDate: string;
-  readonly quantity: number;
+  readonly quantityMilli: number;
   readonly documentId: string | null;
   readonly note: string | null;
+  readonly editedAt: string | null;
 };
 
 export type InventoryDocumentDto = {
@@ -164,7 +166,8 @@ export type DocumentDto = {
 
 export type LinkedOperationDto = {
   readonly id: string;
-  readonly kind: OperationKind;
+  readonly operationTypeId: string;
+  readonly operationTypeName: string;
   readonly state: OperationState;
   readonly operationDate: string;
   readonly note: string | null;
@@ -176,7 +179,7 @@ export type LinkedOperationLineDto = {
   readonly inventoryNumber: string;
   readonly inventoryName: string;
   readonly unit: string;
-  readonly quantity: number;
+  readonly quantityMilli: number;
 };
 
 export type DocumentCardDto = DocumentDto & {

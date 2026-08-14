@@ -1,22 +1,14 @@
 import { Alert, Card, Descriptions, Empty, Spin, Tabs, Timeline, Typography } from 'antd';
 import { useState } from 'react';
-import type { InventoryCardDto } from '../../../shared/contracts';
 import type { InventoryCreateRequest } from '../../../shared/schemas';
 import { InventoryRendererError, useInventoryCardQuery, useInventoryUpdateMutation } from '../api/inventory-api';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
+import { formatQuantity } from '../lib/formatQuantity';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
 import { InventoryForm } from './InventoryForm';
 
 type InventoryCardPageProps = {
   readonly inventoryId: string;
-};
-
-const inventoryOperationKindLabel: Record<InventoryCardDto['operationHistory'][number]['kind'], string> = {
-  OPENING: 'Початковий залишок',
-  RECEIPT: 'Надходження',
-  TRANSFER: 'Переміщення',
-  WRITEOFF: 'Списання',
-  DISPOSAL: 'Інше вибуття',
 };
 
 function updateErrorMessage(error: Error | null): string | null {
@@ -57,7 +49,7 @@ export function InventoryCardPage({ inventoryId }: InventoryCardPageProps) {
       <Descriptions bordered column={2} items={[
         { key: 'number', label: 'Інвентарний номер', children: inventory.inventoryNumber },
         { key: 'unit', label: 'Одиниця виміру', children: inventory.unit },
-        { key: 'quantity', label: 'Загальна кількість', children: `${inventory.totalQuantity} ${inventory.unit}` },
+        { key: 'quantity', label: 'Загальна кількість', children: formatQuantity(inventory.totalQuantityMilli, inventory.unit) },
         { key: 'value', label: 'Поточна вартість', children: formatInventoryHryvnia(inventory.totalValueMinor) },
         { key: 'book', label: 'Номер книги', children: inventory.bookNumber ?? '—' },
         { key: 'sheet', label: 'Аркуш', children: inventory.sheet ?? '—' },
@@ -68,7 +60,7 @@ export function InventoryCardPage({ inventoryId }: InventoryCardPageProps) {
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Розподіл відсутній" />
           ) : (
             <Timeline items={inventory.holderDistribution.map((holder) => ({
-              content: `${holder.locationName}${holder.personName ? ` — ${holder.personName}` : ''}: ${holder.quantity} ${inventory.unit}`,
+              content: `${holder.locationName}${holder.personName ? ` — ${holder.personName}` : ''}: ${formatQuantity(holder.quantityMilli, inventory.unit)}`,
             }))} />
           ),
         },
@@ -77,7 +69,7 @@ export function InventoryCardPage({ inventoryId }: InventoryCardPageProps) {
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Історія операцій відсутня" />
           ) : (
             <Timeline items={inventory.operationHistory.map((operation) => ({
-              content: `${operation.operationDate}: ${operation.note ?? inventoryOperationKindLabel[operation.kind]} (${operation.quantity} ${inventory.unit})`,
+              content: `${operation.operationDate}: ${operation.operationTypeName}${operation.editedAt ? ' (редаговано)' : ''} — ${formatQuantity(operation.quantityMilli, inventory.unit)}`,
             }))} />
           ),
         },

@@ -316,6 +316,166 @@ const migrations = [
         ('DISPOSAL', 1);
     `,
   },
+  {
+    version: 6,
+    sql: `
+      CREATE TABLE operation_types (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        primitive TEXT NOT NULL
+          CONSTRAINT operation_type_primitive_valid
+            CHECK (primitive IN ('INCOMING', 'TRANSFER', 'OUTGOING')),
+        basis_document_required INTEGER NOT NULL DEFAULT 0
+          CONSTRAINT operation_type_basis_document_required_boolean
+            CHECK (basis_document_required IN (0, 1)),
+        is_active INTEGER NOT NULL DEFAULT 1
+          CONSTRAINT operation_type_is_active_boolean CHECK (is_active IN (0, 1)),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      CREATE UNIQUE INDEX operation_type_name_unique ON operation_types(name);
+
+      INSERT INTO operation_types (id, name, primitive, basis_document_required)
+      VALUES
+        ('opening', 'Початковий залишок', 'INCOMING', 0),
+        ('receipt-external', 'Надходження ззовні', 'INCOMING', 1),
+        ('issue-to-unit', 'Видача в підрозділ', 'TRANSFER', 1),
+        ('transfer-to-other-unit', 'Передача іншій частині', 'OUTGOING', 1),
+        ('write-off', 'Списання', 'OUTGOING', 1),
+        ('issue-consumables', 'Видача розхідників', 'OUTGOING', 1);
+
+      DROP TABLE operation_kind_policies;
+
+      ALTER TABLE operations RENAME TO operations_v5;
+      ALTER TABLE operation_lines RENAME TO operation_lines_v5;
+      ALTER TABLE balances RENAME TO balances_v5;
+      ALTER TABLE inventory_items RENAME TO inventory_items_v5;
+
+      DROP TRIGGER operation_posted_at_insert_valid;
+      DROP TRIGGER operation_posted_at_update_valid;
+
+      CREATE TABLE operations (
+        id TEXT PRIMARY KEY NOT NULL,
+        operation_type_id TEXT NOT NULL REFERENCES operation_types(id),
+        state TEXT NOT NULL CONSTRAINT operation_state_valid
+          CHECK (state IN ('DRAFT', 'POSTED')),
+        operation_date TEXT NOT NULL,
+        document_id TEXT REFERENCES documents(id),
+        note TEXT,
+        source_location_id TEXT REFERENCES locations(id),
+        source_person_id TEXT REFERENCES responsible_people(id),
+        destination_location_id TEXT REFERENCES locations(id),
+        destination_person_id TEXT REFERENCES responsible_people(id),
+        posted_at TEXT,
+        edited_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      INSERT INTO operations (
+        id, operation_type_id, state, operation_date, document_id, note,
+        source_location_id, source_person_id,
+        destination_location_id, destination_person_id,
+        posted_at, created_at, updated_at
+      )
+      SELECT
+        id,
+        CASE kind
+          WHEN 'OPENING' THEN 'opening'
+          WHEN 'RECEIPT' THEN 'receipt-external'
+          WHEN 'TRANSFER' THEN 'issue-to-unit'
+          WHEN 'WRITEOFF' THEN 'write-off'
+          WHEN 'DISPOSAL' THEN 'transfer-to-other-unit'
+        END,
+        state, operation_date, document_id, note,
+        source_location_id, source_person_id,
+        destination_location_id, destination_person_id,
+        posted_at, created_at, updated_at
+      FROM operations_v5;
+
+      CREATE TABLE inventory_items (
+        id TEXT PRIMARY KEY NOT NULL,
+        inventory_number TEXT NOT NULL,
+        name TEXT NOT NULL,
+        unit TEXT NOT NULL,
+        unit_price_minor INTEGER NOT NULL
+          CONSTRAINT inventory_unit_price_integer
+            CHECK (typeof(unit_price_minor) = 'integer')
+          CONSTRAINT inventory_unit_price_nonnegative CHECK (unit_price_minor >= 0),
+        book_number TEXT,
+        sheet TEXT,
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      INSERT INTO inventory_items
+      SELECT * FROM inventory_items_v5;
+
+      CREATE TABLE operation_lines (
+        id TEXT PRIMARY KEY NOT NULL,
+        operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE,
+        inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
+        quantity_milli INTEGER NOT NULL
+          CONSTRAINT operation_line_quantity_integer
+            CHECK (typeof(quantity_milli) = 'integer')
+          CONSTRAINT operation_line_quantity_positive CHECK (quantity_milli > 0),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      INSERT INTO operation_lines (id, operation_id, inventory_item_id, quantity_milli, created_at)
+      SELECT id, operation_id, inventory_item_id, quantity * 1000, created_at
+      FROM operation_lines_v5;
+
+      CREATE TABLE balances (
+        inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
+        location_id TEXT NOT NULL REFERENCES locations(id),
+        responsible_person_id TEXT REFERENCES responsible_people(id),
+        quantity_milli INTEGER NOT NULL
+          CONSTRAINT balance_quantity_integer
+            CHECK (typeof(quantity_milli) = 'integer')
+          CONSTRAINT balance_quantity_nonnegative CHECK (quantity_milli >= 0),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      INSERT INTO balances (inventory_item_id, location_id, responsible_person_id, quantity_milli, updated_at)
+      SELECT inventory_item_id, location_id, responsible_person_id, quantity * 1000, updated_at
+      FROM balances_v5;
+
+      DROP TABLE operation_lines_v5;
+      DROP TABLE balances_v5;
+      DROP TABLE operations_v5;
+      DROP TABLE inventory_items_v5;
+
+      CREATE UNIQUE INDEX inventory_number_unique
+      ON inventory_items(inventory_number);
+
+      CREATE UNIQUE INDEX balance_named_holder_unique
+      ON balances(inventory_item_id, location_id, responsible_person_id)
+      WHERE responsible_person_id IS NOT NULL;
+
+      CREATE UNIQUE INDEX balance_unassigned_holder_unique
+      ON balances(inventory_item_id, location_id)
+      WHERE responsible_person_id IS NULL;
+
+      CREATE TRIGGER operation_posted_at_insert_valid
+      BEFORE INSERT ON operations
+      WHEN (NEW.state = 'POSTED' AND NEW.posted_at IS NULL)
+        OR (NEW.state = 'DRAFT' AND NEW.posted_at IS NOT NULL)
+      BEGIN
+        SELECT RAISE(ABORT, 'operation posted_at must match state');
+      END;
+
+      CREATE TRIGGER operation_posted_at_update_valid
+      BEFORE UPDATE OF state, posted_at ON operations
+      WHEN (NEW.state = 'POSTED' AND NEW.posted_at IS NULL)
+        OR (NEW.state = 'DRAFT' AND NEW.posted_at IS NOT NULL)
+      BEGIN
+        SELECT RAISE(ABORT, 'operation posted_at must match state');
+      END;
+    `,
+  },
 ] as const;
 
 const SUPPORTED_SCHEMA_VERSION = migrations[migrations.length - 1]?.version ?? 0;
