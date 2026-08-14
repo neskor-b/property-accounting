@@ -23,7 +23,7 @@ Read the business specification before changing application behaviour. Treat it 
 | Routing, filters, pagination | TanStack Router | Hash history. `BrowserRouter`-style browser history breaks under `file://` |
 | Form state | React Hook Form | Sole form engine |
 | Validation | Zod | Via `@hookform/resolvers/zod`; also validates route search params |
-| Persistence | SQLite + Drizzle | `better-sqlite3` underneath; raw queries allowed where Drizzle obstructs |
+| Persistence | SQLite (`better-sqlite3`) | Raw SQL. No ORM — Drizzle was removed because no repository used it |
 | Tests | Vitest | |
 
 Licences: MIT and Unlicense only. Any other licence needs explicit written approval recorded in the spec or plan.
@@ -51,8 +51,9 @@ Rules:
 - A user-created operation type picks one of the three primitives. It never defines new movement behaviour. Adding a fourth primitive is a specification change, not a feature.
 - A type's primitive is immutable once any operation has been posted with it. Historical balances would stop reconciling otherwise.
 - Configuration is rows in tables. Never generate DDL at runtime, never create tables or columns from user input.
-- On document creation, snapshot the required signatories and copies into the document (JSON column). Type name, position names, and statuses stay as references. Changing configuration must never alter an already created document.
-- Signature and copy checklists warn. They never block posting an operation or changing a status.
+- Configuration is referenced, never copied. Renaming a document type or a status shows everywhere, including on documents created earlier. There is no configuration snapshot in the first iteration.
+- The schema is a single baseline DDL in `src/infrastructure/database/create-schema.ts`. There is no migration chain until the first release: the database is recreated and re-imported from Excel instead.
+- The `is_signed` flag on a document warns. It never blocks posting an operation or changing a status.
 
 ## Architecture
 
