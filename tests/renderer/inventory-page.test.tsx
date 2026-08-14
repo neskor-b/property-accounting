@@ -38,12 +38,12 @@ const inventoryItems: readonly InventorySummaryDto[] = [
   {
     id: 'inventory-1', inventoryNumber: longInventoryNumber, name: 'Ноутбук', unit: 'шт.',
     unitPriceMinor: 152_500, bookNumber: 'Книга-7', sheet: 'Аркуш-12', isActive: true,
-    totalQuantity: 2, totalValueMinor: 305_000, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
+    totalQuantityMilli: 2000, totalValueMinor: 305_000, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
   },
   {
     id: 'inventory-2', inventoryNumber: 'INV-2', name: 'Принтер', unit: 'шт.',
     unitPriceMinor: 8_000, bookNumber: 'Книга-2', sheet: 'Аркуш-4', isActive: true,
-    totalQuantity: 1, totalValueMinor: 8_000, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
+    totalQuantityMilli: 1000, totalValueMinor: 8_000, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
   },
 ];
 
@@ -158,8 +158,8 @@ describe('inventory search page', () => {
 
 const inventoryCard: InventoryCardDto = {
   ...inventoryItems[0],
-  holderDistribution: [{ locationId: 'location-1', locationName: 'Кабінет 21', personId: 'person-1', personName: 'Олена Коваль', quantity: 2 }],
-  operationHistory: [{ id: 'operation-1', kind: 'RECEIPT', state: 'POSTED', operationDate: '2026-08-12', quantity: 2, documentId: 'document-1', note: 'Надходження' }],
+  holderDistribution: [{ locationId: 'location-1', locationName: 'Кабінет 21', personId: 'person-1', personName: 'Олена Коваль', quantityMilli: 2000 }],
+  operationHistory: [{ id: 'operation-1', operationTypeId: 'receipt-external', operationTypeName: 'Надходження ззовні', state: 'POSTED', operationDate: '2026-08-12', quantityMilli: 2000, documentId: 'document-1', note: 'Надходження', editedAt: null }],
   documents: [{ id: 'document-1', documentTypeId: 'type-1', documentTypeName: 'Накладна', number: 'НК-42', documentDate: '2026-08-12', statusId: 'status-1', statusName: 'Проведено', note: 'Первинний документ' }],
 };
 
@@ -332,15 +332,23 @@ describe('inventory card page', () => {
     expect((screen.getByRole('textbox', { name: 'Назва' }) as HTMLInputElement).value).toBe('Чернетка без збереження');
   });
 
-  it('uses a Ukrainian operation kind label when history has no note', async () => {
-    // Catches a production change that leaks the raw application enum as renderer copy.
-    const cardWithUnnamedReceipt = { ...inventoryCard, operationHistory: [{ ...inventoryCard.operationHistory[0], note: null, kind: 'RECEIPT' as const }] };
+  it('labels history with the operation type name rather than the raw primitive', async () => {
+    // Catches a production change that leaks the raw movement primitive as renderer copy.
+    const cardWithUnnamedReceipt = { ...inventoryCard, operationHistory: [{ ...inventoryCard.operationHistory[0], note: null }] };
     installAccountingApi({ getCard: vi.fn(async () => ok(cardWithUnnamedReceipt)) });
     renderInventoryCard();
 
     await userEvent.click(await screen.findByRole('tab', { name: 'Історія операцій' }));
-    expect(await screen.findByText(/Надходження/)).toBeTruthy();
-    expect(screen.queryByText(/RECEIPT/)).toBeNull();
+    expect(await screen.findByText(/Надходження ззовні/)).toBeTruthy();
+    expect(screen.queryByText(/INCOMING/)).toBeNull();
+  });
+
+  it('renders a fractional balance with a Ukrainian decimal comma', async () => {
+    const fractionalCard = { ...inventoryCard, unit: 'кг', totalQuantityMilli: 2500 };
+    installAccountingApi({ getCard: vi.fn(async () => ok(fractionalCard)) });
+    renderInventoryCard();
+
+    expect(await screen.findByText('2,5 кг')).toBeTruthy();
   });
 
   it('sends all editable text fields and reloads API-calculated value after a successful update', async () => {

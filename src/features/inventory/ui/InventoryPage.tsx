@@ -5,6 +5,7 @@ import { useCopyToClipboard } from 'react-use';
 import type { InventorySummaryDto } from '../../../shared/contracts';
 import { InventoryRendererError } from '../api/inventory-api';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
+import { formatQuantity } from '../lib/formatQuantity';
 import { useInventorySearch } from '../model/useInventorySearch';
 
 type InventoryPageProps = {
@@ -40,7 +41,7 @@ export function InventoryPage({ openInventoryCard }: InventoryPageProps) {
     { title: 'Найменування', dataIndex: 'name', sorter: (left, right) => left.name.localeCompare(right.name) },
     { title: 'Книга', dataIndex: 'bookNumber', render: (value: string | null) => value ?? '—' },
     { title: 'Аркуш', dataIndex: 'sheet', render: (value: string | null) => value ?? '—' },
-    { title: 'Кількість', render: (_, inventory) => `${inventory.totalQuantity} ${inventory.unit}` },
+    { title: 'Кількість', render: (_, inventory) => formatQuantity(inventory.totalQuantityMilli, inventory.unit) },
     { title: 'Вартість', render: (_, inventory) => formatInventoryHryvnia(inventory.totalValueMinor) },
   ];
 
