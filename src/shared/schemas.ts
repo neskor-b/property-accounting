@@ -12,8 +12,14 @@ const holderSchema = z.strictObject({
 
 const operationLineSchema = z.strictObject({
   inventoryItemId: identifierSchema,
-  quantity: z.number().int().positive().refine(Number.isSafeInteger),
+  quantityMilli: z.int().positive().max(1_000_000_000_000),
 });
+
+export const movementPrimitiveSchema = z.enum([
+  'INCOMING',
+  'TRANSFER',
+  'OUTGOING',
+]);
 
 export const inventorySearchRequestSchema = z.strictObject({
   query: z.string(),
@@ -41,7 +47,7 @@ export const inventoryUpdateRequestSchema = z.strictObject({
 export const identifierRequestSchema = z.strictObject({ id: identifierSchema });
 
 export const operationPostRequestSchema = z.strictObject({
-  kind: z.enum(['OPENING', 'RECEIPT', 'TRANSFER', 'WRITEOFF', 'DISPOSAL']),
+  operationTypeId: identifierSchema,
   state: z.enum(['DRAFT', 'POSTED']),
   operationDate: z.string(),
   note: optionalTextSchema,
@@ -61,9 +67,28 @@ export const operationBasisDocumentRequestSchema = z.strictObject({
   documentId: identifierSchema,
 });
 
-export const operationPolicyUpdateRequestSchema = z.strictObject({
-  kind: z.enum(['OPENING', 'RECEIPT', 'TRANSFER', 'WRITEOFF', 'DISPOSAL']),
+export const operationTypeCreateRequestSchema = z.strictObject({
+  name: z.string().trim().min(1),
+  primitive: movementPrimitiveSchema,
+  basisDocumentRequired: z.boolean(),
+});
+
+export const operationTypeRenameRequestSchema = z.strictObject({
+  operationTypeId: identifierSchema,
+  name: z.string().trim().min(1),
+});
+
+export const operationTypeBasisDocumentRequestSchema = z.strictObject({
+  operationTypeId: identifierSchema,
   required: z.boolean(),
+});
+
+export const operationTypeDeactivateRequestSchema = z.strictObject({
+  operationTypeId: identifierSchema,
+});
+
+export const operationTypeListRequestSchema = z.strictObject({
+  includeInactive: z.boolean().optional(),
 });
 
 export const documentSearchRequestSchema = z.strictObject({
@@ -151,7 +176,11 @@ export type IdentifierRequest = z.infer<typeof identifierRequestSchema>;
 export type OperationPostRequest = z.infer<typeof operationPostRequestSchema>;
 export type OperationUpdateRequest = z.infer<typeof operationUpdateRequestSchema>;
 export type OperationBasisDocumentRequest = z.infer<typeof operationBasisDocumentRequestSchema>;
-export type OperationPolicyUpdateRequest = z.infer<typeof operationPolicyUpdateRequestSchema>;
+export type MovementPrimitive = z.infer<typeof movementPrimitiveSchema>;
+export type OperationTypeCreateRequest = z.infer<typeof operationTypeCreateRequestSchema>;
+export type OperationTypeRenameRequest = z.infer<typeof operationTypeRenameRequestSchema>;
+export type OperationTypeBasisDocumentRequest = z.infer<typeof operationTypeBasisDocumentRequestSchema>;
+export type OperationTypeListRequest = z.infer<typeof operationTypeListRequestSchema>;
 export type DocumentSearchRequest = z.infer<typeof documentSearchRequestSchema>;
 export type DocumentCreateRequest = z.infer<typeof documentCreateRequestSchema>;
 export type DocumentUpdateRequest = z.infer<typeof documentUpdateRequestSchema>;

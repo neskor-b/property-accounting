@@ -4,7 +4,7 @@ import { CatalogQueryError } from '../application/ports/catalog-repositories';
 import type { ManageDocuments } from '../application/use-cases/documents/manage-documents';
 import type { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
 import type { PostOperation } from '../application/use-cases/operations/post-operation';
-import type { ManageOperationPolicies } from '../application/use-cases/operations/manage-operation-policies';
+import type { ManageOperationTypes } from '../application/use-cases/operations/manage-operation-types';
 import type { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
 import type { ManageReferences } from '../application/use-cases/references/manage-references';
 import type { Result as DomainResult } from '../domain/result';
@@ -24,8 +24,12 @@ import {
   inventorySearchRequestSchema,
   inventoryUpdateRequestSchema,
   operationBasisDocumentRequestSchema,
-  operationPolicyUpdateRequestSchema,
   operationPostRequestSchema,
+  operationTypeBasisDocumentRequestSchema,
+  operationTypeCreateRequestSchema,
+  operationTypeDeactivateRequestSchema,
+  operationTypeListRequestSchema,
+  operationTypeRenameRequestSchema,
   operationUpdateRequestSchema,
   referenceCreateRequestSchema,
   referenceDeactivateRequestSchema,
@@ -49,9 +53,10 @@ export type IpcServices = {
   operations: Pick<
     PostOperation,
     'execute' | 'update' | 'deleteDraft' | 'deletePosted' | 'setBasisDocument'
-  > & Pick<
-    ManageOperationPolicies,
-    'list' | 'setBasisDocumentRequired'
+  >;
+  operationTypes: Pick<
+    ManageOperationTypes,
+    'list' | 'create' | 'rename' | 'setBasisDocumentRequired' | 'deactivate'
   >;
   documents: Pick<
     ManageDocuments,
@@ -294,7 +299,8 @@ function deactivateReference(
 }
 
 export function registerHandlers(input: RegisterIpcHandlersInput): void {
-  const { inventory, operations, documents, references, data } = input.services;
+  const { inventory, operations, operationTypes, documents, references, data } =
+    input.services;
   const command = (channel: IpcChannel) =>
     <Value>(value: ApplicationResult<Value>) =>
       publicResult({ result: value, diagnostics: input.diagnostics, channel });
@@ -310,8 +316,11 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   register(input, { channel: ipcChannels.operationDeleteDraft, schema: identifierRequestSchema, invoke: ({ id }) => operations.deleteDraft(id), mapValue: command(ipcChannels.operationDeleteDraft) });
   register(input, { channel: ipcChannels.operationDeletePosted, schema: identifierRequestSchema, invoke: ({ id }) => operations.deletePosted(id), mapValue: command(ipcChannels.operationDeletePosted) });
   register(input, { channel: ipcChannels.operationSetBasisDocument, schema: operationBasisDocumentRequestSchema, invoke: ({ operationId, documentId }) => operations.setBasisDocument(operationId, documentId), mapValue: command(ipcChannels.operationSetBasisDocument) });
-  register(input, { channel: ipcChannels.operationPolicyList, schema: z.undefined(), invoke: () => Promise.resolve(operations.list()), mapValue: command(ipcChannels.operationPolicyList) });
-  register(input, { channel: ipcChannels.operationPolicySetBasisDocumentRequired, schema: operationPolicyUpdateRequestSchema, invoke: ({ kind, required }) => Promise.resolve(operations.setBasisDocumentRequired(kind, required)), mapValue: command(ipcChannels.operationPolicySetBasisDocumentRequired) });
+  register(input, { channel: ipcChannels.operationTypeList, schema: operationTypeListRequestSchema, invoke: ({ includeInactive }) => Promise.resolve(operationTypes.list(includeInactive ?? false)), mapValue: command(ipcChannels.operationTypeList) });
+  register(input, { channel: ipcChannels.operationTypeCreate, schema: operationTypeCreateRequestSchema, invoke: (request) => Promise.resolve(operationTypes.create(request)), mapValue: command(ipcChannels.operationTypeCreate) });
+  register(input, { channel: ipcChannels.operationTypeRename, schema: operationTypeRenameRequestSchema, invoke: ({ operationTypeId, name }) => Promise.resolve(operationTypes.rename(operationTypeId, name)), mapValue: command(ipcChannels.operationTypeRename) });
+  register(input, { channel: ipcChannels.operationTypeSetBasisDocumentRequired, schema: operationTypeBasisDocumentRequestSchema, invoke: ({ operationTypeId, required }) => Promise.resolve(operationTypes.setBasisDocumentRequired(operationTypeId, required)), mapValue: command(ipcChannels.operationTypeSetBasisDocumentRequired) });
+  register(input, { channel: ipcChannels.operationTypeDeactivate, schema: operationTypeDeactivateRequestSchema, invoke: ({ operationTypeId }) => Promise.resolve(operationTypes.deactivate(operationTypeId)), mapValue: command(ipcChannels.operationTypeDeactivate) });
 
   register(input, { channel: ipcChannels.documentList, schema: documentSearchRequestSchema, invoke: (request) => documents.list(request) });
   register(input, { channel: ipcChannels.documentGetCard, schema: identifierRequestSchema, invoke: ({ id }) => documents.getCard(id) });

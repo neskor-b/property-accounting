@@ -70,9 +70,14 @@ export function createIpcServices(
       deleteDraft: operationCommands.deleteDraft.bind(operationCommands),
       deletePosted: operationCommands.deletePosted.bind(operationCommands),
       setBasisDocument: operationCommands.setBasisDocument.bind(operationCommands),
+    },
+    operationTypes: {
       list: operationTypes.list.bind(operationTypes),
+      create: operationTypes.create.bind(operationTypes),
+      rename: operationTypes.rename.bind(operationTypes),
       setBasisDocumentRequired:
         operationTypes.setBasisDocumentRequired.bind(operationTypes),
+      deactivate: operationTypes.deactivate.bind(operationTypes),
     },
     documents: new ManageDocuments(new SqliteDocumentRepository(sqlite)),
     references: new ManageReferences(new SqliteReferenceRepository(sqlite)),

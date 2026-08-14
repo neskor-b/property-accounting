@@ -9,9 +9,12 @@ export const ipcChannels = Object.freeze({
   operationDeleteDraft: 'accounting:operations:delete-draft',
   operationDeletePosted: 'accounting:operations:delete-posted',
   operationSetBasisDocument: 'accounting:operations:set-basis-document',
-  operationPolicyList: 'accounting:operations:policy-list',
-  operationPolicySetBasisDocumentRequired:
-    'accounting:operations:policy-set-basis-document-required',
+  operationTypeList: 'accounting:operation-types:list',
+  operationTypeCreate: 'accounting:operation-types:create',
+  operationTypeRename: 'accounting:operation-types:rename',
+  operationTypeSetBasisDocumentRequired:
+    'accounting:operation-types:set-basis-document-required',
+  operationTypeDeactivate: 'accounting:operation-types:deactivate',
   documentList: 'accounting:documents:list',
   documentGetCard: 'accounting:documents:get-card',
   documentCreate: 'accounting:documents:create',
