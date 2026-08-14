@@ -1,0 +1,226 @@
+import type BetterSqlite3 from 'better-sqlite3';
+
+export const SCHEMA_STAMP = 1;
+
+const STAMP_KEY = 'schema_stamp';
+
+const baseline = `
+  CREATE TABLE IF NOT EXISTS app_metadata (
+    key TEXT PRIMARY KEY NOT NULL,
+    value TEXT NOT NULL
+  );
+
+  CREATE TABLE inventory_items (
+    id TEXT PRIMARY KEY NOT NULL,
+    inventory_number TEXT NOT NULL,
+    name TEXT NOT NULL,
+    unit TEXT NOT NULL,
+    unit_price_minor INTEGER NOT NULL
+      CONSTRAINT inventory_unit_price_integer
+        CHECK (typeof(unit_price_minor) = 'integer')
+      CONSTRAINT inventory_unit_price_nonnegative CHECK (unit_price_minor >= 0),
+    book_number TEXT,
+    sheet TEXT,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE UNIQUE INDEX inventory_number_unique
+    ON inventory_items(inventory_number);
+
+  CREATE TABLE locations (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE TABLE responsible_people (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE TABLE document_types (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE TABLE statuses (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE TABLE document_type_statuses (
+    document_type_id TEXT NOT NULL REFERENCES document_types(id),
+    status_id TEXT NOT NULL REFERENCES statuses(id),
+    sort_order INTEGER NOT NULL
+      CONSTRAINT document_type_status_order_nonnegative CHECK (sort_order >= 0),
+    is_final INTEGER NOT NULL DEFAULT 0
+      CONSTRAINT document_type_status_is_final_boolean CHECK (is_final IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    PRIMARY KEY (document_type_id, status_id),
+    UNIQUE (document_type_id, sort_order)
+  );
+
+  CREATE TABLE documents (
+    id TEXT PRIMARY KEY NOT NULL,
+    document_type_id TEXT NOT NULL,
+    number TEXT NOT NULL,
+    document_date TEXT NOT NULL,
+    status_id TEXT NOT NULL,
+    note TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    FOREIGN KEY (document_type_id, status_id)
+      REFERENCES document_type_statuses(document_type_id, status_id)
+  );
+
+  CREATE TABLE document_links (
+    source_document_id TEXT NOT NULL REFERENCES documents(id),
+    target_document_id TEXT NOT NULL REFERENCES documents(id),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    PRIMARY KEY (source_document_id, target_document_id),
+    CONSTRAINT document_link_distinct_documents
+      CHECK (source_document_id <> target_document_id)
+  );
+
+  CREATE TABLE operation_types (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    primitive TEXT NOT NULL
+      CONSTRAINT operation_type_primitive_valid
+        CHECK (primitive IN ('INCOMING', 'TRANSFER', 'OUTGOING')),
+    basis_document_required INTEGER NOT NULL DEFAULT 0
+      CONSTRAINT operation_type_basis_document_required_boolean
+        CHECK (basis_document_required IN (0, 1)),
+    is_active INTEGER NOT NULL DEFAULT 1
+      CONSTRAINT operation_type_is_active_boolean CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE UNIQUE INDEX operation_type_name_unique ON operation_types(name);
+
+  INSERT INTO operation_types (id, name, primitive, basis_document_required)
+  VALUES
+    ('opening', 'Початковий залишок', 'INCOMING', 0),
+    ('receipt-external', 'Надходження ззовні', 'INCOMING', 1),
+    ('issue-to-unit', 'Видача в підрозділ', 'TRANSFER', 1),
+    ('transfer-to-other-unit', 'Передача іншій частині', 'OUTGOING', 1),
+    ('write-off', 'Списання', 'OUTGOING', 1),
+    ('issue-consumables', 'Видача розхідників', 'OUTGOING', 1);
+
+  CREATE TABLE operations (
+    id TEXT PRIMARY KEY NOT NULL,
+    operation_type_id TEXT NOT NULL REFERENCES operation_types(id),
+    state TEXT NOT NULL CONSTRAINT operation_state_valid
+      CHECK (state IN ('DRAFT', 'POSTED')),
+    operation_date TEXT NOT NULL,
+    document_id TEXT REFERENCES documents(id),
+    note TEXT,
+    source_location_id TEXT REFERENCES locations(id),
+    source_person_id TEXT REFERENCES responsible_people(id),
+    destination_location_id TEXT REFERENCES locations(id),
+    destination_person_id TEXT REFERENCES responsible_people(id),
+    posted_at TEXT,
+    edited_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE TRIGGER operation_posted_at_insert_valid
+  BEFORE INSERT ON operations
+  WHEN (NEW.state = 'POSTED' AND NEW.posted_at IS NULL)
+    OR (NEW.state = 'DRAFT' AND NEW.posted_at IS NOT NULL)
+  BEGIN
+    SELECT RAISE(ABORT, 'operation posted_at must match state');
+  END;
+
+  CREATE TRIGGER operation_posted_at_update_valid
+  BEFORE UPDATE OF state, posted_at ON operations
+  WHEN (NEW.state = 'POSTED' AND NEW.posted_at IS NULL)
+    OR (NEW.state = 'DRAFT' AND NEW.posted_at IS NOT NULL)
+  BEGIN
+    SELECT RAISE(ABORT, 'operation posted_at must match state');
+  END;
+
+  CREATE TABLE operation_lines (
+    id TEXT PRIMARY KEY NOT NULL,
+    operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE,
+    inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
+    quantity_milli INTEGER NOT NULL
+      CONSTRAINT operation_line_quantity_integer
+        CHECK (typeof(quantity_milli) = 'integer')
+      CONSTRAINT operation_line_quantity_positive CHECK (quantity_milli > 0),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE TABLE balances (
+    inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
+    location_id TEXT NOT NULL REFERENCES locations(id),
+    responsible_person_id TEXT REFERENCES responsible_people(id),
+    quantity_milli INTEGER NOT NULL
+      CONSTRAINT balance_quantity_integer
+        CHECK (typeof(quantity_milli) = 'integer')
+      CONSTRAINT balance_quantity_nonnegative CHECK (quantity_milli >= 0),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE UNIQUE INDEX balance_named_holder_unique
+    ON balances(inventory_item_id, location_id, responsible_person_id)
+    WHERE responsible_person_id IS NOT NULL;
+
+  CREATE UNIQUE INDEX balance_unassigned_holder_unique
+    ON balances(inventory_item_id, location_id)
+    WHERE responsible_person_id IS NULL;
+`;
+
+function readStamp(sqlite: BetterSqlite3.Database): number | null {
+  const row = sqlite
+    .prepare('SELECT value FROM app_metadata WHERE key = ?')
+    .get(STAMP_KEY) as { value: string } | undefined;
+  return row ? Number(row.value) : null;
+}
+
+/**
+ * The application has not shipped, so there is no migration chain: the schema
+ * is created once in its final shape. The stamp is a compatibility marker for
+ * backups, not a version counter.
+ */
+export function createSchema(sqlite: BetterSqlite3.Database): void {
+  sqlite.exec(`
+    CREATE TABLE IF NOT EXISTS app_metadata (
+      key TEXT PRIMARY KEY NOT NULL,
+      value TEXT NOT NULL
+    );
+  `);
+
+  const stamp = readStamp(sqlite);
+  if (stamp !== null && stamp !== SCHEMA_STAMP) {
+    throw new Error(
+      'База даних несумісна з цією версією застосунку. Створіть нову базу.',
+    );
+  }
+  if (stamp === SCHEMA_STAMP) {
+    return;
+  }
+
+  sqlite.transaction(() => {
+    sqlite.exec(baseline);
+    sqlite
+      .prepare('INSERT INTO app_metadata (key, value) VALUES (?, ?)')
+      .run(STAMP_KEY, String(SCHEMA_STAMP));
+  })();
+}

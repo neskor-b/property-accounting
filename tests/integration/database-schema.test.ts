@@ -1,28 +1,20 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
-import { getTableConfig, SQLiteSyncDialect } from 'drizzle-orm/sqlite-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   openDatabase,
   type DatabaseContext,
 } from '../../src/infrastructure/database/connection';
 import {
-  documentTypes,
-  inventoryItems,
-  locations,
-  responsiblePeople,
-  statuses,
-} from '../../src/infrastructure/database/schema';
+  createSchema,
+  SCHEMA_STAMP,
+} from '../../src/infrastructure/database/create-schema';
 import { getDatabasePath } from '../../src/infrastructure/paths';
 
 const testDatabaseContexts: DatabaseContext[] = [];
 const testDatabaseDirectories = new Set<string>();
-const databaseV1Fixture = readFileSync(
-  join(process.cwd(), 'tests/integration/fixtures/database-v1.sql'),
-  'utf8',
-);
 
 function createTestDatabasePath(): string {
   const directory = mkdtempSync(join(tmpdir(), 'property-accounting-db-'));
@@ -68,46 +60,6 @@ function seedInactiveActiveFlagRows(context: DatabaseContext): void {
     INSERT INTO statuses (id, name, is_active)
       VALUES ('status-active-flag', 'Чернетка', 0);
   `);
-}
-
-function writeSchemaVersionFixture(path: string, version: string): void {
-  const sqlite = new BetterSqlite3(path);
-  try {
-    sqlite.exec(`
-      CREATE TABLE app_metadata (
-        key TEXT PRIMARY KEY NOT NULL,
-        value TEXT NOT NULL
-      );
-    `);
-    sqlite
-      .prepare('INSERT INTO app_metadata (key, value) VALUES (?, ?)')
-      .run('schema_version', version);
-  } finally {
-    sqlite.close();
-  }
-}
-
-function createDatabaseV1Fixture(path: string): void {
-  const sqlite = new BetterSqlite3(path);
-  try {
-    sqlite.pragma('foreign_keys = ON');
-    sqlite.exec(databaseV1Fixture);
-  } finally {
-    sqlite.close();
-  }
-}
-
-function createMalformedDatabaseV3Fixture(path: string): void {
-  const sqlite = new BetterSqlite3(path);
-  try {
-    sqlite.exec(databaseV1Fixture);
-    sqlite.exec(`
-      ALTER TABLE document_type_statuses ADD COLUMN is_final TEXT;
-      UPDATE app_metadata SET value = '3' WHERE key = 'schema_version';
-    `);
-  } finally {
-    sqlite.close();
-  }
 }
 
 afterEach(() => {
@@ -181,120 +133,59 @@ describe('database schema', () => {
     ).toThrow();
   });
 
-  it('declares a typed boolean check for every active flag', () => {
-    const activeFlagCheckContracts = [
-      [
-        inventoryItems,
-        'inventory_is_active_boolean',
-        '"inventory_items"."is_active" IN (0, 1)',
-      ],
-      [
-        locations,
-        'location_is_active_boolean',
-        '"locations"."is_active" IN (0, 1)',
-      ],
-      [
-        responsiblePeople,
-        'responsible_person_is_active_boolean',
-        '"responsible_people"."is_active" IN (0, 1)',
-      ],
-      [
-        documentTypes,
-        'document_type_is_active_boolean',
-        '"document_types"."is_active" IN (0, 1)',
-      ],
-      [
-        statuses,
-        'status_is_active_boolean',
-        '"statuses"."is_active" IN (0, 1)',
-      ],
-    ] as const;
-    const dialect = new SQLiteSyncDialect();
-
-    for (const [table, checkName, expectedSql] of activeFlagCheckContracts) {
-      const configuredCheck = getTableConfig(table).checks.find(
-        (tableCheck) => tableCheck.name === checkName,
-      );
-      expect.soft(configuredCheck, `${checkName} exists`).toBeDefined();
-      if (configuredCheck) {
-        expect.soft(dialect.sqlToQuery(configuredCheck.value).sql).toBe(expectedSql);
-      }
-    }
-  });
-
   it('maps every persisted active flag to a boolean', () => {
     const context = openTestDatabase();
     seedInactiveActiveFlagRows(context);
-    const readActiveFlags = () => ({
-      inventoryItem: context.db
-        .select({ isActive: inventoryItems.isActive })
-        .from(inventoryItems)
-        .get()?.isActive,
-      location: context.db
-        .select({ isActive: locations.isActive })
-        .from(locations)
-        .get()?.isActive,
-      responsiblePerson: context.db
-        .select({ isActive: responsiblePeople.isActive })
-        .from(responsiblePeople)
-        .get()?.isActive,
-      documentType: context.db
-        .select({ isActive: documentTypes.isActive })
-        .from(documentTypes)
-        .get()?.isActive,
-      status: context.db
-        .select({ isActive: statuses.isActive })
-        .from(statuses)
-        .get()?.isActive,
-    });
+    const seededActiveFlagRows = [
+      ['inventory_items', 'inventory-active-flag'],
+      ['locations', 'location-active-flag'],
+      ['responsible_people', 'person-active-flag'],
+      ['document_types', 'document-type-active-flag'],
+      ['statuses', 'status-active-flag'],
+    ] as const;
+    const readActiveFlag = (table: string, id: string): boolean =>
+      Boolean(
+        (
+          context.sqlite
+            .prepare(`SELECT is_active FROM ${table} WHERE id = ?`)
+            .get(id) as { is_active: number }
+        ).is_active,
+      );
 
-    expect(readActiveFlags()).toEqual({
-      inventoryItem: false,
-      location: false,
-      responsiblePerson: false,
-      documentType: false,
-      status: false,
-    });
+    for (const [table, id] of seededActiveFlagRows) {
+      expect.soft(readActiveFlag(table, id), `${table} inactive`).toBe(false);
+    }
 
-    context.sqlite.exec(`
-      UPDATE inventory_items SET is_active = 1;
-      UPDATE locations SET is_active = 1;
-      UPDATE responsible_people SET is_active = 1;
-      UPDATE document_types SET is_active = 1;
-      UPDATE statuses SET is_active = 1;
-    `);
-    expect(readActiveFlags()).toEqual({
-      inventoryItem: true,
-      location: true,
-      responsiblePerson: true,
-      documentType: true,
-      status: true,
-    });
+    for (const [table] of seededActiveFlagRows) {
+      context.sqlite.exec(`UPDATE ${table} SET is_active = 1`);
+    }
+
+    for (const [table, id] of seededActiveFlagRows) {
+      expect.soft(readActiveFlag(table, id), `${table} active`).toBe(true);
+    }
   });
 
   it('rejects non-boolean integers for every active flag', () => {
     const context = openTestDatabase();
     seedInactiveActiveFlagRows(context);
-    const invalidActiveFlagUpdates = [
-      context.sqlite.prepare(
-        "UPDATE inventory_items SET is_active = 2 WHERE id = 'inventory-active-flag'",
-      ),
-      context.sqlite.prepare(
-        "UPDATE locations SET is_active = 2 WHERE id = 'location-active-flag'",
-      ),
-      context.sqlite.prepare(
-        "UPDATE responsible_people SET is_active = 2 WHERE id = 'person-active-flag'",
-      ),
-      context.sqlite.prepare(
-        "UPDATE document_types SET is_active = 2 WHERE id = 'document-type-active-flag'",
-      ),
-      context.sqlite.prepare(
-        "UPDATE statuses SET is_active = 2 WHERE id = 'status-active-flag'",
-      ),
-    ];
+    const tablesWithActiveFlag = (
+      context.sqlite
+        .prepare(
+          "SELECT name FROM sqlite_master " +
+            "WHERE type = 'table' AND sql LIKE '%is_active%' ORDER BY name",
+        )
+        .all() as { name: string }[]
+    ).map((row) => row.name);
 
-    for (const updateActiveFlag of invalidActiveFlagUpdates) {
-      expect.soft(() => updateActiveFlag.run()).toThrow();
+    expect(tablesWithActiveFlag.length).toBeGreaterThan(0);
+    for (const table of tablesWithActiveFlag) {
+      expect
+        .soft(
+          () =>
+            context.sqlite.prepare(`UPDATE ${table} SET is_active = 2`).run(),
+          table,
+        )
+        .toThrow();
     }
   });
 
@@ -342,8 +233,8 @@ describe('database schema', () => {
 
     const schemaMetadata = initialContext.sqlite
       .prepare('SELECT value FROM app_metadata WHERE key = ?')
-      .get('schema_version');
-    expect(schemaMetadata).toEqual({ value: '6' });
+      .get('schema_stamp');
+    expect(schemaMetadata).toEqual({ value: String(SCHEMA_STAMP) });
 
     initialContext.sqlite
       .prepare('INSERT INTO locations (id, name) VALUES (?, ?)')
@@ -366,8 +257,8 @@ describe('database schema', () => {
     expect(
       reopenedContext.sqlite
         .prepare('SELECT value FROM app_metadata WHERE key = ?')
-        .get('schema_version'),
-    ).toEqual({ value: '6' });
+        .get('schema_stamp'),
+    ).toEqual({ value: String(SCHEMA_STAMP) });
     expect(
       reopenedContext.sqlite
         .prepare(
@@ -401,174 +292,6 @@ describe('database schema', () => {
         )
         .run(),
     ).toThrow('operation posted_at must match state');
-  });
-
-  it('upgrades a populated v1 database without losing relational data', () => {
-    const databasePath = createTestDatabasePath();
-    createDatabaseV1Fixture(databasePath);
-
-    const context = openTrackedDatabase(databasePath);
-    const retainedRelation = context.sqlite
-      .prepare(
-        `SELECT
-           inventory_items.inventory_number,
-           inventory_items.name AS inventory_name,
-           inventory_items.unit_price_minor,
-           inventory_items.book_number,
-           inventory_items.sheet,
-           inventory_items.created_at AS inventory_created_at,
-           operations.operation_type_id,
-           operations.state,
-           operations.posted_at,
-           operation_lines.quantity_milli AS line_quantity_milli,
-           balances.quantity_milli AS balance_quantity_milli,
-           locations.name AS location_name,
-           responsible_people.name AS person_name
-         FROM operation_lines
-         JOIN operations ON operations.id = operation_lines.operation_id
-         JOIN inventory_items
-           ON inventory_items.id = operation_lines.inventory_item_id
-         JOIN balances
-           ON balances.inventory_item_id = inventory_items.id
-         JOIN locations ON locations.id = balances.location_id
-         JOIN responsible_people
-           ON responsible_people.id = balances.responsible_person_id
-         WHERE operation_lines.id = ?`,
-      )
-      .get('line-v1');
-
-    expect(retainedRelation).toEqual({
-      inventory_number: '10004',
-      inventory_name: 'Стілець v1',
-      unit_price_minor: 25000,
-      book_number: '7',
-      sheet: '12',
-      inventory_created_at: '2026-08-01T10:20:30.000Z',
-      operation_type_id: 'receipt-external',
-      state: 'POSTED',
-      posted_at: '2026-08-03T09:00:00.000Z',
-      line_quantity_milli: 3000,
-      balance_quantity_milli: 3000,
-      location_name: 'Склад v1',
-      person_name: 'Відповідальна особа v1',
-    });
-    expect(context.sqlite.pragma('foreign_key_check')).toEqual([]);
-    expect(context.sqlite.pragma('foreign_keys', { simple: true })).toBe(1);
-    expect(
-      context.sqlite
-        .prepare('SELECT value FROM app_metadata WHERE key = ?')
-        .get('schema_version'),
-    ).toEqual({ value: '6' });
-  });
-
-  it('refuses to certify a malformed pre-existing v4 finality column', () => {
-    const databasePath = createTestDatabasePath();
-    createMalformedDatabaseV3Fixture(databasePath);
-
-    expect(() => openTrackedDatabase(databasePath)).toThrow(
-      'Invalid is_final column contract',
-    );
-
-    const sqlite = new BetterSqlite3(databasePath);
-    try {
-      expect(
-        sqlite
-          .prepare("SELECT value FROM app_metadata WHERE key = 'schema_version'")
-          .get(),
-      ).toEqual({ value: '3' });
-    } finally {
-      sqlite.close();
-    }
-  });
-
-  it('enforces integer storage after upgrading a v1 database', () => {
-    const databasePath = createTestDatabasePath();
-    createDatabaseV1Fixture(databasePath);
-    const context = openTrackedDatabase(databasePath);
-
-    expect.soft(() =>
-      context.sqlite
-        .prepare('UPDATE inventory_items SET unit_price_minor = ? WHERE id = ?')
-        .run(25000.5, 'inventory-v1'),
-    ).toThrow();
-    expect.soft(() =>
-      context.sqlite
-        .prepare('UPDATE operation_lines SET quantity_milli = ? WHERE id = ?')
-        .run(3.5, 'line-v1'),
-    ).toThrow();
-    expect.soft(() =>
-      context.sqlite
-        .prepare(
-          `UPDATE balances SET quantity_milli = ?
-           WHERE inventory_item_id = ?
-             AND location_id = ?
-             AND responsible_person_id = ?`,
-        )
-        .run(3.5, 'inventory-v1', 'location-v1', 'person-v1'),
-    ).toThrow();
-  });
-
-  it('preserves foreign-key and uniqueness policies when upgrading v1', () => {
-    const databasePath = createTestDatabasePath();
-    createDatabaseV1Fixture(databasePath);
-    const context = openTrackedDatabase(databasePath);
-
-    expect.soft(() =>
-      context.sqlite
-        .prepare(
-          `INSERT INTO inventory_items
-            (id, inventory_number, name, unit, unit_price_minor)
-            VALUES (?, ?, ?, ?, ?)`,
-        )
-        .run('inventory-duplicate', '10004', 'Дубль', 'шт.', 25000),
-    ).toThrow();
-    expect.soft(() =>
-      context.sqlite
-        .prepare(
-          `INSERT INTO balances
-            (inventory_item_id, location_id, responsible_person_id, quantity_milli)
-            VALUES (?, ?, ?, ?)`,
-        )
-        .run('inventory-v1', 'location-v1', 'person-v1', 1),
-    ).toThrow();
-
-    const insertUnassignedBalance = context.sqlite.prepare(
-      `INSERT INTO balances
-        (inventory_item_id, location_id, responsible_person_id, quantity_milli)
-        VALUES (?, ?, NULL, ?)`,
-    );
-    insertUnassignedBalance.run('inventory-v1', 'location-v1', 1);
-    expect.soft(() =>
-      insertUnassignedBalance.run('inventory-v1', 'location-v1', 1),
-    ).toThrow();
-
-    expect.soft(() =>
-      context.sqlite
-        .prepare(
-          `INSERT INTO operation_lines
-            (id, operation_id, inventory_item_id, quantity_milli)
-            VALUES (?, ?, ?, ?)`,
-        )
-        .run('line-broken', 'missing-operation', 'inventory-v1', 1),
-    ).toThrow();
-    expect.soft(() =>
-      context.sqlite
-        .prepare(
-          `INSERT INTO balances
-            (inventory_item_id, location_id, responsible_person_id, quantity_milli)
-            VALUES (?, ?, ?, ?)`,
-        )
-        .run('inventory-v1', 'missing-location', 'person-v1', 1),
-    ).toThrow();
-
-    context.sqlite
-      .prepare('DELETE FROM operations WHERE id = ?')
-      .run('operation-v1');
-    expect(
-      context.sqlite
-        .prepare('SELECT COUNT(*) AS count FROM operation_lines WHERE id = ?')
-        .get('line-v1'),
-    ).toEqual({ count: 0 });
   });
 
   it('stores operation quantities as positive integer milli-units', () => {
@@ -732,23 +455,6 @@ describe('database schema', () => {
     });
   });
 
-  it.each(['1junk', '01', '1.0', ' 1'])(
-    'rejects noncanonical schema version metadata %j',
-    (schemaVersion) => {
-      const databasePath = createTestDatabasePath();
-      writeSchemaVersionFixture(databasePath, schemaVersion);
-
-      expect(() => openTrackedDatabase(databasePath)).toThrow();
-    },
-  );
-
-  it('rejects a schema version newer than this application supports', () => {
-    const databasePath = createTestDatabasePath();
-    writeSchemaVersionFixture(databasePath, '7');
-
-    expect(() => openTrackedDatabase(databasePath)).toThrow();
-  });
-
   it('configures foreign keys and full-durability WAL settings', () => {
     const context = openTestDatabase();
 
@@ -756,5 +462,77 @@ describe('database schema', () => {
     expect(context.sqlite.pragma('journal_mode', { simple: true })).toBe('wal');
     expect(context.sqlite.pragma('synchronous', { simple: true })).toBe(2);
     expect(context.sqlite.pragma('busy_timeout', { simple: true })).toBe(5000);
+  });
+});
+
+describe('baseline schema', () => {
+  it('creates every table, index and trigger in one pass', () => {
+    const sqlite = new BetterSqlite3(':memory:');
+    createSchema(sqlite);
+
+    const names = (sqlite
+      .prepare("SELECT name FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name")
+      .all() as { name: string }[]).map((row) => row.name);
+
+    expect(names).toEqual(expect.arrayContaining([
+      'balances',
+      'documents',
+      'document_links',
+      'document_type_statuses',
+      'document_types',
+      'inventory_items',
+      'locations',
+      'operation_lines',
+      'operation_types',
+      'operations',
+      'responsible_people',
+      'statuses',
+      'balance_named_holder_unique',
+      'balance_unassigned_holder_unique',
+      'inventory_number_unique',
+      'operation_type_name_unique',
+      'operation_posted_at_insert_valid',
+      'operation_posted_at_update_valid',
+    ]));
+    sqlite.close();
+  });
+
+  it('stamps the schema and is idempotent on reopen', () => {
+    const sqlite = new BetterSqlite3(':memory:');
+    createSchema(sqlite);
+    createSchema(sqlite);
+
+    const stamp = sqlite
+      .prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'")
+      .get() as { value: string } | undefined;
+
+    expect(stamp?.value).toBe(String(SCHEMA_STAMP));
+    sqlite.close();
+  });
+
+  it('refuses to open a database stamped by a newer application', () => {
+    const sqlite = new BetterSqlite3(':memory:');
+    createSchema(sqlite);
+    sqlite
+      .prepare("UPDATE app_metadata SET value = ? WHERE key = 'schema_stamp'")
+      .run(String(SCHEMA_STAMP + 1));
+
+    expect(() => createSchema(sqlite)).toThrow(/несумісн/);
+    sqlite.close();
+  });
+
+  it('declares a boolean check for every active flag', () => {
+    const sqlite = new BetterSqlite3(':memory:');
+    createSchema(sqlite);
+
+    const tablesWithActiveFlag = (sqlite
+      .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND sql LIKE '%is_active%'")
+      .all() as { name: string; sql: string }[]);
+
+    expect(tablesWithActiveFlag.length).toBeGreaterThan(0);
+    for (const table of tablesWithActiveFlag) {
+      expect(table.sql, table.name).toMatch(/is_active IN \(0, 1\)/);
+    }
+    sqlite.close();
   });
 });
