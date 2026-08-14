@@ -225,6 +225,7 @@ describe('database schema', () => {
       'inventory_items',
       'locations',
       'operation_lines',
+      'operation_type_document_types',
       'operation_types',
       'operations',
       'responsible_people',
@@ -533,6 +534,126 @@ describe('baseline schema', () => {
     for (const table of tablesWithActiveFlag) {
       expect(table.sql, table.name).toMatch(/is_active IN \(0, 1\)/);
     }
+    sqlite.close();
+  });
+});
+
+describe('document configuration', () => {
+  function open(): BetterSqlite3.Database {
+    const sqlite = new BetterSqlite3(':memory:');
+    sqlite.pragma('foreign_keys = ON');
+    createSchema(sqlite);
+    return sqlite;
+  }
+
+  it('seeds six document types and marks only the request as not causing movement', () => {
+    const sqlite = open();
+    const rows = sqlite
+      .prepare('SELECT id, name, causes_movement AS causesMovement FROM document_types ORDER BY id')
+      .all() as { id: string; name: string; causesMovement: number }[];
+
+    expect(rows).toHaveLength(6);
+    expect(rows.filter((row) => row.causesMovement === 0)).toEqual([
+      { id: 'request', name: 'Заявка', causesMovement: 0 },
+    ]);
+    sqlite.close();
+  });
+
+  it('gives every document type a four-step route with exactly one final status', () => {
+    const sqlite = open();
+    const rows = sqlite
+      .prepare(`SELECT document_type_id AS documentTypeId,
+                       COUNT(*) AS steps,
+                       SUM(is_final) AS finals
+                FROM document_type_statuses
+                GROUP BY document_type_id`)
+      .all() as { documentTypeId: string; steps: number; finals: number }[];
+
+    expect(rows).toHaveLength(6);
+    for (const row of rows) {
+      expect(row.steps, row.documentTypeId).toBe(4);
+      expect(row.finals, row.documentTypeId).toBe(1);
+    }
+    sqlite.close();
+  });
+
+  it('seeds the basis document allowlist for the five operation types that need one', () => {
+    const sqlite = open();
+    const rows = sqlite
+      .prepare(`SELECT operation_type_id AS operationTypeId, document_type_id AS documentTypeId
+                FROM operation_type_document_types
+                ORDER BY operation_type_id, document_type_id`)
+      .all();
+
+    expect(rows).toEqual([
+      { operationTypeId: 'issue-consumables', documentTypeId: 'distribution-sheet' },
+      { operationTypeId: 'issue-to-unit', documentTypeId: 'demand-invoice' },
+      { operationTypeId: 'receipt-external', documentTypeId: 'expense-invoice' },
+      { operationTypeId: 'receipt-external', documentTypeId: 'transfer-act' },
+      { operationTypeId: 'transfer-to-other-unit', documentTypeId: 'transfer-act' },
+      { operationTypeId: 'write-off', documentTypeId: 'write-off-act' },
+    ]);
+    sqlite.close();
+  });
+
+  it('accepts a document without a number and without a date', () => {
+    const sqlite = open();
+    sqlite
+      .prepare(`INSERT INTO documents (id, document_type_id, status_id)
+                VALUES ('doc-1', 'distribution-sheet', 'drafted')`)
+      .run();
+
+    const row = sqlite
+      .prepare('SELECT number, document_date AS documentDate, is_signed AS isSigned FROM documents WHERE id = ?')
+      .get('doc-1');
+
+    expect(row).toEqual({ number: null, documentDate: null, isSigned: 0 });
+    sqlite.close();
+  });
+
+  it('stores registration requisites as free text', () => {
+    const sqlite = open();
+    sqlite
+      .prepare(`INSERT INTO documents (id, document_type_id, status_id, register_name, register_entry_number, registered_on)
+                VALUES ('doc-2', 'demand-invoice', 'drafted', 'Журнал вихідних', '17/б', '2026-08-14')`)
+      .run();
+
+    expect(
+      sqlite.prepare('SELECT register_name AS registerName, register_entry_number AS entry FROM documents WHERE id = ?').get('doc-2'),
+    ).toEqual({ registerName: 'Журнал вихідних', entry: '17/б' });
+    sqlite.close();
+  });
+
+  it('rejects a non-boolean signed flag', () => {
+    const sqlite = open();
+    expect(() =>
+      sqlite
+        .prepare(`INSERT INTO documents (id, document_type_id, status_id, is_signed)
+                  VALUES ('doc-3', 'demand-invoice', 'drafted', 2)`)
+        .run(),
+    ).toThrow();
+    sqlite.close();
+  });
+
+  it('rejects an allowlist row that points at a missing document type', () => {
+    const sqlite = open();
+    expect(() =>
+      sqlite
+        .prepare(`INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
+                  VALUES ('write-off', 'no-such-type')`)
+        .run(),
+    ).toThrow();
+    sqlite.close();
+  });
+
+  it('rejects the same allowlist pair twice', () => {
+    const sqlite = open();
+    expect(() =>
+      sqlite
+        .prepare(`INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
+                  VALUES ('write-off', 'write-off-act')`)
+        .run(),
+    ).toThrow();
     sqlite.close();
   });
 });

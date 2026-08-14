@@ -48,10 +48,27 @@ const baseline = `
   CREATE TABLE document_types (
     id TEXT PRIMARY KEY NOT NULL,
     name TEXT NOT NULL,
+    causes_movement INTEGER NOT NULL DEFAULT 1
+      CONSTRAINT document_type_causes_movement_boolean
+        CHECK (causes_movement IN (0, 1)),
+    requires_number INTEGER NOT NULL DEFAULT 1
+      CONSTRAINT document_type_requires_number_boolean
+        CHECK (requires_number IN (0, 1)),
+    requires_document_date INTEGER NOT NULL DEFAULT 1
+      CONSTRAINT document_type_requires_document_date_boolean
+        CHECK (requires_document_date IN (0, 1)),
+    requires_register INTEGER NOT NULL DEFAULT 0
+      CONSTRAINT document_type_requires_register_boolean
+        CHECK (requires_register IN (0, 1)),
+    requires_register_entry_number INTEGER NOT NULL DEFAULT 0
+      CONSTRAINT document_type_requires_register_entry_boolean
+        CHECK (requires_register_entry_number IN (0, 1)),
     is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
   );
+
+  CREATE UNIQUE INDEX document_type_name_unique ON document_types(name);
 
   CREATE TABLE statuses (
     id TEXT PRIMARY KEY NOT NULL,
@@ -77,9 +94,14 @@ const baseline = `
   CREATE TABLE documents (
     id TEXT PRIMARY KEY NOT NULL,
     document_type_id TEXT NOT NULL,
-    number TEXT NOT NULL,
-    document_date TEXT NOT NULL,
+    number TEXT,
+    document_date TEXT,
     status_id TEXT NOT NULL,
+    register_name TEXT,
+    register_entry_number TEXT,
+    registered_on TEXT,
+    is_signed INTEGER NOT NULL DEFAULT 0
+      CONSTRAINT document_is_signed_boolean CHECK (is_signed IN (0, 1)),
     note TEXT,
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
@@ -121,6 +143,13 @@ const baseline = `
     ('transfer-to-other-unit', 'Передача іншій частині', 'OUTGOING', 1),
     ('write-off', 'Списання', 'OUTGOING', 1),
     ('issue-consumables', 'Видача розхідників', 'OUTGOING', 1);
+
+  CREATE TABLE operation_type_document_types (
+    operation_type_id TEXT NOT NULL REFERENCES operation_types(id),
+    document_type_id TEXT NOT NULL REFERENCES document_types(id),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    PRIMARY KEY (operation_type_id, document_type_id)
+  );
 
   CREATE TABLE operations (
     id TEXT PRIMARY KEY NOT NULL,
@@ -185,6 +214,42 @@ const baseline = `
   CREATE UNIQUE INDEX balance_unassigned_holder_unique
     ON balances(inventory_item_id, location_id)
     WHERE responsible_person_id IS NULL;
+
+  INSERT INTO document_types (
+    id, name, causes_movement,
+    requires_number, requires_document_date,
+    requires_register, requires_register_entry_number
+  ) VALUES
+    ('expense-invoice', 'Видаткова накладна', 1, 1, 1, 1, 1),
+    ('demand-invoice', 'Накладна-вимога', 1, 1, 1, 1, 1),
+    ('request', 'Заявка', 0, 1, 1, 1, 1),
+    ('transfer-act', 'Акт приймання-передачі', 1, 1, 1, 1, 1),
+    ('write-off-act', 'Акт списання', 1, 1, 1, 1, 1),
+    ('distribution-sheet', 'Роздавальна відомість', 1, 1, 1, 0, 0);
+
+  INSERT INTO statuses (id, name) VALUES
+    ('drafted', 'Оформлено'),
+    ('handed-over', 'Передано'),
+    ('returned', 'Повернуто'),
+    ('closed', 'Закрито');
+
+  INSERT INTO document_type_statuses (document_type_id, status_id, sort_order, is_final)
+  SELECT document_types.id, route.status_id, route.sort_order, route.is_final
+  FROM document_types
+  CROSS JOIN (
+    SELECT 'drafted' AS status_id, 0 AS sort_order, 0 AS is_final
+    UNION ALL SELECT 'handed-over', 1, 0
+    UNION ALL SELECT 'returned', 2, 0
+    UNION ALL SELECT 'closed', 3, 1
+  ) AS route;
+
+  INSERT INTO operation_type_document_types (operation_type_id, document_type_id) VALUES
+    ('receipt-external', 'expense-invoice'),
+    ('receipt-external', 'transfer-act'),
+    ('issue-to-unit', 'demand-invoice'),
+    ('transfer-to-other-unit', 'transfer-act'),
+    ('write-off', 'write-off-act'),
+    ('issue-consumables', 'distribution-sheet');
 `;
 
 function readStamp(sqlite: BetterSqlite3.Database): number | null {

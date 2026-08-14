@@ -775,12 +775,14 @@ describe('reference catalog service', () => {
     expect(await references.listResponsiblePeople()).toEqual([
       expect.objectContaining({ name: 'Особа 2' }),
     ]);
-    expect(await references.listDocumentTypes()).toEqual([
-      expect.objectContaining({ name: 'Тип 2' }),
-    ]);
-    expect(await references.listStatuses()).toEqual([
-      expect.objectContaining({ name: 'Статус 2' }),
-    ]);
+    const listedDocumentTypes = await references.listDocumentTypes();
+    const listedStatuses = await references.listStatuses();
+    expect(
+      listedDocumentTypes.find((type) => type.id === documentType.value.id),
+    ).toEqual(expect.objectContaining({ name: 'Тип 2' }));
+    expect(
+      listedStatuses.find((listed) => listed.id === status.value.id),
+    ).toEqual(expect.objectContaining({ name: 'Статус 2' }));
   });
 });
 
@@ -1005,7 +1007,7 @@ describe('document catalog service', () => {
     const references = createReferenceService(context);
     const documents = createDocumentService(context);
     const inventory = createInventoryService(context);
-    const documentType = await references.createDocumentType('Заявка');
+    const documentType = await references.createDocumentType('Заявка на видачу');
     const status = await references.createStatus('Створено');
     const location = await references.createLocation('Склад');
     const inventoryItem = await inventory.create({
