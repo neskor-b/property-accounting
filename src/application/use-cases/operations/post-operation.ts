@@ -2,6 +2,7 @@ import { calculateDeltas } from '../../../domain/accounting';
 import type { BalanceDelta } from '../../../domain/inventory';
 import type { OperationDraft } from '../../../domain/operations';
 import { err, ok, type Result } from '../../../domain/result';
+import type { DocumentTypeQuery } from '../../ports/document-type-repository';
 import type { OperationTypeQuery } from '../../ports/operation-type-repository';
 import type {
   AppError,
@@ -18,6 +19,7 @@ export class PostOperation {
   public constructor(
     private readonly repository: OperationRepository,
     private readonly operationTypes: OperationTypeQuery,
+    private readonly documentTypes: DocumentTypeQuery,
   ) {}
 
   public execute(
@@ -87,6 +89,31 @@ export class PostOperation {
         message: 'Для проведення операції потрібен документ-підстава',
         operationTypeId: draft.operationTypeId,
       });
+    }
+
+    if (draft.documentId !== null) {
+      const documentType = this.documentTypes.findByDocument(draft.documentId);
+      if (!documentType.ok) {
+        return documentType;
+      }
+      if (!documentType.value.causesMovement) {
+        return err({
+          code: 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT',
+          message:
+            'Тип документа не спричиняє руху майна і не може бути підставою операції',
+          documentTypeId: documentType.value.id,
+        });
+      }
+      if (
+        !operationType.value.allowedDocumentTypeIds.includes(documentType.value.id)
+      ) {
+        return err({
+          code: 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED',
+          message: 'Цей тип документа не є допустимою підставою для цього типу операції',
+          operationTypeId: draft.operationTypeId,
+          documentTypeId: documentType.value.id,
+        });
+      }
     }
 
     return calculateDeltas({

@@ -1041,6 +1041,7 @@ describe('document catalog service', () => {
     const operationLink = await new PostOperation(
       new SqliteOperationRepository(context.sqlite),
       new SqliteOperationTypeRepository(context.sqlite),
+      new SqliteDocumentTypeRepository(context.sqlite),
     ).setBasisDocument('linked-operation', source.value.document.id);
     const card = await documents.getCard(source.value.document.id);
 

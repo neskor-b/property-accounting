@@ -89,4 +89,40 @@ describe('ManageOperationTypes', () => {
       'issue-consumables',
     );
   });
+
+  it('lists the seeded allowlist with each type', () => {
+    const result = createService().list(false);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+
+    expect(result.value.find((type) => type.id === 'receipt-external')?.allowedDocumentTypeIds)
+      .toEqual(['expense-invoice', 'transfer-act']);
+    expect(result.value.find((type) => type.id === 'opening')?.allowedDocumentTypeIds).toEqual([]);
+  });
+
+  it('replaces the allowlist', () => {
+    expect(createService().setAllowedDocumentTypes('write-off', ['write-off-act', 'transfer-act']))
+      .toMatchObject({
+        ok: true,
+        value: { allowedDocumentTypeIds: ['transfer-act', 'write-off-act'] },
+      });
+  });
+
+  it('refuses a document type that does not cause movement', () => {
+    expect(createService().setAllowedDocumentTypes('write-off', ['request'])).toEqual({
+      ok: false,
+      error: {
+        code: 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT',
+        message: 'Тип документа не спричиняє руху майна і не може бути підставою операції',
+        documentTypeId: 'request',
+      },
+    });
+  });
+
+  it('refuses an unknown document type', () => {
+    expect(createService().setAllowedDocumentTypes('write-off', ['no-such-type'])).toMatchObject({
+      ok: false,
+      error: { code: 'DOCUMENT_TYPE_NOT_FOUND' },
+    });
+  });
 });

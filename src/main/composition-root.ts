@@ -59,11 +59,12 @@ export function createIpcServices(
   const operationRepository = new SqliteOperationRepository(sqlite);
   const operationTypeRepository = new SqliteOperationTypeRepository(sqlite);
   const operationTypes = new ManageOperationTypes(operationTypeRepository);
+  const documentTypeRepository = new SqliteDocumentTypeRepository(sqlite);
   const operationCommands = new PostOperation(
     operationRepository,
     operationTypeRepository,
+    documentTypeRepository,
   );
-  const documentTypeRepository = new SqliteDocumentTypeRepository(sqlite);
   return {
     inventory: new ManageInventory(new SqliteInventoryRepository(sqlite)),
     operations: {

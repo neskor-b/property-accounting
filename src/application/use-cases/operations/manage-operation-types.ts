@@ -42,6 +42,16 @@ export class ManageOperationTypes {
     return this.repository.setBasisDocumentRequired(operationTypeId, required);
   }
 
+  public setAllowedDocumentTypes(
+    operationTypeId: string,
+    documentTypeIds: readonly string[],
+  ): Result<OperationTypeDto, AppError> {
+    return this.repository.setAllowedDocumentTypes(
+      operationTypeId,
+      [...new Set(documentTypeIds)],
+    );
+  }
+
   public deactivate(
     operationTypeId: string,
   ): Result<OperationTypeDto, AppError> {

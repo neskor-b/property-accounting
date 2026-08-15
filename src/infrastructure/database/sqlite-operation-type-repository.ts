@@ -41,6 +41,22 @@ function operationTypeNameTaken(name: string): AppError {
   };
 }
 
+function documentTypeNotFound(documentTypeId: string): AppError {
+  return {
+    code: 'DOCUMENT_TYPE_NOT_FOUND',
+    message: 'Тип документа не знайдено',
+    documentTypeId,
+  };
+}
+
+function documentTypeDoesNotCauseMovement(documentTypeId: string): AppError {
+  return {
+    code: 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT',
+    message: 'Тип документа не спричиняє руху майна і не може бути підставою операції',
+    documentTypeId,
+  };
+}
+
 function isUniqueViolation(error: unknown): boolean {
   return (
     typeof error === 'object' &&
@@ -50,12 +66,16 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
-function toDto(row: OperationTypeRow): OperationTypeDto {
+function toDto(
+  row: OperationTypeRow,
+  allowedDocumentTypeIds: readonly string[],
+): OperationTypeDto {
   return {
     id: row.id,
     name: row.name,
     primitive: row.primitive,
     basisDocumentRequired: row.basisDocumentRequired === 1,
+    allowedDocumentTypeIds,
     isActive: row.isActive === 1,
     updatedAt: row.updatedAt,
   };
@@ -78,7 +98,9 @@ export class SqliteOperationTypeRepository implements OperationTypeRepository {
           `SELECT ${selectColumns} FROM operation_types WHERE id = ?`,
         )
         .get(operationTypeId) as OperationTypeRow | undefined;
-      return row ? ok(toDto(row)) : err(operationTypeNotFound(operationTypeId));
+      return row
+        ? ok(toDto(row, this.readAllowedDocumentTypeIds(operationTypeId)))
+        : err(operationTypeNotFound(operationTypeId));
     } catch {
       return err(storageFailure());
     }
@@ -96,7 +118,25 @@ export class SqliteOperationTypeRepository implements OperationTypeRepository {
            ORDER BY name`,
         )
         .all() as OperationTypeRow[];
-      return ok(rows.map(toDto));
+      const allowlist = this.sqlite
+        .prepare(
+          `SELECT operation_type_id AS operationTypeId, document_type_id AS documentTypeId
+           FROM operation_type_document_types
+           ORDER BY document_type_id`,
+        )
+        .all() as { operationTypeId: string; documentTypeId: string }[];
+      const allowedByOperationType = new Map<string, string[]>();
+      for (const row of allowlist) {
+        const existing = allowedByOperationType.get(row.operationTypeId);
+        if (existing) {
+          existing.push(row.documentTypeId);
+        } else {
+          allowedByOperationType.set(row.operationTypeId, [row.documentTypeId]);
+        }
+      }
+      return ok(
+        rows.map((row) => toDto(row, allowedByOperationType.get(row.id) ?? [])),
+      );
     } catch {
       return err(storageFailure());
     }
@@ -185,6 +225,58 @@ export class SqliteOperationTypeRepository implements OperationTypeRepository {
       return err(storageFailure());
     }
     return this.find(operationTypeId);
+  }
+
+  public setAllowedDocumentTypes(
+    operationTypeId: string,
+    documentTypeIds: readonly string[],
+  ): Result<OperationTypeDto, AppError> {
+    try {
+      const found = this.find(operationTypeId);
+      if (!found.ok) {
+        return found;
+      }
+      for (const documentTypeId of documentTypeIds) {
+        const documentType = this.sqlite
+          .prepare('SELECT causes_movement AS causesMovement FROM document_types WHERE id = ?')
+          .get(documentTypeId) as { causesMovement: number } | undefined;
+        if (!documentType) {
+          return err(documentTypeNotFound(documentTypeId));
+        }
+        if (documentType.causesMovement !== 1) {
+          return err(documentTypeDoesNotCauseMovement(documentTypeId));
+        }
+      }
+      const replace = this.sqlite.transaction(() => {
+        this.sqlite
+          .prepare('DELETE FROM operation_type_document_types WHERE operation_type_id = ?')
+          .run(operationTypeId);
+        const insert = this.sqlite.prepare(
+          `INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
+           VALUES (?, ?)`,
+        );
+        for (const documentTypeId of documentTypeIds) {
+          insert.run(operationTypeId, documentTypeId);
+        }
+      });
+      replace();
+    } catch {
+      return err(storageFailure());
+    }
+    return this.find(operationTypeId);
+  }
+
+  private readAllowedDocumentTypeIds(operationTypeId: string): string[] {
+    return (
+      this.sqlite
+        .prepare(
+          `SELECT document_type_id AS documentTypeId
+           FROM operation_type_document_types
+           WHERE operation_type_id = ?
+           ORDER BY document_type_id`,
+        )
+        .all(operationTypeId) as { documentTypeId: string }[]
+    ).map((row) => row.documentTypeId);
   }
 
   public hasPostedOperations(

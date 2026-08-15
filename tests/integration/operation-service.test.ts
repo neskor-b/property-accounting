@@ -9,6 +9,7 @@ import {
   openDatabase,
   type DatabaseContext,
 } from '../../src/infrastructure/database/connection';
+import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationJournal } from '../../src/infrastructure/database/sqlite-operation-journal';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
@@ -56,6 +57,12 @@ function seedAccountingReferences(context: DatabaseContext): void {
       ('receipt-document', 'document-type', 'R-1', '2026-08-13', 'posted-status'),
       ('transfer-document', 'document-type', 'T-1', '2026-08-13', 'posted-status'),
       ('writeoff-document', 'document-type', 'W-1', '2026-08-13', 'posted-status');
+
+    INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
+    VALUES
+      ('receipt-external', 'document-type'),
+      ('issue-to-unit', 'document-type'),
+      ('write-off', 'document-type');
   `);
 }
 
@@ -107,6 +114,7 @@ function createOperationService(context: DatabaseContext): PostOperation {
   return new PostOperation(
     new SqliteOperationRepository(context.sqlite),
     new SqliteOperationTypeRepository(context.sqlite),
+    new SqliteDocumentTypeRepository(context.sqlite),
   );
 }
 
@@ -271,6 +279,128 @@ describe('transactional operation service', () => {
         }),
       ),
     ).toMatchObject({ ok: true, value: { state: 'POSTED', documentId: null } });
+  });
+
+  it('refuses to post against a document type outside the allowlist', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    context.sqlite
+      .prepare(
+        `INSERT INTO documents (id, document_type_id, number, document_date, status_id)
+         VALUES ('expense-invoice-doc', 'expense-invoice', 'EI-1', '2026-08-13', 'drafted')`,
+      )
+      .run();
+    const service = createOperationService(context);
+
+    const posted = await service.execute(
+      postedDraft({
+        operationTypeId: 'write-off',
+        documentId: 'expense-invoice-doc',
+        source: { locationId: 'warehouse', personId: null },
+        destination: null,
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+      }),
+    );
+
+    expect(posted).toMatchObject({
+      ok: false,
+      error: {
+        code: 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED',
+        operationTypeId: 'write-off',
+        documentTypeId: 'expense-invoice',
+      },
+    });
+  });
+
+  it('refuses to post against a document that does not cause movement', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    context.sqlite
+      .prepare(
+        `INSERT INTO documents (id, document_type_id, number, document_date, status_id)
+         VALUES ('request-doc', 'request', 'RQ-1', '2026-08-13', 'drafted')`,
+      )
+      .run();
+    context.sqlite
+      .prepare(
+        `INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
+         VALUES ('write-off', 'request')`,
+      )
+      .run();
+    const service = createOperationService(context);
+
+    const posted = await service.execute(
+      postedDraft({
+        operationTypeId: 'write-off',
+        documentId: 'request-doc',
+        source: { locationId: 'warehouse', personId: null },
+        destination: null,
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+      }),
+    );
+
+    expect(posted).toMatchObject({
+      ok: false,
+      error: { code: 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT', documentTypeId: 'request' },
+    });
+  });
+
+  it('posts against an allowed document type', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    context.sqlite
+      .prepare(
+        `INSERT INTO documents (id, document_type_id, number, document_date, status_id)
+         VALUES ('write-off-act-doc', 'write-off-act', 'WA-1', '2026-08-13', 'drafted')`,
+      )
+      .run();
+    const service = createOperationService(context);
+    const receipt = await service.execute(
+      postedDraft({
+        operationTypeId: 'receipt-external',
+        documentId: 'receipt-document',
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 5000 }],
+      }),
+    );
+    expect(receipt).toMatchObject({ ok: true });
+
+    const posted = await service.execute(
+      postedDraft({
+        operationTypeId: 'write-off',
+        documentId: 'write-off-act-doc',
+        source: { locationId: 'warehouse', personId: null },
+        destination: null,
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+      }),
+    );
+
+    expect(posted.ok).toBe(true);
+  });
+
+  it('does not check the basis document for a draft', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    context.sqlite
+      .prepare(
+        `INSERT INTO documents (id, document_type_id, number, document_date, status_id)
+         VALUES ('expense-invoice-doc', 'expense-invoice', 'EI-1', '2026-08-13', 'drafted')`,
+      )
+      .run();
+    const service = createOperationService(context);
+
+    const saved = await service.execute(
+      draftOperation({
+        operationTypeId: 'write-off',
+        documentId: 'expense-invoice-doc',
+        source: { locationId: 'warehouse', personId: null },
+        destination: null,
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+      }),
+    );
+
+    expect(saved.ok).toBe(true);
   });
 
   it('does not invalidate historical document-free journal replay after policy changes', async () => {
@@ -696,6 +826,7 @@ describe('transactional operation service', () => {
     const service = new PostOperation(
       repository,
       new SqliteOperationTypeRepository(context.sqlite),
+      new SqliteDocumentTypeRepository(context.sqlite),
     );
     const receiptDraft = postedDraft({
       operationTypeId: 'receipt-external',
@@ -804,6 +935,7 @@ describe('transactional operation service', () => {
     const service = new PostOperation(
       repository,
       new SqliteOperationTypeRepository(context.sqlite),
+      new SqliteDocumentTypeRepository(context.sqlite),
     );
     const posted = await service.execute(
       postedDraft({
@@ -860,6 +992,7 @@ describe('transactional operation service', () => {
     const service = new PostOperation(
       repository,
       new SqliteOperationTypeRepository(context.sqlite),
+      new SqliteDocumentTypeRepository(context.sqlite),
     );
     const posted = await service.execute(
       postedDraft({
@@ -1126,6 +1259,7 @@ describe('transactional operation service', () => {
         now: () => '2026-08-13T10:00:00.000Z',
       }),
       new SqliteOperationTypeRepository(context.sqlite),
+      new SqliteDocumentTypeRepository(context.sqlite),
     );
     await service.execute(
       postedDraft({
@@ -1591,6 +1725,7 @@ describe('transactional operation service', () => {
     const service = new PostOperation(
       repository,
       new SqliteOperationTypeRepository(context.sqlite),
+      new SqliteDocumentTypeRepository(context.sqlite),
     );
 
     const posted = await service.execute(

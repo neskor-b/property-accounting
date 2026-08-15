@@ -145,7 +145,15 @@ export class SqliteDocumentTypeRepository implements DocumentTypeRepository {
     try {
       const row = this.sqlite
         .prepare(
-          `SELECT ${selectColumns}
+          `SELECT document_types.id,
+                  document_types.name,
+                  document_types.causes_movement AS causesMovement,
+                  document_types.requires_number AS requiresNumber,
+                  document_types.requires_document_date AS requiresDocumentDate,
+                  document_types.requires_register AS requiresRegister,
+                  document_types.requires_register_entry_number AS requiresRegisterEntryNumber,
+                  document_types.is_active AS isActive,
+                  document_types.updated_at AS updatedAt
            FROM document_types
            JOIN documents ON documents.document_type_id = document_types.id
            WHERE documents.id = ?`,
