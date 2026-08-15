@@ -48,6 +48,10 @@ type ReferenceRow = Omit<ReferenceDto, 'isActive'> & {
   readonly isActive: number;
 };
 
+type DocumentRow = Omit<DocumentDto, 'isSigned'> & {
+  readonly isSigned: number;
+};
+
 const referenceTables: Record<ReferenceKind, string> = {
   LOCATION: 'locations',
   RESPONSIBLE_PERSON: 'responsible_people',
@@ -638,9 +642,9 @@ export class SqliteDocumentRepository implements DocumentRepository {
            ORDER BY documents.document_date DESC, documents.created_at DESC, documents.id
            LIMIT ? OFFSET ?`,
         )
-        .all(...parameters, query.limit, query.offset) as DocumentDto[];
+        .all(...parameters, query.limit, query.offset) as DocumentRow[];
       return {
-        items: rows,
+        items: rows.map((row) => this.toDocumentDto(row)),
         total: total.count,
         limit: query.limit ?? 50,
         offset: query.offset ?? 0,
@@ -690,9 +694,10 @@ export class SqliteDocumentRepository implements DocumentRepository {
         this.sqlite
           .prepare(
             `INSERT INTO documents (
-               id, document_type_id, number, document_date,
-               status_id, note, created_at, updated_at
-             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+               id, document_type_id, number, document_date, status_id,
+               register_name, register_entry_number, registered_on, is_signed,
+               note, created_at, updated_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
           .run(
             id,
@@ -700,6 +705,10 @@ export class SqliteDocumentRepository implements DocumentRepository {
             input.number,
             input.documentDate,
             input.statusId,
+            input.registerName,
+            input.registerEntryNumber,
+            input.registeredOn,
+            input.isSigned ? 1 : 0,
             input.note,
             timestamp,
             timestamp,
@@ -738,7 +747,8 @@ export class SqliteDocumentRepository implements DocumentRepository {
           .prepare(
             `UPDATE documents
              SET document_type_id = ?, number = ?, document_date = ?,
-                 status_id = ?, note = ?, updated_at = ?
+                 status_id = ?, register_name = ?, register_entry_number = ?,
+                 registered_on = ?, is_signed = ?, note = ?, updated_at = ?
              WHERE id = ?`,
           )
           .run(
@@ -746,6 +756,10 @@ export class SqliteDocumentRepository implements DocumentRepository {
             input.number,
             input.documentDate,
             input.statusId,
+            input.registerName,
+            input.registerEntryNumber,
+            input.registeredOn,
+            input.isSigned ? 1 : 0,
             input.note,
             this.system.now(),
             id,
@@ -786,6 +800,31 @@ export class SqliteDocumentRepository implements DocumentRepository {
     }
   }
 
+  public async setSigned(
+    id: string,
+    isSigned: boolean,
+  ): Promise<Result<DocumentDto, DocumentCatalogError>> {
+    try {
+      const changed = this.sqlite
+        .prepare(
+          `UPDATE documents SET is_signed = ?, updated_at = ? WHERE id = ?`,
+        )
+        .run(isSigned ? 1 : 0, this.system.now(), id);
+      if (changed.changes === 0) {
+        return err({
+          code: 'DOCUMENT_NOT_FOUND',
+          message: 'Документ не знайдено',
+        });
+      }
+    } catch {
+      return err(storageFailure());
+    }
+    const document = this.readDocument(id);
+    return document
+      ? ok(document)
+      : err({ code: 'DOCUMENT_NOT_FOUND', message: 'Документ не знайдено' });
+  }
+
   public async linkDocuments(
     input: LinkDocumentsInput,
   ): Promise<Result<void, DocumentCatalogError>> {
@@ -823,13 +862,14 @@ export class SqliteDocumentRepository implements DocumentRepository {
   }
 
   private readDocument(id: string): DocumentDto | undefined {
-    return this.sqlite
+    const row = this.sqlite
       .prepare(`${this.documentSelect()} WHERE documents.id = ?`)
-      .get(id) as DocumentDto | undefined;
+      .get(id) as DocumentRow | undefined;
+    return row ? this.toDocumentDto(row) : undefined;
   }
 
   private readLinkedDocuments(id: string): DocumentDto[] {
-    return this.sqlite
+    const rows = this.sqlite
       .prepare(
         `${this.documentSelect()}
          JOIN (
@@ -841,7 +881,8 @@ export class SqliteDocumentRepository implements DocumentRepository {
          ) links ON links.linked_document_id = documents.id
          ORDER BY documents.document_date DESC, documents.id`,
       )
-      .all(id, id) as DocumentDto[];
+      .all(id, id) as DocumentRow[];
+    return rows.map((row) => this.toDocumentDto(row));
   }
 
   private readLinkedOperations(documentId: string): LinkedOperationDto[] {
@@ -937,6 +978,10 @@ export class SqliteDocumentRepository implements DocumentRepository {
       documents.document_date AS documentDate,
       documents.status_id AS statusId,
       statuses.name AS statusName,
+      documents.register_name AS registerName,
+      documents.register_entry_number AS registerEntryNumber,
+      documents.registered_on AS registeredOn,
+      documents.is_signed AS isSigned,
       documents.note,
       documents.created_at AS createdAt,
       documents.updated_at AS updatedAt
@@ -946,6 +991,10 @@ export class SqliteDocumentRepository implements DocumentRepository {
     JOIN document_type_statuses
       ON document_type_statuses.document_type_id = documents.document_type_id
      AND document_type_statuses.status_id = documents.status_id`;
+  }
+
+  private toDocumentDto(row: DocumentRow): DocumentDto {
+    return { ...row, isSigned: row.isSigned === 1 };
   }
 
   private notFound(

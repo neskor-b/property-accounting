@@ -13,6 +13,7 @@ import type {
   LinkDocumentsInput,
   Page,
 } from '../../ports/catalog-repositories';
+import type { DocumentTypeQuery } from '../../ports/document-type-repository';
 
 const DEFAULT_PAGE_LIMIT = 50;
 const MAXIMUM_PAGE_LIMIT = 200;
@@ -52,7 +53,10 @@ function normalizeSearch(query: DocumentSearch): DocumentSearch {
 }
 
 export class ManageDocuments {
-  public constructor(private readonly repository: DocumentRepository) {}
+  public constructor(
+    private readonly repository: DocumentRepository,
+    private readonly documentTypes: DocumentTypeQuery,
+  ) {}
 
   public list(query: DocumentSearch): Promise<Page<DocumentDto>> {
     return this.repository.list(normalizeSearch(query));
@@ -65,22 +69,22 @@ export class ManageDocuments {
   public async create(
     input: DocumentInput,
   ): Promise<Result<SaveDocumentOutput, DocumentCatalogError>> {
-    const validation = validateDocumentInput(input);
-    if (!validation.ok) {
-      return validation;
+    const validated = this.validate(input);
+    if (!validated.ok) {
+      return validated;
     }
-    return withWarnings(await this.repository.create(validation.value));
+    return withWarnings(await this.repository.create(validated.value));
   }
 
   public async update(
     id: string,
     input: DocumentInput,
   ): Promise<Result<SaveDocumentOutput, DocumentCatalogError>> {
-    const validation = validateDocumentInput(input);
-    if (!validation.ok) {
-      return validation;
+    const validated = this.validate(input);
+    if (!validated.ok) {
+      return validated;
     }
-    return withWarnings(await this.repository.update(id, validation.value));
+    return withWarnings(await this.repository.update(id, validated.value));
   }
 
   public setStatus(
@@ -96,6 +100,31 @@ export class ManageDocuments {
       );
     }
     return this.repository.setStatus(id, statusId.trim());
+  }
+
+  public setSigned(
+    id: string,
+    isSigned: boolean,
+  ): Promise<Result<DocumentDto, DocumentCatalogError>> {
+    return this.repository.setSigned(id, isSigned);
+  }
+
+  private validate(
+    input: DocumentInput,
+  ): Result<DocumentInput, DocumentCatalogError> {
+    const documentType = this.documentTypes.find(input.documentTypeId);
+    if (!documentType.ok) {
+      return err({
+        code: 'DOCUMENT_TYPE_NOT_FOUND',
+        message: 'Тип документа не знайдено',
+      });
+    }
+    return validateDocumentInput(input, {
+      requiresNumber: documentType.value.requiresNumber,
+      requiresDocumentDate: documentType.value.requiresDocumentDate,
+      requiresRegister: documentType.value.requiresRegister,
+      requiresRegisterEntryNumber: documentType.value.requiresRegisterEntryNumber,
+    });
   }
 
   public linkDocuments(

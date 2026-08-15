@@ -377,17 +377,44 @@ export class SqliteDocumentTypeRepository implements DocumentTypeRepository {
       }
 
       const replace = this.sqlite.transaction(() => {
+        const currentMaximum = this.sqlite
+          .prepare(
+            `SELECT COALESCE(MAX(sort_order), -1) AS maximum
+             FROM document_type_statuses WHERE document_type_id = ?`,
+          )
+          .get(documentTypeId) as { maximum: number };
+        const temporaryOffset = currentMaximum.maximum + 1;
         this.sqlite
-          .prepare('DELETE FROM document_type_statuses WHERE document_type_id = ?')
-          .run(documentTypeId);
-        const insert = this.sqlite.prepare(
+          .prepare(
+            `UPDATE document_type_statuses SET sort_order = sort_order + ?
+             WHERE document_type_id = ?`,
+          )
+          .run(temporaryOffset, documentTypeId);
+
+        const upsert = this.sqlite.prepare(
           `INSERT INTO document_type_statuses (
              document_type_id, status_id, sort_order, is_final
-           ) VALUES (?, ?, ?, 0)`,
+           ) VALUES (?, ?, ?, 0)
+           ON CONFLICT(document_type_id, status_id) DO UPDATE SET
+             sort_order = excluded.sort_order`,
         );
         statusIds.forEach((statusId, index) => {
-          insert.run(documentTypeId, statusId, index);
+          upsert.run(documentTypeId, statusId, index);
         });
+
+        if (statusIds.length === 0) {
+          this.sqlite
+            .prepare('DELETE FROM document_type_statuses WHERE document_type_id = ?')
+            .run(documentTypeId);
+        } else {
+          const placeholders = statusIds.map(() => '?').join(', ');
+          this.sqlite
+            .prepare(
+              `DELETE FROM document_type_statuses
+               WHERE document_type_id = ? AND status_id NOT IN (${placeholders})`,
+            )
+            .run(documentTypeId, ...statusIds);
+        }
       });
       replace();
 

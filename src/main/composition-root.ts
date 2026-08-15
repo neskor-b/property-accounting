@@ -20,6 +20,7 @@ import {
   SqliteInventoryRepository,
   SqliteReferenceRepository,
 } from '../infrastructure/database/sqlite-catalog-repositories';
+import { SqliteDocumentTypeRepository } from '../infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationRepository } from '../infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../infrastructure/database/sqlite-operation-type-repository';
 import { createDiagnosticsLogger } from '../infrastructure/logging';
@@ -62,6 +63,7 @@ export function createIpcServices(
     operationRepository,
     operationTypeRepository,
   );
+  const documentTypeRepository = new SqliteDocumentTypeRepository(sqlite);
   return {
     inventory: new ManageInventory(new SqliteInventoryRepository(sqlite)),
     operations: {
@@ -79,7 +81,10 @@ export function createIpcServices(
         operationTypes.setBasisDocumentRequired.bind(operationTypes),
       deactivate: operationTypes.deactivate.bind(operationTypes),
     },
-    documents: new ManageDocuments(new SqliteDocumentRepository(sqlite)),
+    documents: new ManageDocuments(
+      new SqliteDocumentRepository(sqlite),
+      documentTypeRepository,
+    ),
     references: new ManageReferences(new SqliteReferenceRepository(sqlite)),
     data: new RebuildBalances(operationRepository),
   };

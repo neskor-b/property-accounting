@@ -128,7 +128,9 @@ export type DocumentCatalogError = DocumentError
       readonly code:
         | 'STATUS_NOT_ALLOWED_FOR_DOCUMENT_TYPE'
         | 'DOCUMENT_LINK_INVALID'
-        | 'DOCUMENT_ALREADY_LINKED';
+        | 'DOCUMENT_ALREADY_LINKED'
+        | 'DOCUMENT_TYPE_NOT_FOUND'
+        | 'DOCUMENT_NOT_FOUND';
       readonly message: string;
     }
   | RecordNotFoundError<'DOCUMENT'>;
@@ -150,10 +152,14 @@ export type DocumentDto = {
   readonly id: string;
   readonly documentTypeId: string;
   readonly documentTypeName: string;
-  readonly number: string;
-  readonly documentDate: string;
+  readonly number: string | null;
+  readonly documentDate: string | null;
   readonly statusId: string;
   readonly statusName: string;
+  readonly registerName: string | null;
+  readonly registerEntryNumber: string | null;
+  readonly registeredOn: string | null;
+  readonly isSigned: boolean;
   readonly note: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -221,6 +227,10 @@ export interface DocumentRepository {
   setStatus(
     id: string,
     statusId: string,
+  ): Promise<Result<DocumentDto, DocumentCatalogError>>;
+  setSigned(
+    id: string,
+    isSigned: boolean,
   ): Promise<Result<DocumentDto, DocumentCatalogError>>;
   linkDocuments(
     input: LinkDocumentsInput,
