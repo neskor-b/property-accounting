@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CatalogQueryError } from '../../src/application/ports/catalog-repositories';
 import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
 import { ManageDocuments } from '../../src/application/use-cases/documents/manage-documents';
+import { ManageDocumentTypes } from '../../src/application/use-cases/documents/manage-document-types';
 import { ManageReferences } from '../../src/application/use-cases/references/manage-references';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import {
@@ -16,6 +17,7 @@ import {
   SqliteDocumentRepository,
   SqliteReferenceRepository,
 } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 
@@ -40,6 +42,10 @@ function createReferenceService(context: DatabaseContext): ManageReferences {
 
 function createDocumentService(context: DatabaseContext): ManageDocuments {
   return new ManageDocuments(new SqliteDocumentRepository(context.sqlite));
+}
+
+function createDocumentTypeService(context: DatabaseContext): ManageDocumentTypes {
+  return new ManageDocumentTypes(new SqliteDocumentTypeRepository(context.sqlite));
 }
 
 function seedInventoryCard(context: DatabaseContext): void {
@@ -515,53 +521,23 @@ describe('reference catalog service', () => {
     });
   });
 
-  it('persists dynamic type-status order without relying on built-in status names', async () => {
-    const context = openTestDatabase();
-    const references = createReferenceService(context);
-    const documentType = await references.createDocumentType('Спеціальний акт');
-    const waiting = await references.createStatus('Очікує підпису');
-    const registered = await references.createStatus('Зареєстровано вручну');
-    if (!documentType.ok || !waiting.ok || !registered.ok) {
-      throw new Error('Status fixture could not be created');
-    }
-
-    const configured = await references.setDocumentTypeStatusOrder(
-      documentType.value.id,
-      [registered.value.id, waiting.value.id],
-    );
-    const duplicate = await references.setDocumentTypeStatusOrder(
-      documentType.value.id,
-      [waiting.value.id, waiting.value.id],
-    );
-    const order = await references.listDocumentTypeStatuses(
-      documentType.value.id,
-      true,
-    );
-
-    expect(configured).toMatchObject({
-      ok: true,
-      value: [
-        { statusName: 'Зареєстровано вручну', sortOrder: 0 },
-        { statusName: 'Очікує підпису', sortOrder: 1 },
-      ],
-    });
-    expect(duplicate).toMatchObject({
-      ok: false,
-      error: { code: 'DUPLICATE_STATUS_CONFIGURATION' },
-    });
-    expect(order.map(({ statusName }) => statusName)).toEqual([
-      'Зареєстровано вручну',
-      'Очікує підпису',
-    ]);
-  });
-
   it('renames and deactivates used references while retaining their rows and relations', async () => {
     const context = openTestDatabase();
     const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
     const inventory = createInventoryService(context);
     const location = await references.createLocation('Склад');
     const person = await references.createResponsiblePerson('Марія Бондар');
-    const documentType = await references.createDocumentType('Накладна');
+    const documentType = documentTypes.create({
+      name: 'Накладна',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
     const status = await references.createStatus('В роботі');
     const inventoryItem = await inventory.create({
       inventoryNumber: '10002',
@@ -577,7 +553,7 @@ describe('reference catalog service', () => {
     ) {
       throw new Error('Used reference fixture could not be created');
     }
-    const configured = await references.setDocumentTypeStatusOrder(
+    const configured = documentTypes.replaceStatusRoute(
       documentType.value.id,
       [status.value.id],
     );
@@ -608,10 +584,10 @@ describe('reference catalog service', () => {
       person.value.id,
       'Марія Бондаренко',
     );
+    const documentTypeDeactivated = documentTypes.deactivate(documentType.value.id);
     const results = await Promise.all([
       references.deactivateLocation(location.value.id),
       references.deactivateResponsiblePerson(person.value.id),
-      references.deactivateDocumentType(documentType.value.id),
       references.deactivateStatus(status.value.id),
     ]);
     const allPeople = await references.listResponsiblePeople(true);
@@ -620,8 +596,11 @@ describe('reference catalog service', () => {
       ok: true,
       value: { name: 'Марія Бондаренко' },
     });
+    expect(documentTypeDeactivated).toMatchObject({
+      ok: true,
+      value: { isActive: false },
+    });
     expect(results).toEqual([
-      { ok: true, value: undefined },
       { ok: true, value: undefined },
       { ok: true, value: undefined },
       { ok: true, value: undefined },
@@ -657,116 +636,25 @@ describe('reference catalog service', () => {
     });
   });
 
-  it('reorders configured statuses without deleting a mapping used by a document', async () => {
-    const context = openTestDatabase();
-    const references = createReferenceService(context);
-    const documents = createDocumentService(context);
-    const documentType = await references.createDocumentType('Акт руху');
-    const first = await references.createStatus('Перший');
-    const second = await references.createStatus('Другий');
-    if (!documentType.ok || !first.ok || !second.ok) {
-      throw new Error('Reorder fixture could not be created');
-    }
-    await references.setDocumentTypeStatusOrder(documentType.value.id, [
-      first.value.id,
-      second.value.id,
-    ]);
-    const document = await documents.create({
-      documentTypeId: documentType.value.id,
-      number: 'MOVE-1',
-      documentDate: '2026-08-13',
-      statusId: first.value.id,
-      note: null,
-    });
-    if (!document.ok) {
-      throw new Error('Used mapping fixture could not be created');
-    }
-
-    const reordered = await references.setDocumentTypeStatusOrder(
-      documentType.value.id,
-      [second.value.id, first.value.id],
-    );
-
-    expect(reordered).toMatchObject({
-      ok: true,
-      value: [
-        { statusId: second.value.id, sortOrder: 0 },
-        { statusId: first.value.id, sortOrder: 1 },
-      ],
-    });
-    expect(await documents.getCard(document.value.document.id)).toMatchObject({
-      id: document.value.document.id,
-      statusId: first.value.id,
-    });
-  });
-
-  it('retains a used type-status mapping when a replacement order omits it', async () => {
-    const context = openTestDatabase();
-    const references = createReferenceService(context);
-    const documents = createDocumentService(context);
-    const documentType = await references.createDocumentType('Акт збереження');
-    const used = await references.createStatus('Використаний');
-    const remaining = await references.createStatus('Залишається');
-    if (!documentType.ok || !used.ok || !remaining.ok) {
-      throw new Error('Used status fixture could not be created');
-    }
-    await references.setDocumentTypeStatusOrder(documentType.value.id, [
-      used.value.id,
-      remaining.value.id,
-    ]);
-    const document = await documents.create({
-      documentTypeId: documentType.value.id,
-      number: 'KEEP-1',
-      documentDate: '2026-08-13',
-      statusId: used.value.id,
-      note: null,
-    });
-    if (!document.ok) {
-      throw new Error('Used status document could not be created');
-    }
-
-    const removal = await references.setDocumentTypeStatusOrder(
-      documentType.value.id,
-      [remaining.value.id],
-    );
-
-    expect(removal).toMatchObject({
-      ok: false,
-      error: { code: 'STATUS_CONFIGURATION_IN_USE' },
-    });
-    expect(
-      await references.listDocumentTypeStatuses(documentType.value.id, true),
-    ).toEqual([
-      expect.objectContaining({ statusId: used.value.id, sortOrder: 0 }),
-      expect.objectContaining({ statusId: remaining.value.id, sortOrder: 1 }),
-    ]);
-    expect(await documents.getCard(document.value.document.id)).toMatchObject({
-      statusId: used.value.id,
-    });
-  });
-
   it('updates and lists every reference kind through its named application operation', async () => {
     const context = openTestDatabase();
     const references = createReferenceService(context);
     const location = await references.createLocation('Склад');
     const person = await references.createResponsiblePerson('Особа');
-    const documentType = await references.createDocumentType('Тип');
     const status = await references.createStatus('Статус');
-    if (!location.ok || !person.ok || !documentType.ok || !status.ok) {
+    if (!location.ok || !person.ok || !status.ok) {
       throw new Error('Reference update fixture could not be created');
     }
 
     const updates = await Promise.all([
       references.updateLocation(location.value.id, 'Склад 2'),
       references.updateResponsiblePerson(person.value.id, 'Особа 2'),
-      references.updateDocumentType(documentType.value.id, 'Тип 2'),
       references.updateStatus(status.value.id, 'Статус 2'),
     ]);
 
     expect(updates).toEqual([
       expect.objectContaining({ ok: true, value: expect.objectContaining({ name: 'Склад 2' }) }),
       expect.objectContaining({ ok: true, value: expect.objectContaining({ name: 'Особа 2' }) }),
-      expect.objectContaining({ ok: true, value: expect.objectContaining({ name: 'Тип 2' }) }),
       expect.objectContaining({ ok: true, value: expect.objectContaining({ name: 'Статус 2' }) }),
     ]);
     expect(await references.listLocations()).toEqual([
@@ -775,11 +663,7 @@ describe('reference catalog service', () => {
     expect(await references.listResponsiblePeople()).toEqual([
       expect.objectContaining({ name: 'Особа 2' }),
     ]);
-    const listedDocumentTypes = await references.listDocumentTypes();
     const listedStatuses = await references.listStatuses();
-    expect(
-      listedDocumentTypes.find((type) => type.id === documentType.value.id),
-    ).toEqual(expect.objectContaining({ name: 'Тип 2' }));
     expect(
       listedStatuses.find((listed) => listed.id === status.value.id),
     ).toEqual(expect.objectContaining({ name: 'Статус 2' }));
@@ -790,14 +674,24 @@ describe('document catalog service', () => {
   it('accepts only configured dynamic statuses and validates document requisites', async () => {
     const context = openTestDatabase();
     const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
-    const documentType = await references.createDocumentType('Авторський тип');
+    const documentType = documentTypes.create({
+      name: 'Авторський тип',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
     const allowedStatus = await references.createStatus('Очікує реєстрації');
     const rejectedStatus = await references.createStatus('Не для цього типу');
     if (!documentType.ok || !allowedStatus.ok || !rejectedStatus.ok) {
       throw new Error('Document status fixture could not be created');
     }
-    await references.setDocumentTypeStatusOrder(
+    documentTypes.replaceStatusRoute(
       documentType.value.id,
       [allowedStatus.value.id],
     );
@@ -850,13 +744,23 @@ describe('document catalog service', () => {
   it('allows a duplicate type-number-date key and returns the required non-blocking warning', async () => {
     const context = openTestDatabase();
     const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
-    const documentType = await references.createDocumentType('Накладна');
+    const documentType = documentTypes.create({
+      name: 'Накладна',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
     const status = await references.createStatus('Зареєстровано');
     if (!documentType.ok || !status.ok) {
       throw new Error('Duplicate fixture could not be created');
     }
-    await references.setDocumentTypeStatusOrder(
+    documentTypes.replaceStatusRoute(
       documentType.value.id,
       [status.value.id],
     );
@@ -891,15 +795,25 @@ describe('document catalog service', () => {
   it('updates requisites and status only through configured persisted mappings', async () => {
     const context = openTestDatabase();
     const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
-    const documentType = await references.createDocumentType('Акт');
+    const documentType = documentTypes.create({
+      name: 'Акт',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
     const draft = await references.createStatus('Чернетка користувача');
     const signed = await references.createStatus('Підписано користувачем');
     const foreign = await references.createStatus('Сторонній статус');
     if (!documentType.ok || !draft.ok || !signed.ok || !foreign.ok) {
       throw new Error('Document update fixture could not be created');
     }
-    await references.setDocumentTypeStatusOrder(documentType.value.id, [
+    documentTypes.replaceStatusRoute(documentType.value.id, [
       draft.value.id,
       signed.value.id,
     ]);
@@ -953,18 +867,28 @@ describe('document catalog service', () => {
   it('retains an inactive current status during field edits but rejects selecting it anew', async () => {
     const context = openTestDatabase();
     const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
-    const documentType = await references.createDocumentType('Акт історії');
+    const documentType = documentTypes.create({
+      name: 'Акт історії',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
     const inactive = await references.createStatus('Старий статус');
     const active = await references.createStatus('Новий статус');
     if (!documentType.ok || !inactive.ok || !active.ok) throw new Error('fixture');
-    await references.setDocumentTypeStatusOrder(documentType.value.id, [inactive.value.id, active.value.id]);
+    documentTypes.replaceStatusRoute(documentType.value.id, [inactive.value.id, active.value.id]);
     const historical = await documents.create({ documentTypeId: documentType.value.id, number: 'H-1', documentDate: '2026-08-10', statusId: inactive.value.id, note: null });
     const current = await documents.create({ documentTypeId: documentType.value.id, number: 'H-2', documentDate: '2026-08-10', statusId: active.value.id, note: null });
     if (!historical.ok || !current.ok) throw new Error('fixture');
     await references.deactivateStatus(inactive.value.id);
 
-    const reordered = await references.setDocumentTypeStatusOrder(documentType.value.id, [active.value.id, inactive.value.id]);
+    const reordered = documentTypes.replaceStatusRoute(documentType.value.id, [active.value.id, inactive.value.id]);
     const retained = await documents.update(historical.value.document.id, { documentTypeId: documentType.value.id, number: 'H-1A', documentDate: '2026-08-11', statusId: inactive.value.id, note: 'Історичний статус збережено' });
     const rejected = await documents.setStatus(current.value.document.id, inactive.value.id);
 
@@ -978,36 +902,56 @@ describe('document catalog service', () => {
 
   it('configures final statuses per type and lists only unfinished documents', async () => {
     const context = openTestDatabase();
+    const documentTypes = createDocumentTypeService(context);
     const references = createReferenceService(context);
     const documents = createDocumentService(context);
-    const type = await references.createDocumentType('Контрольний тип');
-    const otherType = await references.createDocumentType('Інший тип');
+    const requirements = {
+      requiresNumber: true,
+      requiresDocumentDate: true,
+      requiresRegister: false,
+      requiresRegisterEntryNumber: false,
+    };
+    const type = documentTypes.create({ name: 'Контрольний тип', causesMovement: true, requirements });
+    const otherType = documentTypes.create({ name: 'Інший тип', causesMovement: true, requirements });
     const working = await references.createStatus('В роботі');
     const done = await references.createStatus('Завершено');
     if (!type.ok || !otherType.ok || !working.ok || !done.ok) throw new Error('fixture');
-    await references.setDocumentTypeStatusOrder(type.value.id, [working.value.id, done.value.id]);
-    await references.setDocumentTypeStatusOrder(otherType.value.id, [done.value.id]);
-    const finality = await references.setDocumentTypeStatusFinality({ documentTypeId: type.value.id, statusId: done.value.id, isFinal: true });
+    documentTypes.replaceStatusRoute(type.value.id, [working.value.id, done.value.id]);
+    documentTypes.replaceStatusRoute(otherType.value.id, [done.value.id]);
+    const finality = documentTypes.setStatusFinality({ documentTypeId: type.value.id, statusId: done.value.id, isFinal: true });
     await documents.create({ documentTypeId: type.value.id, number: 'U-1', documentDate: '2026-08-10', statusId: working.value.id, note: null });
     await documents.create({ documentTypeId: type.value.id, number: 'F-1', documentDate: '2026-08-11', statusId: done.value.id, note: null });
     await documents.create({ documentTypeId: otherType.value.id, number: 'O-1', documentDate: '2026-08-12', statusId: done.value.id, note: null });
 
     const unfinished = await documents.list({ query: '', completion: 'UNFINISHED' });
-    const configured = await references.listDocumentTypeStatuses(type.value.id, true);
+    const configured = documentTypes.listStatuses(type.value.id, true);
     expect(finality).toMatchObject({ ok: true, value: { isFinal: true, sortOrder: 1 } });
-    expect(configured).toMatchObject([
-      { statusId: working.value.id, sortOrder: 0, isFinal: false },
-      { statusId: done.value.id, sortOrder: 1, isFinal: true },
-    ]);
+    expect(configured).toMatchObject({
+      ok: true,
+      value: [
+        { statusId: working.value.id, sortOrder: 0, isFinal: false },
+        { statusId: done.value.id, sortOrder: 1, isFinal: true },
+      ],
+    });
     expect(unfinished.items.map(({ number }) => number)).toEqual(['O-1', 'U-1']);
   });
 
   it('links documents and operations and returns both relationships on the card', async () => {
     const context = openTestDatabase();
     const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const inventory = createInventoryService(context);
-    const documentType = await references.createDocumentType('Заявка на видачу');
+    const documentType = documentTypes.create({
+      name: 'Заявка на видачу',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
     const status = await references.createStatus('Створено');
     const location = await references.createLocation('Склад');
     const inventoryItem = await inventory.create({
@@ -1023,7 +967,7 @@ describe('document catalog service', () => {
     ) {
       throw new Error('Document link fixture could not be created');
     }
-    await references.setDocumentTypeStatusOrder(
+    documentTypes.replaceStatusRoute(
       documentType.value.id,
       [status.value.id],
     );
@@ -1116,13 +1060,23 @@ describe('document catalog service', () => {
   it('lists documents with bounded pagination', async () => {
     const context = openTestDatabase();
     const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
-    const documentType = await references.createDocumentType('Відомість');
+    const documentType = documentTypes.create({
+      name: 'Відомість',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
     const status = await references.createStatus('Готово');
     if (!documentType.ok || !status.ok) {
       throw new Error('Document list fixture could not be created');
     }
-    await references.setDocumentTypeStatusOrder(
+    documentTypes.replaceStatusRoute(
       documentType.value.id,
       [status.value.id],
     );

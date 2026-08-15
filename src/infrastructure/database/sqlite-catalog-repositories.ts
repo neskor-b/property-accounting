@@ -11,7 +11,6 @@ import type {
   InventorySummaryDto,
   InventoryError,
   Page,
-  DocumentTypeStatusDto,
   ReferenceDto,
   ReferenceKind,
   ReferenceRepository,
@@ -25,7 +24,6 @@ import type {
   LinkedOperationDto,
   LinkedOperationLineDto,
   LinkDocumentsInput,
-  SetDocumentTypeStatusFinalityInput,
   UpdateInventoryInput,
 } from '../../application/ports/catalog-repositories';
 import { CatalogQueryError } from '../../application/ports/catalog-repositories';
@@ -53,7 +51,6 @@ type ReferenceRow = Omit<ReferenceDto, 'isActive'> & {
 const referenceTables: Record<ReferenceKind, string> = {
   LOCATION: 'locations',
   RESPONSIBLE_PERSON: 'responsible_people',
-  DOCUMENT_TYPE: 'document_types',
   STATUS: 'statuses',
 };
 
@@ -553,95 +550,6 @@ export class SqliteReferenceRepository implements ReferenceRepository {
     }
   }
 
-  public async replaceDocumentTypeStatusOrder(
-    documentTypeId: string,
-    statusIds: readonly string[],
-  ): Promise<Result<readonly DocumentTypeStatusDto[], ReferenceError>> {
-    try {
-      if (!this.read('DOCUMENT_TYPE', documentTypeId)) {
-        return err(this.notFound('DOCUMENT_TYPE', documentTypeId));
-      }
-      for (const statusId of statusIds) {
-        const status = this.read('STATUS', statusId);
-        const existingMapping = this.sqlite.prepare(
-          `SELECT 1 FROM document_type_statuses
-           WHERE document_type_id = ? AND status_id = ?`,
-        ).get(documentTypeId, statusId);
-        if (!status || (!status.isActive && existingMapping === undefined)) {
-          return err(this.notFound('STATUS', statusId));
-        }
-      }
-      if (this.hasUsedOmittedStatus(documentTypeId, statusIds)) {
-        return err({
-          code: 'STATUS_CONFIGURATION_IN_USE',
-          message: 'Використаний статус можна деактивувати, але не вилучити з налаштування типу документа',
-        });
-      }
-      const replace = this.sqlite.transaction(() => {
-        const currentMaximum = this.sqlite
-          .prepare(
-            `SELECT COALESCE(MAX(sort_order), -1) AS maximum
-             FROM document_type_statuses
-             WHERE document_type_id = ?`,
-          )
-          .get(documentTypeId) as { maximum: number };
-        const temporaryOffset = currentMaximum.maximum + 1;
-        this.sqlite
-          .prepare(
-            `UPDATE document_type_statuses
-             SET sort_order = sort_order + ?, updated_at = ?
-             WHERE document_type_id = ?`,
-          )
-          .run(temporaryOffset, this.system.now(), documentTypeId);
-        const insert = this.sqlite.prepare(
-          `INSERT INTO document_type_statuses (
-             document_type_id, status_id, sort_order, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT(document_type_id, status_id) DO UPDATE SET
-             sort_order = excluded.sort_order,
-             updated_at = excluded.updated_at`,
-        );
-        for (const [sortOrder, statusId] of statusIds.entries()) {
-          const timestamp = this.system.now();
-          insert.run(documentTypeId, statusId, sortOrder, timestamp, timestamp);
-        }
-        if (statusIds.length === 0) {
-          this.sqlite
-            .prepare(
-              'DELETE FROM document_type_statuses WHERE document_type_id = ?',
-            )
-            .run(documentTypeId);
-        } else {
-          const placeholders = statusIds.map(() => '?').join(', ');
-          this.sqlite
-            .prepare(
-              `DELETE FROM document_type_statuses
-               WHERE document_type_id = ? AND status_id NOT IN (${placeholders})`,
-            )
-            .run(documentTypeId, ...statusIds);
-        }
-      });
-      replace.immediate();
-      return ok(this.readDocumentTypeStatuses(documentTypeId, true));
-    } catch {
-      return err(storageFailure());
-    }
-  }
-
-  public async listDocumentTypeStatuses(
-    documentTypeId: string,
-    includeInactive: boolean,
-  ): Promise<readonly DocumentTypeStatusDto[]> {
-    try {
-      return this.readDocumentTypeStatuses(documentTypeId, includeInactive);
-    } catch {
-      throw new CatalogQueryError(
-        'STORAGE_FAILURE',
-        'Не вдалося прочитати статуси типу документа',
-      );
-    }
-  }
-
   private read(kind: ReferenceKind, id: string): ReferenceDto | undefined {
     const row = this.sqlite
       .prepare(
@@ -653,80 +561,6 @@ export class SqliteReferenceRepository implements ReferenceRepository {
       )
       .get(id) as ReferenceRow | undefined;
     return row ? { ...row, isActive: row.isActive === 1 } : undefined;
-  }
-
-  private readDocumentTypeStatuses(
-    documentTypeId: string,
-    includeInactive: boolean,
-  ): DocumentTypeStatusDto[] {
-    const activeClause = includeInactive ? '' : 'AND statuses.is_active = 1';
-    return this.sqlite
-      .prepare(
-        `SELECT
-           document_type_statuses.document_type_id AS documentTypeId,
-           document_type_statuses.status_id AS statusId,
-           statuses.name AS statusName,
-           statuses.is_active AS statusIsActive,
-           document_type_statuses.sort_order AS sortOrder,
-           document_type_statuses.is_final AS isFinal
-         FROM document_type_statuses
-         JOIN statuses ON statuses.id = document_type_statuses.status_id
-         WHERE document_type_statuses.document_type_id = ? ${activeClause}
-         ORDER BY document_type_statuses.sort_order, statuses.id`,
-      )
-      .all(documentTypeId)
-      .map((row) => {
-        const typed = row as Omit<DocumentTypeStatusDto, 'statusIsActive' | 'isFinal'> & {
-          statusIsActive: number;
-          isFinal: number;
-        };
-        return { ...typed, statusIsActive: typed.statusIsActive === 1, isFinal: typed.isFinal === 1 };
-      });
-  }
-
-  public async setDocumentTypeStatusFinality(
-    input: SetDocumentTypeStatusFinalityInput,
-  ): Promise<Result<DocumentTypeStatusDto, ReferenceError>> {
-    try {
-      const result = this.sqlite.prepare(
-        `UPDATE document_type_statuses SET is_final = ?, updated_at = ?
-         WHERE document_type_id = ? AND status_id = ?`,
-      ).run(input.isFinal ? 1 : 0, this.system.now(), input.documentTypeId, input.statusId);
-      if (result.changes === 0) {
-        return err({
-          code: 'STATUS_CONFIGURATION_NOT_FOUND',
-          message: 'Налаштування статусу для типу документа не знайдено',
-        });
-      }
-      const configured = this.readDocumentTypeStatuses(input.documentTypeId, true)
-        .find(({ statusId }) => statusId === input.statusId);
-      return configured ? ok(configured) : err(storageFailure());
-    } catch {
-      return err(storageFailure());
-    }
-  }
-
-  private hasUsedOmittedStatus(
-    documentTypeId: string,
-    retainedStatusIds: readonly string[],
-  ): boolean {
-    const retainedClause = retainedStatusIds.length === 0
-      ? ''
-      : `AND document_type_statuses.status_id NOT IN (${retainedStatusIds
-          .map(() => '?')
-          .join(', ')})`;
-    return this.sqlite
-      .prepare(
-        `SELECT 1
-         FROM document_type_statuses
-         JOIN documents
-           ON documents.document_type_id = document_type_statuses.document_type_id
-          AND documents.status_id = document_type_statuses.status_id
-         WHERE document_type_statuses.document_type_id = ?
-           ${retainedClause}
-         LIMIT 1`,
-      )
-      .get(documentTypeId, ...retainedStatusIds) !== undefined;
   }
 
   private notFound(kind: ReferenceKind, id: string): ReferenceError {

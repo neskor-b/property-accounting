@@ -113,16 +113,11 @@ export type InventoryError = StorageError
 export type ReferenceKind =
   | 'LOCATION'
   | 'RESPONSIBLE_PERSON'
-  | 'DOCUMENT_TYPE'
   | 'STATUS';
 
 export type ReferenceError = StorageError
   | {
-      readonly code:
-        | 'REFERENCE_NAME_REQUIRED'
-        | 'DUPLICATE_STATUS_CONFIGURATION'
-        | 'STATUS_CONFIGURATION_IN_USE'
-        | 'STATUS_CONFIGURATION_NOT_FOUND';
+      readonly code: 'REFERENCE_NAME_REQUIRED';
       readonly message: string;
     }
   | RecordNotFoundError<ReferenceKind>;
@@ -253,21 +248,6 @@ export type ReferenceDto = {
   readonly updatedAt: string;
 };
 
-export type DocumentTypeStatusDto = {
-  readonly documentTypeId: string;
-  readonly statusId: string;
-  readonly statusName: string;
-  readonly statusIsActive: boolean;
-  readonly sortOrder: number;
-  readonly isFinal: boolean;
-};
-
-export type SetDocumentTypeStatusFinalityInput = {
-  readonly documentTypeId: string;
-  readonly statusId: string;
-  readonly isFinal: boolean;
-};
-
 export interface ReferenceRepository {
   list(kind: ReferenceKind, includeInactive: boolean): Promise<readonly ReferenceDto[]>;
   create(
@@ -283,15 +263,4 @@ export interface ReferenceRepository {
     kind: ReferenceKind,
     id: string,
   ): Promise<Result<void, ReferenceError>>;
-  replaceDocumentTypeStatusOrder(
-    documentTypeId: string,
-    statusIds: readonly string[],
-  ): Promise<Result<readonly DocumentTypeStatusDto[], ReferenceError>>;
-  listDocumentTypeStatuses(
-    documentTypeId: string,
-    includeInactive: boolean,
-  ): Promise<readonly DocumentTypeStatusDto[]>;
-  setDocumentTypeStatusFinality(
-    input: SetDocumentTypeStatusFinalityInput,
-  ): Promise<Result<DocumentTypeStatusDto, ReferenceError>>;
 }
