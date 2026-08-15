@@ -2,11 +2,18 @@ import type {
   DocumentCreateRequest,
   DocumentLinkRequest,
   DocumentSearchRequest,
+  DocumentSignedRequest,
+  DocumentTypeCausesMovementRequest,
+  DocumentTypeCreateRequest,
+  DocumentTypeDeactivateRequest,
+  DocumentTypeRenameRequest,
+  DocumentTypeRequiredFieldsRequest,
   DocumentTypeStatusFinalityRequest,
-  DocumentTypeStatusOrderRequest,
+  DocumentTypeStatusRouteRequest,
   DocumentTypeStatusesRequest,
   InventoryCreateRequest,
   InventorySearchRequest,
+  OperationTypeAllowedDocumentTypesRequest,
   ReferenceCreateRequest,
   ReferenceDeactivateRequest,
   ReferenceListRequest,
@@ -59,10 +66,22 @@ export type PublicErrorCode =
   | 'DOCUMENT_TYPE_REQUIRED'
   | 'DOCUMENT_NUMBER_REQUIRED'
   | 'DOCUMENT_DATE_INVALID'
+  | 'DOCUMENT_DATE_REQUIRED'
+  | 'DOCUMENT_REGISTER_REQUIRED'
+  | 'DOCUMENT_REGISTER_ENTRY_REQUIRED'
+  | 'DOCUMENT_REGISTRATION_DATE_INVALID'
   | 'DOCUMENT_STATUS_REQUIRED'
   | 'STATUS_NOT_ALLOWED_FOR_DOCUMENT_TYPE'
   | 'DOCUMENT_LINK_INVALID'
-  | 'DOCUMENT_ALREADY_LINKED';
+  | 'DOCUMENT_ALREADY_LINKED'
+  | 'DOCUMENT_TYPE_NOT_FOUND'
+  | 'DOCUMENT_TYPE_NAME_REQUIRED'
+  | 'DOCUMENT_TYPE_NAME_TAKEN'
+  | 'DOCUMENT_TYPE_CAUSES_MOVEMENT_LOCKED'
+  | 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT'
+  | 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED'
+  | 'DOCUMENT_NOT_FOUND'
+  | 'STATUS_ROUTE_REQUIRED';
 
 export type PublicError = {
   readonly code: PublicErrorCode;
@@ -150,10 +169,14 @@ export type DocumentDto = {
   readonly id: string;
   readonly documentTypeId: string;
   readonly documentTypeName: string;
-  readonly number: string;
-  readonly documentDate: string;
+  readonly number: string | null;
+  readonly documentDate: string | null;
   readonly statusId: string;
   readonly statusName: string;
+  readonly registerName: string | null;
+  readonly registerEntryNumber: string | null;
+  readonly registeredOn: string | null;
+  readonly isSigned: boolean;
   readonly note: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -207,6 +230,18 @@ export type DocumentTypeStatusDto = {
   readonly isFinal: boolean;
 };
 
+export type DocumentTypeDto = {
+  readonly id: string;
+  readonly name: string;
+  readonly causesMovement: boolean;
+  readonly requiresNumber: boolean;
+  readonly requiresDocumentDate: boolean;
+  readonly requiresRegister: boolean;
+  readonly requiresRegisterEntryNumber: boolean;
+  readonly isActive: boolean;
+  readonly updatedAt: string;
+};
+
 export type BalanceCheckDto = {
   readonly wasConsistent: boolean;
   readonly operationCount: number;
@@ -218,6 +253,7 @@ export type OperationTypeDto = {
   readonly name: string;
   readonly primitive: MovementPrimitive;
   readonly basisDocumentRequired: boolean;
+  readonly allowedDocumentTypeIds: readonly string[];
   readonly isActive: boolean;
   readonly updatedAt: string;
 };
@@ -245,6 +281,9 @@ export type AccountingApi = Readonly<{
       operationTypeId: string,
       required: boolean,
     ): Promise<Result<OperationTypeDto>>;
+    setAllowedDocumentTypes(
+      request: OperationTypeAllowedDocumentTypesRequest,
+    ): Promise<Result<OperationTypeDto>>;
     deactivate(operationTypeId: string): Promise<Result<OperationTypeDto>>;
   }>;
   documents: Readonly<{
@@ -253,16 +292,25 @@ export type AccountingApi = Readonly<{
     create(request: DocumentCreateRequest): Promise<Result<DocumentSaveDto>>;
     update(id: string, request: DocumentCreateRequest): Promise<Result<DocumentSaveDto>>;
     setStatus(id: string, statusId: string): Promise<Result<DocumentDto>>;
+    setSigned(request: DocumentSignedRequest): Promise<Result<DocumentDto>>;
     link(request: DocumentLinkRequest): Promise<Result<void>>;
+  }>;
+  documentTypes: Readonly<{
+    list(includeInactive?: boolean): Promise<Result<readonly DocumentTypeDto[]>>;
+    create(request: DocumentTypeCreateRequest): Promise<Result<DocumentTypeDto>>;
+    rename(request: DocumentTypeRenameRequest): Promise<Result<DocumentTypeDto>>;
+    setRequiredFields(request: DocumentTypeRequiredFieldsRequest): Promise<Result<DocumentTypeDto>>;
+    setCausesMovement(request: DocumentTypeCausesMovementRequest): Promise<Result<DocumentTypeDto>>;
+    listStatuses(request: DocumentTypeStatusesRequest): Promise<Result<readonly DocumentTypeStatusDto[]>>;
+    setStatusRoute(request: DocumentTypeStatusRouteRequest): Promise<Result<readonly DocumentTypeStatusDto[]>>;
+    setStatusFinality(request: DocumentTypeStatusFinalityRequest): Promise<Result<DocumentTypeStatusDto>>;
+    deactivate(request: DocumentTypeDeactivateRequest): Promise<Result<DocumentTypeDto>>;
   }>;
   references: Readonly<{
     list(request: ReferenceListRequest): Promise<Result<readonly ReferenceDto[]>>;
     create(request: ReferenceCreateRequest): Promise<Result<ReferenceDto>>;
     update(request: ReferenceUpdateRequest): Promise<Result<ReferenceDto>>;
     deactivate(request: ReferenceDeactivateRequest): Promise<Result<void>>;
-    listDocumentTypeStatuses(request: DocumentTypeStatusesRequest): Promise<Result<readonly DocumentTypeStatusDto[]>>;
-    setDocumentTypeStatusOrder(request: DocumentTypeStatusOrderRequest): Promise<Result<readonly DocumentTypeStatusDto[]>>;
-    setDocumentTypeStatusFinality(request: DocumentTypeStatusFinalityRequest): Promise<Result<DocumentTypeStatusDto>>;
   }>;
   data: Readonly<{
     rebuildBalances(): Promise<Result<BalanceCheckDto>>;

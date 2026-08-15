@@ -6,6 +6,7 @@ import {
   type IpcMainInvokeEvent,
 } from 'electron';
 import { ManageDocuments } from '../application/use-cases/documents/manage-documents';
+import { ManageDocumentTypes } from '../application/use-cases/documents/manage-document-types';
 import { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
 import { PostOperation } from '../application/use-cases/operations/post-operation';
 import { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
@@ -80,12 +81,15 @@ export function createIpcServices(
       rename: operationTypes.rename.bind(operationTypes),
       setBasisDocumentRequired:
         operationTypes.setBasisDocumentRequired.bind(operationTypes),
+      setAllowedDocumentTypes:
+        operationTypes.setAllowedDocumentTypes.bind(operationTypes),
       deactivate: operationTypes.deactivate.bind(operationTypes),
     },
     documents: new ManageDocuments(
       new SqliteDocumentRepository(sqlite),
       documentTypeRepository,
     ),
+    documentTypes: new ManageDocumentTypes(documentTypeRepository),
     references: new ManageReferences(new SqliteReferenceRepository(sqlite)),
     data: new RebuildBalances(operationRepository),
   };

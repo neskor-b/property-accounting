@@ -44,6 +44,8 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
         operationTypeId,
         required,
       }),
+    setAllowedDocumentTypes: (request) =>
+      call(ipcChannels.operationTypeSetAllowedDocumentTypes, request),
     deactivate: (operationTypeId) =>
       call(ipcChannels.operationTypeDeactivate, { operationTypeId }),
   });
@@ -55,7 +57,26 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     update: (id, request) => call(ipcChannels.documentUpdate, { id, request }),
     setStatus: (id, statusId) =>
       call(ipcChannels.documentSetStatus, { id, statusId }),
+    setSigned: (request) => call(ipcChannels.documentSetSigned, request),
     link: (request) => call(ipcChannels.documentLink, request),
+  });
+
+  const documentTypes: AccountingApi['documentTypes'] = Object.freeze({
+    list: (includeInactive) =>
+      call(ipcChannels.documentTypeList, { includeInactive }),
+    create: (request) => call(ipcChannels.documentTypeCreate, request),
+    rename: (request) => call(ipcChannels.documentTypeRename, request),
+    setRequiredFields: (request) =>
+      call(ipcChannels.documentTypeSetRequiredFields, request),
+    setCausesMovement: (request) =>
+      call(ipcChannels.documentTypeSetCausesMovement, request),
+    listStatuses: (request) =>
+      call(ipcChannels.documentTypeListStatuses, request),
+    setStatusRoute: (request) =>
+      call(ipcChannels.documentTypeSetStatusRoute, request),
+    setStatusFinality: (request) =>
+      call(ipcChannels.documentTypeSetStatusFinality, request),
+    deactivate: (request) => call(ipcChannels.documentTypeDeactivate, request),
   });
 
   const references: AccountingApi['references'] = Object.freeze({
@@ -63,12 +84,6 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     create: (request) => call(ipcChannels.referenceCreate, request),
     update: (request) => call(ipcChannels.referenceUpdate, request),
     deactivate: (request) => call(ipcChannels.referenceDeactivate, request),
-    listDocumentTypeStatuses: (request) =>
-      call(ipcChannels.referenceListDocumentTypeStatuses, request),
-    setDocumentTypeStatusOrder: (request) =>
-      call(ipcChannels.referenceSetDocumentTypeStatusOrder, request),
-    setDocumentTypeStatusFinality: (request) =>
-      call(ipcChannels.referenceSetDocumentTypeStatusFinality, request),
   });
 
   const data: AccountingApi['data'] = Object.freeze({
@@ -81,6 +96,7 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     operations,
     operationTypes,
     documents,
+    documentTypes,
     references,
     data,
   });

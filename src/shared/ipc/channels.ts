@@ -20,17 +20,23 @@ export const ipcChannels = Object.freeze({
   documentCreate: 'accounting:documents:create',
   documentUpdate: 'accounting:documents:update',
   documentSetStatus: 'accounting:documents:set-status',
+  documentSetSigned: 'accounting:documents:set-signed',
   documentLink: 'accounting:documents:link',
   referenceList: 'accounting:references:list',
   referenceCreate: 'accounting:references:create',
   referenceUpdate: 'accounting:references:update',
   referenceDeactivate: 'accounting:references:deactivate',
-  referenceListDocumentTypeStatuses:
-    'accounting:references:list-document-type-statuses',
-  referenceSetDocumentTypeStatusOrder:
-    'accounting:references:set-document-type-status-order',
-  referenceSetDocumentTypeStatusFinality:
-    'accounting:references:set-document-type-status-finality',
+  documentTypeList: 'accounting:document-types:list',
+  documentTypeCreate: 'accounting:document-types:create',
+  documentTypeRename: 'accounting:document-types:rename',
+  documentTypeSetRequiredFields: 'accounting:document-types:set-required-fields',
+  documentTypeSetCausesMovement: 'accounting:document-types:set-causes-movement',
+  documentTypeListStatuses: 'accounting:document-types:list-statuses',
+  documentTypeSetStatusRoute: 'accounting:document-types:set-status-route',
+  documentTypeSetStatusFinality: 'accounting:document-types:set-status-finality',
+  documentTypeDeactivate: 'accounting:document-types:deactivate',
+  operationTypeSetAllowedDocumentTypes:
+    'accounting:operation-types:set-allowed-document-types',
   dataRebuildBalances: 'accounting:data:rebuild-balances',
 } as const);
 

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { IpcMainInvokeEvent } from 'electron';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -97,6 +98,7 @@ describe('preload accounting API', () => {
       'operations',
       'operationTypes',
       'documents',
+      'documentTypes',
       'references',
       'data',
     ]);
@@ -119,6 +121,7 @@ describe('preload accounting API', () => {
       'create',
       'rename',
       'setBasisDocumentRequired',
+      'setAllowedDocumentTypes',
       'deactivate',
     ]);
     expect(Object.keys(api.documents)).toEqual([
@@ -127,16 +130,25 @@ describe('preload accounting API', () => {
       'create',
       'update',
       'setStatus',
+      'setSigned',
       'link',
+    ]);
+    expect(Object.keys(api.documentTypes)).toEqual([
+      'list',
+      'create',
+      'rename',
+      'setRequiredFields',
+      'setCausesMovement',
+      'listStatuses',
+      'setStatusRoute',
+      'setStatusFinality',
+      'deactivate',
     ]);
     expect(Object.keys(api.references)).toEqual([
       'list',
       'create',
       'update',
       'deactivate',
-      'listDocumentTypeStatuses',
-      'setDocumentTypeStatusOrder',
-      'setDocumentTypeStatusFinality',
     ]);
     expect(Object.keys(api.data)).toEqual(['rebuildBalances']);
     expect('ipcRenderer' in api).toBe(false);
@@ -182,6 +194,10 @@ describe('preload accounting API', () => {
       number: 'DOC-1',
       documentDate: '2026-08-13',
       statusId: 'status-1',
+      registerName: null,
+      registerEntryNumber: null,
+      registeredOn: null,
+      isSigned: false,
       note: null,
     } as const;
     const routes = [
@@ -267,6 +283,15 @@ describe('preload accounting API', () => {
         request: { operationTypeId: 'receipt-external', required: false },
       },
       {
+        invoke: () =>
+          api.operationTypes.setAllowedDocumentTypes({
+            operationTypeId: 'write-off',
+            documentTypeIds: ['write-off-act'],
+          }),
+        channel: ipcChannels.operationTypeSetAllowedDocumentTypes,
+        request: { operationTypeId: 'write-off', documentTypeIds: ['write-off-act'] },
+      },
+      {
         invoke: () => api.operationTypes.deactivate('issue-consumables'),
         channel: ipcChannels.operationTypeDeactivate,
         request: { operationTypeId: 'issue-consumables' },
@@ -298,6 +323,12 @@ describe('preload accounting API', () => {
       },
       {
         invoke: () =>
+          api.documents.setSigned({ id: 'document-1', isSigned: true }),
+        channel: ipcChannels.documentSetSigned,
+        request: { id: 'document-1', isSigned: true },
+      },
+      {
+        invoke: () =>
           api.documents.link({
             sourceDocumentId: 'document-1',
             targetDocumentId: 'document-2',
@@ -322,15 +353,15 @@ describe('preload accounting API', () => {
       {
         invoke: () =>
           api.references.update({
-            kind: 'DOCUMENT_TYPE',
-            id: 'type-1',
-            name: 'Updated type',
+            kind: 'LOCATION',
+            id: 'location-1',
+            name: 'Updated location',
           }),
         channel: ipcChannels.referenceUpdate,
         request: {
-          kind: 'DOCUMENT_TYPE',
-          id: 'type-1',
-          name: 'Updated type',
+          kind: 'LOCATION',
+          id: 'location-1',
+          name: 'Updated location',
         },
       },
       {
@@ -340,39 +371,103 @@ describe('preload accounting API', () => {
         request: { kind: 'STATUS', id: 'status-1' },
       },
       {
+        invoke: () => api.documentTypes.list(true),
+        channel: ipcChannels.documentTypeList,
+        request: { includeInactive: true },
+      },
+      {
         invoke: () =>
-          api.references.listDocumentTypeStatuses({
-            documentTypeId: 'type-1',
+          api.documentTypes.create({
+            name: 'Довідка',
+            causesMovement: false,
+            requirements: {
+              requiresNumber: true,
+              requiresDocumentDate: true,
+              requiresRegister: false,
+              requiresRegisterEntryNumber: false,
+            },
+          }),
+        channel: ipcChannels.documentTypeCreate,
+        request: {
+          name: 'Довідка',
+          causesMovement: false,
+          requirements: {
+            requiresNumber: true,
+            requiresDocumentDate: true,
+            requiresRegister: false,
+            requiresRegisterEntryNumber: false,
+          },
+        },
+      },
+      {
+        invoke: () =>
+          api.documentTypes.rename({ documentTypeId: 'request', name: 'Заява' }),
+        channel: ipcChannels.documentTypeRename,
+        request: { documentTypeId: 'request', name: 'Заява' },
+      },
+      {
+        invoke: () =>
+          api.documentTypes.setRequiredFields({
+            documentTypeId: 'request',
+            requirements: {
+              requiresNumber: true,
+              requiresDocumentDate: true,
+              requiresRegister: true,
+              requiresRegisterEntryNumber: true,
+            },
+          }),
+        channel: ipcChannels.documentTypeSetRequiredFields,
+        request: {
+          documentTypeId: 'request',
+          requirements: {
+            requiresNumber: true,
+            requiresDocumentDate: true,
+            requiresRegister: true,
+            requiresRegisterEntryNumber: true,
+          },
+        },
+      },
+      {
+        invoke: () =>
+          api.documentTypes.setCausesMovement({
+            documentTypeId: 'write-off-act',
+            causesMovement: false,
+          }),
+        channel: ipcChannels.documentTypeSetCausesMovement,
+        request: { documentTypeId: 'write-off-act', causesMovement: false },
+      },
+      {
+        invoke: () =>
+          api.documentTypes.listStatuses({
+            documentTypeId: 'request',
             includeInactive: true,
           }),
-        channel: ipcChannels.referenceListDocumentTypeStatuses,
-        request: { documentTypeId: 'type-1', includeInactive: true },
+        channel: ipcChannels.documentTypeListStatuses,
+        request: { documentTypeId: 'request', includeInactive: true },
       },
       {
         invoke: () =>
-          api.references.setDocumentTypeStatusOrder({
-            documentTypeId: 'type-1',
-            statusIds: ['status-1', 'status-2'],
+          api.documentTypes.setStatusRoute({
+            documentTypeId: 'request',
+            statusIds: ['drafted', 'closed'],
           }),
-        channel: ipcChannels.referenceSetDocumentTypeStatusOrder,
-        request: {
-          documentTypeId: 'type-1',
-          statusIds: ['status-1', 'status-2'],
-        },
+        channel: ipcChannels.documentTypeSetStatusRoute,
+        request: { documentTypeId: 'request', statusIds: ['drafted', 'closed'] },
       },
       {
         invoke: () =>
-          api.references.setDocumentTypeStatusFinality({
-            documentTypeId: 'type-1',
-            statusId: 'status-1',
+          api.documentTypes.setStatusFinality({
+            documentTypeId: 'request',
+            statusId: 'closed',
             isFinal: true,
           }),
-        channel: ipcChannels.referenceSetDocumentTypeStatusFinality,
-        request: {
-          documentTypeId: 'type-1',
-          statusId: 'status-1',
-          isFinal: true,
-        },
+        channel: ipcChannels.documentTypeSetStatusFinality,
+        request: { documentTypeId: 'request', statusId: 'closed', isFinal: true },
+      },
+      {
+        invoke: () => api.documentTypes.deactivate({ documentTypeId: 'request' }),
+        channel: ipcChannels.documentTypeDeactivate,
+        request: { documentTypeId: 'request' },
       },
       {
         invoke: () => api.data.rebuildBalances(),
@@ -391,6 +486,27 @@ describe('preload accounting API', () => {
     );
   });
 });
+
+const documentTypeDto = {
+  id: 'request',
+  name: 'Заявка',
+  causesMovement: false,
+  requiresNumber: true,
+  requiresDocumentDate: true,
+  requiresRegister: true,
+  requiresRegisterEntryNumber: true,
+  isActive: true,
+  updatedAt: '2026-08-14T00:00:00.000Z',
+} as const;
+
+const documentTypeStatusDto = {
+  documentTypeId: 'request',
+  statusId: 'closed',
+  statusName: 'Закрито',
+  statusIsActive: true,
+  sortOrder: 3,
+  isFinal: true,
+} as const;
 
 function createStubIpcServices(): IpcServices {
   const successfulVoid = async () => ({ ok: true as const, value: undefined });
@@ -440,6 +556,10 @@ function createStubIpcServices(): IpcServices {
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
+      setAllowedDocumentTypes: () => ({
+        ok: false,
+        error: { code: 'STORAGE_FAILURE', message: 'failure' },
+      }),
       deactivate: () => ({
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
@@ -460,28 +580,36 @@ function createStubIpcServices(): IpcServices {
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
+      setSigned: async () => ({
+        ok: false,
+        error: { code: 'STORAGE_FAILURE', message: 'failure' },
+      }),
       linkDocuments: successfulVoid,
+    },
+    documentTypes: {
+      list: () => ({ ok: true, value: [] }),
+      create: () => ({ ok: true, value: documentTypeDto }),
+      rename: () => ({ ok: true, value: documentTypeDto }),
+      setRequirements: () => ({ ok: true, value: documentTypeDto }),
+      setCausesMovement: () => ({ ok: true, value: documentTypeDto }),
+      listStatuses: () => ({ ok: true, value: [] }),
+      replaceStatusRoute: () => ({ ok: true, value: [] }),
+      setStatusFinality: () => ({ ok: true, value: documentTypeStatusDto }),
+      deactivate: () => ({ ok: true, value: documentTypeDto }),
     },
     references: {
       listLocations: emptyList,
       listResponsiblePeople: emptyList,
-      listDocumentTypes: emptyList,
       listStatuses: emptyList,
       createLocation: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
       createResponsiblePerson: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
-      createDocumentType: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
       createStatus: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
       updateLocation: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
       updateResponsiblePerson: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
-      updateDocumentType: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
       updateStatus: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
       deactivateLocation: successfulVoid,
       deactivateResponsiblePerson: successfulVoid,
-      deactivateDocumentType: successfulVoid,
       deactivateStatus: successfulVoid,
-      listDocumentTypeStatuses: emptyList,
-      setDocumentTypeStatusOrder: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
-      setDocumentTypeStatusFinality: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
     },
     data: {
       execute: async () => ({
@@ -511,6 +639,68 @@ describe('main-process IPC handlers', () => {
     expect([...handlers.keys()].sort()).toEqual(
       [...Object.values(ipcChannels)].sort(),
     );
+  });
+
+  it('no longer routes document types through the reference channels', async () => {
+    const { handlers } = registerForTest(createStubIpcServices());
+
+    const result = await handlers.get(ipcChannels.referenceList)?.(
+      {} as IpcMainInvokeEvent,
+      { kind: 'DOCUMENT_TYPE' },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'INVALID_REQUEST', message: 'Некоректні дані запиту' },
+    });
+  });
+
+  it('rejects an unknown field on a document type request', async () => {
+    const { handlers } = registerForTest(createStubIpcServices());
+
+    const result = await handlers.get(ipcChannels.documentTypeRename)?.(
+      {} as IpcMainInvokeEvent,
+      { documentTypeId: 'request', name: 'Заява', unexpected: true },
+    );
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+  });
+
+  it('wraps a document type failure as a public error', async () => {
+    const services = createStubIpcServices();
+    services.documentTypes.rename = () => ({
+      ok: false,
+      error: {
+        code: 'DOCUMENT_TYPE_NOT_FOUND',
+        message: 'Тип документа не знайдено',
+        documentTypeId: 'no-such-type',
+      },
+    });
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.documentTypeRename)?.(
+      {} as IpcMainInvokeEvent,
+      { documentTypeId: 'no-such-type', name: 'Заява' },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'DOCUMENT_TYPE_NOT_FOUND', message: 'Тип документа не знайдено' },
+    });
+  });
+
+  it('passes the signed flag to the document service', async () => {
+    const services = createStubIpcServices();
+    const setSigned = vi.fn(services.documents.setSigned);
+    services.documents.setSigned = setSigned;
+    const { handlers } = registerForTest(services);
+
+    await handlers.get(ipcChannels.documentSetSigned)?.(
+      {} as IpcMainInvokeEvent,
+      { id: 'doc-1', isSigned: true },
+    );
+
+    expect(setSigned).toHaveBeenCalledWith('doc-1', true);
   });
 
   it('rejects a negative quantity before calling the operation use case', async () => {
