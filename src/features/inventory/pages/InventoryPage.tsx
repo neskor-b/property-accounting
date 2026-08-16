@@ -1,6 +1,5 @@
 import { Alert, Input, Space, Typography } from 'antd';
 import { InventoryRendererError } from '../api/inventory-api';
-import type { InventorySearchParams } from '../model/inventory-search-params';
 import { useInventorySearch } from '../model/useInventorySearch';
 import { InventoryTable } from '../ui/InventoryTable';
 
@@ -8,16 +7,8 @@ function inventorySearchErrorMessage(error: Error | null): string {
   return error instanceof InventoryRendererError ? error.message : 'Не вдалося завантажити майно';
 }
 
-type InventoryPageProps = {
-  readonly params: InventorySearchParams;
-  readonly setParams: (next: Partial<InventorySearchParams>) => void;
-};
-
-export function InventoryPage({ params, setParams }: InventoryPageProps) {
-  const { enteredQuery, page, pageSize, search, setEnteredQuery, setPage } = useInventorySearch(
-    params,
-    setParams,
-  );
+export function InventoryPage() {
+  const { enteredQuery, page, pageSize, search, setEnteredQuery, setPage } = useInventorySearch();
   return (
     <section aria-labelledby="inventory-page-title">
       <Typography.Title id="inventory-page-title" level={1}>
