@@ -7,16 +7,22 @@ import type { InventorySummaryDto } from '../../../shared/contracts';
 import { InventoryRendererError } from '../api/inventory-api';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
 import { formatQuantity } from '../lib/formatQuantity';
+import type { InventorySearchParams } from '../model/inventory-search-params';
 import { useInventorySearch } from '../model/useInventorySearch';
 
 function inventorySearchErrorMessage(error: Error | null): string {
   return error instanceof InventoryRendererError ? error.message : 'Не вдалося завантажити майно';
 }
 
-export function InventoryPage() {
+type InventoryPageProps = {
+  readonly params: InventorySearchParams;
+  readonly setParams: (next: Partial<InventorySearchParams>) => void;
+};
+
+export function InventoryPage({ params, setParams }: InventoryPageProps) {
   const navigate = useNavigate();
   const copyInventoryNumber = useClipboardCopy();
-  const { enteredQuery, page, pageSize, search, setEnteredQuery, setPage } = useInventorySearch();
+  const { enteredQuery, page, pageSize, search, setEnteredQuery, setPage } = useInventorySearch(params, setParams);
   const columns: ColumnsType<InventorySummaryDto> = [
     {
       title: 'Інвентарний номер',

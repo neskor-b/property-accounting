@@ -1,4 +1,5 @@
-import { type AnyRoute, createRoute, useParams } from '@tanstack/react-router';
+import { type AnyRoute, createRoute, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { parseInventorySearchParams } from './model/inventory-search-params';
 import { InventoryCardPage } from './ui/InventoryCardPage';
 import { InventoryPage } from './ui/InventoryPage';
 
@@ -6,8 +7,23 @@ export function createInventoryRoutes<TParent extends AnyRoute>(parentRoute: TPa
   const listRoute = createRoute({
     getParentRoute: () => parentRoute,
     path: '/inventory',
-    component: InventoryPage,
+    validateSearch: parseInventorySearchParams,
+    component: InventoryListRoute,
   });
+
+  function InventoryListRoute() {
+    // `listRoute.useSearch()` cannot narrow its search here: TParent is generic, so the
+    // route's id is not a literal type until it is registered in the composition root's
+    // router tree. The standalone hook keyed by the route's literal path resolves correctly.
+    const navigate = useNavigate();
+    const params = useSearch({ from: '/inventory' });
+    return (
+      <InventoryPage
+        params={params}
+        setParams={(next) => navigate({ to: '/inventory', search: { ...params, ...next } })}
+      />
+    );
+  }
 
   const cardRoute = createRoute({
     getParentRoute: () => parentRoute,

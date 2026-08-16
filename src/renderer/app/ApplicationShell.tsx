@@ -38,7 +38,7 @@ export function ApplicationShell() {
               items={navigationItems}
               onClick={({ key }) => {
                 if (key === 'inventory') {
-                  navigate({ to: '/inventory' });
+                  navigate({ to: '/inventory', search: { query: '', page: 1 } });
                 }
               }}
             />

@@ -1,32 +1,39 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDebouncedCallback } from '../../../renderer/lib/use-debounced-callback';
 import { useInventorySearchQuery } from '../api/inventory-api';
+import type { InventorySearchParams } from './inventory-search-params';
 
 const inventoryPageSize = 20;
 const inventorySearchDelayMilliseconds = 300;
 
-export function useInventorySearch() {
-  const [enteredQuery, setEnteredQuery] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [page, setPage] = useState(1);
+export function useInventorySearch(
+  params: InventorySearchParams,
+  setParams: (next: Partial<InventorySearchParams>) => void,
+) {
+  const [enteredQuery, setEnteredQuery] = useState(params.query);
+
+  useEffect(() => {
+    setEnteredQuery(params.query);
+  }, [params.query]);
 
   useDebouncedCallback(
     () => {
-      setSearchQuery(enteredQuery);
-      setPage(1);
+      if (enteredQuery !== params.query) {
+        setParams({ query: enteredQuery, page: 1 });
+      }
     },
     inventorySearchDelayMilliseconds,
     [enteredQuery],
   );
 
-  const offset = (page - 1) * inventoryPageSize;
-  const search = useInventorySearchQuery({ query: searchQuery, limit: inventoryPageSize, offset });
+  const offset = (params.page - 1) * inventoryPageSize;
+  const search = useInventorySearchQuery({ query: params.query, limit: inventoryPageSize, offset });
 
   return {
     enteredQuery,
     setEnteredQuery,
-    page,
-    setPage,
+    page: params.page,
+    setPage: (page: number) => setParams({ page }),
     pageSize: inventoryPageSize,
     search,
   };

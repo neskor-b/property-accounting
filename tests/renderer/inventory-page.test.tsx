@@ -131,6 +131,31 @@ describe('inventory search page', () => {
     expect(await screen.findByText('Принтер')).toBeTruthy();
   });
 
+  it('restores the typed query and page when returning from a card', async () => {
+    // Catches a production change that keeps list state in the component and empties the filter on back navigation.
+    const search: AccountingApi['inventory']['search'] = vi.fn(async ({ offset = 0 }) => ok({
+      items: offset === 20 ? [inventoryItems[1]] : [inventoryItems[0]], total: 21, limit: 20, offset,
+    }));
+    installAccountingApi({ search, getCard: vi.fn(async () => ok(inventoryCard)) });
+    const history = createMemoryHistory({ initialEntries: ['/inventory'] });
+    render(<App history={history} />);
+
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Пошук майна' }), 'Ноутбук');
+    // `history.location.search` is the raw query string (`@tanstack/history`'s ParsedPath), not a parsed object.
+    await waitFor(() => expect(Object.fromEntries(new URLSearchParams(history.location.search))).toMatchObject({ query: 'Ноутбук' }));
+    // The debounced query change clears the previous page's total while the new search is in flight,
+    // so the pagination control briefly disappears; `findByTitle` waits for it to come back.
+    await userEvent.click(await screen.findByTitle('Наступна сторінка'));
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({ query: 'Ноутбук', limit: 20, offset: 20 }));
+
+    await userEvent.click(await screen.findByText('Принтер'));
+    expect(await screen.findByRole('heading', { name: 'Ноутбук' })).toBeTruthy();
+    history.back();
+
+    expect(((await screen.findByRole('searchbox', { name: 'Пошук майна' })) as HTMLInputElement).value).toBe('Ноутбук');
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({ query: 'Ноутбук', limit: 20, offset: 20 }));
+  });
+
   it('keeps a long inventory number as text in the table and clipboard', async () => {
     // Catches a production change that coerces inventory identifiers to numbers and loses leading zeroes.
     installAccountingApi({ search: vi.fn(async () => ok({ items: [inventoryItems[0]], total: 1, limit: 20, offset: 0 })) });
