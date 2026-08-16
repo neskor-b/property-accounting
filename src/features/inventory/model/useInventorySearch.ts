@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useDebounce } from 'react-use';
+import { useDebouncedCallback } from '../../../renderer/lib/use-debounced-callback';
 import { useInventorySearchQuery } from '../api/inventory-api';
 
 const inventoryPageSize = 20;
@@ -10,7 +10,7 @@ export function useInventorySearch() {
   const [searchQuery, setSearchQuery] = useState('');
   const [page, setPage] = useState(1);
 
-  useDebounce(
+  useDebouncedCallback(
     () => {
       setSearchQuery(enteredQuery);
       setPage(1);

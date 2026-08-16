@@ -4,17 +4,16 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { InventoryCardPage } from '../../src/features/inventory';
 import { App } from '../../src/renderer/app/App';
 import type { AccountingApi, InventoryCardDto, InventorySummaryDto, Result } from '../../src/shared/contracts';
 
-const { copyInventoryNumber } = vi.hoisted(() => ({ copyInventoryNumber: vi.fn(() => true) }));
+const copyInventoryNumber = vi.fn(async () => undefined);
 
-vi.mock('react-use', async (importOriginal) => ({
-  ...await importOriginal<typeof import('react-use')>(),
-  useCopyToClipboard: () => [null, copyInventoryNumber],
-}));
+beforeAll(() => {
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: copyInventoryNumber } });
+});
 
 const longInventoryNumber = '0000000000000000000000000000042';
 const getComputedStyleWithoutPseudoElements = window.getComputedStyle;

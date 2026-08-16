@@ -2,7 +2,7 @@ import { CopyOutlined } from '@ant-design/icons';
 import { Alert, Button, Empty, Input, Space, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
-import { useCopyToClipboard } from 'react-use';
+import { useClipboardCopy } from '../../../renderer/lib/use-clipboard-copy';
 import type { InventorySummaryDto } from '../../../shared/contracts';
 import { InventoryRendererError } from '../api/inventory-api';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
@@ -15,7 +15,7 @@ function inventorySearchErrorMessage(error: Error | null): string {
 
 export function InventoryPage() {
   const navigate = useNavigate();
-  const [, copyInventoryNumber] = useCopyToClipboard();
+  const copyInventoryNumber = useClipboardCopy();
   const { enteredQuery, page, pageSize, search, setEnteredQuery, setPage } = useInventorySearch();
   const columns: ColumnsType<InventorySummaryDto> = [
     {
