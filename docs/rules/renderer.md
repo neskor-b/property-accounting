@@ -20,15 +20,39 @@ Nothing is duplicated across owners. If a value can be computed during render fr
 - **Ambient capabilities come from hooks:** navigation (`useNavigate`, `Link`), query client (`useQueryClient`), theme, locale, clipboard.
 - **Domain values come as props:** an entity identifier, a filter value, a save handler for this form, a DTO to render.
 - Test for a suspicious prop: if it exists only to pass along something the context already provides, delete it and call the hook.
+- The line between a hook and a prop for navigation runs along state ownership, not along the kind of call:
+  - **Changing this screen's route-backed state** (query, page, active tab) belongs to the page's `model` hook. A part in `ui/` does not own it, so it reports an event upwards: `onPageChange`, `onQueryChange`.
+  - **Going to another screen** a part does itself: `navigate({ to: '/inventory/$inventoryId', params })`. That is not this screen's state.
+- Therefore `useNavigate` and `Link` are allowed anywhere inside a feature; `useSearch` and `useParams` (including through `getRouteApi`) appear only in `pages/` and `model/`. A prop named `setParams`, `onXOpen` or anything else whose value is `navigate` in disguise is a defect.
 - Never pass a whole `QueryClient`, a router instance, or a feature's transport adapter as a prop.
 
 ## 3. Routes
 
 - Each feature exports a route factory, `createXRoutes(parentRoute)`, and its `NavigationItem`. The composition root assembles the tree and owns menu presentation only.
-- **A route component is an adapter.** It reads path and search params and hands them to a screen component as plain values. Screen components do not read the router for their own identity.
-- Search params are validated by a Zod schema with `.catch(...)` per field: a hand-edited URL falls back to defaults instead of throwing. Use `z.object`, not `z.strictObject` — an unknown parameter in a URL must not break a screen.
+- **A route is a declaration, not a component.** `routes.tsx` contains `createRoute` calls and nothing else — no component definitions, no adapters. A route names its path, its `validateSearch` schema and the page that renders it.
+- **A page reads its own identity from the route.** A screen in `pages/` calls `getRouteApi('<its path>')` once at module level and takes no props; it may delegate that call to its own `model` hook. Path params and search params are never handed down as props.
+- Search params are validated by a Zod schema passed directly to `validateSearch`. Every field is `.catch(x).default(x)`: `.catch` turns a hand-edited URL into a default instead of an exception, `.default` keeps `search` optional for callers, so navigating to a screen never requires knowing that screen's parameters. Use `z.object`, not `z.strictObject` — an unknown parameter in a URL must not break a screen. No `parseXSearchParams` wrapper: the schema is the contract.
+- Update search params with a functional updater — `search: (current) => ({ ...current, ...next })` — so parameters owned by nobody in this change survive.
+- Route paths are written as literals. `'/inventory/$inventoryId'` is a typed identifier with autocomplete and a "Did you mean" hint from the registered router; a constant would hide both and duplicate the registry. No route-path constants, and no hand-written typed wrappers over the router API — `getRouteApi` is that wrapper.
 - Navigate programmatically with `useNavigate`. Use `Link` when the element is semantically a link, so it is keyboard- and screen-reader-correct for free.
 - Hash history only. `file://` in a packaged application has no browser history.
+
+## 3a. Feature layout
+
+```
+src/features/<feature>/
+  routes.tsx      routes + NavigationItem; imports pages/ only
+  pages/          screens a route mounts: one file per route
+  model/          route-backed state, schemas, pure screen rules
+  api/            the only place touching window.accountingApi; keys stay private
+  ui/             parts a page composes; never read route state
+  lib/            formatters owned by the feature
+  index.ts        createXRoutes + xNavigationItem — nothing else
+```
+
+Create only the segments a feature actually needs. Dependencies run `routes → pages → { model, ui, lib }` and `model → api`. Nothing imports backwards; `ui` never imports `pages`.
+
+A feature's public API is its route factory and its navigation item. Pages are mounted by the feature's own routes, so exporting them widens the API for no consumer.
 
 ## 4. Data through TanStack Query
 
@@ -88,6 +112,7 @@ Legitimate effects in this codebase: subscribing to something external, and foll
 - Vitest with jsdom and Testing Library. Query by role and accessible name; `getByLabelText` for form fields. No snapshot tests, no querying by class name.
 - Mock exactly one boundary: `window.accountingApi`. Never mock the router, the query client, React Hook Form, or a feature's own hooks.
 - Mount the real router with `createMemoryHistory({ initialEntries: [...] })`. Replacing navigation with a fake prop tests the fake.
+- A test that needs to observe cache effects across a screen boundary injects its own client through `App`'s optional `queryClient` prop, alongside `history`. Mounting a page directly to avoid the router is not an alternative: it tests a wiring that production does not have.
 - One behaviour per test, each with a `// Catches a production change that …` comment naming the regression it prevents.
 - Assert on what the user sees and on what crossed the IPC boundary — the exact request object — not on internal state.
 - Cover, for every screen: loading, empty, typed failure, and the successful path; plus a value that keeps its exactness across the boundary (a long inventory number, milli-units, kopiykas).
