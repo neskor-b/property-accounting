@@ -62,6 +62,7 @@ export { useDocumentTypes, useDocumentTypeStatuses } from './api/document-type-a
 
 // features/documents/index.ts
 export { createDocumentRoutes, documentsNavigationItem } from './routes';
+export { invalidateDocument } from './api/document-api';
 ```
 
 Сторінки монтує власний маршрут фічі, тож поза фічею вони не потрібні. `invalidateDocument(queryClient, documentId)` — вузька функція інвалідації для майбутніх споживачів (майстер операцій змінює документ-підставу). Ключі запитів назовні не виходять.
