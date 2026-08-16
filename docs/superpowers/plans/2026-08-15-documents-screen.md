@@ -970,23 +970,25 @@ git commit -m "feat(documents): build the form schema from the document type"
 
 ## Task 6: The documents list screen
 
-> **Superseded in part.** This task was written against `react-router-dom`, `react-use` and component-held filters. `docs/superpowers/plans/2026-08-15-tanstack-router-migration.md` runs first and rewrites it in its Task 5: the feature declares its own routes with `createDocumentRoutes(parentRoute)`, filters and page live in validated search params, the page navigates with `useNavigate` instead of an `openDocumentCard` prop, the debounce comes from `useDebouncedCallback` in `src/renderer/lib`, and the shell gains one line — `documentsNavigationItem`. Execute the rewritten version, not the text below, if the migration has already landed.
-
 **Files:**
 - Create: `src/features/documents/model/useDocumentSearch.ts`
+- Create: `src/features/documents/model/document-search-params.ts`
 - Create: `src/features/documents/ui/DocumentFilters.tsx`
 - Create: `src/features/documents/ui/DocumentsPage.tsx`
+- Create: `src/features/documents/routes.tsx`
 - Create: `src/features/documents/index.ts`
-- Modify: `src/renderer/app/RendererRoutes.tsx`
-- Modify: `src/renderer/app/App.tsx` (menu selection and navigation)
+- Modify: `src/renderer/app/router.tsx` (register `createDocumentRoutes`)
+- Modify: `src/renderer/app/ApplicationShell.tsx` (add `documentsNavigationItem`)
 - Test: `tests/renderer/documents-page.test.tsx`
 
 **Interfaces:**
-- Consumes: `useDocumentSearchQuery`, `DocumentsRendererError` (Task 4); `useDocumentTypes`, `useDocumentTypeStatuses` (Task 3).
+- Consumes: `useDocumentSearchQuery`, `DocumentsRendererError` (Task 4); `useDocumentTypes`, `useDocumentTypeStatuses` (Task 3); `useDebouncedCallback` and `NavigationItem` from `src/renderer/lib`.
 - Produces:
-  - `useDocumentSearch()` returning `{ filters, setFilter, page, setPage, pageSize, search }` where `setFilter<Key extends keyof DocumentFilterValues>(key: Key, value: DocumentFilterValues[Key]): void`.
-  - `DocumentsPage({ openDocumentCard }: { readonly openDocumentCard: (documentId: string) => void })`.
-  - `src/features/documents/index.ts` exporting `DocumentsPage`, `DocumentCardPage` (added in Task 7) and `invalidateDocument`.
+  - `documentSearchParamsSchema`, `type DocumentSearchParams` and `parseDocumentSearchParams(search: Record<string, unknown>): DocumentSearchParams` from `document-search-params.ts`.
+  - `useDocumentSearch(params: DocumentSearchParams, setParams: (next: Partial<DocumentSearchParams>) => void)` returning `{ enteredQuery, setEnteredQuery, filters, setFilter, page, setPage, pageSize, search }` where `setFilter<Key extends keyof DocumentFilterValues>(key: Key, value: DocumentFilterValues[Key]): void`.
+  - `DocumentsPage({ params, setParams }: { readonly params: DocumentSearchParams; readonly setParams: (next: Partial<DocumentSearchParams>) => void })` — no `openDocumentCard` prop; row navigation goes through `useNavigate`.
+  - `createDocumentRoutes<TParent extends AnyRoute>(parentRoute: TParent)` and `documentsNavigationItem: NavigationItem` from `src/features/documents/routes.tsx`.
+  - `src/features/documents/index.ts` exporting `DocumentsPage`, `DocumentCardPage` (added in Task 7), `invalidateDocument`, `createDocumentRoutes` and `documentsNavigationItem`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -997,7 +999,7 @@ Create `tests/renderer/documents-page.test.tsx`. Reuse the jsdom preamble from `
 
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
 import type { AccountingApi, DocumentDto, DocumentTypeDto, DocumentTypeStatusDto, Result } from '../../src/shared/contracts';
@@ -1071,7 +1073,7 @@ function installApi(overrides: {
 }
 
 function renderDocumentsPage(): void {
-  render(<MemoryRouter initialEntries={['/documents']}><App /></MemoryRouter>);
+  render(<App history={createMemoryHistory({ initialEntries: ['/documents'] })} />);
 }
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
@@ -1161,12 +1163,31 @@ describe('documents list page', () => {
   });
 
   it('opens the document card from a row', async () => {
-    // Catches a production change that breaks navigation from the list to the card.
-    installApi({ documents: { getCard: vi.fn(async () => ok({ ...documents[0], linkedDocuments: [], linkedOperations: [] })) } });
-    renderDocumentsPage();
+    // Catches a production change that breaks navigation from the list to the card, or that keeps
+    // filters and page in the component instead of the route and loses them on the way back.
+    const list = vi.fn(async ({ offset = 0 }: { readonly offset?: number }) => ok({
+      items: offset === 20 ? [documents[1]] : [documents[0]], total: 21, limit: 20, offset,
+    }));
+    installApi({
+      documents: {
+        list,
+        getCard: vi.fn(async () => ok({ ...documents[1], linkedDocuments: [], linkedOperations: [] })),
+      },
+    });
+    const history = createMemoryHistory({ initialEntries: ['/documents'] });
+    render(<App history={history} />);
 
-    await userEvent.click(await screen.findByText('НК-42'));
-    expect(await screen.findByRole('heading', { name: 'Накладна НК-42' })).toBeTruthy();
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Журнал реєстрації' }), 'вхідн');
+    await waitFor(() => expect(Object.fromEntries(new URLSearchParams(history.location.search))).toMatchObject({ registerName: 'вхідн' }));
+    await userEvent.click(screen.getByTitle('Наступна сторінка'));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerName: 'вхідн', limit: 20, offset: 20 }));
+
+    await userEvent.click(screen.getAllByRole('row')[1]);
+    expect(await screen.findByRole('heading', { name: 'Накладна' })).toBeTruthy();
+    history.back();
+
+    expect(await screen.findByRole('textbox', { name: 'Журнал реєстрації' })).toHaveValue('вхідн');
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerName: 'вхідн', limit: 20, offset: 20 }));
   });
 });
 ```
@@ -1178,81 +1199,120 @@ The last test needs Task 7's card. Write it now and expect it to stay red until 
 Run: `pnpm vitest run tests/renderer/documents-page.test.tsx`
 Expected: FAIL — the route renders the welcome page, so `Пошук документів` is never found.
 
-- [ ] **Step 3: Write the search state hook**
+- [ ] **Step 3: Write the search params schema and the search state hook**
 
-Create `src/features/documents/model/useDocumentSearch.ts`:
+Create `src/features/documents/model/document-search-params.ts`:
 
 ```ts
-import { useState } from 'react';
-import { useDebounce } from 'react-use';
+import { z } from 'zod';
+
+function optionalFilterText() {
+  return z.string().trim().min(1).optional().catch(undefined);
+}
+
+export const documentSearchParamsSchema = z.object({
+  query: z.string().catch(''),
+  documentTypeId: optionalFilterText(),
+  statusId: optionalFilterText(),
+  registerName: optionalFilterText(),
+  dateFrom: optionalFilterText(),
+  dateTo: optionalFilterText(),
+  completion: z.enum(['UNFINISHED', 'FINAL']).optional().catch(undefined),
+  page: z.coerce.number().int().positive().catch(1),
+});
+
+export type DocumentSearchParams = z.infer<typeof documentSearchParamsSchema>;
+
+export function parseDocumentSearchParams(search: Record<string, unknown>): DocumentSearchParams {
+  return documentSearchParamsSchema.parse({
+    query: search.query ?? '',
+    documentTypeId: search.documentTypeId,
+    statusId: search.statusId,
+    registerName: search.registerName,
+    dateFrom: search.dateFrom,
+    dateTo: search.dateTo,
+    completion: search.completion,
+    page: search.page ?? 1,
+  });
+}
+```
+
+An empty or hand-edited filter fails `min(1)` and falls back to `undefined` through `.catch(…)` — the value `buildSearchParameters` below needs to keep it out of the request, for the same reason §5 of the design spec keeps an empty filter out of `documents.list`: `strictObject` only accepts declared fields, and an empty `registerName` would otherwise mean "filter by an empty register" rather than "no register filter".
+
+Create `src/features/documents/model/useDocumentSearch.ts`, following `useInventorySearch` after Task 3 of the routing migration plan: the route owns the query, the six filters and the page, and the hook keeps only the text being typed before the debounce fires.
+
+```ts
+import { useEffect, useState } from 'react';
+import { useDebouncedCallback } from '../../../renderer/lib/use-debounced-callback';
 import { useDocumentSearchQuery, type DocumentSearchParameters } from '../api/document-api';
+import type { DocumentSearchParams } from './document-search-params';
 
 const documentsPageSize = 20;
 const documentSearchDelayMilliseconds = 300;
 
-export type DocumentFilterValues = {
-  readonly documentTypeId: string | null;
-  readonly statusId: string | null;
-  readonly registerName: string;
-  readonly dateFrom: string;
-  readonly dateTo: string;
-  readonly completion: 'UNFINISHED' | 'FINAL' | null;
-};
+export type DocumentFilterValues = Omit<DocumentSearchParams, 'query' | 'page'>;
 
-const emptyFilters: DocumentFilterValues = {
-  documentTypeId: null, statusId: null, registerName: '', dateFrom: '', dateTo: '', completion: null,
-};
-
-function buildSearchParameters(
-  query: string,
-  filters: DocumentFilterValues,
-  offset: number,
-): DocumentSearchParameters {
+function buildSearchParameters(params: DocumentSearchParams, offset: number): DocumentSearchParameters {
   return {
-    query,
-    ...(filters.documentTypeId ? { documentTypeId: filters.documentTypeId } : {}),
-    ...(filters.statusId ? { statusId: filters.statusId } : {}),
-    ...(filters.registerName.trim() ? { registerName: filters.registerName.trim() } : {}),
-    ...(filters.dateFrom ? { dateFrom: filters.dateFrom } : {}),
-    ...(filters.dateTo ? { dateTo: filters.dateTo } : {}),
-    ...(filters.completion ? { completion: filters.completion } : {}),
+    query: params.query,
+    ...(params.documentTypeId ? { documentTypeId: params.documentTypeId } : {}),
+    ...(params.statusId ? { statusId: params.statusId } : {}),
+    ...(params.registerName ? { registerName: params.registerName } : {}),
+    ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
+    ...(params.dateTo ? { dateTo: params.dateTo } : {}),
+    ...(params.completion ? { completion: params.completion } : {}),
     limit: documentsPageSize,
     offset,
   };
 }
 
-export function useDocumentSearch() {
-  const [enteredQuery, setEnteredQuery] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filters, setFilters] = useState<DocumentFilterValues>(emptyFilters);
-  const [page, setPage] = useState(1);
+export function useDocumentSearch(
+  params: DocumentSearchParams,
+  setParams: (next: Partial<DocumentSearchParams>) => void,
+) {
+  const [enteredQuery, setEnteredQuery] = useState(params.query);
 
-  useDebounce(
+  useEffect(() => {
+    setEnteredQuery(params.query);
+  }, [params.query]);
+
+  useDebouncedCallback(
     () => {
-      setSearchQuery(enteredQuery);
-      setPage(1);
+      if (enteredQuery !== params.query) {
+        setParams({ query: enteredQuery, page: 1 });
+      }
     },
     documentSearchDelayMilliseconds,
     [enteredQuery],
   );
 
   function setFilter<Key extends keyof DocumentFilterValues>(key: Key, value: DocumentFilterValues[Key]): void {
-    setFilters((current) => (
-      key === 'documentTypeId'
-        ? { ...current, documentTypeId: value as string | null, statusId: null }
-        : { ...current, [key]: value }
-    ));
-    setPage(1);
+    setParams({
+      ...(key === 'documentTypeId' ? { statusId: undefined } : {}),
+      [key]: value,
+      page: 1,
+    });
   }
 
-  const offset = (page - 1) * documentsPageSize;
-  const search = useDocumentSearchQuery(buildSearchParameters(searchQuery, filters, offset));
+  const offset = (params.page - 1) * documentsPageSize;
+  const search = useDocumentSearchQuery(buildSearchParameters(params, offset));
 
-  return { enteredQuery, setEnteredQuery, filters, setFilter, page, setPage, pageSize: documentsPageSize, search };
+  return {
+    enteredQuery,
+    setEnteredQuery,
+    filters: params,
+    setFilter,
+    page: params.page,
+    setPage: (page: number) => setParams({ page }),
+    pageSize: documentsPageSize,
+    search,
+  };
 }
 ```
 
-The register field is debounced by the same mechanism only if typed into the search box; keep its own state immediate — the test above expects the request right after typing, because `useDebounce` covers the free-text query alone. If that makes the register test flaky, wrap the register in the same debounce and update the test's `waitFor` accordingly, but do not silently change what is sent.
+The `useEffect` is what makes the back button restore a typed-but-not-yet-applied query, exactly as it does for inventory. The status reset on type change (§5 of the design spec) survives as the one special case inside `setFilter`.
+
+The register field, and every other filter besides the free-text query, is not debounced: `setFilter` writes through to the route immediately, which is why the test in Step 1 can assert the request right after typing. Only the free-text query goes through `useDebouncedCallback`, because it is the one field a user fills in by typing continuously.
 
 - [ ] **Step 4: Write the filters component**
 
@@ -1327,7 +1387,7 @@ export function DocumentFilters({ filters, setFilter }: DocumentFiltersProps) {
 
 - [ ] **Step 5: Write the page**
 
-Create `src/features/documents/ui/DocumentsPage.tsx` following `InventoryPage` exactly in structure: a `section` with an `h1` «Документи», the search input labelled `Пошук документів`, `DocumentFilters`, loading text «Завантаження документів…», an `Alert` for a typed error, `Empty` with «Документи не знайдено», and an Ant `Table` with `rowKey="id"`.
+Create `src/features/documents/ui/DocumentsPage.tsx` following `InventoryPage` exactly in structure: a `DocumentsPage({ params, setParams }: { readonly params: DocumentSearchParams; readonly setParams: (next: Partial<DocumentSearchParams>) => void })` component with a `section` and an `h1` «Документи», the search input labelled `Пошук документів`, `DocumentFilters`, loading text «Завантаження документів…», an `Alert` for a typed error, `Empty` with «Документи не знайдено», and an Ant `Table` with `rowKey="id"`. It passes `params` and `setParams` straight into `useDocumentSearch`, exactly as `InventoryPage` passes them into `useInventorySearch`, and reads `useNavigate` from `@tanstack/react-router` for row navigation.
 
 Columns, in order: номер (`value ?? '—'`), тип (`documentTypeName`), дата документа (`value ?? '—'`), статус (`statusName`), журнал (`registerName ?? '—'`), «підписано», оновлено (`updatedAt`). The signed column renders a `Tag`:
 
@@ -1342,7 +1402,7 @@ Columns, in order: номер (`value ?? '—'`), тип (`documentTypeName`), �
 }
 ```
 
-Rows open the card exactly as `InventoryPage` does: `onRow` with `tabIndex`, an `aria-label` «Відкрити картку документа …; натисніть Enter або Пробіл», the nested-control guard in `onKeyDown`, and `onClick`. Pagination uses `page`, `pageSize`, `total` from the query and `showSizeChanger: false`.
+Rows open the card exactly as `InventoryPage` does: `onRow` with `tabIndex`, an `aria-label` «Відкрити картку документа …; натисніть Enter або Пробіл», the nested-control guard in `onKeyDown`, and `onClick: () => navigate({ to: '/documents/$documentId', params: { documentId: document.id } })` — no `openDocumentCard` prop. Pagination uses `page`, `pageSize`, `total` from the query and `showSizeChanger: false`; changing the page calls `setPage`, which now writes through to the route.
 
 Create `src/features/documents/index.ts`:
 
@@ -1351,23 +1411,64 @@ export { invalidateDocument } from './api/document-api';
 export { DocumentsPage } from './ui/DocumentsPage';
 ```
 
-- [ ] **Step 6: Wire the route and the menu**
+- [ ] **Step 6: Give the feature its own routes and publish the navigation item**
 
-In `src/renderer/app/RendererRoutes.tsx` add:
-
-```tsx
-<Route path="/documents" element={<DocumentsPage openDocumentCard={(documentId) => navigate(`/documents/${encodeURIComponent(documentId)}`)} />} />
-```
-
-In `src/renderer/app/App.tsx`, extend the menu so that `documents` is both selectable and navigable. Replace the `selectedKeys` expression and the `onClick` handler with a lookup that covers both features:
+Create `src/features/documents/routes.tsx`, mirroring `src/features/inventory/routes.tsx`:
 
 ```tsx
-const navigationRoutes: Record<string, string> = { inventory: '/inventory', documents: '/documents' };
-const selectedNavigationKey = Object.entries(navigationRoutes)
-  .find(([, path]) => location.pathname.startsWith(path))?.[0] ?? 'home';
+import { type AnyRoute, createRoute, useNavigate, useSearch } from '@tanstack/react-router';
+import type { NavigationItem } from '../../renderer/lib/navigation-item';
+import { parseDocumentSearchParams } from './model/document-search-params';
+import { DocumentsPage } from './ui/DocumentsPage';
+
+export const documentsNavigationItem: NavigationItem = {
+  key: 'documents',
+  label: 'Документи',
+  path: '/documents',
+};
+
+export function createDocumentRoutes<TParent extends AnyRoute>(parentRoute: TParent) {
+  const listRoute = createRoute({
+    getParentRoute: () => parentRoute,
+    path: '/documents',
+    validateSearch: parseDocumentSearchParams,
+    component: DocumentListRoute,
+  });
+
+  function DocumentListRoute() {
+    const navigate = useNavigate();
+    const params = useSearch({ from: '/documents' });
+    return (
+      <DocumentsPage
+        params={params}
+        setParams={(next) => navigate({ to: '/documents', search: { ...params, ...next } })}
+      />
+    );
+  }
+
+  return [listRoute] as const;
+}
 ```
 
-and in `onClick`: `if (navigationRoutes[key]) { navigate(navigationRoutes[key]); }`.
+Task 7 extends this factory with the `/documents/$documentId` card route, exactly as `createInventoryRoutes` carries both routes for inventory.
+
+Add to `src/features/documents/index.ts`:
+
+```ts
+export { createDocumentRoutes, documentsNavigationItem } from './routes';
+```
+
+In `src/renderer/app/router.tsx`, add documents to the route tree next to inventory:
+
+```tsx
+const routeTree = rootRoute.addChildren([
+  homeRoute,
+  ...createInventoryRoutes(rootRoute),
+  ...createDocumentRoutes(rootRoute),
+]);
+```
+
+In `src/renderer/app/ApplicationShell.tsx`, replace the placeholder documents entry in `navigationItems` — `{ key: 'documents', label: 'Документи', path: null }` — with `documentsNavigationItem`. The icon map already has a `documents` entry, so nothing else in the shell changes.
 
 - [ ] **Step 7: Run the tests to verify they pass**
 
