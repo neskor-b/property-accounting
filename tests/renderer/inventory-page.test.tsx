@@ -156,6 +156,23 @@ describe('inventory search page', () => {
     await waitFor(() => expect(search).toHaveBeenLastCalledWith({ query: 'Ноутбук', limit: 20, offset: 20 }));
   });
 
+  it('preserves the active filter when the Майно nav item is clicked while already on the list', async () => {
+    // Catches a production change that force-navigates to default search params on the already-mounted list route.
+    const search = vi.fn(async () => ok({ items: [inventoryItems[0]], total: 1, limit: 20, offset: 0 }));
+    installAccountingApi({ search });
+    renderInventorySearch();
+
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Пошук майна' }), 'Ноутбук');
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({ query: 'Ноутбук', limit: 20, offset: 0 }));
+    const searchCallsBeforeNavClick = search.mock.calls.length;
+
+    // The menu item's accessible name includes the decorative icon's own "inbox" label, so match by substring.
+    await userEvent.click(screen.getByRole('menuitem', { name: /Майно/u }));
+
+    expect(search).toHaveBeenCalledTimes(searchCallsBeforeNavClick);
+    expect(((screen.getByRole('searchbox', { name: 'Пошук майна' })) as HTMLInputElement).value).toBe('Ноутбук');
+  });
+
   it('keeps a long inventory number as text in the table and clipboard', async () => {
     // Catches a production change that coerces inventory identifiers to numbers and loses leading zeroes.
     installAccountingApi({ search: vi.fn(async () => ok({ items: [inventoryItems[0]], total: 1, limit: 20, offset: 0 })) });

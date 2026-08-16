@@ -37,7 +37,10 @@ export function ApplicationShell() {
               selectedKeys={[location.pathname.startsWith('/inventory') ? 'inventory' : 'home']}
               items={navigationItems}
               onClick={({ key }) => {
-                if (key === 'inventory') {
+                // Already viewing the list: skip navigating so the mounted InventoryPage
+                // keeps its filter and page untouched — a route push to the same path would
+                // otherwise force a fresh `{ query: '', page: 1 }` search onto an active filter.
+                if (key === 'inventory' && location.pathname !== '/inventory') {
                   navigate({ to: '/inventory', search: { query: '', page: 1 } });
                 }
               }}
