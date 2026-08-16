@@ -99,7 +99,45 @@ TypeScript перевіряє, що шлях у `getRouteApi` існує, але
 navigate({ to: '/inventory', search: (current) => ({ ...current, ...next }) });
 ```
 
-Схема search params лишається `z.object` з `.catch(...)` на кожному полі (§3 правил рендерера): відредагований вручну URL дає значення за замовчуванням, а не виняток.
+### 3.5. Форма схеми search params: `.catch(...).default(...)` і сама схема у `validateSearch`
+
+Це не стилістична деталь, а умова того, щоб pattern взагалі працював. TanStack виводить обов'язковість `search` при навігації з **вхідного** типу `validateSearch`. Теперішній `validateSearch: parseInventorySearchParams` — функція, що приймає `Record<string, unknown>`, тож вхід обов'язковий, і `navigate({ to: '/inventory' })` не компілюється: викликач мусив би знати чужі параметри.
+
+Перевірено пробою (zod 4.4.3): якщо у `validateSearch` передати саму схему, а поля оголосити як `.catch(x).default(x)`, вхід стає необов'язковим, а вихід лишається повністю визначеним.
+
+```ts
+export const inventorySearchParamsSchema = z.object({
+  query: z.string().catch('').default(''),
+  page: z.coerce.number().int().positive().catch(1).default(1),
+});
+```
+
+| Виклик | До | Після |
+|---|---|---|
+| `navigate({ to: '/inventory' })` | помилка: «Property `search` is missing» | компілюється |
+| `navigate({ to: '/inventory/$inventoryId', params })` з вкладкою в search | помилка: «Property `search` is missing» | компілюється |
+| `useSearch().page` | `number` | `number` |
+| `useSearch().tab` | — | `'edit' \| 'holders' \| 'history' \| 'documents'` |
+
+Наслідок: обгортки `parseXSearchParams` більше не потрібні й видаляються — схема сама є контрактом. `.catch(...)` лишається обов'язковим на кожному полі: відредагований вручну URL має давати значення за замовчуванням, а не виняток. Схема лишається `z.object`, не `z.strictObject`.
+
+Без цього правила `InventoryTable` не змогла б відкрити картку, не вказавши її вкладку, а оболонка — перейти в «Майно», не знаючи про фільтри майна. Тобто саме воно тримає межу «частина екрана не знає параметрів чужого екрана».
+
+### 3.6. `NavigationItem.path` типізується маршрутами
+
+`path: string | null` мовчки вимикає перевірку: рядкове значення не звужується до переліку маршрутів, і `navigate({ to: item.path })` в оболонці не перевіряється взагалі — помилка в пункті меню сьогодні виявляється лише в рантаймі.
+
+```ts
+import type { LinkProps } from '@tanstack/react-router';
+
+export type NavigationItem = {
+  readonly key: string;
+  readonly label: string;
+  readonly path: LinkProps['to'] | null;
+};
+```
+
+Перевірено пробою: `path: '/inventoryy'` дає TS2820 з підказкою «Did you mean `'/inventory'`?», `path: null` для ще не існуючого розділу лишається дозволеним, а `navigate({ to: item.path })` після перевірки на `null` компілюється.
 
 ---
 
@@ -137,6 +175,9 @@ src/features/<feature>/
 | `model/useInventorySearch.ts` | володіє `getRouteApi('/inventory')`, сам читає search і навігує; сигнатура `useInventorySearch()` |
 | `pages/InventoryCardPage.tsx` | бере `inventoryId` з `getRouteApi('/inventory/$inventoryId').useParams()`; prop зникає |
 | `ui/InventoryTable.tsx` | без змін по суті: `useNavigate` залишається, `onPageChange` залишається prop |
+| `model/inventory-search-params.ts` | поля отримують `.default(...)`, `parseInventorySearchParams` видаляється (розділ 3.5) |
+| `model/inventory-card-search-params.ts` | новий: схема вкладки картки (розділ 5.2) |
+| `renderer/lib/navigation-item.ts` | `path` типізується як `LinkProps['to'] \| null` (розділ 3.6) |
 | `index.ts` | лише `createInventoryRoutes` і `inventoryNavigationItem` |
 
 Поведінка не змінюється — з єдиним винятком із розділу 5.2: ті самі URL, ті самі екрани, ті самі запити. Це рефакторинг під незмінними тестами поведінки.
@@ -153,7 +194,7 @@ src/features/<feature>/
 
 `InventoryCardPage` тримає активну вкладку в `useState`, тоді як §1 правил рендерера перелічує активну вкладку серед того, чим володіє маршрут. Це наявне відхилення, і еталонна реалізація не може його успадкувати мовчки.
 
-Рішення: вкладка переїжджає в search params картки — `validateSearch` з `z.enum([...]).catch('edit')`, читання через той самий `getRouteApi('/inventory/$inventoryId')`. Наслідок для користувача: повернення «назад» відновлює вкладку, з якої пішли. Це єдина зміна поведінки в усьому блоці, і вона узгоджує код із правилом, яке вже записане.
+Рішення: вкладка переїжджає в search params картки — `z.enum([...]).catch('edit').default('edit')` за формою з розділу 3.5, читання через той самий `getRouteApi('/inventory/$inventoryId')`. Наслідок для користувача: повернення «назад» відновлює вкладку, з якої пішли. Це єдина зміна поведінки в усьому блоці, і вона узгоджує код із правилом, яке вже записане.
 
 ---
 
@@ -163,7 +204,7 @@ src/features/<feature>/
 
 | Документ | Зміна |
 |---|---|
-| `docs/rules/renderer.md` | §3 переписується під цей pattern; §2 отримує розмежування «route state проти переходу на інший екран»; додається таблиця сегментів і напрямок імпортів; §9 доповнюється швом `queryClient` |
+| `docs/rules/renderer.md` | §3 переписується під цей pattern; §2 отримує розмежування «route state проти переходу на інший екран»; додається таблиця сегментів, напрямок імпортів і форма схеми `.catch().default()` з розділу 3.5; §9 доповнюється швом `queryClient` |
 | `CLAUDE.md` | у «Features and folders» додається сегмент `pages`; у «Code review» — navigation-callback як prop і константа шляху як приводи для зауваження |
 | `docs/architecture.md` §4.4 | абзац про те, що екран читає маршрут сам, і чому route-адаптер прибрано |
 | `docs/superpowers/specs/2026-08-15-documents-screen-design.md` | `ui/DocumentsPage` і `ui/DocumentCardPage` → `pages/`; звужений `index.ts`; фільтри читає `model`, а не route-адаптер |
@@ -178,5 +219,6 @@ src/features/<feature>/
 3. `routes.tsx` фічі не містить визначень компонентів.
 4. `useSearch` і `useParams` (зокрема через `getRouteApi`) зустрічаються лише в `pages/` і `model/`.
 5. `index.ts` фічі експортує лише фабрику маршрутів і `NavigationItem`.
-6. Тимчасовий файл із помилковим `to`, зайвим ключем `params` і зайвим ключем `search` дає три помилки компіляції; після перевірки файл видаляється.
-7. Тести поведінки Inventory лишилися незмінними за змістом: правки торкаються лише способу монтування, плюс один новий тест на відновлення вкладки картки з URL.
+6. Тимчасовий файл із помилковим `to`, зайвим ключем `params`, зайвим ключем `search` і помилковим `NavigationItem.path` дає чотири помилки компіляції; після перевірки файл видаляється.
+7. `navigate({ to: '/inventory' })` і `navigate({ to: '/inventory/$inventoryId', params })` компілюються без вказання `search` (розділ 3.5).
+8. Тести поведінки Inventory лишилися незмінними за змістом: правки торкаються лише способу монтування, плюс один новий тест на відновлення вкладки картки з URL.
