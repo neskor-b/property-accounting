@@ -27,6 +27,7 @@ export function InventoryPage({ params, setParams }: InventoryPageProps) {
         <Input.Search
           aria-label="Пошук майна"
           type="search"
+          allowClear
           placeholder="Номер, назва, книга або аркуш"
           value={enteredQuery}
           onChange={(event) => setEnteredQuery(event.target.value)}
