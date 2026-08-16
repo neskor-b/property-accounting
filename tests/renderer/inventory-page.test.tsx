@@ -5,7 +5,6 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { InventoryCardPage } from '../../src/features/inventory';
 import { App } from '../../src/renderer/app/App';
 import type { AccountingApi, InventoryCardDto, InventorySummaryDto, Result } from '../../src/shared/contracts';
 
@@ -207,12 +206,17 @@ function renderInventoryCard(): void {
   render(<App history={createMemoryHistory({ initialEntries: ['/inventory/inventory-1'] })} />);
 }
 
+function createTestQueryClient(): QueryClient {
+  return new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+}
+
 function renderRefreshableInventoryCard(): QueryClient {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const queryClient = createTestQueryClient();
   render(
-    <QueryClientProvider client={queryClient}>
-      <InventoryCardPage inventoryId="inventory-1" />
-    </QueryClientProvider>,
+    <App
+      history={createMemoryHistory({ initialEntries: ['/inventory/inventory-1'] })}
+      queryClient={queryClient}
+    />,
   );
   return queryClient;
 }
@@ -229,11 +233,14 @@ function DashboardSummaryObserver({ loadDashboardSummary }: { readonly loadDashb
 function renderInventoryCardWithObservedDashboard(
   loadDashboardSummary: () => Promise<string>,
 ): void {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const queryClient = createTestQueryClient();
   render(
     <QueryClientProvider client={queryClient}>
       <DashboardSummaryObserver loadDashboardSummary={loadDashboardSummary} />
-      <InventoryCardPage inventoryId="inventory-1" />
+      <App
+        history={createMemoryHistory({ initialEntries: ['/inventory/inventory-1'] })}
+        queryClient={queryClient}
+      />
     </QueryClientProvider>,
   );
 }

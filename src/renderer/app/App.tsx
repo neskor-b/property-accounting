@@ -15,11 +15,18 @@ function createRendererQueryClient(): QueryClient {
   });
 }
 
-export function App({ history }: { readonly history?: RouterHistory }) {
-  const [queryClient] = useState(createRendererQueryClient);
+export function App({
+  history,
+  queryClient,
+}: {
+  readonly history?: RouterHistory;
+  readonly queryClient?: QueryClient;
+}) {
+  // The fallback client is created once per mount; production passes neither prop.
+  const [fallbackQueryClient] = useState(createRendererQueryClient);
   const [router] = useState(() => createAppRouter(history));
   return (
-    <QueryClientProvider client={queryClient}>
+    <QueryClientProvider client={queryClient ?? fallbackQueryClient}>
       <ConfigProvider locale={ukUA} theme={appTheme}>
         <RouterProvider router={router} />
       </ConfigProvider>
