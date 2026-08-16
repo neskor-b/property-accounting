@@ -6,7 +6,7 @@ import {
   useSearch,
 } from '@tanstack/react-router';
 import type { NavigationItem } from '../../renderer/lib/navigation-item';
-import { parseInventorySearchParams } from './model/inventory-search-params';
+import { inventorySearchParamsSchema } from './model/inventory-search-params';
 import { InventoryCardPage } from './pages/InventoryCardPage';
 import { InventoryPage } from './pages/InventoryPage';
 
@@ -20,7 +20,7 @@ export function createInventoryRoutes<TParent extends AnyRoute>(parentRoute: TPa
   const listRoute = createRoute({
     getParentRoute: () => parentRoute,
     path: '/inventory',
-    validateSearch: parseInventorySearchParams,
+    validateSearch: inventorySearchParamsSchema,
     component: InventoryListRoute,
   });
 

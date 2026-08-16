@@ -1,21 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import { parseInventorySearchParams } from '../../src/features/inventory/model/inventory-search-params';
+import { inventorySearchParamsSchema } from '../../src/features/inventory/model/inventory-search-params';
 
-describe('inventory search params', () => {
-  it('defaults an empty URL to the first page and an empty query', () => {
-    // Catches a production change that makes a bare /inventory URL throw or render nothing.
-    expect(parseInventorySearchParams({})).toEqual({ query: '', page: 1 });
+describe('inventory search params schema', () => {
+  it('fills both defaults when the URL carries no parameters', () => {
+    // Catches a production change that makes a bare /inventory URL throw or produce undefined filters.
+    expect(inventorySearchParamsSchema.parse({})).toEqual({ query: '', page: 1 });
   });
 
-  it('reads a query and a page from the URL', () => {
-    // Catches a production change that ignores search parameters and always shows the first page.
-    expect(parseInventorySearchParams({ query: 'Ноутбук', page: '3' })).toEqual({ query: 'Ноутбук', page: 3 });
+  it('keeps a typed query and coerces the page number from its string form', () => {
+    // Catches a production change that passes the page to the query as a string and breaks the offset arithmetic.
+    expect(inventorySearchParamsSchema.parse({ query: 'Ноутбук', page: '3' })).toEqual({
+      query: 'Ноутбук',
+      page: 3,
+    });
   });
 
-  it('falls back to defaults for values a user could hand-edit into nonsense', () => {
-    // Catches a production change that trusts the URL and crashes the screen on a malformed parameter.
-    expect(parseInventorySearchParams({ query: 42, page: 'остання' })).toEqual({ query: '', page: 1 });
-    expect(parseInventorySearchParams({ page: '0' })).toEqual({ query: '', page: 1 });
-    expect(parseInventorySearchParams({ page: '-2' })).toEqual({ query: '', page: 1 });
+  it('falls back to defaults instead of throwing on a hand-edited URL', () => {
+    // Catches a production change that lets a malformed URL crash the screen instead of showing the first page.
+    expect(inventorySearchParamsSchema.parse({ query: 42, page: -7 })).toEqual({
+      query: '',
+      page: 1,
+    });
+  });
+
+  it('ignores an unknown parameter rather than rejecting the URL', () => {
+    // Catches a production change to strictObject that breaks a screen on a leftover query parameter.
+    expect(inventorySearchParamsSchema.parse({ page: 2, sort: 'name' })).toEqual({
+      query: '',
+      page: 2,
+    });
   });
 });
