@@ -35,7 +35,7 @@
 4. **Task 4** — список: `model`-хук забирає route state, сторінка лишається без props.
 5. **Task 5** — картка: ідентичність із маршруту плюс вкладка в search params (єдина зміна поведінки).
 6. **Task 6** — типізований `NavigationItem`, звужений публічний API фічі, проба типобезпеки, ревʼю за чеклістом.
-7. **Task 7** — узгодження спека й плану документів, щоб наступна фіча не відтворила стару розбіжність.
+7. **Task 7** — узгодження спека й плану документів та позначка в плані конформансу, щоб наступна фіча не відтворила стару розбіжність, а вкладка не була зроблена двічі у двох стилях.
 
 ---
 
@@ -759,6 +759,7 @@ git commit -m "refactor(renderer): type navigation paths and narrow the inventor
 **Files:**
 - Modify: `docs/superpowers/specs/2026-08-15-documents-screen-design.md`
 - Modify: `docs/superpowers/plans/2026-08-15-documents-screen.md`
+- Modify: `docs/superpowers/plans/2026-08-15-renderer-conformance.md`
 
 **Interfaces:**
 - Consumes: правила з Task 1 і структуру з розділу 4 спека.
@@ -823,12 +824,30 @@ rg -n "ui/DocumentsPage|ui/DocumentCardPage|setParams|route component" docs/supe
 
 Expected: порожньо.
 
-- [ ] **Step 5: Гейт і коміт**
+- [ ] **Step 5: Позначити поглинуте завдання в плані конформансу**
+
+`docs/superpowers/plans/2026-08-15-renderer-conformance.md` не виконано повністю, і його Task 3 «The active tab belongs to the route» суперечить цьому плану: він виробляє `InventoryCardPage({ inventoryId, tab, setTab })` і `parseInventoryCardSearchParams(...)`, тобто саме той prop-based інтерфейс, який Task 5 скасовує. Без позначки виконавець зробить вкладку двічі й у двох різних стилях.
+
+Одразу під заголовком `## Task 3: The active tab belongs to the route` вставити:
+
+```markdown
+> **Superseded on 2026-08-16.** Виконано в `docs/superpowers/plans/2026-08-16-renderer-navigation-pattern.md`, Task 5, за навігаційним pattern: `InventoryCardPage()` не приймає props, вкладку читає `getRouteApi('/inventory/$inventoryId').useSearch()`, схема живе в `model/inventory-card-search-params.ts` і передається у `validateSearch` як `z.object` з `.catch('edit').default('edit')`. Інтерфейс `InventoryCardPage({ inventoryId, tab, setTab })` нижче більше не дійсний — не реалізовувати. Кроки лишено як історію рішення.
+```
+
+Дописати в кінець преамбули плану конформансу (після абзацу `**Architecture:**`) рядок про решту завдань, щоб було видно, що план ще живий:
+
+```markdown
+> **Стан на 2026-08-16.** Task 3 поглинуто планом навігаційного pattern. Task 4 виконано частково: `ui/InventoryTable.tsx` виділено, `InventoryNumberCell`, `InventoryCardTabs` і `model/inventory-form-request.ts` — ні. Task 1 (правила хуків у ESLint), Task 2 (сирий ключ `['inventory', 'list']` в `invalidateInventory`) і Task 5 (звіт про звірку) лишаються невиконаними й актуальними.
+```
+
+Перевірити, що Task 4 конформансу після цього плану не суперечить структурі сегментів: `InventoryCardTabs` за новим правилом належить до `ui/`, і це збігається з тим, що в ньому написано.
+
+- [ ] **Step 6: Гейт і коміт**
 
 ```bash
 pnpm typecheck && pnpm lint && pnpm test
 git add docs/superpowers
-git commit -m "docs: align the documents screen with the navigation pattern"
+git commit -m "docs: align the documents screen and conformance plans with the navigation pattern"
 ```
 
 ---
