@@ -246,6 +246,19 @@ function renderInventoryCardWithObservedDashboard(
 }
 
 describe('inventory card page', () => {
+  it('opens the tab named by the URL and records a tab switch in the route', async () => {
+    // Catches a production change that keeps the active tab in component state and loses it on back navigation.
+    installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)) });
+    const history = createMemoryHistory({ initialEntries: ['/inventory/inventory-1?tab=history'] });
+    render(<App history={history} />);
+
+    expect(await screen.findByText(/Надходження/)).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Розподіл' }));
+    expect(await screen.findByText(/Кабінет 21/)).toBeTruthy();
+    expect(history.location.search).toContain('tab=holders');
+  });
+
   it('refreshes the observed dashboard summary after saving an inventory edit', async () => {
     // Catches a production change that bypasses dashboard invalidation in the real edit mutation flow.
     const updatedCard = { ...inventoryCard, unitPriceMinor: 200_000, totalValueMinor: 400_000, updatedAt: '2026-08-13T11:00:00.000Z' };
@@ -470,6 +483,6 @@ describe('production renderer routing', () => {
     fireEvent.click(await screen.findByText('Ноутбук'));
     expect(await screen.findByRole('heading', { name: 'Ноутбук' })).toBeTruthy();
     expect(window.location.pathname).toBe('/packaged/.vite/renderer/main_window/index.html');
-    expect(window.location.hash).toBe('#/inventory/inventory-1');
+    expect(window.location.hash).toBe('#/inventory/inventory-1?tab=edit');
   });
 });

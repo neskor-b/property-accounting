@@ -1,5 +1,5 @@
+import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Card, Descriptions, Empty, Spin, Tabs, Timeline, Typography } from 'antd';
-import { useState } from 'react';
 import type { InventoryCreateRequest } from '../../../shared/schemas';
 import {
   InventoryRendererError,
@@ -8,12 +8,11 @@ import {
 } from '../api/inventory-api';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
 import { formatQuantity } from '../lib/formatQuantity';
+import { toInventoryCardTab } from '../model/inventory-card-search-params';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
 import { InventoryForm } from '../ui/InventoryForm';
 
-type InventoryCardPageProps = {
-  readonly inventoryId: string;
-};
+const inventoryCardRoute = getRouteApi('/inventory/$inventoryId');
 
 function updateErrorMessage(error: Error | null): string | null {
   return error instanceof InventoryRendererError
@@ -23,10 +22,12 @@ function updateErrorMessage(error: Error | null): string | null {
       : null;
 }
 
-export function InventoryCardPage({ inventoryId }: InventoryCardPageProps) {
+export function InventoryCardPage() {
+  const { inventoryId } = inventoryCardRoute.useParams();
+  const { tab } = inventoryCardRoute.useSearch();
+  const navigate = inventoryCardRoute.useNavigate();
   const card = useInventoryCardQuery(inventoryId);
   const update = useInventoryUpdateMutation(inventoryId);
-  const [activeTab, setActiveTab] = useState('edit');
 
   async function saveInventoryDetails(values: InventoryFormValues): Promise<void> {
     const request: InventoryCreateRequest = {
@@ -78,8 +79,10 @@ export function InventoryCardPage({ inventoryId }: InventoryCardPageProps) {
       />
       <Tabs
         className="inventory-card-tabs"
-        activeKey={activeTab}
-        onChange={setActiveTab}
+        activeKey={tab}
+        onChange={(nextTab) =>
+          navigate({ search: (current) => ({ ...current, tab: toInventoryCardTab(nextTab) }) })
+        }
         items={[
           {
             key: 'holders',
