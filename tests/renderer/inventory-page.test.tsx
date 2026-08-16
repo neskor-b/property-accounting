@@ -166,8 +166,7 @@ describe('inventory search page', () => {
     await waitFor(() => expect(search).toHaveBeenLastCalledWith({ query: 'Ноутбук', limit: 20, offset: 0 }));
     const searchCallsBeforeNavClick = search.mock.calls.length;
 
-    // The menu item's accessible name includes the decorative icon's own "inbox" label, so match by substring.
-    await userEvent.click(screen.getByRole('menuitem', { name: /Майно/u }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Майно' }));
 
     expect(search).toHaveBeenCalledTimes(searchCallsBeforeNavClick);
     expect(((screen.getByRole('searchbox', { name: 'Пошук майна' })) as HTMLInputElement).value).toBe('Ноутбук');

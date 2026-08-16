@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
-import type { AccountingApi, Result } from '../../src/shared/contracts';
+import type { AccountingApi, InventoryCardDto, Result } from '../../src/shared/contracts';
 
 const copyInventoryNumber = vi.fn(async () => undefined);
 
@@ -89,5 +89,26 @@ describe('application shell navigation', () => {
     }
     await userEvent.click(screen.getByRole('menuitem', { name: 'Операції' }));
     expect(screen.getByRole('heading', { name: 'Облік майна' })).toBeTruthy();
+  });
+
+  it('navigates back to the inventory list from a card page, not just from the list itself', async () => {
+    // Catches a production change that treats any path under the section as "already selected" and
+    // makes the click a no-op — the section-wide prefix match used for highlighting must not also
+    // gate navigation, or clicking "Майно" from a card would leave the user stuck on the card.
+    const card: InventoryCardDto = {
+      id: 'inventory-1', inventoryNumber: 'INV-1', name: 'Ноутбук', unit: 'шт.',
+      unitPriceMinor: 100_00, bookNumber: null, sheet: null, isActive: true,
+      totalQuantityMilli: 1000, totalValueMinor: 100_00, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
+      holderDistribution: [], operationHistory: [], documents: [],
+    };
+    installAccountingApi({
+      search: vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 })),
+      getCard: vi.fn(async () => ok(card)),
+    });
+    render(<App history={createMemoryHistory({ initialEntries: ['/inventory/inventory-1'] })} />);
+
+    await screen.findByRole('heading', { name: 'Ноутбук' });
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Майно' }));
+    expect(await screen.findByRole('searchbox', { name: 'Пошук майна' })).toBeTruthy();
   });
 });

@@ -65,12 +65,15 @@ export function ApplicationShell() {
               selectedKeys={[selectedKey]}
               items={menuItems}
               onClick={({ key }) => {
-                // Already on the selected item's screen: skip navigating so a mounted screen
-                // keeps its own state (e.g. the inventory list's filter and page) untouched —
-                // a route push to the same screen would otherwise force its default search onto it.
-                if (key === selectedKey) return;
                 const item = navigationItems.find((candidate) => candidate.key === key);
-                if (item?.path != null) navigate({ to: item.path });
+                if (item?.path == null) return;
+                // Already on this exact screen (not merely a sibling within its section, e.g. an
+                // inventory card): skip navigating so the mounted screen keeps its own state (the
+                // inventory list's filter and page) untouched — a route push to the same screen
+                // would otherwise force its default search onto it. From anywhere else in the
+                // section, navigating with the item's own path resets to that screen's defaults.
+                if (pathname === item.path) return;
+                navigate({ to: item.path });
               }}
             />
           </nav>
