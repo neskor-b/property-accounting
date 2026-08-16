@@ -43,7 +43,8 @@ const menuItems = navigationItems.map((item) => ({
 
 function selectedNavigationKey(pathname: string): string {
   const matches = navigationItems
-    .filter((item) => item.path !== null && item.path !== '/' && pathname.startsWith(item.path));
+    .filter((item) => item.path !== null && item.path !== '/'
+      && (pathname === item.path || pathname.startsWith(`${item.path}/`)));
   return matches.at(0)?.key ?? 'home';
 }
 

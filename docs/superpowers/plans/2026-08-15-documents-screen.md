@@ -1517,7 +1517,7 @@ git commit -m "feat(documents): add the documents list screen"
 - Create: `src/features/documents/ui/DocumentForm.tsx`
 - Create: `src/features/documents/ui/DocumentCardPage.tsx`
 - Modify: `src/features/documents/index.ts`
-- Modify: `src/renderer/app/RendererRoutes.tsx`
+- Modify: `src/features/documents/routes.tsx`
 - Modify: `tests/renderer/documents-page.test.tsx` (unskip the navigation test)
 - Test: `tests/renderer/document-card-page.test.tsx`
 
@@ -1692,13 +1692,24 @@ Add to `src/features/documents/index.ts`:
 export { DocumentCardPage } from './ui/DocumentCardPage';
 ```
 
-And in `src/renderer/app/RendererRoutes.tsx`:
+Extend `src/features/documents/routes.tsx`'s `createDocumentRoutes` (from Task 6) with the card route, exactly as `createInventoryRoutes` carries both routes for inventory:
 
 ```tsx
-<Route path="/documents/:documentId" element={<DocumentRouteCard />} />
+const cardRoute = createRoute({
+  getParentRoute: () => parentRoute,
+  path: '/documents/$documentId',
+  component: DocumentCardRoute,
+});
+
+function DocumentCardRoute() {
+  const { documentId } = useParams({ from: '/documents/$documentId' });
+  return <DocumentCardPage documentId={documentId} />;
+}
+
+return [listRoute, cardRoute] as const;
 ```
 
-with a `DocumentRouteCard` helper mirroring `InventoryRouteCard`.
+with `useParams` and `DocumentCardPage` added to the file's imports.
 
 - [ ] **Step 5: Unskip the navigation test from Task 6**
 
