@@ -6,6 +6,8 @@
 
 **Architecture:** Nothing new is built. Existing inventory screens are corrected in five passes: lint enforcement first, then query keys, then route-owned tab state, then decomposition of the two screens that do too much, then a documented sweep. The existing tests are the safety net — expectations change only where a rule says the old behaviour was wrong.
 
+> **Стан на 2026-08-16.** Task 3 поглинуто планом навігаційного pattern. Task 4 виконано частково: `ui/InventoryTable.tsx` виділено, `InventoryNumberCell`, `InventoryCardTabs` і `model/inventory-form-request.ts` — ні. Task 1 (правила хуків у ESLint), Task 2 (сирий ключ `['inventory', 'list']` в `invalidateInventory`) і Task 5 (звіт про звірку) лишаються невиконаними й актуальними.
+
 **Tech Stack:** TypeScript, React 19, Ant Design 6, TanStack Router, TanStack Query, React Hook Form, Zod, Vitest, Testing Library.
 
 **Rules:** `docs/rules/renderer.md` (normative), `AGENTS.md`
@@ -155,6 +157,8 @@ git commit -m "refactor(inventory): own query keys behind a factory and stop inv
 ---
 
 ## Task 3: The active tab belongs to the route
+
+> **Superseded on 2026-08-16.** Виконано в `docs/superpowers/plans/2026-08-16-renderer-navigation-pattern.md`, Task 5, за навігаційним pattern: `InventoryCardPage()` не приймає props, вкладку читає `getRouteApi('/inventory/$inventoryId').useSearch()`, схема живе в `model/inventory-card-search-params.ts` і передається у `validateSearch` як `z.object` з `.catch('edit').default('edit')`. Інтерфейс `InventoryCardPage({ inventoryId, tab, setTab })` нижче більше не дійсний — не реалізовувати. Кроки лишено як історію рішення.
 
 `InventoryCardPage` keeps `activeTab` in `useState`. `docs/rules/renderer.md` §1 lists the active tab among the things that must survive navigation: a user who opens «Історія операцій», follows a link and comes back should land on the same tab.
 

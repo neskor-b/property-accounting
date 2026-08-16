@@ -61,12 +61,10 @@
 export { useDocumentTypes, useDocumentTypeStatuses } from './api/document-type-api';
 
 // features/documents/index.ts
-export { DocumentsPage } from './ui/DocumentsPage';
-export { DocumentCardPage } from './ui/DocumentCardPage';
-export { invalidateDocument } from './api/document-api';
+export { createDocumentRoutes, documentsNavigationItem } from './routes';
 ```
 
-`invalidateDocument(queryClient, documentId)` — вузька функція інвалідації для майбутніх споживачів (майстер операцій змінює документ-підставу). Ключі запитів назовні не виходять.
+Сторінки монтує власний маршрут фічі, тож поза фічею вони не потрібні. `invalidateDocument(queryClient, documentId)` — вузька функція інвалідації для майбутніх споживачів (майстер операцій змінює документ-підставу). Ключі запитів назовні не виходять.
 
 ---
 
@@ -77,9 +75,9 @@ export { invalidateDocument } from './api/document-api';
 | `api/document-api.ts` | ключі запитів, опції списку й картки, мутації create/update/setStatus/setSigned/link, `invalidateDocument`, мапінг `PublicError` у текст |
 | `model/document-form-schema.ts` | чиста побудова zod-схеми форми з `DocumentTypeDto`; без React |
 | `model/useDocumentSearch.ts` | стан фільтрів, дебаунс тексту, пагінація |
-| `ui/DocumentsPage.tsx` | сторінка списку: панель фільтрів, таблиця, стани завантаження й помилки, кнопка створення |
+| `pages/DocumentsPage.tsx` | сторінка списку: панель фільтрів, таблиця, стани завантаження й помилки, кнопка створення |
 | `ui/DocumentFilters.tsx` | елементи керування фільтрами |
-| `ui/DocumentCardPage.tsx` | картка: реквізити, статус, підпис, зв'язки, операції |
+| `pages/DocumentCardPage.tsx` | картка: реквізити, статус, підпис, зв'язки, операції |
 | `ui/DocumentForm.tsx` | форма створення й редагування |
 
 Жоден компонент не парсить транспорт: у `ui` потрапляють уже або значення, або типізована помилка рендерера.
@@ -121,6 +119,8 @@ export const documentSearchRequestSchema = z.strictObject({
 Пошуковий текст, шість фільтрів і номер сторінки живуть у search params маршруту `/documents` і валідуються Zod-схемою `documentSearchParamsSchema` з тими самими значеннями за замовчуванням, що й порожній фільтр. Повернення з картки документа повертає відфільтрований список, а не порожній.
 
 Фіча оголошує власні маршрути `/documents` і `/documents/$documentId` фабрикою `createDocumentRoutes(parentRoute)` і публікує `documentsNavigationItem`. Оболонка не знає шляхів фічі й не передає навігацію пропом.
+
+`DocumentsPage` не приймає props: `model/useDocumentSearch.ts` тримає `getRouteApi('/documents')`, читає search і оновлює його функціональним апдейтером. `documentSearchParamsSchema` — `z.object`, кожне поле `.catch(x).default(x)`, і сама схема передається у `validateSearch`; завдяки цьому пункт меню «Документи» й рядок таблиці переходять на екран, не знаючи його фільтрів. Див. `docs/superpowers/specs/2026-08-16-renderer-navigation-pattern-design.md`.
 
 У компоненті лишається тільки те, що не має переживати перехід: введений, але ще не застосований текст пошуку до спрацювання дебаунсу.
 

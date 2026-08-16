@@ -974,7 +974,7 @@ git commit -m "feat(documents): build the form schema from the document type"
 - Create: `src/features/documents/model/useDocumentSearch.ts`
 - Create: `src/features/documents/model/document-search-params.ts`
 - Create: `src/features/documents/ui/DocumentFilters.tsx`
-- Create: `src/features/documents/ui/DocumentsPage.tsx`
+- Create: `src/features/documents/pages/DocumentsPage.tsx`
 - Create: `src/features/documents/routes.tsx`
 - Create: `src/features/documents/index.ts`
 - Modify: `src/renderer/app/router.tsx` (register `createDocumentRoutes`)
@@ -986,9 +986,9 @@ git commit -m "feat(documents): build the form schema from the document type"
 - Produces:
   - `documentSearchParamsSchema`, `type DocumentSearchParams` and `parseDocumentSearchParams(search: Record<string, unknown>): DocumentSearchParams` from `document-search-params.ts`.
   - `useDocumentSearch(params: DocumentSearchParams, setParams: (next: Partial<DocumentSearchParams>) => void)` returning `{ enteredQuery, setEnteredQuery, filters, setFilter, page, setPage, pageSize, search }` where `setFilter<Key extends keyof DocumentFilterValues>(key: Key, value: DocumentFilterValues[Key]): void`.
-  - `DocumentsPage({ params, setParams }: { readonly params: DocumentSearchParams; readonly setParams: (next: Partial<DocumentSearchParams>) => void })` — no `openDocumentCard` prop; row navigation goes through `useNavigate`.
+  - `DocumentsPage()` — без props; route state читає `useDocumentSearch`.
   - `createDocumentRoutes<TParent extends AnyRoute>(parentRoute: TParent)` and `documentsNavigationItem: NavigationItem` from `src/features/documents/routes.tsx`.
-  - `src/features/documents/index.ts` exporting `DocumentsPage`, `DocumentCardPage` (added in Task 7), `invalidateDocument`, `createDocumentRoutes` and `documentsNavigationItem`.
+  - `src/features/documents/index.ts` exporting `createDocumentRoutes`, `documentsNavigationItem` та `invalidateDocument` (його імпортує інша фіча).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1408,7 +1408,7 @@ export function DocumentFilters({ filters, setFilter }: DocumentFiltersProps) {
 
 - [ ] **Step 5: Write the page**
 
-Create `src/features/documents/ui/DocumentsPage.tsx` following `InventoryPage` exactly in structure: a `DocumentsPage({ params, setParams }: { readonly params: DocumentSearchParams; readonly setParams: (next: Partial<DocumentSearchParams>) => void })` component with a `section` and an `h1` «Документи», the search input labelled `Пошук документів`, `DocumentFilters`, loading text «Завантаження документів…», an `Alert` for a typed error, `Empty` with «Документи не знайдено», and an Ant `Table` with `rowKey="id"`. It passes `params` and `setParams` straight into `useDocumentSearch`, exactly as `InventoryPage` passes them into `useInventorySearch`, and reads `useNavigate` from `@tanstack/react-router` for row navigation.
+Create `src/features/documents/pages/DocumentsPage.tsx` following `InventoryPage` exactly in structure: a `DocumentsPage()` component with a `section` and an `h1` «Документи», the search input labelled `Пошук документів`, `DocumentFilters`, loading text «Завантаження документів…», an `Alert` for a typed error, `Empty` with «Документи не знайдено», and an Ant `Table` with `rowKey="id"`. It calls `useDocumentSearch()` without arguments, exactly as `InventoryPage` calls `useInventorySearch()`, and reads `useNavigate` from `@tanstack/react-router` for row navigation.
 
 Columns, in order: номер (`value ?? '—'`), тип (`documentTypeName`), дата документа (`value ?? '—'`), статус (`statusName`), журнал (`registerName ?? '—'`), «підписано», оновлено (`updatedAt`). The signed column renders a `Tag`:
 
@@ -1425,11 +1425,10 @@ Columns, in order: номер (`value ?? '—'`), тип (`documentTypeName`), �
 
 Rows open the card exactly as `InventoryPage` does: `onRow` with `tabIndex`, an `aria-label` «Відкрити картку документа …; натисніть Enter або Пробіл», the nested-control guard in `onKeyDown`, and `onClick: () => navigate({ to: '/documents/$documentId', params: { documentId: document.id } })` — no `openDocumentCard` prop. Pagination uses `page`, `pageSize`, `total` from the query and `showSizeChanger: false`; changing the page calls `setPage`, which now writes through to the route.
 
-Create `src/features/documents/index.ts`:
+Update `src/features/documents/index.ts` (created in Task 4):
 
 ```ts
-export { invalidateDocument } from './api/document-api';
-export { DocumentsPage } from './ui/DocumentsPage';
+export { createDocumentRoutes, documentsNavigationItem } from './routes';
 ```
 
 - [ ] **Step 6: Give the feature its own routes and publish the navigation item**
@@ -1440,7 +1439,7 @@ Create `src/features/documents/routes.tsx`, mirroring `src/features/inventory/ro
 import { type AnyRoute, createRoute, useNavigate, useSearch } from '@tanstack/react-router';
 import type { NavigationItem } from '../../renderer/lib/navigation-item';
 import { parseDocumentSearchParams } from './model/document-search-params';
-import { DocumentsPage } from './ui/DocumentsPage';
+import { DocumentsPage } from './pages/DocumentsPage';
 
 export const documentsNavigationItem: NavigationItem = {
   key: 'documents',
@@ -1511,11 +1510,11 @@ git commit -m "feat(documents): add the documents list screen"
 
 ## Task 7: The document card
 
-> **Superseded in part**, same as Task 6: the card is reached through the feature's own `/documents/$documentId` route, whose route component reads the parameter and passes `documentId` as a prop; links to other documents use `Link` or `useNavigate`, never a prop threaded from the shell.
+> **Superseded in part**, same as Task 6: the card is reached through the feature's own `/documents/$documentId` route; the page reads `documentId` via `getRouteApi('/documents/$documentId').useParams()`. Links to other documents use `Link` or `useNavigate`, never a prop threaded from the shell.
 
 **Files:**
 - Create: `src/features/documents/ui/DocumentForm.tsx`
-- Create: `src/features/documents/ui/DocumentCardPage.tsx`
+- Create: `src/features/documents/pages/DocumentCardPage.tsx`
 - Modify: `src/features/documents/index.ts`
 - Modify: `src/features/documents/routes.tsx`
 - Modify: `tests/renderer/documents-page.test.tsx` (unskip the navigation test)
@@ -1677,7 +1676,7 @@ Render nothing but a loading line until `documentType` is known — the schema i
 
 - [ ] **Step 4: Write the card page**
 
-Create `src/features/documents/ui/DocumentCardPage.tsx` with, in order:
+Create `src/features/documents/pages/DocumentCardPage.tsx` with, in order:
 
 1. `Typography.Title level={1}` reading `` `${card.documentTypeName} ${card.number ?? ''}`.trim() ``.
 2. A status row: `Select` labelled «Статус документа», options from `useDocumentTypeStatuses(card.documentTypeId)` ordered by `sortOrder`, each final status carrying `aria-label="Завершальний статус"` on its tag; choosing an option calls the status mutation. When the route is empty, render «Для цього типу не налаштовано статусів» instead of the select.
@@ -1689,7 +1688,7 @@ Create `src/features/documents/ui/DocumentCardPage.tsx` with, in order:
 Add to `src/features/documents/index.ts`:
 
 ```ts
-export { DocumentCardPage } from './ui/DocumentCardPage';
+export { DocumentCardPage } from './pages/DocumentCardPage';
 ```
 
 Extend `src/features/documents/routes.tsx`'s `createDocumentRoutes` (from Task 6) with the card route, exactly as `createInventoryRoutes` carries both routes for inventory:
