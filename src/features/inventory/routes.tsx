@@ -1,7 +1,14 @@
 import { type AnyRoute, createRoute, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import type { NavigationItem } from '../../renderer/lib/navigation-item';
 import { parseInventorySearchParams } from './model/inventory-search-params';
 import { InventoryCardPage } from './ui/InventoryCardPage';
 import { InventoryPage } from './ui/InventoryPage';
+
+export const inventoryNavigationItem: NavigationItem = {
+  key: 'inventory',
+  label: 'Майно',
+  path: '/inventory',
+};
 
 export function createInventoryRoutes<TParent extends AnyRoute>(parentRoute: TParent) {
   const listRoute = createRoute({

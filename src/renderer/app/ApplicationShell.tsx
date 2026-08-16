@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   ApartmentOutlined,
   DatabaseOutlined,
@@ -7,22 +8,49 @@ import {
   SwapOutlined,
 } from '@ant-design/icons';
 import { Layout, Menu, Typography } from 'antd';
-import { Outlet, useLocation, useNavigate } from '@tanstack/react-router';
+import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import { inventoryNavigationItem } from '../../features/inventory';
+import type { NavigationItem } from '../lib/navigation-item';
 
 const { Header, Content, Sider } = Layout;
 
-const navigationItems = [
-  { key: 'home', icon: <HomeOutlined />, label: 'Головна' },
-  { key: 'inventory', icon: <InboxOutlined />, label: 'Майно' },
-  { key: 'operations', icon: <SwapOutlined />, label: 'Операції' },
-  { key: 'documents', icon: <FileTextOutlined />, label: 'Документи' },
-  { key: 'references', icon: <ApartmentOutlined />, label: 'Довідники' },
-  { key: 'data', icon: <DatabaseOutlined />, label: 'Дані' },
+// Published by features (`inventoryNavigationItem`) plus the sections the shell owns until
+// a feature exists for them. `path: null` keeps a section visible but inert — see NavigationItem.
+const navigationItems: readonly NavigationItem[] = [
+  { key: 'home', label: 'Головна', path: '/' },
+  inventoryNavigationItem,
+  { key: 'operations', label: 'Операції', path: null },
+  { key: 'documents', label: 'Документи', path: null },
+  { key: 'references', label: 'Довідники', path: null },
+  { key: 'data', label: 'Дані', path: null },
 ];
 
+// Presentation the shell owns: an icon is not knowledge about a feature.
+const navigationIcons: Record<string, ReactNode> = {
+  home: <HomeOutlined aria-hidden="true" />,
+  inventory: <InboxOutlined aria-hidden="true" />,
+  operations: <SwapOutlined aria-hidden="true" />,
+  documents: <FileTextOutlined aria-hidden="true" />,
+  references: <ApartmentOutlined aria-hidden="true" />,
+  data: <DatabaseOutlined aria-hidden="true" />,
+};
+
+const menuItems = navigationItems.map((item) => ({
+  key: item.key,
+  icon: navigationIcons[item.key],
+  label: item.label,
+}));
+
+function selectedNavigationKey(pathname: string): string {
+  const matches = navigationItems
+    .filter((item) => item.path !== null && item.path !== '/' && pathname.startsWith(item.path));
+  return matches.at(0)?.key ?? 'home';
+}
+
 export function ApplicationShell() {
-  const location = useLocation();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
+  const selectedKey = selectedNavigationKey(pathname);
   return (
     <Layout className="app-shell">
         <Sider width={240} className="app-sidebar">
@@ -34,15 +62,15 @@ export function ApplicationShell() {
             <Menu
               theme="dark"
               mode="inline"
-              selectedKeys={[location.pathname.startsWith('/inventory') ? 'inventory' : 'home']}
-              items={navigationItems}
+              selectedKeys={[selectedKey]}
+              items={menuItems}
               onClick={({ key }) => {
-                // Already viewing the list: skip navigating so the mounted InventoryPage
-                // keeps its filter and page untouched — a route push to the same path would
-                // otherwise force a fresh `{ query: '', page: 1 }` search onto an active filter.
-                if (key === 'inventory' && location.pathname !== '/inventory') {
-                  navigate({ to: '/inventory', search: { query: '', page: 1 } });
-                }
+                // Already on the selected item's screen: skip navigating so a mounted screen
+                // keeps its own state (e.g. the inventory list's filter and page) untouched —
+                // a route push to the same screen would otherwise force its default search onto it.
+                if (key === selectedKey) return;
+                const item = navigationItems.find((candidate) => candidate.key === key);
+                if (item?.path != null) navigate({ to: item.path });
               }}
             />
           </nav>
