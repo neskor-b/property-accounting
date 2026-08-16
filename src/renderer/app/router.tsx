@@ -1,0 +1,29 @@
+import {
+  createHashHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  type RouterHistory,
+} from '@tanstack/react-router';
+import { createInventoryRoutes } from '../../features/inventory';
+import { ApplicationShell } from './ApplicationShell';
+import { WelcomePage } from './WelcomePage';
+
+const rootRoute = createRootRoute({ component: ApplicationShell });
+
+const homeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  component: WelcomePage,
+});
+
+export function createAppRouter(history: RouterHistory = createHashHistory()) {
+  const routeTree = rootRoute.addChildren([homeRoute, ...createInventoryRoutes(rootRoute)]);
+  return createRouter({ routeTree, history, defaultNotFoundComponent: WelcomePage });
+}
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: ReturnType<typeof createAppRouter>;
+  }
+}

@@ -1,6 +1,7 @@
 import { CopyOutlined } from '@ant-design/icons';
 import { Alert, Button, Empty, Input, Space, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { useNavigate } from '@tanstack/react-router';
 import { useCopyToClipboard } from 'react-use';
 import type { InventorySummaryDto } from '../../../shared/contracts';
 import { InventoryRendererError } from '../api/inventory-api';
@@ -8,15 +9,12 @@ import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
 import { formatQuantity } from '../lib/formatQuantity';
 import { useInventorySearch } from '../model/useInventorySearch';
 
-type InventoryPageProps = {
-  readonly openInventoryCard: (inventoryId: string) => void;
-};
-
 function inventorySearchErrorMessage(error: Error | null): string {
   return error instanceof InventoryRendererError ? error.message : 'Не вдалося завантажити майно';
 }
 
-export function InventoryPage({ openInventoryCard }: InventoryPageProps) {
+export function InventoryPage() {
+  const navigate = useNavigate();
   const [, copyInventoryNumber] = useCopyToClipboard();
   const { enteredQuery, page, pageSize, search, setEnteredQuery, setPage } = useInventorySearch();
   const columns: ColumnsType<InventorySummaryDto> = [
@@ -68,14 +66,14 @@ export function InventoryPage({ openInventoryCard }: InventoryPageProps) {
           onRow={(inventory) => ({
             tabIndex: 0,
             'aria-label': `Відкрити картку майна ${inventory.name}; натисніть Enter або Пробіл`,
-            onClick: () => openInventoryCard(inventory.id),
+            onClick: () => navigate({ to: '/inventory/$inventoryId', params: { inventoryId: inventory.id } }),
             onKeyDown: (event) => {
               if (event.target instanceof Element && event.target.closest('button, a, input, select, textarea, [role="button"], [role="link"]')) {
                 return;
               }
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
-                openInventoryCard(inventory.id);
+                navigate({ to: '/inventory/$inventoryId', params: { inventoryId: inventory.id } });
               }
             },
           })}

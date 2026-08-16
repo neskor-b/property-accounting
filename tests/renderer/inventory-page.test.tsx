@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { InventoryCardPage } from '../../src/features/inventory';
 import { App } from '../../src/renderer/app/App';
@@ -72,7 +72,7 @@ function installAccountingApi(inventory: Partial<AccountingApi['inventory']>): v
 }
 
 function renderInventorySearch(): void {
-  render(<MemoryRouter initialEntries={['/inventory']}><App /></MemoryRouter>);
+  render(<App history={createMemoryHistory({ initialEntries: ['/inventory'] })} />);
 }
 
 afterEach(() => {
@@ -164,7 +164,7 @@ const inventoryCard: InventoryCardDto = {
 };
 
 function renderInventoryCard(): void {
-  render(<MemoryRouter initialEntries={['/inventory/inventory-1']}><App /></MemoryRouter>);
+  render(<App history={createMemoryHistory({ initialEntries: ['/inventory/inventory-1'] })} />);
 }
 
 function renderRefreshableInventoryCard(): QueryClient {
