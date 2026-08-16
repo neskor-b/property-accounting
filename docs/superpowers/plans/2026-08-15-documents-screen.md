@@ -1250,7 +1250,25 @@ import type { DocumentSearchParams } from './document-search-params';
 const documentsPageSize = 20;
 const documentSearchDelayMilliseconds = 300;
 
-export type DocumentFilterValues = Omit<DocumentSearchParams, 'query' | 'page'>;
+export type DocumentFilterValues = {
+  readonly documentTypeId: string | null;
+  readonly statusId: string | null;
+  readonly registerName: string;
+  readonly dateFrom: string;
+  readonly dateTo: string;
+  readonly completion: 'UNFINISHED' | 'FINAL' | null;
+};
+
+function filterValuesFromParams(params: DocumentSearchParams): DocumentFilterValues {
+  return {
+    documentTypeId: params.documentTypeId ?? null,
+    statusId: params.statusId ?? null,
+    registerName: params.registerName ?? '',
+    dateFrom: params.dateFrom ?? '',
+    dateTo: params.dateTo ?? '',
+    completion: params.completion ?? null,
+  };
+}
 
 function buildSearchParameters(params: DocumentSearchParams, offset: number): DocumentSearchParameters {
   return {
@@ -1287,9 +1305,10 @@ export function useDocumentSearch(
   );
 
   function setFilter<Key extends keyof DocumentFilterValues>(key: Key, value: DocumentFilterValues[Key]): void {
+    const nextValue = value === null || value === '' ? undefined : value;
     setParams({
       ...(key === 'documentTypeId' ? { statusId: undefined } : {}),
-      [key]: value,
+      [key]: nextValue,
       page: 1,
     });
   }
@@ -1300,7 +1319,7 @@ export function useDocumentSearch(
   return {
     enteredQuery,
     setEnteredQuery,
-    filters: params,
+    filters: filterValuesFromParams(params),
     setFilter,
     page: params.page,
     setPage: (page: number) => setParams({ page }),
@@ -1309,6 +1328,8 @@ export function useDocumentSearch(
   };
 }
 ```
+
+`DocumentFilterValues` keeps the same `null`/`''`-based shape it always had, so `DocumentFilters` (Step 4) and `useDocumentTypeStatuses(documentTypeId: string | null)` (Task 3) need no changes; only this hook converts at the boundary between the route's `undefined`-based `DocumentSearchParams` and the component-facing filter values.
 
 The `useEffect` is what makes the back button restore a typed-but-not-yet-applied query, exactly as it does for inventory. The status reset on type change (§5 of the design spec) survives as the one special case inside `setFilter`.
 
