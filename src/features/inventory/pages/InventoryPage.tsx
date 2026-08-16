@@ -2,7 +2,7 @@ import { Alert, Input, Space, Typography } from 'antd';
 import { InventoryRendererError } from '../api/inventory-api';
 import type { InventorySearchParams } from '../model/inventory-search-params';
 import { useInventorySearch } from '../model/useInventorySearch';
-import { InventoryTable } from './InventoryTable';
+import { InventoryTable } from '../ui/InventoryTable';
 
 function inventorySearchErrorMessage(error: Error | null): string {
   return error instanceof InventoryRendererError ? error.message : 'Не вдалося завантажити майно';

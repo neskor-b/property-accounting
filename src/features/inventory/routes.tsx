@@ -1,8 +1,14 @@
-import { type AnyRoute, createRoute, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import {
+  type AnyRoute,
+  createRoute,
+  useNavigate,
+  useParams,
+  useSearch,
+} from '@tanstack/react-router';
 import type { NavigationItem } from '../../renderer/lib/navigation-item';
 import { parseInventorySearchParams } from './model/inventory-search-params';
-import { InventoryCardPage } from './ui/InventoryCardPage';
-import { InventoryPage } from './ui/InventoryPage';
+import { InventoryCardPage } from './pages/InventoryCardPage';
+import { InventoryPage } from './pages/InventoryPage';
 
 export const inventoryNavigationItem: NavigationItem = {
   key: 'inventory',
@@ -27,7 +33,9 @@ export function createInventoryRoutes<TParent extends AnyRoute>(parentRoute: TPa
     return (
       <InventoryPage
         params={params}
-        setParams={(next) => navigate({ to: '/inventory', search: (current) => ({ ...current, ...next }) })}
+        setParams={(next) =>
+          navigate({ to: '/inventory', search: (current) => ({ ...current, ...next }) })
+        }
       />
     );
   }
