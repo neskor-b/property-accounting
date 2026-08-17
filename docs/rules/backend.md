@@ -53,6 +53,8 @@ The single most important structural fact about this system: it is a journal wit
 - Screen reads take a separate path: a query module returning DTOs shaped for the screen, straight from an optimised query. No domain entity reconstruction, no N+1.
 - A read module never writes. A write use case never serves a screen query.
 - Read DTOs live in `src/shared/contracts.ts` and are serialisable.
+- **A read DTO never reuses a request type.** `OperationDto.lines` typed as `OperationPostRequest['lines']` is the current example of the defect: the write shape carries `inventoryItemId` and a quantity, which is everything posting needs and not enough for any screen — a card built on it would list identifiers instead of inventory numbers. Give the read its own type, shaped by what the screen renders.
+- **A name in a read DTO implies an identifier next to it,** whenever that entity has a screen of its own. The specification requires every on-screen mention of inventory, a document or an operation to be a link (§8), and a name without an id makes that link impossible. `LinkedOperationLineDto` is the shape to copy: `inventoryItemId` alongside `inventoryNumber` and `inventoryName`.
 
 ## 6. The IPC boundary
 

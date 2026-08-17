@@ -139,4 +139,5 @@ Legitimate effects in this codebase: subscribing to something external, and foll
 - Every interactive control has an accessible name in Ukrainian; that name is also what tests query, so it is a contract.
 - Icon-only buttons carry `aria-label`; decorative icons carry `aria-hidden="true"`.
 - A clickable table row is reachable by keyboard and does not swallow Enter or Space aimed at a nested control.
+- Cross-entity navigation (specification §8) is a `Link` when the target is another screen, so it is keyboard- and screen-reader-correct and shows its destination. Never a `div` with `onClick`, and never a `Link` nested inside a row that already opens the same entity — that is two controls for one action, and it makes the row's own keyboard handling ambiguous.
 - Numbers are formatted with `Intl.NumberFormat('uk-UA')` from integer minor units. Never `toFixed` on a float, never a decimal library.
