@@ -171,6 +171,56 @@ describe('document card page', () => {
     expect(screen.queryByText('Вкажіть журнал реєстрації')).toBeNull();
   });
 
+  it('sends a cleared optional field as null, not an empty string', async () => {
+    // Catches a production change that lets React Hook Form's own empty-string default reach the
+    // `update` request instead of the domain's null convention for a blank optional field.
+    const update = vi.fn(async () => ok({ document: documentCard, warnings: [] }));
+    installApi({ documents: { getCard: vi.fn(async () => ok(documentCard)), update } });
+    renderDocumentCard();
+
+    const registerField = await screen.findByRole('textbox', { name: 'Журнал реєстрації' });
+    await userEvent.clear(registerField);
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+
+    await waitFor(() => expect(update).toHaveBeenCalledWith('document-1', {
+      documentTypeId: 'type-1',
+      number: 'НК-42',
+      documentDate: '2026-08-14',
+      statusId: 'status-1',
+      registerName: null,
+      registerEntryNumber: '17',
+      registeredOn: '2026-08-14',
+      isSigned: false,
+      note: null,
+    }));
+  });
+
+  it('shows a Ukrainian message when the status route fails to load, instead of "no statuses configured"', async () => {
+    // Catches a production change that conflates a failed status-route query with a document type
+    // that genuinely has no statuses configured, hiding the failure behind an unrelated empty state.
+    const listStatuses = vi.fn(async (): Promise<Result<readonly DocumentTypeStatusDto[]>> => ({
+      ok: false, error: { code: 'STORAGE_FAILURE', message: 'Сховище недоступне' },
+    }));
+    installApi({ documents: { getCard: vi.fn(async () => ok(documentCard)) }, documentTypes: { listStatuses } });
+    renderDocumentCard();
+
+    expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
+    expect(screen.queryByText('Для цього типу не налаштовано статусів')).toBeNull();
+  });
+
+  it('shows a Ukrainian message when document types fail to load, instead of loading forever', async () => {
+    // Catches a production change that leaves the form stuck on "Завантаження типу документа…"
+    // forever after a failed document-types query instead of surfacing the typed failure.
+    const list = vi.fn(async (): Promise<Result<readonly DocumentTypeDto[]>> => ({
+      ok: false, error: { code: 'STORAGE_FAILURE', message: 'Сховище недоступне' },
+    }));
+    installApi({ documents: { getCard: vi.fn(async () => ok(documentCard)) }, documentTypes: { list } });
+    renderDocumentCard();
+
+    expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
+    expect(screen.queryByText('Завантаження типу документа…')).toBeNull();
+  });
+
   it('keeps entered values and shows a Ukrainian message after a failed save', async () => {
     // Catches a production change that resets the form after an expected mutation failure.
     installApi({

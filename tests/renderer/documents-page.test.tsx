@@ -171,6 +171,18 @@ describe('documents list page', () => {
     expect(screen.getByLabelText('Документ підписано')).toBeTruthy();
   });
 
+  it('shows a Ukrainian message above the filters when document types fail to load', async () => {
+    // Catches a production change that leaves the type filter silently empty instead of surfacing
+    // a failed document-types query the filters panel depends on.
+    const list = vi.fn(async (): Promise<Result<readonly DocumentTypeDto[]>> => ({
+      ok: false, error: { code: 'STORAGE_FAILURE', message: 'Сховище недоступне' },
+    }));
+    installApi({ documentTypes: { list } });
+    renderDocumentsPage();
+
+    expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
+  });
+
   it('renders loading, empty and typed error outcomes without retrying', async () => {
     // Catches a production change that hides query lifecycle outcomes or silently retries storage failures.
     const list = vi.fn(async (): Promise<Result<{ readonly items: readonly DocumentDto[]; readonly total: number; readonly limit: number; readonly offset: number }>> => ({

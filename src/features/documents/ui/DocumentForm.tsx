@@ -62,7 +62,13 @@ export function DocumentForm({ document, saveDocumentDetails, saveError, isSavin
     }
   }
 
-  return !documentType ? (
+  return documentTypes.isError ? (
+    <Alert
+      type="error"
+      showIcon
+      title={documentTypes.error?.message ?? 'Не вдалося завантажити типи документів'}
+    />
+  ) : !documentType ? (
     <Typography.Text type="secondary">Завантаження типу документа…</Typography.Text>
   ) : (
     // `submitDocumentDetails` reads/writes `resetAfterSuccessfulSave.current` in an event

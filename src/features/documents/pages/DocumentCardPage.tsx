@@ -85,7 +85,15 @@ export function DocumentCardPage() {
         ]}
       />
 
-      {routeStatuses.length === 0 ? (
+      {statuses.isLoading ? (
+        <Spin size="small" description="Завантаження статусів документа…" />
+      ) : statuses.isError ? (
+        <Alert
+          type="error"
+          showIcon
+          title={statuses.error?.message ?? 'Не вдалося завантажити статуси типу документа'}
+        />
+      ) : routeStatuses.length === 0 ? (
         <Typography.Text type="secondary">Для цього типу не налаштовано статусів</Typography.Text>
       ) : (
         <Select

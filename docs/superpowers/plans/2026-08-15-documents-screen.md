@@ -999,6 +999,8 @@ git commit -m "feat(documents): build the form schema from the document type"
 
 > **Corrected on 2026-08-17.** `invalidateDocument` is not exported from `index.ts`: `docs/renderer-conformance-2026-08-17.md` found no caller outside `src/features/documents/api/document-api.ts` and `docs/rules/renderer.md` §3a forbids an export with no real cross-feature caller regardless of an anticipated future one — the same resolution this plan's own Task 2 correction in `2026-08-15-renderer-conformance.md` already applied to `invalidateInventory`. Add the export back in the change that introduces the first real importer (expected to be the operations wizard, per the design spec's rationale below).
 
+> **Corrected on 2026-08-17.** This task's `DocumentsPage` never grew a creation button, so `useDocumentCreateMutation` (Task 4) has no caller here or anywhere else in `src` or `tests`. That is the same dropped-scope gap the design spec's §1.1/§3 correction notes record: not a bug in this task, a named follow-up. `useDocumentCreateMutation` and `documentFormDefaults`'s null-document branch (Task 5) stay in place as pre-existing groundwork for it.
+
 - [ ] **Step 1: Write the failing test**
 
 Create `tests/renderer/documents-page.test.tsx`. Reuse the jsdom preamble from `tests/renderer/inventory-page.test.tsx` verbatim — `window.getComputedStyle`, `matchMedia`, and `ResizeObserver` stubs — because Ant Design needs all three:
@@ -1513,6 +1515,8 @@ git commit -m "feat(documents): add the documents list screen"
 **Interfaces:**
 - Consumes: `useDocumentCardQuery`, `useDocumentUpdateMutation`, `useDocumentStatusMutation`, `useDocumentSignedMutation`, `useDocumentLinkMutation`, `DocumentsRendererError` (Task 4); `buildDocumentFormSchema`, `documentFormDefaults`, `documentFormValuesToRequest` (Task 5); `useDocumentTypes`, `useDocumentTypeStatuses` (Task 3); `formatQuantity` (Task 1).
 - Produces: `DocumentCardPage()` — no props; reads `documentId` via `getRouteApi('/documents/$documentId').useParams()` — and `DocumentForm`, exported from `src/features/documents/index.ts`.
+
+> **Corrected on 2026-08-17.** `DocumentForm` here only ever renders bound to an existing `DocumentCardDto` (`document={document}` from `DocumentCardPage`). The null-document branch `documentFormDefaults(document: DocumentDto | null, documentTypeId: string)` supports — a form for a document that does not exist yet — has no caller: this task never grew a route or page that mounts `DocumentForm` without a loaded card. Same dropped-scope follow-up as Task 6's note above and the design spec's §1.1/§3 notes; the branch stays as prepared groundwork.
 
 - [ ] **Step 1: Write the failing test**
 

@@ -133,12 +133,28 @@ recomputed in the renderer.
 signature, requisites form, linked documents plus link picker, linked operations) over three queries
 and five mutations. Two of those blocks have independent behaviour and their own tests.
 
+**Additional observation, not a follow-up:** `DocumentCardPage`'s read-only `Descriptions` block
+(`documentDate`, `registerName`, `registerEntryNumber`, `registeredOn`, `note`) duplicates 5 of
+`DocumentForm`'s 7 fields, and shows no field the form does not also show. This is a fuller overlap
+than the inventory precedent — `InventoryCardPage`'s `Descriptions` mixes four form fields
+(`inventoryNumber`, `unit`, `bookNumber`, `sheet`) with two derived, form-absent ones (`totalQuantityMilli`,
+`totalValueMinor`), so at least part of its `Descriptions` earns its keep by showing what the form
+cannot. Here, nothing in `Descriptions` is exclusive to it, so a stale read-only value can sit
+visually next to a live, dirty edit of the same field for the rest of the session (the query result
+`Descriptions` renders from does not refetch merely because the form below it went dirty). Not fixed
+here: the block is load-bearing for an existing test (`getByText('Журнал вхідних')` in
+`document-card-page.test.tsx`), and removing or merging it is a component-decomposition change, out
+of this sweep's scope.
+
 ### §7 React 19
 
 Conforms. `ref` is a plain prop and `forwardRef` appears nowhere. None of the four deliberately
-unused APIs is present. `eslint-plugin-react-hooks` runs in the gate and is clean; the three
-`eslint-disable` lines in the renderer are the documented §8 input-mirroring effect
-(`useInventorySearch`, `useDocumentSearch`), the `watch()` compiler-compatibility warning in
+unused APIs is present. `eslint-plugin-react-hooks` runs in the gate and is clean; five
+`eslint-disable` lines exist in the renderer, one each in five files: the §8 timer effect's
+`react-hooks/exhaustive-deps` disable in `useDebouncedCallback` (the hook's whole purpose is to
+accept an arbitrary caller-supplied dependency list, which ESLint cannot statically verify), the
+documented §8 input-mirroring effect's `react-hooks/set-state-in-effect` disable in both
+`useInventorySearch` and `useDocumentSearch`, the `watch()` compiler-compatibility warning in
 `InventoryForm`, and the `react-hooks/refs` false positive in `DocumentForm` — each with the reason
 written next to it.
 
@@ -156,14 +172,18 @@ had a reason that satisfies it.
 
 ### §8 Effects
 
-Conforms; three effects exist in the renderer, all of the sanctioned kinds.
+Conforms; six `useEffect` call sites exist in the renderer, all of the sanctioned kinds.
 
-1. `useDebouncedCallback` — a timer, i.e. synchronising with something outside React. Its ref write
-   happens in an effect precisely so nothing writes a ref during render.
-2. `useInventorySearch` / `useDocumentSearch` — the route is authoritative and arrives later, so the
-   search input follows it. Documented, with the narrow `react-hooks/set-state-in-effect` disable.
-3. The `reset` effect in `InventoryForm` and `DocumentForm` — the saved entity is an authoritative
-   value that arrives later. Recorded as exception 2 below.
+1. `useDebouncedCallback`'s ref-mirroring effect — keeps a ref current after every commit, precisely
+   so nothing writes a ref during render.
+2. `useDebouncedCallback`'s timer effect — a timer, i.e. synchronising with something outside React.
+   Carries the `react-hooks/exhaustive-deps` disable noted in §7 above.
+3. `useInventorySearch`'s input-mirroring effect — the route is authoritative and arrives later, so
+   the search input follows it. Documented, with the narrow `react-hooks/set-state-in-effect` disable.
+4. `useDocumentSearch`'s input-mirroring effect — the same reason and the same disable.
+5. The `reset` effect in `InventoryForm` — the saved entity is an authoritative value that arrives
+   later. Recorded as exception 2 below.
+6. The `reset` effect in `DocumentForm` — the same reason, recorded in the same exception.
 
 Fixed in this task: the reset effects carried no comment at all. Both now state what they follow,
 why `updatedAt` is the marker, and why an unsaved draft survives a background refetch.

@@ -43,7 +43,9 @@ async function invokeDocumentApi<Value>(
 }
 
 // Hierarchical so invalidation can target a level: every list regardless of filters, or one card.
-// Private to the feature — the public surface is the hooks plus `invalidateDocument`.
+// Private to the feature — `invalidateDocument` has no `index.ts` export and no cross-feature
+// caller today (see the 2026-08-17 correction note in the plan and design spec); the public
+// surface is the hooks alone.
 const documentKeys = {
   all: ['documents'] as const,
   lists: () => [...documentKeys.all, 'list'] as const,
