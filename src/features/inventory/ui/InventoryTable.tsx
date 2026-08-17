@@ -68,7 +68,7 @@ export function InventoryTable({
       rowKey="id"
       columns={columns}
       dataSource={items}
-      loading={loading}
+      loading={{ spinning: loading, description: 'Завантаження майна…' }}
       locale={{
         emptyText: 'Майно не знайдено',
       }}
