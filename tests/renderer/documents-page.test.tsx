@@ -173,8 +173,7 @@ describe('documents list page', () => {
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerName: 'вхідн', limit: 20, offset: 0 }));
   });
 
-  // Unskipped in Task 7 once the card exists.
-  it.skip('opens the document card from a row', async () => {
+  it('opens the document card from a row', async () => {
     // Catches a production change that breaks navigation from the list to the card, or that keeps
     // filters and page in the component instead of the route and loses them on the way back.
     const list = vi.fn(async ({ offset = 0 }: { readonly offset?: number }) => ok({
@@ -198,7 +197,15 @@ describe('documents list page', () => {
     expect(await screen.findByRole('heading', { name: 'Накладна' })).toBeTruthy();
     history.back();
 
-    expect(((await screen.findByRole('textbox', { name: 'Журнал реєстрації' })) as HTMLInputElement).value).toBe('вхідн');
+    // `history.back()` updates `history.location` synchronously, but the router's own
+    // subscription re-renders the route tree on a later tick; the "Журнал реєстрації" input is
+    // the same DOM node throughout (it never unmounts), so a bare `findByRole` resolves against
+    // it immediately, before the popped state's value has actually been applied. Waiting on the
+    // value itself (rather than on the element's existence) is the mechanical fix — it does not
+    // change what this test verifies, only how it tolerates that async gap.
+    await waitFor(() => {
+      expect((screen.getByRole('textbox', { name: 'Журнал реєстрації' }) as HTMLInputElement).value).toBe('вхідн');
+    });
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerName: 'вхідн', limit: 20, offset: 20 }));
   });
 });

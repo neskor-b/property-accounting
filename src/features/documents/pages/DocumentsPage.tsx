@@ -32,12 +32,7 @@ export function DocumentsPage() {
     { title: 'Оновлено', dataIndex: 'updatedAt' },
   ];
 
-  // Task 6 registers only the list route; `/documents/$documentId` is not yet part of the typed
-  // route tree, so the literal below cannot type-check until Task 7 adds the card route to
-  // `createDocumentRoutes`. The `@ts-expect-error` is the forcing function: Task 7 must touch
-  // this line (removing the suppression) or the build fails once the route starts type-checking.
   function openDocumentCard(documentId: string): void {
-    // @ts-expect-error -- '/documents/$documentId' is registered by Task 7's card route.
     navigate({ to: '/documents/$documentId', params: { documentId } });
   }
 

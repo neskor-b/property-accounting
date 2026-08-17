@@ -1,0 +1,122 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Alert, Button, Form, Input, Select, Space, Typography } from 'antd';
+import { useEffect, useMemo, useRef } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import type { DocumentDto } from '../../../shared/contracts';
+import { useDocumentTypes } from '../../document-types';
+import { DocumentsRendererError } from '../api/document-api';
+import {
+  buildDocumentFormSchema,
+  documentFormDefaults,
+  type DocumentFormInput,
+  type DocumentFormValues,
+} from '../model/document-form-schema';
+
+type DocumentFormProps = {
+  readonly document: DocumentDto;
+  readonly saveDocumentDetails: (values: DocumentFormValues) => Promise<void>;
+  readonly saveError: string | null;
+  readonly isSaving: boolean;
+};
+
+export function DocumentForm({ document, saveDocumentDetails, saveError, isSaving }: DocumentFormProps) {
+  const documentTypes = useDocumentTypes();
+  const documentType = documentTypes.data?.find((type) => type.id === document.documentTypeId) ?? null;
+  const schema = useMemo(() => (documentType ? buildDocumentFormSchema(documentType) : null), [documentType]);
+
+  const {
+    control,
+    formState: { errors, isDirty },
+    handleSubmit,
+    reset,
+  } = useForm<DocumentFormInput, undefined, DocumentFormValues>({
+    resolver: schema ? zodResolver(schema) : undefined,
+    defaultValues: documentFormDefaults(document, document.documentTypeId),
+  });
+  const loadedDocumentUpdatedAt = useRef(document.updatedAt);
+  const resetAfterSuccessfulSave = useRef(false);
+
+  useEffect(() => {
+    const receivedAuthoritativeDocument = loadedDocumentUpdatedAt.current !== document.updatedAt;
+    if (receivedAuthoritativeDocument && (resetAfterSuccessfulSave.current || !isDirty)) {
+      reset(documentFormDefaults(document, document.documentTypeId));
+      resetAfterSuccessfulSave.current = false;
+      loadedDocumentUpdatedAt.current = document.updatedAt;
+    }
+  }, [document, isDirty, reset]);
+
+  async function submitDocumentDetails(values: DocumentFormValues): Promise<void> {
+    resetAfterSuccessfulSave.current = true;
+    try {
+      await saveDocumentDetails(values);
+    } catch (error) {
+      resetAfterSuccessfulSave.current = false;
+      if (!(error instanceof DocumentsRendererError)) {
+        return;
+      }
+    }
+  }
+
+  return !documentType ? (
+    <Typography.Text type="secondary">Завантаження типу документа…</Typography.Text>
+  ) : (
+    // `submitDocumentDetails` reads/writes `resetAfterSuccessfulSave.current` in an event
+    // handler, not during render — the same pattern `InventoryForm` uses successfully. Verified
+    // empirically (temporary bisection, not committed): this specific component trips
+    // `react-hooks/refs` as a false positive only when it has no `watch()` call anywhere;
+    // `InventoryForm` happens to call `watch()` for its own dirty-state warning and never hits
+    // this, but nothing here needs a derived watched value. Reported to keep in mind if this
+    // project ever adopts the React Compiler transform, not just the ESLint rule.
+    // eslint-disable-next-line react-hooks/refs
+    <Form layout="vertical" onFinish={handleSubmit(submitDocumentDetails)}>
+      <Form.Item label="Тип документа" htmlFor="document-type-id">
+        <Controller
+          control={control}
+          name="documentTypeId"
+          render={({ field }) => (
+            <Select
+              id="document-type-id"
+              aria-label="Тип документа"
+              disabled
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              options={(documentTypes.data ?? []).map((type) => ({ value: type.id, label: type.name }))}
+            />
+          )}
+        />
+      </Form.Item>
+      <Form.Item label="Номер документа" htmlFor="document-number" validateStatus={errors.number ? 'error' : ''} help={errors.number?.message}>
+        <Controller control={control} name="number" render={({ field }) => <Input id="document-number" {...field} />} />
+      </Form.Item>
+      <Form.Item label="Дата документа" htmlFor="document-date" validateStatus={errors.documentDate ? 'error' : ''} help={errors.documentDate?.message}>
+        <Controller control={control} name="documentDate" render={({ field }) => <Input id="document-date" placeholder="РРРР-ММ-ДД" {...field} />} />
+      </Form.Item>
+      <Form.Item label="Журнал реєстрації" htmlFor="document-register-name" validateStatus={errors.registerName ? 'error' : ''} help={errors.registerName?.message}>
+        <Controller control={control} name="registerName" render={({ field }) => <Input id="document-register-name" {...field} />} />
+      </Form.Item>
+      <Form.Item
+        label="Номер запису в журналі"
+        htmlFor="document-register-entry-number"
+        validateStatus={errors.registerEntryNumber ? 'error' : ''}
+        help={errors.registerEntryNumber?.message}
+      >
+        <Controller
+          control={control}
+          name="registerEntryNumber"
+          render={({ field }) => <Input id="document-register-entry-number" {...field} />}
+        />
+      </Form.Item>
+      <Form.Item label="Дата реєстрації" htmlFor="document-registered-on" validateStatus={errors.registeredOn ? 'error' : ''} help={errors.registeredOn?.message}>
+        <Controller control={control} name="registeredOn" render={({ field }) => <Input id="document-registered-on" placeholder="РРРР-ММ-ДД" {...field} />} />
+      </Form.Item>
+      <Form.Item label="Примітка" htmlFor="document-note">
+        <Controller control={control} name="note" render={({ field }) => <Input.TextArea id="document-note" rows={3} {...field} />} />
+      </Form.Item>
+      {saveError ? <Alert className="document-form-error" type="error" showIcon title={saveError} /> : null}
+      <Space className="document-form-actions">
+        <Button htmlType="submit" type="primary" loading={isSaving}>Зберегти зміни</Button>
+      </Space>
+    </Form>
+  );
+}

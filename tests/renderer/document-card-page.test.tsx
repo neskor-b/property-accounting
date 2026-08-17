@@ -1,0 +1,205 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../src/renderer/app/App';
+import type {
+  AccountingApi,
+  DocumentCardDto,
+  DocumentSaveDto,
+  DocumentTypeDto,
+  DocumentTypeStatusDto,
+  Result,
+} from '../../src/shared/contracts';
+
+const getComputedStyleWithoutPseudoElements = window.getComputedStyle;
+window.getComputedStyle = ((element: Element) => getComputedStyleWithoutPseudoElements(element)) as typeof window.getComputedStyle;
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }),
+});
+class TestResizeObserver {
+  public observe(): void { return undefined; }
+  public unobserve(): void { return undefined; }
+  public disconnect(): void { return undefined; }
+}
+Object.assign(globalThis, { ResizeObserver: TestResizeObserver });
+
+const documentType: DocumentTypeDto = {
+  id: 'type-1', name: 'Накладна', causesMovement: true,
+  requiresNumber: true, requiresDocumentDate: true, requiresRegister: false, requiresRegisterEntryNumber: false,
+  isActive: true, updatedAt: '2026-08-15T10:00:00.000Z',
+};
+
+const routeStatuses: readonly DocumentTypeStatusDto[] = [
+  { documentTypeId: 'type-1', statusId: 'status-1', statusName: 'Чернетка', statusIsActive: true, sortOrder: 0, isFinal: false },
+  { documentTypeId: 'type-1', statusId: 'status-2', statusName: 'Проведено', statusIsActive: true, sortOrder: 1, isFinal: true },
+];
+
+const documentCard: DocumentCardDto = {
+  id: 'document-1', documentTypeId: 'type-1', documentTypeName: 'Накладна', number: 'НК-42',
+  documentDate: '2026-08-14', statusId: 'status-1', statusName: 'Чернетка', registerName: 'Журнал вхідних',
+  registerEntryNumber: '17', registeredOn: '2026-08-14', isSigned: false, note: null,
+  createdAt: '2026-08-14T09:00:00.000Z', updatedAt: '2026-08-14T09:00:00.000Z',
+  linkedDocuments: [{
+    id: 'document-2', documentTypeId: 'type-1', documentTypeName: 'Накладна', number: 'НК-43',
+    documentDate: '2026-08-15', statusId: 'status-2', statusName: 'Проведено', registerName: null,
+    registerEntryNumber: null, registeredOn: null, isSigned: true, note: null,
+    createdAt: '2026-08-15T09:00:00.000Z', updatedAt: '2026-08-15T09:00:00.000Z',
+  }],
+  linkedOperations: [{
+    id: 'operation-1', operationTypeId: 'receipt-external', operationTypeName: 'Надходження ззовні',
+    state: 'POSTED', operationDate: '2026-08-14', note: null,
+    lines: [{ inventoryItemId: 'inventory-1', inventoryNumber: 'INV-1', inventoryName: 'Ноутбук', unit: 'шт.', quantityMilli: 2500 }],
+  }],
+};
+
+function ok<Value>(value: Value): Result<Value> {
+  return { ok: true, value };
+}
+
+function installApi(overrides: {
+  readonly documents?: Partial<AccountingApi['documents']>;
+  readonly documentTypes?: Partial<AccountingApi['documentTypes']>;
+}): void {
+  Object.defineProperty(window, 'accountingApi', {
+    configurable: true,
+    value: {
+      inventory: { search: vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 })), getCard: vi.fn() },
+      operations: {}, operationTypes: {}, references: {}, data: {},
+      documents: {
+        list: vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 })),
+        getCard: vi.fn(), create: vi.fn(), update: vi.fn(), setStatus: vi.fn(), setSigned: vi.fn(), link: vi.fn(),
+        ...overrides.documents,
+      },
+      documentTypes: {
+        list: vi.fn(async () => ok([documentType])),
+        listStatuses: vi.fn(async () => ok(routeStatuses)),
+        create: vi.fn(), rename: vi.fn(), setRequiredFields: vi.fn(), setCausesMovement: vi.fn(),
+        setStatusRoute: vi.fn(), setStatusFinality: vi.fn(), deactivate: vi.fn(),
+        ...overrides.documentTypes,
+      },
+    } as unknown as AccountingApi,
+  });
+}
+
+function renderDocumentCard(): void {
+  render(<App history={createMemoryHistory({ initialEntries: ['/documents/document-1'] })} />);
+}
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+describe('document card page', () => {
+  it('shows requisites, registration, links and related operations with the operation type name', async () => {
+    // Catches a production change that omits linked records or leaks the raw movement primitive as copy.
+    installApi({ documents: { getCard: vi.fn(async () => ok(documentCard)) } });
+    renderDocumentCard();
+
+    expect(await screen.findByRole('heading', { name: 'Накладна НК-42' })).toBeTruthy();
+    expect(screen.getByText('Журнал вхідних')).toBeTruthy();
+    expect(screen.getByText('НК-43')).toBeTruthy();
+    expect(screen.getByText('Надходження ззовні')).toBeTruthy();
+    expect(screen.getByText('2,5 шт.')).toBeTruthy();
+    expect(screen.queryByText(/INCOMING/)).toBeNull();
+  });
+
+  it('offers every status of the route, marks the final one, and posts the chosen transition', async () => {
+    // Catches a production change that blocks transitions in the renderer and turns a registry of facts into a workflow engine.
+    const setStatus = vi.fn(async () => ok({ ...documentCard, statusId: 'status-2', statusName: 'Проведено' }));
+    installApi({ documents: { getCard: vi.fn(async () => ok(documentCard)), setStatus } });
+    renderDocumentCard();
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Статус документа' }));
+    expect(await screen.findByText('Проведено')).toBeTruthy();
+    expect(screen.getByLabelText('Завершальний статус')).toBeTruthy();
+    await userEvent.click(screen.getByText('Проведено'));
+    await waitFor(() => expect(setStatus).toHaveBeenCalledWith('document-1', 'status-2'));
+  });
+
+  it('toggles the signed flag without blocking anything else', async () => {
+    // Catches a production change that makes the signed flag a precondition instead of a warning.
+    const setSigned = vi.fn(async () => ok({ ...documentCard, isSigned: true }));
+    installApi({ documents: { getCard: vi.fn(async () => ok(documentCard)), setSigned } });
+    renderDocumentCard();
+
+    await userEvent.click(await screen.findByRole('switch', { name: 'Підписано' }));
+    await waitFor(() => expect(setSigned).toHaveBeenCalledWith({ id: 'document-1', isSigned: true }));
+    // No jest-dom in this project (see documents-page.test.tsx's `.disabled` convention); assert
+    // the native DOM property directly instead of a `.toBeDisabled()` matcher that isn't installed.
+    expect((screen.getByRole('combobox', { name: 'Статус документа' }) as HTMLInputElement).disabled).toBe(false);
+  });
+
+  it('requires only the requisites the document type marks as required', async () => {
+    // Catches a production change that hard-codes required fields instead of reading the type configuration.
+    installApi({
+      documents: { getCard: vi.fn(async () => ok({ ...documentCard, number: null })), update: vi.fn(async () => ok({ document: documentCard, warnings: [] })) },
+      documentTypes: { list: vi.fn(async () => ok([{ ...documentType, requiresNumber: true, requiresRegister: false }])) },
+    });
+    renderDocumentCard();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Зберегти зміни' }));
+    expect(await screen.findByText('Вкажіть номер документа')).toBeTruthy();
+    expect(screen.queryByText('Вкажіть журнал реєстрації')).toBeNull();
+  });
+
+  it('keeps entered values and shows a Ukrainian message after a failed save', async () => {
+    // Catches a production change that resets the form after an expected mutation failure.
+    installApi({
+      documents: {
+        getCard: vi.fn(async () => ok(documentCard)),
+        update: vi.fn(async (): Promise<Result<DocumentSaveDto>> => ({ ok: false, error: { code: 'STATUS_NOT_ALLOWED_FOR_DOCUMENT_TYPE', message: 'Статус не належить типу документа' } })),
+      },
+    });
+    renderDocumentCard();
+
+    const noteField = await screen.findByRole('textbox', { name: 'Примітка' });
+    await userEvent.type(noteField, 'Чернетка після відмови');
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+
+    expect(await screen.findByText('Статус не належить типу документа')).toBeTruthy();
+    expect((screen.getByRole('textbox', { name: 'Примітка' }) as HTMLInputElement).value).toBe('Чернетка після відмови');
+  });
+
+  it('shows the duplicate warning after a successful save without undoing it', async () => {
+    // Catches a production change that treats a warning as a failure and hides the saved document.
+    installApi({
+      documents: {
+        getCard: vi.fn(async () => ok(documentCard)),
+        update: vi.fn(async (): Promise<Result<DocumentSaveDto>> => ok({
+          document: documentCard,
+          warnings: [{ code: 'POSSIBLE_DUPLICATE_DOCUMENT', message: 'Можливий дублікат документа' }],
+        })),
+      },
+    });
+    renderDocumentCard();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Зберегти зміни' }));
+    expect(await screen.findByText('Можливий дублікат документа')).toBeTruthy();
+  });
+
+  it('excludes the open document from the link picker', async () => {
+    // Catches a production change that lets a document be linked to itself.
+    const link = vi.fn(async () => ok(undefined));
+    installApi({
+      documents: {
+        getCard: vi.fn(async () => ok(documentCard)), link,
+        list: vi.fn(async () => ok({ items: [documentCard, documentCard.linkedDocuments[0]], total: 2, limit: 20, offset: 0 })),
+      },
+    });
+    renderDocumentCard();
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Зв’язати з документом' }));
+    expect(screen.queryByText('НК-42')).toBeNull();
+    // documentCard.linkedDocuments[0] (document-2, "НК-43") is both an already-linked document
+    // (rendered as a `Link` in "Пов'язані документи") and, per this test's own `list` mock, an
+    // offered link-picker candidate — so the plain text "НК-43" is genuinely ambiguous once the
+    // dropdown is open. Following the same fix documents-page.test.tsx already established for
+    // AntD Select dropdown items (see its "enables the status filter…" test), the actual clickable
+    // option carries a `title` attribute equal to its label and the Link does not, so `findByTitle`
+    // resolves the option unambiguously without changing what this test verifies.
+    await userEvent.click(await screen.findByTitle('НК-43'));
+    await waitFor(() => expect(link).toHaveBeenCalledWith({ sourceDocumentId: 'document-1', targetDocumentId: 'document-2' }));
+  });
+});
