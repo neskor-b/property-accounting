@@ -75,6 +75,11 @@ body,
   max-width: 560px;
 }
 
+.document-filters .ant-select,
+.document-filters .ant-input {
+  min-width: 200px;
+}
+
 .inventory-price-input {
   width: 100%;
 }
