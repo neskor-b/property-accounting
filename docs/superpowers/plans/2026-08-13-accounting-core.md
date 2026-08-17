@@ -2,6 +2,15 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Landed. Do not execute — read for history only.** Verified on 2026-08-17: `src/domain/movement.ts`, the integer `quantity.ts`, `operation-type-repository.ts` with its SQLite adapter and `manage-operation-types.ts`, the rewritten `post-operation.ts` and the milli-unit IPC contracts are all in place, with `tests/unit/movement.test.ts`, `tests/unit/quantity.test.ts`, `tests/unit/accounting.test.ts`, `tests/integration/operation-types.test.ts` and `tests/integration/operation-service.test.ts` covering them.
+>
+> Two parts of the text are outdated by later plans, deliberately:
+>
+> - The migration task appends «migration 6» to `src/infrastructure/database/migrate.ts`. That file no longer exists — `docs/superpowers/plans/2026-08-14-document-configuration.md`, Task 2 replaced the migration chain with a single baseline DDL in `src/infrastructure/database/create-schema.ts` and removed Drizzle.
+> - It creates `src/features/inventory/lib/formatQuantity.ts`, which `docs/superpowers/plans/2026-08-15-documents-screen.md`, Task 1 moves to `src/renderer/lib/format-quantity.ts` once a second feature needs it.
+>
+> `AGENTS.md`, referenced throughout, was removed in `d3e8a43`. The rules now live in `CLAUDE.md`, `docs/rules/backend.md` and `docs/rules/renderer.md`. References below are left as written, because rewriting a finished plan would falsify the record.
+
 **Goal:** Replace the five hard-coded operation kinds with user-configurable operation types built on exactly three movement primitives, and move quantity to integer milli-units.
 
 **Architecture:** The domain knows only `INCOMING | TRANSFER | OUTGOING`. An operation type is a row in `operation_types` that names one primitive and carries its document policy. The use case resolves the type to a primitive before calling the domain; the domain never sees a type id. Quantity becomes an integer count of thousandths; money stays in kopiykas; line totals are computed with `BigInt` and rounded half-up.

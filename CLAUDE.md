@@ -8,7 +8,7 @@ Local Electron application for property accounting. Ukrainian interface, single 
 | -------------------------- | ------------------------------------------------------------------------ |
 | What the system does       | `docs/superpowers/specs/2026-08-13-property-accounting-business-spec.md` |
 | Why these choices          | `docs/architecture.md`                                                   |
-| What order to build in     | `docs/superpowers/plans/*`                                               |
+| What order to build in     | `docs/superpowers/plans/README.md`, then the plan it points at           |
 | How to write renderer code | `docs/rules/renderer.md`                                                 |
 | How to write backend code  | `docs/rules/backend.md`                                                  |
 

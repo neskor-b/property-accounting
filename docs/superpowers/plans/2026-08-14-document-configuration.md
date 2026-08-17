@@ -2,6 +2,10 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Landed. Do not execute — read for history only.** Verified on 2026-08-17: `src/infrastructure/database/create-schema.ts` is the single baseline DDL and carries `document_types`, `statuses`, `document_type_statuses`, `documents.is_signed`, `operation_types.basis_document_required` and the `operation_type_document_types` allowlist; `migrate.ts`, `schema.ts`, `drizzle.config.ts` and the `drizzle-orm` dependency are gone; `src/domain/document-types.ts`, `src/application/ports/document-type-repository.ts`, `src/application/use-cases/documents/manage-document-types.ts` and `src/infrastructure/database/sqlite-document-type-repository.ts` exist, with `tests/unit/document-types.test.ts`, `tests/integration/document-types.test.ts` and `tests/integration/ipc-handlers.test.ts` covering them.
+>
+> `AGENTS.md`, which Task 1 edits, was removed later in `d3e8a43`; those rules now live in `CLAUDE.md`, `docs/rules/backend.md` and `docs/rules/renderer.md`. The business specification edits from Task 1 did land and remain normative.
+
 **Goal:** Make the chain "document → basis → movement of property" work end to end: user-configurable document types with required-field flags and a `causes movement` flag, registration requisites and a signed flag on the document, an allowlist of basis document types per operation type enforced at posting time.
 
 **Architecture:** Document types leave the generic `ReferenceKind` mechanism and become their own aggregate (port + synchronous SQLite repository + `ManageDocumentTypes`), exactly mirroring the existing `ManageOperationTypes` precedent. Documents gain nullable `number`/`document_date` because their obligation now comes from the type, plus free-text registration requisites and one boolean `is_signed`. The migration chain is replaced by a single baseline DDL and Drizzle is removed, because the application has never shipped and no database exists to migrate.

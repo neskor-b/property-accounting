@@ -10,7 +10,9 @@
 
 **Spec:** `docs/superpowers/specs/2026-08-15-documents-screen-design.md`
 **Business spec:** `docs/superpowers/specs/2026-08-13-property-accounting-business-spec.md` §8.4
-**Rules:** `AGENTS.md`, `docs/architecture.md`
+**Rules:** `CLAUDE.md`, `docs/rules/renderer.md` (normative for the renderer), `docs/rules/backend.md` (for Task 2), `docs/architecture.md`
+
+> **Status as of 2026-08-17.** Not started; no `src/features/documents` or `src/features/document-types` exists. The backend this plan sits on is in place: `documents` and `documentTypes` are published in `src/shared/contracts.ts` and handled in `src/main/register-ipc.ts`. Tasks 6 and 7 were already realigned to the navigation pattern on 2026-08-16; Task 1 was corrected on 2026-08-17 for the `pages/` layout.
 
 ## Global Constraints
 
@@ -29,15 +31,16 @@
 
 ## Task 1: Promote quantity formatting to a shared renderer module
 
-`formatQuantity` lives inside the inventory feature and is not part of its public API. The documents feature needs it, deep cross-feature imports are forbidden, and duplicating the implementation is forbidden too. It moves to a purpose-named renderer module, and the rule that makes this legal is written into `AGENTS.md` in the same change.
+`formatQuantity` lives inside the inventory feature and is not part of its public API. The documents feature needs it, deep cross-feature imports are forbidden, and duplicating the implementation is forbidden too. It moves to a purpose-named renderer module.
+
+> **Corrected on 2026-08-17.** The consumers moved: `formatQuantity` is imported by `ui/InventoryTable.tsx` and `pages/InventoryCardPage.tsx`. `pages/InventoryPage.tsx` no longer formats anything. The rule this task wanted to write is already in `CLAUDE.md` («Zones and dependency direction», the `renderer/lib` bullet) and in `docs/rules/renderer.md` §3a, so Step 5 is now a verification, not an edit.
 
 **Files:**
 - Create: `src/renderer/lib/format-quantity.ts`
 - Delete: `src/features/inventory/lib/formatQuantity.ts`
-- Modify: `src/features/inventory/ui/InventoryPage.tsx:8`
-- Modify: `src/features/inventory/ui/InventoryCardPage.tsx` (the `formatQuantity` import)
+- Modify: `src/features/inventory/ui/InventoryTable.tsx` (the `formatQuantity` import)
+- Modify: `src/features/inventory/pages/InventoryCardPage.tsx` (the `formatQuantity` import)
 - Modify: `tests/renderer/format-quantity.test.ts` (import path only)
-- Modify: `AGENTS.md` ("Features and folders" section)
 
 **Interfaces:**
 - Produces: `formatQuantity(quantityMilli: number, unit: string): string` from `src/renderer/lib/format-quantity.ts`. Behaviour is unchanged: `2000, 'шт.'` → `'2 шт.'`, `2500, 'кг'` → `'2,5 кг'`.
@@ -88,7 +91,7 @@ Delete `src/features/inventory/lib/formatQuantity.ts`. Keep `src/features/invent
 
 - [ ] **Step 4: Update the inventory imports**
 
-In `src/features/inventory/ui/InventoryPage.tsx` and `src/features/inventory/ui/InventoryCardPage.tsx` replace:
+In `src/features/inventory/ui/InventoryTable.tsx` and `src/features/inventory/pages/InventoryCardPage.tsx` replace:
 
 ```ts
 import { formatQuantity } from '../lib/formatQuantity';
@@ -100,15 +103,19 @@ with:
 import { formatQuantity } from '../../../renderer/lib/format-quantity';
 ```
 
+The depth is the same from both segments — `ui/` and `pages/` sit at the same level — so the specifier is identical in the two files.
+
 Run `grep -rn "lib/formatQuantity" src tests` — expected: no hits.
 
-- [ ] **Step 5: Write the rule into AGENTS.md**
+- [ ] **Step 5: Verify the rule that makes this legal is already written**
 
-In the "Features and folders" section, after the bullet that begins "Import another feature only through its `index.ts`", add:
+No documentation edit. Confirm both statements are still there, and stop to resolve it if either is missing:
 
-```markdown
-- A feature may import a leaf module from `renderer/lib` (for example `format-quantity.ts`), but never anything from `renderer/app`: the shell imports features, so the reverse import would create a cycle.
+```bash
+grep -n "renderer/lib" CLAUDE.md docs/rules/renderer.md
 ```
+
+Expected: the `CLAUDE.md` zone bullet «`renderer/lib` — leaf presentation modules shared by features … A feature may import from here; never from `renderer/app`» and the `docs/rules/renderer.md` §3a feature-layout block.
 
 - [ ] **Step 6: Run the full gate**
 
@@ -118,7 +125,7 @@ Expected: all pass. The inventory tests must pass without any change to their ex
 - [ ] **Step 7: Commit**
 
 ```bash
-git add src/renderer/lib/format-quantity.ts src/features/inventory tests/renderer/format-quantity.test.ts AGENTS.md
+git add src/renderer/lib/format-quantity.ts src/features/inventory tests/renderer/format-quantity.test.ts
 git commit -m "refactor(renderer): share quantity formatting between features"
 ```
 

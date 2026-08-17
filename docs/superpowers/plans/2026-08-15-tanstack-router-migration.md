@@ -2,6 +2,12 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Landed. Do not execute — read for history only.** Verified on 2026-08-17: `@tanstack/react-router` is a dependency and hash history is assembled in `src/renderer/app/router.tsx`; `src/features/inventory/routes.tsx` publishes `createInventoryRoutes` and `inventoryNavigationItem`; search and pagination live in the URL through `model/inventory-search-params.ts`; `react-use` is gone, replaced by `src/renderer/lib/use-debounced-callback.ts` and `use-clipboard-copy.ts`.
+>
+> One decision below was reversed by `docs/superpowers/plans/2026-08-16-renderer-navigation-pattern.md`: Task 1 introduces an `InventoryCardRoute` adapter that turns route params into props, on the reasoning that a page takes domain values. The navigation pattern replaced that — a page reads its own identity through `getRouteApi` and takes no props, and `routes.tsx` holds `createRoute` calls only. Follow the pattern plan and `docs/rules/renderer.md` §3, not this task, if the two are read together.
+>
+> `AGENTS.md`, referenced throughout, was removed in `d3e8a43`; the renderer rules it carried are now `docs/rules/renderer.md`.
+
 **Goal:** Make the renderer match the routing decision the project already took: features own their routes, list filters and pagination live in the URL, and the shell stops knowing feature paths.
 
 **Architecture:** `react-router-dom` is replaced by `@tanstack/react-router` with hash history. Routes are declared in code — each feature exports a factory that builds its routes against a parent route, so no feature imports the shell. Search parameters are validated by Zod schemas, the same validator the rest of the stack uses. `RendererRoutes.tsx` disappears: the route tree is assembled in the composition root, and the navigation menu is built from items the features publish.

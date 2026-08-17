@@ -6,12 +6,20 @@
 
 **Architecture:** Nothing new is built. Existing inventory screens are corrected in five passes: lint enforcement first, then query keys, then route-owned tab state, then decomposition of the two screens that do too much, then a documented sweep. The existing tests are the safety net — expectations change only where a rule says the old behaviour was wrong.
 
-> **Status as of 2026-08-16.** Task 3 is superseded by the navigation pattern plan. Task 4 is partially done: `ui/InventoryTable.tsx` is extracted, but `InventoryNumberCell`, `InventoryCardTabs`, and `model/inventory-form-request.ts` are not. Task 1 (ESLint hook rules), Task 2 (raw query key `['inventory', 'list']` in `invalidateInventory`), and Task 5 (conformance report) remain unimplemented and active.
+> **Status as of 2026-08-17.** Verified against the working tree at `ebeab3d`.
+>
+> | Task | State | Evidence |
+> |---|---|---|
+> | 1. ESLint hook rules | **Active** | `eslint-plugin-react-hooks` is absent from `package.json`; `.eslintrc.json` extends no hook preset. |
+> | 2. Query key factory | **Active** | `src/features/inventory/api/inventory-api.ts:26,82` still holds `dashboardSummaryQueryKey` and the raw `['inventory', 'list']`. |
+> | 3. Tab in the route | **Done elsewhere** | Superseded by the navigation pattern plan, Task 5. Steps below are history, not work. |
+> | 4. Split the screens | **Partly done** | `ui/InventoryTable.tsx` exists and `pages/InventoryPage.tsx` is already thin (44 lines). `InventoryNumberCell`, `InventoryCardTabs` and `model/inventory-form-request.ts` do not exist; `pages/InventoryCardPage.tsx` is 150 lines. |
+> | 5. Conformance report | **Active, runs last** | Two of its declared exceptions revisit when a second feature formats money or quantity, which the documents plan does. Writing it before that plan lands would date it on arrival. |
 
 **Tech Stack:** TypeScript, React 19, Ant Design 6, TanStack Router, TanStack Query, React Hook Form, Zod, Vitest, Testing Library.
 
-**Rules:** `docs/rules/renderer.md` (normative), `AGENTS.md`
-**Runs after:** `docs/superpowers/plans/2026-08-15-tanstack-router-migration.md` — that plan already closes navigation-by-prop, `react-use`, filters in `useState`, and the shell knowing feature paths. Do not start this plan before it lands, or Task 3 has no search params to use.
+**Rules:** `docs/rules/renderer.md` (normative), `CLAUDE.md`
+**Runs after:** `docs/superpowers/plans/2026-08-15-tanstack-router-migration.md` and `docs/superpowers/plans/2026-08-16-renderer-navigation-pattern.md` — both landed. The first closed navigation-by-prop, `react-use`, filters in `useState` and the shell knowing feature paths; the second made the route the owner of screen identity and search params, which is why Task 3 here is spent and Task 4's interfaces below were corrected.
 
 ## Global Constraints
 
@@ -47,6 +55,8 @@ Expected: a version of 6 or higher. If it is 5 or lower, the compiler rules are 
 - [ ] **Step 2: Turn the rules on**
 
 In `.eslintrc.json` add `"plugin:react-hooks/recommended"` to `extends`, after the TypeScript presets and before `plugin:import/recommended`.
+
+This repository is still on eslintrc (`.eslintrc.json`, ESLint 8), not flat config. From version 5 onwards the plugin's `recommended` export is a flat config, and the eslintrc-shaped one is published under a separate name. If ESLint fails with «Cannot read config» or «Key "extends": Config is invalid», try `"plugin:react-hooks/recommended-legacy"` and, failing that, read `node_modules/eslint-plugin-react-hooks/index.js` for the names it actually exports. Do not migrate the project to flat config inside this task — that is a separate change with its own gate.
 
 - [ ] **Step 3: Run the linter and read every finding**
 
@@ -86,11 +96,12 @@ git commit -m "chore(renderer): enforce the Rules of React with eslint-plugin-re
 
 **Files:**
 - Modify: `src/features/inventory/api/inventory-api.ts`
-- Modify: `src/features/inventory/index.ts`
 - Modify: `tests/renderer/inventory-page.test.tsx`
 
 **Interfaces:**
-- Produces: `invalidateInventory(queryClient: QueryClient, inventoryId: string): Promise<void>` exported from `src/features/inventory/index.ts`. Keys stay private to the feature.
+- Produces: `invalidateInventory(queryClient: QueryClient, inventoryId: string): Promise<void>` in `src/features/inventory/api/inventory-api.ts`. Keys stay private to the feature.
+
+> **Corrected on 2026-08-17.** The original step also exported `invalidateInventory` from `src/features/inventory/index.ts`. Do not. The navigation pattern plan narrowed a feature's `index.ts` to its route factory, its navigation item and functions **another feature actually imports** (`CLAUDE.md`, «Code review»). Today nothing outside the inventory feature invalidates it, so the export would be public API bought for a hypothetical consumer. Add it to `index.ts` in the change that introduces the first real importer — by the current plans that is the operations wizard, not the documents screen.
 
 - [ ] **Step 1: Rewrite the observer test to watch a key the feature owns**
 
@@ -139,7 +150,7 @@ export async function invalidateInventory(queryClient: QueryClient, inventoryId:
 }
 ```
 
-Delete `dashboardSummaryQueryKey` and its invalidation. Export `invalidateInventory` from `src/features/inventory/index.ts`; do not export `inventoryKeys`.
+Delete `dashboardSummaryQueryKey` and its invalidation. Rename the existing private `invalidateInventoryQueries` to `invalidateInventory`; keep it inside the feature, and export neither it nor `inventoryKeys` from `src/features/inventory/index.ts` (see the correction note above).
 
 - [ ] **Step 4: Run the tests to verify they pass**
 
@@ -274,20 +285,24 @@ git commit -m "feat(inventory): keep the open card tab in the route"
 
 `InventoryPage` defines columns, renders the copy control, implements row keyboard handling, drives pagination and branches three loading states in one component. `InventoryCardPage` additionally maps form values into an IPC request. `docs/rules/renderer.md` §6: a component composes a screen or renders one understandable part of it.
 
+> **Corrected on 2026-08-17.** Half of this task landed with the navigation pattern plan, and the segment layout changed underneath it.
+>
+> - **Done.** `ui/InventoryTable.tsx` exists and holds the columns, row activation and pagination; it navigates to a card itself and reports the page change upward as `pagination.onChange`, which is what `docs/rules/renderer.md` §2 requires. `pages/InventoryPage.tsx` is down to the title, the search input, the error branch and the table.
+> - **Moved.** Screens live in `pages/`, not `ui/`. The paths below are corrected.
+> - **Interface changed.** `InventoryCardTabs` receives no `setTab`. Under §2 the active tab is this screen's route-backed state, so the page owns the change and the part reports the event upward: `onTabChange(tab: InventoryCardTab): void`. A prop that is `navigate` in disguise is a defect; an upward event is not.
+
 **Files:**
-- Create: `src/features/inventory/ui/InventoryTable.tsx`
 - Create: `src/features/inventory/ui/InventoryNumberCell.tsx`
 - Create: `src/features/inventory/ui/InventoryCardTabs.tsx`
 - Create: `src/features/inventory/model/inventory-form-request.ts`
-- Modify: `src/features/inventory/ui/InventoryPage.tsx`
-- Modify: `src/features/inventory/ui/InventoryCardPage.tsx`
+- Modify: `src/features/inventory/ui/InventoryTable.tsx` (extract the number cell only)
+- Modify: `src/features/inventory/pages/InventoryCardPage.tsx`
 - Test: `tests/unit/inventory-form-request.test.ts`
 
 **Interfaces:**
 - Produces:
-  - `InventoryTable({ items, page, pageSize, total, isLoading, setPage })` — columns, row activation, pagination. It navigates to a card itself, per the ambient-capability rule.
-  - `InventoryNumberCell({ inventoryNumber })` — the number plus its copy button and accessible name.
-  - `InventoryCardTabs({ inventory, tab, setTab, form })` — tab composition only.
+  - `InventoryNumberCell({ inventoryNumber })` — the number plus its copy button and accessible name, lifted out of the column `render` in `InventoryTable`.
+  - `InventoryCardTabs({ inventory, tab, onTabChange, saveInventoryDetails, saveError, isSaving })` — tab composition only. No route access: `tab` arrives as a value, the change leaves as an event.
   - `inventoryFormValuesToRequest(values: InventoryFormValues): InventoryCreateRequest` — pure, tested without React.
 
 - [ ] **Step 1: Write the failing unit test for the mapping**
@@ -327,17 +342,17 @@ Create `src/features/inventory/model/inventory-form-request.ts` containing exact
   }
 ```
 
-- [ ] **Step 4: Split the list screen**
+- [ ] **Step 4: Extract the number cell**
 
-Move the column definitions, the `onRow` behaviour and the pagination configuration into `InventoryTable`. Move the copy button into `InventoryNumberCell`, keeping its `aria-label` string byte-for-byte: `` `Скопіювати інвентарний номер ${inventoryNumber}` `` — a renderer test queries it.
+The column definitions, the `onRow` behaviour and the pagination configuration already live in `ui/InventoryTable.tsx`; only the copy control is still inline in a column `render`. Move it into `InventoryNumberCell`, keeping its `aria-label` string byte-for-byte: `` `Скопіювати інвентарний номер ${inventoryNumber}` `` — a renderer test queries it. `useClipboardCopy` moves with it; `InventoryTable` stops importing it.
 
-`InventoryPage` keeps: the title, the search input, the three lifecycle branches, and `<InventoryTable …/>`. Nothing else.
-
-`InventoryTable` calls `useNavigate` itself. It receives data and pagination as props, because those are domain values.
+`pages/InventoryPage.tsx` is already what this task asks for — title, search input, error branch, `<InventoryTable …/>` — so it is not touched.
 
 - [ ] **Step 5: Split the card screen**
 
-Move the `Tabs` items into `InventoryCardTabs`. `InventoryCardPage` keeps: the query, the mutation, the three lifecycle branches, the `Descriptions` summary, and `<InventoryCardTabs …/>`.
+Move the `Tabs` element and its four `items` into `ui/InventoryCardTabs.tsx`, together with the `InventoryForm` invocation in the «Редагувати реквізити» tab. The `toInventoryCardTab` import moves with it only if the component needs it; the parsing belongs to the schema in `model/`, so prefer typing `onTabChange` as `(tab: InventoryCardTab) => void` and letting the page decide.
+
+`pages/InventoryCardPage.tsx` keeps: the `getRouteApi` calls, the query, the mutation, `saveInventoryDetails`, the three lifecycle branches, the `Descriptions` summary, and `<InventoryCardTabs …/>` with an `onTabChange` that writes the search param through the functional updater it already uses.
 
 Do not create a component per tab body — each is a few lines of `Timeline`, and a wrapper that only renames `Timeline` is forbidden by §6.
 
@@ -358,9 +373,11 @@ git commit -m "refactor(inventory): split the list and card screens by responsib
 
 ## Task 5: Sweep the renderer against the rules and record the exceptions
 
+> **Corrected on 2026-08-17.** This task runs **after** the documents screen plan, not before it, and its report is named for the day it is written, not `2026-08-15`. Two of the exceptions it records revisit «when the documents or operations screen formats money», and the documents plan moves `formatQuantity` into `renderer/lib` in its first task. Written earlier, the report would be stale on the day it lands and would cover one feature instead of two.
+
 **Files:**
-- Create: `docs/renderer-conformance-2026-08-15.md`
-- Modify: whatever the sweep finds, within the inventory feature and the shell
+- Create: `docs/renderer-conformance-<date the sweep is run>.md`
+- Modify: whatever the sweep finds, within the inventory and documents features and the shell
 
 - [ ] **Step 1: Run the mechanical checks**
 
@@ -378,24 +395,25 @@ The first four, the sixth and the seventh must produce no output. The fifth is a
 
 - [ ] **Step 2: Read each renderer file against the ruleset**
 
-For every file in `src/features/**` and `src/renderer/**`, walk `docs/rules/renderer.md` §1-10 and note conformance. Files to cover: `App.tsx`, `ApplicationShell.tsx`, `WelcomePage.tsx`, `router.tsx`, `theme.ts`, `index.tsx`, `renderer/lib/*`, and every file of the inventory feature.
+For every file in `src/features/**` and `src/renderer/**`, walk `docs/rules/renderer.md` §1-10 and note conformance. Files to cover: `App.tsx`, `ApplicationShell.tsx`, `WelcomePage.tsx`, `router.tsx`, `theme.ts`, `index.tsx`, `renderer/lib/*`, and every file of the inventory, `document-types` and documents features.
 
 - [ ] **Step 3: Write the report**
 
-Create `docs/renderer-conformance-2026-08-15.md` with one section per rule chapter: what conforms, what was fixed in this plan, and what is deliberately left. Deliberate exceptions carry a reason and a revisit condition, as `AGENTS.md` requires. Two are already known:
+Create `docs/renderer-conformance-<date>.md` with one section per rule chapter: what conforms, what was fixed in this plan, and what is deliberately left. Deliberate exceptions carry a reason and a revisit condition, as `CLAUDE.md` requires. Three are already known:
 
-- `formatInventoryHryvnia` stays inside the inventory feature: money formatting has one consumer, and promoting it to `renderer/lib` for a hypothetical second one is forbidden. Revisit when the documents or operations screen formats money.
+- `formatInventoryHryvnia` stays inside the inventory feature **only if** the documents card still does not format money by then. The documents plan renders value on the card; check before writing this line, and if a second consumer exists, promote it to `renderer/lib` in this task rather than recording an exception that is already false.
 - The reset effect in `InventoryForm` stays: it follows an authoritative value that arrives later, which §8 allows.
+- `invalidateInventory` stays private to the inventory feature until a second feature imports it (Task 2 correction note).
 
 - [ ] **Step 4: Fix what the sweep found**
 
-Anything cheap and inside the inventory feature or the shell: fix it now, in this task. Anything larger: add it to this report as a named follow-up with a suggested plan, and do not start it here.
+Anything cheap and inside a feature or the shell: fix it now, in this task. Anything larger: add it to this report as a named follow-up with a suggested plan, and do not start it here.
 
 - [ ] **Step 5: Run the full gate and commit**
 
 ```bash
 pnpm typecheck && pnpm lint && pnpm test
-git add docs/renderer-conformance-2026-08-15.md src
+git add docs/renderer-conformance-*.md src
 git commit -m "docs: record renderer conformance against the new rules"
 ```
 

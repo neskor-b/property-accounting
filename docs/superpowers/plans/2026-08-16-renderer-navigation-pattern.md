@@ -2,6 +2,10 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **Landed. Do not execute — read for history only.** Усі сім задач виконано, останній коміт плану — `ebeab3d`. Перевірено 2026-08-17: `docs/rules/renderer.md` має §3 «Routes» і §3a «Feature layout»; `src/features/inventory/routes.tsx` містить лише `createRoute`; `pages/InventoryPage.tsx` і `pages/InventoryCardPage.tsx` не приймають props і читають маршрут через `getRouteApi`; вкладка картки живе в search params (`model/inventory-card-search-params.ts`); `index.ts` експортує тільки `createInventoryRoutes` та `inventoryNavigationItem`; `src/renderer/lib/navigation-item.ts` типізує пункт меню.
+>
+> Цей план — чинний опис pattern для наступних фіч. Що з нього нормативне, шукати в `docs/rules/renderer.md`; тут лишилися кроки й обґрунтування.
+
 **Goal:** Зробити Inventory еталонною реалізацією одного навігаційного pattern рендерера й записати цей pattern у правила, щоб наступні CRUD-екрани будувалися без нових архітектурних рішень.
 
 **Architecture:** Маршрут лише оголошує шлях і схему search params. Екран у `pages/` бере свою ідентичність і фільтри з роутера через `getRouteApi`, або делегує це власному `model`-хуку. Частини екрана в `ui/` можуть переходити на інші екрани через `useNavigate`, але не читають route state. Navigation-callbacks через props не передаються.
