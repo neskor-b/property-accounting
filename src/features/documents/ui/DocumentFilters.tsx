@@ -2,12 +2,15 @@ import { Input, Select, Space } from 'antd';
 import { useDocumentTypeStatuses, useDocumentTypes } from '../../document-types';
 import type { DocumentFilterValues } from '../model/useDocumentSearch';
 
+// The filters are the list screen's route-backed state, owned by `useDocumentSearch`. This panel
+// does not own them, so it reports a change upwards (docs/rules/renderer.md §2) instead of
+// navigating itself.
 type DocumentFiltersProps = {
   readonly filters: DocumentFilterValues;
-  readonly setFilter: <Key extends keyof DocumentFilterValues>(key: Key, value: DocumentFilterValues[Key]) => void;
+  readonly onFilterChange: <Key extends keyof DocumentFilterValues>(key: Key, value: DocumentFilterValues[Key]) => void;
 };
 
-export function DocumentFilters({ filters, setFilter }: DocumentFiltersProps) {
+export function DocumentFilters({ filters, onFilterChange }: DocumentFiltersProps) {
   const documentTypes = useDocumentTypes();
   const statuses = useDocumentTypeStatuses(filters.documentTypeId);
 
@@ -19,7 +22,7 @@ export function DocumentFilters({ filters, setFilter }: DocumentFiltersProps) {
         placeholder="Тип документа"
         value={filters.documentTypeId}
         options={(documentTypes.data ?? []).map((type) => ({ value: type.id, label: type.name }))}
-        onChange={(value) => setFilter('documentTypeId', value ?? null)}
+        onChange={(value) => onFilterChange('documentTypeId', value ?? null)}
       />
       <Select
         aria-label="Статус"
@@ -28,25 +31,25 @@ export function DocumentFilters({ filters, setFilter }: DocumentFiltersProps) {
         placeholder={filters.documentTypeId === null ? 'Спершу оберіть тип документа' : 'Статус'}
         value={filters.statusId}
         options={(statuses.data ?? []).map((status) => ({ value: status.statusId, label: status.statusName }))}
-        onChange={(value) => setFilter('statusId', value ?? null)}
+        onChange={(value) => onFilterChange('statusId', value ?? null)}
       />
       <Input
         aria-label="Журнал реєстрації"
         placeholder="Журнал реєстрації"
         value={filters.registerName}
-        onChange={(event) => setFilter('registerName', event.target.value)}
+        onChange={(event) => onFilterChange('registerName', event.target.value)}
       />
       <Input
         aria-label="Дата з"
         placeholder="РРРР-ММ-ДД"
         value={filters.dateFrom}
-        onChange={(event) => setFilter('dateFrom', event.target.value)}
+        onChange={(event) => onFilterChange('dateFrom', event.target.value)}
       />
       <Input
         aria-label="Дата до"
         placeholder="РРРР-ММ-ДД"
         value={filters.dateTo}
-        onChange={(event) => setFilter('dateTo', event.target.value)}
+        onChange={(event) => onFilterChange('dateTo', event.target.value)}
       />
       <Select
         aria-label="Завершеність"
@@ -57,7 +60,7 @@ export function DocumentFilters({ filters, setFilter }: DocumentFiltersProps) {
           { value: 'UNFINISHED', label: 'Без завершального статусу' },
           { value: 'FINAL', label: 'У завершальному статусі' },
         ]}
-        onChange={(value) => setFilter('completion', value ?? null)}
+        onChange={(value) => onFilterChange('completion', value ?? null)}
       />
     </Space>
   );

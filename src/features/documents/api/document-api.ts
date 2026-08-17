@@ -42,17 +42,19 @@ async function invokeDocumentApi<Value>(
   }
 }
 
-function documentSearchQueryKey(parameters: DocumentSearchParameters) {
-  return ['documents', 'list', parameters] as const;
-}
-
-function documentCardQueryKey(documentId: string) {
-  return ['documents', 'detail', documentId] as const;
-}
+// Hierarchical so invalidation can target a level: every list regardless of filters, or one card.
+// Private to the feature — the public surface is the hooks plus `invalidateDocument`.
+const documentKeys = {
+  all: ['documents'] as const,
+  lists: () => [...documentKeys.all, 'list'] as const,
+  list: (parameters: DocumentSearchParameters) => [...documentKeys.lists(), parameters] as const,
+  details: () => [...documentKeys.all, 'detail'] as const,
+  detail: (documentId: string) => [...documentKeys.details(), documentId] as const,
+};
 
 export function useDocumentSearchQuery(parameters: DocumentSearchParameters) {
   return useQuery(queryOptions({
-    queryKey: documentSearchQueryKey(parameters),
+    queryKey: documentKeys.list(parameters),
     queryFn: (): Promise<PageDto<DocumentDto>> =>
       invokeDocumentApi(() => window.accountingApi.documents.list(parameters), 'Не вдалося завантажити документи'),
     retry: false,
@@ -61,7 +63,7 @@ export function useDocumentSearchQuery(parameters: DocumentSearchParameters) {
 
 export function useDocumentCardQuery(documentId: string) {
   return useQuery(queryOptions({
-    queryKey: documentCardQueryKey(documentId),
+    queryKey: documentKeys.detail(documentId),
     queryFn: (): Promise<DocumentCardDto | null> =>
       invokeDocumentApi(() => window.accountingApi.documents.getCard(documentId), 'Не вдалося завантажити картку документа'),
     retry: false,
@@ -70,8 +72,8 @@ export function useDocumentCardQuery(documentId: string) {
 
 export async function invalidateDocument(queryClient: QueryClient, documentId: string): Promise<void> {
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: ['documents', 'list'] }),
-    queryClient.invalidateQueries({ queryKey: documentCardQueryKey(documentId) }),
+    queryClient.invalidateQueries({ queryKey: documentKeys.lists() }),
+    queryClient.invalidateQueries({ queryKey: documentKeys.detail(documentId) }),
   ]);
 }
 

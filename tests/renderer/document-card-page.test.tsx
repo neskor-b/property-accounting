@@ -105,6 +105,33 @@ describe('document card page', () => {
     expect(screen.queryByText(/INCOMING/)).toBeNull();
   });
 
+  it('renders loading, not-found, and typed error outcomes of the card query', async () => {
+    // Catches a production change that leaves the card blank while it loads, renders an empty card
+    // for an identifier that no longer exists, or swallows a typed load failure.
+    let resolveCard: ((result: Result<DocumentCardDto | null>) => void) | undefined;
+    installApi({
+      documents: {
+        getCard: vi.fn(() => new Promise<Result<DocumentCardDto | null>>((resolve) => { resolveCard = resolve; })),
+      },
+    });
+    renderDocumentCard();
+
+    expect(await screen.findByText('Завантаження картки документа…')).toBeTruthy();
+    resolveCard?.(ok(null));
+    expect(await screen.findByText('Документ не знайдено')).toBeTruthy();
+
+    cleanup();
+    const failingGetCard = vi.fn(async (): Promise<Result<DocumentCardDto | null>> => ({
+      ok: false,
+      error: { code: 'STORAGE_FAILURE', message: 'Сховище недоступне' },
+    }));
+    installApi({ documents: { getCard: failingGetCard } });
+    renderDocumentCard();
+
+    expect(await screen.findByText('Не вдалося завантажити картку документа')).toBeTruthy();
+    expect(failingGetCard).toHaveBeenCalledTimes(1);
+  });
+
   it('offers every status of the route, marks the final one, and posts the chosen transition', async () => {
     // Catches a production change that blocks transitions in the renderer and turns a registry of facts into a workflow engine.
     const setStatus = vi.fn(async () => ok({ ...documentCard, statusId: 'status-2', statusName: 'Проведено' }));

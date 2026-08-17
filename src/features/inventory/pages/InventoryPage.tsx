@@ -29,13 +29,10 @@ export function InventoryPage() {
           <InventoryTable
             items={search.data?.items ?? []}
             loading={search.isLoading}
-            pagination={{
-              current: page,
-              pageSize,
-              total: search.data?.total ?? 0,
-              showSizeChanger: false,
-              onChange: (nextPage) => setPage(nextPage),
-            }}
+            page={page}
+            pageSize={pageSize}
+            total={search.data?.total ?? 0}
+            onPageChange={setPage}
           />
         )}
       </Space>

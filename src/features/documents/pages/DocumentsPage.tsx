@@ -1,11 +1,8 @@
-import React from 'react';
-import { Alert, Empty, Input, Space, Table, Tag, Typography } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
-import { useNavigate } from '@tanstack/react-router';
-import type { DocumentDto } from '../../../shared/contracts';
+import { Alert, Input, Space, Typography } from 'antd';
 import { DocumentsRendererError } from '../api/document-api';
 import { useDocumentSearch } from '../model/useDocumentSearch';
 import { DocumentFilters } from '../ui/DocumentFilters';
+import { DocumentTable } from '../ui/DocumentTable';
 
 function documentSearchErrorMessage(error: Error | null): string {
   return error instanceof DocumentsRendererError ? error.message : 'Не вдалося завантажити документи';
@@ -13,48 +10,6 @@ function documentSearchErrorMessage(error: Error | null): string {
 
 export function DocumentsPage() {
   const { enteredQuery, filters, page, pageSize, search, setEnteredQuery, setFilter, setPage } = useDocumentSearch();
-  const navigate = useNavigate();
-
-  const columns: ColumnsType<DocumentDto> = [
-    { title: 'Номер', dataIndex: 'number', render: (value: string | null) => value ?? '—' },
-    { title: 'Тип', dataIndex: 'documentTypeName' },
-    { title: 'Дата документа', dataIndex: 'documentDate', render: (value: string | null) => value ?? '—' },
-    { title: 'Статус', dataIndex: 'statusName' },
-    { title: 'Журнал', dataIndex: 'registerName', render: (value: string | null) => value ?? '—' },
-    {
-      title: 'Підписано',
-      render: (_: unknown, document: DocumentDto) => (
-        document.isSigned
-          ? <Tag color="green" aria-label="Документ підписано">Так</Tag>
-          : <Tag color="orange" aria-label="Документ не підписано">Ні</Tag>
-      ),
-    },
-    { title: 'Оновлено', dataIndex: 'updatedAt' },
-  ];
-
-  function openDocumentCard(documentId: string): void {
-    navigate({ to: '/documents/$documentId', params: { documentId } });
-  }
-
-  function onRow(document: DocumentDto) {
-    return {
-      tabIndex: 0,
-      'aria-label': `Відкрити картку документа ${document.documentTypeName}; натисніть Enter або Пробіл`,
-      onClick: () => openDocumentCard(document.id),
-      onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
-        if (
-          event.target instanceof Element
-          && event.target.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
-        ) {
-          return;
-        }
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          openDocumentCard(document.id);
-        }
-      },
-    };
-  }
 
   return (
     <section aria-labelledby="documents-page-title">
@@ -70,24 +25,17 @@ export function DocumentsPage() {
           value={enteredQuery}
           onChange={(event) => setEnteredQuery(event.target.value)}
         />
-        <DocumentFilters filters={filters} setFilter={setFilter} />
+        <DocumentFilters filters={filters} onFilterChange={setFilter} />
         {search.isError ? (
           <Alert type="error" showIcon title={documentSearchErrorMessage(search.error)} />
         ) : (
-          <Table
-            rowKey="id"
-            columns={columns}
-            dataSource={search.data?.items ?? []}
-            loading={{ spinning: search.isLoading, description: 'Завантаження документів…' }}
-            locale={{ emptyText: <Empty description="Документи не знайдено" /> }}
-            onRow={onRow}
-            pagination={{
-              current: page,
-              pageSize,
-              total: search.data?.total ?? 0,
-              showSizeChanger: false,
-              onChange: (nextPage) => setPage(nextPage),
-            }}
+          <DocumentTable
+            documents={search.data?.items ?? []}
+            loading={search.isLoading}
+            page={page}
+            pageSize={pageSize}
+            total={search.data?.total ?? 0}
+            onPageChange={setPage}
           />
         )}
       </Space>

@@ -40,6 +40,11 @@ export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSa
   const hasPriceOrNumberChange = inventoryNumber !== inventory.inventoryNumber
     || unitPrice !== inventoryFormDefaults(inventory).unitPrice;
 
+  // A sanctioned §8 effect: the saved inventory is an authoritative value that arrives later, and
+  // the form must follow it. `updatedAt` is the marker that a genuinely newer version arrived; a
+  // dirty form is left alone unless the user's own save is what produced that version, so a
+  // background refetch never discards an unsaved draft. Deriving this in render is not possible —
+  // `reset` is an imperative call into an external state store, not a rendered value.
   useEffect(() => {
     const receivedAuthoritativeInventory = loadedInventoryUpdatedAt.current !== inventory.updatedAt;
     if (receivedAuthoritativeInventory && (resetAfterSuccessfulSave.current || !isDirty)) {

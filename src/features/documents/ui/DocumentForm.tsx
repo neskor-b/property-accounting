@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Form, Input, Select, Space, Typography } from 'antd';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { DocumentDto } from '../../../shared/contracts';
 import { useDocumentTypes } from '../../document-types';
@@ -22,7 +22,9 @@ type DocumentFormProps = {
 export function DocumentForm({ document, saveDocumentDetails, saveError, isSaving }: DocumentFormProps) {
   const documentTypes = useDocumentTypes();
   const documentType = documentTypes.data?.find((type) => type.id === document.documentTypeId) ?? null;
-  const schema = useMemo(() => (documentType ? buildDocumentFormSchema(documentType) : null), [documentType]);
+  // Rebuilt on every render on purpose: React Hook Form reads the resolver at validation time, so
+  // its identity is never a dependency, and §7 forbids memoisation without one of its two reasons.
+  const schema = documentType ? buildDocumentFormSchema(documentType) : null;
 
   const {
     control,
@@ -36,6 +38,9 @@ export function DocumentForm({ document, saveDocumentDetails, saveError, isSavin
   const loadedDocumentUpdatedAt = useRef(document.updatedAt);
   const resetAfterSuccessfulSave = useRef(false);
 
+  // A sanctioned §8 effect, the same shape `InventoryForm` uses: the saved document is an
+  // authoritative value that arrives later and the form must follow it, while a dirty form is left
+  // alone unless the user's own save produced the new version.
   useEffect(() => {
     const receivedAuthoritativeDocument = loadedDocumentUpdatedAt.current !== document.updatedAt;
     if (receivedAuthoritativeDocument && (resetAfterSuccessfulSave.current || !isDirty)) {

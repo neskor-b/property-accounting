@@ -31,17 +31,19 @@ async function invokeDocumentTypeApi<Value>(
   }
 }
 
-function documentTypeListQueryKey(includeInactive: boolean) {
-  return ['document-types', 'list', { includeInactive }] as const;
-}
-
-function documentTypeStatusesQueryKey(documentTypeId: string) {
-  return ['document-types', 'statuses', documentTypeId] as const;
-}
+// Hierarchical so invalidation can target a level once this configuration becomes editable:
+// every list, or the status route of one type. Private to the feature — the hooks are its API.
+const documentTypeKeys = {
+  all: ['document-types'] as const,
+  lists: () => [...documentTypeKeys.all, 'list'] as const,
+  list: (includeInactive: boolean) => [...documentTypeKeys.lists(), { includeInactive }] as const,
+  statusRoutes: () => [...documentTypeKeys.all, 'statuses'] as const,
+  statusRoute: (documentTypeId: string) => [...documentTypeKeys.statusRoutes(), documentTypeId] as const,
+};
 
 export function useDocumentTypes() {
   return useQuery(queryOptions({
-    queryKey: documentTypeListQueryKey(false),
+    queryKey: documentTypeKeys.list(false),
     queryFn: (): Promise<readonly DocumentTypeDto[]> =>
       invokeDocumentTypeApi(
         () => window.accountingApi.documentTypes.list(false),
@@ -53,7 +55,7 @@ export function useDocumentTypes() {
 
 export function useDocumentTypeStatuses(documentTypeId: string | null) {
   return useQuery(queryOptions({
-    queryKey: documentTypeStatusesQueryKey(documentTypeId ?? ''),
+    queryKey: documentTypeKeys.statusRoute(documentTypeId ?? ''),
     queryFn: (): Promise<readonly DocumentTypeStatusDto[]> =>
       invokeDocumentTypeApi(
         () => window.accountingApi.documentTypes.listStatuses({ documentTypeId: documentTypeId ?? '' }),

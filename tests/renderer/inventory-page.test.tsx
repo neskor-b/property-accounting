@@ -297,6 +297,31 @@ describe('inventory card page', () => {
     expect(await screen.findByText(/НК-42/)).toBeTruthy();
   });
 
+  it('renders loading, not-found, and typed error outcomes of the card query', async () => {
+    // Catches a production change that leaves the card blank while it loads, renders an empty card
+    // for an identifier that no longer exists, or swallows a typed load failure.
+    let resolveCard: ((result: Result<InventoryCardDto | null>) => void) | undefined;
+    installAccountingApi({
+      getCard: vi.fn(() => new Promise<Result<InventoryCardDto | null>>((resolve) => { resolveCard = resolve; })),
+    });
+    renderInventoryCard();
+
+    expect(await screen.findByText('Завантаження картки майна…')).toBeTruthy();
+    resolveCard?.(ok(null));
+    expect(await screen.findByText('Картку майна не знайдено')).toBeTruthy();
+
+    cleanup();
+    const failingGetCard = vi.fn(async (): Promise<Result<InventoryCardDto | null>> => ({
+      ok: false,
+      error: { code: 'STORAGE_FAILURE', message: 'Сховище недоступне' },
+    }));
+    installAccountingApi({ getCard: failingGetCard });
+    renderInventoryCard();
+
+    expect(await screen.findByText('Не вдалося завантажити картку майна')).toBeTruthy();
+    expect(failingGetCard).toHaveBeenCalledTimes(1);
+  });
+
   it('retains entered values after a typed update failure', async () => {
     // Catches a production change that resets RHF state after an expected mutation failure.
     const update: AccountingApi['inventory']['update'] = vi.fn(async (): Promise<Result<InventorySummaryDto>> => ({
