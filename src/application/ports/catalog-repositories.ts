@@ -192,6 +192,7 @@ export type DocumentSearch = {
   readonly query: string;
   readonly documentTypeId?: string;
   readonly statusId?: string;
+  readonly registerName?: string;
   readonly dateFrom?: string;
   readonly dateTo?: string;
   readonly completion?: 'UNFINISHED' | 'FINAL';

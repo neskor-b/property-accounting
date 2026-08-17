@@ -610,6 +610,10 @@ export class SqliteDocumentRepository implements DocumentRepository {
         clauses.push('documents.status_id = ?');
         parameters.push(query.statusId);
       }
+      if (query.registerName) {
+        clauses.push('catalog_casefold(documents.register_name) LIKE catalog_casefold(?)');
+        parameters.push(`%${query.registerName}%`);
+      }
       if (query.dateFrom) {
         clauses.push('documents.document_date >= ?');
         parameters.push(query.dateFrom);

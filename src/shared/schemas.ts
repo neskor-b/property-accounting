@@ -95,6 +95,7 @@ export const documentSearchRequestSchema = z.strictObject({
   query: z.string(),
   documentTypeId: identifierSchema.optional(),
   statusId: identifierSchema.optional(),
+  registerName: z.string().optional(),
   dateFrom: z.string().optional(),
   dateTo: z.string().optional(),
   completion: z.enum(['UNFINISHED', 'FINAL']).optional(),

@@ -1118,6 +1118,55 @@ describe('document catalog service', () => {
     ]);
     expect(nonFinitePage).toMatchObject({ limit: 50, offset: 0 });
   });
+
+  it('filters documents by a partial registration register without touching other filters', async () => {
+    // Catches a production change that widens the free-text query instead of filtering the register, or drops other filters when the register is present.
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
+    const documents = createDocumentService(context);
+    const documentType = documentTypes.create({
+      name: 'Накладна',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.createStatus('Зареєстровано');
+    if (!documentType.ok || !status.ok) {
+      throw new Error('Register filter fixture could not be created');
+    }
+    documentTypes.replaceStatusRoute(documentType.value.id, [status.value.id]);
+
+    const registered = await documents.create(documentInput({
+      documentTypeId: documentType.value.id,
+      number: 'RG-1',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      registerName: 'Журнал вхідних',
+      note: null,
+    }));
+    const otherRegister = await documents.create(documentInput({
+      documentTypeId: documentType.value.id,
+      number: 'RG-2',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      registerName: 'Журнал вихідних',
+      note: null,
+    }));
+    if (!registered.ok || !otherRegister.ok) {
+      throw new Error('Register filter documents could not be created');
+    }
+
+    const byRegister = await documents.list({ query: '', registerName: 'вхідн', limit: 20, offset: 0 });
+    const byRegisterAndNumber = await documents.list({ query: 'RG-2', registerName: 'вхідн', limit: 20, offset: 0 });
+
+    expect(byRegister.items.map(({ number }) => number)).toEqual(['RG-1']);
+    expect(byRegisterAndNumber.items).toEqual([]);
+  });
 });
 
 describe('document requisites', () => {
