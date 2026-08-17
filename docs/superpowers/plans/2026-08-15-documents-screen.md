@@ -1710,6 +1710,8 @@ git commit -m "feat(documents): add the document card screen"
 
 No new behaviour. This task proves the block is done and leaves the repository tidy.
 
+> **Exception recorded on 2026-08-17.** "No new behaviour" held for nine of ten criteria. Verifying criterion 9 ("Помилка будь-якого каналу показується українським текстом") against the running code found it literally false: `DocumentCardPage.tsx` (Task 7) rendered only `update.error`; `setStatus`, `setSigned` and `link` failures were swallowed even though `document-api.ts` (Task 4) already built a Ukrainian `DocumentsRendererError` message for each — unreachable dead code, not a deliberate omission. This is CLAUDE.md non-negotiable #6 ("never a swallowed exception") violated by the shipped code, not a style question, so Step 1's own instruction to close a real gap before continuing extended to a small, scoped production fix: a shared `mutationErrorMessage` helper and one `Alert` per mutation, matching the existing `InventoryForm`/`InventoryCardPage` error-display idiom. Reviewed and approved as a task-review finding; ratified here as the plan's own record of the exception, its reason and its scope. Revisit condition: none — this closes the gap permanently, it does not defer it.
+
 **Files:**
 - Modify: `docs/architecture.md` (renderer section)
 - Verify: everything built in Tasks 1-7
