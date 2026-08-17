@@ -93,7 +93,24 @@ const inventoryKeys = {
 - User-facing Ukrainian text lives next to the feature that owns it. Never a global strings file.
 - Ant Design is presentation. Business rules never live in JSX, event handlers or column renderers.
 
-## 7. React 19 in this project
+## 6a. Styling
+
+Four places can carry a visual decision, and each value belongs to exactly one of them. Pick the first that fits, top down:
+
+1. **A theme token** — `src/renderer/app/theme.ts`, through `ConfigProvider`. Colour, radius, font, table density: anything that describes the application rather than one screen. A colour written anywhere else is a second owner of a value that already has one.
+2. **An Ant Design component prop** — `style`, `styles`, `size`, `variant`. A one-off difference in one place, expressed through the component's own API.
+3. **A colocated CSS Module** — `<Component>.module.css` next to the component that uses it. Layout Ant Design does not supply: a grid, a container's maximum width, spacing between your own markup.
+4. **The global stylesheet** — `src/renderer/styles/app.css`. Reset, window minimums, `:focus-visible`, and nothing else. No rule in it is named after a feature.
+
+Three defects to flag in review:
+
+- **A selector on `.ant-*`.** Those class names are Ant Design's internal DOM, not its public API, and they change in minor releases without notice. `.inventory-page-controls > .ant-space-item:first-child` is a rule that will break silently. Use the component's own `style` / `styles` props, or wrap the child in your own element and style that.
+- **A hard-coded value that a token already owns.** `#f4f6f8` in CSS while `colorBgBase` holds the same colour means the two will drift. If the global sheet genuinely needs a token, read it as a CSS variable rather than copying the literal.
+- **A feature's style in the global sheet.** Class names there are global, so any feature can restyle another feature's DOM by accident — the same boundary that `§3a` draws for imports. CSS Modules hash their class names, which makes that collision impossible rather than merely forbidden.
+
+**CSS Modules, not a preprocessor.** Vite handles `.module.css` with no dependency. SCSS would compile fine — Vite turns it into plain CSS before Electron ever sees it — but here it would buy syntax for a cost: nesting is native CSS now, and SCSS variables would become a third owner of colours after the theme tokens and the stylesheet. The project's library-first rule stops at exactly this line: a library does not replace a plain standard API.
+
+
 
 - `ref` is a normal prop. `forwardRef` is not used.
 - Deliberately **not** used, so nobody adds them by reflex: `useActionState`, `useFormStatus`, `useOptimistic` and `use()` for data. They serve server actions and Suspense-based fetching; here IPC plus TanStack Query fills that role, and optimistic accounting updates are forbidden.
