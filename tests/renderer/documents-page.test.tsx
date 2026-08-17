@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -142,21 +142,22 @@ describe('documents list page', () => {
     installApi({ documents: { list } });
     renderDocumentsPage();
 
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Дата з' }), '2026-08-01');
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', dateFrom: '2026-08-01', limit: 20, offset: 0 }));
-
-    await userEvent.type(screen.getByRole('textbox', { name: 'Дата до' }), '2026-08-31');
+    await userEvent.type(await screen.findByPlaceholderText('Дата з'), '2026-08-01{Enter}');
+    await userEvent.type(screen.getByPlaceholderText('Дата до'), '2026-08-31{Enter}');
+    await userEvent.tab();
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', dateFrom: '2026-08-01', dateTo: '2026-08-31', limit: 20, offset: 0 }));
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Завершеність' }));
+    const completionCombobox = screen.getByRole('combobox', { name: 'Завершеність' });
+    fireEvent.mouseDown(completionCombobox);
+    console.log('after-mousedown', completionCombobox.getAttribute('aria-expanded'));
     await userEvent.click(await screen.findByTitle('Без завершального статусу'));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({
       query: '', dateFrom: '2026-08-01', dateTo: '2026-08-31', completion: 'UNFINISHED', limit: 20, offset: 0,
     }));
 
-    await userEvent.clear(screen.getByRole('textbox', { name: 'Дата з' }));
+    await userEvent.click(screen.getByLabelText('Очистити'));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({
-      query: '', dateTo: '2026-08-31', completion: 'UNFINISHED', limit: 20, offset: 0,
+      query: '', completion: 'UNFINISHED', limit: 20, offset: 0,
     }));
   });
 

@@ -76,6 +76,17 @@ export function useDocumentSearch() {
     });
   }
 
+  function setDateRange(nextDateFrom: string, nextDateTo: string): void {
+    navigate({
+      search: (current) => ({
+        ...current,
+        dateFrom: nextDateFrom === '' ? undefined : nextDateFrom,
+        dateTo: nextDateTo === '' ? undefined : nextDateTo,
+        page: 1,
+      }),
+    });
+  }
+
   const params = { query, page, documentTypeId, statusId, registerName, dateFrom, dateTo, completion };
   const offset = (page - 1) * documentsPageSize;
   const search = useDocumentSearchQuery(buildSearchParameters(params, offset));
@@ -85,6 +96,7 @@ export function useDocumentSearch() {
     setEnteredQuery,
     filters: filterValuesFromParams(params),
     setFilter,
+    setDateRange,
     page,
     setPage: (nextPage: number) => navigate({ search: (current) => ({ ...current, page: nextPage }) }),
     pageSize: documentsPageSize,

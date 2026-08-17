@@ -26,6 +26,9 @@ importers:
       better-sqlite3:
         specifier: ^13.0.3
         version: 13.0.3
+      dayjs:
+        specifier: ^1.11.11
+        version: 1.11.21
       electron-squirrel-startup:
         specifier: ^1.0.1
         version: 1.0.1

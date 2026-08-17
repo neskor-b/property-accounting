@@ -11,7 +11,7 @@ function documentSearchErrorMessage(error: Error | null): string {
 }
 
 export function DocumentsPage() {
-  const { enteredQuery, filters, page, pageSize, search, setEnteredQuery, setFilter, setPage } =
+  const { enteredQuery, filters, page, pageSize, search, setEnteredQuery, setFilter, setDateRange, setPage } =
     useDocumentSearch();
 
   return (
@@ -28,7 +28,7 @@ export function DocumentsPage() {
           value={enteredQuery}
           onChange={(event) => setEnteredQuery(event.target.value)}
         />
-        <DocumentFilters filters={filters} onFilterChange={setFilter} />
+        <DocumentFilters filters={filters} onFilterChange={setFilter} onDateRangeChange={setDateRange} />
         {search.isError ? (
           <Alert type="error" showIcon title={documentSearchErrorMessage(search.error)} />
         ) : (

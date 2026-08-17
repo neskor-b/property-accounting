@@ -4,15 +4,18 @@ Local Electron application for property accounting. Ukrainian interface, single 
 
 ## Source of truth
 
-| Question                   | Document                                                                 |
-| -------------------------- | ------------------------------------------------------------------------ |
-| What the system does       | `docs/superpowers/specs/2026-08-13-property-accounting-business-spec.md` |
-| Why these choices          | `docs/architecture.md`                                                   |
-| What order to build in     | `docs/superpowers/plans/README.md`, then the plan it points at           |
-| How to write renderer code | `docs/rules/renderer.md`                                                 |
-| How to write backend code  | `docs/rules/backend.md`                                                  |
+| Question                   | Document                                                        |
+| -------------------------- | --------------------------------------------------------------- |
+| What the system does       | `docs/spec.md`                                                   |
+| What is already built      | `docs/status.md`                                                 |
+| Why these choices          | `docs/architecture.md`                                           |
+| What order to build in     | the single active plan in `docs/superpowers/plans/`, if any      |
+| How to write renderer code | `docs/rules/renderer.md`                                         |
+| How to write backend code  | `docs/rules/backend.md`                                          |
 
-Read the business specification before changing application behaviour. Treat it and the active implementation plan as mandatory. If they conflict, stop and resolve the conflict explicitly before implementing.
+Read the specification before changing application behaviour. Treat it and the active implementation plan as mandatory. If they conflict, stop and resolve the conflict explicitly before implementing.
+
+`docs/spec.md` is the only description of required behaviour, written in the present tense. It does not record history, dates or implementation status: status lives in `docs/status.md`, rationale in `docs/architecture.md`, and past steps in git. A decision that is still in force belongs in one of those three files, never in a fourth document that qualifies them. An executed plan is deleted, not archived — see `docs/superpowers/plans/README.md`.
 
 **Read the matching rules file before you write code in that zone.** `src/features/**` and `src/renderer/**` → `docs/rules/renderer.md`. `src/domain/**`, `src/application/**`, `src/infrastructure/**`, `src/main/**`, `src/preload/**` → `docs/rules/backend.md`. Do not guess the conventions from surrounding code: some of it predates the current rules.
 
