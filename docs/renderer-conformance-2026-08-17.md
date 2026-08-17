@@ -86,6 +86,8 @@ removed, so the file is back to the route factory plus the navigation item.
 at all — removed. `document-types` deliberately owns no route: it is a read-only configuration
 adapter, and its public API is the two hooks the documents feature genuinely calls.
 
+The `invalidateDocument` removal is not an oversight correction: `docs/superpowers/plans/2026-08-15-documents-screen.md` (Task 6), `docs/superpowers/plans/2026-08-16-renderer-navigation-pattern.md`, and `docs/superpowers/specs/2026-08-15-documents-screen-design.md` §2 all explicitly instructed exporting it ahead of any real consumer, anticipating the operations wizard. This sweep overrides that instruction on `docs/rules/renderer.md` §3a's authority, per `docs/superpowers/plans/README.md`'s own stated precedence of rules over a plan step — the same resolution `2026-08-15-renderer-conformance.md` Task 2's correction already applied to `invalidateInventory`. The divergence is now recorded explicitly in both the documents plan and the design spec (2026-08-17 correction notes), not left implicit here.
+
 ### §4 Data through TanStack Query
 
 Fixed in this task. `inventory` already had the hierarchical key factory the rules specify;

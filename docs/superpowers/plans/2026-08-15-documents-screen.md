@@ -997,6 +997,8 @@ git commit -m "feat(documents): build the form schema from the document type"
   - `createDocumentRoutes<TParent extends AnyRoute>(parentRoute: TParent)` and `documentsNavigationItem: NavigationItem` from `src/features/documents/routes.tsx`.
   - `src/features/documents/index.ts` exporting `createDocumentRoutes`, `documentsNavigationItem`, and `invalidateDocument` (imported by other features).
 
+> **Corrected on 2026-08-17.** `invalidateDocument` is not exported from `index.ts`: `docs/renderer-conformance-2026-08-17.md` found no caller outside `src/features/documents/api/document-api.ts` and `docs/rules/renderer.md` §3a forbids an export with no real cross-feature caller regardless of an anticipated future one — the same resolution this plan's own Task 2 correction in `2026-08-15-renderer-conformance.md` already applied to `invalidateInventory`. Add the export back in the change that introduces the first real importer (expected to be the operations wizard, per the design spec's rationale below).
+
 - [ ] **Step 1: Write the failing test**
 
 Create `tests/renderer/documents-page.test.tsx`. Reuse the jsdom preamble from `tests/renderer/inventory-page.test.tsx` verbatim — `window.getComputedStyle`, `matchMedia`, and `ResizeObserver` stubs — because Ant Design needs all three:
