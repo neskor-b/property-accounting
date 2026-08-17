@@ -6,7 +6,7 @@ import {
   useInventoryUpdateMutation,
 } from '../api/inventory-api';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
-import { formatQuantity } from '../lib/formatQuantity';
+import { formatQuantity } from '../../../renderer/lib/format-quantity';
 import { inventoryFormValuesToRequest } from '../model/inventory-form-request';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
 import { InventoryCardTabs } from '../ui/InventoryCardTabs';

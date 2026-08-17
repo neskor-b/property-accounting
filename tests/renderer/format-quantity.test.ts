@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatQuantity } from '../../src/features/inventory/lib/formatQuantity';
+import { formatQuantity } from '../../src/renderer/lib/format-quantity';
 
 describe('formatQuantity', () => {
   it('drops the fraction for whole units', () => {

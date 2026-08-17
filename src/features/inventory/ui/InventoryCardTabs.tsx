@@ -1,6 +1,6 @@
 import { Card, Empty, Tabs, Timeline } from 'antd';
 import type { InventoryCardDto } from '../../../shared/contracts';
-import { formatQuantity } from '../lib/formatQuantity';
+import { formatQuantity } from '../../../renderer/lib/format-quantity';
 import { toInventoryCardTab, type InventoryCardTab } from '../model/inventory-card-search-params';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
 import { InventoryForm } from './InventoryForm';

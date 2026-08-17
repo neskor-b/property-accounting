@@ -4,7 +4,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import type { InventorySummaryDto } from '../../../shared/contracts';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
-import { formatQuantity } from '../lib/formatQuantity';
+import { formatQuantity } from '../../../renderer/lib/format-quantity';
 import { InventoryNumberCell } from './InventoryNumberCell';
 
 type InventoryTableProps = {
