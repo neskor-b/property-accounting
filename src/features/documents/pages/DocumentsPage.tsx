@@ -5,11 +5,14 @@ import { DocumentFilters } from '../ui/DocumentFilters';
 import { DocumentTable } from '../ui/DocumentTable';
 
 function documentSearchErrorMessage(error: Error | null): string {
-  return error instanceof DocumentsRendererError ? error.message : 'Не вдалося завантажити документи';
+  return error instanceof DocumentsRendererError
+    ? error.message
+    : 'Не вдалося завантажити документи';
 }
 
 export function DocumentsPage() {
-  const { enteredQuery, filters, page, pageSize, search, setEnteredQuery, setFilter, setPage } = useDocumentSearch();
+  const { enteredQuery, filters, page, pageSize, search, setEnteredQuery, setFilter, setPage } =
+    useDocumentSearch();
 
   return (
     <section aria-labelledby="documents-page-title">

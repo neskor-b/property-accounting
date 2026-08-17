@@ -67,6 +67,14 @@ body,
   max-width: 560px;
 }
 
+.documents-page-controls {
+  width: 100%;
+}
+
+.documents-page-controls > .ant-space-item:first-child {
+  max-width: 560px;
+}
+
 .inventory-price-input {
   width: 100%;
 }
