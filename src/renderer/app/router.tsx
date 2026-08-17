@@ -5,6 +5,7 @@ import {
   createRouter,
   type RouterHistory,
 } from '@tanstack/react-router';
+import { createDocumentRoutes } from '../../features/documents';
 import { createInventoryRoutes } from '../../features/inventory';
 import { ApplicationShell } from './ApplicationShell';
 import { WelcomePage } from './WelcomePage';
@@ -18,7 +19,11 @@ const homeRoute = createRoute({
 });
 
 export function createAppRouter(history: RouterHistory = createHashHistory()) {
-  const routeTree = rootRoute.addChildren([homeRoute, ...createInventoryRoutes(rootRoute)]);
+  const routeTree = rootRoute.addChildren([
+    homeRoute,
+    ...createInventoryRoutes(rootRoute),
+    ...createDocumentRoutes(rootRoute),
+  ]);
   return createRouter({ routeTree, history, defaultNotFoundComponent: WelcomePage });
 }
 

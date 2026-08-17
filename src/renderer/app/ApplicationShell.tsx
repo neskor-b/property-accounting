@@ -9,18 +9,20 @@ import {
 } from '@ant-design/icons';
 import { Layout, Menu, Typography } from 'antd';
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
+import { documentsNavigationItem } from '../../features/documents';
 import { inventoryNavigationItem } from '../../features/inventory';
 import type { NavigationItem } from '../lib/navigation-item';
 
 const { Header, Content, Sider } = Layout;
 
-// Published by features (`inventoryNavigationItem`) plus the sections the shell owns until
-// a feature exists for them. `path: null` keeps a section visible but inert — see NavigationItem.
+// Published by features (`inventoryNavigationItem`, `documentsNavigationItem`) plus the sections
+// the shell owns until a feature exists for them. `path: null` keeps a section visible but
+// inert — see NavigationItem.
 const navigationItems: readonly NavigationItem[] = [
   { key: 'home', label: 'Головна', path: '/' },
   inventoryNavigationItem,
   { key: 'operations', label: 'Операції', path: null },
-  { key: 'documents', label: 'Документи', path: null },
+  documentsNavigationItem,
   { key: 'references', label: 'Довідники', path: null },
   { key: 'data', label: 'Дані', path: null },
 ];

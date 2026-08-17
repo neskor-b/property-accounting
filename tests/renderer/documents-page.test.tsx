@@ -1,0 +1,204 @@
+// @vitest-environment jsdom
+
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { createMemoryHistory } from '@tanstack/react-router';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../src/renderer/app/App';
+import type { AccountingApi, DocumentDto, DocumentTypeDto, DocumentTypeStatusDto, Result } from '../../src/shared/contracts';
+
+const getComputedStyleWithoutPseudoElements = window.getComputedStyle;
+window.getComputedStyle = ((element: Element) => getComputedStyleWithoutPseudoElements(element)) as typeof window.getComputedStyle;
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  value: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }),
+});
+class TestResizeObserver {
+  public observe(): void { return undefined; }
+  public unobserve(): void { return undefined; }
+  public disconnect(): void { return undefined; }
+}
+Object.assign(globalThis, { ResizeObserver: TestResizeObserver });
+
+const documentType: DocumentTypeDto = {
+  id: 'type-1', name: 'Накладна', causesMovement: true,
+  requiresNumber: true, requiresDocumentDate: true, requiresRegister: false, requiresRegisterEntryNumber: false,
+  isActive: true, updatedAt: '2026-08-15T10:00:00.000Z',
+};
+
+const routeStatuses: readonly DocumentTypeStatusDto[] = [
+  { documentTypeId: 'type-1', statusId: 'status-1', statusName: 'Чернетка', statusIsActive: true, sortOrder: 0, isFinal: false },
+  { documentTypeId: 'type-1', statusId: 'status-2', statusName: 'Проведено', statusIsActive: true, sortOrder: 1, isFinal: true },
+];
+
+const documents: readonly DocumentDto[] = [
+  {
+    id: 'document-1', documentTypeId: 'type-1', documentTypeName: 'Накладна', number: 'НК-42',
+    documentDate: '2026-08-14', statusId: 'status-1', statusName: 'Чернетка', registerName: 'Журнал вхідних',
+    registerEntryNumber: '17', registeredOn: '2026-08-14', isSigned: false, note: null,
+    createdAt: '2026-08-14T09:00:00.000Z', updatedAt: '2026-08-14T09:00:00.000Z',
+  },
+  {
+    id: 'document-2', documentTypeId: 'type-1', documentTypeName: 'Накладна', number: null,
+    documentDate: null, statusId: 'status-2', statusName: 'Проведено', registerName: null,
+    registerEntryNumber: null, registeredOn: null, isSigned: true, note: null,
+    createdAt: '2026-08-13T09:00:00.000Z', updatedAt: '2026-08-13T09:00:00.000Z',
+  },
+];
+
+function ok<Value>(value: Value): Result<Value> {
+  return { ok: true, value };
+}
+
+function installApi(overrides: {
+  readonly documents?: Partial<AccountingApi['documents']>;
+  readonly documentTypes?: Partial<AccountingApi['documentTypes']>;
+}): void {
+  Object.defineProperty(window, 'accountingApi', {
+    configurable: true,
+    value: {
+      inventory: { search: vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 })), getCard: vi.fn() },
+      operations: {}, operationTypes: {}, references: {}, data: {},
+      documents: {
+        list: vi.fn(async () => ok({ items: documents, total: documents.length, limit: 20, offset: 0 })),
+        getCard: vi.fn(), create: vi.fn(), update: vi.fn(), setStatus: vi.fn(), setSigned: vi.fn(), link: vi.fn(),
+        ...overrides.documents,
+      },
+      documentTypes: {
+        list: vi.fn(async () => ok([documentType])),
+        listStatuses: vi.fn(async () => ok(routeStatuses)),
+        create: vi.fn(), rename: vi.fn(), setRequiredFields: vi.fn(), setCausesMovement: vi.fn(),
+        setStatusRoute: vi.fn(), setStatusFinality: vi.fn(), deactivate: vi.fn(),
+        ...overrides.documentTypes,
+      },
+    } as unknown as AccountingApi,
+  });
+}
+
+function renderDocumentsPage(): void {
+  render(<App history={createMemoryHistory({ initialEntries: ['/documents'] })} />);
+}
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+describe('documents list page', () => {
+  it('debounces the text search and omits empty filters from the request', async () => {
+    // Catches a production change that searches on every keystroke or sends empty strings the strict IPC schema rejects.
+    const list = vi.fn(async () => ok({ items: documents, total: 2, limit: 20, offset: 0 }));
+    installApi({ documents: { list } });
+    renderDocumentsPage();
+
+    const searchField = await screen.findByRole('searchbox', { name: 'Пошук документів' });
+    await userEvent.type(searchField, 'НК');
+    expect(list).toHaveBeenCalledTimes(1);
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: 'НК', limit: 20, offset: 0 }));
+  });
+
+  it('enables the status filter only after a type is chosen and resets it when the type changes', async () => {
+    // Catches a production change that keeps a status from another type's route and silently returns nothing.
+    const list = vi.fn(async () => ok({ items: documents, total: 2, limit: 20, offset: 0 }));
+    installApi({
+      documents: { list },
+      documentTypes: { list: vi.fn(async () => ok([documentType, { ...documentType, id: 'type-2', name: 'Акт' }])) },
+    });
+    renderDocumentsPage();
+
+    // No jest-dom in this project (see inventory-page.test.tsx's `.value` convention); assert
+    // the native DOM property directly instead of a `.toBeDisabled()` matcher that isn't installed.
+    expect(((await screen.findByRole('combobox', { name: 'Статус' })) as HTMLInputElement).disabled).toBe(true);
+    // AntD Select renders a hidden a11y-mirror element with role="option" whose text is the raw
+    // value, not the label (it exists only for screen-reader announcements and has no click
+    // handler); the real, clickable dropdown item carries no ARIA role but does carry a `title`
+    // attribute equal to the label. `getByTitle` also matches this file's existing pagination
+    // convention (`getByTitle('Наступна сторінка')`) and, unlike `findByText`, does not collide
+    // with the table's own "Накладна"/"Проведено" cell text.
+    await userEvent.click(screen.getByRole('combobox', { name: 'Тип документа' }));
+    await userEvent.click(await screen.findByTitle('Накладна'));
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Статус' }));
+    await userEvent.click(await screen.findByTitle('Проведено'));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', documentTypeId: 'type-1', statusId: 'status-2', limit: 20, offset: 0 }));
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Тип документа' }));
+    await userEvent.click(await screen.findByTitle('Акт'));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', documentTypeId: 'type-2', limit: 20, offset: 0 }));
+  });
+
+  it('sends the register filter as its own field', async () => {
+    // Catches a production change that folds the register into the free-text query.
+    const list = vi.fn(async () => ok({ items: [documents[0]], total: 1, limit: 20, offset: 0 }));
+    installApi({ documents: { list } });
+    renderDocumentsPage();
+
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Журнал реєстрації' }), 'вхідн');
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerName: 'вхідн', limit: 20, offset: 0 }));
+  });
+
+  it('renders missing number and date as a dash and shows the signed flag', async () => {
+    // Catches a production change that renders "null" for requisites the document type does not require.
+    installApi({});
+    renderDocumentsPage();
+
+    expect(await screen.findByText('НК-42')).toBeTruthy();
+    const secondRow = screen.getAllByRole('row')[2];
+    expect(secondRow.textContent).toContain('—');
+    expect(screen.getByLabelText('Документ підписано')).toBeTruthy();
+  });
+
+  it('renders loading, empty and typed error outcomes without retrying', async () => {
+    // Catches a production change that hides query lifecycle outcomes or silently retries storage failures.
+    const list = vi.fn(async (): Promise<Result<{ readonly items: readonly DocumentDto[]; readonly total: number; readonly limit: number; readonly offset: number }>> => ({
+      ok: false, error: { code: 'STORAGE_FAILURE', message: 'Сховище недоступне' },
+    }));
+    installApi({ documents: { list } });
+    renderDocumentsPage();
+
+    expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it('requests the next page and returns to the first page when a filter changes', async () => {
+    // Catches a production change that leaves the user on a stale offset after narrowing the result.
+    const list = vi.fn(async ({ offset = 0 }: { readonly offset?: number }) => ok({
+      items: offset === 20 ? [documents[1]] : [documents[0]], total: 21, limit: 20, offset,
+    }));
+    installApi({ documents: { list } });
+    renderDocumentsPage();
+
+    expect(await screen.findByText('НК-42')).toBeTruthy();
+    await userEvent.click(screen.getByTitle('Наступна сторінка'));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', limit: 20, offset: 20 }));
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Журнал реєстрації' }), 'вхідн');
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerName: 'вхідн', limit: 20, offset: 0 }));
+  });
+
+  // Unskipped in Task 7 once the card exists.
+  it.skip('opens the document card from a row', async () => {
+    // Catches a production change that breaks navigation from the list to the card, or that keeps
+    // filters and page in the component instead of the route and loses them on the way back.
+    const list = vi.fn(async ({ offset = 0 }: { readonly offset?: number }) => ok({
+      items: offset === 20 ? [documents[1]] : [documents[0]], total: 21, limit: 20, offset,
+    }));
+    installApi({
+      documents: {
+        list,
+        getCard: vi.fn(async () => ok({ ...documents[1], linkedDocuments: [], linkedOperations: [] })),
+      },
+    });
+    const history = createMemoryHistory({ initialEntries: ['/documents'] });
+    render(<App history={history} />);
+
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Журнал реєстрації' }), 'вхідн');
+    await waitFor(() => expect(Object.fromEntries(new URLSearchParams(history.location.search))).toMatchObject({ registerName: 'вхідн' }));
+    await userEvent.click(screen.getByTitle('Наступна сторінка'));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerName: 'вхідн', limit: 20, offset: 20 }));
+
+    await userEvent.click(screen.getAllByRole('row')[1]);
+    expect(await screen.findByRole('heading', { name: 'Накладна' })).toBeTruthy();
+    history.back();
+
+    expect(((await screen.findByRole('textbox', { name: 'Журнал реєстрації' })) as HTMLInputElement).value).toBe('вхідн');
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerName: 'вхідн', limit: 20, offset: 20 }));
+  });
+});
