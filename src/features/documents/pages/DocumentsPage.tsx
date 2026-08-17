@@ -1,4 +1,4 @@
-import type React from 'react';
+import React from 'react';
 import { Alert, Empty, Input, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
