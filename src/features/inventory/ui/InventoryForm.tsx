@@ -31,6 +31,10 @@ export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSa
   });
   const loadedInventoryUpdatedAt = useRef(inventory.updatedAt);
   const resetAfterSuccessfulSave = useRef(false);
+  // React Hook Form's watch() is the sanctioned API for a derived UI value here
+  // (docs/rules/renderer.md §5); this project does not run the React Compiler,
+  // so the memoization-compatibility warning does not apply.
+  // eslint-disable-next-line react-hooks/incompatible-library
   const inventoryNumber = watch('inventoryNumber');
   const unitPrice = watch('unitPrice');
   const hasPriceOrNumberChange = inventoryNumber !== inventory.inventoryNumber

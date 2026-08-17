@@ -12,8 +12,11 @@ export function useInventorySearch() {
   const navigate = inventoryListRoute.useNavigate();
   const [enteredQuery, setEnteredQuery] = useState(query);
 
-  // The route is the authority: returning to a filtered list must refill the input.
   useEffect(() => {
+    // The route is the authority: returning to a filtered list must refill the input.
+    // This is the sanctioned "follow an authoritative value that arrives later" effect
+    // (docs/rules/renderer.md §8), not a derived value that belongs in render.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setEnteredQuery(query);
   }, [query]);
 
