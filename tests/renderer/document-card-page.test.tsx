@@ -202,4 +202,57 @@ describe('document card page', () => {
     await userEvent.click(await screen.findByTitle('НК-43'));
     await waitFor(() => expect(link).toHaveBeenCalledWith({ sourceDocumentId: 'document-1', targetDocumentId: 'document-2' }));
   });
+
+  it('shows a Ukrainian message when a status change fails, leaving the document on its current status', async () => {
+    // Catches a production change that silently drops a failed status transition instead of
+    // surfacing the typed error the API layer already prepares for this exact channel.
+    const setStatus = vi.fn(async (): Promise<Result<DocumentCardDto>> => ({
+      ok: false, error: { code: 'STATUS_NOT_ALLOWED_FOR_DOCUMENT_TYPE', message: 'Статус не належить типу документа' },
+    }));
+    installApi({ documents: { getCard: vi.fn(async () => ok(documentCard)), setStatus } });
+    renderDocumentCard();
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Статус документа' }));
+    await userEvent.click(await screen.findByText('Проведено'));
+
+    expect(await screen.findByText('Статус не належить типу документа')).toBeTruthy();
+    // The card still shows the type's route (nothing crashed or blocked further interaction):
+    // a fresh click reopens the same list of statuses the route offers.
+    await userEvent.click(screen.getByRole('combobox', { name: 'Статус документа' }));
+    expect(await screen.findByText('Проведено')).toBeTruthy();
+  });
+
+  it('shows a Ukrainian message when toggling the signed flag fails', async () => {
+    // Catches a production change that silently drops a failed `setSigned` call instead of
+    // surfacing the typed error the API layer already prepares for this exact channel.
+    const setSigned = vi.fn(async (): Promise<Result<DocumentCardDto>> => ({
+      ok: false, error: { code: 'STORAGE_FAILURE', message: 'Сховище недоступне' },
+    }));
+    installApi({ documents: { getCard: vi.fn(async () => ok(documentCard)), setSigned } });
+    renderDocumentCard();
+
+    await userEvent.click(await screen.findByRole('switch', { name: 'Підписано' }));
+
+    expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
+  });
+
+  it('shows a Ukrainian message when linking two documents fails', async () => {
+    // Catches a production change that silently drops a failed `link` call instead of
+    // surfacing the typed error the API layer already prepares for this exact channel.
+    const link = vi.fn(async (): Promise<Result<void>> => ({
+      ok: false, error: { code: 'STORAGE_FAILURE', message: 'Сховище недоступне' },
+    }));
+    installApi({
+      documents: {
+        getCard: vi.fn(async () => ok(documentCard)), link,
+        list: vi.fn(async () => ok({ items: [documentCard, documentCard.linkedDocuments[0]], total: 2, limit: 20, offset: 0 })),
+      },
+    });
+    renderDocumentCard();
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Зв’язати з документом' }));
+    await userEvent.click(await screen.findByTitle('НК-43'));
+
+    expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
+  });
 });

@@ -134,6 +134,32 @@ describe('documents list page', () => {
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerName: 'вхідн', limit: 20, offset: 0 }));
   });
 
+  it('sends the date range and completion filters and drops them once cleared', async () => {
+    // Catches a production change that drops the date-range or completion filter from §5.1's six
+    // filters, or that lets a cleared filter linger in the request as an empty string instead of
+    // being omitted (the strict IPC schema rejects an empty string but accepts an absent field).
+    const list = vi.fn(async () => ok({ items: documents, total: 2, limit: 20, offset: 0 }));
+    installApi({ documents: { list } });
+    renderDocumentsPage();
+
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Дата з' }), '2026-08-01');
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', dateFrom: '2026-08-01', limit: 20, offset: 0 }));
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Дата до' }), '2026-08-31');
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', dateFrom: '2026-08-01', dateTo: '2026-08-31', limit: 20, offset: 0 }));
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Завершеність' }));
+    await userEvent.click(await screen.findByTitle('Без завершального статусу'));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({
+      query: '', dateFrom: '2026-08-01', dateTo: '2026-08-31', completion: 'UNFINISHED', limit: 20, offset: 0,
+    }));
+
+    await userEvent.clear(screen.getByRole('textbox', { name: 'Дата з' }));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({
+      query: '', dateTo: '2026-08-31', completion: 'UNFINISHED', limit: 20, offset: 0,
+    }));
+  });
+
   it('renders missing number and date as a dash and shows the signed flag', async () => {
     // Catches a production change that renders "null" for requisites the document type does not require.
     installApi({});
@@ -179,12 +205,15 @@ describe('documents list page', () => {
     const list = vi.fn(async ({ offset = 0 }: { readonly offset?: number }) => ok({
       items: offset === 20 ? [documents[1]] : [documents[0]], total: 21, limit: 20, offset,
     }));
-    installApi({
-      documents: {
-        list,
-        getCard: vi.fn(async () => ok({ ...documents[1], linkedDocuments: [], linkedOperations: [] })),
-      },
-    });
+    // Returns the card matching the requested id (rather than a fixed document) so this test can
+    // prove the id the route reads from the URL is the same one used to fetch the card — the
+    // acceptance criterion is that the card's address *contains* the document's identifier, not
+    // merely that some card renders after a click.
+    const getCard = vi.fn(async (id: string) => ok({
+      ...(documents.find((candidate) => candidate.id === id) ?? documents[1]),
+      linkedDocuments: [], linkedOperations: [],
+    }));
+    installApi({ documents: { list, getCard } });
     const history = createMemoryHistory({ initialEntries: ['/documents'] });
     render(<App history={history} />);
 
@@ -195,6 +224,8 @@ describe('documents list page', () => {
 
     await userEvent.click(screen.getAllByRole('row')[1]);
     expect(await screen.findByRole('heading', { name: 'Накладна' })).toBeTruthy();
+    expect(history.location.pathname).toBe('/documents/document-2');
+    expect(getCard).toHaveBeenCalledWith('document-2');
     history.back();
 
     // `history.back()` updates `history.location` synchronously, but the router's own

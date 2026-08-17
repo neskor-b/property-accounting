@@ -21,12 +21,15 @@ const documentCardRoute = getRouteApi('/documents/$documentId');
 // is not required by any test in this task and would add a debounce/state concern beyond its scope.
 const linkPickerSearchRequest = { query: '', limit: 20, offset: 0 } as const;
 
-function saveErrorMessage(error: Error | null): string | null {
-  return error instanceof DocumentsRendererError
-    ? error.message
-    : error
-      ? 'Не вдалося зберегти документ'
-      : null;
+// Every document mutation (`update`, `setStatus`, `setSigned`, `link`) routes through
+// `invokeDocumentApi`, which always rejects with a `DocumentsRendererError` carrying an
+// already-Ukrainian message (see document-api.ts). The fallback below only guards against a
+// non-renderer exception reaching this far; it is not expected to fire in practice.
+function mutationErrorMessage(error: Error | null, fallbackMessage: string): string | null {
+  if (!error) {
+    return null;
+  }
+  return error instanceof DocumentsRendererError ? error.message : fallbackMessage;
 }
 
 export function DocumentCardPage() {
@@ -102,6 +105,9 @@ export function DocumentCardPage() {
           }))}
         />
       )}
+      {setStatus.error ? (
+        <Alert type="error" showIcon title={mutationErrorMessage(setStatus.error, 'Не вдалося змінити статус документа')} />
+      ) : null}
 
       <div className="document-card-signed">
         <Switch
@@ -112,11 +118,14 @@ export function DocumentCardPage() {
         />
         {!document.isSigned ? <Tag>Підписи не зібрано</Tag> : null}
       </div>
+      {setSigned.error ? (
+        <Alert type="error" showIcon title={mutationErrorMessage(setSigned.error, 'Не вдалося змінити ознаку «підписано»')} />
+      ) : null}
 
       <DocumentForm
         document={document}
         saveDocumentDetails={saveDocumentDetails}
-        saveError={saveErrorMessage(update.error)}
+        saveError={mutationErrorMessage(update.error, 'Не вдалося зберегти документ')}
         isSaving={update.isPending}
       />
       {(update.data?.warnings ?? []).map((warning) => (
@@ -153,6 +162,9 @@ export function DocumentCardPage() {
           label: candidate.number ?? candidate.documentTypeName,
         }))}
       />
+      {link.error ? (
+        <Alert type="error" showIcon title={mutationErrorMessage(link.error, 'Не вдалося зв’язати документи')} />
+      ) : null}
 
       <Typography.Title level={2}>Пов'язані операції</Typography.Title>
       {document.linkedOperations.length === 0 ? (

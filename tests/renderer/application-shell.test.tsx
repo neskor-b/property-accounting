@@ -54,6 +54,31 @@ function installAccountingApi(inventory: Partial<AccountingApi['inventory']>): v
   });
 }
 
+// Only the "navigates to Documents from its menu item" test below needs a working `documents`
+// and `documentTypes` API (the list screen queries both); every other test in this file exercises
+// inventory or menu-only behaviour and is unaffected by `installAccountingApi`'s empty `documents: {}`.
+function installAccountingApiWithDocuments(): void {
+  Object.defineProperty(window, 'accountingApi', {
+    configurable: true,
+    value: {
+      inventory: { search: vi.fn(), getCard: vi.fn(), create: vi.fn(), update: vi.fn(), archive: vi.fn() },
+      operations: {},
+      documents: {
+        list: vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 })),
+        getCard: vi.fn(), create: vi.fn(), update: vi.fn(), setStatus: vi.fn(), setSigned: vi.fn(), link: vi.fn(),
+      },
+      documentTypes: {
+        list: vi.fn(async () => ok([])),
+        listStatuses: vi.fn(async () => ok([])),
+        create: vi.fn(), rename: vi.fn(), setRequiredFields: vi.fn(), setCausesMovement: vi.fn(),
+        setStatusRoute: vi.fn(), setStatusFinality: vi.fn(), deactivate: vi.fn(),
+      },
+      references: {},
+      data: {},
+    } as unknown as AccountingApi,
+  });
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -77,6 +102,16 @@ describe('application shell navigation', () => {
 
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Майно' }));
     expect(await screen.findByRole('searchbox', { name: 'Пошук майна' })).toBeTruthy();
+  });
+
+  it('navigates to Documents from its menu item', async () => {
+    // Catches a production change that leaves "Документи" wired to a route with no working screen
+    // behind it — acceptance criterion 1 requires the menu item to open the document list.
+    installAccountingApiWithDocuments();
+    render(<App history={createMemoryHistory({ initialEntries: ['/'] })} />);
+
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Документи' }));
+    expect(await screen.findByRole('searchbox', { name: 'Пошук документів' })).toBeTruthy();
   });
 
   it('keeps items without a screen visible and inert', async () => {
