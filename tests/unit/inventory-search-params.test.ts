@@ -21,6 +21,10 @@ describe('inventory search params schema', () => {
       query: '',
       page: 1,
     });
+    expect(inventorySearchParamsSchema.parse({ page: 'остання' })).toEqual({
+      query: '',
+      page: 1,
+    });
   });
 
   it('ignores an unknown parameter rather than rejecting the URL', () => {

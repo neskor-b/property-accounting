@@ -8,7 +8,7 @@ import {
 } from '../api/inventory-api';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
 import { formatQuantity } from '../lib/formatQuantity';
-import { toInventoryCardTab } from '../model/inventory-card-search-params';
+import { toInventoryCardTab, type InventoryCardTab } from '../model/inventory-card-search-params';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
 import { InventoryForm } from '../ui/InventoryForm';
 
@@ -85,7 +85,7 @@ export function InventoryCardPage() {
         }
         items={[
           {
-            key: 'holders',
+            key: 'holders' satisfies InventoryCardTab,
             label: 'Розподіл',
             children:
               inventory.holderDistribution.length === 0 ? (
@@ -99,7 +99,7 @@ export function InventoryCardPage() {
               ),
           },
           {
-            key: 'history',
+            key: 'history' satisfies InventoryCardTab,
             label: 'Історія операцій',
             children:
               inventory.operationHistory.length === 0 ? (
@@ -116,7 +116,7 @@ export function InventoryCardPage() {
               ),
           },
           {
-            key: 'documents',
+            key: 'documents' satisfies InventoryCardTab,
             label: 'Документи',
             children:
               inventory.documents.length === 0 ? (
@@ -130,7 +130,7 @@ export function InventoryCardPage() {
               ),
           },
           {
-            key: 'edit',
+            key: 'edit' satisfies InventoryCardTab,
             label: 'Редагувати реквізити',
             children: (
               <Card>

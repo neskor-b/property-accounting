@@ -775,3 +775,5 @@ git commit -m "docs: align the documents plan with route-owned filters"
 **Naming consistency.** `createInventoryRoutes`, `createAppRouter`, `inventoryNavigationItem`, `NavigationItem`, `inventorySearchParamsSchema`, `parseInventorySearchParams`, `useInventorySearch`, `useDebouncedCallback`, `useClipboardCopy` are spelled the same in every task that mentions them.
 
 **Rules changed alongside.** `AGENTS.md` gained a "Renderer conventions" section on 2026-08-15: ambient capabilities (navigation, query client, theme, locale) come from hooks, domain values come as props, a route component is an adapter, features publish their navigation, and tests mount the real router. This plan is the first application of it; the documents plan is corrected to match in Task 5.
+
+**Superseded on 2026-08-16.** `parseInventorySearchParams` was deleted and the "a route component is an adapter" rule was replaced by `docs/superpowers/plans/2026-08-16-renderer-navigation-pattern.md`. The naming-consistency and rules-changed notes above are historical record of what was true when this plan was executed, not the current rule.

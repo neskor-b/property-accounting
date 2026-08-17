@@ -41,18 +41,18 @@ Nothing is duplicated across owners. If a value can be computed during render fr
 
 ```
 src/features/<feature>/
-  routes.tsx      routes + NavigationItem; imports pages/ only
+  routes.tsx      routes + NavigationItem; imports pages/ and its search-param schemas from model/
   pages/          screens a route mounts: one file per route
   model/          route-backed state, schemas, pure screen rules
   api/            the only place touching window.accountingApi; keys stay private
   ui/             parts a page composes; never read route state
   lib/            formatters owned by the feature
-  index.ts        createXRoutes + xNavigationItem — nothing else
+  index.ts        createXRoutes + xNavigationItem, plus any narrowly-scoped function another feature actually imports
 ```
 
-Create only the segments a feature actually needs. Dependencies run `routes → pages → { model, ui, lib }` and `model → api`. Nothing imports backwards; `ui` never imports `pages`.
+Create only the segments a feature actually needs. Dependencies run `routes → pages → { model, ui, lib }`, `routes → model` (for its search-param schemas), and `model → api`. Nothing imports backwards; `ui` never imports `pages`.
 
-A feature's public API is its route factory and its navigation item. Pages are mounted by the feature's own routes, so exporting them widens the API for no consumer.
+A feature's public API is its route factory and its navigation item, plus any narrowly-scoped function another feature genuinely imports today — an `invalidateX(queryClient, id)` is the recurring example. Nothing wider: pages are mounted by the feature's own routes, so exporting them widens the API for no consumer, and an export with no real cross-feature caller is still "unnecessarily broad public API".
 
 ## 4. Data through TanStack Query
 

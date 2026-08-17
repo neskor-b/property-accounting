@@ -984,7 +984,7 @@ git commit -m "feat(documents): build the form schema from the document type"
 **Interfaces:**
 - Consumes: `useDocumentSearchQuery`, `DocumentsRendererError` (Task 4); `useDocumentTypes`, `useDocumentTypeStatuses` (Task 3); `useDebouncedCallback` and `NavigationItem` from `src/renderer/lib`.
 - Produces:
-  - `documentSearchParamsSchema` and `parseDocumentSearchParams(search: Record<string, unknown>)` from `document-search-params.ts`.
+  - `documentSearchParamsSchema` from `document-search-params.ts`.
   - `useDocumentSearch()` — reads route state via `getRouteApi('/documents')`, returns `{ enteredQuery, setEnteredQuery, filters, setFilter, page, setPage, pageSize, search }` where `setFilter<Key extends keyof DocumentFilterValues>(key: Key, value: DocumentFilterValues[Key]): void`.
   - `DocumentsPage()` — no props; calls `useDocumentSearch()` to read and update route search params.
   - `createDocumentRoutes<TParent extends AnyRoute>(parentRoute: TParent)` and `documentsNavigationItem: NavigationItem` from `src/features/documents/routes.tsx`.
@@ -1211,30 +1211,17 @@ function optionalFilterText() {
 }
 
 export const documentSearchParamsSchema = z.object({
-  query: z.string().catch(''),
+  query: z.string().catch('').default(''),
   documentTypeId: optionalFilterText(),
   statusId: optionalFilterText(),
   registerName: optionalFilterText(),
   dateFrom: optionalFilterText(),
   dateTo: optionalFilterText(),
   completion: z.enum(['UNFINISHED', 'FINAL']).optional().catch(undefined),
-  page: z.coerce.number().int().positive().catch(1),
+  page: z.coerce.number().int().positive().catch(1).default(1),
 });
 
 export type DocumentSearchParams = z.infer<typeof documentSearchParamsSchema>;
-
-export function parseDocumentSearchParams(search: Record<string, unknown>): DocumentSearchParams {
-  return documentSearchParamsSchema.parse({
-    query: search.query ?? '',
-    documentTypeId: search.documentTypeId,
-    statusId: search.statusId,
-    registerName: search.registerName,
-    dateFrom: search.dateFrom,
-    dateTo: search.dateTo,
-    completion: search.completion,
-    page: search.page ?? 1,
-  });
-}
 ```
 
 An empty or hand-edited filter fails `min(1)` and falls back to `undefined` through `.catch(…)` — the value `buildSearchParameters` below needs to keep it out of the request, for the same reason §5 of the design spec keeps an empty filter out of `documents.list`: `strictObject` only accepts declared fields, and an empty `registerName` would otherwise mean "filter by an empty register" rather than "no register filter".
@@ -1678,12 +1665,6 @@ Create `src/features/documents/pages/DocumentCardPage.tsx` with, in order:
 4. `DocumentForm` with the update mutation; on success show the warnings from `DocumentSaveDto` as an `Alert` per warning message.
 5. «Пов'язані документи» — a list of `linkedDocuments` with links to their cards, plus a `Select` labelled «Зв'язати з документом» whose options come from a document search excluding `card.id`.
 6. «Пов'язані операції» — for each entry the operation type name, date, and its lines rendered as `` `${line.inventoryNumber} · ${line.inventoryName} · ${formatQuantity(line.quantityMilli, line.unit)}` ``.
-
-Add to `src/features/documents/index.ts`:
-
-```ts
-export { DocumentCardPage } from './pages/DocumentCardPage';
-```
 
 Extend `src/features/documents/routes.tsx`'s `createDocumentRoutes` (from Task 6) with the card route, exactly as `createInventoryRoutes` carries both routes for inventory:
 

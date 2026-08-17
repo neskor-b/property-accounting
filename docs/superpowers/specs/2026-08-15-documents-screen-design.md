@@ -50,7 +50,7 @@
 
 **`src/features/document-types/`** — сегменти `api` і `index.ts`, більше нічого зараз не потрібно. Віддає назовні читання типів документів і маршруту статусів типу. Екран налаштувань (§8.5) пізніше додасть їй `ui` й мутації, не чіпаючи документів.
 
-**`src/features/documents/`** — сегменти `api`, `model`, `ui`, `index.ts`. Споживає `document-types` виключно через її `index.ts` і ніколи не звертається до `window.accountingApi.documentTypes` напряму.
+**`src/features/documents/`** — сегменти `api`, `model`, `pages`, `ui`, `index.ts` та маршрути `routes.tsx`. Споживає `document-types` виключно через її `index.ts` і ніколи не звертається до `window.accountingApi.documentTypes` напряму.
 
 Межа збігається з межею агрегату в бекенді, де тип документа має власний порт, репозиторій і use case `ManageDocumentTypes`. Альтернативи розглянуто в розділі 10.
 

@@ -145,7 +145,7 @@ export type NavigationItem = {
 
 ```
 src/features/<feature>/
-  routes.tsx      маршрути + NavigationItem; імпортує лише pages/
+  routes.tsx      маршрути + NavigationItem; імпортує pages/ і власні схеми search params із model/
   pages/          екрани, які монтує маршрут: один файл на маршрут
   model/          route-backed стан, схеми, чисті правила екрана
   api/            єдине місце, що торкається window.accountingApi; ключі приватні
@@ -154,7 +154,7 @@ src/features/<feature>/
   index.ts        createXRoutes + xNavigationItem
 ```
 
-Створюються лише ті сегменти, які фіча справді має. Напрямок залежностей: `routes → pages → { model, ui, lib }`, `model → api`, `ui → lib`. Назад не імпортує ніхто; `ui` не імпортує `pages`.
+Створюються лише ті сегменти, які фіча справді має. Напрямок залежностей: `routes → pages → { model, ui, lib }`, `routes → model` (для власних схем search params), `model → api`, `ui → lib`. Назад не імпортує ніхто; `ui` не імпортує `pages`.
 
 ### 4.1. Чому `pages/` — окремий сегмент
 
@@ -162,7 +162,7 @@ src/features/<feature>/
 
 ### 4.2. Публічний API фічі
 
-`index.ts` віддає рівно `createXRoutes` і `xNavigationItem`. Сторінки поза фічею не монтує ніхто, тож їх експорт — «unnecessarily broad public API» зі списку code review в `CLAUDE.md`.
+`index.ts` віддає рівно `createXRoutes` і `xNavigationItem`. Сторінки поза фічею не монтує ніхто, тож їх експорт — «unnecessarily broad public API» зі списку code review в `CLAUDE.md`. Фіча може також експортувати вузьконаправлену функцію, яку реально імпортує інша фіча — наприклад, `invalidateX(queryClient, id)` — але не ширше; невикористаний експорт лишається «unnecessarily broad public API».
 
 ---
 
