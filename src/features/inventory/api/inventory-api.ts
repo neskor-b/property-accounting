@@ -23,7 +23,13 @@ export class InventoryRendererError extends Error {
 
 type InventorySearchParameters = Required<Pick<InventorySearchRequest, 'query' | 'limit' | 'offset'>>;
 
-const dashboardSummaryQueryKey = ['dashboard', 'summary'] as const;
+const inventoryKeys = {
+  all: ['inventory'] as const,
+  lists: () => [...inventoryKeys.all, 'list'] as const,
+  list: (parameters: InventorySearchParameters) => [...inventoryKeys.lists(), parameters] as const,
+  details: () => [...inventoryKeys.all, 'detail'] as const,
+  detail: (inventoryId: string) => [...inventoryKeys.details(), inventoryId] as const,
+};
 
 function unwrapInventoryResult<Value>(result: Result<Value>): Value {
   if (!result.ok) {
@@ -43,17 +49,9 @@ async function invokeInventoryApi<Value>(operation: () => Promise<Result<Value>>
   }
 }
 
-function inventorySearchQueryKey(parameters: InventorySearchParameters) {
-  return ['inventory', 'list', parameters] as const;
-}
-
-function inventoryCardQueryKey(inventoryId: string) {
-  return ['inventory', 'detail', inventoryId] as const;
-}
-
 function inventorySearchOptions(parameters: InventorySearchParameters) {
   return queryOptions({
-    queryKey: inventorySearchQueryKey(parameters),
+    queryKey: inventoryKeys.list(parameters),
     queryFn: (): Promise<PageDto<InventorySummaryDto>> =>
       invokeInventoryApi(() => window.accountingApi.inventory.search(parameters), 'Не вдалося завантажити майно'),
     retry: false,
@@ -62,7 +60,7 @@ function inventorySearchOptions(parameters: InventorySearchParameters) {
 
 function inventoryCardOptions(inventoryId: string) {
   return queryOptions({
-    queryKey: inventoryCardQueryKey(inventoryId),
+    queryKey: inventoryKeys.detail(inventoryId),
     queryFn: (): Promise<InventoryCardDto | null> =>
       invokeInventoryApi(() => window.accountingApi.inventory.getCard(inventoryId), 'Не вдалося завантажити картку майна'),
     retry: false,
@@ -77,11 +75,10 @@ export function useInventoryCardQuery(inventoryId: string) {
   return useQuery(inventoryCardOptions(inventoryId));
 }
 
-async function invalidateInventoryQueries(queryClient: QueryClient, inventoryId: string): Promise<void> {
+async function invalidateInventory(queryClient: QueryClient, inventoryId: string): Promise<void> {
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: ['inventory', 'list'] }),
-    queryClient.invalidateQueries({ queryKey: inventoryCardQueryKey(inventoryId) }),
-    queryClient.invalidateQueries({ queryKey: dashboardSummaryQueryKey }),
+    queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() }),
+    queryClient.invalidateQueries({ queryKey: inventoryKeys.detail(inventoryId) }),
   ]);
 }
 
@@ -90,7 +87,7 @@ export function useInventoryUpdateMutation(inventoryId: string) {
   return useMutation({
     mutationFn: (request: InventoryCreateRequest) =>
       invokeInventoryApi(() => window.accountingApi.inventory.update(inventoryId, request), 'Не вдалося зберегти зміни'),
-    onSuccess: async () => invalidateInventoryQueries(queryClient, inventoryId),
+    onSuccess: async () => invalidateInventory(queryClient, inventoryId),
     retry: false,
   });
 }

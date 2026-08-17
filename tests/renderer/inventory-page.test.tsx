@@ -221,22 +221,22 @@ function renderRefreshableInventoryCard(): QueryClient {
   return queryClient;
 }
 
-function DashboardSummaryObserver({ loadDashboardSummary }: { readonly loadDashboardSummary: () => Promise<string> }) {
-  const dashboardSummary = useQuery({
-    queryKey: ['dashboard', 'summary'],
-    queryFn: loadDashboardSummary,
+function InventoryListObserver({ loadInventoryList }: { readonly loadInventoryList: () => Promise<string> }) {
+  const inventoryList = useQuery({
+    queryKey: ['inventory', 'list', { query: '', limit: 20, offset: 0 }],
+    queryFn: loadInventoryList,
     staleTime: Infinity,
   });
-  return <output aria-label="Підсумок панелі">{dashboardSummary.data ?? 'Завантаження панелі'}</output>;
+  return <output aria-label="Підсумок списку">{inventoryList.data ?? 'Завантаження списку'}</output>;
 }
 
-function renderInventoryCardWithObservedDashboard(
-  loadDashboardSummary: () => Promise<string>,
+function renderInventoryCardWithObservedInventoryList(
+  loadInventoryList: () => Promise<string>,
 ): void {
   const queryClient = createTestQueryClient();
   render(
     <QueryClientProvider client={queryClient}>
-      <DashboardSummaryObserver loadDashboardSummary={loadDashboardSummary} />
+      <InventoryListObserver loadInventoryList={loadInventoryList} />
       <App
         history={createMemoryHistory({ initialEntries: ['/inventory/inventory-1'] })}
         queryClient={queryClient}
@@ -259,26 +259,26 @@ describe('inventory card page', () => {
     expect(history.location.search).toContain('tab=holders');
   });
 
-  it('refreshes the observed dashboard summary after saving an inventory edit', async () => {
-    // Catches a production change that bypasses dashboard invalidation in the real edit mutation flow.
+  it('refreshes the observed inventory list after saving an inventory edit', async () => {
+    // Catches a production change that saves an item without refreshing the list the user came from.
     const updatedCard = { ...inventoryCard, unitPriceMinor: 200_000, totalValueMinor: 400_000, updatedAt: '2026-08-13T11:00:00.000Z' };
-    const loadDashboardSummary = vi.fn()
-      .mockResolvedValueOnce('Поточна вартість: 3 050,00 ₴')
-      .mockResolvedValueOnce('Поточна вартість: 4 000,00 ₴');
+    const loadInventoryList = vi.fn()
+      .mockResolvedValueOnce('Кількість позицій: 1')
+      .mockResolvedValueOnce('Кількість позицій: 2');
     installAccountingApi({
       getCard: vi.fn().mockResolvedValueOnce(ok(inventoryCard)).mockResolvedValueOnce(ok(updatedCard)),
       update: vi.fn(async () => ok(updatedCard)),
     });
-    renderInventoryCardWithObservedDashboard(loadDashboardSummary);
+    renderInventoryCardWithObservedInventoryList(loadInventoryList);
 
-    await waitFor(() => expect(screen.getByLabelText('Підсумок панелі').textContent).toBe('Поточна вартість: 3 050,00 ₴'));
+    await waitFor(() => expect(screen.getByLabelText('Підсумок списку').textContent).toBe('Кількість позицій: 1'));
     const priceField = await screen.findByRole('textbox', { name: 'Ціна за одиницю, грн' });
     await userEvent.clear(priceField);
     await userEvent.type(priceField, '2000');
     await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
 
-    await waitFor(() => expect(screen.getByLabelText('Підсумок панелі').textContent).toBe('Поточна вартість: 4 000,00 ₴'));
-    expect(loadDashboardSummary).toHaveBeenCalledTimes(2);
+    await waitFor(() => expect(screen.getByLabelText('Підсумок списку').textContent).toBe('Кількість позицій: 2'));
+    expect(loadInventoryList).toHaveBeenCalledTimes(2);
   });
 
   it('renders authoritative properties, balances, holders, operation history, and documents', async () => {
