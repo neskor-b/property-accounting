@@ -25,8 +25,7 @@ export function InventoryPage() {
         />
         {search.isError ? (
           <Alert type="error" showIcon title={inventorySearchErrorMessage(search.error)} />
-        ) : null}
-        {!search.isError && (
+        ) : (
           <InventoryTable
             items={search.data?.items ?? []}
             loading={search.isLoading}
