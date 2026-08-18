@@ -601,18 +601,10 @@ function createStubIpcServices(): IpcServices {
       deactivate: () => ({ ok: true, value: documentTypeDto }),
     },
     references: {
-      listLocations: emptyList,
-      listResponsiblePeople: emptyList,
-      listStatuses: emptyList,
-      createLocation: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
-      createResponsiblePerson: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
-      createStatus: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
-      updateLocation: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
-      updateResponsiblePerson: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
-      updateStatus: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
-      deactivateLocation: successfulVoid,
-      deactivateResponsiblePerson: successfulVoid,
-      deactivateStatus: successfulVoid,
+      list: emptyList,
+      create: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
+      update: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
+      deactivate: successfulVoid,
     },
     data: {
       execute: async () => ({
@@ -1433,7 +1425,7 @@ describe('IPC composition', () => {
         limit: 50,
         offset: 0,
       });
-      await expect(services.references.listLocations()).resolves.toEqual([]);
+      await expect(services.references.list('LOCATION')).resolves.toEqual([]);
       const operationTypes = services.operationTypes.list(false);
       expect(operationTypes).toMatchObject({ ok: true });
       if (!operationTypes.ok) {

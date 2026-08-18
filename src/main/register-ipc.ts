@@ -44,7 +44,6 @@ import {
   referenceDeactivateRequestSchema,
   referenceListRequestSchema,
   referenceUpdateRequestSchema,
-  type ReferenceKind,
 } from '../shared/schemas';
 
 type ApplicationFailure = {
@@ -90,18 +89,7 @@ export type IpcServices = {
   >;
   references: Pick<
     ManageReferences,
-    | 'listLocations'
-    | 'listResponsiblePeople'
-    | 'listStatuses'
-    | 'createLocation'
-    | 'createResponsiblePerson'
-    | 'createStatus'
-    | 'updateLocation'
-    | 'updateResponsiblePerson'
-    | 'updateStatus'
-    | 'deactivateLocation'
-    | 'deactivateResponsiblePerson'
-    | 'deactivateStatus'
+    'list' | 'create' | 'update' | 'deactivate'
   >;
   data: Pick<RebuildBalances, 'execute'>;
 };
@@ -242,73 +230,6 @@ function register<Request, Value>(
   );
 }
 
-function listReferences(
-  references: IpcServices['references'],
-  kind: ReferenceKind,
-  includeInactive: boolean,
-) {
-  switch (kind) {
-    case 'LOCATION':
-      return references.listLocations(includeInactive);
-    case 'RESPONSIBLE_PERSON':
-      return references.listResponsiblePeople(includeInactive);
-    case 'STATUS':
-      return references.listStatuses(includeInactive);
-  }
-}
-
-function createReference(
-  input: {
-    readonly references: IpcServices['references'];
-    readonly kind: ReferenceKind;
-    readonly name: string;
-  },
-) {
-  switch (input.kind) {
-    case 'LOCATION':
-      return input.references.createLocation(input.name);
-    case 'RESPONSIBLE_PERSON':
-      return input.references.createResponsiblePerson(input.name);
-    case 'STATUS':
-      return input.references.createStatus(input.name);
-  }
-}
-
-function updateReference(
-  input: {
-    readonly references: IpcServices['references'];
-    readonly kind: ReferenceKind;
-    readonly id: string;
-    readonly name: string;
-  },
-) {
-  switch (input.kind) {
-    case 'LOCATION':
-      return input.references.updateLocation(input.id, input.name);
-    case 'RESPONSIBLE_PERSON':
-      return input.references.updateResponsiblePerson(input.id, input.name);
-    case 'STATUS':
-      return input.references.updateStatus(input.id, input.name);
-  }
-}
-
-function deactivateReference(
-  input: {
-    readonly references: IpcServices['references'];
-    readonly kind: ReferenceKind;
-    readonly id: string;
-  },
-) {
-  switch (input.kind) {
-    case 'LOCATION':
-      return input.references.deactivateLocation(input.id);
-    case 'RESPONSIBLE_PERSON':
-      return input.references.deactivateResponsiblePerson(input.id);
-    case 'STATUS':
-      return input.references.deactivateStatus(input.id);
-  }
-}
-
 export function registerHandlers(input: RegisterIpcHandlersInput): void {
   const {
     inventory,
@@ -359,10 +280,10 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   register(input, { channel: ipcChannels.documentTypeSetStatusFinality, schema: documentTypeStatusFinalityRequestSchema, invoke: (request) => Promise.resolve(documentTypes.setStatusFinality(request)), mapValue: command(ipcChannels.documentTypeSetStatusFinality) });
   register(input, { channel: ipcChannels.documentTypeDeactivate, schema: documentTypeDeactivateRequestSchema, invoke: ({ documentTypeId }) => Promise.resolve(documentTypes.deactivate(documentTypeId)), mapValue: command(ipcChannels.documentTypeDeactivate) });
 
-  register(input, { channel: ipcChannels.referenceList, schema: referenceListRequestSchema, invoke: ({ kind, includeInactive }) => listReferences(references, kind, includeInactive ?? false) });
-  register(input, { channel: ipcChannels.referenceCreate, schema: referenceCreateRequestSchema, invoke: ({ kind, name }) => createReference({ references, kind, name }), mapValue: command(ipcChannels.referenceCreate) });
-  register(input, { channel: ipcChannels.referenceUpdate, schema: referenceUpdateRequestSchema, invoke: ({ kind, id, name }) => updateReference({ references, kind, id, name }), mapValue: command(ipcChannels.referenceUpdate) });
-  register(input, { channel: ipcChannels.referenceDeactivate, schema: referenceDeactivateRequestSchema, invoke: ({ kind, id }) => deactivateReference({ references, kind, id }), mapValue: command(ipcChannels.referenceDeactivate) });
+  register(input, { channel: ipcChannels.referenceList, schema: referenceListRequestSchema, invoke: ({ kind, includeInactive }) => references.list(kind, includeInactive ?? false) });
+  register(input, { channel: ipcChannels.referenceCreate, schema: referenceCreateRequestSchema, invoke: ({ kind, name }) => references.create(kind, name), mapValue: command(ipcChannels.referenceCreate) });
+  register(input, { channel: ipcChannels.referenceUpdate, schema: referenceUpdateRequestSchema, invoke: ({ kind, id, name }) => references.update(kind, id, name), mapValue: command(ipcChannels.referenceUpdate) });
+  register(input, { channel: ipcChannels.referenceDeactivate, schema: referenceDeactivateRequestSchema, invoke: ({ kind, id }) => references.deactivate(kind, id), mapValue: command(ipcChannels.referenceDeactivate) });
 
   register(input, { channel: ipcChannels.dataRebuildBalances, schema: z.undefined(), invoke: () => data.execute(), mapValue: command(ipcChannels.dataRebuildBalances) });
 }

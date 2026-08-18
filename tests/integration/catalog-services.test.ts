@@ -462,9 +462,9 @@ describe('reference catalog service', () => {
     const context = openTestDatabase();
     const references = createReferenceService(context);
     const inventory = createInventoryService(context);
-    const location = await references.createLocation('Підрозділ А');
-    const firstPerson = await references.createResponsiblePerson('Олена Коваль');
-    const secondPerson = await references.createResponsiblePerson('Іван Петренко');
+    const location = await references.create('LOCATION', 'Підрозділ А');
+    const firstPerson = await references.create('RESPONSIBLE_PERSON', 'Олена Коваль');
+    const secondPerson = await references.create('RESPONSIBLE_PERSON', 'Іван Петренко');
     const inventoryItem = await inventory.create({
       inventoryNumber: '10001',
       name: 'Стіл',
@@ -552,8 +552,8 @@ describe('reference catalog service', () => {
     const references = createReferenceService(context);
     const documentTypes = createDocumentTypeService(context);
     const inventory = createInventoryService(context);
-    const location = await references.createLocation('Склад');
-    const person = await references.createResponsiblePerson('Марія Бондар');
+    const location = await references.create('LOCATION', 'Склад');
+    const person = await references.create('RESPONSIBLE_PERSON', 'Марія Бондар');
     const documentType = documentTypes.create({
       name: 'Накладна',
       causesMovement: true,
@@ -564,7 +564,7 @@ describe('reference catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.createStatus('В роботі');
+    const status = await references.create('STATUS', 'В роботі');
     const inventoryItem = await inventory.create({
       inventoryNumber: '10002',
       name: 'Шафа',
@@ -606,17 +606,18 @@ describe('reference catalog service', () => {
       )
       .run(documentType.value.id, status.value.id);
 
-    const renamed = await references.updateResponsiblePerson(
+    const renamed = await references.update(
+      'RESPONSIBLE_PERSON',
       person.value.id,
       'Марія Бондаренко',
     );
     const documentTypeDeactivated = documentTypes.deactivate(documentType.value.id);
     const results = await Promise.all([
-      references.deactivateLocation(location.value.id),
-      references.deactivateResponsiblePerson(person.value.id),
-      references.deactivateStatus(status.value.id),
+      references.deactivate('LOCATION', location.value.id),
+      references.deactivate('RESPONSIBLE_PERSON', person.value.id),
+      references.deactivate('STATUS', status.value.id),
     ]);
-    const allPeople = await references.listResponsiblePeople(true);
+    const allPeople = await references.list('RESPONSIBLE_PERSON', true);
 
     expect(renamed).toMatchObject({
       ok: true,
@@ -665,17 +666,17 @@ describe('reference catalog service', () => {
   it('updates and lists every reference kind through its named application operation', async () => {
     const context = openTestDatabase();
     const references = createReferenceService(context);
-    const location = await references.createLocation('Склад');
-    const person = await references.createResponsiblePerson('Особа');
-    const status = await references.createStatus('Статус');
+    const location = await references.create('LOCATION', 'Склад');
+    const person = await references.create('RESPONSIBLE_PERSON', 'Особа');
+    const status = await references.create('STATUS', 'Статус');
     if (!location.ok || !person.ok || !status.ok) {
       throw new Error('Reference update fixture could not be created');
     }
 
     const updates = await Promise.all([
-      references.updateLocation(location.value.id, 'Склад 2'),
-      references.updateResponsiblePerson(person.value.id, 'Особа 2'),
-      references.updateStatus(status.value.id, 'Статус 2'),
+      references.update('LOCATION', location.value.id, 'Склад 2'),
+      references.update('RESPONSIBLE_PERSON', person.value.id, 'Особа 2'),
+      references.update('STATUS', status.value.id, 'Статус 2'),
     ]);
 
     expect(updates).toEqual([
@@ -683,13 +684,13 @@ describe('reference catalog service', () => {
       expect.objectContaining({ ok: true, value: expect.objectContaining({ name: 'Особа 2' }) }),
       expect.objectContaining({ ok: true, value: expect.objectContaining({ name: 'Статус 2' }) }),
     ]);
-    expect(await references.listLocations()).toEqual([
+    expect(await references.list('LOCATION')).toEqual([
       expect.objectContaining({ name: 'Склад 2' }),
     ]);
-    expect(await references.listResponsiblePeople()).toEqual([
+    expect(await references.list('RESPONSIBLE_PERSON')).toEqual([
       expect.objectContaining({ name: 'Особа 2' }),
     ]);
-    const listedStatuses = await references.listStatuses();
+    const listedStatuses = await references.list('STATUS');
     expect(
       listedStatuses.find((listed) => listed.id === status.value.id),
     ).toEqual(expect.objectContaining({ name: 'Статус 2' }));
@@ -712,8 +713,8 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const allowedStatus = await references.createStatus('Очікує реєстрації');
-    const rejectedStatus = await references.createStatus('Не для цього типу');
+    const allowedStatus = await references.create('STATUS', 'Очікує реєстрації');
+    const rejectedStatus = await references.create('STATUS', 'Не для цього типу');
     if (!documentType.ok || !allowedStatus.ok || !rejectedStatus.ok) {
       throw new Error('Document status fixture could not be created');
     }
@@ -782,7 +783,7 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.createStatus('Зареєстровано');
+    const status = await references.create('STATUS', 'Зареєстровано');
     if (!documentType.ok || !status.ok) {
       throw new Error('Duplicate fixture could not be created');
     }
@@ -833,9 +834,9 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const draft = await references.createStatus('Чернетка користувача');
-    const signed = await references.createStatus('Підписано користувачем');
-    const foreign = await references.createStatus('Сторонній статус');
+    const draft = await references.create('STATUS', 'Чернетка користувача');
+    const signed = await references.create('STATUS', 'Підписано користувачем');
+    const foreign = await references.create('STATUS', 'Сторонній статус');
     if (!documentType.ok || !draft.ok || !signed.ok || !foreign.ok) {
       throw new Error('Document update fixture could not be created');
     }
@@ -904,14 +905,14 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const inactive = await references.createStatus('Старий статус');
-    const active = await references.createStatus('Новий статус');
+    const inactive = await references.create('STATUS', 'Старий статус');
+    const active = await references.create('STATUS', 'Новий статус');
     if (!documentType.ok || !inactive.ok || !active.ok) throw new Error('fixture');
     documentTypes.replaceStatusRoute(documentType.value.id, [inactive.value.id, active.value.id]);
     const historical = await documents.create(documentInput({ documentTypeId: documentType.value.id, number: 'H-1', documentDate: '2026-08-10', statusId: inactive.value.id, note: null }));
     const current = await documents.create(documentInput({ documentTypeId: documentType.value.id, number: 'H-2', documentDate: '2026-08-10', statusId: active.value.id, note: null }));
     if (!historical.ok || !current.ok) throw new Error('fixture');
-    await references.deactivateStatus(inactive.value.id);
+    await references.deactivate('STATUS', inactive.value.id);
 
     const reordered = documentTypes.replaceStatusRoute(documentType.value.id, [active.value.id, inactive.value.id]);
     const retained = await documents.update(historical.value.document.id, documentDetails({ documentTypeId: documentType.value.id, number: 'H-1A', documentDate: '2026-08-11', note: 'Історичний статус збережено' }));
@@ -938,8 +939,8 @@ describe('document catalog service', () => {
     };
     const type = documentTypes.create({ name: 'Контрольний тип', causesMovement: true, requirements });
     const otherType = documentTypes.create({ name: 'Інший тип', causesMovement: true, requirements });
-    const working = await references.createStatus('В роботі');
-    const done = await references.createStatus('Завершено');
+    const working = await references.create('STATUS', 'В роботі');
+    const done = await references.create('STATUS', 'Завершено');
     if (!type.ok || !otherType.ok || !working.ok || !done.ok) throw new Error('fixture');
     documentTypes.replaceStatusRoute(type.value.id, [working.value.id, done.value.id]);
     documentTypes.replaceStatusRoute(otherType.value.id, [done.value.id]);
@@ -977,8 +978,8 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.createStatus('Створено');
-    const location = await references.createLocation('Склад');
+    const status = await references.create('STATUS', 'Створено');
+    const location = await references.create('LOCATION', 'Склад');
     const inventoryItem = await inventory.create({
       inventoryNumber: '10010',
       name: 'Принтер',
@@ -1098,7 +1099,7 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.createStatus('Готово');
+    const status = await references.create('STATUS', 'Готово');
     if (!documentType.ok || !status.ok) {
       throw new Error('Document list fixture could not be created');
     }
@@ -1141,7 +1142,7 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.createStatus('Зареєстровано');
+    const status = await references.create('STATUS', 'Зареєстровано');
     if (!documentType.ok || !status.ok) {
       throw new Error('Register filter fixture could not be created');
     }
@@ -1329,7 +1330,7 @@ describe('catalog failure boundaries', () => {
         message: 'Тип документа не знайдено',
       },
     });
-    await expect(references.listLocations()).rejects.toEqual(
+    await expect(references.list('LOCATION')).rejects.toEqual(
       expect.objectContaining({
         name: 'CatalogQueryError',
         code: 'STORAGE_FAILURE',

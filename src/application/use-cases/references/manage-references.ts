@@ -20,70 +20,14 @@ function validateName(name: string): Result<string, ReferenceError> {
 export class ManageReferences {
   public constructor(private readonly repository: ReferenceRepository) {}
 
-  public listLocations(includeInactive = false): Promise<readonly ReferenceDto[]> {
-    return this.repository.list('LOCATION', includeInactive);
-  }
-
-  public listResponsiblePeople(
+  public list(
+    kind: ReferenceKind,
     includeInactive = false,
   ): Promise<readonly ReferenceDto[]> {
-    return this.repository.list('RESPONSIBLE_PERSON', includeInactive);
+    return this.repository.list(kind, includeInactive);
   }
 
-  public listStatuses(includeInactive = false): Promise<readonly ReferenceDto[]> {
-    return this.repository.list('STATUS', includeInactive);
-  }
-
-  public createLocation(name: string): Promise<Result<ReferenceDto, ReferenceError>> {
-    return this.create('LOCATION', name);
-  }
-
-  public createResponsiblePerson(
-    name: string,
-  ): Promise<Result<ReferenceDto, ReferenceError>> {
-    return this.create('RESPONSIBLE_PERSON', name);
-  }
-
-  public createStatus(name: string): Promise<Result<ReferenceDto, ReferenceError>> {
-    return this.create('STATUS', name);
-  }
-
-  public updateLocation(
-    id: string,
-    name: string,
-  ): Promise<Result<ReferenceDto, ReferenceError>> {
-    return this.update('LOCATION', id, name);
-  }
-
-  public updateResponsiblePerson(
-    id: string,
-    name: string,
-  ): Promise<Result<ReferenceDto, ReferenceError>> {
-    return this.update('RESPONSIBLE_PERSON', id, name);
-  }
-
-  public updateStatus(
-    id: string,
-    name: string,
-  ): Promise<Result<ReferenceDto, ReferenceError>> {
-    return this.update('STATUS', id, name);
-  }
-
-  public deactivateLocation(id: string): Promise<Result<void, ReferenceError>> {
-    return this.repository.deactivate('LOCATION', id);
-  }
-
-  public deactivateResponsiblePerson(
-    id: string,
-  ): Promise<Result<void, ReferenceError>> {
-    return this.repository.deactivate('RESPONSIBLE_PERSON', id);
-  }
-
-  public deactivateStatus(id: string): Promise<Result<void, ReferenceError>> {
-    return this.repository.deactivate('STATUS', id);
-  }
-
-  private create(
+  public async create(
     kind: ReferenceKind,
     name: string,
   ): Promise<Result<ReferenceDto, ReferenceError>> {
@@ -93,7 +37,7 @@ export class ManageReferences {
       : Promise.resolve(validation);
   }
 
-  private update(
+  public async update(
     kind: ReferenceKind,
     id: string,
     name: string,
@@ -102,5 +46,12 @@ export class ManageReferences {
     return validation.ok
       ? this.repository.update(kind, id, validation.value)
       : Promise.resolve(validation);
+  }
+
+  public deactivate(
+    kind: ReferenceKind,
+    id: string,
+  ): Promise<Result<void, ReferenceError>> {
+    return this.repository.deactivate(kind, id);
   }
 }
