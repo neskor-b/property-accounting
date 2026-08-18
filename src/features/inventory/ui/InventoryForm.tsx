@@ -98,7 +98,11 @@ export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSa
               placeholder="Не вказано"
               loading={books.isLoading}
               disabled={books.isError}
-              value={field.value}
+              // Ant Design's Select shows its placeholder only for a `null`/`undefined` value; a bound
+              // `''` renders as a real, empty-label selection instead. RHF/Zod still only ever see the
+              // form's own `''` "nothing chosen" sentinel (`inventory-form-schema.ts`'s single transform
+              // point stays untouched) — this is a presentational mapping local to the Select's own prop.
+              value={field.value === '' ? null : field.value}
               onChange={(value) => field.onChange(value ?? '')}
               onBlur={field.onBlur}
               options={(books.data ?? []).map((book) => ({

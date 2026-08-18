@@ -554,6 +554,17 @@ describe('inventory card page', () => {
     expect(disabledOption.getAttribute('aria-disabled')).toBe('true');
   });
 
+  it('shows the placeholder when no book is chosen', async () => {
+    // Catches a production change that binds the closed select to the form's own '' "nothing chosen"
+    // sentinel instead of null: Ant Design only shows a placeholder for a null/undefined value, so a
+    // bound '' silently renders as a real, empty-label selection and the placeholder never appears.
+    const cardWithoutBook = { ...inventoryCard, bookId: null, bookName: null };
+    installAccountingApi({ getCard: vi.fn(async () => ok(cardWithoutBook)) });
+    renderInventoryCard();
+
+    expect(await screen.findByText('Не вказано')).toBeTruthy();
+  });
+
   it('shows an already-chosen book by name even after its reference record is deactivated', async () => {
     // Catches a production change that blanks or hides the current value once its book is deactivated —
     // rejecting an unchanged, already-stored value would make an old card's price uneditable (plan decision 4).
