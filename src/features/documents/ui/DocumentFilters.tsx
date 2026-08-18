@@ -1,6 +1,7 @@
-import { Alert, Input, Select, Space, DatePicker } from 'antd';
+import { Alert, Select, Space, DatePicker } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useDocumentTypeStatuses, useDocumentTypes } from '../../document-types';
+import { useReferenceOptions } from '../../references';
 import type { DocumentFilterValues } from '../model/useDocumentSearch';
 
 const filterDateFormat = 'YYYY-MM-DD';
@@ -32,6 +33,7 @@ export function DocumentFilters({
 }: DocumentFiltersProps) {
   const documentTypes = useDocumentTypes();
   const statuses = useDocumentTypeStatuses(filters.documentTypeId);
+  const registers = useReferenceOptions('DOCUMENT_REGISTER');
 
   return (
     <Space orientation="vertical" size="small" className="document-filters">
@@ -40,6 +42,13 @@ export function DocumentFilters({
           type="error"
           showIcon
           title={documentTypes.error?.message ?? 'Не вдалося завантажити типи документів'}
+        />
+      ) : null}
+      {registers.isError ? (
+        <Alert
+          type="error"
+          showIcon
+          title={registers.error?.message ?? 'Не вдалося завантажити довідник'}
         />
       ) : null}
       <Space size="middle" wrap>
@@ -66,11 +75,19 @@ export function DocumentFilters({
           />
         )}
 
-        <Input
+        <Select
           aria-label="Журнал реєстрації"
+          allowClear
           placeholder="Журнал реєстрації"
-          value={filters.registerName}
-          onChange={(event) => onFilterChange('registerName', event.target.value)}
+          loading={registers.isLoading}
+          disabled={registers.isError}
+          value={filters.registerId}
+          // Every register is selectable here, deactivated ones included: a register can be
+          // retired while its documents remain, and those documents must stay findable. This is
+          // the filter's own, deliberately different treatment from the form's select, which
+          // disables an inactive register instead.
+          options={(registers.data ?? []).map((register) => ({ value: register.id, label: register.name }))}
+          onChange={(value) => onFilterChange('registerId', value ?? null)}
         />
         <DatePicker.RangePicker
           placeholder={['Дата з', 'Дата до']}

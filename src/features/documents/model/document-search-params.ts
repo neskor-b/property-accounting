@@ -8,7 +8,7 @@ export const documentSearchParamsSchema = z.object({
   query: z.string().catch('').default(''),
   documentTypeId: optionalFilterText(),
   statusId: optionalFilterText(),
-  registerName: optionalFilterText(),
+  registerId: optionalFilterText(),
   dateFrom: optionalFilterText(),
   dateTo: optionalFilterText(),
   completion: z.enum(['UNFINISHED', 'FINAL']).optional().catch(undefined),

@@ -10,7 +10,7 @@ const documentSearchDelayMilliseconds = 300;
 export type DocumentFilterValues = {
   readonly documentTypeId: string | null;
   readonly statusId: string | null;
-  readonly registerName: string;
+  readonly registerId: string | null;
   readonly dateFrom: string;
   readonly dateTo: string;
   readonly completion: 'UNFINISHED' | 'FINAL' | null;
@@ -20,7 +20,7 @@ function filterValuesFromParams(params: ReturnType<typeof documentsRoute.useSear
   return {
     documentTypeId: params.documentTypeId ?? null,
     statusId: params.statusId ?? null,
-    registerName: params.registerName ?? '',
+    registerId: params.registerId ?? null,
     dateFrom: params.dateFrom ?? '',
     dateTo: params.dateTo ?? '',
     completion: params.completion ?? null,
@@ -32,7 +32,7 @@ function buildSearchParameters(params: ReturnType<typeof documentsRoute.useSearc
     query: params.query,
     ...(params.documentTypeId ? { documentTypeId: params.documentTypeId } : {}),
     ...(params.statusId ? { statusId: params.statusId } : {}),
-    ...(params.registerName ? { registerName: params.registerName } : {}),
+    ...(params.registerId ? { registerId: params.registerId } : {}),
     ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
     ...(params.dateTo ? { dateTo: params.dateTo } : {}),
     ...(params.completion ? { completion: params.completion } : {}),
@@ -42,7 +42,7 @@ function buildSearchParameters(params: ReturnType<typeof documentsRoute.useSearc
 }
 
 export function useDocumentSearch() {
-  const { query, page, documentTypeId, statusId, registerName, dateFrom, dateTo, completion } = documentsRoute.useSearch();
+  const { query, page, documentTypeId, statusId, registerId, dateFrom, dateTo, completion } = documentsRoute.useSearch();
   const navigate = documentsRoute.useNavigate();
   const [enteredQuery, setEnteredQuery] = useState(query);
 
@@ -87,7 +87,7 @@ export function useDocumentSearch() {
     });
   }
 
-  const params = { query, page, documentTypeId, statusId, registerName, dateFrom, dateTo, completion };
+  const params = { query, page, documentTypeId, statusId, registerId, dateFrom, dateTo, completion };
   const offset = (page - 1) * documentsPageSize;
   const search = useDocumentSearchQuery(buildSearchParameters(params, offset));
 

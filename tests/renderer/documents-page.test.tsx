@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
-import type { AccountingApi, DocumentDto, DocumentTypeDto, DocumentTypeStatusDto, Result } from '../../src/shared/contracts';
+import type { AccountingApi, DocumentDto, DocumentTypeDto, DocumentTypeStatusDto, ReferenceDto, Result } from '../../src/shared/contracts';
 
 const getComputedStyleWithoutPseudoElements = window.getComputedStyle;
 window.getComputedStyle = ((element: Element) => getComputedStyleWithoutPseudoElements(element)) as typeof window.getComputedStyle;
@@ -31,16 +31,25 @@ const routeStatuses: readonly DocumentTypeStatusDto[] = [
   { documentTypeId: 'type-1', statusId: 'status-2', statusName: 'Проведено', statusIsActive: true, sortOrder: 1, isFinal: true },
 ];
 
+// Every document-registers filter test gets this catalog unless it overrides `references`; the
+// filter must show the deactivated register too, so a document on a retired register stays findable.
+const registers: readonly ReferenceDto[] = [
+  { id: 'register-1', name: 'Журнал вхідних', isActive: true, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z' },
+  { id: 'register-2', name: 'Журнал вихідних', isActive: true, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z' },
+];
+
 const documents: readonly DocumentDto[] = [
   {
     id: 'document-1', documentTypeId: 'type-1', documentTypeName: 'Накладна', number: 'НК-42',
-    documentDate: '2026-08-14', statusId: 'status-1', statusName: 'Чернетка', registerName: 'Журнал вхідних',
+    documentDate: '2026-08-14', statusId: 'status-1', statusName: 'Чернетка',
+    registerId: 'register-1', registerName: 'Журнал вхідних',
     registerEntryNumber: '17', registeredOn: '2026-08-14', isSigned: false, note: null,
     createdAt: '2026-08-14T09:00:00.000Z', updatedAt: '2026-08-14T09:00:00.000Z',
   },
   {
     id: 'document-2', documentTypeId: 'type-1', documentTypeName: 'Накладна', number: null,
-    documentDate: null, statusId: 'status-2', statusName: 'Проведено', registerName: null,
+    documentDate: null, statusId: 'status-2', statusName: 'Проведено',
+    registerId: null, registerName: null,
     registerEntryNumber: null, registeredOn: null, isSigned: true, note: null,
     createdAt: '2026-08-13T09:00:00.000Z', updatedAt: '2026-08-13T09:00:00.000Z',
   },
@@ -53,12 +62,13 @@ function ok<Value>(value: Value): Result<Value> {
 function installApi(overrides: {
   readonly documents?: Partial<AccountingApi['documents']>;
   readonly documentTypes?: Partial<AccountingApi['documentTypes']>;
+  readonly references?: Partial<AccountingApi['references']>;
 }): void {
   Object.defineProperty(window, 'accountingApi', {
     configurable: true,
     value: {
       inventory: { search: vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 })), getCard: vi.fn() },
-      operations: {}, operationTypes: {}, references: {}, data: {},
+      operations: {}, operationTypes: {}, data: {},
       documents: {
         list: vi.fn(async () => ok({ items: documents, total: documents.length, limit: 20, offset: 0 })),
         getCard: vi.fn(), create: vi.fn(), update: vi.fn(), setStatus: vi.fn(), setSigned: vi.fn(), link: vi.fn(),
@@ -70,6 +80,11 @@ function installApi(overrides: {
         create: vi.fn(), rename: vi.fn(), setRequiredFields: vi.fn(), setCausesMovement: vi.fn(),
         setStatusRoute: vi.fn(), setStatusFinality: vi.fn(), deactivate: vi.fn(),
         ...overrides.documentTypes,
+      },
+      references: {
+        list: vi.fn(async () => ok(registers)),
+        create: vi.fn(), update: vi.fn(), deactivate: vi.fn(),
+        ...overrides.references,
       },
     } as unknown as AccountingApi,
   });
@@ -130,8 +145,30 @@ describe('documents list page', () => {
     installApi({ documents: { list } });
     renderDocumentsPage();
 
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Журнал реєстрації' }), 'вхідн');
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerName: 'вхідн', limit: 20, offset: 0 }));
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Журнал реєстрації' }));
+    await userEvent.click(await screen.findByTitle('Журнал вхідних'));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerId: 'register-1', limit: 20, offset: 0 }));
+  });
+
+  it('offers a deactivated register as a selectable filter option, unlike the form', async () => {
+    // Catches a production change that hides or disables a retired register in the filter: a
+    // register can be deactivated while its documents remain, and those documents must stay findable.
+    const deactivatedRegister: ReferenceDto = {
+      id: 'register-9', name: 'Архівний журнал', isActive: false,
+      createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
+    };
+    const list = vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 }));
+    installApi({
+      documents: { list },
+      references: { list: vi.fn(async () => ok([registers[0], deactivatedRegister])) },
+    });
+    renderDocumentsPage();
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Журнал реєстрації' }));
+    const deactivatedOption = await screen.findByTitle('Архівний журнал');
+    expect(deactivatedOption.getAttribute('aria-disabled')).not.toBe('true');
+    await userEvent.click(deactivatedOption);
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerId: 'register-9', limit: 20, offset: 0 }));
   });
 
   it('sends the date range and completion filters and drops them once cleared', async () => {
@@ -208,8 +245,9 @@ describe('documents list page', () => {
     await userEvent.click(screen.getByTitle('Наступна сторінка'));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', limit: 20, offset: 20 }));
 
-    await userEvent.type(screen.getByRole('textbox', { name: 'Журнал реєстрації' }), 'вхідн');
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerName: 'вхідн', limit: 20, offset: 0 }));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Журнал реєстрації' }));
+    await userEvent.click(await screen.findByTitle('Журнал вхідних'));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerId: 'register-1', limit: 20, offset: 0 }));
   });
 
   it('opens the document card from a row', async () => {
@@ -230,10 +268,11 @@ describe('documents list page', () => {
     const history = createMemoryHistory({ initialEntries: ['/documents'] });
     render(<App history={history} />);
 
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Журнал реєстрації' }), 'вхідн');
-    await waitFor(() => expect(Object.fromEntries(new URLSearchParams(history.location.search))).toMatchObject({ registerName: 'вхідн' }));
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Журнал реєстрації' }));
+    await userEvent.click(await screen.findByTitle('Журнал вхідних'));
+    await waitFor(() => expect(Object.fromEntries(new URLSearchParams(history.location.search))).toMatchObject({ registerId: 'register-1' }));
     await userEvent.click(screen.getByTitle('Наступна сторінка'));
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerName: 'вхідн', limit: 20, offset: 20 }));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerId: 'register-1', limit: 20, offset: 20 }));
 
     await userEvent.click(screen.getAllByRole('row')[1]);
     expect(await screen.findByRole('heading', { name: 'Накладна' })).toBeTruthy();
@@ -242,14 +281,16 @@ describe('documents list page', () => {
     history.back();
 
     // `history.back()` updates `history.location` synchronously, but the router's own
-    // subscription re-renders the route tree on a later tick; the "Журнал реєстрації" input is
+    // subscription re-renders the route tree on a later tick; the "Журнал реєстрації" select is
     // the same DOM node throughout (it never unmounts), so a bare `findByRole` resolves against
     // it immediately, before the popped state's value has actually been applied. Waiting on the
-    // value itself (rather than on the element's existence) is the mechanical fix — it does not
-    // change what this test verifies, only how it tolerates that async gap.
+    // chosen option's own title (its closed-state display) rather than on the element's mere
+    // existence is the mechanical fix — it does not change what this test verifies, only how it
+    // tolerates that async gap. The row now on screen (document-2, no register) never renders this
+    // same text, so the title stays unique to the select's own selection display.
     await waitFor(() => {
-      expect((screen.getByRole('textbox', { name: 'Журнал реєстрації' }) as HTMLInputElement).value).toBe('вхідн');
+      expect(screen.getByTitle('Журнал вхідних')).toBeTruthy();
     });
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerName: 'вхідн', limit: 20, offset: 20 }));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerId: 'register-1', limit: 20, offset: 20 }));
   });
 });

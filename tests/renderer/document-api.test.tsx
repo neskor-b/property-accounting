@@ -14,7 +14,7 @@ import type { AccountingApi, DocumentCardDto, DocumentDto, Result } from '../../
 const documentSummary: DocumentDto = {
   id: 'document-1', documentTypeId: 'type-1', documentTypeName: 'Накладна',
   number: 'НК-42', documentDate: '2026-08-14', statusId: 'status-1', statusName: 'Чернетка',
-  registerName: 'Журнал вхідних', registerEntryNumber: '17', registeredOn: '2026-08-14',
+  registerId: 'register-1', registerName: 'Журнал вхідних', registerEntryNumber: '17', registeredOn: '2026-08-14',
   isSigned: false, note: null, createdAt: '2026-08-14T09:00:00.000Z', updatedAt: '2026-08-14T09:00:00.000Z',
 };
 
@@ -50,7 +50,7 @@ describe('documents api', () => {
     const list = vi.fn(async () => ok({ items: [documentSummary], total: 1, limit: 20, offset: 0 }));
     installDocumentsApi({ list });
     const parameters = {
-      query: 'НК', documentTypeId: 'type-1', statusId: 'status-1', registerName: 'вхідн',
+      query: 'НК', documentTypeId: 'type-1', statusId: 'status-1', registerId: 'register-1',
       dateFrom: '2026-08-01', dateTo: '2026-08-31', completion: 'UNFINISHED' as const, limit: 20, offset: 0,
     };
 

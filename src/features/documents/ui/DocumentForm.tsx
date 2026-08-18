@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { DocumentDto } from '../../../shared/contracts';
 import { useDocumentTypes } from '../../document-types';
+import { useReferenceOptions } from '../../references';
 import { DocumentsRendererError } from '../api/document-api';
 import {
   buildDocumentFormSchema,
@@ -21,6 +22,7 @@ type DocumentFormProps = {
 
 export function DocumentForm({ document, saveDocumentDetails, saveError, isSaving }: DocumentFormProps) {
   const documentTypes = useDocumentTypes();
+  const registers = useReferenceOptions('DOCUMENT_REGISTER');
   const documentType = documentTypes.data?.find((type) => type.id === document.documentTypeId) ?? null;
   // Rebuilt on every render on purpose: React Hook Form reads the resolver at validation time, so
   // its identity is never a dependency, and §7 forbids memoisation without one of its two reasons.
@@ -103,8 +105,36 @@ export function DocumentForm({ document, saveDocumentDetails, saveError, isSavin
       <Form.Item label="Дата документа" htmlFor="document-date" validateStatus={errors.documentDate ? 'error' : ''} help={errors.documentDate?.message}>
         <Controller control={control} name="documentDate" render={({ field }) => <Input id="document-date" placeholder="РРРР-ММ-ДД" {...field} />} />
       </Form.Item>
-      <Form.Item label="Журнал реєстрації" htmlFor="document-register-name" validateStatus={errors.registerName ? 'error' : ''} help={errors.registerName?.message}>
-        <Controller control={control} name="registerName" render={({ field }) => <Input id="document-register-name" {...field} />} />
+      <Form.Item label="Журнал реєстрації" htmlFor="document-register-id" validateStatus={errors.registerId ? 'error' : ''} help={errors.registerId?.message}>
+        <Controller
+          control={control}
+          name="registerId"
+          render={({ field }) => (
+            <Select
+              id="document-register-id"
+              aria-label="Журнал реєстрації"
+              allowClear
+              placeholder="Не вказано"
+              loading={registers.isLoading}
+              disabled={registers.isError}
+              // Ant Design's Select shows its placeholder only for a `null`/`undefined` value; a bound
+              // `''` renders as a real, empty-label selection instead. RHF/Zod still only ever see the
+              // form's own `''` "nothing chosen" sentinel (`document-form-schema.ts`'s single transform
+              // point stays untouched) — this is a presentational mapping local to the Select's own prop.
+              value={field.value === '' ? null : field.value}
+              onChange={(value) => field.onChange(value ?? '')}
+              onBlur={field.onBlur}
+              options={(registers.data ?? []).map((register) => ({
+                value: register.id,
+                label: register.name,
+                disabled: !register.isActive,
+              }))}
+            />
+          )}
+        />
+        {registers.isError ? (
+          <Typography.Text type="danger">{registers.error?.message}</Typography.Text>
+        ) : null}
       </Form.Item>
       <Form.Item
         label="Номер запису в журналі"

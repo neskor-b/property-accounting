@@ -17,7 +17,7 @@ function documentType(requirements: Partial<DocumentTypeDto> = {}): DocumentType
 
 const emptyForm = {
   documentTypeId: 'type-1', number: '', documentDate: '',
-  registerName: '', registerEntryNumber: '', registeredOn: '', note: '',
+  registerId: '', registerEntryNumber: '', registeredOn: '', note: '',
 };
 
 describe('document form schema', () => {
@@ -46,7 +46,7 @@ describe('document form schema', () => {
 
     expect(parsed).toEqual({
       documentTypeId: 'type-1', number: null, documentDate: null,
-      registerName: null, registerEntryNumber: null, registeredOn: null, note: null,
+      registerId: null, registerEntryNumber: null, registeredOn: null, note: null,
     });
   });
 
@@ -77,13 +77,13 @@ describe('document form schema', () => {
     const defaults = documentFormDefaults({
       id: 'document-1', documentTypeId: 'type-1', documentTypeName: 'Накладна',
       number: 'НК-42', documentDate: '2026-08-14', statusId: 'status-2', statusName: 'Проведено',
-      registerName: null, registerEntryNumber: null, registeredOn: null, isSigned: true, note: 'Примітка',
+      registerId: null, registerName: null, registerEntryNumber: null, registeredOn: null, isSigned: true, note: 'Примітка',
       createdAt: '2026-08-14T09:00:00.000Z', updatedAt: '2026-08-14T09:00:00.000Z',
     }, 'type-1');
 
     expect(defaults).toEqual({
       documentTypeId: 'type-1', number: 'НК-42', documentDate: '2026-08-14',
-      registerName: '', registerEntryNumber: '', registeredOn: '', note: 'Примітка',
+      registerId: '', registerEntryNumber: '', registeredOn: '', note: 'Примітка',
     });
   });
 
@@ -92,11 +92,11 @@ describe('document form schema', () => {
     // requisites request, where a stale form would silently roll back the card's own controls.
     const request = documentFormValuesToRequest({
       documentTypeId: 'type-1', number: 'НК-42', documentDate: '2026-08-14',
-      registerName: null, registerEntryNumber: null, registeredOn: null, note: null,
+      registerId: null, registerEntryNumber: null, registeredOn: null, note: null,
     });
 
     expect(Object.keys(request).sort()).toEqual([
-      'documentDate', 'documentTypeId', 'note', 'number', 'registerEntryNumber', 'registerName', 'registeredOn',
+      'documentDate', 'documentTypeId', 'note', 'number', 'registerEntryNumber', 'registerId', 'registeredOn',
     ]);
   });
 });

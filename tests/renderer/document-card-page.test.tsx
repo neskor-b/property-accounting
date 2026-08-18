@@ -11,6 +11,7 @@ import type {
   DocumentSaveDto,
   DocumentTypeDto,
   DocumentTypeStatusDto,
+  ReferenceDto,
   Result,
 } from '../../src/shared/contracts';
 
@@ -38,14 +39,22 @@ const routeStatuses: readonly DocumentTypeStatusDto[] = [
   { documentTypeId: 'type-1', statusId: 'status-2', statusName: 'Проведено', statusIsActive: true, sortOrder: 1, isFinal: true },
 ];
 
+// Every card-page test gets this catalog unless it overrides `references`. `documentCard.registerId`
+// below points at `registers[0]`, so the form's select shows a real match by default.
+const registers: readonly ReferenceDto[] = [
+  { id: 'register-1', name: 'Журнал вхідних', isActive: true, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z' },
+];
+
 const documentCard: DocumentCardDto = {
   id: 'document-1', documentTypeId: 'type-1', documentTypeName: 'Накладна', number: 'НК-42',
-  documentDate: '2026-08-14', statusId: 'status-1', statusName: 'Чернетка', registerName: 'Журнал вхідних',
+  documentDate: '2026-08-14', statusId: 'status-1', statusName: 'Чернетка',
+  registerId: 'register-1', registerName: 'Журнал вхідних',
   registerEntryNumber: '17', registeredOn: '2026-08-14', isSigned: false, note: null,
   createdAt: '2026-08-14T09:00:00.000Z', updatedAt: '2026-08-14T09:00:00.000Z',
   linkedDocuments: [{
     id: 'document-2', documentTypeId: 'type-1', documentTypeName: 'Накладна', number: 'НК-43',
-    documentDate: '2026-08-15', statusId: 'status-2', statusName: 'Проведено', registerName: null,
+    documentDate: '2026-08-15', statusId: 'status-2', statusName: 'Проведено',
+    registerId: null, registerName: null,
     registerEntryNumber: null, registeredOn: null, isSigned: true, note: null,
     createdAt: '2026-08-15T09:00:00.000Z', updatedAt: '2026-08-15T09:00:00.000Z',
   }],
@@ -63,12 +72,13 @@ function ok<Value>(value: Value): Result<Value> {
 function installApi(overrides: {
   readonly documents?: Partial<AccountingApi['documents']>;
   readonly documentTypes?: Partial<AccountingApi['documentTypes']>;
+  readonly references?: Partial<AccountingApi['references']>;
 }): void {
   Object.defineProperty(window, 'accountingApi', {
     configurable: true,
     value: {
       inventory: { search: vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 })), getCard: vi.fn() },
-      operations: {}, operationTypes: {}, references: {}, data: {},
+      operations: {}, operationTypes: {}, data: {},
       documents: {
         list: vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 })),
         getCard: vi.fn(), create: vi.fn(), update: vi.fn(), setStatus: vi.fn(), setSigned: vi.fn(), link: vi.fn(),
@@ -80,6 +90,11 @@ function installApi(overrides: {
         create: vi.fn(), rename: vi.fn(), setRequiredFields: vi.fn(), setCausesMovement: vi.fn(),
         setStatusRoute: vi.fn(), setStatusFinality: vi.fn(), deactivate: vi.fn(),
         ...overrides.documentTypes,
+      },
+      references: {
+        list: vi.fn(async () => ok(registers)),
+        create: vi.fn(), update: vi.fn(), deactivate: vi.fn(),
+        ...overrides.references,
       },
     } as unknown as AccountingApi,
   });
@@ -98,7 +113,13 @@ describe('document card page', () => {
     renderDocumentCard();
 
     expect(await screen.findByRole('heading', { name: 'Накладна НК-42' })).toBeTruthy();
-    expect(screen.getByText('Журнал вхідних')).toBeTruthy();
+    // "Журнал вхідних" appears twice once the register catalog loads: once as the read-only
+    // requisite (the bordered Descriptions renders a real `<table>`, so `getByRole('cell', …)`
+    // reaches only that value) and once as the form select's own chosen display, found below by
+    // its `title` attribute — the Descriptions cell carries no such attribute, so that query is
+    // unique to the select.
+    expect(await screen.findByRole('cell', { name: 'Журнал вхідних' })).toBeTruthy();
+    expect(await screen.findByTitle('Журнал вхідних')).toBeTruthy();
     expect(screen.getByText('НК-43')).toBeTruthy();
     expect(screen.getByText('Надходження ззовні')).toBeTruthy();
     expect(screen.getByText('2,5 шт.')).toBeTruthy();
@@ -178,19 +199,110 @@ describe('document card page', () => {
     installApi({ documents: { getCard: vi.fn(async () => ok(documentCard)), update } });
     renderDocumentCard();
 
-    const registerField = await screen.findByRole('textbox', { name: 'Журнал реєстрації' });
-    await userEvent.clear(registerField);
+    // The select carries a value (see the fixture's `registerId: 'register-1'`), so its own
+    // allowClear button is on screen. Ant Design's clear button keeps its built-in English
+    // "Clear" accessible name regardless of the app's uk_UA `ConfigProvider` locale — the same
+    // gap the pre-existing "Завершеність" clear-button test in documents-page.test.tsx already
+    // has to work around; not something this task's register field introduces or is scoped to fix.
+    await screen.findByRole('combobox', { name: 'Журнал реєстрації' });
+    await userEvent.click(screen.getByLabelText('Clear'));
     await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
 
     await waitFor(() => expect(update).toHaveBeenCalledWith('document-1', {
       documentTypeId: 'type-1',
       number: 'НК-42',
       documentDate: '2026-08-14',
-      registerName: null,
+      registerId: null,
       registerEntryNumber: '17',
       registeredOn: '2026-08-14',
       note: null,
     }));
+  });
+
+  it('renders the register select with every catalog register and disables a deactivated one', async () => {
+    // Catches a production change that hides a deactivated register instead of disabling it, or
+    // omits an active one — unlike the list filter, the form's select must block choosing a retired
+    // register for a fresh requisite.
+    const deactivatedRegister: ReferenceDto = {
+      id: 'register-9', name: 'Архівний журнал', isActive: false,
+      createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
+    };
+    const cardWithoutRegister = { ...documentCard, registerId: null, registerName: null };
+    installApi({
+      documents: { getCard: vi.fn(async () => ok(cardWithoutRegister)) },
+      references: { list: vi.fn(async () => ok([registers[0], deactivatedRegister])) },
+    });
+    renderDocumentCard();
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Журнал реєстрації' }));
+    expect(await screen.findByTitle('Журнал вхідних')).toBeTruthy();
+    const disabledOption = await screen.findByTitle('Архівний журнал');
+    expect(disabledOption.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('shows the placeholder when no register is chosen', async () => {
+    // Catches a production change that binds the closed select to the form's own '' "nothing
+    // chosen" sentinel instead of null: Ant Design only shows a placeholder for a null/undefined
+    // value, so a bound '' silently renders as a real, empty-label selection.
+    const cardWithoutRegister = { ...documentCard, registerId: null, registerName: null };
+    installApi({ documents: { getCard: vi.fn(async () => ok(cardWithoutRegister)) } });
+    renderDocumentCard();
+
+    expect(await screen.findByText('Не вказано')).toBeTruthy();
+  });
+
+  it('shows an already-chosen register by name even after its reference record is deactivated', async () => {
+    // Catches a production change that blanks or hides the current value once its register is
+    // deactivated — rejecting an unchanged, already-stored value would make an old document uneditable.
+    const deactivatedRegister: ReferenceDto = {
+      id: 'register-9', name: 'Архівний журнал', isActive: false,
+      createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
+    };
+    const cardWithDeactivatedRegister = { ...documentCard, registerId: 'register-9', registerName: 'Архівний журнал' };
+    installApi({
+      documents: { getCard: vi.fn(async () => ok(cardWithDeactivatedRegister)) },
+      references: { list: vi.fn(async () => ok([registers[0], deactivatedRegister])) },
+    });
+    renderDocumentCard();
+
+    expect(await screen.findByTitle('Архівний журнал')).toBeTruthy();
+  });
+
+  it('saves the chosen register as registerId', async () => {
+    // Catches a production change that sends the register's display name instead of its id, or omits the field.
+    const secondRegister: ReferenceDto = {
+      id: 'register-2', name: 'Журнал вихідних', isActive: true,
+      createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
+    };
+    const update = vi.fn(async () => ok({ document: documentCard, warnings: [] }));
+    installApi({
+      documents: { getCard: vi.fn(async () => ok(documentCard)), update },
+      references: { list: vi.fn(async () => ok([registers[0], secondRegister])) },
+    });
+    renderDocumentCard();
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Журнал реєстрації' }));
+    await userEvent.click(await screen.findByTitle('Журнал вихідних'));
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+
+    await waitFor(() => expect(update).toHaveBeenCalledWith('document-1', expect.objectContaining({ registerId: 'register-2' })));
+  });
+
+  it('disables the register select and shows the catalog’s Ukrainian error when it fails to load', async () => {
+    // Catches a production change that leaves the register select interactive or silent when its catalog fails to load.
+    installApi({
+      documents: { getCard: vi.fn(async () => ok(documentCard)) },
+      references: {
+        list: vi.fn(async (): Promise<Result<readonly ReferenceDto[]>> => ({
+          ok: false, error: { code: 'STORAGE_FAILURE', message: 'Сховище недоступне' },
+        })),
+      },
+    });
+    renderDocumentCard();
+
+    const registerSelect = await screen.findByRole('combobox', { name: 'Журнал реєстрації' }) as HTMLInputElement;
+    await waitFor(() => expect(registerSelect.disabled).toBe(true));
+    expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
   });
 
   it('keeps a status changed while the requisites form is dirty', async () => {
