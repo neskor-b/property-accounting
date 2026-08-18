@@ -59,6 +59,10 @@ function seedInactiveActiveFlagRows(context: DatabaseContext): void {
       VALUES ('document-type-active-flag', 'Накладна', 0);
     INSERT INTO statuses (id, name, is_active)
       VALUES ('status-active-flag', 'Чернетка', 0);
+    INSERT INTO accounting_books (id, name, is_active)
+      VALUES ('book-active-flag', 'Книга', 0);
+    INSERT INTO document_registers (id, name, is_active)
+      VALUES ('register-active-flag', 'Журнал', 0);
   `);
 }
 
@@ -216,9 +220,11 @@ describe('database schema', () => {
       .all()
       .map((row) => (row as { name: string }).name);
     expect(tableNames).toEqual([
+      'accounting_books',
       'app_metadata',
       'balances',
       'document_links',
+      'document_registers',
       'document_type_statuses',
       'document_types',
       'documents',
@@ -476,14 +482,17 @@ describe('baseline schema', () => {
       .all() as { name: string }[]).map((row) => row.name);
 
     expect(names).toEqual(expect.arrayContaining([
+      'accounting_books',
       'balances',
-      'documents',
       'document_links',
+      'document_registers',
       'document_type_statuses',
       'document_types',
+      'documents',
       'inventory_items',
       'locations',
       'operation_lines',
+      'operation_type_document_types',
       'operation_types',
       'operations',
       'responsible_people',
@@ -495,6 +504,42 @@ describe('baseline schema', () => {
       'operation_posted_at_insert_valid',
       'operation_posted_at_update_valid',
     ]));
+    sqlite.close();
+  });
+
+  it('accounting_books table has required columns with correct defaults and constraints', () => {
+    const sqlite = new BetterSqlite3(':memory:');
+    createSchema(sqlite);
+
+    const schema = sqlite
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'accounting_books'")
+      .get() as { sql: string } | undefined;
+
+    expect(schema).toBeDefined();
+    expect(schema?.sql).toContain('id TEXT PRIMARY KEY NOT NULL');
+    expect(schema?.sql).toContain('name TEXT NOT NULL');
+    expect(schema?.sql).toContain('is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))');
+    expect(schema?.sql).toContain("created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))");
+    expect(schema?.sql).toContain("updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))");
+
+    sqlite.close();
+  });
+
+  it('document_registers table has required columns with correct defaults and constraints', () => {
+    const sqlite = new BetterSqlite3(':memory:');
+    createSchema(sqlite);
+
+    const schema = sqlite
+      .prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'document_registers'")
+      .get() as { sql: string } | undefined;
+
+    expect(schema).toBeDefined();
+    expect(schema?.sql).toContain('id TEXT PRIMARY KEY NOT NULL');
+    expect(schema?.sql).toContain('name TEXT NOT NULL');
+    expect(schema?.sql).toContain('is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))');
+    expect(schema?.sql).toContain("created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))");
+    expect(schema?.sql).toContain("updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))");
+
     sqlite.close();
   });
 

@@ -145,6 +145,8 @@ export const referenceKindSchema = z.enum([
   'LOCATION',
   'RESPONSIBLE_PERSON',
   'STATUS',
+  'ACCOUNTING_BOOK',
+  'DOCUMENT_REGISTER',
 ]);
 
 export const referenceListRequestSchema = z.strictObject({

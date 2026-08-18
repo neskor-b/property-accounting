@@ -113,7 +113,9 @@ export type InventoryError = StorageError
 export type ReferenceKind =
   | 'LOCATION'
   | 'RESPONSIBLE_PERSON'
-  | 'STATUS';
+  | 'STATUS'
+  | 'ACCOUNTING_BOOK'
+  | 'DOCUMENT_REGISTER';
 
 export type ReferenceError = StorageError
   | {

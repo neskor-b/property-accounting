@@ -56,6 +56,8 @@ const referenceTables: Record<ReferenceKind, string> = {
   LOCATION: 'locations',
   RESPONSIBLE_PERSON: 'responsible_people',
   STATUS: 'statuses',
+  ACCOUNTING_BOOK: 'accounting_books',
+  DOCUMENT_REGISTER: 'document_registers',
 };
 
 const defaultSystem: CatalogSystem = {

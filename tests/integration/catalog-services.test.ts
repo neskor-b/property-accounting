@@ -695,6 +695,80 @@ describe('reference catalog service', () => {
       listedStatuses.find((listed) => listed.id === status.value.id),
     ).toEqual(expect.objectContaining({ name: 'Статус 2' }));
   });
+
+  it('creates, lists, and deactivates accounting books', async () => {
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+
+    const created = await references.create('ACCOUNTING_BOOK', '  Книга №7  ');
+    expect(created).toMatchObject({
+      ok: true,
+      value: {
+        name: 'Книга №7',
+        isActive: true,
+      },
+    });
+
+    const listed = await references.list('ACCOUNTING_BOOK', false);
+    expect(listed).toEqual([
+      expect.objectContaining({
+        name: 'Книга №7',
+        isActive: true,
+      }),
+    ]);
+
+    if (!created.ok) throw new Error('Cannot deactivate: creation failed');
+    const deactivated = await references.deactivate('ACCOUNTING_BOOK', created.value.id);
+    expect(deactivated).toEqual({ ok: true, value: undefined });
+
+    const listedActive = await references.list('ACCOUNTING_BOOK', false);
+    expect(listedActive).toEqual([]);
+
+    const listedInactive = await references.list('ACCOUNTING_BOOK', true);
+    expect(
+      listedInactive.find((book) => book.id === created.value.id),
+    ).toEqual(expect.objectContaining({
+      name: 'Книга №7',
+      isActive: false,
+    }));
+  });
+
+  it('creates, lists, and deactivates document registers', async () => {
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+
+    const created = await references.create('DOCUMENT_REGISTER', '  Журнал вхідних  ');
+    expect(created).toMatchObject({
+      ok: true,
+      value: {
+        name: 'Журнал вхідних',
+        isActive: true,
+      },
+    });
+
+    const listed = await references.list('DOCUMENT_REGISTER', false);
+    expect(listed).toEqual([
+      expect.objectContaining({
+        name: 'Журнал вхідних',
+        isActive: true,
+      }),
+    ]);
+
+    if (!created.ok) throw new Error('Cannot deactivate: creation failed');
+    const deactivated = await references.deactivate('DOCUMENT_REGISTER', created.value.id);
+    expect(deactivated).toEqual({ ok: true, value: undefined });
+
+    const listedActive = await references.list('DOCUMENT_REGISTER', false);
+    expect(listedActive).toEqual([]);
+
+    const listedInactive = await references.list('DOCUMENT_REGISTER', true);
+    expect(
+      listedInactive.find((register) => register.id === created.value.id),
+    ).toEqual(expect.objectContaining({
+      name: 'Журнал вхідних',
+      isActive: false,
+    }));
+  });
 });
 
 describe('document catalog service', () => {
