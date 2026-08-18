@@ -13,7 +13,7 @@ import type {
   PublicError,
   Result,
 } from '../../../shared/contracts';
-import type { DocumentCreateRequest, DocumentSearchRequest } from '../../../shared/schemas';
+import type { DocumentCreateRequest, DocumentDetailsRequest, DocumentSearchRequest } from '../../../shared/schemas';
 
 export class DocumentsRendererError extends Error {
   public constructor(readonly publicError: PublicError) {
@@ -92,7 +92,7 @@ export function useDocumentCreateMutation() {
 export function useDocumentUpdateMutation(documentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (request: DocumentCreateRequest): Promise<DocumentSaveDto> =>
+    mutationFn: (request: DocumentDetailsRequest): Promise<DocumentSaveDto> =>
       invokeDocumentApi(() => window.accountingApi.documents.update(documentId, request), 'Не вдалося зберегти документ'),
     onSuccess: async () => invalidateDocument(queryClient, documentId),
     retry: false,

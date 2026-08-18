@@ -1,5 +1,6 @@
 import type {
   DocumentCreateRequest,
+  DocumentDetailsRequest,
   DocumentLinkRequest,
   DocumentSearchRequest,
   DocumentSignedRequest,
@@ -290,7 +291,7 @@ export type AccountingApi = Readonly<{
     list(request: DocumentSearchRequest): Promise<Result<PageDto<DocumentDto>>>;
     getCard(id: string): Promise<Result<DocumentCardDto | null>>;
     create(request: DocumentCreateRequest): Promise<Result<DocumentSaveDto>>;
-    update(id: string, request: DocumentCreateRequest): Promise<Result<DocumentSaveDto>>;
+    update(id: string, request: DocumentDetailsRequest): Promise<Result<DocumentSaveDto>>;
     setStatus(id: string, statusId: string): Promise<Result<DocumentDto>>;
     setSigned(request: DocumentSignedRequest): Promise<Result<DocumentDto>>;
     link(request: DocumentLinkRequest): Promise<Result<void>>;

@@ -1,7 +1,10 @@
 import {
+  validateDocumentDetails,
   validateDocumentInput,
+  type DocumentDetails,
   type DocumentInput,
 } from '../../../domain/documents';
+import type { DocumentTypeRequirements } from '../../../domain/document-types';
 import { err, ok, type Result } from '../../../domain/result';
 import type {
   CatalogWarning,
@@ -76,11 +79,20 @@ export class ManageDocuments {
     return withWarnings(await this.repository.create(validated.value));
   }
 
+  /**
+   * Edits the requisites and registration only. Status and the signature flag have
+   * their own commands (`setStatus`, `setSigned`), so a stale form can never carry
+   * an outdated status back into the document.
+   */
   public async update(
     id: string,
-    input: DocumentInput,
+    input: DocumentDetails,
   ): Promise<Result<SaveDocumentOutput, DocumentCatalogError>> {
-    const validated = this.validate(input);
+    const requirements = this.requirementsOf(input.documentTypeId);
+    if (!requirements.ok) {
+      return requirements;
+    }
+    const validated = validateDocumentDetails(input, requirements.value);
     if (!validated.ok) {
       return validated;
     }
@@ -112,14 +124,24 @@ export class ManageDocuments {
   private validate(
     input: DocumentInput,
   ): Result<DocumentInput, DocumentCatalogError> {
-    const documentType = this.documentTypes.find(input.documentTypeId);
+    const requirements = this.requirementsOf(input.documentTypeId);
+    if (!requirements.ok) {
+      return requirements;
+    }
+    return validateDocumentInput(input, requirements.value);
+  }
+
+  private requirementsOf(
+    documentTypeId: string,
+  ): Result<DocumentTypeRequirements, DocumentCatalogError> {
+    const documentType = this.documentTypes.find(documentTypeId);
     if (!documentType.ok) {
       return err({
         code: 'DOCUMENT_TYPE_NOT_FOUND',
         message: 'Тип документа не знайдено',
       });
     }
-    return validateDocumentInput(input, {
+    return ok({
       requiresNumber: documentType.value.requiresNumber,
       requiresDocumentDate: documentType.value.requiresDocumentDate,
       requiresRegister: documentType.value.requiresRegister,

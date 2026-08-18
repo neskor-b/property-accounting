@@ -186,13 +186,39 @@ describe('document card page', () => {
       documentTypeId: 'type-1',
       number: 'НК-42',
       documentDate: '2026-08-14',
-      statusId: 'status-1',
       registerName: null,
       registerEntryNumber: '17',
       registeredOn: '2026-08-14',
-      isSigned: false,
       note: null,
     }));
+  });
+
+  it('keeps a status changed while the requisites form is dirty', async () => {
+    // Catches a production change that gives the requisites form a second copy of the status or
+    // the signature flag: with the form dirty its stale copy never follows the card, and saving
+    // the requisites rolls the user's own status change back without saying so.
+    const update = vi.fn(async () => ok({ document: documentCard, warnings: [] }));
+    const setStatus = vi.fn(async () => ok({ ...documentCard, statusId: 'status-2', statusName: 'Проведено' }));
+    const getCard = vi
+      .fn(async () => ok(documentCard))
+      .mockResolvedValue(ok({ ...documentCard, statusId: 'status-2', statusName: 'Проведено', updatedAt: '2026-08-14T10:00:00.000Z' }));
+    installApi({ documents: { getCard, update, setStatus } });
+    renderDocumentCard();
+
+    const noteField = await screen.findByRole('textbox', { name: 'Примітка' });
+    await userEvent.type(noteField, 'Уточнення');
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Статус документа' }));
+    await userEvent.click(await screen.findByText('Проведено'));
+    await waitFor(() => expect(setStatus).toHaveBeenCalledWith('document-1', 'status-2'));
+
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    const [, request] = update.mock.calls[0] as unknown as [string, Record<string, unknown>];
+    expect(request).not.toHaveProperty('statusId');
+    expect(request).not.toHaveProperty('isSigned');
+    expect(request.note).toBe('Уточнення');
   });
 
   it('shows a Ukrainian message when the status route fails to load, instead of "no statuses configured"', async () => {

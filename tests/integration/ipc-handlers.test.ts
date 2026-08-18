@@ -189,16 +189,19 @@ describe('preload accounting API', () => {
       bookNumber: 'B-1',
       sheet: 'S-1',
     } as const;
-    const documentRequest = {
+    const documentDetailsRequest = {
       documentTypeId: 'type-1',
       number: 'DOC-1',
       documentDate: '2026-08-13',
-      statusId: 'status-1',
       registerName: null,
       registerEntryNumber: null,
       registeredOn: null,
-      isSigned: false,
       note: null,
+    } as const;
+    const documentRequest = {
+      ...documentDetailsRequest,
+      statusId: 'status-1',
+      isSigned: false,
     } as const;
     const routes = [
       {
@@ -312,9 +315,9 @@ describe('preload accounting API', () => {
         request: documentRequest,
       },
       {
-        invoke: () => api.documents.update('document-1', documentRequest),
+        invoke: () => api.documents.update('document-1', documentDetailsRequest),
         channel: ipcChannels.documentUpdate,
-        request: { id: 'document-1', request: documentRequest },
+        request: { id: 'document-1', request: documentDetailsRequest },
       },
       {
         invoke: () => api.documents.setStatus('document-1', 'status-1'),

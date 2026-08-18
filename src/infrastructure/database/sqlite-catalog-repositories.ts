@@ -27,7 +27,7 @@ import type {
   UpdateInventoryInput,
 } from '../../application/ports/catalog-repositories';
 import { CatalogQueryError } from '../../application/ports/catalog-repositories';
-import type { DocumentInput } from '../../domain/documents';
+import type { DocumentDetails, DocumentInput } from '../../domain/documents';
 import { quantityScale } from '../../domain/quantity';
 import { err, ok, type Result } from '../../domain/result';
 
@@ -730,7 +730,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
 
   public async update(
     id: string,
-    input: DocumentInput,
+    input: DocumentDetails,
   ): Promise<Result<DocumentSaveResult, DocumentCatalogError>> {
     try {
       const save = this.sqlite.transaction(() => {
@@ -738,9 +738,12 @@ export class SqliteDocumentRepository implements DocumentRepository {
         if (!previous) {
           return err(this.notFound('DOCUMENT', id));
         }
+        // The document keeps the status it already has; only the type may change here, so the
+        // pair still has to be admissible. A status deactivated after the fact is retained
+        // rather than rejected — the user is editing requisites, not the status.
         const statusValidation = this.validateStatus(
           input.documentTypeId,
-          input.statusId,
+          previous.statusId,
           { documentTypeId: previous.documentTypeId, statusId: previous.statusId },
         );
         if (!statusValidation.ok) {
@@ -751,19 +754,17 @@ export class SqliteDocumentRepository implements DocumentRepository {
           .prepare(
             `UPDATE documents
              SET document_type_id = ?, number = ?, document_date = ?,
-                 status_id = ?, register_name = ?, register_entry_number = ?,
-                 registered_on = ?, is_signed = ?, note = ?, updated_at = ?
+                 register_name = ?, register_entry_number = ?,
+                 registered_on = ?, note = ?, updated_at = ?
              WHERE id = ?`,
           )
           .run(
             input.documentTypeId,
             input.number,
             input.documentDate,
-            input.statusId,
             input.registerName,
             input.registerEntryNumber,
             input.registeredOn,
-            input.isSigned ? 1 : 0,
             input.note,
             this.system.now(),
             id,
@@ -955,7 +956,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
         });
   }
 
-  private hasDuplicate(input: DocumentInput, excludedId?: string): boolean {
+  private hasDuplicate(input: DocumentDetails, excludedId?: string): boolean {
     const exclusion = excludedId === undefined ? '' : 'AND id <> ?';
     const parameters = [
       input.documentTypeId,

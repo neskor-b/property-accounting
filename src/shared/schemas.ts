@@ -103,21 +103,32 @@ export const documentSearchRequestSchema = z.strictObject({
   offset: pageOffsetSchema,
 });
 
-export const documentCreateRequestSchema = z.strictObject({
+/**
+ * Requisites and registration. Editing a document goes through this shape and nothing
+ * wider: status and the signature flag travel on their own channels, so the update
+ * channel cannot express a change to either.
+ */
+const documentDetailsShape = {
   documentTypeId: identifierSchema,
   number: optionalTextSchema,
   documentDate: optionalTextSchema,
-  statusId: identifierSchema,
   registerName: optionalTextSchema,
   registerEntryNumber: optionalTextSchema,
   registeredOn: optionalTextSchema,
-  isSigned: z.boolean(),
   note: optionalTextSchema,
+};
+
+export const documentDetailsRequestSchema = z.strictObject(documentDetailsShape);
+
+export const documentCreateRequestSchema = z.strictObject({
+  ...documentDetailsShape,
+  statusId: identifierSchema,
+  isSigned: z.boolean(),
 });
 
 export const documentUpdateRequestSchema = z.strictObject({
   id: identifierSchema,
-  request: documentCreateRequestSchema,
+  request: documentDetailsRequestSchema,
 });
 
 export const documentStatusRequestSchema = z.strictObject({
@@ -232,6 +243,7 @@ export type OperationTypeRenameRequest = z.infer<typeof operationTypeRenameReque
 export type OperationTypeBasisDocumentRequest = z.infer<typeof operationTypeBasisDocumentRequestSchema>;
 export type OperationTypeListRequest = z.infer<typeof operationTypeListRequestSchema>;
 export type DocumentSearchRequest = z.infer<typeof documentSearchRequestSchema>;
+export type DocumentDetailsRequest = z.infer<typeof documentDetailsRequestSchema>;
 export type DocumentCreateRequest = z.infer<typeof documentCreateRequestSchema>;
 export type DocumentUpdateRequest = z.infer<typeof documentUpdateRequestSchema>;
 export type DocumentStatusRequest = z.infer<typeof documentStatusRequestSchema>;

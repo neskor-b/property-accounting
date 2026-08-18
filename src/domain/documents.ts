@@ -2,16 +2,25 @@ import { isValidCalendarDate } from './calendar-date';
 import type { DocumentTypeRequirements } from './document-types';
 import { err, ok, type Result } from './result';
 
-export type DocumentInput = {
+/**
+ * Requisites and registration of a document: everything the card's form edits.
+ * Status and the signature flag are deliberately absent — they change through
+ * their own commands, so no edit of the requisites can carry them along.
+ */
+export type DocumentDetails = {
   readonly documentTypeId: string;
   readonly number: string | null;
   readonly documentDate: string | null;
-  readonly statusId: string;
   readonly registerName: string | null;
   readonly registerEntryNumber: string | null;
   readonly registeredOn: string | null;
-  readonly isSigned: boolean;
   readonly note: string | null;
+};
+
+/** Everything a new document needs: its requisites plus its initial status and signature. */
+export type DocumentInput = DocumentDetails & {
+  readonly statusId: string;
+  readonly isSigned: boolean;
 };
 
 export type DocumentError = {
@@ -40,23 +49,16 @@ function requiredText(
   return normalized.length === 0 ? err(failure) : ok(normalized);
 }
 
-export function validateDocumentInput(
-  input: DocumentInput,
+export function validateDocumentDetails(
+  input: DocumentDetails,
   requirements: DocumentTypeRequirements,
-): Result<DocumentInput, DocumentError> {
+): Result<DocumentDetails, DocumentError> {
   const documentType = requiredText(input.documentTypeId, {
     code: 'DOCUMENT_TYPE_REQUIRED',
     message: 'Тип документа є обов’язковим',
   });
   if (!documentType.ok) {
     return documentType;
-  }
-  const status = requiredText(input.statusId, {
-    code: 'DOCUMENT_STATUS_REQUIRED',
-    message: 'Статус документа є обов’язковим',
-  });
-  if (!status.ok) {
-    return status;
   }
 
   const number = normalizeOptional(input.number);
@@ -109,11 +111,27 @@ export function validateDocumentInput(
     documentTypeId: documentType.value,
     number,
     documentDate,
-    statusId: status.value,
     registerName,
     registerEntryNumber,
     registeredOn,
-    isSigned: input.isSigned,
     note: normalizeOptional(input.note),
   });
+}
+
+export function validateDocumentInput(
+  input: DocumentInput,
+  requirements: DocumentTypeRequirements,
+): Result<DocumentInput, DocumentError> {
+  const status = requiredText(input.statusId, {
+    code: 'DOCUMENT_STATUS_REQUIRED',
+    message: 'Статус документа є обов’язковим',
+  });
+  if (!status.ok) {
+    return status;
+  }
+  const details = validateDocumentDetails(input, requirements);
+  if (!details.ok) {
+    return details;
+  }
+  return ok({ ...details.value, statusId: status.value, isSigned: input.isSigned });
 }

@@ -6,7 +6,7 @@ import { CatalogQueryError } from '../../src/application/ports/catalog-repositor
 import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
 import { ManageDocuments } from '../../src/application/use-cases/documents/manage-documents';
 import { ManageDocumentTypes } from '../../src/application/use-cases/documents/manage-document-types';
-import type { DocumentInput } from '../../src/domain/documents';
+import type { DocumentDetails, DocumentInput } from '../../src/domain/documents';
 import { ManageReferences } from '../../src/application/use-cases/references/manage-references';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import {
@@ -52,17 +52,24 @@ function createDocumentTypeService(context: DatabaseContext): ManageDocumentType
   return new ManageDocumentTypes(new SqliteDocumentTypeRepository(context.sqlite));
 }
 
-function documentInput(overrides: Partial<DocumentInput> = {}): DocumentInput {
+function documentDetails(overrides: Partial<DocumentDetails> = {}): DocumentDetails {
   return {
     documentTypeId: '',
     number: null,
     documentDate: null,
-    statusId: '',
     registerName: null,
     registerEntryNumber: null,
     registeredOn: null,
-    isSigned: false,
     note: null,
+    ...overrides,
+  };
+}
+
+function documentInput(overrides: Partial<DocumentInput> = {}): DocumentInput {
+  return {
+    ...documentDetails(overrides),
+    statusId: '',
+    isSigned: false,
     ...overrides,
   };
 }
@@ -847,11 +854,10 @@ describe('document catalog service', () => {
       throw new Error('Document fixture could not be created');
     }
 
-    const updated = await documents.update(created.value.document.id, documentInput({
+    const updated = await documents.update(created.value.document.id, documentDetails({
       documentTypeId: documentType.value.id,
       number: 'ACT-1A',
       documentDate: '2026-08-02',
-      statusId: draft.value.id,
       note: 'Уточнено',
     }));
     const changedStatus = await documents.setStatus(
@@ -908,7 +914,7 @@ describe('document catalog service', () => {
     await references.deactivateStatus(inactive.value.id);
 
     const reordered = documentTypes.replaceStatusRoute(documentType.value.id, [active.value.id, inactive.value.id]);
-    const retained = await documents.update(historical.value.document.id, documentInput({ documentTypeId: documentType.value.id, number: 'H-1A', documentDate: '2026-08-11', statusId: inactive.value.id, note: 'Історичний статус збережено' }));
+    const retained = await documents.update(historical.value.document.id, documentDetails({ documentTypeId: documentType.value.id, number: 'H-1A', documentDate: '2026-08-11', note: 'Історичний статус збережено' }));
     const rejected = await documents.setStatus(current.value.document.id, inactive.value.id);
 
     expect(reordered).toMatchObject({ ok: true, value: [

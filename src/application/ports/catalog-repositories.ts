@@ -1,5 +1,5 @@
 import type { OperationState } from '../../domain/operations';
-import type { DocumentError, DocumentInput } from '../../domain/documents';
+import type { DocumentDetails, DocumentError, DocumentInput } from '../../domain/documents';
 import type { Result } from '../../domain/result';
 
 export type Page<T> = {
@@ -223,7 +223,7 @@ export interface DocumentRepository {
   ): Promise<Result<DocumentSaveResult, DocumentCatalogError>>;
   update(
     id: string,
-    input: DocumentInput,
+    input: DocumentDetails,
   ): Promise<Result<DocumentSaveResult, DocumentCatalogError>>;
   setStatus(
     id: string,

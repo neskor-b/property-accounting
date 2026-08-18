@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { DocumentDto, DocumentTypeDto } from '../../../shared/contracts';
-import type { DocumentCreateRequest } from '../../../shared/schemas';
+import type { DocumentDetailsRequest } from '../../../shared/schemas';
 
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -22,16 +22,20 @@ function dateField(isRequired: boolean, requiredMessage: string): z.ZodType<stri
   );
 }
 
+/**
+ * The form owns the requisites and the registration, and nothing else. The status and the
+ * signature flag belong to the card's own controls, which write them through their own
+ * commands; carrying them here as well would let a stale form roll back a change the user
+ * has just made elsewhere on the same screen.
+ */
 export function buildDocumentFormSchema(documentType: DocumentTypeDto) {
   return z.strictObject({
     documentTypeId: z.string().min(1, 'Оберіть тип документа'),
-    statusId: z.string().min(1, 'Оберіть статус документа'),
     number: textField(documentType.requiresNumber, 'Вкажіть номер документа'),
     documentDate: dateField(documentType.requiresDocumentDate, 'Вкажіть дату документа'),
     registerName: textField(documentType.requiresRegister, 'Вкажіть журнал реєстрації'),
     registerEntryNumber: textField(documentType.requiresRegisterEntryNumber, 'Вкажіть номер запису в журналі'),
     registeredOn: dateField(false, ''),
-    isSigned: z.boolean(),
     note: textField(false, ''),
   });
 }
@@ -48,27 +52,23 @@ export function documentFormDefaults(
 ): DocumentFormInput {
   return {
     documentTypeId: document?.documentTypeId ?? documentTypeId,
-    statusId: document?.statusId ?? '',
     number: document?.number ?? '',
     documentDate: document?.documentDate ?? '',
     registerName: document?.registerName ?? '',
     registerEntryNumber: document?.registerEntryNumber ?? '',
     registeredOn: document?.registeredOn ?? '',
-    isSigned: document?.isSigned ?? false,
     note: document?.note ?? '',
   };
 }
 
-export function documentFormValuesToRequest(values: DocumentFormValues): DocumentCreateRequest {
+export function documentFormValuesToRequest(values: DocumentFormValues): DocumentDetailsRequest {
   return {
     documentTypeId: values.documentTypeId,
     number: values.number,
     documentDate: values.documentDate,
-    statusId: values.statusId,
     registerName: values.registerName,
     registerEntryNumber: values.registerEntryNumber,
     registeredOn: values.registeredOn,
-    isSigned: values.isSigned,
     note: values.note,
   };
 }

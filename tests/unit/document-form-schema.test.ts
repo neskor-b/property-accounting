@@ -16,8 +16,8 @@ function documentType(requirements: Partial<DocumentTypeDto> = {}): DocumentType
 }
 
 const emptyForm = {
-  documentTypeId: 'type-1', number: '', documentDate: '', statusId: 'status-1',
-  registerName: '', registerEntryNumber: '', registeredOn: '', isSigned: false, note: '',
+  documentTypeId: 'type-1', number: '', documentDate: '',
+  registerName: '', registerEntryNumber: '', registeredOn: '', note: '',
 };
 
 describe('document form schema', () => {
@@ -45,8 +45,8 @@ describe('document form schema', () => {
     const parsed = schema.parse({ ...emptyForm, note: '  ' });
 
     expect(parsed).toEqual({
-      documentTypeId: 'type-1', number: null, documentDate: null, statusId: 'status-1',
-      registerName: null, registerEntryNumber: null, registeredOn: null, isSigned: false, note: null,
+      documentTypeId: 'type-1', number: null, documentDate: null,
+      registerName: null, registerEntryNumber: null, registeredOn: null, note: null,
     });
   });
 
@@ -82,20 +82,21 @@ describe('document form schema', () => {
     }, 'type-1');
 
     expect(defaults).toEqual({
-      documentTypeId: 'type-1', number: 'НК-42', documentDate: '2026-08-14', statusId: 'status-2',
-      registerName: '', registerEntryNumber: '', registeredOn: '', isSigned: true, note: 'Примітка',
+      documentTypeId: 'type-1', number: 'НК-42', documentDate: '2026-08-14',
+      registerName: '', registerEntryNumber: '', registeredOn: '', note: 'Примітка',
     });
   });
 
-  it('maps parsed values onto the create request shape', () => {
-    // Catches a production change that sends a field the strict IPC schema does not declare.
+  it('maps parsed values onto the requisites request shape, without status or signature', () => {
+    // Catches a production change that puts the status or the signature flag back into the
+    // requisites request, where a stale form would silently roll back the card's own controls.
     const request = documentFormValuesToRequest({
-      documentTypeId: 'type-1', number: 'НК-42', documentDate: '2026-08-14', statusId: 'status-1',
-      registerName: null, registerEntryNumber: null, registeredOn: null, isSigned: false, note: null,
+      documentTypeId: 'type-1', number: 'НК-42', documentDate: '2026-08-14',
+      registerName: null, registerEntryNumber: null, registeredOn: null, note: null,
     });
 
     expect(Object.keys(request).sort()).toEqual([
-      'documentDate', 'documentTypeId', 'isSigned', 'note', 'number', 'registerEntryNumber', 'registerName', 'registeredOn', 'statusId',
+      'documentDate', 'documentTypeId', 'note', 'number', 'registerEntryNumber', 'registerName', 'registeredOn',
     ]);
   });
 });
