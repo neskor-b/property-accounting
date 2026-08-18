@@ -19,7 +19,7 @@ const baseline = `
       CONSTRAINT inventory_unit_price_integer
         CHECK (typeof(unit_price_minor) = 'integer')
       CONSTRAINT inventory_unit_price_nonnegative CHECK (unit_price_minor >= 0),
-    book_number TEXT,
+    book_id TEXT REFERENCES accounting_books(id),
     sheet TEXT,
     is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),

@@ -106,7 +106,8 @@ export type InventorySummaryDto = {
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;
-  readonly bookNumber: string | null;
+  readonly bookId: string | null;
+  readonly bookName: string | null;
   readonly sheet: string | null;
   readonly isActive: boolean;
   readonly totalQuantityMilli: number;

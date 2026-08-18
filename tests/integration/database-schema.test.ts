@@ -207,6 +207,20 @@ describe('database schema', () => {
     ).toThrow();
   });
 
+  it('rejects an inventory book id absent from accounting_books', () => {
+    const context = openTestDatabase();
+
+    expect(() =>
+      context.sqlite
+        .prepare(
+          `INSERT INTO inventory_items
+            (id, inventory_number, name, unit, unit_price_minor, book_id)
+            VALUES (?, ?, ?, ?, ?, ?)`,
+        )
+        .run('inventory-bad-book', '10004', 'Стелаж', 'шт.', 1000, 'no-such-book'),
+    ).toThrow();
+  });
+
   it('creates the complete schema and preserves it when the database is reopened', () => {
     const databasePath = createTestDatabasePath();
     const initialContext = openTrackedDatabase(databasePath);

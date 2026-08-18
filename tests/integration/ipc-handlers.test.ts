@@ -63,7 +63,7 @@ describe('typed IPC request schemas', () => {
         name: 'Printer',
         unit: 'шт.',
         unitPriceMinor: 100,
-        bookNumber: null,
+        bookId: null,
         sheet: '9',
       },
     };
@@ -79,7 +79,7 @@ describe('typed IPC request schemas', () => {
         name: 'Printer',
         unit: 'шт.',
         unitPriceMinor: 100,
-        bookNumber: null,
+        bookId: null,
         sheet: null,
         privilegedPath: '/tmp/database.sqlite',
       },
@@ -178,7 +178,7 @@ describe('preload accounting API', () => {
       name: 'Printer',
       unit: 'piece',
       unitPriceMinor: 100,
-      bookNumber: null,
+      bookId: null,
       sheet: null,
     } as const;
     const inventoryUpdateRequest = {
@@ -186,7 +186,7 @@ describe('preload accounting API', () => {
       name: 'Updated printer',
       unit: 'piece',
       unitPriceMinor: 200,
-      bookNumber: 'B-1',
+      bookId: 'B-1',
       sheet: 'S-1',
     } as const;
     const documentDetailsRequest = {
@@ -805,7 +805,7 @@ describe('main-process IPC handlers', () => {
       name: 'Оновлений принтер',
       unit: 'шт.',
       unitPriceMinor: 200,
-      bookNumber: 'B-2',
+      bookId: 'B-2',
       sheet: 'S-2',
     };
 
@@ -844,7 +844,7 @@ describe('main-process IPC handlers', () => {
           name: '',
           unit: 'шт.',
           unitPriceMinor: 100,
-          bookNumber: null,
+          bookId: null,
           sheet: null,
         },
       },
@@ -873,7 +873,7 @@ describe('main-process IPC handlers', () => {
           name: 'Printer',
           unit: 'шт.',
           unitPriceMinor: -1,
-          bookNumber: null,
+          bookId: null,
           sheet: null,
         },
       },
@@ -897,7 +897,7 @@ describe('main-process IPC handlers', () => {
           name: 'Printer',
           unit: 'шт.',
           unitPriceMinor: 100,
-          bookNumber: null,
+          bookId: null,
           sheet: null,
         },
       },
@@ -1056,7 +1056,7 @@ describe('main-process IPC handlers', () => {
         name: 'Sensitive printer',
         unit: 'шт.',
         unitPriceMinor: 100,
-        bookNumber: null,
+        bookId: null,
         sheet: null,
       },
     );
@@ -1094,7 +1094,7 @@ describe('main-process IPC handlers', () => {
           name: 'Sensitive printer',
           unit: 'шт.',
           unitPriceMinor: 100,
-          bookNumber: null,
+          bookId: null,
           sheet: null,
         },
       ),

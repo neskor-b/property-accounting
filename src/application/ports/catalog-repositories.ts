@@ -22,7 +22,8 @@ export type InventorySummaryDto = {
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;
-  readonly bookNumber: string | null;
+  readonly bookId: string | null;
+  readonly bookName: string | null;
   readonly sheet: string | null;
   readonly isActive: boolean;
   readonly totalQuantityMilli: number;
@@ -73,7 +74,7 @@ export type CreateInventoryInput = {
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;
-  readonly bookNumber: string | null;
+  readonly bookId: string | null;
   readonly sheet: string | null;
 };
 
@@ -82,7 +83,7 @@ export type UpdateInventoryInput = {
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;
-  readonly bookNumber: string | null;
+  readonly bookId: string | null;
   readonly sheet: string | null;
 };
 
@@ -98,6 +99,20 @@ type RecordNotFoundError<RecordType extends string> = {
   readonly recordId: string;
 };
 
+export type ReferenceKind =
+  | 'LOCATION'
+  | 'RESPONSIBLE_PERSON'
+  | 'STATUS'
+  | 'ACCOUNTING_BOOK'
+  | 'DOCUMENT_REGISTER';
+
+export type ReferenceInactiveError = {
+  readonly code: 'REFERENCE_INACTIVE';
+  readonly message: string;
+  readonly referenceType: ReferenceKind;
+  readonly referenceId: string;
+};
+
 export type InventoryError = StorageError
   | {
       readonly code:
@@ -108,14 +123,9 @@ export type InventoryError = StorageError
         | 'ACTIVE_INVENTORY_NUMBER_EXISTS';
       readonly message: string;
     }
-  | RecordNotFoundError<'INVENTORY_ITEM'>;
-
-export type ReferenceKind =
-  | 'LOCATION'
-  | 'RESPONSIBLE_PERSON'
-  | 'STATUS'
-  | 'ACCOUNTING_BOOK'
-  | 'DOCUMENT_REGISTER';
+  | RecordNotFoundError<'INVENTORY_ITEM'>
+  | RecordNotFoundError<'ACCOUNTING_BOOK'>
+  | ReferenceInactiveError;
 
 export type ReferenceError = StorageError
   | {
@@ -276,4 +286,13 @@ export interface ReferenceRepository {
     kind: ReferenceKind,
     id: string,
   ): Promise<Result<void, ReferenceError>>;
+}
+
+/**
+ * A narrow read port for checking a single reference record's current state.
+ * `ManageInventory` depends on this, not on the full `ReferenceRepository`,
+ * because the book-selection rule only ever needs a single lookup by id.
+ */
+export interface ReferenceQuery {
+  get(kind: ReferenceKind, id: string): Promise<ReferenceDto | null>;
 }

@@ -1,4 +1,5 @@
 import type { Result } from '../../../domain/result';
+import { err, ok } from '../../../domain/result';
 import { validateInventoryDetails } from '../../../domain/inventory';
 import type {
   CreateInventoryInput,
@@ -8,11 +9,13 @@ import type {
   InventorySearch,
   InventorySummaryDto,
   Page,
+  ReferenceQuery,
   UpdateInventoryInput,
 } from '../../ports/catalog-repositories';
 
 const DEFAULT_PAGE_LIMIT = 50;
 const MAXIMUM_PAGE_LIMIT = 200;
+const ACCOUNTING_BOOK_KIND = 'ACCOUNTING_BOOK';
 
 function normalizeSearch(query: InventorySearch): InventorySearch {
   const requestedLimit = Number.isFinite(query.limit)
@@ -27,8 +30,20 @@ function normalizeSearch(query: InventorySearch): InventorySearch {
   };
 }
 
+function inventoryCardNotFound(id: string): InventoryError {
+  return {
+    code: 'CATALOG_RECORD_NOT_FOUND',
+    message: 'Картку майна не знайдено',
+    recordType: 'INVENTORY_ITEM',
+    recordId: id,
+  };
+}
+
 export class ManageInventory {
-  public constructor(private readonly repository: InventoryRepository) {}
+  public constructor(
+    private readonly repository: InventoryRepository,
+    private readonly references: ReferenceQuery,
+  ) {}
 
   public search(query: InventorySearch): Promise<Page<InventorySummaryDto>> {
     return this.repository.search(normalizeSearch(query));
@@ -38,28 +53,77 @@ export class ManageInventory {
     return this.repository.getCard(id);
   }
 
-  public create(
+  public async create(
     input: CreateInventoryInput,
   ): Promise<Result<InventorySummaryDto, InventoryError>> {
     const validation = validateInventoryDetails(input);
     if (!validation.ok) {
-      return Promise.resolve(validation);
+      return validation;
+    }
+    const bookSelectable = await this.assertBookSelectable(validation.value.bookId, null);
+    if (!bookSelectable.ok) {
+      return bookSelectable;
     }
     return this.repository.create(validation.value);
   }
 
-  public update(
+  public async update(
     id: string,
     input: UpdateInventoryInput,
   ): Promise<Result<InventorySummaryDto, InventoryError>> {
     const validation = validateInventoryDetails(input);
     if (!validation.ok) {
-      return Promise.resolve(validation);
+      return validation;
+    }
+    const current = await this.repository.getCard(id);
+    if (!current) {
+      return err(inventoryCardNotFound(id));
+    }
+    const bookSelectable = await this.assertBookSelectable(
+      validation.value.bookId,
+      current.bookId,
+    );
+    if (!bookSelectable.ok) {
+      return bookSelectable;
     }
     return this.repository.update(id, validation.value);
   }
 
   public archive(id: string): Promise<Result<void, InventoryError>> {
     return this.repository.archive(id);
+  }
+
+  /**
+   * A book already stored on the card is never revalidated by this check: decision 4
+   * keeps a deactivated book on a card that already had it, so editing an unrelated
+   * field never fails because someone deactivated the book later. Only a newly chosen
+   * book — different from what is already stored — is checked for existence and
+   * activity.
+   */
+  private async assertBookSelectable(
+    bookId: string | null,
+    storedBookId: string | null,
+  ): Promise<Result<void, InventoryError>> {
+    if (bookId === null || bookId === storedBookId) {
+      return ok(undefined);
+    }
+    const book = await this.references.get(ACCOUNTING_BOOK_KIND, bookId);
+    if (!book) {
+      return err({
+        code: 'CATALOG_RECORD_NOT_FOUND',
+        message: 'Книгу обліку не знайдено',
+        recordType: ACCOUNTING_BOOK_KIND,
+        recordId: bookId,
+      });
+    }
+    if (!book.isActive) {
+      return err({
+        code: 'REFERENCE_INACTIVE',
+        message: 'Книгу обліку деактивовано',
+        referenceType: ACCOUNTING_BOOK_KIND,
+        referenceId: bookId,
+      });
+    }
+    return ok(undefined);
   }
 }

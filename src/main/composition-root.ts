@@ -66,8 +66,12 @@ export function createIpcServices(
     operationTypeRepository,
     documentTypeRepository,
   );
+  const referenceRepository = new SqliteReferenceRepository(sqlite);
   return {
-    inventory: new ManageInventory(new SqliteInventoryRepository(sqlite)),
+    inventory: new ManageInventory(
+      new SqliteInventoryRepository(sqlite),
+      referenceRepository,
+    ),
     operations: {
       execute: operationCommands.execute.bind(operationCommands),
       update: operationCommands.update.bind(operationCommands),
@@ -90,7 +94,7 @@ export function createIpcServices(
       documentTypeRepository,
     ),
     documentTypes: new ManageDocumentTypes(documentTypeRepository),
-    references: new ManageReferences(new SqliteReferenceRepository(sqlite)),
+    references: new ManageReferences(referenceRepository),
     data: new RebuildBalances(operationRepository),
   };
 }

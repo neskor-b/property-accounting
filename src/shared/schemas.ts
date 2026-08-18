@@ -33,7 +33,7 @@ const inventoryDetailsRequestSchema = z.strictObject({
   name: z.string(),
   unit: z.string(),
   unitPriceMinor: z.number().int().nonnegative().refine(Number.isSafeInteger),
-  bookNumber: optionalTextSchema,
+  bookId: identifierSchema.nullable(),
   sheet: optionalTextSchema,
 });
 

@@ -34,7 +34,10 @@ function openTestDatabase(): DatabaseContext {
 }
 
 function createInventoryService(context: DatabaseContext): ManageInventory {
-  return new ManageInventory(new SqliteInventoryRepository(context.sqlite));
+  return new ManageInventory(
+    new SqliteInventoryRepository(context.sqlite),
+    new SqliteReferenceRepository(context.sqlite),
+  );
 }
 
 function createReferenceService(context: DatabaseContext): ManageReferences {
@@ -76,11 +79,17 @@ function documentInput(overrides: Partial<DocumentInput> = {}): DocumentInput {
 
 function seedInventoryCard(context: DatabaseContext): void {
   context.sqlite.exec(`
-    INSERT INTO inventory_items
-      (id, inventory_number, name, unit, unit_price_minor, book_number, sheet)
+    INSERT INTO accounting_books (id, name)
     VALUES
-      ('inventory-main', '11160641706814400000', 'Office Chair', 'шт.', 12345, '7', '19'),
-      ('inventory-prefix', '111606417068144000001', 'Інше майно', 'шт.', 500, '8', '20');
+      ('book-7', 'Книга 7'),
+      ('book-8', 'Книга 8'),
+      ('book-12', 'Книга 12');
+
+    INSERT INTO inventory_items
+      (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+    VALUES
+      ('inventory-main', '11160641706814400000', 'Office Chair', 'шт.', 12345, 'book-7', '19'),
+      ('inventory-prefix', '111606417068144000001', 'Інше майно', 'шт.', 500, 'book-8', '20');
 
     INSERT INTO locations (id, name)
     VALUES ('location-a', 'Підрозділ А');
@@ -155,7 +164,7 @@ afterEach(() => {
 });
 
 describe('inventory catalog service', () => {
-  it('searches exact text numbers, names case-insensitively, and book or sheet values', async () => {
+  it('searches exact text numbers, names case-insensitively, and sheet values', async () => {
     const context = openTestDatabase();
     seedInventoryCard(context);
     const inventory = createInventoryService(context);
@@ -164,19 +173,29 @@ describe('inventory catalog service', () => {
       query: '11160641706814400000',
     });
     const name = await inventory.search({ query: 'office chair' });
-    const book = await inventory.search({ query: '7' });
     const sheet = await inventory.search({ query: '19' });
 
     expect(exactNumber.items.map(({ id }) => id)).toEqual(['inventory-main']);
     expect(exactNumber.limit).toBe(50);
     expect(name.items.map(({ id }) => id)).toEqual(['inventory-main']);
-    expect(book.items.map(({ id }) => id)).toEqual(['inventory-main']);
     expect(sheet.items.map(({ id }) => id)).toEqual(['inventory-main']);
     expect(exactNumber.items[0]).toMatchObject({
       inventoryNumber: '11160641706814400000',
+      bookId: 'book-7',
+      bookName: 'Книга 7',
       totalQuantityMilli: 5000,
       totalValueMinor: 61725,
     });
+  });
+
+  it('does not match a search query against the book name: book is not a search field', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const inventory = createInventoryService(context);
+
+    const byBookName = await inventory.search({ query: 'Книга 7' });
+
+    expect(byBookName.items).toEqual([]);
   });
 
   it('returns holder distribution, operation history, and linked documents on the inventory card', async () => {
@@ -271,7 +290,7 @@ describe('inventory catalog service', () => {
       name: ' Офісне крісло ',
       unit: ' од. ',
       unitPriceMinor: 20000,
-      bookNumber: '12',
+      bookId: 'book-12',
       sheet: '34',
     });
     const after = await inventory.getCard('inventory-main');
@@ -284,7 +303,8 @@ describe('inventory catalog service', () => {
         name: 'Офісне крісло',
         unit: 'од.',
         unitPriceMinor: 20000,
-        bookNumber: '12',
+        bookId: 'book-12',
+        bookName: 'Книга 12',
         sheet: '34',
         totalQuantityMilli: 5000,
         totalValueMinor: 100000,
@@ -325,7 +345,7 @@ describe('inventory catalog service', () => {
       name: 'Changed name',
       unit: 'компл.',
       unitPriceMinor: 999,
-      bookNumber: 'changed-book',
+      bookId: 'book-12',
       sheet: 'changed-sheet',
       ...override,
     });
@@ -345,7 +365,7 @@ describe('inventory catalog service', () => {
       name: 'Змінена назва',
       unit: 'компл.',
       unitPriceMinor: 1,
-      bookNumber: null,
+      bookId: null,
       sheet: null,
     });
     expect(conflict).toMatchObject({
@@ -358,7 +378,7 @@ describe('inventory catalog service', () => {
       name: 'Оновлена назва',
       unit: 'шт.',
       unitPriceMinor: 12345,
-      bookNumber: '7',
+      bookId: 'book-7',
       sheet: '19',
     });
     expect(retained).toMatchObject({
@@ -371,7 +391,8 @@ describe('inventory catalog service', () => {
       name: 'Оновлена назва',
       unit: before?.unit,
       unitPriceMinor: before?.unitPriceMinor,
-      bookNumber: before?.bookNumber,
+      bookId: before?.bookId,
+      bookName: before?.bookName,
       sheet: before?.sheet,
       createdAt: before?.createdAt,
       isActive: before?.isActive,
@@ -391,7 +412,7 @@ describe('inventory catalog service', () => {
       name: 'Ноутбук',
       unit: 'шт.',
       unitPriceMinor: 250050,
-      bookNumber: '1',
+      bookId: null,
       sheet: '2',
     });
     if (!created.ok) {
@@ -403,7 +424,7 @@ describe('inventory catalog service', () => {
       name: 'Ноутбук службовий',
       unit: 'шт.',
       unitPriceMinor: 250050,
-      bookNumber: '10',
+      bookId: null,
       sheet: '25',
     });
     const duplicate = await inventory.create({
@@ -411,7 +432,7 @@ describe('inventory catalog service', () => {
       name: 'Дублікат',
       unit: 'шт.',
       unitPriceMinor: 250050,
-      bookNumber: null,
+      bookId: null,
       sheet: null,
     });
     const archived = await inventory.archive(created.value.id);
@@ -420,7 +441,7 @@ describe('inventory catalog service', () => {
       name: 'Нова картка',
       unit: 'компл.',
       unitPriceMinor: 250051,
-      bookNumber: null,
+      bookId: null,
       sheet: null,
     });
     const page = await inventory.search({ query: '', limit: 500 });
@@ -436,7 +457,7 @@ describe('inventory catalog service', () => {
         inventoryNumber: '00000000000000123',
         unit: 'шт.',
         unitPriceMinor: 250050,
-        bookNumber: '10',
+        bookId: null,
         sheet: '25',
       },
     });
@@ -455,6 +476,194 @@ describe('inventory catalog service', () => {
       context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
     ).toEqual({ count: 0 });
   });
+
+  it('creates a card with a live book and reads the book name back on the card', async () => {
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const inventory = createInventoryService(context);
+    const book = await references.create('ACCOUNTING_BOOK', 'Книга обліку №1');
+    if (!book.ok) throw new Error('Book fixture could not be created');
+
+    const created = await inventory.create({
+      inventoryNumber: '20001',
+      name: 'Стілець',
+      unit: 'шт.',
+      unitPriceMinor: 5000,
+      bookId: book.value.id,
+      sheet: '3',
+    });
+    if (!created.ok) {
+      throw new Error(`Inventory creation failed: ${created.error.code}`);
+    }
+    const card = await inventory.getCard(created.value.id);
+
+    expect(created.value).toMatchObject({
+      bookId: book.value.id,
+      bookName: 'Книга обліку №1',
+    });
+    expect(card).toMatchObject({
+      bookId: book.value.id,
+      bookName: 'Книга обліку №1',
+    });
+  });
+
+  it('creates a card without a book and reads both fields back as null', async () => {
+    const context = openTestDatabase();
+    const inventory = createInventoryService(context);
+
+    const created = await inventory.create({
+      inventoryNumber: '20002',
+      name: 'Стіл',
+      unit: 'шт.',
+      unitPriceMinor: 5000,
+      bookId: null,
+      sheet: null,
+    });
+
+    expect(created).toMatchObject({
+      ok: true,
+      value: { bookId: null, bookName: null },
+    });
+  });
+
+  it('rejects creating a card with an unknown book and writes nothing', async () => {
+    const context = openTestDatabase();
+    const inventory = createInventoryService(context);
+
+    const result = await inventory.create({
+      inventoryNumber: '20003',
+      name: 'Тумба',
+      unit: 'шт.',
+      unitPriceMinor: 5000,
+      bookId: 'no-such-book',
+      sheet: null,
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CATALOG_RECORD_NOT_FOUND',
+        recordType: 'ACCOUNTING_BOOK',
+        recordId: 'no-such-book',
+      },
+    });
+    expect(
+      context.sqlite
+        .prepare('SELECT COUNT(*) AS count FROM inventory_items WHERE inventory_number = ?')
+        .get('20003'),
+    ).toEqual({ count: 0 });
+  });
+
+  it('rejects creating a card with a deactivated book', async () => {
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const inventory = createInventoryService(context);
+    const book = await references.create('ACCOUNTING_BOOK', 'Списана книга');
+    if (!book.ok) throw new Error('Book fixture could not be created');
+    await references.deactivate('ACCOUNTING_BOOK', book.value.id);
+
+    const result = await inventory.create({
+      inventoryNumber: '20004',
+      name: 'Сейф',
+      unit: 'шт.',
+      unitPriceMinor: 5000,
+      bookId: book.value.id,
+      sheet: null,
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: 'REFERENCE_INACTIVE',
+        message: 'Книгу обліку деактивовано',
+        referenceType: 'ACCOUNTING_BOOK',
+        referenceId: book.value.id,
+      },
+    });
+  });
+
+  it('updates another field on a card whose stored book was later deactivated, keeping the book in place', async () => {
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const inventory = createInventoryService(context);
+    const book = await references.create('ACCOUNTING_BOOK', 'Книга, що застаріє');
+    if (!book.ok) throw new Error('Book fixture could not be created');
+    const created = await inventory.create({
+      inventoryNumber: '20005',
+      name: 'Полиця',
+      unit: 'шт.',
+      unitPriceMinor: 4000,
+      bookId: book.value.id,
+      sheet: null,
+    });
+    if (!created.ok) {
+      throw new Error(`Inventory creation failed: ${created.error.code}`);
+    }
+    await references.deactivate('ACCOUNTING_BOOK', book.value.id);
+
+    const updated = await inventory.update(created.value.id, {
+      inventoryNumber: '20005',
+      name: 'Полиця металева',
+      unit: 'шт.',
+      unitPriceMinor: 4500,
+      bookId: book.value.id,
+      sheet: '5',
+    });
+
+    expect(updated).toMatchObject({
+      ok: true,
+      value: {
+        name: 'Полиця металева',
+        bookId: book.value.id,
+        bookName: 'Книга, що застаріє',
+        sheet: '5',
+      },
+    });
+  });
+
+  it('rejects switching to a different deactivated book', async () => {
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const inventory = createInventoryService(context);
+    const originalBook = await references.create('ACCOUNTING_BOOK', 'Початкова книга');
+    const otherBook = await references.create('ACCOUNTING_BOOK', 'Інша книга');
+    if (!originalBook.ok || !otherBook.ok) {
+      throw new Error('Book fixtures could not be created');
+    }
+    await references.deactivate('ACCOUNTING_BOOK', otherBook.value.id);
+    const created = await inventory.create({
+      inventoryNumber: '20006',
+      name: 'Стелаж',
+      unit: 'шт.',
+      unitPriceMinor: 3000,
+      bookId: originalBook.value.id,
+      sheet: null,
+    });
+    if (!created.ok) {
+      throw new Error(`Inventory creation failed: ${created.error.code}`);
+    }
+
+    const result = await inventory.update(created.value.id, {
+      inventoryNumber: '20006',
+      name: 'Стелаж',
+      unit: 'шт.',
+      unitPriceMinor: 3000,
+      bookId: otherBook.value.id,
+      sheet: null,
+    });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: 'REFERENCE_INACTIVE',
+        message: 'Книгу обліку деактивовано',
+        referenceType: 'ACCOUNTING_BOOK',
+        referenceId: otherBook.value.id,
+      },
+    });
+    const card = await inventory.getCard(created.value.id);
+    expect(card).toMatchObject({ bookId: originalBook.value.id });
+  });
 });
 
 describe('reference catalog service', () => {
@@ -470,7 +679,7 @@ describe('reference catalog service', () => {
       name: 'Стіл',
       unit: 'шт.',
       unitPriceMinor: 10000,
-      bookNumber: null,
+      bookId: null,
       sheet: null,
     });
     if (!location.ok || !firstPerson.ok || !secondPerson.ok || !inventoryItem.ok) {
@@ -570,7 +779,7 @@ describe('reference catalog service', () => {
       name: 'Шафа',
       unit: 'шт.',
       unitPriceMinor: 20000,
-      bookNumber: null,
+      bookId: null,
       sheet: null,
     });
     if (
@@ -1059,7 +1268,7 @@ describe('document catalog service', () => {
       name: 'Принтер',
       unit: 'шт.',
       unitPriceMinor: 100000,
-      bookNumber: null,
+      bookId: null,
       sheet: null,
     });
     if (
@@ -1379,7 +1588,7 @@ describe('catalog failure boundaries', () => {
       name: 'Недоступне майно',
       unit: 'шт.',
       unitPriceMinor: 1,
-      bookNumber: null,
+      bookId: null,
       sheet: null,
     });
     const documentFailure = await documents.create(documentInput({

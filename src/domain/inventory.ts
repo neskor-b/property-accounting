@@ -10,7 +10,7 @@ export type InventoryDetailsInput = {
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;
-  readonly bookNumber: string | null;
+  readonly bookId: string | null;
   readonly sheet: string | null;
 };
 

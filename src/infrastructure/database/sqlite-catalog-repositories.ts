@@ -13,6 +13,7 @@ import type {
   Page,
   ReferenceDto,
   ReferenceKind,
+  ReferenceQuery,
   ReferenceRepository,
   ReferenceError,
   DocumentCardDto,
@@ -178,13 +179,11 @@ export class SqliteInventoryRepository implements InventoryRepository {
         clauses.push(`(
           inventory_items.inventory_number = ?
           OR catalog_casefold(inventory_items.name) LIKE catalog_casefold(?)
-          OR inventory_items.book_number = ?
           OR inventory_items.sheet = ?
         )`);
         parameters.push(
           query.query,
           `%${query.query}%`,
-          query.query,
           query.query,
         );
       }
@@ -200,7 +199,8 @@ export class SqliteInventoryRepository implements InventoryRepository {
              inventory_items.name,
              inventory_items.unit,
              inventory_items.unit_price_minor AS unitPriceMinor,
-             inventory_items.book_number AS bookNumber,
+             inventory_items.book_id AS bookId,
+             accounting_books.name AS bookName,
              inventory_items.sheet,
              inventory_items.is_active AS isActive,
              inventory_items.created_at AS createdAt,
@@ -209,6 +209,8 @@ export class SqliteInventoryRepository implements InventoryRepository {
            FROM inventory_items
            LEFT JOIN balances
              ON balances.inventory_item_id = inventory_items.id
+           LEFT JOIN accounting_books
+             ON accounting_books.id = inventory_items.book_id
            ${where}
            GROUP BY inventory_items.id
            ORDER BY inventory_items.inventory_number, inventory_items.id
@@ -282,7 +284,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
         .prepare(
           `INSERT INTO inventory_items (
              id, inventory_number, name, unit, unit_price_minor,
-             book_number, sheet, is_active, created_at, updated_at
+             book_id, sheet, is_active, created_at, updated_at
            ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
         )
         .run(
@@ -291,7 +293,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
           input.name,
           input.unit,
           input.unitPriceMinor,
-          input.bookNumber,
+          input.bookId,
           input.sheet,
           timestamp,
           timestamp,
@@ -317,7 +319,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
           `UPDATE inventory_items
            SET
              inventory_number = ?, name = ?, unit = ?, unit_price_minor = ?,
-             book_number = ?, sheet = ?, updated_at = ?
+             book_id = ?, sheet = ?, updated_at = ?
            WHERE id = ?`,
         )
         .run(
@@ -325,7 +327,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
           input.name,
           input.unit,
           input.unitPriceMinor,
-          input.bookNumber,
+          input.bookId,
           input.sheet,
           this.system.now(),
           id,
@@ -370,7 +372,8 @@ export class SqliteInventoryRepository implements InventoryRepository {
            inventory_items.name,
            inventory_items.unit,
            inventory_items.unit_price_minor AS unitPriceMinor,
-           inventory_items.book_number AS bookNumber,
+           inventory_items.book_id AS bookId,
+           accounting_books.name AS bookName,
            inventory_items.sheet,
            inventory_items.is_active AS isActive,
            inventory_items.created_at AS createdAt,
@@ -378,6 +381,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
            catalog_safe_sum(balances.quantity_milli) AS totalQuantityMilli
          FROM inventory_items
          LEFT JOIN balances ON balances.inventory_item_id = inventory_items.id
+         LEFT JOIN accounting_books ON accounting_books.id = inventory_items.book_id
          WHERE inventory_items.id = ?
          GROUP BY inventory_items.id`,
       )
@@ -461,7 +465,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
   }
 }
 
-export class SqliteReferenceRepository implements ReferenceRepository {
+export class SqliteReferenceRepository implements ReferenceRepository, ReferenceQuery {
   public constructor(
     private readonly sqlite: BetterSqlite3.Database,
     private readonly system: CatalogSystem = defaultSystem,
@@ -506,7 +510,7 @@ export class SqliteReferenceRepository implements ReferenceRepository {
            VALUES (?, ?, 1, ?, ?)`,
         )
         .run(id, name, timestamp, timestamp);
-      const created = this.read(kind, id);
+      const created = await this.get(kind, id);
       return created ? ok(created) : err(storageFailure());
     } catch {
       return err(storageFailure());
@@ -529,7 +533,7 @@ export class SqliteReferenceRepository implements ReferenceRepository {
       if (update.changes === 0) {
         return err(this.notFound(kind, id));
       }
-      const updated = this.read(kind, id);
+      const updated = await this.get(kind, id);
       return updated ? ok(updated) : err(storageFailure());
     } catch {
       return err(storageFailure());
@@ -556,7 +560,7 @@ export class SqliteReferenceRepository implements ReferenceRepository {
     }
   }
 
-  private read(kind: ReferenceKind, id: string): ReferenceDto | undefined {
+  public async get(kind: ReferenceKind, id: string): Promise<ReferenceDto | null> {
     const row = this.sqlite
       .prepare(
         `SELECT
@@ -566,7 +570,7 @@ export class SqliteReferenceRepository implements ReferenceRepository {
          WHERE id = ?`,
       )
       .get(id) as ReferenceRow | undefined;
-    return row ? { ...row, isActive: row.isActive === 1 } : undefined;
+    return row ? { ...row, isActive: row.isActive === 1 } : null;
   }
 
   private notFound(kind: ReferenceKind, id: string): ReferenceError {
