@@ -64,7 +64,7 @@ export function InventoryCardPage() {
             label: 'Поточна вартість',
             children: formatInventoryHryvnia(inventory.totalValueMinor),
           },
-          { key: 'book', label: 'Номер книги', children: inventory.bookNumber ?? '—' },
+          { key: 'book', label: 'Книга обліку', children: inventory.bookName ?? '—' },
           { key: 'sheet', label: 'Аркуш', children: inventory.sheet ?? '—' },
         ]}
       />

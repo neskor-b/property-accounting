@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
-import type { AccountingApi, InventoryCardDto, InventorySummaryDto, Result } from '../../src/shared/contracts';
+import type { AccountingApi, InventoryCardDto, InventorySummaryDto, ReferenceDto, Result } from '../../src/shared/contracts';
 
 const copyInventoryNumber = vi.fn(async () => undefined);
 
@@ -32,15 +32,33 @@ class TestResizeObserver {
 
 Object.assign(globalThis, { ResizeObserver: TestResizeObserver });
 
+// The default accounting-book catalog every card-page test gets unless it overrides `references`.
+// `inventoryCard.bookId` below points at `books[0]`, so the form's select shows a real match by default.
+const books: readonly ReferenceDto[] = [
+  {
+    id: 'book-1', name: 'Книга-7', isActive: true,
+    createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
+  },
+  {
+    id: 'book-2', name: 'Книга-8', isActive: true,
+    createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
+  },
+];
+
+const deactivatedBook: ReferenceDto = {
+  id: 'book-9', name: 'Архівна книга', isActive: false,
+  createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
+};
+
 const inventoryItems: readonly InventorySummaryDto[] = [
   {
     id: 'inventory-1', inventoryNumber: longInventoryNumber, name: 'Ноутбук', unit: 'шт.',
-    unitPriceMinor: 152_500, bookNumber: 'Книга-7', sheet: 'Аркуш-12', isActive: true,
+    unitPriceMinor: 152_500, bookId: 'book-1', bookName: 'Книга-7', sheet: 'Аркуш-12', isActive: true,
     totalQuantityMilli: 2000, totalValueMinor: 305_000, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
   },
   {
     id: 'inventory-2', inventoryNumber: 'INV-2', name: 'Принтер', unit: 'шт.',
-    unitPriceMinor: 8_000, bookNumber: 'Книга-2', sheet: 'Аркуш-4', isActive: true,
+    unitPriceMinor: 8_000, bookId: 'book-2', bookName: 'Книга-8', sheet: 'Аркуш-4', isActive: true,
     totalQuantityMilli: 1000, totalValueMinor: 8_000, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
   },
 ];
@@ -49,7 +67,10 @@ function ok<Value>(value: Value): Result<Value> {
   return { ok: true, value };
 }
 
-function installAccountingApi(inventory: Partial<AccountingApi['inventory']>): void {
+function installAccountingApi(
+  inventory: Partial<AccountingApi['inventory']>,
+  references: Partial<AccountingApi['references']> = {},
+): void {
   Object.defineProperty(window, 'accountingApi', {
     configurable: true,
     value: {
@@ -63,9 +84,15 @@ function installAccountingApi(inventory: Partial<AccountingApi['inventory']>): v
       },
       operations: {},
       documents: {},
-      references: {},
+      references: {
+        list: vi.fn(async () => ok(books)),
+        create: vi.fn(),
+        update: vi.fn(),
+        deactivate: vi.fn(),
+        ...references,
+      },
       data: {},
-    } as AccountingApi,
+    } as unknown as AccountingApi,
   });
 }
 
@@ -79,10 +106,10 @@ afterEach(() => {
 });
 
 describe('inventory search page', () => {
-  it('debounces searches by number, name, book, and sheet before replacing the results', async () => {
+  it('debounces searches by number, name, and sheet before replacing the results', async () => {
     // Catches a production change that searches immediately or omits the typed query from the request.
     const search = vi.fn(async ({ query }: { readonly query: string }) => ok({
-      items: inventoryItems.filter((entry) => [entry.inventoryNumber, entry.name, entry.bookNumber, entry.sheet]
+      items: inventoryItems.filter((entry) => [entry.inventoryNumber, entry.name, entry.sheet]
         .some((searchableValue) => searchableValue?.toLowerCase().includes(query.toLowerCase()))),
       total: 1, limit: 20, offset: 0,
     }));
@@ -96,6 +123,22 @@ describe('inventory search page', () => {
     await waitFor(() => expect(search).toHaveBeenCalledWith({ query: 'Аркуш-12', limit: 20, offset: 0 }));
     expect(await screen.findByText(longInventoryNumber)).toBeTruthy();
     expect(screen.queryByText('Принтер')).toBeNull();
+  });
+
+  it('no longer matches inventory by a book name, because book left the search scope', async () => {
+    // Catches a production change that reintroduces book as an inventory search field
+    // (plan decision 3 / specification decision 26: an attribute is a filter, never a search field).
+    const search = vi.fn(async ({ query }: { readonly query: string }) => ok({
+      items: inventoryItems.filter((entry) => [entry.inventoryNumber, entry.name, entry.sheet]
+        .some((searchableValue) => searchableValue?.toLowerCase().includes(query.toLowerCase()))),
+      total: 0, limit: 20, offset: 0,
+    }));
+    installAccountingApi({ search });
+    renderInventorySearch();
+
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Пошук майна' }), inventoryItems[0].bookName ?? '');
+    await waitFor(() => expect(search).toHaveBeenCalledWith({ query: inventoryItems[0].bookName, limit: 20, offset: 0 }));
+    expect(await screen.findByText('Майно не знайдено')).toBeTruthy();
   });
 
   it('renders loading, empty, and typed error outcomes without retrying a failed search', async () => {
@@ -192,6 +235,16 @@ describe('inventory search page', () => {
     await userEvent.keyboard('{Enter}{Space}');
     expect(getCard).not.toHaveBeenCalled();
     expect(screen.getByRole('searchbox', { name: 'Пошук майна' })).toBeTruthy();
+  });
+
+  it('shows the book name in the table column, with a dash when no book is set', async () => {
+    // Catches a production change that keeps the removed `bookNumber` column or blanks a null book instead of a dash.
+    const itemWithoutBook: InventorySummaryDto = { ...inventoryItems[1], id: 'inventory-3', bookId: null, bookName: null };
+    installAccountingApi({ search: vi.fn(async () => ok({ items: [inventoryItems[0], itemWithoutBook], total: 2, limit: 20, offset: 0 })) });
+    renderInventorySearch();
+
+    expect(await screen.findByText('Книга-7')).toBeTruthy();
+    expect(screen.getByText('—')).toBeTruthy();
   });
 });
 
@@ -444,7 +497,6 @@ describe('inventory card page', () => {
       name: 'Авторитетна назва',
       unit: 'компл.',
       unitPriceMinor: 200_000,
-      bookNumber: 'Книга-8',
       sheet: 'Аркуш-13',
       totalValueMinor: 400_000,
       updatedAt: '2026-08-13T11:00:00.000Z',
@@ -469,9 +521,6 @@ describe('inventory card page', () => {
     const priceField = screen.getByRole('textbox', { name: 'Ціна за одиницю, грн' });
     await userEvent.clear(priceField);
     await userEvent.type(priceField, '2000');
-    const bookField = screen.getByRole('textbox', { name: 'Номер книги' });
-    await userEvent.clear(bookField);
-    await userEvent.type(bookField, 'Книга-8');
     const sheetField = screen.getByRole('textbox', { name: 'Аркуш' });
     await userEvent.clear(sheetField);
     await userEvent.type(sheetField, 'Аркуш-13');
@@ -479,13 +528,73 @@ describe('inventory card page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
 
     await waitFor(() => expect(update).toHaveBeenCalledWith('inventory-1', {
-      inventoryNumber: '0000000000000000000000000000043', name: 'Оновлений ноутбук', unit: 'компл.', unitPriceMinor: 200_000, bookNumber: 'Книга-8', sheet: 'Аркуш-13',
+      inventoryNumber: '0000000000000000000000000000043', name: 'Оновлений ноутбук', unit: 'компл.', unitPriceMinor: 200_000, bookId: 'book-1', sheet: 'Аркуш-13',
     }));
     expect(await screen.findByText(/4\s*000,00/)).toBeTruthy();
     expect((screen.getByRole('textbox', { name: 'Назва' }) as HTMLInputElement).value).toBe('Авторитетна назва');
     expect(screen.getByText('2 компл.')).toBeTruthy();
     await userEvent.click(screen.getByRole('tab', { name: 'Історія операцій' }));
     expect(await screen.findByText(/Надходження/)).toBeTruthy();
+  });
+
+  it('renders the book select with every catalog book and disables a deactivated one', async () => {
+    // Catches a production change that hides a deactivated book instead of disabling it, or omits an active one.
+    // The card has no book chosen, so the dropdown's own option titles are the only match for each name —
+    // a currently-selected value would carry the same title on its own display element too.
+    const cardWithoutBook = { ...inventoryCard, bookId: null, bookName: null };
+    installAccountingApi(
+      { getCard: vi.fn(async () => ok(cardWithoutBook)) },
+      { list: vi.fn(async () => ok([books[0], deactivatedBook])) },
+    );
+    renderInventoryCard();
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Книга обліку' }));
+    expect(await screen.findByTitle('Книга-7')).toBeTruthy();
+    const disabledOption = await screen.findByTitle('Архівна книга');
+    expect(disabledOption.getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('shows an already-chosen book by name even after its reference record is deactivated', async () => {
+    // Catches a production change that blanks or hides the current value once its book is deactivated —
+    // rejecting an unchanged, already-stored value would make an old card's price uneditable (plan decision 4).
+    const cardWithDeactivatedBook = { ...inventoryCard, bookId: 'book-9', bookName: 'Архівна книга' };
+    installAccountingApi(
+      { getCard: vi.fn(async () => ok(cardWithDeactivatedBook)) },
+      { list: vi.fn(async () => ok([books[0], deactivatedBook])) },
+    );
+    renderInventoryCard();
+
+    // Queried by text, not opened: the closed select renders only its own selection display, so this
+    // uniquely finds the current value without also matching the (not yet mounted) dropdown option.
+    expect(await screen.findByText('Архівна книга')).toBeTruthy();
+  });
+
+  it('saves the chosen book as bookId', async () => {
+    // Catches a production change that sends the book's display name instead of its id, or omits the field.
+    const updatedCard = { ...inventoryCard, bookId: 'book-2', bookName: 'Книга-8', updatedAt: '2026-08-13T11:00:00.000Z' };
+    const getCard = vi.fn().mockResolvedValueOnce(ok(inventoryCard)).mockResolvedValueOnce(ok(updatedCard));
+    const update = vi.fn(async () => ok(updatedCard));
+    installAccountingApi({ getCard, update });
+    renderInventoryCard();
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Книга обліку' }));
+    await userEvent.click(await screen.findByTitle('Книга-8'));
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
+
+    await waitFor(() => expect(update).toHaveBeenCalledWith('inventory-1', expect.objectContaining({ bookId: 'book-2' })));
+  });
+
+  it('disables the book select and shows the catalog’s Ukrainian error when it fails to load', async () => {
+    // Catches a production change that leaves the book select interactive or silent when its catalog fails to load.
+    installAccountingApi(
+      { getCard: vi.fn(async () => ok(inventoryCard)) },
+      { list: vi.fn(async (): Promise<Result<readonly ReferenceDto[]>> => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'Сховище недоступне' } })) },
+    );
+    renderInventoryCard();
+
+    const bookSelect = await screen.findByRole('combobox', { name: 'Книга обліку' }) as HTMLInputElement;
+    await waitFor(() => expect(bookSelect.disabled).toBe(true));
+    expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
   });
 });
 

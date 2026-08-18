@@ -7,7 +7,7 @@ export function inventoryFormValuesToRequest(values: InventoryFormValues): Inven
     name: values.name,
     unit: values.unit,
     unitPriceMinor: values.unitPrice,
-    bookNumber: values.bookNumber,
+    bookId: values.bookId,
     sheet: values.sheet,
   };
 }

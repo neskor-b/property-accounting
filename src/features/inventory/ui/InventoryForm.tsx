@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Form, Input, Space } from 'antd';
+import { Alert, Button, Form, Input, Select, Space, Typography } from 'antd';
 import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { InventoryCardDto } from '../../../shared/contracts';
+import { useReferenceOptions } from '../../references';
 import { InventoryRendererError } from '../api/inventory-api';
 import {
   inventoryFormDefaults,
@@ -19,6 +20,7 @@ type InventoryFormProps = {
 };
 
 export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSaving }: InventoryFormProps) {
+  const books = useReferenceOptions('ACCOUNTING_BOOK');
   const {
     control,
     formState: { errors, isDirty },
@@ -84,8 +86,32 @@ export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSa
           render={({ field }) => <Input id="inventory-unit-price" {...field} inputMode="decimal" className="inventory-price-input" />}
         />
       </Form.Item>
-      <Form.Item label="Номер книги" htmlFor="inventory-book-number">
-        <Controller control={control} name="bookNumber" render={({ field }) => <Input id="inventory-book-number" {...field} />} />
+      <Form.Item label="Книга обліку" htmlFor="inventory-book-id">
+        <Controller
+          control={control}
+          name="bookId"
+          render={({ field }) => (
+            <Select
+              id="inventory-book-id"
+              aria-label="Книга обліку"
+              allowClear
+              placeholder="Не вказано"
+              loading={books.isLoading}
+              disabled={books.isError}
+              value={field.value}
+              onChange={(value) => field.onChange(value ?? '')}
+              onBlur={field.onBlur}
+              options={(books.data ?? []).map((book) => ({
+                value: book.id,
+                label: book.name,
+                disabled: !book.isActive,
+              }))}
+            />
+          )}
+        />
+        {books.isError ? (
+          <Typography.Text type="danger">{books.error?.message}</Typography.Text>
+        ) : null}
       </Form.Item>
       <Form.Item label="Аркуш" htmlFor="inventory-sheet">
         <Controller control={control} name="sheet" render={({ field }) => <Input id="inventory-sheet" {...field} />} />

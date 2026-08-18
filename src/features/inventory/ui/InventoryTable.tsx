@@ -30,7 +30,7 @@ const columns: ColumnsType<InventorySummaryDto> = [
     dataIndex: 'name',
     sorter: (left, right) => left.name.localeCompare(right.name),
   },
-  { title: 'Книга', dataIndex: 'bookNumber', render: (value: string | null) => value ?? '—' },
+  { title: 'Книга', dataIndex: 'bookName', render: (value: string | null) => value ?? '—' },
   { title: 'Аркуш', dataIndex: 'sheet', render: (value: string | null) => value ?? '—' },
   {
     title: 'Кількість',

@@ -48,9 +48,9 @@ function installAccountingApi(inventory: Partial<AccountingApi['inventory']>): v
       },
       operations: {},
       documents: {},
-      references: {},
+      references: { list: vi.fn(async () => ok([])), create: vi.fn(), update: vi.fn(), deactivate: vi.fn() },
       data: {},
-    } as AccountingApi,
+    } as unknown as AccountingApi,
   });
 }
 
@@ -132,7 +132,7 @@ describe('application shell navigation', () => {
     // gate navigation, or clicking "Майно" from a card would leave the user stuck on the card.
     const card: InventoryCardDto = {
       id: 'inventory-1', inventoryNumber: 'INV-1', name: 'Ноутбук', unit: 'шт.',
-      unitPriceMinor: 100_00, bookNumber: null, sheet: null, isActive: true,
+      unitPriceMinor: 100_00, bookId: null, bookName: null, sheet: null, isActive: true,
       totalQuantityMilli: 1000, totalValueMinor: 100_00, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
       holderDistribution: [], operationHistory: [], documents: [],
     };
