@@ -670,16 +670,29 @@ describe('document configuration', () => {
     sqlite.close();
   });
 
-  it('stores registration requisites as free text', () => {
+  it('stores the registration entry number as free text but the register as a reference', () => {
     const sqlite = open();
+    sqlite.exec(`INSERT INTO document_registers (id, name) VALUES ('register-outgoing', 'Журнал вихідних')`);
     sqlite
-      .prepare(`INSERT INTO documents (id, document_type_id, status_id, register_name, register_entry_number, registered_on)
-                VALUES ('doc-2', 'demand-invoice', 'drafted', 'Журнал вихідних', '17/б', '2026-08-14')`)
+      .prepare(`INSERT INTO documents (id, document_type_id, status_id, register_id, register_entry_number, registered_on)
+                VALUES ('doc-2', 'demand-invoice', 'drafted', 'register-outgoing', '17/б', '2026-08-14')`)
       .run();
 
     expect(
-      sqlite.prepare('SELECT register_name AS registerName, register_entry_number AS entry FROM documents WHERE id = ?').get('doc-2'),
-    ).toEqual({ registerName: 'Журнал вихідних', entry: '17/б' });
+      sqlite.prepare('SELECT register_id AS registerId, register_entry_number AS entry FROM documents WHERE id = ?').get('doc-2'),
+    ).toEqual({ registerId: 'register-outgoing', entry: '17/б' });
+    sqlite.close();
+  });
+
+  it('rejects a document register id absent from document_registers', () => {
+    const sqlite = open();
+
+    expect(() =>
+      sqlite
+        .prepare(`INSERT INTO documents (id, document_type_id, status_id, register_id)
+                  VALUES ('doc-bad-register', 'demand-invoice', 'drafted', 'no-such-register')`)
+        .run(),
+    ).toThrow();
     sqlite.close();
   });
 

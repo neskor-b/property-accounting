@@ -92,6 +92,7 @@ export function createIpcServices(
     documents: new ManageDocuments(
       new SqliteDocumentRepository(sqlite),
       documentTypeRepository,
+      referenceRepository,
     ),
     documentTypes: new ManageDocumentTypes(documentTypeRepository),
     references: new ManageReferences(referenceRepository),

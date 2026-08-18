@@ -193,7 +193,7 @@ describe('preload accounting API', () => {
       documentTypeId: 'type-1',
       number: 'DOC-1',
       documentDate: '2026-08-13',
-      registerName: null,
+      registerId: null,
       registerEntryNumber: null,
       registeredOn: null,
       note: null,

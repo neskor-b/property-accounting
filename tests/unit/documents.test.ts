@@ -22,7 +22,7 @@ function input(overrides: Partial<DocumentInput> = {}): DocumentInput {
     number: '17',
     documentDate: '2026-08-14',
     statusId: 'drafted',
-    registerName: 'Журнал вихідних',
+    registerId: 'register-outgoing',
     registerEntryNumber: '17/б',
     registeredOn: '2026-08-14',
     isSigned: false,
@@ -38,10 +38,10 @@ describe('document requisites', () => {
 
   it('normalizes blank optional text to null', () => {
     const result = validateDocumentInput(
-      input({ note: '   ', registerName: null, registerEntryNumber: null, registeredOn: null }),
+      input({ note: '   ', registerId: null, registerEntryNumber: null, registeredOn: null }),
       nothingRequired,
     );
-    expect(result).toMatchObject({ ok: true, value: { note: null, registerName: null } });
+    expect(result).toMatchObject({ ok: true, value: { note: null, registerId: null } });
   });
 
   it('requires the number only when the type requires it', () => {
@@ -61,7 +61,7 @@ describe('document requisites', () => {
   });
 
   it('requires the register and the entry number when the type requires them', () => {
-    expect(validateDocumentInput(input({ registerName: null }), everythingRequired)).toEqual({
+    expect(validateDocumentInput(input({ registerId: null }), everythingRequired)).toEqual({
       ok: false,
       error: { code: 'DOCUMENT_REGISTER_REQUIRED', message: 'Журнал реєстрації є обов’язковим' },
     });

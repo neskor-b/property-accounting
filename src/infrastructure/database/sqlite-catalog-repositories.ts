@@ -616,9 +616,9 @@ export class SqliteDocumentRepository implements DocumentRepository {
         clauses.push('documents.status_id = ?');
         parameters.push(query.statusId);
       }
-      if (query.registerName) {
-        clauses.push('catalog_casefold(documents.register_name) LIKE catalog_casefold(?)');
-        parameters.push(`%${query.registerName}%`);
+      if (query.registerId) {
+        clauses.push('documents.register_id = ?');
+        parameters.push(query.registerId);
       }
       if (query.dateFrom) {
         clauses.push('documents.document_date >= ?');
@@ -705,7 +705,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
           .prepare(
             `INSERT INTO documents (
                id, document_type_id, number, document_date, status_id,
-               register_name, register_entry_number, registered_on, is_signed,
+               register_id, register_entry_number, registered_on, is_signed,
                note, created_at, updated_at
              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           )
@@ -715,7 +715,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
             input.number,
             input.documentDate,
             input.statusId,
-            input.registerName,
+            input.registerId,
             input.registerEntryNumber,
             input.registeredOn,
             input.isSigned ? 1 : 0,
@@ -760,7 +760,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
           .prepare(
             `UPDATE documents
              SET document_type_id = ?, number = ?, document_date = ?,
-                 register_name = ?, register_entry_number = ?,
+                 register_id = ?, register_entry_number = ?,
                  registered_on = ?, note = ?, updated_at = ?
              WHERE id = ?`,
           )
@@ -768,7 +768,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
             input.documentTypeId,
             input.number,
             input.documentDate,
-            input.registerName,
+            input.registerId,
             input.registerEntryNumber,
             input.registeredOn,
             input.note,
@@ -989,7 +989,8 @@ export class SqliteDocumentRepository implements DocumentRepository {
       documents.document_date AS documentDate,
       documents.status_id AS statusId,
       statuses.name AS statusName,
-      documents.register_name AS registerName,
+      documents.register_id AS registerId,
+      document_registers.name AS registerName,
       documents.register_entry_number AS registerEntryNumber,
       documents.registered_on AS registeredOn,
       documents.is_signed AS isSigned,
@@ -1001,7 +1002,8 @@ export class SqliteDocumentRepository implements DocumentRepository {
     JOIN statuses ON statuses.id = documents.status_id
     JOIN document_type_statuses
       ON document_type_statuses.document_type_id = documents.document_type_id
-     AND document_type_statuses.status_id = documents.status_id`;
+     AND document_type_statuses.status_id = documents.status_id
+    LEFT JOIN document_registers ON document_registers.id = documents.register_id`;
   }
 
   private toDocumentDto(row: DocumentRow): DocumentDto {

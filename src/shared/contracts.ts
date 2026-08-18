@@ -175,6 +175,7 @@ export type DocumentDto = {
   readonly documentDate: string | null;
   readonly statusId: string;
   readonly statusName: string;
+  readonly registerId: string | null;
   readonly registerName: string | null;
   readonly registerEntryNumber: string | null;
   readonly registeredOn: string | null;

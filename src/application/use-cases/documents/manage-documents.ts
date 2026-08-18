@@ -15,15 +15,26 @@ import type {
   DocumentSearch,
   LinkDocumentsInput,
   Page,
+  ReferenceQuery,
 } from '../../ports/catalog-repositories';
 import type { DocumentTypeQuery } from '../../ports/document-type-repository';
 
 const DEFAULT_PAGE_LIMIT = 50;
 const MAXIMUM_PAGE_LIMIT = 200;
+const DOCUMENT_REGISTER_KIND = 'DOCUMENT_REGISTER';
 const duplicateWarning: CatalogWarning = {
   code: 'POSSIBLE_DUPLICATE_DOCUMENT',
   message: 'Можливий дублікат документа',
 };
+
+function documentNotFound(id: string): DocumentCatalogError {
+  return {
+    code: 'CATALOG_RECORD_NOT_FOUND',
+    message: 'Документ не знайдено',
+    recordType: 'DOCUMENT',
+    recordId: id,
+  };
+}
 
 type SaveDocumentOutput = {
   readonly document: DocumentDto;
@@ -59,6 +70,7 @@ export class ManageDocuments {
   public constructor(
     private readonly repository: DocumentRepository,
     private readonly documentTypes: DocumentTypeQuery,
+    private readonly references: ReferenceQuery,
   ) {}
 
   public list(query: DocumentSearch): Promise<Page<DocumentDto>> {
@@ -75,6 +87,13 @@ export class ManageDocuments {
     const validated = this.validate(input);
     if (!validated.ok) {
       return validated;
+    }
+    const registerSelectable = await this.assertRegisterSelectable(
+      validated.value.registerId,
+      null,
+    );
+    if (!registerSelectable.ok) {
+      return registerSelectable;
     }
     return withWarnings(await this.repository.create(validated.value));
   }
@@ -96,7 +115,51 @@ export class ManageDocuments {
     if (!validated.ok) {
       return validated;
     }
+    const current = await this.repository.getCard(id);
+    if (!current) {
+      return err(documentNotFound(id));
+    }
+    const registerSelectable = await this.assertRegisterSelectable(
+      validated.value.registerId,
+      current.registerId,
+    );
+    if (!registerSelectable.ok) {
+      return registerSelectable;
+    }
     return withWarnings(await this.repository.update(id, validated.value));
+  }
+
+  /**
+   * A register already stored on a document is never revalidated by this check: decision 4
+   * keeps a deactivated register on a document that already had it, so editing an unrelated
+   * field never fails because someone deactivated the register later. Only a newly chosen
+   * register — different from what is already stored — is checked for existence and activity.
+   */
+  private async assertRegisterSelectable(
+    registerId: string | null,
+    storedRegisterId: string | null,
+  ): Promise<Result<void, DocumentCatalogError>> {
+    if (registerId === null || registerId === storedRegisterId) {
+      return ok(undefined);
+    }
+    const register = await this.references.get(DOCUMENT_REGISTER_KIND, registerId);
+    if (!register) {
+      return err({
+        code: 'CATALOG_RECORD_NOT_FOUND',
+        message: 'Журнал реєстрації не знайдено',
+        recordType: DOCUMENT_REGISTER_KIND,
+        recordId: registerId,
+      });
+    }
+    if (!register.isActive) {
+      return err({
+        code: 'REFERENCE_INACTIVE',
+        message: 'Журнал реєстрації деактивовано',
+        referenceType: DOCUMENT_REGISTER_KIND,
+        referenceId: registerId,
+      });
+    }
+    return ok(undefined);
   }
 
   public setStatus(

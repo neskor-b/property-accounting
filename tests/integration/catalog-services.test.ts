@@ -48,6 +48,7 @@ function createDocumentService(context: DatabaseContext): ManageDocuments {
   return new ManageDocuments(
     new SqliteDocumentRepository(context.sqlite),
     new SqliteDocumentTypeRepository(context.sqlite),
+    new SqliteReferenceRepository(context.sqlite),
   );
 }
 
@@ -60,7 +61,7 @@ function documentDetails(overrides: Partial<DocumentDetails> = {}): DocumentDeta
     documentTypeId: '',
     number: null,
     documentDate: null,
-    registerName: null,
+    registerId: null,
     registerEntryNumber: null,
     registeredOn: null,
     note: null,
@@ -1409,8 +1410,8 @@ describe('document catalog service', () => {
     expect(nonFinitePage).toMatchObject({ limit: 50, offset: 0 });
   });
 
-  it('filters documents by a partial registration register without touching other filters', async () => {
-    // Catches a production change that widens the free-text query instead of filtering the register, or drops other filters when the register is present.
+  it('filters documents by registerId without touching other filters', async () => {
+    // Catches a production change that widens the equality filter into a partial match, or drops other filters when the register is present.
     const context = openTestDatabase();
     const references = createReferenceService(context);
     const documentTypes = createDocumentTypeService(context);
@@ -1426,7 +1427,9 @@ describe('document catalog service', () => {
       },
     });
     const status = await references.create('STATUS', 'Зареєстровано');
-    if (!documentType.ok || !status.ok) {
+    const inboundRegister = await references.create('DOCUMENT_REGISTER', 'Журнал вхідних');
+    const outboundRegister = await references.create('DOCUMENT_REGISTER', 'Журнал вихідних');
+    if (!documentType.ok || !status.ok || !inboundRegister.ok || !outboundRegister.ok) {
       throw new Error('Register filter fixture could not be created');
     }
     documentTypes.replaceStatusRoute(documentType.value.id, [status.value.id]);
@@ -1436,7 +1439,7 @@ describe('document catalog service', () => {
       number: 'RG-1',
       documentDate: '2026-08-14',
       statusId: status.value.id,
-      registerName: 'Журнал вхідних',
+      registerId: inboundRegister.value.id,
       note: null,
     }));
     const otherRegister = await documents.create(documentInput({
@@ -1444,18 +1447,299 @@ describe('document catalog service', () => {
       number: 'RG-2',
       documentDate: '2026-08-14',
       statusId: status.value.id,
-      registerName: 'Журнал вихідних',
+      registerId: outboundRegister.value.id,
       note: null,
     }));
     if (!registered.ok || !otherRegister.ok) {
       throw new Error('Register filter documents could not be created');
     }
 
-    const byRegister = await documents.list({ query: '', registerName: 'вхідн', limit: 20, offset: 0 });
-    const byRegisterAndNumber = await documents.list({ query: 'RG-2', registerName: 'вхідн', limit: 20, offset: 0 });
+    const byRegister = await documents.list({ query: '', registerId: inboundRegister.value.id, limit: 20, offset: 0 });
+    const byRegisterAndNumber = await documents.list({ query: 'RG-2', registerId: inboundRegister.value.id, limit: 20, offset: 0 });
 
     expect(byRegister.items.map(({ number }) => number)).toEqual(['RG-1']);
     expect(byRegisterAndNumber.items).toEqual([]);
+  });
+
+  it('returns an empty page when filtering by a register that has no documents, not every document', async () => {
+    // Regression: a dropped or malformed WHERE clause on register_id would silently return every document instead of none.
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
+    const documents = createDocumentService(context);
+    const documentType = documentTypes.create({
+      name: 'Розпорядження',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'Зареєстровано');
+    const usedRegister = await references.create('DOCUMENT_REGISTER', 'Журнал вхідних');
+    const emptyRegister = await references.create('DOCUMENT_REGISTER', 'Порожній журнал');
+    if (!documentType.ok || !status.ok || !usedRegister.ok || !emptyRegister.ok) {
+      throw new Error('Empty register fixture could not be created');
+    }
+    documentTypes.replaceStatusRoute(documentType.value.id, [status.value.id]);
+    await documents.create(documentInput({
+      documentTypeId: documentType.value.id,
+      number: 'RG-3',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      registerId: usedRegister.value.id,
+      note: null,
+    }));
+
+    const page = await documents.list({ query: '', registerId: emptyRegister.value.id, limit: 20, offset: 0 });
+
+    expect(page.items).toEqual([]);
+    expect(page.total).toBe(0);
+  });
+
+  it('creates a document with a live register and reads the register name back', async () => {
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
+    const documents = createDocumentService(context);
+    const documentType = documentTypes.create({
+      name: 'Заявка на реєстрацію',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'Зареєстровано');
+    const register = await references.create('DOCUMENT_REGISTER', 'Журнал обліку №1');
+    if (!documentType.ok || !status.ok || !register.ok) {
+      throw new Error('Register fixture could not be created');
+    }
+    documentTypes.replaceStatusRoute(documentType.value.id, [status.value.id]);
+
+    const created = await documents.create(documentInput({
+      documentTypeId: documentType.value.id,
+      number: 'RG-6',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      registerId: register.value.id,
+      note: null,
+    }));
+    if (!created.ok) {
+      throw new Error(`Document creation failed: ${created.error.code}`);
+    }
+    const card = await documents.getCard(created.value.document.id);
+
+    expect(created.value.document).toMatchObject({
+      registerId: register.value.id,
+      registerName: 'Журнал обліку №1',
+    });
+    expect(card).toMatchObject({
+      registerId: register.value.id,
+      registerName: 'Журнал обліку №1',
+    });
+  });
+
+  it('rejects creating a document with an unknown register and writes nothing', async () => {
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
+    const documents = createDocumentService(context);
+    const documentType = documentTypes.create({
+      name: 'Акт з невідомим журналом',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'Зареєстровано');
+    if (!documentType.ok || !status.ok) {
+      throw new Error('Unknown register fixture could not be created');
+    }
+    documentTypes.replaceStatusRoute(documentType.value.id, [status.value.id]);
+
+    const result = await documents.create(documentInput({
+      documentTypeId: documentType.value.id,
+      number: 'RG-7',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      registerId: 'no-such-register',
+      note: null,
+    }));
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CATALOG_RECORD_NOT_FOUND',
+        recordType: 'DOCUMENT_REGISTER',
+        recordId: 'no-such-register',
+      },
+    });
+    expect(
+      context.sqlite
+        .prepare('SELECT COUNT(*) AS count FROM documents WHERE number = ?')
+        .get('RG-7'),
+    ).toEqual({ count: 0 });
+  });
+
+  it('rejects creating a document with a deactivated register', async () => {
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
+    const documents = createDocumentService(context);
+    const documentType = documentTypes.create({
+      name: 'Акт із списаним журналом',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'Зареєстровано');
+    const register = await references.create('DOCUMENT_REGISTER', 'Списаний журнал');
+    if (!documentType.ok || !status.ok || !register.ok) {
+      throw new Error('Deactivated register fixture could not be created');
+    }
+    documentTypes.replaceStatusRoute(documentType.value.id, [status.value.id]);
+    await references.deactivate('DOCUMENT_REGISTER', register.value.id);
+
+    const result = await documents.create(documentInput({
+      documentTypeId: documentType.value.id,
+      number: 'RG-8',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      registerId: register.value.id,
+      note: null,
+    }));
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: 'REFERENCE_INACTIVE',
+        message: 'Журнал реєстрації деактивовано',
+        referenceType: 'DOCUMENT_REGISTER',
+        referenceId: register.value.id,
+      },
+    });
+  });
+
+  it('edits a note on a document whose stored register was later deactivated, keeping the register in place', async () => {
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
+    const documents = createDocumentService(context);
+    const documentType = documentTypes.create({
+      name: 'Акт із журналом, що застаріє',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'Зареєстровано');
+    const register = await references.create('DOCUMENT_REGISTER', 'Журнал, що застаріє');
+    if (!documentType.ok || !status.ok || !register.ok) {
+      throw new Error('Stale register fixture could not be created');
+    }
+    documentTypes.replaceStatusRoute(documentType.value.id, [status.value.id]);
+    const created = await documents.create(documentInput({
+      documentTypeId: documentType.value.id,
+      number: 'RG-9',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      registerId: register.value.id,
+      note: null,
+    }));
+    if (!created.ok) {
+      throw new Error(`Document creation failed: ${created.error.code}`);
+    }
+    await references.deactivate('DOCUMENT_REGISTER', register.value.id);
+
+    const updated = await documents.update(created.value.document.id, documentDetails({
+      documentTypeId: documentType.value.id,
+      number: 'RG-9',
+      documentDate: '2026-08-14',
+      registerId: register.value.id,
+      note: 'Уточнено після деактивації журналу',
+    }));
+
+    expect(updated).toMatchObject({
+      ok: true,
+      value: {
+        document: {
+          note: 'Уточнено після деактивації журналу',
+          registerId: register.value.id,
+          registerName: 'Журнал, що застаріє',
+        },
+      },
+    });
+  });
+
+  it('rejects switching a document to a different deactivated register', async () => {
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
+    const documents = createDocumentService(context);
+    const documentType = documentTypes.create({
+      name: 'Акт перереєстрації',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'Зареєстровано');
+    const originalRegister = await references.create('DOCUMENT_REGISTER', 'Початковий журнал');
+    const otherRegister = await references.create('DOCUMENT_REGISTER', 'Інший журнал');
+    if (!documentType.ok || !status.ok || !originalRegister.ok || !otherRegister.ok) {
+      throw new Error('Register switch fixture could not be created');
+    }
+    documentTypes.replaceStatusRoute(documentType.value.id, [status.value.id]);
+    await references.deactivate('DOCUMENT_REGISTER', otherRegister.value.id);
+    const created = await documents.create(documentInput({
+      documentTypeId: documentType.value.id,
+      number: 'RG-10',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      registerId: originalRegister.value.id,
+      note: null,
+    }));
+    if (!created.ok) {
+      throw new Error(`Document creation failed: ${created.error.code}`);
+    }
+
+    const result = await documents.update(created.value.document.id, documentDetails({
+      documentTypeId: documentType.value.id,
+      number: 'RG-10',
+      documentDate: '2026-08-14',
+      registerId: otherRegister.value.id,
+      note: null,
+    }));
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: {
+        code: 'REFERENCE_INACTIVE',
+        message: 'Журнал реєстрації деактивовано',
+        referenceType: 'DOCUMENT_REGISTER',
+        referenceId: otherRegister.value.id,
+      },
+    });
+    const card = await documents.getCard(created.value.document.id);
+    expect(card).toMatchObject({ registerId: originalRegister.value.id });
   });
 });
 
@@ -1468,13 +1752,17 @@ describe('document requisites', () => {
     documents = createDocumentService(context);
   });
 
-  it('saves registration requisites and reads them back', async () => {
+  it('saves registration requisites and reads the register name back', async () => {
+    const references = createReferenceService(context);
+    const register = await references.create('DOCUMENT_REGISTER', 'Журнал вихідних');
+    if (!register.ok) throw new Error('Register fixture could not be created');
+
     const created = await documents.create(documentInput({
       documentTypeId: 'demand-invoice',
       number: '17',
       documentDate: '2026-08-14',
       statusId: 'drafted',
-      registerName: 'Журнал вихідних',
+      registerId: register.value.id,
       registerEntryNumber: '17/б',
       registeredOn: '2026-08-14',
       isSigned: false,
@@ -1485,6 +1773,7 @@ describe('document requisites', () => {
       ok: true,
       value: {
         document: {
+          registerId: register.value.id,
           registerName: 'Журнал вихідних',
           registerEntryNumber: '17/б',
           registeredOn: '2026-08-14',
@@ -1500,7 +1789,7 @@ describe('document requisites', () => {
       number: '18',
       documentDate: '2026-08-14',
       statusId: 'drafted',
-      registerName: null,
+      registerId: null,
       registerEntryNumber: null,
       registeredOn: null,
       isSigned: false,
@@ -1519,7 +1808,7 @@ describe('document requisites', () => {
       number: '3',
       documentDate: '2026-08-14',
       statusId: 'drafted',
-      registerName: null,
+      registerId: null,
       registerEntryNumber: null,
       registeredOn: null,
       isSigned: false,
@@ -1535,7 +1824,7 @@ describe('document requisites', () => {
       number: '1',
       documentDate: '2026-08-14',
       statusId: 'drafted',
-      registerName: null,
+      registerId: null,
       registerEntryNumber: null,
       registeredOn: null,
       isSigned: false,
@@ -1551,7 +1840,7 @@ describe('document requisites', () => {
       number: '4',
       documentDate: '2026-08-14',
       statusId: 'drafted',
-      registerName: null,
+      registerId: null,
       registerEntryNumber: null,
       registeredOn: null,
       isSigned: false,

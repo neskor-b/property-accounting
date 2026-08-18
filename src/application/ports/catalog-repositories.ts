@@ -145,7 +145,9 @@ export type DocumentCatalogError = DocumentError
         | 'DOCUMENT_NOT_FOUND';
       readonly message: string;
     }
-  | RecordNotFoundError<'DOCUMENT'>;
+  | RecordNotFoundError<'DOCUMENT'>
+  | RecordNotFoundError<'DOCUMENT_REGISTER'>
+  | ReferenceInactiveError;
 
 export class CatalogQueryError extends Error {
   public readonly code: 'STORAGE_FAILURE' | 'CATALOG_VALUE_OVERFLOW';
@@ -168,6 +170,7 @@ export type DocumentDto = {
   readonly documentDate: string | null;
   readonly statusId: string;
   readonly statusName: string;
+  readonly registerId: string | null;
   readonly registerName: string | null;
   readonly registerEntryNumber: string | null;
   readonly registeredOn: string | null;
@@ -204,7 +207,7 @@ export type DocumentSearch = {
   readonly query: string;
   readonly documentTypeId?: string;
   readonly statusId?: string;
-  readonly registerName?: string;
+  readonly registerId?: string;
   readonly dateFrom?: string;
   readonly dateTo?: string;
   readonly completion?: 'UNFINISHED' | 'FINAL';

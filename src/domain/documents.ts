@@ -11,7 +11,7 @@ export type DocumentDetails = {
   readonly documentTypeId: string;
   readonly number: string | null;
   readonly documentDate: string | null;
-  readonly registerName: string | null;
+  readonly registerId: string | null;
   readonly registerEntryNumber: string | null;
   readonly registeredOn: string | null;
   readonly note: string | null;
@@ -83,8 +83,8 @@ export function validateDocumentDetails(
     });
   }
 
-  const registerName = normalizeOptional(input.registerName);
-  if (requirements.requiresRegister && registerName === null) {
+  const registerId = normalizeOptional(input.registerId);
+  if (requirements.requiresRegister && registerId === null) {
     return err({
       code: 'DOCUMENT_REGISTER_REQUIRED',
       message: 'Журнал реєстрації є обов’язковим',
@@ -111,7 +111,7 @@ export function validateDocumentDetails(
     documentTypeId: documentType.value,
     number,
     documentDate,
-    registerName,
+    registerId,
     registerEntryNumber,
     registeredOn,
     note: normalizeOptional(input.note),

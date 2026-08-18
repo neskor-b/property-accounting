@@ -113,7 +113,7 @@ const baseline = `
     number TEXT,
     document_date TEXT,
     status_id TEXT NOT NULL,
-    register_name TEXT,
+    register_id TEXT REFERENCES document_registers(id),
     register_entry_number TEXT,
     registered_on TEXT,
     is_signed INTEGER NOT NULL DEFAULT 0
