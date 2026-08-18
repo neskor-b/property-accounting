@@ -35,6 +35,20 @@ body,
   color: #ffffff;
   font-size: 18px;
   font-weight: 650;
+  transition: padding 0.2s;
+}
+
+.app-brand span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.app-brand--collapsed {
+  justify-content: center;
+  padding: 0;
+  gap: 0;
+  font-size: 20px;
 }
 
 .app-header {

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useState } from 'react';
 import {
   ApartmentOutlined,
   DatabaseOutlined,
@@ -7,7 +8,7 @@ import {
   InboxOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
-import { Layout, Menu, Typography } from 'antd';
+import { Layout, Menu, Typography, Button } from 'antd';
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { documentsNavigationItem } from '../../features/documents';
 import { inventoryNavigationItem } from '../../features/inventory';
@@ -44,51 +45,63 @@ const menuItems = navigationItems.map((item) => ({
 }));
 
 function selectedNavigationKey(pathname: string): string {
-  const matches = navigationItems
-    .filter((item) => item.path !== null && item.path !== '/'
-      && (pathname === item.path || pathname.startsWith(`${item.path}/`)));
+  const matches = navigationItems.filter(
+    (item) =>
+      item.path !== null &&
+      item.path !== '/' &&
+      (pathname === item.path || pathname.startsWith(`${item.path}/`)),
+  );
   return matches.at(0)?.key ?? 'home';
 }
+
+const BD_NAME = 'СЗНТЗНВ';
 
 export function ApplicationShell() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
   const selectedKey = selectedNavigationKey(pathname);
+  const [isSiderCollapsed, setIsSiderCollapsed] = useState(false);
   return (
     <Layout className="app-shell">
-        <Sider width={240} className="app-sidebar">
-          <div className="app-brand" aria-label="Облік майна">
-            <InboxOutlined aria-hidden="true" />
-            <span>Облік майна</span>
-          </div>
-          <nav aria-label="Основна навігація">
-            <Menu
-              theme="dark"
-              mode="inline"
-              selectedKeys={[selectedKey]}
-              items={menuItems}
-              onClick={({ key }) => {
-                const item = navigationItems.find((candidate) => candidate.key === key);
-                if (item?.path == null) return;
-                // Already on this exact screen (not merely a sibling within its section, e.g. an
-                // inventory card): skip navigating so the mounted screen keeps its own state (the
-                // inventory list's filter and page) untouched — a route push to the same screen
-                // would otherwise force its default search onto it. From anywhere else in the
-                // section, navigating with the item's own path resets to that screen's defaults.
-                if (pathname === item.path) return;
-                navigate({ to: item.path });
-              }}
-            />
-          </nav>
-        </Sider>
-        <Layout>
-          <Header className="app-header">
-            <Typography.Text type="secondary">Локальна база даних</Typography.Text>
-          </Header>
-          <Content className="app-content">
-            <Outlet />
-          </Content>
-        </Layout>
+      <Sider
+        onCollapse={(collapsed) => setIsSiderCollapsed(collapsed)}
+        collapsed={isSiderCollapsed}
+        collapsible
+        width={240}
+        className="app-sidebar"
+      >
+        <div
+          className={isSiderCollapsed ? 'app-brand app-brand--collapsed' : 'app-brand'}
+          aria-label="Облік майна"
+        >
+          <InboxOutlined aria-hidden="true" />
+          {!isSiderCollapsed && <span>{BD_NAME}</span>}
+        </div>
+        <nav aria-label="Основна навігація">
+          <Menu
+            theme="dark"
+            mode="inline"
+            selectedKeys={[selectedKey]}
+            items={menuItems}
+            onClick={({ key }) => {
+              const item = navigationItems.find((candidate) => candidate.key === key);
+              if (item?.path == null) return;
+              // Already on this exact screen (not merely a sibling within its section, e.g. an
+              // inventory card): skip navigating so the mounted screen keeps its own state (the
+              // inventory list's filter and page) untouched — a route push to the same screen
+              // would otherwise force its default search onto it. From anywhere else in the
+              // section, navigating with the item's own path resets to that screen's defaults.
+              if (pathname === item.path) return;
+              navigate({ to: item.path });
+            }}
+          />
+        </nav>
+      </Sider>
+      <Layout>
+        <Content className="app-content">
+          <Outlet />
+        </Content>
       </Layout>
+    </Layout>
   );
 }
