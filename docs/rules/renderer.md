@@ -54,6 +54,10 @@ Create only the segments a feature actually needs. Dependencies run `routes → 
 
 A feature's public API is its route factory and its navigation item, plus any narrowly-scoped function another feature genuinely imports today — an `invalidateX(queryClient, id)` is the recurring example. Nothing wider: pages are mounted by the feature's own routes, so exporting them widens the API for no consumer, and an export with no real cross-feature caller is still "unnecessarily broad public API".
 
+`ui` не читає стан маршруту й не володіє транспортом свого екрана, але **може викликати публічний хук іншої фічі, коли той віддає конфігурацію, спільну для всього застосунку** — довідники, типи документів. Така конфігурація не є доменним значенням цього екрана: вона однакова скрізь, тож приходить хуком (§2, ambient), а не пропсом, який довелося б протягувати крізь сторінку, що ним не користується. Доменні значення цього екрана — ідентифікатор сутності, DTO для показу, обробник збереження — і далі приходять пропсами.
+
+Наслідок для публічного API: фіча, що володіє конфігурацією, експортує з `index.ts` не лише хук, а й **поле, яке цю конфігурацію редагує**, коли таке поле в застосунку одне — `ReferenceSelect` у фічі `references`. Це вужче, ніж дублювати поле в кожній фічі-споживачі, і не ширше за наявне правило «плюс те, що інша фіча справді імпортує сьогодні». Сторінки, таблиці й решта частин `ui` з `index.ts` не експортуються.
+
 ## 4. Data through TanStack Query
 
 - Every feature owns a **query key factory** in its `api` segment, hierarchical so that invalidation can target a level:
