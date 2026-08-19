@@ -630,4 +630,18 @@ describe('production renderer routing', () => {
     expect(window.location.pathname).toBe('/packaged/.vite/renderer/main_window/index.html');
     expect(window.location.hash).toBe('#/inventory/inventory-1?tab=edit');
   });
+
+  it('offers to create the first accounting book from the inventory card', async () => {
+    // Catches a production change that leaves the card book field silently empty on a fresh database.
+    const cardWithoutBook = { ...inventoryCard, bookId: null, bookName: null };
+    installAccountingApi(
+      { getCard: vi.fn(async () => ok(cardWithoutBook)) },
+      { list: vi.fn(async () => ok([])) },
+    );
+    renderInventoryCard();
+
+    expect(await screen.findByText('Книг обліку ще немає')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Створити книгу обліку' })).toBeTruthy();
+  });
+
 });

@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Form, Input, Select, Space, Typography } from 'antd';
+import { Alert, Button, Form, Input, Space } from 'antd';
 import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { InventoryCardDto } from '../../../shared/contracts';
-import { useReferenceOptions } from '../../references';
+import { ReferenceSelect } from '../../references';
 import { InventoryRendererError } from '../api/inventory-api';
 import {
   inventoryFormDefaults,
@@ -20,7 +20,6 @@ type InventoryFormProps = {
 };
 
 export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSaving }: InventoryFormProps) {
-  const books = useReferenceOptions('ACCOUNTING_BOOK');
   const {
     control,
     formState: { errors, isDirty },
@@ -91,31 +90,18 @@ export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSa
           control={control}
           name="bookId"
           render={({ field }) => (
-            <Select
+            <ReferenceSelect
+              kind="ACCOUNTING_BOOK"
               id="inventory-book-id"
-              aria-label="Книга обліку"
-              allowClear
-              placeholder="Не вказано"
-              loading={books.isLoading}
-              disabled={books.isError}
-              // Ant Design's Select shows its placeholder only for a `null`/`undefined` value; a bound
-              // `''` renders as a real, empty-label selection instead. RHF/Zod still only ever see the
-              // form's own `''` "nothing chosen" sentinel (`inventory-form-schema.ts`'s single transform
-              // point stays untouched) — this is a presentational mapping local to the Select's own prop.
-              value={field.value === '' ? null : field.value}
-              onChange={(value) => field.onChange(value ?? '')}
+              label="Книга обліку"
+              createLabel="Створити книгу обліку"
+              emptyMessage="Книг обліку ще немає"
+              value={field.value}
+              onChange={field.onChange}
               onBlur={field.onBlur}
-              options={(books.data ?? []).map((book) => ({
-                value: book.id,
-                label: book.name,
-                disabled: !book.isActive,
-              }))}
             />
           )}
         />
-        {books.isError ? (
-          <Typography.Text type="danger">{books.error?.message}</Typography.Text>
-        ) : null}
       </Form.Item>
       <Form.Item label="Аркуш" htmlFor="inventory-sheet">
         <Controller control={control} name="sheet" render={({ field }) => <Input id="inventory-sheet" {...field} />} />
