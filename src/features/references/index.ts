@@ -4,3 +4,4 @@
 // lets forms create entries without leaving (§8.7). `ReferencesRendererError` stays internal:
 // no consumer narrows on it, and every message it carries is already Ukrainian.
 export { useCreateReference, useReferenceOptions } from './api/reference-api';
+export { ReferenceSelect } from './ui/ReferenceSelect';
