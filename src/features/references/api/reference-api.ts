@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PublicError, ReferenceDto, Result } from '../../../shared/contracts';
 import type { ReferenceKind } from '../../../shared/schemas';
 
@@ -46,4 +46,25 @@ export function useReferenceOptions(kind: ReferenceKind) {
       ),
     retry: false,
   }));
+}
+
+// Створення довідникового запису з форми, що ним користується (§8.7). Інвалідація націлена на
+// один вид: п'ять довідників — п'ять незалежних кешів, і створення книги не має причини
+// перевантажувати статуси.
+export function useCreateReference(kind: ReferenceKind) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (name: string): Promise<ReferenceDto> =>
+      invokeReferenceApi(
+        () => window.accountingApi.references.create({ kind, name }),
+        'Не вдалося створити довідниковий запис',
+      ),
+    onSuccess: () => {
+      // refetchType: 'none' — the field that just created this entry gets it directly from the
+      // mutation's return value (§8.7), so this only needs to mark the cache stale; a still-mounted
+      // consumer of the same kind will not see the new entry until it remounts.
+      void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind), refetchType: 'none' });
+    },
+    retry: false,
+  });
 }

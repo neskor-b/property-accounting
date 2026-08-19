@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useReferenceOptions } from '../../src/features/references';
+import { useCreateReference, useReferenceOptions } from '../../src/features/references';
 import type { AccountingApi, ReferenceDto, Result } from '../../src/shared/contracts';
 
 const location: ReferenceDto = {
@@ -89,5 +89,47 @@ describe('reference api', () => {
     expect(list).toHaveBeenCalledTimes(2);
     expect(queryClient.getQueryData(['references', 'list', 'ACCOUNTING_BOOK'])).toEqual([book]);
     expect(queryClient.getQueryData(['references', 'list', 'DOCUMENT_REGISTER'])).toEqual([register]);
+  });
+
+  it('creates a catalog entry and refreshes only its own kind', async () => {
+    // Catches a production change that invalidates every reference kind, or none, after a create —
+    // the first refetches four catalogs nobody looked at, the second leaves the new book invisible
+    // in the field that just created it.
+    const created: ReferenceDto = {
+      id: 'book-2', name: 'Книга обліку №2', isActive: true,
+      createdAt: '2026-08-19T10:00:00.000Z', updatedAt: '2026-08-19T10:00:00.000Z',
+    };
+    const list = vi.fn(async (request: { kind: string }) =>
+      ok(request.kind === 'ACCOUNTING_BOOK' ? [book] : [register]));
+    const create = vi.fn(async () => ok(created));
+    installReferencesApi({ list, create });
+    const { queryClient, Wrapper } = withQueryClient();
+
+    const books = renderHook(() => useReferenceOptions('ACCOUNTING_BOOK'), { wrapper: Wrapper });
+    const registers = renderHook(() => useReferenceOptions('DOCUMENT_REGISTER'), { wrapper: Wrapper });
+    await waitFor(() => expect(books.result.current.data).toEqual([book]));
+    await waitFor(() => expect(registers.result.current.data).toEqual([register]));
+
+    const creation = renderHook(() => useCreateReference('ACCOUNTING_BOOK'), { wrapper: Wrapper });
+    await act(async () => { await creation.result.current.mutateAsync('Книга обліку №2'); });
+
+    expect(create).toHaveBeenCalledWith({ kind: 'ACCOUNTING_BOOK', name: 'Книга обліку №2' });
+    expect(queryClient.getQueryState(['references', 'list', 'ACCOUNTING_BOOK'])?.isInvalidated).toBe(true);
+    expect(queryClient.getQueryState(['references', 'list', 'DOCUMENT_REGISTER'])?.isInvalidated).toBe(false);
+  });
+
+  it('surfaces the backend refusal for an empty name', async () => {
+    // Catches a production change that swallows REFERENCE_NAME_REQUIRED, leaving the modal to
+    // close as if a nameless catalog entry had been created.
+    installReferencesApi({
+      create: vi.fn(async () => ({
+        ok: false as const,
+        error: { code: 'REFERENCE_NAME_REQUIRED' as const, message: "Назва довідникового запису є обов'язковою" },
+      })),
+    });
+
+    const { result } = renderHook(() => useCreateReference('ACCOUNTING_BOOK'), { wrapper: withQueryClient().Wrapper });
+
+    await expect(result.current.mutateAsync('   ')).rejects.toThrow("Назва довідникового запису є обов'язковою");
   });
 });
