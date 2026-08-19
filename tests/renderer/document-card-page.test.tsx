@@ -470,4 +470,18 @@ describe('document card page', () => {
 
     expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
   });
+
+  it('offers to create the first document register from the document card', async () => {
+    // Catches a production change that leaves the register field silently empty on a fresh
+    // database, where no registration journal exists yet (§8.7).
+    // (references.list повертає [] для DOCUMENT_REGISTER; решта моків — як у сусідніх тестах.)
+    installApi({
+      documents: { getCard: vi.fn(async () => ok(documentCard)) },
+      references: { list: vi.fn(async () => ok([])) },
+    });
+    renderDocumentCard();
+
+    await screen.findByText('Журналів реєстрації ще немає');
+    expect(screen.getByRole('button', { name: 'Створити журнал реєстрації' })).toBeTruthy();
+  });
 });
