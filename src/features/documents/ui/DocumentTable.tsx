@@ -1,5 +1,5 @@
-import type { KeyboardEvent } from 'react';
-import { Empty, Table, Tag } from 'antd';
+import type { KeyboardEvent, ReactNode } from 'react';
+import { Button, Empty, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import type { DocumentDto } from '../../../shared/contracts';
@@ -11,6 +11,10 @@ type DocumentTableProps = {
   readonly pageSize: number;
   readonly total: number;
   readonly onPageChange: (page: number) => void;
+  readonly hasQuery: boolean;
+  readonly hasAppliedFilters: boolean;
+  readonly onClearFilters: () => void;
+  readonly emptyAction?: ReactNode;
 };
 
 const columns: ColumnsType<DocumentDto> = [
@@ -37,6 +41,10 @@ export function DocumentTable({
   pageSize,
   total,
   onPageChange,
+  hasQuery,
+  hasAppliedFilters,
+  onClearFilters,
+  emptyAction,
 }: DocumentTableProps) {
   // Opening a card is navigation to another screen, not this list's own route state, so the
   // table performs it itself (docs/rules/renderer.md §2) instead of taking a callback prop.
@@ -66,13 +74,29 @@ export function DocumentTable({
     };
   }
 
+  // Три різні причини порожньої таблиці — три різні речення (§8.7). Обчислюється в рендері:
+  // це похідне від пропсів значення, не стан.
+  const emptyDescription = hasAppliedFilters
+    ? 'За застосованими фільтрами документів немає'
+    : hasQuery
+      ? 'Документи не знайдено'
+      : 'Документів ще немає';
+
   return (
     <Table
       rowKey="id"
       columns={columns}
       dataSource={documents}
       loading={{ spinning: loading, description: 'Завантаження документів…' }}
-      locale={{ emptyText: <Empty description="Документи не знайдено" /> }}
+      locale={{
+        emptyText: (
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyDescription}>
+            {hasAppliedFilters ? (
+              <Button onClick={onClearFilters}>Скинути фільтри</Button>
+            ) : (emptyAction ?? null)}
+          </Empty>
+        ),
+      }}
       onRow={onRow}
       pagination={{
         current: page,

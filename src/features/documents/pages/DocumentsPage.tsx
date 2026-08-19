@@ -11,8 +11,20 @@ function documentSearchErrorMessage(error: Error | null): string {
 }
 
 export function DocumentsPage() {
-  const { enteredQuery, filters, page, pageSize, search, setEnteredQuery, setFilter, setDateRange, setPage } =
-    useDocumentSearch();
+  const {
+    clearFilters,
+    enteredQuery,
+    filters,
+    hasAppliedFilters,
+    page,
+    pageSize,
+    query,
+    search,
+    setEnteredQuery,
+    setFilter,
+    setDateRange,
+    setPage,
+  } = useDocumentSearch();
 
   return (
     <section aria-labelledby="documents-page-title">
@@ -39,6 +51,9 @@ export function DocumentsPage() {
             pageSize={pageSize}
             total={search.data?.total ?? 0}
             onPageChange={setPage}
+            hasQuery={query !== ''}
+            hasAppliedFilters={hasAppliedFilters}
+            onClearFilters={clearFilters}
           />
         )}
       </Space>

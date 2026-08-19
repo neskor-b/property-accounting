@@ -8,7 +8,7 @@ function inventorySearchErrorMessage(error: Error | null): string {
 }
 
 export function InventoryPage() {
-  const { enteredQuery, page, pageSize, search, setEnteredQuery, setPage } = useInventorySearch();
+  const { enteredQuery, page, pageSize, query, search, setEnteredQuery, setPage } = useInventorySearch();
   return (
     <section aria-labelledby="inventory-page-title">
       <Typography.Title id="inventory-page-title" level={1}>
@@ -33,6 +33,7 @@ export function InventoryPage() {
             pageSize={pageSize}
             total={search.data?.total ?? 0}
             onPageChange={setPage}
+            hasQuery={query !== ''}
           />
         )}
       </Space>

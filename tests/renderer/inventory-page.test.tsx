@@ -150,7 +150,9 @@ describe('inventory search page', () => {
 
     expect(await screen.findByText('Завантаження майна…')).toBeTruthy();
     resolveSearch?.(ok({ items: [], total: 0, limit: 20, offset: 0 }));
-    expect(await screen.findByText('Майно не знайдено')).toBeTruthy();
+    // The query is still empty here, so an empty result reads as an empty database (§8.7), not a
+    // failed search — that distinction has its own test above.
+    expect(await screen.findByText('Майна ще немає')).toBeTruthy();
 
     const errorSearch = vi.fn(async (): Promise<Result<{ readonly items: readonly InventorySummaryDto[]; readonly total: number; readonly limit: number; readonly offset: number }>> => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'Сховище недоступне' } }));
     installAccountingApi({ search: errorSearch });
@@ -245,6 +247,15 @@ describe('inventory search page', () => {
 
     expect(await screen.findByText('Книга-7')).toBeTruthy();
     expect(screen.getByText('—')).toBeTruthy();
+  });
+
+  it('distinguishes an empty database from an empty search result', async () => {
+    // Catches a production change that greets a first-run user with "Майно не знайдено" (§8.7).
+    installAccountingApi({ search: vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 })) });
+    renderInventorySearch();
+
+    await screen.findByText('Майна ще немає');
+    expect(screen.queryByText('Майно не знайдено')).toBeNull();
   });
 });
 

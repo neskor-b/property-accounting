@@ -34,6 +34,7 @@ export function useInventorySearch() {
   const search = useInventorySearchQuery({ query, limit: inventoryPageSize, offset });
 
   return {
+    query,
     enteredQuery,
     setEnteredQuery,
     page,

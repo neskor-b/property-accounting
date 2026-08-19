@@ -1,5 +1,5 @@
-import type { KeyboardEvent } from 'react';
-import { Table } from 'antd';
+import type { KeyboardEvent, ReactNode } from 'react';
+import { Empty, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import type { InventorySummaryDto } from '../../../shared/contracts';
@@ -14,6 +14,8 @@ type InventoryTableProps = {
   readonly pageSize: number;
   readonly total: number;
   readonly onPageChange: (page: number) => void;
+  readonly hasQuery: boolean;
+  readonly emptyAction?: ReactNode;
 };
 
 const columns: ColumnsType<InventorySummaryDto> = [
@@ -49,6 +51,8 @@ export function InventoryTable({
   pageSize,
   total,
   onPageChange,
+  hasQuery,
+  emptyAction,
 }: InventoryTableProps) {
   // Opening a card is navigation to another screen, not this list's own route state, so the table
   // performs it itself (docs/rules/renderer.md §2) instead of taking a callback prop.
@@ -85,7 +89,15 @@ export function InventoryTable({
       dataSource={items}
       loading={{ spinning: loading, description: 'Завантаження майна…' }}
       locale={{
-        emptyText: 'Майно не знайдено',
+        emptyText: (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={hasQuery ? 'Майно не знайдено' : 'Майна ще немає'}
+          >
+            {/* Дію створення додає пункт 4: до нього кнопка вела б у нікуди. */}
+            {emptyAction ?? null}
+          </Empty>
+        ),
       }}
       onRow={onRow}
       pagination={{

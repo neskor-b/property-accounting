@@ -91,12 +91,30 @@ export function useDocumentSearch() {
   const offset = (page - 1) * documentsPageSize;
   const search = useDocumentSearchQuery(buildSearchParameters(params, offset));
 
+  function clearFilters(): void {
+    navigate({
+      search: (current) => ({
+        ...current,
+        documentTypeId: undefined,
+        statusId: undefined,
+        registerId: undefined,
+        dateFrom: undefined,
+        dateTo: undefined,
+        completion: undefined,
+        page: 1,
+      }),
+    });
+  }
+
   return {
+    query,
     enteredQuery,
     setEnteredQuery,
     filters: filterValuesFromParams(params),
     setFilter,
     setDateRange,
+    hasAppliedFilters: Boolean(documentTypeId || statusId || registerId || dateFrom || dateTo || completion),
+    clearFilters,
     page,
     setPage: (nextPage: number) => navigate({ search: (current) => ({ ...current, page: nextPage }) }),
     pageSize: documentsPageSize,

@@ -293,4 +293,28 @@ describe('documents list page', () => {
     });
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerId: 'register-1', limit: 20, offset: 20 }));
   });
+
+  it('distinguishes an empty database from an empty search result', async () => {
+    // Catches a production change that shows "Документи не знайдено" on a fresh database, telling
+    // a user who searched for nothing that their search failed (§8.7).
+    const list = vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 }));
+    installApi({ documents: { list } });
+    renderDocumentsPage();
+
+    await screen.findByText('Документів ще немає');
+    expect(screen.queryByText('Документи не знайдено')).toBeNull();
+  });
+
+  it('explains an empty result caused by filters and offers to clear them', async () => {
+    // Catches a production change that shows the same "нічого не знайдено" for a filtered and an
+    // unfiltered empty result, making "why is this list empty" unanswerable on screen (§8.7).
+    const list = vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 }));
+    installApi({ documents: { list } });
+    render(<App history={createMemoryHistory({ initialEntries: ['/documents?statusId=status-1'] })} />);
+
+    await screen.findByText('За застосованими фільтрами документів немає');
+    await userEvent.click(screen.getByRole('button', { name: 'Скинути фільтри' }));
+
+    await waitFor(() => expect(window.location.hash).not.toContain('statusId'));
+  });
 });
