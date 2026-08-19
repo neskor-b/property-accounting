@@ -1,5 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Descriptions, Empty, Spin, Typography } from 'antd';
+import type { PublicError } from '../../../shared/contracts';
 import {
   InventoryRendererError,
   useInventoryCardQuery,
@@ -13,12 +14,10 @@ import { InventoryCardTabs } from '../ui/InventoryCardTabs';
 
 const inventoryCardRoute = getRouteApi('/inventory/$inventoryId');
 
-type SaveFailure = { readonly code: string; readonly message: string };
-
 // The backend already carries a stable error code (InventoryRendererError.publicError.code); the
 // form uses it to place the refusal next to the field that fixes it (§9). A non-renderer error is
 // an unexpected preload rejection with no known code, so it falls back to a generic one.
-function updateSaveFailure(error: Error | null): SaveFailure | null {
+function updateSaveFailure(error: Error | null): PublicError | null {
   if (!error) {
     return null;
   }

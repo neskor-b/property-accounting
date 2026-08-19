@@ -40,6 +40,9 @@ function ok<Value>(value: Value): Result<Value> {
 // jsdom never fires real `transitionend`/`animationend` events, so Ant Design's exit motion (its
 // close animation) never reaches the step where it unmounts the modal on its own; nudge it along
 // by dispatching both event kinds on every element mid-motion until the dialog is gone.
+// The `.ant-zoom`/`.ant-fade` selector below is the one sanctioned exception to "no querying by
+// class name" (docs/rules/renderer.md): it drives a CSS animation event, not a query for rendered
+// content, and there is no accessible alternative for "every element mid-motion".
 async function closeModalMotion(): Promise<void> {
   await waitFor(() => {
     document.querySelectorAll('.ant-zoom, .ant-fade').forEach((element) => {
@@ -120,8 +123,9 @@ describe('ReferenceSelect', () => {
     await waitFor(() => expect(screen.getByLabelText('Обрана книга').textContent).toBe('book-2'));
     await closeModalMotion();
     // The Select must resolve the id it now holds to the created entry's name, not echo the raw
-    // id back at the user (antd 6 renders the current selection's label in `.ant-select-content`).
-    expect(document.querySelector('.ant-select-content')?.textContent).toBe('Книга обліку №2');
+    // id back at the user (antd 6 gives the current selection's display element the same `title`
+    // as its label, the same accessible hook the "deactivated entry" test below uses for options).
+    expect(screen.getByTitle('Книга обліку №2')).toBeTruthy();
     expect(screen.queryByText('Книг обліку ще немає')).toBeNull();
   });
 

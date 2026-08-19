@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Form, Input, Select, Space, Typography } from 'antd';
 import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import type { DocumentDto } from '../../../shared/contracts';
+import type { DocumentDto, PublicError } from '../../../shared/contracts';
 import { useDocumentTypes } from '../../document-types';
 import { ReferenceSelect } from '../../references';
 import { DocumentsRendererError } from '../api/document-api';
@@ -14,12 +14,10 @@ import {
 } from '../model/document-form-schema';
 import { documentSaveFailureField } from '../model/document-save-failure';
 
-type SaveFailure = { readonly code: string; readonly message: string };
-
 type DocumentFormProps = {
   readonly document: DocumentDto;
   readonly saveDocumentDetails: (values: DocumentFormValues) => Promise<void>;
-  readonly saveFailure: SaveFailure | null;
+  readonly saveFailure: PublicError | null;
   readonly isSaving: boolean;
 };
 

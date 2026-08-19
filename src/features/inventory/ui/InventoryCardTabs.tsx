@@ -1,18 +1,16 @@
 import { Card, Empty, Tabs, Timeline } from 'antd';
-import type { InventoryCardDto } from '../../../shared/contracts';
+import type { InventoryCardDto, PublicError } from '../../../shared/contracts';
 import { formatQuantity } from '../../../renderer/lib/format-quantity';
 import { toInventoryCardTab, type InventoryCardTab } from '../model/inventory-card-search-params';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
 import { InventoryForm } from './InventoryForm';
-
-type SaveFailure = { readonly code: string; readonly message: string };
 
 type InventoryCardTabsProps = {
   readonly inventory: InventoryCardDto;
   readonly tab: InventoryCardTab;
   readonly onTabChange: (tab: InventoryCardTab) => void;
   readonly saveInventoryDetails: (values: InventoryFormValues) => Promise<void>;
-  readonly saveFailure: SaveFailure | null;
+  readonly saveFailure: PublicError | null;
   readonly isSaving: boolean;
 };
 

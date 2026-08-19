@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
@@ -401,6 +401,35 @@ describe('inventory card page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Зберегти зміни' }));
     expect(await screen.findByText('Номер вже використовується')).toBeTruthy();
     expect((screen.getByRole('textbox', { name: 'Назва' }) as HTMLInputElement).value).toBe('Оновлена назва');
+  });
+
+  it('places a mapped save failure as the inventory-number field help, not the footer alert', async () => {
+    // Catches a production change that reports a mapped failure only in the generic footer alert
+    // (§9 requires it next to the field that fixes it) or shows it in both places at once.
+    const update: AccountingApi['inventory']['update'] = vi.fn(async (): Promise<Result<InventorySummaryDto>> => ({
+      ok: false,
+      error: { code: 'ACTIVE_INVENTORY_NUMBER_EXISTS', message: 'Номер вже використовується' },
+    }));
+    installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)), update });
+    renderInventoryCard();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Зберегти зміни' }));
+    await screen.findByText('Номер вже використовується');
+
+    // Exactly one visible instance of the message proves the footer alert (gated on
+    // `failedField === null` in InventoryForm.tsx) did not also render it.
+    expect(screen.getAllByText('Номер вже використовується')).toHaveLength(1);
+
+    // Ant Design's Form.Item wires a field to its help text via `aria-describedby`, but only when
+    // it clones its immediate child directly; here the immediate child is React Hook Form's
+    // `Controller`, so that wiring never reaches the rendered `<input>` (verified: no
+    // `aria-describedby` appears on it). Absent that hook, prove placement the same way — by DOM
+    // containment, not a class-name query: walk up from the accessibly-located input to the
+    // `Form.Item`'s control column (three plain `parentElement` hops, no selector), and assert the
+    // message is a descendant of that column and not of some other field's.
+    const inventoryNumberField = screen.getByRole('textbox', { name: 'Інвентарний номер' });
+    const fieldControlColumn = inventoryNumberField.parentElement?.parentElement?.parentElement;
+    expect(within(fieldControlColumn as HTMLElement).getByText('Номер вже використовується')).toBeTruthy();
   });
 
   it('retains its draft and shows a safe Ukrainian message when preload rejects unexpectedly', async () => {

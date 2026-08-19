@@ -29,6 +29,9 @@ export function ReferenceSelect({
   // useCreateReference invalidates the shared cache with `refetchType: 'none'` (§8.7 in Task 2):
   // a still-mounted field is the one place that already knows the entry it just created, so it
   // merges that entry into its own list rather than waiting for a refetch that won't happen.
+  // Not reset on `kind` changing — safe today because every call site passes a literal, unchanging
+  // `kind`; a caller that ever varies `kind` at runtime needs `key={kind}` on this component
+  // instead of trusting this state to self-clear.
   const [createdEntries, setCreatedEntries] = useState<readonly ReferenceDto[]>([]);
 
   const loadedEntries = catalog.data ?? [];
@@ -94,7 +97,10 @@ export function ReferenceSelect({
         }))}
         popupRender={(menu) => (
           isEmptyCatalog ? (
-            <div className={styles.emptyCatalog}>{emptyCatalogNotice}</div>
+            // The always-visible block below already shows `emptyCatalogNotice` the moment the
+            // field appears (§8.7) — repeating it here would put two identically-named create
+            // buttons on screen at once while the dropdown is open.
+            <div className={styles.emptyCatalog}>{createAction}</div>
           ) : (
             <>
               {menu}

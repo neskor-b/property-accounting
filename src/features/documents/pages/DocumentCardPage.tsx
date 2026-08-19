@@ -1,5 +1,6 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { Alert, Descriptions, Empty, Select, Spin, Switch, Tag, Timeline, Typography } from 'antd';
+import type { PublicError } from '../../../shared/contracts';
 import { useDocumentTypeStatuses } from '../../document-types';
 import { formatQuantity } from '../../../renderer/lib/format-quantity';
 import {
@@ -32,13 +33,11 @@ function mutationErrorMessage(error: Error | null, fallbackMessage: string): str
   return error instanceof DocumentsRendererError ? error.message : fallbackMessage;
 }
 
-type SaveFailure = { readonly code: string; readonly message: string };
-
 // The backend already carries a stable error code (DocumentsRendererError.publicError.code); the
 // requisites form uses it to place the refusal next to the field that fixes it (§9). Only the
 // `update` mutation feeds a form with per-field placement — the other three mutations above keep
 // using `mutationErrorMessage` for their own footer alerts.
-function documentSaveFailure(error: Error | null): SaveFailure | null {
+function documentSaveFailure(error: Error | null): PublicError | null {
   if (!error) {
     return null;
   }

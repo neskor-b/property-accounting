@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Form, Input, Space } from 'antd';
 import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import type { InventoryCardDto } from '../../../shared/contracts';
+import type { InventoryCardDto, PublicError } from '../../../shared/contracts';
 import { ReferenceSelect } from '../../references';
 import { InventoryRendererError } from '../api/inventory-api';
 import {
@@ -13,12 +13,10 @@ import {
 } from '../model/inventory-form-schema';
 import { inventorySaveFailureField } from '../model/inventory-save-failure';
 
-type SaveFailure = { readonly code: string; readonly message: string };
-
 type InventoryFormProps = {
   readonly inventory: InventoryCardDto;
   readonly saveInventoryDetails: (values: InventoryFormValues) => Promise<void>;
-  readonly saveFailure: SaveFailure | null;
+  readonly saveFailure: PublicError | null;
   readonly isSaving: boolean;
 };
 
