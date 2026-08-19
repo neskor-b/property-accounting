@@ -13,12 +13,18 @@ import { InventoryCardTabs } from '../ui/InventoryCardTabs';
 
 const inventoryCardRoute = getRouteApi('/inventory/$inventoryId');
 
-function updateErrorMessage(error: Error | null): string | null {
+type SaveFailure = { readonly code: string; readonly message: string };
+
+// The backend already carries a stable error code (InventoryRendererError.publicError.code); the
+// form uses it to place the refusal next to the field that fixes it (§9). A non-renderer error is
+// an unexpected preload rejection with no known code, so it falls back to a generic one.
+function updateSaveFailure(error: Error | null): SaveFailure | null {
+  if (!error) {
+    return null;
+  }
   return error instanceof InventoryRendererError
-    ? error.message
-    : error
-      ? 'Не вдалося зберегти зміни'
-      : null;
+    ? error.publicError
+    : { code: 'INTERNAL_ERROR', message: 'Не вдалося зберегти зміни' };
 }
 
 export function InventoryCardPage() {
@@ -75,7 +81,7 @@ export function InventoryCardPage() {
           navigate({ search: (current) => ({ ...current, tab: nextTab }) })
         }
         saveInventoryDetails={saveInventoryDetails}
-        saveError={updateErrorMessage(update.error)}
+        saveFailure={updateSaveFailure(update.error)}
         isSaving={update.isPending}
       />
     </section>

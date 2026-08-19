@@ -5,12 +5,14 @@ import { toInventoryCardTab, type InventoryCardTab } from '../model/inventory-ca
 import type { InventoryFormValues } from '../model/inventory-form-schema';
 import { InventoryForm } from './InventoryForm';
 
+type SaveFailure = { readonly code: string; readonly message: string };
+
 type InventoryCardTabsProps = {
   readonly inventory: InventoryCardDto;
   readonly tab: InventoryCardTab;
   readonly onTabChange: (tab: InventoryCardTab) => void;
   readonly saveInventoryDetails: (values: InventoryFormValues) => Promise<void>;
-  readonly saveError: string | null;
+  readonly saveFailure: SaveFailure | null;
   readonly isSaving: boolean;
 };
 
@@ -19,7 +21,7 @@ export function InventoryCardTabs({
   tab,
   onTabChange,
   saveInventoryDetails,
-  saveError,
+  saveFailure,
   isSaving,
 }: InventoryCardTabsProps) {
   return (
@@ -81,7 +83,7 @@ export function InventoryCardTabs({
               <InventoryForm
                 inventory={inventory}
                 saveInventoryDetails={saveInventoryDetails}
-                saveError={saveError}
+                saveFailure={saveFailure}
                 isSaving={isSaving}
               />
             </Card>

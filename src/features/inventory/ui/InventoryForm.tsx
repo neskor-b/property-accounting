@@ -11,15 +11,19 @@ import {
   type InventoryFormInput,
   type InventoryFormValues,
 } from '../model/inventory-form-schema';
+import { inventorySaveFailureField } from '../model/inventory-save-failure';
+
+type SaveFailure = { readonly code: string; readonly message: string };
 
 type InventoryFormProps = {
   readonly inventory: InventoryCardDto;
   readonly saveInventoryDetails: (values: InventoryFormValues) => Promise<void>;
-  readonly saveError: string | null;
+  readonly saveFailure: SaveFailure | null;
   readonly isSaving: boolean;
 };
 
-export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSaving }: InventoryFormProps) {
+export function InventoryForm({ inventory, saveInventoryDetails, saveFailure, isSaving }: InventoryFormProps) {
+  const failedField = saveFailure ? inventorySaveFailureField(saveFailure.code) : null;
   const {
     control,
     formState: { errors, isDirty },
@@ -69,23 +73,48 @@ export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSa
 
   return (
     <Form layout="vertical" onFinish={handleSubmit(submitInventoryDetails)}>
-      <Form.Item label="Інвентарний номер" htmlFor="inventory-number" validateStatus={errors.inventoryNumber ? 'error' : ''} help={errors.inventoryNumber?.message}>
+      <Form.Item
+        label="Інвентарний номер"
+        htmlFor="inventory-number"
+        validateStatus={errors.inventoryNumber || failedField === 'inventoryNumber' ? 'error' : ''}
+        help={errors.inventoryNumber?.message ?? (failedField === 'inventoryNumber' ? saveFailure?.message : undefined)}
+      >
         <Controller control={control} name="inventoryNumber" render={({ field }) => <Input id="inventory-number" {...field} />} />
       </Form.Item>
-      <Form.Item label="Назва" htmlFor="inventory-name" validateStatus={errors.name ? 'error' : ''} help={errors.name?.message}>
+      <Form.Item
+        label="Назва"
+        htmlFor="inventory-name"
+        validateStatus={errors.name || failedField === 'name' ? 'error' : ''}
+        help={errors.name?.message ?? (failedField === 'name' ? saveFailure?.message : undefined)}
+      >
         <Controller control={control} name="name" render={({ field }) => <Input id="inventory-name" {...field} />} />
       </Form.Item>
-      <Form.Item label="Одиниця виміру" htmlFor="inventory-unit" validateStatus={errors.unit ? 'error' : ''} help={errors.unit?.message}>
+      <Form.Item
+        label="Одиниця виміру"
+        htmlFor="inventory-unit"
+        validateStatus={errors.unit || failedField === 'unit' ? 'error' : ''}
+        help={errors.unit?.message ?? (failedField === 'unit' ? saveFailure?.message : undefined)}
+      >
         <Controller control={control} name="unit" render={({ field }) => <Input id="inventory-unit" {...field} />} />
       </Form.Item>
-      <Form.Item label="Ціна за одиницю, грн" htmlFor="inventory-unit-price" validateStatus={errors.unitPrice ? 'error' : ''} help={errors.unitPrice?.message}>
+      <Form.Item
+        label="Ціна за одиницю, грн"
+        htmlFor="inventory-unit-price"
+        validateStatus={errors.unitPrice || failedField === 'unitPrice' ? 'error' : ''}
+        help={errors.unitPrice?.message ?? (failedField === 'unitPrice' ? saveFailure?.message : undefined)}
+      >
         <Controller
           control={control}
           name="unitPrice"
           render={({ field }) => <Input id="inventory-unit-price" {...field} inputMode="decimal" className="inventory-price-input" />}
         />
       </Form.Item>
-      <Form.Item label="Книга обліку" htmlFor="inventory-book-id">
+      <Form.Item
+        label="Книга обліку"
+        htmlFor="inventory-book-id"
+        validateStatus={failedField === 'bookId' ? 'error' : ''}
+        help={failedField === 'bookId' ? saveFailure?.message : undefined}
+      >
         <Controller
           control={control}
           name="bookId"
@@ -113,7 +142,9 @@ export function InventoryForm({ inventory, saveInventoryDetails, saveError, isSa
           title="Зв’язки та кількість залишаються незмінними; нова ціна перераховує поточну вартість."
         />
       ) : null}
-      {saveError ? <Alert className="inventory-form-error" type="error" showIcon title={saveError} /> : null}
+      {saveFailure && failedField === null ? (
+        <Alert className="inventory-form-error" type="error" showIcon title={saveFailure.message} />
+      ) : null}
       <Space className="inventory-form-actions">
         <Button htmlType="submit" type="primary" loading={isSaving}>Зберегти зміни</Button>
       </Space>

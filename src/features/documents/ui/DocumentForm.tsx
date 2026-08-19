@@ -12,15 +12,19 @@ import {
   type DocumentFormInput,
   type DocumentFormValues,
 } from '../model/document-form-schema';
+import { documentSaveFailureField } from '../model/document-save-failure';
+
+type SaveFailure = { readonly code: string; readonly message: string };
 
 type DocumentFormProps = {
   readonly document: DocumentDto;
   readonly saveDocumentDetails: (values: DocumentFormValues) => Promise<void>;
-  readonly saveError: string | null;
+  readonly saveFailure: SaveFailure | null;
   readonly isSaving: boolean;
 };
 
-export function DocumentForm({ document, saveDocumentDetails, saveError, isSaving }: DocumentFormProps) {
+export function DocumentForm({ document, saveDocumentDetails, saveFailure, isSaving }: DocumentFormProps) {
+  const failedField = saveFailure ? documentSaveFailureField(saveFailure.code) : null;
   const documentTypes = useDocumentTypes();
   const documentType = documentTypes.data?.find((type) => type.id === document.documentTypeId) ?? null;
   // Rebuilt on every render on purpose: React Hook Form reads the resolver at validation time, so
@@ -98,13 +102,28 @@ export function DocumentForm({ document, saveDocumentDetails, saveError, isSavin
           )}
         />
       </Form.Item>
-      <Form.Item label="Номер документа" htmlFor="document-number" validateStatus={errors.number ? 'error' : ''} help={errors.number?.message}>
+      <Form.Item
+        label="Номер документа"
+        htmlFor="document-number"
+        validateStatus={errors.number || failedField === 'number' ? 'error' : ''}
+        help={errors.number?.message ?? (failedField === 'number' ? saveFailure?.message : undefined)}
+      >
         <Controller control={control} name="number" render={({ field }) => <Input id="document-number" {...field} />} />
       </Form.Item>
-      <Form.Item label="Дата документа" htmlFor="document-date" validateStatus={errors.documentDate ? 'error' : ''} help={errors.documentDate?.message}>
+      <Form.Item
+        label="Дата документа"
+        htmlFor="document-date"
+        validateStatus={errors.documentDate || failedField === 'documentDate' ? 'error' : ''}
+        help={errors.documentDate?.message ?? (failedField === 'documentDate' ? saveFailure?.message : undefined)}
+      >
         <Controller control={control} name="documentDate" render={({ field }) => <Input id="document-date" placeholder="РРРР-ММ-ДД" {...field} />} />
       </Form.Item>
-      <Form.Item label="Журнал реєстрації" htmlFor="document-register-id" validateStatus={errors.registerId ? 'error' : ''} help={errors.registerId?.message}>
+      <Form.Item
+        label="Журнал реєстрації"
+        htmlFor="document-register-id"
+        validateStatus={errors.registerId || failedField === 'registerId' ? 'error' : ''}
+        help={errors.registerId?.message ?? (failedField === 'registerId' ? saveFailure?.message : undefined)}
+      >
         <Controller
           control={control}
           name="registerId"
@@ -125,8 +144,8 @@ export function DocumentForm({ document, saveDocumentDetails, saveError, isSavin
       <Form.Item
         label="Номер запису в журналі"
         htmlFor="document-register-entry-number"
-        validateStatus={errors.registerEntryNumber ? 'error' : ''}
-        help={errors.registerEntryNumber?.message}
+        validateStatus={errors.registerEntryNumber || failedField === 'registerEntryNumber' ? 'error' : ''}
+        help={errors.registerEntryNumber?.message ?? (failedField === 'registerEntryNumber' ? saveFailure?.message : undefined)}
       >
         <Controller
           control={control}
@@ -134,13 +153,20 @@ export function DocumentForm({ document, saveDocumentDetails, saveError, isSavin
           render={({ field }) => <Input id="document-register-entry-number" {...field} />}
         />
       </Form.Item>
-      <Form.Item label="Дата реєстрації" htmlFor="document-registered-on" validateStatus={errors.registeredOn ? 'error' : ''} help={errors.registeredOn?.message}>
+      <Form.Item
+        label="Дата реєстрації"
+        htmlFor="document-registered-on"
+        validateStatus={errors.registeredOn || failedField === 'registeredOn' ? 'error' : ''}
+        help={errors.registeredOn?.message ?? (failedField === 'registeredOn' ? saveFailure?.message : undefined)}
+      >
         <Controller control={control} name="registeredOn" render={({ field }) => <Input id="document-registered-on" placeholder="РРРР-ММ-ДД" {...field} />} />
       </Form.Item>
       <Form.Item label="Примітка" htmlFor="document-note">
         <Controller control={control} name="note" render={({ field }) => <Input.TextArea id="document-note" rows={3} {...field} />} />
       </Form.Item>
-      {saveError ? <Alert className="document-form-error" type="error" showIcon title={saveError} /> : null}
+      {saveFailure && failedField === null ? (
+        <Alert className="document-form-error" type="error" showIcon title={saveFailure.message} />
+      ) : null}
       <Space className="document-form-actions">
         <Button htmlType="submit" type="primary" loading={isSaving}>Зберегти зміни</Button>
       </Space>

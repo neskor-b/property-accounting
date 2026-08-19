@@ -32,6 +32,21 @@ function mutationErrorMessage(error: Error | null, fallbackMessage: string): str
   return error instanceof DocumentsRendererError ? error.message : fallbackMessage;
 }
 
+type SaveFailure = { readonly code: string; readonly message: string };
+
+// The backend already carries a stable error code (DocumentsRendererError.publicError.code); the
+// requisites form uses it to place the refusal next to the field that fixes it (§9). Only the
+// `update` mutation feeds a form with per-field placement — the other three mutations above keep
+// using `mutationErrorMessage` for their own footer alerts.
+function documentSaveFailure(error: Error | null): SaveFailure | null {
+  if (!error) {
+    return null;
+  }
+  return error instanceof DocumentsRendererError
+    ? error.publicError
+    : { code: 'INTERNAL_ERROR', message: 'Не вдалося зберегти документ' };
+}
+
 export function DocumentCardPage() {
   const { documentId } = documentCardRoute.useParams();
   const card = useDocumentCardQuery(documentId);
@@ -133,7 +148,7 @@ export function DocumentCardPage() {
       <DocumentForm
         document={document}
         saveDocumentDetails={saveDocumentDetails}
-        saveError={mutationErrorMessage(update.error, 'Не вдалося зберегти документ')}
+        saveFailure={documentSaveFailure(update.error)}
         isSaving={update.isPending}
       />
       {(update.data?.warnings ?? []).map((warning) => (
