@@ -1,5 +1,5 @@
 import { Form, Input } from 'antd';
-import { Controller, type Control, type Path } from 'react-hook-form';
+import { Controller, type Control, type FieldValues, type Path } from 'react-hook-form';
 import type { PublicError } from '../../../shared/contracts';
 import { ReferenceSelect } from '../../references';
 import type { InventoryFormInput } from '../model/inventory-form-schema';
@@ -17,14 +17,16 @@ function detailsFieldName<TValues extends InventoryFormInput>(
 }
 
 type InventoryDetailsFieldsProps<TValues extends InventoryFormInput> = {
-  // `Control`'s third type parameter is the resolver's transformed output (e.g. `unitPrice` as a
-  // number, `bookId` as `string | null`), which differs between the card's schema and a future
-  // caller's schema and is irrelevant to rendering these six fields, which only read and write raw
-  // input values. Widening it — and the context parameter alongside it, since specifying one type
-  // argument requires specifying those before it — is the price of accepting either form's control
-  // without duplicating this component per caller.
+  // `Control`'s second type parameter, TContext, is the resolver's validation context; this
+  // component never reads it, so it stays at the library's own default of `any` (an explicit
+  // argument is required here only because TypeScript has no way to skip a middle type parameter
+  // and reach the third). The third, TTransformedValues, is the resolver's *transformed* output
+  // (e.g. `unitPrice` as a number, `bookId` as `string | null`), which differs between the card's
+  // schema and a future caller's schema and is likewise irrelevant to rendering these six fields,
+  // which only read and write raw input values by path — so it is pinned to react-hook-form's own
+  // `FieldValues`, its idiom for "unconstrained shape", rather than widened to `any`.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  readonly control: Control<TValues, any, any>;
+  readonly control: Control<TValues, any, FieldValues>;
   readonly errors: Partial<Record<keyof InventoryFormInput, { readonly message?: string }>>;
   readonly saveFailure: PublicError | null;
 };
