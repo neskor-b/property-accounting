@@ -94,7 +94,7 @@ export function InventoryTable({
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={hasQuery ? 'Майно не знайдено' : 'Майна ще немає'}
           >
-            {/* Дію створення додає пункт 4: до нього кнопка вела б у нікуди. */}
+            {/* §8.7: створення першої картки; викликач — InventoryPage. */}
             {emptyAction ?? null}
           </Empty>
         ),

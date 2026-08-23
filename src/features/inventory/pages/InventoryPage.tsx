@@ -1,4 +1,5 @@
-import { Alert, Input, Space, Typography } from 'antd';
+import { Alert, Button, Input, Space, Typography } from 'antd';
+import { Link } from '@tanstack/react-router';
 import { InventoryRendererError } from '../api/inventory-api';
 import { useInventorySearch } from '../model/useInventorySearch';
 import { InventoryTable } from '../ui/InventoryTable';
@@ -15,6 +16,9 @@ export function InventoryPage() {
         Майно
       </Typography.Title>
       <Space orientation="vertical" size="middle" className="inventory-page-controls">
+        <Link to="/inventory/new">
+          <Button type="primary">Створити майно</Button>
+        </Link>
         <Input.Search
           aria-label="Пошук майна"
           type="search"
@@ -34,6 +38,7 @@ export function InventoryPage() {
             total={search.data?.total ?? 0}
             onPageChange={setPage}
             hasQuery={query !== ''}
+            emptyAction={<Link to="/inventory/new">Створити першу картку</Link>}
           />
         )}
       </Space>

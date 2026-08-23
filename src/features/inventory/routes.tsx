@@ -3,6 +3,7 @@ import type { NavigationItem } from '../../renderer/lib/navigation-item';
 import { inventoryCardSearchParamsSchema } from './model/inventory-card-search-params';
 import { inventorySearchParamsSchema } from './model/inventory-search-params';
 import { InventoryCardPage } from './pages/InventoryCardPage';
+import { InventoryCreatePage } from './pages/InventoryCreatePage';
 import { InventoryPage } from './pages/InventoryPage';
 
 export const inventoryNavigationItem: NavigationItem = {
@@ -19,6 +20,12 @@ export function createInventoryRoutes<TParent extends AnyRoute>(parentRoute: TPa
     component: InventoryPage,
   });
 
+  const createCardRoute = createRoute({
+    getParentRoute: () => parentRoute,
+    path: '/inventory/new',
+    component: InventoryCreatePage,
+  });
+
   const cardRoute = createRoute({
     getParentRoute: () => parentRoute,
     path: '/inventory/$inventoryId',
@@ -26,5 +33,5 @@ export function createInventoryRoutes<TParent extends AnyRoute>(parentRoute: TPa
     component: InventoryCardPage,
   });
 
-  return [listRoute, cardRoute] as const;
+  return [listRoute, createCardRoute, cardRoute] as const;
 }
