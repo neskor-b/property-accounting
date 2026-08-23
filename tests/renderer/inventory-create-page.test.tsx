@@ -6,7 +6,7 @@ import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
 import type {
-  AccountingApi, DocumentDto, InventorySummaryDto, OperationTypeDto,
+  AccountingApi, DocumentDto, InventorySummaryDto, OperationDto, OperationTypeDto,
   PageDto, ReferenceDto, Result,
 } from '../../src/shared/contracts';
 
@@ -155,5 +155,75 @@ describe('збереження лише картки', () => {
 
     expect(await screen.findByText('Такий інвентарний номер уже існує')).toBeTruthy();
     expect((screen.getByLabelText('Інвентарний номер') as HTMLInputElement).value).toBe('INV-1');
+  });
+});
+
+const incomingType: OperationTypeDto = {
+  id: 'type-1', name: 'Початковий залишок', primitive: 'INCOMING', basisDocumentRequired: false,
+  allowedDocumentTypeIds: [], isActive: true, updatedAt: '2026-08-22T10:00:00.000Z',
+};
+
+const location: ReferenceDto = {
+  id: 'location-1', name: 'Склад №1', isActive: true,
+  createdAt: '2026-08-22T10:00:00.000Z', updatedAt: '2026-08-22T10:00:00.000Z',
+};
+
+const createdCard: InventorySummaryDto = {
+  id: 'inventory-1', inventoryNumber: 'INV-1', name: 'Дріт', unit: 'кг',
+  unitPriceMinor: 10_000, bookId: null, bookName: null, sheet: null, isActive: true,
+  totalQuantityMilli: 0, totalValueMinor: 0,
+  createdAt: '2026-08-22T10:00:00.000Z', updatedAt: '2026-08-22T10:00:00.000Z',
+};
+
+const postedOperation = { id: 'operation-1' } as OperationDto;
+
+async function fillCardRequisites(): Promise<void> {
+  await userEvent.type(await screen.findByLabelText('Інвентарний номер'), 'INV-1');
+  await userEvent.type(screen.getByLabelText('Назва'), 'Дріт');
+  await userEvent.type(screen.getByLabelText('Одиниця виміру'), 'кг');
+  await userEvent.type(screen.getByLabelText('Ціна за одиницю, грн'), '100,00');
+}
+
+async function chooseInitialBalance(): Promise<void> {
+  await userEvent.click(screen.getByRole('radio', { name: 'З початковим залишком' }));
+  await userEvent.click(await screen.findByRole('combobox', { name: 'Тип операції' }));
+  await userEvent.click(await screen.findByTitle('Початковий залишок'));
+  await userEvent.click(screen.getByRole('combobox', { name: 'Місце зберігання' }));
+  await userEvent.click(await screen.findByTitle('Склад №1'));
+}
+
+describe('створення з початковим залишком', () => {
+  it('creates the card, then posts the operation, in that order', async () => {
+    // Catches a production change that merges two business operations into one request, or sends
+    // a fractional quantity as a float instead of integer thousandths (decision 23; §4.3).
+    const create = vi.fn(async () => ok(createdCard));
+    const post = vi.fn(async () => ok(postedOperation));
+    installApi({
+      inventory: {
+        create,
+        getCard: vi.fn(async () => ok({ ...createdCard, holderDistribution: [], operationHistory: [], documents: [] })),
+      },
+      operations: { post },
+      operationTypes: { list: vi.fn(async () => ok([incomingType])) },
+      references: { list: vi.fn(async () => ok([location])) },
+    });
+    renderAt('/inventory/new');
+
+    await fillCardRequisites();
+    await chooseInitialBalance();
+    await userEvent.type(screen.getByLabelText('Кількість'), '2,5');
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти й провести' }));
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith({
+      operationTypeId: 'type-1',
+      state: 'POSTED',
+      operationDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+      note: null,
+      documentId: null,
+      source: null,
+      destination: { locationId: 'location-1', personId: null },
+      lines: [{ inventoryItemId: 'inventory-1', quantityMilli: 2500 }],
+    }));
+    expect(create.mock.invocationCallOrder[0]).toBeLessThan(post.mock.invocationCallOrder[0]);
   });
 });
