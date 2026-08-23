@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Link } from '@tanstack/react-router';
 import { Alert, Button, Form, Radio, Space } from 'antd';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
@@ -32,7 +33,7 @@ type InventoryCreateFormProps = {
 };
 
 export function InventoryCreateForm({
-  cardFailure, postingFailure, isSaving, saveCardOnly, saveWithInitialBalance,
+  createdInventory, cardFailure, postingFailure, isSaving, saveCardOnly, saveWithInitialBalance,
 }: InventoryCreateFormProps) {
   // The default date is read once per mount: a form that quietly changed its own date at midnight
   // would be a second owner of the value the user is looking at.
@@ -61,33 +62,51 @@ export function InventoryCreateForm({
   // domain value, not a boolean switch.
   return (
     <Form layout="vertical">
-      <InventoryDetailsFields control={control} errors={errors} saveFailure={cardFailure} />
+      {createdInventory ? (
+        // Decision 23: the card is saved and stays saved, so block 1 becomes a summary and the
+        // only thing left to retry is the posting. The card cannot be created twice because
+        // nothing here can call the create mutation again.
+        <Alert
+          type="success"
+          showIcon
+          title="Картку створено"
+          description={
+            <Link to="/inventory/$inventoryId" params={{ inventoryId: createdInventory.id }}>
+              {`${createdInventory.inventoryNumber} · ${createdInventory.name}`}
+            </Link>
+          }
+        />
+      ) : (
+        <InventoryDetailsFields control={control} errors={errors} saveFailure={cardFailure} />
+      )}
       {cardFailure && inventorySaveFailureField(cardFailure.code) === null ? (
         <Alert type="error" showIcon title={cardFailure.message} />
       ) : null}
-      <Form.Item label="Як майно потрапляє в облік">
-        <Controller
-          control={control}
-          name="entry"
-          render={({ field }) => (
-            <Radio.Group
-              {...field}
-              options={[
-                { value: 'CARD_ONLY', label: 'Поки лише картка' },
-                { value: 'WITH_BALANCE', label: 'З початковим залишком' },
-              ]}
-            />
-          )}
-        />
-      </Form.Item>
-      {entry === 'WITH_BALANCE' ? (
+      {createdInventory === null ? (
+        <Form.Item label="Як майно потрапляє в облік">
+          <Controller
+            control={control}
+            name="entry"
+            render={({ field }) => (
+              <Radio.Group
+                {...field}
+                options={[
+                  { value: 'CARD_ONLY', label: 'Поки лише картка' },
+                  { value: 'WITH_BALANCE', label: 'З початковим залишком' },
+                ]}
+              />
+            )}
+          />
+        </Form.Item>
+      ) : null}
+      {createdInventory !== null || entry === 'WITH_BALANCE' ? (
         <InitialBalanceFields control={control} errors={errors} postingFailure={postingFailure} />
       ) : null}
       {postingFailure && operationSaveFailureField(postingFailure.code) === null ? (
         <Alert type="error" showIcon title={postingFailure.message} />
       ) : null}
       <Space className={styles.actions}>
-        {entry === 'CARD_ONLY' ? (
+        {createdInventory === null && entry === 'CARD_ONLY' ? (
           <Button type="primary" loading={isSaving} onClick={handleSubmit((values) => saveCardOnly(values))}>
             Зберегти картку
           </Button>
@@ -98,9 +117,14 @@ export function InventoryCreateForm({
             loading={isSaving}
             onClick={handleSubmit((values) => saveWithInitialBalance(values, 'POSTED'))}
           >
-            Зберегти й провести
+            {createdInventory ? 'Повторити проведення' : 'Зберегти й провести'}
           </Button>
         )}
+        {createdInventory ? (
+          <Link to="/inventory/$inventoryId" params={{ inventoryId: createdInventory.id }}>
+            Перейти до картки
+          </Link>
+        ) : null}
       </Space>
     </Form>
   );

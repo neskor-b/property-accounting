@@ -226,4 +226,41 @@ describe('створення з початковим залишком', () => {
     }));
     expect(create.mock.invocationCallOrder[0]).toBeLessThan(post.mock.invocationCallOrder[0]);
   });
+
+  it('keeps the created card and retries only the posting', async () => {
+    // Catches a production change that creates a second card when the user retries a refused
+    // posting (decision 23: two transactions, and the card that was saved stays saved).
+    const create = vi.fn(async () => ok(createdCard));
+    const post = vi.fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        error: { code: 'REFERENCE_INACTIVE', message: 'Місце зберігання деактивовано' },
+      })
+      .mockResolvedValueOnce(ok(postedOperation));
+    installApi({
+      inventory: {
+        create,
+        getCard: vi.fn(async () => ok({ ...createdCard, holderDistribution: [], operationHistory: [], documents: [] })),
+      },
+      operations: { post },
+      operationTypes: { list: vi.fn(async () => ok([incomingType])) },
+      references: { list: vi.fn(async () => ok([location])) },
+    });
+    renderAt('/inventory/new');
+
+    await fillCardRequisites();
+    await chooseInitialBalance();
+    await userEvent.type(screen.getByLabelText('Кількість'), '2,5');
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти й провести' }));
+
+    expect(await screen.findByText('Місце зберігання деактивовано')).toBeTruthy();
+    expect(await screen.findByText('Картку створено')).toBeTruthy();
+    expect(screen.queryByLabelText('Інвентарний номер')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Перейти до картки' })).toBeTruthy();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Повторити проведення' }));
+
+    await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+    expect(create).toHaveBeenCalledTimes(1);
+  });
 });
