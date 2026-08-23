@@ -30,7 +30,7 @@ function filterValuesFromParams(params: ReturnType<typeof documentsRoute.useSear
 function buildSearchParameters(params: ReturnType<typeof documentsRoute.useSearch>, offset: number): DocumentSearchParameters {
   return {
     query: params.query,
-    ...(params.documentTypeId ? { documentTypeId: params.documentTypeId } : {}),
+    ...(params.documentTypeId ? { documentTypeIds: [params.documentTypeId] } : {}),
     ...(params.statusId ? { statusId: params.statusId } : {}),
     ...(params.registerId ? { registerId: params.registerId } : {}),
     ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),

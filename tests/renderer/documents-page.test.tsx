@@ -132,11 +132,11 @@ describe('documents list page', () => {
     await userEvent.click(await screen.findByTitle('Накладна'));
     await userEvent.click(await screen.findByRole('combobox', { name: 'Статус' }));
     await userEvent.click(await screen.findByTitle('Проведено'));
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', documentTypeId: 'type-1', statusId: 'status-2', limit: 20, offset: 0 }));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', documentTypeIds: ['type-1'], statusId: 'status-2', limit: 20, offset: 0 }));
 
     await userEvent.click(screen.getByRole('combobox', { name: 'Тип документа' }));
     await userEvent.click(await screen.findByTitle('Акт'));
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', documentTypeId: 'type-2', limit: 20, offset: 0 }));
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', documentTypeIds: ['type-2'], limit: 20, offset: 0 }));
   });
 
   it('sends the register filter as its own field', async () => {

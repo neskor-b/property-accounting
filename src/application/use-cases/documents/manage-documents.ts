@@ -63,6 +63,9 @@ function normalizeSearch(query: DocumentSearch): DocumentSearch {
     query: query.query.trim(),
     limit: Math.min(Math.max(Math.trunc(requestedLimit), 1), MAXIMUM_PAGE_LIMIT),
     offset: Math.max(Math.trunc(requestedOffset), 0),
+    ...(query.documentTypeIds === undefined
+      ? {}
+      : { documentTypeIds: [...new Set(query.documentTypeIds)] }),
   };
 }
 

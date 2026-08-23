@@ -1246,6 +1246,79 @@ describe('document catalog service', () => {
     expect(unfinished.items.map(({ number }) => number)).toEqual(['O-1', 'U-1']);
   });
 
+  it('filters documents by documentTypeIds', async () => {
+    const context = openTestDatabase();
+    const documentTypes = createDocumentTypeService(context);
+    const references = createReferenceService(context);
+    const documents = createDocumentService(context);
+    const typeResult = documentTypes.create({
+      name: 'Type for filtering',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const otherResult = documentTypes.create({
+      name: 'Other type',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'Working');
+    if (!typeResult.ok || !otherResult.ok || !status.ok) {
+      throw new Error('fixture setup failed');
+    }
+    documentTypes.replaceStatusRoute(typeResult.value.id, [status.value.id]);
+    documentTypes.replaceStatusRoute(otherResult.value.id, [status.value.id]);
+    await documents.create(documentInput({ documentTypeId: typeResult.value.id, number: 'DOC-1', documentDate: '2026-08-10', statusId: status.value.id, note: null }));
+    await documents.create(documentInput({ documentTypeId: otherResult.value.id, number: 'DOC-2', documentDate: '2026-08-11', statusId: status.value.id, note: null }));
+
+    const filtered = await documents.list({
+      query: '',
+      documentTypeIds: [typeResult.value.id],
+    });
+
+    expect(filtered.items.map(({ number }) => number)).toEqual(['DOC-1']);
+    expect(filtered.total).toBe(1);
+  });
+
+  it('treats empty documentTypeIds as exclusion', async () => {
+    const context = openTestDatabase();
+    const documentTypes = createDocumentTypeService(context);
+    const references = createReferenceService(context);
+    const documents = createDocumentService(context);
+    const typeResult = documentTypes.create({
+      name: 'Type with empty filter',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'Working');
+    if (!typeResult.ok || !status.ok) {
+      throw new Error('fixture setup failed');
+    }
+    documentTypes.replaceStatusRoute(typeResult.value.id, [status.value.id]);
+    await documents.create(documentInput({ documentTypeId: typeResult.value.id, number: 'DOC-1', documentDate: '2026-08-10', statusId: status.value.id, note: null }));
+
+    const none = await documents.list({ query: '', documentTypeIds: [] });
+    const all = await documents.list({ query: '' });
+
+    expect(none.items).toEqual([]);
+    expect(none.total).toBe(0);
+    expect(all.total).toBe(1);
+  });
+
   it('links documents and operations and returns both relationships on the card', async () => {
     const context = openTestDatabase();
     const references = createReferenceService(context);

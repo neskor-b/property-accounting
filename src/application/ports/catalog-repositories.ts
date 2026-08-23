@@ -205,7 +205,7 @@ export type DocumentCardDto = DocumentDto & {
 
 export type DocumentSearch = {
   readonly query: string;
-  readonly documentTypeId?: string;
+  readonly documentTypeIds?: readonly string[];
   readonly statusId?: string;
   readonly registerId?: string;
   readonly dateFrom?: string;

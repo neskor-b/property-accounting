@@ -608,9 +608,16 @@ export class SqliteDocumentRepository implements DocumentRepository {
         const pattern = `%${query.query}%`;
         parameters.push(pattern, pattern, pattern);
       }
-      if (query.documentTypeId) {
-        clauses.push('documents.document_type_id = ?');
-        parameters.push(query.documentTypeId);
+      if (query.documentTypeIds !== undefined) {
+        // An empty set excludes everything on purpose: it is how an operation type with no
+        // allowed basis types is expressed, and degrading it into "no filter" would offer the
+        // user documents the posting would then refuse.
+        clauses.push(
+          query.documentTypeIds.length === 0
+            ? '0 = 1'
+            : `documents.document_type_id IN (${query.documentTypeIds.map(() => '?').join(', ')})`,
+        );
+        parameters.push(...query.documentTypeIds);
       }
       if (query.statusId) {
         clauses.push('documents.status_id = ?');
