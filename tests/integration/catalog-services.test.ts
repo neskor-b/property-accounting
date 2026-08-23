@@ -1246,13 +1246,15 @@ describe('document catalog service', () => {
     expect(unfinished.items.map(({ number }) => number)).toEqual(['O-1', 'U-1']);
   });
 
-  it('filters documents by documentTypeIds', async () => {
+  it('filters documents by a set of type ids', async () => {
+    // Catches a production change that narrows the basis-document field to one allowed type
+    // instead of every type in the operation type's allowed list (spec §8.2.1).
     const context = openTestDatabase();
     const documentTypes = createDocumentTypeService(context);
     const references = createReferenceService(context);
     const documents = createDocumentService(context);
-    const typeResult = documentTypes.create({
-      name: 'Type for filtering',
+    const typeAResult = documentTypes.create({
+      name: 'Накладна-вимога',
       causesMovement: true,
       requirements: {
         requiresNumber: true,
@@ -1261,8 +1263,8 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const otherResult = documentTypes.create({
-      name: 'Other type',
+    const typeBResult = documentTypes.create({
+      name: 'Акт приймання',
       causesMovement: true,
       requirements: {
         requiresNumber: true,
@@ -1271,31 +1273,45 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Working');
-    if (!typeResult.ok || !otherResult.ok || !status.ok) {
-      throw new Error('fixture setup failed');
+    const typeCResult = documentTypes.create({
+      name: 'Заявка',
+      causesMovement: false,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'В роботі');
+    if (!typeAResult.ok || !typeBResult.ok || !typeCResult.ok || !status.ok) {
+      throw new Error('fixture');
     }
-    documentTypes.replaceStatusRoute(typeResult.value.id, [status.value.id]);
-    documentTypes.replaceStatusRoute(otherResult.value.id, [status.value.id]);
-    await documents.create(documentInput({ documentTypeId: typeResult.value.id, number: 'DOC-1', documentDate: '2026-08-10', statusId: status.value.id, note: null }));
-    await documents.create(documentInput({ documentTypeId: otherResult.value.id, number: 'DOC-2', documentDate: '2026-08-11', statusId: status.value.id, note: null }));
+    documentTypes.replaceStatusRoute(typeAResult.value.id, [status.value.id]);
+    documentTypes.replaceStatusRoute(typeBResult.value.id, [status.value.id]);
+    documentTypes.replaceStatusRoute(typeCResult.value.id, [status.value.id]);
+    await documents.create(documentInput({ documentTypeId: typeAResult.value.id, number: 'НВ-1', documentDate: '2026-08-10', statusId: status.value.id, note: null }));
+    await documents.create(documentInput({ documentTypeId: typeBResult.value.id, number: 'АП-1', documentDate: '2026-08-11', statusId: status.value.id, note: null }));
+    await documents.create(documentInput({ documentTypeId: typeCResult.value.id, number: 'ЗЯ-1', documentDate: '2026-08-12', statusId: status.value.id, note: null }));
 
-    const filtered = await documents.list({
+    const allowed = await documents.list({
       query: '',
-      documentTypeIds: [typeResult.value.id],
+      documentTypeIds: [typeAResult.value.id, typeBResult.value.id, typeAResult.value.id],
     });
 
-    expect(filtered.items.map(({ number }) => number)).toEqual(['DOC-1']);
-    expect(filtered.total).toBe(1);
+    expect(allowed.items.map(({ number }) => number).sort()).toEqual(['АП-1', 'НВ-1']);
+    expect(allowed.total).toBe(2);
   });
 
-  it('treats empty documentTypeIds as exclusion', async () => {
+  it('treats an empty type set as "no document qualifies", not as "no filter"', async () => {
+    // Catches a production change that turns an operation type with an empty allowed-basis list
+    // into a field offering every document in the database (spec §5.1, decision 22).
     const context = openTestDatabase();
     const documentTypes = createDocumentTypeService(context);
     const references = createReferenceService(context);
     const documents = createDocumentService(context);
     const typeResult = documentTypes.create({
-      name: 'Type with empty filter',
+      name: 'Накладна-вимога',
       causesMovement: true,
       requirements: {
         requiresNumber: true,
@@ -1304,19 +1320,19 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Working');
+    const status = await references.create('STATUS', 'В роботі');
     if (!typeResult.ok || !status.ok) {
-      throw new Error('fixture setup failed');
+      throw new Error('fixture');
     }
     documentTypes.replaceStatusRoute(typeResult.value.id, [status.value.id]);
-    await documents.create(documentInput({ documentTypeId: typeResult.value.id, number: 'DOC-1', documentDate: '2026-08-10', statusId: status.value.id, note: null }));
+    await documents.create(documentInput({ documentTypeId: typeResult.value.id, number: 'НВ-1', documentDate: '2026-08-10', statusId: status.value.id, note: null }));
 
     const none = await documents.list({ query: '', documentTypeIds: [] });
-    const all = await documents.list({ query: '' });
+    const unfiltered = await documents.list({ query: '' });
 
     expect(none.items).toEqual([]);
     expect(none.total).toBe(0);
-    expect(all.total).toBe(1);
+    expect(unfiltered.total).toBe(1);
   });
 
   it('links documents and operations and returns both relationships on the card', async () => {
