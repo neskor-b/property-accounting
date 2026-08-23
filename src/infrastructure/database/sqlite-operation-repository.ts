@@ -111,13 +111,24 @@ function referenceNotFound(
   };
 }
 
+type InactiveRefType = Extract<
+  AppError,
+  { code: "REFERENCE_INACTIVE" }
+>["referenceType"];
+
+const inactiveRefMessages: Readonly<Record<InactiveRefType, string>> = {
+  INVENTORY_ITEM: "Картку майна заархівовано",
+  LOCATION: "Місце зберігання деактивовано",
+  RESPONSIBLE_PERSON: "Відповідальну особу деактивовано",
+};
+
 function referenceInactive(
-  referenceType: Extract<AppError, { code: 'REFERENCE_INACTIVE' }>['referenceType'],
+  referenceType: InactiveRefType,
   referenceId: string,
 ): AppError {
   return {
-    code: 'REFERENCE_INACTIVE',
-    message: 'Пов’язаний запис деактивовано',
+    code: "REFERENCE_INACTIVE",
+    message: inactiveRefMessages[referenceType],
     referenceType,
     referenceId,
   };

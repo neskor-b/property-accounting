@@ -1487,6 +1487,7 @@ describe('transactional operation service', () => {
   it.each([
     {
       referenceType: 'INVENTORY_ITEM',
+      message: 'Картку майна заархівовано',
       deactivate: "UPDATE inventory_items SET is_active = 0 WHERE id = 'inventory-a'",
       draft: postedDraft({
         operationTypeId: 'receipt-external',
@@ -1498,6 +1499,7 @@ describe('transactional operation service', () => {
     },
     {
       referenceType: 'LOCATION',
+      message: 'Місце зберігання деактивовано',
       deactivate: "UPDATE locations SET is_active = 0 WHERE id = 'warehouse'",
       draft: postedDraft({
         operationTypeId: 'receipt-external',
@@ -1509,6 +1511,7 @@ describe('transactional operation service', () => {
     },
     {
       referenceType: 'RESPONSIBLE_PERSON',
+      message: 'Відповідальну особу деактивовано',
       deactivate: "UPDATE responsible_people SET is_active = 0 WHERE id = 'person-a'",
       draft: postedDraft({
         operationTypeId: 'receipt-external',
@@ -1520,6 +1523,7 @@ describe('transactional operation service', () => {
     },
   ])('rejects a newly selected inactive $referenceType', async ({
     referenceType,
+    message,
     deactivate,
     draft,
   }) => {
@@ -1529,9 +1533,12 @@ describe('transactional operation service', () => {
 
     const result = await createOperationService(context).execute(draft);
 
+    // Catches a production change that leaves the user reading "Пов'язаний запис деактивовано"
+    // with no way to tell which field fixes it: PublicError carries {code, message} only, so the
+    // message is the only place that can name the catalog (§9).
     expect(result).toMatchObject({
       ok: false,
-      error: { code: 'REFERENCE_INACTIVE', referenceType },
+      error: { code: 'REFERENCE_INACTIVE', referenceType, message },
     });
     expect(readAllBalances(context)).toEqual([]);
     expect(
