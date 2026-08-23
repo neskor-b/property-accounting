@@ -1254,7 +1254,7 @@ describe('document catalog service', () => {
     const references = createReferenceService(context);
     const documents = createDocumentService(context);
     const type1 = documentTypes.create({
-      name: 'Накладна-вимога',
+      name: 'Прибуткова накладна',
       causesMovement: true,
       requirements: {
         requiresNumber: true,
@@ -1297,7 +1297,7 @@ describe('document catalog service', () => {
     const references = createReferenceService(context);
     const documents = createDocumentService(context);
     const type = documentTypes.create({
-      name: 'Накладна-вимога',
+      name: 'Прибуткова накладна',
       causesMovement: true,
       requirements: {
         requiresNumber: true,
