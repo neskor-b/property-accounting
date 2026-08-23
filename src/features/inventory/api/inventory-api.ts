@@ -75,7 +75,22 @@ export function useInventoryCardQuery(inventoryId: string) {
   return useQuery(inventoryCardOptions(inventoryId));
 }
 
-async function invalidateInventory(queryClient: QueryClient, inventoryId: string): Promise<void> {
+export function useInventoryCreateMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: InventoryCreateRequest) =>
+      invokeInventoryApi(
+        () => window.accountingApi.inventory.create(request),
+        'Не вдалося створити картку майна',
+      ),
+    onSuccess: async () => queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() }),
+    retry: false,
+  });
+}
+
+// Called by this same feature's creation model after posting the initial-balance operation — not
+// exported from index.ts, so this is not a cross-feature widening of the public API.
+export async function invalidateInventory(queryClient: QueryClient, inventoryId: string): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() }),
     queryClient.invalidateQueries({ queryKey: inventoryKeys.detail(inventoryId) }),

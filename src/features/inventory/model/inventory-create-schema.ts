@@ -72,3 +72,11 @@ export function inventoryCreateDefaults(today: string): InventoryCreateFormInput
     operationDate: today,
   };
 }
+
+/**
+ * The local calendar date, not the UTC one: `toISOString` in Kyiv names yesterday for three hours
+ * every night. `sv-SE` is the locale whose short date format already is `YYYY-MM-DD`.
+ */
+export function todayIsoDate(): string {
+  return new Intl.DateTimeFormat('sv-SE').format(new Date());
+}
