@@ -263,4 +263,53 @@ describe('створення з початковим залишком', () => {
     await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
     expect(create).toHaveBeenCalledTimes(1);
   });
+
+  it('saves a draft even when the type requires a basis document nobody has yet', async () => {
+    // Catches a production change that blocks a draft on a basis check the specification defers
+    // to posting (decision 22) — the escape §8.7 offers while no suitable document exists.
+    const requiresBasis: OperationTypeDto = {
+      ...incomingType, basisDocumentRequired: true, allowedDocumentTypeIds: ['doc-type-1'],
+    };
+    const create = vi.fn(async () => ok(createdCard));
+    const post = vi.fn(async () => ok(postedOperation));
+    installApi({
+      inventory: {
+        create,
+        getCard: vi.fn(async () => ok({ ...createdCard, holderDistribution: [], operationHistory: [], documents: [] })),
+      },
+      operations: { post },
+      operationTypes: { list: vi.fn(async () => ok([requiresBasis])) },
+      references: { list: vi.fn(async () => ok([location])) },
+    });
+    renderAt('/inventory/new');
+
+    await fillCardRequisites();
+    await chooseInitialBalance();
+    await userEvent.type(screen.getByLabelText('Кількість'), '1');
+
+    expect((screen.getByRole('button', { name: 'Зберегти й провести' }) as HTMLButtonElement).disabled).toBe(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти чернетку' }));
+
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith(expect.objectContaining({ state: 'DRAFT', documentId: null })),
+    );
+  });
+
+  it('explains an empty list of incoming operation types', async () => {
+    // Catches a production change that shows an empty dropdown with no explanation on a fresh
+    // database (§8.7: the obstacle is visible the moment the field appears).
+    installApi({
+      operationTypes: { list: vi.fn(async () => ok([] as OperationTypeDto[])) },
+      references: { list: vi.fn(async () => ok([location])) },
+    });
+    renderAt('/inventory/new');
+
+    await fillCardRequisites();
+    await userEvent.click(screen.getByRole('radio', { name: 'З початковим залишком' }));
+
+    expect(
+      await screen.findByText('Активних типів надходження ще немає. Їх налаштовують в обліковій конфігурації.'),
+    ).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Зберегти й провести' }) as HTMLButtonElement).disabled).toBe(true);
+  });
 });

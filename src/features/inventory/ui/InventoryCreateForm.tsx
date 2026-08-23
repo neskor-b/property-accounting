@@ -111,14 +111,25 @@ export function InventoryCreateForm({
             Зберегти картку
           </Button>
         ) : (
-          <Button
-            type="primary"
-            disabled={!canPost}
-            loading={isSaving}
-            onClick={handleSubmit((values) => saveWithInitialBalance(values, 'POSTED'))}
-          >
-            {createdInventory ? 'Повторити проведення' : 'Зберегти й провести'}
-          </Button>
+          <>
+            {/* Decision 22: a draft is validated for neither basis nor balance, so this action is
+                never disabled by `canPost` — it is the way out §8.7 promises when the paper the
+                posting needs does not exist yet. */}
+            <Button
+              loading={isSaving}
+              onClick={handleSubmit((values) => saveWithInitialBalance(values, 'DRAFT'))}
+            >
+              Зберегти чернетку
+            </Button>
+            <Button
+              type="primary"
+              disabled={!canPost}
+              loading={isSaving}
+              onClick={handleSubmit((values) => saveWithInitialBalance(values, 'POSTED'))}
+            >
+              {createdInventory ? 'Повторити проведення' : 'Зберегти й провести'}
+            </Button>
+          </>
         )}
         {createdInventory ? (
           <Link to="/inventory/$inventoryId" params={{ inventoryId: createdInventory.id }}>
