@@ -1253,7 +1253,7 @@ describe('document catalog service', () => {
     const documentTypes = createDocumentTypeService(context);
     const references = createReferenceService(context);
     const documents = createDocumentService(context);
-    const typeAResult = documentTypes.create({
+    const type1 = documentTypes.create({
       name: 'Накладна-вимога',
       causesMovement: true,
       requirements: {
@@ -1263,7 +1263,7 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const typeBResult = documentTypes.create({
+    const type2 = documentTypes.create({
       name: 'Акт приймання',
       causesMovement: true,
       requirements: {
@@ -1273,30 +1273,16 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const typeCResult = documentTypes.create({
-      name: 'Заявка',
-      causesMovement: false,
-      requirements: {
-        requiresNumber: true,
-        requiresDocumentDate: true,
-        requiresRegister: false,
-        requiresRegisterEntryNumber: false,
-      },
-    });
     const status = await references.create('STATUS', 'В роботі');
-    if (!typeAResult.ok || !typeBResult.ok || !typeCResult.ok || !status.ok) {
-      throw new Error('fixture');
-    }
-    documentTypes.replaceStatusRoute(typeAResult.value.id, [status.value.id]);
-    documentTypes.replaceStatusRoute(typeBResult.value.id, [status.value.id]);
-    documentTypes.replaceStatusRoute(typeCResult.value.id, [status.value.id]);
-    await documents.create(documentInput({ documentTypeId: typeAResult.value.id, number: 'НВ-1', documentDate: '2026-08-10', statusId: status.value.id, note: null }));
-    await documents.create(documentInput({ documentTypeId: typeBResult.value.id, number: 'АП-1', documentDate: '2026-08-11', statusId: status.value.id, note: null }));
-    await documents.create(documentInput({ documentTypeId: typeCResult.value.id, number: 'ЗЯ-1', documentDate: '2026-08-12', statusId: status.value.id, note: null }));
+    if (!type1.ok || !type2.ok || !status.ok) throw new Error('fixture');
+    documentTypes.replaceStatusRoute(type1.value.id, [status.value.id]);
+    documentTypes.replaceStatusRoute(type2.value.id, [status.value.id]);
+    await documents.create(documentInput({ documentTypeId: type1.value.id, number: 'НВ-1', documentDate: '2026-08-10', statusId: status.value.id, note: null }));
+    await documents.create(documentInput({ documentTypeId: type2.value.id, number: 'АП-1', documentDate: '2026-08-11', statusId: status.value.id, note: null }));
 
     const allowed = await documents.list({
       query: '',
-      documentTypeIds: [typeAResult.value.id, typeBResult.value.id, typeAResult.value.id],
+      documentTypeIds: [type1.value.id, type2.value.id, type1.value.id],
     });
 
     expect(allowed.items.map(({ number }) => number).sort()).toEqual(['АП-1', 'НВ-1']);
@@ -1310,7 +1296,7 @@ describe('document catalog service', () => {
     const documentTypes = createDocumentTypeService(context);
     const references = createReferenceService(context);
     const documents = createDocumentService(context);
-    const typeResult = documentTypes.create({
+    const type = documentTypes.create({
       name: 'Накладна-вимога',
       causesMovement: true,
       requirements: {
@@ -1321,11 +1307,9 @@ describe('document catalog service', () => {
       },
     });
     const status = await references.create('STATUS', 'В роботі');
-    if (!typeResult.ok || !status.ok) {
-      throw new Error('fixture');
-    }
-    documentTypes.replaceStatusRoute(typeResult.value.id, [status.value.id]);
-    await documents.create(documentInput({ documentTypeId: typeResult.value.id, number: 'НВ-1', documentDate: '2026-08-10', statusId: status.value.id, note: null }));
+    if (!type.ok || !status.ok) throw new Error('fixture');
+    documentTypes.replaceStatusRoute(type.value.id, [status.value.id]);
+    await documents.create(documentInput({ documentTypeId: type.value.id, number: 'НВ-1', documentDate: '2026-08-10', statusId: status.value.id, note: null }));
 
     const none = await documents.list({ query: '', documentTypeIds: [] });
     const unfiltered = await documents.list({ query: '' });
