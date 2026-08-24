@@ -17,6 +17,7 @@ import {
   documentFormValuesToRequest,
   type DocumentFormValues,
 } from '../model/document-form-schema';
+import { sortedStatusRoute } from '../model/document-status-route';
 import { DocumentForm } from '../ui/DocumentForm';
 
 const documentCardRoute = getRouteApi('/documents/$documentId');
@@ -75,7 +76,7 @@ export function DocumentCardPage() {
   }
 
   const document = card.data;
-  const routeStatuses = [...(statuses.data ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
+  const routeStatuses = sortedStatusRoute(statuses.data ?? []);
   const linkableDocuments = (linkCandidates.data?.items ?? []).filter(
     (candidate) => candidate.id !== document.id,
   );
