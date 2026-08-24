@@ -1,4 +1,4 @@
-import { Form, Input } from 'antd';
+import { Col, Flex, Form, Input, Row } from 'antd';
 import { Controller, type Control, type FieldValues, type Path } from 'react-hook-form';
 import type { PublicError } from '../../../shared/contracts';
 import { ReferenceSelect } from '../../references';
@@ -43,12 +43,17 @@ export function InventoryDetailsFields<TValues extends InventoryFormInput>({
         label="Інвентарний номер"
         htmlFor="inventory-number"
         validateStatus={errors.inventoryNumber || failedField === 'inventoryNumber' ? 'error' : ''}
-        help={errors.inventoryNumber?.message ?? (failedField === 'inventoryNumber' ? saveFailure?.message : undefined)}
+        help={
+          errors.inventoryNumber?.message ??
+          (failedField === 'inventoryNumber' ? saveFailure?.message : undefined)
+        }
       >
         <Controller
           control={control}
           name={detailsFieldName<TValues>('inventoryNumber')}
-          render={({ field }) => <Input id="inventory-number" {...field} value={String(field.value ?? '')} />}
+          render={({ field }) => (
+            <Input id="inventory-number" {...field} value={String(field.value ?? '')} />
+          )}
         />
       </Form.Item>
       <Form.Item
@@ -60,7 +65,9 @@ export function InventoryDetailsFields<TValues extends InventoryFormInput>({
         <Controller
           control={control}
           name={detailsFieldName<TValues>('name')}
-          render={({ field }) => <Input id="inventory-name" {...field} value={String(field.value ?? '')} />}
+          render={({ field }) => (
+            <Input id="inventory-name" {...field} value={String(field.value ?? '')} />
+          )}
         />
       </Form.Item>
       <Form.Item
@@ -72,53 +79,73 @@ export function InventoryDetailsFields<TValues extends InventoryFormInput>({
         <Controller
           control={control}
           name={detailsFieldName<TValues>('unit')}
-          render={({ field }) => <Input id="inventory-unit" {...field} value={String(field.value ?? '')} />}
+          render={({ field }) => (
+            <Input id="inventory-unit" {...field} value={String(field.value ?? '')} />
+          )}
         />
       </Form.Item>
       <Form.Item
         label="Ціна за одиницю, грн"
         htmlFor="inventory-unit-price"
         validateStatus={errors.unitPrice || failedField === 'unitPrice' ? 'error' : ''}
-        help={errors.unitPrice?.message ?? (failedField === 'unitPrice' ? saveFailure?.message : undefined)}
+        help={
+          errors.unitPrice?.message ??
+          (failedField === 'unitPrice' ? saveFailure?.message : undefined)
+        }
       >
         <Controller
           control={control}
           name={detailsFieldName<TValues>('unitPrice')}
           render={({ field }) => (
-            <Input id="inventory-unit-price" {...field} value={String(field.value ?? '')} inputMode="decimal" className="inventory-price-input" />
-          )}
-        />
-      </Form.Item>
-      <Form.Item
-        label="Книга обліку"
-        htmlFor="inventory-book-id"
-        validateStatus={failedField === 'bookId' ? 'error' : ''}
-        help={failedField === 'bookId' ? saveFailure?.message : undefined}
-      >
-        <Controller
-          control={control}
-          name={detailsFieldName<TValues>('bookId')}
-          render={({ field }) => (
-            <ReferenceSelect
-              kind="ACCOUNTING_BOOK"
-              id="inventory-book-id"
-              label="Книга обліку"
-              createLabel="Створити книгу обліку"
-              emptyMessage="Книг обліку ще немає"
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
+            <Input
+              id="inventory-unit-price"
+              {...field}
+              value={String(field.value ?? '')}
+              inputMode="decimal"
+              className="inventory-price-input"
             />
           )}
         />
       </Form.Item>
-      <Form.Item label="Аркуш" htmlFor="inventory-sheet">
-        <Controller
-          control={control}
-          name={detailsFieldName<TValues>('sheet')}
-          render={({ field }) => <Input id="inventory-sheet" {...field} value={String(field.value ?? '')} />}
-        />
-      </Form.Item>
+      <Row gutter={[16, 0]}>
+        <Col span={12}>
+          <Form.Item
+            label="Книга обліку"
+            htmlFor="inventory-book-id"
+            validateStatus={failedField === 'bookId' ? 'error' : ''}
+            help={failedField === 'bookId' ? saveFailure?.message : undefined}
+          >
+            <Controller
+              control={control}
+              name={detailsFieldName<TValues>('bookId')}
+              render={({ field }) => (
+                <ReferenceSelect
+                  kind="ACCOUNTING_BOOK"
+                  id="inventory-book-id"
+                  label="Книга обліку"
+                  createLabel="Створити книгу обліку"
+                  emptyMessage="Книг обліку ще немає"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                />
+              )}
+            />
+          </Form.Item>
+        </Col>
+
+        <Col span={3}>
+          <Form.Item label="Аркуш" htmlFor="inventory-sheet">
+            <Controller
+              control={control}
+              name={detailsFieldName<TValues>('sheet')}
+              render={({ field }) => (
+                <Input id="inventory-sheet" {...field} value={String(field.value ?? '')} />
+              )}
+            />
+          </Form.Item>
+        </Col>
+      </Row>
     </>
   );
 }

@@ -31,8 +31,10 @@ const columns: ColumnsType<InventorySummaryDto> = [
       <Typography.Text copyable>{inventoryNumber}</Typography.Text>
     ),
   },
-  { title: 'Книга', dataIndex: 'bookName', render: (value: string | null) => value ?? '—' },
-  { title: 'Аркуш', dataIndex: 'sheet', render: (value: string | null) => value ?? '—' },
+  {
+    title: 'Книга',
+    render: (inventory) => `${inventory.bookName || '—'}/ ${inventory.sheet || '—'}`,
+  },
   {
     title: 'Кількість',
     render: (_, inventory) => formatQuantity(inventory.totalQuantityMilli, inventory.unit),
