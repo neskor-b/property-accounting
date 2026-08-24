@@ -1,4 +1,4 @@
-import { Typography } from 'antd';
+import { PageTitle } from '../../../renderer/lib/PageTitle';
 import { useInventoryCreation } from '../model/useInventoryCreation';
 import { InventoryCreateForm } from '../ui/InventoryCreateForm';
 
@@ -6,9 +6,9 @@ export function InventoryCreatePage() {
   const creation = useInventoryCreation();
   return (
     <section aria-labelledby="inventory-create-title">
-      <Typography.Title id="inventory-create-title" level={1}>
+      <PageTitle id="inventory-create-title" fallbackTo="/inventory">
         Створення майна
-      </Typography.Title>
+      </PageTitle>
       <InventoryCreateForm
         createdInventory={creation.createdInventory}
         cardFailure={creation.cardFailure}

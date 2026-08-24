@@ -194,10 +194,20 @@ describe('inventory search page', () => {
 
     await userEvent.click(await screen.findByText('Принтер'));
     expect(await screen.findByRole('heading', { name: 'Ноутбук' })).toBeTruthy();
-    history.back();
+    await userEvent.click(screen.getByRole('button', { name: 'Назад' }));
 
     expect(((await screen.findByRole('searchbox', { name: 'Пошук майна' })) as HTMLInputElement).value).toBe('Ноутбук');
     await waitFor(() => expect(search).toHaveBeenLastCalledWith({ query: 'Ноутбук', limit: 20, offset: 20 }));
+  });
+
+  it('has no back button on the list itself', async () => {
+    // Catches a production change that puts a back button on a top-level list screen, where there
+    // is no parent screen to return to.
+    installAccountingApi({ search: vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 })) });
+    renderInventorySearch();
+
+    await screen.findByRole('heading', { name: 'Майно' });
+    expect(screen.queryByRole('button', { name: 'Назад' })).toBeNull();
   });
 
   it('preserves the active filter when the Майно nav item is clicked while already on the list', async () => {
@@ -310,6 +320,16 @@ function renderInventoryCardWithObservedInventoryList(
 }
 
 describe('inventory card page', () => {
+  it('falls back to the inventory list when opened with no browsable history', async () => {
+    // Catches a production change that leaves the back button inert (or crashes) when the card is
+    // the first entry in history, e.g. reached by a direct navigation rather than from the list.
+    installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)) });
+    renderInventoryCard();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Назад' }));
+    expect(await screen.findByRole('heading', { name: 'Майно' })).toBeTruthy();
+  });
+
   it('opens the tab named by the URL and records a tab switch in the route', async () => {
     // Catches a production change that keeps the active tab in component state and loses it on back navigation.
     installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)) });

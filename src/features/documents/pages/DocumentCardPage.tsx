@@ -2,6 +2,7 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { Alert, Descriptions, Empty, Select, Spin, Switch, Tag, Timeline, Typography } from 'antd';
 import type { PublicError } from '../../../shared/contracts';
 import { useDocumentTypeStatuses } from '../../document-types';
+import { PageTitle } from '../../../renderer/lib/PageTitle';
 import { formatQuantity } from '../../../renderer/lib/format-quantity';
 import {
   DocumentsRendererError,
@@ -76,9 +77,9 @@ export function DocumentCardPage() {
 
   return (
     <section aria-labelledby="document-card-title">
-      <Typography.Title id="document-card-title" level={1}>
+      <PageTitle id="document-card-title" fallbackTo="/documents">
         {`${document.documentTypeName} ${document.number ?? ''}`.trim()}
-      </Typography.Title>
+      </PageTitle>
 
       {/*
         The document's number is deliberately not repeated here: it is already part of the title

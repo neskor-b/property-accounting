@@ -97,6 +97,16 @@ function renderDocumentsPage(): void {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('documents list page', () => {
+  it('has no back button on the list itself', async () => {
+    // Catches a production change that puts a back button on a top-level list screen, where there
+    // is no parent screen to return to.
+    installApi({});
+    renderDocumentsPage();
+
+    await screen.findByRole('heading', { name: 'Документи' });
+    expect(screen.queryByRole('button', { name: 'Назад' })).toBeNull();
+  });
+
   it('debounces the text search and omits empty filters from the request', async () => {
     // Catches a production change that searches on every keystroke or sends empty strings the strict IPC schema rejects.
     const list = vi.fn(async () => ok({ items: documents, total: 2, limit: 20, offset: 0 }));

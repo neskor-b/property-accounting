@@ -1,6 +1,7 @@
-import { Alert, Button, Input, Space, Typography, Flex } from 'antd';
+import { Alert, Button, Input, Space, Flex } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { InventoryRendererError } from '../api/inventory-api';
+import { PageTitle } from '../../../renderer/lib/PageTitle';
 import { useInventorySearch } from '../model/useInventorySearch';
 import { InventoryTable } from '../ui/InventoryTable';
 
@@ -13,9 +14,7 @@ export function InventoryPage() {
     useInventorySearch();
   return (
     <section aria-labelledby="inventory-page-title">
-      <Typography.Title id="inventory-page-title" level={1}>
-        Майно
-      </Typography.Title>
+      <PageTitle id="inventory-page-title">Майно</PageTitle>
       <Space orientation="vertical" size="middle" className="inventory-page-controls">
         <Flex gap="middle" align="center" justify="space-between">
           <Input.Search

@@ -96,6 +96,7 @@ const inventoryKeys = {
 - No wrapper that only renames an Ant Design component without adding semantics or repeated composition.
 - User-facing Ukrainian text lives next to the feature that owns it. Never a global strings file.
 - Ant Design is presentation. Business rules never live in JSX, event handlers or column renderers.
+- A screen reached by drilling into a list — a card, a creation form — renders `renderer/lib`'s `BackButton` with `fallbackTo` set to that list's route, placed above the screen's title (specification §8). A list or landing screen never renders it: there is nothing to return to. `BackButton` prefers `history.back()`, so it retraces the path the user actually took and restores the list's search, filters and page; `fallbackTo` only covers a screen mounted with no preceding entry in history (a direct navigation, or a test). This is a `Button` with an `onClick`, not a `Link`: unlike cross-entity navigation (§10), its destination is the dynamic previous screen, not one fixed, nameable route.
 
 ## 6a. Styling
 

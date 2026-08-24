@@ -78,6 +78,17 @@ afterEach(() => {
 });
 
 describe('вхід у створення майна', () => {
+  it('returns to the inventory list from the back button', async () => {
+    // Catches a production change that omits the back button on a screen reached by drilling into
+    // a list (docs/rules/renderer.md §6c) or leaves it inert.
+    installApi();
+    renderAt('/inventory/new');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Назад' }));
+
+    expect(await screen.findByRole('heading', { name: 'Майно' })).toBeTruthy();
+  });
+
   it('opens the creation screen from the inventory list', async () => {
     // Catches a production change that leaves the application with no path to create property at
     // all (§8.2.1: one entry, the "Створити майно" action on the list).

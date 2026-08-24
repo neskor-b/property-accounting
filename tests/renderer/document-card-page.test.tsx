@@ -107,6 +107,16 @@ function renderDocumentCard(): void {
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('document card page', () => {
+  it('falls back to the documents list when opened with no browsable history', async () => {
+    // Catches a production change that leaves the back button inert (or crashes) when the card is
+    // the first entry in history, e.g. reached by a direct navigation rather than from the list.
+    installApi({ documents: { getCard: vi.fn(async () => ok(documentCard)) } });
+    renderDocumentCard();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Назад' }));
+    expect(await screen.findByRole('heading', { name: 'Документи' })).toBeTruthy();
+  });
+
   it('shows requisites, registration, links and related operations with the operation type name', async () => {
     // Catches a production change that omits linked records or leaks the raw movement primitive as copy.
     installApi({ documents: { getCard: vi.fn(async () => ok(documentCard)) } });

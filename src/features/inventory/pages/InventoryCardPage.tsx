@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Descriptions, Empty, Spin, Typography } from 'antd';
+import { Alert, Descriptions, Empty, Spin } from 'antd';
 import type { PublicError } from '../../../shared/contracts';
 import {
   InventoryRendererError,
@@ -7,6 +7,7 @@ import {
   useInventoryUpdateMutation,
 } from '../api/inventory-api';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
+import { PageTitle } from '../../../renderer/lib/PageTitle';
 import { formatQuantity } from '../../../renderer/lib/format-quantity';
 import { inventoryFormValuesToRequest } from '../model/inventory-form-request';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
@@ -50,9 +51,9 @@ export function InventoryCardPage() {
   const inventory = card.data;
   return (
     <section aria-labelledby="inventory-card-title">
-      <Typography.Title id="inventory-card-title" level={1}>
+      <PageTitle id="inventory-card-title" fallbackTo="/inventory">
         {inventory.name}
-      </Typography.Title>
+      </PageTitle>
       <Descriptions
         bordered
         column={2}
@@ -76,9 +77,7 @@ export function InventoryCardPage() {
       <InventoryCardTabs
         inventory={inventory}
         tab={tab}
-        onTabChange={(nextTab) =>
-          navigate({ search: (current) => ({ ...current, tab: nextTab }) })
-        }
+        onTabChange={(nextTab) => navigate({ search: (current) => ({ ...current, tab: nextTab }) })}
         saveInventoryDetails={saveInventoryDetails}
         saveFailure={updateSaveFailure(update.error)}
         isSaving={update.isPending}
