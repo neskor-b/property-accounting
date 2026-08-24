@@ -70,6 +70,13 @@ export function BasisDocumentSelect({
   const saveFailure = publicErrorOf(creation.error);
 
   function openCreation(): void {
+    // A locked field must stay locked even if some other trigger ever reaches this handler
+    // (belt-and-suspenders alongside gating `createAction` itself below): `disabled` exists so a
+    // parent can freeze the whole control, and this modal creates and selects a document — the one
+    // effect `disabled` exists to prevent.
+    if (disabled) {
+      return;
+    }
     creation.reset();
     setIsCreating(true);
   }
@@ -96,7 +103,9 @@ export function BasisDocumentSelect({
     }
   }
 
-  const createAction = hasNoAllowedTypes ? null : (
+  // Gated on `disabled` too: this is a brand-new interactive affordance a parent's lock must be
+  // able to reach, not just the pre-existing `Select` below.
+  const createAction = hasNoAllowedTypes || disabled ? null : (
     <div className={styles.createAction}>
       <Button type="link" size="small" onClick={openCreation}>
         Створити документ

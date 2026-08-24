@@ -107,7 +107,10 @@ function installDocumentsApi(
   });
 }
 
-function BasisField({ allowedDocumentTypeIds }: { readonly allowedDocumentTypeIds: readonly string[] }) {
+function BasisField({
+  allowedDocumentTypeIds,
+  disabled = false,
+}: { readonly allowedDocumentTypeIds: readonly string[]; readonly disabled?: boolean }) {
   const [value, setValue] = useState('');
   return (
     <>
@@ -118,7 +121,7 @@ function BasisField({ allowedDocumentTypeIds }: { readonly allowedDocumentTypeId
         value={value}
         onChange={setValue}
         onBlur={() => undefined}
-        disabled={false}
+        disabled={disabled}
       />
       {/* The field is controlled by React Hook Form in production; this output stands in for that
           one responsibility only, so the test still observes the value the form would receive. */}
@@ -127,11 +130,11 @@ function BasisField({ allowedDocumentTypeIds }: { readonly allowedDocumentTypeId
   );
 }
 
-function renderField(allowedDocumentTypeIds: readonly string[]) {
+function renderField(allowedDocumentTypeIds: readonly string[], options: { readonly disabled?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <BasisField allowedDocumentTypeIds={allowedDocumentTypeIds} />
+      <BasisField allowedDocumentTypeIds={allowedDocumentTypeIds} disabled={options.disabled} />
     </QueryClientProvider>,
   );
 }
@@ -261,6 +264,25 @@ describe('BasisDocumentSelect', () => {
       await screen.findByText('Для цього типу операції не налаштовано допустимих типів документів'),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Створити документ' })).toBeNull();
+  });
+
+  it('offers no creation action when the field itself is disabled', async () => {
+    // Catches a production change that lets a locked field still open a modal that creates and
+    // selects a document — the one effect `disabled` exists to prevent.
+    const list = vi.fn(async (): Promise<Result<PageDto<DocumentDto>>> =>
+      ok({ items: [], total: 0, limit: 50, offset: 0 }));
+    installDocumentsApi(list, {
+      documentTypes: {
+        list: vi.fn(async () => ok([documentTypeSimple])),
+        listStatuses: vi.fn(async () => ok(statusForSimple)),
+      },
+    });
+
+    renderField(['type-1'], { disabled: true });
+    await screen.findByText('Документів цього типу ще немає');
+
+    expect(screen.queryByRole('button', { name: 'Створити документ' })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('keeps the modal open with the entered number when the save is refused', async () => {
