@@ -1,4 +1,4 @@
-import { Alert, Button, Input, Space, Typography } from 'antd';
+import { Alert, Button, Input, Space, Typography, Flex } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { InventoryRendererError } from '../api/inventory-api';
 import { useInventorySearch } from '../model/useInventorySearch';
@@ -9,24 +9,28 @@ function inventorySearchErrorMessage(error: Error | null): string {
 }
 
 export function InventoryPage() {
-  const { enteredQuery, page, pageSize, query, search, setEnteredQuery, setPage } = useInventorySearch();
+  const { enteredQuery, page, pageSize, query, search, setEnteredQuery, setPage } =
+    useInventorySearch();
   return (
     <section aria-labelledby="inventory-page-title">
       <Typography.Title id="inventory-page-title" level={1}>
         Майно
       </Typography.Title>
       <Space orientation="vertical" size="middle" className="inventory-page-controls">
-        <Link to="/inventory/new">
-          <Button type="primary">Створити майно</Button>
-        </Link>
-        <Input.Search
-          aria-label="Пошук майна"
-          type="search"
-          allowClear
-          placeholder="Номер, назва, книга або аркуш"
-          value={enteredQuery}
-          onChange={(event) => setEnteredQuery(event.target.value)}
-        />
+        <Flex gap="middle" align="center" justify="space-between">
+          <Input.Search
+            aria-label="Пошук майна"
+            type="search"
+            allowClear
+            placeholder="Номер, назва, книга або аркуш"
+            value={enteredQuery}
+            onChange={(event) => setEnteredQuery(event.target.value)}
+          />
+          <Link to="/inventory/new">
+            <Button type="primary">Створити майно</Button>
+          </Link>
+        </Flex>
+
         {search.isError ? (
           <Alert type="error" showIcon title={inventorySearchErrorMessage(search.error)} />
         ) : (
