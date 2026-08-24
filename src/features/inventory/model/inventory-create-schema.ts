@@ -1,9 +1,6 @@
 import { z } from 'zod';
 import { parseQuantityMilli } from '../../../renderer/lib/parse-quantity';
-import {
-  inventoryFormSchema,
-  type InventoryFormInput,
-} from './inventory-form-schema';
+import { inventoryFormSchema } from './inventory-form-schema';
 
 // The calendar itself is the backend's business (OPERATION_DATE_INVALID); the renderer only keeps
 // obvious nonsense out of the request, exactly as the document form does.
@@ -48,7 +45,7 @@ export const inventoryCreateSchema = inventoryFormSchema
     }
   });
 
-export type InventoryCreateFormInput = z.input<typeof inventoryCreateSchema> & InventoryFormInput;
+export type InventoryCreateFormInput = z.input<typeof inventoryCreateSchema>;
 
 export type InventoryCreateFormValues = z.output<typeof inventoryCreateSchema>;
 

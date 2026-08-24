@@ -295,6 +295,63 @@ describe('створення з початковим залишком', () => {
     );
   });
 
+  it('carries the chosen basis document to the posting request, and clears it when the operation type changes', async () => {
+    // Catches a production change that drops the selected document on the way to `post` (§15.6's
+    // "with a basis document" half), and a regression of finding #2: a document chosen under one
+    // operation type must not survive a switch to another type whose allowed types differ, or the
+    // card gets created and `PostOperation` then refuses it with BASIS_DOCUMENT_TYPE_NOT_ALLOWED —
+    // exactly the refusal the client-side policy in `initial-balance-policy.ts` exists to prevent.
+    const requiresDocTypeA: OperationTypeDto = {
+      ...incomingType, id: 'type-1', name: 'Початковий залишок',
+      basisDocumentRequired: true, allowedDocumentTypeIds: ['doc-type-1'],
+    };
+    const requiresDocTypeB: OperationTypeDto = {
+      ...incomingType, id: 'type-2', name: 'Надлишок',
+      basisDocumentRequired: true, allowedDocumentTypeIds: ['doc-type-2'],
+    };
+    const basisDocument: DocumentDto = {
+      id: 'document-1', documentTypeId: 'doc-type-1', documentTypeName: 'Накладна-вимога',
+      number: 'НВ-1', documentDate: '2026-08-20', statusId: 'status-1', statusName: 'В роботі',
+      registerId: null, registerName: null, registerEntryNumber: null, registeredOn: null,
+      isSigned: false, note: null,
+      createdAt: '2026-08-20T10:00:00.000Z', updatedAt: '2026-08-20T10:00:00.000Z',
+    };
+    const create = vi.fn(async () => ok(createdCard));
+    const post = vi.fn(async () => ok(postedOperation));
+    installApi({
+      inventory: {
+        create,
+        getCard: vi.fn(async () => ok({ ...createdCard, holderDistribution: [], operationHistory: [], documents: [] })),
+      },
+      operations: { post },
+      operationTypes: { list: vi.fn(async () => ok([requiresDocTypeA, requiresDocTypeB])) },
+      references: { list: vi.fn(async () => ok([location])) },
+      documents: { list: vi.fn(async () => ok({ items: [basisDocument], total: 1, limit: 50, offset: 0 })) },
+    });
+    renderAt('/inventory/new');
+
+    await fillCardRequisites();
+    await chooseInitialBalance();
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Документ-підстава' }));
+    await userEvent.click(await screen.findByTitle('Накладна-вимога НВ-1 від 2026-08-20'));
+
+    // Switching to a type with a different allowed basis type must clear the stale choice.
+    await userEvent.click(screen.getByRole('combobox', { name: 'Тип операції' }));
+    await userEvent.click(await screen.findByTitle('Надлишок'));
+
+    expect((screen.getByRole('button', { name: 'Зберегти й провести' }) as HTMLButtonElement).disabled).toBe(true);
+
+    await userEvent.click(screen.getByRole('combobox', { name: 'Документ-підстава' }));
+    await userEvent.click(await screen.findByTitle('Накладна-вимога НВ-1 від 2026-08-20'));
+    await userEvent.type(screen.getByLabelText('Кількість'), '1');
+    await userEvent.click(screen.getByRole('button', { name: 'Зберегти й провести' }));
+
+    await waitFor(() => expect(post).toHaveBeenCalledWith(expect.objectContaining({
+      operationTypeId: 'type-2',
+      documentId: 'document-1',
+    })));
+  });
+
   it('explains an empty list of incoming operation types', async () => {
     // Catches a production change that shows an empty dropdown with no explanation on a fresh
     // database (§8.7: the obstacle is visible the moment the field appears).

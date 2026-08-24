@@ -42,6 +42,7 @@ export function InventoryCreateForm({
     control,
     formState: { errors },
     handleSubmit,
+    setValue,
   } = useForm<InventoryCreateFormInput, undefined, InventoryCreateFormValues>({
     resolver: zodResolver(inventoryCreateSchema),
     defaultValues,
@@ -100,7 +101,12 @@ export function InventoryCreateForm({
         </Form.Item>
       ) : null}
       {createdInventory !== null || entry === 'WITH_BALANCE' ? (
-        <InitialBalanceFields control={control} errors={errors} postingFailure={postingFailure} />
+        <InitialBalanceFields
+          control={control}
+          errors={errors}
+          postingFailure={postingFailure}
+          setValue={(name, value) => setValue(name, value)}
+        />
       ) : null}
       {postingFailure && operationSaveFailureField(postingFailure.code) === null ? (
         <Alert type="error" showIcon title={postingFailure.message} />

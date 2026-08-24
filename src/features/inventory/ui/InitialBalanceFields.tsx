@@ -20,9 +20,13 @@ type InitialBalanceFieldsProps = {
   readonly control: Control<InventoryCreateFormInput, any, FieldValues>;
   readonly errors: Partial<Record<keyof InventoryCreateFormInput, { readonly message?: string }>>;
   readonly postingFailure: PublicError | null;
+  // Narrowed to the one field this component resets itself (finding #2): switching the operation
+  // type can leave a chosen document whose type the new operation type no longer allows, which is
+  // a client/server policy split the field-level Controller cannot fix on its own.
+  readonly setValue: (name: 'documentId', value: '') => void;
 };
 
-export function InitialBalanceFields({ control, errors, postingFailure }: InitialBalanceFieldsProps) {
+export function InitialBalanceFields({ control, errors, postingFailure, setValue }: InitialBalanceFieldsProps) {
   // Configuration shared by the whole application arrives through a hook, not through a prop the
   // page would have to thread (docs/rules/renderer.md §3a).
   const operationTypes = useOperationTypes();
@@ -55,7 +59,13 @@ export function InitialBalanceFields({ control, errors, postingFailure }: Initia
               placeholder="Не вказано"
               loading={operationTypes.isLoading}
               value={field.value === '' ? null : field.value}
-              onChange={(next: string | null) => field.onChange(next ?? '')}
+              onChange={(next: string | null) => {
+                field.onChange(next ?? '');
+                // The chosen document may belong to a type the new operation type does not allow
+                // (finding #2) — clearing it here keeps the client-side policy in
+                // `initial-balance-policy.ts` honest about what it is actually checking.
+                setValue('documentId', '');
+              }}
               onBlur={field.onBlur}
               options={incoming.map((type) => ({ value: type.id, label: type.name }))}
             />
@@ -69,29 +79,36 @@ export function InitialBalanceFields({ control, errors, postingFailure }: Initia
             Активних типів надходження ще немає. Їх налаштовують в обліковій конфігурації.
           </Typography.Text>
         ) : null}
+        {operationTypes.isError ? (
+          <Typography.Text type="danger">
+            {operationTypes.error?.message ?? 'Не вдалося завантажити типи операцій'}
+          </Typography.Text>
+        ) : null}
       </Form.Item>
-      <Form.Item
-        label={selectedOperationType?.basisDocumentRequired ? 'Документ-підстава (обов’язковий)' : 'Документ-підстава'}
-        htmlFor="initial-basis-document"
-        validateStatus={failedField === 'documentId' ? 'error' : ''}
-        help={helpFor('documentId')}
-      >
-        <Controller
-          control={control}
-          name="documentId"
-          render={({ field }) => (
-            <BasisDocumentSelect
-              id="initial-basis-document"
-              label="Документ-підстава"
-              allowedDocumentTypeIds={selectedOperationType?.allowedDocumentTypeIds ?? []}
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              disabled={selectedOperationType === null}
-            />
-          )}
-        />
-      </Form.Item>
+      {selectedOperationType !== null ? (
+        <Form.Item
+          label={selectedOperationType.basisDocumentRequired ? 'Документ-підстава (обов’язковий)' : 'Документ-підстава'}
+          htmlFor="initial-basis-document"
+          validateStatus={failedField === 'documentId' ? 'error' : ''}
+          help={helpFor('documentId')}
+        >
+          <Controller
+            control={control}
+            name="documentId"
+            render={({ field }) => (
+              <BasisDocumentSelect
+                id="initial-basis-document"
+                label="Документ-підстава"
+                allowedDocumentTypeIds={selectedOperationType.allowedDocumentTypeIds}
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                disabled={false}
+              />
+            )}
+          />
+        </Form.Item>
+      ) : null}
       <Form.Item
         label="Місце зберігання"
         htmlFor="initial-location"

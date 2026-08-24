@@ -99,6 +99,19 @@ describe('BasisDocumentSelect', () => {
     expect(await screen.findByText('Документів цього типу ще немає')).toBeTruthy();
   });
 
+  it('shows a typed failure instead of a silently empty dropdown', async () => {
+    // Catches a production change that swallows a storage failure and leaves the user before an
+    // empty field with no explanation (§8.7, mirroring the same branch other queries in this
+    // codebase already cover).
+    const list = vi.fn(async (): Promise<Result<PageDto<DocumentDto>>> =>
+      ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'Не вдалося завантажити документи' } }));
+    installDocumentsApi(list);
+
+    renderField(['type-1']);
+
+    expect(await screen.findByText('Не вдалося завантажити документи')).toBeTruthy();
+  });
+
   it('explains an operation type with no allowed basis types', async () => {
     // Catches a production change that turns "this type can never be posted with a document" into
     // a field that merely looks broken (§8.7).
