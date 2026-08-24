@@ -1,3 +1,4 @@
+import type { DocumentCreateFormInput } from './document-create-schema';
 import type { DocumentFormInput } from './document-form-schema';
 
 // Which field fixes which refusal (§9). The requisites form owns one catalog field — the
@@ -20,4 +21,20 @@ const fieldByFailureCode: Readonly<Record<string, keyof DocumentFormInput>> = {
 
 export function documentSaveFailureField(code: string): keyof DocumentFormInput | null {
   return fieldByFailureCode[code] ?? null;
+}
+
+// The creation form carries two fields the requisites form does not — the type and the status —
+// so it maps three more codes onto them. Everything else is the same catalog of refusals.
+const fieldByCreateFailureCode: Readonly<Record<string, keyof DocumentCreateFormInput>> = {
+  ...fieldByFailureCode,
+  DOCUMENT_TYPE_REQUIRED: 'documentTypeId',
+  DOCUMENT_TYPE_NOT_FOUND: 'documentTypeId',
+  DOCUMENT_STATUS_REQUIRED: 'statusId',
+  STATUS_NOT_ALLOWED_FOR_DOCUMENT_TYPE: 'statusId',
+};
+
+export function documentCreateSaveFailureField(
+  code: string,
+): keyof DocumentCreateFormInput | null {
+  return fieldByCreateFailureCode[code] ?? null;
 }
