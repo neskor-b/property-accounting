@@ -320,4 +320,84 @@ describe('document creation form', () => {
     expect(await screen.findByText('Цей статус недоступний для обраного типу документа')).toBeTruthy();
     expect((screen.getByLabelText('Номер документа') as HTMLInputElement).value).toBe('НК-77');
   });
+
+  it('shows a duplicate warning and keeps the user on the creation screen', async () => {
+    // Catches a production change that navigates away from a duplicate warning the user never sees (§9).
+    const create = vi.fn(async () => ok({
+      document: savedDocument,
+      warnings: [{ code: 'POSSIBLE_DUPLICATE_DOCUMENT' as const, message: 'Можливий дублікат документа' as const }],
+    }));
+    const getCard = vi.fn(async (id: string) => ok(id === savedDocument.id ? savedDocumentCard : null));
+    installApi({
+      documentTypes: {
+        list: vi.fn(async () => ok([documentTypeFull])),
+        listStatuses: vi.fn(async () => ok(routeFull)),
+      },
+      documents: { create, getCard },
+    });
+    renderAt('/documents/new');
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Тип документа' }));
+    await userEvent.click(await screen.findByTitle('Накладна'));
+    await userEvent.type(await screen.findByLabelText('Номер документа'), 'НК-100');
+    await userEvent.type(screen.getByLabelText('Дата документа'), '2026-08-20');
+    await userEvent.click(screen.getByRole('button', { name: 'Створити документ' }));
+
+    expect(await screen.findByText('Можливий дублікат документа')).toBeTruthy();
+    expect(await screen.findByText('Документ створено')).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Перейти до картки' })).toBeTruthy();
+    // Should still be on the creation page, not navigated away
+    expect(screen.queryByRole('heading', { name: 'Накладна НК-100' })).toBeNull();
+  });
+
+  it('does not offer a cancellation action for the duplicate warning', async () => {
+    // §9: the warning does not propose cancellation; the document is already saved.
+    const create = vi.fn(async () => ok({
+      document: savedDocument,
+      warnings: [{ code: 'POSSIBLE_DUPLICATE_DOCUMENT' as const, message: 'Можливий дублікат документа' as const }],
+    }));
+    installApi({
+      documentTypes: {
+        list: vi.fn(async () => ok([documentTypeFull])),
+        listStatuses: vi.fn(async () => ok(routeFull)),
+      },
+      documents: { create },
+    });
+    renderAt('/documents/new');
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Тип документа' }));
+    await userEvent.click(await screen.findByTitle('Накладна'));
+    await userEvent.type(await screen.findByLabelText('Номер документа'), 'НК-100');
+    await userEvent.type(screen.getByLabelText('Дата документа'), '2026-08-20');
+    await userEvent.click(screen.getByRole('button', { name: 'Створити документ' }));
+
+    await screen.findByText('Можливий дублікат документа');
+    expect(screen.queryByRole('button', { name: /Скасувати|Видалити/ })).toBeNull();
+  });
+
+  it('prevents creating a second document when a warning is displayed', async () => {
+    // Catches a production change that lets one submit create two documents (decision 23's structure).
+    const create = vi.fn(async () => ok({
+      document: savedDocument,
+      warnings: [{ code: 'POSSIBLE_DUPLICATE_DOCUMENT' as const, message: 'Можливий дублікат документа' as const }],
+    }));
+    installApi({
+      documentTypes: {
+        list: vi.fn(async () => ok([documentTypeFull])),
+        listStatuses: vi.fn(async () => ok(routeFull)),
+      },
+      documents: { create },
+    });
+    renderAt('/documents/new');
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Тип документа' }));
+    await userEvent.click(await screen.findByTitle('Накладна'));
+    await userEvent.type(await screen.findByLabelText('Номер документа'), 'НК-100');
+    await userEvent.type(screen.getByLabelText('Дата документа'), '2026-08-20');
+    await userEvent.click(screen.getByRole('button', { name: 'Створити документ' }));
+
+    await screen.findByText('Можливий дублікат документа');
+    expect(screen.queryByRole('button', { name: 'Створити документ' })).toBeNull();
+    expect(create).toHaveBeenCalledTimes(1);
+  });
 });
