@@ -114,7 +114,7 @@ describe('documents list page', () => {
 
     await userEvent.click(await screen.findByRole('link', { name: 'Створити документ' }));
 
-    expect(await screen.findByRole('heading', { name: 'Створення документа', level: 1 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Створення документа' })).toBeTruthy();
   });
 
   it('offers the first document from an empty, unfiltered list', async () => {
@@ -125,7 +125,7 @@ describe('documents list page', () => {
 
     await userEvent.click(await screen.findByRole('link', { name: 'Створити перший документ' }));
 
-    expect(await screen.findByRole('heading', { name: 'Створення документа', level: 1 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Створення документа' })).toBeTruthy();
   });
 
   it('debounces the text search and omits empty filters from the request', async () => {

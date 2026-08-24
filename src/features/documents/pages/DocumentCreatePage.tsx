@@ -1,11 +1,20 @@
-import { Typography } from 'antd';
+import { PageTitle } from '../../../renderer/lib/components';
+import { useDocumentCreation } from '../model/useDocumentCreation';
+import { DocumentCreateForm } from '../ui/DocumentCreateForm';
 
 export function DocumentCreatePage() {
+  const creation = useDocumentCreation();
   return (
     <section aria-labelledby="document-create-title">
-      <Typography.Title id="document-create-title" level={1}>
+      <PageTitle id="document-create-title" fallbackTo="/documents">
         Створення документа
-      </Typography.Title>
+      </PageTitle>
+      <DocumentCreateForm
+        submitLabel="Створити документ"
+        saveFailure={creation.saveFailure}
+        isSaving={creation.isSaving}
+        saveDocument={creation.saveDocument}
+      />
     </section>
   );
 }
