@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Descriptions, Empty } from 'antd';
+import { Descriptions } from 'antd';
 import type { PublicError } from '../../../shared/contracts';
 import {
   InventoryRendererError,
@@ -7,7 +7,7 @@ import {
   useInventoryUpdateMutation,
 } from '../api/inventory-api';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
-import { PageTitle, LoadingState } from '../../../renderer/lib/components';
+import { PageTitle, LoadingState, AlertState, EmptyState } from '../../../renderer/lib/components';
 import { formatQuantity } from '../../../renderer/lib/utils';
 import { inventoryFormValuesToRequest } from '../model/inventory-form-request';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
@@ -42,10 +42,10 @@ export function InventoryCardPage() {
     return <LoadingState description="Завантаження картки майна…" />;
   }
   if (card.isError) {
-    return <Alert type="error" showIcon title="Не вдалося завантажити картку майна" />;
+    return <AlertState description="Не вдалося завантажити картку майна" />;
   }
   if (!card.data) {
-    return <Empty description="Картку майна не знайдено" />;
+    return <EmptyState description="Картку майна не знайдено" />;
   }
 
   const inventory = card.data;
