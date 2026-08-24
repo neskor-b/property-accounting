@@ -1,6 +1,6 @@
 import { ArrowLeftOutlined } from '@ant-design/icons';
 import { Button } from 'antd';
-import { useNavigate, type LinkProps } from '@tanstack/react-router';
+import { useNavigate, useRouter, type LinkProps } from '@tanstack/react-router';
 
 type BackButtonProps = {
   readonly fallbackTo: LinkProps['to'];
@@ -10,9 +10,14 @@ type BackButtonProps = {
 // page) over `fallbackTo`, which only covers a screen mounted with no preceding history entry —
 // a direct navigation, or a test (docs/rules/renderer.md §6).
 export function BackButton({ fallbackTo }: BackButtonProps) {
+  const router = useRouter();
   const navigate = useNavigate();
 
   function goBack(): void {
+    if (router.history.canGoBack()) {
+      router.history.back();
+      return;
+    }
     navigate({ to: fallbackTo });
   }
 

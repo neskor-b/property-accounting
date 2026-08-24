@@ -231,8 +231,10 @@ describe('inventory search page', () => {
     installAccountingApi({ search: vi.fn(async () => ok({ items: [inventoryItems[0]], total: 1, limit: 20, offset: 0 })) });
     renderInventorySearch();
 
-    const inventoryNumber = await screen.findByText(longInventoryNumber);
-    fireEvent.click(inventoryNumber);
+    expect(await screen.findByText(longInventoryNumber)).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole('button', { name: `Скопіювати інвентарний номер ${longInventoryNumber}` }),
+    );
     expect(copyInventoryNumber).toHaveBeenCalledWith(longInventoryNumber);
   });
 
@@ -255,8 +257,10 @@ describe('inventory search page', () => {
     installAccountingApi({ search: vi.fn(async () => ok({ items: [inventoryItems[0], itemWithoutBook], total: 2, limit: 20, offset: 0 })) });
     renderInventorySearch();
 
-    expect(await screen.findByText('Книга-7')).toBeTruthy();
-    expect(screen.getByText('—')).toBeTruthy();
+    // The book and sheet now render as one column's text (`bookName/ sheet`), each side falling
+    // back to a dash on its own.
+    expect(await screen.findByText('Книга-7/ Аркуш-12')).toBeTruthy();
+    expect(screen.getByText('—/ Аркуш-4')).toBeTruthy();
   });
 
   it('distinguishes an empty database from an empty search result', async () => {
@@ -470,10 +474,13 @@ describe('inventory card page', () => {
 
   it('displays and submits Number.MAX_SAFE_INTEGER minor units without losing cents', async () => {
     // Catches a production change that converts exact integer cents through floating-point hryvnia values.
+    // Only the unit price is pushed to the unsafe extreme here (the total value keeps its own
+    // fixture amount) so the formatted string this test looks for identifies one `Statistic`
+    // (the price) and not two — InventorySummary renders unit price and total value as separate
+    // statistics, and giving both the same value would make them collide on the same text.
     const maxSafePriceCard = {
       ...inventoryCard,
       unitPriceMinor: Number.MAX_SAFE_INTEGER,
-      totalValueMinor: Number.MAX_SAFE_INTEGER,
       updatedAt: '2026-08-13T12:00:00.000Z',
     };
     const update = vi.fn(async () => ok(maxSafePriceCard));
@@ -688,7 +695,10 @@ describe('production renderer routing', () => {
     fireEvent.click(await screen.findByText('Ноутбук'));
     expect(await screen.findByRole('heading', { name: 'Ноутбук' })).toBeTruthy();
     expect(window.location.pathname).toBe('/packaged/.vite/renderer/main_window/index.html');
-    expect(window.location.hash).toBe('#/inventory/inventory-1?tab=edit');
+    // Opening a card from a list row carries the list's own search params along and lands on
+    // the "Розподіл" (holders) tab rather than the route's bare default of "edit" (InventoryTable's
+    // `openInventoryCard`), so the resolved hash reflects both.
+    expect(window.location.hash).toBe('#/inventory/inventory-1?query=&page=1&tab=holders');
   });
 
   it('offers to create the first accounting book from the inventory card', async () => {

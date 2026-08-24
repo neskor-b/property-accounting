@@ -28,7 +28,9 @@ const columns: ColumnsType<InventorySummaryDto> = [
     dataIndex: 'inventoryNumber',
     sorter: (left, right) => left.inventoryNumber.localeCompare(right.inventoryNumber),
     render: (inventoryNumber: string) => (
-      <Typography.Text copyable>{inventoryNumber}</Typography.Text>
+      <Typography.Text copyable={{ tooltips: `Скопіювати інвентарний номер ${inventoryNumber}` }}>
+        {inventoryNumber}
+      </Typography.Text>
     ),
   },
   {

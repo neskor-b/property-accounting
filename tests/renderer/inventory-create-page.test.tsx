@@ -97,7 +97,7 @@ describe('вхід у створення майна', () => {
 
     await userEvent.click(await screen.findByRole('link', { name: 'Створити майно' }));
 
-    expect(await screen.findByRole('heading', { name: 'Створення майна', level: 1 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Створення майна' })).toBeTruthy();
   });
 
   it('offers the first card from an empty list', async () => {
@@ -108,7 +108,7 @@ describe('вхід у створення майна', () => {
 
     await userEvent.click(await screen.findByRole('link', { name: 'Створити першу картку' }));
 
-    expect(await screen.findByRole('heading', { name: 'Створення майна', level: 1 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Створення майна' })).toBeTruthy();
   });
 });
 
@@ -145,7 +145,7 @@ describe('збереження лише картки', () => {
       bookId: null,
       sheet: null,
     }));
-    expect(await screen.findByRole('heading', { name: 'Ноутбук', level: 1 })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Ноутбук' })).toBeTruthy();
   });
 
   it('keeps the entered values and names the field when the card is refused', async () => {

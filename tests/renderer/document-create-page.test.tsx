@@ -176,7 +176,7 @@ describe('document creation form', () => {
     await userEvent.click(await screen.findByRole('combobox', { name: 'Тип документа' }));
     await userEvent.click(await screen.findByTitle('Накладна'));
     await userEvent.type(await screen.findByLabelText('Номер документа'), 'НК-100');
-    await userEvent.type(screen.getByLabelText('Дата документа'), '2026-08-20');
+    await userEvent.type(screen.getByLabelText('Дата документа'), '20.08.2026{Tab}');
     await userEvent.click(screen.getByRole('button', { name: 'Створити документ' }));
 
     await waitFor(() => expect(create).toHaveBeenCalledWith({
@@ -355,7 +355,7 @@ describe('document creation form', () => {
     await userEvent.click(await screen.findByRole('combobox', { name: 'Тип документа' }));
     await userEvent.click(await screen.findByTitle('Накладна'));
     await userEvent.type(await screen.findByLabelText('Номер документа'), 'НК-100');
-    await userEvent.type(screen.getByLabelText('Дата документа'), '2026-08-20');
+    await userEvent.type(screen.getByLabelText('Дата документа'), '20.08.2026{Tab}');
     await userEvent.click(screen.getByRole('button', { name: 'Створити документ' }));
 
     expect(await screen.findByText('Можливий дублікат документа')).toBeTruthy();
@@ -383,7 +383,7 @@ describe('document creation form', () => {
     await userEvent.click(await screen.findByRole('combobox', { name: 'Тип документа' }));
     await userEvent.click(await screen.findByTitle('Накладна'));
     await userEvent.type(await screen.findByLabelText('Номер документа'), 'НК-100');
-    await userEvent.type(screen.getByLabelText('Дата документа'), '2026-08-20');
+    await userEvent.type(screen.getByLabelText('Дата документа'), '20.08.2026{Tab}');
     await userEvent.click(screen.getByRole('button', { name: 'Створити документ' }));
 
     await screen.findByText('Можливий дублікат документа');
@@ -411,7 +411,7 @@ describe('document creation form', () => {
     await userEvent.click(await screen.findByRole('combobox', { name: 'Тип документа' }));
     await userEvent.click(await screen.findByTitle('Накладна'));
     await userEvent.type(await screen.findByLabelText('Номер документа'), 'НК-100');
-    await userEvent.type(screen.getByLabelText('Дата документа'), '2026-08-20');
+    await userEvent.type(screen.getByLabelText('Дата документа'), '20.08.2026{Tab}');
     await userEvent.click(screen.getByRole('button', { name: 'Створити документ' }));
 
     await screen.findByText('Можливий дублікат документа');
@@ -438,7 +438,7 @@ describe('document creation form', () => {
     await userEvent.click(await screen.findByRole('combobox', { name: 'Тип документа' }));
     await userEvent.click(await screen.findByTitle('Накладна'));
     await userEvent.type(await screen.findByLabelText('Номер документа'), 'НК-100');
-    await userEvent.type(screen.getByLabelText('Дата документа'), '2026-08-20');
+    await userEvent.type(screen.getByLabelText('Дата документа'), '20.08.2026{Tab}');
     await userEvent.click(screen.getByRole('button', { name: 'Створити документ' }));
 
     await screen.findByText('Можливий дублікат документа');

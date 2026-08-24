@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
@@ -150,9 +150,10 @@ describe('documents list page', () => {
     });
     renderDocumentsPage();
 
-    // No jest-dom in this project (see inventory-page.test.tsx's `.value` convention); assert
-    // the native DOM property directly instead of a `.toBeDisabled()` matcher that isn't installed.
-    expect(((await screen.findByRole('combobox', { name: 'Статус' })) as HTMLInputElement).disabled).toBe(true);
+    // The status filter has nothing to offer before a type is chosen, so it is absent rather
+    // than a disabled combobox (§8.4: "поки тип не обрано, фільтр статусу недоступний").
+    await screen.findByRole('combobox', { name: 'Тип документа' });
+    expect(screen.queryByRole('combobox', { name: 'Статус' })).toBeNull();
     // AntD Select renders a hidden a11y-mirror element with role="option" whose text is the raw
     // value, not the label (it exists only for screen-reader announcements and has no click
     // handler); the real, clickable dropdown item carries no ARIA role but does carry a `title`
@@ -215,15 +216,18 @@ describe('documents list page', () => {
     await userEvent.tab();
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', dateFrom: '2026-08-01', dateTo: '2026-08-31', limit: 20, offset: 0 }));
 
-    const completionCombobox = screen.getByRole('combobox', { name: 'Завершеність' });
-    fireEvent.mouseDown(completionCombobox);
-    console.log('after-mousedown', completionCombobox.getAttribute('aria-expanded'));
-    await userEvent.click(await screen.findByTitle('Без завершального статусу'));
+    await userEvent.click(screen.getByRole('combobox', { name: 'Завершеність' }));
+    await userEvent.click(await screen.findByTitle('Не завершено'));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({
       query: '', dateFrom: '2026-08-01', dateTo: '2026-08-31', completion: 'UNFINISHED', limit: 20, offset: 0,
     }));
 
-    await userEvent.click(screen.getByLabelText('Очистити'));
+    // AntD only shows the range picker's clear button on hover, backed by `pointer-events: none`
+    // the rest of the time; jsdom does not reliably resolve that hover-driven style in time for
+    // user-event's own pointer-events guard, so this click skips that guard rather than the
+    // hover interaction it exists to protect against real accidental clicks on hidden controls.
+    const clearButton = screen.getByLabelText('Очистити');
+    await userEvent.click(clearButton, { pointerEventsCheck: PointerEventsCheckLevel.Never });
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({
       query: '', completion: 'UNFINISHED', limit: 20, offset: 0,
     }));

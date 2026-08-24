@@ -321,8 +321,12 @@ describe('document card page', () => {
     // the requisites rolls the user's own status change back without saying so.
     const update = vi.fn(async () => ok({ document: documentCard, warnings: [] }));
     const setStatus = vi.fn(async () => ok({ ...documentCard, statusId: 'status-2', statusName: 'Проведено' }));
+    // The first fetch renders the draft card; only the refetch after `setStatus` should show
+    // "Проведено" — otherwise the dropdown's own selected-value display and its option both
+    // carry that text at once, and the click below resolves to two matching elements.
     const getCard = vi
       .fn(async () => ok(documentCard))
+      .mockResolvedValueOnce(ok(documentCard))
       .mockResolvedValue(ok({ ...documentCard, statusId: 'status-2', statusName: 'Проведено', updatedAt: '2026-08-14T10:00:00.000Z' }));
     installApi({ documents: { getCard, update, setStatus } });
     renderDocumentCard();
