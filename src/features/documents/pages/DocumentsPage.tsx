@@ -3,6 +3,7 @@ import { DocumentsRendererError } from '../api/document-api';
 import { useDocumentSearch } from '../model/useDocumentSearch';
 import { DocumentFilters } from '../ui/DocumentFilters';
 import { DocumentTable } from '../ui/DocumentTable';
+import { PageTitle } from '../../../renderer/lib/components';
 
 function documentSearchErrorMessage(error: Error | null): string {
   return error instanceof DocumentsRendererError
@@ -28,9 +29,7 @@ export function DocumentsPage() {
 
   return (
     <section aria-labelledby="documents-page-title">
-      <Typography.Title id="documents-page-title" level={1}>
-        Документи
-      </Typography.Title>
+      <PageTitle id="documents-page-title">Документи</PageTitle>
       <Space orientation="vertical" size="middle" className="documents-page-controls">
         <Input.Search
           aria-label="Пошук документів"
@@ -40,7 +39,11 @@ export function DocumentsPage() {
           value={enteredQuery}
           onChange={(event) => setEnteredQuery(event.target.value)}
         />
-        <DocumentFilters filters={filters} onFilterChange={setFilter} onDateRangeChange={setDateRange} />
+        <DocumentFilters
+          filters={filters}
+          onFilterChange={setFilter}
+          onDateRangeChange={setDateRange}
+        />
         {search.isError ? (
           <Alert type="error" showIcon title={documentSearchErrorMessage(search.error)} />
         ) : (

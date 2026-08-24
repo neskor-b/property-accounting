@@ -12,7 +12,7 @@ type PageTitleProps = {
 
 export function PageTitle({ id, children, fallbackTo }: PageTitleProps) {
   const title = (
-    <Typography.Title id={id} level={1} style={fallbackTo ? { margin: 0 } : undefined}>
+    <Typography.Title id={id} level={3} style={fallbackTo ? { margin: 0 } : undefined}>
       {children}
     </Typography.Title>
   );
