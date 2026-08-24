@@ -13,6 +13,7 @@ import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { documentsNavigationItem } from '../../features/documents';
 import { inventoryNavigationItem } from '../../features/inventory';
 import type { NavigationItem } from '../lib/navigation-item';
+import styles from './ApplicationShell.module.css';
 
 const { Header, Content, Sider } = Layout;
 
@@ -62,16 +63,16 @@ export function ApplicationShell() {
   const selectedKey = selectedNavigationKey(pathname);
   const [isSiderCollapsed, setIsSiderCollapsed] = useState(false);
   return (
-    <Layout className="app-shell">
+    <Layout className={styles.shell}>
       <Sider
         onCollapse={(collapsed) => setIsSiderCollapsed(collapsed)}
         collapsed={isSiderCollapsed}
         collapsible
         width={240}
-        className="app-sidebar"
+        className={styles.sidebar}
       >
         <div
-          className={isSiderCollapsed ? 'app-brand app-brand--collapsed' : 'app-brand'}
+          className={isSiderCollapsed ? `${styles.brand} ${styles.brandCollapsed}` : styles.brand}
           aria-label="Облік майна"
         >
           <InboxOutlined aria-hidden="true" />
@@ -98,7 +99,7 @@ export function ApplicationShell() {
         </nav>
       </Sider>
       <Layout>
-        <Content className="app-content">
+        <Content className={styles.content}>
           <Outlet />
         </Content>
       </Layout>
