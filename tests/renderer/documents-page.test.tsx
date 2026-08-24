@@ -107,6 +107,27 @@ describe('documents list page', () => {
     expect(screen.queryByRole('button', { name: 'Назад' })).toBeNull();
   });
 
+  it('opens the creation screen from the list', async () => {
+    // Catches a production change that leaves the only creation path unreachable from the list.
+    installApi({});
+    renderDocumentsPage();
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Створити документ' }));
+
+    expect(await screen.findByRole('heading', { name: 'Створення документа', level: 1 })).toBeTruthy();
+  });
+
+  it('offers the first document from an empty, unfiltered list', async () => {
+    // Catches a production change that turns the empty documents list back into a dead end.
+    const list = vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 }));
+    installApi({ documents: { list } });
+    renderDocumentsPage();
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Створити перший документ' }));
+
+    expect(await screen.findByRole('heading', { name: 'Створення документа', level: 1 })).toBeTruthy();
+  });
+
   it('debounces the text search and omits empty filters from the request', async () => {
     // Catches a production change that searches on every keystroke or sends empty strings the strict IPC schema rejects.
     const list = vi.fn(async () => ok({ items: documents, total: 2, limit: 20, offset: 0 }));

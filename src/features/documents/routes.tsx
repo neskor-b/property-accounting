@@ -2,6 +2,7 @@ import { type AnyRoute, createRoute } from '@tanstack/react-router';
 import type { NavigationItem } from '../../renderer/lib/navigation-item';
 import { documentSearchParamsSchema } from './model/document-search-params';
 import { DocumentCardPage } from './pages/DocumentCardPage';
+import { DocumentCreatePage } from './pages/DocumentCreatePage';
 import { DocumentsPage } from './pages/DocumentsPage';
 
 export const documentsNavigationItem: NavigationItem = {
@@ -18,11 +19,17 @@ export function createDocumentRoutes<TParent extends AnyRoute>(parentRoute: TPar
     component: DocumentsPage,
   });
 
+  const createDocumentRoute = createRoute({
+    getParentRoute: () => parentRoute,
+    path: '/documents/new',
+    component: DocumentCreatePage,
+  });
+
   const cardRoute = createRoute({
     getParentRoute: () => parentRoute,
     path: '/documents/$documentId',
     component: DocumentCardPage,
   });
 
-  return [listRoute, cardRoute] as const;
+  return [listRoute, createDocumentRoute, cardRoute] as const;
 }

@@ -1,4 +1,5 @@
-import { Alert, Input, Space, Typography } from 'antd';
+import { Alert, Button, Input, Space } from 'antd';
+import { Link } from '@tanstack/react-router';
 import { DocumentsRendererError } from '../api/document-api';
 import { useDocumentSearch } from '../model/useDocumentSearch';
 import { DocumentFilters } from '../ui/DocumentFilters';
@@ -31,6 +32,9 @@ export function DocumentsPage() {
     <section aria-labelledby="documents-page-title">
       <PageTitle id="documents-page-title">Документи</PageTitle>
       <Space orientation="vertical" size="middle" className="documents-page-controls">
+        <Link to="/documents/new">
+          <Button type="primary">Створити документ</Button>
+        </Link>
         <Input.Search
           aria-label="Пошук документів"
           type="search"
@@ -57,6 +61,7 @@ export function DocumentsPage() {
             hasQuery={query !== ''}
             hasAppliedFilters={hasAppliedFilters}
             onClearFilters={clearFilters}
+            emptyAction={<Link to="/documents/new">Створити перший документ</Link>}
           />
         )}
       </Space>
