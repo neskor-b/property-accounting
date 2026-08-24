@@ -228,6 +228,55 @@ describe('BasisDocumentSelect', () => {
     expect(screen.getByTitle('Тип 1 без номера від без дати')).toBeTruthy();
   });
 
+  it('drops a locally created document from the field once its type is no longer allowed', async () => {
+    // Catches a production change that keeps a document created under one operation type
+    // selectable after the user switches to an operation type that does not allow that type — the
+    // posting would refuse it, but the field would still offer it (mirrors the modal's own
+    // narrowing, tested above under "decision 22", but for the merged `createdEntries` list).
+    const list = vi.fn(async (): Promise<Result<PageDto<DocumentDto>>> =>
+      ok({ items: [], total: 0, limit: 50, offset: 0 }));
+    const create = vi.fn(async () => ok({ document: createdDocument, warnings: [] }));
+    installDocumentsApi(list, {
+      create,
+      documentTypes: {
+        list: vi.fn(async () => ok([documentTypeSimple])),
+        listStatuses: vi.fn(async () => ok(statusForSimple)),
+      },
+    });
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const { rerender } = render(
+      <QueryClientProvider client={client}>
+        <BasisField allowedDocumentTypeIds={['type-1']} />
+      </QueryClientProvider>,
+    );
+    await screen.findByText('Документів цього типу ще немає');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Створити документ' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Тип документа' }));
+    await userEvent.click(await screen.findByTitle('Тип 1'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Створити документ' }));
+    await waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    await closeModalMotion();
+    expect(screen.getByTitle('Тип 1 без номера від без дати')).toBeTruthy();
+
+    rerender(
+      <QueryClientProvider client={client}>
+        <BasisField allowedDocumentTypeIds={['type-2']} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith({ query: '', documentTypeIds: ['type-2'], limit: 50, offset: 0 }));
+
+    // The closed field's own display keeps showing the previously chosen value's cached label —
+    // that is `rc-select`'s own display cache for the current value, unrelated to this fix — so
+    // the meaningful check is the dropdown's actual option list, not that cached display text.
+    await userEvent.click(screen.getByRole('combobox', { name: 'Документ-підстава' }));
+    expect(screen.queryByRole('option', { name: 'Тип 1 без номера від без дати' })).toBeNull();
+    expect(await screen.findByText('Документів цього типу ще немає')).toBeTruthy();
+  });
+
   it('offers only the operation type\'s allowed document types inside the creation modal', async () => {
     // Catches a production change that offers a basis type the posting would then refuse
     // (decision 22).

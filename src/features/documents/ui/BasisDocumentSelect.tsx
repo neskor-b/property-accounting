@@ -52,14 +52,18 @@ export function BasisDocumentSelect({
   // guarantee a document created just now lands on this field's first page of 50. The field that
   // just created it is the one place that already knows it, so it merges that document into its
   // own list rather than waiting on a refetch that might not surface it. Mirrors `createdEntries`
-  // in `ReferenceSelect`, including its scope: not reset on `allowedDocumentTypeIds` changing,
-  // because every call site of this component passes a literal, unchanging list.
+  // in `ReferenceSelect`, but unlike it this component's `allowedDocumentTypeIds` genuinely varies
+  // at runtime (the inventory wizard passes the currently selected operation type's own allowed
+  // list) — so a document created under a previous operation type is filtered out here rather than
+  // staying selectable once that type no longer allows it.
   const [createdEntries, setCreatedEntries] = useState<readonly DocumentDto[]>([]);
 
   const loadedEntries = documents.data?.items ?? [];
   const items = [
     ...loadedEntries,
-    ...createdEntries.filter((created) => !loadedEntries.some((entry) => entry.id === created.id)),
+    ...createdEntries.filter((created) =>
+      allowedDocumentTypeIds.includes(created.documentTypeId) &&
+      !loadedEntries.some((entry) => entry.id === created.id)),
   ];
   const hasNoAllowedTypes = allowedDocumentTypeIds.length === 0;
   const isEmptyList = documents.isSuccess && items.length === 0;
