@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parseQuantityMilli } from '../../../renderer/lib/parse-quantity';
+import { parseQuantityMilli } from '../../../renderer/lib/utils';
 import { inventoryFormSchema } from './inventory-form-schema';
 
 // The calendar itself is the backend's business (OPERATION_DATE_INVALID); the renderer only keeps
@@ -23,13 +23,25 @@ export const inventoryCreateSchema = inventoryFormSchema
       return;
     }
     if (values.operationTypeId === '') {
-      context.addIssue({ code: 'custom', path: ['operationTypeId'], message: 'Оберіть тип операції' });
+      context.addIssue({
+        code: 'custom',
+        path: ['operationTypeId'],
+        message: 'Оберіть тип операції',
+      });
     }
     if (values.locationId === '') {
-      context.addIssue({ code: 'custom', path: ['locationId'], message: 'Оберіть місце зберігання' });
+      context.addIssue({
+        code: 'custom',
+        path: ['locationId'],
+        message: 'Оберіть місце зберігання',
+      });
     }
     if (!isoDatePattern.test(values.operationDate)) {
-      context.addIssue({ code: 'custom', path: ['operationDate'], message: 'Вкажіть дату у форматі РРРР-ММ-ДД' });
+      context.addIssue({
+        code: 'custom',
+        path: ['operationDate'],
+        message: 'Вкажіть дату у форматі РРРР-ММ-ДД',
+      });
     }
     const quantityMilli = parseQuantityMilli(values.quantity);
     if (quantityMilli === null) {
@@ -41,7 +53,11 @@ export const inventoryCreateSchema = inventoryFormSchema
       return;
     }
     if (quantityMilli <= 0) {
-      context.addIssue({ code: 'custom', path: ['quantity'], message: 'Кількість має бути більшою за нуль' });
+      context.addIssue({
+        code: 'custom',
+        path: ['quantity'],
+        message: 'Кількість має бути більшою за нуль',
+      });
     }
   });
 

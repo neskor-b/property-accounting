@@ -3,7 +3,7 @@ import { Alert, Descriptions, Empty, Select, Spin, Switch, Tag, Timeline, Typogr
 import type { PublicError } from '../../../shared/contracts';
 import { useDocumentTypeStatuses } from '../../document-types';
 import { PageTitle } from '../../../renderer/lib/PageTitle';
-import { formatQuantity } from '../../../renderer/lib/format-quantity';
+import { formatQuantity } from '../../../renderer/lib/utils';
 import {
   DocumentsRendererError,
   useDocumentCardQuery,
@@ -13,7 +13,10 @@ import {
   useDocumentStatusMutation,
   useDocumentUpdateMutation,
 } from '../api/document-api';
-import { documentFormValuesToRequest, type DocumentFormValues } from '../model/document-form-schema';
+import {
+  documentFormValuesToRequest,
+  type DocumentFormValues,
+} from '../model/document-form-schema';
 import { DocumentForm } from '../ui/DocumentForm';
 
 const documentCardRoute = getRouteApi('/documents/$documentId');
@@ -73,7 +76,9 @@ export function DocumentCardPage() {
 
   const document = card.data;
   const routeStatuses = [...(statuses.data ?? [])].sort((a, b) => a.sortOrder - b.sortOrder);
-  const linkableDocuments = (linkCandidates.data?.items ?? []).filter((candidate) => candidate.id !== document.id);
+  const linkableDocuments = (linkCandidates.data?.items ?? []).filter(
+    (candidate) => candidate.id !== document.id,
+  );
 
   return (
     <section aria-labelledby="document-card-title">
@@ -94,7 +99,11 @@ export function DocumentCardPage() {
         items={[
           { key: 'date', label: 'Дата документа', children: document.documentDate ?? '—' },
           { key: 'register', label: 'Журнал реєстрації', children: document.registerName ?? '—' },
-          { key: 'registerEntry', label: 'Номер запису в журналі', children: document.registerEntryNumber ?? '—' },
+          {
+            key: 'registerEntry',
+            label: 'Номер запису в журналі',
+            children: document.registerEntryNumber ?? '—',
+          },
           { key: 'registeredOn', label: 'Дата реєстрації', children: document.registeredOn ?? '—' },
           { key: 'note', label: 'Примітка', children: document.note ?? '—' },
         ]}
@@ -129,7 +138,11 @@ export function DocumentCardPage() {
         />
       )}
       {setStatus.error ? (
-        <Alert type="error" showIcon title={mutationErrorMessage(setStatus.error, 'Не вдалося змінити статус документа')} />
+        <Alert
+          type="error"
+          showIcon
+          title={mutationErrorMessage(setStatus.error, 'Не вдалося змінити статус документа')}
+        />
       ) : null}
 
       <div className="document-card-signed">
@@ -142,7 +155,11 @@ export function DocumentCardPage() {
         {!document.isSigned ? <Tag>Підписи не зібрано</Tag> : null}
       </div>
       {setSigned.error ? (
-        <Alert type="error" showIcon title={mutationErrorMessage(setSigned.error, 'Не вдалося змінити ознаку «підписано»')} />
+        <Alert
+          type="error"
+          showIcon
+          title={mutationErrorMessage(setSigned.error, 'Не вдалося змінити ознаку «підписано»')}
+        />
       ) : null}
 
       <DocumentForm
@@ -186,7 +203,11 @@ export function DocumentCardPage() {
         }))}
       />
       {link.error ? (
-        <Alert type="error" showIcon title={mutationErrorMessage(link.error, 'Не вдалося зв’язати документи')} />
+        <Alert
+          type="error"
+          showIcon
+          title={mutationErrorMessage(link.error, 'Не вдалося зв’язати документи')}
+        />
       ) : null}
 
       <Typography.Title level={2}>Пов'язані операції</Typography.Title>
@@ -204,7 +225,9 @@ export function DocumentCardPage() {
                   {operation.lines.map((line) => (
                     <li key={line.inventoryItemId}>
                       {`${line.inventoryNumber} · ${line.inventoryName} · `}
-                      <Typography.Text>{formatQuantity(line.quantityMilli, line.unit)}</Typography.Text>
+                      <Typography.Text>
+                        {formatQuantity(line.quantityMilli, line.unit)}
+                      </Typography.Text>
                     </li>
                   ))}
                 </ul>

@@ -8,7 +8,7 @@ import {
 } from '../api/inventory-api';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
 import { PageTitle } from '../../../renderer/lib/PageTitle';
-import { formatQuantity } from '../../../renderer/lib/format-quantity';
+import { formatQuantity } from '../../../renderer/lib/utils';
 import { inventoryFormValuesToRequest } from '../model/inventory-form-request';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
 import { InventoryCardTabs } from '../ui/InventoryCardTabs';
@@ -38,7 +38,7 @@ export function InventoryCardPage() {
     await update.mutateAsync(inventoryFormValuesToRequest(values));
   }
 
-  if (card.isLoading) {
+  if (!card.isLoading) {
     return <Spin description="Завантаження картки майна…" />;
   }
   if (card.isError) {
@@ -48,7 +48,7 @@ export function InventoryCardPage() {
     return <Empty description="Картку майна не знайдено" />;
   }
 
-  const inventory = card.data;
+  const inventory = card.data!;
   return (
     <section aria-labelledby="inventory-card-title">
       <PageTitle id="inventory-card-title" fallbackTo="/inventory">

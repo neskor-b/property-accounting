@@ -1,6 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { useDebouncedCallback } from '../../../renderer/lib/use-debounced-callback';
+import { useDebouncedCallback } from '../../../renderer/lib/hooks';
 import { useInventorySearchQuery } from '../api/inventory-api';
 
 const inventoryListRoute = getRouteApi('/inventory');
@@ -38,7 +38,8 @@ export function useInventorySearch() {
     enteredQuery,
     setEnteredQuery,
     page,
-    setPage: (nextPage: number) => navigate({ search: (current) => ({ ...current, page: nextPage }) }),
+    setPage: (nextPage: number) =>
+      navigate({ search: (current) => ({ ...current, page: nextPage }) }),
     pageSize: inventoryPageSize,
     search,
   };

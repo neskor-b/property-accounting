@@ -1,6 +1,6 @@
 import { Card, Empty, Tabs, Timeline } from 'antd';
 import type { InventoryCardDto, PublicError } from '../../../shared/contracts';
-import { formatQuantity } from '../../../renderer/lib/format-quantity';
+import { formatQuantity } from '../../../renderer/lib/utils';
 import { toInventoryCardTab, type InventoryCardTab } from '../model/inventory-card-search-params';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
 import { InventoryForm } from './InventoryForm';
@@ -47,10 +47,7 @@ export function InventoryCardTabs({
           label: 'Історія операцій',
           children:
             inventory.operationHistory.length === 0 ? (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description="Історія операцій відсутня"
-              />
+              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Історія операцій відсутня" />
             ) : (
               <Timeline
                 items={inventory.operationHistory.map((operation) => ({

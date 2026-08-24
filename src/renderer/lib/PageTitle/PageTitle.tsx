@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { Flex, Typography } from 'antd';
 import type { LinkProps } from '@tanstack/react-router';
-import { BackButton } from './BackButton';
+import { BackButton } from '../BackButton';
 
 type PageTitleProps = {
   readonly id: string;

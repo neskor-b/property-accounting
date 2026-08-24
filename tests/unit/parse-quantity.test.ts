@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseQuantityMilli } from '../../src/renderer/lib/parse-quantity';
+import { parseQuantityMilli } from '../../src/renderer/lib/utils/parse-quantity';
 
 describe('parseQuantityMilli', () => {
   it('converts up to three decimals into integer thousandths', () => {

@@ -1,6 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
-import { useDebouncedCallback } from '../../../renderer/lib/use-debounced-callback';
+import { useDebouncedCallback } from '../../../renderer/lib/hooks';
 import { useDocumentSearchQuery, type DocumentSearchParameters } from '../api/document-api';
 
 const documentsRoute = getRouteApi('/documents');
@@ -16,7 +16,9 @@ export type DocumentFilterValues = {
   readonly completion: 'UNFINISHED' | 'FINAL' | null;
 };
 
-function filterValuesFromParams(params: ReturnType<typeof documentsRoute.useSearch>): DocumentFilterValues {
+function filterValuesFromParams(
+  params: ReturnType<typeof documentsRoute.useSearch>,
+): DocumentFilterValues {
   return {
     documentTypeId: params.documentTypeId ?? null,
     statusId: params.statusId ?? null,
@@ -27,7 +29,10 @@ function filterValuesFromParams(params: ReturnType<typeof documentsRoute.useSear
   };
 }
 
-function buildSearchParameters(params: ReturnType<typeof documentsRoute.useSearch>, offset: number): DocumentSearchParameters {
+function buildSearchParameters(
+  params: ReturnType<typeof documentsRoute.useSearch>,
+  offset: number,
+): DocumentSearchParameters {
   return {
     query: params.query,
     ...(params.documentTypeId ? { documentTypeIds: [params.documentTypeId] } : {}),
@@ -42,7 +47,8 @@ function buildSearchParameters(params: ReturnType<typeof documentsRoute.useSearc
 }
 
 export function useDocumentSearch() {
-  const { query, page, documentTypeId, statusId, registerId, dateFrom, dateTo, completion } = documentsRoute.useSearch();
+  const { query, page, documentTypeId, statusId, registerId, dateFrom, dateTo, completion } =
+    documentsRoute.useSearch();
   const navigate = documentsRoute.useNavigate();
   const [enteredQuery, setEnteredQuery] = useState(query);
 
@@ -64,7 +70,10 @@ export function useDocumentSearch() {
     [enteredQuery],
   );
 
-  function setFilter<Key extends keyof DocumentFilterValues>(key: Key, value: DocumentFilterValues[Key]): void {
+  function setFilter<Key extends keyof DocumentFilterValues>(
+    key: Key,
+    value: DocumentFilterValues[Key],
+  ): void {
     const nextValue = value === null || value === '' ? undefined : value;
     navigate({
       search: (current) => ({
@@ -87,7 +96,16 @@ export function useDocumentSearch() {
     });
   }
 
-  const params = { query, page, documentTypeId, statusId, registerId, dateFrom, dateTo, completion };
+  const params = {
+    query,
+    page,
+    documentTypeId,
+    statusId,
+    registerId,
+    dateFrom,
+    dateTo,
+    completion,
+  };
   const offset = (page - 1) * documentsPageSize;
   const search = useDocumentSearchQuery(buildSearchParameters(params, offset));
 
@@ -113,10 +131,13 @@ export function useDocumentSearch() {
     filters: filterValuesFromParams(params),
     setFilter,
     setDateRange,
-    hasAppliedFilters: Boolean(documentTypeId || statusId || registerId || dateFrom || dateTo || completion),
+    hasAppliedFilters: Boolean(
+      documentTypeId || statusId || registerId || dateFrom || dateTo || completion,
+    ),
     clearFilters,
     page,
-    setPage: (nextPage: number) => navigate({ search: (current) => ({ ...current, page: nextPage }) }),
+    setPage: (nextPage: number) =>
+      navigate({ search: (current) => ({ ...current, page: nextPage }) }),
     pageSize: documentsPageSize,
     search,
   };

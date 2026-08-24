@@ -2,17 +2,22 @@
 
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useDebouncedCallback } from '../../src/renderer/lib/use-debounced-callback';
+import { useDebouncedCallback } from '../../src/renderer/lib/hooks';
 
-beforeEach(() => { vi.useFakeTimers(); });
-afterEach(() => { vi.useRealTimers(); });
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 describe('useDebouncedCallback', () => {
   it('runs once after the dependencies stop changing', () => {
     // Catches a production change that fires a request per keystroke.
     const run = vi.fn();
     const { rerender } = renderHook(
-      ({ value }: { readonly value: string }) => useDebouncedCallback(() => run(value), 300, [value]),
+      ({ value }: { readonly value: string }) =>
+        useDebouncedCallback(() => run(value), 300, [value]),
       { initialProps: { value: 'Н' } },
     );
 

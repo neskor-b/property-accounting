@@ -4,7 +4,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import type { InventorySummaryDto } from '../../../shared/contracts';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
-import { formatQuantity } from '../../../renderer/lib/format-quantity';
+import { formatQuantity } from '../../../renderer/lib/utils';
 import { InventoryNumberCell } from './InventoryNumberCell';
 
 type InventoryTableProps = {
@@ -23,9 +23,7 @@ const columns: ColumnsType<InventorySummaryDto> = [
     title: 'Інвентарний номер',
     dataIndex: 'inventoryNumber',
     sorter: (left, right) => left.inventoryNumber.localeCompare(right.inventoryNumber),
-    render: (inventoryNumber: string) => (
-      <InventoryNumberCell inventoryNumber={inventoryNumber} />
-    ),
+    render: (inventoryNumber: string) => <InventoryNumberCell inventoryNumber={inventoryNumber} />,
   },
   {
     title: 'Найменування',
@@ -69,8 +67,8 @@ export function InventoryTable({
       onClick: () => openInventoryCard(inventory.id),
       onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
         if (
-          event.target instanceof Element
-          && event.target.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
+          event.target instanceof Element &&
+          event.target.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
         ) {
           return;
         }
