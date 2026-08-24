@@ -113,13 +113,13 @@ function referenceNotFound(
 
 type InactiveRefType = Extract<
   AppError,
-  { code: "REFERENCE_INACTIVE" }
->["referenceType"];
+  { code: 'REFERENCE_INACTIVE' }
+>['referenceType'];
 
 const inactiveRefMessages: Readonly<Record<InactiveRefType, string>> = {
-  INVENTORY_ITEM: "Картку майна заархівовано",
-  LOCATION: "Місце зберігання деактивовано",
-  RESPONSIBLE_PERSON: "Відповідальну особу деактивовано",
+  INVENTORY_ITEM: 'Картку майна заархівовано',
+  LOCATION: 'Місце зберігання деактивовано',
+  RESPONSIBLE_PERSON: 'Відповідальну особу деактивовано',
 };
 
 function referenceInactive(
@@ -127,7 +127,7 @@ function referenceInactive(
   referenceId: string,
 ): AppError {
   return {
-    code: "REFERENCE_INACTIVE",
+    code: 'REFERENCE_INACTIVE',
     message: inactiveRefMessages[referenceType],
     referenceType,
     referenceId,
