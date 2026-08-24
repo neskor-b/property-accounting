@@ -2,7 +2,11 @@ import { Alert, Button, Divider, Input, Modal, Select, Typography } from 'antd';
 import { useState } from 'react';
 import type { ReferenceDto } from '../../../shared/contracts';
 import type { ReferenceKind } from '../../../shared/schemas';
-import { ReferencesRendererError, useCreateReference, useReferenceOptions } from '../api/reference-api';
+import {
+  ReferencesRendererError,
+  useCreateReference,
+  useReferenceOptions,
+} from '../api/reference-api';
 import styles from './ReferenceSelect.module.css';
 
 type ReferenceSelectProps = {
@@ -19,7 +23,14 @@ type ReferenceSelectProps = {
 };
 
 export function ReferenceSelect({
-  kind, id, label, createLabel, emptyMessage, value, onChange, onBlur,
+  kind,
+  id,
+  label,
+  createLabel,
+  emptyMessage,
+  value,
+  onChange,
+  onBlur,
 }: ReferenceSelectProps) {
   const catalog = useReferenceOptions(kind);
   const creation = useCreateReference(kind);
@@ -57,21 +68,27 @@ export function ReferenceSelect({
     } catch (error) {
       // A refusal keeps the modal and the typed name (§9): the user fixes the name in place.
       setCreationError(
-        error instanceof ReferencesRendererError ? error.message : 'Не вдалося створити довідниковий запис',
+        error instanceof ReferencesRendererError
+          ? error.message
+          : 'Не вдалося створити довідниковий запис',
       );
     }
   }
 
   const createAction = (
     <div className={styles.createAction}>
-      <Button type="link" size="small" onClick={openCreation}>{createLabel}</Button>
+      <Button type="link" size="small" onClick={openCreation}>
+        {createLabel}
+      </Button>
     </div>
   );
 
   const emptyCatalogNotice = (
     <>
       <Typography.Text type="secondary">{emptyMessage}</Typography.Text>
-      <Button type="link" size="small" onClick={openCreation}>{createLabel}</Button>
+      <Button type="link" size="small" onClick={openCreation}>
+        {createLabel}
+      </Button>
     </>
   );
 
@@ -84,6 +101,9 @@ export function ReferenceSelect({
         placeholder="Не вказано"
         loading={catalog.isLoading}
         disabled={catalog.isError}
+        showSearch={{
+          optionFilterProp: 'label',
+        }}
         // Ant Design's Select shows its placeholder only for a null/undefined value; a bound ''
         // renders as a real, empty-label selection instead. The form's own '' sentinel is
         // untouched — this mapping is local to the Select's props.
@@ -95,7 +115,7 @@ export function ReferenceSelect({
           label: entry.name,
           disabled: !entry.isActive,
         }))}
-        popupRender={(menu) => (
+        popupRender={(menu) =>
           isEmptyCatalog ? (
             // The always-visible block below already shows `emptyCatalogNotice` the moment the
             // field appears (§8.7) — repeating it here would put two identically-named create
@@ -108,7 +128,7 @@ export function ReferenceSelect({
               {createAction}
             </>
           )
-        )}
+        }
       />
       {/* §8.7: an empty catalog is visible the moment the field appears, not only once the
           dropdown is opened. */}
