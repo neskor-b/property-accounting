@@ -85,6 +85,10 @@ export function DocumentCreateForm({
     );
   }
 
+  if (documentTypes.isLoading) {
+    return <Spin size="small" />;
+  }
+
   if (availableTypes.length === 0) {
     return <Typography.Text type="secondary">Типів документів ще немає</Typography.Text>;
   }

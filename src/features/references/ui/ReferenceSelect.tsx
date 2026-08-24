@@ -100,7 +100,11 @@ export function ReferenceSelect({
         allowClear
         placeholder="Не вказано"
         loading={catalog.isLoading}
-        disabled={catalog.isError}
+        // Ant Design merges a field's own `disabled` with an ancestor `Form`'s `disabled` context as
+        // `customDisabled ?? disabled` — an explicit `false` here would win over a locking parent
+        // form. `undefined` defers to that context once the catalog loads successfully, while a
+        // failed catalog still forces the field off regardless of the form's own state.
+        disabled={catalog.isError || undefined}
         showSearch={{
           optionFilterProp: 'label',
         }}

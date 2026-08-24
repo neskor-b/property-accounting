@@ -284,6 +284,21 @@ describe('document creation form', () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it('shows a loading indicator instead of "Типів документів ще немає" while types are pending', async () => {
+    // Catches a production change that reads `documentTypes.data` before the query resolves and
+    // reports an empty configuration that isn't actually known yet (§8.7 is about an obstacle that
+    // is real, not one asserted before the data has loaded).
+    let resolveTypes: ((result: Result<readonly DocumentTypeDto[]>) => void) | undefined;
+    const list = vi.fn(() => new Promise<Result<readonly DocumentTypeDto[]>>((resolve) => { resolveTypes = resolve; }));
+    installApi({ documentTypes: { list } });
+    renderAt('/documents/new');
+
+    await waitFor(() => expect(list).toHaveBeenCalled());
+    expect(screen.queryByText('Типів документів ще немає')).toBeNull();
+    resolveTypes?.(ok([]));
+    expect(await screen.findByText('Типів документів ще немає')).toBeTruthy();
+  });
+
   it('shows a sentence with no action when there are no document types', async () => {
     // Catches a production change that turns an empty configuration into a dead-end form instead
     // of an explanatory sentence (§8.7).
@@ -373,6 +388,36 @@ describe('document creation form', () => {
 
     await screen.findByText('Можливий дублікат документа');
     expect(screen.queryByRole('button', { name: /Скасувати|Видалити/ })).toBeNull();
+  });
+
+  it('locks the register field too once a document is saved with a warning', async () => {
+    // Catches a production change where Ant Design's `customDisabled ?? disabled` merge lets an
+    // explicit `disabled={false}` on `ReferenceSelect` (once its catalog loads) win over the
+    // ancestor `Form`'s own `disabled` lock — leaving "Журнал реєстрації" interactive while every
+    // other field in the saved-with-warning phase is correctly greyed out.
+    const create = vi.fn(async () => ok({
+      document: savedDocument,
+      warnings: [{ code: 'POSSIBLE_DUPLICATE_DOCUMENT' as const, message: 'Можливий дублікат документа' as const }],
+    }));
+    installApi({
+      documentTypes: {
+        list: vi.fn(async () => ok([documentTypeFull])),
+        listStatuses: vi.fn(async () => ok(routeFull)),
+      },
+      documents: { create },
+    });
+    renderAt('/documents/new');
+
+    await userEvent.click(await screen.findByRole('combobox', { name: 'Тип документа' }));
+    await userEvent.click(await screen.findByTitle('Накладна'));
+    await userEvent.type(await screen.findByLabelText('Номер документа'), 'НК-100');
+    await userEvent.type(screen.getByLabelText('Дата документа'), '2026-08-20');
+    await userEvent.click(screen.getByRole('button', { name: 'Створити документ' }));
+
+    await screen.findByText('Можливий дублікат документа');
+    // No jest-dom in this project (see documents-page.test.tsx's `.disabled` convention); assert
+    // the native DOM property directly instead of a `.toBeDisabled()` matcher that isn't installed.
+    expect((screen.getByRole('combobox', { name: 'Журнал реєстрації' }) as HTMLInputElement).disabled).toBe(true);
   });
 
   it('prevents creating a second document when a warning is displayed', async () => {
