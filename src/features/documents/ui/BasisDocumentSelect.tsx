@@ -1,6 +1,9 @@
-import { Select, Typography } from 'antd';
-import type { DocumentDto } from '../../../shared/contracts';
-import { useDocumentSearchQuery } from '../api/document-api';
+import { Alert, Button, Divider, Modal, Select, Typography } from 'antd';
+import { useState } from 'react';
+import type { DocumentDto, DocumentSaveDto, PublicError } from '../../../shared/contracts';
+import type { DocumentCreateRequest } from '../../../shared/schemas';
+import { DocumentsRendererError, useDocumentCreateMutation, useDocumentSearchQuery } from '../api/document-api';
+import { DocumentCreateForm } from './DocumentCreateForm';
 import styles from './BasisDocumentSelect.module.css';
 
 // One page is enough to choose from: the field is for picking a paper that was registered days
@@ -9,6 +12,15 @@ const basisDocumentPageSize = 50;
 
 function basisDocumentLabel(document: DocumentDto): string {
   return `${document.documentTypeName} ${document.number ?? 'без номера'} від ${document.documentDate ?? 'без дати'}`;
+}
+
+function publicErrorOf(error: Error | null): PublicError | null {
+  if (!error) {
+    return null;
+  }
+  return error instanceof DocumentsRendererError
+    ? error.publicError
+    : { code: 'INTERNAL_ERROR', message: 'Не вдалося створити документ' };
 }
 
 type BasisDocumentSelectProps = {
@@ -33,9 +45,64 @@ export function BasisDocumentSelect({
     limit: basisDocumentPageSize,
     offset: 0,
   });
-  const items = documents.data?.items ?? [];
+  const creation = useDocumentCreateMutation();
+  const [isCreating, setIsCreating] = useState(false);
+  // `useDocumentCreateMutation` invalidates the documents list cache on success, but the list is
+  // paged and ordered by `document_date DESC, created_at DESC` (Task 1) — that ordering does not
+  // guarantee a document created just now lands on this field's first page of 50. The field that
+  // just created it is the one place that already knows it, so it merges that document into its
+  // own list rather than waiting on a refetch that might not surface it. Mirrors `createdEntries`
+  // in `ReferenceSelect`, including its scope: not reset on `allowedDocumentTypeIds` changing,
+  // because every call site of this component passes a literal, unchanging list.
+  const [createdEntries, setCreatedEntries] = useState<readonly DocumentDto[]>([]);
+
+  const loadedEntries = documents.data?.items ?? [];
+  const items = [
+    ...loadedEntries,
+    ...createdEntries.filter((created) => !loadedEntries.some((entry) => entry.id === created.id)),
+  ];
   const hasNoAllowedTypes = allowedDocumentTypeIds.length === 0;
   const isEmptyList = documents.isSuccess && items.length === 0;
+
+  // The mutation's own data/error are read directly, never mirrored into state (`docs/rules/renderer.md`
+  // §1) — the same structure `useDocumentCreation` uses for the full-page creation screen.
+  const saved: DocumentSaveDto | null = creation.data ?? null;
+  const saveFailure = publicErrorOf(creation.error);
+
+  function openCreation(): void {
+    creation.reset();
+    setIsCreating(true);
+  }
+
+  function chooseCreated(document: DocumentDto): void {
+    setCreatedEntries((current) =>
+      current.some((entry) => entry.id === document.id) ? current : [...current, document]);
+    onChange(document.id);
+    setIsCreating(false);
+  }
+
+  async function saveDocument(request: DocumentCreateRequest): Promise<void> {
+    try {
+      const result = saved ?? (await creation.mutateAsync(request));
+      // §9: a possible duplicate is reported after saving and offers no cancellation, so it must
+      // stay visible until the user acts on it — the document is chosen only once they do.
+      if (result.warnings.length === 0) {
+        chooseCreated(result.document);
+      }
+    } catch {
+      // The refusal already lives in the mutation state, and `DocumentCreateForm` reads it from
+      // `saveFailure` (§9).
+      return;
+    }
+  }
+
+  const createAction = hasNoAllowedTypes ? null : (
+    <div className={styles.createAction}>
+      <Button type="link" size="small" onClick={openCreation}>
+        Створити документ
+      </Button>
+    </div>
+  );
 
   return (
     <>
@@ -54,25 +121,70 @@ export function BasisDocumentSelect({
         onChange={(next: string | null) => onChange(next ?? '')}
         onBlur={onBlur}
         options={items.map((document) => ({ value: document.id, label: basisDocumentLabel(document) }))}
+        popupRender={(menu) =>
+          hasNoAllowedTypes ? (
+            menu
+          ) : isEmptyList ? (
+            // The always-visible block below already shows the "no documents yet" sentence and the
+            // create action the moment the field appears (§8.7) — repeating the sentence here would
+            // put two of it on screen at once while the dropdown is open.
+            <div className={styles.emptyList}>{createAction}</div>
+          ) : (
+            <>
+              {menu}
+              <Divider style={{ margin: '4px 0' }} />
+              {createAction}
+            </>
+          )
+        }
       />
-      {/* §8.7: the obstacle is visible the moment the field appears. Creating the document without
-          leaving the form arrives with roadmap item 5, which adds the first document creation path;
-          it belongs here, in the feature that owns documents. */}
+      {/* §8.7: the obstacle is visible the moment the field appears. */}
       {hasNoAllowedTypes ? (
         <Typography.Text type="secondary" className={styles.notice}>
           Для цього типу операції не налаштовано допустимих типів документів
         </Typography.Text>
       ) : null}
       {!hasNoAllowedTypes && isEmptyList ? (
-        <Typography.Text type="secondary" className={styles.notice}>
-          Документів цього типу ще немає
-        </Typography.Text>
+        <>
+          <Typography.Text type="secondary" className={styles.notice}>
+            Документів цього типу ще немає
+          </Typography.Text>
+          {createAction}
+        </>
       ) : null}
       {documents.isError ? (
         <Typography.Text type="danger" className={styles.notice}>
           {documents.error?.message ?? 'Не вдалося завантажити документи'}
         </Typography.Text>
       ) : null}
+      {/* A React portal (Ant Design renders `Modal` outside this component's own DOM position), so
+          `DocumentCreateForm`'s own `<form>` never nests inside the form that hosts this field
+          (e.g. the inventory wizard) even though this field is itself typically used inside one. */}
+      <Modal
+        open={isCreating}
+        title="Створити документ"
+        footer={null}
+        onCancel={() => setIsCreating(false)}
+        destroyOnHidden
+      >
+        <DocumentCreateForm
+          allowedDocumentTypeIds={allowedDocumentTypeIds}
+          submitLabel="Створити документ"
+          saveFailure={saveFailure}
+          isSaving={creation.isPending}
+          saveDocument={saveDocument}
+          savedNotice={saved && saved.warnings.length > 0 ? (
+            <>
+              {saved.warnings.map((warning) => (
+                <Alert key={warning.code} type="warning" showIcon title={warning.message} />
+              ))}
+              <Button type="link" onClick={() => chooseCreated(saved.document)}>
+                Обрати цей документ
+              </Button>
+            </>
+          ) : undefined}
+        />
+      </Modal>
     </>
   );
 }

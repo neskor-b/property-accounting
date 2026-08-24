@@ -2,3 +2,15 @@
   display: block;
   margin-top: 4px;
 }
+
+.emptyList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.createAction {
+  display: flex;
+  padding: 4px 8px;
+}
