@@ -8,14 +8,14 @@ import {
   InboxOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
-import { Layout, Menu, Typography, Button } from 'antd';
+import { Layout, Menu } from 'antd';
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { documentsNavigationItem } from '../../features/documents';
 import { inventoryNavigationItem } from '../../features/inventory';
 import type { NavigationItem } from '../lib/navigation-item';
 import styles from './ApplicationShell.module.css';
 
-const { Header, Content, Sider } = Layout;
+const { Content, Sider } = Layout;
 
 // Published by features (`inventoryNavigationItem`, `documentsNavigationItem`) plus the sections
 // the shell owns until a feature exists for them. `path: null` keeps a section visible but
