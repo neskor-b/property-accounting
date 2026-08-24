@@ -8,6 +8,7 @@ import {
 } from '../api/inventory-api';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
 import { PageTitle, LoadingState, AlertState, EmptyState } from '../../../renderer/lib/components';
+import { InventorySummary } from '../ui/InventorySummary.tsx';
 import { formatQuantity } from '../../../renderer/lib/utils';
 import { inventoryFormValuesToRequest } from '../model/inventory-form-request';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
@@ -54,7 +55,7 @@ export function InventoryCardPage() {
       <PageTitle id="inventory-card-title" fallbackTo="/inventory">
         {inventory.name}
       </PageTitle>
-      <Descriptions
+      {/* <Descriptions
         bordered
         column={2}
         items={[
@@ -73,7 +74,8 @@ export function InventoryCardPage() {
           { key: 'book', label: 'Книга обліку', children: inventory.bookName ?? '—' },
           { key: 'sheet', label: 'Аркуш', children: inventory.sheet ?? '—' },
         ]}
-      />
+      /> */}
+      <InventorySummary inventory={inventory} />
       <InventoryCardTabs
         inventory={inventory}
         tab={tab}

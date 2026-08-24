@@ -1,11 +1,10 @@
 import type { KeyboardEvent, ReactNode } from 'react';
-import { Empty, Table } from 'antd';
+import { Empty, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import type { InventorySummaryDto } from '../../../shared/contracts';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
 import { formatQuantity } from '../../../renderer/lib/utils';
-import { InventoryNumberCell } from './InventoryNumberCell';
 
 type InventoryTableProps = {
   readonly items: readonly InventorySummaryDto[];
@@ -23,7 +22,9 @@ const columns: ColumnsType<InventorySummaryDto> = [
     title: 'Інвентарний номер',
     dataIndex: 'inventoryNumber',
     sorter: (left, right) => left.inventoryNumber.localeCompare(right.inventoryNumber),
-    render: (inventoryNumber: string) => <InventoryNumberCell inventoryNumber={inventoryNumber} />,
+    render: (inventoryNumber: string) => (
+      <Typography.Text copyable>{inventoryNumber}</Typography.Text>
+    ),
   },
   {
     title: 'Найменування',
