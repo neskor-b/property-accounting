@@ -19,17 +19,17 @@ type InventoryTableProps = {
 
 const columns: ColumnsType<InventorySummaryDto> = [
   {
+    title: 'Найменування',
+    dataIndex: 'name',
+    sorter: (left, right) => left.name.localeCompare(right.name),
+  },
+  {
     title: 'Інвентарний номер',
     dataIndex: 'inventoryNumber',
     sorter: (left, right) => left.inventoryNumber.localeCompare(right.inventoryNumber),
     render: (inventoryNumber: string) => (
       <Typography.Text copyable>{inventoryNumber}</Typography.Text>
     ),
-  },
-  {
-    title: 'Найменування',
-    dataIndex: 'name',
-    sorter: (left, right) => left.name.localeCompare(right.name),
   },
   { title: 'Книга', dataIndex: 'bookName', render: (value: string | null) => value ?? '—' },
   { title: 'Аркуш', dataIndex: 'sheet', render: (value: string | null) => value ?? '—' },
@@ -38,7 +38,11 @@ const columns: ColumnsType<InventorySummaryDto> = [
     render: (_, inventory) => formatQuantity(inventory.totalQuantityMilli, inventory.unit),
   },
   {
-    title: 'Вартість',
+    title: 'Ціна за одиницю',
+    render: (_, inventory) => formatInventoryHryvnia(inventory.unitPriceMinor),
+  },
+  {
+    title: 'Загальна вартість',
     render: (_, inventory) => formatInventoryHryvnia(inventory.totalValueMinor),
   },
 ];
@@ -58,7 +62,11 @@ export function InventoryTable({
   const navigate = useNavigate();
 
   function openInventoryCard(inventoryId: string): void {
-    navigate({ to: '/inventory/$inventoryId', params: { inventoryId } });
+    navigate({
+      to: '/inventory/$inventoryId',
+      params: { inventoryId },
+      search: (current) => ({ ...current, tab: 'holders' }),
+    });
   }
 
   function onRow(inventory: InventorySummaryDto) {
