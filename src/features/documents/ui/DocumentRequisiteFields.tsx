@@ -1,4 +1,5 @@
-import { Form, Input } from 'antd';
+import { DatePicker, Form, Input } from 'antd';
+import dayjs from 'dayjs';
 import { Controller, type Control, type FieldValues, type Path } from 'react-hook-form';
 import type { PublicError } from '../../../shared/contracts';
 import { ReferenceSelect } from '../../references';
@@ -64,7 +65,16 @@ export function DocumentRequisiteFields<TValues extends DocumentFormInput>({
         <Controller
           control={control}
           name={requisiteFieldName<TValues>('documentDate')}
-          render={({ field }) => <Input id="document-date" placeholder="РРРР-ММ-ДД" {...field} />}
+          render={({ field }) => (
+            <DatePicker
+              id="document-date"
+              value={field.value ? dayjs(field.value, 'YYYY-MM-DD') : null}
+              onChange={(date) => field.onChange(date ? date.format('YYYY-MM-DD') : '')}
+              onBlur={field.onBlur}
+              format="DD.MM.YYYY"
+              placeholder="Оберіть дату"
+            />
+          )}
         />
       </Form.Item>
       <Form.Item
@@ -114,7 +124,16 @@ export function DocumentRequisiteFields<TValues extends DocumentFormInput>({
         <Controller
           control={control}
           name={requisiteFieldName<TValues>('registeredOn')}
-          render={({ field }) => <Input id="document-registered-on" placeholder="РРРР-ММ-ДД" {...field} />}
+          render={({ field }) => (
+            <DatePicker
+              id="document-registered-on"
+              value={field.value ? dayjs(field.value, 'YYYY-MM-DD') : null}
+              onChange={(date) => field.onChange(date ? date.format('YYYY-MM-DD') : '')}
+              onBlur={field.onBlur}
+              format="DD.MM.YYYY"
+              placeholder="Оберіть дату"
+            />
+          )}
         />
       </Form.Item>
       <Form.Item label="Примітка" htmlFor="document-note">
