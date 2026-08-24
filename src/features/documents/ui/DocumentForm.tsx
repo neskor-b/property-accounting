@@ -1,10 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Form, Input, Select, Space, Typography } from 'antd';
+import { Alert, Button, Form, Select, Space, Typography } from 'antd';
 import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { DocumentDto, PublicError } from '../../../shared/contracts';
 import { useDocumentTypes } from '../../document-types';
-import { ReferenceSelect } from '../../references';
 import { DocumentsRendererError } from '../api/document-api';
 import {
   buildDocumentFormSchema,
@@ -13,6 +12,7 @@ import {
   type DocumentFormValues,
 } from '../model/document-form-schema';
 import { documentSaveFailureField } from '../model/document-save-failure';
+import { DocumentRequisiteFields } from './DocumentRequisiteFields';
 
 type DocumentFormProps = {
   readonly document: DocumentDto;
@@ -100,68 +100,12 @@ export function DocumentForm({ document, saveDocumentDetails, saveFailure, isSav
           )}
         />
       </Form.Item>
-      <Form.Item
-        label="Номер документа"
-        htmlFor="document-number"
-        validateStatus={errors.number || failedField === 'number' ? 'error' : ''}
-        help={errors.number?.message ?? (failedField === 'number' ? saveFailure?.message : undefined)}
-      >
-        <Controller control={control} name="number" render={({ field }) => <Input id="document-number" {...field} />} />
-      </Form.Item>
-      <Form.Item
-        label="Дата документа"
-        htmlFor="document-date"
-        validateStatus={errors.documentDate || failedField === 'documentDate' ? 'error' : ''}
-        help={errors.documentDate?.message ?? (failedField === 'documentDate' ? saveFailure?.message : undefined)}
-      >
-        <Controller control={control} name="documentDate" render={({ field }) => <Input id="document-date" placeholder="РРРР-ММ-ДД" {...field} />} />
-      </Form.Item>
-      <Form.Item
-        label="Журнал реєстрації"
-        htmlFor="document-register-id"
-        validateStatus={errors.registerId || failedField === 'registerId' ? 'error' : ''}
-        help={errors.registerId?.message ?? (failedField === 'registerId' ? saveFailure?.message : undefined)}
-      >
-        <Controller
-          control={control}
-          name="registerId"
-          render={({ field }) => (
-            <ReferenceSelect
-              kind="DOCUMENT_REGISTER"
-              id="document-register-id"
-              label="Журнал реєстрації"
-              createLabel="Створити журнал реєстрації"
-              emptyMessage="Журналів реєстрації ще немає"
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-            />
-          )}
-        />
-      </Form.Item>
-      <Form.Item
-        label="Номер запису в журналі"
-        htmlFor="document-register-entry-number"
-        validateStatus={errors.registerEntryNumber || failedField === 'registerEntryNumber' ? 'error' : ''}
-        help={errors.registerEntryNumber?.message ?? (failedField === 'registerEntryNumber' ? saveFailure?.message : undefined)}
-      >
-        <Controller
-          control={control}
-          name="registerEntryNumber"
-          render={({ field }) => <Input id="document-register-entry-number" {...field} />}
-        />
-      </Form.Item>
-      <Form.Item
-        label="Дата реєстрації"
-        htmlFor="document-registered-on"
-        validateStatus={errors.registeredOn || failedField === 'registeredOn' ? 'error' : ''}
-        help={errors.registeredOn?.message ?? (failedField === 'registeredOn' ? saveFailure?.message : undefined)}
-      >
-        <Controller control={control} name="registeredOn" render={({ field }) => <Input id="document-registered-on" placeholder="РРРР-ММ-ДД" {...field} />} />
-      </Form.Item>
-      <Form.Item label="Примітка" htmlFor="document-note">
-        <Controller control={control} name="note" render={({ field }) => <Input.TextArea id="document-note" rows={3} {...field} />} />
-      </Form.Item>
+      <DocumentRequisiteFields
+        control={control}
+        errors={errors}
+        failedField={failedField}
+        saveFailure={saveFailure}
+      />
       {saveFailure && failedField === null ? (
         <Alert className="document-form-error" type="error" showIcon title={saveFailure.message} />
       ) : null}
