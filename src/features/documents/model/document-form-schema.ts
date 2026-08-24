@@ -23,12 +23,22 @@ function dateField(isRequired: boolean, requiredMessage: string): z.ZodType<stri
 }
 
 /**
+ * The four requisite flags are all the requisites form reads off a document type. Naming and
+ * exporting this narrower shape lets other schemas (e.g. the creation form) accept a document
+ * type before its persisted record exists, without inventing a duplicate `DocumentTypeDto`.
+ */
+export type DocumentTypeRequisiteRequirements = Pick<
+  DocumentTypeDto,
+  'requiresNumber' | 'requiresDocumentDate' | 'requiresRegister' | 'requiresRegisterEntryNumber'
+>;
+
+/**
  * The form owns the requisites and the registration, and nothing else. The status and the
  * signature flag belong to the card's own controls, which write them through their own
  * commands; carrying them here as well would let a stale form roll back a change the user
  * has just made elsewhere on the same screen.
  */
-export function buildDocumentFormSchema(documentType: DocumentTypeDto) {
+export function buildDocumentFormSchema(documentType: DocumentTypeRequisiteRequirements) {
   return z.strictObject({
     documentTypeId: z.string().min(1, 'Оберіть тип документа'),
     number: textField(documentType.requiresNumber, 'Вкажіть номер документа'),
