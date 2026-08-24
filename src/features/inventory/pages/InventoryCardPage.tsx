@@ -1,15 +1,12 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Descriptions } from 'antd';
 import type { PublicError } from '../../../shared/contracts';
 import {
   InventoryRendererError,
   useInventoryCardQuery,
   useInventoryUpdateMutation,
 } from '../api/inventory-api';
-import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
 import { PageTitle, LoadingState, AlertState, EmptyState } from '../../../renderer/lib/components';
 import { InventorySummary } from '../ui/InventorySummary.tsx';
-import { formatQuantity } from '../../../renderer/lib/utils';
 import { inventoryFormValuesToRequest } from '../model/inventory-form-request';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
 import { InventoryCardTabs } from '../ui/InventoryCardTabs';
@@ -55,26 +52,6 @@ export function InventoryCardPage() {
       <PageTitle id="inventory-card-title" fallbackTo="/inventory">
         {inventory.name}
       </PageTitle>
-      {/* <Descriptions
-        bordered
-        column={2}
-        items={[
-          { key: 'number', label: 'Інвентарний номер', children: inventory.inventoryNumber },
-          { key: 'unit', label: 'Одиниця виміру', children: inventory.unit },
-          {
-            key: 'quantity',
-            label: 'Загальна кількість',
-            children: formatQuantity(inventory.totalQuantityMilli, inventory.unit),
-          },
-          {
-            key: 'value',
-            label: 'Поточна вартість',
-            children: formatInventoryHryvnia(inventory.totalValueMinor),
-          },
-          { key: 'book', label: 'Книга обліку', children: inventory.bookName ?? '—' },
-          { key: 'sheet', label: 'Аркуш', children: inventory.sheet ?? '—' },
-        ]}
-      /> */}
       <InventorySummary inventory={inventory} />
       <InventoryCardTabs
         inventory={inventory}
