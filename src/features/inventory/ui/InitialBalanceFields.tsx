@@ -1,8 +1,9 @@
-import { Form, Input, Select, Typography } from 'antd';
+import { DatePicker, Form, Input, Select, Typography } from 'antd';
 import { Controller, useWatch, type Control, type FieldValues } from 'react-hook-form';
 import type { PublicError } from '../../../shared/contracts';
 import { BasisDocumentSelect } from '../../documents';
 import { useOperationTypes } from '../../operation-types';
+import dayjs from 'dayjs';
 import { ReferenceSelect } from '../../references';
 import { incomingOperationTypes } from '../model/initial-balance-policy';
 import type { InventoryCreateFormInput } from '../model/inventory-create-schema';
@@ -26,14 +27,20 @@ type InitialBalanceFieldsProps = {
   readonly setValue: (name: 'documentId', value: '') => void;
 };
 
-export function InitialBalanceFields({ control, errors, postingFailure, setValue }: InitialBalanceFieldsProps) {
+export function InitialBalanceFields({
+  control,
+  errors,
+  postingFailure,
+  setValue,
+}: InitialBalanceFieldsProps) {
   // Configuration shared by the whole application arrives through a hook, not through a prop the
   // page would have to thread (docs/rules/renderer.md §3a).
   const operationTypes = useOperationTypes();
   const selectedOperationTypeId = useWatch({ control, name: 'operationTypeId' });
   const unit = useWatch({ control, name: 'unit' });
   const incoming = incomingOperationTypes(operationTypes.data ?? []);
-  const selectedOperationType = incoming.find((type) => type.id === selectedOperationTypeId) ?? null;
+  const selectedOperationType =
+    incoming.find((type) => type.id === selectedOperationTypeId) ?? null;
   const failedField = postingFailure ? operationSaveFailureField(postingFailure.code) : null;
 
   function helpFor(field: keyof InventoryCreateFormInput): string | undefined {
@@ -87,7 +94,11 @@ export function InitialBalanceFields({ control, errors, postingFailure, setValue
       </Form.Item>
       {selectedOperationType !== null ? (
         <Form.Item
-          label={selectedOperationType.basisDocumentRequired ? 'Документ-підстава (обов’язковий)' : 'Документ-підстава'}
+          label={
+            selectedOperationType.basisDocumentRequired
+              ? 'Документ-підстава (обов’язковий)'
+              : 'Документ-підстава'
+          }
           htmlFor="initial-basis-document"
           validateStatus={failedField === 'documentId' ? 'error' : ''}
           help={helpFor('documentId')}
@@ -179,7 +190,16 @@ export function InitialBalanceFields({ control, errors, postingFailure, setValue
           control={control}
           name="operationDate"
           render={({ field }) => (
-            <Input id="initial-operation-date" placeholder="РРРР-ММ-ДД" {...field} />
+            <DatePicker
+              id="initial-operation-date"
+              value={field.value ? dayjs(field.value, 'YYYY-MM-DD') : null}
+              onChange={(date) => {
+                field.onChange(date ? date.format('YYYY-MM-DD') : '');
+              }}
+              onBlur={field.onBlur}
+              format="DD.MM.YYYY"
+              placeholder="Оберіть дату"
+            />
           )}
         />
       </Form.Item>
