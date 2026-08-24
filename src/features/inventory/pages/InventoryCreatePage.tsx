@@ -1,4 +1,4 @@
-import { PageTitle } from '../../../renderer/lib/PageTitle';
+import { PageTitle } from '../../../renderer/lib/components';
 import { useInventoryCreation } from '../model/useInventoryCreation';
 import { InventoryCreateForm } from '../ui/InventoryCreateForm';
 

@@ -1,6 +1,6 @@
 import { CopyOutlined } from '@ant-design/icons';
 import { Button } from 'antd';
-import { useClipboardCopy } from '../../../renderer/lib/use-clipboard-copy';
+import { useClipboardCopy } from '../../../renderer/lib/hooks';
 
 type InventoryNumberCellProps = {
   readonly inventoryNumber: string;

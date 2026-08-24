@@ -7,7 +7,7 @@ import {
   useInventoryUpdateMutation,
 } from '../api/inventory-api';
 import { formatInventoryHryvnia } from '../lib/formatInventoryHryvnia';
-import { PageTitle } from '../../../renderer/lib/PageTitle';
+import { PageTitle } from '../../../renderer/lib/components';
 import { formatQuantity } from '../../../renderer/lib/utils';
 import { inventoryFormValuesToRequest } from '../model/inventory-form-request';
 import type { InventoryFormValues } from '../model/inventory-form-schema';

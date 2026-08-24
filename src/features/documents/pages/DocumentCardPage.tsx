@@ -2,7 +2,7 @@ import { getRouteApi, Link } from '@tanstack/react-router';
 import { Alert, Descriptions, Empty, Select, Spin, Switch, Tag, Timeline, Typography } from 'antd';
 import type { PublicError } from '../../../shared/contracts';
 import { useDocumentTypeStatuses } from '../../document-types';
-import { PageTitle } from '../../../renderer/lib/PageTitle';
+import { PageTitle } from '../../../renderer/lib/components';
 import { formatQuantity } from '../../../renderer/lib/utils';
 import {
   DocumentsRendererError,

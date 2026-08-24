@@ -1,7 +1,7 @@
 import { Alert, Button, Input, Space, Flex } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { InventoryRendererError } from '../api/inventory-api';
-import { PageTitle } from '../../../renderer/lib/PageTitle';
+import { PageTitle } from '../../../renderer/lib/components';
 import { useInventorySearch } from '../model/useInventorySearch';
 import { InventoryTable } from '../ui/InventoryTable';
 
