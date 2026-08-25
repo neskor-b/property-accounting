@@ -310,6 +310,104 @@ describe('inventory catalog service', () => {
     expect(bookAndSheet.items.map(({ id }) => id)).toEqual(['inventory-ignore-1']);
   });
 
+  it('excludes an item with a zero balance from both the location filter and the person filter', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES
+        ('inventory-zero', '300001', 'Предмет без залишку', 'шт.', 1000, NULL, NULL);
+
+      INSERT INTO locations (id, name)
+      VALUES ('location-zero', 'Порожній підрозділ');
+
+      INSERT INTO responsible_people (id, name)
+      VALUES ('person-zero', 'Нульова особа');
+
+      INSERT INTO balances
+        (inventory_item_id, location_id, responsible_person_id, quantity_milli)
+      VALUES ('inventory-zero', 'location-zero', 'person-zero', 0);
+    `);
+    const inventory = createInventoryService(context);
+
+    const byLocation = await inventory.search({ query: '', locationId: 'location-zero' });
+    const byPerson = await inventory.search({ query: '', personId: 'person-zero' });
+
+    expect(byLocation.items).toEqual([]);
+    expect(byPerson.items).toEqual([]);
+  });
+
+  it('filters by location without truncating the item total across other locations (decision 35 trap)', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES
+        ('inventory-two-locations', '300002', 'Предмет у двох місцях', 'шт.', 1000, NULL, NULL);
+
+      INSERT INTO locations (id, name)
+      VALUES
+        ('location-x', 'Склад X'),
+        ('location-y', 'Склад Y');
+
+      INSERT INTO balances
+        (inventory_item_id, location_id, responsible_person_id, quantity_milli)
+      VALUES
+        ('inventory-two-locations', 'location-x', NULL, 5000),
+        ('inventory-two-locations', 'location-y', NULL, 3000);
+    `);
+    const inventory = createInventoryService(context);
+
+    const byLocationX = await inventory.search({ query: '', locationId: 'location-x' });
+
+    expect(byLocationX.items).toHaveLength(1);
+    expect(byLocationX.items[0]).toMatchObject({
+      id: 'inventory-two-locations',
+      totalQuantityMilli: 8000,
+    });
+  });
+
+  it('matches location and person on the same balances row, not independently across rows', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES
+        ('inventory-holder-pair', '300003', 'Предмет із двома тримачами', 'шт.', 1000, NULL, NULL);
+
+      INSERT INTO locations (id, name)
+      VALUES
+        ('location-holder-a', 'Склад А'),
+        ('location-holder-b', 'Склад Б');
+
+      INSERT INTO responsible_people (id, name)
+      VALUES
+        ('person-holder-x', 'Особа X'),
+        ('person-holder-y', 'Особа Y');
+
+      INSERT INTO balances
+        (inventory_item_id, location_id, responsible_person_id, quantity_milli)
+      VALUES
+        ('inventory-holder-pair', 'location-holder-b', 'person-holder-x', 4000),
+        ('inventory-holder-pair', 'location-holder-a', 'person-holder-y', 6000);
+    `);
+    const inventory = createInventoryService(context);
+
+    const mismatchedPair = await inventory.search({
+      query: '',
+      locationId: 'location-holder-a',
+      personId: 'person-holder-x',
+    });
+    const matchingPair = await inventory.search({
+      query: '',
+      locationId: 'location-holder-a',
+      personId: 'person-holder-y',
+    });
+
+    expect(mismatchedPair.items).toEqual([]);
+    expect(matchingPair.items.map(({ id }) => id)).toEqual(['inventory-holder-pair']);
+  });
+
   it('returns holder distribution, operation history, and linked documents on the inventory card', async () => {
     const context = openTestDatabase();
     seedInventoryCard(context);

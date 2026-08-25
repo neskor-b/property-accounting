@@ -196,6 +196,23 @@ export class SqliteInventoryRepository implements InventoryRepository {
         clauses.push('catalog_casefold(inventory_items.sheet) = catalog_casefold(?)');
         parameters.push(query.sheet);
       }
+      if (query.locationId || query.personId) {
+        const holderConditions: string[] = [
+          'balances.inventory_item_id = inventory_items.id',
+          'balances.quantity_milli > 0',
+        ];
+        const holderParameters: unknown[] = [];
+        if (query.locationId) {
+          holderConditions.push('balances.location_id = ?');
+          holderParameters.push(query.locationId);
+        }
+        if (query.personId) {
+          holderConditions.push('balances.responsible_person_id = ?');
+          holderParameters.push(query.personId);
+        }
+        clauses.push(`EXISTS (SELECT 1 FROM balances WHERE ${holderConditions.join(' AND ')})`);
+        parameters.push(...holderParameters);
+      }
       const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
       const total = this.sqlite
         .prepare(`SELECT COUNT(*) AS count FROM inventory_items ${where}`)
