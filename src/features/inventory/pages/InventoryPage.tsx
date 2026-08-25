@@ -20,6 +20,7 @@ export function InventoryPage() {
     clearFilters,
     enteredQuery,
     filters,
+    hasAppliedFilters,
     page,
     pageSize,
     query,
@@ -63,6 +64,8 @@ export function InventoryPage() {
             total={search.data?.total ?? 0}
             onPageChange={setPage}
             hasQuery={query !== ''}
+            hasAppliedFilters={hasAppliedFilters}
+            onClearFilters={clearFilters}
             emptyAction={<Link to="/inventory/new">Створити першу картку</Link>}
           />
         )}

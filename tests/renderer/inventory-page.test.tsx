@@ -325,6 +325,40 @@ describe('inventory search page', () => {
     expect(screen.queryByText('Майно не знайдено')).toBeNull();
   });
 
+  it('explains an empty result caused by filters and offers to clear them', async () => {
+    // Catches a production change that shows the same "нічого не знайдено" for a filtered and an
+    // unfiltered empty result, making "why is this list empty" unanswerable on screen (§8.7).
+    const search = vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 }));
+    installAccountingApi({ search });
+    render(<App history={createMemoryHistory({ initialEntries: ['/inventory?state=ALL'] })} />);
+
+    await screen.findByText('За застосованими фільтрами майна немає');
+    expect(screen.queryByText('Майна ще немає')).toBeNull();
+    expect(screen.queryByText('Майно не знайдено')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Скинути фільтри' }));
+
+    await waitFor(() => expect(window.location.hash).not.toContain('state=ALL'));
+  });
+
+  it('shows an Архівна tag on an inactive item and no tag on an active one', async () => {
+    // Catches a production change that leaves archived and active rows indistinguishable once the
+    // "Архівні" / "Усі" filter surfaces both kinds of rows in the same table (§7.4, §15.13).
+    const archivedItem: InventorySummaryDto = { ...inventoryItems[1], id: 'inventory-3', isActive: false };
+    installAccountingApi({
+      search: vi.fn(async () => ok({ items: [inventoryItems[0], archivedItem], total: 2, limit: 20, offset: 0 })),
+    });
+    render(<App history={createMemoryHistory({ initialEntries: ['/inventory?state=ALL'] })} />);
+
+    await screen.findByText('Ноутбук');
+    // Exactly one archived tag for the one inactive row; the active row's name renders unadorned.
+    expect(screen.getAllByLabelText('Архівна картка')).toHaveLength(1);
+    const activeRow = screen.getByText('Ноутбук').closest('tr') as HTMLElement;
+    expect(within(activeRow).queryByLabelText('Архівна картка')).toBeNull();
+    const archivedRow = screen.getByText('Принтер').closest('tr') as HTMLElement;
+    expect(within(archivedRow).getByLabelText('Архівна картка')).toBeTruthy();
+  });
+
   it('applies several changed filters from the drawer in exactly one navigation', async () => {
     // Catches a production change that turns Застосувати into more than one navigation (e.g. one
     // `navigate` call per changed field) instead of merging every changed value into a single

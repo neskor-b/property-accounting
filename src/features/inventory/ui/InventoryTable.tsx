@@ -1,5 +1,5 @@
 import type { KeyboardEvent, ReactNode } from 'react';
-import { Empty, Table, Typography } from 'antd';
+import { Button, Empty, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import type { InventorySummaryDto } from '../../../shared/contracts';
@@ -14,6 +14,8 @@ type InventoryTableProps = {
   readonly total: number;
   readonly onPageChange: (page: number) => void;
   readonly hasQuery: boolean;
+  readonly hasAppliedFilters: boolean;
+  readonly onClearFilters: () => void;
   readonly emptyAction?: ReactNode;
 };
 
@@ -22,6 +24,14 @@ const columns: ColumnsType<InventorySummaryDto> = [
     title: 'Найменування',
     dataIndex: 'name',
     sorter: (left, right) => left.name.localeCompare(right.name),
+    render: (_: unknown, inventory) => (
+      <>
+        {inventory.name}
+        {!inventory.isActive && (
+          <Tag aria-label="Архівна картка" style={{ marginInlineStart: 8 }}>Архівна</Tag>
+        )}
+      </>
+    ),
   },
   {
     title: 'Інвентарний номер',
@@ -59,6 +69,8 @@ export function InventoryTable({
   total,
   onPageChange,
   hasQuery,
+  hasAppliedFilters,
+  onClearFilters,
   emptyAction,
 }: InventoryTableProps) {
   // Opening a card is navigation to another screen, not this list's own route state, so the table
@@ -93,6 +105,14 @@ export function InventoryTable({
     };
   }
 
+  // Три різні причини порожньої таблиці — три різні речення (§8.7). Обчислюється в рендері:
+  // це похідне від пропсів значення, не стан.
+  const emptyDescription = hasAppliedFilters
+    ? 'За застосованими фільтрами майна немає'
+    : hasQuery
+      ? 'Майно не знайдено'
+      : 'Майна ще немає';
+
   return (
     <Table
       rowKey="id"
@@ -101,12 +121,13 @@ export function InventoryTable({
       loading={{ spinning: loading, description: 'Завантаження майна…' }}
       locale={{
         emptyText: (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={hasQuery ? 'Майно не знайдено' : 'Майна ще немає'}
-          >
-            {/* §8.7: створення першої картки; викликач — InventoryPage. */}
-            {emptyAction ?? null}
+          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyDescription}>
+            {hasAppliedFilters ? (
+              <Button onClick={onClearFilters}>Скинути фільтри</Button>
+            ) : (
+              // §8.7: створення першої картки; викликач — InventoryPage.
+              emptyAction ?? null
+            )}
           </Empty>
         ),
       }}
