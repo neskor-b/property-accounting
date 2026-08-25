@@ -628,11 +628,10 @@ export class SqliteDocumentRepository implements DocumentRepository {
       if (query.query.length > 0) {
         clauses.push(`(
           catalog_casefold(documents.number) LIKE catalog_casefold(?)
-          OR catalog_casefold(document_types.name) LIKE catalog_casefold(?)
-          OR catalog_casefold(statuses.name) LIKE catalog_casefold(?)
+          OR catalog_casefold(documents.register_entry_number) LIKE catalog_casefold(?)
         )`);
         const pattern = `%${query.query}%`;
-        parameters.push(pattern, pattern, pattern);
+        parameters.push(pattern, pattern);
       }
       if (query.documentTypeIds !== undefined) {
         // An empty set excludes everything on purpose: it is how an operation type with no

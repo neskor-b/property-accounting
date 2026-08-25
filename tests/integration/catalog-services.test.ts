@@ -2023,6 +2023,160 @@ describe('document catalog service', () => {
     const card = await documents.getCard(created.value.document.id);
     expect(card).toMatchObject({ registerId: originalRegister.value.id });
   });
+
+  it('finds a document by its register_entry_number with partial match', async () => {
+    // Task 5: Пошук документів — номер документа й номер запису в журналі
+    // Confirms that register_entry_number is now in the search clause and matches partially
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
+    const documents = createDocumentService(context);
+    const documentType = documentTypes.create({
+      name: 'Накладна',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'Зареєстровано');
+    const register = await references.create('DOCUMENT_REGISTER', 'Журнал вхідних');
+    if (!documentType.ok || !status.ok || !register.ok) {
+      throw new Error('Register entry number search fixture could not be created');
+    }
+    documentTypes.replaceStatusRoute(documentType.value.id, [status.value.id]);
+    const created = await documents.create(documentInput({
+      documentTypeId: documentType.value.id,
+      number: 'НВ-42',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      registerId: register.value.id,
+      registerEntryNumber: '42/а',
+      registeredOn: '2026-08-14',
+      note: null,
+    }));
+    if (!created.ok) {
+      throw new Error('Register entry number search document could not be created');
+    }
+
+    const byFullEntryNumber = await documents.list({ query: '42/а', limit: 50, offset: 0 });
+    const byPartialEntryNumber = await documents.list({ query: '42/', limit: 50, offset: 0 });
+    const byPartialEntryNumberAlt = await documents.list({ query: '/а', limit: 50, offset: 0 });
+
+    expect(byFullEntryNumber.items.map(({ registerEntryNumber }) => registerEntryNumber)).toEqual(['42/а']);
+    expect(byPartialEntryNumber.items.map(({ registerEntryNumber }) => registerEntryNumber)).toEqual(['42/а']);
+    expect(byPartialEntryNumberAlt.items.map(({ registerEntryNumber }) => registerEntryNumber)).toEqual(['42/а']);
+  });
+
+  it('does not find documents when searching by document type name or status name', async () => {
+    // Task 5: Пошук документів — decision 26 removes type/status names from search
+    // Confirms that typing a document type name or status name in the search query string finds nothing
+    const context = openTestDatabase();
+    const documentTypes = createDocumentTypeService(context);
+    const references = createReferenceService(context);
+    const documents = createDocumentService(context);
+    const type1 = documentTypes.create({
+      name: 'Прибуткова накладна',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'В роботі');
+    if (!type1.ok || !status.ok) throw new Error('fixture');
+    documentTypes.replaceStatusRoute(type1.value.id, [status.value.id]);
+    await documents.create(documentInput({ documentTypeId: type1.value.id, number: 'НВ-100', documentDate: '2026-08-14', statusId: status.value.id, note: null }));
+
+    const byTypeName = await documents.list({ query: 'Прибуткова накладна', limit: 50, offset: 0 });
+    const byStatusName = await documents.list({ query: 'В роботі', limit: 50, offset: 0 });
+    const byNumber = await documents.list({ query: 'НВ-100', limit: 50, offset: 0 });
+
+    expect(byTypeName.items).toEqual([]);
+    expect(byTypeName.total).toBe(0);
+    expect(byStatusName.items).toEqual([]);
+    expect(byStatusName.total).toBe(0);
+    expect(byNumber.items.map(({ number }) => number)).toEqual(['НВ-100']);
+  });
+
+  it('filters by documentTypeIds and returns only documents of specified types independently of search', async () => {
+    // Task 5: Regression check that documentTypeIds filter still works correctly after search clause change
+    // Confirms the separately-applied type filter is not affected by narrowing the search clause
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
+    const documents = createDocumentService(context);
+    const type1 = documentTypes.create({
+      name: 'Тип 1',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const type2 = documentTypes.create({
+      name: 'Тип 2',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'Статус');
+    if (!type1.ok || !type2.ok || !status.ok) {
+      throw new Error('Type filter fixture could not be created');
+    }
+    documentTypes.replaceStatusRoute(type1.value.id, [status.value.id]);
+    documentTypes.replaceStatusRoute(type2.value.id, [status.value.id]);
+    await documents.create(documentInput({
+      documentTypeId: type1.value.id,
+      number: 'T1-1',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      note: null,
+    }));
+    await documents.create(documentInput({
+      documentTypeId: type2.value.id,
+      number: 'T2-1',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      note: null,
+    }));
+
+    const byType1Only = await documents.list({
+      query: '',
+      documentTypeIds: [type1.value.id],
+      limit: 50,
+      offset: 0,
+    });
+    const byType2Only = await documents.list({
+      query: '',
+      documentTypeIds: [type2.value.id],
+      limit: 50,
+      offset: 0,
+    });
+    const byBothTypes = await documents.list({
+      query: '',
+      documentTypeIds: [type1.value.id, type2.value.id],
+      limit: 50,
+      offset: 0,
+    });
+
+    expect(byType1Only.items.map(({ number }) => number)).toEqual(['T1-1']);
+    expect(byType1Only.total).toBe(1);
+    expect(byType2Only.items.map(({ number }) => number)).toEqual(['T2-1']);
+    expect(byType2Only.total).toBe(1);
+    expect(byBothTypes.items.map(({ number }) => number).sort()).toEqual(['T1-1', 'T2-1']);
+    expect(byBothTypes.total).toBe(2);
+  });
 });
 
 describe('document requisites', () => {
