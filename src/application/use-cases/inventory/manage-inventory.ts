@@ -22,11 +22,17 @@ function normalizeSearch(query: InventorySearch): InventorySearch {
     ? query.limit ?? DEFAULT_PAGE_LIMIT
     : DEFAULT_PAGE_LIMIT;
   const requestedOffset = Number.isFinite(query.offset) ? query.offset ?? 0 : 0;
+  // Decision 36: a sheet only means something within a chosen book, so a sheet
+  // filter without a book — or a blank sheet — is not a filter at all.
+  const trimmedSheet = query.sheet?.trim();
+  const sheet = query.bookId && trimmedSheet ? trimmedSheet : undefined;
   return {
+    ...query,
     query: query.query.trim(),
     limit: Math.min(Math.max(Math.trunc(requestedLimit), 1), MAXIMUM_PAGE_LIMIT),
     offset: Math.max(Math.trunc(requestedOffset), 0),
-    includeArchived: query.includeArchived ?? false,
+    state: query.state ?? 'ACTIVE',
+    sheet,
   };
 }
 

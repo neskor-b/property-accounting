@@ -9,11 +9,17 @@ export type Page<T> = {
   readonly offset: number;
 };
 
+export type InventoryStateFilter = 'ACTIVE' | 'ARCHIVED' | 'ALL';
+
 export type InventorySearch = {
   readonly query: string;
   readonly limit?: number;
   readonly offset?: number;
-  readonly includeArchived?: boolean;
+  readonly bookId?: string;
+  readonly sheet?: string;
+  readonly locationId?: string;
+  readonly personId?: string;
+  readonly state?: InventoryStateFilter;
 };
 
 export type InventorySummaryDto = {

@@ -172,8 +172,11 @@ export class SqliteInventoryRepository implements InventoryRepository {
     try {
       const parameters: unknown[] = [];
       const clauses: string[] = [];
-      if (!query.includeArchived) {
+      const state = query.state ?? 'ACTIVE';
+      if (state === 'ACTIVE') {
         clauses.push('inventory_items.is_active = 1');
+      } else if (state === 'ARCHIVED') {
+        clauses.push('inventory_items.is_active = 0');
       }
       if (query.query.length > 0) {
         clauses.push(`(

@@ -48,7 +48,7 @@ describe('typed IPC request schemas', () => {
   it('rejects unknown keys consistently', () => {
     const result = inventorySearchRequestSchema.safeParse({
       query: '',
-      includeArchived: false,
+      state: 'ACTIVE',
       unexpectedPrivilege: 'ipcRenderer',
     });
 

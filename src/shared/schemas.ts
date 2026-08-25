@@ -25,7 +25,11 @@ export const inventorySearchRequestSchema = z.strictObject({
   query: z.string(),
   limit: pageLimitSchema,
   offset: pageOffsetSchema,
-  includeArchived: z.boolean().optional(),
+  bookId: identifierSchema.optional(),
+  sheet: z.string().optional(),
+  locationId: identifierSchema.optional(),
+  personId: identifierSchema.optional(),
+  state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
 });
 
 const inventoryDetailsRequestSchema = z.strictObject({
