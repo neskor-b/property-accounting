@@ -82,26 +82,30 @@ function normalizedFilterValue(value: string | null): string | undefined {
 /**
  * Turns the filters drawer's draft into the patch `applyFilters` merges into route `search`.
  *
- * Takes both the currently-applied filters and the draft, not the draft alone, because the
- * business rule "changing document type resets status" is a *change* rule, not a *value* rule: a
- * status only makes sense for the type it belongs to, so the moment `documentTypeId` differs
- * between `current` and `draft` — cleared, or swapped for a different type — any status carried in
- * the draft is stale and must not reach the patch, regardless of whether the draft itself already
- * cleared it. A single-argument `documentFilterPatch(draft)` could only catch the "cleared to
- * null" case; it would silently let a stale status for the old type leak through when the draft
- * still carries one after switching to a different, non-null type. Comparing against `current` is
- * what makes this a screen rule enforced once here, not a UI convention the drawer has to remember.
+ * "A status only makes sense for the type it belongs to" is a *value* rule on the draft alone, not
+ * a rule about what used to be applied: `DocumentFilterDrawer`'s document-type `Select` resets
+ * `statusId` to `null` in the very same `setDraft` call that changes `documentTypeId` (its
+ * `onChange`), so by the time any draft reaches this function it is already self-consistent — a
+ * chosen `documentTypeId` and a `statusId` never disagree about which type they belong to. The only
+ * draft shape this function still has to guard against is a status with *no* type at all
+ * (`documentTypeId` cleared or never set), so the check is against the type's own normalized value,
+ * not a comparison against whatever was previously applied on the route.
+ *
+ * An earlier version of this function took the currently-applied filters as a second argument and
+ * stripped `statusId` whenever the draft's type merely differed from that applied one — including
+ * when the draft's own type and status were freshly picked together and already matched. That
+ * silently dropped a status the user had just chosen on the very first Apply after opening the
+ * drawer with no filters set, which is the primary supported filter combination (§8.4: status only
+ * ever appears once a type is chosen). Comparing against a "previously applied" value was solving a
+ * hypothetical the drawer's own draft never allows into existence, at the cost of breaking the real,
+ * common case.
  */
-export function documentFilterPatch(
-  current: DocumentFilterValues,
-  draft: DocumentFilterValues,
-): DocumentFilterPatch {
+export function documentFilterPatch(draft: DocumentFilterValues): DocumentFilterPatch {
   const documentTypeId = normalizedFilterValue(draft.documentTypeId);
-  const documentTypeChanged = documentTypeId !== normalizedFilterValue(current.documentTypeId);
 
   return {
     documentTypeId,
-    statusId: documentTypeChanged ? undefined : normalizedFilterValue(draft.statusId),
+    statusId: documentTypeId === undefined ? undefined : normalizedFilterValue(draft.statusId),
     registerId: normalizedFilterValue(draft.registerId),
     dateFrom: normalizedFilterValue(draft.dateFrom),
     dateTo: normalizedFilterValue(draft.dateTo),

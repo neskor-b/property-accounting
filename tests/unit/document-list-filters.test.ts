@@ -106,36 +106,39 @@ describe('documentSearchRequestFrom', () => {
 });
 
 describe('documentFilterPatch', () => {
-  it('drops a previously-set status when the document type is cleared', () => {
+  it('drops a status carried in the draft when the draft has no document type at all', () => {
     // Catches a production change that lets a status survive in the URL for a document type
-    // the user no longer has selected.
-    const current = filterValues({ documentTypeId: 'type-1', statusId: 'status-1' });
+    // the user no longer has selected — the only shape this function still has to guard against.
     const draft = filterValues({ documentTypeId: null, statusId: 'status-1' });
 
-    const patch = documentFilterPatch(current, draft);
+    const patch = documentFilterPatch(draft);
 
     expect(patch.documentTypeId).toBeUndefined();
     expect(patch.statusId).toBeUndefined();
   });
 
-  it('drops a stale status carried in the draft when the document type changes to a different type', () => {
-    // Catches the specific "changing document type resets status" business rule: a draft that
-    // still carries the old type's status must not let that status reach the patch just because
-    // the new type id happens to be truthy.
-    const current = filterValues({ documentTypeId: 'type-1', statusId: 'status-1' });
-    const draft = filterValues({ documentTypeId: 'type-2', statusId: 'status-1' });
+  it('passes a freshly chosen type and its matching status through together on a single Apply', () => {
+    // Regression test for the bug this single-argument signature fixes: the previous two-argument
+    // version compared the draft's type against whatever was *previously applied* on the route and
+    // stripped statusId whenever they differed — which included the primary supported case, a user
+    // opening the drawer with nothing applied, picking a type and a status together, and clicking
+    // Застосувати once (§8.4: status only ever appears once a type is chosen). That silently
+    // dropped the status on the very first Apply. `documentFilterPatch` is now a value rule on the
+    // draft alone — `DocumentFilterDrawer`'s own type `Select` already resets `statusId` to `null`
+    // in the same `setDraft` call as any type change, so a draft with a non-null `documentTypeId`
+    // and a `statusId` is always self-consistent by construction, and both must reach the patch.
+    const draft = filterValues({ documentTypeId: 'type-1', statusId: 'status-1' });
 
-    const patch = documentFilterPatch(current, draft);
+    const patch = documentFilterPatch(draft);
 
-    expect(patch.documentTypeId).toBe('type-2');
-    expect(patch.statusId).toBeUndefined();
+    expect(patch.documentTypeId).toBe('type-1');
+    expect(patch.statusId).toBe('status-1');
   });
 
-  it('keeps the status when the document type is unchanged', () => {
-    const current = filterValues({ documentTypeId: 'type-1', statusId: 'status-1' });
+  it('keeps the status when the document type is unchanged from a prior apply', () => {
     const draft = filterValues({ documentTypeId: 'type-1', statusId: 'status-2' });
 
-    const patch = documentFilterPatch(current, draft);
+    const patch = documentFilterPatch(draft);
 
     expect(patch).toEqual({
       documentTypeId: 'type-1',
@@ -150,10 +153,9 @@ describe('documentFilterPatch', () => {
   it('turns a cleared date field back into undefined, never an empty string', () => {
     // Catches a production change that writes '' back into the route, which would defeat the
     // route schema's own `''` -> `undefined` normalisation and desync the two directions.
-    const current = filterValues({ dateFrom: '2026-08-01', dateTo: '2026-08-20' });
     const draft = filterValues({ dateFrom: '', dateTo: '' });
 
-    const patch = documentFilterPatch(current, draft);
+    const patch = documentFilterPatch(draft);
 
     expect(patch.dateFrom).toBeUndefined();
     expect(patch.dateTo).toBeUndefined();

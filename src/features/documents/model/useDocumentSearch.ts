@@ -73,16 +73,16 @@ export function useDocumentSearch() {
   const filters = documentFiltersFromParams(params);
 
   /** Applies a full filter draft in one navigation (`docs/rules/renderer.md` §6b): computes the
-   * patch against the currently-applied filters (so the type→status cascade in
-   * `documentFilterPatch` runs once, here) and resets to page 1. */
+   * patch from the draft alone (`documentFilterPatch` is a value rule on the draft, not a
+   * comparison against what's currently applied — see its own doc comment) and resets to page 1. */
   function applyFilters(next: DocumentFilterValues): void {
-    const patch = documentFilterPatch(filters, next);
+    const patch = documentFilterPatch(next);
     navigate({ search: (current) => ({ ...current, ...patch, page: 1 }) });
   }
 
   /** Clears exactly one applied filter, keyed the same way `documentFilterChips` names its chips
-   * (`'dateRange'` clears both date bounds together). Routed through `applyFilters` so clearing a
-   * type still reapplies the type→status cascade instead of duplicating it. */
+   * (`'dateRange'` clears both date bounds together). Routed through `applyFilters` so clearing the
+   * type still applies `documentFilterPatch`'s own type→status value rule instead of duplicating it. */
   function clearFilter(key: keyof DocumentFilterValues | 'dateRange'): void {
     if (key === 'dateRange') {
       applyFilters({ ...filters, dateFrom: '', dateTo: '' });

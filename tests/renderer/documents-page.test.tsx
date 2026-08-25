@@ -189,18 +189,12 @@ describe('documents list page', () => {
     // with the table's own "Накладна"/"Проведено" cell text.
     await userEvent.click(within(dialog).getByRole('combobox', { name: 'Тип документа' }));
     await userEvent.click(await screen.findByTitle('Накладна'));
-    await applyFilters(dialog);
-    // documentFilterPatch's apply-time safety net (task 9) strips any status whenever the draft's
-    // document type differs from the currently-applied one — even a status the user just picked
-    // to match that new type inside this same drawer session — so a type applied for the first
-    // time never carries a status along in the same Apply; the status has to be picked in a
-    // second, separate Apply once the type itself is already the currently-applied one.
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', documentTypeIds: ['type-1'], limit: 20, offset: 0 }));
-
-    const withTypeApplied = await openFilterDrawer();
-    await userEvent.click(within(withTypeApplied).getByRole('combobox', { name: 'Статус' }));
+    await userEvent.click(await within(dialog).findByRole('combobox', { name: 'Статус' }));
     await userEvent.click(await screen.findByTitle('Проведено'));
-    await applyFilters(withTypeApplied);
+    await applyFilters(dialog);
+    // Picking a type and a status that matches it together, then clicking Застосувати once, must
+    // carry both through in the same navigation — the primary supported combination (§8.4: status
+    // only ever appears once a type is chosen, so this is the first and most common way to set it).
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', documentTypeIds: ['type-1'], statusId: 'status-2', limit: 20, offset: 0 }));
 
     const reopened = await openFilterDrawer();

@@ -173,8 +173,11 @@ describe('DocumentFilterDrawer', () => {
 
   it('clears the draft status when the document type changes, before Apply is clicked', async () => {
     // Catches a production change that lets a stale status for the previous type survive in the
-    // open drawer's own draft (docs/rules/renderer.md §6b's live UI-convenience rule, distinct from
-    // documentFilterPatch's apply-time safety net in useDocumentSearch.ts).
+    // open drawer's own draft (docs/rules/renderer.md §6b's live UI-convenience rule). This is what
+    // keeps every draft self-consistent by construction, which is exactly what lets
+    // `documentFilterPatch` (document-list-filters.ts) treat "no type at all" as the only draft
+    // shape it still has to guard against, rather than comparing against what was previously
+    // applied.
     installApi();
     const appliedFilters: DocumentFilterValues = { ...emptyFilters, documentTypeId: 'type-1', statusId: 'status-1' };
     renderDrawer(appliedFilters);
