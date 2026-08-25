@@ -4,6 +4,7 @@ import { formatQuantity } from '../../../renderer/lib/utils';
 import { toInventoryCardTab, type InventoryCardTab } from '../model/inventory-card-search-params';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
 import { InventoryForm } from './InventoryForm';
+import styles from './InventoryCardTabs.module.css';
 
 type InventoryCardTabsProps = {
   readonly inventory: InventoryCardDto;
@@ -24,7 +25,7 @@ export function InventoryCardTabs({
 }: InventoryCardTabsProps) {
   return (
     <Tabs
-      className="inventory-card-tabs"
+      className={styles.tabs}
       activeKey={tab}
       onChange={(nextTab) => onTabChange(toInventoryCardTab(nextTab))}
       items={[

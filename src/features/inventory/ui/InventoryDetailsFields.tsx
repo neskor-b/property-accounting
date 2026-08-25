@@ -4,6 +4,7 @@ import type { PublicError } from '../../../shared/contracts';
 import { ReferenceSelect } from '../../references';
 import type { InventoryFormInput } from '../model/inventory-form-schema';
 import { inventorySaveFailureField } from '../model/inventory-save-failure';
+import styles from './InventoryDetailsFields.module.css';
 
 // The card's edit form and the creation form render exactly these six requisites (§4.1), so they
 // live in one place. The generic parameter is what lets the creation form add its own fields on
@@ -102,7 +103,7 @@ export function InventoryDetailsFields<TValues extends InventoryFormInput>({
               {...field}
               value={String(field.value ?? '')}
               inputMode="decimal"
-              className="inventory-price-input"
+              className={styles.priceInput}
             />
           )}
         />
