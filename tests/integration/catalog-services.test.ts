@@ -230,6 +230,86 @@ describe('inventory catalog service', () => {
     expect(byBookName.items).toEqual([]);
   });
 
+  it('filters by bookId and returns only items in that book', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const inventory = createInventoryService(context);
+
+    const book7Items = await inventory.search({ query: '', bookId: 'book-7' });
+    const book8Items = await inventory.search({ query: '', bookId: 'book-8' });
+    const book12Items = await inventory.search({ query: '', bookId: 'book-12' });
+
+    expect(book7Items.items.map(({ id, bookId }) => ({ id, bookId }))).toEqual([
+      { id: 'inventory-main', bookId: 'book-7' },
+    ]);
+    expect(book8Items.items.map(({ id, bookId }) => ({ id, bookId }))).toEqual([
+      { id: 'inventory-prefix', bookId: 'book-8' },
+    ]);
+    expect(book12Items.items).toEqual([]);
+  });
+
+  it('filters by sheet with exact match and does not match partial sheet numbers', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO accounting_books (id, name)
+      VALUES ('book-filter-test', 'Книга для тесту');
+
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES
+        ('inventory-sheet-12', '100001', 'Предмет на аркуші 12', 'шт.', 1000, 'book-filter-test', '12'),
+        ('inventory-sheet-120', '100002', 'Предмет на аркуші 120', 'шт.', 2000, 'book-filter-test', '120');
+    `);
+    const inventory = createInventoryService(context);
+
+    const sheet12 = await inventory.search({ query: '', bookId: 'book-filter-test', sheet: '12' });
+    const sheet120 = await inventory.search({ query: '', bookId: 'book-filter-test', sheet: '120' });
+    const sheet12CaseInsensitive = await inventory.search({ query: '', bookId: 'book-filter-test', sheet: '12' });
+
+    expect(sheet12.items.map(({ id, sheet }) => ({ id, sheet }))).toEqual([
+      { id: 'inventory-sheet-12', sheet: '12' },
+    ]);
+    expect(sheet120.items.map(({ id, sheet }) => ({ id, sheet }))).toEqual([
+      { id: 'inventory-sheet-120', sheet: '120' },
+    ]);
+    expect(sheet12CaseInsensitive.items.map(({ id }) => id)).toEqual(['inventory-sheet-12']);
+  });
+
+  it('ignores sheet filter when bookId is not provided and searches all books', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO accounting_books (id, name)
+      VALUES
+        ('book-ignore-1', 'Книга 1'),
+        ('book-ignore-2', 'Книга 2');
+
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES
+        ('inventory-ignore-1', '200001', 'Предмет 1', 'шт.', 1000, 'book-ignore-1', '10'),
+        ('inventory-ignore-2', '200002', 'Предмет 2', 'шт.', 2000, 'book-ignore-2', '10'),
+        ('inventory-ignore-3', '200003', 'Предмет 3', 'шт.', 3000, 'book-ignore-1', '20');
+    `);
+    const inventory = createInventoryService(context);
+
+    // Search with sheet='10' but no bookId: the normalizeSearch should drop the sheet filter
+    // and we should get all items that match the query (which is empty)
+    const sheetWithoutBook = await inventory.search({ query: '', sheet: '10' });
+    const bookAndSheet = await inventory.search({ query: '', bookId: 'book-ignore-1', sheet: '10' });
+
+    // Without bookId, sheet is ignored, so we should get items from sheet 10 and sheet 20
+    expect(sheetWithoutBook.total).toBe(3);
+    expect(sheetWithoutBook.items.map(({ id }) => id).sort()).toEqual([
+      'inventory-ignore-1',
+      'inventory-ignore-2',
+      'inventory-ignore-3',
+    ]);
+
+    // With bookId and sheet, we should get only the matching item
+    expect(bookAndSheet.total).toBe(1);
+    expect(bookAndSheet.items.map(({ id }) => id)).toEqual(['inventory-ignore-1']);
+  });
+
   it('returns holder distribution, operation history, and linked documents on the inventory card', async () => {
     const context = openTestDatabase();
     seedInventoryCard(context);

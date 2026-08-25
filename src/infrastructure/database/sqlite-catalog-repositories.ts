@@ -188,6 +188,14 @@ export class SqliteInventoryRepository implements InventoryRepository {
           `%${query.query}%`,
         );
       }
+      if (query.bookId) {
+        clauses.push('inventory_items.book_id = ?');
+        parameters.push(query.bookId);
+      }
+      if (query.sheet) {
+        clauses.push('catalog_casefold(inventory_items.sheet) = catalog_casefold(?)');
+        parameters.push(query.sheet);
+      }
       const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
       const total = this.sqlite
         .prepare(`SELECT COUNT(*) AS count FROM inventory_items ${where}`)
