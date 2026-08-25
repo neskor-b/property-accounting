@@ -21,7 +21,7 @@ export class InventoryRendererError extends Error {
   }
 }
 
-type InventorySearchParameters = Required<Pick<InventorySearchRequest, 'query' | 'limit' | 'offset'>>;
+type InventorySearchParameters = InventorySearchRequest;
 
 const inventoryKeys = {
   all: ['inventory'] as const,
