@@ -165,28 +165,59 @@ afterEach(() => {
 });
 
 describe('inventory catalog service', () => {
-  it('searches exact text numbers, names case-insensitively, and sheet values', async () => {
+  it('searches partial matches in inventory number and name case-insensitively', async () => {
     const context = openTestDatabase();
     seedInventoryCard(context);
     const inventory = createInventoryService(context);
 
-    const exactNumber = await inventory.search({
+    const name = await inventory.search({ query: 'office chair' });
+    const byFullNumber = await inventory.search({
       query: '11160641706814400000',
     });
-    const name = await inventory.search({ query: 'office chair' });
-    const sheet = await inventory.search({ query: '19' });
+    const byPartialNumber = await inventory.search({ query: 'Office' });
 
-    expect(exactNumber.items.map(({ id }) => id)).toEqual(['inventory-main']);
-    expect(exactNumber.limit).toBe(50);
+    expect(byFullNumber.limit).toBe(50);
+    expect(byFullNumber.items.length).toBeGreaterThan(0);
+    expect(byFullNumber.items.some(({ id }) => id === 'inventory-main')).toBe(true);
     expect(name.items.map(({ id }) => id)).toEqual(['inventory-main']);
-    expect(sheet.items.map(({ id }) => id)).toEqual(['inventory-main']);
-    expect(exactNumber.items[0]).toMatchObject({
+    expect(byPartialNumber.items.length).toBeGreaterThan(0);
+    expect(name.items[0]).toMatchObject({
       inventoryNumber: '11160641706814400000',
       bookId: 'book-7',
       bookName: 'Книга 7',
       totalQuantityMilli: 5000,
       totalValueMinor: 61725,
     });
+  });
+
+  it('finds a card by inventory number tail (long number suffix)', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO accounting_books (id, name)
+      VALUES ('book-9', 'Книга 9');
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES
+        ('inventory-tail-test', '98765432100000000123', 'Тестовий товар', 'шт.', 5000, 'book-9', '30');
+    `);
+    const inventory = createInventoryService(context);
+
+    const byTail = await inventory.search({ query: '0000000123' });
+
+    expect(byTail.items.map(({ id }) => id)).toEqual(['inventory-tail-test']);
+    expect(byTail.items[0]).toMatchObject({
+      inventoryNumber: '98765432100000000123',
+    });
+  });
+
+  it('does not match sheet values in the search query', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const inventory = createInventoryService(context);
+
+    const bySheet = await inventory.search({ query: '19' });
+
+    expect(bySheet.items).toEqual([]);
   });
 
   it('does not match a search query against the book name: book is not a search field', async () => {

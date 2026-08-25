@@ -180,14 +180,12 @@ export class SqliteInventoryRepository implements InventoryRepository {
       }
       if (query.query.length > 0) {
         clauses.push(`(
-          inventory_items.inventory_number = ?
+          catalog_casefold(inventory_items.inventory_number) LIKE catalog_casefold(?)
           OR catalog_casefold(inventory_items.name) LIKE catalog_casefold(?)
-          OR inventory_items.sheet = ?
         )`);
         parameters.push(
-          query.query,
           `%${query.query}%`,
-          query.query,
+          `%${query.query}%`,
         );
       }
       const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
