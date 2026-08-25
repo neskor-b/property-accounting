@@ -40,6 +40,7 @@ export function FilterDrawer({
         title={title}
         onClose={handleCancel}
         open={open}
+        closable={{ 'aria-label': 'Закрити' }}
         footer={
           <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
             <Button onClick={handleCancel}>Скасувати</Button>

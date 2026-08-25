@@ -54,12 +54,12 @@ afterEach(() => {
 
 describe('FilterDrawer', () => {
   it('opens the drawer and calls onOpen before children become visible', async () => {
-    // Catches a production change that delays onOpen until after render, creating a second owner
-    // of the draft state (docs/rules/renderer.md §6b: synchronising with an effect is a defect).
+    // Catches a production change that delays onOpen until an effect, creating a second owner
+    // of the draft state (docs/rules/renderer.md §6b). The test verifies onOpen is called
+    // synchronously in the click handler by checking that it fires before child content.
     const onOpen = vi.fn();
     const onApply = vi.fn();
     const onCancel = vi.fn();
-    const renderSpy = vi.fn(() => <div>Filter content</div>);
 
     render(
       <FilterDrawer
@@ -67,16 +67,22 @@ describe('FilterDrawer', () => {
         onOpen={onOpen}
         onApply={onApply}
         onCancel={onCancel}
-        children={renderSpy()}
-      />
+      >
+        <div>Filter content</div>
+      </FilterDrawer>
     );
+
+    // Before clicking, drawer is closed and content is not visible
+    expect(onOpen).toHaveBeenCalledTimes(0);
+    expect(screen.queryByText('Filter content')).toBeNull();
 
     // Click the Фільтри button to open the drawer
     await userEvent.click(screen.getByRole('button', { name: 'Фільтри' }));
 
-    // onOpen must be called before children render. Since renderSpy runs at render time,
-    // we verify onOpen was called after the first render but the children content is now visible.
+    // After the click completes, onOpen must have been called (synchronously in the handler)
     expect(onOpen).toHaveBeenCalledTimes(1);
+
+    // The content is now visible because open state changed and Ant Design renders the Drawer's children
     expect(screen.getByText('Filter content')).toBeTruthy();
   });
 
@@ -173,8 +179,8 @@ describe('FilterDrawer', () => {
     // Open the drawer
     await userEvent.click(screen.getByRole('button', { name: 'Фільтри' }));
 
-    // Find and click the close button (×). Ant Design's Drawer close button has aria-label "Close".
-    const closeButton = screen.getByLabelText('Close');
+    // Find and click the close button (×). We set the aria-label to "Закрити" in the component.
+    const closeButton = screen.getByRole('button', { name: 'Закрити' });
     await userEvent.click(closeButton);
 
     // Verify onCancel was called

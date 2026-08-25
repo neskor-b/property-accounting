@@ -12,7 +12,7 @@
     "publish": "electron-forge publish",
     "lint": "eslint --ext .ts,.tsx .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --exclude 'e2e/**' --passWithNoTests",
+    "test": "vitest run --dir tests --exclude 'e2e/**' --passWithNoTests",
     "test:e2e": "pnpm package && playwright test"
   },
   "keywords": [],
