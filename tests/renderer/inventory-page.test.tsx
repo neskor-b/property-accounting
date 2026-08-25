@@ -50,6 +50,29 @@ const deactivatedBook: ReferenceDto = {
   createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z',
 };
 
+// Filter-chip tests need a location and a person the drawer can offer, alongside the books above.
+// `installAccountingApi`'s default `references.list` returns `books` for every kind (the shape the
+// pre-existing book-select tests in this file already rely on), so those tests pass a dispatching
+// `list` via `referencesByKind` instead of the plain default.
+const locations: readonly ReferenceDto[] = [
+  { id: 'location-1', name: 'Основний склад', isActive: true, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z' },
+];
+
+const persons: readonly ReferenceDto[] = [
+  { id: 'person-1', name: 'Іваненко І.І.', isActive: true, createdAt: '2026-08-13T10:00:00.000Z', updatedAt: '2026-08-13T10:00:00.000Z' },
+];
+
+function referencesByKind(): Partial<AccountingApi['references']> {
+  return {
+    list: vi.fn(async (input: { readonly kind: string }) => {
+      if (input.kind === 'ACCOUNTING_BOOK') return ok(books);
+      if (input.kind === 'LOCATION') return ok(locations);
+      if (input.kind === 'RESPONSIBLE_PERSON') return ok(persons);
+      return ok([]);
+    }),
+  };
+}
+
 const inventoryItems: readonly InventorySummaryDto[] = [
   {
     id: 'inventory-1', inventoryNumber: longInventoryNumber, name: 'Ноутбук', unit: 'шт.',
@@ -100,27 +123,57 @@ function renderInventorySearch(): void {
   render(<App history={createMemoryHistory({ initialEntries: ['/inventory'] })} />);
 }
 
+const searchFieldLabel = 'Інвентарний номер або найменування';
+
+// jsdom never fires real `transitionend`/`animationend` events, so Ant Design's exit motion (its
+// close animation) never reaches the step where it unmounts the drawer on its own; nudge it along
+// by dispatching both event kinds on every element mid-motion until the dialog is gone. Mirrors
+// documents-page.test.tsx's own helper for the same reason.
+async function closeDrawerMotion(): Promise<void> {
+  await waitFor(() => {
+    document.querySelectorAll('.ant-drawer, .ant-zoom, .ant-fade').forEach((element) => {
+      fireEvent.transitionEnd(element);
+      fireEvent.animationEnd(element);
+    });
+    if (screen.queryByRole('dialog') !== null) {
+      throw new Error('Drawer still in DOM');
+    }
+  });
+}
+
+async function openFilterDrawer(): Promise<HTMLElement> {
+  await userEvent.click(await screen.findByRole('button', { name: 'Фільтри' }));
+  return screen.findByRole('dialog');
+}
+
+async function applyFilters(dialog: HTMLElement): Promise<void> {
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Застосувати' }));
+  await closeDrawerMotion();
+}
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
 
 describe('inventory search page', () => {
-  it('debounces searches by number, name, and sheet before replacing the results', async () => {
-    // Catches a production change that searches immediately or omits the typed query from the request.
+  it('debounces the search and sends the typed query, matching only number and name', async () => {
+    // Catches a production change that searches immediately, omits the typed query from the
+    // request, or widens matching back to a field outside §8.2's "інвентарний номер і
+    // найменування... більше пошук нічого не приймає".
     const search = vi.fn(async ({ query }: { readonly query: string }) => ok({
-      items: inventoryItems.filter((entry) => [entry.inventoryNumber, entry.name, entry.sheet]
-        .some((searchableValue) => searchableValue?.toLowerCase().includes(query.toLowerCase()))),
+      items: inventoryItems.filter((entry) => [entry.inventoryNumber, entry.name]
+        .some((searchableValue) => searchableValue.toLowerCase().includes(query.toLowerCase()))),
       total: 1, limit: 20, offset: 0,
     }));
     installAccountingApi({ search });
     renderInventorySearch();
 
-    const searchField = await screen.findByRole('searchbox', { name: 'Пошук майна' });
-    await userEvent.type(searchField, 'Аркуш-12');
+    const searchField = await screen.findByRole('searchbox', { name: searchFieldLabel });
+    await userEvent.type(searchField, 'Ноутбук');
     expect(search).toHaveBeenCalledTimes(1);
 
-    await waitFor(() => expect(search).toHaveBeenCalledWith({ query: 'Аркуш-12', limit: 20, offset: 0 }));
+    await waitFor(() => expect(search).toHaveBeenCalledWith({ query: 'Ноутбук', limit: 20, offset: 0 }));
     expect(await screen.findByText(longInventoryNumber)).toBeTruthy();
     expect(screen.queryByText('Принтер')).toBeNull();
   });
@@ -129,14 +182,14 @@ describe('inventory search page', () => {
     // Catches a production change that reintroduces book as an inventory search field
     // (plan decision 3 / specification decision 26: an attribute is a filter, never a search field).
     const search = vi.fn(async ({ query }: { readonly query: string }) => ok({
-      items: inventoryItems.filter((entry) => [entry.inventoryNumber, entry.name, entry.sheet]
-        .some((searchableValue) => searchableValue?.toLowerCase().includes(query.toLowerCase()))),
+      items: inventoryItems.filter((entry) => [entry.inventoryNumber, entry.name]
+        .some((searchableValue) => searchableValue.toLowerCase().includes(query.toLowerCase()))),
       total: 0, limit: 20, offset: 0,
     }));
     installAccountingApi({ search });
     renderInventorySearch();
 
-    await userEvent.type(await screen.findByRole('searchbox', { name: 'Пошук майна' }), inventoryItems[0].bookName ?? '');
+    await userEvent.type(await screen.findByRole('searchbox', { name: searchFieldLabel }), inventoryItems[0].bookName ?? '');
     await waitFor(() => expect(search).toHaveBeenCalledWith({ query: inventoryItems[0].bookName, limit: 20, offset: 0 }));
     expect(await screen.findByText('Майно не знайдено')).toBeTruthy();
   });
@@ -156,7 +209,7 @@ describe('inventory search page', () => {
 
     const errorSearch = vi.fn(async (): Promise<Result<{ readonly items: readonly InventorySummaryDto[]; readonly total: number; readonly limit: number; readonly offset: number }>> => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'Сховище недоступне' } }));
     installAccountingApi({ search: errorSearch });
-    await userEvent.type(screen.getByRole('searchbox', { name: 'Пошук майна' }), 'помилка');
+    await userEvent.type(screen.getByRole('searchbox', { name: searchFieldLabel }), 'помилка');
     expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
     expect(errorSearch).toHaveBeenCalledTimes(1);
   });
@@ -184,7 +237,7 @@ describe('inventory search page', () => {
     const history = createMemoryHistory({ initialEntries: ['/inventory'] });
     render(<App history={history} />);
 
-    await userEvent.type(await screen.findByRole('searchbox', { name: 'Пошук майна' }), 'Ноутбук');
+    await userEvent.type(await screen.findByRole('searchbox', { name: searchFieldLabel }), 'Ноутбук');
     // `history.location.search` is the raw query string (`@tanstack/history`'s ParsedPath), not a parsed object.
     await waitFor(() => expect(Object.fromEntries(new URLSearchParams(history.location.search))).toMatchObject({ query: 'Ноутбук' }));
     // The debounced query change clears the previous page's total while the new search is in flight,
@@ -196,7 +249,7 @@ describe('inventory search page', () => {
     expect(await screen.findByRole('heading', { name: 'Ноутбук' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Назад' }));
 
-    expect(((await screen.findByRole('searchbox', { name: 'Пошук майна' })) as HTMLInputElement).value).toBe('Ноутбук');
+    expect(((await screen.findByRole('searchbox', { name: searchFieldLabel })) as HTMLInputElement).value).toBe('Ноутбук');
     await waitFor(() => expect(search).toHaveBeenLastCalledWith({ query: 'Ноутбук', limit: 20, offset: 20 }));
   });
 
@@ -216,14 +269,14 @@ describe('inventory search page', () => {
     installAccountingApi({ search });
     renderInventorySearch();
 
-    await userEvent.type(await screen.findByRole('searchbox', { name: 'Пошук майна' }), 'Ноутбук');
+    await userEvent.type(await screen.findByRole('searchbox', { name: searchFieldLabel }), 'Ноутбук');
     await waitFor(() => expect(search).toHaveBeenLastCalledWith({ query: 'Ноутбук', limit: 20, offset: 0 }));
     const searchCallsBeforeNavClick = search.mock.calls.length;
 
     await userEvent.click(screen.getByRole('menuitem', { name: 'Майно' }));
 
     expect(search).toHaveBeenCalledTimes(searchCallsBeforeNavClick);
-    expect(((screen.getByRole('searchbox', { name: 'Пошук майна' })) as HTMLInputElement).value).toBe('Ноутбук');
+    expect(((screen.getByRole('searchbox', { name: searchFieldLabel })) as HTMLInputElement).value).toBe('Ноутбук');
   });
 
   it('keeps a long inventory number as text in the table and clipboard', async () => {
@@ -248,7 +301,7 @@ describe('inventory search page', () => {
     copyButton.focus();
     await userEvent.keyboard('{Enter}{Space}');
     expect(getCard).not.toHaveBeenCalled();
-    expect(screen.getByRole('searchbox', { name: 'Пошук майна' })).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: searchFieldLabel })).toBeTruthy();
   });
 
   it('shows the book name in the table column, with a dash when no book is set', async () => {
@@ -270,6 +323,113 @@ describe('inventory search page', () => {
 
     await screen.findByText('Майна ще немає');
     expect(screen.queryByText('Майно не знайдено')).toBeNull();
+  });
+
+  it('explains an empty result caused by filters and offers to clear them', async () => {
+    // Catches a production change that shows the same "нічого не знайдено" for a filtered and an
+    // unfiltered empty result, making "why is this list empty" unanswerable on screen (§8.7).
+    const search = vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 }));
+    installAccountingApi({ search });
+    render(<App history={createMemoryHistory({ initialEntries: ['/inventory?state=ALL'] })} />);
+
+    await screen.findByText('За застосованими фільтрами майна немає');
+    expect(screen.queryByText('Майна ще немає')).toBeNull();
+    expect(screen.queryByText('Майно не знайдено')).toBeNull();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Скинути фільтри' }));
+
+    await waitFor(() => expect(window.location.hash).not.toContain('state=ALL'));
+  });
+
+  it('shows an Архівна tag on an inactive item and no tag on an active one', async () => {
+    // Catches a production change that leaves archived and active rows indistinguishable once the
+    // "Архівні" / "Усі" filter surfaces both kinds of rows in the same table (§7.4, §15.13).
+    const archivedItem: InventorySummaryDto = { ...inventoryItems[1], id: 'inventory-3', isActive: false };
+    installAccountingApi({
+      search: vi.fn(async () => ok({ items: [inventoryItems[0], archivedItem], total: 2, limit: 20, offset: 0 })),
+    });
+    render(<App history={createMemoryHistory({ initialEntries: ['/inventory?state=ALL'] })} />);
+
+    await screen.findByText('Ноутбук');
+    // Exactly one archived tag for the one inactive row; the active row's name renders unadorned.
+    expect(screen.getAllByLabelText('Архівна картка')).toHaveLength(1);
+    const activeRow = screen.getByText('Ноутбук').closest('tr') as HTMLElement;
+    expect(within(activeRow).queryByLabelText('Архівна картка')).toBeNull();
+    const archivedRow = screen.getByText('Принтер').closest('tr') as HTMLElement;
+    expect(within(archivedRow).getByLabelText('Архівна картка')).toBeTruthy();
+  });
+
+  it('applies several changed filters from the drawer in exactly one navigation', async () => {
+    // Catches a production change that turns Застосувати into more than one navigation (e.g. one
+    // `navigate` call per changed field) instead of merging every changed value into a single
+    // history entry, as required by docs/rules/renderer.md §6b's "one navigation" rule for Apply.
+    const search = vi.fn(async () => ok({ items: inventoryItems, total: 2, limit: 20, offset: 0 }));
+    installAccountingApi({ search }, referencesByKind());
+    const history = createMemoryHistory({ initialEntries: ['/inventory'] });
+    render(<App history={history} />);
+    await screen.findByText('Ноутбук');
+    const entriesBeforeApply = history.length;
+
+    const dialog = await openFilterDrawer();
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Місце зберігання' }));
+    await userEvent.click(await screen.findByTitle('Основний склад'));
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Відповідальна особа' }));
+    await userEvent.click(await screen.findByTitle('Іваненко І.І.'));
+    await applyFilters(dialog);
+
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({
+      query: '', locationId: 'location-1', personId: 'person-1', limit: 20, offset: 0,
+    }));
+    expect(history.length).toBe(entriesBeforeApply + 1);
+  });
+
+  it("removes only the closed chip's own filter, leaving the other applied filter untouched", async () => {
+    // Catches a production change that clears every applied filter (or the wrong one) when only a
+    // single chip's close control is used, instead of routing that one chip's key to `clearFilter`.
+    const search = vi.fn(async () => ok({ items: inventoryItems, total: 2, limit: 20, offset: 0 }));
+    installAccountingApi({ search }, referencesByKind());
+    render(<App history={createMemoryHistory({
+      initialEntries: ['/inventory?locationId=location-1&personId=person-1'],
+    })} />);
+
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({
+      query: '', locationId: 'location-1', personId: 'person-1', limit: 20, offset: 0,
+    }));
+    await screen.findByText('Склад: Основний склад');
+    await screen.findByText('Особа: Іваненко І.І.');
+
+    // Chip order is fixed and stable (inventoryFilterChips: book, sheet, location, person, state),
+    // so with only a location and a person filter applied, the location chip is the first "Видалити".
+    const closeButtons = screen.getAllByRole('button', { name: 'Видалити' });
+    await userEvent.click(closeButtons[0]);
+
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({
+      query: '', personId: 'person-1', limit: 20, offset: 0,
+    }));
+    expect(screen.queryByText('Склад: Основний склад')).toBeNull();
+    expect(screen.getByText('Особа: Іваненко І.І.')).toBeTruthy();
+  });
+
+  it('clears every applied filter and returns to the first page via Скинути все', async () => {
+    // Catches a production change that only clears some filters, or clears them without resetting
+    // the page, leaving the user on a stale offset with no filter left on screen to explain it.
+    const search = vi.fn(async ({ offset = 0 }: { readonly offset?: number }) => ok({
+      items: offset === 20 ? [inventoryItems[1]] : [inventoryItems[0]], total: 21, limit: 20, offset,
+    }));
+    installAccountingApi({ search }, referencesByKind());
+    render(<App history={createMemoryHistory({
+      initialEntries: ['/inventory?locationId=location-1&page=2'],
+    })} />);
+
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({
+      query: '', locationId: 'location-1', limit: 20, offset: 20,
+    }));
+    await screen.findByText('Склад: Основний склад');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Скинути все' }));
+
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({ query: '', limit: 20, offset: 0 }));
+    expect(screen.queryByText('Склад: Основний склад')).toBeNull();
   });
 });
 
@@ -321,6 +481,18 @@ function renderInventoryCardWithObservedInventoryList(
       />
     </QueryClientProvider>,
   );
+}
+
+// Clicking the trigger opens Popconfirm's own popup, whose OK button carries the same accessible
+// name as the trigger ("Архівувати" — Popconfirm's okText). The confirm click always targets the
+// last (innermost) match. jsdom never fires the `transitionend` Popconfirm's exit motion waits for
+// (documents-page.test.tsx and this file's own `closeDrawerMotion` hit the identical limitation for
+// Drawer), so the popup's own DOM removal is not asserted here — only the mutation call and its
+// effects are.
+async function confirmArchive(): Promise<void> {
+  await userEvent.click(await screen.findByRole('button', { name: 'Архівувати' }));
+  const confirmButtons = await screen.findAllByRole('button', { name: 'Архівувати' });
+  await userEvent.click(confirmButtons[confirmButtons.length - 1]);
 }
 
 describe('inventory card page', () => {
@@ -674,6 +846,81 @@ describe('inventory card page', () => {
     await waitFor(() => expect(bookSelect.disabled).toBe(true));
     expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
   });
+
+  it('requires the Popconfirm’s own confirmation step before archiving', async () => {
+    // Catches a production change that archives immediately on click instead of going through
+    // Popconfirm — a native confirm()/alert() is banned, and so is skipping the confirmation step.
+    const archive = vi.fn(async () => ok(undefined));
+    installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)), archive });
+    renderInventoryCard();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Архівувати' }));
+    expect(archive).not.toHaveBeenCalled();
+
+    const confirmButtons = await screen.findAllByRole('button', { name: 'Архівувати' });
+    await userEvent.click(confirmButtons[confirmButtons.length - 1]);
+
+    await waitFor(() => expect(archive).toHaveBeenCalledWith('inventory-1'));
+  });
+
+  it('archives successfully, hides the action on the now-archived card, and refreshes the observed inventory list', async () => {
+    // Catches a production change that skips targeted invalidation after archiving (a bare
+    // invalidateQueries() is banned) or leaves the archive action visible on an archived card.
+    const archivedCard = { ...inventoryCard, isActive: false, updatedAt: '2026-08-13T12:00:00.000Z' };
+    const getCard = vi.fn()
+      .mockResolvedValueOnce(ok(inventoryCard))
+      .mockResolvedValueOnce(ok(archivedCard));
+    const archive = vi.fn(async () => ok(undefined));
+    const loadInventoryList = vi.fn()
+      .mockResolvedValueOnce('Кількість позицій: 1')
+      .mockResolvedValueOnce('Кількість позицій: 0');
+    installAccountingApi({ getCard, archive });
+    renderInventoryCardWithObservedInventoryList(loadInventoryList);
+
+    await waitFor(() => expect(screen.getByLabelText('Підсумок списку').textContent).toBe('Кількість позицій: 1'));
+    await confirmArchive();
+
+    await waitFor(() => expect(screen.getByLabelText('Підсумок списку').textContent).toBe('Кількість позицій: 0'));
+    // The whole action — trigger and popup alike — is gone once the refetched card is inactive,
+    // proving the card-level Archive action is unavailable once a card is already archived.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Архівувати' })).toBeNull());
+  });
+
+  it('shows the typed refusal for a nonzero balance and leaves the card active with no navigation', async () => {
+    // Catches a production change that navigates away on a refused archive or hides why it failed —
+    // §8.7's "the obstacle is explained after the fact and names the reason" contract, for exactly
+    // the refusal §7.4 requires: an active card with a nonzero balance cannot be archived.
+    const archive = vi.fn(async (): Promise<Result<void>> => ({
+      ok: false,
+      error: {
+        code: 'INVENTORY_ARCHIVE_NONZERO_BALANCE',
+        message: 'Картку неможливо архівувати: залишок ненульовий. Спочатку спишіть майно до нульового залишку.',
+      },
+    }));
+    installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)), archive });
+    const history = createMemoryHistory({ initialEntries: ['/inventory/inventory-1'] });
+    render(<App history={history} />);
+
+    await confirmArchive();
+
+    expect(await screen.findByText('Картку неможливо архівувати: залишок ненульовий. Спочатку спишіть майно до нульового залишку.')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Ноутбук' })).toBeTruthy();
+    // The card's own edit form is still mounted and shows the loaded values unchanged — the page was
+    // never replaced or reset, and the route itself never moved away from this card.
+    expect((screen.getByRole('textbox', { name: 'Назва' }) as HTMLInputElement).value).toBe(inventoryCard.name);
+    expect(history.location.pathname).toBe('/inventory/inventory-1');
+  });
+
+  it('hides the archive action once the card is already archived', async () => {
+    // Catches a production change that offers archiving an already-archived card — meaningless, and
+    // decision 33 rules out a symmetric "unarchive" action for this task too.
+    const archivedCard = { ...inventoryCard, isActive: false };
+    installAccountingApi({ getCard: vi.fn(async () => ok(archivedCard)) });
+    renderInventoryCard();
+
+    await screen.findByRole('heading', { name: 'Ноутбук' });
+    expect(screen.queryByRole('button', { name: 'Архівувати' })).toBeNull();
+  });
 });
 
 describe('production renderer routing', () => {
@@ -690,15 +937,17 @@ describe('production renderer routing', () => {
 
     await import('../../src/renderer/index');
 
-    expect(await screen.findByRole('searchbox', { name: 'Пошук майна' })).toBeTruthy();
+    expect(await screen.findByRole('searchbox', { name: searchFieldLabel })).toBeTruthy();
     expect(window.location.pathname).toBe('/packaged/.vite/renderer/main_window/index.html');
     fireEvent.click(await screen.findByText('Ноутбук'));
     expect(await screen.findByRole('heading', { name: 'Ноутбук' })).toBeTruthy();
     expect(window.location.pathname).toBe('/packaged/.vite/renderer/main_window/index.html');
     // Opening a card from a list row carries the list's own search params along and lands on
     // the "Розподіл" (holders) tab rather than the route's bare default of "edit" (InventoryTable's
-    // `openInventoryCard`), so the resolved hash reflects both.
-    expect(window.location.hash).toBe('#/inventory/inventory-1?query=&page=1&tab=holders');
+    // `openInventoryCard`), so the resolved hash reflects both. `state` rides along too: it is a
+    // `.default('ACTIVE')` route param (task 12), not `.optional()`, so it always serialises into
+    // the URL alongside `page`.
+    expect(window.location.hash).toBe('#/inventory/inventory-1?query=&state=ACTIVE&page=1&tab=holders');
   });
 
   it('offers to create the first accounting book from the inventory card', async () => {

@@ -165,28 +165,59 @@ afterEach(() => {
 });
 
 describe('inventory catalog service', () => {
-  it('searches exact text numbers, names case-insensitively, and sheet values', async () => {
+  it('searches partial matches in inventory number and name case-insensitively', async () => {
     const context = openTestDatabase();
     seedInventoryCard(context);
     const inventory = createInventoryService(context);
 
-    const exactNumber = await inventory.search({
+    const name = await inventory.search({ query: 'office chair' });
+    const byFullNumber = await inventory.search({
       query: '11160641706814400000',
     });
-    const name = await inventory.search({ query: 'office chair' });
-    const sheet = await inventory.search({ query: '19' });
+    const byPartialNumber = await inventory.search({ query: 'Office' });
 
-    expect(exactNumber.items.map(({ id }) => id)).toEqual(['inventory-main']);
-    expect(exactNumber.limit).toBe(50);
+    expect(byFullNumber.limit).toBe(50);
+    expect(byFullNumber.items.length).toBeGreaterThan(0);
+    expect(byFullNumber.items.some(({ id }) => id === 'inventory-main')).toBe(true);
     expect(name.items.map(({ id }) => id)).toEqual(['inventory-main']);
-    expect(sheet.items.map(({ id }) => id)).toEqual(['inventory-main']);
-    expect(exactNumber.items[0]).toMatchObject({
+    expect(byPartialNumber.items.length).toBeGreaterThan(0);
+    expect(name.items[0]).toMatchObject({
       inventoryNumber: '11160641706814400000',
       bookId: 'book-7',
       bookName: 'Книга 7',
       totalQuantityMilli: 5000,
       totalValueMinor: 61725,
     });
+  });
+
+  it('finds a card by inventory number tail (long number suffix)', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO accounting_books (id, name)
+      VALUES ('book-9', 'Книга 9');
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES
+        ('inventory-tail-test', '98765432100000000123', 'Тестовий товар', 'шт.', 5000, 'book-9', '30');
+    `);
+    const inventory = createInventoryService(context);
+
+    const byTail = await inventory.search({ query: '0000000123' });
+
+    expect(byTail.items.map(({ id }) => id)).toEqual(['inventory-tail-test']);
+    expect(byTail.items[0]).toMatchObject({
+      inventoryNumber: '98765432100000000123',
+    });
+  });
+
+  it('does not match sheet values in the search query', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const inventory = createInventoryService(context);
+
+    const bySheet = await inventory.search({ query: '19' });
+
+    expect(bySheet.items).toEqual([]);
   });
 
   it('does not match a search query against the book name: book is not a search field', async () => {
@@ -197,6 +228,184 @@ describe('inventory catalog service', () => {
     const byBookName = await inventory.search({ query: 'Книга 7' });
 
     expect(byBookName.items).toEqual([]);
+  });
+
+  it('filters by bookId and returns only items in that book', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const inventory = createInventoryService(context);
+
+    const book7Items = await inventory.search({ query: '', bookId: 'book-7' });
+    const book8Items = await inventory.search({ query: '', bookId: 'book-8' });
+    const book12Items = await inventory.search({ query: '', bookId: 'book-12' });
+
+    expect(book7Items.items.map(({ id, bookId }) => ({ id, bookId }))).toEqual([
+      { id: 'inventory-main', bookId: 'book-7' },
+    ]);
+    expect(book8Items.items.map(({ id, bookId }) => ({ id, bookId }))).toEqual([
+      { id: 'inventory-prefix', bookId: 'book-8' },
+    ]);
+    expect(book12Items.items).toEqual([]);
+  });
+
+  it('filters by sheet with exact match and does not match partial sheet numbers', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO accounting_books (id, name)
+      VALUES ('book-filter-test', 'Книга для тесту');
+
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES
+        ('inventory-sheet-12', '100001', 'Предмет на аркуші 12', 'шт.', 1000, 'book-filter-test', '12'),
+        ('inventory-sheet-120', '100002', 'Предмет на аркуші 120', 'шт.', 2000, 'book-filter-test', '120');
+    `);
+    const inventory = createInventoryService(context);
+
+    const sheet12 = await inventory.search({ query: '', bookId: 'book-filter-test', sheet: '12' });
+    const sheet120 = await inventory.search({ query: '', bookId: 'book-filter-test', sheet: '120' });
+    const sheet12CaseInsensitive = await inventory.search({ query: '', bookId: 'book-filter-test', sheet: '12' });
+
+    expect(sheet12.items.map(({ id, sheet }) => ({ id, sheet }))).toEqual([
+      { id: 'inventory-sheet-12', sheet: '12' },
+    ]);
+    expect(sheet120.items.map(({ id, sheet }) => ({ id, sheet }))).toEqual([
+      { id: 'inventory-sheet-120', sheet: '120' },
+    ]);
+    expect(sheet12CaseInsensitive.items.map(({ id }) => id)).toEqual(['inventory-sheet-12']);
+  });
+
+  it('ignores sheet filter when bookId is not provided and searches all books', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO accounting_books (id, name)
+      VALUES
+        ('book-ignore-1', 'Книга 1'),
+        ('book-ignore-2', 'Книга 2');
+
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES
+        ('inventory-ignore-1', '200001', 'Предмет 1', 'шт.', 1000, 'book-ignore-1', '10'),
+        ('inventory-ignore-2', '200002', 'Предмет 2', 'шт.', 2000, 'book-ignore-2', '10'),
+        ('inventory-ignore-3', '200003', 'Предмет 3', 'шт.', 3000, 'book-ignore-1', '20');
+    `);
+    const inventory = createInventoryService(context);
+
+    // Search with sheet='10' but no bookId: the normalizeSearch should drop the sheet filter
+    // and we should get all items that match the query (which is empty)
+    const sheetWithoutBook = await inventory.search({ query: '', sheet: '10' });
+    const bookAndSheet = await inventory.search({ query: '', bookId: 'book-ignore-1', sheet: '10' });
+
+    // Without bookId, sheet is ignored, so we should get items from sheet 10 and sheet 20
+    expect(sheetWithoutBook.total).toBe(3);
+    expect(sheetWithoutBook.items.map(({ id }) => id).sort()).toEqual([
+      'inventory-ignore-1',
+      'inventory-ignore-2',
+      'inventory-ignore-3',
+    ]);
+
+    // With bookId and sheet, we should get only the matching item
+    expect(bookAndSheet.total).toBe(1);
+    expect(bookAndSheet.items.map(({ id }) => id)).toEqual(['inventory-ignore-1']);
+  });
+
+  it('excludes an item with a zero balance from both the location filter and the person filter', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES
+        ('inventory-zero', '300001', 'Предмет без залишку', 'шт.', 1000, NULL, NULL);
+
+      INSERT INTO locations (id, name)
+      VALUES ('location-zero', 'Порожній підрозділ');
+
+      INSERT INTO responsible_people (id, name)
+      VALUES ('person-zero', 'Нульова особа');
+
+      INSERT INTO balances
+        (inventory_item_id, location_id, responsible_person_id, quantity_milli)
+      VALUES ('inventory-zero', 'location-zero', 'person-zero', 0);
+    `);
+    const inventory = createInventoryService(context);
+
+    const byLocation = await inventory.search({ query: '', locationId: 'location-zero' });
+    const byPerson = await inventory.search({ query: '', personId: 'person-zero' });
+
+    expect(byLocation.items).toEqual([]);
+    expect(byPerson.items).toEqual([]);
+  });
+
+  it('filters by location without truncating the item total across other locations (decision 35 trap)', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES
+        ('inventory-two-locations', '300002', 'Предмет у двох місцях', 'шт.', 1000, NULL, NULL);
+
+      INSERT INTO locations (id, name)
+      VALUES
+        ('location-x', 'Склад X'),
+        ('location-y', 'Склад Y');
+
+      INSERT INTO balances
+        (inventory_item_id, location_id, responsible_person_id, quantity_milli)
+      VALUES
+        ('inventory-two-locations', 'location-x', NULL, 5000),
+        ('inventory-two-locations', 'location-y', NULL, 3000);
+    `);
+    const inventory = createInventoryService(context);
+
+    const byLocationX = await inventory.search({ query: '', locationId: 'location-x' });
+
+    expect(byLocationX.items).toHaveLength(1);
+    expect(byLocationX.items[0]).toMatchObject({
+      id: 'inventory-two-locations',
+      totalQuantityMilli: 8000,
+    });
+  });
+
+  it('matches location and person on the same balances row, not independently across rows', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES
+        ('inventory-holder-pair', '300003', 'Предмет із двома тримачами', 'шт.', 1000, NULL, NULL);
+
+      INSERT INTO locations (id, name)
+      VALUES
+        ('location-holder-a', 'Склад А'),
+        ('location-holder-b', 'Склад Б');
+
+      INSERT INTO responsible_people (id, name)
+      VALUES
+        ('person-holder-x', 'Особа X'),
+        ('person-holder-y', 'Особа Y');
+
+      INSERT INTO balances
+        (inventory_item_id, location_id, responsible_person_id, quantity_milli)
+      VALUES
+        ('inventory-holder-pair', 'location-holder-b', 'person-holder-x', 4000),
+        ('inventory-holder-pair', 'location-holder-a', 'person-holder-y', 6000);
+    `);
+    const inventory = createInventoryService(context);
+
+    const mismatchedPair = await inventory.search({
+      query: '',
+      locationId: 'location-holder-a',
+      personId: 'person-holder-x',
+    });
+    const matchingPair = await inventory.search({
+      query: '',
+      locationId: 'location-holder-a',
+      personId: 'person-holder-y',
+    });
+
+    expect(mismatchedPair.items).toEqual([]);
+    expect(matchingPair.items.map(({ id }) => id)).toEqual(['inventory-holder-pair']);
   });
 
   it('returns holder distribution, operation history, and linked documents on the inventory card', async () => {
@@ -476,6 +685,43 @@ describe('inventory catalog service', () => {
     expect(
       context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
     ).toEqual({ count: 0 });
+  });
+
+  it('archives a card whose balance is zero', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const inventory = createInventoryService(context);
+
+    const before = await inventory.getCard('inventory-prefix');
+    expect(before?.totalQuantityMilli).toBe(0);
+    expect(before?.isActive).toBe(true);
+
+    const archived = await inventory.archive('inventory-prefix');
+
+    expect(archived).toEqual({ ok: true, value: undefined });
+    const after = await inventory.getCard('inventory-prefix');
+    expect(after?.isActive).toBe(false);
+  });
+
+  it('rejects archiving a card with a nonzero balance and leaves it active', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const inventory = createInventoryService(context);
+
+    // 'inventory-main' carries real balances rows seeded above (2000 + 3000 milli
+    // across two holders) — a genuine nonzero balance, not a stubbed one.
+    const before = await inventory.getCard('inventory-main');
+    expect(before?.totalQuantityMilli).toBe(5000);
+    expect(before?.isActive).toBe(true);
+
+    const archived = await inventory.archive('inventory-main');
+
+    expect(archived).toMatchObject({
+      ok: false,
+      error: { code: 'INVENTORY_ARCHIVE_NONZERO_BALANCE' },
+    });
+    const after = await inventory.getCard('inventory-main');
+    expect(after?.isActive).toBe(true);
   });
 
   it('creates a card with a live book and reads the book name back on the card', async () => {
@@ -1813,6 +2059,211 @@ describe('document catalog service', () => {
     });
     const card = await documents.getCard(created.value.document.id);
     expect(card).toMatchObject({ registerId: originalRegister.value.id });
+  });
+
+  it('finds a document by its register_entry_number with partial match', async () => {
+    // Task 5: Пошук документів — номер документа й номер запису в журналі
+    // Confirms that register_entry_number is now in the search clause and matches partially
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
+    const documents = createDocumentService(context);
+    const documentType = documentTypes.create({
+      name: 'Накладна',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'Зареєстровано');
+    const register = await references.create('DOCUMENT_REGISTER', 'Журнал вхідних');
+    if (!documentType.ok || !status.ok || !register.ok) {
+      throw new Error('Register entry number search fixture could not be created');
+    }
+    documentTypes.replaceStatusRoute(documentType.value.id, [status.value.id]);
+    const created = await documents.create(documentInput({
+      documentTypeId: documentType.value.id,
+      number: 'НВ-42',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      registerId: register.value.id,
+      registerEntryNumber: '42/а',
+      registeredOn: '2026-08-14',
+      note: null,
+    }));
+    if (!created.ok) {
+      throw new Error('Register entry number search document could not be created');
+    }
+
+    const byFullEntryNumber = await documents.list({ query: '42/а', limit: 50, offset: 0 });
+    const byPartialEntryNumber = await documents.list({ query: '42/', limit: 50, offset: 0 });
+    const byPartialEntryNumberAlt = await documents.list({ query: '/а', limit: 50, offset: 0 });
+
+    expect(byFullEntryNumber.items.map(({ registerEntryNumber }) => registerEntryNumber)).toEqual(['42/а']);
+    expect(byPartialEntryNumber.items.map(({ registerEntryNumber }) => registerEntryNumber)).toEqual(['42/а']);
+    expect(byPartialEntryNumberAlt.items.map(({ registerEntryNumber }) => registerEntryNumber)).toEqual(['42/а']);
+  });
+
+  it('does not match a document with a null register_entry_number as a false positive', async () => {
+    // Bug fix: catalog_casefold(NULL) used to return the string 'null' instead of SQL NULL,
+    // so searching for a substring of the word "null" (e.g. 'n') matched every document whose
+    // register_entry_number was NULL. Confirms NULL passes through catalog_casefold untouched.
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
+    const documents = createDocumentService(context);
+    const documentType = documentTypes.create({
+      name: 'Накладна для пошуку з NULL',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'Зареєстровано');
+    const register = await references.create('DOCUMENT_REGISTER', 'Журнал вихідних для NULL-пошуку');
+    if (!documentType.ok || !status.ok || !register.ok) {
+      throw new Error('Null register entry number search fixture could not be created');
+    }
+    documentTypes.replaceStatusRoute(documentType.value.id, [status.value.id]);
+    const withoutEntryNumber = await documents.create(documentInput({
+      documentTypeId: documentType.value.id,
+      number: 'RG-501',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      registerEntryNumber: null,
+      note: null,
+    }));
+    const withEntryNumber = await documents.create(documentInput({
+      documentTypeId: documentType.value.id,
+      number: 'RG-777',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      registerId: register.value.id,
+      registerEntryNumber: 'AN-9',
+      registeredOn: '2026-08-14',
+      note: null,
+    }));
+    if (!withoutEntryNumber.ok || !withEntryNumber.ok) {
+      throw new Error('Null register entry number search documents could not be created');
+    }
+
+    const byNull = await documents.list({ query: 'n', limit: 50, offset: 0 });
+
+    expect(byNull.items.map(({ number }) => number)).toEqual(['RG-777']);
+  });
+
+  it('does not find documents when searching by document type name or status name', async () => {
+    // Task 5: Пошук документів — decision 26 removes type/status names from search
+    // Confirms that typing a document type name or status name in the search query string finds nothing
+    const context = openTestDatabase();
+    const documentTypes = createDocumentTypeService(context);
+    const references = createReferenceService(context);
+    const documents = createDocumentService(context);
+    const type1 = documentTypes.create({
+      name: 'Прибуткова накладна',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'В роботі');
+    if (!type1.ok || !status.ok) throw new Error('fixture');
+    documentTypes.replaceStatusRoute(type1.value.id, [status.value.id]);
+    await documents.create(documentInput({ documentTypeId: type1.value.id, number: 'НВ-100', documentDate: '2026-08-14', statusId: status.value.id, note: null }));
+
+    const byTypeName = await documents.list({ query: 'Прибуткова накладна', limit: 50, offset: 0 });
+    const byStatusName = await documents.list({ query: 'В роботі', limit: 50, offset: 0 });
+    const byNumber = await documents.list({ query: 'НВ-100', limit: 50, offset: 0 });
+
+    expect(byTypeName.items).toEqual([]);
+    expect(byTypeName.total).toBe(0);
+    expect(byStatusName.items).toEqual([]);
+    expect(byStatusName.total).toBe(0);
+    expect(byNumber.items.map(({ number }) => number)).toEqual(['НВ-100']);
+  });
+
+  it('filters by documentTypeIds and returns only documents of specified types independently of search', async () => {
+    // Task 5: Regression check that documentTypeIds filter still works correctly after search clause change
+    // Confirms the separately-applied type filter is not affected by narrowing the search clause
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
+    const documents = createDocumentService(context);
+    const type1 = documentTypes.create({
+      name: 'Тип 1',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const type2 = documentTypes.create({
+      name: 'Тип 2',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'Статус');
+    if (!type1.ok || !type2.ok || !status.ok) {
+      throw new Error('Type filter fixture could not be created');
+    }
+    documentTypes.replaceStatusRoute(type1.value.id, [status.value.id]);
+    documentTypes.replaceStatusRoute(type2.value.id, [status.value.id]);
+    await documents.create(documentInput({
+      documentTypeId: type1.value.id,
+      number: 'T1-1',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      note: null,
+    }));
+    await documents.create(documentInput({
+      documentTypeId: type2.value.id,
+      number: 'T2-1',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      note: null,
+    }));
+
+    const byType1Only = await documents.list({
+      query: '',
+      documentTypeIds: [type1.value.id],
+      limit: 50,
+      offset: 0,
+    });
+    const byType2Only = await documents.list({
+      query: '',
+      documentTypeIds: [type2.value.id],
+      limit: 50,
+      offset: 0,
+    });
+    const byBothTypes = await documents.list({
+      query: '',
+      documentTypeIds: [type1.value.id, type2.value.id],
+      limit: 50,
+      offset: 0,
+    });
+
+    expect(byType1Only.items.map(({ number }) => number)).toEqual(['T1-1']);
+    expect(byType1Only.total).toBe(1);
+    expect(byType2Only.items.map(({ number }) => number)).toEqual(['T2-1']);
+    expect(byType2Only.total).toBe(1);
+    expect(byBothTypes.items.map(({ number }) => number).sort()).toEqual(['T1-1', 'T2-1']);
+    expect(byBothTypes.total).toBe(2);
   });
 });
 

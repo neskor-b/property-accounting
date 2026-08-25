@@ -12,6 +12,7 @@ import {
 } from '../model/inventory-form-schema';
 import { inventorySaveFailureField } from '../model/inventory-save-failure';
 import { InventoryDetailsFields } from './InventoryDetailsFields';
+import styles from './InventoryForm.module.css';
 
 type InventoryFormProps = {
   readonly inventory: InventoryCardDto;
@@ -80,9 +81,9 @@ export function InventoryForm({ inventory, saveInventoryDetails, saveFailure, is
         />
       ) : null}
       {saveFailure && failedField === null ? (
-        <Alert className="inventory-form-error" type="error" showIcon title={saveFailure.message} />
+        <Alert className={styles.error} type="error" showIcon title={saveFailure.message} />
       ) : null}
-      <Space className="inventory-form-actions">
+      <Space className={styles.actions}>
         <Button htmlType="submit" type="primary" loading={isSaving}>Зберегти зміни</Button>
       </Space>
     </Form>

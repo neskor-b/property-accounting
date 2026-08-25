@@ -101,7 +101,7 @@ describe('application shell navigation', () => {
     render(<App history={createMemoryHistory({ initialEntries: ['/'] })} />);
 
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Майно' }));
-    expect(await screen.findByRole('searchbox', { name: 'Пошук майна' })).toBeTruthy();
+    expect(await screen.findByRole('searchbox', { name: 'Інвентарний номер або найменування' })).toBeTruthy();
   });
 
   it('navigates to Documents from its menu item', async () => {
@@ -111,7 +111,7 @@ describe('application shell navigation', () => {
     render(<App history={createMemoryHistory({ initialEntries: ['/'] })} />);
 
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Документи' }));
-    expect(await screen.findByRole('searchbox', { name: 'Пошук документів' })).toBeTruthy();
+    expect(await screen.findByRole('searchbox', { name: 'Номер документа або номер запису в журналі' })).toBeTruthy();
   });
 
   it('keeps items without a screen visible and inert', async () => {
@@ -144,6 +144,6 @@ describe('application shell navigation', () => {
 
     await screen.findByRole('heading', { name: 'Ноутбук' });
     await userEvent.click(screen.getByRole('menuitem', { name: 'Майно' }));
-    expect(await screen.findByRole('searchbox', { name: 'Пошук майна' })).toBeTruthy();
+    expect(await screen.findByRole('searchbox', { name: 'Інвентарний номер або найменування' })).toBeTruthy();
   });
 });

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -94,6 +94,32 @@ function renderDocumentsPage(): void {
   render(<App history={createMemoryHistory({ initialEntries: ['/documents'] })} />);
 }
 
+// jsdom never fires real `transitionend`/`animationend` events, so Ant Design's exit motion (its
+// close animation) never reaches the step where it unmounts the drawer on its own; nudge it along
+// by dispatching both event kinds on every element mid-motion until the dialog is gone. Mirrors
+// filter-drawer.test.tsx's own helper for the same reason.
+async function closeDrawerMotion(): Promise<void> {
+  await waitFor(() => {
+    document.querySelectorAll('.ant-drawer, .ant-zoom, .ant-fade').forEach((element) => {
+      fireEvent.transitionEnd(element);
+      fireEvent.animationEnd(element);
+    });
+    if (screen.queryByRole('dialog') !== null) {
+      throw new Error('Drawer still in DOM');
+    }
+  });
+}
+
+async function openFilterDrawer(): Promise<HTMLElement> {
+  await userEvent.click(await screen.findByRole('button', { name: 'Фільтри' }));
+  return screen.findByRole('dialog');
+}
+
+async function applyFilters(dialog: HTMLElement): Promise<void> {
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Застосувати' }));
+  await closeDrawerMotion();
+}
+
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 describe('documents list page', () => {
@@ -134,7 +160,7 @@ describe('documents list page', () => {
     installApi({ documents: { list } });
     renderDocumentsPage();
 
-    const searchField = await screen.findByRole('searchbox', { name: 'Пошук документів' });
+    const searchField = await screen.findByRole('searchbox', { name: 'Номер документа або номер запису в журналі' });
     await userEvent.type(searchField, 'НК');
     expect(list).toHaveBeenCalledTimes(1);
 
@@ -152,22 +178,29 @@ describe('documents list page', () => {
 
     // The status filter has nothing to offer before a type is chosen, so it is absent rather
     // than a disabled combobox (§8.4: "поки тип не обрано, фільтр статусу недоступний").
-    await screen.findByRole('combobox', { name: 'Тип документа' });
-    expect(screen.queryByRole('combobox', { name: 'Статус' })).toBeNull();
+    const dialog = await openFilterDrawer();
+    await within(dialog).findByRole('combobox', { name: 'Тип документа' });
+    expect(within(dialog).queryByRole('combobox', { name: 'Статус' })).toBeNull();
     // AntD Select renders a hidden a11y-mirror element with role="option" whose text is the raw
     // value, not the label (it exists only for screen-reader announcements and has no click
     // handler); the real, clickable dropdown item carries no ARIA role but does carry a `title`
     // attribute equal to the label. `getByTitle` also matches this file's existing pagination
     // convention (`getByTitle('Наступна сторінка')`) and, unlike `findByText`, does not collide
     // with the table's own "Накладна"/"Проведено" cell text.
-    await userEvent.click(screen.getByRole('combobox', { name: 'Тип документа' }));
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Тип документа' }));
     await userEvent.click(await screen.findByTitle('Накладна'));
-    await userEvent.click(await screen.findByRole('combobox', { name: 'Статус' }));
+    await userEvent.click(await within(dialog).findByRole('combobox', { name: 'Статус' }));
     await userEvent.click(await screen.findByTitle('Проведено'));
+    await applyFilters(dialog);
+    // Picking a type and a status that matches it together, then clicking Застосувати once, must
+    // carry both through in the same navigation — the primary supported combination (§8.4: status
+    // only ever appears once a type is chosen, so this is the first and most common way to set it).
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', documentTypeIds: ['type-1'], statusId: 'status-2', limit: 20, offset: 0 }));
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Тип документа' }));
+    const reopened = await openFilterDrawer();
+    await userEvent.click(within(reopened).getByRole('combobox', { name: 'Тип документа' }));
     await userEvent.click(await screen.findByTitle('Акт'));
+    await applyFilters(reopened);
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', documentTypeIds: ['type-2'], limit: 20, offset: 0 }));
   });
 
@@ -177,8 +210,10 @@ describe('documents list page', () => {
     installApi({ documents: { list } });
     renderDocumentsPage();
 
-    await userEvent.click(await screen.findByRole('combobox', { name: 'Журнал реєстрації' }));
+    const dialog = await openFilterDrawer();
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Журнал реєстрації' }));
     await userEvent.click(await screen.findByTitle('Журнал вхідних'));
+    await applyFilters(dialog);
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerId: 'register-1', limit: 20, offset: 0 }));
   });
 
@@ -196,10 +231,12 @@ describe('documents list page', () => {
     });
     renderDocumentsPage();
 
-    await userEvent.click(await screen.findByRole('combobox', { name: 'Журнал реєстрації' }));
+    const dialog = await openFilterDrawer();
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Журнал реєстрації' }));
     const deactivatedOption = await screen.findByTitle('Архівний журнал');
     expect(deactivatedOption.getAttribute('aria-disabled')).not.toBe('true');
     await userEvent.click(deactivatedOption);
+    await applyFilters(dialog);
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerId: 'register-9', limit: 20, offset: 0 }));
   });
 
@@ -211,13 +248,12 @@ describe('documents list page', () => {
     installApi({ documents: { list } });
     renderDocumentsPage();
 
-    await userEvent.type(await screen.findByPlaceholderText('Дата з'), '2026-08-01{Enter}');
-    await userEvent.type(screen.getByPlaceholderText('Дата до'), '2026-08-31{Enter}');
-    await userEvent.tab();
-    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', dateFrom: '2026-08-01', dateTo: '2026-08-31', limit: 20, offset: 0 }));
-
-    await userEvent.click(screen.getByRole('combobox', { name: 'Завершеність' }));
+    const dialog = await openFilterDrawer();
+    await userEvent.type(within(dialog).getByPlaceholderText('Дата з'), '2026-08-01{Enter}');
+    await userEvent.type(within(dialog).getByPlaceholderText('Дата до'), '2026-08-31{Enter}');
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Завершеність' }));
     await userEvent.click(await screen.findByTitle('Не завершено'));
+    await applyFilters(dialog);
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({
       query: '', dateFrom: '2026-08-01', dateTo: '2026-08-31', completion: 'UNFINISHED', limit: 20, offset: 0,
     }));
@@ -226,8 +262,10 @@ describe('documents list page', () => {
     // the rest of the time; jsdom does not reliably resolve that hover-driven style in time for
     // user-event's own pointer-events guard, so this click skips that guard rather than the
     // hover interaction it exists to protect against real accidental clicks on hidden controls.
-    const clearButton = screen.getByLabelText('Очистити');
+    const reopened = await openFilterDrawer();
+    const clearButton = within(reopened).getByLabelText('Очистити');
     await userEvent.click(clearButton, { pointerEventsCheck: PointerEventsCheckLevel.Never });
+    await applyFilters(reopened);
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({
       query: '', completion: 'UNFINISHED', limit: 20, offset: 0,
     }));
@@ -244,16 +282,17 @@ describe('documents list page', () => {
     expect(screen.getByLabelText('Документ підписано')).toBeTruthy();
   });
 
-  it('shows a Ukrainian message above the filters when document types fail to load', async () => {
+  it('shows a Ukrainian message inside the filters drawer when document types fail to load', async () => {
     // Catches a production change that leaves the type filter silently empty instead of surfacing
-    // a failed document-types query the filters panel depends on.
+    // a failed document-types query the filters drawer depends on.
     const list = vi.fn(async (): Promise<Result<readonly DocumentTypeDto[]>> => ({
       ok: false, error: { code: 'STORAGE_FAILURE', message: 'Сховище недоступне' },
     }));
     installApi({ documentTypes: { list } });
     renderDocumentsPage();
 
-    expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
+    const dialog = await openFilterDrawer();
+    expect(await within(dialog).findByText('Сховище недоступне')).toBeTruthy();
   });
 
   it('renders loading, empty and typed error outcomes without retrying', async () => {
@@ -280,8 +319,10 @@ describe('documents list page', () => {
     await userEvent.click(screen.getByTitle('Наступна сторінка'));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', limit: 20, offset: 20 }));
 
-    await userEvent.click(screen.getByRole('combobox', { name: 'Журнал реєстрації' }));
+    const dialog = await openFilterDrawer();
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Журнал реєстрації' }));
     await userEvent.click(await screen.findByTitle('Журнал вхідних'));
+    await applyFilters(dialog);
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerId: 'register-1', limit: 20, offset: 0 }));
   });
 
@@ -303,8 +344,10 @@ describe('documents list page', () => {
     const history = createMemoryHistory({ initialEntries: ['/documents'] });
     render(<App history={history} />);
 
-    await userEvent.click(await screen.findByRole('combobox', { name: 'Журнал реєстрації' }));
+    const dialog = await openFilterDrawer();
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Журнал реєстрації' }));
     await userEvent.click(await screen.findByTitle('Журнал вхідних'));
+    await applyFilters(dialog);
     await waitFor(() => expect(Object.fromEntries(new URLSearchParams(history.location.search))).toMatchObject({ registerId: 'register-1' }));
     await userEvent.click(screen.getByTitle('Наступна сторінка'));
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerId: 'register-1', limit: 20, offset: 20 }));
@@ -316,17 +359,14 @@ describe('documents list page', () => {
     history.back();
 
     // `history.back()` updates `history.location` synchronously, but the router's own
-    // subscription re-renders the route tree on a later tick; the "Журнал реєстрації" select is
-    // the same DOM node throughout (it never unmounts), so a bare `findByRole` resolves against
-    // it immediately, before the popped state's value has actually been applied. Waiting on the
-    // chosen option's own title (its closed-state display) rather than on the element's mere
-    // existence is the mechanical fix — it does not change what this test verifies, only how it
-    // tolerates that async gap. The row now on screen (document-2, no register) never renders this
-    // same text, so the title stays unique to the select's own selection display.
-    await waitFor(() => {
-      expect(screen.getByTitle('Журнал вхідних')).toBeTruthy();
-    });
+    // subscription re-renders the route tree on a later tick. The register filter now lives in a
+    // closed drawer's draft rather than an always-visible select, so proving the route's restored
+    // value actually reaches the drawer means reopening it and reading its seeded display.
     await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', registerId: 'register-1', limit: 20, offset: 20 }));
+    const reopenedAfterBack = await openFilterDrawer();
+    await waitFor(() => {
+      expect(within(reopenedAfterBack).getByTitle('Журнал вхідних')).toBeTruthy();
+    });
   });
 
   it('distinguishes an empty database from an empty search result', async () => {
@@ -351,5 +391,78 @@ describe('documents list page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Скинути фільтри' }));
 
     await waitFor(() => expect(window.location.hash).not.toContain('statusId'));
+  });
+
+  it('applies several changed filters from the drawer in exactly one navigation', async () => {
+    // Catches a production change that turns Застосувати into more than one navigation (e.g. one
+    // `navigate` call per changed field) instead of merging every changed value into a single
+    // history entry, as required by docs/rules/renderer.md §6b's "one navigation" rule for Apply.
+    const list = vi.fn(async () => ok({ items: documents, total: 2, limit: 20, offset: 0 }));
+    installApi({ documents: { list } });
+    const history = createMemoryHistory({ initialEntries: ['/documents'] });
+    render(<App history={history} />);
+    await screen.findByText('НК-42');
+    const entriesBeforeApply = history.length;
+
+    const dialog = await openFilterDrawer();
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Журнал реєстрації' }));
+    await userEvent.click(await screen.findByTitle('Журнал вхідних'));
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Завершеність' }));
+    await userEvent.click(await screen.findByTitle('Не завершено'));
+    await applyFilters(dialog);
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({
+      query: '', registerId: 'register-1', completion: 'UNFINISHED', limit: 20, offset: 0,
+    }));
+    expect(history.length).toBe(entriesBeforeApply + 1);
+  });
+
+  it('removes only the closed chip\'s own filter, leaving the other applied filter untouched', async () => {
+    // Catches a production change that clears every applied filter (or the wrong one) when only a
+    // single chip's close control is used, instead of routing that one chip's key to `clearFilter`.
+    const list = vi.fn(async () => ok({ items: documents, total: 2, limit: 20, offset: 0 }));
+    installApi({ documents: { list } });
+    render(<App history={createMemoryHistory({
+      initialEntries: ['/documents?registerId=register-1&completion=UNFINISHED'],
+    })} />);
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({
+      query: '', registerId: 'register-1', completion: 'UNFINISHED', limit: 20, offset: 0,
+    }));
+    await screen.findByText('Журнал: Журнал вхідних');
+    await screen.findByText('Завершеність: Не завершено');
+
+    // Chip order is fixed and stable (documentFilterChips: type, status, register, date, completion),
+    // so with only a register and a completion filter applied, the register chip is the first "Видалити".
+    const closeButtons = screen.getAllByRole('button', { name: 'Видалити' });
+    await userEvent.click(closeButtons[0]);
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({
+      query: '', completion: 'UNFINISHED', limit: 20, offset: 0,
+    }));
+    expect(screen.queryByText('Журнал: Журнал вхідних')).toBeNull();
+    expect(screen.getByText('Завершеність: Не завершено')).toBeTruthy();
+  });
+
+  it('clears every applied filter and returns to the first page via Скинути все', async () => {
+    // Catches a production change that only clears some filters, or clears them without resetting
+    // the page, leaving the user on a stale offset with no filter left on screen to explain it.
+    const list = vi.fn(async ({ offset = 0 }: { readonly offset?: number }) => ok({
+      items: offset === 20 ? [documents[1]] : [documents[0]], total: 21, limit: 20, offset,
+    }));
+    installApi({ documents: { list } });
+    render(<App history={createMemoryHistory({
+      initialEntries: ['/documents?registerId=register-1&page=2'],
+    })} />);
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({
+      query: '', registerId: 'register-1', limit: 20, offset: 20,
+    }));
+    await screen.findByText('Журнал: Журнал вхідних');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Скинути все' }));
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', limit: 20, offset: 0 }));
+    expect(screen.queryByText('Журнал: Журнал вхідних')).toBeNull();
   });
 });

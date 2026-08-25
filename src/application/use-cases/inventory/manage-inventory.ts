@@ -22,11 +22,17 @@ function normalizeSearch(query: InventorySearch): InventorySearch {
     ? query.limit ?? DEFAULT_PAGE_LIMIT
     : DEFAULT_PAGE_LIMIT;
   const requestedOffset = Number.isFinite(query.offset) ? query.offset ?? 0 : 0;
+  // Decision 36: a sheet only means something within a chosen book, so a sheet
+  // filter without a book — or a blank sheet — is not a filter at all.
+  const trimmedSheet = query.sheet?.trim();
+  const sheet = query.bookId && trimmedSheet ? trimmedSheet : undefined;
   return {
+    ...query,
     query: query.query.trim(),
     limit: Math.min(Math.max(Math.trunc(requestedLimit), 1), MAXIMUM_PAGE_LIMIT),
     offset: Math.max(Math.trunc(requestedOffset), 0),
-    includeArchived: query.includeArchived ?? false,
+    state: query.state ?? 'ACTIVE',
+    sheet,
   };
 }
 
@@ -36,6 +42,13 @@ function inventoryCardNotFound(id: string): InventoryError {
     message: 'Картку майна не знайдено',
     recordType: 'INVENTORY_ITEM',
     recordId: id,
+  };
+}
+
+function inventoryArchiveNonzeroBalance(): InventoryError {
+  return {
+    code: 'INVENTORY_ARCHIVE_NONZERO_BALANCE',
+    message: 'Картку неможливо архівувати: залишок ненульовий. Спочатку спишіть майно до нульового залишку.',
   };
 }
 
@@ -89,7 +102,14 @@ export class ManageInventory {
     return this.repository.update(id, validation.value);
   }
 
-  public archive(id: string): Promise<Result<void, InventoryError>> {
+  public async archive(id: string): Promise<Result<void, InventoryError>> {
+    const current = await this.repository.getCard(id);
+    if (!current) {
+      return err(inventoryCardNotFound(id));
+    }
+    if (current.totalQuantityMilli !== 0) {
+      return err(inventoryArchiveNonzeroBalance());
+    }
     return this.repository.archive(id);
   }
 

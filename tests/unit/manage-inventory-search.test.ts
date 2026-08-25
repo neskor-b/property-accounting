@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
+import type {
+  InventoryCardDto,
+  InventoryError,
+  InventoryRepository,
+  InventorySearch,
+  InventorySummaryDto,
+  Page,
+  ReferenceQuery,
+} from '../../src/application/ports/catalog-repositories';
+import type { Result } from '../../src/domain/result';
+
+/**
+ * Captures whatever `ManageInventory.search` passes downstream, so the tests below
+ * observe `normalizeSearch`'s output without touching SQLite or the renderer.
+ */
+function createRecordingRepository(): InventoryRepository & {
+  lastSearch: InventorySearch | null;
+} {
+  return {
+    lastSearch: null,
+    async search(query: InventorySearch): Promise<Page<InventorySummaryDto>> {
+      this.lastSearch = query;
+      return { items: [], total: 0, limit: query.limit ?? 50, offset: query.offset ?? 0 };
+    },
+    async getCard(): Promise<InventoryCardDto | null> {
+      return null;
+    },
+    async create(): Promise<Result<InventorySummaryDto, InventoryError>> {
+      throw new Error('not used by these tests');
+    },
+    async update(): Promise<Result<InventorySummaryDto, InventoryError>> {
+      throw new Error('not used by these tests');
+    },
+    async archive(): Promise<Result<void, InventoryError>> {
+      throw new Error('not used by these tests');
+    },
+  };
+}
+
+function createReferences(): ReferenceQuery {
+  return {
+    async get() {
+      return null;
+    },
+  };
+}
+
+describe('ManageInventory.search — normalizeSearch', () => {
+  it('defaults the state filter to ACTIVE when omitted', async () => {
+    const repository = createRecordingRepository();
+    const service = new ManageInventory(repository, createReferences());
+
+    await service.search({ query: '' });
+
+    expect(repository.lastSearch?.state).toBe('ACTIVE');
+  });
+
+  it('passes an explicit ARCHIVED state through unchanged', async () => {
+    const repository = createRecordingRepository();
+    const service = new ManageInventory(repository, createReferences());
+
+    await service.search({ query: '', state: 'ARCHIVED' });
+
+    expect(repository.lastSearch?.state).toBe('ARCHIVED');
+  });
+
+  it('passes an explicit ALL state through unchanged', async () => {
+    const repository = createRecordingRepository();
+    const service = new ManageInventory(repository, createReferences());
+
+    await service.search({ query: '', state: 'ALL' });
+
+    expect(repository.lastSearch?.state).toBe('ALL');
+  });
+
+  it('drops a sheet filter to undefined when no book is selected', async () => {
+    const repository = createRecordingRepository();
+    const service = new ManageInventory(repository, createReferences());
+
+    await service.search({ query: '', sheet: '12' });
+
+    expect(repository.lastSearch?.sheet).toBeUndefined();
+  });
+
+  it('drops a blank sheet filter to undefined even when a book is selected', async () => {
+    const repository = createRecordingRepository();
+    const service = new ManageInventory(repository, createReferences());
+
+    await service.search({ query: '', bookId: 'book-1', sheet: '   ' });
+
+    expect(repository.lastSearch?.sheet).toBeUndefined();
+  });
+
+  it('keeps a non-blank sheet filter when a book is selected', async () => {
+    const repository = createRecordingRepository();
+    const service = new ManageInventory(repository, createReferences());
+
+    await service.search({ query: '', bookId: 'book-1', sheet: '12' });
+
+    expect(repository.lastSearch?.sheet).toBe('12');
+  });
+});

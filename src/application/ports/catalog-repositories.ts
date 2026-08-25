@@ -9,11 +9,17 @@ export type Page<T> = {
   readonly offset: number;
 };
 
+export type InventoryStateFilter = 'ACTIVE' | 'ARCHIVED' | 'ALL';
+
 export type InventorySearch = {
   readonly query: string;
   readonly limit?: number;
   readonly offset?: number;
-  readonly includeArchived?: boolean;
+  readonly bookId?: string;
+  readonly sheet?: string;
+  readonly locationId?: string;
+  readonly personId?: string;
+  readonly state?: InventoryStateFilter;
 };
 
 export type InventorySummaryDto = {
@@ -120,7 +126,8 @@ export type InventoryError = StorageError
         | 'INVENTORY_NAME_REQUIRED'
         | 'INVENTORY_UNIT_REQUIRED'
         | 'INVENTORY_PRICE_INVALID'
-        | 'ACTIVE_INVENTORY_NUMBER_EXISTS';
+        | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
+        | 'INVENTORY_ARCHIVE_NONZERO_BALANCE';
       readonly message: string;
     }
   | RecordNotFoundError<'INVENTORY_ITEM'>

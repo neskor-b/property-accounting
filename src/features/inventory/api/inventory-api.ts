@@ -21,7 +21,7 @@ export class InventoryRendererError extends Error {
   }
 }
 
-type InventorySearchParameters = Required<Pick<InventorySearchRequest, 'query' | 'limit' | 'offset'>>;
+type InventorySearchParameters = InventorySearchRequest;
 
 const inventoryKeys = {
   all: ['inventory'] as const,
@@ -102,6 +102,16 @@ export function useInventoryUpdateMutation(inventoryId: string) {
   return useMutation({
     mutationFn: (request: InventoryCreateRequest) =>
       invokeInventoryApi(() => window.accountingApi.inventory.update(inventoryId, request), 'Не вдалося зберегти зміни'),
+    onSuccess: async () => invalidateInventory(queryClient, inventoryId),
+    retry: false,
+  });
+}
+
+export function useInventoryArchiveMutation(inventoryId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      invokeInventoryApi(() => window.accountingApi.inventory.archive(inventoryId), 'Не вдалося архівувати картку'),
     onSuccess: async () => invalidateInventory(queryClient, inventoryId),
     retry: false,
   });

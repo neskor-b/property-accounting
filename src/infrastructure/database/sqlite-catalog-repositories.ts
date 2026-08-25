@@ -157,7 +157,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
     this.sqlite.function(
       'catalog_casefold',
       { deterministic: true },
-      (value: unknown) => String(value).toLocaleLowerCase('uk-UA'),
+      (value: unknown) => (value === null ? null : String(value).toLocaleLowerCase('uk-UA')),
     );
     this.sqlite.aggregate<number>('catalog_safe_sum', {
       deterministic: true,
@@ -172,20 +172,46 @@ export class SqliteInventoryRepository implements InventoryRepository {
     try {
       const parameters: unknown[] = [];
       const clauses: string[] = [];
-      if (!query.includeArchived) {
+      const state = query.state ?? 'ACTIVE';
+      if (state === 'ACTIVE') {
         clauses.push('inventory_items.is_active = 1');
+      } else if (state === 'ARCHIVED') {
+        clauses.push('inventory_items.is_active = 0');
       }
       if (query.query.length > 0) {
         clauses.push(`(
-          inventory_items.inventory_number = ?
+          catalog_casefold(inventory_items.inventory_number) LIKE catalog_casefold(?)
           OR catalog_casefold(inventory_items.name) LIKE catalog_casefold(?)
-          OR inventory_items.sheet = ?
         )`);
         parameters.push(
-          query.query,
           `%${query.query}%`,
-          query.query,
+          `%${query.query}%`,
         );
+      }
+      if (query.bookId) {
+        clauses.push('inventory_items.book_id = ?');
+        parameters.push(query.bookId);
+      }
+      if (query.sheet) {
+        clauses.push('catalog_casefold(inventory_items.sheet) = catalog_casefold(?)');
+        parameters.push(query.sheet);
+      }
+      if (query.locationId || query.personId) {
+        const holderConditions: string[] = [
+          'balances.inventory_item_id = inventory_items.id',
+          'balances.quantity_milli > 0',
+        ];
+        const holderParameters: unknown[] = [];
+        if (query.locationId) {
+          holderConditions.push('balances.location_id = ?');
+          holderParameters.push(query.locationId);
+        }
+        if (query.personId) {
+          holderConditions.push('balances.responsible_person_id = ?');
+          holderParameters.push(query.personId);
+        }
+        clauses.push(`EXISTS (SELECT 1 FROM balances WHERE ${holderConditions.join(' AND ')})`);
+        parameters.push(...holderParameters);
       }
       const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
       const total = this.sqlite
@@ -591,7 +617,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
     this.sqlite.function(
       'catalog_casefold',
       { deterministic: true },
-      (value: unknown) => String(value).toLocaleLowerCase('uk-UA'),
+      (value: unknown) => (value === null ? null : String(value).toLocaleLowerCase('uk-UA')),
     );
   }
 
@@ -602,11 +628,10 @@ export class SqliteDocumentRepository implements DocumentRepository {
       if (query.query.length > 0) {
         clauses.push(`(
           catalog_casefold(documents.number) LIKE catalog_casefold(?)
-          OR catalog_casefold(document_types.name) LIKE catalog_casefold(?)
-          OR catalog_casefold(statuses.name) LIKE catalog_casefold(?)
+          OR catalog_casefold(documents.register_entry_number) LIKE catalog_casefold(?)
         )`);
         const pattern = `%${query.query}%`;
-        parameters.push(pattern, pattern, pattern);
+        parameters.push(pattern, pattern);
       }
       if (query.documentTypeIds !== undefined) {
         // An empty set excludes everything on purpose: it is how an operation type with no

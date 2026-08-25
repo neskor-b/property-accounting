@@ -109,7 +109,7 @@ Four places can carry a visual decision, and each value belongs to exactly one o
 
 Three defects to flag in review:
 
-- **A selector on `.ant-*`.** Those class names are Ant Design's internal DOM, not its public API, and they change in minor releases without notice. `.inventory-page-controls > .ant-space-item:first-child` is a rule that will break silently. Use the component's own `style` / `styles` props, or wrap the child in your own element and style that.
+- **A selector on `.ant-*`.** Those class names are Ant Design's internal DOM, not its public API, and they change in minor releases without notice. This codebase used to have exactly this defect in `app.css` (selectors on internal Ant Design DOM), which was cleaned up during list-screen refactoring. A selector like `.page-controls > .ant-space-item:first-child` is a rule that will break silently. Use the component's own `style` / `styles` props, or wrap the child in your own element and style that.
 - **A hard-coded value that a token already owns.** `#f4f6f8` in CSS while `colorBgBase` holds the same colour means the two will drift. If the global sheet genuinely needs a token, read it as a CSS variable rather than copying the literal.
 - **A feature's style in the global sheet.** Class names there are global, so any feature can restyle another feature's DOM by accident — the same boundary that `§3a` draws for imports. CSS Modules hash their class names, which makes that collision impossible rather than merely forbidden.
 
@@ -119,10 +119,20 @@ Three defects to flag in review:
 
 The window is 1024 px at its narrowest and the table is the point of the screen. Five or six filter controls in a row wrap onto two or three lines and take that height permanently, including on every screen where nobody is filtering.
 
+This pattern is implemented by two shared leaf components in `renderer/lib/components`:
+- **`FilterDrawer`** (`src/renderer/lib/components/FilterDrawer/FilterDrawer.tsx`) — owns only ephemeral `open` state and knows nothing about routes, reference data, or any entity. Props: `title`, `children`, `onOpen`, `onApply`, `onCancel`.
+- **`FilterChips`** (`src/renderer/lib/components/FilterChips/FilterChips.tsx`) — renders applied filters as tags with close icons, plus a "Скинути все" button. Props: `chips` (array with `key`, `label`, `onRemove` per filter), `onClearAll`.
+
+Each feature owns its own consumers that assemble these components with domain logic and route state:
+- **Documents feature:** `DocumentFilterDrawer` and `DocumentFilterChips` (`src/features/documents/ui/`) — own draft shape, normalization logic in `document-list-filters.ts`.
+- **Inventory feature:** `InventoryFilterDrawer` and `InventoryFilterChips` (`src/features/inventory/ui/`) — own draft shape, normalization logic in `inventory-list-filters.ts`.
+
 - **The search field stays on screen.** It identifies one record and is wanted constantly (specification §8).
 - **Filter controls live in a `Drawer`,** opened by a "Фільтри" button. A drawer, not a modal: it leaves the table visible, and filtering is iterative — apply, look, adjust.
 - **Applied filters render as chips above the table** — `Книга: №7 ×`, `Склад: Основний ×` — plus "Скинути все". The row exists only while something is applied. Chips replace a count badge: a badge says how many filters are on, a chip says which one, and "why is this list empty" stops being a question that requires opening the drawer.
-- **The route stays the single owner.** The drawer holds a draft in `useState` — ephemeral UI state under §1 — and "Застосувати" writes it to the route in one navigation. "Скасувати" discards the draft. Never an effect synchronising the draft with the route: that is a second owner of one value, the defect this codebase already carries in `DocumentForm`.
+
+The route is the single owner of applied filters:
+- **Never an effect synchronising a filter draft with the route.** Each feature's consumer holds a draft in `useState` — ephemeral UI state under §1 — and "Застосувати" writes it to the route in one navigation. "Скасувати" discards the draft. An effect that re-seeds the draft from the route on every route change would be a second owner of the same value: one change would update both, and you would be duplicating the source of truth.
 - Chips read from the route, never from the draft. They are derived during render from search params and the reference lists that give an id its name — not mirrored into state.
 - Changing any filter returns to the first page.
 - An empty result while filters are applied says so and offers to clear them (§8.7 of the specification), rather than showing the same "нічого не знайдено" as a genuinely empty table.
