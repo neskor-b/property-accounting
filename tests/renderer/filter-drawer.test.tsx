@@ -3,7 +3,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FilterDrawer } from './FilterDrawer';
+import { FilterDrawer } from '../../src/renderer/lib/components/FilterDrawer';
 
 // Ant Design's Drawer probes layout APIs jsdom doesn't implement; stub them.
 const getComputedStyleWithoutPseudoElements = window.getComputedStyle;
@@ -55,9 +55,20 @@ afterEach(() => {
 describe('FilterDrawer', () => {
   it('opens the drawer and calls onOpen before children become visible', async () => {
     // Catches a production change that delays onOpen until an effect, creating a second owner
-    // of the draft state (docs/rules/renderer.md §6b). The test verifies onOpen is called
-    // synchronously in the click handler by checking that it fires before child content.
-    const onOpen = vi.fn();
+    // of the draft state (docs/rules/renderer.md §6b). Tests call order by tracking when the
+    // child component actually renders vs. when onOpen fires. If onOpen were in a useEffect,
+    // the child would render first (opening the Drawer), then the effect would fire (wrong
+    // order). By comparing actual render order, we prove onOpen is synchronous in the handler.
+    const callOrder: string[] = [];
+
+    function ProbeChild() {
+      callOrder.push('children-rendered');
+      return <div>Filter content</div>;
+    }
+
+    const onOpen = vi.fn(() => {
+      callOrder.push('onOpen');
+    });
     const onApply = vi.fn();
     const onCancel = vi.fn();
 
@@ -68,22 +79,27 @@ describe('FilterDrawer', () => {
         onApply={onApply}
         onCancel={onCancel}
       >
-        <div>Filter content</div>
+        <ProbeChild />
       </FilterDrawer>
     );
 
-    // Before clicking, drawer is closed and content is not visible
-    expect(onOpen).toHaveBeenCalledTimes(0);
-    expect(screen.queryByText('Filter content')).toBeNull();
+    // Clear callOrder from initial render (drawer is closed, so ProbeChild doesn't run yet)
+    callOrder.length = 0;
 
     // Click the Фільтри button to open the drawer
     await userEvent.click(screen.getByRole('button', { name: 'Фільтри' }));
 
-    // After the click completes, onOpen must have been called (synchronously in the handler)
+    // onOpen must have been called (once) in the click handler
     expect(onOpen).toHaveBeenCalledTimes(1);
 
-    // The content is now visible because open state changed and Ant Design renders the Drawer's children
+    // The child is now rendered (visible in Drawer)
     expect(screen.getByText('Filter content')).toBeTruthy();
+
+    // Verify call order: onOpen fires in the handler (before state update), then the
+    // state update triggers a re-render that calls the child. So onOpen must come first.
+    // If onOpen were delayed to a useEffect, the child would render when the Drawer opens
+    // (during state commit), then the effect would fire, producing wrong order.
+    expect(callOrder).toEqual(['onOpen', 'children-rendered']);
   });
 
   it('closes the drawer and calls onApply when Застосувати is clicked', async () => {
