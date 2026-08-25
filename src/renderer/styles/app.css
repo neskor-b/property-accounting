@@ -27,14 +27,6 @@ body,
   box-shadow: 0 8px 24px rgb(36 56 77 / 6%);
 }
 
-.inventory-page-controls {
-  width: 100%;
-}
-
-.inventory-page-controls > .ant-space-item:first-child {
-  max-width: 560px;
-}
-
 .inventory-price-input {
   width: 100%;
 }

@@ -1,34 +1,56 @@
-import { Alert, Button, Input, Space, Flex } from 'antd';
+import { Alert, Button, Flex, Input, Space } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { InventoryRendererError } from '../api/inventory-api';
 import { PageTitle } from '../../../renderer/lib/components';
 import { useInventorySearch } from '../model/useInventorySearch';
+import { InventoryFilterChips } from '../ui/InventoryFilterChips';
+import { InventoryFilterDrawer } from '../ui/InventoryFilterDrawer';
 import { InventoryTable } from '../ui/InventoryTable';
+
+const searchFieldLabel = 'Інвентарний номер або найменування';
 
 function inventorySearchErrorMessage(error: Error | null): string {
   return error instanceof InventoryRendererError ? error.message : 'Не вдалося завантажити майно';
 }
 
 export function InventoryPage() {
-  const { enteredQuery, page, pageSize, query, search, setEnteredQuery, setPage } =
-    useInventorySearch();
+  const {
+    applyFilters,
+    clearFilter,
+    clearFilters,
+    enteredQuery,
+    filters,
+    page,
+    pageSize,
+    query,
+    search,
+    setEnteredQuery,
+    setPage,
+  } = useInventorySearch();
+
   return (
     <section aria-labelledby="inventory-page-title">
       <PageTitle id="inventory-page-title">Майно</PageTitle>
-      <Space orientation="vertical" size="middle" className="inventory-page-controls">
+      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <Flex gap="middle" align="center" justify="space-between">
           <Input.Search
-            aria-label="Пошук майна"
+            aria-label={searchFieldLabel}
             type="search"
             allowClear
-            placeholder="Номер, назва, книга або аркуш"
+            placeholder={searchFieldLabel}
+            style={{ maxWidth: 560, flex: 1 }}
             value={enteredQuery}
             onChange={(event) => setEnteredQuery(event.target.value)}
           />
-          <Link to="/inventory/new">
-            <Button type="primary">Створити майно</Button>
-          </Link>
+          <Flex gap="small">
+            <InventoryFilterDrawer filters={filters} onApply={applyFilters} />
+            <Link to="/inventory/new">
+              <Button type="primary">Створити майно</Button>
+            </Link>
+          </Flex>
         </Flex>
+
+        <InventoryFilterChips filters={filters} clearFilter={clearFilter} clearFilters={clearFilters} />
 
         {search.isError ? (
           <Alert type="error" showIcon title={inventorySearchErrorMessage(search.error)} />
