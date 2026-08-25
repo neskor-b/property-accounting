@@ -1,0 +1,132 @@
+import { Alert, Input, Select, Space } from 'antd';
+import { useState } from 'react';
+import { FilterDrawer } from '../../../renderer/lib/components';
+import { useReferenceOptions } from '../../references';
+import type { InventoryFilterValues } from '../model/inventory-list-filters';
+
+const fieldWidth = { width: '100%' };
+
+const stateOptions: Array<{ value: InventoryFilterValues['state']; label: string }> = [
+  { value: 'ACTIVE', label: 'Активні' },
+  { value: 'ARCHIVED', label: 'Архівні' },
+  { value: 'ALL', label: 'Усі' },
+];
+
+// The applied filters are the list screen's route-backed state, owned by `useInventorySearch`.
+// This drawer does not own them: it edits a local draft and reports a finished draft upward via
+// `onApply` (docs/rules/renderer.md §2, §6b) instead of navigating itself field by field.
+type InventoryFilterDrawerProps = {
+  readonly filters: InventoryFilterValues;
+  readonly onApply: (next: InventoryFilterValues) => void;
+};
+
+export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawerProps) {
+  const [draft, setDraft] = useState<InventoryFilterValues>(filters);
+  const books = useReferenceOptions('ACCOUNTING_BOOK');
+  const locations = useReferenceOptions('LOCATION');
+  const persons = useReferenceOptions('RESPONSIBLE_PERSON');
+
+  function handleOpen(): void {
+    // The draft's whole reason for existing (docs/rules/renderer.md §6b): re-seed from the
+    // currently-applied filters synchronously, before the drawer's content renders, instead of an
+    // effect that would make this a second owner of the applied filters.
+    setDraft(filters);
+  }
+
+  function handleApply(): void {
+    onApply(draft);
+  }
+
+  function handleCancel(): void {
+    // Nothing to clean up here: the draft is plain component state, and handleOpen overwrites it
+    // from `filters` the next time the drawer opens, so an abandoned draft is simply discarded.
+  }
+
+  return (
+    <FilterDrawer title="Фільтри" onOpen={handleOpen} onApply={handleApply} onCancel={handleCancel}>
+      <Space orientation="vertical" size="middle" style={fieldWidth}>
+        {books.isError ? (
+          <Alert
+            type="error"
+            showIcon
+            title={books.error?.message ?? 'Не вдалося завантажити довідник'}
+          />
+        ) : null}
+        {locations.isError ? (
+          <Alert
+            type="error"
+            showIcon
+            title={locations.error?.message ?? 'Не вдалося завантажити довідник'}
+          />
+        ) : null}
+        {persons.isError ? (
+          <Alert
+            type="error"
+            showIcon
+            title={persons.error?.message ?? 'Не вдалося завантажити довідник'}
+          />
+        ) : null}
+        <Select
+          aria-label="Книга обліку"
+          allowClear
+          placeholder="Книга обліку"
+          style={fieldWidth}
+          loading={books.isLoading}
+          disabled={books.isError}
+          value={draft.bookId}
+          // Every book is selectable here, deactivated ones included: a book can be retired while
+          // its inventory remains, and that inventory must stay findable. This is the filter's own,
+          // deliberately different treatment from a form's select, which disables an inactive entry
+          // instead.
+          options={(books.data ?? []).map((book) => ({ value: book.id, label: book.name }))}
+          onChange={(value) => setDraft({ ...draft, bookId: value ?? null, sheet: '' })}
+        />
+        {draft.bookId && (
+          <Input
+            aria-label="Аркуш"
+            placeholder="Аркуш"
+            style={fieldWidth}
+            value={draft.sheet}
+            onChange={(event) => setDraft({ ...draft, sheet: event.target.value })}
+          />
+        )}
+        <Select
+          aria-label="Місце зберігання"
+          allowClear
+          placeholder="Місце зберігання"
+          style={fieldWidth}
+          loading={locations.isLoading}
+          disabled={locations.isError}
+          value={draft.locationId}
+          // Deactivated locations stay selectable for the same reason as the book field above.
+          options={(locations.data ?? []).map((location) => ({ value: location.id, label: location.name }))}
+          onChange={(value) => setDraft({ ...draft, locationId: value ?? null })}
+        />
+        <Select
+          aria-label="Відповідальна особа"
+          allowClear
+          placeholder="Відповідальна особа"
+          style={fieldWidth}
+          loading={persons.isLoading}
+          disabled={persons.isError}
+          value={draft.personId}
+          // Deactivated responsible persons stay selectable for the same reason as the book field
+          // above.
+          options={(persons.data ?? []).map((person) => ({ value: person.id, label: person.name }))}
+          onChange={(value) => setDraft({ ...draft, personId: value ?? null })}
+        />
+        <Select
+          aria-label="Стан"
+          style={fieldWidth}
+          value={draft.state}
+          // Three fixed options, never more: no reason to virtualize this list.
+          virtual={false}
+          // Unlike the id filters above, state always holds one of its three concrete values —
+          // never cleared to an empty selection (decision 32): no `allowClear` here.
+          options={stateOptions}
+          onChange={(value) => setDraft({ ...draft, state: value })}
+        />
+      </Space>
+    </FilterDrawer>
+  );
+}
