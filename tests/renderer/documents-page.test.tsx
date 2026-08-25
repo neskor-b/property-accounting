@@ -160,7 +160,7 @@ describe('documents list page', () => {
     installApi({ documents: { list } });
     renderDocumentsPage();
 
-    const searchField = await screen.findByRole('searchbox', { name: 'Пошук документів' });
+    const searchField = await screen.findByRole('searchbox', { name: 'Номер документа або номер запису в журналі' });
     await userEvent.type(searchField, 'НК');
     expect(list).toHaveBeenCalledTimes(1);
 
@@ -391,5 +391,78 @@ describe('documents list page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Скинути фільтри' }));
 
     await waitFor(() => expect(window.location.hash).not.toContain('statusId'));
+  });
+
+  it('applies several changed filters from the drawer in exactly one navigation', async () => {
+    // Catches a production change that turns Застосувати into more than one navigation (e.g. one
+    // `navigate` call per changed field) instead of merging every changed value into a single
+    // history entry, as required by docs/rules/renderer.md §6b's "one navigation" rule for Apply.
+    const list = vi.fn(async () => ok({ items: documents, total: 2, limit: 20, offset: 0 }));
+    installApi({ documents: { list } });
+    const history = createMemoryHistory({ initialEntries: ['/documents'] });
+    render(<App history={history} />);
+    await screen.findByText('НК-42');
+    const entriesBeforeApply = history.length;
+
+    const dialog = await openFilterDrawer();
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Журнал реєстрації' }));
+    await userEvent.click(await screen.findByTitle('Журнал вхідних'));
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Завершеність' }));
+    await userEvent.click(await screen.findByTitle('Не завершено'));
+    await applyFilters(dialog);
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({
+      query: '', registerId: 'register-1', completion: 'UNFINISHED', limit: 20, offset: 0,
+    }));
+    expect(history.length).toBe(entriesBeforeApply + 1);
+  });
+
+  it('removes only the closed chip\'s own filter, leaving the other applied filter untouched', async () => {
+    // Catches a production change that clears every applied filter (or the wrong one) when only a
+    // single chip's close control is used, instead of routing that one chip's key to `clearFilter`.
+    const list = vi.fn(async () => ok({ items: documents, total: 2, limit: 20, offset: 0 }));
+    installApi({ documents: { list } });
+    render(<App history={createMemoryHistory({
+      initialEntries: ['/documents?registerId=register-1&completion=UNFINISHED'],
+    })} />);
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({
+      query: '', registerId: 'register-1', completion: 'UNFINISHED', limit: 20, offset: 0,
+    }));
+    await screen.findByText('Журнал: Журнал вхідних');
+    await screen.findByText('Завершеність: Не завершено');
+
+    // Chip order is fixed and stable (documentFilterChips: type, status, register, date, completion),
+    // so with only a register and a completion filter applied, the register chip is the first "Видалити".
+    const closeButtons = screen.getAllByRole('button', { name: 'Видалити' });
+    await userEvent.click(closeButtons[0]);
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({
+      query: '', completion: 'UNFINISHED', limit: 20, offset: 0,
+    }));
+    expect(screen.queryByText('Журнал: Журнал вхідних')).toBeNull();
+    expect(screen.getByText('Завершеність: Не завершено')).toBeTruthy();
+  });
+
+  it('clears every applied filter and returns to the first page via Скинути все', async () => {
+    // Catches a production change that only clears some filters, or clears them without resetting
+    // the page, leaving the user on a stale offset with no filter left on screen to explain it.
+    const list = vi.fn(async ({ offset = 0 }: { readonly offset?: number }) => ok({
+      items: offset === 20 ? [documents[1]] : [documents[0]], total: 21, limit: 20, offset,
+    }));
+    installApi({ documents: { list } });
+    render(<App history={createMemoryHistory({
+      initialEntries: ['/documents?registerId=register-1&page=2'],
+    })} />);
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({
+      query: '', registerId: 'register-1', limit: 20, offset: 20,
+    }));
+    await screen.findByText('Журнал: Журнал вхідних');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Скинути все' }));
+
+    await waitFor(() => expect(list).toHaveBeenLastCalledWith({ query: '', limit: 20, offset: 0 }));
+    expect(screen.queryByText('Журнал: Журнал вхідних')).toBeNull();
   });
 });

@@ -111,7 +111,7 @@ describe('application shell navigation', () => {
     render(<App history={createMemoryHistory({ initialEntries: ['/'] })} />);
 
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Документи' }));
-    expect(await screen.findByRole('searchbox', { name: 'Пошук документів' })).toBeTruthy();
+    expect(await screen.findByRole('searchbox', { name: 'Номер документа або номер запису в журналі' })).toBeTruthy();
   });
 
   it('keeps items without a screen visible and inert', async () => {
