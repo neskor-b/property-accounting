@@ -1,0 +1,153 @@
+import type { InventorySearchRequest } from '../../../shared/schemas';
+import type { InventorySearchParams } from './inventory-search-params';
+
+// This module keeps its own page-size constant private (an implementation detail of
+// `inventorySearchRequestFrom`'s `limit`); `useInventorySearch` independently needs the same
+// number for offset math and for the `pageSize` it hands to the table, so it keeps its own copy
+// rather than reaching into this module's internals (mirrors documents' equivalent pair).
+const inventoryPageSize = 20;
+
+/**
+ * Typed, UI-friendly mirror of the filter fields in `InventorySearchParams`. An unset id filter is
+ * `null` (never `undefined`) so a controlled Ant Design `Select` always has a defined value;
+ * `sheet` is `''` for the same reason, matching a controlled text input. `state` is always one of
+ * the three concrete enum values — it has no "unset" concept the way the id filters do.
+ */
+export type InventoryFilterValues = {
+  readonly bookId: string | null;
+  readonly sheet: string;
+  readonly locationId: string | null;
+  readonly personId: string | null;
+  readonly state: 'ACTIVE' | 'ARCHIVED' | 'ALL';
+};
+
+/** The subset of `InventorySearchParams` that `inventoryFilterPatch` writes back to the route. */
+export type InventoryFilterPatch = Pick<
+  InventorySearchParams,
+  'bookId' | 'sheet' | 'locationId' | 'personId' | 'state'
+>;
+
+export type InventoryFilterChip = {
+  readonly key: string;
+  readonly label: string;
+};
+
+/** Resolves an id-based filter's display name. `undefined` means "name not known yet" (a
+ * reference list still loading, or an id that no longer exists) — the chip for that filter is
+ * then omitted rather than showing a raw id. */
+export type InventoryFilterChipNames = {
+  readonly bookName: (bookId: string) => string | undefined;
+  readonly locationName: (locationId: string) => string | undefined;
+  readonly personName: (personId: string) => string | undefined;
+};
+
+const stateLabels = {
+  ARCHIVED: 'Архівні',
+  ALL: 'Усі',
+} as const satisfies Partial<Record<InventoryFilterValues['state'], string>>;
+
+/** Converts the route's raw search params into the typed filter-values shape the filters UI reads. */
+export function inventoryFiltersFromParams(params: InventorySearchParams): InventoryFilterValues {
+  return {
+    bookId: params.bookId ?? null,
+    sheet: params.sheet ?? '',
+    locationId: params.locationId ?? null,
+    personId: params.personId ?? null,
+    state: params.state,
+  };
+}
+
+/** Converts route search params (plus a computed page offset) into the request shape the search
+ * query sends over IPC. Sparse: an unset filter is omitted, never sent as `''`/`null`; `state` is
+ * omitted for its default `'ACTIVE'` too, since the backend already defaults to it when absent
+ * (`ManageInventory.normalizeSearch`) — sending it explicitly would just be a second way to say
+ * the same thing. */
+export function inventorySearchRequestFrom(
+  params: InventorySearchParams,
+  offset: number,
+): InventorySearchRequest {
+  return {
+    query: params.query,
+    ...(params.bookId ? { bookId: params.bookId } : {}),
+    ...(params.sheet ? { sheet: params.sheet } : {}),
+    ...(params.locationId ? { locationId: params.locationId } : {}),
+    ...(params.personId ? { personId: params.personId } : {}),
+    ...(params.state !== 'ACTIVE' ? { state: params.state } : {}),
+    limit: inventoryPageSize,
+    offset,
+  };
+}
+
+/** `''` reads as "cleared" everywhere a filter value crosses back into the route: the schema
+ * leaves an absent id/sheet filter as `undefined`, and a patch must not write `''` back and
+ * reintroduce the inconsistency on the next round trip. */
+function normalizedFilterValue(value: string | null): string | undefined {
+  return value === null || value === '' ? undefined : value;
+}
+
+/**
+ * Turns the filters drawer's draft into the patch `applyFilters` merges into route `search`.
+ *
+ * "A sheet only makes sense within the book it belongs to" (decision 36: "аркуш без книги
+ * ігнорується") is a *value* rule on the draft alone, not a rule about what used to be applied:
+ * this is the exact same shape of rule as documents' type→status relationship, and
+ * `documentFilterPatch` originally got it wrong by comparing the draft's own field against
+ * whatever was *previously applied* on the route — which silently dropped a status the user had
+ * just chosen together with its type on the very first Apply (see that module's doc comment for
+ * the full account). This function is single-argument and value-only from the start: it strips
+ * `sheet` only when the draft's own `bookId` is falsy/absent, never by comparing `draft.bookId`
+ * against anything currently on the route. A freshly chosen book and a valid sheet for it, picked
+ * together in one drawer session, both survive unchanged.
+ */
+export function inventoryFilterPatch(draft: InventoryFilterValues): InventoryFilterPatch {
+  const bookId = normalizedFilterValue(draft.bookId);
+
+  return {
+    bookId,
+    sheet: bookId === undefined ? undefined : normalizedFilterValue(draft.sheet),
+    locationId: normalizedFilterValue(draft.locationId),
+    personId: normalizedFilterValue(draft.personId),
+    state: draft.state,
+  };
+}
+
+/** One chip per applied, non-default filter, in a fixed, stable order. A filter whose id-based
+ * name is not yet known (`names` returns `undefined`) contributes no chip rather than showing a
+ * raw id. The default `state: 'ACTIVE'` contributes no chip (decision 32). */
+export function inventoryFilterChips(
+  filters: InventoryFilterValues,
+  names: InventoryFilterChipNames,
+): readonly InventoryFilterChip[] {
+  const chips: InventoryFilterChip[] = [];
+
+  if (filters.bookId !== null) {
+    const name = names.bookName(filters.bookId);
+    if (name !== undefined) {
+      chips.push({ key: 'bookId', label: `Книга: ${name}` });
+    }
+  }
+
+  if (filters.sheet !== '') {
+    chips.push({ key: 'sheet', label: `Аркуш: ${filters.sheet}` });
+  }
+
+  if (filters.locationId !== null) {
+    const name = names.locationName(filters.locationId);
+    if (name !== undefined) {
+      chips.push({ key: 'locationId', label: `Склад: ${name}` });
+    }
+  }
+
+  if (filters.personId !== null) {
+    const name = names.personName(filters.personId);
+    if (name !== undefined) {
+      chips.push({ key: 'personId', label: `Особа: ${name}` });
+    }
+  }
+
+  if (filters.state !== 'ACTIVE') {
+    chips.push({ key: 'state', label: `Стан: ${stateLabels[filters.state]}` });
+  }
+
+  return chips;
+}

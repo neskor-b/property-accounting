@@ -697,8 +697,10 @@ describe('production renderer routing', () => {
     expect(window.location.pathname).toBe('/packaged/.vite/renderer/main_window/index.html');
     // Opening a card from a list row carries the list's own search params along and lands on
     // the "Розподіл" (holders) tab rather than the route's bare default of "edit" (InventoryTable's
-    // `openInventoryCard`), so the resolved hash reflects both.
-    expect(window.location.hash).toBe('#/inventory/inventory-1?query=&page=1&tab=holders');
+    // `openInventoryCard`), so the resolved hash reflects both. `state` rides along too: it is a
+    // `.default('ACTIVE')` route param (task 12), not `.optional()`, so it always serialises into
+    // the URL alongside `page`.
+    expect(window.location.hash).toBe('#/inventory/inventory-1?query=&state=ACTIVE&page=1&tab=holders');
   });
 
   it('offers to create the first accounting book from the inventory card', async () => {
