@@ -157,7 +157,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
     this.sqlite.function(
       'catalog_casefold',
       { deterministic: true },
-      (value: unknown) => String(value).toLocaleLowerCase('uk-UA'),
+      (value: unknown) => (value === null ? null : String(value).toLocaleLowerCase('uk-UA')),
     );
     this.sqlite.aggregate<number>('catalog_safe_sum', {
       deterministic: true,
@@ -617,7 +617,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
     this.sqlite.function(
       'catalog_casefold',
       { deterministic: true },
-      (value: unknown) => String(value).toLocaleLowerCase('uk-UA'),
+      (value: unknown) => (value === null ? null : String(value).toLocaleLowerCase('uk-UA')),
     );
   }
 

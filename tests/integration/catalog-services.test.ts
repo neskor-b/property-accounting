@@ -2107,6 +2107,57 @@ describe('document catalog service', () => {
     expect(byPartialEntryNumberAlt.items.map(({ registerEntryNumber }) => registerEntryNumber)).toEqual(['42/а']);
   });
 
+  it('does not match a document with a null register_entry_number as a false positive', async () => {
+    // Bug fix: catalog_casefold(NULL) used to return the string 'null' instead of SQL NULL,
+    // so searching for a substring of the word "null" (e.g. 'n') matched every document whose
+    // register_entry_number was NULL. Confirms NULL passes through catalog_casefold untouched.
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+    const documentTypes = createDocumentTypeService(context);
+    const documents = createDocumentService(context);
+    const documentType = documentTypes.create({
+      name: 'Накладна для пошуку з NULL',
+      causesMovement: true,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: false,
+        requiresRegisterEntryNumber: false,
+      },
+    });
+    const status = await references.create('STATUS', 'Зареєстровано');
+    const register = await references.create('DOCUMENT_REGISTER', 'Журнал вихідних для NULL-пошуку');
+    if (!documentType.ok || !status.ok || !register.ok) {
+      throw new Error('Null register entry number search fixture could not be created');
+    }
+    documentTypes.replaceStatusRoute(documentType.value.id, [status.value.id]);
+    const withoutEntryNumber = await documents.create(documentInput({
+      documentTypeId: documentType.value.id,
+      number: 'RG-501',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      registerEntryNumber: null,
+      note: null,
+    }));
+    const withEntryNumber = await documents.create(documentInput({
+      documentTypeId: documentType.value.id,
+      number: 'RG-777',
+      documentDate: '2026-08-14',
+      statusId: status.value.id,
+      registerId: register.value.id,
+      registerEntryNumber: 'AN-9',
+      registeredOn: '2026-08-14',
+      note: null,
+    }));
+    if (!withoutEntryNumber.ok || !withEntryNumber.ok) {
+      throw new Error('Null register entry number search documents could not be created');
+    }
+
+    const byNull = await documents.list({ query: 'n', limit: 50, offset: 0 });
+
+    expect(byNull.items.map(({ number }) => number)).toEqual(['RG-777']);
+  });
+
   it('does not find documents when searching by document type name or status name', async () => {
     // Task 5: Пошук документів — decision 26 removes type/status names from search
     // Confirms that typing a document type name or status name in the search query string finds nothing
