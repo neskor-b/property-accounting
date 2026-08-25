@@ -1,49 +1,39 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useDebouncedCallback } from '../../../renderer/lib/hooks';
-import { useDocumentSearchQuery, type DocumentSearchParameters } from '../api/document-api';
+import { useDocumentSearchQuery } from '../api/document-api';
+import {
+  documentFilterPatch,
+  documentFiltersFromParams,
+  documentSearchRequestFrom,
+  type DocumentFilterValues,
+} from './document-list-filters';
+
+export type { DocumentFilterValues } from './document-list-filters';
 
 const documentsRoute = getRouteApi('/documents');
+// document-list-filters.ts keeps its own page-size constant private (it is an implementation
+// detail of documentSearchRequestFrom's `limit`); this hook independently needs the same number
+// for offset math and for the `pageSize` it hands to the table, so it keeps its own copy rather
+// than reaching into that module's internals.
 const documentsPageSize = 20;
 const documentSearchDelayMilliseconds = 300;
 
-export type DocumentFilterValues = {
-  readonly documentTypeId: string | null;
-  readonly statusId: string | null;
-  readonly registerId: string | null;
-  readonly dateFrom: string;
-  readonly dateTo: string;
-  readonly completion: 'UNFINISHED' | 'FINAL' | null;
+const unsetFilterValues: DocumentFilterValues = {
+  documentTypeId: null,
+  statusId: null,
+  registerId: null,
+  dateFrom: '',
+  dateTo: '',
+  completion: null,
 };
 
-function filterValuesFromParams(
-  params: ReturnType<typeof documentsRoute.useSearch>,
+function withField<Key extends keyof DocumentFilterValues>(
+  base: DocumentFilterValues,
+  key: Key,
+  value: DocumentFilterValues[Key],
 ): DocumentFilterValues {
-  return {
-    documentTypeId: params.documentTypeId ?? null,
-    statusId: params.statusId ?? null,
-    registerId: params.registerId ?? null,
-    dateFrom: params.dateFrom ?? '',
-    dateTo: params.dateTo ?? '',
-    completion: params.completion ?? null,
-  };
-}
-
-function buildSearchParameters(
-  params: ReturnType<typeof documentsRoute.useSearch>,
-  offset: number,
-): DocumentSearchParameters {
-  return {
-    query: params.query,
-    ...(params.documentTypeId ? { documentTypeIds: [params.documentTypeId] } : {}),
-    ...(params.statusId ? { statusId: params.statusId } : {}),
-    ...(params.registerId ? { registerId: params.registerId } : {}),
-    ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
-    ...(params.dateTo ? { dateTo: params.dateTo } : {}),
-    ...(params.completion ? { completion: params.completion } : {}),
-    limit: documentsPageSize,
-    offset,
-  };
+  return { ...base, [key]: value };
 }
 
 export function useDocumentSearch() {
@@ -70,32 +60,6 @@ export function useDocumentSearch() {
     [enteredQuery],
   );
 
-  function setFilter<Key extends keyof DocumentFilterValues>(
-    key: Key,
-    value: DocumentFilterValues[Key],
-  ): void {
-    const nextValue = value === null || value === '' ? undefined : value;
-    navigate({
-      search: (current) => ({
-        ...current,
-        ...(key === 'documentTypeId' ? { statusId: undefined } : {}),
-        [key]: nextValue,
-        page: 1,
-      }),
-    });
-  }
-
-  function setDateRange(nextDateFrom: string, nextDateTo: string): void {
-    navigate({
-      search: (current) => ({
-        ...current,
-        dateFrom: nextDateFrom === '' ? undefined : nextDateFrom,
-        dateTo: nextDateTo === '' ? undefined : nextDateTo,
-        page: 1,
-      }),
-    });
-  }
-
   const params = {
     query,
     page,
@@ -106,31 +70,41 @@ export function useDocumentSearch() {
     dateTo,
     completion,
   };
-  const offset = (page - 1) * documentsPageSize;
-  const search = useDocumentSearchQuery(buildSearchParameters(params, offset));
+  const filters = documentFiltersFromParams(params);
+
+  /** Applies a full filter draft in one navigation (`docs/rules/renderer.md` §6b): computes the
+   * patch against the currently-applied filters (so the type→status cascade in
+   * `documentFilterPatch` runs once, here) and resets to page 1. */
+  function applyFilters(next: DocumentFilterValues): void {
+    const patch = documentFilterPatch(filters, next);
+    navigate({ search: (current) => ({ ...current, ...patch, page: 1 }) });
+  }
+
+  /** Clears exactly one applied filter, keyed the same way `documentFilterChips` names its chips
+   * (`'dateRange'` clears both date bounds together). Routed through `applyFilters` so clearing a
+   * type still reapplies the type→status cascade instead of duplicating it. */
+  function clearFilter(key: keyof DocumentFilterValues | 'dateRange'): void {
+    if (key === 'dateRange') {
+      applyFilters({ ...filters, dateFrom: '', dateTo: '' });
+      return;
+    }
+    applyFilters(withField(filters, key, unsetFilterValues[key]));
+  }
 
   function clearFilters(): void {
-    navigate({
-      search: (current) => ({
-        ...current,
-        documentTypeId: undefined,
-        statusId: undefined,
-        registerId: undefined,
-        dateFrom: undefined,
-        dateTo: undefined,
-        completion: undefined,
-        page: 1,
-      }),
-    });
+    applyFilters(unsetFilterValues);
   }
+
+  const offset = (page - 1) * documentsPageSize;
+  const search = useDocumentSearchQuery(documentSearchRequestFrom(params, offset));
 
   return {
     query,
     enteredQuery,
     setEnteredQuery,
-    filters: filterValuesFromParams(params),
-    setFilter,
-    setDateRange,
+    filters,
+    applyFilters,
+    clearFilter,
     hasAppliedFilters: Boolean(
       documentTypeId || statusId || registerId || dateFrom || dateTo || completion,
     ),
