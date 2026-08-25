@@ -127,10 +127,11 @@ Each feature owns its own consumers that assemble these components with domain l
 - **Documents feature:** `DocumentFilterDrawer` and `DocumentFilterChips` (`src/features/documents/ui/`) — own draft shape, normalization logic in `document-list-filters.ts`.
 - **Inventory feature:** `InventoryFilterDrawer` and `InventoryFilterChips` (`src/features/inventory/ui/`) — own draft shape, normalization logic in `inventory-list-filters.ts`.
 
-The route is the single owner of applied filters:
 - **The search field stays on screen.** It identifies one record and is wanted constantly (specification §8).
 - **Filter controls live in a `Drawer`,** opened by a "Фільтри" button. A drawer, not a modal: it leaves the table visible, and filtering is iterative — apply, look, adjust.
 - **Applied filters render as chips above the table** — `Книга: №7 ×`, `Склад: Основний ×` — plus "Скинути все". The row exists only while something is applied. Chips replace a count badge: a badge says how many filters are on, a chip says which one, and "why is this list empty" stops being a question that requires opening the drawer.
+
+The route is the single owner of applied filters:
 - **Never an effect synchronising a filter draft with the route.** Each feature's consumer holds a draft in `useState` — ephemeral UI state under §1 — and "Застосувати" writes it to the route in one navigation. "Скасувати" discards the draft. An effect that re-seeds the draft from the route on every route change would be a second owner of the same value: one change would update both, and you would be duplicating the source of truth.
 - Chips read from the route, never from the draft. They are derived during render from search params and the reference lists that give an id its name — not mirrored into state.
 - Changing any filter returns to the first page.
