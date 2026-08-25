@@ -126,7 +126,8 @@ export type InventoryError = StorageError
         | 'INVENTORY_NAME_REQUIRED'
         | 'INVENTORY_UNIT_REQUIRED'
         | 'INVENTORY_PRICE_INVALID'
-        | 'ACTIVE_INVENTORY_NUMBER_EXISTS';
+        | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
+        | 'INVENTORY_ARCHIVE_NONZERO_BALANCE';
       readonly message: string;
     }
   | RecordNotFoundError<'INVENTORY_ITEM'>

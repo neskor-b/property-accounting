@@ -687,6 +687,43 @@ describe('inventory catalog service', () => {
     ).toEqual({ count: 0 });
   });
 
+  it('archives a card whose balance is zero', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const inventory = createInventoryService(context);
+
+    const before = await inventory.getCard('inventory-prefix');
+    expect(before?.totalQuantityMilli).toBe(0);
+    expect(before?.isActive).toBe(true);
+
+    const archived = await inventory.archive('inventory-prefix');
+
+    expect(archived).toEqual({ ok: true, value: undefined });
+    const after = await inventory.getCard('inventory-prefix');
+    expect(after?.isActive).toBe(false);
+  });
+
+  it('rejects archiving a card with a nonzero balance and leaves it active', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const inventory = createInventoryService(context);
+
+    // 'inventory-main' carries real balances rows seeded above (2000 + 3000 milli
+    // across two holders) — a genuine nonzero balance, not a stubbed one.
+    const before = await inventory.getCard('inventory-main');
+    expect(before?.totalQuantityMilli).toBe(5000);
+    expect(before?.isActive).toBe(true);
+
+    const archived = await inventory.archive('inventory-main');
+
+    expect(archived).toMatchObject({
+      ok: false,
+      error: { code: 'INVENTORY_ARCHIVE_NONZERO_BALANCE' },
+    });
+    const after = await inventory.getCard('inventory-main');
+    expect(after?.isActive).toBe(true);
+  });
+
   it('creates a card with a live book and reads the book name back on the card', async () => {
     const context = openTestDatabase();
     const references = createReferenceService(context);

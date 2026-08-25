@@ -483,6 +483,18 @@ function renderInventoryCardWithObservedInventoryList(
   );
 }
 
+// Clicking the trigger opens Popconfirm's own popup, whose OK button carries the same accessible
+// name as the trigger ("Архівувати" — Popconfirm's okText). The confirm click always targets the
+// last (innermost) match. jsdom never fires the `transitionend` Popconfirm's exit motion waits for
+// (documents-page.test.tsx and this file's own `closeDrawerMotion` hit the identical limitation for
+// Drawer), so the popup's own DOM removal is not asserted here — only the mutation call and its
+// effects are.
+async function confirmArchive(): Promise<void> {
+  await userEvent.click(await screen.findByRole('button', { name: 'Архівувати' }));
+  const confirmButtons = await screen.findAllByRole('button', { name: 'Архівувати' });
+  await userEvent.click(confirmButtons[confirmButtons.length - 1]);
+}
+
 describe('inventory card page', () => {
   it('falls back to the inventory list when opened with no browsable history', async () => {
     // Catches a production change that leaves the back button inert (or crashes) when the card is
@@ -833,6 +845,81 @@ describe('inventory card page', () => {
     const bookSelect = await screen.findByRole('combobox', { name: 'Книга обліку' }) as HTMLInputElement;
     await waitFor(() => expect(bookSelect.disabled).toBe(true));
     expect(await screen.findByText('Сховище недоступне')).toBeTruthy();
+  });
+
+  it('requires the Popconfirm’s own confirmation step before archiving', async () => {
+    // Catches a production change that archives immediately on click instead of going through
+    // Popconfirm — a native confirm()/alert() is banned, and so is skipping the confirmation step.
+    const archive = vi.fn(async () => ok(undefined));
+    installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)), archive });
+    renderInventoryCard();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Архівувати' }));
+    expect(archive).not.toHaveBeenCalled();
+
+    const confirmButtons = await screen.findAllByRole('button', { name: 'Архівувати' });
+    await userEvent.click(confirmButtons[confirmButtons.length - 1]);
+
+    await waitFor(() => expect(archive).toHaveBeenCalledWith('inventory-1'));
+  });
+
+  it('archives successfully, hides the action on the now-archived card, and refreshes the observed inventory list', async () => {
+    // Catches a production change that skips targeted invalidation after archiving (a bare
+    // invalidateQueries() is banned) or leaves the archive action visible on an archived card.
+    const archivedCard = { ...inventoryCard, isActive: false, updatedAt: '2026-08-13T12:00:00.000Z' };
+    const getCard = vi.fn()
+      .mockResolvedValueOnce(ok(inventoryCard))
+      .mockResolvedValueOnce(ok(archivedCard));
+    const archive = vi.fn(async () => ok(undefined));
+    const loadInventoryList = vi.fn()
+      .mockResolvedValueOnce('Кількість позицій: 1')
+      .mockResolvedValueOnce('Кількість позицій: 0');
+    installAccountingApi({ getCard, archive });
+    renderInventoryCardWithObservedInventoryList(loadInventoryList);
+
+    await waitFor(() => expect(screen.getByLabelText('Підсумок списку').textContent).toBe('Кількість позицій: 1'));
+    await confirmArchive();
+
+    await waitFor(() => expect(screen.getByLabelText('Підсумок списку').textContent).toBe('Кількість позицій: 0'));
+    // The whole action — trigger and popup alike — is gone once the refetched card is inactive,
+    // proving the card-level Archive action is unavailable once a card is already archived.
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Архівувати' })).toBeNull());
+  });
+
+  it('shows the typed refusal for a nonzero balance and leaves the card active with no navigation', async () => {
+    // Catches a production change that navigates away on a refused archive or hides why it failed —
+    // §8.7's "the obstacle is explained after the fact and names the reason" contract, for exactly
+    // the refusal §7.4 requires: an active card with a nonzero balance cannot be archived.
+    const archive = vi.fn(async (): Promise<Result<void>> => ({
+      ok: false,
+      error: {
+        code: 'INVENTORY_ARCHIVE_NONZERO_BALANCE',
+        message: 'Картку неможливо архівувати: залишок ненульовий. Спочатку спишіть майно до нульового залишку.',
+      },
+    }));
+    installAccountingApi({ getCard: vi.fn(async () => ok(inventoryCard)), archive });
+    const history = createMemoryHistory({ initialEntries: ['/inventory/inventory-1'] });
+    render(<App history={history} />);
+
+    await confirmArchive();
+
+    expect(await screen.findByText('Картку неможливо архівувати: залишок ненульовий. Спочатку спишіть майно до нульового залишку.')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Ноутбук' })).toBeTruthy();
+    // The card's own edit form is still mounted and shows the loaded values unchanged — the page was
+    // never replaced or reset, and the route itself never moved away from this card.
+    expect((screen.getByRole('textbox', { name: 'Назва' }) as HTMLInputElement).value).toBe(inventoryCard.name);
+    expect(history.location.pathname).toBe('/inventory/inventory-1');
+  });
+
+  it('hides the archive action once the card is already archived', async () => {
+    // Catches a production change that offers archiving an already-archived card — meaningless, and
+    // decision 33 rules out a symmetric "unarchive" action for this task too.
+    const archivedCard = { ...inventoryCard, isActive: false };
+    installAccountingApi({ getCard: vi.fn(async () => ok(archivedCard)) });
+    renderInventoryCard();
+
+    await screen.findByRole('heading', { name: 'Ноутбук' });
+    expect(screen.queryByRole('button', { name: 'Архівувати' })).toBeNull();
   });
 });
 

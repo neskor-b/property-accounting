@@ -45,6 +45,13 @@ function inventoryCardNotFound(id: string): InventoryError {
   };
 }
 
+function inventoryArchiveNonzeroBalance(): InventoryError {
+  return {
+    code: 'INVENTORY_ARCHIVE_NONZERO_BALANCE',
+    message: 'Картку неможливо архівувати: залишок ненульовий. Спочатку спишіть майно до нульового залишку.',
+  };
+}
+
 export class ManageInventory {
   public constructor(
     private readonly repository: InventoryRepository,
@@ -95,7 +102,14 @@ export class ManageInventory {
     return this.repository.update(id, validation.value);
   }
 
-  public archive(id: string): Promise<Result<void, InventoryError>> {
+  public async archive(id: string): Promise<Result<void, InventoryError>> {
+    const current = await this.repository.getCard(id);
+    if (!current) {
+      return err(inventoryCardNotFound(id));
+    }
+    if (current.totalQuantityMilli !== 0) {
+      return err(inventoryArchiveNonzeroBalance());
+    }
     return this.repository.archive(id);
   }
 

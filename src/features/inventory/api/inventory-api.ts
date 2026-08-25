@@ -106,3 +106,13 @@ export function useInventoryUpdateMutation(inventoryId: string) {
     retry: false,
   });
 }
+
+export function useInventoryArchiveMutation(inventoryId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      invokeInventoryApi(() => window.accountingApi.inventory.archive(inventoryId), 'Не вдалося архівувати картку'),
+    onSuccess: async () => invalidateInventory(queryClient, inventoryId),
+    retry: false,
+  });
+}
