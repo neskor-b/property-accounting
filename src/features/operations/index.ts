@@ -1,3 +1,3 @@
-// Фіча ще не має власного екрана (пункт 7a додає журнал і картку). Публічний API —
-// мутація проведення, яку викликає майстер створення майна.
+export { createOperationRoutes, operationsNavigationItem } from './routes';
+// Мутація проведення, яку викликає майстер створення майна (§8.2.1).
 export { usePostOperationMutation } from './api/operation-api';

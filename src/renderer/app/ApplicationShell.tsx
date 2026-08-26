@@ -12,6 +12,7 @@ import { Layout, Menu } from 'antd';
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { documentsNavigationItem } from '../../features/documents';
 import { inventoryNavigationItem } from '../../features/inventory';
+import { operationsNavigationItem } from '../../features/operations';
 import type { NavigationItem } from '../lib/navigation-item';
 import styles from './ApplicationShell.module.css';
 
@@ -23,7 +24,7 @@ const { Content, Sider } = Layout;
 const navigationItems: readonly NavigationItem[] = [
   { key: 'home', label: 'Головна', path: '/' },
   inventoryNavigationItem,
-  { key: 'operations', label: 'Операції', path: null },
+  operationsNavigationItem,
   documentsNavigationItem,
   { key: 'references', label: 'Довідники', path: null },
   { key: 'data', label: 'Дані', path: null },

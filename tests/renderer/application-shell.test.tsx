@@ -116,14 +116,39 @@ describe('application shell navigation', () => {
 
   it('keeps items without a screen visible and inert', async () => {
     // Catches a production change that hides planned sections or navigates to a route that does not exist yet.
+    // "Операції" is no longer one of these: task 13 gave it a real journal screen (see
+    // "navigates to the journal from its menu item" below), so only the remaining unbuilt sections
+    // ("Довідники", "Дані") are exercised as inert here.
     installAccountingApi({});
     render(<App history={createMemoryHistory({ initialEntries: ['/'] })} />);
 
     for (const label of ['Головна', 'Майно', 'Операції', 'Документи', 'Довідники', 'Дані']) {
       expect(await screen.findByRole('menuitem', { name: label })).toBeTruthy();
     }
-    await userEvent.click(screen.getByRole('menuitem', { name: 'Операції' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Довідники' }));
     expect(screen.getByRole('heading', { name: 'Облік майна' })).toBeTruthy();
+  });
+
+  it('navigates to the journal from its menu item', async () => {
+    // Catches a production change that leaves "Операції" wired to a route with no working screen
+    // behind it, now that task 13 gives it the journal screen. `installAccountingApi`'s `operations:
+    // {}` has no `list`, which the journal screen needs, so this test installs its own full object
+    // instead (mirrors installAccountingApiWithDocuments's reason for existing above).
+    Object.defineProperty(window, 'accountingApi', {
+      configurable: true,
+      value: {
+        inventory: { search: vi.fn(), getCard: vi.fn(), create: vi.fn(), update: vi.fn(), archive: vi.fn() },
+        operations: { list: vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 })), getCard: vi.fn() },
+        operationTypes: { list: vi.fn(async () => ok([])) },
+        documents: {},
+        references: { list: vi.fn(async () => ok([])), create: vi.fn(), update: vi.fn(), deactivate: vi.fn() },
+        data: {},
+      } as unknown as AccountingApi,
+    });
+    render(<App history={createMemoryHistory({ initialEntries: ['/'] })} />);
+
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Операції' }));
+    expect(await screen.findByRole('heading', { name: 'Журнал операцій' })).toBeTruthy();
   });
 
   it('navigates back to the inventory list from a card page, not just from the list itself', async () => {
