@@ -17,9 +17,9 @@ import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api
 export type DocumentSearchParameters = DocumentSearchRequest;
 
 // Hierarchical so invalidation can target a level: every list regardless of filters, or one card.
-// Private to the feature — `invalidateDocument` has no `index.ts` export and no cross-feature
-// caller today (see the 2026-08-17 correction note in the plan and design spec); the public
-// surface is the hooks alone.
+// Private to the feature — the keys never leave this module; `invalidateDocument` is the one
+// export another feature may call (see the 2026-08-17 correction note in the plan and design
+// spec, and `index.ts` for the export itself).
 const documentKeys = {
   all: ['documents'] as const,
   lists: () => [...documentKeys.all, 'list'] as const,
