@@ -129,11 +129,44 @@ export type InventoryCardDto = InventorySummaryDto & {
   readonly documents: readonly InventoryDocumentDto[];
 };
 
+export type OperationStateDto = 'DRAFT' | 'POSTED';
+
+export type HolderDto = {
+  readonly locationId: string;
+  readonly personId: string | null;
+};
+
+export type OperationLineDto = {
+  readonly inventoryItemId: string;
+  readonly quantityMilli: number;
+};
+
+/**
+ * Те, що повертає запис — post, update, setBasisDocument. Це не читальний DTO:
+ * рядки несуть ідентифікатор і кількість, і більше нічого, бо саме це потрібно
+ * проведенню. Екран читає `OperationCardDto` (docs/rules/backend.md §5).
+ */
+export type PostedOperationDto = {
+  readonly id: string;
+  readonly operationTypeId: string;
+  readonly primitive: MovementPrimitive;
+  readonly state: OperationStateDto;
+  readonly operationDate: string;
+  readonly note: string | null;
+  readonly documentId: string | null;
+  readonly source: HolderDto | null;
+  readonly destination: HolderDto | null;
+  readonly lines: readonly OperationLineDto[];
+  readonly editedAt: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+};
+
 export type InventoryOperationDto = {
   readonly id: string;
   readonly operationTypeId: string;
   readonly operationTypeName: string;
-  readonly state: OperationPostRequest['state'];
+  readonly state: OperationStateDto;
   readonly operationDate: string;
   readonly quantityMilli: number;
   readonly documentId: string | null;
@@ -150,22 +183,6 @@ export type InventoryDocumentDto = {
   readonly statusId: string;
   readonly statusName: string;
   readonly note: string | null;
-};
-
-export type OperationDto = {
-  readonly id: string;
-  readonly operationTypeId: string;
-  readonly primitive: MovementPrimitive;
-  readonly state: OperationPostRequest['state'];
-  readonly operationDate: string;
-  readonly note: string | null;
-  readonly documentId: string | null;
-  readonly source: OperationPostRequest['source'];
-  readonly destination: OperationPostRequest['destination'];
-  readonly lines: OperationPostRequest['lines'];
-  readonly editedAt: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
 };
 
 export type DocumentDto = {
@@ -195,7 +212,7 @@ export type LinkedOperationDto = {
   readonly id: string;
   readonly operationTypeId: string;
   readonly operationTypeName: string;
-  readonly state: OperationPostRequest['state'];
+  readonly state: OperationStateDto;
   readonly operationDate: string;
   readonly note: string | null;
   readonly lines: readonly LinkedOperationLineDto[];
@@ -271,11 +288,11 @@ export type AccountingApi = Readonly<{
     archive(id: string): Promise<Result<void>>;
   }>;
   operations: Readonly<{
-    post(request: OperationPostRequest): Promise<Result<OperationDto>>;
-    update(id: string, request: OperationPostRequest): Promise<Result<OperationDto>>;
+    post(request: OperationPostRequest): Promise<Result<PostedOperationDto>>;
+    update(id: string, request: OperationPostRequest): Promise<Result<PostedOperationDto>>;
     deleteDraft(id: string): Promise<Result<void>>;
     deletePosted(id: string): Promise<Result<void>>;
-    setBasisDocument(operationId: string, documentId: string): Promise<Result<OperationDto>>;
+    setBasisDocument(operationId: string, documentId: string): Promise<Result<PostedOperationDto>>;
   }>;
   operationTypes: Readonly<{
     list(includeInactive?: boolean): Promise<Result<readonly OperationTypeDto[]>>;

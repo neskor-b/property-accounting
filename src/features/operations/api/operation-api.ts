@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import type { OperationDto, PublicError, Result } from '../../../shared/contracts';
+import type { PostedOperationDto, PublicError, Result } from '../../../shared/contracts';
 import type { OperationPostRequest } from '../../../shared/schemas';
 
 export class OperationsRendererError extends Error {
@@ -32,7 +32,7 @@ async function invokeOperationApi<Value>(
 // `invalidateInventory` its screen calls. A feature never invalidates a key it does not own.
 export function usePostOperationMutation() {
   return useMutation({
-    mutationFn: (request: OperationPostRequest): Promise<OperationDto> =>
+    mutationFn: (request: OperationPostRequest): Promise<PostedOperationDto> =>
       invokeOperationApi(
         () => window.accountingApi.operations.post(request),
         'Не вдалося зберегти операцію',

@@ -6,7 +6,7 @@ import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
 import type {
-  AccountingApi, DocumentDto, InventorySummaryDto, OperationDto, OperationTypeDto,
+  AccountingApi, DocumentDto, InventorySummaryDto, PostedOperationDto, OperationTypeDto,
   PageDto, ReferenceDto, Result,
 } from '../../src/shared/contracts';
 
@@ -186,7 +186,7 @@ const createdCard: InventorySummaryDto = {
   createdAt: '2026-08-22T10:00:00.000Z', updatedAt: '2026-08-22T10:00:00.000Z',
 };
 
-const postedOperation = { id: 'operation-1' } as OperationDto;
+const postedOperation = { id: 'operation-1' } as PostedOperationDto;
 
 async function fillCardRequisites(): Promise<void> {
   await userEvent.type(await screen.findByLabelText('Інвентарний номер'), 'INV-1');
