@@ -5,7 +5,5 @@ node_modules/
 .pnpm-store/
 .vite/
 out/
-test-results/
-playwright-report/
 *.log
 .DS_Store

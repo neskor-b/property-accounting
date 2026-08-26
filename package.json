@@ -12,8 +12,7 @@
     "publish": "electron-forge publish",
     "lint": "eslint --ext .ts,.tsx .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --dir tests --exclude 'e2e/**' --passWithNoTests",
-    "test:e2e": "pnpm package && playwright test"
+    "test": "vitest run tests/unit tests/integration --passWithNoTests"
   },
   "keywords": [],
   "author": {
@@ -37,9 +36,6 @@
     "@electron-forge/plugin-fuses": "^7.11.2",
     "@electron-forge/plugin-vite": "^7.11.2",
     "@electron/fuses": "^1.8.0",
-    "@playwright/test": "^1.62.1",
-    "@testing-library/react": "^16.3.2",
-    "@testing-library/user-event": "^14.6.4",
     "@types/better-sqlite3": "^9.6.0",
     "@types/electron-squirrel-startup": "^1.0.2",
     "@types/react": "^19.2.18",
@@ -47,11 +43,9 @@
     "@typescript-eslint/eslint-plugin": "^5.62.0",
     "@typescript-eslint/parser": "^5.62.0",
     "electron": "43.4.0",
-    "electron-playwright-helpers": "^3.1.2",
     "eslint": "^8.57.1",
     "eslint-plugin-import": "^2.32.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "jsdom": "^30.0.1",
     "prettier": "^3.9.6",
     "typescript": "~5.9.2",
     "vite": "^5.4.21",
