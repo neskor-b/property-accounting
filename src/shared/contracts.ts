@@ -162,6 +162,57 @@ export type PostedOperationDto = {
   readonly updatedAt: string;
 };
 
+export type OperationStateFilterDto = 'DRAFT' | 'POSTED' | 'ALL';
+
+export type OperationJournalRowDto = {
+  readonly id: string;
+  readonly operationTypeId: string;
+  readonly operationTypeName: string;
+  readonly primitive: MovementPrimitive;
+  readonly state: OperationStateDto;
+  readonly operationDate: string;
+  readonly documentId: string | null;
+  readonly documentNumber: string | null;
+  readonly documentTypeName: string | null;
+  readonly sourceLocationName: string | null;
+  readonly sourcePersonName: string | null;
+  readonly destinationLocationName: string | null;
+  readonly destinationPersonName: string | null;
+  readonly lineCount: number;
+  readonly editedAt: string | null;
+};
+
+export type OperationCardLineDto = {
+  readonly inventoryItemId: string;
+  readonly inventoryNumber: string;
+  readonly inventoryName: string;
+  readonly unit: string;
+  readonly quantityMilli: number;
+  readonly sourceBalanceMilli: number | null;
+  readonly destinationBalanceMilli: number | null;
+};
+
+export type OperationCardDto = {
+  readonly id: string;
+  readonly operationTypeId: string;
+  readonly operationTypeName: string;
+  readonly primitive: MovementPrimitive;
+  readonly state: OperationStateDto;
+  readonly operationDate: string;
+  readonly note: string | null;
+  readonly documentId: string | null;
+  readonly documentNumber: string | null;
+  readonly documentTypeName: string | null;
+  readonly sourceLocationName: string | null;
+  readonly sourcePersonName: string | null;
+  readonly destinationLocationName: string | null;
+  readonly destinationPersonName: string | null;
+  readonly lines: readonly OperationCardLineDto[];
+  readonly editedAt: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+};
+
 export type InventoryOperationDto = {
   readonly id: string;
   readonly operationTypeId: string;

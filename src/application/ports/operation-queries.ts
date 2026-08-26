@@ -1,0 +1,80 @@
+import type { MovementPrimitive } from '../../domain/movement';
+import type { OperationState } from '../../domain/operations';
+import type { Page } from './catalog-repositories';
+
+/** Тризначний стан: журнал є єдиним місцем, де видно чернетку (§8.3). */
+export type OperationStateFilter = 'DRAFT' | 'POSTED' | 'ALL';
+
+export type OperationJournalQuery = {
+  readonly operationTypeId?: string;
+  readonly dateFrom?: string;
+  readonly dateTo?: string;
+  readonly state?: OperationStateFilter;
+  readonly editedOnly?: boolean;
+  readonly limit?: number;
+  readonly offset?: number;
+};
+
+/**
+ * Рядок журналу. Рядків майна не несе навмисно (рішення 43): §8 забороняє
+ * посилання всередині рядка, який сам є посиланням на картку операції.
+ */
+export type OperationJournalRowDto = {
+  readonly id: string;
+  readonly operationTypeId: string;
+  readonly operationTypeName: string;
+  readonly primitive: MovementPrimitive;
+  readonly state: OperationState;
+  readonly operationDate: string;
+  readonly documentId: string | null;
+  readonly documentNumber: string | null;
+  readonly documentTypeName: string | null;
+  readonly sourceLocationName: string | null;
+  readonly sourcePersonName: string | null;
+  readonly destinationLocationName: string | null;
+  readonly destinationPersonName: string | null;
+  readonly lineCount: number;
+  readonly editedAt: string | null;
+};
+
+/**
+ * Рядок картки. Ідентифікатор поруч із назвою — вимога §8: кожна згадка майна
+ * є посиланням. Залишки — поточні, за комбінацією «номер + місце + особа»;
+ * `null` там, де примітив цього боку не має (docs/rules/backend.md §5).
+ */
+export type OperationCardLineDto = {
+  readonly inventoryItemId: string;
+  readonly inventoryNumber: string;
+  readonly inventoryName: string;
+  readonly unit: string;
+  readonly quantityMilli: number;
+  readonly sourceBalanceMilli: number | null;
+  readonly destinationBalanceMilli: number | null;
+};
+
+export type OperationCardDto = {
+  readonly id: string;
+  readonly operationTypeId: string;
+  readonly operationTypeName: string;
+  readonly primitive: MovementPrimitive;
+  readonly state: OperationState;
+  readonly operationDate: string;
+  readonly note: string | null;
+  readonly documentId: string | null;
+  readonly documentNumber: string | null;
+  readonly documentTypeName: string | null;
+  readonly sourceLocationName: string | null;
+  readonly sourcePersonName: string | null;
+  readonly destinationLocationName: string | null;
+  readonly destinationPersonName: string | null;
+  readonly lines: readonly OperationCardLineDto[];
+  readonly editedAt: string | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+};
+
+/** Лише читання. Записувальний бік — `OperationRepository`, і вони не змішуються. */
+export interface OperationQueryRepository {
+  list(query: OperationJournalQuery): Promise<Page<OperationJournalRowDto>>;
+  getCard(operationId: string): Promise<OperationCardDto | null>;
+}
