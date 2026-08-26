@@ -228,11 +228,8 @@ describe('inventory search page', () => {
     expect(await screen.findByText('Принтер')).toBeTruthy();
   });
 
-  it('resets the query and page to their defaults when returning from a card', async () => {
-    // `BackButton` always navigates to its fixed `fallbackTo` route with no search params (it no
-    // longer prefers `history.back()`), so a card's "Назад" deliberately drops the list's typed
-    // query and page rather than restoring them. Catches a production change that quietly
-    // reintroduces state restoration, or that fails to reset to the schema's defaults.
+  it('restores the typed query and page when returning from a card', async () => {
+    // Catches a production change that keeps list state in the component and empties the filter on back navigation.
     const search: AccountingApi['inventory']['search'] = vi.fn(async ({ offset = 0 }) => ok({
       items: offset === 20 ? [inventoryItems[1]] : [inventoryItems[0]], total: 21, limit: 20, offset,
     }));
@@ -252,8 +249,8 @@ describe('inventory search page', () => {
     expect(await screen.findByRole('heading', { name: 'Ноутбук' })).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: 'Назад' }));
 
-    expect(((await screen.findByRole('searchbox', { name: searchFieldLabel })) as HTMLInputElement).value).toBe('');
-    await waitFor(() => expect(search).toHaveBeenLastCalledWith({ query: '', limit: 20, offset: 0 }));
+    expect(((await screen.findByRole('searchbox', { name: searchFieldLabel })) as HTMLInputElement).value).toBe('Ноутбук');
+    await waitFor(() => expect(search).toHaveBeenLastCalledWith({ query: 'Ноутбук', limit: 20, offset: 20 }));
   });
 
   it('has no back button on the list itself', async () => {
