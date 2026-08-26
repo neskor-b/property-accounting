@@ -138,3 +138,46 @@ describe('SqliteOperationQueries.list', () => {
     expect(page.items[0].sourceLocationName).toBeNull();
   });
 });
+
+describe('SqliteOperationQueries.getCard', () => {
+  it('віддає null для невідомої операції', async () => {
+    const { queries } = await seed(openTestDatabase());
+    await expect(queries.getCard('missing')).resolves.toBeNull();
+  });
+
+  it('несе рядки з номером, найменуванням і одиницею', async () => {
+    const { queries, postedId, itemId } = await seed(openTestDatabase());
+    const card = await queries.getCard(postedId);
+    expect(card?.lines).toEqual([
+      expect.objectContaining({
+        inventoryItemId: itemId,
+        inventoryNumber: '10-000-001',
+        inventoryName: 'Ноутбук',
+        unit: 'шт',
+        quantityMilli: 5_000,
+      }),
+    ]);
+  });
+
+  it('НАДХОДЖЕННЯ: залишок отримувача поточний, залишок джерела — null', async () => {
+    const { queries, postedId } = await seed(openTestDatabase());
+    const card = await queries.getCard(postedId);
+    expect(card?.lines[0].destinationBalanceMilli).toBe(5_000);
+    expect(card?.lines[0].sourceBalanceMilli).toBeNull();
+  });
+
+  it('чернетка не має впливу на залишок, але залишок отримувача все одно поточний', async () => {
+    const { queries, draftId } = await seed(openTestDatabase());
+    const card = await queries.getCard(draftId);
+    expect(card?.state).toBe('DRAFT');
+    expect(card?.lines[0].destinationBalanceMilli).toBe(5_000);
+  });
+
+  it('відсутній рядок залишку читається як нуль, не як null', async () => {
+    const context = openTestDatabase();
+    const { queries, postedId } = await seed(context);
+    context.sqlite.prepare('DELETE FROM balances').run();
+    const card = await queries.getCard(postedId);
+    expect(card?.lines[0].destinationBalanceMilli).toBe(0);
+  });
+});

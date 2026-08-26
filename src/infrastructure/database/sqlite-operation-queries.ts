@@ -2,6 +2,7 @@ import type BetterSqlite3 from 'better-sqlite3';
 import { CatalogQueryError, type Page } from '../../application/ports/catalog-repositories';
 import type {
   OperationCardDto,
+  OperationCardLineDto,
   OperationJournalQuery,
   OperationJournalRowDto,
   OperationQueryRepository,
@@ -90,7 +91,134 @@ export class SqliteOperationQueries implements OperationQueryRepository {
   }
 
   public async getCard(operationId: string): Promise<OperationCardDto | null> {
-    void operationId;
-    throw new Error('not implemented');
+    try {
+      const header = this.sqlite
+        .prepare(
+          `${journalSelect}
+           WHERE operations.id = ?`,
+        )
+        .get(operationId) as OperationJournalRowDto | undefined;
+      if (!header) {
+        return null;
+      }
+      const detail = this.sqlite
+        .prepare(
+          `SELECT operations.note,
+                  operations.source_location_id AS sourceLocationId,
+                  operations.source_person_id AS sourcePersonId,
+                  operations.destination_location_id AS destinationLocationId,
+                  operations.destination_person_id AS destinationPersonId,
+                  operations.created_at AS createdAt,
+                  operations.updated_at AS updatedAt
+           FROM operations
+           WHERE operations.id = ?`,
+        )
+        .get(operationId) as {
+          readonly note: string | null;
+          readonly sourceLocationId: string | null;
+          readonly sourcePersonId: string | null;
+          readonly destinationLocationId: string | null;
+          readonly destinationPersonId: string | null;
+          readonly createdAt: string;
+          readonly updatedAt: string;
+        };
+      return {
+        id: header.id,
+        operationTypeId: header.operationTypeId,
+        operationTypeName: header.operationTypeName,
+        primitive: header.primitive,
+        state: header.state,
+        operationDate: header.operationDate,
+        note: detail.note,
+        documentId: header.documentId,
+        documentNumber: header.documentNumber,
+        documentTypeName: header.documentTypeName,
+        sourceLocationName: header.sourceLocationName,
+        sourcePersonName: header.sourcePersonName,
+        destinationLocationName: header.destinationLocationName,
+        destinationPersonName: header.destinationPersonName,
+        lines: this.readCardLines(operationId, detail),
+        editedAt: header.editedAt,
+        createdAt: detail.createdAt,
+        updatedAt: detail.updatedAt,
+      };
+    } catch (error) {
+      if (error instanceof CatalogQueryError) {
+        throw error;
+      }
+      throw new CatalogQueryError(
+        'STORAGE_FAILURE',
+        'Не вдалося прочитати картку операції',
+      );
+    }
+  }
+
+  /**
+   * Поточний залишок за комбінацією «номер + місце + особа» — те саме, що
+   * бачить проєкція. `COALESCE` дає нуль там, де рядка залишку немає: нуль і
+   * «немає рядка» — це той самий стан обліку.
+   */
+  private readCardLines(
+    operationId: string,
+    holders: {
+      readonly sourceLocationId: string | null;
+      readonly sourcePersonId: string | null;
+      readonly destinationLocationId: string | null;
+      readonly destinationPersonId: string | null;
+    },
+  ): readonly OperationCardLineDto[] {
+    const rows = this.sqlite
+      .prepare(
+        `SELECT operation_lines.inventory_item_id AS inventoryItemId,
+                inventory_items.inventory_number AS inventoryNumber,
+                inventory_items.name AS inventoryName,
+                inventory_items.unit,
+                operation_lines.quantity_milli AS quantityMilli
+         FROM operation_lines
+         JOIN inventory_items ON inventory_items.id = operation_lines.inventory_item_id
+         WHERE operation_lines.operation_id = ?
+         ORDER BY operation_lines.created_at, operation_lines.id`,
+      )
+      .all(operationId) as {
+        readonly inventoryItemId: string;
+        readonly inventoryNumber: string;
+        readonly inventoryName: string;
+        readonly unit: string;
+        readonly quantityMilli: number;
+      }[];
+
+    return rows.map((row) => ({
+      ...row,
+      sourceBalanceMilli: this.readBalance(
+        row.inventoryItemId,
+        holders.sourceLocationId,
+        holders.sourcePersonId,
+      ),
+      destinationBalanceMilli: this.readBalance(
+        row.inventoryItemId,
+        holders.destinationLocationId,
+        holders.destinationPersonId,
+      ),
+    }));
+  }
+
+  private readBalance(
+    inventoryItemId: string,
+    locationId: string | null,
+    personId: string | null,
+  ): number | null {
+    if (locationId === null) {
+      return null;
+    }
+    const row = this.sqlite
+      .prepare(
+        `SELECT COALESCE(SUM(quantity_milli), 0) AS quantityMilli
+         FROM balances
+         WHERE inventory_item_id = ?
+           AND location_id = ?
+           AND responsible_person_id IS ?`,
+      )
+      .get(inventoryItemId, locationId, personId) as { quantityMilli: number };
+    return row.quantityMilli;
   }
 }
