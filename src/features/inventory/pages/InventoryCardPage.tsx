@@ -2,12 +2,12 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Button, Flex, Popconfirm } from 'antd';
 import type { PublicError } from '../../../shared/contracts';
 import {
-  InventoryRendererError,
   useInventoryArchiveMutation,
   useInventoryCardQuery,
   useInventoryUpdateMutation,
 } from '../api/inventory-api';
 import { PageTitle, LoadingState, AlertState, EmptyState } from '../../../renderer/lib/components';
+import { RendererError } from '../../../renderer/lib/invoke-accounting-api';
 import { InventorySummary } from '../ui/InventorySummary.tsx';
 import { inventoryFormValuesToRequest } from '../model/inventory-form-request';
 import type { InventoryFormValues } from '../model/inventory-form-schema';
@@ -15,7 +15,7 @@ import { InventoryCardTabs } from '../ui/InventoryCardTabs';
 
 const inventoryCardRoute = getRouteApi('/inventory/$inventoryId');
 
-// The backend already carries a stable error code (InventoryRendererError.publicError.code); this
+// The backend already carries a stable error code (RendererError.publicError.code); this
 // places the refusal next to whatever fixes it (§9). A non-renderer error is an unexpected preload
 // rejection with no known code, so it falls back to a generic message. Shared by the update and the
 // archive mutation below — both wrap the same transport, so the mapping is one function, not two.
@@ -23,7 +23,7 @@ function mutationFailure(error: Error | null, fallbackMessage: string): PublicEr
   if (!error) {
     return null;
   }
-  return error instanceof InventoryRendererError
+  return error instanceof RendererError
     ? error.publicError
     : { code: 'INTERNAL_ERROR', message: fallbackMessage };
 }
@@ -46,7 +46,7 @@ export function InventoryCardPage() {
     try {
       await archive.mutateAsync();
     } catch (error) {
-      if (!(error instanceof InventoryRendererError)) {
+      if (!(error instanceof RendererError)) {
         throw error;
       }
     }

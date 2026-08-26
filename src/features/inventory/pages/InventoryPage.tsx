@@ -1,6 +1,6 @@
 import { Alert, Button, Flex, Input, Space } from 'antd';
 import { Link } from '@tanstack/react-router';
-import { InventoryRendererError } from '../api/inventory-api';
+import { RendererError } from '../../../renderer/lib/invoke-accounting-api';
 import { PageTitle } from '../../../renderer/lib/components';
 import { useInventorySearch } from '../model/useInventorySearch';
 import { InventoryFilterChips } from '../ui/InventoryFilterChips';
@@ -10,7 +10,7 @@ import { InventoryTable } from '../ui/InventoryTable';
 const searchFieldLabel = 'Інвентарний номер або найменування';
 
 function inventorySearchErrorMessage(error: Error | null): string {
-  return error instanceof InventoryRendererError ? error.message : 'Не вдалося завантажити майно';
+  return error instanceof RendererError ? error.message : 'Не вдалося завантажити майно';
 }
 
 export function InventoryPage() {

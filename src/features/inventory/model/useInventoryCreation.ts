@@ -4,19 +4,23 @@ import type { InventorySummaryDto, PublicError } from '../../../shared/contracts
 import type { OperationPostRequest } from '../../../shared/schemas';
 import { OperationsRendererError, usePostOperationMutation } from '../../operations';
 import {
-  InventoryRendererError,
   invalidateInventory,
   useInventoryCreateMutation,
 } from '../api/inventory-api';
+import { RendererError } from '../../../renderer/lib/invoke-accounting-api';
 import { initialBalanceRequest } from './inventory-create-request';
 import type { InventoryCreateFormValues } from './inventory-create-schema';
 import { inventoryFormValuesToRequest } from './inventory-form-request';
 
+// The card mutation (this feature's own `useInventoryCreateMutation`) already rejects with the
+// shared `RendererError`, but the posting mutation still comes from `../../operations`, which
+// Task 8 has not yet migrated onto the same class — its own `OperationsRendererError` is a
+// distinct type. This narrows on both until that migration lands and unifies them.
 function publicErrorOf(error: Error | null, failureMessage: string): PublicError | null {
   if (!error) {
     return null;
   }
-  return error instanceof InventoryRendererError || error instanceof OperationsRendererError
+  return error instanceof RendererError || error instanceof OperationsRendererError
     ? error.publicError
     : { code: 'INTERNAL_ERROR', message: failureMessage };
 }

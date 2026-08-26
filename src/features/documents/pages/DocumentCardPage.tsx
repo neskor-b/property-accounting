@@ -4,8 +4,8 @@ import type { PublicError } from '../../../shared/contracts';
 import { useDocumentTypeStatuses } from '../../document-types';
 import { PageTitle } from '../../../renderer/lib/components';
 import { formatQuantity } from '../../../renderer/lib/utils';
+import { RendererError } from '../../../renderer/lib/invoke-accounting-api';
 import {
-  DocumentsRendererError,
   useDocumentCardQuery,
   useDocumentLinkMutation,
   useDocumentSearchQuery,
@@ -28,17 +28,17 @@ const documentCardRoute = getRouteApi('/documents/$documentId');
 const linkPickerSearchRequest = { query: '', limit: 20, offset: 0 } as const;
 
 // Every document mutation (`update`, `setStatus`, `setSigned`, `link`) routes through
-// `invokeDocumentApi`, which always rejects with a `DocumentsRendererError` carrying an
+// `invokeAccountingApi`, which always rejects with a `RendererError` carrying an
 // already-Ukrainian message (see document-api.ts). The fallback below only guards against a
 // non-renderer exception reaching this far; it is not expected to fire in practice.
 function mutationErrorMessage(error: Error | null, fallbackMessage: string): string | null {
   if (!error) {
     return null;
   }
-  return error instanceof DocumentsRendererError ? error.message : fallbackMessage;
+  return error instanceof RendererError ? error.message : fallbackMessage;
 }
 
-// The backend already carries a stable error code (DocumentsRendererError.publicError.code); the
+// The backend already carries a stable error code (RendererError.publicError.code); the
 // requisites form uses it to place the refusal next to the field that fixes it (§9). Only the
 // `update` mutation feeds a form with per-field placement — the other three mutations above keep
 // using `mutationErrorMessage` for their own footer alerts.
@@ -46,7 +46,7 @@ function documentSaveFailure(error: Error | null): PublicError | null {
   if (!error) {
     return null;
   }
-  return error instanceof DocumentsRendererError
+  return error instanceof RendererError
     ? error.publicError
     : { code: 'INTERNAL_ERROR', message: 'Не вдалося зберегти документ' };
 }

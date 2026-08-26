@@ -3,7 +3,7 @@ import { Alert, Button, Form, Space } from 'antd';
 import { useEffect, useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import type { InventoryCardDto, PublicError } from '../../../shared/contracts';
-import { InventoryRendererError } from '../api/inventory-api';
+import { RendererError } from '../../../renderer/lib/invoke-accounting-api';
 import {
   inventoryFormDefaults,
   inventoryFormSchema,
@@ -64,7 +64,7 @@ export function InventoryForm({ inventory, saveInventoryDetails, saveFailure, is
       await saveInventoryDetails(values);
     } catch (error) {
       resetAfterSuccessfulSave.current = false;
-      if (!(error instanceof InventoryRendererError)) {
+      if (!(error instanceof RendererError)) {
         return;
       }
     }

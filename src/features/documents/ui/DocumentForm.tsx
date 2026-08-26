@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { DocumentDto, PublicError } from '../../../shared/contracts';
 import { useDocumentTypes } from '../../document-types';
-import { DocumentsRendererError } from '../api/document-api';
+import { RendererError } from '../../../renderer/lib/invoke-accounting-api';
 import {
   buildDocumentFormSchema,
   documentFormDefaults,
@@ -59,7 +59,7 @@ export function DocumentForm({ document, saveDocumentDetails, saveFailure, isSav
       await saveDocumentDetails(values);
     } catch (error) {
       resetAfterSuccessfulSave.current = false;
-      if (!(error instanceof DocumentsRendererError)) {
+      if (!(error instanceof RendererError)) {
         return;
       }
     }

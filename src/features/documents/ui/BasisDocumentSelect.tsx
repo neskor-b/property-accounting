@@ -1,8 +1,9 @@
 import { Alert, Button, Divider, Modal, Select, Typography } from 'antd';
 import { useState } from 'react';
-import type { DocumentDto, DocumentSaveDto, PublicError } from '../../../shared/contracts';
+import type { DocumentDto, DocumentSaveDto } from '../../../shared/contracts';
 import type { DocumentCreateRequest } from '../../../shared/schemas';
-import { DocumentsRendererError, useDocumentCreateMutation, useDocumentSearchQuery } from '../api/document-api';
+import { useDocumentCreateMutation, useDocumentSearchQuery } from '../api/document-api';
+import { publicErrorOf } from '../../../renderer/lib/invoke-accounting-api';
 import { DocumentCreateForm } from './DocumentCreateForm';
 import styles from './BasisDocumentSelect.module.css';
 
@@ -12,15 +13,6 @@ const basisDocumentPageSize = 50;
 
 function basisDocumentLabel(document: DocumentDto): string {
   return `${document.documentTypeName} ${document.number ?? 'без номера'} від ${document.documentDate ?? 'без дати'}`;
-}
-
-function publicErrorOf(error: Error | null): PublicError | null {
-  if (!error) {
-    return null;
-  }
-  return error instanceof DocumentsRendererError
-    ? error.publicError
-    : { code: 'INTERNAL_ERROR', message: 'Не вдалося створити документ' };
 }
 
 type BasisDocumentSelectProps = {
@@ -71,7 +63,7 @@ export function BasisDocumentSelect({
   // The mutation's own data/error are read directly, never mirrored into state (`docs/rules/renderer.md`
   // §1) — the same structure `useDocumentCreation` uses for the full-page creation screen.
   const saved: DocumentSaveDto | null = creation.data ?? null;
-  const saveFailure = publicErrorOf(creation.error);
+  const saveFailure = publicErrorOf(creation.error, 'Не вдалося створити документ');
 
   function openCreation(): void {
     // A locked field must stay locked even if some other trigger ever reaches this handler

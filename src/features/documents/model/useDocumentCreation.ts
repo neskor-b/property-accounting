@@ -1,16 +1,8 @@
 import { useNavigate } from '@tanstack/react-router';
-import type { DocumentSaveDto, PublicError } from '../../../shared/contracts';
+import type { DocumentSaveDto } from '../../../shared/contracts';
 import type { DocumentCreateRequest } from '../../../shared/schemas';
-import { DocumentsRendererError, useDocumentCreateMutation } from '../api/document-api';
-
-function publicErrorOf(error: Error | null): PublicError | null {
-  if (!error) {
-    return null;
-  }
-  return error instanceof DocumentsRendererError
-    ? error.publicError
-    : { code: 'INTERNAL_ERROR', message: 'Не вдалося створити документ' };
-}
+import { useDocumentCreateMutation } from '../api/document-api';
+import { publicErrorOf } from '../../../renderer/lib/invoke-accounting-api';
 
 /**
  * The saved document is read from the mutation's own data, never mirrored into state — the same
@@ -41,7 +33,7 @@ export function useDocumentCreation() {
 
   return {
     saved,
-    saveFailure: publicErrorOf(create.error),
+    saveFailure: publicErrorOf(create.error, 'Не вдалося створити документ'),
     isSaving: create.isPending,
     saveDocument,
   };

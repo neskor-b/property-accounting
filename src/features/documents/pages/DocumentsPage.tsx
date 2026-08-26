@@ -1,6 +1,6 @@
 import { Alert, Button, Flex, Input, Space } from 'antd';
 import { Link } from '@tanstack/react-router';
-import { DocumentsRendererError } from '../api/document-api';
+import { RendererError } from '../../../renderer/lib/invoke-accounting-api';
 import { useDocumentSearch } from '../model/useDocumentSearch';
 import { DocumentFilterChips } from '../ui/DocumentFilterChips';
 import { DocumentFilterDrawer } from '../ui/DocumentFilterDrawer';
@@ -10,7 +10,7 @@ import { PageTitle } from '../../../renderer/lib/components';
 const searchFieldLabel = 'Номер документа або номер запису в журналі';
 
 function documentSearchErrorMessage(error: Error | null): string {
-  return error instanceof DocumentsRendererError
+  return error instanceof RendererError
     ? error.message
     : 'Не вдалося завантажити документи';
 }

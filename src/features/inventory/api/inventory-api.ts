@@ -9,17 +9,9 @@ import type {
   InventoryCardDto,
   InventorySummaryDto,
   PageDto,
-  PublicError,
-  Result,
 } from '../../../shared/contracts';
 import type { InventoryCreateRequest, InventorySearchRequest } from '../../../shared/schemas';
-
-export class InventoryRendererError extends Error {
-  public constructor(readonly publicError: PublicError) {
-    super(publicError.message);
-    this.name = 'InventoryRendererError';
-  }
-}
+import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
 type InventorySearchParameters = InventorySearchRequest;
 
@@ -31,29 +23,11 @@ const inventoryKeys = {
   detail: (inventoryId: string) => [...inventoryKeys.details(), inventoryId] as const,
 };
 
-function unwrapInventoryResult<Value>(result: Result<Value>): Value {
-  if (!result.ok) {
-    throw new InventoryRendererError(result.error);
-  }
-  return result.value;
-}
-
-async function invokeInventoryApi<Value>(operation: () => Promise<Result<Value>>, failureMessage: string): Promise<Value> {
-  try {
-    return unwrapInventoryResult(await operation());
-  } catch (error) {
-    if (error instanceof InventoryRendererError) {
-      throw error;
-    }
-    throw new InventoryRendererError({ code: 'INTERNAL_ERROR', message: failureMessage });
-  }
-}
-
 function inventorySearchOptions(parameters: InventorySearchParameters) {
   return queryOptions({
     queryKey: inventoryKeys.list(parameters),
     queryFn: (): Promise<PageDto<InventorySummaryDto>> =>
-      invokeInventoryApi(() => window.accountingApi.inventory.search(parameters), 'Не вдалося завантажити майно'),
+      invokeAccountingApi(() => window.accountingApi.inventory.search(parameters), 'Не вдалося завантажити майно'),
     retry: false,
   });
 }
@@ -62,7 +36,7 @@ function inventoryCardOptions(inventoryId: string) {
   return queryOptions({
     queryKey: inventoryKeys.detail(inventoryId),
     queryFn: (): Promise<InventoryCardDto | null> =>
-      invokeInventoryApi(() => window.accountingApi.inventory.getCard(inventoryId), 'Не вдалося завантажити картку майна'),
+      invokeAccountingApi(() => window.accountingApi.inventory.getCard(inventoryId), 'Не вдалося завантажити картку майна'),
     retry: false,
   });
 }
@@ -79,7 +53,7 @@ export function useInventoryCreateMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: InventoryCreateRequest) =>
-      invokeInventoryApi(
+      invokeAccountingApi(
         () => window.accountingApi.inventory.create(request),
         'Не вдалося створити картку майна',
       ),
@@ -101,7 +75,7 @@ export function useInventoryUpdateMutation(inventoryId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: InventoryCreateRequest) =>
-      invokeInventoryApi(() => window.accountingApi.inventory.update(inventoryId, request), 'Не вдалося зберегти зміни'),
+      invokeAccountingApi(() => window.accountingApi.inventory.update(inventoryId, request), 'Не вдалося зберегти зміни'),
     onSuccess: async () => invalidateInventory(queryClient, inventoryId),
     retry: false,
   });
@@ -111,7 +85,7 @@ export function useInventoryArchiveMutation(inventoryId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      invokeInventoryApi(() => window.accountingApi.inventory.archive(inventoryId), 'Не вдалося архівувати картку'),
+      invokeAccountingApi(() => window.accountingApi.inventory.archive(inventoryId), 'Не вдалося архівувати картку'),
     onSuccess: async () => invalidateInventory(queryClient, inventoryId),
     retry: false,
   });
