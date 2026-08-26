@@ -41,7 +41,7 @@ Do not add: a hooks grab-bag such as `react-use` (write the hook locally in `src
 
 ## Non-negotiable
 
-1. **Integers only.** Quantity is integer × 1000, money is kopiykas. No floating-point arithmetic in `domain`, `application`, `infrastructure`. Conversion happens at the UI boundary and is tested.
+1. **Integers only.** Quantity is integer × 1000, money is kopiykas. No floating-point arithmetic in `domain`, `application`, `infrastructure`. Conversion happens at the UI boundary and is validated by TypeScript, ESLint and manual verification; accounting arithmetic is covered by backend tests.
 2. **The journal is the truth.** `balances` is a derived projection. Never written outside the projection function.
 3. **The use case owns the transaction.** One business operation, one transaction. Repositories never open one.
 4. **The IPC boundary is validated in main.** Every channel: own contract, `z.strictObject` input, sender check. Renderer-side validation is never sufficient.
@@ -75,7 +75,7 @@ Business invariants live in `domain` or `application` — never in JSX, event ha
 - A folder needs a distinct responsibility, an architectural boundary, or at least two related files.
 - Keep files that change together together. Do not promote local code to shared for hypothetical reuse.
 - Moving or renaming updates all imports and docs in the same change and removes the old path. No dead code, duplicate implementations or compatibility wrappers without a documented removal task.
-- Colocate backend tests and fixtures with their module. Cross-module backend checks live in `tests/integration`. Renderer receives TypeScript and ESLint validation but no automated tests.
+- Colocate backend tests and fixtures with their module. Cross-module backend checks live in `tests/integration`. Renderer receives TypeScript, ESLint and manual validation but no automated tests.
 
 ## Clean code — the points that actually get violated here
 
@@ -100,7 +100,7 @@ Architectural linters and boundary tests are out of scope for the MVP, so this r
 1. Do `domain` and `application` remain free of React, Electron and SQLite?
 2. Did the renderer gain privileged access outside the typed preload API? Is every new IPC channel validated and sender-checked?
 3. Do all cross-module imports go through public APIs, without cycles?
-4. Any float used for quantity or money? Is every conversion at the UI boundary tested?
+4. Any float used for quantity or money? Was every UI-boundary conversion checked by TypeScript, ESLint and manual verification, with accounting arithmetic covered by backend tests?
 5. Was `balances` written outside the projection? Would a full rebuild produce the same numbers?
 6. Who opened the transaction — the use case, exactly once per business operation?
 7. Is a screen query reconstructing domain entities, or a write path serving a read?

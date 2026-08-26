@@ -62,8 +62,8 @@ export function useInventoryCreateMutation() {
   });
 }
 
-// Called by this same feature's creation model after posting the initial-balance operation — not
-// exported from index.ts, so this is not a cross-feature widening of the public API.
+// Exported through this feature's public API because operation deletion refreshes the affected
+// inventory cards without reaching into this feature's private query keys.
 export async function invalidateInventory(queryClient: QueryClient, inventoryId: string): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() }),

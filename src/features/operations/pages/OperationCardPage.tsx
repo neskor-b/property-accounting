@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, Button, Descriptions, Empty, Flex, Popconfirm, Space, Spin, Tag } from 'antd';
 import { PageTitle } from '../../../renderer/lib/components';
 import { publicErrorOf } from '../../../renderer/lib/invoke-accounting-api';
+import type { OperationCardDto } from '../../../shared/contracts';
 import { invalidateDocument } from '../../documents';
 import { invalidateInventory } from '../../inventory';
 import {
@@ -26,32 +27,31 @@ export function OperationCardPage() {
   const deletePosted = useDeletePostedOperationMutation(operationId);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
-  /**
-   * Видалення проведеної операції змінює залишки карток її рядків та перелік
-   * пов'язаних операцій документа-підстави. Ключами тих даних володіють інші
-   * фічі, тож цей екран викликає їхні експортовані інвалідатори замість того,
-   * щоб чіпати чужі ключі напряму.
-   */
-  async function invalidateAffectedCards(): Promise<void> {
-    const operation = card.data;
-    if (!operation) {
-      return;
-    }
+  /** Обидва стани операції видимі в історії майна й зв'язках документа. */
+  async function invalidateAffectedCards(operation: OperationCardDto): Promise<void> {
+    const inventoryIds = new Set(
+      operation.lines.map((line) => line.inventoryItemId),
+    );
     await Promise.all([
-      ...operation.lines.map((line) => invalidateInventory(queryClient, line.inventoryItemId)),
+      ...[...inventoryIds].map((inventoryId) => invalidateInventory(queryClient, inventoryId)),
       ...(operation.documentId ? [invalidateDocument(queryClient, operation.documentId)] : []),
     ]);
   }
 
   async function confirmDeletePosted(): Promise<void> {
+    const operation = card.data;
+    if (!operation) return;
     await deletePosted.mutateAsync();
-    await invalidateAffectedCards();
+    await invalidateAffectedCards(operation);
     closeDeleteDialog();
     navigate({ to: '/operations' });
   }
 
   async function confirmDeleteDraft(): Promise<void> {
+    const operation = card.data;
+    if (!operation) return;
     await deleteDraft.mutateAsync();
+    await invalidateAffectedCards(operation);
     navigate({ to: '/operations' });
   }
 

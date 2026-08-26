@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
 import { ManageReferences } from '../../src/application/use-cases/references/manage-references';
+import { ManageOperationTypes } from '../../src/application/use-cases/operations/manage-operation-types';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import {
@@ -51,7 +52,26 @@ async function seed(context: DatabaseContext) {
 
   const location = await references.create('LOCATION', 'Основний склад');
   const person = await references.create('RESPONSIBLE_PERSON', 'Іваненко І. І.');
-  if (!location.ok || !person.ok) throw new Error('seed: reference');
+  const otherLocation = await references.create('LOCATION', 'Підрозділ');
+  const otherPerson = await references.create('RESPONSIBLE_PERSON', 'Петренко П. П.');
+  if (!location.ok || !person.ok || !otherLocation.ok || !otherPerson.ok) {
+    throw new Error('seed: reference');
+  }
+
+  const operationTypes = new ManageOperationTypes(
+    new SqliteOperationTypeRepository(sqlite),
+  );
+  const transferType = operationTypes.create({
+    name: 'Тестове переміщення',
+    primitive: 'TRANSFER',
+    basisDocumentRequired: false,
+  });
+  const outgoingType = operationTypes.create({
+    name: 'Тестове вибуття',
+    primitive: 'OUTGOING',
+    basisDocumentRequired: false,
+  });
+  if (!transferType.ok || !outgoingType.ok) throw new Error('seed: operation type');
 
   const item = await inventory.create({
     inventoryNumber: '10-000-001', name: 'Ноутбук', unit: 'шт',
@@ -84,6 +104,14 @@ async function seed(context: DatabaseContext) {
     postedId: posted.value.id,
     draftId: draft.value.id,
     incomingTypeId,
+    transferTypeId: transferType.value.id,
+    outgoingTypeId: outgoingType.value.id,
+    operations,
+    source: destination,
+    destination: {
+      locationId: otherLocation.value.id,
+      personId: otherPerson.value.id,
+    },
   };
 }
 
@@ -124,10 +152,24 @@ describe('SqliteOperationQueries.list', () => {
     expect(other.total).toBe(0);
   });
 
-  it('editedOnly відбирає лише операції з датою редагування', async () => {
+  it('editedOnly не повертає операції без дати редагування', async () => {
     const { queries } = await seed(openTestDatabase());
     const page = await queries.list({ state: 'ALL', editedOnly: true, limit: 50, offset: 0 });
     expect(page.total).toBe(0);
+  });
+
+  it('editedOnly відбирає фактично редаговану проведену операцію', async () => {
+    const { queries, operations, postedId, itemId, source } = await seed(openTestDatabase());
+    const edited = await operations.update(postedId, {
+      operationTypeId: 'opening', state: 'POSTED', operationDate: '2026-08-10',
+      note: 'виправлено', documentId: null, source: null, destination: source,
+      lines: [{ inventoryItemId: itemId, quantityMilli: 5_000 }],
+    });
+    if (!edited.ok) throw new Error(`edit: ${edited.error.code}`);
+
+    const page = await queries.list({ state: 'ALL', editedOnly: true, limit: 50, offset: 0 });
+    expect(page.items.map((row) => row.id)).toEqual([postedId]);
+    expect(page.items[0].editedAt).not.toBeNull();
   });
 
   it('несе назви місця й особи отримувача', async () => {
@@ -164,6 +206,34 @@ describe('SqliteOperationQueries.getCard', () => {
     const card = await queries.getCard(postedId);
     expect(card?.lines[0].destinationBalanceMilli).toBe(5_000);
     expect(card?.lines[0].sourceBalanceMilli).toBeNull();
+  });
+
+  it('ПЕРЕМІЩЕННЯ: віддає поточні залишки обох власників', async () => {
+    const { queries, operations, itemId, transferTypeId, source, destination } = await seed(openTestDatabase());
+    const transfer = await operations.execute({
+      operationTypeId: transferTypeId, state: 'POSTED', operationDate: '2026-08-13',
+      note: null, documentId: null, source, destination,
+      lines: [{ inventoryItemId: itemId, quantityMilli: 2_000 }],
+    });
+    if (!transfer.ok) throw new Error(`transfer: ${transfer.error.code}`);
+
+    const card = await queries.getCard(transfer.value.id);
+    expect(card?.lines[0].sourceBalanceMilli).toBe(3_000);
+    expect(card?.lines[0].destinationBalanceMilli).toBe(2_000);
+  });
+
+  it('ВИБУТТЯ: віддає поточний залишок джерела, а отримувача — null', async () => {
+    const { queries, operations, itemId, outgoingTypeId, source } = await seed(openTestDatabase());
+    const outgoing = await operations.execute({
+      operationTypeId: outgoingTypeId, state: 'POSTED', operationDate: '2026-08-13',
+      note: null, documentId: null, source, destination: null,
+      lines: [{ inventoryItemId: itemId, quantityMilli: 2_000 }],
+    });
+    if (!outgoing.ok) throw new Error(`outgoing: ${outgoing.error.code}`);
+
+    const card = await queries.getCard(outgoing.value.id);
+    expect(card?.lines[0].sourceBalanceMilli).toBe(3_000);
+    expect(card?.lines[0].destinationBalanceMilli).toBeNull();
   });
 
   it('чернетка не має впливу на залишок, але залишок отримувача все одно поточний', async () => {

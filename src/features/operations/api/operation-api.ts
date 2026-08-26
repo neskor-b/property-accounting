@@ -60,15 +60,17 @@ export async function invalidateOperations(
   ]);
 }
 
-// Проведення змінює залишки, якими володіє фіча майна — її екран сам викликає
-// `invalidateInventory`. Тут інвалідується лише те, чим володіє ця фіча.
+// Мутація проведення володіє інвалідацією журналу. Екран-споживач окремо
+// інвалідує зачеплені картки через публічний API фічі-власника.
 export function usePostOperationMutation() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: OperationPostRequest): Promise<PostedOperationDto> =>
       invokeAccountingApi(
         () => window.accountingApi.operations.post(request),
         'Не вдалося зберегти операцію',
       ),
+    onSuccess: async () => invalidateOperations(queryClient),
     retry: false,
   });
 }

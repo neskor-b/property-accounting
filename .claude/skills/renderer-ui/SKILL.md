@@ -7,7 +7,7 @@ description: Rules for writing or reviewing renderer code in this repository - R
 
 **Read `docs/rules/renderer.md` before writing code.** It is the full ruleset; this file is the short version so obvious mistakes stop early.
 
-The ten that get violated most:
+The nine that get violated most:
 
 1. Ambient capabilities come from hooks — navigation, query client, theme, locale. Domain values come as props. A prop that only forwards what a hook provides is ceremony; delete it.
 2. Anything that must survive navigation lives in route search params validated by Zod with `.catch(...)` per field: filters, search text, page, active tab.
@@ -22,6 +22,6 @@ The ten that get violated most:
 
 - Do not create renderer, DOM, snapshot or E2E tests.
 - Keep business rules out of renderer. Put testable rules in domain/application and cover them with backend tests.
-- Validate renderer changes with `pnpm typecheck` and `pnpm lint`.
+- Validate renderer changes with `pnpm typecheck`, `pnpm lint` and manual UI verification.
 
 Gate before any commit: `pnpm typecheck && pnpm lint && pnpm test`.

@@ -84,7 +84,7 @@ const inventoryKeys = {
 - React Hook Form is the only form engine. Ant Design `Form` supplies layout; its `rules`, `Form.List` and validation are never used — that would create a second owner.
 - Validate with Zod through `@hookform/resolvers/zod`. Type the form as `useForm<Input, Context, Output>` so the resolver's output type is what `handleSubmit` receives.
 - Prefer uncontrolled fields. Use `Controller` only for Ant Design inputs, which are controlled by design.
-- Where required fields come from configuration (document types), build the schema from that configuration in a pure `model` module and test it without rendering.
+- Where required fields come from configuration (document types), build the schema from that configuration in a pure `model` module. Validate the renderer path with TypeScript and ESLint, then verify the configured required fields manually.
 - A failed save keeps the entered values. Never `reset` on error.
 - Empty optional text becomes `null` before it crosses IPC, never `''`.
 
@@ -155,11 +155,11 @@ Legitimate effects in this codebase: subscribing to something external, and foll
 
 - Do not create renderer, DOM, snapshot or E2E tests.
 - Keep business rules out of renderer. Put testable rules in domain/application and cover them with backend tests.
-- Validate renderer changes with `pnpm typecheck` and `pnpm lint`.
+- Validate renderer changes with `pnpm typecheck`, `pnpm lint` and manual UI verification.
 
 ## 10. Accessibility and copy
 
-- Every interactive control has an accessible name in Ukrainian; that name is also what tests query, so it is a contract.
+- Every interactive control has an accessible name in Ukrainian; treat that name as a UI contract and verify it during manual accessibility review.
 - Icon-only buttons carry `aria-label`; decorative icons carry `aria-hidden="true"`.
 - A clickable table row is reachable by keyboard and does not swallow Enter or Space aimed at a nested control.
 - Cross-entity navigation (specification §8) is a `Link` when the target is another screen, so it is keyboard- and screen-reader-correct and shows its destination. Never a `div` with `onClick`, and never a `Link` nested inside a row that already opens the same entity — that is two controls for one action, and it makes the row's own keyboard handling ambiguous.
