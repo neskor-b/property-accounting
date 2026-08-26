@@ -1,0 +1,140 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
+import { ManageReferences } from '../../src/application/use-cases/references/manage-references';
+import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
+import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
+import {
+  SqliteInventoryRepository,
+  SqliteReferenceRepository,
+} from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
+import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
+import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
+import { SqliteOperationQueries } from '../../src/infrastructure/database/sqlite-operation-queries';
+
+const contexts: DatabaseContext[] = [];
+const directories = new Set<string>();
+
+function openTestDatabase(): DatabaseContext {
+  const directory = mkdtempSync(join(tmpdir(), 'property-accounting-operations-'));
+  directories.add(directory);
+  const context = openDatabase(join(directory, 'accounting.sqlite'));
+  contexts.push(context);
+  return context;
+}
+
+afterEach(() => {
+  while (contexts.length > 0) {
+    contexts.pop()?.close();
+  }
+  for (const directory of directories) {
+    rmSync(directory, { recursive: true, force: true });
+  }
+  directories.clear();
+});
+
+async function seed(context: DatabaseContext) {
+  const sqlite = context.sqlite;
+  const inventory = new ManageInventory(
+    new SqliteInventoryRepository(sqlite),
+    new SqliteReferenceRepository(sqlite),
+  );
+  const references = new ManageReferences(new SqliteReferenceRepository(sqlite));
+  const operations = new PostOperation(
+    new SqliteOperationRepository(sqlite),
+    new SqliteOperationTypeRepository(sqlite),
+    new SqliteDocumentTypeRepository(sqlite),
+  );
+
+  const location = await references.create('LOCATION', 'Основний склад');
+  const person = await references.create('RESPONSIBLE_PERSON', 'Іваненко І. І.');
+  if (!location.ok || !person.ok) throw new Error('seed: reference');
+
+  const item = await inventory.create({
+    inventoryNumber: '10-000-001', name: 'Ноутбук', unit: 'шт',
+    unitPriceMinor: 2_500_00, bookId: null, sheet: null,
+  });
+  if (!item.ok) throw new Error('seed: inventory');
+
+  const incomingTypeId = 'opening';
+  const destination = { locationId: location.value.id, personId: person.value.id };
+
+  const posted = await operations.execute({
+    operationTypeId: incomingTypeId, state: 'POSTED', operationDate: '2026-08-10',
+    note: 'надходження', documentId: null, source: null, destination,
+    lines: [{ inventoryItemId: item.value.id, quantityMilli: 5_000 }],
+  });
+  if (!posted.ok) throw new Error(`seed: post ${posted.error.code}`);
+
+  const draft = await operations.execute({
+    operationTypeId: incomingTypeId, state: 'DRAFT', operationDate: '2026-08-12',
+    note: null, documentId: null, source: null, destination,
+    lines: [{ inventoryItemId: item.value.id, quantityMilli: 1_000 }],
+  });
+  if (!draft.ok) throw new Error('seed: draft');
+
+  return {
+    queries: new SqliteOperationQueries(sqlite),
+    itemId: item.value.id,
+    locationName: location.value.name,
+    personName: person.value.name,
+    postedId: posted.value.id,
+    draftId: draft.value.id,
+    incomingTypeId,
+  };
+}
+
+describe('SqliteOperationQueries.list', () => {
+  it('віддає обидві операції, найновіша дата першою', async () => {
+    const { queries } = await seed(openTestDatabase());
+    const page = await queries.list({ state: 'ALL', limit: 50, offset: 0 });
+    expect(page.total).toBe(2);
+    expect(page.items.map((row) => row.operationDate)).toEqual(['2026-08-12', '2026-08-10']);
+  });
+
+  it('несе кількість позицій і назву типу, але не рядки майна', async () => {
+    const { queries } = await seed(openTestDatabase());
+    const page = await queries.list({ state: 'POSTED', limit: 50, offset: 0 });
+    expect(page.items).toHaveLength(1);
+    expect(page.items[0].lineCount).toBe(1);
+    expect(page.items[0].operationTypeName).toBe('Початковий залишок');
+    expect(page.items[0]).not.toHaveProperty('lines');
+  });
+
+  it('фільтрує за станом', async () => {
+    const { queries, draftId } = await seed(openTestDatabase());
+    const page = await queries.list({ state: 'DRAFT', limit: 50, offset: 0 });
+    expect(page.items.map((row) => row.id)).toEqual([draftId]);
+  });
+
+  it('фільтрує за діапазоном дат включно', async () => {
+    const { queries, postedId } = await seed(openTestDatabase());
+    const page = await queries.list({ state: 'ALL', dateFrom: '2026-08-10', dateTo: '2026-08-10', limit: 50, offset: 0 });
+    expect(page.items.map((row) => row.id)).toEqual([postedId]);
+  });
+
+  it('фільтрує за типом операції', async () => {
+    const { queries, incomingTypeId } = await seed(openTestDatabase());
+    const matching = await queries.list({ state: 'ALL', operationTypeId: incomingTypeId, limit: 50, offset: 0 });
+    const other = await queries.list({ state: 'ALL', operationTypeId: 'write-off', limit: 50, offset: 0 });
+    expect(matching.total).toBe(2);
+    expect(other.total).toBe(0);
+  });
+
+  it('editedOnly відбирає лише операції з датою редагування', async () => {
+    const { queries } = await seed(openTestDatabase());
+    const page = await queries.list({ state: 'ALL', editedOnly: true, limit: 50, offset: 0 });
+    expect(page.total).toBe(0);
+  });
+
+  it('несе назви місця й особи отримувача', async () => {
+    const { queries, locationName, personName } = await seed(openTestDatabase());
+    const page = await queries.list({ state: 'POSTED', limit: 50, offset: 0 });
+    expect(page.items[0].destinationLocationName).toBe(locationName);
+    expect(page.items[0].destinationPersonName).toBe(personName);
+    expect(page.items[0].sourceLocationName).toBeNull();
+  });
+});
