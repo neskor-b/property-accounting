@@ -25,6 +25,7 @@ pnpm typecheck && pnpm lint && pnpm test
 
 - каталог `tests/renderer/**`;
 - каталог `tests/e2e/**`, якщо він існує;
+- unit-тести, які імпортують `src/features/**` або `src/renderer/**`, навіть якщо історично лежать у `tests/unit/**`;
 - скрипт `test:e2e`;
 - Playwright, Testing Library, `user-event` і jsdom-залежності, якщо після видалення UI-тестів вони не мають production-споживачів;
 - правила, що вимагають Vitest/jsdom, Testing Library або Playwright для renderer.
@@ -49,6 +50,7 @@ pnpm typecheck && pnpm lint && pnpm test
 ## Критерії приймання
 
 - у репозиторії немає `tests/renderer/**` і `tests/e2e/**`;
+- тести, що залишилися в `tests/unit/**`, імпортують лише backend-модулі з `src/domain/**`, `src/application/**` або спільні backend-контракти;
 - `package.json` не містить UI/E2E test scripts або залежностей, які використовувались лише ними;
 - нормативні документи однозначно забороняють нові renderer/E2E-тести;
 - `pnpm typecheck`, `pnpm lint` і backend-only `pnpm test` завершуються успішно;
