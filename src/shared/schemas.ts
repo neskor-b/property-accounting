@@ -71,6 +71,19 @@ export const operationBasisDocumentRequestSchema = z.strictObject({
   documentId: identifierSchema,
 });
 
+// Пошукового рядка немає навмисно: операція не має власного номера чи назви,
+// за якими її шукають (§8.3). Стан тризначний — журнал є єдиним місцем, де
+// видно чернетку, тож «усі» є дефолтом, а не «проведені».
+export const operationJournalRequestSchema = z.strictObject({
+  operationTypeId: identifierSchema.optional(),
+  dateFrom: z.string().optional(),
+  dateTo: z.string().optional(),
+  state: z.enum(['DRAFT', 'POSTED', 'ALL']).optional(),
+  editedOnly: z.boolean().optional(),
+  limit: pageLimitSchema,
+  offset: pageOffsetSchema,
+});
+
 export const operationTypeCreateRequestSchema = z.strictObject({
   name: z.string().trim().min(1),
   primitive: movementPrimitiveSchema,
@@ -246,6 +259,7 @@ export type IdentifierRequest = z.infer<typeof identifierRequestSchema>;
 export type OperationPostRequest = z.infer<typeof operationPostRequestSchema>;
 export type OperationUpdateRequest = z.infer<typeof operationUpdateRequestSchema>;
 export type OperationBasisDocumentRequest = z.infer<typeof operationBasisDocumentRequestSchema>;
+export type OperationJournalRequest = z.infer<typeof operationJournalRequestSchema>;
 export type MovementPrimitive = z.infer<typeof movementPrimitiveSchema>;
 export type OperationTypeCreateRequest = z.infer<typeof operationTypeCreateRequestSchema>;
 export type OperationTypeRenameRequest = z.infer<typeof operationTypeRenameRequestSchema>;

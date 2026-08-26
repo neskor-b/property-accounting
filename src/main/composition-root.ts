@@ -11,6 +11,7 @@ import { ManageInventory } from '../application/use-cases/inventory/manage-inven
 import { PostOperation } from '../application/use-cases/operations/post-operation';
 import { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
 import { ManageOperationTypes } from '../application/use-cases/operations/manage-operation-types';
+import { ViewOperations } from '../application/use-cases/operations/view-operations';
 import { ManageReferences } from '../application/use-cases/references/manage-references';
 import {
   openDatabase,
@@ -22,6 +23,7 @@ import {
   SqliteReferenceRepository,
 } from '../infrastructure/database/sqlite-catalog-repositories';
 import { SqliteDocumentTypeRepository } from '../infrastructure/database/sqlite-document-type-repository';
+import { SqliteOperationQueries } from '../infrastructure/database/sqlite-operation-queries';
 import { SqliteOperationRepository } from '../infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../infrastructure/database/sqlite-operation-type-repository';
 import { createDiagnosticsLogger } from '../infrastructure/logging';
@@ -79,6 +81,7 @@ export function createIpcServices(
       deletePosted: operationCommands.deletePosted.bind(operationCommands),
       setBasisDocument: operationCommands.setBasisDocument.bind(operationCommands),
     },
+    operationQueries: new ViewOperations(new SqliteOperationQueries(sqlite)),
     operationTypes: {
       list: operationTypes.list.bind(operationTypes),
       create: operationTypes.create.bind(operationTypes),

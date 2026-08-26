@@ -14,6 +14,7 @@ import type {
   DocumentTypeStatusesRequest,
   InventoryCreateRequest,
   InventorySearchRequest,
+  OperationJournalRequest,
   OperationTypeAllowedDocumentTypesRequest,
   ReferenceCreateRequest,
   ReferenceDeactivateRequest,
@@ -344,6 +345,8 @@ export type AccountingApi = Readonly<{
     deleteDraft(id: string): Promise<Result<void>>;
     deletePosted(id: string): Promise<Result<void>>;
     setBasisDocument(operationId: string, documentId: string): Promise<Result<PostedOperationDto>>;
+    list(request: OperationJournalRequest): Promise<Result<PageDto<OperationJournalRowDto>>>;
+    getCard(id: string): Promise<Result<OperationCardDto | null>>;
   }>;
   operationTypes: Readonly<{
     list(includeInactive?: boolean): Promise<Result<readonly OperationTypeDto[]>>;

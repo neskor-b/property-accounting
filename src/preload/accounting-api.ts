@@ -28,6 +28,8 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
       call(ipcChannels.operationDeletePosted, { id }),
     setBasisDocument: (operationId, documentId) =>
       call(ipcChannels.operationSetBasisDocument, { operationId, documentId }),
+    list: (request) => call(ipcChannels.operationList, request),
+    getCard: (id) => call(ipcChannels.operationGetCard, { id }),
   } satisfies AccountingApi['operations'];
   const operations: AccountingApi['operations'] = Object.freeze(
     operationCapabilities,

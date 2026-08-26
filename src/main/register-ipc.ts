@@ -7,6 +7,7 @@ import type { ManageInventory } from '../application/use-cases/inventory/manage-
 import type { PostOperation } from '../application/use-cases/operations/post-operation';
 import type { ManageOperationTypes } from '../application/use-cases/operations/manage-operation-types';
 import type { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
+import type { ViewOperations } from '../application/use-cases/operations/view-operations';
 import type { ManageReferences } from '../application/use-cases/references/manage-references';
 import type { Result as DomainResult } from '../domain/result';
 import type { PublicError, Result } from '../shared/contracts';
@@ -32,6 +33,7 @@ import {
   inventorySearchRequestSchema,
   inventoryUpdateRequestSchema,
   operationBasisDocumentRequestSchema,
+  operationJournalRequestSchema,
   operationPostRequestSchema,
   operationTypeAllowedDocumentTypesRequestSchema,
   operationTypeBasisDocumentRequestSchema,
@@ -62,6 +64,7 @@ export type IpcServices = {
     PostOperation,
     'execute' | 'update' | 'deleteDraft' | 'deletePosted' | 'setBasisDocument'
   >;
+  operationQueries: Pick<ViewOperations, 'list' | 'getCard'>;
   operationTypes: Pick<
     ManageOperationTypes,
     | 'list'
@@ -234,6 +237,7 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   const {
     inventory,
     operations,
+    operationQueries,
     operationTypes,
     documents,
     documentTypes,
@@ -255,6 +259,8 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   register(input, { channel: ipcChannels.operationDeleteDraft, schema: identifierRequestSchema, invoke: ({ id }) => operations.deleteDraft(id), mapValue: command(ipcChannels.operationDeleteDraft) });
   register(input, { channel: ipcChannels.operationDeletePosted, schema: identifierRequestSchema, invoke: ({ id }) => operations.deletePosted(id), mapValue: command(ipcChannels.operationDeletePosted) });
   register(input, { channel: ipcChannels.operationSetBasisDocument, schema: operationBasisDocumentRequestSchema, invoke: ({ operationId, documentId }) => operations.setBasisDocument(operationId, documentId), mapValue: command(ipcChannels.operationSetBasisDocument) });
+  register(input, { channel: ipcChannels.operationList, schema: operationJournalRequestSchema, invoke: (request) => operationQueries.list(request) });
+  register(input, { channel: ipcChannels.operationGetCard, schema: identifierRequestSchema, invoke: ({ id }) => operationQueries.getCard(id) });
   register(input, { channel: ipcChannels.operationTypeList, schema: operationTypeListRequestSchema, invoke: ({ includeInactive }) => Promise.resolve(operationTypes.list(includeInactive ?? false)), mapValue: command(ipcChannels.operationTypeList) });
   register(input, { channel: ipcChannels.operationTypeCreate, schema: operationTypeCreateRequestSchema, invoke: (request) => Promise.resolve(operationTypes.create(request)), mapValue: command(ipcChannels.operationTypeCreate) });
   register(input, { channel: ipcChannels.operationTypeRename, schema: operationTypeRenameRequestSchema, invoke: ({ operationTypeId, name }) => Promise.resolve(operationTypes.rename(operationTypeId, name)), mapValue: command(ipcChannels.operationTypeRename) });

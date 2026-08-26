@@ -115,6 +115,8 @@ describe('preload accounting API', () => {
       'deleteDraft',
       'deletePosted',
       'setBasisDocument',
+      'list',
+      'getCard',
     ]);
     expect(Object.keys(api.operationTypes)).toEqual([
       'list',
@@ -254,6 +256,16 @@ describe('preload accounting API', () => {
           api.operations.setBasisDocument('operation-1', 'document-1'),
         channel: ipcChannels.operationSetBasisDocument,
         request: { operationId: 'operation-1', documentId: 'document-1' },
+      },
+      {
+        invoke: () => api.operations.list({ state: 'ALL' }),
+        channel: ipcChannels.operationList,
+        request: { state: 'ALL' },
+      },
+      {
+        invoke: () => api.operations.getCard('operation-1'),
+        channel: ipcChannels.operationGetCard,
+        request: { id: 'operation-1' },
       },
       {
         invoke: () => api.operationTypes.list(true),
@@ -611,6 +623,10 @@ function createStubIpcServices(): IpcServices {
         ok: true,
         value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
       }),
+    },
+    operationQueries: {
+      list: async () => ({ items: [], total: 0, limit: 20, offset: 0 }),
+      getCard: async () => null,
     },
   };
 }
@@ -1102,6 +1118,66 @@ describe('main-process IPC handlers', () => {
       ok: false,
       error: { code: 'STORAGE_FAILURE', message: 'failure' },
     });
+  });
+
+  it('журнал операцій відхиляє недовіреного відправника', async () => {
+    const services = createStubIpcServices();
+    const { handlers } = registerForTest(services, false);
+
+    const result = await handlers.get(ipcChannels.operationList)?.(
+      {} as never,
+      { state: 'ALL' },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'UNAUTHORIZED_IPC_SENDER',
+        message: 'Запит надійшов із недозволеного контексту',
+      },
+    });
+  });
+
+  it('журнал операцій відхиляє невідоме поле запиту', async () => {
+    const services = createStubIpcServices();
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.operationList)?.(
+      {} as never,
+      { state: 'ALL', query: 'щось' },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'INVALID_REQUEST', message: 'Некоректні дані запиту' },
+    });
+  });
+
+  it('журнал операцій віддає сторінку', async () => {
+    const services = createStubIpcServices();
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.operationList)?.(
+      {} as never,
+      { state: 'ALL', limit: 20, offset: 0 },
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      value: { items: [], total: 0, limit: 20, offset: 0 },
+    });
+  });
+
+  it('картка операції віддає null для невідомого ідентифікатора', async () => {
+    const services = createStubIpcServices();
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.operationGetCard)?.(
+      {} as never,
+      { id: 'missing' },
+    );
+
+    expect(result).toEqual({ ok: true, value: null });
   });
 });
 
