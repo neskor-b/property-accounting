@@ -2,11 +2,8 @@ import { Alert, Button, Divider, Input, Modal, Select, Typography } from 'antd';
 import { useState } from 'react';
 import type { ReferenceDto } from '../../../shared/contracts';
 import type { ReferenceKind } from '../../../shared/schemas';
-import {
-  ReferencesRendererError,
-  useCreateReference,
-  useReferenceOptions,
-} from '../api/reference-api';
+import { useCreateReference, useReferenceOptions } from '../api/reference-api';
+import { RendererError } from '../../../renderer/lib/invoke-accounting-api';
 import styles from './ReferenceSelect.module.css';
 
 type ReferenceSelectProps = {
@@ -68,7 +65,7 @@ export function ReferenceSelect({
     } catch (error) {
       // A refusal keeps the modal and the typed name (§9): the user fixes the name in place.
       setCreationError(
-        error instanceof ReferencesRendererError
+        error instanceof RendererError
           ? error.message
           : 'Не вдалося створити довідниковий запис',
       );

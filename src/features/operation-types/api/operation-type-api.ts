@@ -1,30 +1,6 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
-import type { OperationTypeDto, PublicError, Result } from '../../../shared/contracts';
-
-export class OperationTypesRendererError extends Error {
-  public constructor(readonly publicError: PublicError) {
-    super(publicError.message);
-    this.name = 'OperationTypesRendererError';
-  }
-}
-
-async function invokeOperationTypeApi<Value>(
-  operation: () => Promise<Result<Value>>,
-  failureMessage: string,
-): Promise<Value> {
-  try {
-    const result = await operation();
-    if (!result.ok) {
-      throw new OperationTypesRendererError(result.error);
-    }
-    return result.value;
-  } catch (error) {
-    if (error instanceof OperationTypesRendererError) {
-      throw error;
-    }
-    throw new OperationTypesRendererError({ code: 'INTERNAL_ERROR', message: failureMessage });
-  }
-}
+import type { OperationTypeDto } from '../../../shared/contracts';
+import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
 // Hierarchical so invalidation can target a level once the settings screen (roadmap item 9) makes
 // this configuration editable. Private to the feature — the hook is its API.
@@ -38,7 +14,7 @@ export function useOperationTypes() {
   return useQuery(queryOptions({
     queryKey: operationTypeKeys.list(false),
     queryFn: (): Promise<readonly OperationTypeDto[]> =>
-      invokeOperationTypeApi(
+      invokeAccountingApi(
         () => window.accountingApi.operationTypes.list(false),
         'Не вдалося завантажити типи операцій',
       ),

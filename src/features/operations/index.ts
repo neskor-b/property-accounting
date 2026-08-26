@@ -1,4 +1,3 @@
-// Operations own no screen yet (roadmap item 7 adds the journal, card and wizard). The public API
-// is the posting mutation the inventory creation form calls, plus the typed error it narrows on
-// to place a refusal next to the field that fixes it (§9).
-export { OperationsRendererError, usePostOperationMutation } from './api/operation-api';
+// Фіча ще не має власного екрана (пункт 7a додає журнал і картку). Публічний API —
+// мутація проведення, яку викликає майстер створення майна.
+export { usePostOperationMutation } from './api/operation-api';

@@ -1,31 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PublicError, ReferenceDto, Result } from '../../../shared/contracts';
+import type { ReferenceDto } from '../../../shared/contracts';
 import type { ReferenceKind } from '../../../shared/schemas';
-
-export class ReferencesRendererError extends Error {
-  public constructor(readonly publicError: PublicError) {
-    super(publicError.message);
-    this.name = 'ReferencesRendererError';
-  }
-}
-
-async function invokeReferenceApi<Value>(
-  operation: () => Promise<Result<Value>>,
-  failureMessage: string,
-): Promise<Value> {
-  try {
-    const result = await operation();
-    if (!result.ok) {
-      throw new ReferencesRendererError(result.error);
-    }
-    return result.value;
-  } catch (error) {
-    if (error instanceof ReferencesRendererError) {
-      throw error;
-    }
-    throw new ReferencesRendererError({ code: 'INTERNAL_ERROR', message: failureMessage });
-  }
-}
+import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
 // Kind is part of the key: LOCATION, RESPONSIBLE_PERSON, STATUS, ACCOUNTING_BOOK and
 // DOCUMENT_REGISTER are five distinct catalogs and must never share a cache entry.
@@ -40,7 +16,7 @@ export function useReferenceOptions(kind: ReferenceKind) {
   return useQuery(queryOptions({
     queryKey: referenceKeys.list(kind),
     queryFn: (): Promise<readonly ReferenceDto[]> =>
-      invokeReferenceApi(
+      invokeAccountingApi(
         () => window.accountingApi.references.list({ kind, includeInactive: true }),
         'Не вдалося завантажити довідник',
       ),
@@ -55,7 +31,7 @@ export function useCreateReference(kind: ReferenceKind) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (name: string): Promise<ReferenceDto> =>
-      invokeReferenceApi(
+      invokeAccountingApi(
         () => window.accountingApi.references.create({ kind, name }),
         'Не вдалося створити довідниковий запис',
       ),

@@ -4,7 +4,8 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OperationsRendererError, usePostOperationMutation } from '../../src/features/operations';
+import { usePostOperationMutation } from '../../src/features/operations';
+import { RendererError } from '../../src/renderer/lib/invoke-accounting-api';
 import type { PostedOperationDto, Result } from '../../src/shared/contracts';
 import type { OperationPostRequest } from '../../src/shared/schemas';
 
@@ -59,8 +60,8 @@ describe('usePostOperationMutation', () => {
     const { result } = renderHook(() => usePostOperationMutation(), { wrapper });
     const failure = await result.current.mutateAsync(request).catch((error: unknown) => error);
 
-    expect(failure).toBeInstanceOf(OperationsRendererError);
-    expect((failure as OperationsRendererError).publicError.code).toBe('BASIS_DOCUMENT_REQUIRED');
+    expect(failure).toBeInstanceOf(RendererError);
+    expect((failure as RendererError).publicError.code).toBe('BASIS_DOCUMENT_REQUIRED');
     await waitFor(() => expect(result.current.isError).toBe(true));
   });
 });
