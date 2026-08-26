@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../src/renderer/app/App';
@@ -59,6 +60,8 @@ function ok<Value>(value: Value): Result<Value> {
 
 function installApi(overrides: {
   readonly operations?: Partial<AccountingApi['operations']>;
+  readonly inventory?: Partial<AccountingApi['inventory']>;
+  readonly documents?: Partial<AccountingApi['documents']>;
 } = {}): void {
   Object.defineProperty(window, 'accountingApi', {
     configurable: true,
@@ -66,6 +69,7 @@ function installApi(overrides: {
       inventory: {
         search: vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 })),
         getCard: vi.fn(), create: vi.fn(), update: vi.fn(), archive: vi.fn(),
+        ...overrides.inventory,
       },
       operations: {
         post: vi.fn(), update: vi.fn(), deleteDraft: vi.fn(), deletePosted: vi.fn(), setBasisDocument: vi.fn(),
@@ -78,13 +82,13 @@ function installApi(overrides: {
         create: vi.fn(), rename: vi.fn(), setBasisDocumentRequired: vi.fn(),
         setAllowedDocumentTypes: vi.fn(), deactivate: vi.fn(),
       },
-      documents: {}, documentTypes: {}, references: {}, data: {},
+      documents: { ...overrides.documents }, documentTypes: {}, references: {}, data: {},
     } as unknown as AccountingApi,
   });
 }
 
-function renderAt(path: string): void {
-  render(<App history={createMemoryHistory({ initialEntries: [path] })} />);
+function renderAt(path: string, queryClient?: QueryClient): void {
+  render(<App history={createMemoryHistory({ initialEntries: [path] })} queryClient={queryClient} />);
 }
 
 afterEach(() => {
@@ -164,5 +168,129 @@ describe('картка операції', () => {
     installApi({ operations: { getCard } });
     renderAt('/operations/operation-1');
     expect(await screen.findByText('Не вдалося завантажити картку операції')).toBeTruthy();
+  });
+
+  it('чернетку видаляє звичайне підтвердження', async () => {
+    const deleteDraft = vi.fn(async () => ok(undefined));
+    installApi({ operations: { getCard: vi.fn(async () => ok({ ...postedCard, state: 'DRAFT' as const })), deleteDraft } });
+    renderAt('/operations/operation-1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Видалити чернетку' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Так' }));
+    await waitFor(() => expect(deleteDraft).toHaveBeenCalledWith('operation-1'));
+  });
+
+  it('відмова видалення чернетки показує причину на картці', async () => {
+    installApi({
+      operations: {
+        getCard: vi.fn(async () => ok({ ...postedCard, state: 'DRAFT' as const })),
+        deleteDraft: vi.fn(async (): Promise<Result<void>> => ({
+          ok: false,
+          error: { code: 'STORAGE_FAILURE', message: 'Чернетку вже видалено' },
+        })),
+      },
+    });
+    renderAt('/operations/operation-1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Видалити чернетку' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Так' }));
+    expect(await screen.findByText('Чернетку вже видалено')).toBeTruthy();
+  });
+
+  it('проведена операція не пропонує дії видалення чернетки', async () => {
+    installApi({ operations: { getCard: vi.fn(async () => ok(postedCard)) } });
+    renderAt('/operations/operation-1');
+    await screen.findByRole('heading', { name: /Початковий залишок/ });
+    expect(screen.queryByRole('button', { name: 'Видалити чернетку' })).toBeNull();
+  });
+
+  it('видалення проведеної показує наслідки для залишків перед підтвердженням', async () => {
+    installApi({ operations: { getCard: vi.fn(async () => ok(postedCard)), deletePosted: vi.fn(async () => ok(undefined)) } });
+    renderAt('/operations/operation-1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Видалити проведену операцію' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('12 шт')).toBeTruthy();
+    expect(within(dialog).getByText('7 шт')).toBeTruthy();
+  });
+
+  it('видалення проведеної відбувається лише після повторного підтвердження', async () => {
+    const deletePosted = vi.fn(async () => ok(undefined));
+    installApi({ operations: { getCard: vi.fn(async () => ok(postedCard)), deletePosted } });
+    renderAt('/operations/operation-1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Видалити проведену операцію' }));
+    expect(deletePosted).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Видалити назавжди' }));
+    await waitFor(() => expect(deletePosted).toHaveBeenCalledWith('operation-1'));
+  });
+
+  it('відмова бекенду лишає користувача в діалозі й називає причину', async () => {
+    installApi({
+      operations: {
+        getCard: vi.fn(async () => ok(postedCard)),
+        deletePosted: vi.fn(async (): Promise<Result<void>> => ({
+          ok: false,
+          error: { code: 'INSUFFICIENT_BALANCE', message: 'Недостатній залишок у рядку 1' },
+        })),
+      },
+    });
+    renderAt('/operations/operation-1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Видалити проведену операцію' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Видалити назавжди' }));
+    expect(await within(dialog).findByText('Недостатній залишок у рядку 1')).toBeTruthy();
+  });
+
+  it('під час видалення проведеної операції не дозволяє закрити діалог', async () => {
+    let resolveDeletion: ((result: Result<void>) => void) | undefined;
+    const deletePosted = vi.fn(() => new Promise<Result<void>>((resolve) => { resolveDeletion = resolve; }));
+    installApi({ operations: { getCard: vi.fn(async () => ok(postedCard)), deletePosted } });
+    renderAt('/operations/operation-1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Видалити проведену операцію' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Видалити назавжди' }));
+    expect((within(dialog).getByRole('button', { name: 'Скасувати' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(dialog).queryByRole('button', { name: 'Close' })).toBeNull();
+    resolveDeletion?.(ok(undefined));
+  });
+
+  it('після закриття діалогу очищає попередню помилку видалення', async () => {
+    installApi({
+      operations: {
+        getCard: vi.fn(async () => ok(postedCard)),
+        deletePosted: vi.fn(async (): Promise<Result<void>> => ({
+          ok: false,
+          error: { code: 'INSUFFICIENT_BALANCE', message: 'Попередня помилка' },
+        })),
+      },
+    });
+    renderAt('/operations/operation-1');
+    await userEvent.click(await screen.findByRole('button', { name: 'Видалити проведену операцію' }));
+    let dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Видалити назавжди' }));
+    expect(await within(dialog).findByText('Попередня помилка')).toBeTruthy();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Скасувати' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Видалити проведену операцію' }));
+    dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByText('Попередня помилка')).toBeNull();
+  });
+
+  it('успішне видалення повертає в журнал і інвалідує зачеплені картки майна й документ', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries');
+    installApi({
+      operations: {
+        getCard: vi.fn(async () => ok({ ...postedCard, documentId: 'document-1', documentNumber: 'НК-42', documentTypeName: 'Накладна' })),
+        deletePosted: vi.fn(async () => ok(undefined)),
+        list: vi.fn(async () => ok({ items: [], total: 0, limit: 20, offset: 0 })),
+      },
+    });
+    renderAt('/operations/operation-1', queryClient);
+    await userEvent.click(await screen.findByRole('button', { name: 'Видалити проведену операцію' }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Видалити назавжди' }));
+    expect(await screen.findByRole('heading', { name: 'Журнал операцій' })).toBeTruthy();
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['inventory', 'list'] });
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['inventory', 'detail', 'item-1'] });
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['documents', 'list'] });
+    expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: ['documents', 'detail', 'document-1'] });
   });
 });
