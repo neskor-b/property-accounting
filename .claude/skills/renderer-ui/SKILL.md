@@ -1,6 +1,6 @@
 ---
 name: renderer-ui
-description: Rules for writing or reviewing renderer code in this repository - React 19, Ant Design, TanStack Router and Query, React Hook Form, Vitest and Testing Library. Use when creating or changing anything under src/features or src/renderer, when adding a screen, form, filter, route, query hook or renderer test, and when reviewing renderer code.
+description: Rules for writing or reviewing renderer code in this repository - React 19, Ant Design, TanStack Router and Query, and React Hook Form. Use when creating or changing anything under src/features or src/renderer, when adding a screen, form, filter, route or query hook, and when reviewing renderer code.
 ---
 
 # Renderer UI rules
@@ -18,6 +18,10 @@ The ten that get violated most:
 7. React Hook Form owns form state; Ant Design `Form` is layout only. A failed save keeps entered values. Empty optional text becomes `null`, never `''`.
 8. Do not derive state with an effect or copy a DTO into state. Compute during render.
 9. `useActionState`, `useFormStatus`, `useOptimistic` and `use()` are deliberately unused here. Do not reach for `useMemo`/`useCallback` without a measured reason.
-10. Tests mock only `window.accountingApi`, mount the real router with memory history, query by role and Ukrainian accessible name, and each carries a `// Catches a production change that …` comment.
+## Testing policy
+
+- Do not create renderer, DOM, snapshot or E2E tests.
+- Keep business rules out of renderer. Put testable rules in domain/application and cover them with backend tests.
+- Validate renderer changes with `pnpm typecheck` and `pnpm lint`.
 
 Gate before any commit: `pnpm typecheck && pnpm lint && pnpm test`.

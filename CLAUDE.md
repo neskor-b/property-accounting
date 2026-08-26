@@ -33,7 +33,7 @@ Read the specification before changing application behaviour. Treat it and the a
 | Form state                   | React Hook Form                     | Sole form engine                                                  |
 | Validation                   | Zod                                 | Via `@hookform/resolvers/zod`; also validates route search params |
 | Persistence                  | SQLite (`better-sqlite3`)           | Raw SQL. No ORM                                                   |
-| Tests                        | Vitest, Testing Library, Playwright |                                                                   |
+| Tests                        | Vitest (backend only)               |                                                                   |
 
 Licences: MIT and Unlicense only. Anything else needs written approval recorded in the spec or plan.
 
@@ -75,7 +75,7 @@ Business invariants live in `domain` or `application` — never in JSX, event ha
 - A folder needs a distinct responsibility, an architectural boundary, or at least two related files.
 - Keep files that change together together. Do not promote local code to shared for hypothetical reuse.
 - Moving or renaming updates all imports and docs in the same change and removes the old path. No dead code, duplicate implementations or compatibility wrappers without a documented removal task.
-- Colocate tests, fixtures and local styles with their module. Cross-module checks live in `tests/integration` or `tests/e2e`.
+- Colocate backend tests and fixtures with their module. Cross-module backend checks live in `tests/integration`. Renderer receives TypeScript and ESLint validation but no automated tests.
 
 ## Clean code — the points that actually get violated here
 
@@ -91,7 +91,6 @@ Business invariants live in `domain` or `application` — never in JSX, event ha
 pnpm typecheck && pnpm lint && pnpm test   # the gate; all three must be clean before any commit
 pnpm vitest run <path>                     # one test file
 pnpm start                                 # run the application
-pnpm test:e2e                              # packages the app, then Playwright
 ```
 
 ## Before marking a step complete

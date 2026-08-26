@@ -151,15 +151,11 @@ An effect is for synchronising with something outside React. It is not for deriv
 
 Legitimate effects in this codebase: subscribing to something external, and following an authoritative value that arrives later (a route change updating an input that mirrors it). Everything else is a smell.
 
-## 9. Testing the renderer
+## 9. Renderer validation
 
-- Vitest with jsdom and Testing Library. Query by role and accessible name; `getByLabelText` for form fields. No snapshot tests, no querying by class name.
-- Mock exactly one boundary: `window.accountingApi`. Never mock the router, the query client, React Hook Form, or a feature's own hooks.
-- Mount the real router with `createMemoryHistory({ initialEntries: [...] })`. Replacing navigation with a fake prop tests the fake.
-- A test that needs to observe cache effects across a screen boundary injects its own client through `App`'s optional `queryClient` prop, alongside `history`. Mounting a page directly to avoid the router is not an alternative: it tests a wiring that production does not have.
-- One behaviour per test, each with a `// Catches a production change that …` comment naming the regression it prevents.
-- Assert on what the user sees and on what crossed the IPC boundary — the exact request object — not on internal state.
-- Cover, for every screen: loading, empty, typed failure, and the successful path; plus a value that keeps its exactness across the boundary (a long inventory number, milli-units, kopiykas).
+- Do not create renderer, DOM, snapshot or E2E tests.
+- Keep business rules out of renderer. Put testable rules in domain/application and cover them with backend tests.
+- Validate renderer changes with `pnpm typecheck` and `pnpm lint`.
 
 ## 10. Accessibility and copy
 
