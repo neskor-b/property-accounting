@@ -10,9 +10,7 @@ import { PageTitle } from '../../../renderer/lib/components';
 const searchFieldLabel = 'Номер документа або номер запису в журналі';
 
 function documentSearchErrorMessage(error: Error | null): string {
-  return error instanceof RendererError
-    ? error.message
-    : 'Не вдалося завантажити документи';
+  return error instanceof RendererError ? error.message : 'Не вдалося завантажити документи';
 }
 
 export function DocumentsPage() {
@@ -53,7 +51,11 @@ export function DocumentsPage() {
           </Flex>
         </Flex>
 
-        <DocumentFilterChips filters={filters} clearFilter={clearFilter} clearFilters={clearFilters} />
+        <DocumentFilterChips
+          filters={filters}
+          clearFilter={clearFilter}
+          clearFilters={clearFilters}
+        />
 
         {search.isError ? (
           <Alert type="error" showIcon title={documentSearchErrorMessage(search.error)} />

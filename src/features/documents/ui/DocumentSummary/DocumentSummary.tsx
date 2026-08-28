@@ -10,11 +10,11 @@ import {
   Typography,
   theme,
 } from 'antd';
-import type { useDocumentCardQuery } from '../api/document-api';
-import { useDocumentSignedMutation, useDocumentStatusMutation } from '../api/document-api';
-import { useDocumentTypeStatuses } from '../../document-types';
-import { RendererError } from '../../../renderer/lib/invoke-accounting-api';
-import { sortedStatusRoute } from '../model/document-status-route';
+import type { useDocumentCardQuery } from '../../api/document-api';
+import { useDocumentSignedMutation, useDocumentStatusMutation } from '../../api/document-api';
+import { useDocumentTypeStatuses } from '../../../document-types';
+import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
+import { sortedStatusRoute } from '../../model/document-status-route';
 
 type DocumentCardData = NonNullable<ReturnType<typeof useDocumentCardQuery>['data']>;
 

@@ -2,19 +2,19 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Form, Select, Space, Spin, Tag, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import type { PublicError } from '../../../shared/contracts';
-import type { DocumentCreateRequest } from '../../../shared/schemas';
-import { useDocumentTypeStatuses, useDocumentTypes } from '../../document-types';
+import type { PublicError } from '../../../../shared/contracts';
+import type { DocumentCreateRequest } from '../../../../shared/schemas';
+import { useDocumentTypeStatuses, useDocumentTypes } from '../../../document-types';
 import {
   buildDocumentCreateSchema,
   documentCreateDefaults,
   documentCreateValuesToRequest,
   type DocumentCreateFormInput,
   type DocumentCreateFormValues,
-} from '../model/document-create-schema';
-import { documentCreateSaveFailureField } from '../model/document-save-failure';
-import { effectiveStatusId, selectableStatuses } from '../model/document-status-route';
-import { DocumentRequisiteFields } from './DocumentRequisiteFields';
+} from '../../model/document-create-schema';
+import { documentCreateSaveFailureField } from '../../model/document-save-failure';
+import { effectiveStatusId, selectableStatuses } from '../../model/document-status-route';
+import { DocumentRequisiteFields } from '../DocumentRequisiteFields';
 
 type DocumentCreateFormProps = {
   // undefined means "every active type"; a narrowed list is what the basis-document modal passes
@@ -42,17 +42,21 @@ export function DocumentCreateForm({
     (type) => allowedDocumentTypeIds === undefined || allowedDocumentTypeIds.includes(type.id),
   );
 
-  const { control, formState: { errors }, handleSubmit } = useForm<
-    DocumentCreateFormInput, undefined, DocumentCreateFormValues
-  >({
+  const {
+    control,
+    formState: { errors },
+    handleSubmit,
+  } = useForm<DocumentCreateFormInput, undefined, DocumentCreateFormValues>({
     // The schema depends on a field of the form it validates (the type decides which requisites are
     // required, §5.2). Reading the type out of the values being validated is what keeps that from
     // becoming a circular declaration — and the resolver is read at validation time, so rebuilding
     // it every render costs nothing and needs no memoisation (`docs/rules/renderer.md` §7).
     resolver: (values, context, options) =>
-      zodResolver(buildDocumentCreateSchema(
-        availableTypes.find((type) => type.id === values.documentTypeId) ?? null,
-      ))(values, context, options),
+      zodResolver(
+        buildDocumentCreateSchema(
+          availableTypes.find((type) => type.id === values.documentTypeId) ?? null,
+        ),
+      )(values, context, options),
     defaultValues: documentCreateDefaults(),
   });
 
@@ -98,7 +102,11 @@ export function DocumentCreateForm({
       {/* Ant Design's `Form` propagates `disabled` to every field it lays out, including the
           requisites this component composes from `DocumentRequisiteFields` — so locking the saved
           phase needs no per-field prop threaded through that component. */}
-      <Form layout="vertical" disabled={Boolean(savedNotice)} onFinish={handleSubmit(submitDocument)}>
+      <Form
+        layout="vertical"
+        disabled={Boolean(savedNotice)}
+        onFinish={handleSubmit(submitDocument)}
+      >
         <Form.Item
           label="Тип документа"
           htmlFor="document-type-id"
@@ -158,7 +166,9 @@ export function DocumentCreateForm({
                     label: (
                       <span>
                         {status.statusName}
-                        {status.isFinal ? <Tag aria-label="Завершальний статус">Завершальний</Tag> : null}
+                        {status.isFinal ? (
+                          <Tag aria-label="Завершальний статус">Завершальний</Tag>
+                        ) : null}
                       </span>
                     ),
                   }))}

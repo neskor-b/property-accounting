@@ -2,17 +2,17 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Form, Select, Space, Typography } from 'antd';
 import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import type { DocumentDto, PublicError } from '../../../shared/contracts';
-import { useDocumentTypes } from '../../document-types';
-import { RendererError } from '../../../renderer/lib/invoke-accounting-api';
+import type { DocumentDto, PublicError } from '../../../../shared/contracts';
+import { useDocumentTypes } from '../../../document-types';
+import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
 import {
   buildDocumentFormSchema,
   documentFormDefaults,
   type DocumentFormInput,
   type DocumentFormValues,
-} from '../model/document-form-schema';
-import { documentSaveFailureField } from '../model/document-save-failure';
-import { DocumentRequisiteFields } from './DocumentRequisiteFields';
+} from '../../model/document-form-schema';
+import { documentSaveFailureField } from '../../model/document-save-failure';
+import { DocumentRequisiteFields } from '../DocumentRequisiteFields';
 
 type DocumentFormProps = {
   readonly document: DocumentDto;
@@ -21,10 +21,16 @@ type DocumentFormProps = {
   readonly isSaving: boolean;
 };
 
-export function DocumentForm({ document, saveDocumentDetails, saveFailure, isSaving }: DocumentFormProps) {
+export function DocumentForm({
+  document,
+  saveDocumentDetails,
+  saveFailure,
+  isSaving,
+}: DocumentFormProps) {
   const failedField = saveFailure ? documentSaveFailureField(saveFailure.code) : null;
   const documentTypes = useDocumentTypes();
-  const documentType = documentTypes.data?.find((type) => type.id === document.documentTypeId) ?? null;
+  const documentType =
+    documentTypes.data?.find((type) => type.id === document.documentTypeId) ?? null;
   // Rebuilt on every render on purpose: React Hook Form reads the resolver at validation time, so
   // its identity is never a dependency, and §7 forbids memoisation without one of its two reasons.
   const schema = documentType ? buildDocumentFormSchema(documentType) : null;
@@ -95,7 +101,10 @@ export function DocumentForm({ document, saveDocumentDetails, saveFailure, isSav
               value={field.value}
               onChange={field.onChange}
               onBlur={field.onBlur}
-              options={(documentTypes.data ?? []).map((type) => ({ value: type.id, label: type.name }))}
+              options={(documentTypes.data ?? []).map((type) => ({
+                value: type.id,
+                label: type.name,
+              }))}
             />
           )}
         />
@@ -110,7 +119,9 @@ export function DocumentForm({ document, saveDocumentDetails, saveFailure, isSav
         <Alert className="document-form-error" type="error" showIcon title={saveFailure.message} />
       ) : null}
       <Space className="document-form-actions">
-        <Button htmlType="submit" type="primary" loading={isSaving}>Зберегти зміни</Button>
+        <Button htmlType="submit" type="primary" loading={isSaving}>
+          Зберегти зміни
+        </Button>
       </Space>
     </Form>
   );

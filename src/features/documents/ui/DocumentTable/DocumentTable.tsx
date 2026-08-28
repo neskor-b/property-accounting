@@ -2,7 +2,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { Button, Empty, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
-import type { DocumentDto } from '../../../shared/contracts';
+import type { DocumentDto } from '../../../../shared/contracts';
 
 type DocumentTableProps = {
   readonly documents: readonly DocumentDto[];
@@ -20,16 +20,25 @@ type DocumentTableProps = {
 const columns: ColumnsType<DocumentDto> = [
   { title: 'Номер', dataIndex: 'number', render: (value: string | null) => value ?? '—' },
   { title: 'Тип', dataIndex: 'documentTypeName' },
-  { title: 'Дата документа', dataIndex: 'documentDate', render: (value: string | null) => value ?? '—' },
+  {
+    title: 'Дата документа',
+    dataIndex: 'documentDate',
+    render: (value: string | null) => value ?? '—',
+  },
   { title: 'Статус', dataIndex: 'statusName' },
   { title: 'Журнал', dataIndex: 'registerName', render: (value: string | null) => value ?? '—' },
   {
     title: 'Підписано',
-    render: (_: unknown, document: DocumentDto) => (
-      document.isSigned
-        ? <Tag color="green" aria-label="Документ підписано">Так</Tag>
-        : <Tag color="orange" aria-label="Документ не підписано">Ні</Tag>
-    ),
+    render: (_: unknown, document: DocumentDto) =>
+      document.isSigned ? (
+        <Tag color="green" aria-label="Документ підписано">
+          Так
+        </Tag>
+      ) : (
+        <Tag color="orange" aria-label="Документ не підписано">
+          Ні
+        </Tag>
+      ),
   },
   { title: 'Оновлено', dataIndex: 'updatedAt' },
 ];
@@ -61,8 +70,8 @@ export function DocumentTable({
       onClick: () => openDocumentCard(document.id),
       onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
         if (
-          event.target instanceof Element
-          && event.target.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
+          event.target instanceof Element &&
+          event.target.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
         ) {
           return;
         }
@@ -93,7 +102,9 @@ export function DocumentTable({
           <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyDescription}>
             {hasAppliedFilters ? (
               <Button onClick={onClearFilters}>Скинути фільтри</Button>
-            ) : (emptyAction ?? null)}
+            ) : (
+              (emptyAction ?? null)
+            )}
           </Empty>
         ),
       }}

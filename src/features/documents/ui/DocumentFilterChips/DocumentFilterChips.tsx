@@ -1,7 +1,7 @@
-import { FilterChips } from '../../../renderer/lib/components';
-import { useDocumentTypeStatuses, useDocumentTypes } from '../../document-types';
-import { useReferenceOptions } from '../../references';
-import { documentFilterChips, type DocumentFilterValues } from '../model/document-list-filters';
+import { FilterChips } from '../../../../renderer/lib/components';
+import { useDocumentTypeStatuses, useDocumentTypes } from '../../../document-types';
+import { useReferenceOptions } from '../../../references';
+import { documentFilterChips, type DocumentFilterValues } from '../../model/document-list-filters';
 
 // The applied filters and their removal handlers are the list screen's route-backed state, owned
 // by `useDocumentSearch` (docs/rules/renderer.md §2, §6b). This component never reads the route or
@@ -13,7 +13,11 @@ type DocumentFilterChipsProps = {
   readonly clearFilters: () => void;
 };
 
-export function DocumentFilterChips({ filters, clearFilter, clearFilters }: DocumentFilterChipsProps) {
+export function DocumentFilterChips({
+  filters,
+  clearFilter,
+  clearFilters,
+}: DocumentFilterChipsProps) {
   const documentTypes = useDocumentTypes();
   // Statuses belong to the *applied* document type, never a drawer draft: chips only ever describe
   // applied state (docs/rules/renderer.md §6b — "Chips read from the route, never from the draft").

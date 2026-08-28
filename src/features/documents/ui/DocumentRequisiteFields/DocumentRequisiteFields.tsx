@@ -1,10 +1,10 @@
 import { DatePicker, Form, Input } from 'antd';
 import dayjs from 'dayjs';
 import { Controller, type Control, type FieldValues, type Path } from 'react-hook-form';
-import type { PublicError } from '../../../shared/contracts';
-import { ReferenceSelect } from '../../references';
-import type { DocumentCreateFormInput } from '../model/document-create-schema';
-import type { DocumentFormInput } from '../model/document-form-schema';
+import type { PublicError } from '../../../../shared/contracts';
+import { ReferenceSelect } from '../../../references';
+import type { DocumentCreateFormInput } from '../../model/document-create-schema';
+import type { DocumentFormInput } from '../../model/document-form-schema';
 
 // The card's edit form and the creation form render exactly these six requisites (§6.1), so they
 // live in one place. The generic parameter is what lets the creation form add its own fields on
@@ -48,7 +48,9 @@ export function DocumentRequisiteFields<TValues extends DocumentFormInput>({
         label="Номер документа"
         htmlFor="document-number"
         validateStatus={errors.number || failedField === 'number' ? 'error' : ''}
-        help={errors.number?.message ?? (failedField === 'number' ? saveFailure?.message : undefined)}
+        help={
+          errors.number?.message ?? (failedField === 'number' ? saveFailure?.message : undefined)
+        }
       >
         <Controller
           control={control}
@@ -60,7 +62,10 @@ export function DocumentRequisiteFields<TValues extends DocumentFormInput>({
         label="Дата документа"
         htmlFor="document-date"
         validateStatus={errors.documentDate || failedField === 'documentDate' ? 'error' : ''}
-        help={errors.documentDate?.message ?? (failedField === 'documentDate' ? saveFailure?.message : undefined)}
+        help={
+          errors.documentDate?.message ??
+          (failedField === 'documentDate' ? saveFailure?.message : undefined)
+        }
       >
         <Controller
           control={control}
@@ -81,7 +86,10 @@ export function DocumentRequisiteFields<TValues extends DocumentFormInput>({
         label="Журнал реєстрації"
         htmlFor="document-register-id"
         validateStatus={errors.registerId || failedField === 'registerId' ? 'error' : ''}
-        help={errors.registerId?.message ?? (failedField === 'registerId' ? saveFailure?.message : undefined)}
+        help={
+          errors.registerId?.message ??
+          (failedField === 'registerId' ? saveFailure?.message : undefined)
+        }
       >
         <Controller
           control={control}
@@ -103,7 +111,9 @@ export function DocumentRequisiteFields<TValues extends DocumentFormInput>({
       <Form.Item
         label="Номер запису в журналі"
         htmlFor="document-register-entry-number"
-        validateStatus={errors.registerEntryNumber || failedField === 'registerEntryNumber' ? 'error' : ''}
+        validateStatus={
+          errors.registerEntryNumber || failedField === 'registerEntryNumber' ? 'error' : ''
+        }
         help={
           errors.registerEntryNumber?.message ??
           (failedField === 'registerEntryNumber' ? saveFailure?.message : undefined)
@@ -119,7 +129,10 @@ export function DocumentRequisiteFields<TValues extends DocumentFormInput>({
         label="Дата реєстрації"
         htmlFor="document-registered-on"
         validateStatus={errors.registeredOn || failedField === 'registeredOn' ? 'error' : ''}
-        help={errors.registeredOn?.message ?? (failedField === 'registeredOn' ? saveFailure?.message : undefined)}
+        help={
+          errors.registeredOn?.message ??
+          (failedField === 'registeredOn' ? saveFailure?.message : undefined)
+        }
       >
         <Controller
           control={control}

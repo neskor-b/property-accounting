@@ -1,10 +1,10 @@
 import { Alert, DatePicker, Select, Space } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
-import { FilterDrawer } from '../../../renderer/lib/components';
-import { useDocumentTypeStatuses, useDocumentTypes } from '../../document-types';
-import { useReferenceOptions } from '../../references';
-import type { DocumentFilterValues } from '../model/useDocumentSearch';
+import { FilterDrawer } from '../../../../renderer/lib/components';
+import { useDocumentTypeStatuses, useDocumentTypes } from '../../../document-types';
+import { useReferenceOptions } from '../../../references';
+import type { DocumentFilterValues } from '../../model/useDocumentSearch';
 
 const filterDateFormat = 'YYYY-MM-DD';
 const fieldWidth = { width: '100%' };
@@ -71,7 +71,9 @@ export function DocumentFilterDrawer({ filters, onApply }: DocumentFilterDrawerP
           style={fieldWidth}
           value={draft.documentTypeId}
           options={(documentTypes.data ?? []).map((type) => ({ value: type.id, label: type.name }))}
-          onChange={(value) => setDraft({ ...draft, documentTypeId: value ?? null, statusId: null })}
+          onChange={(value) =>
+            setDraft({ ...draft, documentTypeId: value ?? null, statusId: null })
+          }
         />
         {draft.documentTypeId && (
           <Select
@@ -99,7 +101,10 @@ export function DocumentFilterDrawer({ filters, onApply }: DocumentFilterDrawerP
           // retired while its documents remain, and those documents must stay findable. This is
           // the filter's own, deliberately different treatment from the form's select, which
           // disables an inactive register instead.
-          options={(registers.data ?? []).map((register) => ({ value: register.id, label: register.name }))}
+          options={(registers.data ?? []).map((register) => ({
+            value: register.id,
+            label: register.name,
+          }))}
           onChange={(value) => setDraft({ ...draft, registerId: value ?? null })}
         />
         <DatePicker.RangePicker

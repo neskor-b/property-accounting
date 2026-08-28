@@ -2,7 +2,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Flex } from 'antd';
 import { AlertState, EmptyState, LoadingState, PageTitle } from '../../../renderer/lib/components';
 import { useDocumentCardQuery } from '../api/document-api';
-import { DocumentCardTabs } from '../ui/DocumentCardTabs/DocumentCardTabs';
+import { DocumentCardTabs } from '../ui/DocumentCardTabs';
 import { DocumentSummary } from '../ui/DocumentSummary';
 
 const documentCardRoute = getRouteApi('/documents/$documentId');

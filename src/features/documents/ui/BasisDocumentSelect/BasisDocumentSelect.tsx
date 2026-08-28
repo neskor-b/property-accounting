@@ -1,10 +1,10 @@
 import { Alert, Button, Divider, Modal, Select, Typography } from 'antd';
 import { useState } from 'react';
-import type { DocumentDto, DocumentSaveDto } from '../../../shared/contracts';
-import type { DocumentCreateRequest } from '../../../shared/schemas';
-import { useDocumentCreateMutation, useDocumentSearchQuery } from '../api/document-api';
-import { publicErrorOf } from '../../../renderer/lib/invoke-accounting-api';
-import { DocumentCreateForm } from './DocumentCreateForm';
+import type { DocumentDto, DocumentSaveDto } from '../../../../shared/contracts';
+import type { DocumentCreateRequest } from '../../../../shared/schemas';
+import { useDocumentCreateMutation, useDocumentSearchQuery } from '../../api/document-api';
+import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import { DocumentCreateForm } from '../DocumentCreateForm';
 import styles from './BasisDocumentSelect.module.css';
 
 // One page is enough to choose from: the field is for picking a paper that was registered days
@@ -29,7 +29,13 @@ type BasisDocumentSelectProps = {
 };
 
 export function BasisDocumentSelect({
-  id, label, allowedDocumentTypeIds, value, onChange, onBlur, disabled,
+  id,
+  label,
+  allowedDocumentTypeIds,
+  value,
+  onChange,
+  onBlur,
+  disabled,
 }: BasisDocumentSelectProps) {
   const documents = useDocumentSearchQuery({
     query: '',
@@ -53,9 +59,11 @@ export function BasisDocumentSelect({
   const loadedEntries = documents.data?.items ?? [];
   const items = [
     ...loadedEntries,
-    ...createdEntries.filter((created) =>
-      allowedDocumentTypeIds.includes(created.documentTypeId) &&
-      !loadedEntries.some((entry) => entry.id === created.id)),
+    ...createdEntries.filter(
+      (created) =>
+        allowedDocumentTypeIds.includes(created.documentTypeId) &&
+        !loadedEntries.some((entry) => entry.id === created.id),
+    ),
   ];
   const hasNoAllowedTypes = allowedDocumentTypeIds.length === 0;
   const isEmptyList = documents.isSuccess && items.length === 0;
@@ -79,7 +87,8 @@ export function BasisDocumentSelect({
 
   function chooseCreated(document: DocumentDto): void {
     setCreatedEntries((current) =>
-      current.some((entry) => entry.id === document.id) ? current : [...current, document]);
+      current.some((entry) => entry.id === document.id) ? current : [...current, document],
+    );
     onChange(document.id);
     setIsCreating(false);
   }
@@ -101,13 +110,14 @@ export function BasisDocumentSelect({
 
   // Gated on `disabled` too: this is a brand-new interactive affordance a parent's lock must be
   // able to reach, not just the pre-existing `Select` below.
-  const createAction = hasNoAllowedTypes || disabled ? null : (
-    <div className={styles.createAction}>
-      <Button type="link" size="small" onClick={openCreation}>
-        Створити документ
-      </Button>
-    </div>
-  );
+  const createAction =
+    hasNoAllowedTypes || disabled ? null : (
+      <div className={styles.createAction}>
+        <Button type="link" size="small" onClick={openCreation}>
+          Створити документ
+        </Button>
+      </div>
+    );
 
   return (
     <>
@@ -125,7 +135,10 @@ export function BasisDocumentSelect({
         value={value === '' ? null : value}
         onChange={(next: string | null) => onChange(next ?? '')}
         onBlur={onBlur}
-        options={items.map((document) => ({ value: document.id, label: basisDocumentLabel(document) }))}
+        options={items.map((document) => ({
+          value: document.id,
+          label: basisDocumentLabel(document),
+        }))}
         popupRender={(menu) =>
           hasNoAllowedTypes ? (
             menu
@@ -178,16 +191,18 @@ export function BasisDocumentSelect({
           saveFailure={saveFailure}
           isSaving={creation.isPending}
           saveDocument={saveDocument}
-          savedNotice={saved && saved.warnings.length > 0 ? (
-            <>
-              {saved.warnings.map((warning) => (
-                <Alert key={warning.code} type="warning" showIcon title={warning.message} />
-              ))}
-              <Button type="link" onClick={() => chooseCreated(saved.document)}>
-                Обрати цей документ
-              </Button>
-            </>
-          ) : undefined}
+          savedNotice={
+            saved && saved.warnings.length > 0 ? (
+              <>
+                {saved.warnings.map((warning) => (
+                  <Alert key={warning.code} type="warning" showIcon title={warning.message} />
+                ))}
+                <Button type="link" onClick={() => chooseCreated(saved.document)}>
+                  Обрати цей документ
+                </Button>
+              </>
+            ) : undefined
+          }
         />
       </Modal>
     </>
