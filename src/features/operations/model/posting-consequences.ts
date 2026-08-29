@@ -54,9 +54,15 @@ export function postingConsequences(input: {
     // на кількість одного рядка. Це прийнятно: розділ §9 описує цю таблицю як
     // швидкий зворотний зв'язок, а не правило, і збереження завжди перевіряє
     // бекенд.
-    const previousLine = previous?.lines.find(
-      (candidate) => candidate.inventoryItemId === line.inventoryItemId,
-    );
+    // Чернетка ніколи не впливала на залишки (§6.2), хоч її рядки несуть ті самі
+    // `sourceBalanceMilli`/`destinationBalanceMilli`, що й проведена операція —
+    // адаптер заповнює їх однаково, орієнтуючись лише на місце, а не на стан.
+    // Тому старий вплив знімається лише для проведеної `previous`; чернетка
+    // поводиться так само, як `previous === null`.
+    const previousLine =
+      previous !== null && previous.state === 'POSTED'
+        ? previous.lines.find((candidate) => candidate.inventoryItemId === line.inventoryItemId)
+        : undefined;
 
     if (includeSource) {
       const availableMilli = availableFor(sourceBalances, line.inventoryItemId);
