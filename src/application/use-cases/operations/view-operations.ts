@@ -1,5 +1,7 @@
 import type { Page } from '../../ports/catalog-repositories';
 import type {
+  AvailableBalanceDto,
+  AvailableBalanceQuery,
   OperationCardDto,
   OperationJournalQuery,
   OperationJournalRowDto,
@@ -43,5 +45,17 @@ export class ViewOperations {
 
   public getCard(operationId: string): Promise<OperationCardDto | null> {
     return this.repository.getCard(operationId);
+  }
+
+  public availableBalances(
+    query: AvailableBalanceQuery,
+  ): Promise<readonly AvailableBalanceDto[]> {
+    const inventoryItemIds = [
+      ...new Set(query.inventoryItemIds.map((id) => id.trim()).filter(Boolean)),
+    ].slice(0, MAXIMUM_PAGE_LIMIT);
+    if (inventoryItemIds.length === 0) {
+      return Promise.resolve([]);
+    }
+    return this.repository.availableBalances({ ...query, inventoryItemIds });
   }
 }

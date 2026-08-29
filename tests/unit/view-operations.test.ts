@@ -10,14 +10,26 @@ import { ViewOperations } from '../../src/application/use-cases/operations/view-
 
 function recordingRepository() {
   const received: OperationJournalQuery[] = [];
+  const receivedBalances: Array<{
+    inventoryItemIds: readonly string[];
+    locationId: string;
+    personId: string | null;
+  }> = [];
   const repository: OperationQueryRepository = {
     list: async (query): Promise<Page<OperationJournalRowDto>> => {
       received.push(query);
       return { items: [], total: 0, limit: query.limit ?? 0, offset: query.offset ?? 0 };
     },
     getCard: async (): Promise<OperationCardDto | null> => null,
+    availableBalances: async (query): Promise<readonly {
+      inventoryItemId: string;
+      quantityMilli: number;
+    }[]> => {
+      receivedBalances.push(query);
+      return [];
+    },
   };
-  return { received, repository };
+  return { received, receivedBalances, repository };
 }
 
 describe('ViewOperations.list', () => {
@@ -59,5 +71,38 @@ describe('ViewOperations.getCard', () => {
   it('віддає null для відсутньої операції', async () => {
     const { repository } = recordingRepository();
     await expect(new ViewOperations(repository).getCard('missing')).resolves.toBeNull();
+  });
+});
+
+describe('ViewOperations.availableBalances', () => {
+  it('порожній перелік не доходить до сховища', async () => {
+    const { receivedBalances, repository } = recordingRepository();
+    await new ViewOperations(repository).availableBalances({
+      inventoryItemIds: [],
+      locationId: 'loc-1',
+      personId: null,
+    });
+    expect(receivedBalances).toHaveLength(0);
+  });
+
+  it('дублікати й порожні рядки згортаються перед викликом', async () => {
+    const { receivedBalances, repository } = recordingRepository();
+    await new ViewOperations(repository).availableBalances({
+      inventoryItemIds: ['item-1', '  ', 'item-1', 'item-2', '   ', 'item-2'],
+      locationId: 'loc-1',
+      personId: 'person-1',
+    });
+    expect(receivedBalances[0].inventoryItemIds).toEqual(['item-1', 'item-2']);
+  });
+
+  it('понад ліміт — обрізається', async () => {
+    const { receivedBalances, repository } = recordingRepository();
+    const ids = Array.from({ length: 250 }, (_, i) => `item-${i}`);
+    await new ViewOperations(repository).availableBalances({
+      inventoryItemIds: ids,
+      locationId: 'loc-1',
+      personId: null,
+    });
+    expect(receivedBalances[0].inventoryItemIds).toHaveLength(200);
   });
 });

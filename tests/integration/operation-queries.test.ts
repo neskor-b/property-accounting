@@ -337,3 +337,50 @@ describe('SqliteOperationQueries.getCard', () => {
     expect(cardWithDoc?.documentTypeId).toBe(docTypeId);
   });
 });
+
+describe('SqliteOperationQueries.availableBalances', () => {
+  it('сума за комбінацією «номер + місце + особа» збігається з проєкцією після проведення двох операцій', async () => {
+    const { queries, itemId, source } = await seed(openTestDatabase());
+    const balances = await queries.availableBalances({
+      inventoryItemIds: [itemId],
+      locationId: source.locationId,
+      personId: source.personId,
+    });
+    expect(balances).toEqual([
+      { inventoryItemId: itemId, quantityMilli: 5_000 },
+    ]);
+  });
+
+  it('та сама пара «номер + місце» з особою й без особи дає різні рядки', async () => {
+    const context = openTestDatabase();
+    const { queries, operations, itemId, source } = await seed(context);
+
+    // Записати іще одну операцію в місце джерела без особи
+    const noPersonDest = { locationId: source.locationId, personId: null };
+    const withoutPerson = await operations.execute({
+      operationTypeId: 'opening', state: 'POSTED', operationDate: '2026-08-11',
+      note: null, documentId: null, source: null, destination: noPersonDest,
+      lines: [{ inventoryItemId: itemId, quantityMilli: 3_000 }],
+    });
+    if (!withoutPerson.ok) throw new Error(`without person: ${withoutPerson.error.code}`);
+
+    const balances = await queries.availableBalances({
+      inventoryItemIds: [itemId],
+      locationId: source.locationId,
+      personId: null,
+    });
+    expect(balances).toEqual([
+      { inventoryItemId: itemId, quantityMilli: 3_000 },
+    ]);
+  });
+
+  it('номер без залишку в результаті відсутній', async () => {
+    const { queries, source } = await seed(openTestDatabase());
+    const balances = await queries.availableBalances({
+      inventoryItemIds: ['nonexistent-item-id'],
+      locationId: source.locationId,
+      personId: source.personId,
+    });
+    expect(balances).toEqual([]);
+  });
+});

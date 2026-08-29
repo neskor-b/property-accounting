@@ -1,6 +1,8 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import { CatalogQueryError, type Page } from '../../application/ports/catalog-repositories';
 import type {
+  AvailableBalanceDto,
+  AvailableBalanceQuery,
   OperationCardDto,
   OperationCardLineDto,
   OperationJournalQuery,
@@ -206,6 +208,37 @@ export class SqliteOperationQueries implements OperationQueryRepository {
         holders.destinationPersonId,
       ),
     }));
+  }
+
+  public async availableBalances(
+    query: AvailableBalanceQuery,
+  ): Promise<readonly AvailableBalanceDto[]> {
+    try {
+      const placeholders = query.inventoryItemIds
+        .map(() => '?')
+        .join(', ');
+      const rows = this.sqlite
+        .prepare(
+          `SELECT inventory_item_id AS inventoryItemId,
+                  COALESCE(SUM(quantity_milli), 0) AS quantityMilli
+           FROM balances
+           WHERE location_id = ?
+             AND responsible_person_id IS ?
+             AND inventory_item_id IN (${placeholders})
+           GROUP BY inventory_item_id`,
+        )
+        .all(
+          query.locationId,
+          query.personId,
+          ...query.inventoryItemIds,
+        ) as AvailableBalanceDto[];
+      return rows;
+    } catch {
+      throw new CatalogQueryError(
+        'STORAGE_FAILURE',
+        'Не вдалося прочитати доступні залишки',
+      );
+    }
   }
 
   private readBalance(

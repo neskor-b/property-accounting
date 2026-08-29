@@ -84,8 +84,25 @@ export type OperationCardDto = {
   readonly updatedAt: string;
 };
 
+/** Тримач, для якого рахується доступність: та сама трійка, що й у проєкції. */
+export type AvailableBalanceQuery = {
+  readonly inventoryItemIds: readonly string[];
+  readonly locationId: string;
+  readonly personId: string | null;
+};
+
+/**
+ * Рядка немає там, де залишок нульовий: «немає рядка» і нуль — той самий стан
+ * обліку, і споживач читає відсутній номер як нуль.
+ */
+export type AvailableBalanceDto = {
+  readonly inventoryItemId: string;
+  readonly quantityMilli: number;
+};
+
 /** Лише читання. Записувальний бік — `OperationRepository`, і вони не змішуються. */
 export interface OperationQueryRepository {
   list(query: OperationJournalQuery): Promise<Page<OperationJournalRowDto>>;
   getCard(operationId: string): Promise<OperationCardDto | null>;
+  availableBalances(query: AvailableBalanceQuery): Promise<readonly AvailableBalanceDto[]>;
 }
