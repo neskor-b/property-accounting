@@ -63,6 +63,17 @@ export type OperationCardDto = {
   readonly documentId: string | null;
   readonly documentNumber: string | null;
   readonly documentTypeName: string | null;
+  /**
+   * Ідентифікатори поруч із назвами — те саме правило, що дало `inventoryItemId`
+   * рядкам картки (docs/rules/backend.md §5). Тут вони потрібні не для посилання:
+   * форма редагування §7.2 наповнюється з цієї картки, а назва місця не обирає
+   * значення поля.
+   */
+  readonly sourceLocationId: string | null;
+  readonly sourcePersonId: string | null;
+  readonly destinationLocationId: string | null;
+  readonly destinationPersonId: string | null;
+  readonly documentTypeId: string | null;
   readonly sourceLocationName: string | null;
   readonly sourcePersonName: string | null;
   readonly destinationLocationName: string | null;

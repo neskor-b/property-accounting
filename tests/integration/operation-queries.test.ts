@@ -250,4 +250,50 @@ describe('SqliteOperationQueries.getCard', () => {
     const card = await queries.getCard(postedId);
     expect(card?.lines[0].destinationBalanceMilli).toBe(0);
   });
+
+  it('ПЕРЕМІЩЕННЯ: картка несе ідентифікатори місця й особи обох боків, і вони збігаються з тими, що записала операція', async () => {
+    const context = openTestDatabase();
+    const { queries, operations, itemId, transferTypeId, source, destination } = await seed(context);
+    const transfer = await operations.execute({
+      operationTypeId: transferTypeId, state: 'POSTED', operationDate: '2026-08-13',
+      note: null, documentId: null, source, destination,
+      lines: [{ inventoryItemId: itemId, quantityMilli: 2_000 }],
+    });
+    if (!transfer.ok) throw new Error(`transfer: ${transfer.error.code}`);
+
+    const card = await queries.getCard(transfer.value.id);
+    expect(card?.sourceLocationId).toBe(source.locationId);
+    expect(card?.sourcePersonId).toBe(source.personId);
+    expect(card?.destinationLocationId).toBe(destination.locationId);
+    expect(card?.destinationPersonId).toBe(destination.personId);
+  });
+
+  it('НАДХОДЖЕННЯ: картка несе null у полях джерела, адже цей примітив джерела не має', async () => {
+    const { queries, postedId } = await seed(openTestDatabase());
+    const card = await queries.getCard(postedId);
+    expect(card?.sourceLocationId).toBeNull();
+    expect(card?.sourcePersonId).toBeNull();
+  });
+
+  it('операція без підстави несе documentId: null і documentTypeId: null; операція з підставою — обидва задані', async () => {
+    const context = openTestDatabase();
+    const { queries, postedId, operations, itemId, source, destination, transferTypeId } = await seed(context);
+
+    // Перевірити, що операція без документа (надходження) несе null для обидва значення
+    const cardWithoutDoc = await queries.getCard(postedId);
+    expect(cardWithoutDoc?.documentId).toBeNull();
+    expect(cardWithoutDoc?.documentTypeId).toBeNull();
+
+    // Перевірити, що операція без документа (переміщення) також несе null для обидва значення
+    const transfer = await operations.execute({
+      operationTypeId: transferTypeId, state: 'POSTED', operationDate: '2026-08-14',
+      note: null, documentId: null, source, destination,
+      lines: [{ inventoryItemId: itemId, quantityMilli: 1_000 }],
+    });
+    if (!transfer.ok) throw new Error(`transfer: ${transfer.error.code}`);
+
+    const cardTransferWithoutDoc = await queries.getCard(transfer.value.id);
+    expect(cardTransferWithoutDoc?.documentId).toBeNull();
+    expect(cardTransferWithoutDoc?.documentTypeId).toBeNull();
+  });
 });

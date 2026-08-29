@@ -18,6 +18,7 @@ const journalSelect = `
     operations.operation_date AS operationDate,
     operations.document_id AS documentId,
     documents.number AS documentNumber,
+    documents.document_type_id AS documentTypeId,
     document_types.name AS documentTypeName,
     source_location.name AS sourceLocationName,
     source_person.name AS sourcePersonName,
@@ -108,9 +109,11 @@ export class SqliteOperationQueries implements OperationQueryRepository {
                   operations.source_person_id AS sourcePersonId,
                   operations.destination_location_id AS destinationLocationId,
                   operations.destination_person_id AS destinationPersonId,
+                  documents.document_type_id AS documentTypeId,
                   operations.created_at AS createdAt,
                   operations.updated_at AS updatedAt
            FROM operations
+           LEFT JOIN documents ON documents.id = operations.document_id
            WHERE operations.id = ?`,
         )
         .get(operationId) as {
@@ -119,6 +122,7 @@ export class SqliteOperationQueries implements OperationQueryRepository {
           readonly sourcePersonId: string | null;
           readonly destinationLocationId: string | null;
           readonly destinationPersonId: string | null;
+          readonly documentTypeId: string | null;
           readonly createdAt: string;
           readonly updatedAt: string;
         };
@@ -133,6 +137,11 @@ export class SqliteOperationQueries implements OperationQueryRepository {
         documentId: header.documentId,
         documentNumber: header.documentNumber,
         documentTypeName: header.documentTypeName,
+        sourceLocationId: detail.sourceLocationId,
+        sourcePersonId: detail.sourcePersonId,
+        destinationLocationId: detail.destinationLocationId,
+        destinationPersonId: detail.destinationPersonId,
+        documentTypeId: detail.documentTypeId,
         sourceLocationName: header.sourceLocationName,
         sourcePersonName: header.sourcePersonName,
         destinationLocationName: header.destinationLocationName,
