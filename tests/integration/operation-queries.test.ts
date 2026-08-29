@@ -277,23 +277,63 @@ describe('SqliteOperationQueries.getCard', () => {
 
   it('операція без підстави несе documentId: null і documentTypeId: null; операція з підставою — обидва задані', async () => {
     const context = openTestDatabase();
-    const { queries, postedId, operations, itemId, source, destination, transferTypeId } = await seed(context);
+    const { queries, postedId, operations, itemId, source, destination } = await seed(context);
 
-    // Перевірити, що операція без документа (надходження) несе null для обидва значення
+    // Перевірити, що операція без документа несе null для обидва значення
     const cardWithoutDoc = await queries.getCard(postedId);
     expect(cardWithoutDoc?.documentId).toBeNull();
     expect(cardWithoutDoc?.documentTypeId).toBeNull();
 
-    // Перевірити, що операція без документа (переміщення) також несе null для обидва значення
-    const transfer = await operations.execute({
-      operationTypeId: transferTypeId, state: 'POSTED', operationDate: '2026-08-14',
-      note: null, documentId: null, source, destination,
+    // Створити операцію з документом: вставити operation_type, document_type, статус та документ
+    const docTypeId = 'test-doc-type-id';
+    const docId = 'test-doc-id';
+    const opTypeIdWithDoc = 'test-op-type-with-doc';
+
+    // Отримати статус з бази (є стандартні статуси в schema)
+    const status = context.sqlite.prepare(`SELECT id FROM statuses LIMIT 1`).get() as { id: string } | undefined;
+    if (!status) throw new Error('No statuses found in database');
+
+    // Вставити тип документа
+    context.sqlite.prepare(
+      `INSERT INTO document_types (id, name, causes_movement, requires_number, requires_document_date, requires_register, requires_register_entry_number, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(docTypeId, 'Тестовий тип документа', 1, 0, 0, 0, 0, 1);
+
+    // Пов'язати тип документа зі статусом
+    context.sqlite.prepare(
+      `INSERT INTO document_type_statuses (document_type_id, status_id, sort_order, is_final)
+       VALUES (?, ?, ?, ?)`,
+    ).run(docTypeId, status.id, 0, 0);
+
+    // Вставити документ
+    context.sqlite.prepare(
+      `INSERT INTO documents (id, document_type_id, status_id, note)
+       VALUES (?, ?, ?, ?)`,
+    ).run(docId, docTypeId, status.id, 'тестовий документ');
+
+    // Вставити тип операції, який дозволяє цей документ
+    context.sqlite.prepare(
+      `INSERT INTO operation_types (id, name, primitive, basis_document_required, is_active)
+       VALUES (?, ?, ?, ?, ?)`,
+    ).run(opTypeIdWithDoc, 'Тип з документом', 'TRANSFER', 0, 1);
+
+    // Дозволити документ для цього типу операції
+    context.sqlite.prepare(
+      `INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
+       VALUES (?, ?)`,
+    ).run(opTypeIdWithDoc, docTypeId);
+
+    // Створити операцію з документом
+    const operationWithDoc = await operations.execute({
+      operationTypeId: opTypeIdWithDoc, state: 'POSTED', operationDate: '2026-08-14',
+      note: null, documentId: docId, source, destination,
       lines: [{ inventoryItemId: itemId, quantityMilli: 1_000 }],
     });
-    if (!transfer.ok) throw new Error(`transfer: ${transfer.error.code}`);
+    if (!operationWithDoc.ok) throw new Error(`operation with doc: ${operationWithDoc.error.code}`);
 
-    const cardTransferWithoutDoc = await queries.getCard(transfer.value.id);
-    expect(cardTransferWithoutDoc?.documentId).toBeNull();
-    expect(cardTransferWithoutDoc?.documentTypeId).toBeNull();
+    // Перевірити, що операція з документом несе обидва значення
+    const cardWithDoc = await queries.getCard(operationWithDoc.value.id);
+    expect(cardWithDoc?.documentId).toBe(docId);
+    expect(cardWithDoc?.documentTypeId).toBe(docTypeId);
   });
 });
