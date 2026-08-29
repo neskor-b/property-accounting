@@ -117,6 +117,7 @@ describe('preload accounting API', () => {
       'setBasisDocument',
       'list',
       'getCard',
+      'availableBalances',
     ]);
     expect(Object.keys(api.operationTypes)).toEqual([
       'list',
@@ -266,6 +267,20 @@ describe('preload accounting API', () => {
         invoke: () => api.operations.getCard('operation-1'),
         channel: ipcChannels.operationGetCard,
         request: { id: 'operation-1' },
+      },
+      {
+        invoke: () =>
+          api.operations.availableBalances({
+            inventoryItemIds: ['inventory-1'],
+            locationId: 'location-1',
+            personId: null,
+          }),
+        channel: ipcChannels.operationAvailableBalances,
+        request: {
+          inventoryItemIds: ['inventory-1'],
+          locationId: 'location-1',
+          personId: null,
+        },
       },
       {
         invoke: () => api.operationTypes.list(true),
@@ -627,6 +642,7 @@ function createStubIpcServices(): IpcServices {
     operationQueries: {
       list: async () => ({ items: [], total: 0, limit: 20, offset: 0 }),
       getCard: async () => null,
+      availableBalances: async () => [],
     },
   };
 }
@@ -1178,6 +1194,54 @@ describe('main-process IPC handlers', () => {
     );
 
     expect(result).toEqual({ ok: true, value: null });
+  });
+
+  it('доступні залишки операції відхиляють недовіреного відправника', async () => {
+    const services = createStubIpcServices();
+    const { handlers } = registerForTest(services, false);
+
+    const result = await handlers.get(ipcChannels.operationAvailableBalances)?.(
+      {} as never,
+      { inventoryItemIds: ['item-1'], locationId: 'location-1', personId: null },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'UNAUTHORIZED_IPC_SENDER',
+        message: 'Запит надійшов із недозволеного контексту',
+      },
+    });
+  });
+
+  it('доступні залишки операції відхиляють невідоме поле запиту', async () => {
+    const services = createStubIpcServices();
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.operationAvailableBalances)?.(
+      {} as never,
+      { inventoryItemIds: ['item-1'], locationId: 'location-1', personId: null, extra: true },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'INVALID_REQUEST', message: 'Некоректні дані запиту' },
+    });
+  });
+
+  it('доступні залишки операції повертають масив', async () => {
+    const services = createStubIpcServices();
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.operationAvailableBalances)?.(
+      {} as never,
+      { inventoryItemIds: ['item-1', 'item-2'], locationId: 'location-1', personId: null },
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      value: [],
+    });
   });
 });
 

@@ -84,6 +84,14 @@ export const operationJournalRequestSchema = z.strictObject({
   offset: pageOffsetSchema,
 });
 
+// Обмеження на кількість номерів — та сама межа сторінки, що й в інших читаннях:
+// майстер показує доступність для рядків однієї операції, не для всього каталогу.
+export const operationAvailableBalancesRequestSchema = z.strictObject({
+  inventoryItemIds: z.array(identifierSchema).max(200),
+  locationId: identifierSchema,
+  personId: identifierSchema.nullable(),
+});
+
 export const operationTypeCreateRequestSchema = z.strictObject({
   name: z.string().trim().min(1),
   primitive: movementPrimitiveSchema,
@@ -260,6 +268,7 @@ export type OperationPostRequest = z.infer<typeof operationPostRequestSchema>;
 export type OperationUpdateRequest = z.infer<typeof operationUpdateRequestSchema>;
 export type OperationBasisDocumentRequest = z.infer<typeof operationBasisDocumentRequestSchema>;
 export type OperationJournalRequest = z.infer<typeof operationJournalRequestSchema>;
+export type OperationAvailableBalancesRequest = z.infer<typeof operationAvailableBalancesRequestSchema>;
 export type MovementPrimitive = z.infer<typeof movementPrimitiveSchema>;
 export type OperationTypeCreateRequest = z.infer<typeof operationTypeCreateRequestSchema>;
 export type OperationTypeRenameRequest = z.infer<typeof operationTypeRenameRequestSchema>;
