@@ -6,12 +6,13 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import type {
+  AvailableBalanceDto,
   OperationCardDto,
   OperationJournalRowDto,
   PageDto,
   PostedOperationDto,
 } from '../../../shared/contracts';
-import type { OperationJournalRequest, OperationPostRequest } from '../../../shared/schemas';
+import type { OperationAvailableBalancesRequest, OperationJournalRequest, OperationPostRequest } from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
 // Ієрархічні ключі, щоб інвалідація била в рівень: усі списки незалежно від
@@ -22,6 +23,7 @@ const operationKeys = {
   list: (parameters: OperationJournalRequest) => [...operationKeys.lists(), parameters] as const,
   details: () => [...operationKeys.all, 'detail'] as const,
   detail: (operationId: string) => [...operationKeys.details(), operationId] as const,
+  availableBalances: (request: OperationAvailableBalancesRequest | null) => [...operationKeys.all, 'available-balances', request] as const,
 };
 
 export function useOperationJournalQuery(parameters: OperationJournalRequest) {
@@ -44,6 +46,23 @@ export function useOperationCardQuery(operationId: string) {
         () => window.accountingApi.operations.getCard(operationId),
         'Не вдалося завантажити картку операції',
       ),
+    retry: false,
+  }));
+}
+
+/**
+ * `null` означає «джерело ще не обране» — примітив надходження не має джерела
+ * взагалі, і запит тоді не виконується замість того, щоб їхати з порожнім місцем.
+ */
+export function useAvailableBalancesQuery(request: OperationAvailableBalancesRequest | null) {
+  return useQuery(queryOptions({
+    queryKey: operationKeys.availableBalances(request),
+    queryFn: (): Promise<readonly AvailableBalanceDto[]> =>
+      invokeAccountingApi(
+        () => window.accountingApi.operations.availableBalances(request!),
+        'Не вдалося прочитати доступні залишки',
+      ),
+    enabled: request !== null,
     retry: false,
   }));
 }
@@ -71,6 +90,19 @@ export function usePostOperationMutation() {
         'Не вдалося зберегти операцію',
       ),
     onSuccess: async () => invalidateOperations(queryClient),
+    retry: false,
+  });
+}
+
+export function useUpdateOperationMutation(operationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: OperationPostRequest): Promise<PostedOperationDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.operations.update(operationId, request),
+        'Не вдалося зберегти операцію',
+      ),
+    onSuccess: async () => invalidateOperations(queryClient, operationId),
     retry: false,
   });
 }
