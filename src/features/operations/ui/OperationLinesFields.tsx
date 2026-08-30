@@ -92,6 +92,9 @@ function OperationLineRow({
   const inventoryItemId = useWatch({ control, name: `lines.${index}.inventoryItemId` });
   // Safe against an empty id: `inventoryCardOptions` disables the query when `inventoryId === ''`
   // (Task 8's change to inventory-api.ts), so an unfilled row never fires a spurious IPC call.
+  // Known, deliberate exception to the N+1 rule decision 46 documents for balances (docs/architecture.md
+  // "Доступний залишок — один запит на тримача"): this row still fetches a full card per row just to
+  // resolve its own label/unit, scoped and revisited as recorded there — not an oversight.
   const card = useInventoryCardQuery(inventoryItemId);
   const fallbackLabel = card.data ? `${card.data.inventoryNumber} — ${card.data.name}` : null;
 

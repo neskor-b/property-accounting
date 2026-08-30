@@ -32,13 +32,22 @@ export function OperationEditPage() {
   const operation = card.data;
 
   function primitiveFor(values: OperationFormValues) {
-    return operationTypes.data?.find((type) => type.id === values.operationTypeId)?.primitive ?? null;
+    // `useOperationTypes()` here defaults to active types only, so an operation whose own type was
+    // deactivated since it was posted would not resolve. Fall back to the card's own known
+    // primitive when the form still has the operation's original, unchanged type selected — that
+    // id is authoritative for this operation regardless of whether it is still active/loaded.
+    return (
+      operationTypes.data?.find((type) => type.id === values.operationTypeId)?.primitive ??
+      (values.operationTypeId === operation.operationTypeId ? operation.primitive : null)
+    );
   }
 
   function handleSaveDraft(values: OperationFormValues): void {
     const primitive = primitiveFor(values);
-    // Unreachable in practice: the form's own schema requires a non-empty `operationTypeId`
-    // before `handleSubmit` calls this at all. Guarded because TypeScript cannot know that.
+    // The fallback above covers the common case (operation's own type deactivated since posting),
+    // but a genuinely different, no-longer-active type id the user picked before it was
+    // deactivated mid-session could still resolve to `null` here. That residual case is
+    // intentionally silent for now: the button simply does nothing rather than crash.
     if (primitive === null) return;
     void editor.saveDraft(operationPostRequest(values, primitive, 'DRAFT'), operation);
   }

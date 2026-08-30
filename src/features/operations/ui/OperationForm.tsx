@@ -145,9 +145,14 @@ export function OperationForm({
       <OperationConsequencesTable consequences={consequences} />
       {failure && failedField === null ? <Alert type="error" showIcon title={failure.message} /> : null}
       <Space>
-        <Button loading={isSaving} onClick={handleSubmit((values) => onSaveDraft(values))}>
-          Зберегти чернетку
-        </Button>
+        {/* A POSTED operation is corrected (§7.2), never demoted back to a draft — that withdrawal
+            path belongs to deletion (§7.3) with its own confirmation ceremony. Hidden here so
+            "Зберегти чернетку" cannot silently un-post. */}
+        {previous?.state === 'POSTED' ? null : (
+          <Button loading={isSaving} onClick={handleSubmit((values) => onSaveDraft(values))}>
+            Зберегти чернетку
+          </Button>
+        )}
         <Button type="primary" loading={isSaving} onClick={handleSubmit((values) => onSaveAndPost(values))}>
           Зберегти й провести
         </Button>
