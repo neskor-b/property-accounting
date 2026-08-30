@@ -16,11 +16,11 @@ const columns: ColumnsType<BalanceConsequence> = [
   { title: 'Інвентарний номер', dataIndex: 'inventoryNumber' },
   { title: 'Де', dataIndex: 'holderName' },
   {
-    title: 'Зараз',
+    title: 'Поточний залишок',
     render: (_: unknown, row) => formatQuantity(row.currentMilli, row.unit),
   },
   {
-    title: 'Стане',
+    title: 'Після видалення',
     render: (_: unknown, row) => (
       <Typography.Text type={row.afterMilli < 0 ? 'danger' : undefined}>
         {formatQuantity(row.afterMilli, row.unit)}
@@ -31,7 +31,7 @@ const columns: ColumnsType<BalanceConsequence> = [
 
 /**
  * §7.3: небезпечна дія з показом наслідків і повторним підтвердженням. Числа
- * «стане» обчислює `deletionConsequences`; від'ємне значення показується
+ * залишок після видалення обчислює `deletionConsequences`; від'ємне значення показується
  * червоним, бо саме воно пояснює наперед відмову, яку поверне бекенд.
  */
 export function DeletePostedOperationModal({

@@ -3,6 +3,7 @@ import type { MovementPrimitive } from '../../../shared/schemas';
 
 export type PostingConsequence = {
   readonly key: string;
+  readonly lineIndex: number;
   readonly inventoryItemId: string;
   readonly label: string;
   readonly holder: 'SOURCE' | 'DESTINATION';
@@ -25,8 +26,8 @@ function availableFor(balances: readonly AvailableBalanceDto[], inventoryItemId:
 }
 
 /**
- * «Стане» рахується цілими: доступний залишок мінус кількість у джерела, плюс
- * кількість в отримувача. При редагуванні проведеної операції поточний залишок
+ * «Після» рахується цілими: поточний залишок мінус кількість у початкової сторони, плюс
+ * кількість у кінцевої. При редагуванні проведеної операції поточний залишок
  * уже містить її власний вплив, тому старий вплив спершу знімається — рівно та
  * сама послідовність, яку §7.2 описує для транзакції.
  *
@@ -34,7 +35,12 @@ function availableFor(balances: readonly AvailableBalanceDto[], inventoryItemId:
  */
 export function postingConsequences(input: {
   readonly primitive: MovementPrimitive;
-  readonly lines: readonly { inventoryItemId: string; label: string; quantityMilli: number }[];
+  readonly lines: readonly {
+    lineIndex: number;
+    inventoryItemId: string;
+    label: string;
+    quantityMilli: number;
+  }[];
   readonly sourceBalances: readonly AvailableBalanceDto[];
   readonly destinationBalances: readonly AvailableBalanceDto[];
   readonly previous: OperationCardDto | null;
@@ -51,7 +57,7 @@ export function postingConsequences(input: {
     // тож перевірити «користувач змінив отримувача, лишивши примітив» нічим.
     // Якщо це сталося, число тут звіряється зі старою кількістю на НОВОМУ
     // тримачі, який її насправді ніколи не мав, — прев'ю може відхилитися рівно
-    // на кількість одного рядка. Це прийнятно: розділ §9 описує цю таблицю як
+    // на кількість одного рядка. Це прийнятно: розділ §9 описує цей перегляд як
     // швидкий зворотний зв'язок, а не правило, і збереження завжди перевіряє
     // бекенд.
     // Чернетка ніколи не впливала на залишки (§6.2), хоч її рядки несуть ті самі
@@ -72,7 +78,8 @@ export function postingConsequences(input: {
           : 0;
       const afterMilli = availableMilli + oldEffectMilli - line.quantityMilli;
       consequences.push({
-        key: `${line.inventoryItemId}:source`,
+        key: `${line.lineIndex}:${line.inventoryItemId}:source`,
+        lineIndex: line.lineIndex,
         inventoryItemId: line.inventoryItemId,
         label: line.label,
         holder: 'SOURCE',
@@ -91,7 +98,8 @@ export function postingConsequences(input: {
           : 0;
       const afterMilli = availableMilli - oldEffectMilli + line.quantityMilli;
       consequences.push({
-        key: `${line.inventoryItemId}:destination`,
+        key: `${line.lineIndex}:${line.inventoryItemId}:destination`,
+        lineIndex: line.lineIndex,
         inventoryItemId: line.inventoryItemId,
         label: line.label,
         holder: 'DESTINATION',

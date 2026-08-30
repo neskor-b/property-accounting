@@ -4,7 +4,7 @@ import type { OperationFormInput } from './operation-form-schema';
 // INSUFFICIENT_BALANCE, QUANTITY_NOT_INTEGER, QUANTITY_NOT_POSITIVE, QUANTITY_TOO_LARGE,
 // DUPLICATE_INVENTORY_ITEM і REFERENCE_NOT_FOUND / REFERENCE_INACTIVE — `PublicError` не несе
 // payload (рішення 52, 53), тож жоден із них не може вказати, який саме рядок масиву винен;
-// їх показує загальний алерт, а конкретний рядок називає таблиця наслідків.
+// їх показує загальний алерт, а конкретний рядок називає вбудований перегляд «було → після».
 const fieldByFailureCode: Readonly<Record<string, keyof OperationFormInput>> = {
   BASIS_DOCUMENT_REQUIRED: 'documentId',
   BASIS_DOCUMENT_TYPE_NOT_ALLOWED: 'documentId',

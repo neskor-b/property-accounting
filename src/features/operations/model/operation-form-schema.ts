@@ -43,7 +43,7 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
           context.addIssue({
             code: 'custom',
             path: ['sourceLocationId'],
-            message: 'Для операції потрібно вказати джерело',
+            message: 'Вкажіть, звідки вибуває майно',
           });
         }
       }
@@ -53,7 +53,7 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
           context.addIssue({
             code: 'custom',
             path: ['destinationLocationId'],
-            message: 'Для операції потрібно вказати отримувача',
+            message: 'Вкажіть, куди надходить майно',
           });
         }
       }
@@ -70,7 +70,7 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
         context.addIssue({
           code: 'custom',
           path: ['sourceLocationId'],
-          message: 'Джерело й отримувач збігаються',
+          message: 'Початкова й кінцева сторони руху збігаються',
         });
       }
 

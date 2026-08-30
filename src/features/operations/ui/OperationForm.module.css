@@ -1,7 +1,6 @@
 .form {
   display: grid;
   gap: 16px;
-  padding-bottom: 96px;
 }
 
 .stack {
@@ -18,4 +17,43 @@
   padding-top: 12px;
   background: transparent;
   border-top: none;
+}
+
+.lineRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) minmax(150px, 0.8fr) minmax(260px, 1.5fr) auto;
+  align-items: end;
+  gap: 12px;
+  width: 100%;
+}
+
+.balanceChanges {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 8px;
+  min-height: 32px;
+}
+
+.balanceChange {
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: var(--ant-border-radius);
+  background: var(--ant-color-fill-alter);
+}
+
+.balanceChangeLabel {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+}
+
+@media (max-width: 1180px) {
+  .lineRow {
+    grid-template-columns: minmax(0, 1.7fr) minmax(140px, 0.7fr) minmax(220px, 1fr) auto;
+  }
+
+  .balanceChanges {
+    grid-template-columns: 1fr;
+  }
 }

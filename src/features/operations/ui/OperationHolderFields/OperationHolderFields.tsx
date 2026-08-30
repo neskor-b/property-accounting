@@ -28,15 +28,20 @@ export function OperationHolderFields({
   const failedField = failure ? operationSaveFailureField(failure.code) : null;
   const hasSource = primitive === 'TRANSFER' || primitive === 'OUTGOING';
   const hasDestination = primitive === 'INCOMING' || primitive === 'TRANSFER';
+  const sourceHeading = primitive === 'TRANSFER' ? 'Звідки' : 'Вибуває з';
+  const destinationHeading = primitive === 'TRANSFER' ? 'Куди' : 'Надходить до';
 
   function helpFor(field: Exclude<keyof OperationFormInput, 'lines'>): string | undefined {
     return errors[field]?.message ?? (failedField === field ? failure?.message : undefined);
   }
 
   const sourceFields = hasSource ? (
-    <>
+    <div>
+      <Typography.Title level={5} style={{ marginTop: 0 }}>
+        {sourceHeading}
+      </Typography.Title>
       <Form.Item
-        label="Джерело: місце зберігання"
+        label="Місце зберігання"
         htmlFor="operation-source-location"
         validateStatus={
           errors.sourceLocationId || failedField === 'sourceLocationId' ? 'error' : ''
@@ -51,7 +56,7 @@ export function OperationHolderFields({
             <ReferenceSelect
               kind="LOCATION"
               id="operation-source-location"
-              label="Джерело: місце зберігання"
+              label={`${sourceHeading}: місце зберігання`}
               createLabel="Створити місце зберігання"
               emptyMessage="Місць зберігання ще немає"
               value={field.value}
@@ -64,7 +69,7 @@ export function OperationHolderFields({
       {/* §4.4: місце без персонально відповідальної особи лишається з порожнім полем, а не
           вигаданим користувачем. */}
       <Form.Item
-        label="Джерело: відповідальна особа"
+        label="Відповідальна особа"
         htmlFor="operation-source-person"
         style={{ marginBottom: 0 }}
       >
@@ -75,7 +80,7 @@ export function OperationHolderFields({
             <ReferenceSelect
               kind="RESPONSIBLE_PERSON"
               id="operation-source-person"
-              label="Джерело: відповідальна особа"
+              label={`${sourceHeading}: відповідальна особа`}
               createLabel="Створити відповідальну особу"
               emptyMessage="Відповідальних осіб ще немає"
               value={field.value}
@@ -85,13 +90,16 @@ export function OperationHolderFields({
           )}
         />
       </Form.Item>
-    </>
+    </div>
   ) : null;
 
   const destinationFields = hasDestination ? (
-    <>
+    <div>
+      <Typography.Title level={5} style={{ marginTop: 0 }}>
+        {destinationHeading}
+      </Typography.Title>
       <Form.Item
-        label="Отримувач: місце зберігання"
+        label="Місце зберігання"
         htmlFor="operation-destination-location"
         validateStatus={
           errors.destinationLocationId || failedField === 'destinationLocationId' ? 'error' : ''
@@ -106,7 +114,7 @@ export function OperationHolderFields({
             <ReferenceSelect
               kind="LOCATION"
               id="operation-destination-location"
-              label="Отримувач: місце зберігання"
+              label={`${destinationHeading}: місце зберігання`}
               createLabel="Створити місце зберігання"
               emptyMessage="Місць зберігання ще немає"
               value={field.value}
@@ -117,7 +125,7 @@ export function OperationHolderFields({
         />
       </Form.Item>
       <Form.Item
-        label="Отримувач: відповідальна особа"
+        label="Відповідальна особа"
         htmlFor="operation-destination-person"
         style={{ marginBottom: 0 }}
       >
@@ -128,7 +136,7 @@ export function OperationHolderFields({
             <ReferenceSelect
               kind="RESPONSIBLE_PERSON"
               id="operation-destination-person"
-              label="Отримувач: відповідальна особа"
+              label={`${destinationHeading}: відповідальна особа`}
               createLabel="Створити відповідальну особу"
               emptyMessage="Відповідальних осіб ще немає"
               value={field.value}
@@ -138,7 +146,7 @@ export function OperationHolderFields({
           )}
         />
       </Form.Item>
-    </>
+    </div>
   ) : null;
 
   if (primitive === 'TRANSFER') {

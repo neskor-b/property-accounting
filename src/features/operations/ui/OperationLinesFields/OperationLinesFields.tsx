@@ -1,3 +1,4 @@
+import { DeleteOutlined } from '@ant-design/icons';
 import { Button, Flex, Form, Input, Typography } from 'antd';
 import { useEffect } from 'react';
 import {
@@ -7,7 +8,7 @@ import {
   type Control,
   type FieldErrors,
 } from 'react-hook-form';
-import type { AvailableBalanceDto, InventorySummaryDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../../shared/contracts';
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import { formatQuantity } from '../../../../renderer/lib/utils';
 import {
@@ -15,14 +16,22 @@ import {
   InventoryItemSelect,
   useInventorySummariesQuery,
 } from '../../../inventory';
-import { useAvailableBalancesQuery } from '../../api/operation-api';
 import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
+import type { PostingConsequence } from '../../model/posting-consequences';
+import styles from '../OperationForm.module.css';
 
 type OperationLinesFieldsProps = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly control: Control<OperationFormInput, any, OperationFormValues>;
   readonly errors: FieldErrors<OperationFormInput>;
   readonly primitive: MovementPrimitive | null;
+  readonly consequences: readonly PostingConsequence[];
+  readonly sourcePreviewReady: boolean;
+  readonly destinationPreviewReady: boolean;
+  readonly sourcePreviewLoading: boolean;
+  readonly sourcePreviewFailed: boolean;
+  readonly destinationPreviewLoading: boolean;
+  readonly destinationPreviewFailed: boolean;
   // OperationForm owns the resolved-label map (it is also the one place calling
   // `postingConsequences`, which needs it); this component only forwards the callback to each row.
   readonly onResolveLabel: (inventoryItemId: string, label: string) => void;
@@ -36,35 +45,23 @@ export function OperationLinesFields({
   control,
   errors,
   primitive,
+  consequences,
+  sourcePreviewReady,
+  destinationPreviewReady,
+  sourcePreviewLoading,
+  sourcePreviewFailed,
+  destinationPreviewLoading,
+  destinationPreviewFailed,
   onResolveLabel,
 }: OperationLinesFieldsProps) {
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
-  const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
-  const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
   const lines = useWatch({ control, name: 'lines' });
   const inventoryItemIds = lines.map((line) => line.inventoryItemId).filter((id) => id !== '');
-  // A summary carries the label and unit that every line needs. Unlike the balance query below,
-  // this reuses the existing inventory search `ids` filter, so one operation still means one IPC
-  // request instead of one per row.
+  // A summary carries the label and unit that every line needs. This reuses the existing inventory
+  // search `ids` filter, so one operation still means one IPC request instead of one per row.
   const inventorySummaries = useInventorySummariesQuery(inventoryItemIds);
   const summariesById = new Map(
     (inventorySummaries.data ?? []).map((summary) => [summary.id, summary]),
-  );
-
-  // One batched query for every row's available balance, not one query per row (Task 4 built the
-  // batched endpoint precisely so this screen would not issue N+1 requests). INCOMING has no
-  // source at all, so the query stays disabled rather than running against an empty holder.
-  const availableBalances = useAvailableBalancesQuery(
-    primitive !== null &&
-      primitive !== 'INCOMING' &&
-      sourceLocationId !== '' &&
-      inventoryItemIds.length > 0
-      ? {
-          inventoryItemIds,
-          locationId: sourceLocationId,
-          personId: sourcePersonId === '' ? null : sourcePersonId,
-        }
-      : null,
   );
 
   return (
@@ -76,7 +73,13 @@ export function OperationLinesFields({
           control={control}
           errors={errors}
           primitive={primitive}
-          availableBalances={availableBalances.data ?? null}
+          consequences={consequences.filter((consequence) => consequence.lineIndex === index)}
+          sourcePreviewReady={sourcePreviewReady}
+          destinationPreviewReady={destinationPreviewReady}
+          sourcePreviewLoading={sourcePreviewLoading}
+          sourcePreviewFailed={sourcePreviewFailed}
+          destinationPreviewLoading={destinationPreviewLoading}
+          destinationPreviewFailed={destinationPreviewFailed}
           inventorySummary={summariesById.get(lines[index]?.inventoryItemId ?? '') ?? null}
           inventorySummaryError={inventorySummaries.error}
           canRemove={fields.length > 1}
@@ -84,7 +87,12 @@ export function OperationLinesFields({
           onResolveLabel={onResolveLabel}
         />
       ))}
-      <Button onClick={() => append({ inventoryItemId: '', quantity: '' })}>Додати рядок</Button>
+      <Button type="dashed" onClick={() => append({ inventoryItemId: '', quantity: '' })}>
+        Додати майно
+      </Button>
+      <Typography.Text type="secondary">
+        Розрахунок використовує поточні залишки, а не стан на дату операції.
+      </Typography.Text>
     </Flex>
   );
 }
@@ -95,7 +103,13 @@ type OperationLineRowProps = {
   readonly control: Control<OperationFormInput, any, OperationFormValues>;
   readonly errors: FieldErrors<OperationFormInput>;
   readonly primitive: MovementPrimitive | null;
-  readonly availableBalances: readonly AvailableBalanceDto[] | null;
+  readonly consequences: readonly PostingConsequence[];
+  readonly sourcePreviewReady: boolean;
+  readonly destinationPreviewReady: boolean;
+  readonly sourcePreviewLoading: boolean;
+  readonly sourcePreviewFailed: boolean;
+  readonly destinationPreviewLoading: boolean;
+  readonly destinationPreviewFailed: boolean;
   readonly inventorySummary: InventorySummaryDto | null;
   readonly inventorySummaryError: Error | null;
   readonly canRemove: boolean;
@@ -109,7 +123,13 @@ function OperationLineRow({
   control,
   errors,
   primitive,
-  availableBalances,
+  consequences,
+  sourcePreviewReady,
+  destinationPreviewReady,
+  sourcePreviewLoading,
+  sourcePreviewFailed,
+  destinationPreviewLoading,
+  destinationPreviewFailed,
   inventorySummary,
   inventorySummaryError,
   canRemove,
@@ -129,26 +149,11 @@ function OperationLineRow({
   }, [summaryData, inventoryItemId, onResolveLabel]);
 
   const lineErrors = errors.lines?.[index];
-  const balanceEntry =
-    primitive === null || primitive === 'INCOMING'
-      ? null
-      : ((availableBalances ?? []).find((balance) => balance.inventoryItemId === inventoryItemId) ??
-        null);
-  const availableText =
-    balanceEntry === null
-      ? '—'
-      : formatQuantity(balanceEntry.quantityMilli, summaryData?.unit ?? '');
+  const sourceConsequence = consequences.find((row) => row.holder === 'SOURCE') ?? null;
+  const destinationConsequence = consequences.find((row) => row.holder === 'DESTINATION') ?? null;
 
   return (
-    <div
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'minmax(0, 2.5fr) minmax(150px, 1fr) minmax(130px, 0.8fr) auto',
-        gap: 12,
-        alignItems: 'end',
-        width: '100%',
-      }}
-    >
+    <div className={styles.lineRow}>
       <Form.Item
         label={index === 0 ? 'Майно' : undefined}
         validateStatus={lineErrors?.inventoryItemId ? 'error' : ''}
@@ -175,7 +180,7 @@ function OperationLineRow({
         />
       </Form.Item>
       <Form.Item
-        label={index === 0 ? 'Кількість' : undefined}
+        label={index === 0 ? 'Кількість в операції' : undefined}
         validateStatus={lineErrors?.quantity ? 'error' : ''}
         help={lineErrors?.quantity?.message}
         style={{ marginBottom: 0 }}
@@ -186,7 +191,7 @@ function OperationLineRow({
           render={({ field }) => (
             <Input
               id={`operation-line-${index}-quantity`}
-              aria-label="Кількість"
+              aria-label="Кількість в операції"
               inputMode="decimal"
               addonAfter={summaryData?.unit}
               {...field}
@@ -194,14 +199,77 @@ function OperationLineRow({
           )}
         />
       </Form.Item>
-      <Form.Item label={index === 0 ? 'Доступно у джерела' : undefined} style={{ marginBottom: 0 }}>
-        <Typography.Text>{availableText}</Typography.Text>
+      <Form.Item label={index === 0 ? 'Зміна залишку' : undefined} style={{ marginBottom: 0 }}>
+        <div className={styles.balanceChanges}>
+          {primitive === 'TRANSFER' || primitive === 'OUTGOING' ? (
+            <BalanceChange
+              label="Звідки"
+              consequence={sourceConsequence}
+              unit={summaryData?.unit ?? ''}
+              ready={sourcePreviewReady}
+              loading={sourcePreviewLoading}
+              failed={sourcePreviewFailed}
+            />
+          ) : null}
+          {primitive === 'INCOMING' || primitive === 'TRANSFER' ? (
+            <BalanceChange
+              label="Куди"
+              consequence={destinationConsequence}
+              unit={summaryData?.unit ?? ''}
+              ready={destinationPreviewReady}
+              loading={destinationPreviewLoading}
+              failed={destinationPreviewFailed}
+            />
+          ) : null}
+          {primitive === null ? (
+            <Typography.Text type="secondary">Оберіть тип операції</Typography.Text>
+          ) : null}
+        </div>
       </Form.Item>
       <Form.Item label={index === 0 ? ' ' : undefined} style={{ marginBottom: 0 }}>
-        <Button danger disabled={!canRemove} onClick={onRemove}>
-          Видалити рядок
-        </Button>
+        <Button
+          type="text"
+          danger
+          aria-label={`Видалити рядок майна ${index + 1}`}
+          icon={<DeleteOutlined aria-hidden="true" />}
+          disabled={!canRemove}
+          onClick={onRemove}
+        />
       </Form.Item>
+    </div>
+  );
+}
+
+function BalanceChange({
+  label,
+  consequence,
+  unit,
+  ready,
+  loading,
+  failed,
+}: {
+  readonly label: 'Звідки' | 'Куди';
+  readonly consequence: PostingConsequence | null;
+  readonly unit: string;
+  readonly ready: boolean;
+  readonly loading: boolean;
+  readonly failed: boolean;
+}) {
+  let value = '—';
+  if (failed) {
+    value = 'Не вдалося розрахувати';
+  } else if (loading) {
+    value = 'Розрахунок…';
+  } else if (ready && consequence !== null && consequence.requestedMilli > 0) {
+    value = `${formatQuantity(consequence.availableMilli, unit)} → ${formatQuantity(consequence.afterMilli, unit)}`;
+  }
+
+  return (
+    <div className={styles.balanceChange}>
+      <Typography.Text className={styles.balanceChangeLabel}>{label}: було → після</Typography.Text>
+      <Typography.Text type={failed || consequence?.isNegative ? 'danger' : undefined}>
+        {value}
+      </Typography.Text>
     </div>
   );
 }

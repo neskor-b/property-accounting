@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Card, Empty, Form, Space } from 'antd';
+import { Alert, Button, Card, Form, Space } from 'antd';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -14,7 +14,6 @@ import {
 import { operationSaveFailureField } from '../../model/operation-save-failure';
 import { postingConsequences } from '../../model/posting-consequences';
 import { useAvailableBalancesQuery } from '../../api/operation-api';
-import { OperationConsequencesTable } from '../OperationConsequencesTable';
 import { OperationHeaderFields } from '../OperationHeaderFields';
 import { OperationHolderFields } from '../OperationHolderFields';
 import { OperationLinesFields } from '../OperationLinesFields';
@@ -87,9 +86,8 @@ export function OperationForm({
   const lines = useWatch({ control, name: 'lines' });
   const inventoryItemIds = lines.map((line) => line.inventoryItemId).filter((id) => id !== '');
 
-  // Same batched queries `OperationLinesFields` runs for its own "available at source" column —
-  // an identical query key means TanStack Query serves both from one cached request, not two IPC
-  // round trips. The preview needs both sides (unlike the line row, which only ever shows source).
+  // The inline preview needs both sides. Each side is one batched request for all selected items,
+  // never one request per editable row.
   const sourceBalances = useAvailableBalancesQuery(
     selectedPrimitive !== null &&
       selectedPrimitive !== 'INCOMING' &&
@@ -135,12 +133,13 @@ export function OperationForm({
       : postingConsequences({
           primitive: selectedPrimitive,
           lines: lines
-            .filter((line) => line.inventoryItemId !== '')
-            .map((line) => ({
+            .map((line, lineIndex) => ({
+              lineIndex,
               inventoryItemId: line.inventoryItemId,
               label: resolvedLabels[line.inventoryItemId] ?? line.inventoryItemId,
               quantityMilli: quantityMilliForPreview(line.quantity),
-            })),
+            }))
+            .filter((line) => line.inventoryItemId !== ''),
           sourceBalances: sourceBalances.data ?? [],
           destinationBalances: destinationBalances.data ?? [],
           previous,
@@ -156,7 +155,7 @@ export function OperationForm({
       className={styles.form}
     >
       <Space direction="vertical" size="large" className={styles.stack}>
-        <Card title="Тип і реквізити" size="small" className={styles.card}>
+        <Card title="Основні дані" size="small" className={styles.card}>
           <OperationHeaderFields
             control={control}
             errors={errors}
@@ -165,7 +164,7 @@ export function OperationForm({
           />
         </Card>
 
-        <Card title="Напрямок операції" size="small" className={styles.card}>
+        <Card title="Рух майна" size="small" className={styles.card}>
           <OperationHolderFields
             control={control}
             errors={errors}
@@ -179,23 +178,28 @@ export function OperationForm({
             control={control}
             errors={errors}
             primitive={selectedPrimitive}
+            consequences={consequences}
+            sourcePreviewReady={
+              sourceLocationId !== ''
+              && sourceBalances.data !== undefined
+              && !sourceBalances.isError
+            }
+            destinationPreviewReady={
+              destinationLocationId !== ''
+              && destinationBalances.data !== undefined
+              && !destinationBalances.isError
+            }
+            sourcePreviewLoading={sourceBalances.isLoading}
+            sourcePreviewFailed={sourceBalances.isError}
+            destinationPreviewLoading={destinationBalances.isLoading}
+            destinationPreviewFailed={destinationBalances.isError}
             onResolveLabel={handleResolveLabel}
           />
         </Card>
 
-        <Card title="Перевірка та проведення" size="small" className={styles.card}>
-          {selectedPrimitive === null || consequences.length === 0 ? (
-            <Empty
-              description="Підсумок відобразиться після вибору типу операції та формування рядків майна."
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-            />
-          ) : (
-            <OperationConsequencesTable consequences={consequences} />
-          )}
-          {failure && failedField === null ? (
-            <Alert type="error" showIcon title={failure.message} />
-          ) : null}
-        </Card>
+        {failure && failedField === null ? (
+          <Alert type="error" showIcon title={failure.message} />
+        ) : null}
       </Space>
 
       <Space className={styles.actions} size="middle">
@@ -213,7 +217,7 @@ export function OperationForm({
           loading={isSaving}
           onClick={handleSubmit((values) => onSaveAndPost(values))}
         >
-          Зберегти й провести
+          Провести операцію
         </Button>
       </Space>
     </Form>

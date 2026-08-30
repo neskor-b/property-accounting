@@ -37,15 +37,15 @@ const accountingErrors = {
   }),
   sourceRequired: (): DomainError => ({
     code: 'SOURCE_REQUIRED',
-    message: 'Для операції потрібно вказати джерело',
+    message: 'Для операції потрібно вказати, звідки вибуває майно',
   }),
   destinationRequired: (): DomainError => ({
     code: 'DESTINATION_REQUIRED',
-    message: 'Для операції потрібно вказати отримувача',
+    message: 'Для операції потрібно вказати, куди надходить майно',
   }),
   sameEndpoint: (): DomainError => ({
     code: 'SAME_ENDPOINT',
-    message: 'Джерело й отримувач мають відрізнятися',
+    message: 'Початкова й кінцева сторони руху мають відрізнятися',
   }),
 } as const satisfies Record<string, () => DomainError>;
 
