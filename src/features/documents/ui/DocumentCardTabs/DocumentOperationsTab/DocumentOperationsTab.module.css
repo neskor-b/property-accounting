@@ -1,0 +1,9 @@
+.operationLink {
+  font-weight: 600;
+}
+
+.inventoryNumber {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+}
