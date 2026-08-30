@@ -4,13 +4,12 @@ import type { InventoryCardDto } from '../../../../shared/contracts';
 import { formatQuantity } from '../../../../renderer/lib/utils';
 import { formatInventoryHryvnia } from '../../lib/formatInventoryHryvnia';
 import { formatUkrainianCount } from '../../lib/formatUkrainianCount';
+import {
+  buildInventoryAllocationRows,
+  countAssignedPeople,
+  type InventoryAllocationRow,
+} from '../../model/buildInventoryAllocationRows';
 import styles from '../InventoryCardTabs.module.css';
-
-type HolderDistribution = InventoryCardDto['holderDistribution'];
-type HolderRow = HolderDistribution[number] & {
-  readonly key: string;
-  readonly sharePercent: number;
-};
 
 type InventoryAllocationTabProps = {
   readonly inventory: InventoryCardDto;
@@ -26,28 +25,40 @@ export function InventoryAllocationTab({ inventory }: InventoryAllocationTabProp
     return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Розподіл майна відсутній" />;
   }
 
-  const rows: HolderRow[] = inventory.holderDistribution.map((holder) => ({
-    ...holder,
-    key: `${holder.locationId}:${holder.personId ?? 'unassigned'}`,
-    sharePercent: inventory.totalQuantityMilli === 0
-      ? 0
-      : (holder.quantityMilli / inventory.totalQuantityMilli) * 100,
-  }));
+  const rows = buildInventoryAllocationRows(
+    inventory.holderDistribution,
+    inventory.totalQuantityMilli,
+  );
   const locationCount = new Set(rows.map(({ locationId }) => locationId)).size;
-  const personCount = new Set(
-    rows.flatMap(({ personId }) => personId === null ? [] : [personId]),
-  ).size;
+  const personCount = countAssignedPeople(inventory.holderDistribution);
 
-  const columns: ColumnsType<HolderRow> = [
+  const columns: ColumnsType<InventoryAllocationRow> = [
     {
       title: 'Місце зберігання',
       dataIndex: 'locationName',
-      sorter: (left, right) => left.locationName.localeCompare(right.locationName, 'uk'),
     },
     {
       title: 'Відповідальна особа',
       dataIndex: 'personName',
-      render: (personName: string | null) => personName ?? (
+      render: (personName: string | null, row) => row.isLocationSummary ? (
+        <Typography.Text type="secondary">
+          {row.assignedPersonCount > 0 ? formatUkrainianCount(
+            row.assignedPersonCount,
+            {
+              one: 'відповідальна особа',
+              few: 'відповідальні особи',
+              many: 'відповідальних осіб',
+              other: 'відповідальної особи',
+            },
+          ) : null}
+          {row.hasUnassigned ? (
+            <>
+              {row.assignedPersonCount > 0 ? ' · ' : null}
+              є кількість без призначення
+            </>
+          ) : null}
+        </Typography.Text>
+      ) : personName ?? (
         <Typography.Text type="secondary">Не призначено</Typography.Text>
       ),
     },
@@ -55,18 +66,20 @@ export function InventoryAllocationTab({ inventory }: InventoryAllocationTabProp
       title: 'Кількість',
       dataIndex: 'quantityMilli',
       align: 'right',
-      sorter: (left, right) => left.quantityMilli - right.quantityMilli,
-      render: (quantityMilli: number) => formatQuantity(quantityMilli, inventory.unit),
+      render: (quantityMilli: number, row) => (
+        <Typography.Text strong={row.isLocationSummary}>
+          {formatQuantity(quantityMilli, inventory.unit)}
+        </Typography.Text>
+      ),
     },
     {
       title: 'Частка',
       dataIndex: 'sharePercent',
       align: 'right',
       width: 170,
-      sorter: (left, right) => left.sharePercent - right.sharePercent,
-      render: (sharePercent: number) => (
+      render: (sharePercent: number, row) => (
         <div className={styles.shareCell}>
-          <Typography.Text className={styles.numericValue}>
+          <Typography.Text strong={row.isLocationSummary} className={styles.numericValue}>
             {percentageFormat.format(sharePercent)}%
           </Typography.Text>
           <Progress
@@ -84,9 +97,8 @@ export function InventoryAllocationTab({ inventory }: InventoryAllocationTabProp
       title: 'Вартість',
       dataIndex: 'valueMinor',
       align: 'right',
-      sorter: (left, right) => left.valueMinor - right.valueMinor,
-      render: (valueMinor: number) => (
-        <Typography.Text className={styles.numericValue}>
+      render: (valueMinor: number, row) => (
+        <Typography.Text strong={row.isLocationSummary} className={styles.numericValue}>
           {formatInventoryHryvnia(valueMinor)}
         </Typography.Text>
       ),
@@ -116,7 +128,14 @@ export function InventoryAllocationTab({ inventory }: InventoryAllocationTabProp
         bordered
         pagination={false}
         columns={columns}
-        dataSource={rows}
+        dataSource={[...rows]}
+        rowClassName={(row) => row.isLocationSummary ? styles.locationSummaryRow : ''}
+        expandable={{
+          defaultExpandAllRows: false,
+          expandRowByClick: false,
+          indentSize: 18,
+          rowExpandable: (row) => row.isLocationSummary,
+        }}
         summary={() => (
           <Table.Summary fixed>
             <Table.Summary.Row className={styles.totalRow}>

@@ -56,16 +56,16 @@ export function InventoryOperationHistoryTab({
   unit,
 }: InventoryOperationHistoryTabProps) {
   if (operations.length === 0) {
-    return (
-      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Історія операцій відсутня" />
-    );
+    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Історія операцій відсутня" />;
   }
 
-  const groupedOperations = operations.reduce<Array<{
-    readonly key: string;
-    readonly label: string;
-    readonly operations: InventoryOperationDto[];
-  }>>((groups, operation) => {
+  const groupedOperations = operations.reduce<
+    Array<{
+      readonly key: string;
+      readonly label: string;
+      readonly operations: InventoryOperationDto[];
+    }>
+  >((groups, operation) => {
     const key = monthKey(operation.operationDate);
     const current = groups.at(-1);
     if (current?.key === key) {
@@ -84,7 +84,8 @@ export function InventoryOperationHistoryTab({
           few: 'операції',
           many: 'операцій',
           other: 'операції',
-        })} · найновіші події показано першими
+        })}{' '}
+        · найновіші події показано першими
       </Typography.Text>
 
       <div className={styles.timelineGroups}>
@@ -121,9 +122,13 @@ export function InventoryOperationHistoryTab({
                           {formatQuantity(operation.quantityMilli, unit)}
                         </Typography.Text>
                         {operation.state === 'POSTED' ? (
-                          <Tag color="green" aria-label="Операцію проведено">Проведено</Tag>
+                          <Tag color="green" aria-label="Операцію проведено">
+                            Проведено
+                          </Tag>
                         ) : (
-                          <Tag color="orange" aria-label="Чернетка операції">Чернетка</Tag>
+                          <Tag color="orange" aria-label="Чернетка операції">
+                            Чернетка
+                          </Tag>
                         )}
                       </Space>
                     </Flex>
@@ -142,14 +147,14 @@ export function InventoryOperationHistoryTab({
                           to="/documents/$documentId"
                           params={{ documentId: operation.documentId }}
                         >
-                          <FileTextOutlined aria-hidden="true" /> {' '}
-                          {operation.documentTypeName ?? 'Документ'} {' '}
+                          <FileTextOutlined aria-hidden="true" />{' '}
+                          {operation.documentTypeName ?? 'Документ'}{' '}
                           {operation.documentNumber ?? 'без номера'}
                         </Link>
                       )}
                       {operation.editedAt ? (
                         <Typography.Text type="secondary">
-                          <EditOutlined aria-hidden="true" /> Редаговано {' '}
+                          <EditOutlined aria-hidden="true" /> Редаговано{' '}
                           {dayjs(operation.editedAt).format('DD.MM.YYYY HH:mm')}
                         </Typography.Text>
                       ) : null}

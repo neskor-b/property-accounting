@@ -18,6 +18,10 @@
   line-height: 1.5;
 }
 
+.locationSummaryRow > td {
+  background: var(--ant-color-fill-alter);
+}
+
 .shareCell {
   display: grid;
   grid-template-columns: 48px minmax(72px, 1fr);
@@ -55,8 +59,6 @@
 
 .operationDot {
   display: inline-grid;
-  width: 28px;
-  height: 28px;
   place-items: center;
   color: var(--ant-color-primary);
   background: var(--ant-color-bg-container);
