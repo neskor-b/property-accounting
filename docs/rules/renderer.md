@@ -119,9 +119,10 @@ Three defects to flag in review:
 
 The window is 1024 px at its narrowest and the table is the point of the screen. Five or six filter controls in a row wrap onto two or three lines and take that height permanently, including on every screen where nobody is filtering.
 
-This pattern is implemented by two shared leaf components in `renderer/lib/components`:
+This pattern is implemented by shared leaf components in `renderer/lib/components`:
 - **`FilterDrawer`** (`src/renderer/lib/components/FilterDrawer/FilterDrawer.tsx`) — owns only ephemeral `open` state and knows nothing about routes, reference data, or any entity. Props: `title`, `children`, `onOpen`, `onApply`, `onCancel`.
 - **`FilterChips`** (`src/renderer/lib/components/FilterChips/FilterChips.tsx`) — renders applied filters as tags with close icons, plus a "Скинути все" button. Props: `chips` (array with `key`, `label`, `onRemove` per filter), `onClearAll`.
+- **`SearchSelect`** (`src/renderer/lib/components/SearchSelect/`) — поле вибору з набору, який не влазить у пам'ять: серверний пошук з debounce, сторінка з довантаженням при гортанні, підпис уже обраного значення. Дані приходять з `useSearchSelectSource`, який фіча конфігурує своїми ключами й читаннями; сам компонент не знає ні сутності, ні транспорту.
 
 Each feature owns its own consumers that assemble these components with domain logic and route state:
 - **Documents feature:** `DocumentFilterDrawer` and `DocumentFilterChips` (`src/features/documents/ui/`) — own draft shape, normalization logic in `document-list-filters.ts`.
