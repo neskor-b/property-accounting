@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useDebouncedCallback } from '../../hooks';
 
@@ -63,6 +63,7 @@ export type SearchSelectSource = {
   // record that lies outside the current result set.
   readonly loadedResultCount: number;
   readonly total: number;
+  readonly hasNextPage: boolean;
   readonly isLoading: boolean;
   readonly isError: boolean;
   readonly errorMessage: string | null;
@@ -72,6 +73,7 @@ export type SearchSelectSource = {
   readonly isEmptyCatalog: boolean;
   readonly setQuery: (text: string) => void;
   readonly loadMore: () => void;
+  readonly reset: () => void;
 };
 
 export function searchSelectErrorMessage(
@@ -125,14 +127,19 @@ export function useSearchSelectSource<Item>(
   config: SearchSelectSourceConfig<Item>,
 ): SearchSelectSource {
   const pageSize = config.pageSize ?? defaultPageSize;
+  const queryClient = useQueryClient();
   const [enteredQuery, setEnteredQuery] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
 
-  useDebouncedCallback(
-    () => setAppliedQuery(enteredQuery),
-    searchDebounceMilliseconds,
-    [enteredQuery],
-  );
+  useDebouncedCallback(() => setAppliedQuery(enteredQuery), searchDebounceMilliseconds, [
+    enteredQuery,
+  ]);
+
+  const reset = () => {
+    setEnteredQuery('');
+    setAppliedQuery('');
+    queryClient.removeQueries({ queryKey: [...config.optionsQueryKey], exact: false });
+  };
 
   const pages = useInfiniteQuery({
     queryKey: [...config.optionsQueryKey, { query: appliedQuery, pageSize }],
@@ -175,6 +182,7 @@ export function useSearchSelectSource<Item>(
   return {
     ...optionState,
     total,
+    hasNextPage: pages.hasNextPage ?? false,
     isLoading: pages.isLoading,
     // Selected-value resolution may be its own query or a parent batch. Either failure must reach
     // the same visible feedback as a page failure; otherwise a saved value quietly degrades to a
@@ -184,11 +192,11 @@ export function useSearchSelectSource<Item>(
     isFetchingNextPage: pages.isFetchingNextPage,
     isEmptyCatalog: pages.isSuccess && appliedQuery === '' && total === 0,
     setQuery: setEnteredQuery,
-    // Keep this guard in the source so the component stays declarative; scroll fires frequently.
     loadMore: () => {
       if (pages.hasNextPage && !pages.isFetchingNextPage) {
         void pages.fetchNextPage();
       }
     },
+    reset,
   };
 }

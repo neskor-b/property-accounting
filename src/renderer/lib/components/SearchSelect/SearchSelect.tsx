@@ -1,11 +1,7 @@
-import { Divider, Select, Typography } from 'antd';
-import type { ReactNode, UIEvent } from 'react';
+import { Button, Divider, Select, Typography } from 'antd';
+import type { ReactNode } from 'react';
 import type { SearchSelectSource } from './use-search-select-source';
 import styles from './SearchSelect.module.css';
-
-// Start loading just before the physical end of the list so the next page can arrive before the
-// user reaches empty space.
-const loadMoreThresholdPixels = 32;
 
 type SearchSelectProps = {
   readonly id: string;
@@ -34,25 +30,16 @@ export function SearchSelect({
   emptyNotice,
   popupAction,
 }: SearchSelectProps) {
-  function handlePopupScroll(event: UIEvent<HTMLDivElement>): void {
-    const popup = event.currentTarget;
-    const isNearBottom =
-      popup.scrollTop + popup.offsetHeight >= popup.scrollHeight - loadMoreThresholdPixels;
-    if (isNearBottom) {
-      source.loadMore();
-    }
-  }
-
   return (
     <>
       <Select
         id={id}
         aria-label={label}
         allowClear
-        showSearch
-        // Search runs on the backend. Ant Design's client-side filter would hide results whose
-        // label does not literally contain the input, e.g. an inventory number matched by name.
-        filterOption={false}
+        showSearch={{
+          filterOption: false,
+          onSearch: source.setQuery,
+        }}
         placeholder={placeholder}
         loading={source.isLoading}
         disabled={disabled || source.isError}
@@ -60,9 +47,12 @@ export function SearchSelect({
         // intact by mapping it solely at the Select boundary.
         value={value === '' ? null : value}
         onChange={(next: string | null) => onChange(next ?? '')}
-        onSearch={source.setQuery}
         onBlur={onBlur}
-        onPopupScroll={handlePopupScroll}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) {
+            source.reset();
+          }
+        }}
         options={[...source.options]}
         popupRender={(menu) => {
           if (source.isEmptyCatalog) {
@@ -73,15 +63,32 @@ export function SearchSelect({
           return (
             <>
               {menu}
-              <Divider style={{ margin: '4px 0' }} />
-              <div className={styles.popupFooter}>
-                <Typography.Text type="secondary">
-                  {source.isFetchingNextPage
-                    ? 'Завантаження…'
-                    : `Показано ${source.loadedResultCount} з ${source.total}`}
-                </Typography.Text>
-                {popupAction}
-              </div>
+              {source.hasNextPage || popupAction ? (
+                <>
+                  <Divider style={{ margin: '4px 0' }} />
+                  <div className={styles.popupFooter}>
+                    <Typography.Text type="secondary">
+                      {source.isFetchingNextPage
+                        ? 'Завантаження…'
+                        : `Показано ${source.loadedResultCount} з ${source.total}`}
+                    </Typography.Text>
+                    <div className={styles.popupActions}>
+                      {source.hasNextPage ? (
+                        <Button
+                          size="small"
+                          type="link"
+                          loading={source.isFetchingNextPage}
+                          disabled={source.isFetchingNextPage}
+                          onClick={source.loadMore}
+                        >
+                          {source.isFetchingNextPage ? 'Завантаження…' : 'Завантажити ще'}
+                        </Button>
+                      ) : null}
+                      {popupAction}
+                    </div>
+                  </div>
+                </>
+              ) : null}
             </>
           );
         }}
