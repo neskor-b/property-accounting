@@ -78,7 +78,7 @@ export function SearchSelect({
                 <Typography.Text type="secondary">
                   {source.isFetchingNextPage
                     ? 'Завантаження…'
-                    : `Показано ${source.options.length} з ${source.total}`}
+                    : `Показано ${source.loadedResultCount} з ${source.total}`}
                 </Typography.Text>
                 {popupAction}
               </div>

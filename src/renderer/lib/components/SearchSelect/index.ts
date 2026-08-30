@@ -4,6 +4,7 @@ export type {
   SearchSelectOption,
   SearchSelectPage,
   SearchSelectPageRequest,
+  SearchSelectSelection,
   SearchSelectSource,
   SearchSelectSourceConfig,
 } from './use-search-select-source';

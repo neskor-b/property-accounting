@@ -67,6 +67,7 @@ export function OperationLinesFields({ control, errors, primitive, onResolveLabe
             primitive={primitive}
             availableBalances={availableBalances.data ?? null}
             inventorySummary={summariesById.get(lines[index]?.inventoryItemId ?? '') ?? null}
+            inventorySummaryError={inventorySummaries.error}
             canRemove={fields.length > 1}
             onRemove={() => remove(index)}
             onResolveLabel={onResolveLabel}
@@ -86,6 +87,7 @@ type OperationLineRowProps = {
   readonly primitive: MovementPrimitive | null;
   readonly availableBalances: readonly AvailableBalanceDto[] | null;
   readonly inventorySummary: InventorySummaryDto | null;
+  readonly inventorySummaryError: Error | null;
   readonly canRemove: boolean;
   readonly onRemove: () => void;
   readonly onResolveLabel: (inventoryItemId: string, label: string) => void;
@@ -99,6 +101,7 @@ function OperationLineRow({
   primitive,
   availableBalances,
   inventorySummary,
+  inventorySummaryError,
   canRemove,
   onRemove,
   onResolveLabel,
@@ -140,6 +143,9 @@ function OperationLineRow({
               label="Майно"
               value={field.value}
               selectedItem={summaryData}
+              // The parent owns one summary query for all rows. Forward its Ukrainian failure
+              // through the provided-selection source instead of quietly showing a bare id.
+              selectedItemError={inventoryItemId === '' ? null : inventorySummaryError}
               onChange={field.onChange}
               onBlur={field.onBlur}
               disabled={false}

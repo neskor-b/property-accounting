@@ -4,7 +4,9 @@ import type { DocumentDto, PageDto } from '../../src/shared/contracts';
 import { excludeDocumentOptionPage, invalidateDocument } from '../../src/features/documents/api/document-api';
 import {
   nextSearchSelectPageOffset,
+  resolveSearchSelectSelection,
   searchSelectErrorMessage,
+  searchSelectOptionState,
 } from '../../src/renderer/lib/components/SearchSelect/use-search-select-source';
 
 function document(id: string): DocumentDto {
@@ -40,10 +42,29 @@ describe('document query invalidation', () => {
 });
 
 describe('SearchSelect selected summaries', () => {
-  it('exposes a selected-summary failure for Ukrainian error feedback', () => {
+  it('exposes an externally batched selected-summary failure for Ukrainian error feedback', () => {
     const error = new Error('Не вдалося завантажити документи');
+    const selection = resolveSearchSelectSelection<DocumentDto>(
+      { kind: 'provided', option: null, error },
+      null,
+      null,
+      (item) => ({ value: item.id, label: item.number ?? item.id }),
+    );
 
-    expect(searchSelectErrorMessage(null, error)).toBe('Не вдалося завантажити документи');
+    expect(searchSelectErrorMessage(null, selection.error)).toBe('Не вдалося завантажити документи');
+  });
+
+  it('retains an out-of-result selected option without counting it as a loaded result', () => {
+    const loadedOptions = [
+      { value: 'document-1', label: 'Документ 1' },
+      { value: 'document-2', label: 'Документ 2' },
+    ];
+    const selectedOption = { value: 'document-archived', label: 'Архівний документ' };
+
+    expect(searchSelectOptionState(loadedOptions, selectedOption.value, selectedOption)).toEqual({
+      options: [selectedOption, ...loadedOptions],
+      loadedResultCount: 2,
+    });
   });
 });
 

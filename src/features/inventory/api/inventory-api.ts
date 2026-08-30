@@ -104,11 +104,16 @@ export function useInventorySummariesQuery(inventoryItemIds: readonly string[]) 
 export function useInventoryOptionSource(parameters: {
   readonly selectedValue: string;
   readonly selectedItem: InventorySummaryDto | null;
+  readonly selectedItemError: Error | null;
   readonly toOption: (item: InventorySummaryDto) => SearchSelectOption;
 }) {
   return useSearchSelectSource<InventorySummaryDto>({
     optionsQueryKey: inventoryKeys.options(),
-    selectedOption: parameters.selectedItem ? parameters.toOption(parameters.selectedItem) : null,
+    selection: {
+      kind: 'provided',
+      option: parameters.selectedItem ? parameters.toOption(parameters.selectedItem) : null,
+      error: parameters.selectedItemError,
+    },
     fetchPage: ({ query, limit, offset }) =>
       invokeAccountingApi(
         () =>

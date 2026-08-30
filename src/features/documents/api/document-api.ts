@@ -96,7 +96,11 @@ export function useDocumentOptionSource(parameters: {
         excludedId: parameters.excludedId ?? null,
       },
     ],
-    selectedQueryKey: documentKeys.summary(parameters.selectedValue),
+    selection: {
+      kind: 'query',
+      queryKey: documentKeys.summary(parameters.selectedValue),
+      fetchSelected: fetchDocumentSummary,
+    },
     fetchPage: async ({ query, limit, offset }) => {
       const documentTypeFilter = parameters.documentTypeIds === undefined
         ? {}
@@ -128,7 +132,6 @@ export function useDocumentOptionSource(parameters: {
       ]);
       return excludeDocumentOptionPage(page, excludedId, excludedDocument.items.length > 0);
     },
-    fetchSelected: fetchDocumentSummary,
     toOption: parameters.toOption,
     selectedValue: parameters.selectedValue,
   });

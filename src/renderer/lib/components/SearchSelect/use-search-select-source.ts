@@ -29,19 +29,28 @@ export type SearchSelectPageRequest = {
   readonly offset: number;
 };
 
+export type SearchSelectSelection<Item> =
+  | {
+      readonly kind: 'query';
+      // Every active entity query keeps the key supplied by its owning feature. The shared source
+      // never invents a cache identity for a document, inventory card, or other domain record.
+      readonly queryKey: readonly unknown[];
+      readonly fetchSelected: (id: string) => Promise<Item | null>;
+    }
+  | {
+      readonly kind: 'provided';
+      // A parent may already resolve every selected record in one batch. Carry both the option
+      // and that batch's failure so suppressing a per-field query never suppresses feedback.
+      readonly option: SearchSelectOption | null;
+      readonly error: Error | null;
+    };
+
 export type SearchSelectSourceConfig<Item> = {
-  // Keys belong to the feature (docs/rules/renderer.md §4), so both come from outside: this
-  // module knows no entity and invalidates nothing.
+  // Keys belong to the feature (docs/rules/renderer.md §4): this module knows no entity and
+  // invalidates nothing.
   readonly optionsQueryKey: readonly unknown[];
-  // A feature that lets this source fetch an out-of-page selected record supplies its own key, so
-  // that read can share a cache with other consumers of the same summary.
-  readonly selectedQueryKey?: readonly unknown[];
-  // A parent that already reads selected records in one batch supplies the matching option here.
-  // `null` means that batched read has not resolved it (or found no record), so this source must
-  // not issue its own per-field fallback request.
-  readonly selectedOption?: SearchSelectOption | null;
+  readonly selection: SearchSelectSelection<Item>;
   readonly fetchPage: (request: SearchSelectPageRequest) => Promise<SearchSelectPage<Item>>;
-  readonly fetchSelected?: (id: string) => Promise<Item | null>;
   readonly toOption: (item: Item) => SearchSelectOption;
   // '' means nothing is selected — the sentinel already used by every form in the project.
   readonly selectedValue: string;
@@ -50,6 +59,9 @@ export type SearchSelectSourceConfig<Item> = {
 
 export type SearchSelectSource = {
   readonly options: readonly SearchSelectOption[];
+  // Count only records loaded from result pages. `options` may additionally retain one selected
+  // record that lies outside the current result set.
+  readonly loadedResultCount: number;
   readonly total: number;
   readonly isLoading: boolean;
   readonly isError: boolean;
@@ -67,6 +79,35 @@ export function searchSelectErrorMessage(
   selectedError: Error | null,
 ): string | null {
   return pageError?.message ?? selectedError?.message ?? null;
+}
+
+export function resolveSearchSelectSelection<Item>(
+  selection: SearchSelectSelection<Item>,
+  queriedItem: Item | null,
+  queriedError: Error | null,
+  toOption: (item: Item) => SearchSelectOption,
+): { readonly option: SearchSelectOption | null; readonly error: Error | null } {
+  if (selection.kind === 'provided') {
+    return { option: selection.option, error: selection.error };
+  }
+  return {
+    option: queriedItem ? toOption(queriedItem) : null,
+    error: queriedError,
+  };
+}
+
+export function searchSelectOptionState(
+  loadedOptions: readonly SearchSelectOption[],
+  selectedValue: string,
+  resolvedSelectedOption: SearchSelectOption | null,
+): Pick<SearchSelectSource, 'options' | 'loadedResultCount'> {
+  const isSelectedLoaded =
+    selectedValue === '' || loadedOptions.some((option) => option.value === selectedValue);
+  const selectedOption = isSelectedLoaded ? null : resolvedSelectedOption;
+  return {
+    options: selectedOption ? [selectedOption, ...loadedOptions] : loadedOptions,
+    loadedResultCount: loadedOptions.length,
+  };
 }
 
 export function nextSearchSelectPageOffset<Item>(
@@ -102,13 +143,13 @@ export function useSearchSelectSource<Item>(
     retry: false,
   });
 
+  const selectedQuery = config.selection.kind === 'query' ? config.selection : null;
   const selected = useQuery({
-    queryKey: config.selectedQueryKey ?? ['search-select', 'selected'],
-    queryFn: () => config.fetchSelected?.(config.selectedValue) ?? Promise.resolve(null),
-    enabled:
-      config.selectedValue !== '' &&
-      config.selectedOption === undefined &&
-      config.fetchSelected !== undefined,
+    // The internal key is observed only for the disabled provided-selection branch; every active
+    // selected-record query is required by the type above to carry its feature-owned key.
+    queryKey: selectedQuery?.queryKey ?? ['search-select', 'provided-selection'],
+    queryFn: () => selectedQuery?.fetchSelected(config.selectedValue) ?? Promise.resolve(null),
+    enabled: config.selectedValue !== '' && selectedQuery !== null,
     retry: false,
   });
 
@@ -116,26 +157,30 @@ export function useSearchSelectSource<Item>(
     page.items.map((item) => config.toOption(item)),
   );
   const total = pages.data?.pages[0]?.total ?? 0;
-  const isSelectedLoaded =
-    config.selectedValue === '' ||
-    loadedOptions.some((option) => option.value === config.selectedValue);
   // A selected value can fall outside the loaded page: a different search term, an older
-  // document, or an archived card. Fetching it separately retains its label rather than showing
-  // a bare identifier.
-  const fetchedSelectedOption = selected.data ? config.toOption(selected.data) : null;
-  const resolvedSelectedOption =
-    config.selectedOption === undefined ? fetchedSelectedOption : config.selectedOption;
-  const selectedOption = isSelectedLoaded ? null : resolvedSelectedOption;
+  // document, or an archived card. Its feature either fetches it separately or supplies the
+  // result of a parent batch so the field retains a label rather than showing a bare identifier.
+  const resolvedSelection = resolveSearchSelectSelection(
+    config.selection,
+    config.selectedValue === '' ? null : (selected.data ?? null),
+    config.selectedValue === '' ? null : selected.error,
+    config.toOption,
+  );
+  const optionState = searchSelectOptionState(
+    loadedOptions,
+    config.selectedValue,
+    resolvedSelection.option,
+  );
 
   return {
-    options: selectedOption ? [selectedOption, ...loadedOptions] : loadedOptions,
+    ...optionState,
     total,
     isLoading: pages.isLoading,
-    // A selected record is fetched separately when it falls outside the loaded page. Its failure
-    // must reach the same visible feedback as a page failure; otherwise a saved value quietly
-    // degrades to a bare identifier with no Ukrainian explanation from the feature fetcher.
-    isError: pages.isError || selected.isError,
-    errorMessage: searchSelectErrorMessage(pages.error, selected.error),
+    // Selected-value resolution may be its own query or a parent batch. Either failure must reach
+    // the same visible feedback as a page failure; otherwise a saved value quietly degrades to a
+    // bare identifier with no Ukrainian explanation from the feature fetcher.
+    isError: pages.isError || resolvedSelection.error !== null,
+    errorMessage: searchSelectErrorMessage(pages.error, resolvedSelection.error),
     isFetchingNextPage: pages.isFetchingNextPage,
     isEmptyCatalog: pages.isSuccess && appliedQuery === '' && total === 0,
     setQuery: setEnteredQuery,

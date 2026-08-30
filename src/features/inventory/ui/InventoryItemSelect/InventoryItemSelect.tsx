@@ -13,6 +13,7 @@ type InventoryItemSelectProps = {
   // OperationLinesFields resolves all selected rows in one batch and passes this domain value to
   // the entity-owned picker, which then has no reason to fetch one selected record per field.
   readonly selectedItem: InventorySummaryDto | null;
+  readonly selectedItemError: Error | null;
   readonly onChange: (value: string) => void;
   readonly onBlur: () => void;
   readonly disabled: boolean;
@@ -23,6 +24,7 @@ export function InventoryItemSelect({
   label,
   value,
   selectedItem,
+  selectedItemError,
   onChange,
   onBlur,
   disabled,
@@ -30,6 +32,7 @@ export function InventoryItemSelect({
   const source = useInventoryOptionSource({
     selectedValue: value,
     selectedItem,
+    selectedItemError,
     toOption: (item) => ({ value: item.id, label: formatInventoryItemLabel(item) }),
   });
 
