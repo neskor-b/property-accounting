@@ -50,7 +50,6 @@ export function OperationCreatePage() {
       <OperationForm
         mode="create"
         defaultValues={defaultValues}
-        previous={null}
         failure={editor.failure}
         isSaving={editor.isSaving}
         onSaveDraft={handleSaveDraft}

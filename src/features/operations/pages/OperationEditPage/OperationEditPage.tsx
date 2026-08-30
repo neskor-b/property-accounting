@@ -94,7 +94,6 @@ export function OperationEditPage() {
         <OperationForm
           mode="edit"
           defaultValues={operationFormValuesFromCard(operation)}
-          previous={operation}
           failure={editor.failure}
           isSaving={editor.isSaving}
           onSaveDraft={handleSaveDraft}

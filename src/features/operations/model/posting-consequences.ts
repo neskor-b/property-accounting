@@ -1,4 +1,4 @@
-import type { AvailableBalanceDto, OperationCardDto } from '../../../shared/contracts';
+import type { AvailableBalanceDto } from '../../../shared/contracts';
 import type { MovementPrimitive } from '../../../shared/schemas';
 
 export type PostingConsequence = {
@@ -27,9 +27,10 @@ function availableFor(balances: readonly AvailableBalanceDto[], inventoryItemId:
 
 /**
  * «Після» рахується цілими: поточний залишок мінус кількість у початкової сторони, плюс
- * кількість у кінцевої. При редагуванні проведеної операції поточний залишок
- * уже містить її власний вплив, тому старий вплив спершу знімається — рівно та
- * сама послідовність, яку §7.2 описує для транзакції.
+ * кількість у кінцевої. Це єдиний випадок, який трапляється: маршрут редагування відмовляє
+ * проведеній операції ще до рендеру форми (`/operations/$operationId/edit`), а чернетка
+ * ніколи не впливала на залишки (§6.2) — тому створення й редагування чернетки рахуються
+ * однаково, без «зняття старого впливу».
  *
  * Це швидкий зворотний зв'язок, а не правило: авторитетну відмову дає бекенд.
  */
@@ -43,40 +44,17 @@ export function postingConsequences(input: {
   }[];
   readonly sourceBalances: readonly AvailableBalanceDto[];
   readonly destinationBalances: readonly AvailableBalanceDto[];
-  readonly previous: OperationCardDto | null;
 }): readonly PostingConsequence[] {
-  const { primitive, lines, sourceBalances, destinationBalances, previous } = input;
+  const { primitive, lines, sourceBalances, destinationBalances } = input;
   const includeSource = hasSource(primitive);
   const includeDestination = hasDestination(primitive);
 
   return lines.flatMap((line) => {
     const consequences: PostingConsequence[] = [];
-    // Старий вплив знімається за майном і боком, без звірки тримача: сигнатура
-    // не несе особи чи місця форми (`sourceBalances`/`destinationBalances` —
-    // лише пара «майно, кількість», а `lines` не має ідентифікатора тримача),
-    // тож перевірити «користувач змінив отримувача, лишивши примітив» нічим.
-    // Якщо це сталося, число тут звіряється зі старою кількістю на НОВОМУ
-    // тримачі, який її насправді ніколи не мав, — прев'ю може відхилитися рівно
-    // на кількість одного рядка. Це прийнятно: розділ §9 описує цей перегляд як
-    // швидкий зворотний зв'язок, а не правило, і збереження завжди перевіряє
-    // бекенд.
-    // Чернетка ніколи не впливала на залишки (§6.2), хоч її рядки несуть ті самі
-    // `sourceBalanceMilli`/`destinationBalanceMilli`, що й проведена операція —
-    // адаптер заповнює їх однаково, орієнтуючись лише на місце, а не на стан.
-    // Тому старий вплив знімається лише для проведеної `previous`; чернетка
-    // поводиться так само, як `previous === null`.
-    const previousLine =
-      previous !== null && previous.state === 'POSTED'
-        ? previous.lines.find((candidate) => candidate.inventoryItemId === line.inventoryItemId)
-        : undefined;
 
     if (includeSource) {
       const availableMilli = availableFor(sourceBalances, line.inventoryItemId);
-      const oldEffectMilli =
-        previousLine !== undefined && previousLine.sourceBalanceMilli !== null
-          ? previousLine.quantityMilli
-          : 0;
-      const afterMilli = availableMilli + oldEffectMilli - line.quantityMilli;
+      const afterMilli = availableMilli - line.quantityMilli;
       consequences.push({
         key: `${line.lineIndex}:${line.inventoryItemId}:source`,
         lineIndex: line.lineIndex,
@@ -92,11 +70,7 @@ export function postingConsequences(input: {
 
     if (includeDestination) {
       const availableMilli = availableFor(destinationBalances, line.inventoryItemId);
-      const oldEffectMilli =
-        previousLine !== undefined && previousLine.destinationBalanceMilli !== null
-          ? previousLine.quantityMilli
-          : 0;
-      const afterMilli = availableMilli - oldEffectMilli + line.quantityMilli;
+      const afterMilli = availableMilli + line.quantityMilli;
       consequences.push({
         key: `${line.lineIndex}:${line.inventoryItemId}:destination`,
         lineIndex: line.lineIndex,

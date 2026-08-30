@@ -5,6 +5,7 @@ import { SearchSelect } from '../../../../../renderer/lib/components';
 import { RendererError } from '../../../../../renderer/lib/invoke-accounting-api';
 import type { useDocumentCardQuery } from '../../../api/document-api';
 import { useDocumentLinkMutation, useDocumentOptionSource } from '../../../api/document-api';
+import styles from './DocumentLinksTab.module.css';
 
 type DocumentCardData = NonNullable<ReturnType<typeof useDocumentCardQuery>['data']>;
 
@@ -98,8 +99,12 @@ export function DocumentLinksTab({ document }: DocumentLinksTabProps) {
               <Typography.Text type="secondary" style={{ display: 'block' }}>
                 {linked.documentTypeName}
               </Typography.Text>
-              <Link to="/documents/$documentId" params={{ documentId: linked.id }}>
-                <Typography.Text strong>{linked.number ?? 'Без номера'}</Typography.Text>
+              <Link
+                to="/documents/$documentId"
+                params={{ documentId: linked.id }}
+                className={styles.documentLink}
+              >
+                {linked.number ?? 'Без номера'}
               </Link>
 
               {index < document.linkedDocuments.length - 1 ? (

@@ -3,7 +3,7 @@ import { Alert, Button, Card, Form, Space } from 'antd';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import type { OperationCardDto, PublicError } from '../../../../shared/contracts';
+import type { PublicError } from '../../../../shared/contracts';
 import { parseQuantityMilli } from '../../../../renderer/lib/utils';
 import { useOperationTypes } from '../../../operation-types';
 import {
@@ -22,9 +22,6 @@ import styles from './OperationForm.module.css';
 type OperationFormProps = {
   readonly mode: 'create' | 'edit';
   readonly defaultValues: OperationFormInput;
-  // Проведена `previous` (не чернетка) знімає свій старий вплив у прев'ю наслідків — §7.2,
-  // реалізовано в `postingConsequences` (Task 7).
-  readonly previous: OperationCardDto | null;
   readonly failure: PublicError | null;
   readonly isSaving: boolean;
   readonly onSaveDraft: (values: OperationFormValues) => void;
@@ -41,7 +38,6 @@ function quantityMilliForPreview(quantity: string): number {
 export function OperationForm({
   mode,
   defaultValues,
-  previous,
   failure,
   isSaving,
   onSaveDraft,
@@ -142,7 +138,6 @@ export function OperationForm({
             .filter((line) => line.inventoryItemId !== ''),
           sourceBalances: sourceBalances.data ?? [],
           destinationBalances: destinationBalances.data ?? [],
-          previous,
         });
 
   // Ant Design's Form supplies layout only (docs/rules/renderer.md §5); React Hook Form owns all
@@ -204,14 +199,9 @@ export function OperationForm({
 
       <Space className={styles.actions} size="middle">
         <Button onClick={() => navigate({ to: '/operations' })}>Скасувати</Button>
-        {/* A POSTED operation is corrected (§7.2), never demoted back to a draft — that withdrawal
-              path belongs to deletion (§7.3) with its own confirmation ceremony. Hidden here so
-              "Зберегти чернетку" cannot silently un-post. */}
-        {previous?.state === 'POSTED' ? null : (
-          <Button loading={isSaving} onClick={handleSubmit((values) => onSaveDraft(values))}>
-            Зберегти чернетку
-          </Button>
-        )}
+        <Button loading={isSaving} onClick={handleSubmit((values) => onSaveDraft(values))}>
+          Зберегти чернетку
+        </Button>
         <Button
           type="primary"
           loading={isSaving}
