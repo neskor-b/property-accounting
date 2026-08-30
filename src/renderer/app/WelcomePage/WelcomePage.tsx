@@ -1,4 +1,4 @@
-import styles from '../WelcomePage.module.css';
+import styles from './WelcomePage.module.css';
 
 export function WelcomePage() {
   return (

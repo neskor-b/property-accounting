@@ -14,7 +14,7 @@ import { documentsNavigationItem } from '../../../features/documents';
 import { inventoryNavigationItem } from '../../../features/inventory';
 import { operationsNavigationItem } from '../../../features/operations';
 import type { NavigationItem } from '../../lib/navigation-item';
-import styles from '../ApplicationShell.module.css';
+import styles from './ApplicationShell.module.css';
 
 const { Content, Sider } = Layout;
 

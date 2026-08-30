@@ -11,7 +11,7 @@ import dayjs from 'dayjs';
 import type { InventoryCardDto, InventoryOperationDto } from '../../../../shared/contracts';
 import { formatQuantity } from '../../../../renderer/lib/utils';
 import { formatUkrainianCount } from '../../lib/formatUkrainianCount';
-import styles from '../InventoryCardTabs.module.css';
+import styles from './InventoryCardTabs.module.css';
 
 type InventoryOperationHistoryTabProps = {
   readonly operations: InventoryCardDto['operationHistory'];

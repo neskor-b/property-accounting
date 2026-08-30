@@ -9,7 +9,7 @@ import {
   countAssignedPeople,
   type InventoryAllocationRow,
 } from '../../model/buildInventoryAllocationRows';
-import styles from '../InventoryCardTabs.module.css';
+import styles from './InventoryCardTabs.module.css';
 
 type InventoryAllocationTabProps = {
   readonly inventory: InventoryCardDto;

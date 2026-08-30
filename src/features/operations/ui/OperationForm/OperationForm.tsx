@@ -17,7 +17,7 @@ import { useAvailableBalancesQuery } from '../../api/operation-api';
 import { OperationHeaderFields } from '../OperationHeaderFields';
 import { OperationHolderFields } from '../OperationHolderFields';
 import { OperationLinesFields } from '../OperationLinesFields';
-import styles from '../OperationForm.module.css';
+import styles from './OperationForm.module.css';
 
 type OperationFormProps = {
   readonly mode: 'create' | 'edit';

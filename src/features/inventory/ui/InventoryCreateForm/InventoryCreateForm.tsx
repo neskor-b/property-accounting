@@ -18,7 +18,7 @@ import { inventorySaveFailureField } from '../../model/inventory-save-failure';
 import { operationSaveFailureField } from '../../model/operation-save-failure';
 import { InitialBalanceFields } from '../InitialBalanceFields';
 import { InventoryDetailsFields } from '../InventoryDetailsFields';
-import styles from '../InventoryCreateForm.module.css';
+import styles from './InventoryCreateForm.module.css';
 
 type InventoryCreateFormProps = {
   readonly createdInventory: InventorySummaryDto | null;

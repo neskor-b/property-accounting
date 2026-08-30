@@ -12,7 +12,7 @@ import {
 } from '../../model/inventory-form-schema';
 import { inventorySaveFailureField } from '../../model/inventory-save-failure';
 import { InventoryDetailsFields } from '../InventoryDetailsFields';
-import styles from '../InventoryForm.module.css';
+import styles from './InventoryForm.module.css';
 
 type InventoryFormProps = {
   readonly inventory: InventoryCardDto;

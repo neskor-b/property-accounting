@@ -18,7 +18,7 @@ import {
 } from '../../../inventory';
 import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
 import type { PostingConsequence } from '../../model/posting-consequences';
-import styles from '../OperationForm.module.css';
+import styles from './OperationLinesFields.module.css';
 
 type OperationLinesFieldsProps = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

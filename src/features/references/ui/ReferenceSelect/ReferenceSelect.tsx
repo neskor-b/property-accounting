@@ -4,7 +4,7 @@ import type { ReferenceDto } from '../../../../shared/contracts';
 import type { ReferenceKind } from '../../../../shared/schemas';
 import { useCreateReference, useReferenceOptions } from '../../api/reference-api';
 import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
-import styles from '../ReferenceSelect.module.css';
+import styles from './ReferenceSelect.module.css';
 
 type ReferenceSelectProps = {
   readonly kind: ReferenceKind;

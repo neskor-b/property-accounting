@@ -10,7 +10,7 @@ import type {
 } from '../../../../shared/contracts';
 import { formatQuantity } from '../../../../renderer/lib/utils';
 import { formatUkrainianCount } from '../../lib/formatUkrainianCount';
-import styles from '../InventoryCardTabs.module.css';
+import styles from './InventoryCardTabs.module.css';
 
 type InventoryDocumentsTabProps = {
   readonly documents: InventoryCardDto['documents'];
