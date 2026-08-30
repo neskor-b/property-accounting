@@ -9,6 +9,8 @@ const documentCardRoute = getRouteApi('/documents/$documentId');
 
 export function DocumentCardPage() {
   const { documentId } = documentCardRoute.useParams();
+  const { tab } = documentCardRoute.useSearch();
+  const navigate = documentCardRoute.useNavigate();
   const card = useDocumentCardQuery(documentId);
 
   if (card.isLoading) {
@@ -33,7 +35,11 @@ export function DocumentCardPage() {
 
       <Flex vertical gap="large">
         <DocumentSummary document={document} />
-        <DocumentCardTabs document={document} />
+        <DocumentCardTabs
+          document={document}
+          tab={tab}
+          onTabChange={(nextTab) => navigate({ search: (current) => ({ ...current, tab: nextTab }) })}
+        />
       </Flex>
     </section>
   );
