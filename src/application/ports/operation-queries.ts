@@ -41,7 +41,16 @@ export type OperationJournalRowDto = {
  * Рядок картки. Ідентифікатор поруч із назвою — вимога §8: кожна згадка майна
  * є посиланням. Залишки — поточні, за комбінацією «номер + місце + особа»;
  * `null` там, де примітив цього боку не має (docs/rules/backend.md §5).
+ * Вплив кількості не є історичним знімком на дату: для проведеної операції
+ * «після» — поточна проєкція, а «до» — вона ж без впливу цієї операції; для
+ * чернетки «до» — поточна проєкція, а «після» — прогноз проведення (§4.6).
  */
+export type OperationQuantityImpactDto = {
+  readonly beforeMilli: number;
+  readonly changeMilli: number;
+  readonly afterMilli: number;
+};
+
 export type OperationCardLineDto = {
   readonly inventoryItemId: string;
   readonly inventoryNumber: string;
@@ -50,6 +59,8 @@ export type OperationCardLineDto = {
   readonly quantityMilli: number;
   readonly sourceBalanceMilli: number | null;
   readonly destinationBalanceMilli: number | null;
+  readonly sourceQuantityImpact: OperationQuantityImpactDto | null;
+  readonly destinationQuantityImpact: OperationQuantityImpactDto | null;
 };
 
 export type OperationCardDto = {

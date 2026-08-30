@@ -5,10 +5,30 @@ import type {
   AvailableBalanceQuery,
   OperationCardDto,
   OperationCardLineDto,
+  OperationQuantityImpactDto,
   OperationJournalQuery,
   OperationJournalRowDto,
   OperationQueryRepository,
 } from '../../application/ports/operation-queries';
+
+function quantityImpact(
+  currentMilli: number,
+  changeMilli: number,
+  state: OperationCardDto['state'],
+): OperationQuantityImpactDto {
+  if (state === 'POSTED') {
+    return {
+      beforeMilli: currentMilli - changeMilli,
+      changeMilli,
+      afterMilli: currentMilli,
+    };
+  }
+  return {
+    beforeMilli: currentMilli,
+    changeMilli,
+    afterMilli: currentMilli + changeMilli,
+  };
+}
 
 const journalSelect = `
   SELECT
@@ -145,7 +165,7 @@ export class SqliteOperationQueries implements OperationQueryRepository {
         sourcePersonName: header.sourcePersonName,
         destinationLocationName: header.destinationLocationName,
         destinationPersonName: header.destinationPersonName,
-        lines: this.readCardLines(operationId, detail),
+        lines: this.readCardLines(operationId, detail, header.state),
         editedAt: header.editedAt,
         createdAt: detail.createdAt,
         updatedAt: detail.updatedAt,
@@ -174,6 +194,7 @@ export class SqliteOperationQueries implements OperationQueryRepository {
       readonly destinationLocationId: string | null;
       readonly destinationPersonId: string | null;
     },
+    state: OperationCardDto['state'],
   ): readonly OperationCardLineDto[] {
     const rows = this.sqlite
       .prepare(
@@ -195,19 +216,31 @@ export class SqliteOperationQueries implements OperationQueryRepository {
         readonly quantityMilli: number;
       }[];
 
-    return rows.map((row) => ({
-      ...row,
-      sourceBalanceMilli: this.readBalance(
+    return rows.map((row) => {
+      const sourceBalanceMilli = this.readBalance(
         row.inventoryItemId,
         holders.sourceLocationId,
         holders.sourcePersonId,
-      ),
-      destinationBalanceMilli: this.readBalance(
+      );
+      const destinationBalanceMilli = this.readBalance(
         row.inventoryItemId,
         holders.destinationLocationId,
         holders.destinationPersonId,
-      ),
-    }));
+      );
+      return {
+        ...row,
+        sourceBalanceMilli,
+        destinationBalanceMilli,
+        sourceQuantityImpact:
+          sourceBalanceMilli === null
+            ? null
+            : quantityImpact(sourceBalanceMilli, -row.quantityMilli, state),
+        destinationQuantityImpact:
+          destinationBalanceMilli === null
+            ? null
+            : quantityImpact(destinationBalanceMilli, row.quantityMilli, state),
+      };
+    });
   }
 
   public async availableBalances(

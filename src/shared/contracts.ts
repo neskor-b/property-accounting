@@ -184,6 +184,12 @@ export type OperationJournalRowDto = {
   readonly editedAt: string | null;
 };
 
+export type OperationQuantityImpactDto = {
+  readonly beforeMilli: number;
+  readonly changeMilli: number;
+  readonly afterMilli: number;
+};
+
 export type OperationCardLineDto = {
   readonly inventoryItemId: string;
   readonly inventoryNumber: string;
@@ -192,6 +198,8 @@ export type OperationCardLineDto = {
   readonly quantityMilli: number;
   readonly sourceBalanceMilli: number | null;
   readonly destinationBalanceMilli: number | null;
+  readonly sourceQuantityImpact: OperationQuantityImpactDto | null;
+  readonly destinationQuantityImpact: OperationQuantityImpactDto | null;
 };
 
 export type AvailableBalanceDto = {

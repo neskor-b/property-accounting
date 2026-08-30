@@ -208,6 +208,29 @@ describe('SqliteOperationQueries.getCard', () => {
     expect(card?.lines[0].sourceBalanceMilli).toBeNull();
   });
 
+  it('проведене НАДХОДЖЕННЯ показує кількість до операції, додатну зміну й кількість після неї', async () => {
+    const { queries, postedId } = await seed(openTestDatabase());
+    const card = await queries.getCard(postedId);
+
+    expect(card?.lines[0].sourceQuantityImpact).toBeNull();
+    expect(card?.lines[0].destinationQuantityImpact).toEqual({
+      beforeMilli: 0,
+      changeMilli: 5_000,
+      afterMilli: 5_000,
+    });
+  });
+
+  it('чернетка НАДХОДЖЕННЯ показує поточну кількість до операції та прогноз після проведення', async () => {
+    const { queries, draftId } = await seed(openTestDatabase());
+    const card = await queries.getCard(draftId);
+
+    expect(card?.lines[0].destinationQuantityImpact).toEqual({
+      beforeMilli: 5_000,
+      changeMilli: 1_000,
+      afterMilli: 6_000,
+    });
+  });
+
   it('ПЕРЕМІЩЕННЯ: віддає поточні залишки обох власників', async () => {
     const { queries, operations, itemId, transferTypeId, source, destination } = await seed(openTestDatabase());
     const transfer = await operations.execute({
@@ -220,6 +243,16 @@ describe('SqliteOperationQueries.getCard', () => {
     const card = await queries.getCard(transfer.value.id);
     expect(card?.lines[0].sourceBalanceMilli).toBe(3_000);
     expect(card?.lines[0].destinationBalanceMilli).toBe(2_000);
+    expect(card?.lines[0].sourceQuantityImpact).toEqual({
+      beforeMilli: 5_000,
+      changeMilli: -2_000,
+      afterMilli: 3_000,
+    });
+    expect(card?.lines[0].destinationQuantityImpact).toEqual({
+      beforeMilli: 0,
+      changeMilli: 2_000,
+      afterMilli: 2_000,
+    });
   });
 
   it('ВИБУТТЯ: віддає поточний залишок джерела, а отримувача — null', async () => {
@@ -234,6 +267,12 @@ describe('SqliteOperationQueries.getCard', () => {
     const card = await queries.getCard(outgoing.value.id);
     expect(card?.lines[0].sourceBalanceMilli).toBe(3_000);
     expect(card?.lines[0].destinationBalanceMilli).toBeNull();
+    expect(card?.lines[0].sourceQuantityImpact).toEqual({
+      beforeMilli: 5_000,
+      changeMilli: -2_000,
+      afterMilli: 3_000,
+    });
+    expect(card?.lines[0].destinationQuantityImpact).toBeNull();
   });
 
   it('чернетка не має впливу на залишок, але залишок отримувача все одно поточний', async () => {

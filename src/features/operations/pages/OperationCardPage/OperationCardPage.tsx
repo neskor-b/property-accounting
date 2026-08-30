@@ -30,7 +30,7 @@ import { deletionConsequences } from '../../model/deletion-consequences';
 import { operationFormValuesFromCard } from '../../model/operation-form-values';
 import { operationPostRequest } from '../../model/operation-post-request';
 import { DeletePostedOperationModal } from '../../ui/DeletePostedOperationModal';
-import { OperationLinesTable } from '../../ui/OperationLinesTable';
+import { OperationLinesDetails } from '../../ui/OperationLinesDetails';
 import styles from './OperationCardPage.module.css';
 
 const operationCardRoute = getRouteApi('/operations/$operationId');
@@ -60,7 +60,7 @@ function OperationEndpoint({
   locationName,
   personName,
 }: {
-  readonly side: 'Звідки' | 'Куди';
+  readonly side: 'Сторона вибуття' | 'Сторона надходження';
   readonly locationName: string | null;
   readonly personName: string | null;
 }) {
@@ -207,7 +207,7 @@ export function OperationCardPage() {
         <Card title="Рух майна">
           <div className={styles.route}>
             <OperationEndpoint
-              side="Звідки"
+              side="Сторона вибуття"
               locationName={operation.sourceLocationName}
               personName={operation.sourcePersonName}
             />
@@ -215,18 +215,15 @@ export function OperationCardPage() {
               <ArrowRightOutlined />
             </span>
             <OperationEndpoint
-              side="Куди"
+              side="Сторона надходження"
               locationName={operation.destinationLocationName}
               personName={operation.destinationPersonName}
             />
           </div>
         </Card>
 
-        <Card
-          title={`Майно в операції · ${positionCountLabel(operation.lines.length)}`}
-          styles={{ body: { padding: 0 } }}
-        >
-          <OperationLinesTable lines={operation.lines} />
+        <Card title={`Майно в операції · ${positionCountLabel(operation.lines.length)}`}>
+          <OperationLinesDetails lines={operation.lines} />
         </Card>
 
         <Card title="Реквізити">
