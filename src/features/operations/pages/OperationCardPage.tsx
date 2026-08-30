@@ -11,8 +11,11 @@ import {
   useDeleteDraftOperationMutation,
   useDeletePostedOperationMutation,
   useOperationCardQuery,
+  useUpdateOperationMutation,
 } from '../api/operation-api';
 import { deletionConsequences, holderLabel } from '../model/deletion-consequences';
+import { operationFormValuesFromCard } from '../model/operation-form-values';
+import { operationPostRequest } from '../model/operation-post-request';
 import { DeletePostedOperationModal } from '../ui/DeletePostedOperationModal';
 import { OperationLinesTable } from '../ui/OperationLinesTable';
 
@@ -25,6 +28,7 @@ export function OperationCardPage() {
   const queryClient = useQueryClient();
   const deleteDraft = useDeleteDraftOperationMutation(operationId);
   const deletePosted = useDeletePostedOperationMutation(operationId);
+  const postDraft = useUpdateOperationMutation(operationId);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   /** Обидва стани операції видимі в історії майна й зв'язках документа. */
@@ -55,12 +59,27 @@ export function OperationCardPage() {
     navigate({ to: '/operations' });
   }
 
+  // Той самий конвертер, яким користується форма (рішення 49) — картка не
+  // вчиться другого способу зібрати запит. Вміст незмінений, лише стан
+  // форсується в `POSTED`; успіх лишає нас на картці, яка вже показує новий стан.
+  async function confirmPostDraft(): Promise<void> {
+    const operation = card.data;
+    if (!operation) return;
+    const request = operationPostRequest(
+      operationFormValuesFromCard(operation),
+      operation.primitive,
+      'POSTED',
+    );
+    await postDraft.mutateAsync(request);
+    await invalidateAffectedCards(operation);
+  }
+
   // `mutateAsync` кидає при відмові, тож ані інвалідація, ані навігація не
-  // станеться після невдачі — діалог лишається відкритим і показує причину.
-  // Обгортка ковтає відхилення проміса після того, як мутація вже записала
-  // помилку у свій стан.
-  function runDeletion(deletion: () => Promise<void>): void {
-    void deletion().catch(() => undefined);
+  // станеться після невдачі — мутація вже записала причину у свій стан, і
+  // відповідний `Alert` її покаже. Обгортка лише ковтає відхилення проміса,
+  // щоб воно не спливло як unhandled rejection.
+  function runMutation(mutation: () => Promise<void>): void {
+    void mutation().catch(() => undefined);
   }
 
   function openDeleteDialog(): void {
@@ -136,21 +155,46 @@ export function OperationCardPage() {
             <Button>Редагувати</Button>
           </Link>
           {operation.state === 'DRAFT' ? (
-            <Popconfirm
-              title="Видалити чернетку операції?"
-              description="Чернетка не впливає на залишки, тож видалення нічого не змінює в обліку."
-              okText="Так"
-              cancelText="Ні"
-              onConfirm={() => runDeletion(confirmDeleteDraft)}
-            >
-              <Button danger loading={deleteDraft.isPending}>Видалити чернетку</Button>
-            </Popconfirm>
+            <>
+              <Popconfirm
+                title="Провести операцію?"
+                description="Операція вплине на залишки одразу після проведення."
+                okText="Так"
+                cancelText="Ні"
+                onConfirm={() => runMutation(confirmPostDraft)}
+              >
+                <Button type="primary" loading={postDraft.isPending}>Провести</Button>
+              </Popconfirm>
+              <Popconfirm
+                title="Видалити чернетку операції?"
+                description="Чернетка не впливає на залишки, тож видалення нічого не змінює в обліку."
+                okText="Так"
+                cancelText="Ні"
+                onConfirm={() => runMutation(confirmDeleteDraft)}
+              >
+                <Button danger loading={deleteDraft.isPending}>Видалити чернетку</Button>
+              </Popconfirm>
+            </>
           ) : (
             <Button danger onClick={openDeleteDialog}>
               Видалити проведену операцію
             </Button>
           )}
         </Flex>
+
+        {postDraft.error ? (
+          <Alert
+            type="error"
+            showIcon
+            title={publicErrorOf(postDraft.error, 'Не вдалося провести операцію')?.message
+              ?? 'Не вдалося провести операцію'}
+            description={
+              <Link to="/operations/$operationId/edit" params={{ operationId }}>
+                Відкрити для редагування
+              </Link>
+            }
+          />
+        ) : null}
 
         {deleteDraft.error ? (
           <Alert
@@ -167,7 +211,7 @@ export function OperationCardPage() {
             confirming={deletePosted.isPending}
             consequences={deletionConsequences(operation)}
             failureMessage={publicErrorOf(deletePosted.error, 'Не вдалося видалити проведену операцію')?.message ?? null}
-            onConfirm={() => runDeletion(confirmDeletePosted)}
+            onConfirm={() => runMutation(confirmDeletePosted)}
             onCancel={closeDeleteDialog}
           />
         ) : null}
