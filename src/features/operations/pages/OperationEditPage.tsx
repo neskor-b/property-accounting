@@ -51,11 +51,7 @@ export function OperationEditPage() {
 
   return (
     <section aria-labelledby="operation-edit-title">
-      <PageTitle
-        id="operation-edit-title"
-        fallbackTo="/operations/$operationId"
-        fallbackParams={{ operationId }}
-      >
+      <PageTitle id="operation-edit-title" fallbackTo="/operations">
         Редагування операції
       </PageTitle>
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
