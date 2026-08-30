@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { validateDocumentInput, type DocumentInput } from '../../src/domain/documents';
 import type { DocumentTypeRequirements } from '../../src/domain/document-types';
+import type {
+  DocumentDto,
+  DocumentRepository,
+  DocumentSearch,
+  Page,
+  ReferenceQuery,
+} from '../../src/application/ports/catalog-repositories';
+import { ManageDocuments } from '../../src/application/use-cases/documents/manage-documents';
+import type { DocumentTypeQuery } from '../../src/application/ports/document-type-repository';
 
 const everythingRequired: DocumentTypeRequirements = {
   requiresNumber: true,
@@ -92,5 +101,30 @@ describe('document requisites', () => {
         message: 'Дата реєстрації має бути календарною датою у форматі YYYY-MM-DD',
       },
     });
+  });
+});
+
+describe('ManageDocuments.list — normalizeSearch', () => {
+  it('deduplicates the identifier filter and keeps an empty one empty', async () => {
+    const requests: DocumentSearch[] = [];
+    const repository = {
+      async list(query: DocumentSearch): Promise<Page<DocumentDto>> {
+        requests.push(query);
+        return { items: [], total: 0, limit: query.limit ?? 50, offset: query.offset ?? 0 };
+      },
+    } as unknown as DocumentRepository;
+    const service = new ManageDocuments(
+      repository,
+      { get: async () => null } as unknown as DocumentTypeQuery,
+      { get: async () => null } as unknown as ReferenceQuery,
+    );
+
+    await service.list({ query: '', ids: ['document-a', 'document-a'] });
+    await service.list({ query: '', ids: [] });
+    await service.list({ query: '' });
+
+    expect(requests[0]?.ids).toEqual(['document-a']);
+    expect(requests[1]?.ids).toEqual([]);
+    expect(requests[2]?.ids).toBeUndefined();
   });
 });

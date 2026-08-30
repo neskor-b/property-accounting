@@ -1256,6 +1256,41 @@ describe('reference catalog service', () => {
 });
 
 describe('document catalog service', () => {
+  it('filters documents by identifiers, ignoring the document type filter of the caller', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const documents = createDocumentService(context);
+
+    const byId = await documents.list({ query: '', ids: ['document-b'] });
+    const unknownId = await documents.list({ query: '', ids: ['document-missing'] });
+    const emptyFilter = await documents.list({ query: '', ids: [] });
+
+    expect(byId.items.map(({ id }) => id)).toEqual(['document-b']);
+    expect(byId.total).toBe(1);
+    expect(unknownId.items).toEqual([]);
+    expect(emptyFilter.items).toEqual([]);
+  });
+
+  it('combines the identifier filter with a document type filter when both are given', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const documents = createDocumentService(context);
+
+    const matching = await documents.list({
+      query: '',
+      ids: ['document-a'],
+      documentTypeIds: ['type-receipt'],
+    });
+    const contradicting = await documents.list({
+      query: '',
+      ids: ['document-a'],
+      documentTypeIds: [],
+    });
+
+    expect(matching.items.map(({ id }) => id)).toEqual(['document-a']);
+    expect(contradicting.items).toEqual([]);
+  });
+
   it('accepts only configured dynamic statuses and validates document requisites', async () => {
     const context = openTestDatabase();
     const references = createReferenceService(context);

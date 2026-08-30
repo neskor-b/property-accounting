@@ -66,6 +66,7 @@ function normalizeSearch(query: DocumentSearch): DocumentSearch {
     ...(query.documentTypeIds === undefined
       ? {}
       : { documentTypeIds: [...new Set(query.documentTypeIds)] }),
+    ...(query.ids === undefined ? {} : { ids: [...new Set(query.ids)] }),
   };
 }
 

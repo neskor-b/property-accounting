@@ -121,6 +121,8 @@ export const operationTypeListRequestSchema = z.strictObject({
 
 export const documentSearchRequestSchema = z.strictObject({
   query: z.string(),
+  // Та сама межа й та сама причина, що в `inventorySearchRequestSchema`.
+  ids: z.array(identifierSchema).max(200).optional(),
   // A set, never a single id: the basis-document field narrows to every type in an operation
   // type's allowed list (§8.2.1). `undefined` means "no type filter"; `[]` means "no document
   // qualifies", which is exactly what an empty allowed list means in PostOperation.

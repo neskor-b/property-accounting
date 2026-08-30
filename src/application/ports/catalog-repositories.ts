@@ -219,6 +219,12 @@ export type DocumentCardDto = DocumentDto & {
 
 export type DocumentSearch = {
   readonly query: string;
+  /**
+   * Точний збіг за ідентифікаторами — той самий фільтр, що й у `InventorySearch`: поле вибору
+   * дістає підпис уже обраного документа, якого може не бути на завантаженій сторінці (список
+   * упорядкований за датою документа спадно). Порожній набір не повертає нічого.
+   */
+  readonly ids?: readonly string[];
   readonly documentTypeIds?: readonly string[];
   readonly statusId?: string;
   readonly registerId?: string;
