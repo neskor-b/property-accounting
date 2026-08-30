@@ -1,15 +1,12 @@
-import { Alert, Button, Divider, Modal, Select, Typography } from 'antd';
+import { Alert, Button, Modal, Typography } from 'antd';
 import { useState } from 'react';
 import type { DocumentDto, DocumentSaveDto } from '../../../../shared/contracts';
 import type { DocumentCreateRequest } from '../../../../shared/schemas';
-import { useDocumentCreateMutation, useDocumentSearchQuery } from '../../api/document-api';
+import { SearchSelect } from '../../../../renderer/lib/components';
+import { useDocumentCreateMutation, useDocumentOptionSource } from '../../api/document-api';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { DocumentCreateForm } from '../DocumentCreateForm';
 import styles from './BasisDocumentSelect.module.css';
-
-// One page is enough to choose from: the field is for picking a paper that was registered days
-// ago, not for browsing the archive. A user who cannot find it here has the documents screen.
-const basisDocumentPageSize = 50;
 
 function basisDocumentLabel(document: DocumentDto): string {
   return `${document.documentTypeName} ${document.number ?? 'без номера'} від ${document.documentDate ?? 'без дати'}`;
@@ -37,36 +34,14 @@ export function BasisDocumentSelect({
   onBlur,
   disabled,
 }: BasisDocumentSelectProps) {
-  const documents = useDocumentSearchQuery({
-    query: '',
-    documentTypeIds: [...allowedDocumentTypeIds],
-    limit: basisDocumentPageSize,
-    offset: 0,
+  const documents = useDocumentOptionSource({
+    selectedValue: value,
+    documentTypeIds: allowedDocumentTypeIds,
+    toOption: (document) => ({ value: document.id, label: basisDocumentLabel(document) }),
   });
   const creation = useDocumentCreateMutation();
   const [isCreating, setIsCreating] = useState(false);
-  // `useDocumentCreateMutation` invalidates the documents list cache on success, but the list is
-  // paged and ordered by `document_date DESC, created_at DESC` (Task 1) — that ordering does not
-  // guarantee a document created just now lands on this field's first page of 50. The field that
-  // just created it is the one place that already knows it, so it merges that document into its
-  // own list rather than waiting on a refetch that might not surface it. Mirrors `createdEntries`
-  // in `ReferenceSelect`, but unlike it this component's `allowedDocumentTypeIds` genuinely varies
-  // at runtime (the inventory wizard passes the currently selected operation type's own allowed
-  // list) — so a document created under a previous operation type is filtered out here rather than
-  // staying selectable once that type no longer allows it.
-  const [createdEntries, setCreatedEntries] = useState<readonly DocumentDto[]>([]);
-
-  const loadedEntries = documents.data?.items ?? [];
-  const items = [
-    ...loadedEntries,
-    ...createdEntries.filter(
-      (created) =>
-        allowedDocumentTypeIds.includes(created.documentTypeId) &&
-        !loadedEntries.some((entry) => entry.id === created.id),
-    ),
-  ];
   const hasNoAllowedTypes = allowedDocumentTypeIds.length === 0;
-  const isEmptyList = documents.isSuccess && items.length === 0;
 
   // The mutation's own data/error are read directly, never mirrored into state (`docs/rules/renderer.md`
   // §1) — the same structure `useDocumentCreation` uses for the full-page creation screen.
@@ -86,9 +61,6 @@ export function BasisDocumentSelect({
   }
 
   function chooseCreated(document: DocumentDto): void {
-    setCreatedEntries((current) =>
-      current.some((entry) => entry.id === document.id) ? current : [...current, document],
-    );
     onChange(document.id);
     setIsCreating(false);
   }
@@ -121,58 +93,28 @@ export function BasisDocumentSelect({
 
   return (
     <>
-      <Select
+      <SearchSelect
         id={id}
-        aria-label={label}
-        allowClear
-        showSearch
-        optionFilterProp="label"
+        label={label}
         placeholder="Не вказано"
-        loading={documents.isLoading}
-        disabled={disabled || documents.isError || hasNoAllowedTypes}
-        // Ant Design's Select shows its placeholder only for a null/undefined value; the form's
-        // own '' sentinel is untouched — this mapping is local to the Select's props.
-        value={value === '' ? null : value}
-        onChange={(next: string | null) => onChange(next ?? '')}
+        source={documents}
+        value={value}
+        onChange={onChange}
         onBlur={onBlur}
-        options={items.map((document) => ({
-          value: document.id,
-          label: basisDocumentLabel(document),
-        }))}
-        popupRender={(menu) =>
-          hasNoAllowedTypes ? (
-            menu
-          ) : isEmptyList ? (
-            // The always-visible block below already shows the "no documents yet" sentence and the
-            // create action the moment the field appears (§8.7) — repeating the sentence here would
-            // put two of it on screen at once while the dropdown is open.
-            <div className={styles.emptyList}>{createAction}</div>
-          ) : (
-            <>
-              {menu}
-              <Divider style={{ margin: '4px 0' }} />
-              {createAction}
-            </>
-          )
+        disabled={disabled || hasNoAllowedTypes}
+        emptyNotice={
+          <>
+            <Typography.Text type="secondary" className={styles.notice}>
+              Документів цього типу ще немає
+            </Typography.Text>
+            {createAction}
+          </>
         }
+        popupAction={createAction}
       />
-      {/* §8.7: the obstacle is visible the moment the field appears. */}
       {hasNoAllowedTypes ? (
         <Typography.Text type="secondary" className={styles.notice}>
           Для цього типу операції не налаштовано допустимих типів документів
-        </Typography.Text>
-      ) : null}
-      {!hasNoAllowedTypes && isEmptyList ? (
-        <>
-          <Typography.Text type="secondary" className={styles.notice}>
-            Документів цього типу ще немає
-          </Typography.Text>
-          {createAction}
-        </>
-      ) : null}
-      {documents.isError ? (
-        <Typography.Text type="danger" className={styles.notice}>
-          {documents.error?.message ?? 'Не вдалося завантажити документи'}
         </Typography.Text>
       ) : null}
       {/* A React portal (Ant Design renders `Modal` outside this component's own DOM position), so
