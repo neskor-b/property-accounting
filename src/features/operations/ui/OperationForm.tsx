@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Form, Space } from 'antd';
+import { Alert, Button, Card, Empty, Form, Space } from 'antd';
+import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { OperationCardDto, PublicError } from '../../../shared/contracts';
@@ -17,6 +18,7 @@ import { OperationConsequencesTable } from './OperationConsequencesTable';
 import { OperationHeaderFields } from './OperationHeaderFields';
 import { OperationHolderFields } from './OperationHolderFields';
 import { OperationLinesFields } from './OperationLinesFields';
+import styles from './OperationForm.module.css';
 
 type OperationFormProps = {
   readonly mode: 'create' | 'edit';
@@ -65,14 +67,17 @@ export function OperationForm({
     // validation call, which is the actual requirement (§3.2: the primitive decides which fields
     // are required, and it can change after mount).
     resolver: (values, context, options) => {
-      const primitive = operationTypes.data?.find((type) => type.id === values.operationTypeId)?.primitive ?? null;
+      const primitive =
+        operationTypes.data?.find((type) => type.id === values.operationTypeId)?.primitive ?? null;
       return zodResolver(buildOperationFormSchema({ primitive }))(values, context, options);
     },
     defaultValues,
   });
 
+  const navigate = useNavigate();
   const operationTypeId = useWatch({ control, name: 'operationTypeId' });
-  const selectedPrimitive = operationTypes.data?.find((type) => type.id === operationTypeId)?.primitive ?? null;
+  const selectedPrimitive =
+    operationTypes.data?.find((type) => type.id === operationTypeId)?.primitive ?? null;
   const failedField = failure ? operationSaveFailureField(failure.code) : null;
 
   const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
@@ -86,13 +91,27 @@ export function OperationForm({
   // an identical query key means TanStack Query serves both from one cached request, not two IPC
   // round trips. The preview needs both sides (unlike the line row, which only ever shows source).
   const sourceBalances = useAvailableBalancesQuery(
-    selectedPrimitive !== null && selectedPrimitive !== 'INCOMING' && sourceLocationId !== '' && inventoryItemIds.length > 0
-      ? { inventoryItemIds, locationId: sourceLocationId, personId: sourcePersonId === '' ? null : sourcePersonId }
+    selectedPrimitive !== null &&
+      selectedPrimitive !== 'INCOMING' &&
+      sourceLocationId !== '' &&
+      inventoryItemIds.length > 0
+      ? {
+          inventoryItemIds,
+          locationId: sourceLocationId,
+          personId: sourcePersonId === '' ? null : sourcePersonId,
+        }
       : null,
   );
   const destinationBalances = useAvailableBalancesQuery(
-    selectedPrimitive !== null && selectedPrimitive !== 'OUTGOING' && destinationLocationId !== '' && inventoryItemIds.length > 0
-      ? { inventoryItemIds, locationId: destinationLocationId, personId: destinationPersonId === '' ? null : destinationPersonId }
+    selectedPrimitive !== null &&
+      selectedPrimitive !== 'OUTGOING' &&
+      destinationLocationId !== '' &&
+      inventoryItemIds.length > 0
+      ? {
+          inventoryItemIds,
+          locationId: destinationLocationId,
+          personId: destinationPersonId === '' ? null : destinationPersonId,
+        }
       : null,
   );
 
@@ -106,7 +125,8 @@ export function OperationForm({
   const [resolvedLabels, setResolvedLabels] = useState<Record<string, string>>({});
   const handleResolveLabel = useCallback((inventoryItemId: string, label: string) => {
     setResolvedLabels((current) =>
-      current[inventoryItemId] === label ? current : { ...current, [inventoryItemId]: label });
+      current[inventoryItemId] === label ? current : { ...current, [inventoryItemId]: label },
+    );
   }, []);
 
   const consequences =
@@ -133,27 +153,66 @@ export function OperationForm({
     <Form
       layout="vertical"
       aria-label={mode === 'create' ? 'Форма створення операції' : 'Форма редагування операції'}
+      className={styles.form}
     >
-      <OperationHeaderFields control={control} errors={errors} failure={failure} setValue={setValue} />
-      <OperationHolderFields control={control} errors={errors} primitive={selectedPrimitive} failure={failure} />
-      <OperationLinesFields
-        control={control}
-        errors={errors}
-        primitive={selectedPrimitive}
-        onResolveLabel={handleResolveLabel}
-      />
-      <OperationConsequencesTable consequences={consequences} />
-      {failure && failedField === null ? <Alert type="error" showIcon title={failure.message} /> : null}
-      <Space>
+      <Space direction="vertical" size="large" className={styles.stack}>
+        <Card title="Тип і реквізити" size="small" className={styles.card}>
+          <OperationHeaderFields
+            control={control}
+            errors={errors}
+            failure={failure}
+            setValue={setValue}
+          />
+        </Card>
+
+        <Card title="Напрямок операції" size="small" className={styles.card}>
+          <OperationHolderFields
+            control={control}
+            errors={errors}
+            primitive={selectedPrimitive}
+            failure={failure}
+          />
+        </Card>
+
+        <Card title="Майно в операції" size="small" className={styles.card}>
+          <OperationLinesFields
+            control={control}
+            errors={errors}
+            primitive={selectedPrimitive}
+            onResolveLabel={handleResolveLabel}
+          />
+        </Card>
+
+        <Card title="Перевірка та проведення" size="small" className={styles.card}>
+          {selectedPrimitive === null || consequences.length === 0 ? (
+            <Empty
+              description="Підсумок відобразиться після вибору типу операції та формування рядків майна."
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+            />
+          ) : (
+            <OperationConsequencesTable consequences={consequences} />
+          )}
+          {failure && failedField === null ? (
+            <Alert type="error" showIcon title={failure.message} />
+          ) : null}
+        </Card>
+      </Space>
+
+      <Space className={styles.actions} size="middle">
+        <Button onClick={() => navigate({ to: '/operations' })}>Скасувати</Button>
         {/* A POSTED operation is corrected (§7.2), never demoted back to a draft — that withdrawal
-            path belongs to deletion (§7.3) with its own confirmation ceremony. Hidden here so
-            "Зберегти чернетку" cannot silently un-post. */}
+              path belongs to deletion (§7.3) with its own confirmation ceremony. Hidden here so
+              "Зберегти чернетку" cannot silently un-post. */}
         {previous?.state === 'POSTED' ? null : (
           <Button loading={isSaving} onClick={handleSubmit((values) => onSaveDraft(values))}>
             Зберегти чернетку
           </Button>
         )}
-        <Button type="primary" loading={isSaving} onClick={handleSubmit((values) => onSaveAndPost(values))}>
+        <Button
+          type="primary"
+          loading={isSaving}
+          onClick={handleSubmit((values) => onSaveAndPost(values))}
+        >
           Зберегти й провести
         </Button>
       </Space>

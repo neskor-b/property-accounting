@@ -32,7 +32,12 @@ type OperationLinesFieldsProps = {
  * React Hook Form's `useFieldArray` is the only correct mechanism here — Ant Design's `Form.List`
  * would make its own validation/state a second owner of the same array, which CLAUDE.md forbids.
  */
-export function OperationLinesFields({ control, errors, primitive, onResolveLabel }: OperationLinesFieldsProps) {
+export function OperationLinesFields({
+  control,
+  errors,
+  primitive,
+  onResolveLabel,
+}: OperationLinesFieldsProps) {
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
   const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
   const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
@@ -50,32 +55,37 @@ export function OperationLinesFields({ control, errors, primitive, onResolveLabe
   // batched endpoint precisely so this screen would not issue N+1 requests). INCOMING has no
   // source at all, so the query stays disabled rather than running against an empty holder.
   const availableBalances = useAvailableBalancesQuery(
-    primitive !== null && primitive !== 'INCOMING' && sourceLocationId !== '' && inventoryItemIds.length > 0
-      ? { inventoryItemIds, locationId: sourceLocationId, personId: sourcePersonId === '' ? null : sourcePersonId }
+    primitive !== null &&
+      primitive !== 'INCOMING' &&
+      sourceLocationId !== '' &&
+      inventoryItemIds.length > 0
+      ? {
+          inventoryItemIds,
+          locationId: sourceLocationId,
+          personId: sourcePersonId === '' ? null : sourcePersonId,
+        }
       : null,
   );
 
   return (
-    <Form.Item label="Рядки майна">
-      <Flex vertical gap="small">
-        {fields.map((field, index) => (
-          <OperationLineRow
-            key={field.id}
-            index={index}
-            control={control}
-            errors={errors}
-            primitive={primitive}
-            availableBalances={availableBalances.data ?? null}
-            inventorySummary={summariesById.get(lines[index]?.inventoryItemId ?? '') ?? null}
-            inventorySummaryError={inventorySummaries.error}
-            canRemove={fields.length > 1}
-            onRemove={() => remove(index)}
-            onResolveLabel={onResolveLabel}
-          />
-        ))}
-        <Button onClick={() => append({ inventoryItemId: '', quantity: '' })}>Додати рядок</Button>
-      </Flex>
-    </Form.Item>
+    <Flex vertical gap="small" style={{ width: '100%' }}>
+      {fields.map((field, index) => (
+        <OperationLineRow
+          key={field.id}
+          index={index}
+          control={control}
+          errors={errors}
+          primitive={primitive}
+          availableBalances={availableBalances.data ?? null}
+          inventorySummary={summariesById.get(lines[index]?.inventoryItemId ?? '') ?? null}
+          inventorySummaryError={inventorySummaries.error}
+          canRemove={fields.length > 1}
+          onRemove={() => remove(index)}
+          onResolveLabel={onResolveLabel}
+        />
+      ))}
+      <Button onClick={() => append({ inventoryItemId: '', quantity: '' })}>Додати рядок</Button>
+    </Flex>
   );
 }
 
@@ -122,17 +132,28 @@ function OperationLineRow({
   const balanceEntry =
     primitive === null || primitive === 'INCOMING'
       ? null
-      : (availableBalances ?? []).find((balance) => balance.inventoryItemId === inventoryItemId) ?? null;
+      : ((availableBalances ?? []).find((balance) => balance.inventoryItemId === inventoryItemId) ??
+        null);
   const availableText =
-    balanceEntry === null ? '—' : formatQuantity(balanceEntry.quantityMilli, summaryData?.unit ?? '');
+    balanceEntry === null
+      ? '—'
+      : formatQuantity(balanceEntry.quantityMilli, summaryData?.unit ?? '');
 
   return (
-    <Flex gap="small" align="flex-start">
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'minmax(0, 2.5fr) minmax(150px, 1fr) minmax(130px, 0.8fr) auto',
+        gap: 12,
+        alignItems: 'end',
+        width: '100%',
+      }}
+    >
       <Form.Item
         label={index === 0 ? 'Майно' : undefined}
         validateStatus={lineErrors?.inventoryItemId ? 'error' : ''}
         help={lineErrors?.inventoryItemId?.message}
-        style={{ flex: 2, marginBottom: 0 }}
+        style={{ marginBottom: 0 }}
       >
         <Controller
           control={control}
@@ -157,7 +178,7 @@ function OperationLineRow({
         label={index === 0 ? 'Кількість' : undefined}
         validateStatus={lineErrors?.quantity ? 'error' : ''}
         help={lineErrors?.quantity?.message}
-        style={{ flex: 1, marginBottom: 0 }}
+        style={{ marginBottom: 0 }}
       >
         <Controller
           control={control}
@@ -181,6 +202,6 @@ function OperationLineRow({
           Видалити рядок
         </Button>
       </Form.Item>
-    </Flex>
+    </div>
   );
 }

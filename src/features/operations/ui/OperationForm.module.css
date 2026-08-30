@@ -1,0 +1,24 @@
+.form {
+  display: grid;
+  gap: 16px;
+  padding-bottom: 96px;
+}
+
+.stack {
+  width: 100%;
+}
+
+.card {
+  border-radius: 12px;
+}
+
+.actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 12px;
+  background: transparent;
+  border-top: none;
+}
