@@ -126,6 +126,7 @@ export type InventoryCardDto = InventorySummaryDto & {
     readonly personId: string | null;
     readonly personName: string | null;
     readonly quantityMilli: number;
+    readonly valueMinor: number;
   }[];
   readonly operationHistory: readonly InventoryOperationDto[];
   readonly documents: readonly InventoryDocumentDto[];
@@ -243,10 +244,17 @@ export type InventoryOperationDto = {
   readonly id: string;
   readonly operationTypeId: string;
   readonly operationTypeName: string;
+  readonly primitive: MovementPrimitive;
   readonly state: OperationStateDto;
   readonly operationDate: string;
   readonly quantityMilli: number;
   readonly documentId: string | null;
+  readonly documentNumber: string | null;
+  readonly documentTypeName: string | null;
+  readonly sourceLocationName: string | null;
+  readonly sourcePersonName: string | null;
+  readonly destinationLocationName: string | null;
+  readonly destinationPersonName: string | null;
   readonly note: string | null;
   readonly editedAt: string | null;
 };
@@ -259,6 +267,8 @@ export type InventoryDocumentDto = {
   readonly documentDate: string;
   readonly statusId: string;
   readonly statusName: string;
+  readonly isSigned: boolean;
+  readonly operationCount: number;
   readonly note: string | null;
 };
 

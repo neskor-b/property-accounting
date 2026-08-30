@@ -41,7 +41,10 @@ type InventoryRow = Omit<InventorySummaryDto, 'isActive' | 'totalValueMinor'> & 
   readonly isActive: number;
 };
 
-type InventoryDocumentRow = InventoryDocumentDto & {
+type InventoryHolderRow = Omit<InventoryHolderDto, 'valueMinor'>;
+
+type InventoryDocumentRow = Omit<InventoryDocumentDto, 'isSigned'> & {
+  readonly isSigned: number;
   readonly latestOperationCreatedAt: string;
 };
 
@@ -275,9 +278,10 @@ export class SqliteInventoryRepository implements InventoryRepository {
       if (!row) {
         return null;
       }
+      const summary = inventorySummary(row);
       return {
-        ...inventorySummary(row),
-        holderDistribution: this.readHolders(id),
+        ...summary,
+        holderDistribution: this.readHolders(id, summary.unitPriceMinor),
         operationHistory: this.readOperationHistory(id),
         documents: this.readDocuments(id),
       };
@@ -422,8 +426,8 @@ export class SqliteInventoryRepository implements InventoryRepository {
       .get(id) as InventoryRow | undefined;
   }
 
-  private readHolders(inventoryId: string): InventoryHolderDto[] {
-    return this.sqlite
+  private readHolders(inventoryId: string, unitPriceMinor: number): InventoryHolderDto[] {
+    const rows = this.sqlite
       .prepare(
         `SELECT
            balances.location_id AS locationId,
@@ -438,7 +442,11 @@ export class SqliteInventoryRepository implements InventoryRepository {
          WHERE balances.inventory_item_id = ? AND balances.quantity_milli > 0
          ORDER BY locations.name, responsible_people.name, balances.location_id`,
       )
-      .all(inventoryId) as InventoryHolderDto[];
+      .all(inventoryId) as InventoryHolderRow[];
+    return rows.map((holder) => ({
+      ...holder,
+      valueMinor: totalValueMinor(unitPriceMinor, holder.quantityMilli),
+    }));
   }
 
   private readOperationHistory(inventoryId: string): InventoryOperationDto[] {
@@ -448,15 +456,32 @@ export class SqliteInventoryRepository implements InventoryRepository {
            operations.id,
            operations.operation_type_id AS operationTypeId,
            operation_types.name AS operationTypeName,
+           operation_types.primitive,
            operations.state,
            operations.operation_date AS operationDate,
            operation_lines.quantity_milli AS quantityMilli,
            operations.document_id AS documentId,
+           documents.number AS documentNumber,
+           document_types.name AS documentTypeName,
+           source_locations.name AS sourceLocationName,
+           source_people.name AS sourcePersonName,
+           destination_locations.name AS destinationLocationName,
+           destination_people.name AS destinationPersonName,
            operations.note,
            operations.edited_at AS editedAt
          FROM operation_lines
          JOIN operations ON operations.id = operation_lines.operation_id
          JOIN operation_types ON operation_types.id = operations.operation_type_id
+         LEFT JOIN documents ON documents.id = operations.document_id
+         LEFT JOIN document_types ON document_types.id = documents.document_type_id
+         LEFT JOIN locations AS source_locations
+           ON source_locations.id = operations.source_location_id
+         LEFT JOIN responsible_people AS source_people
+           ON source_people.id = operations.source_person_id
+         LEFT JOIN locations AS destination_locations
+           ON destination_locations.id = operations.destination_location_id
+         LEFT JOIN responsible_people AS destination_people
+           ON destination_people.id = operations.destination_person_id
          WHERE operation_lines.inventory_item_id = ?
          ORDER BY operations.created_at DESC, operations.id DESC`,
       )
@@ -474,7 +499,9 @@ export class SqliteInventoryRepository implements InventoryRepository {
            documents.document_date AS documentDate,
            documents.status_id AS statusId,
            statuses.name AS statusName,
+           documents.is_signed AS isSigned,
            documents.note,
+           COUNT(DISTINCT operations.id) AS operationCount,
            MAX(operations.created_at) AS latestOperationCreatedAt
          FROM operation_lines
          JOIN operations ON operations.id = operation_lines.operation_id
@@ -494,6 +521,8 @@ export class SqliteInventoryRepository implements InventoryRepository {
       documentDate: row.documentDate,
       statusId: row.statusId,
       statusName: row.statusName,
+      isSigned: row.isSigned === 1,
+      operationCount: row.operationCount,
       note: row.note,
     }));
   }

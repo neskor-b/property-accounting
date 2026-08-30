@@ -1,10 +1,12 @@
-import { Card, Empty, Tabs, Timeline } from 'antd';
+import { Card, Tabs } from 'antd';
 import type { InventoryCardDto, PublicError } from '../../../../shared/contracts';
-import { formatQuantity } from '../../../../renderer/lib/utils';
 import { toInventoryCardTab, type InventoryCardTab } from '../../model/inventory-card-search-params';
 import type { InventoryFormValues } from '../../model/inventory-form-schema';
 import { InventoryForm } from '../InventoryForm';
 import styles from '../InventoryCardTabs.module.css';
+import { InventoryAllocationTab } from './InventoryAllocationTab';
+import { InventoryDocumentsTab } from './InventoryDocumentsTab';
+import { InventoryOperationHistoryTab } from './InventoryOperationHistoryTab';
 
 type InventoryCardTabsProps = {
   readonly inventory: InventoryCardDto;
@@ -23,6 +25,14 @@ export function InventoryCardTabs({
   saveFailure,
   isSaving,
 }: InventoryCardTabsProps) {
+  function tabLabel(label: string, count: number) {
+    return (
+      <span>
+        {label} <span className={styles.tabCount}>{count}</span>
+      </span>
+    );
+  }
+
   return (
     <Tabs
       className={styles.tabs}
@@ -31,45 +41,29 @@ export function InventoryCardTabs({
       items={[
         {
           key: 'holders' satisfies InventoryCardTab,
-          label: 'Розподіл',
-          children:
-            inventory.holderDistribution.length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Розподіл відсутній" />
-            ) : (
-              <Timeline
-                items={inventory.holderDistribution.map((holder) => ({
-                  content: `${holder.locationName}${holder.personName ? ` — ${holder.personName}` : ''}: ${formatQuantity(holder.quantityMilli, inventory.unit)}`,
-                }))}
-              />
-            ),
+          label: tabLabel('Розподіл', inventory.holderDistribution.length),
+          children: <InventoryAllocationTab inventory={inventory} />,
         },
         {
           key: 'history' satisfies InventoryCardTab,
-          label: 'Історія операцій',
-          children:
-            inventory.operationHistory.length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Історія операцій відсутня" />
-            ) : (
-              <Timeline
-                items={inventory.operationHistory.map((operation) => ({
-                  content: `${operation.operationDate}: ${operation.operationTypeName}${operation.editedAt ? ' (редаговано)' : ''} — ${formatQuantity(operation.quantityMilli, inventory.unit)}`,
-                }))}
-              />
-            ),
+          label: tabLabel('Історія операцій', inventory.operationHistory.length),
+          children: (
+            <InventoryOperationHistoryTab
+              operations={inventory.operationHistory}
+              unit={inventory.unit}
+            />
+          ),
         },
         {
           key: 'documents' satisfies InventoryCardTab,
-          label: 'Документи',
-          children:
-            inventory.documents.length === 0 ? (
-              <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Документи відсутні" />
-            ) : (
-              <Timeline
-                items={inventory.documents.map((document) => ({
-                  content: `${document.documentTypeName} ${document.number} від ${document.documentDate}`,
-                }))}
-              />
-            ),
+          label: tabLabel('Документи', inventory.documents.length),
+          children: (
+            <InventoryDocumentsTab
+              documents={inventory.documents}
+              operations={inventory.operationHistory}
+              unit={inventory.unit}
+            />
+          ),
         },
         {
           key: 'edit' satisfies InventoryCardTab,

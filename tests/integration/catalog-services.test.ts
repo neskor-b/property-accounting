@@ -110,10 +110,10 @@ function seedInventoryCard(context: DatabaseContext): void {
     VALUES ('type-receipt', 'status-posted', 0);
 
     INSERT INTO documents
-      (id, document_type_id, number, document_date, status_id, note)
+      (id, document_type_id, number, document_date, status_id, note, is_signed)
     VALUES
-      ('document-a', 'type-receipt', 'R-1', '2026-08-10', 'status-posted', 'Перша партія'),
-      ('document-b', 'type-receipt', 'R-2', '2026-08-11', 'status-posted', NULL);
+      ('document-a', 'type-receipt', 'R-1', '2026-08-10', 'status-posted', 'Перша партія', 0),
+      ('document-b', 'type-receipt', 'R-2', '2026-08-11', 'status-posted', NULL, 1);
 
     INSERT INTO operations (
       id, operation_type_id, state, operation_date, document_id,
@@ -455,6 +455,7 @@ describe('inventory catalog service', () => {
         personId: 'person-b',
         personName: 'Іван Петренко',
         quantityMilli: 3000,
+        valueMinor: 37035,
       },
       {
         locationId: 'location-a',
@@ -462,6 +463,7 @@ describe('inventory catalog service', () => {
         personId: 'person-a',
         personName: 'Олена Коваль',
         quantityMilli: 2000,
+        valueMinor: 24690,
       },
     ]);
     expect(card?.operationHistory).toEqual([
@@ -485,6 +487,42 @@ describe('inventory catalog service', () => {
       }),
     ]);
     expect(card?.documents.map(({ number }) => number)).toEqual(['R-2', 'R-1']);
+  });
+
+  it('includes holder route and basis document context in inventory operation history', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+
+    const card = await createInventoryService(context).getCard('inventory-main');
+
+    expect(card?.operationHistory[0]).toMatchObject({
+      id: 'operation-b',
+      primitive: 'INCOMING',
+      documentNumber: 'R-2',
+      documentTypeName: 'Накладна',
+      sourceLocationName: null,
+      sourcePersonName: null,
+      destinationLocationName: 'Підрозділ А',
+      destinationPersonName: 'Іван Петренко',
+    });
+  });
+
+  it('includes signature state and linked operation count in inventory documents', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+
+    const card = await createInventoryService(context).getCard('inventory-main');
+
+    expect(card?.documents[0]).toMatchObject({
+      id: 'document-b',
+      isSigned: true,
+      operationCount: 1,
+    });
+    expect(card?.documents[1]).toMatchObject({
+      id: 'document-a',
+      isSigned: false,
+      operationCount: 1,
+    });
   });
 
   it('lists a linked document once when several operations use it', async () => {
@@ -511,7 +549,10 @@ describe('inventory catalog service', () => {
 
     const card = await createInventoryService(context).getCard('inventory-main');
 
-    expect(card?.documents.map(({ number }) => number)).toEqual(['R-1', 'R-2']);
+    expect(card?.documents.map(({ number, operationCount }) => ({ number, operationCount }))).toEqual([
+      { number: 'R-1', operationCount: 2 },
+      { number: 'R-2', operationCount: 1 },
+    ]);
   });
 
   it('updates all editable details without changing accounting history or relationships', async () => {
@@ -555,10 +596,20 @@ describe('inventory catalog service', () => {
       isActive: before?.isActive,
       totalQuantityMilli: before?.totalQuantityMilli,
       totalValueMinor: 100000,
-      holderDistribution: before?.holderDistribution,
+      holderDistribution: before?.holderDistribution.map((holder) => ({
+        locationId: holder.locationId,
+        locationName: holder.locationName,
+        personId: holder.personId,
+        personName: holder.personName,
+        quantityMilli: holder.quantityMilli,
+      })),
       operationHistory: before?.operationHistory,
       documents: before?.documents,
     });
+    expect(after?.holderDistribution.map((holder) => holder.valueMinor)).toEqual([
+      60000,
+      40000,
+    ]);
     expect(after?.updatedAt).not.toBe(before?.updatedAt);
     expect(
       context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
@@ -986,6 +1037,7 @@ describe('reference catalog service', () => {
         personId: secondPerson.value.id,
         personName: 'Іван Петренко',
         quantityMilli: 3000,
+        valueMinor: 30000,
       },
       {
         locationId: location.value.id,
@@ -993,6 +1045,7 @@ describe('reference catalog service', () => {
         personId: firstPerson.value.id,
         personName: 'Олена Коваль',
         quantityMilli: 2000,
+        valueMinor: 20000,
       },
     ]);
   });

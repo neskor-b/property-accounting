@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "/inventory/$inventoryId": {
+      "targetKind": "existing-ui",
+      "projectId": "a7bc4b45-7ce7-4864-aeab-7658d60181a4",
+      "baselineDraftId": "e4dd25a8-ab29-441a-af1b-73ad46542a5f",
+      "activeDraftId": "53b2a2fc-a405-4398-96cf-bdb82454578c",
+      "designSystemPath": ".superdesign/design-system.md",
+      "contextFiles": [
+        ".superdesign/design-system.md",
+        "src/renderer/app/ApplicationShell/ApplicationShell.tsx",
+        "src/renderer/app/ApplicationShell.module.css",
+        "src/renderer/app/theme.ts",
+        "src/renderer/styles/app.css",
+        "src/features/inventory/pages/InventoryCardPage/InventoryCardPage.tsx",
+        "src/features/inventory/ui/InventorySummary/InventorySummary.tsx",
+        "src/features/inventory/ui/InventoryCardTabs/InventoryCardTabs.tsx",
+        "src/features/inventory/ui/InventoryCardTabs.module.css",
+        "src/renderer/lib/components/PageTitle/PageTitle.tsx",
+        "src/renderer/lib/components/BackButton/BackButton.tsx"
+      ],
+      "fingerprints": {
+        ".superdesign/design-system.md": "825a487bc3cb93d37ab25b23a7e32c96169267f047dffbd57bd19c29147470c1",
+        "src/renderer/app/ApplicationShell/ApplicationShell.tsx": "0a83dac58924f0914a31a6d1a5ed9d8fbeb1c90b4b86fe681b269401448123b5",
+        "src/renderer/app/ApplicationShell.module.css": "d2a951dbdda4e9760c9d32f232d8a71c07f9930412a2a62104a41d2e286531fb",
+        "src/renderer/app/theme.ts": "d17a38e15f7661badb721f773e216568594cf9380a27b6fa248b883e647f4d7a",
+        "src/renderer/styles/app.css": "56bb671fcb87905d023466304c1c52c14da3cec753d2b960c27fcec667c60407",
+        "src/features/inventory/pages/InventoryCardPage/InventoryCardPage.tsx": "4b53b24dd7002bd6a3cf2bb077aecc8571f12fc069c104f2eeff47ef7403371d",
+        "src/features/inventory/ui/InventorySummary/InventorySummary.tsx": "b425f61fb2bc94cbfa8afa001650623322cf924b96c0d6b36a037b3a8cd7505d",
+        "src/features/inventory/ui/InventoryCardTabs/InventoryCardTabs.tsx": "ead41488272b85121f054dcb22553596adfa5a56f8db4bd2ecde829cf4234c77",
+        "src/features/inventory/ui/InventoryCardTabs.module.css": "5c8dc7863cf25de7de31582a8239974f41161323ea080b48b23f70411126fcf3",
+        "src/renderer/lib/components/PageTitle/PageTitle.tsx": "e851a1fca13acb0ccf236554c87ade05df90d53d76b80ed859714b5dac4fb079",
+        "src/renderer/lib/components/BackButton/BackButton.tsx": "72415a4f197cf0257b735de61a5e5919d31e5e55607eb958765050ae3413572e"
+      },
+      "components": [
+        {
+          "name": "ApplicationShell",
+          "id": "0328fc61-c4d3-4fe0-8cce-583c6d9b4f41",
+          "sourcePath": "src/renderer/app/ApplicationShell/ApplicationShell.tsx"
+        }
+      ],
+      "drafts": {
+        "e4dd25a8-ab29-441a-af1b-73ad46542a5f": {
+          "title": "Current inventory card",
+          "visualDirection": "faithful current UI baseline",
+          "currentVersion": 1
+        },
+        "aeb11eb8-6cdf-4595-bd14-94c527fe8508": {
+          "title": "Inventory Card Page - Denser Allocation Tab",
+          "visualDirection": "dense audit-register allocation treatment",
+          "parentDraftId": "e4dd25a8-ab29-441a-af1b-73ad46542a5f",
+          "currentVersion": 1
+        },
+        "53b2a2fc-a405-4398-96cf-bdb82454578c": {
+          "title": "Inventory Card Page - Redesigned Tabs",
+          "visualDirection": "research-backed analytical table, activity timeline and document registry",
+          "parentDraftId": "e4dd25a8-ab29-441a-af1b-73ad46542a5f",
+          "currentVersion": 1
+        }
+      },
+      "updatedAt": "2026-08-30T14:45:00Z"
+    }
+  }
+}

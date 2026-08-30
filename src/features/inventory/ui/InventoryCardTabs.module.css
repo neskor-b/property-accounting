@@ -1,3 +1,120 @@
 .tabs {
   margin-top: 24px;
 }
+
+.tabCount {
+  margin-inline-start: 4px;
+  color: var(--ant-color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabPanel {
+  display: grid;
+  gap: 16px;
+}
+
+.tabSummary {
+  display: block;
+  line-height: 1.5;
+}
+
+.shareCell {
+  display: grid;
+  grid-template-columns: 48px minmax(72px, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+
+.numericValue {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.totalRow > td {
+  background: var(--ant-color-fill-alter);
+  border-top: 1px solid var(--ant-color-border-secondary);
+}
+
+.timelineGroups {
+  display: grid;
+  gap: 8px;
+}
+
+.monthTitle {
+  margin: 0 0 14px !important;
+  color: var(--ant-color-text-secondary) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.operationTimeline {
+  margin-inline-start: 4px;
+}
+
+.operationDot {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  color: var(--ant-color-primary);
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-primary-border);
+  border-radius: 50%;
+}
+
+.operationEvent {
+  display: grid;
+  gap: 8px;
+  padding: 0 0 20px 8px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+
+.entityLink {
+  font-weight: 600;
+}
+
+.operationDate {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+}
+
+.movementRoute {
+  display: block;
+}
+
+.operationMeta {
+  font-size: 13px;
+}
+
+.operationNote {
+  max-width: 840px;
+  margin: 0 !important;
+  padding: 8px 10px;
+  background: var(--ant-color-fill-alter);
+  border-radius: var(--ant-border-radius-sm);
+}
+
+.documentIdentity {
+  display: grid;
+  gap: 2px;
+}
+
+.documentDetails {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(320px, 1.2fr);
+  gap: 24px;
+  padding: 8px 16px 4px;
+}
+
+.documentDetails p {
+  margin: 6px 0 0;
+}
+
+@media (max-width: 1180px) {
+  .documentDetails {
+    grid-template-columns: 1fr;
+  }
+}
