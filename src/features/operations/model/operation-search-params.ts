@@ -14,7 +14,6 @@ export const operationSearchParamsSchema = z.object({
   dateFrom: optionalFilterText(),
   dateTo: optionalFilterText(),
   state: z.enum(['DRAFT', 'POSTED']).optional().catch(undefined),
-  editedOnly: z.boolean().optional().catch(undefined),
   page: z.coerce.number().int().positive().catch(1).default(1),
 });
 

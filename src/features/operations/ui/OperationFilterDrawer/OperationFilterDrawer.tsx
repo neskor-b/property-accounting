@@ -1,4 +1,4 @@
-import { Alert, DatePicker, Select, Space, Switch, Typography } from 'antd';
+import { Alert, DatePicker, Select, Space } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { FilterDrawer } from '../../../../renderer/lib/components';
@@ -98,15 +98,6 @@ export function OperationFilterDrawer({ filters, onApply }: OperationFilterDrawe
             })
           }
         />
-        <Space size="small">
-          {/* A switch, not a three-way select: "only unedited" has no use case. */}
-          <Switch
-            aria-label="Лише редаговані"
-            checked={draft.editedOnly}
-            onChange={(checked) => setDraft({ ...draft, editedOnly: checked })}
-          />
-          <Typography.Text>Лише редаговані</Typography.Text>
-        </Space>
       </Space>
     </FilterDrawer>
   );

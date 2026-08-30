@@ -4,6 +4,18 @@ export const SCHEMA_STAMP = 2;
 
 const STAMP_KEY = 'schema_stamp';
 
+const operationHistoryIndexes = `
+  CREATE INDEX IF NOT EXISTS operations_posted_order_idx
+    ON operations(posted_at, id)
+    WHERE state = 'POSTED';
+
+  CREATE INDEX IF NOT EXISTS operation_lines_operation_order_idx
+    ON operation_lines(operation_id, created_at, id);
+
+  CREATE INDEX IF NOT EXISTS operation_lines_inventory_operation_idx
+    ON operation_lines(inventory_item_id, operation_id, quantity_milli);
+`;
+
 const baseline = `
   CREATE TABLE IF NOT EXISTS app_metadata (
     key TEXT PRIMARY KEY NOT NULL,
@@ -212,6 +224,8 @@ const baseline = `
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
   );
 
+  ${operationHistoryIndexes}
+
   CREATE TABLE balances (
     inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
     location_id TEXT NOT NULL REFERENCES locations(id),
@@ -295,6 +309,8 @@ export function createSchema(sqlite: BetterSqlite3.Database): void {
     );
   }
   if (stamp === SCHEMA_STAMP) {
+    // Index-only upgrades are backward compatible with the current pre-release schema stamp.
+    sqlite.exec(operationHistoryIndexes);
     return;
   }
 

@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
 import { ArrowRightOutlined } from '@ant-design/icons';
 import {
   Alert,
@@ -22,14 +21,11 @@ import { invalidateDocument } from '../../../documents';
 import { invalidateInventory } from '../../../inventory';
 import {
   useDeleteDraftOperationMutation,
-  useDeletePostedOperationMutation,
   useOperationCardQuery,
   useUpdateOperationMutation,
 } from '../../api/operation-api';
-import { deletionConsequences } from '../../model/deletion-consequences';
 import { operationFormValuesFromCard } from '../../model/operation-form-values';
 import { operationPostRequest } from '../../model/operation-post-request';
-import { DeletePostedOperationModal } from '../../ui/DeletePostedOperationModal';
 import { OperationLinesDetails } from '../../ui/OperationLinesDetails';
 import styles from './OperationCardPage.module.css';
 
@@ -86,9 +82,7 @@ export function OperationCardPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const deleteDraft = useDeleteDraftOperationMutation(operationId);
-  const deletePosted = useDeletePostedOperationMutation(operationId);
   const postDraft = useUpdateOperationMutation(operationId);
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   /** Обидва стани операції видимі в історії майна й зв'язках документа. */
   async function invalidateAffectedCards(operation: OperationCardDto): Promise<void> {
@@ -99,15 +93,6 @@ export function OperationCardPage() {
       ...[...inventoryIds].map((inventoryId) => invalidateInventory(queryClient, inventoryId)),
       ...(operation.documentId ? [invalidateDocument(queryClient, operation.documentId)] : []),
     ]);
-  }
-
-  async function confirmDeletePosted(): Promise<void> {
-    const operation = card.data;
-    if (!operation) return;
-    await deletePosted.mutateAsync();
-    await invalidateAffectedCards(operation);
-    closeDeleteDialog();
-    navigate({ to: '/operations' });
   }
 
   async function confirmDeleteDraft(): Promise<void> {
@@ -141,19 +126,6 @@ export function OperationCardPage() {
     void mutation().catch(() => undefined);
   }
 
-  function openDeleteDialog(): void {
-    deletePosted.reset();
-    setIsDeleteDialogOpen(true);
-  }
-
-  function closeDeleteDialog(): void {
-    if (deletePosted.isPending) {
-      return;
-    }
-    deletePosted.reset();
-    setIsDeleteDialogOpen(false);
-  }
-
   if (card.isLoading) {
     return <Spin description="Завантаження картки операції…" />;
   }
@@ -184,11 +156,11 @@ export function OperationCardPage() {
                 : <Tag color="orange" aria-label="Чернетка операції">Чернетка</Tag>}
             </div>
           </div>
-          <div className={styles.headerActions}>
-            <Link to="/operations/$operationId/edit" params={{ operationId }}>
-              <Button>Редагувати</Button>
-            </Link>
-            {!isPosted ? (
+          {!isPosted ? (
+            <div className={styles.headerActions}>
+              <Link to="/operations/$operationId/edit" params={{ operationId }}>
+                <Button>Редагувати</Button>
+              </Link>
               <Popconfirm
                 title="Провести операцію?"
                 description="Операція вплине на залишки одразу після проведення."
@@ -200,8 +172,8 @@ export function OperationCardPage() {
                   Провести операцію
                 </Button>
               </Popconfirm>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </header>
 
         <Card title="Рух майна">
@@ -288,22 +260,14 @@ export function OperationCardPage() {
           />
         ) : null}
 
-        <div className={styles.dangerZone}>
-          <div className={styles.dangerCopy}>
-            <Typography.Text strong>
-              {isPosted ? 'Видалення проведеної операції' : 'Видалення чернетки'}
-            </Typography.Text>
-            <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
-              {isPosted
-                ? 'Вплив операції на залишки буде прибрано.'
-                : 'Чернетка ще не впливає на залишки.'}
-            </Typography.Paragraph>
-          </div>
-          {isPosted ? (
-            <Button danger onClick={openDeleteDialog}>
-              Видалити проведену операцію
-            </Button>
-          ) : (
+        {!isPosted ? (
+          <div className={styles.dangerZone}>
+            <div className={styles.dangerCopy}>
+              <Typography.Text strong>Видалення чернетки</Typography.Text>
+              <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
+                Чернетка ще не впливає на залишки.
+              </Typography.Paragraph>
+            </div>
             <Popconfirm
               title="Видалити чернетку операції?"
               description="Чернетка не впливає на залишки, тож видалення нічого не змінить в обліку."
@@ -313,18 +277,7 @@ export function OperationCardPage() {
             >
               <Button danger loading={deleteDraft.isPending}>Видалити чернетку</Button>
             </Popconfirm>
-          )}
-        </div>
-
-        {isPosted ? (
-          <DeletePostedOperationModal
-            open={isDeleteDialogOpen}
-            confirming={deletePosted.isPending}
-            consequences={deletionConsequences(operation)}
-            failureMessage={publicErrorOf(deletePosted.error, 'Не вдалося видалити проведену операцію')?.message ?? null}
-            onConfirm={() => runMutation(confirmDeletePosted)}
-            onCancel={closeDeleteDialog}
-          />
+          </div>
         ) : null}
       </Space>
     </section>

@@ -13,12 +13,11 @@ export type OperationFilterValues = {
   readonly dateFrom: string;
   readonly dateTo: string;
   readonly state: 'DRAFT' | 'POSTED' | null;
-  readonly editedOnly: boolean;
 };
 
 export type OperationFilterPatch = Pick<
   OperationSearchParams,
-  'operationTypeId' | 'dateFrom' | 'dateTo' | 'state' | 'editedOnly'
+  'operationTypeId' | 'dateFrom' | 'dateTo' | 'state'
 >;
 
 export type OperationFilterChip = {
@@ -44,7 +43,6 @@ export function operationFiltersFromParams(
     dateFrom: params.dateFrom ?? '',
     dateTo: params.dateTo ?? '',
     state: params.state ?? null,
-    editedOnly: params.editedOnly === true,
   };
 }
 
@@ -57,7 +55,6 @@ export function operationJournalRequestFrom(
     ...(params.operationTypeId ? { operationTypeId: params.operationTypeId } : {}),
     ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
     ...(params.dateTo ? { dateTo: params.dateTo } : {}),
-    ...(params.editedOnly ? { editedOnly: true } : {}),
     // Відсутній стан у маршруті означає «усі» — єдине місце, де цей дефолт живе.
     state: params.state ?? 'ALL',
     limit: operationsPageSize,
@@ -76,7 +73,6 @@ export function operationFilterPatch(draft: OperationFilterValues): OperationFil
     dateFrom: normalizedFilterValue(draft.dateFrom),
     dateTo: normalizedFilterValue(draft.dateTo),
     state: draft.state ?? undefined,
-    editedOnly: draft.editedOnly ? true : undefined,
   };
 }
 
@@ -107,10 +103,6 @@ export function operationFilterChips(
     const from = filters.dateFrom === '' ? '…' : toDisplayDate(filters.dateFrom);
     const to = filters.dateTo === '' ? '…' : toDisplayDate(filters.dateTo);
     chips.push({ key: 'dateRange', label: `Дата: ${from} – ${to}` });
-  }
-
-  if (filters.editedOnly) {
-    chips.push({ key: 'editedOnly', label: 'Лише редаговані' });
   }
 
   return chips;

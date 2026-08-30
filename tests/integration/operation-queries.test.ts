@@ -255,6 +255,39 @@ describe('SqliteOperationQueries.getCard', () => {
     });
   });
 
+  it('пізніше проведена чернетка заднім числом не змінює історичний вплив попередньої операції', async () => {
+    const { queries, operations, itemId, transferTypeId, outgoingTypeId, source, destination } =
+      await seed(openTestDatabase());
+    const transfer = await operations.execute({
+      operationTypeId: transferTypeId, state: 'POSTED', operationDate: '2026-08-13',
+      note: null, documentId: null, source, destination,
+      lines: [{ inventoryItemId: itemId, quantityMilli: 2_000 }],
+    });
+    if (!transfer.ok) throw new Error(`transfer: ${transfer.error.code}`);
+
+    const draft = await operations.execute({
+      operationTypeId: outgoingTypeId, state: 'DRAFT', operationDate: '2026-01-01',
+      note: null, documentId: null, source: destination, destination: null,
+      lines: [{ inventoryItemId: itemId, quantityMilli: 2_000 }],
+    });
+    if (!draft.ok) throw new Error(`draft: ${draft.error.code}`);
+
+    const postedDraft = await operations.update(draft.value.id, {
+      operationTypeId: outgoingTypeId, state: 'POSTED', operationDate: '2026-01-01',
+      note: null, documentId: null, source: destination, destination: null,
+      lines: [{ inventoryItemId: itemId, quantityMilli: 2_000 }],
+    });
+    if (!postedDraft.ok) throw new Error(`post draft: ${postedDraft.error.code}`);
+
+    const card = await queries.getCard(transfer.value.id);
+    expect(card?.lines[0].destinationBalanceMilli).toBe(0);
+    expect(card?.lines[0].destinationQuantityImpact).toEqual({
+      beforeMilli: 0,
+      changeMilli: 2_000,
+      afterMilli: 2_000,
+    });
+  });
+
   it('ВИБУТТЯ: віддає поточний залишок джерела, а отримувача — null', async () => {
     const { queries, operations, itemId, outgoingTypeId, source } = await seed(openTestDatabase());
     const outgoing = await operations.execute({

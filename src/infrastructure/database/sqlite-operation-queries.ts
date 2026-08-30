@@ -15,12 +15,16 @@ function quantityImpact(
   currentMilli: number,
   changeMilli: number,
   state: OperationCardDto['state'],
+  historicalBeforeMilli: number | null,
 ): OperationQuantityImpactDto {
   if (state === 'POSTED') {
+    if (historicalBeforeMilli === null) {
+      throw new Error('Posted operation side has no historical balance');
+    }
     return {
-      beforeMilli: currentMilli - changeMilli,
+      beforeMilli: historicalBeforeMilli,
       changeMilli,
-      afterMilli: currentMilli,
+      afterMilli: historicalBeforeMilli + changeMilli,
     };
   }
   return {
@@ -165,7 +169,7 @@ export class SqliteOperationQueries implements OperationQueryRepository {
         sourcePersonName: header.sourcePersonName,
         destinationLocationName: header.destinationLocationName,
         destinationPersonName: header.destinationPersonName,
-        lines: this.readCardLines(operationId, detail, header.state),
+        lines: this.readCardLines(operationId, header.state),
         editedAt: header.editedAt,
         createdAt: detail.createdAt,
         updatedAt: detail.updatedAt,
@@ -181,66 +185,169 @@ export class SqliteOperationQueries implements OperationQueryRepository {
     }
   }
 
-  /**
-   * Поточний залишок за комбінацією «номер + місце + особа» — те саме, що
-   * бачить проєкція. `COALESCE` дає нуль там, де рядка залишку немає: нуль і
-   * «немає рядка» — це той самий стан обліку.
-   */
+  /** Один екранний запит: поточна проєкція для чернетки й історичний fold для проведеної. */
   private readCardLines(
     operationId: string,
-    holders: {
-      readonly sourceLocationId: string | null;
-      readonly sourcePersonId: string | null;
-      readonly destinationLocationId: string | null;
-      readonly destinationPersonId: string | null;
-    },
     state: OperationCardDto['state'],
   ): readonly OperationCardLineDto[] {
     const rows = this.sqlite
       .prepare(
-        `SELECT operation_lines.inventory_item_id AS inventoryItemId,
-                inventory_items.inventory_number AS inventoryNumber,
-                inventory_items.name AS inventoryName,
-                inventory_items.unit,
-                operation_lines.quantity_milli AS quantityMilli
-         FROM operation_lines
-         JOIN inventory_items ON inventory_items.id = operation_lines.inventory_item_id
-         WHERE operation_lines.operation_id = ?
-         ORDER BY operation_lines.created_at, operation_lines.id`,
+        `WITH target_operation AS (
+           SELECT id,
+                  state,
+                  posted_at AS postedAt,
+                  source_location_id AS sourceLocationId,
+                  source_person_id AS sourcePersonId,
+                  destination_location_id AS destinationLocationId,
+                  destination_person_id AS destinationPersonId
+           FROM operations
+           WHERE id = ?
+         ),
+         target_lines AS (
+           SELECT operation_lines.id AS operationLineId,
+                  operation_lines.inventory_item_id AS inventoryItemId,
+                  inventory_items.inventory_number AS inventoryNumber,
+                  inventory_items.name AS inventoryName,
+                  inventory_items.unit,
+                  operation_lines.quantity_milli AS quantityMilli,
+                  operation_lines.created_at AS createdAt
+           FROM operation_lines
+           JOIN inventory_items ON inventory_items.id = operation_lines.inventory_item_id
+           WHERE operation_lines.operation_id = ?
+         ),
+         target_inventory AS (
+           SELECT inventoryItemId
+           FROM target_lines
+         ),
+         historical_movements AS (
+           SELECT history_lines.inventory_item_id AS inventoryItemId,
+                  history_operations.source_location_id AS locationId,
+                  history_operations.source_person_id AS personId,
+                  -history_lines.quantity_milli AS quantityDeltaMilli
+           FROM target_inventory
+           JOIN operation_lines AS history_lines
+             ON history_lines.inventory_item_id = target_inventory.inventoryItemId
+           JOIN operations AS history_operations
+             ON history_operations.id = history_lines.operation_id
+           CROSS JOIN target_operation
+           WHERE target_operation.state = 'POSTED'
+             AND history_operations.state = 'POSTED'
+             AND history_operations.source_location_id IS NOT NULL
+             AND (
+               history_operations.posted_at < target_operation.postedAt
+               OR (
+                 history_operations.posted_at = target_operation.postedAt
+                 AND history_operations.id < target_operation.id
+               )
+             )
+           UNION ALL
+           SELECT history_lines.inventory_item_id,
+                  history_operations.destination_location_id,
+                  history_operations.destination_person_id,
+                  history_lines.quantity_milli
+           FROM target_inventory
+           JOIN operation_lines AS history_lines
+             ON history_lines.inventory_item_id = target_inventory.inventoryItemId
+           JOIN operations AS history_operations
+             ON history_operations.id = history_lines.operation_id
+           CROSS JOIN target_operation
+           WHERE target_operation.state = 'POSTED'
+             AND history_operations.state = 'POSTED'
+             AND history_operations.destination_location_id IS NOT NULL
+             AND (
+               history_operations.posted_at < target_operation.postedAt
+               OR (
+                 history_operations.posted_at = target_operation.postedAt
+                 AND history_operations.id < target_operation.id
+               )
+             )
+         ),
+         historical_balances AS (
+           SELECT inventoryItemId,
+                  locationId,
+                  personId,
+                  SUM(quantityDeltaMilli) AS quantityMilli
+           FROM historical_movements
+           GROUP BY inventoryItemId, locationId, personId
+         )
+         SELECT target_lines.inventoryItemId,
+                target_lines.inventoryNumber,
+                target_lines.inventoryName,
+                target_lines.unit,
+                target_lines.quantityMilli,
+                CASE
+                  WHEN target_operation.sourceLocationId IS NULL THEN NULL
+                  ELSE COALESCE(source_balance.quantity_milli, 0)
+                END AS sourceBalanceMilli,
+                CASE
+                  WHEN target_operation.destinationLocationId IS NULL THEN NULL
+                  ELSE COALESCE(destination_balance.quantity_milli, 0)
+                END AS destinationBalanceMilli,
+                CASE
+                  WHEN target_operation.sourceLocationId IS NULL THEN NULL
+                  ELSE COALESCE(source_history.quantityMilli, 0)
+                END AS sourceHistoricalBeforeMilli,
+                CASE
+                  WHEN target_operation.destinationLocationId IS NULL THEN NULL
+                  ELSE COALESCE(destination_history.quantityMilli, 0)
+                END AS destinationHistoricalBeforeMilli
+         FROM target_lines
+         CROSS JOIN target_operation
+         LEFT JOIN balances AS source_balance
+           ON source_balance.inventory_item_id = target_lines.inventoryItemId
+          AND source_balance.location_id = target_operation.sourceLocationId
+          AND source_balance.responsible_person_id IS target_operation.sourcePersonId
+         LEFT JOIN balances AS destination_balance
+           ON destination_balance.inventory_item_id = target_lines.inventoryItemId
+          AND destination_balance.location_id = target_operation.destinationLocationId
+          AND destination_balance.responsible_person_id IS target_operation.destinationPersonId
+         LEFT JOIN historical_balances AS source_history
+           ON source_history.inventoryItemId = target_lines.inventoryItemId
+          AND source_history.locationId = target_operation.sourceLocationId
+          AND source_history.personId IS target_operation.sourcePersonId
+         LEFT JOIN historical_balances AS destination_history
+           ON destination_history.inventoryItemId = target_lines.inventoryItemId
+          AND destination_history.locationId = target_operation.destinationLocationId
+          AND destination_history.personId IS target_operation.destinationPersonId
+         ORDER BY target_lines.createdAt, target_lines.operationLineId`,
       )
-      .all(operationId) as {
+      .all(operationId, operationId) as {
         readonly inventoryItemId: string;
         readonly inventoryNumber: string;
         readonly inventoryName: string;
         readonly unit: string;
         readonly quantityMilli: number;
+        readonly sourceBalanceMilli: number | null;
+        readonly destinationBalanceMilli: number | null;
+        readonly sourceHistoricalBeforeMilli: number | null;
+        readonly destinationHistoricalBeforeMilli: number | null;
       }[];
 
-    return rows.map((row) => {
-      const sourceBalanceMilli = this.readBalance(
-        row.inventoryItemId,
-        holders.sourceLocationId,
-        holders.sourcePersonId,
-      );
-      const destinationBalanceMilli = this.readBalance(
-        row.inventoryItemId,
-        holders.destinationLocationId,
-        holders.destinationPersonId,
-      );
-      return {
-        ...row,
-        sourceBalanceMilli,
-        destinationBalanceMilli,
-        sourceQuantityImpact:
-          sourceBalanceMilli === null
-            ? null
-            : quantityImpact(sourceBalanceMilli, -row.quantityMilli, state),
-        destinationQuantityImpact:
-          destinationBalanceMilli === null
-            ? null
-            : quantityImpact(destinationBalanceMilli, row.quantityMilli, state),
-      };
-    });
+    return rows.map(({
+      sourceHistoricalBeforeMilli,
+      destinationHistoricalBeforeMilli,
+      ...row
+    }) => ({
+      ...row,
+      sourceQuantityImpact:
+        row.sourceBalanceMilli === null
+          ? null
+          : quantityImpact(
+              row.sourceBalanceMilli,
+              -row.quantityMilli,
+              state,
+              sourceHistoricalBeforeMilli,
+            ),
+      destinationQuantityImpact:
+        row.destinationBalanceMilli === null
+          ? null
+          : quantityImpact(
+              row.destinationBalanceMilli,
+              row.quantityMilli,
+              state,
+              destinationHistoricalBeforeMilli,
+            ),
+    }));
   }
 
   public async availableBalances(
@@ -274,23 +381,4 @@ export class SqliteOperationQueries implements OperationQueryRepository {
     }
   }
 
-  private readBalance(
-    inventoryItemId: string,
-    locationId: string | null,
-    personId: string | null,
-  ): number | null {
-    if (locationId === null) {
-      return null;
-    }
-    const row = this.sqlite
-      .prepare(
-        `SELECT COALESCE(SUM(quantity_milli), 0) AS quantityMilli
-         FROM balances
-         WHERE inventory_item_id = ?
-           AND location_id = ?
-           AND responsible_person_id IS ?`,
-      )
-      .get(inventoryItemId, locationId, personId) as { quantityMilli: number };
-    return row.quantityMilli;
-  }
 }

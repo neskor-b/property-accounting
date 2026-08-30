@@ -15,7 +15,6 @@ const unsetFilterValues: OperationFilterValues = {
   dateFrom: '',
   dateTo: '',
   state: null,
-  editedOnly: false,
 };
 
 function withField<Key extends keyof OperationFilterValues>(
@@ -61,7 +60,7 @@ export function useOperationJournal() {
     clearFilter,
     clearFilters,
     hasAppliedFilters: Boolean(
-      params.operationTypeId || params.dateFrom || params.dateTo || params.state || params.editedOnly,
+      params.operationTypeId || params.dateFrom || params.dateTo || params.state,
     ),
     page: params.page,
     setPage: (nextPage: number) =>

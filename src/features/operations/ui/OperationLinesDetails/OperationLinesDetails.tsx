@@ -97,8 +97,8 @@ export function OperationLinesDetails({ lines }: OperationLinesDetailsProps) {
       </div>
 
       <Typography.Text type="secondary" className={styles.explanation}>
-        Розрахунок показує вплив цієї операції на поточний залишок, а не історичний
-        залишок на дату операції.
+        Для проведеної операції показано залишок у фактичному порядку проведення;
+        для чернетки — прогноз від поточного залишку.
       </Typography.Text>
     </div>
   );

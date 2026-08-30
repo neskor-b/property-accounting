@@ -54,24 +54,30 @@ function movementLabel(operation: OperationJournalRowDto): string {
 }
 
 const columns: ColumnsType<OperationJournalRowDto> = [
-  { title: 'Дата', dataIndex: 'operationDate' },
-  { title: 'Тип операції', dataIndex: 'operationTypeName' },
+  { title: 'Дата', dataIndex: 'operationDate', width: 112 },
+  { title: 'Тип операції', dataIndex: 'operationTypeName', width: 170 },
   {
     title: 'Стан',
+    width: 112,
     render: (_: unknown, operation) =>
       operation.state === 'POSTED'
         ? <Tag color="green" aria-label="Операцію проведено">Проведено</Tag>
         : <Tag color="orange" aria-label="Чернетка операції">Чернетка</Tag>,
   },
-  { title: 'Документ-підстава', render: (_: unknown, operation) => documentLabel(operation) },
-  { title: 'Рух', render: (_: unknown, operation) => movementLabel(operation) },
-  { title: 'Позиції', render: (_: unknown, operation) => positionCount(operation.lineCount) },
   {
-    title: 'Редаговано',
-    render: (_: unknown, operation) =>
-      operation.editedAt === null
-        ? '—'
-        : <Tag color="blue" aria-label="Операцію редаговано">{operation.editedAt.slice(0, 10)}</Tag>,
+    title: 'Документ-підстава',
+    width: 196,
+    render: (_: unknown, operation) => documentLabel(operation),
+  },
+  {
+    title: 'Рух',
+    width: 288,
+    render: (_: unknown, operation) => movementLabel(operation),
+  },
+  {
+    title: 'Позиції',
+    width: 112,
+    render: (_: unknown, operation) => positionCount(operation.lineCount),
   },
 ];
 
@@ -136,6 +142,7 @@ export function OperationTable({
         ),
       }}
       onRow={onRow}
+      scroll={{ x: 990 }}
       pagination={{
         current: page,
         pageSize,
