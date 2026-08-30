@@ -51,6 +51,10 @@ function positionCountLabel(count: number): string {
   return `${count} ${positionLabels[positionPluralRules.select(count)] ?? 'позицій'}`;
 }
 
+function hasOperationEndpoint(locationName: string | null, personName: string | null): boolean {
+  return !(locationName === null && !personName);
+}
+
 function OperationEndpoint({
   side,
   locationName,
@@ -61,6 +65,9 @@ function OperationEndpoint({
   readonly personName: string | null;
 }) {
   const isOutsideAccounting = locationName === null;
+  if (!hasOperationEndpoint(locationName, personName)) {
+    return null;
+  }
   return (
     <div className={styles.endpoint}>
       <Typography.Text className={styles.endpointLabel}>{side}</Typography.Text>
@@ -86,9 +93,7 @@ export function OperationCardPage() {
 
   /** Обидва стани операції видимі в історії майна й зв'язках документа. */
   async function invalidateAffectedCards(operation: OperationCardDto): Promise<void> {
-    const inventoryIds = new Set(
-      operation.lines.map((line) => line.inventoryItemId),
-    );
+    const inventoryIds = new Set(operation.lines.map((line) => line.inventoryItemId));
     await Promise.all([
       ...[...inventoryIds].map((inventoryId) => invalidateInventory(queryClient, inventoryId)),
       ...(operation.documentId ? [invalidateDocument(queryClient, operation.documentId)] : []),
@@ -138,6 +143,14 @@ export function OperationCardPage() {
 
   const operation = card.data;
   const isPosted = operation.state === 'POSTED';
+  const showSourceEndpoint = hasOperationEndpoint(
+    operation.sourceLocationName,
+    operation.sourcePersonName,
+  );
+  const showDestinationEndpoint = hasOperationEndpoint(
+    operation.destinationLocationName,
+    operation.destinationPersonName,
+  );
 
   return (
     <section aria-labelledby="operation-card-title">
@@ -151,9 +164,15 @@ export function OperationCardPage() {
               <Typography.Text type="secondary">
                 {operationDateLabel(operation.operationDate)}
               </Typography.Text>
-              {isPosted
-                ? <Tag color="green" aria-label="Операцію проведено">Проведено</Tag>
-                : <Tag color="orange" aria-label="Чернетка операції">Чернетка</Tag>}
+              {isPosted ? (
+                <Tag color="green" aria-label="Операцію проведено">
+                  Проведено
+                </Tag>
+              ) : (
+                <Tag color="orange" aria-label="Чернетка операції">
+                  Чернетка
+                </Tag>
+              )}
             </div>
           </div>
           {!isPosted ? (
@@ -178,19 +197,25 @@ export function OperationCardPage() {
 
         <Card title="Рух майна">
           <div className={styles.route}>
-            <OperationEndpoint
-              side="Сторона вибуття"
-              locationName={operation.sourceLocationName}
-              personName={operation.sourcePersonName}
-            />
-            <span className={styles.routeArrow} aria-hidden="true">
-              <ArrowRightOutlined />
-            </span>
-            <OperationEndpoint
-              side="Сторона надходження"
-              locationName={operation.destinationLocationName}
-              personName={operation.destinationPersonName}
-            />
+            {showSourceEndpoint ? (
+              <OperationEndpoint
+                side="Сторона вибуття"
+                locationName={operation.sourceLocationName}
+                personName={operation.sourcePersonName}
+              />
+            ) : null}
+            {showSourceEndpoint && showDestinationEndpoint ? (
+              <span className={styles.routeArrow} aria-hidden="true">
+                <ArrowRightOutlined />
+              </span>
+            ) : null}
+            {showDestinationEndpoint ? (
+              <OperationEndpoint
+                side="Сторона надходження"
+                locationName={operation.destinationLocationName}
+                personName={operation.destinationPersonName}
+              />
+            ) : null}
           </div>
         </Card>
 
@@ -206,11 +231,14 @@ export function OperationCardPage() {
               {
                 key: 'document',
                 label: 'Документ-підстава',
-                children: operation.documentId === null ? '—' : (
-                  <Link to="/documents/$documentId" params={{ documentId: operation.documentId }}>
-                    {`${operation.documentTypeName ?? 'Документ'} ${operation.documentNumber ?? 'без номера'}`}
-                  </Link>
-                ),
+                children:
+                  operation.documentId === null ? (
+                    '—'
+                  ) : (
+                    <Link to="/documents/$documentId" params={{ documentId: operation.documentId }}>
+                      {`${operation.documentTypeName ?? 'Документ'} ${operation.documentNumber ?? 'без номера'}`}
+                    </Link>
+                  ),
               },
               {
                 key: 'editedAt',
@@ -241,8 +269,10 @@ export function OperationCardPage() {
           <Alert
             type="error"
             showIcon
-            title={publicErrorOf(postDraft.error, 'Не вдалося провести операцію')?.message
-              ?? 'Не вдалося провести операцію'}
+            title={
+              publicErrorOf(postDraft.error, 'Не вдалося провести операцію')?.message ??
+              'Не вдалося провести операцію'
+            }
             description={
               <Link to="/operations/$operationId/edit" params={{ operationId }}>
                 Відкрити для редагування
@@ -255,8 +285,10 @@ export function OperationCardPage() {
           <Alert
             type="error"
             showIcon
-            title={publicErrorOf(deleteDraft.error, 'Не вдалося видалити чернетку операції')?.message
-              ?? 'Не вдалося видалити чернетку операції'}
+            title={
+              publicErrorOf(deleteDraft.error, 'Не вдалося видалити чернетку операції')?.message ??
+              'Не вдалося видалити чернетку операції'
+            }
           />
         ) : null}
 
@@ -275,7 +307,9 @@ export function OperationCardPage() {
               cancelText="Скасувати"
               onConfirm={() => runMutation(confirmDeleteDraft)}
             >
-              <Button danger loading={deleteDraft.isPending}>Видалити чернетку</Button>
+              <Button danger loading={deleteDraft.isPending}>
+                Видалити чернетку
+              </Button>
             </Popconfirm>
           </div>
         ) : null}

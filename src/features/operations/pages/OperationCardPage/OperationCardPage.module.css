@@ -31,8 +31,11 @@
 }
 
 .route {
-  display: grid;
+  /* display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  gap: 16px; */
+  display: flex;
   align-items: stretch;
   gap: 16px;
 }
@@ -43,6 +46,7 @@
   border: 1px solid var(--ant-color-border-secondary);
   border-radius: var(--ant-border-radius);
   background: var(--ant-color-fill-alter);
+  flex: 1;
 }
 
 .endpointLabel {
