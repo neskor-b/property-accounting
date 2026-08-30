@@ -119,18 +119,3 @@ export function useDeleteDraftOperationMutation(operationId: string) {
     retry: false,
   });
 }
-
-export function useDeletePostedOperationMutation(operationId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (): Promise<void> =>
-      invokeAccountingApi(
-        () => window.accountingApi.operations.deletePosted(operationId),
-        'Не вдалося видалити проведену операцію',
-      ),
-    // Залишки й пов'язані документи належать іншим фічам; їхню інвалідацію
-    // викликає екран, який знає, які саме картки зачепило (Task 15).
-    onSuccess: async () => invalidateOperations(queryClient, operationId),
-    retry: false,
-  });
-}

@@ -3,7 +3,7 @@ import { Button, Empty, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import type { OperationJournalRowDto } from '../../../../shared/contracts';
-import { holderLabel } from '../../model/deletion-consequences';
+import { formatHolderLabel } from '../../lib/formatHolderLabel';
 
 type OperationTableProps = {
   readonly operations: readonly OperationJournalRowDto[];
@@ -39,8 +39,8 @@ function documentLabel(operation: OperationJournalRowDto): string {
 }
 
 function movementLabel(operation: OperationJournalRowDto): string {
-  const source = holderLabel(operation.sourceLocationName, operation.sourcePersonName);
-  const destination = holderLabel(
+  const source = formatHolderLabel(operation.sourceLocationName, operation.sourcePersonName);
+  const destination = formatHolderLabel(
     operation.destinationLocationName,
     operation.destinationPersonName,
   );
