@@ -1,4 +1,4 @@
-import { Alert, Flex, Space } from 'antd';
+import { Alert, Button, Flex, Space } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { PageTitle } from '../../../renderer/lib/components';
 import { RendererError } from '../../../renderer/lib/invoke-accounting-api';
@@ -30,13 +30,10 @@ export function OperationsPage() {
     <section aria-labelledby="operations-page-title">
       <PageTitle id="operations-page-title">Журнал операцій</PageTitle>
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-        {/*
-          Кнопки «Створити операцію» тут немає навмисно (рішення 42): майстер
-          з'являється в пункті 7b, а кнопка в нікуди — той самий глухий кут,
-          який §8.7 забороняє, лише гірше замаскований. Порожній стан нижче
-          натомість веде туди, де операцію справді можна завести сьогодні.
-        */}
-        <Flex justify="flex-end">
+        <Flex justify="flex-end" gap="small">
+          <Link to="/operations/new">
+            <Button type="primary">Створити операцію</Button>
+          </Link>
           <OperationFilterDrawer filters={filters} onApply={applyFilters} />
         </Flex>
 
@@ -58,11 +55,7 @@ export function OperationsPage() {
             onPageChange={setPage}
             hasAppliedFilters={hasAppliedFilters}
             onClearFilters={clearFilters}
-            emptyAction={
-              <Link to="/inventory/new">
-                Операції поки заводяться разом із карткою майна — створити картку
-              </Link>
-            }
+            emptyAction={<Link to="/operations/new">Створити першу операцію</Link>}
           />
         )}
       </Space>

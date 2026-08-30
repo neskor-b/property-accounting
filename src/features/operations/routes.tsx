@@ -2,6 +2,7 @@ import { type AnyRoute, createRoute } from '@tanstack/react-router';
 import type { NavigationItem } from '../../renderer/lib/navigation-item';
 import { operationSearchParamsSchema } from './model/operation-search-params';
 import { OperationCardPage } from './pages/OperationCardPage';
+import { OperationCreatePage } from './pages/OperationCreatePage';
 import { OperationsPage } from './pages/OperationsPage';
 
 export const operationsNavigationItem: NavigationItem = {
@@ -18,11 +19,17 @@ export function createOperationRoutes<TParent extends AnyRoute>(parentRoute: TPa
     component: OperationsPage,
   });
 
+  const createOperationRoute = createRoute({
+    getParentRoute: () => parentRoute,
+    path: '/operations/new',
+    component: OperationCreatePage,
+  });
+
   const cardRoute = createRoute({
     getParentRoute: () => parentRoute,
     path: '/operations/$operationId',
     component: OperationCardPage,
   });
 
-  return [journalRoute, cardRoute] as const;
+  return [journalRoute, createOperationRoute, cardRoute] as const;
 }
