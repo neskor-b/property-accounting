@@ -1,5 +1,5 @@
-import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Empty, Space, Spin, Typography } from 'antd';
+import { getRouteApi, Link } from '@tanstack/react-router';
+import { Alert, Empty, Space, Spin } from 'antd';
 import { PageTitle } from '../../../../renderer/lib/components';
 import { useOperationTypes } from '../../../operation-types';
 import { operationFormValuesFromCard } from '../../model/operation-form-values';
@@ -30,6 +30,33 @@ export function OperationEditPage() {
   }
 
   const operation = card.data;
+
+  // Правило «змінити можна лише чернетку» живе поки що в рендерері (див. розділ
+  // «Свідоме відхилення від специфікації» плану й запис у todo.md): бекенд усе ще
+  // приймає `update` для проведеної операції, тому маршрут закриває екран, а не канал.
+  if (operation.state === 'POSTED') {
+    return (
+      <section aria-labelledby="operation-edit-title">
+        <PageTitle id="operation-edit-title" fallbackTo="/operations">
+          Редагування операції
+        </PageTitle>
+        <Alert
+          type="info"
+          showIcon
+          title="Проведену операцію не редагують"
+          description={
+            <>
+              Змінити можна лише чернетку. Помилково проведену операцію виправляють видаленням і
+              створенням наново.{' '}
+              <Link to="/operations/$operationId" params={{ operationId }}>
+                Повернутись до картки операції
+              </Link>
+            </>
+          }
+        />
+      </section>
+    );
+  }
 
   function primitiveFor(values: OperationFormValues) {
     // `useOperationTypes()` here defaults to active types only, so an operation whose own type was
@@ -73,12 +100,6 @@ export function OperationEditPage() {
           onSaveDraft={handleSaveDraft}
           onSaveAndPost={handleSaveAndPost}
         />
-        {operation.state === 'POSTED' ? (
-          <Typography.Text type="secondary">
-            Збереження позначить операцію як редаговану з поточною датою — у журналі, на картці
-            операції та в історії картки майна.
-          </Typography.Text>
-        ) : null}
       </Space>
     </section>
   );
