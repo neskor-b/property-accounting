@@ -33,6 +33,7 @@ function normalizeSearch(query: InventorySearch): InventorySearch {
     offset: Math.max(Math.trunc(requestedOffset), 0),
     state: query.state ?? 'ACTIVE',
     sheet,
+    ...(query.ids === undefined ? {} : { ids: [...new Set(query.ids)] }),
   };
 }
 

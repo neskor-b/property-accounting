@@ -188,6 +188,14 @@ export class SqliteInventoryRepository implements InventoryRepository {
           `%${query.query}%`,
         );
       }
+      if (query.ids !== undefined) {
+        clauses.push(
+          query.ids.length === 0
+            ? '0 = 1'
+            : `inventory_items.id IN (${query.ids.map(() => '?').join(', ')})`,
+        );
+        parameters.push(...query.ids);
+      }
       if (query.bookId) {
         clauses.push('inventory_items.book_id = ?');
         parameters.push(query.bookId);

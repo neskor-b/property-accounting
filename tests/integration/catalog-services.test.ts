@@ -165,6 +165,34 @@ afterEach(() => {
 });
 
 describe('inventory catalog service', () => {
+  it('filters by identifiers and ignores the search string beside them', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    const inventory = createInventoryService(context);
+
+    const byIds = await inventory.search({ query: '', ids: ['inventory-prefix'] });
+    const unknownId = await inventory.search({ query: '', ids: ['inventory-missing'] });
+    const emptyFilter = await inventory.search({ query: '', ids: [] });
+
+    expect(byIds.items.map(({ id }) => id)).toEqual(['inventory-prefix']);
+    expect(byIds.total).toBe(1);
+    expect(unknownId.items).toEqual([]);
+    expect(emptyFilter.items).toEqual([]);
+  });
+
+  it('resolves an archived card by identifier when the state filter is ALL', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    context.sqlite.exec("UPDATE inventory_items SET is_active = 0 WHERE id = 'inventory-main';");
+    const inventory = createInventoryService(context);
+
+    const active = await inventory.search({ query: '', ids: ['inventory-main'] });
+    const all = await inventory.search({ query: '', ids: ['inventory-main'], state: 'ALL' });
+
+    expect(active.items).toEqual([]);
+    expect(all.items.map(({ id }) => id)).toEqual(['inventory-main']);
+  });
+
   it('searches partial matches in inventory number and name case-insensitively', async () => {
     const context = openTestDatabase();
     seedInventoryCard(context);

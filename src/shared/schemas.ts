@@ -23,6 +23,9 @@ export const movementPrimitiveSchema = z.enum([
 
 export const inventorySearchRequestSchema = z.strictObject({
   query: z.string(),
+  // Межа та сама, що в `operationAvailableBalancesRequestSchema`: поле вибору резолвить підпис
+  // одного значення, а не читає каталог пакетами.
+  ids: z.array(identifierSchema).max(200).optional(),
   limit: pageLimitSchema,
   offset: pageOffsetSchema,
   bookId: identifierSchema.optional(),

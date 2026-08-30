@@ -13,6 +13,13 @@ export type InventoryStateFilter = 'ACTIVE' | 'ARCHIVED' | 'ALL';
 
 export type InventorySearch = {
   readonly query: string;
+  /**
+   * Точний збіг за ідентифікаторами — фільтр, а не пошук: рішення 26 спеки лишається чинним,
+   * бо пошуковий рядок і далі приймає лише інвентарний номер і найменування. Поле вибору так
+   * дістає підпис уже обраної картки, якої може не бути на завантаженій сторінці. Порожній
+   * набір за контрактом не повертає нічого — та сама семантика, що вже має `documentTypeIds`.
+   */
+  readonly ids?: readonly string[];
   readonly limit?: number;
   readonly offset?: number;
   readonly bookId?: string;

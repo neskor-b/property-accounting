@@ -101,4 +101,31 @@ describe('ManageInventory.search — normalizeSearch', () => {
 
     expect(repository.lastSearch?.sheet).toBe('12');
   });
+
+  it('deduplicates the identifier filter', async () => {
+    const repository = createRecordingRepository();
+    const service = new ManageInventory(repository, createReferences());
+
+    await service.search({ query: '', ids: ['inventory-a', 'inventory-a', 'inventory-b'] });
+
+    expect(repository.lastSearch?.ids).toEqual(['inventory-a', 'inventory-b']);
+  });
+
+  it('keeps an empty identifier filter empty: it means "nothing qualifies", not "no filter"', async () => {
+    const repository = createRecordingRepository();
+    const service = new ManageInventory(repository, createReferences());
+
+    await service.search({ query: '', ids: [] });
+
+    expect(repository.lastSearch?.ids).toEqual([]);
+  });
+
+  it('leaves the identifier filter undefined when the caller omits it', async () => {
+    const repository = createRecordingRepository();
+    const service = new ManageInventory(repository, createReferences());
+
+    await service.search({ query: '' });
+
+    expect(repository.lastSearch?.ids).toBeUndefined();
+  });
 });
