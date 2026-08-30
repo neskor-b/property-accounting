@@ -11,6 +11,10 @@ import type {
   PageDto,
 } from '../../../shared/contracts';
 import type { InventoryCreateRequest, InventorySearchRequest } from '../../../shared/schemas';
+import {
+  type SearchSelectOption,
+  useSearchSelectSource,
+} from '../../../renderer/lib/components';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
 type InventorySearchParameters = InventorySearchRequest;
@@ -19,8 +23,13 @@ const inventoryKeys = {
   all: ['inventory'] as const,
   lists: () => [...inventoryKeys.all, 'list'] as const,
   list: (parameters: InventorySearchParameters) => [...inventoryKeys.lists(), parameters] as const,
+  // Під `lists()` навмисно: наявний `invalidateInventory` інвалідує саме цей рівень, тож
+  // сторінки поля оновлюються тим самим викликом, що й таблиця списку.
+  options: () => [...inventoryKeys.lists(), 'options'] as const,
   details: () => [...inventoryKeys.all, 'detail'] as const,
   detail: (inventoryId: string) => [...inventoryKeys.details(), inventoryId] as const,
+  summaries: () => [...inventoryKeys.all, 'summary'] as const,
+  summary: (inventoryItemId: string) => [...inventoryKeys.summaries(), inventoryItemId] as const,
 };
 
 function inventorySearchOptions(parameters: InventorySearchParameters) {
@@ -52,6 +61,64 @@ export function useInventorySearchQuery(parameters: InventorySearchParameters) {
 
 export function useInventoryCardQuery(inventoryId: string) {
   return useQuery(inventoryCardOptions(inventoryId));
+}
+
+async function fetchInventorySummary(
+  inventoryItemId: string,
+): Promise<InventorySummaryDto | null> {
+  const page = await invokeAccountingApi(
+    () =>
+      window.accountingApi.inventory.search({
+        query: '',
+        ids: [inventoryItemId],
+        // 'ALL' навмисно: картку могли заархівувати вже після того, як вона потрапила в
+        // операцію, а §7.4 обіцяє, що така картка лишається доступною — підпис обраного
+        // значення мусить лишатися видимим.
+        state: 'ALL',
+        limit: 1,
+      }),
+    'Не вдалося завантажити майно',
+  );
+  return page.items[0] ?? null;
+}
+
+/**
+ * Легке читання одного зведення: `inventoryNumber`, `name` і `unit` — усе, що потрібно рядку
+ * майстра операції та підпису обраного значення. Замінює `useInventoryCardQuery` у цих ролях:
+ * повна картка тягла ще розподіл, історію операцій і документи, яких рядок не показує.
+ */
+export function useInventorySummaryQuery(inventoryItemId: string) {
+  return useQuery(queryOptions({
+    queryKey: inventoryKeys.summary(inventoryItemId),
+    queryFn: () => fetchInventorySummary(inventoryItemId),
+    enabled: inventoryItemId !== '',
+    retry: false,
+  }));
+}
+
+export function useInventoryOptionSource(parameters: {
+  readonly selectedValue: string;
+  readonly toOption: (item: InventorySummaryDto) => SearchSelectOption;
+}) {
+  return useSearchSelectSource<InventorySummaryDto>({
+    optionsQueryKey: inventoryKeys.options(),
+    selectedQueryKey: inventoryKeys.summary(parameters.selectedValue),
+    fetchPage: ({ query, limit, offset }) =>
+      invokeAccountingApi(
+        () =>
+          window.accountingApi.inventory.search({
+            query,
+            limit,
+            offset,
+            // §7.4: заархівована картка не пропонується при створенні й редагуванні операції.
+            state: 'ACTIVE',
+          }),
+        'Не вдалося завантажити майно',
+      ),
+    fetchSelected: fetchInventorySummary,
+    toOption: parameters.toOption,
+    selectedValue: parameters.selectedValue,
+  });
 }
 
 export function useInventoryCreateMutation() {

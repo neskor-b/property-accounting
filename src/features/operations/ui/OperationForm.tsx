@@ -97,7 +97,7 @@ export function OperationForm({
   );
 
   // No component outside `InventoryItemSelect` exposes a chosen item's friendly label; each line
-  // row resolves its own via `useInventoryCardQuery` and reports it here through this callback.
+  // row resolves its own via `useInventorySummaryQuery` and reports it here through this callback.
   // This form is the one place that both composes the line rows and calls `postingConsequences`,
   // so it is the natural, single owner of the resulting map (§1 — nothing duplicated across
   // owners). A stable identity matters: each row depends on this in a `useEffect` array, and a

@@ -10,7 +10,11 @@ import {
 import type { AvailableBalanceDto } from '../../../shared/contracts';
 import type { MovementPrimitive } from '../../../shared/schemas';
 import { formatQuantity } from '../../../renderer/lib/utils';
-import { InventoryItemSelect, useInventoryCardQuery } from '../../inventory';
+import {
+  formatInventoryItemLabel,
+  InventoryItemSelect,
+  useInventorySummaryQuery,
+} from '../../inventory';
 import { useAvailableBalancesQuery } from '../api/operation-api';
 import type { OperationFormInput, OperationFormValues } from '../model/operation-form-schema';
 
@@ -90,22 +94,21 @@ function OperationLineRow({
   onResolveLabel,
 }: OperationLineRowProps) {
   const inventoryItemId = useWatch({ control, name: `lines.${index}.inventoryItemId` });
-  // Safe against an empty id: `inventoryCardOptions` disables the query when `inventoryId === ''`
-  // (Task 8's change to inventory-api.ts), so an unfilled row never fires a spurious IPC call.
-  // Known, deliberate exception to the N+1 rule decision 46 documents for balances (docs/architecture.md
-  // "Доступний залишок — один запит на тримача"): this row still fetches a full card per row just to
-  // resolve its own label/unit, scoped and revisited as recorded there — not an oversight.
-  const card = useInventoryCardQuery(inventoryItemId);
-  const fallbackLabel = card.data ? `${card.data.inventoryNumber} — ${card.data.name}` : null;
+  // Легке зведення замість повної картки: рядку потрібні лише «номер — назва» й одиниця виміру.
+  // Це закриття винятку, записаного в architecture.md §5.1 («Доступний залишок — один запит на
+  // тримача»): пакетного каналу не знадобилось — фільтр `ids` наявного пошуку віддає ту саму
+  // `InventorySummaryDto`, а TanStack Query ділить її кеш із полем вибору цього ж рядка.
+  const summary = useInventorySummaryQuery(inventoryItemId);
+  const summaryData = summary.data ?? null;
 
-  // Following an authoritative value that arrives later (docs/rules/renderer.md §8): the card
+  // Following an authoritative value that arrives later (docs/rules/renderer.md §8): the summary
   // query resolves after the row already rendered with just an id, and the parent's label map
   // (used by the consequence preview) has no other way to learn this row's display name.
   useEffect(() => {
-    if (card.data) {
-      onResolveLabel(inventoryItemId, `${card.data.inventoryNumber} — ${card.data.name}`);
+    if (summaryData) {
+      onResolveLabel(inventoryItemId, formatInventoryItemLabel(summaryData));
     }
-  }, [card.data, inventoryItemId, onResolveLabel]);
+  }, [summaryData, inventoryItemId, onResolveLabel]);
 
   const lineErrors = errors.lines?.[index];
   const balanceEntry =
@@ -113,7 +116,7 @@ function OperationLineRow({
       ? null
       : (availableBalances ?? []).find((balance) => balance.inventoryItemId === inventoryItemId) ?? null;
   const availableText =
-    balanceEntry === null ? '—' : formatQuantity(balanceEntry.quantityMilli, card.data?.unit ?? '');
+    balanceEntry === null ? '—' : formatQuantity(balanceEntry.quantityMilli, summaryData?.unit ?? '');
 
   return (
     <Flex gap="small" align="flex-start">
@@ -131,7 +134,6 @@ function OperationLineRow({
               id={`operation-line-${index}-inventory`}
               label="Майно"
               value={field.value}
-              fallbackLabel={fallbackLabel}
               onChange={field.onChange}
               onBlur={field.onBlur}
               disabled={false}
@@ -153,7 +155,7 @@ function OperationLineRow({
               id={`operation-line-${index}-quantity`}
               aria-label="Кількість"
               inputMode="decimal"
-              addonAfter={card.data?.unit}
+              addonAfter={summaryData?.unit}
               {...field}
             />
           )}
