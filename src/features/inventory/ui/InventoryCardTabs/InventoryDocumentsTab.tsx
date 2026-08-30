@@ -80,15 +80,6 @@ export function InventoryDocumentsTab({
       align: 'right',
       sorter: (left, right) => left.operationCount - right.operationCount,
     },
-    {
-      title: 'Дія',
-      align: 'right',
-      render: (_: unknown, document) => (
-        <Link to="/documents/$documentId" params={{ documentId: document.id }}>
-          Відкрити
-        </Link>
-      ),
-    },
   ];
 
   return (

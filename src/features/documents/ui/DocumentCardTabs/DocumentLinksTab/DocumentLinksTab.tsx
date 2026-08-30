@@ -95,18 +95,12 @@ export function DocumentLinksTab({ document }: DocumentLinksTabProps) {
         <Flex vertical>
           {document.linkedDocuments.map((linked, index) => (
             <div key={linked.id}>
-              <Flex justify="space-between" align="center" gap="middle" wrap>
-                <div>
-                  <Typography.Text type="secondary" style={{ display: 'block' }}>
-                    {linked.documentTypeName}
-                  </Typography.Text>
-                  <Typography.Text strong>{linked.number ?? 'Без номера'}</Typography.Text>
-                </div>
-
-                <Link to="/documents/$documentId" params={{ documentId: linked.id }}>
-                  Відкрити
-                </Link>
-              </Flex>
+              <Typography.Text type="secondary" style={{ display: 'block' }}>
+                {linked.documentTypeName}
+              </Typography.Text>
+              <Link to="/documents/$documentId" params={{ documentId: linked.id }}>
+                <Typography.Text strong>{linked.number ?? 'Без номера'}</Typography.Text>
+              </Link>
 
               {index < document.linkedDocuments.length - 1 ? (
                 <Divider style={{ margin: '12px 0' }} />
