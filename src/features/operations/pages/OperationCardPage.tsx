@@ -132,6 +132,9 @@ export function OperationCardPage() {
         <OperationLinesTable lines={operation.lines} primitive={operation.primitive} />
 
         <Flex gap="small">
+          <Link to="/operations/$operationId/edit" params={{ operationId }}>
+            <Button>Редагувати</Button>
+          </Link>
           {operation.state === 'DRAFT' ? (
             <Popconfirm
               title="Видалити чернетку операції?"

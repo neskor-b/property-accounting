@@ -3,6 +3,7 @@ import type { NavigationItem } from '../../renderer/lib/navigation-item';
 import { operationSearchParamsSchema } from './model/operation-search-params';
 import { OperationCardPage } from './pages/OperationCardPage';
 import { OperationCreatePage } from './pages/OperationCreatePage';
+import { OperationEditPage } from './pages/OperationEditPage';
 import { OperationsPage } from './pages/OperationsPage';
 
 export const operationsNavigationItem: NavigationItem = {
@@ -31,5 +32,11 @@ export function createOperationRoutes<TParent extends AnyRoute>(parentRoute: TPa
     component: OperationCardPage,
   });
 
-  return [journalRoute, createOperationRoute, cardRoute] as const;
+  const editOperationRoute = createRoute({
+    getParentRoute: () => parentRoute,
+    path: '/operations/$operationId/edit',
+    component: OperationEditPage,
+  });
+
+  return [journalRoute, createOperationRoute, cardRoute, editOperationRoute] as const;
 }
