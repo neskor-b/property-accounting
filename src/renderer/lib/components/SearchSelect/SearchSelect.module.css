@@ -1,0 +1,16 @@
+.popupFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 12px;
+}
+
+.popupAction {
+  padding: 4px 12px;
+}
+
+.notice {
+  display: block;
+  margin-top: 4px;
+}
