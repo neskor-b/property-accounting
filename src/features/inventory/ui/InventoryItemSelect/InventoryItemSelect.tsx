@@ -1,5 +1,6 @@
 import { Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
+import type { InventorySummaryDto } from '../../../../shared/contracts';
 import { SearchSelect } from '../../../../renderer/lib/components';
 import { useInventoryOptionSource } from '../../api/inventory-api';
 import { formatInventoryItemLabel } from '../../lib/formatInventoryItemLabel';
@@ -9,6 +10,9 @@ type InventoryItemSelectProps = {
   readonly id: string;
   readonly label: string;
   readonly value: string;
+  // OperationLinesFields resolves all selected rows in one batch and passes this domain value to
+  // the entity-owned picker, which then has no reason to fetch one selected record per field.
+  readonly selectedItem: InventorySummaryDto | null;
   readonly onChange: (value: string) => void;
   readonly onBlur: () => void;
   readonly disabled: boolean;
@@ -18,12 +22,14 @@ export function InventoryItemSelect({
   id,
   label,
   value,
+  selectedItem,
   onChange,
   onBlur,
   disabled,
 }: InventoryItemSelectProps) {
   const source = useInventoryOptionSource({
     selectedValue: value,
+    selectedItem,
     toOption: (item) => ({ value: item.id, label: formatInventoryItemLabel(item) }),
   });
 

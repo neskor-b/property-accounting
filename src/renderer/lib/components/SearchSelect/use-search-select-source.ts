@@ -29,11 +29,15 @@ export type SearchSelectSourceConfig<Item> = {
   // Keys belong to the feature (docs/rules/renderer.md §4), so both come from outside: this
   // module knows no entity and invalidates nothing.
   readonly optionsQueryKey: readonly unknown[];
-  // The feature supplies the selected-record key separately, so this read shares its cache with
-  // other consumers of the same summary (such as an operation-wizard line).
-  readonly selectedQueryKey: readonly unknown[];
+  // A feature that lets this source fetch an out-of-page selected record supplies its own key, so
+  // that read can share a cache with other consumers of the same summary.
+  readonly selectedQueryKey?: readonly unknown[];
+  // A parent that already reads selected records in one batch supplies the matching option here.
+  // `null` means that batched read has not resolved it (or found no record), so this source must
+  // not issue its own per-field fallback request.
+  readonly selectedOption?: SearchSelectOption | null;
   readonly fetchPage: (request: SearchSelectPageRequest) => Promise<SearchSelectPage<Item>>;
-  readonly fetchSelected: (id: string) => Promise<Item | null>;
+  readonly fetchSelected?: (id: string) => Promise<Item | null>;
   readonly toOption: (item: Item) => SearchSelectOption;
   // '' means nothing is selected — the sentinel already used by every form in the project.
   readonly selectedValue: string;
@@ -80,9 +84,12 @@ export function useSearchSelectSource<Item>(
   });
 
   const selected = useQuery({
-    queryKey: config.selectedQueryKey,
-    queryFn: () => config.fetchSelected(config.selectedValue),
-    enabled: config.selectedValue !== '',
+    queryKey: config.selectedQueryKey ?? ['search-select', 'selected'],
+    queryFn: () => config.fetchSelected?.(config.selectedValue) ?? Promise.resolve(null),
+    enabled:
+      config.selectedValue !== '' &&
+      config.selectedOption === undefined &&
+      config.fetchSelected !== undefined,
     retry: false,
   });
 
@@ -96,8 +103,10 @@ export function useSearchSelectSource<Item>(
   // A selected value can fall outside the loaded page: a different search term, an older
   // document, or an archived card. Fetching it separately retains its label rather than showing
   // a bare identifier.
-  const selectedOption =
-    !isSelectedLoaded && selected.data ? config.toOption(selected.data) : null;
+  const fetchedSelectedOption = selected.data ? config.toOption(selected.data) : null;
+  const resolvedSelectedOption =
+    config.selectedOption === undefined ? fetchedSelectedOption : config.selectedOption;
+  const selectedOption = isSelectedLoaded ? null : resolvedSelectedOption;
 
   return {
     options: selectedOption ? [selectedOption, ...loadedOptions] : loadedOptions,

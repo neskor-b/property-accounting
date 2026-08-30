@@ -7,13 +7,13 @@ import {
   type Control,
   type FieldErrors,
 } from 'react-hook-form';
-import type { AvailableBalanceDto } from '../../../shared/contracts';
+import type { AvailableBalanceDto, InventorySummaryDto } from '../../../shared/contracts';
 import type { MovementPrimitive } from '../../../shared/schemas';
 import { formatQuantity } from '../../../renderer/lib/utils';
 import {
   formatInventoryItemLabel,
   InventoryItemSelect,
-  useInventorySummaryQuery,
+  useInventorySummariesQuery,
 } from '../../inventory';
 import { useAvailableBalancesQuery } from '../api/operation-api';
 import type { OperationFormInput, OperationFormValues } from '../model/operation-form-schema';
@@ -38,6 +38,13 @@ export function OperationLinesFields({ control, errors, primitive, onResolveLabe
   const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
   const lines = useWatch({ control, name: 'lines' });
   const inventoryItemIds = lines.map((line) => line.inventoryItemId).filter((id) => id !== '');
+  // A summary carries the label and unit that every line needs. Unlike the balance query below,
+  // this reuses the existing inventory search `ids` filter, so one operation still means one IPC
+  // request instead of one per row.
+  const inventorySummaries = useInventorySummariesQuery(inventoryItemIds);
+  const summariesById = new Map(
+    (inventorySummaries.data ?? []).map((summary) => [summary.id, summary]),
+  );
 
   // One batched query for every row's available balance, not one query per row (Task 4 built the
   // batched endpoint precisely so this screen would not issue N+1 requests). INCOMING has no
@@ -59,6 +66,7 @@ export function OperationLinesFields({ control, errors, primitive, onResolveLabe
             errors={errors}
             primitive={primitive}
             availableBalances={availableBalances.data ?? null}
+            inventorySummary={summariesById.get(lines[index]?.inventoryItemId ?? '') ?? null}
             canRemove={fields.length > 1}
             onRemove={() => remove(index)}
             onResolveLabel={onResolveLabel}
@@ -77,6 +85,7 @@ type OperationLineRowProps = {
   readonly errors: FieldErrors<OperationFormInput>;
   readonly primitive: MovementPrimitive | null;
   readonly availableBalances: readonly AvailableBalanceDto[] | null;
+  readonly inventorySummary: InventorySummaryDto | null;
   readonly canRemove: boolean;
   readonly onRemove: () => void;
   readonly onResolveLabel: (inventoryItemId: string, label: string) => void;
@@ -89,17 +98,13 @@ function OperationLineRow({
   errors,
   primitive,
   availableBalances,
+  inventorySummary,
   canRemove,
   onRemove,
   onResolveLabel,
 }: OperationLineRowProps) {
   const inventoryItemId = useWatch({ control, name: `lines.${index}.inventoryItemId` });
-  // Легке зведення замість повної картки: рядку потрібні лише «номер — назва» й одиниця виміру.
-  // Це закриття винятку, записаного в architecture.md §5.1 («Доступний залишок — один запит на
-  // тримача»): пакетного каналу не знадобилось — фільтр `ids` наявного пошуку віддає ту саму
-  // `InventorySummaryDto`, а TanStack Query ділить її кеш із полем вибору цього ж рядка.
-  const summary = useInventorySummaryQuery(inventoryItemId);
-  const summaryData = summary.data ?? null;
+  const summaryData = inventorySummary;
 
   // Following an authoritative value that arrives later (docs/rules/renderer.md §8): the summary
   // query resolves after the row already rendered with just an id, and the parent's label map
@@ -134,6 +139,7 @@ function OperationLineRow({
               id={`operation-line-${index}-inventory`}
               label="Майно"
               value={field.value}
+              selectedItem={summaryData}
               onChange={field.onChange}
               onBlur={field.onBlur}
               disabled={false}

@@ -8,5 +8,5 @@ export { invalidateInventory } from './api/inventory-api';
 // Майстер операції резолвить підпис і одиницю виміру обраного рядка тим самим легким
 // зведенням, яким користується поле вибору майна — не повною карткою (див. architecture.md
 // §5.1, «Доступний залишок — один запит на тримача»).
-export { useInventorySummaryQuery } from './api/inventory-api';
+export { useInventorySummariesQuery } from './api/inventory-api';
 export { formatInventoryItemLabel } from './lib/formatInventoryItemLabel';

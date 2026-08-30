@@ -29,7 +29,8 @@ const inventoryKeys = {
   details: () => [...inventoryKeys.all, 'detail'] as const,
   detail: (inventoryId: string) => [...inventoryKeys.details(), inventoryId] as const,
   summaries: () => [...inventoryKeys.all, 'summary'] as const,
-  summary: (inventoryItemId: string) => [...inventoryKeys.summaries(), inventoryItemId] as const,
+  summaryList: (inventoryItemIds: readonly string[]) =>
+    [...inventoryKeys.summaries(), 'list', inventoryItemIds] as const,
 };
 
 function inventorySearchOptions(parameters: InventorySearchParameters) {
@@ -63,46 +64,51 @@ export function useInventoryCardQuery(inventoryId: string) {
   return useQuery(inventoryCardOptions(inventoryId));
 }
 
-async function fetchInventorySummary(
-  inventoryItemId: string,
-): Promise<InventorySummaryDto | null> {
+function uniqueInventoryItemIds(inventoryItemIds: readonly string[]): string[] {
+  return [...new Set(inventoryItemIds.filter((inventoryItemId) => inventoryItemId !== ''))].sort();
+}
+
+async function fetchInventorySummaries(
+  inventoryItemIds: string[],
+): Promise<readonly InventorySummaryDto[]> {
   const page = await invokeAccountingApi(
     () =>
       window.accountingApi.inventory.search({
         query: '',
-        ids: [inventoryItemId],
-        // 'ALL' навмисно: картку могли заархівувати вже після того, як вона потрапила в
-        // операцію, а §7.4 обіцяє, що така картка лишається доступною — підпис обраного
-        // значення мусить лишатися видимим.
+        ids: inventoryItemIds,
+        // Operation rows must retain labels and units for archived cards already present in an
+        // existing operation; catalog pages still request ACTIVE cards below.
         state: 'ALL',
-        limit: 1,
+        limit: inventoryItemIds.length,
       }),
     'Не вдалося завантажити майно',
   );
-  return page.items[0] ?? null;
+  return page.items;
 }
 
 /**
- * Легке читання одного зведення: `inventoryNumber`, `name` і `unit` — усе, що потрібно рядку
- * майстра операції та підпису обраного значення. Замінює `useInventoryCardQuery` у цих ролях:
- * повна картка тягла ще розподіл, історію операцій і документи, яких рядок не показує.
+ * One lightweight summary read for all rows in an operation. This uses the existing `ids` search
+ * filter rather than adding another IPC channel; a row consumes only the matching result from
+ * this batch, never a query of its own.
  */
-export function useInventorySummaryQuery(inventoryItemId: string) {
+export function useInventorySummariesQuery(inventoryItemIds: readonly string[]) {
+  const uniqueIds = uniqueInventoryItemIds(inventoryItemIds);
   return useQuery(queryOptions({
-    queryKey: inventoryKeys.summary(inventoryItemId),
-    queryFn: () => fetchInventorySummary(inventoryItemId),
-    enabled: inventoryItemId !== '',
+    queryKey: inventoryKeys.summaryList(uniqueIds),
+    queryFn: () => fetchInventorySummaries(uniqueIds),
+    enabled: uniqueIds.length > 0,
     retry: false,
   }));
 }
 
 export function useInventoryOptionSource(parameters: {
   readonly selectedValue: string;
+  readonly selectedItem: InventorySummaryDto | null;
   readonly toOption: (item: InventorySummaryDto) => SearchSelectOption;
 }) {
   return useSearchSelectSource<InventorySummaryDto>({
     optionsQueryKey: inventoryKeys.options(),
-    selectedQueryKey: inventoryKeys.summary(parameters.selectedValue),
+    selectedOption: parameters.selectedItem ? parameters.toOption(parameters.selectedItem) : null,
     fetchPage: ({ query, limit, offset }) =>
       invokeAccountingApi(
         () =>
@@ -115,7 +121,6 @@ export function useInventoryOptionSource(parameters: {
           }),
         'Не вдалося завантажити майно',
       ),
-    fetchSelected: fetchInventorySummary,
     toOption: parameters.toOption,
     selectedValue: parameters.selectedValue,
   });
@@ -129,7 +134,7 @@ export function useInventoryCreateMutation() {
         () => window.accountingApi.inventory.create(request),
         'Не вдалося створити картку майна',
       ),
-    onSuccess: async () => queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() }),
+    onSuccess: async (card) => invalidateInventory(queryClient, card.id),
     retry: false,
   });
 }
@@ -140,6 +145,7 @@ export async function invalidateInventory(queryClient: QueryClient, inventoryId:
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() }),
     queryClient.invalidateQueries({ queryKey: inventoryKeys.detail(inventoryId) }),
+    queryClient.invalidateQueries({ queryKey: inventoryKeys.summaries() }),
   ]);
 }
 
