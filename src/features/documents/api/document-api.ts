@@ -14,6 +14,7 @@ import type {
 import type { DocumentCreateRequest, DocumentDetailsRequest, DocumentSearchRequest } from '../../../shared/schemas';
 import {
   type SearchSelectOption,
+  type SearchSelectPage,
   useSearchSelectSource,
 } from '../../../renderer/lib/components';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
@@ -65,6 +66,22 @@ async function fetchDocumentSummary(documentId: string): Promise<DocumentDto | n
   return page.items[0] ?? null;
 }
 
+export function excludeDocumentOptionPage(
+  page: PageDto<DocumentDto>,
+  excludedId: string,
+  excludedDocumentMatchesSearch: boolean,
+): SearchSelectPage<DocumentDto> {
+  const nextOffset = page.offset + page.items.length;
+  return {
+    items: page.items.filter((document) => document.id !== excludedId),
+    // The picker reports the number of records it can offer. Confirm the excluded document
+    // against the same server-side search before subtracting, because it may not match a typed
+    // document number or the allowed-type filter at all.
+    total: page.total - Number(excludedDocumentMatchesSearch),
+    ...(nextOffset < page.total ? { nextOffset } : {}),
+  };
+}
+
 export function useDocumentOptionSource(parameters: {
   readonly selectedValue: string;
   readonly toOption: (document: DocumentDto) => SearchSelectOption;
@@ -81,27 +98,35 @@ export function useDocumentOptionSource(parameters: {
     ],
     selectedQueryKey: documentKeys.summary(parameters.selectedValue),
     fetchPage: async ({ query, limit, offset }) => {
-      const page = await invokeAccountingApi(
-        () =>
-          window.accountingApi.documents.list({
+      const documentTypeFilter = parameters.documentTypeIds === undefined
+        ? {}
+        : { documentTypeIds: [...parameters.documentTypeIds] };
+      const fetchPage = () =>
+        invokeAccountingApi(
+          () => window.accountingApi.documents.list({ query, limit, offset, ...documentTypeFilter }),
+          'Не вдалося завантажити документи',
+        );
+      const excludedId = parameters.excludedId;
+      if (excludedId === undefined) {
+        return fetchPage();
+      }
+
+      // Keep the list IPC contract unchanged. An exact-ID read with the same query and type
+      // filter tells us whether self belongs to this result set, so the visible total stays exact
+      // even when self lies outside the loaded page.
+      const [page, excludedDocument] = await Promise.all([
+        fetchPage(),
+        invokeAccountingApi(
+          () => window.accountingApi.documents.list({
             query,
-            limit,
-            offset,
-            ...(parameters.documentTypeIds === undefined
-              ? {}
-              : { documentTypeIds: [...parameters.documentTypeIds] }),
+            ids: [excludedId],
+            limit: 1,
+            ...documentTypeFilter,
           }),
-        'Не вдалося завантажити документи',
-      );
-      // Картка документа не пропонує зв'язати документ сам із собою. Рядок відкидається після
-      // читання, а не окремим полем контракту: одна виключена позиція не варта поля в схемі
-      // IPC, і «Показано N з M» через неї розходиться щонайбільше на одиницю.
-      return parameters.excludedId === undefined
-        ? page
-        : {
-            items: page.items.filter((document) => document.id !== parameters.excludedId),
-            total: page.total,
-          };
+          'Не вдалося завантажити документи',
+        ),
+      ]);
+      return excludeDocumentOptionPage(page, excludedId, excludedDocument.items.length > 0);
     },
     fetchSelected: fetchDocumentSummary,
     toOption: parameters.toOption,
@@ -113,6 +138,7 @@ export async function invalidateDocument(queryClient: QueryClient, documentId: s
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: documentKeys.lists() }),
     queryClient.invalidateQueries({ queryKey: documentKeys.detail(documentId) }),
+    queryClient.invalidateQueries({ queryKey: documentKeys.summaries() }),
   ]);
 }
 

@@ -17,6 +17,10 @@ export type SearchSelectOption = {
 export type SearchSelectPage<Item> = {
   readonly items: readonly Item[];
   readonly total: number;
+  // Most sources advance by the number of visible items. A source that removes a locally
+  // excluded record may retain its server cursor here so the next request neither repeats a row
+  // nor gets stuck on an empty page.
+  readonly nextOffset?: number;
 };
 
 export type SearchSelectPageRequest = {
@@ -58,6 +62,24 @@ export type SearchSelectSource = {
   readonly loadMore: () => void;
 };
 
+export function searchSelectErrorMessage(
+  pageError: Error | null,
+  selectedError: Error | null,
+): string | null {
+  return pageError?.message ?? selectedError?.message ?? null;
+}
+
+export function nextSearchSelectPageOffset<Item>(
+  lastPage: SearchSelectPage<Item>,
+  loadedPages: SearchSelectPage<Item>[],
+): number | undefined {
+  if (lastPage.nextOffset !== undefined) {
+    return lastPage.nextOffset;
+  }
+  const loadedCount = loadedPages.reduce((count, page) => count + page.items.length, 0);
+  return loadedCount < lastPage.total ? loadedCount : undefined;
+}
+
 export function useSearchSelectSource<Item>(
   config: SearchSelectSourceConfig<Item>,
 ): SearchSelectSource {
@@ -76,10 +98,7 @@ export function useSearchSelectSource<Item>(
     queryFn: ({ pageParam }) =>
       config.fetchPage({ query: appliedQuery, limit: pageSize, offset: pageParam }),
     initialPageParam: 0,
-    getNextPageParam: (lastPage: SearchSelectPage<Item>, loadedPages: SearchSelectPage<Item>[]) => {
-      const loadedCount = loadedPages.reduce((count, page) => count + page.items.length, 0);
-      return loadedCount < lastPage.total ? loadedCount : undefined;
-    },
+    getNextPageParam: nextSearchSelectPageOffset,
     retry: false,
   });
 
@@ -112,8 +131,11 @@ export function useSearchSelectSource<Item>(
     options: selectedOption ? [selectedOption, ...loadedOptions] : loadedOptions,
     total,
     isLoading: pages.isLoading,
-    isError: pages.isError,
-    errorMessage: pages.error?.message ?? null,
+    // A selected record is fetched separately when it falls outside the loaded page. Its failure
+    // must reach the same visible feedback as a page failure; otherwise a saved value quietly
+    // degrades to a bare identifier with no Ukrainian explanation from the feature fetcher.
+    isError: pages.isError || selected.isError,
+    errorMessage: searchSelectErrorMessage(pages.error, selected.error),
     isFetchingNextPage: pages.isFetchingNextPage,
     isEmptyCatalog: pages.isSuccess && appliedQuery === '' && total === 0,
     setQuery: setEnteredQuery,
