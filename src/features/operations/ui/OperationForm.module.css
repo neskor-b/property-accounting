@@ -13,9 +13,6 @@
 }
 
 .actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 10;
   display: flex;
   justify-content: flex-end;
   padding-top: 12px;
