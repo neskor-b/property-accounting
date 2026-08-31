@@ -36,10 +36,11 @@ export function useCreateReference(kind: ReferenceKind) {
         'Не вдалося створити довідниковий запис',
       ),
     onSuccess: () => {
-      // refetchType: 'none' — the field that just created this entry gets it directly from the
-      // mutation's return value (§8.7), so this only needs to mark the cache stale; a still-mounted
-      // consumer of the same kind will not see the new entry until it remounts.
-      void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind), refetchType: 'none' });
+      // A normal invalidation: every mounted consumer of this kind — the settings table included —
+      // refetches and sees the new entry like any other query result. The field that just created
+      // it still gets the entry directly from the mutation's return value (§8.7); this only keeps
+      // the rest of the screen in sync.
+      void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
     },
     retry: false,
   });

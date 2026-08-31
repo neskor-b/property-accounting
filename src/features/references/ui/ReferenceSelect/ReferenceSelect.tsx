@@ -1,8 +1,8 @@
-import { Alert, Button, Divider, Input, Modal, Select, Typography } from 'antd';
+import { Button, Divider, Select, Typography } from 'antd';
 import { useState } from 'react';
-import type { ReferenceDto } from '../../../../shared/contracts';
 import type { ReferenceKind } from '../../../../shared/schemas';
 import { useCreateReference, useReferenceOptions } from '../../api/reference-api';
+import { ReferenceNameModal } from '../ReferenceNameModal';
 import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
 import styles from './ReferenceSelect.module.css';
 
@@ -32,34 +32,24 @@ export function ReferenceSelect({
   const catalog = useReferenceOptions(kind);
   const creation = useCreateReference(kind);
   const [isCreating, setIsCreating] = useState(false);
-  const [enteredName, setEnteredName] = useState('');
   const [creationError, setCreationError] = useState<string | null>(null);
-  // useCreateReference invalidates the shared cache with `refetchType: 'none'` (§8.7 in Task 2):
-  // a still-mounted field is the one place that already knows the entry it just created, so it
-  // merges that entry into its own list rather than waiting for a refetch that won't happen.
-  // Not reset on `kind` changing — safe today because every call site passes a literal, unchanging
-  // `kind`; a caller that ever varies `kind` at runtime needs `key={kind}` on this component
-  // instead of trusting this state to self-clear.
-  const [createdEntries, setCreatedEntries] = useState<readonly ReferenceDto[]>([]);
 
-  const loadedEntries = catalog.data ?? [];
-  const entries = [
-    ...loadedEntries,
-    ...createdEntries.filter((created) => !loadedEntries.some((entry) => entry.id === created.id)),
-  ];
+  // useCreateReference invalidates normally now, so a mounted field sees the new entry through the
+  // same refetch as every other consumer of this kind (§8.7) — no local mirror to keep in sync.
+  const entries = catalog.data ?? [];
   const isEmptyCatalog = catalog.isSuccess && entries.length === 0;
 
   function openCreation(): void {
-    setEnteredName('');
     setCreationError(null);
     setIsCreating(true);
   }
 
-  async function submitCreation(): Promise<void> {
+  async function submitCreation(name: string): Promise<void> {
     setCreationError(null);
     try {
-      const created = await creation.mutateAsync(enteredName);
-      setCreatedEntries((current) => [...current, created]);
+      const created = await creation.mutateAsync(name);
+      // The just-created entry is selected straight from the mutation's result, independent of the
+      // refetch race (§8.7): the field does not wait for the invalidated query to resolve.
       onChange(created.id);
       setIsCreating(false);
     } catch (error) {
@@ -139,24 +129,15 @@ export function ReferenceSelect({
           {catalog.error?.message ?? 'Не вдалося завантажити довідник'}
         </Typography.Text>
       ) : null}
-      <Modal
+      <ReferenceNameModal
         open={isCreating}
         title={createLabel}
         okText="Створити"
-        cancelText="Скасувати"
         confirmLoading={creation.isPending}
-        onOk={submitCreation}
+        errorMessage={creationError}
+        onSubmit={(name) => void submitCreation(name)}
         onCancel={() => setIsCreating(false)}
-        destroyOnHidden
-      >
-        <label htmlFor={`${id}-new-name`}>Назва</label>
-        <Input
-          id={`${id}-new-name`}
-          value={enteredName}
-          onChange={(event) => setEnteredName(event.target.value)}
-        />
-        {creationError ? <Alert type="error" showIcon title={creationError} /> : null}
-      </Modal>
+      />
     </>
   );
 }
