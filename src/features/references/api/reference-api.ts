@@ -45,3 +45,38 @@ export function useCreateReference(kind: ReferenceKind) {
     retry: false,
   });
 }
+
+// Перейменування довідникового запису (канал `update` — операція саме зміна назви, назва хука
+// відображає цю дію, а не назву каналу). Інвалідація, як і в useCreateReference, націлена лише
+// на цей вид довідника.
+export function useRenameReference(kind: ReferenceKind) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, name }: { id: string; name: string }): Promise<ReferenceDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.references.update({ kind, id, name }),
+        'Не вдалося перейменувати довідниковий запис',
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
+    },
+    retry: false,
+  });
+}
+
+// Деактивація довідникового запису. Запис лишається в довіднику (історія операцій його
+// потребує), але зникає з вибору для нових операцій — інвалідація так само за видом.
+export function useDeactivateReference(kind: ReferenceKind) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string): Promise<void> =>
+      invokeAccountingApi(
+        () => window.accountingApi.references.deactivate({ kind, id }),
+        'Не вдалося деактивувати довідниковий запис',
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
+    },
+    retry: false,
+  });
+}
