@@ -12,7 +12,7 @@ import {
 } from '../../api/reference-api';
 import { referenceCopy } from '../../lib/reference-copy';
 import { ReferenceNameModal } from '../ReferenceNameModal';
-import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
+import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { AlertState, LoadingState } from '../../../../renderer/lib/components';
 
 type ReferenceSectionProps = {
@@ -33,29 +33,25 @@ export function ReferenceSection({ kind }: ReferenceSectionProps) {
   const deactivation = useDeactivateReference(kind);
 
   const [nameModal, setNameModal] = useState<NameModalState | null>(null);
-  const [nameModalError, setNameModalError] = useState<string | null>(null);
   // ReferenceNameModal keeps rendering across separate opens (only `open` toggles) — see the
   // comment in ReferenceNameModal.tsx. Bumping this on every open (create, or renaming a
   // different row) forces a fresh mount so stale typed text never leaks between targets.
   const [nameModalSession, setNameModalSession] = useState(0);
 
-  const [deactivatingId, setDeactivatingId] = useState<string | null>(null);
-
   function openCreate(): void {
-    setNameModalError(null);
+    creation.reset();
     setNameModalSession((session) => session + 1);
     setNameModal({ mode: 'create' });
   }
 
   function openRename(record: ReferenceDto): void {
-    setNameModalError(null);
+    rename.reset();
     setNameModalSession((session) => session + 1);
     setNameModal({ mode: 'rename', record });
   }
 
   async function submitNameModal(name: string): Promise<void> {
     if (!nameModal) return;
-    setNameModalError(null);
     try {
       if (nameModal.mode === 'create') {
         await creation.mutateAsync(name);
@@ -63,28 +59,20 @@ export function ReferenceSection({ kind }: ReferenceSectionProps) {
         await rename.mutateAsync({ id: nameModal.record.id, name });
       }
       setNameModal(null);
-    } catch (error) {
-      // A refusal keeps the modal and the typed name (§9): the user fixes the name in place.
-      setNameModalError(
-        error instanceof RendererError
-          ? error.message
-          : 'Не вдалося зберегти довідниковий запис',
-      );
+    } catch {
+      // A refusal keeps the modal and the typed name (§9): the mutation's own `error` drives
+      // `errorMessage` below, so nothing needs to be mirrored into local state.
+      return;
     }
   }
 
   async function deactivateRecord(id: string): Promise<void> {
-    setDeactivatingId(id);
     try {
       await deactivation.mutateAsync(id);
-    } catch (error) {
-      // A refusal is not swallowed: the mutation's own `error` drives the Alert below. Anything
-      // that is not a typed `RendererError` is unexpected and must not disappear silently.
-      if (!(error instanceof RendererError)) {
-        throw error;
-      }
-    } finally {
-      setDeactivatingId(null);
+    } catch {
+      // The refusal already lives in the mutation state, and `deactivateFailure` below reads it
+      // from `deactivation.error` (§9).
+      return;
     }
   }
 
@@ -94,11 +82,7 @@ export function ReferenceSection({ kind }: ReferenceSectionProps) {
   if (catalog.isError) {
     return (
       <AlertState
-        description={
-          catalog.error instanceof RendererError
-            ? catalog.error.message
-            : 'Не вдалося завантажити довідник'
-        }
+        description={publicErrorOf(catalog.error, 'Не вдалося завантажити довідник')?.message}
       />
     );
   }
@@ -134,7 +118,11 @@ export function ReferenceSection({ kind }: ReferenceSectionProps) {
               cancelText="Скасувати"
               onConfirm={() => void deactivateRecord(record.id)}
             >
-              <Button type="link" danger loading={deactivatingId === record.id}>
+              <Button
+                type="link"
+                danger
+                loading={deactivation.isPending && deactivation.variables === record.id}
+              >
                 Деактивувати
               </Button>
             </Popconfirm>
@@ -144,12 +132,11 @@ export function ReferenceSection({ kind }: ReferenceSectionProps) {
     },
   ];
 
-  const deactivateFailure =
-    deactivation.isError && !deactivatingId
-      ? deactivation.error instanceof RendererError
-        ? deactivation.error.message
-        : 'Не вдалося деактивувати довідниковий запис'
-      : null;
+  // While a deactivation is in flight, a previous attempt's error must not show as stale.
+  const deactivateFailure = !deactivation.isPending
+    ? (publicErrorOf(deactivation.error, 'Не вдалося деактивувати довідниковий запис')?.message ??
+      null)
+    : null;
 
   return (
     <section aria-labelledby={`reference-section-${kind}-title`}>
@@ -189,7 +176,14 @@ export function ReferenceSection({ kind }: ReferenceSectionProps) {
         okText={nameModal?.mode === 'rename' ? 'Перейменувати' : 'Створити'}
         initialValue={nameModal?.mode === 'rename' ? nameModal.record.name : ''}
         confirmLoading={nameModal?.mode === 'rename' ? rename.isPending : creation.isPending}
-        errorMessage={nameModalError}
+        errorMessage={
+          nameModal
+            ? (publicErrorOf(
+                nameModal.mode === 'rename' ? rename.error : creation.error,
+                'Не вдалося зберегти довідниковий запис',
+              )?.message ?? null)
+            : null
+        }
         onSubmit={(name) => void submitNameModal(name)}
         onCancel={() => setNameModal(null)}
       />

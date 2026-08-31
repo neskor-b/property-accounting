@@ -15,4 +15,3 @@ export { ReferenceSelect } from './ui/ReferenceSelect';
 // їх не читає жоден зовнішній споживач, не експортуються.
 export { ReferenceSection } from './ui/ReferenceSection';
 export { referenceCopy } from './lib/reference-copy';
-export type { ReferenceCopy } from './lib/reference-copy';
