@@ -18,6 +18,12 @@ type ReferenceNameModalProps = {
 // Shared by every screen that names a reference entry: creation from a select field, creation and
 // renaming from the settings table. It knows nothing about the reference kind or the mutation
 // that saves the name — the caller supplies both through props.
+//
+// `destroyOnHidden` only unmounts the `Modal`'s children, not this component itself — if a caller
+// keeps rendering `<ReferenceNameModal>` across separate opens (only toggling `open`), `name`
+// stays whatever was last typed instead of resetting to a new `initialValue`. A caller that opens
+// this for more than one target (a fresh creation after a refusal, a different row's rename) must
+// force a remount per open — e.g. a `key` that changes each time it opens — so this state re-seeds.
 export function ReferenceNameModal({
   open,
   title,

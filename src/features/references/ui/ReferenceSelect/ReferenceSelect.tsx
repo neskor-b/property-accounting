@@ -33,6 +33,11 @@ export function ReferenceSelect({
   const creation = useCreateReference(kind);
   const [isCreating, setIsCreating] = useState(false);
   const [creationError, setCreationError] = useState<string | null>(null);
+  // ReferenceNameModal keeps rendering (only its `open` prop toggles) so a refusal's typed value
+  // survives while it is on screen — `destroyOnHidden` alone cannot reset state that lives above
+  // the subtree it destroys. Bumping this on every open forces a fresh mount, so a new session
+  // starts from a blank field rather than the previous attempt's typed name.
+  const [creationSession, setCreationSession] = useState(0);
 
   // useCreateReference invalidates normally now, so a mounted field sees the new entry through the
   // same refetch as every other consumer of this kind (§8.7) — no local mirror to keep in sync.
@@ -41,6 +46,7 @@ export function ReferenceSelect({
 
   function openCreation(): void {
     setCreationError(null);
+    setCreationSession((session) => session + 1);
     setIsCreating(true);
   }
 
@@ -130,6 +136,7 @@ export function ReferenceSelect({
         </Typography.Text>
       ) : null}
       <ReferenceNameModal
+        key={creationSession}
         open={isCreating}
         title={createLabel}
         okText="Створити"
