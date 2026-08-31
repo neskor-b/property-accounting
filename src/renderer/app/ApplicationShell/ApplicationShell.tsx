@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import {
-  ApartmentOutlined,
   DatabaseOutlined,
   FileTextOutlined,
   HomeOutlined,
   InboxOutlined,
+  SettingOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
 import { Layout, Menu } from 'antd';
@@ -13,6 +13,7 @@ import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { documentsNavigationItem } from '../../../features/documents';
 import { inventoryNavigationItem } from '../../../features/inventory';
 import { operationsNavigationItem } from '../../../features/operations';
+import { settingsNavigationItem } from '../../../features/settings';
 import type { NavigationItem } from '../../lib/navigation-item';
 import styles from './ApplicationShell.module.css';
 
@@ -26,7 +27,7 @@ const navigationItems: readonly NavigationItem[] = [
   inventoryNavigationItem,
   operationsNavigationItem,
   documentsNavigationItem,
-  { key: 'references', label: 'Довідники', path: null },
+  settingsNavigationItem,
   { key: 'data', label: 'Дані', path: null },
 ];
 
@@ -36,7 +37,7 @@ const navigationIcons: Record<string, ReactNode> = {
   inventory: <InboxOutlined aria-hidden="true" />,
   operations: <SwapOutlined aria-hidden="true" />,
   documents: <FileTextOutlined aria-hidden="true" />,
-  references: <ApartmentOutlined aria-hidden="true" />,
+  settings: <SettingOutlined aria-hidden="true" />,
   data: <DatabaseOutlined aria-hidden="true" />,
 };
 

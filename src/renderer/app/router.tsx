@@ -8,6 +8,7 @@ import {
 import { createDocumentRoutes } from '../../features/documents';
 import { createInventoryRoutes } from '../../features/inventory';
 import { createOperationRoutes } from '../../features/operations';
+import { createSettingsRoutes } from '../../features/settings';
 import { ApplicationShell } from './ApplicationShell';
 import { WelcomePage } from './WelcomePage';
 
@@ -25,6 +26,7 @@ export function createAppRouter(history: RouterHistory = createHashHistory()) {
     ...createInventoryRoutes(rootRoute),
     ...createOperationRoutes(rootRoute),
     ...createDocumentRoutes(rootRoute),
+    ...createSettingsRoutes(rootRoute),
   ]);
   return createRouter({ routeTree, history, defaultNotFoundComponent: WelcomePage });
 }
