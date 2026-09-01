@@ -41,6 +41,7 @@ export const ipcChannels = Object.freeze({
   operationTypeSetAllowedDocumentTypes:
     'accounting:operation-types:set-allowed-document-types',
   dataRebuildBalances: 'accounting:data:rebuild-balances',
+  homeGetDashboard: 'accounting:home:get-dashboard',
 } as const);
 
 export type IpcChannel = (typeof ipcChannels)[keyof typeof ipcChannels];

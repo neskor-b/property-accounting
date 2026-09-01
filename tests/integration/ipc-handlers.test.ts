@@ -101,6 +101,7 @@ describe('preload accounting API', () => {
       'documentTypes',
       'references',
       'data',
+      'home',
     ]);
     expect(Object.keys(api.inventory)).toEqual([
       'search',
@@ -154,6 +155,8 @@ describe('preload accounting API', () => {
       'deactivate',
     ]);
     expect(Object.keys(api.data)).toEqual(['rebuildBalances']);
+    expect(Object.keys(api.home)).toEqual(['getDashboard']);
+    expect(Object.isFrozen(api.home)).toBe(true);
     expect('ipcRenderer' in api).toBe(false);
     expect('invoke' in api).toBe(false);
     expect(Object.isFrozen(api)).toBe(true);
@@ -504,6 +507,11 @@ describe('preload accounting API', () => {
         channel: ipcChannels.dataRebuildBalances,
         request: undefined,
       },
+      {
+        invoke: () => api.home.getDashboard(),
+        channel: ipcChannels.homeGetDashboard,
+        request: undefined,
+      },
     ];
 
     for (const route of routes) {
@@ -637,6 +645,24 @@ function createStubIpcServices(): IpcServices {
       execute: async () => ({
         ok: true,
         value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
+      }),
+    },
+    home: {
+      execute: async () => ({
+        ok: true,
+        value: {
+          summary: { positionCount: 0, totalValueMinor: 0, locationCount: 0, responsiblePersonCount: 0 },
+          valueByLocation: [],
+          valueByResponsiblePerson: [],
+          reminders: {
+            unsignedDocuments: { totalCount: 0, items: [] },
+            signedWithoutPostedOperation: { totalCount: 0, items: [] },
+            unfinishedDocuments: { totalCount: 0, items: [] },
+            draftOperations: { totalCount: 0, items: [] },
+          },
+          quickActions: [],
+          balanceHealth: { status: 'CONSISTENT' },
+        },
       }),
     },
     operationQueries: {

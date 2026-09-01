@@ -93,6 +93,9 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     rebuildBalances: (): ReturnType<AccountingApi['data']['rebuildBalances']> =>
       call(ipcChannels.dataRebuildBalances),
   });
+  const home: AccountingApi['home'] = Object.freeze({
+    getDashboard: () => call<ReturnType<AccountingApi['home']['getDashboard']> extends Promise<infer Value> ? Value : never>(ipcChannels.homeGetDashboard),
+  });
 
   return Object.freeze({
     inventory,
@@ -102,5 +105,6 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     documentTypes,
     references,
     data,
+    home,
   });
 }

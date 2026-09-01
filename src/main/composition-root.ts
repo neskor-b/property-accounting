@@ -12,6 +12,7 @@ import { PostOperation } from '../application/use-cases/operations/post-operatio
 import { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
 import { ManageOperationTypes } from '../application/use-cases/operations/manage-operation-types';
 import { ViewOperations } from '../application/use-cases/operations/view-operations';
+import { ViewHome } from '../application/use-cases/home/view-home';
 import { ManageReferences } from '../application/use-cases/references/manage-references';
 import {
   openDatabase,
@@ -26,6 +27,7 @@ import { SqliteDocumentTypeRepository } from '../infrastructure/database/sqlite-
 import { SqliteOperationQueries } from '../infrastructure/database/sqlite-operation-queries';
 import { SqliteOperationRepository } from '../infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../infrastructure/database/sqlite-operation-type-repository';
+import { SqliteHomeQueries } from '../infrastructure/database/sqlite-home-queries';
 import { createDiagnosticsLogger } from '../infrastructure/logging';
 import { getDatabasePath } from '../infrastructure/paths';
 import { ipcChannels } from '../shared/ipc/channels';
@@ -100,6 +102,10 @@ export function createIpcServices(
     documentTypes: new ManageDocumentTypes(documentTypeRepository),
     references: new ManageReferences(referenceRepository),
     data: new RebuildBalances(operationRepository),
+    home: new ViewHome(
+      new SqliteHomeQueries(sqlite),
+      operationRepository,
+    ),
   };
 }
 

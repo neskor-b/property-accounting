@@ -187,6 +187,11 @@ export interface OperationRepository {
     operationId: string,
     documentId: string,
   ): Promise<Result<OperationDto, AppError>>;
+  checkBalances(): Promise<Result<BalanceCheckDto, AppError>>;
+}
+
+export interface BalanceConsistencyRepository {
+  checkBalances(): Promise<Result<BalanceCheckDto, AppError>>;
 }
 
 export interface BalanceRebuildRepository {

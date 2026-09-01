@@ -8,6 +8,7 @@ import type { PostOperation } from '../application/use-cases/operations/post-ope
 import type { ManageOperationTypes } from '../application/use-cases/operations/manage-operation-types';
 import type { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
 import type { ViewOperations } from '../application/use-cases/operations/view-operations';
+import type { ViewHome } from '../application/use-cases/home/view-home';
 import type { ManageReferences } from '../application/use-cases/references/manage-references';
 import type { Result as DomainResult } from '../domain/result';
 import type { PublicError, Result } from '../shared/contracts';
@@ -96,6 +97,7 @@ export type IpcServices = {
     'list' | 'create' | 'update' | 'deactivate'
   >;
   data: Pick<RebuildBalances, 'execute'>;
+  home: Pick<ViewHome, 'execute'>;
 };
 
 export type IpcHandler = (
@@ -244,6 +246,7 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
     documentTypes,
     references,
     data,
+    home,
   } = input.services;
   const command = (channel: IpcChannel) =>
     <Value>(value: ApplicationResult<Value>) =>
@@ -294,4 +297,5 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   register(input, { channel: ipcChannels.referenceDeactivate, schema: referenceDeactivateRequestSchema, invoke: ({ kind, id }) => references.deactivate(kind, id), mapValue: command(ipcChannels.referenceDeactivate) });
 
   register(input, { channel: ipcChannels.dataRebuildBalances, schema: z.undefined(), invoke: () => data.execute(), mapValue: command(ipcChannels.dataRebuildBalances) });
+  register(input, { channel: ipcChannels.homeGetDashboard, schema: z.undefined(), invoke: () => home.execute(), mapValue: command(ipcChannels.homeGetDashboard) });
 }

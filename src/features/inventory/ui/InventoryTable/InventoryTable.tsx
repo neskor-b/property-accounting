@@ -3,7 +3,7 @@ import { Button, Empty, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
-import { formatInventoryHryvnia } from '../../lib/formatInventoryHryvnia';
+import { formatHryvnia } from '../../../../renderer/lib/utils';
 import { formatQuantity } from '../../../../renderer/lib/utils';
 
 type InventoryTableProps = {
@@ -53,11 +53,11 @@ const columns: ColumnsType<InventorySummaryDto> = [
   },
   {
     title: 'Ціна за одиницю',
-    render: (_, inventory) => formatInventoryHryvnia(inventory.unitPriceMinor),
+    render: (_, inventory) => formatHryvnia(inventory.unitPriceMinor),
   },
   {
     title: 'Загальна вартість',
-    render: (_, inventory) => formatInventoryHryvnia(inventory.totalValueMinor),
+    render: (_, inventory) => formatHryvnia(inventory.totalValueMinor),
   },
 ];
 

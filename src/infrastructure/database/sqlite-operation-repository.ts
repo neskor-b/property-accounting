@@ -269,6 +269,23 @@ export class SqliteOperationRepository
     }
   }
 
+  public async checkBalances(): Promise<Result<BalanceCheckDto, AppError>> {
+    try {
+      const operations = this.journal.readPostedChronologically();
+      const replayedBalances = replayPostedOperations(operations);
+      if (!replayedBalances.ok) {
+        return replayedBalances;
+      }
+      return ok({
+        wasConsistent: this.balanceStore.matches(replayedBalances.value),
+        operationCount: operations.length,
+        balanceCount: replayedBalances.value.length,
+      });
+    } catch {
+      return err(storageFailure());
+    }
+  }
+
   private postInTransaction(
     input: PersistOperationInput,
   ): Result<OperationDto, AppError> {

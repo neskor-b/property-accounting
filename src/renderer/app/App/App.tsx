@@ -5,6 +5,7 @@ import { useState } from 'react';
 import ukUA from 'antd/locale/uk_UA';
 import { createAppRouter } from '../router';
 import { appTheme } from '../theme';
+import { BalanceRebuildProvider } from '../BalanceRebuildProvider';
 
 function createRendererQueryClient(): QueryClient {
   return new QueryClient({
@@ -27,9 +28,11 @@ export function App({
   const [router] = useState(() => createAppRouter(history));
   return (
     <QueryClientProvider client={queryClient ?? fallbackQueryClient}>
-      <ConfigProvider locale={ukUA} theme={appTheme}>
-        <RouterProvider router={router} />
-      </ConfigProvider>
+      <BalanceRebuildProvider>
+        <ConfigProvider locale={ukUA} theme={appTheme}>
+          <RouterProvider router={router} />
+        </ConfigProvider>
+      </BalanceRebuildProvider>
     </QueryClientProvider>
   );
 }

@@ -1,6 +1,7 @@
 import { type AnyRoute, createRoute } from '@tanstack/react-router';
 import type { NavigationItem } from '../../renderer/lib/navigation-item';
 import { operationSearchParamsSchema } from './model/operation-search-params';
+import { operationCreateSearchParamsSchema } from './model/operation-create-search-params';
 import { OperationCardPage } from './pages/OperationCardPage';
 import { OperationCreatePage } from './pages/OperationCreatePage';
 import { OperationEditPage } from './pages/OperationEditPage';
@@ -23,6 +24,7 @@ export function createOperationRoutes<TParent extends AnyRoute>(parentRoute: TPa
   const createOperationRoute = createRoute({
     getParentRoute: () => parentRoute,
     path: '/operations/new',
+    validateSearch: operationCreateSearchParamsSchema,
     component: OperationCreatePage,
   });
 

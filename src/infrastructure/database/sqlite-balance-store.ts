@@ -125,6 +125,16 @@ export class SqliteBalanceStore {
     }
   }
 
+  public matches(balances: readonly BalanceSnapshot[]): boolean {
+    this.createTemporaryRebuildTable();
+    try {
+      this.insertTemporaryBalances(balances);
+      return this.temporaryBalancesMatchCurrent();
+    } finally {
+      this.sqlite.exec('DROP TABLE IF EXISTS temp.rebuilt_balances');
+    }
+  }
+
   private createTemporaryRebuildTable(): void {
     this.sqlite.exec(`
       DROP TABLE IF EXISTS temp.rebuilt_balances;

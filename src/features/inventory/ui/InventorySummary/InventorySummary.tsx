@@ -2,7 +2,7 @@ import { Card, Col, Descriptions, Divider, Row, Statistic, Typography } from 'an
 import dayjs from 'dayjs';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
 import { formatQuantity } from '../../../../renderer/lib/utils';
-import { formatInventoryHryvnia } from '../../lib/formatInventoryHryvnia';
+import { formatHryvnia } from '../../../../renderer/lib/utils';
 
 type InventorySummaryProps = {
   inventory: InventorySummaryDto;
@@ -28,7 +28,7 @@ export function InventorySummary({ inventory }: InventorySummaryProps) {
           <Statistic
             title="Ціна за одиницю"
             value={inventory.unitPriceMinor}
-            formatter={() => formatInventoryHryvnia(inventory.unitPriceMinor)}
+            formatter={() => formatHryvnia(inventory.unitPriceMinor)}
           />
         </Col>
 
@@ -36,7 +36,7 @@ export function InventorySummary({ inventory }: InventorySummaryProps) {
           <Statistic
             title="Загальна вартість"
             value={inventory.totalValueMinor}
-            formatter={() => formatInventoryHryvnia(inventory.totalValueMinor)}
+            formatter={() => formatHryvnia(inventory.totalValueMinor)}
           />
         </Col>
       </Row>

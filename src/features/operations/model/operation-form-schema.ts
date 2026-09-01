@@ -118,9 +118,9 @@ export type OperationFormInput = z.input<OperationFormSchema>;
 
 export type OperationFormValues = z.output<OperationFormSchema>;
 
-export function emptyOperationForm(today: string): OperationFormInput {
+export function emptyOperationForm(today: string, operationTypeId = ''): OperationFormInput {
   return {
-    operationTypeId: '',
+    operationTypeId,
     operationDate: today,
     documentId: '',
     note: '',

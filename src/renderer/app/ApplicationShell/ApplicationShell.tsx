@@ -1,17 +1,11 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import {
-  DatabaseOutlined,
-  FileTextOutlined,
-  HomeOutlined,
-  InboxOutlined,
-  SettingOutlined,
-  SwapOutlined,
-} from '@ant-design/icons';
+import { DatabaseOutlined, FileTextOutlined, HomeOutlined, InboxOutlined, SettingOutlined, SwapOutlined } from '@ant-design/icons';
 import { Layout, Menu } from 'antd';
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { documentsNavigationItem } from '../../../features/documents';
 import { inventoryNavigationItem } from '../../../features/inventory';
+import { homeNavigationItem } from '../../../features/home';
 import { operationsNavigationItem } from '../../../features/operations';
 import { settingsNavigationItem } from '../../../features/settings';
 import type { NavigationItem } from '../../lib/navigation-item';
@@ -23,7 +17,7 @@ const { Content, Sider } = Layout;
 // the shell owns until a feature exists for them. `path: null` keeps a section visible but
 // inert — see NavigationItem.
 const navigationItems: readonly NavigationItem[] = [
-  { key: 'home', label: 'Головна', path: '/' },
+  homeNavigationItem,
   inventoryNavigationItem,
   operationsNavigationItem,
   documentsNavigationItem,

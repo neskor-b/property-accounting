@@ -2,7 +2,7 @@ import { Empty, Progress, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { InventoryCardDto } from '../../../../shared/contracts';
 import { formatQuantity } from '../../../../renderer/lib/utils';
-import { formatInventoryHryvnia } from '../../lib/formatInventoryHryvnia';
+import { formatHryvnia } from '../../../../renderer/lib/utils';
 import { formatUkrainianCount } from '../../lib/formatUkrainianCount';
 import {
   buildInventoryAllocationRows,
@@ -99,7 +99,7 @@ export function InventoryAllocationTab({ inventory }: InventoryAllocationTabProp
       align: 'right',
       render: (valueMinor: number, row) => (
         <Typography.Text strong={row.isLocationSummary} className={styles.numericValue}>
-          {formatInventoryHryvnia(valueMinor)}
+          {formatHryvnia(valueMinor)}
         </Typography.Text>
       ),
     },
@@ -152,7 +152,7 @@ export function InventoryAllocationTab({ inventory }: InventoryAllocationTabProp
               </Table.Summary.Cell>
               <Table.Summary.Cell index={4} align="right">
                 <Typography.Text strong>
-                  {formatInventoryHryvnia(inventory.totalValueMinor)}
+                  {formatHryvnia(inventory.totalValueMinor)}
                 </Typography.Text>
               </Table.Summary.Cell>
             </Table.Summary.Row>

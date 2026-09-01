@@ -1,0 +1,97 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
+import { SqliteHomeQueries } from '../../src/infrastructure/database/sqlite-home-queries';
+
+const contexts: DatabaseContext[] = [];
+const directories: string[] = [];
+
+function openTestDatabase(): DatabaseContext {
+  const directory = mkdtempSync(join(tmpdir(), 'property-accounting-home-'));
+  directories.push(directory);
+  const context = openDatabase(join(directory, 'accounting.sqlite'));
+  contexts.push(context);
+  return context;
+}
+
+afterEach(() => {
+  for (const context of contexts.splice(0)) context.close();
+  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+});
+
+describe('home dashboard queries', () => {
+  it('returns empty statistics and active quick actions on an empty database', async () => {
+    const content = await new SqliteHomeQueries(openTestDatabase().sqlite).getDashboardContent();
+
+    expect(content.summary).toEqual({
+      positionCount: 0,
+      totalValueMinor: 0,
+      locationCount: 0,
+      responsiblePersonCount: 0,
+    });
+    expect(content.valueByLocation).toEqual([]);
+    expect(content.valueByResponsiblePerson).toEqual([]);
+    expect(content.reminders).toEqual({
+      unsignedDocuments: { totalCount: 0, items: [] },
+      signedWithoutPostedOperation: { totalCount: 0, items: [] },
+      unfinishedDocuments: { totalCount: 0, items: [] },
+      draftOperations: { totalCount: 0, items: [] },
+    });
+    expect(content.quickActions).toHaveLength(6);
+  });
+
+  it('aggregates all positive holders with exact value allocation', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+      VALUES ('item-a', 'A', 'А', 'шт.', 1), ('item-b', 'B', 'Б', 'шт.', 100);
+      INSERT INTO locations (id, name) VALUES ('location-b', 'Склад Б'), ('location-a', 'Склад А');
+      INSERT INTO responsible_people (id, name) VALUES ('person-a', 'Олена');
+      INSERT INTO balances (inventory_item_id, location_id, responsible_person_id, quantity_milli)
+      VALUES
+        ('item-a', 'location-b', NULL, 500),
+        ('item-a', 'location-a', 'person-a', 500),
+        ('item-b', 'location-a', 'person-a', 1000);
+    `);
+
+    const content = await new SqliteHomeQueries(context.sqlite).getDashboardContent();
+
+    expect(content.summary).toEqual({
+      positionCount: 2,
+      totalValueMinor: 101,
+      locationCount: 2,
+      responsiblePersonCount: 1,
+    });
+    expect(content.valueByResponsiblePerson).toEqual([
+      { referenceId: 'person-a', name: 'Олена', valueMinor: 101 },
+      { referenceId: null, name: 'Не закріплено', valueMinor: 0 },
+    ]);
+    expect(content.valueByLocation.map((item) => item.valueMinor)).toEqual([101, 0]);
+  });
+
+  it('limits reminder groups to five while preserving total count and creation order', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO document_types (id, name, causes_movement) VALUES ('reminder-type', 'Рух', 1);
+      INSERT INTO statuses (id, name) VALUES ('reminder-status', 'Оформлено');
+      INSERT INTO document_type_statuses (document_type_id, status_id, sort_order)
+      VALUES ('reminder-type', 'reminder-status', 0);
+    `);
+    for (let index = 0; index < 6; index += 1) {
+      context.sqlite.prepare(`
+        INSERT INTO documents (id, document_type_id, number, status_id, created_at, updated_at)
+        VALUES (?, 'reminder-type', ?, 'reminder-status', ?, ?)
+      `).run(`unsigned-${index}`, `N-${index}`, `2026-08-0${index + 1}T00:00:00.000Z`, `2026-08-0${index + 1}T00:00:00.000Z`);
+    }
+
+    const content = await new SqliteHomeQueries(context.sqlite).getDashboardContent();
+
+    expect(content.reminders.unsignedDocuments.totalCount).toBe(6);
+    expect(content.reminders.unsignedDocuments.items).toHaveLength(5);
+    expect(content.reminders.unsignedDocuments.items.map((item) => item.documentId)).toEqual([
+      'unsigned-5', 'unsigned-4', 'unsigned-3', 'unsigned-2', 'unsigned-1',
+    ]);
+  });
+});

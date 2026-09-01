@@ -1,0 +1,295 @@
+import type BetterSqlite3 from 'better-sqlite3';
+import {
+  allocateLineValue,
+  type LineValueHolder,
+} from '../../domain/inventory';
+import type { MovementPrimitive } from '../../domain/movement';
+import {
+  CatalogQueryError,
+} from '../../application/ports/catalog-repositories';
+import type {
+  HomeDashboardContentDto,
+  HomeDocumentReminderDto,
+  HomeOperationReminderDto,
+  HomeReminderGroupDto,
+  HomeValueDistributionDto,
+  HomeQueryRepository,
+} from '../../application/ports/home-query-repository';
+
+type BalanceRow = {
+  readonly inventoryItemId: string;
+  readonly unitPriceMinor: number;
+  readonly locationId: string;
+  readonly locationName: string;
+  readonly personId: string | null;
+  readonly personName: string | null;
+  readonly quantityMilli: number;
+};
+
+type DocumentReminderRow = HomeDocumentReminderDto & {
+  readonly totalCount: number;
+};
+
+type OperationReminderRow = HomeOperationReminderDto & {
+  readonly totalCount: number;
+};
+
+type OperationTypeRow = HomeDashboardContentDto['quickActions'][number];
+
+function catalogValueOverflow(): CatalogQueryError {
+  return new CatalogQueryError(
+    'CATALOG_VALUE_OVERFLOW',
+    'Облікове значення перевищує безпечний числовий діапазон',
+  );
+}
+
+function addSafe(total: bigint, next: number): bigint {
+  if (!Number.isSafeInteger(next)) {
+    throw catalogValueOverflow();
+  }
+  const result = total + BigInt(next);
+  if (result > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw catalogValueOverflow();
+  }
+  return result;
+}
+
+function distributionComparator(
+  left: HomeValueDistributionDto,
+  right: HomeValueDistributionDto,
+): number {
+  if (left.valueMinor !== right.valueMinor) {
+    return right.valueMinor - left.valueMinor;
+  }
+  const nameOrder = left.name.localeCompare(right.name, 'uk-UA');
+  return nameOrder !== 0
+    ? nameOrder
+    : (left.referenceId ?? '').localeCompare(right.referenceId ?? '');
+}
+
+function mapDocumentReminder(
+  row: DocumentReminderRow,
+): HomeDocumentReminderDto {
+  return {
+    documentId: row.documentId,
+    documentTypeName: row.documentTypeName,
+    number: row.number,
+    documentDate: row.documentDate,
+    statusName: row.statusName,
+  };
+}
+
+function mapOperationReminder(
+  row: OperationReminderRow,
+): HomeOperationReminderDto {
+  return {
+    operationId: row.operationId,
+    operationTypeName: row.operationTypeName,
+    operationDate: row.operationDate,
+    documentNumber: row.documentNumber,
+    documentTypeName: row.documentTypeName,
+  };
+}
+
+export class SqliteHomeQueries implements HomeQueryRepository {
+  public constructor(private readonly sqlite: BetterSqlite3.Database) {}
+
+  public async getDashboardContent(): Promise<HomeDashboardContentDto> {
+    try {
+      const balanceRows = this.readPositiveBalances();
+      const overview = this.buildOverview(balanceRows);
+      return {
+        summary: overview.summary,
+        valueByLocation: overview.valueByLocation,
+        valueByResponsiblePerson: overview.valueByResponsiblePerson,
+        reminders: {
+          unsignedDocuments: this.readDocumentReminders(`
+            documents.is_signed = 0
+          `),
+          signedWithoutPostedOperation: this.readDocumentReminders(`
+            documents.is_signed = 1
+            AND document_types.causes_movement = 1
+            AND NOT EXISTS (
+              SELECT 1 FROM operations
+              WHERE operations.document_id = documents.id
+                AND operations.state = 'POSTED'
+            )
+          `),
+          unfinishedDocuments: this.readDocumentReminders(`
+            EXISTS (
+              SELECT 1
+              FROM document_type_statuses current_status
+              WHERE current_status.document_type_id = documents.document_type_id
+                AND current_status.status_id = documents.status_id
+                AND current_status.is_final = 0
+            )
+          `),
+          draftOperations: this.readOperationReminders(),
+        },
+        quickActions: this.readQuickActions(),
+      };
+    } catch (error) {
+      if (error instanceof CatalogQueryError) {
+        throw error;
+      }
+      throw new CatalogQueryError(
+        'STORAGE_FAILURE',
+        'Не вдалося завантажити головну сторінку',
+      );
+    }
+  }
+
+  private readPositiveBalances(): BalanceRow[] {
+    return this.sqlite.prepare(`
+      SELECT
+        balances.inventory_item_id AS inventoryItemId,
+        inventory_items.unit_price_minor AS unitPriceMinor,
+        balances.location_id AS locationId,
+        locations.name AS locationName,
+        balances.responsible_person_id AS personId,
+        responsible_people.name AS personName,
+        balances.quantity_milli AS quantityMilli
+      FROM balances
+      JOIN inventory_items ON inventory_items.id = balances.inventory_item_id
+      JOIN locations ON locations.id = balances.location_id
+      LEFT JOIN responsible_people
+        ON responsible_people.id = balances.responsible_person_id
+      WHERE balances.quantity_milli > 0
+    `).all() as BalanceRow[];
+  }
+
+  private buildOverview(rows: readonly BalanceRow[]): {
+    readonly summary: HomeDashboardContentDto['summary'];
+    readonly valueByLocation: readonly HomeValueDistributionDto[];
+    readonly valueByResponsiblePerson: readonly HomeValueDistributionDto[];
+  } {
+    const byInventory = new Map<string, { price: number; holders: LineValueHolder[] }>();
+    const namesByHolder = new Map<string, { id: string | null; name: string }>();
+    const locationValues = new Map<string, HomeValueDistributionDto>();
+    const personValues = new Map<string, HomeValueDistributionDto>();
+    const positionIds = new Set<string>();
+    const locationIds = new Set<string>();
+    const personIds = new Set<string>();
+
+    for (const row of rows) {
+      let item = byInventory.get(row.inventoryItemId);
+      if (!item) {
+        item = { price: row.unitPriceMinor, holders: [] };
+        byInventory.set(row.inventoryItemId, item);
+      }
+      item.holders.push({
+        locationId: row.locationId,
+        personId: row.personId,
+        quantityMilli: row.quantityMilli,
+      });
+      positionIds.add(row.inventoryItemId);
+      locationIds.add(row.locationId);
+      if (row.personId !== null) {
+        personIds.add(row.personId);
+      }
+      namesByHolder.set(`location:${row.locationId}`, {
+        id: row.locationId,
+        name: row.locationName,
+      });
+      namesByHolder.set(`person:${row.personId ?? ''}`, {
+        id: row.personId,
+        name: row.personName ?? 'Не закріплено',
+      });
+    }
+
+    let totalValueMinor = 0n;
+    for (const item of byInventory.values()) {
+      const allocation = allocateLineValue({ unitPriceMinor: item.price, holders: item.holders });
+      if (!allocation.ok) {
+        throw catalogValueOverflow();
+      }
+      for (const holder of allocation.value) {
+        totalValueMinor = addSafe(totalValueMinor, holder.valueMinor);
+        const locationName = namesByHolder.get(`location:${holder.locationId}`)?.name ?? holder.locationId;
+        const location = locationValues.get(holder.locationId);
+        locationValues.set(holder.locationId, {
+          referenceId: holder.locationId,
+          name: locationName,
+          valueMinor: (location?.valueMinor ?? 0) + holder.valueMinor,
+        });
+        const personKey = holder.personId ?? '';
+        const personName = namesByHolder.get(`person:${personKey}`)?.name ?? 'Не закріплено';
+        const person = personValues.get(personKey);
+        personValues.set(personKey, {
+          referenceId: holder.personId,
+          name: personName,
+          valueMinor: (person?.valueMinor ?? 0) + holder.valueMinor,
+        });
+      }
+    }
+
+    const valueByLocation = [...locationValues.values()].sort(distributionComparator);
+    const valueByResponsiblePerson = [...personValues.values()].sort(distributionComparator);
+    return {
+      summary: {
+        positionCount: positionIds.size,
+        totalValueMinor: Number(totalValueMinor),
+        locationCount: locationIds.size,
+        responsiblePersonCount: personIds.size,
+      },
+      valueByLocation,
+      valueByResponsiblePerson,
+    };
+  }
+
+  private readDocumentReminders(
+    predicate: string,
+  ): HomeReminderGroupDto<HomeDocumentReminderDto> {
+    const rows = this.sqlite.prepare(`
+      SELECT
+        documents.id AS documentId,
+        document_types.name AS documentTypeName,
+        documents.number,
+        documents.document_date AS documentDate,
+        statuses.name AS statusName,
+        COUNT(*) OVER() AS totalCount
+      FROM documents
+      JOIN document_types ON document_types.id = documents.document_type_id
+      JOIN statuses ON statuses.id = documents.status_id
+      WHERE ${predicate}
+      ORDER BY documents.created_at DESC, documents.id DESC
+      LIMIT 5
+    `).all() as DocumentReminderRow[];
+    return {
+      totalCount: rows[0]?.totalCount ?? 0,
+      items: rows.map(mapDocumentReminder),
+    };
+  }
+
+  private readOperationReminders(): HomeReminderGroupDto<HomeOperationReminderDto> {
+    const rows = this.sqlite.prepare(`
+      SELECT
+        operations.id AS operationId,
+        operation_types.name AS operationTypeName,
+        operations.operation_date AS operationDate,
+        documents.number AS documentNumber,
+        document_types.name AS documentTypeName,
+        COUNT(*) OVER() AS totalCount
+      FROM operations
+      JOIN operation_types ON operation_types.id = operations.operation_type_id
+      LEFT JOIN documents ON documents.id = operations.document_id
+      LEFT JOIN document_types ON document_types.id = documents.document_type_id
+      WHERE operations.state = 'DRAFT'
+      ORDER BY operations.created_at DESC, operations.id DESC
+      LIMIT 5
+    `).all() as OperationReminderRow[];
+    return {
+      totalCount: rows[0]?.totalCount ?? 0,
+      items: rows.map(mapOperationReminder),
+    };
+  }
+
+  private readQuickActions(): readonly OperationTypeRow[] {
+    return this.sqlite.prepare(`
+      SELECT id AS operationTypeId, name, primitive
+      FROM operation_types
+      WHERE is_active = 1
+      ORDER BY primitive, name, id
+    `).all() as OperationTypeRow[];
+  }
+}
