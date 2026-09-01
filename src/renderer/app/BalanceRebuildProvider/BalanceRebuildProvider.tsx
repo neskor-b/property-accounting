@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRebuildBalancesMutation } from '../../../features/data';
 import { invalidateHome } from '../../../features/home';
+import { invalidateAllInventory } from '../../../features/inventory';
+import { invalidateAvailableBalances } from '../../../features/operations';
 import { BalanceRebuildContext } from '../../lib/balance-rebuild';
 
 export function BalanceRebuildProvider({ children }: { readonly children: ReactNode }) {
@@ -10,7 +12,11 @@ export function BalanceRebuildProvider({ children }: { readonly children: ReactN
   return <BalanceRebuildContext.Provider value={{
     rebuild: async () => {
       await mutation.mutateAsync();
-      await invalidateHome(queryClient);
+      await Promise.all([
+        invalidateHome(queryClient),
+        invalidateAllInventory(queryClient),
+        invalidateAvailableBalances(queryClient),
+      ]);
     },
     isPending: mutation.isPending,
     error: mutation.error,

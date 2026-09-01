@@ -5,6 +5,7 @@ import type {
   OperationTypeCreateRequest,
 } from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
+import { invalidateHome } from '../../home';
 
 // Hierarchical so invalidation can target a level, now that the settings screen makes this
 // configuration editable. Private to the feature — the hook is its API.
@@ -39,6 +40,7 @@ export function useCreateOperationType() {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
+      void invalidateHome(queryClient);
     },
     retry: false,
   });
@@ -60,6 +62,7 @@ export function useRenameOperationType() {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
+      void invalidateHome(queryClient);
     },
     retry: false,
   });
@@ -112,6 +115,7 @@ export function useDeactivateOperationType() {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
+      void invalidateHome(queryClient);
     },
     retry: false,
   });

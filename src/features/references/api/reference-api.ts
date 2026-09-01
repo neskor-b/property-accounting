@@ -2,6 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import type { ReferenceDto } from '../../../shared/contracts';
 import type { ReferenceKind } from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
+import { invalidateHome } from '../../home';
 
 // Kind is part of the key: LOCATION, RESPONSIBLE_PERSON, STATUS, ACCOUNTING_BOOK and
 // DOCUMENT_REGISTER are five distinct catalogs and must never share a cache entry.
@@ -59,6 +60,7 @@ export function useRenameReference(kind: ReferenceKind) {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
+      if (kind === 'LOCATION' || kind === 'RESPONSIBLE_PERSON' || kind === 'STATUS') void invalidateHome(queryClient);
     },
     retry: false,
   });

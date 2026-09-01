@@ -14,6 +14,7 @@ import type {
 } from '../../../shared/contracts';
 import type { OperationAvailableBalancesRequest, OperationJournalRequest, OperationPostRequest } from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
+import { invalidateHome } from '../../home';
 
 // Ієрархічні ключі, щоб інвалідація била в рівень: усі списки незалежно від
 // фільтрів, або одна картка.
@@ -73,10 +74,15 @@ export async function invalidateOperations(
 ): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: operationKeys.lists() }),
+    invalidateHome(queryClient),
     ...(operationId
       ? [queryClient.invalidateQueries({ queryKey: operationKeys.detail(operationId) })]
       : []),
   ]);
+}
+
+export async function invalidateAvailableBalances(queryClient: QueryClient): Promise<void> {
+  await queryClient.invalidateQueries({ queryKey: [...operationKeys.all, 'available-balances'] });
 }
 
 // Мутація проведення володіє інвалідацією журналу. Екран-споживач окремо

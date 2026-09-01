@@ -16,6 +16,7 @@ import {
   useSearchSelectSource,
 } from '../../../renderer/lib/components';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
+import { invalidateHome } from '../../home';
 
 type InventorySearchParameters = InventorySearchRequest;
 
@@ -139,7 +140,7 @@ export function useInventoryCreateMutation() {
         () => window.accountingApi.inventory.create(request),
         'Не вдалося створити картку майна',
       ),
-    onSuccess: async (card) => invalidateInventory(queryClient, card.id),
+    onSuccess: async (card) => Promise.all([invalidateInventory(queryClient, card.id), invalidateHome(queryClient)]).then(() => undefined),
     retry: false,
   });
 }
@@ -154,12 +155,20 @@ export async function invalidateInventory(queryClient: QueryClient, inventoryId:
   ]);
 }
 
+export async function invalidateAllInventory(queryClient: QueryClient): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() }),
+    queryClient.invalidateQueries({ queryKey: inventoryKeys.details() }),
+    queryClient.invalidateQueries({ queryKey: inventoryKeys.summaries() }),
+  ]);
+}
+
 export function useInventoryUpdateMutation(inventoryId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: InventoryCreateRequest) =>
       invokeAccountingApi(() => window.accountingApi.inventory.update(inventoryId, request), 'Не вдалося зберегти зміни'),
-    onSuccess: async () => invalidateInventory(queryClient, inventoryId),
+    onSuccess: async () => Promise.all([invalidateInventory(queryClient, inventoryId), invalidateHome(queryClient)]).then(() => undefined),
     retry: false,
   });
 }
@@ -169,7 +178,7 @@ export function useInventoryArchiveMutation(inventoryId: string) {
   return useMutation({
     mutationFn: () =>
       invokeAccountingApi(() => window.accountingApi.inventory.archive(inventoryId), 'Не вдалося архівувати картку'),
-    onSuccess: async () => invalidateInventory(queryClient, inventoryId),
+    onSuccess: async () => Promise.all([invalidateInventory(queryClient, inventoryId), invalidateHome(queryClient)]).then(() => undefined),
     retry: false,
   });
 }

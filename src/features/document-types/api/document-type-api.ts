@@ -10,6 +10,7 @@ import type {
   DocumentTypeStatusRouteRequest,
 } from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
+import { invalidateHome } from '../../home';
 
 // Hierarchical so invalidation can target a level, now that this configuration is editable:
 // every list, or the status route of one type. Private to the feature — the hooks are its API.
@@ -67,6 +68,7 @@ export function useCreateDocumentType() {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.lists() });
+      void invalidateHome(queryClient);
     },
     retry: false,
   });
@@ -82,6 +84,7 @@ export function useRenameDocumentType() {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.lists() });
+      void invalidateHome(queryClient);
     },
     retry: false,
   });
@@ -97,6 +100,7 @@ export function useSetDocumentTypeCausesMovement() {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.lists() });
+      void invalidateHome(queryClient);
     },
     retry: false,
   });
@@ -144,6 +148,7 @@ export function useSetDocumentTypeStatusFinality() {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.statusRoutes() });
+      void invalidateHome(queryClient);
     },
     retry: false,
   });
@@ -159,6 +164,7 @@ export function useDeactivateDocumentType() {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.lists() });
+      void invalidateHome(queryClient);
     },
     retry: false,
   });

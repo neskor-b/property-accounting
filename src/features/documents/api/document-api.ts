@@ -18,6 +18,7 @@ import {
   useSearchSelectSource,
 } from '../../../renderer/lib/components';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
+import { invalidateHome } from '../../home';
 
 export type DocumentSearchParameters = DocumentSearchRequest;
 
@@ -145,12 +146,16 @@ export async function invalidateDocument(queryClient: QueryClient, documentId: s
   ]);
 }
 
+async function invalidateDocumentAndHome(queryClient: QueryClient, documentId: string): Promise<void> {
+  await Promise.all([invalidateDocument(queryClient, documentId), invalidateHome(queryClient)]);
+}
+
 export function useDocumentCreateMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: DocumentCreateRequest): Promise<DocumentSaveDto> =>
       invokeAccountingApi(() => window.accountingApi.documents.create(request), 'Не вдалося створити документ'),
-    onSuccess: async (saved) => invalidateDocument(queryClient, saved.document.id),
+    onSuccess: async (saved) => invalidateDocumentAndHome(queryClient, saved.document.id),
     retry: false,
   });
 }
@@ -160,7 +165,7 @@ export function useDocumentUpdateMutation(documentId: string) {
   return useMutation({
     mutationFn: (request: DocumentDetailsRequest): Promise<DocumentSaveDto> =>
       invokeAccountingApi(() => window.accountingApi.documents.update(documentId, request), 'Не вдалося зберегти документ'),
-    onSuccess: async () => invalidateDocument(queryClient, documentId),
+    onSuccess: async () => invalidateDocumentAndHome(queryClient, documentId),
     retry: false,
   });
 }
@@ -170,7 +175,7 @@ export function useDocumentStatusMutation(documentId: string) {
   return useMutation({
     mutationFn: (statusId: string): Promise<DocumentDto> =>
       invokeAccountingApi(() => window.accountingApi.documents.setStatus(documentId, statusId), 'Не вдалося змінити статус документа'),
-    onSuccess: async () => invalidateDocument(queryClient, documentId),
+    onSuccess: async () => invalidateDocumentAndHome(queryClient, documentId),
     retry: false,
   });
 }
@@ -183,7 +188,7 @@ export function useDocumentSignedMutation(documentId: string) {
         () => window.accountingApi.documents.setSigned({ id: documentId, isSigned }),
         'Не вдалося змінити ознаку «підписано»',
       ),
-    onSuccess: async () => invalidateDocument(queryClient, documentId),
+    onSuccess: async () => invalidateDocumentAndHome(queryClient, documentId),
     retry: false,
   });
 }
