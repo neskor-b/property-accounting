@@ -6,8 +6,8 @@ import type {
 } from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
-// Hierarchical so invalidation can target a level once the settings screen (roadmap item 9) makes
-// this configuration editable. Private to the feature — the hook is its API.
+// Hierarchical so invalidation can target a level, now that the settings screen makes this
+// configuration editable. Private to the feature — the hook is its API.
 const operationTypeKeys = {
   all: ['operation-types'] as const,
   lists: () => [...operationTypeKeys.all, 'list'] as const,

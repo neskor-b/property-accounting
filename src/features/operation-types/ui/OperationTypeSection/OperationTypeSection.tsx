@@ -20,7 +20,7 @@ import { OperationTypeCreateModal } from '../OperationTypeCreateModal';
 
 export function OperationTypeSection() {
   const catalog = useOperationTypes(true);
-  const documentTypes = useDocumentTypes();
+  const documentTypes = useDocumentTypes(true);
   const creation = useCreateOperationType();
   const rename = useRenameOperationType();
   const basisRequired = useSetBasisDocumentRequired();
@@ -51,8 +51,10 @@ export function OperationTypeSection() {
     );
   }
 
-  const documentTypeName = (id: string): string =>
-    documentTypes.data?.find((type) => type.id === id)?.name ?? 'Невідомий тип';
+  const documentTypeById = (id: string): { name: string; isActive: boolean } => {
+    const documentType = documentTypes.data?.find((type) => type.id === id);
+    return { name: documentType?.name ?? 'Невідомий тип', isActive: documentType?.isActive ?? true };
+  };
 
   const columns: ColumnsType<OperationTypeDto> = [
     { title: 'Назва', dataIndex: 'name' },
@@ -76,13 +78,23 @@ export function OperationTypeSection() {
       title: 'Допустимі підстави',
       render: (_, record) => (
         <Space direction="vertical" size={4}>
-          <Typography.Text
-            type={record.allowedDocumentTypeIds.length === 0 ? 'secondary' : undefined}
-          >
-            {record.allowedDocumentTypeIds.length === 0
-              ? 'Не налаштовано'
-              : record.allowedDocumentTypeIds.map(documentTypeName).join(', ')}
-          </Typography.Text>
+          {record.allowedDocumentTypeIds.length === 0 ? (
+            <Typography.Text type="secondary">Не налаштовано</Typography.Text>
+          ) : (
+            <Space size={[4, 4]} wrap>
+              {record.allowedDocumentTypeIds.map((documentTypeId) => {
+                const documentType = documentTypeById(documentTypeId);
+                return (
+                  <Typography.Text key={documentTypeId}>
+                    {documentType.name}
+                    {documentType.isActive ? null : (
+                      <Tag aria-label="Неактивний тип документа">Неактивний</Tag>
+                    )}
+                  </Typography.Text>
+                );
+              })}
+            </Space>
+          )}
           {record.isActive ? (
             <Button
               type="link"

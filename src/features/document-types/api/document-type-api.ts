@@ -11,7 +11,7 @@ import type {
 } from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
-// Hierarchical so invalidation can target a level once this configuration becomes editable:
+// Hierarchical so invalidation can target a level, now that this configuration is editable:
 // every list, or the status route of one type. Private to the feature — the hooks are its API.
 const documentTypeKeys = {
   all: ['document-types'] as const,
