@@ -1,5 +1,6 @@
 import { DatePicker, Form, Input, Select, Typography } from 'antd';
 import { Controller, useWatch, type Control, type FieldValues } from 'react-hook-form';
+import { Link } from '@tanstack/react-router';
 import type { PublicError } from '../../../../shared/contracts';
 import { BasisDocumentSelect } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
@@ -78,12 +79,14 @@ export function InitialBalanceFields({
             />
           )}
         />
-        {/* §8.7: the obstacle is visible at once. Creating an operation type belongs to the
-            settings screen (roadmap item 9, §8.5), so this is a sentence without an action — the
-            same deliberate deviation item 3 recorded, revisited when that screen exists. */}
+        {/* §8.7: перешкода видима одразу і має дію — вкладка «Типи операцій» екрана налаштувань
+            (пункт 9b), де тип надходження створюється. */}
         {operationTypes.isSuccess && incoming.length === 0 ? (
           <Typography.Text type="secondary">
-            Активних типів надходження ще немає. Їх налаштовують в обліковій конфігурації.
+            Активних типів надходження ще немає.{' '}
+            <Link to="/settings" search={{ tab: 'operation-types' }}>
+              Налаштувати типи операцій
+            </Link>
           </Typography.Text>
         ) : null}
         {operationTypes.isError ? (

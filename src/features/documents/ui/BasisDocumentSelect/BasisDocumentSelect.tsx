@@ -1,5 +1,6 @@
 import { Alert, Button, Modal, Typography } from 'antd';
 import { useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import type { DocumentDto, DocumentSaveDto } from '../../../../shared/contracts';
 import type { DocumentCreateRequest } from '../../../../shared/schemas';
 import { SearchSelect } from '../../../../renderer/lib/components';
@@ -114,7 +115,10 @@ export function BasisDocumentSelect({
       />
       {hasNoAllowedTypes ? (
         <Typography.Text type="secondary" className={styles.notice}>
-          Для цього типу операції не налаштовано допустимих типів документів
+          Для цього типу операції не налаштовано допустимих типів документів.{' '}
+          <Link to="/settings" search={{ tab: 'operation-types' }}>
+            Налаштувати допустимі підстави
+          </Link>
         </Typography.Text>
       ) : null}
       {/* A React portal (Ant Design renders `Modal` outside this component's own DOM position), so
