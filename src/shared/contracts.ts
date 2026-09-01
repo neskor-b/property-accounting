@@ -367,6 +367,7 @@ export type HomeValueDistributionDto = {
   readonly referenceId: string | null;
   readonly name: string;
   readonly valueMinor: number;
+  readonly positionCount: number;
 };
 
 export type HomeDocumentReminderDto = {
@@ -403,7 +404,7 @@ export type HomeBalanceHealthDto =
 
 export type HomeDashboardDto = {
   readonly summary: HomeSummaryDto;
-  readonly valueByLocation: readonly HomeValueDistributionDto[];
+  readonly valueByLocation: readonly (HomeValueDistributionDto & { readonly children: readonly HomeValueDistributionDto[] })[];
   readonly valueByResponsiblePerson: readonly HomeValueDistributionDto[];
   readonly reminders: {
     readonly unsignedDocuments: HomeReminderGroupDto<HomeDocumentReminderDto>;

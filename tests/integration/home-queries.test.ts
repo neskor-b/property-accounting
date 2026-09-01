@@ -65,10 +65,16 @@ describe('home dashboard queries', () => {
       responsiblePersonCount: 1,
     });
     expect(content.valueByResponsiblePerson).toEqual([
-      { referenceId: 'person-a', name: 'Олена', valueMinor: 101 },
-      { referenceId: null, name: 'Не закріплено', valueMinor: 0 },
+      { referenceId: 'person-a', name: 'Олена', valueMinor: 101, positionCount: 2 },
+      { referenceId: null, name: 'Не закріплено', valueMinor: 0, positionCount: 1 },
     ]);
     expect(content.valueByLocation.map((item) => item.valueMinor)).toEqual([101, 0]);
+    expect(content.valueByLocation[0]?.children).toEqual([
+      { referenceId: 'person-a', name: 'Олена', valueMinor: 101, positionCount: 2 },
+    ]);
+    expect(content.valueByLocation[1]?.children).toEqual([
+      { referenceId: null, name: 'Не закріплено', valueMinor: 0, positionCount: 1 },
+    ]);
   });
 
   it('limits reminder groups to five while preserving total count and creation order', async () => {

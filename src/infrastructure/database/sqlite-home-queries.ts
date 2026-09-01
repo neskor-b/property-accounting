@@ -10,6 +10,7 @@ import {
 import type {
   HomeDashboardContentDto,
   HomeDocumentReminderDto,
+  HomeLocationDistributionDto,
   HomeOperationReminderDto,
   HomeReminderGroupDto,
   HomeValueDistributionDto,
@@ -160,13 +161,17 @@ export class SqliteHomeQueries implements HomeQueryRepository {
 
   private buildOverview(rows: readonly BalanceRow[]): {
     readonly summary: HomeDashboardContentDto['summary'];
-    readonly valueByLocation: readonly HomeValueDistributionDto[];
+    readonly valueByLocation: readonly HomeLocationDistributionDto[];
     readonly valueByResponsiblePerson: readonly HomeValueDistributionDto[];
   } {
     const byInventory = new Map<string, { price: number; holders: LineValueHolder[] }>();
     const namesByHolder = new Map<string, { id: string | null; name: string }>();
     const locationValues = new Map<string, HomeValueDistributionDto>();
     const personValues = new Map<string, HomeValueDistributionDto>();
+    const peopleByLocation = new Map<string, Map<string, HomeValueDistributionDto>>();
+    const positionIdsByLocation = new Map<string, Set<string>>();
+    const positionIdsByPerson = new Map<string, Set<string>>();
+    const positionIdsByLocationPerson = new Map<string, Set<string>>();
     const positionIds = new Set<string>();
     const locationIds = new Set<string>();
     const personIds = new Set<string>();
@@ -198,7 +203,7 @@ export class SqliteHomeQueries implements HomeQueryRepository {
     }
 
     let totalValueMinor = 0n;
-    for (const item of byInventory.values()) {
+    for (const [inventoryItemId, item] of byInventory.entries()) {
       const allocation = allocateLineValue({ unitPriceMinor: item.price, holders: item.holders });
       if (!allocation.ok) {
         throw catalogValueOverflow();
@@ -211,7 +216,16 @@ export class SqliteHomeQueries implements HomeQueryRepository {
           referenceId: holder.locationId,
           name: locationName,
           valueMinor: (location?.valueMinor ?? 0) + holder.valueMinor,
+          positionCount: location?.positionCount ?? 0,
         });
+        const locationPositions = positionIdsByLocation.get(holder.locationId) ?? new Set<string>();
+        locationPositions.add(inventoryItemId);
+        positionIdsByLocation.set(holder.locationId, locationPositions);
+        let locationPeople = peopleByLocation.get(holder.locationId);
+        if (!locationPeople) {
+          locationPeople = new Map();
+          peopleByLocation.set(holder.locationId, locationPeople);
+        }
         const personKey = holder.personId ?? '';
         const personName = namesByHolder.get(`person:${personKey}`)?.name ?? 'Не закріплено';
         const person = personValues.get(personKey);
@@ -219,12 +233,43 @@ export class SqliteHomeQueries implements HomeQueryRepository {
           referenceId: holder.personId,
           name: personName,
           valueMinor: (person?.valueMinor ?? 0) + holder.valueMinor,
+          positionCount: person?.positionCount ?? 0,
         });
+        const personPositions = positionIdsByPerson.get(personKey) ?? new Set<string>();
+        personPositions.add(inventoryItemId);
+        positionIdsByPerson.set(personKey, personPositions);
+        const locationPerson = locationPeople.get(personKey);
+        locationPeople.set(personKey, {
+          referenceId: holder.personId,
+          name: personName,
+          valueMinor: (locationPerson?.valueMinor ?? 0) + holder.valueMinor,
+          positionCount: locationPerson?.positionCount ?? 0,
+        });
+        const locationPersonKey = `${holder.locationId}:${personKey}`;
+        const locationPersonPositions = positionIdsByLocationPerson.get(locationPersonKey) ?? new Set<string>();
+        locationPersonPositions.add(inventoryItemId);
+        positionIdsByLocationPerson.set(locationPersonKey, locationPersonPositions);
       }
     }
 
-    const valueByLocation = [...locationValues.values()].sort(distributionComparator);
-    const valueByResponsiblePerson = [...personValues.values()].sort(distributionComparator);
+    const valueByLocation = [...locationValues.values()]
+      .map((location) => ({
+        ...location,
+        positionCount: positionIdsByLocation.get(location.referenceId ?? '')?.size ?? 0,
+        children: [...(peopleByLocation.get(location.referenceId ?? '')?.entries() ?? [])]
+          .map(([personKey, person]) => ({
+            ...person,
+            positionCount: positionIdsByLocationPerson.get(`${location.referenceId ?? ''}:${personKey}`)?.size ?? 0,
+          }))
+          .sort(distributionComparator),
+      }))
+      .sort(distributionComparator);
+    const valueByResponsiblePerson = [...personValues.values()]
+      .map((person) => ({
+        ...person,
+        positionCount: positionIdsByPerson.get(person.referenceId ?? '')?.size ?? 0,
+      }))
+      .sort(distributionComparator);
     return {
       summary: {
         positionCount: positionIds.size,

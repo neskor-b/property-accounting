@@ -11,6 +11,11 @@ export type HomeValueDistributionDto = {
   readonly referenceId: string | null;
   readonly name: string;
   readonly valueMinor: number;
+  readonly positionCount: number;
+};
+
+export type HomeLocationDistributionDto = HomeValueDistributionDto & {
+  readonly children: readonly HomeValueDistributionDto[];
 };
 
 export type HomeDocumentReminderDto = {
@@ -42,7 +47,7 @@ export type HomeQuickActionDto = {
 
 export type HomeDashboardContentDto = {
   readonly summary: HomeSummaryDto;
-  readonly valueByLocation: readonly HomeValueDistributionDto[];
+  readonly valueByLocation: readonly HomeLocationDistributionDto[];
   readonly valueByResponsiblePerson: readonly HomeValueDistributionDto[];
   readonly reminders: {
     readonly unsignedDocuments: HomeReminderGroupDto<HomeDocumentReminderDto>;

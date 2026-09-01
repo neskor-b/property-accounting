@@ -1,4 +1,4 @@
-import { Alert, Button, Card, Col, Empty, Flex, Row, Statistic, Table, Typography } from 'antd';
+import { Alert, Button, Card, Col, Empty, Flex, Progress, Row, Statistic, Table, Typography } from 'antd';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { PageTitle, AlertState } from '../../../../renderer/lib/components';
 import { formatHryvnia } from '../../../../renderer/lib/utils';
@@ -6,21 +6,54 @@ import type { HomeDashboardDto, HomeDocumentReminderDto, HomeOperationReminderDt
 import { useHomeDashboardQuery } from '../../api/home-api';
 import { HomeDashboardSkeleton } from '../../ui/HomeDashboardSkeleton';
 import { useBalanceRebuild } from '../../../../renderer/lib/balance-rebuild';
+import { formatHomeSharePercent, getHomeSharePercent } from '../../model/home-share';
+import { isDistributionParentRow } from '../../model/distribution-row';
 import styles from './HomePage.module.css';
 
-function distributionTable(items: HomeDashboardDto['valueByLocation'], total: number, person: boolean) {
+type DistributionRow = HomeDashboardDto['valueByLocation'][number]['children'][number] & {
+  readonly children?: readonly DistributionRow[];
+};
+
+function distributionTable(items: HomeDashboardDto['valueByLocation'], total: number) {
   return <Table
+    className={styles.distributionTable}
     size="small"
     pagination={false}
-    rowKey={(item) => item.referenceId ?? 'unassigned'}
-    dataSource={[...items]}
+    rowKey={(item) => `${'children' in item ? 'location' : 'person'}:${item.referenceId ?? 'unassigned'}`}
+    dataSource={[...items] as DistributionRow[]}
+    rowClassName={(item) => isDistributionParentRow(item) ? styles.parentDistributionRow : ''}
     columns={[
-      { title: 'Назва', dataIndex: 'name', render: (name: string, item: HomeDashboardDto['valueByLocation'][number]) => item.referenceId === null || person === false
-        ? item.referenceId === null ? name : <Link to="/inventory" search={person ? { query: '', personId: item.referenceId } : { query: '', locationId: item.referenceId }}>{name}</Link>
-        : <Link to="/inventory" search={{ query: '', personId: item.referenceId }}>{name}</Link> },
-      { title: 'Вартість', align: 'right' as const, render: (_: unknown, item: HomeDashboardDto['valueByLocation'][number]) => formatHryvnia(item.valueMinor) },
-      { title: 'Частка', align: 'right' as const, render: (_: unknown, item: HomeDashboardDto['valueByLocation'][number]) => `${total === 0 ? 0 : item.valueMinor / total * 100}%` },
+      {
+        title: 'Місце / відповідальна особа',
+        align: 'left' as const,
+        dataIndex: 'name',
+        render: (name: string, item: DistributionRow) => {
+          if (item.referenceId === null) return name;
+          return 'children' in item
+            ? <Link to="/inventory" search={{ query: '', locationId: item.referenceId }}>{name}</Link>
+            : <Link to="/inventory" search={{ query: '', personId: item.referenceId }}>{name}</Link>;
+        },
+      },
+      { title: 'Позицій', align: 'center' as const, dataIndex: 'positionCount' },
+      { title: 'Вартість', align: 'center' as const, render: (_: unknown, item: DistributionRow) => formatHryvnia(item.valueMinor) },
+      {
+        title: 'Частка',
+        align: 'center' as const,
+        width: 190,
+        render: (_: unknown, item: DistributionRow) => {
+          const percent = getHomeSharePercent(item.valueMinor, total);
+          return <Flex align="center" gap="small">
+            <Progress className={styles.shareProgress} percent={percent} showInfo={false} size="small" />
+            <Typography.Text className={styles.shareLabel}>{formatHomeSharePercent(item.valueMinor, total)}</Typography.Text>
+          </Flex>;
+        },
+      },
     ]}
+    expandable={{
+      defaultExpandAllRows: false,
+      rowExpandable: (item) => (item.children?.length ?? 0) > 0,
+    }}
+    childrenColumnName="children"
     locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Залишків ще немає" /> }}
   />;
 }
@@ -64,7 +97,7 @@ export function HomePage() {
       <Col xs={24} md={12} xl={6}><Statistic title="Місць зберігання" value={dashboard.summary.locationCount} /></Col>
       <Col xs={24} md={12} xl={6}><Statistic title="Відповідальних осіб" value={dashboard.summary.responsiblePersonCount} /></Col>
     </Row></Card>
-    <Row gutter={[16, 16]}><Col xs={24} xl={12}><Card title="Вартість за місцями">{distributionTable(dashboard.valueByLocation, dashboard.summary.totalValueMinor, false)}</Card></Col><Col xs={24} xl={12}><Card title="Вартість за відповідальними особами">{distributionTable(dashboard.valueByResponsiblePerson, dashboard.summary.totalValueMinor, true)}</Card></Col></Row>
+    <Card title="Розподіл вартості">{distributionTable(dashboard.valueByLocation, dashboard.summary.totalValueMinor)}</Card>
     <Typography.Title level={4}>Потребує уваги</Typography.Title>
     <div className={styles.reminders}>
       {reminderCard('Непідписані документи', dashboard.reminders.unsignedDocuments)}
