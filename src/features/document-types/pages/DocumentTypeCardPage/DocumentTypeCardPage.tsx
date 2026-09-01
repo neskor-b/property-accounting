@@ -10,6 +10,7 @@ import { useDocumentTypes } from '../../api/document-type-api';
 import { DocumentTypeMovementSwitch } from '../../ui/DocumentTypeMovementSwitch';
 import { DocumentTypeNameForm } from '../../ui/DocumentTypeNameForm';
 import { DocumentTypeRequirementsForm } from '../../ui/DocumentTypeRequirementsForm';
+import { DocumentTypeStatusRoute } from '../../ui/DocumentTypeStatusRoute';
 
 const documentTypeCardRoute = getRouteApi('/document-types/$documentTypeId');
 
@@ -40,6 +41,7 @@ export function DocumentTypeCardPage() {
         <DocumentTypeNameForm documentType={documentType} />
         <DocumentTypeMovementSwitch documentType={documentType} />
         <DocumentTypeRequirementsForm documentType={documentType} />
+        <DocumentTypeStatusRoute documentTypeId={documentType.id} />
       </Flex>
     </section>
   );

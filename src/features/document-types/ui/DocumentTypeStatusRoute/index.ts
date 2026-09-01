@@ -1,0 +1,1 @@
+export { DocumentTypeStatusRoute } from './DocumentTypeStatusRoute';
