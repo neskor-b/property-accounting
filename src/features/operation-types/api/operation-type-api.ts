@@ -1,5 +1,9 @@
-import { queryOptions, useQuery } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { OperationTypeDto } from '../../../shared/contracts';
+import type {
+  OperationTypeAllowedDocumentTypesRequest,
+  OperationTypeCreateRequest,
+} from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
 // Hierarchical so invalidation can target a level once the settings screen (roadmap item 9) makes
@@ -23,4 +27,92 @@ export function useOperationTypes(includeInactive = false) {
       ),
     retry: false,
   }));
+}
+
+export function useCreateOperationType() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: OperationTypeCreateRequest): Promise<OperationTypeDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.operationTypes.create(request),
+        'Не вдалося створити тип операції',
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
+    },
+    retry: false,
+  });
+}
+
+export function useRenameOperationType() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      operationTypeId,
+      name,
+    }: {
+      operationTypeId: string;
+      name: string;
+    }): Promise<OperationTypeDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.operationTypes.rename(operationTypeId, name),
+        'Не вдалося перейменувати тип операції',
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
+    },
+    retry: false,
+  });
+}
+
+export function useSetBasisDocumentRequired() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      operationTypeId,
+      required,
+    }: {
+      operationTypeId: string;
+      required: boolean;
+    }): Promise<OperationTypeDto> =>
+      invokeAccountingApi(
+        () =>
+          window.accountingApi.operationTypes.setBasisDocumentRequired(operationTypeId, required),
+        'Не вдалося змінити обовʼязковість документа-підстави',
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
+    },
+    retry: false,
+  });
+}
+
+export function useSetAllowedDocumentTypes() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: OperationTypeAllowedDocumentTypesRequest): Promise<OperationTypeDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.operationTypes.setAllowedDocumentTypes(request),
+        'Не вдалося зберегти перелік допустимих підстав',
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
+    },
+    retry: false,
+  });
+}
+
+export function useDeactivateOperationType() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (operationTypeId: string): Promise<OperationTypeDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.operationTypes.deactivate(operationTypeId),
+        'Не вдалося деактивувати тип операції',
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
+    },
+    retry: false,
+  });
 }
