@@ -29,7 +29,7 @@ import type {
 } from '../../application/ports/catalog-repositories';
 import { CatalogQueryError } from '../../application/ports/catalog-repositories';
 import type { DocumentDetails, DocumentInput } from '../../domain/documents';
-import { quantityScale } from '../../domain/quantity';
+import { allocateLineValue, calculateLineTotal } from '../../domain/inventory';
 import { err, ok, type Result } from '../../domain/result';
 
 type CatalogSystem = {
@@ -102,27 +102,6 @@ function isInventoryNumberConflict(error: unknown): boolean {
     );
 }
 
-const scale = BigInt(quantityScale);
-
-/** Half-up rounding of a non-negative rational to the nearest kopiyka. */
-function roundHalfUp(numerator: bigint, denominator: bigint): bigint {
-  return (numerator * 2n + denominator) / (denominator * 2n);
-}
-
-function totalValueMinor(
-  unitPriceMinor: number,
-  totalQuantityMilli: number,
-): number {
-  const value = roundHalfUp(
-    BigInt(unitPriceMinor) * BigInt(totalQuantityMilli),
-    scale,
-  );
-  if (value > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new Error('Catalog total exceeds the safe integer range');
-  }
-  return Number(value);
-}
-
 function addCatalogQuantity(total: number, next: number | null): number {
   if (next === null) {
     return total;
@@ -142,13 +121,19 @@ function inventorySummary(row: InventoryRow): InventorySummaryDto {
   if (!Number.isSafeInteger(row.totalQuantityMilli)) {
     throw new Error('Catalog total exceeds the safe integer range');
   }
+  const totalValue = row.totalQuantityMilli === 0
+    ? 0
+    : calculateLineTotal({
+      unitPriceMinor: row.unitPriceMinor,
+      quantityMilli: row.totalQuantityMilli,
+    });
+  if (totalValue !== 0 && !totalValue.ok) {
+    throw new Error('Catalog total exceeds the safe integer range');
+  }
   return {
     ...row,
     isActive: row.isActive === 1,
-    totalValueMinor: totalValueMinor(
-      row.unitPriceMinor,
-      row.totalQuantityMilli,
-    ),
+    totalValueMinor: totalValue === 0 ? 0 : totalValue.value,
   };
 }
 
@@ -443,9 +428,23 @@ export class SqliteInventoryRepository implements InventoryRepository {
          ORDER BY locations.name, responsible_people.name, balances.location_id`,
       )
       .all(inventoryId) as InventoryHolderRow[];
-    return rows.map((holder) => ({
+    const allocations = allocateLineValue({
+      unitPriceMinor,
+      holders: rows.map(({ locationId, personId, quantityMilli }) => ({
+        locationId,
+        personId,
+        quantityMilli,
+      })),
+    });
+    if (!allocations.ok) {
+      throw new CatalogQueryError(
+        'CATALOG_VALUE_OVERFLOW',
+        'Облікове значення перевищує безпечний числовий діапазон',
+      );
+    }
+    return rows.map((holder, index) => ({
       ...holder,
-      valueMinor: totalValueMinor(unitPriceMinor, holder.quantityMilli),
+      valueMinor: allocations.value[index]?.valueMinor ?? 0,
     }));
   }
 

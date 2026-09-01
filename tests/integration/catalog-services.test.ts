@@ -489,6 +489,29 @@ describe('inventory catalog service', () => {
     expect(card?.documents.map(({ number }) => number)).toEqual(['R-2', 'R-1']);
   });
 
+  it('allocates a fractional card total exactly across holders', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor)
+      VALUES ('fractional-item', 'fractional-item', 'Дробове майно', 'шт.', 1);
+      INSERT INTO locations (id, name)
+      VALUES ('fractional-location-a', 'Склад А'), ('fractional-location-b', 'Склад Б');
+      INSERT INTO balances
+        (inventory_item_id, location_id, responsible_person_id, quantity_milli)
+      VALUES
+        ('fractional-item', 'fractional-location-b', NULL, 500),
+        ('fractional-item', 'fractional-location-a', NULL, 500);
+    `);
+    const inventory = createInventoryService(context);
+
+    const card = await inventory.getCard('fractional-item');
+
+    expect(card?.totalValueMinor).toBe(1);
+    expect(card?.holderDistribution.map((holder) => holder.valueMinor)).toEqual([1, 0]);
+    expect(card?.holderDistribution.reduce((sum, holder) => sum + holder.valueMinor, 0)).toBe(1);
+  });
+
   it('includes holder route and basis document context in inventory operation history', async () => {
     const context = openTestDatabase();
     seedInventoryCard(context);

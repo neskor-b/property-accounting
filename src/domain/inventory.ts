@@ -61,6 +61,14 @@ export type Holder = {
   personId: string | null;
 };
 
+export type LineValueHolder = Holder & {
+  readonly quantityMilli: number;
+};
+
+export type AllocatedLineValue = LineValueHolder & {
+  readonly valueMinor: number;
+};
+
 export type BalanceDelta = {
   inventoryItemId: string;
   holder: Holder;
@@ -122,4 +130,103 @@ export function calculateLineTotal(
   }
 
   return ok(Number(lineTotalMinor));
+}
+
+export function allocateLineValue(input: {
+  readonly unitPriceMinor: number;
+  readonly holders: readonly LineValueHolder[];
+}): Result<readonly AllocatedLineValue[], LineTotalError> {
+  if (!Number.isSafeInteger(input.unitPriceMinor)) {
+    return err({
+      code: 'UNIT_PRICE_NOT_INTEGER',
+      message: 'Ціна за одиницю має бути цілим безпечним числом',
+    });
+  }
+  if (input.unitPriceMinor < 0) {
+    return err({
+      code: 'UNIT_PRICE_NEGATIVE',
+      message: 'Ціна за одиницю не може бути від’ємною',
+    });
+  }
+  if (input.holders.length === 0) {
+    return ok([]);
+  }
+
+  let totalQuantityMilli = 0n;
+  for (const holder of input.holders) {
+    const validation = validateQuantityMilli(holder.quantityMilli);
+    if (!validation.ok) {
+      return validation;
+    }
+    totalQuantityMilli += BigInt(holder.quantityMilli);
+  }
+  if (totalQuantityMilli > BigInt(Number.MAX_SAFE_INTEGER)) {
+    return err({
+      code: 'LINE_TOTAL_OVERFLOW',
+      message: 'Сума рядка перевищує безпечний числовий діапазон',
+    });
+  }
+
+  const totalResult = calculateLineTotal({
+    unitPriceMinor: input.unitPriceMinor,
+    quantityMilli: Number(totalQuantityMilli),
+  });
+  if (!totalResult.ok) {
+    return totalResult;
+  }
+
+  const denominator = BigInt(quantityScale);
+  const allocations = input.holders.map((holder, index) => {
+    const exactNumerator = BigInt(input.unitPriceMinor) * BigInt(holder.quantityMilli);
+    const valueMinor = exactNumerator / denominator;
+    return {
+      index,
+      holder,
+      valueMinor,
+      remainder: exactNumerator % denominator,
+    };
+  });
+  const floorTotal = allocations.reduce(
+    (sum, allocation) => sum + allocation.valueMinor,
+    0n,
+  );
+  let residual = BigInt(totalResult.value) - floorTotal;
+  const ranked = [...allocations].sort((left, right) => {
+    if (left.remainder !== right.remainder) {
+      return left.remainder > right.remainder ? -1 : 1;
+    }
+    const locationOrder = left.holder.locationId.localeCompare(right.holder.locationId);
+    if (locationOrder !== 0) {
+      return locationOrder;
+    }
+    return (left.holder.personId ?? '').localeCompare(right.holder.personId ?? '');
+  });
+  const allocated = allocations.map((allocation) => ({
+    ...allocation.holder,
+    valueMinor: Number(allocation.valueMinor),
+  }));
+  for (const allocation of ranked) {
+    if (residual === 0n) {
+      break;
+    }
+    allocated[allocation.index] = {
+      ...allocated[allocation.index],
+      valueMinor: allocated[allocation.index].valueMinor + 1,
+    };
+    residual -= 1n;
+  }
+  const totalAllocated = allocated.reduce(
+    (sum, allocation) => sum + BigInt(allocation.valueMinor),
+    0n,
+  );
+  if (
+    totalAllocated !== BigInt(totalResult.value) ||
+    totalAllocated > BigInt(Number.MAX_SAFE_INTEGER)
+  ) {
+    return err({
+      code: 'LINE_TOTAL_OVERFLOW',
+      message: 'Сума рядка перевищує безпечний числовий діапазон',
+    });
+  }
+  return ok(allocated);
 }

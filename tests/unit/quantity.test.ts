@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateLineTotal } from '../../src/domain/inventory';
+import { allocateLineValue, calculateLineTotal } from '../../src/domain/inventory';
 import {
   maximumQuantityMilli,
   quantityScale,
@@ -87,5 +87,46 @@ describe('calculateLineTotal', () => {
     expect(result.ok === false && result.error.code).toBe(
       'LINE_TOTAL_OVERFLOW',
     );
+  });
+});
+
+describe('allocateLineValue', () => {
+  it('allocates the rounded line total by largest remainder and stable holder id', () => {
+    expect(allocateLineValue({
+      unitPriceMinor: 1,
+      holders: [
+        { locationId: 'b', personId: null, quantityMilli: 500 },
+        { locationId: 'a', personId: null, quantityMilli: 500 },
+      ],
+    })).toEqual({
+      ok: true,
+      value: [
+        { locationId: 'b', personId: null, quantityMilli: 500, valueMinor: 0 },
+        { locationId: 'a', personId: null, quantityMilli: 500, valueMinor: 1 },
+      ],
+    });
+  });
+
+  it('keeps a zero-price holder visible and zero-valued', () => {
+    const result = allocateLineValue({
+      unitPriceMinor: 0,
+      holders: [{ locationId: 'warehouse', personId: null, quantityMilli: 1250 }],
+    });
+    expect(result.ok && result.value[0]?.valueMinor).toBe(0);
+  });
+
+  it('returns an empty allocation for a zero-balance card', () => {
+    expect(allocateLineValue({ unitPriceMinor: 100, holders: [] })).toEqual({
+      ok: true,
+      value: [],
+    });
+  });
+
+  it('rejects an unsafe allocated total', () => {
+    const result = allocateLineValue({
+      unitPriceMinor: Number.MAX_SAFE_INTEGER,
+      holders: [{ locationId: 'warehouse', personId: null, quantityMilli: 2000 }],
+    });
+    expect(result.ok === false && result.error.code).toBe('LINE_TOTAL_OVERFLOW');
   });
 });
