@@ -206,6 +206,30 @@ Zod є єдиною схемою runtime-валідації в renderer, під�
 
 Це CQRS у мінімальному вигляді: розділені шляхи, спільна база, без окремого сховища читань.
 
+### Головна — один screen-specific read facade
+
+Головна читається одним каналом `accounting:home:get-dashboard`, а не окремим IPC-викликом на кожен KPI, розподіл і нагадування. Це coarse-grained фасад над міжпроцесною межею: IPC має ціну серіалізації й перевірки відправника навіть на одній машині, а всі частини відповіді утворюють один користувацький сценарій «показати головну». Канал не універсальний: приймає тільки `undefined`, повертає один `HomeDashboardDto`, не виконує команд і не знає довільних фільтрів.
+
+Усередині фасад не стає god object. `ViewHome` поєднує `HomeQueryRepository`, що читає екранні агрегації, і `BalanceConsistencyRepository`, що повторно використовує доменне відтворення журналу. `SqliteHomeQueries` має сфокусовані приватні запити; формула трьох примітивів не дублюється в dashboard SQL. Відновлення лишається окремою командою `accounting:data:rebuild-balances`.
+
+Швидкі дії входять у `HomeDashboardDto` не повним конфігураційним `OperationTypeDto`, а мінімальним read-зрізом `id + name + primitive`. Якби `home` імпортував renderer-хук `operation-types`, а мутації типів імпортували `invalidateHome` заради назв у reminder-рядках, залежність замкнулася б у цикл. Screen-specific DTO навмисно дублює форму читання, не дані чи правила: джерелом типів лишається та сама таблиця, а напрям залежностей — односторонній.
+
+### Вартість картки розподіляється без розходження на копійку
+
+Наявне правило `calculateLineTotal` half-up округлює `ціна × milli-кількість` до копійки. Якщо окремо округлити кілька частин однієї картки у різних тримачів, їхня сума може відрізнитися від вартості сумарної кількості. До появи загального dashboard ця пастка була локальною; тепер вона дала б різні числа KPI, розподілу й картки майна.
+
+Тому повна вартість картки обчислюється один раз, а копійки розподіляються між позитивними балансами методом найбільших залишків: нижня ціла частина кожному тримачеві, решта — найбільшим дробовим залишкам зі стабільним tie-break за ідентифікаторами. Чиста доменна функція використовується і читанням картки, і dashboard. Сума тримачів завжди дорівнює вартості картки; суми місць та осіб — загальній вартості.
+
+### Підписане без операції — лише документ, що може спричинити рух
+
+Нагадування «підписані без проведеної операції» перевіряє `document_types.causes_movement = 1`. Без цієї умови заявка та будь-який інший немайновий документ після підпису назавжди лишалися б незавершеними, хоча §5 і рішення 9 свідомо забороняють їм бути підставою руху. Чернетка операції нагадування не закриває: вплив на залишки має лише проведена операція.
+
+### Головна йде від огляду до дії
+
+Компонування відповідає операторському dashboard: спочатку один блок із чотирма `Statistic`, потім два повні табличні розподіли, далі чотири короткі переліки незавершеного, внизу — швидкі дії. Вісім змістових карток лишаються в межі 5–9 модулів, яку Ant Design рекомендує для оглядового екрана. Таблиця вибрана замість кругової діаграми чи `Progress`, бо специфікація вимагає всі категорії й точні суми; `Listy` замінює deprecated `List` у встановленому `antd@6.6.0`.
+
+Місце й відповідальна особа не мають власної картки, тому їхня назва на головній веде у відфільтрований список майна. Це конкретний формат переходу, відкладений рішенням 58 попереднього зрізу: посилається сама ідентичність, без сусідньої дії-дубліката «Відкрити».
+
 ### Транзакції
 
 Власник транзакції — use case. Репозиторій її не відкриває ніколи й приймає готовий дескриптор.
@@ -523,6 +547,12 @@ Zod є єдиною схемою runtime-валідації в renderer, під�
 - Electron, [Process Model](https://www.electronjs.org/docs/latest/tutorial/process-model) — межі main, renderer і preload.
 - Electron, [Context Isolation](https://www.electronjs.org/docs/latest/tutorial/context-isolation) — вузький `contextBridge` замість відкритого API.
 - Electron, [Security](https://www.electronjs.org/docs/latest/tutorial/security) — sandbox, перевірка IPC sender, мінімізація привілеїв.
+- Martin Fowler, [Remote Facade](https://martinfowler.com/eaaCatalog/remoteFacade.html) — coarse-grained міжпроцесний фасад без доменної логіки.
+- Microsoft Azure Architecture Center, [CQRS](https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs) — read DTO, сформований під presentation layer, зі спільним data store.
+- Microsoft Azure Architecture Center, [Backends for Frontends](https://learn.microsoft.com/en-us/azure/architecture/patterns/backends-for-frontends) — client-specific aggregation замість універсального backend-контракту.
+- Ant Design, [Visualization Page](https://ant.design/docs/spec/visualization-page/) — summary перед деталями й межа модулів dashboard.
+- Ant Design, [Data Display](https://ant.design/docs/spec/data-display/) — таблиця для структурованого порівняння та явні крайні стани.
+- Ant Design, [List migration](https://ant.design/components/list/) — `Listy` як наступник deprecated `List`.
 - Ant Design, [From v5 to v6](https://ant.design/docs/react/migration-v6/) — нативна підтримка React 19 без патча сумісності.
 - React, [Thinking in React](https://react.dev/learn/thinking-in-react) — декомпозиція за відповідальностями й володіння станом.
 - React, [Extracting State Logic into a Reducer](https://react.dev/learn/extracting-state-logic-into-a-reducer).
