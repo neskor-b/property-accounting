@@ -1,0 +1,57 @@
+import { Alert, Checkbox, Modal, Typography } from 'antd';
+import { useState } from 'react';
+import { useDocumentTypes } from '../../../document-types';
+
+type AllowedDocumentTypesModalProps = {
+  readonly open: boolean;
+  readonly operationTypeName: string;
+  readonly selectedIds: readonly string[];
+  readonly confirmLoading: boolean;
+  readonly errorMessage: string | null;
+  readonly onSubmit: (documentTypeIds: readonly string[]) => void;
+  readonly onCancel: () => void;
+};
+
+export function AllowedDocumentTypesModal({
+  open,
+  operationTypeName,
+  selectedIds,
+  confirmLoading,
+  errorMessage,
+  onSubmit,
+  onCancel,
+}: AllowedDocumentTypesModalProps) {
+  // Незбережений вибір — ефемерний стан модалки; викликач монтує її наново на кожне відкриття
+  // (`key`), тож початкове значення не треба синхронізувати ефектом.
+  const [checked, setChecked] = useState<readonly string[]>(selectedIds);
+  const documentTypes = useDocumentTypes();
+  const movementTypes = (documentTypes.data ?? []).filter((type) => type.causesMovement);
+
+  return (
+    <Modal
+      open={open}
+      title={`Допустимі підстави — ${operationTypeName}`}
+      okText="Зберегти"
+      cancelText="Скасувати"
+      confirmLoading={confirmLoading}
+      onOk={() => onSubmit(checked)}
+      onCancel={onCancel}
+      destroyOnHidden
+    >
+      {movementTypes.length === 0 ? (
+        <Typography.Text type="secondary">
+          Активних типів документів, що спричиняють рух майна, ще немає. Створіть такий тип на
+          вкладці «Типи документів».
+        </Typography.Text>
+      ) : (
+        <Checkbox.Group
+          value={[...checked]}
+          onChange={(next) => setChecked(next as string[])}
+          options={movementTypes.map((type) => ({ value: type.id, label: type.name }))}
+          style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+        />
+      )}
+      {errorMessage ? <Alert type="error" showIcon title={errorMessage} /> : null}
+    </Modal>
+  );
+}

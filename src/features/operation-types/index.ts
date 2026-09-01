@@ -3,3 +3,7 @@
 // form actually calls. The "active, INCOMING primitive" rule of §8.2.1 is a decision of that
 // screen and lives in its `model`, not here.
 export { useOperationTypes } from './api/operation-type-api';
+
+// Панель вкладки екрана налаштувань: фіча, що володіє конфігурацією, володіє і єдиним екраном,
+// який її редагує (docs/rules/renderer.md §3a, прецедент ReferenceSection).
+export { OperationTypeSection } from './ui/OperationTypeSection';

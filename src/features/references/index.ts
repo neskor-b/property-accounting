@@ -15,3 +15,7 @@ export { ReferenceSelect } from './ui/ReferenceSelect';
 // їх не читає жоден зовнішній споживач, не експортуються.
 export { ReferenceSection } from './ui/ReferenceSection';
 export { referenceCopy } from './lib/reference-copy';
+
+// Модалка з одним полем «Назва» не знає ні виду довідника, ні мутації (рішення 65) — тому нею
+// перейменовується й тип операції з панелі фічі `operation-types`. Четвертий реальний споживач.
+export { ReferenceNameModal } from './ui/ReferenceNameModal';
