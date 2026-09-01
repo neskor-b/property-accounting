@@ -5,6 +5,7 @@ import { z } from 'zod';
 // Задача 7 разом із її панеллю: значення схеми без панелі було б мертвим кодом.
 export const settingsTabSchema = z.enum([
   'operation-types',
+  'document-types',
   'locations',
   'persons',
   'statuses',

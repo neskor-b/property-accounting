@@ -1,0 +1,153 @@
+import { Link, useNavigate } from '@tanstack/react-router';
+import { Alert, Button, Empty, Flex, Popconfirm, Table, Tag, Typography } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import { useState } from 'react';
+import type { DocumentTypeDto } from '../../../../shared/contracts';
+import { AlertState, LoadingState } from '../../../../renderer/lib/components';
+import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import {
+  useCreateDocumentType,
+  useDeactivateDocumentType,
+  useDocumentTypes,
+} from '../../api/document-type-api';
+import { requirementsSummary } from '../../lib/requirements-summary';
+import { DocumentTypeCreateModal } from '../DocumentTypeCreateModal';
+
+export function DocumentTypeSection() {
+  const catalog = useDocumentTypes(true);
+  const creation = useCreateDocumentType();
+  const deactivation = useDeactivateDocumentType();
+  const navigate = useNavigate();
+  const [isCreating, setIsCreating] = useState(false);
+  const [modalSession, setModalSession] = useState(0);
+
+  function openCreate(): void {
+    creation.reset();
+    setModalSession((session) => session + 1);
+    setIsCreating(true);
+  }
+
+  if (catalog.isLoading) {
+    return <LoadingState description="Завантаження типів документів…" />;
+  }
+  if (catalog.isError) {
+    return (
+      <AlertState
+        description={
+          publicErrorOf(catalog.error, 'Не вдалося завантажити типи документів')?.message
+        }
+      />
+    );
+  }
+
+  const columns: ColumnsType<DocumentTypeDto> = [
+    {
+      title: 'Назва',
+      render: (_, record) => (
+        <Link to="/document-types/$documentTypeId" params={{ documentTypeId: record.id }}>
+          {record.name}
+        </Link>
+      ),
+    },
+    { title: 'Спричиняє рух', render: (_, record) => (record.causesMovement ? 'Так' : 'Ні') },
+    { title: 'Обовʼязкові реквізити', render: (_, record) => requirementsSummary(record) },
+    {
+      title: 'Стан',
+      render: (_, record) =>
+        record.isActive ? 'Активний' : <Tag aria-label="Неактивний тип">Неактивний</Tag>,
+    },
+    {
+      title: 'Дії',
+      render: (_, record) =>
+        record.isActive ? (
+          <Popconfirm
+            title={`Деактивувати «${record.name}»?`}
+            description={
+              'Деактивований тип не пропонується для нових документів і не може бути підставою. ' +
+              'Повернути його активним не можна — доведеться створити тип наново.'
+            }
+            okText="Деактивувати"
+            cancelText="Скасувати"
+            onConfirm={() =>
+              void deactivation.mutateAsync({ documentTypeId: record.id }).catch(() => undefined)
+            }
+          >
+            <Button
+              type="link"
+              danger
+              loading={
+                deactivation.isPending && deactivation.variables?.documentTypeId === record.id
+              }
+            >
+              Деактивувати
+            </Button>
+          </Popconfirm>
+        ) : null,
+    },
+  ];
+
+  const deactivateFailure = !deactivation.isPending
+    ? (publicErrorOf(deactivation.error, 'Не вдалося деактивувати тип документа')?.message ?? null)
+    : null;
+
+  return (
+    <section aria-labelledby="document-types-title">
+      <Flex justify="space-between" align="center" style={{ marginBottom: 16 }}>
+        <Typography.Title id="document-types-title" level={4} style={{ margin: 0 }}>
+          Типи документів
+        </Typography.Title>
+        <Button type="primary" onClick={openCreate}>
+          Створити тип документа
+        </Button>
+      </Flex>
+      {deactivateFailure ? (
+        <Alert type="error" showIcon title={deactivateFailure} style={{ marginBottom: 16 }} />
+      ) : null}
+      <Table
+        rowKey="id"
+        columns={columns}
+        dataSource={catalog.data ?? []}
+        pagination={false}
+        locale={{
+          emptyText: (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Типів документів ще немає">
+              <Button onClick={openCreate}>Створити тип документа</Button>
+            </Empty>
+          ),
+        }}
+      />
+      <Typography.Text type="secondary" style={{ display: 'block', marginTop: 16 }}>
+        Назва, ознака руху, обовʼязкові реквізити й маршрут статусів редагуються на картці типу —
+        відкрийте її назвою в переліку.
+      </Typography.Text>
+      <DocumentTypeCreateModal
+        key={modalSession}
+        open={isCreating}
+        confirmLoading={creation.isPending}
+        errorMessage={
+          publicErrorOf(creation.error, 'Не вдалося створити тип документа')?.message ?? null
+        }
+        onSubmit={(values) =>
+          void creation
+            .mutateAsync({
+              name: values.name,
+              causesMovement: values.causesMovement,
+              requirements: values.requirements,
+            })
+            .then((created) => {
+              // Друга фаза: `create` статусів не приймає, а тип без статусів §5.2 забороняє — тож
+              // екран веде на картку, де стан «маршрут не налаштовано» видно одразу (прецедент
+              // створення майна з початковим залишком, рішення 23–24).
+              setIsCreating(false);
+              void navigate({
+                to: '/document-types/$documentTypeId',
+                params: { documentTypeId: created.id },
+              });
+            })
+            .catch(() => undefined)
+        }
+        onCancel={() => setIsCreating(false)}
+      />
+    </section>
+  );
+}

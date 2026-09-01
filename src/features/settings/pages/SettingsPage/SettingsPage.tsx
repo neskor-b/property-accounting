@@ -1,5 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Tabs } from 'antd';
+import { DocumentTypeSection } from '../../../document-types';
 import { OperationTypeSection } from '../../../operation-types';
 import { ReferenceSection, referenceCopy } from '../../../references';
 import { PageTitle } from '../../../../renderer/lib/components';
@@ -39,6 +40,11 @@ export function SettingsPage() {
             key: 'operation-types',
             label: 'Типи операцій',
             children: <OperationTypeSection />,
+          },
+          {
+            key: 'document-types',
+            label: 'Типи документів',
+            children: <DocumentTypeSection />,
           },
           ...settingsReferenceSections.map((section) => ({
             key: section.tab,

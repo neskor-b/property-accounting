@@ -1,0 +1,1 @@
+export { DocumentTypeCreateModal } from './DocumentTypeCreateModal';

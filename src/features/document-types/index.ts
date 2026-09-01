@@ -3,3 +3,7 @@
 // the app router mounts.
 export { useDocumentTypeStatuses, useDocumentTypes } from './api/document-type-api';
 export { createDocumentTypeRoutes } from './routes';
+
+// Панель вкладки екрана налаштувань: фіча, що володіє конфігурацією, володіє і єдиним екраном,
+// який її редагує (docs/rules/renderer.md §3a, прецедент ReferenceSection).
+export { DocumentTypeSection } from './ui/DocumentTypeSection';
