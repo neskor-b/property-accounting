@@ -18,7 +18,7 @@ export function DocumentFilterChips({
   clearFilter,
   clearFilters,
 }: DocumentFilterChipsProps) {
-  const documentTypes = useDocumentTypes();
+  const documentTypes = useDocumentTypes(true);
   // Statuses belong to the *applied* document type, never a drawer draft: chips only ever describe
   // applied state (docs/rules/renderer.md §6b — "Chips read from the route, never from the draft").
   const statuses = useDocumentTypeStatuses(filters.documentTypeId);

@@ -27,7 +27,7 @@ type DocumentFilterDrawerProps = {
 
 export function DocumentFilterDrawer({ filters, onApply }: DocumentFilterDrawerProps) {
   const [draft, setDraft] = useState<DocumentFilterValues>(filters);
-  const documentTypes = useDocumentTypes();
+  const documentTypes = useDocumentTypes(true);
   const statuses = useDocumentTypeStatuses(draft.documentTypeId);
   const registers = useReferenceOptions('DOCUMENT_REGISTER');
 
