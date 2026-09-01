@@ -1,8 +1,8 @@
 import type { ReferenceKind } from '../../../shared/schemas';
 import type { SettingsTab } from './settings-tab';
 
-// Перелік вкладок цього зрізу (9a): tab → вид довідника, який показує ReferenceSection. Задача 9b
-// допише два розділи іншого роду (типи операцій, типи документів) перед цими пʼятьма.
+// Перелік пʼяти довідникових вкладок цього зрізу: tab → вид довідника, який показує ReferenceSection.
+// Конструктори типів (operation-types, document-types) збираються в SettingsPage.
 export const settingsReferenceSections: readonly { tab: SettingsTab; kind: ReferenceKind }[] = [
   { tab: 'locations', kind: 'LOCATION' },
   { tab: 'persons', kind: 'RESPONSIBLE_PERSON' },

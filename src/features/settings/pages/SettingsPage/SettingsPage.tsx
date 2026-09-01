@@ -1,5 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Tabs } from 'antd';
+import { OperationTypeSection } from '../../../operation-types';
 import { ReferenceSection, referenceCopy } from '../../../references';
 import { PageTitle } from '../../../../renderer/lib/components';
 import { settingsReferenceSections } from '../../model/settings-sections';
@@ -33,11 +34,18 @@ export function SettingsPage() {
         onChange={(nextTab) =>
           navigate({ search: (current) => ({ ...current, tab: toSettingsTab(nextTab) }) })
         }
-        items={settingsReferenceSections.map((section) => ({
-          key: section.tab,
-          label: referenceCopy[section.kind].tabLabel,
-          children: <ReferenceSection kind={section.kind} />,
-        }))}
+        items={[
+          {
+            key: 'operation-types',
+            label: 'Типи операцій',
+            children: <OperationTypeSection />,
+          },
+          ...settingsReferenceSections.map((section) => ({
+            key: section.tab,
+            label: referenceCopy[section.kind].tabLabel,
+            children: <ReferenceSection kind={section.kind} />,
+          })),
+        ]}
       />
     </section>
   );
