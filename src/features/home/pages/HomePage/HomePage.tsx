@@ -1,17 +1,38 @@
-import { Alert, Button, Card, Col, Empty, Flex, Progress, Row, Statistic, Table, Typography } from 'antd';
+import type { CollapseProps, MenuProps } from 'antd';
+import { Alert, Badge, Button, Collapse, Dropdown, Empty, Flex, Statistic, Table, Typography } from 'antd';
+import { DownOutlined, PlusOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { PageTitle, AlertState } from '../../../../renderer/lib/components';
 import { formatHryvnia } from '../../../../renderer/lib/utils';
-import type { HomeDashboardDto, HomeDocumentReminderDto, HomeOperationReminderDto } from '../../../../shared/contracts';
+import type {
+  HomeDashboardDto,
+  HomeDocumentReminderDto,
+  HomeOperationReminderDto,
+  HomeQuickActionDto,
+} from '../../../../shared/contracts';
 import { useHomeDashboardQuery } from '../../api/home-api';
 import { HomeDashboardSkeleton } from '../../ui/HomeDashboardSkeleton';
 import { useBalanceRebuild } from '../../../../renderer/lib/balance-rebuild';
 import { formatHomeSharePercent, getHomeSharePercent } from '../../model/home-share';
-import { isDistributionParentRow } from '../../model/distribution-row';
+import {
+  filterDistributionRowsWithProperty,
+  isDistributionParentRow,
+} from '../../model/distribution-row';
 import styles from './HomePage.module.css';
 
 type DistributionRow = HomeDashboardDto['valueByLocation'][number]['children'][number] & {
   readonly children?: readonly DistributionRow[];
+};
+
+type ReminderGroup = {
+  readonly totalCount: number;
+  readonly items: readonly (HomeDocumentReminderDto | HomeOperationReminderDto)[];
+};
+
+const primitiveLabels: Readonly<Record<HomeQuickActionDto['primitive'], string>> = {
+  INCOMING: 'Надходження',
+  TRANSFER: 'Переміщення',
+  OUTGOING: 'Вибуття',
 };
 
 function distributionTable(items: HomeDashboardDto['valueByLocation'], total: number) {
@@ -34,18 +55,27 @@ function distributionTable(items: HomeDashboardDto['valueByLocation'], total: nu
             : <Link to="/inventory" search={{ query: '', personId: item.referenceId }}>{name}</Link>;
         },
       },
-      { title: 'Позицій', align: 'center' as const, dataIndex: 'positionCount' },
-      { title: 'Вартість', align: 'center' as const, render: (_: unknown, item: DistributionRow) => formatHryvnia(item.valueMinor) },
+      { title: 'Позицій', align: 'center' as const, dataIndex: 'positionCount', width: 100 },
+      {
+        title: 'Вартість',
+        align: 'center' as const,
+        width: 160,
+        render: (_: unknown, item: DistributionRow) => formatHryvnia(item.valueMinor),
+      },
       {
         title: 'Частка',
         align: 'center' as const,
-        width: 190,
+        width: 210,
         render: (_: unknown, item: DistributionRow) => {
           const percent = getHomeSharePercent(item.valueMinor, total);
-          return <Flex align="center" gap="small">
-            <Progress className={styles.shareProgress} percent={percent} showInfo={false} size="small" />
-            <Typography.Text className={styles.shareLabel}>{formatHomeSharePercent(item.valueMinor, total)}</Typography.Text>
-          </Flex>;
+          return <div className={styles.shareCell}>
+            <div className={styles.shareTrack} aria-hidden="true">
+              <span className={styles.shareFill} style={{ width: `${percent}%` }} />
+            </div>
+            <Typography.Text className={styles.shareLabel}>
+              {formatHomeSharePercent(item.valueMinor, total)}
+            </Typography.Text>
+          </div>;
         },
       },
     ]}
@@ -61,22 +91,76 @@ function distributionTable(items: HomeDashboardDto['valueByLocation'], total: nu
 function reminderRow(item: HomeDocumentReminderDto | HomeOperationReminderDto) {
   const operation = 'operationId' in item;
   return <Flex key={operation ? item.operationId : item.documentId} vertical gap={2}>
-    <Link to={operation ? '/operations/$operationId' : '/documents/$documentId'} params={operation ? { operationId: item.operationId } : { documentId: item.documentId }}>
-      {operation ? `${item.operationTypeName} · ${item.operationDate}` : `${item.documentTypeName} · ${item.number ?? 'Без номера'}`}
+    <Link
+      to={operation ? '/operations/$operationId' : '/documents/$documentId'}
+      params={operation ? { operationId: item.operationId } : { documentId: item.documentId }}
+    >
+      {operation
+        ? `${item.operationTypeName} · ${item.operationDate}`
+        : `${item.documentTypeName} · ${item.number ?? 'Без номера'}`}
     </Link>
-    <Typography.Text type="secondary">{operation ? item.documentTypeName ?? 'Без документа' : item.statusName}</Typography.Text>
+    <Typography.Text type="secondary">
+      {operation ? item.documentTypeName ?? 'Без документа' : item.statusName}
+    </Typography.Text>
   </Flex>;
 }
 
-function reminderCard(title: string, group: { totalCount: number; items: readonly (HomeDocumentReminderDto | HomeOperationReminderDto)[] }) {
-  return <Card title={title} size="small">
-    {group.items.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Немає записів" /> : <Flex vertical gap="small">{group.items.map(reminderRow)}</Flex>}
-    {group.totalCount > group.items.length && <Typography.Text type="secondary">Показано {group.items.length} із {group.totalCount}</Typography.Text>}
-  </Card>;
+function reminderContent(group: ReminderGroup) {
+  if (group.items.length === 0) {
+    return <Typography.Text type="secondary">Немає записів</Typography.Text>;
+  }
+
+  return <Flex vertical gap="small">
+    {group.items.map(reminderRow)}
+    {group.totalCount > group.items.length && (
+      <Typography.Text type="secondary">Показано {group.items.length} із {group.totalCount}</Typography.Text>
+    )}
+  </Flex>;
 }
 
-function quickActionLabel(primitive: string) {
-  return primitive === 'INCOMING' ? 'Надходження' : primitive === 'TRANSFER' ? 'Переміщення' : 'Вибуття';
+function attentionPanel(reminders: HomeDashboardDto['reminders']) {
+  const groups: readonly { key: string; title: string; group: ReminderGroup }[] = [
+    { key: 'unsigned', title: 'Непідписані документи', group: reminders.unsignedDocuments },
+    { key: 'unposted', title: 'Підписані без проведення', group: reminders.signedWithoutPostedOperation },
+    { key: 'unfinished', title: 'Без завершального статусу', group: reminders.unfinishedDocuments },
+    { key: 'drafts', title: 'Чернетки операцій', group: reminders.draftOperations },
+  ];
+  const totalAttention = groups.reduce((total, item) => total + item.group.totalCount, 0);
+
+  if (totalAttention === 0) {
+    return <div className={styles.allClear}>
+      <Badge status="success" />
+      <Typography.Text>Усе опрацьовано</Typography.Text>
+    </div>;
+  }
+
+  const items: CollapseProps['items'] = groups.map(({ key, title, group }) => ({
+    key,
+    collapsible: group.totalCount === 0 ? 'disabled' : undefined,
+    label: <Flex justify="space-between" align="center" gap="small">
+      <Typography.Text>{title}</Typography.Text>
+      <Badge
+        count={group.totalCount}
+        showZero
+        color={group.totalCount > 0 ? 'var(--ant-color-warning)' : 'var(--ant-color-text-quaternary)'}
+      />
+    </Flex>,
+    children: reminderContent(group),
+  }));
+
+  return <Collapse className={styles.attentionCollapse} bordered={false} items={items} />;
+}
+
+function quickActionMenu(actions: readonly HomeQuickActionDto[]): MenuProps['items'] {
+  return (Object.keys(primitiveLabels) as HomeQuickActionDto['primitive'][]).flatMap((primitive) => {
+    const primitiveActions = actions.filter((action) => action.primitive === primitive);
+    if (primitiveActions.length === 0) return [];
+    return [{
+      type: 'group' as const,
+      label: primitiveLabels[primitive],
+      children: primitiveActions.map((action) => ({ key: action.operationTypeId, label: action.name })),
+    }];
+  });
 }
 
 export function HomePage() {
@@ -84,27 +168,87 @@ export function HomePage() {
   const navigate = useNavigate();
   const rebuild = useBalanceRebuild();
   if (query.isLoading) return <HomeDashboardSkeleton />;
-  if (query.isError || !query.data) return <AlertState description="Не вдалося завантажити головну сторінку" />;
+  if (query.isError || !query.data) {
+    return <AlertState description="Не вдалося завантажити головну сторінку" />;
+  }
+
   const dashboard = query.data;
+  const distributionRows = filterDistributionRowsWithProperty(dashboard.valueByLocation);
+  const menuItems = quickActionMenu(dashboard.quickActions);
+
   return <section aria-labelledby="home-title" className={styles.page}>
-    <PageTitle id="home-title">Головна</PageTitle>
-    {dashboard.balanceHealth.status === 'MISMATCH' && <Alert type="warning" showIcon message="Залишки не відповідають журналу операцій" action={<Button onClick={() => void rebuild.rebuild()} loading={rebuild.isPending}>Відновити залишки</Button>} />}
-    {dashboard.balanceHealth.status === 'UNREPLAYABLE' && <Alert type="warning" showIcon message={dashboard.balanceHealth.message} />}
+    <header className={styles.pageHeader}>
+      <div className={styles.pageHeading}>
+        <PageTitle id="home-title">Головна</PageTitle>
+        <Typography.Text type="secondary">Стан обліку на сьогодні</Typography.Text>
+      </div>
+      <Flex gap="small" wrap>
+        <Dropdown
+          menu={{
+            items: menuItems,
+            onClick: ({ key }) => void navigate({
+              to: '/operations/new',
+              search: { operationTypeId: key },
+            }),
+          }}
+          trigger={['click']}
+          disabled={dashboard.quickActions.length === 0}
+        >
+          <Button type="primary" icon={<PlusOutlined />}>
+            Створити операцію <DownOutlined />
+          </Button>
+        </Dropdown>
+      </Flex>
+    </header>
+
+    {dashboard.balanceHealth.status === 'MISMATCH' && (
+      <Alert
+        type="warning"
+        showIcon
+        message="Залишки не відповідають журналу операцій"
+        action={<Button onClick={() => void rebuild.rebuild()} loading={rebuild.isPending}>Відновити залишки</Button>}
+      />
+    )}
+    {dashboard.balanceHealth.status === 'UNREPLAYABLE' && (
+      <Alert type="warning" showIcon message={dashboard.balanceHealth.message} />
+    )}
     {rebuild.error && <Alert type="error" showIcon message={rebuild.error.message} />}
-    <Card><Row gutter={[16, 16]}>
-      <Col xs={24} md={12} xl={6}><Statistic title="Позицій із залишком" value={dashboard.summary.positionCount} /></Col>
-      <Col xs={24} md={12} xl={6}><Statistic title="Загальна вартість" value={formatHryvnia(dashboard.summary.totalValueMinor)} /></Col>
-      <Col xs={24} md={12} xl={6}><Statistic title="Місць зберігання" value={dashboard.summary.locationCount} /></Col>
-      <Col xs={24} md={12} xl={6}><Statistic title="Відповідальних осіб" value={dashboard.summary.responsiblePersonCount} /></Col>
-    </Row></Card>
-    <Card title="Розподіл вартості">{distributionTable(dashboard.valueByLocation, dashboard.summary.totalValueMinor)}</Card>
-    <Typography.Title level={4}>Потребує уваги</Typography.Title>
-    <div className={styles.reminders}>
-      {reminderCard('Непідписані документи', dashboard.reminders.unsignedDocuments)}
-      {reminderCard('Підписані без проведення', dashboard.reminders.signedWithoutPostedOperation)}
-      {reminderCard('Документи без завершального статусу', dashboard.reminders.unfinishedDocuments)}
-      {reminderCard('Чернетки операцій', dashboard.reminders.draftOperations)}
+
+    <div className={styles.kpiStrip}>
+      <div className={`${styles.kpiItem} ${styles.primaryKpi}`}>
+        <Statistic title="Загальна вартість" value={formatHryvnia(dashboard.summary.totalValueMinor)} />
+      </div>
+      <div className={styles.kpiItem}>
+        <Statistic title="Позицій із залишком" value={dashboard.summary.positionCount} />
+      </div>
+      <div className={styles.kpiItem}>
+        <Statistic title="Місць зберігання" value={dashboard.summary.locationCount} />
+      </div>
+      <div className={styles.kpiItem}>
+        <Statistic title="Відповідальних осіб" value={dashboard.summary.responsiblePersonCount} />
+      </div>
     </div>
-    <Card title="Швидкі дії"><Flex wrap gap="small">{dashboard.quickActions.length === 0 ? <Typography.Text>Активних типів операцій ще немає</Typography.Text> : dashboard.quickActions.map((action) => <Button key={action.operationTypeId} onClick={() => void navigate({ to: '/operations/new', search: { operationTypeId: action.operationTypeId } })}>{quickActionLabel(action.primitive)}: {action.name}</Button>)}</Flex></Card>
+
+    <div className={styles.contentGrid}>
+      <section aria-labelledby="distribution-title">
+        <div className={styles.sectionHeading}>
+          <Typography.Title id="distribution-title" level={4}>Детальний розподіл</Typography.Title>
+          <Typography.Text type="secondary">Місця зберігання та відповідальні особи</Typography.Text>
+        </div>
+        <div className={`${styles.surface} ${styles.tableSurface}`}>
+          {distributionTable(distributionRows, dashboard.summary.totalValueMinor)}
+        </div>
+      </section>
+
+      <section aria-labelledby="attention-title">
+        <div className={styles.sectionHeading}>
+          <Typography.Title id="attention-title" level={4}>Потребує уваги</Typography.Title>
+          <Typography.Text type="secondary">Незавершені документи й операції</Typography.Text>
+        </div>
+        <div className={styles.surface}>
+          {attentionPanel(dashboard.reminders)}
+        </div>
+      </section>
+    </div>
   </section>;
 }
