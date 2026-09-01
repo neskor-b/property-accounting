@@ -1,0 +1,1 @@
+export { DocumentTypeMovementSwitch } from './DocumentTypeMovementSwitch';

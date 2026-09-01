@@ -6,6 +6,7 @@ import {
   type RouterHistory,
 } from '@tanstack/react-router';
 import { createDocumentRoutes } from '../../features/documents';
+import { createDocumentTypeRoutes } from '../../features/document-types';
 import { createInventoryRoutes } from '../../features/inventory';
 import { createOperationRoutes } from '../../features/operations';
 import { createSettingsRoutes } from '../../features/settings';
@@ -26,6 +27,7 @@ export function createAppRouter(history: RouterHistory = createHashHistory()) {
     ...createInventoryRoutes(rootRoute),
     ...createOperationRoutes(rootRoute),
     ...createDocumentRoutes(rootRoute),
+    ...createDocumentTypeRoutes(rootRoute),
     ...createSettingsRoutes(rootRoute),
   ]);
   return createRouter({ routeTree, history, defaultNotFoundComponent: WelcomePage });

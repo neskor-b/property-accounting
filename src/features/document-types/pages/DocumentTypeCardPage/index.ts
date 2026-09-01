@@ -1,0 +1,1 @@
+export { DocumentTypeCardPage } from './DocumentTypeCardPage';

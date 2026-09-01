@@ -1,0 +1,1 @@
+export { DocumentTypeNameForm } from './DocumentTypeNameForm';
