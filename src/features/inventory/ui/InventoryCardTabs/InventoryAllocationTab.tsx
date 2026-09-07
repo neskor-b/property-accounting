@@ -1,8 +1,7 @@
 import { Empty, Progress, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { InventoryCardDto } from '../../../../shared/contracts';
-import { formatQuantity } from '../../../../renderer/lib/utils';
-import { formatHryvnia } from '../../../../renderer/lib/utils';
+import { formatHryvnia, formatQuantity } from '../../../../renderer/lib/utils';
 import { formatUkrainianCount } from '../../lib/formatUkrainianCount';
 import {
   buildInventoryAllocationRows,

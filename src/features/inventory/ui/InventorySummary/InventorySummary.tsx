@@ -1,8 +1,7 @@
 import { Card, Col, Descriptions, Divider, Row, Statistic, Typography } from 'antd';
 import dayjs from 'dayjs';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
-import { formatQuantity } from '../../../../renderer/lib/utils';
-import { formatHryvnia } from '../../../../renderer/lib/utils';
+import { formatHryvnia, formatQuantity } from '../../../../renderer/lib/utils';
 
 type InventorySummaryProps = {
   inventory: InventorySummaryDto;

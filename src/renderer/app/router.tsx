@@ -1,7 +1,6 @@
 import {
   createHashHistory,
   createRootRoute,
-  createRoute,
   createRouter,
   type RouterHistory,
 } from '@tanstack/react-router';

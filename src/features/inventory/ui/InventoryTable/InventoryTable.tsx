@@ -3,8 +3,7 @@ import { Button, Empty, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
-import { formatHryvnia } from '../../../../renderer/lib/utils';
-import { formatQuantity } from '../../../../renderer/lib/utils';
+import { formatHryvnia, formatQuantity } from '../../../../renderer/lib/utils';
 
 type InventoryTableProps = {
   readonly items: readonly InventorySummaryDto[];

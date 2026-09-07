@@ -3,7 +3,6 @@ import {
   allocateLineValue,
   type LineValueHolder,
 } from '../../domain/inventory';
-import type { MovementPrimitive } from '../../domain/movement';
 import {
   CatalogQueryError,
 } from '../../application/ports/catalog-repositories';
