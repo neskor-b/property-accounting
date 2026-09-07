@@ -7,6 +7,7 @@ import { CreateBackup } from '../../src/application/use-cases/data/create-backup
 import { decodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
 import { SqliteDatabaseSnapshotGateway } from '../../src/infrastructure/backup/sqlite-database-snapshot-gateway';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
+import { SqliteIntegrityChecks } from '../../src/infrastructure/database/sqlite-integrity-checks';
 import { SCHEMA_STAMP } from '../../src/infrastructure/database/create-schema';
 
 const contexts: DatabaseContext[] = [];
@@ -103,5 +104,50 @@ describe('backup creation', () => {
     expect(readdirSync(snapshotRoot)).toEqual([]);
     expect(context.sqlite.prepare('SELECT COUNT(*) AS total FROM locations').get())
       .toEqual({ total: 1 });
+  });
+});
+
+describe('data integrity report', () => {
+  it('reports a healthy fresh database', async () => {
+    const { context } = openWorkingDatabase();
+
+    const structure = await new SqliteIntegrityChecks(context.sqlite).checkStructure();
+
+    expect(structure).toEqual({
+      ok: true,
+      value: { pages: { status: 'OK' }, references: { status: 'OK' } },
+    });
+  });
+
+  it('reports a broken reference written behind the foreign key check', async () => {
+    const { context } = openWorkingDatabase();
+    context.sqlite.pragma('foreign_keys = OFF');
+    context.sqlite
+      .prepare(
+        `INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor, book_id)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run('inventory-1', '000123', 'Стіл', 'шт', 150000, 'missing-book');
+    context.sqlite.pragma('foreign_keys = ON');
+
+    const structure = await new SqliteIntegrityChecks(context.sqlite).checkStructure();
+
+    expect(structure).toMatchObject({
+      ok: true,
+      value: {
+        pages: { status: 'OK' },
+        references: {
+          status: 'VIOLATED',
+          hasMore: false,
+          problems: [
+            {
+              table: 'inventory_items',
+              parentTable: 'accounting_books',
+              constraintIndex: 0,
+            },
+          ],
+        },
+      },
+    });
   });
 });
