@@ -1,9 +1,8 @@
-.operationLink {
-  font-weight: 600;
+.inventoryNumber {
+  margin-left: 6px;
 }
 
-.inventoryNumber {
-  display: block;
-  margin-top: 2px;
-  font-size: 12px;
+.numericValue {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
