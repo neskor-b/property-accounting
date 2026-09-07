@@ -1,6 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
-import { ArrowRightOutlined } from '@ant-design/icons';
 import {
   Alert,
   Button,
@@ -26,7 +25,7 @@ import {
 } from '../../api/operation-api';
 import { operationFormValuesFromCard } from '../../model/operation-form-values';
 import { operationPostRequest } from '../../model/operation-post-request';
-import { OperationLinesDetails } from '../../ui/OperationLinesDetails';
+import { OperationMovementTable } from '../../ui/OperationMovementTable';
 import styles from './OperationCardPage.module.css';
 
 const operationCardRoute = getRouteApi('/operations/$operationId');
@@ -49,38 +48,6 @@ const positionLabels: Record<string, string> = {
 
 function positionCountLabel(count: number): string {
   return `${count} ${positionLabels[positionPluralRules.select(count)] ?? 'позицій'}`;
-}
-
-function hasOperationEndpoint(locationName: string | null, personName: string | null): boolean {
-  return !(locationName === null && !personName);
-}
-
-function OperationEndpoint({
-  side,
-  locationName,
-  personName,
-}: {
-  readonly side: 'Сторона вибуття' | 'Сторона надходження';
-  readonly locationName: string | null;
-  readonly personName: string | null;
-}) {
-  const isOutsideAccounting = locationName === null;
-  if (!hasOperationEndpoint(locationName, personName)) {
-    return null;
-  }
-  return (
-    <div className={styles.endpoint}>
-      <Typography.Text className={styles.endpointLabel}>{side}</Typography.Text>
-      <Typography.Text className={styles.endpointTitle}>
-        {isOutsideAccounting ? 'Поза обліком' : locationName}
-      </Typography.Text>
-      <Typography.Text className={styles.endpointPerson}>
-        {isOutsideAccounting
-          ? 'Зовнішня сторона операції'
-          : (personName ?? 'Без відповідальної особи')}
-      </Typography.Text>
-    </div>
-  );
 }
 
 export function OperationCardPage() {
@@ -143,14 +110,6 @@ export function OperationCardPage() {
 
   const operation = card.data;
   const isPosted = operation.state === 'POSTED';
-  const showSourceEndpoint = hasOperationEndpoint(
-    operation.sourceLocationName,
-    operation.sourcePersonName,
-  );
-  const showDestinationEndpoint = hasOperationEndpoint(
-    operation.destinationLocationName,
-    operation.destinationPersonName,
-  );
 
   return (
     <section aria-labelledby="operation-card-title">
@@ -195,32 +154,18 @@ export function OperationCardPage() {
           ) : null}
         </header>
 
-        <Card title="Рух майна">
-          <div className={styles.route}>
-            {showSourceEndpoint ? (
-              <OperationEndpoint
-                side="Сторона вибуття"
-                locationName={operation.sourceLocationName}
-                personName={operation.sourcePersonName}
-              />
-            ) : null}
-            {showSourceEndpoint && showDestinationEndpoint ? (
-              <span className={styles.routeArrow} aria-hidden="true">
-                <ArrowRightOutlined />
-              </span>
-            ) : null}
-            {showDestinationEndpoint ? (
-              <OperationEndpoint
-                side="Сторона надходження"
-                locationName={operation.destinationLocationName}
-                personName={operation.destinationPersonName}
-              />
-            ) : null}
-          </div>
-        </Card>
-
-        <Card title={`Майно в операції · ${positionCountLabel(operation.lines.length)}`}>
-          <OperationLinesDetails lines={operation.lines} />
+        <Card title={`Рух майна · ${positionCountLabel(operation.lines.length)}`}>
+          <OperationMovementTable
+            lines={operation.lines}
+            source={{
+              locationName: operation.sourceLocationName,
+              personName: operation.sourcePersonName,
+            }}
+            destination={{
+              locationName: operation.destinationLocationName,
+              personName: operation.destinationPersonName,
+            }}
+          />
         </Card>
 
         <Card title="Реквізити">
