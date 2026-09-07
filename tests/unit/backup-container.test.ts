@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BACKUP_FORMAT_VERSION,
   decodeBackupContainer,
+  defaultBackupFileName,
   encodeBackupContainer,
 } from '../../src/infrastructure/backup/backup-container';
 
@@ -87,5 +88,12 @@ describe('backup container', () => {
       ok: false,
       error: { reason: 'NOT_A_BACKUP' },
     });
+  });
+});
+
+describe('default backup file name', () => {
+  it('carries the date of the copy', () => {
+    expect(defaultBackupFileName(new Date('2026-09-07T21:30:00.000Z')))
+      .toBe('property-accounting-2026-09-07.pabak');
   });
 });

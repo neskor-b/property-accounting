@@ -1,7 +1,10 @@
 import type BetterSqlite3 from 'better-sqlite3';
+import { join } from 'node:path';
 import {
   app,
+  dialog,
   ipcMain,
+  shell,
   type BrowserWindow,
   type IpcMainInvokeEvent,
 } from 'electron';
@@ -14,6 +17,8 @@ import { ManageOperationTypes } from '../application/use-cases/operations/manage
 import { ViewOperations } from '../application/use-cases/operations/view-operations';
 import { ViewHome } from '../application/use-cases/home/view-home';
 import { ManageReferences } from '../application/use-cases/references/manage-references';
+import { CreateBackup } from '../application/use-cases/data/create-backup';
+import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import {
   openDatabase,
   type DatabaseContext,
@@ -28,6 +33,10 @@ import { SqliteOperationQueries } from '../infrastructure/database/sqlite-operat
 import { SqliteOperationRepository } from '../infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../infrastructure/database/sqlite-operation-type-repository';
 import { SqliteHomeQueries } from '../infrastructure/database/sqlite-home-queries';
+import { SqliteIntegrityChecks } from '../infrastructure/database/sqlite-integrity-checks';
+import { SCHEMA_STAMP } from '../infrastructure/database/create-schema';
+import { SqliteDatabaseSnapshotGateway } from '../infrastructure/backup/sqlite-database-snapshot-gateway';
+import { BACKUP_FILE_EXTENSION, defaultBackupFileName } from '../infrastructure/backup/backup-container';
 import { createDiagnosticsLogger } from '../infrastructure/logging';
 import { getDatabasePath } from '../infrastructure/paths';
 import { ipcChannels } from '../shared/ipc/channels';
@@ -58,22 +67,35 @@ export function isTrustedIpcSender(input: {
   );
 }
 
-export function createIpcServices(
-  sqlite: BetterSqlite3.Database,
-): IpcServices {
-  const operationRepository = new SqliteOperationRepository(sqlite);
-  const operationTypeRepository = new SqliteOperationTypeRepository(sqlite);
+export function createIpcServices(input: {
+  readonly sqlite: BetterSqlite3.Database;
+  readonly databasePath: string;
+  readonly temporaryDirectory: string;
+}): IpcServices {
+  const operationRepository = new SqliteOperationRepository(input.sqlite);
+  const operationTypeRepository = new SqliteOperationTypeRepository(input.sqlite);
   const operationTypes = new ManageOperationTypes(operationTypeRepository);
-  const documentTypeRepository = new SqliteDocumentTypeRepository(sqlite);
+  const documentTypeRepository = new SqliteDocumentTypeRepository(input.sqlite);
   const operationCommands = new PostOperation(
     operationRepository,
     operationTypeRepository,
     documentTypeRepository,
   );
-  const referenceRepository = new SqliteReferenceRepository(sqlite);
+  const referenceRepository = new SqliteReferenceRepository(input.sqlite);
+  const rebuildBalances = new RebuildBalances(operationRepository);
+  const snapshotGateway = new SqliteDatabaseSnapshotGateway(
+    input.sqlite,
+    input.temporaryDirectory,
+    SCHEMA_STAMP,
+  );
+  const createBackup = new CreateBackup(snapshotGateway);
+  const checkDataIntegrity = new CheckDataIntegrity(
+    new SqliteIntegrityChecks(input.sqlite),
+    operationRepository,
+  );
   return {
     inventory: new ManageInventory(
-      new SqliteInventoryRepository(sqlite),
+      new SqliteInventoryRepository(input.sqlite),
       referenceRepository,
     ),
     operations: {
@@ -83,7 +105,7 @@ export function createIpcServices(
       deletePosted: operationCommands.deletePosted.bind(operationCommands),
       setBasisDocument: operationCommands.setBasisDocument.bind(operationCommands),
     },
-    operationQueries: new ViewOperations(new SqliteOperationQueries(sqlite)),
+    operationQueries: new ViewOperations(new SqliteOperationQueries(input.sqlite)),
     operationTypes: {
       list: operationTypes.list.bind(operationTypes),
       create: operationTypes.create.bind(operationTypes),
@@ -95,15 +117,20 @@ export function createIpcServices(
       deactivate: operationTypes.deactivate.bind(operationTypes),
     },
     documents: new ManageDocuments(
-      new SqliteDocumentRepository(sqlite),
+      new SqliteDocumentRepository(input.sqlite),
       documentTypeRepository,
       referenceRepository,
     ),
     documentTypes: new ManageDocumentTypes(documentTypeRepository),
     references: new ManageReferences(referenceRepository),
-    data: new RebuildBalances(operationRepository),
+    data: {
+      rebuildBalances: rebuildBalances.execute.bind(rebuildBalances),
+      createBackup: createBackup.execute.bind(createBackup),
+      checkIntegrity: checkDataIntegrity.execute.bind(checkDataIntegrity),
+      databaseLocation: () => ({ path: input.databasePath }),
+    },
     home: new ViewHome(
-      new SqliteHomeQueries(sqlite),
+      new SqliteHomeQueries(input.sqlite),
       operationRepository,
     ),
   };
@@ -121,9 +148,14 @@ function registerApplicationHandlers(context: DatabaseContext): void {
   if (handlersRegistered) {
     return;
   }
+  const databasePath = getDatabasePath(app.getPath('userData'));
   registerHandlers({
     registrar: ipcMain,
-    services: createIpcServices(context.sqlite),
+    services: createIpcServices({
+      sqlite: context.sqlite,
+      databasePath,
+      temporaryDirectory: app.getPath('temp'),
+    }),
     isTrustedSender: (event) =>
       mainWindow !== undefined &&
       applicationUrl !== undefined &&
@@ -131,6 +163,20 @@ function registerApplicationHandlers(context: DatabaseContext): void {
     diagnostics: createDiagnosticsLogger({
       directory: app.getPath('logs'),
     }),
+    chooseBackupDestination: async () => {
+      if (mainWindow === undefined) {
+        return null;
+      }
+      const chosen = await dialog.showSaveDialog(mainWindow, {
+        title: 'Створити резервну копію',
+        defaultPath: join(app.getPath('documents'), defaultBackupFileName(new Date())),
+        filters: [
+          { name: 'Резервна копія обліку майна', extensions: [BACKUP_FILE_EXTENSION] },
+        ],
+      });
+      return chosen.canceled || !chosen.filePath ? null : chosen.filePath;
+    },
+    revealDatabase: () => shell.showItemInFolder(databasePath),
   });
   handlersRegistered = true;
 }

@@ -154,7 +154,13 @@ describe('preload accounting API', () => {
       'update',
       'deactivate',
     ]);
-    expect(Object.keys(api.data)).toEqual(['rebuildBalances']);
+    expect(Object.keys(api.data)).toEqual([
+      'rebuildBalances',
+      'getLocation',
+      'revealDatabase',
+      'createBackup',
+      'checkIntegrity',
+    ]);
     expect(Object.keys(api.home)).toEqual(['getDashboard']);
     expect(Object.isFrozen(api.home)).toBe(true);
     expect('ipcRenderer' in api).toBe(false);
@@ -508,6 +514,26 @@ describe('preload accounting API', () => {
         request: undefined,
       },
       {
+        invoke: () => api.data.getLocation(),
+        channel: ipcChannels.dataGetLocation,
+        request: undefined,
+      },
+      {
+        invoke: () => api.data.revealDatabase(),
+        channel: ipcChannels.dataRevealDatabase,
+        request: undefined,
+      },
+      {
+        invoke: () => api.data.createBackup(),
+        channel: ipcChannels.dataCreateBackup,
+        request: undefined,
+      },
+      {
+        invoke: () => api.data.checkIntegrity(),
+        channel: ipcChannels.dataCheckIntegrity,
+        request: undefined,
+      },
+      {
         invoke: () => api.home.getDashboard(),
         channel: ipcChannels.homeGetDashboard,
         request: undefined,
@@ -642,10 +668,29 @@ function createStubIpcServices(): IpcServices {
       deactivate: successfulVoid,
     },
     data: {
-      execute: async () => ({
+      rebuildBalances: async () => ({
         ok: true,
         value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
       }),
+      createBackup: async () => ({
+        ok: true,
+        value: {
+          path: '/home/копія.pabak',
+          byteLength: 4200,
+          createdAt: '2026-09-07T09:00:00.000Z',
+          schemaStamp: 2,
+        },
+      }),
+      checkIntegrity: async () => ({
+        ok: true,
+        value: {
+          checkedAt: '2026-09-07T09:00:00.000Z',
+          pages: { status: 'OK' },
+          references: { status: 'OK' },
+          balances: { status: 'CONSISTENT' },
+        },
+      }),
+      databaseLocation: () => ({ path: '/tmp/accounting.sqlite' }),
     },
     home: {
       execute: async () => ({
@@ -673,7 +718,14 @@ function createStubIpcServices(): IpcServices {
   };
 }
 
-function registerForTest(services: IpcServices, trusted = true) {
+function registerForTest(
+  services: IpcServices,
+  trusted = true,
+  capabilities: {
+    readonly chooseBackupDestination?: () => Promise<string | null>;
+    readonly revealDatabase?: () => void;
+  } = {},
+) {
   const handlers = new Map<string, IpcHandler>();
   const diagnostics = { error: vi.fn() };
   registerHandlers({
@@ -681,8 +733,15 @@ function registerForTest(services: IpcServices, trusted = true) {
     services,
     isTrustedSender: () => trusted,
     diagnostics,
+    chooseBackupDestination: capabilities.chooseBackupDestination ?? (async () => null),
+    revealDatabase: capabilities.revealDatabase ?? vi.fn(),
   });
   return { handlers, diagnostics };
+}
+
+function servicesWithData(overrides: Partial<IpcServices['data']>): IpcServices {
+  const services = createStubIpcServices();
+  return { ...services, data: { ...services.data, ...overrides } };
 }
 
 describe('main-process IPC handlers', () => {
@@ -1057,6 +1116,8 @@ describe('main-process IPC handlers', () => {
           throw new Error('read-only log directory');
         },
       },
+      chooseBackupDestination: async () => null,
+      revealDatabase: vi.fn(),
     });
 
     await expect(
@@ -1142,6 +1203,8 @@ describe('main-process IPC handlers', () => {
           throw new Error('read-only log directory');
         },
       },
+      chooseBackupDestination: async () => null,
+      revealDatabase: vi.fn(),
     });
 
     await expect(
@@ -1583,7 +1646,11 @@ describe('IPC composition', () => {
   it('wires real SQLite adapters into application capabilities', async () => {
     const database = openDatabase(':memory:');
     try {
-      const services = createIpcServices(database.sqlite);
+      const services = createIpcServices({
+        sqlite: database.sqlite,
+        databasePath: '/tmp/accounting.sqlite',
+        temporaryDirectory: tmpdir(),
+      });
 
       await expect(services.inventory.search({ query: '' })).resolves.toEqual({
         items: [],
@@ -1623,12 +1690,84 @@ describe('IPC composition', () => {
         ok: true,
         value: { id: 'write-off', name: 'Акт списання майна' },
       });
-      await expect(services.data.execute()).resolves.toEqual({
+      await expect(services.data.rebuildBalances()).resolves.toEqual({
         ok: true,
         value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
       });
     } finally {
       database.close();
     }
+  });
+});
+
+describe('data channels', () => {
+  it('returns a cancelled outcome when the user closes the save dialog', async () => {
+    const { handlers } = registerForTest(
+      servicesWithData({ createBackup: vi.fn() }),
+      true,
+      { chooseBackupDestination: vi.fn(async () => null) },
+    );
+
+    const result = await handlers.get(ipcChannels.dataCreateBackup)?.(
+      {} as IpcMainInvokeEvent,
+      undefined,
+    );
+
+    expect(result).toEqual({ ok: true, value: { status: 'CANCELLED' } });
+  });
+
+  it('returns the receipt when the user picks a destination', async () => {
+    const receipt = {
+      path: '/home/копія.pabak',
+      byteLength: 4200,
+      createdAt: '2026-09-07T09:00:00.000Z',
+      schemaStamp: 2,
+    };
+    const createBackup = vi.fn(async () => ({ ok: true as const, value: receipt }));
+    const { handlers } = registerForTest(
+      servicesWithData({ createBackup }),
+      true,
+      { chooseBackupDestination: vi.fn(async () => '/home/копія.pabak') },
+    );
+
+    const result = await handlers.get(ipcChannels.dataCreateBackup)?.(
+      {} as IpcMainInvokeEvent,
+      undefined,
+    );
+
+    expect(result).toEqual({ ok: true, value: { status: 'CREATED', ...receipt } });
+    expect(createBackup).toHaveBeenCalledWith({ destinationPath: '/home/копія.pabak' });
+  });
+
+  it('rejects a payload on every input-less data channel', async () => {
+    const { handlers } = registerForTest(servicesWithData({}));
+    const channels = [
+      ipcChannels.dataGetLocation,
+      ipcChannels.dataRevealDatabase,
+      ipcChannels.dataCreateBackup,
+      ipcChannels.dataCheckIntegrity,
+    ];
+
+    for (const channel of channels) {
+      const result = await handlers.get(channel)?.({} as IpcMainInvokeEvent, {
+        unexpected: true,
+      });
+
+      expect(result).toEqual({
+        ok: false,
+        error: { code: 'INVALID_REQUEST', message: 'Некоректні дані запиту' },
+      });
+    }
+  });
+
+  it('rejects an untrusted sender on every data channel', async () => {
+    const { handlers } = registerForTest(servicesWithData({}), false);
+
+    const result = await handlers.get(ipcChannels.dataCheckIntegrity)?.(
+      {} as IpcMainInvokeEvent,
+      undefined,
+    );
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED_IPC_SENDER' } });
   });
 });

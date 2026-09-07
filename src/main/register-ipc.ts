@@ -10,8 +10,15 @@ import type { RebuildBalances } from '../application/use-cases/operations/rebuil
 import type { ViewOperations } from '../application/use-cases/operations/view-operations';
 import type { ViewHome } from '../application/use-cases/home/view-home';
 import type { ManageReferences } from '../application/use-cases/references/manage-references';
+import type { CreateBackup } from '../application/use-cases/data/create-backup';
+import type { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import type { Result as DomainResult } from '../domain/result';
-import type { PublicError, Result } from '../shared/contracts';
+import type {
+  BackupOutcomeDto,
+  DatabaseLocationDto,
+  PublicError,
+  Result,
+} from '../shared/contracts';
 import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
 import {
   documentCreateRequestSchema,
@@ -96,7 +103,12 @@ export type IpcServices = {
     ManageReferences,
     'list' | 'create' | 'update' | 'deactivate'
   >;
-  data: Pick<RebuildBalances, 'execute'>;
+  data: {
+    readonly rebuildBalances: RebuildBalances['execute'];
+    readonly createBackup: CreateBackup['execute'];
+    readonly checkIntegrity: CheckDataIntegrity['execute'];
+    readonly databaseLocation: () => DatabaseLocationDto;
+  };
   home: Pick<ViewHome, 'execute'>;
 };
 
@@ -122,6 +134,9 @@ export type RegisterIpcHandlersInput = {
   readonly services: IpcServices;
   readonly isTrustedSender: (event: IpcMainInvokeEvent) => boolean;
   readonly diagnostics: Diagnostics;
+  /** Нативний діалог живе в `main`: порт із однією реалізацією й без правила за ним був би шумом. */
+  readonly chooseBackupDestination: () => Promise<string | null>;
+  readonly revealDatabase: () => void;
 };
 
 const invalidRequest: PublicError = {
@@ -296,6 +311,31 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   register(input, { channel: ipcChannels.referenceUpdate, schema: referenceUpdateRequestSchema, invoke: ({ kind, id, name }) => references.update(kind, id, name), mapValue: command(ipcChannels.referenceUpdate) });
   register(input, { channel: ipcChannels.referenceDeactivate, schema: referenceDeactivateRequestSchema, invoke: ({ kind, id }) => references.deactivate(kind, id), mapValue: command(ipcChannels.referenceDeactivate) });
 
-  register(input, { channel: ipcChannels.dataRebuildBalances, schema: z.undefined(), invoke: () => data.execute(), mapValue: command(ipcChannels.dataRebuildBalances) });
+  register(input, { channel: ipcChannels.dataRebuildBalances, schema: z.undefined(), invoke: () => data.rebuildBalances(), mapValue: command(ipcChannels.dataRebuildBalances) });
+  register(input, { channel: ipcChannels.dataGetLocation, schema: z.undefined(), invoke: async () => data.databaseLocation() });
+  register(input, {
+    channel: ipcChannels.dataRevealDatabase,
+    schema: z.undefined(),
+    invoke: async () => {
+      input.revealDatabase();
+      return null;
+    },
+  });
+  register(input, {
+    channel: ipcChannels.dataCreateBackup,
+    schema: z.undefined(),
+    invoke: async (): Promise<ApplicationResult<BackupOutcomeDto>> => {
+      const destinationPath = await input.chooseBackupDestination();
+      if (destinationPath === null) {
+        return { ok: true, value: { status: 'CANCELLED' } };
+      }
+      const created = await data.createBackup({ destinationPath });
+      return created.ok
+        ? { ok: true, value: { status: 'CREATED', ...created.value } }
+        : created;
+    },
+    mapValue: command(ipcChannels.dataCreateBackup),
+  });
+  register(input, { channel: ipcChannels.dataCheckIntegrity, schema: z.undefined(), invoke: () => data.checkIntegrity(), mapValue: command(ipcChannels.dataCheckIntegrity) });
   register(input, { channel: ipcChannels.homeGetDashboard, schema: z.undefined(), invoke: () => home.execute(), mapValue: command(ipcChannels.homeGetDashboard) });
 }

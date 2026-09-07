@@ -85,7 +85,9 @@ export type PublicErrorCode =
   | 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT'
   | 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED'
   | 'DOCUMENT_NOT_FOUND'
-  | 'STATUS_ROUTE_REQUIRED';
+  | 'STATUS_ROUTE_REQUIRED'
+  | 'BACKUP_SNAPSHOT_CORRUPT'
+  | 'BACKUP_DESTINATION_UNWRITABLE';
 
 export type PublicError = {
   readonly code: PublicErrorCode;
@@ -402,6 +404,42 @@ export type BalanceHealthDto =
   | { readonly status: 'MISMATCH' }
   | { readonly status: 'UNREPLAYABLE'; readonly message: string };
 
+export type DatabaseLocationDto = {
+  readonly path: string;
+};
+
+export type BackupOutcomeDto =
+  | { readonly status: 'CANCELLED' }
+  | {
+      readonly status: 'CREATED';
+      readonly path: string;
+      readonly byteLength: number;
+      readonly createdAt: string;
+      readonly schemaStamp: number;
+    };
+
+export type ForeignKeyProblemDto = {
+  readonly table: string;
+  readonly rowId: number | null;
+  readonly parentTable: string;
+  readonly constraintIndex: number;
+};
+
+export type DataIntegrityReportDto = {
+  readonly checkedAt: string;
+  readonly pages:
+    | { readonly status: 'OK' }
+    | { readonly status: 'CORRUPT'; readonly problems: readonly string[] };
+  readonly references:
+    | { readonly status: 'OK' }
+    | {
+        readonly status: 'VIOLATED';
+        readonly problems: readonly ForeignKeyProblemDto[];
+        readonly hasMore: boolean;
+      };
+  readonly balances: BalanceHealthDto;
+};
+
 export type HomeDashboardDto = {
   readonly summary: HomeSummaryDto;
   readonly valueByLocation: readonly (HomeValueDistributionDto & { readonly children: readonly HomeValueDistributionDto[] })[];
@@ -485,6 +523,10 @@ export type AccountingApi = Readonly<{
   }>;
   data: Readonly<{
     rebuildBalances(): Promise<Result<BalanceCheckDto>>;
+    getLocation(): Promise<Result<DatabaseLocationDto>>;
+    revealDatabase(): Promise<Result<null>>;
+    createBackup(): Promise<Result<BackupOutcomeDto>>;
+    checkIntegrity(): Promise<Result<DataIntegrityReportDto>>;
   }>;
   home: Readonly<{
     getDashboard(): Promise<Result<HomeDashboardDto>>;

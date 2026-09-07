@@ -41,6 +41,10 @@ export const ipcChannels = Object.freeze({
   operationTypeSetAllowedDocumentTypes:
     'accounting:operation-types:set-allowed-document-types',
   dataRebuildBalances: 'accounting:data:rebuild-balances',
+  dataGetLocation: 'accounting:data:get-location',
+  dataRevealDatabase: 'accounting:data:reveal-database',
+  dataCreateBackup: 'accounting:data:create-backup',
+  dataCheckIntegrity: 'accounting:data:check-integrity',
   homeGetDashboard: 'accounting:home:get-dashboard',
 } as const);
 

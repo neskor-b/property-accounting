@@ -99,3 +99,8 @@ export function decodeBackupContainer(
 
   return ok({ header, body });
 }
+
+/** Дата в назві — єдина памʼять про копію, яку веде застосунок (рішення 79). */
+export function defaultBackupFileName(now: Date): string {
+  return `property-accounting-${now.toISOString().slice(0, 10)}.${BACKUP_FILE_EXTENSION}`;
+}

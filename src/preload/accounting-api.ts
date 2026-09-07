@@ -92,6 +92,14 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
   const data: AccountingApi['data'] = Object.freeze({
     rebuildBalances: (): ReturnType<AccountingApi['data']['rebuildBalances']> =>
       call(ipcChannels.dataRebuildBalances),
+    getLocation: (): ReturnType<AccountingApi['data']['getLocation']> =>
+      call(ipcChannels.dataGetLocation),
+    revealDatabase: (): ReturnType<AccountingApi['data']['revealDatabase']> =>
+      call(ipcChannels.dataRevealDatabase),
+    createBackup: (): ReturnType<AccountingApi['data']['createBackup']> =>
+      call(ipcChannels.dataCreateBackup),
+    checkIntegrity: (): ReturnType<AccountingApi['data']['checkIntegrity']> =>
+      call(ipcChannels.dataCheckIntegrity),
   });
   const home: AccountingApi['home'] = Object.freeze({
     getDashboard: () => call<ReturnType<AccountingApi['home']['getDashboard']> extends Promise<infer Value> ? Value : never>(ipcChannels.homeGetDashboard),
