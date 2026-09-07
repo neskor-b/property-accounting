@@ -1,0 +1,101 @@
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import { err, ok, type Result } from '../../domain/result';
+
+export const BACKUP_FORMAT = 'property-accounting-backup';
+export const BACKUP_FORMAT_VERSION = 1;
+export const BACKUP_FILE_EXTENSION = 'pabak';
+
+/**
+ * Заголовок читається лише з обмеженого префікса: чужий файл без переводу
+ * рядка не має змусити застосунок прочитати себе цілком.
+ */
+const MAXIMUM_HEADER_BYTES = 8 * 1024;
+const HEADER_TERMINATOR = 0x0a;
+
+const backupHeaderSchema = z.strictObject({
+  format: z.literal(BACKUP_FORMAT),
+  formatVersion: z.number().int().positive(),
+  schemaStamp: z.number().int().nonnegative(),
+  createdAt: z.string().min(1),
+  byteLength: z.number().int().nonnegative(),
+  checksum: z.strictObject({
+    algorithm: z.literal('sha256'),
+    value: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+});
+
+export type BackupHeader = z.infer<typeof backupHeaderSchema>;
+
+export type BackupDecodeFailure =
+  | { readonly reason: 'NOT_A_BACKUP' }
+  | { readonly reason: 'FORMAT_TOO_NEW'; readonly formatVersion: number }
+  | { readonly reason: 'CHECKSUM_MISMATCH' }
+  | { readonly reason: 'SCHEMA_MISMATCH'; readonly schemaStamp: number };
+
+function checksumOf(body: Buffer): string {
+  return createHash('sha256').update(body).digest('hex');
+}
+
+function readHeader(candidate: Buffer): BackupHeader | null {
+  try {
+    const parsed = backupHeaderSchema.safeParse(JSON.parse(candidate.toString('utf8')));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function encodeBackupContainer(input: {
+  readonly schemaStamp: number;
+  readonly createdAt: string;
+  readonly body: Buffer;
+}): Buffer {
+  const header: BackupHeader = {
+    format: BACKUP_FORMAT,
+    formatVersion: BACKUP_FORMAT_VERSION,
+    schemaStamp: input.schemaStamp,
+    createdAt: input.createdAt,
+    byteLength: input.body.byteLength,
+    checksum: { algorithm: 'sha256', value: checksumOf(input.body) },
+  };
+  return Buffer.concat([
+    Buffer.from(`${JSON.stringify(header)}\n`, 'utf8'),
+    input.body,
+  ]);
+}
+
+/**
+ * Порядок перевірок навмисний: спершу «це взагалі наш файл», потім «чи вміє
+ * ця версія застосунку його прочитати», потім цілість тіла, і лише тоді
+ * сумісність схеми. Так відмова завжди називає першу справжню причину.
+ */
+export function decodeBackupContainer(
+  container: Buffer,
+  expected: { readonly schemaStamp: number },
+): Result<{ readonly header: BackupHeader; readonly body: Buffer }, BackupDecodeFailure> {
+  const terminator = container
+    .subarray(0, Math.min(container.byteLength, MAXIMUM_HEADER_BYTES))
+    .indexOf(HEADER_TERMINATOR);
+  if (terminator < 0) {
+    return err({ reason: 'NOT_A_BACKUP' });
+  }
+
+  const header = readHeader(container.subarray(0, terminator));
+  if (header === null) {
+    return err({ reason: 'NOT_A_BACKUP' });
+  }
+  if (header.formatVersion > BACKUP_FORMAT_VERSION) {
+    return err({ reason: 'FORMAT_TOO_NEW', formatVersion: header.formatVersion });
+  }
+
+  const body = container.subarray(terminator + 1);
+  if (body.byteLength !== header.byteLength || checksumOf(body) !== header.checksum.value) {
+    return err({ reason: 'CHECKSUM_MISMATCH' });
+  }
+  if (header.schemaStamp !== expected.schemaStamp) {
+    return err({ reason: 'SCHEMA_MISMATCH', schemaStamp: header.schemaStamp });
+  }
+
+  return ok({ header, body });
+}
