@@ -8,6 +8,7 @@ import { inventoryNavigationItem } from '../../../features/inventory';
 import { homeNavigationItem } from '../../../features/home';
 import { operationsNavigationItem } from '../../../features/operations';
 import { settingsNavigationItem } from '../../../features/settings';
+import { dataNavigationItem } from '../../../features/data';
 import type { NavigationItem } from '../../lib/navigation-item';
 import styles from './ApplicationShell.module.css';
 
@@ -22,7 +23,7 @@ const navigationItems: readonly NavigationItem[] = [
   operationsNavigationItem,
   documentsNavigationItem,
   settingsNavigationItem,
-  { key: 'data', label: 'Дані', path: null },
+  dataNavigationItem,
 ];
 
 // Presentation the shell owns: an icon is not knowledge about a feature.

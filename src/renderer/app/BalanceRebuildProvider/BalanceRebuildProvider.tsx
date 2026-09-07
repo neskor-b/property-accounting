@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRebuildBalancesMutation } from '../../../features/data';
+import { invalidateDataIntegrity, useRebuildBalancesMutation } from '../../../features/data';
 import { invalidateHome } from '../../../features/home';
 import { invalidateAllInventory } from '../../../features/inventory';
 import { invalidateAvailableBalances } from '../../../features/operations';
@@ -16,6 +16,7 @@ export function BalanceRebuildProvider({ children }: { readonly children: ReactN
         invalidateHome(queryClient),
         invalidateAllInventory(queryClient),
         invalidateAvailableBalances(queryClient),
+        invalidateDataIntegrity(queryClient),
       ]);
     },
     isPending: mutation.isPending,

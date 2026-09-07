@@ -10,6 +10,7 @@ import { createInventoryRoutes } from '../../features/inventory';
 import { createHomeRoutes } from '../../features/home';
 import { createOperationRoutes } from '../../features/operations';
 import { createSettingsRoutes } from '../../features/settings';
+import { createDataRoutes } from '../../features/data';
 import { ApplicationShell } from './ApplicationShell';
 
 const rootRoute = createRootRoute({ component: ApplicationShell });
@@ -22,6 +23,7 @@ export function createAppRouter(history: RouterHistory = createHashHistory()) {
     ...createDocumentRoutes(rootRoute),
     ...createDocumentTypeRoutes(rootRoute),
     ...createSettingsRoutes(rootRoute),
+    ...createDataRoutes(rootRoute),
   ]);
   return createRouter({ routeTree, history, defaultNotFoundComponent: () => 'Сторінку не знайдено' });
 }
