@@ -5,13 +5,16 @@ export const inventoryCardTabSchema = z.enum(['edit', 'holders', 'history', 'doc
 export type InventoryCardTab = z.infer<typeof inventoryCardTabSchema>;
 
 // `.default` keeps `search` optional for callers: the list table opens a card without naming a tab.
+// The default is the distribution, not the edit form: every entry into a card — from the list, from
+// an operation, from a document, from the home reminders — is a read, and the tab order says the
+// same thing. Editing is a tab away for the one caller who came to change something.
 export const inventoryCardSearchParamsSchema = z.object({
-  tab: inventoryCardTabSchema.catch('edit').default('edit'),
+  tab: inventoryCardTabSchema.catch('holders').default('holders'),
 });
 
 export type InventoryCardSearchParams = z.infer<typeof inventoryCardSearchParamsSchema>;
 
 // Ant Design reports the activated tab as a plain string; narrowing belongs here, not in JSX.
 export function toInventoryCardTab(value: string): InventoryCardTab {
-  return inventoryCardTabSchema.catch('edit').parse(value);
+  return inventoryCardTabSchema.catch('holders').parse(value);
 }
