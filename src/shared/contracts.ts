@@ -397,7 +397,7 @@ export type HomeQuickActionDto = {
   readonly primitive: MovementPrimitive;
 };
 
-export type HomeBalanceHealthDto =
+export type BalanceHealthDto =
   | { readonly status: 'CONSISTENT' }
   | { readonly status: 'MISMATCH' }
   | { readonly status: 'UNREPLAYABLE'; readonly message: string };
@@ -413,7 +413,7 @@ export type HomeDashboardDto = {
     readonly draftOperations: HomeReminderGroupDto<HomeOperationReminderDto>;
   };
   readonly quickActions: readonly HomeQuickActionDto[];
-  readonly balanceHealth: HomeBalanceHealthDto;
+  readonly balanceHealth: BalanceHealthDto;
 };
 
 export type OperationTypeDto = {
