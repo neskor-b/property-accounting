@@ -3,22 +3,11 @@ import type {
   BackupReceipt,
   DatabaseSnapshotGateway,
   MaintenanceError,
-  StructureCheckDto,
 } from '../../ports/database-maintenance';
+import { structureProblems } from './structure-problems';
 
 const SNAPSHOT_CORRUPT_MESSAGE =
   'Копію не створено: перевірка знімка бази виявила пошкодження даних';
-
-function structureProblems(structure: StructureCheckDto): readonly string[] {
-  const pages = structure.pages.status === 'CORRUPT' ? structure.pages.problems : [];
-  const references =
-    structure.references.status === 'VIOLATED'
-      ? structure.references.problems.map(
-          (problem) => `${problem.table} → ${problem.parentTable}`,
-        )
-      : [];
-  return [...pages, ...references];
-}
 
 /**
  * Порядок кроків і є правилом: знімок → перевірка знімка → запечатування,

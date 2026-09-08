@@ -50,7 +50,52 @@ export type BackupFailure =
       readonly message: string;
     };
 
-export type MaintenanceError = AppError | BackupFailure;
+/** Готовий до підміни файл бази. Живе поруч із робочою базою (рішення 88). */
+export type DatabaseCandidate = { readonly path: string };
+
+export type ReplacementSource =
+  | { readonly kind: 'BACKUP_CONTAINER'; readonly containerPath: string }
+  | { readonly kind: 'EMPTY_DATABASE' };
+
+/** Аварійна копія фіксує стан «до дії», тому її структура лише називається (рішення 83). */
+export type EmergencyCopyDto = {
+  readonly path: string;
+  readonly structure: 'VERIFIED' | 'CORRUPT';
+};
+
+export type ReplacementReceipt = {
+  readonly emergencyCopy: EmergencyCopyDto;
+};
+
+export type ReplacementFailure =
+  | { readonly code: 'RESTORE_NOT_A_BACKUP'; readonly message: string }
+  | { readonly code: 'RESTORE_FORMAT_TOO_NEW'; readonly message: string }
+  | { readonly code: 'RESTORE_CHECKSUM_MISMATCH'; readonly message: string }
+  | { readonly code: 'RESTORE_SCHEMA_MISMATCH'; readonly message: string }
+  | {
+      readonly code: 'REPLACEMENT_CANDIDATE_CORRUPT';
+      readonly message: string;
+      readonly problems: readonly string[];
+    }
+  | { readonly code: 'EMERGENCY_COPY_FAILED'; readonly message: string }
+  | { readonly code: 'REPLACEMENT_INTERRUPTED'; readonly message: string };
+
+export interface WorkingDatabaseReplacement {
+  prepareCandidate(
+    source: ReplacementSource,
+  ): Promise<Result<DatabaseCandidate, MaintenanceError>>;
+  verifyCandidate(
+    candidate: DatabaseCandidate,
+  ): Promise<Result<StructureCheckDto, MaintenanceError>>;
+  /** Шлях аварійної копії знає адаптер: це знання про розташування робочої бази. */
+  emergencyCopyPath(): string;
+  swapWorkingDatabase(
+    candidate: DatabaseCandidate,
+  ): Promise<Result<null, MaintenanceError>>;
+  discardCandidate(candidate: DatabaseCandidate): Promise<void>;
+}
+
+export type MaintenanceError = AppError | BackupFailure | ReplacementFailure;
 
 export interface DatabaseSnapshotGateway {
   createSnapshot(): Promise<Result<DatabaseSnapshot, MaintenanceError>>;
