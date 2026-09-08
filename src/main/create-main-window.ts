@@ -10,11 +10,7 @@ type ApplicationUrlInput = {
 
 type WindowSecurityTarget = Pick<BrowserWindow, 'webContents'>;
 
-const developmentLoopbackHosts = new Set([
-  'localhost',
-  '127.0.0.1',
-  '[::1]',
-]);
+const developmentLoopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export function applicationUrlFrom(input: ApplicationUrlInput): string {
   if (input.developmentServerUrl) {
@@ -31,10 +27,7 @@ export function applicationUrlFrom(input: ApplicationUrlInput): string {
     return developmentUrl.href;
   }
   return pathToFileURL(
-    path.join(
-      input.rendererDirectory,
-      `../renderer/${input.rendererName}/index.html`,
-    ),
+    path.join(input.rendererDirectory, `../renderer/${input.rendererName}/index.html`),
   ).href;
 }
 
@@ -46,10 +39,7 @@ export function resolveApplicationUrl(): string {
   });
 }
 
-function isExpectedApplicationDocument(
-  navigationUrl: string,
-  applicationUrl: string,
-): boolean {
+function isExpectedApplicationDocument(navigationUrl: string, applicationUrl: string): boolean {
   try {
     const navigation = new URL(navigationUrl);
     const expected = new URL(applicationUrl);
@@ -65,10 +55,7 @@ export function configureWindowSecurity(
   target: WindowSecurityTarget,
   applicationUrl: string,
 ): void {
-  const guardNavigation = (
-    event: Electron.Event,
-    navigationUrl: string,
-  ): void => {
+  const guardNavigation = (event: Electron.Event, navigationUrl: string): void => {
     if (!isExpectedApplicationDocument(navigationUrl, applicationUrl)) {
       event.preventDefault();
     }
@@ -78,10 +65,7 @@ export function configureWindowSecurity(
   target.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 }
 
-export function isExpectedApplicationUrl(
-  candidateUrl: string,
-  applicationUrl: string,
-): boolean {
+export function isExpectedApplicationUrl(candidateUrl: string, applicationUrl: string): boolean {
   return isExpectedApplicationDocument(candidateUrl, applicationUrl);
 }
 
@@ -91,7 +75,7 @@ export function createMainWindow(applicationUrl: string): BrowserWindow {
     height: 800,
     minWidth: 1024,
     minHeight: 680,
-    title: 'Облік майна',
+    title: 'AssetLedger',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,

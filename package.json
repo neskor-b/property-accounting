@@ -1,8 +1,8 @@
 {
   "name": "property-accounting",
-  "productName": "Облік майна",
+  "productName": "AssetLedger",
   "version": "1.0.0",
-  "description": "Локальний облік майна",
+  "description": "Локальний AssetLedger",
   "main": ".vite/build/main.js",
   "private": true,
   "scripts": {

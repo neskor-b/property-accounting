@@ -1,6 +1,13 @@
 import type { ReactNode } from 'react';
 import { useState } from 'react';
-import { DatabaseOutlined, FileTextOutlined, HomeOutlined, InboxOutlined, SettingOutlined, SwapOutlined } from '@ant-design/icons';
+import {
+  DatabaseOutlined,
+  FileTextOutlined,
+  HomeOutlined,
+  InboxOutlined,
+  SettingOutlined,
+  SwapOutlined,
+} from '@ant-design/icons';
 import { Layout, Menu } from 'antd';
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import { documentsNavigationItem } from '../../../features/documents';
@@ -52,7 +59,7 @@ function selectedNavigationKey(pathname: string): string {
   return matches.at(0)?.key ?? 'home';
 }
 
-const BD_NAME = 'СЗНТЗНВ';
+const BD_NAME = 'AssetLedger';
 
 export function ApplicationShell() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -70,7 +77,7 @@ export function ApplicationShell() {
       >
         <div
           className={isSiderCollapsed ? `${styles.brand} ${styles.brandCollapsed}` : styles.brand}
-          aria-label="Облік майна"
+          aria-label="AssetLedger"
         >
           <InboxOutlined aria-hidden="true" />
           {!isSiderCollapsed && <span>{BD_NAME}</span>}
