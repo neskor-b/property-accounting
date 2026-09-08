@@ -1,6 +1,9 @@
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, screen } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+const maximumWindowWidth = 1920;
+const maximumWindowHeight = 1200;
 
 type ApplicationUrlInput = {
   readonly developmentServerUrl?: string;
@@ -70,11 +73,14 @@ export function isExpectedApplicationUrl(candidateUrl: string, applicationUrl: s
 }
 
 export function createMainWindow(applicationUrl: string): BrowserWindow {
+  const { width: workAreaWidth, height: workAreaHeight } = screen.getPrimaryDisplay().workArea;
+
   const mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 800,
+    width: Math.min(workAreaWidth, maximumWindowWidth),
+    height: Math.min(workAreaHeight, maximumWindowHeight),
     minWidth: 1024,
     minHeight: 680,
+    center: true,
     title: 'AssetLedger',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
