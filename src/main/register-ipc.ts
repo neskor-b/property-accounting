@@ -12,10 +12,12 @@ import type { ViewHome } from '../application/use-cases/home/view-home';
 import type { ManageReferences } from '../application/use-cases/references/manage-references';
 import type { CreateBackup } from '../application/use-cases/data/create-backup';
 import type { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
+import type { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import type { Result as DomainResult } from '../domain/result';
 import type {
   BackupOutcomeDto,
   DatabaseLocationDto,
+  DatabaseReplacementOutcomeDto,
   PublicError,
   Result,
 } from '../shared/contracts';
@@ -108,6 +110,7 @@ export type IpcServices = {
     readonly createBackup: CreateBackup['execute'];
     readonly checkIntegrity: CheckDataIntegrity['execute'];
     readonly databaseLocation: () => DatabaseLocationDto;
+    readonly replaceWorkingDatabase: ReplaceWorkingDatabase['execute'];
   };
   home: Pick<ViewHome, 'execute'>;
 };
@@ -137,6 +140,9 @@ export type RegisterIpcHandlersInput = {
   /** Нативний діалог живе в `main`: порт із однією реалізацією й без правила за ним був би шумом. */
   readonly chooseBackupDestination: () => Promise<string | null>;
   readonly revealDatabase: () => void;
+  /** Нативний діалог відкриття, дзеркально до `chooseBackupDestination` (рішення 89). */
+  readonly chooseBackupSource: () => Promise<string | null>;
+  readonly relaunchApplication: () => void;
 };
 
 const invalidRequest: PublicError = {
@@ -337,5 +343,41 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
     mapValue: command(ipcChannels.dataCreateBackup),
   });
   register(input, { channel: ipcChannels.dataCheckIntegrity, schema: z.undefined(), invoke: () => data.checkIntegrity(), mapValue: command(ipcChannels.dataCheckIntegrity) });
+  register(input, {
+    channel: ipcChannels.dataRestoreBackup,
+    schema: z.undefined(),
+    invoke: async (): Promise<ApplicationResult<DatabaseReplacementOutcomeDto>> => {
+      const containerPath = await input.chooseBackupSource();
+      if (containerPath === null) {
+        return { ok: true, value: { status: 'CANCELLED' } };
+      }
+      const replaced = await data.replaceWorkingDatabase({
+        source: { kind: 'BACKUP_CONTAINER', containerPath },
+      });
+      return replaced.ok
+        ? { ok: true, value: { status: 'REPLACED', emergencyCopy: replaced.value.emergencyCopy } }
+        : replaced;
+    },
+    mapValue: command(ipcChannels.dataRestoreBackup),
+  });
+  register(input, {
+    channel: ipcChannels.dataCreateDatabase,
+    schema: z.undefined(),
+    invoke: async (): Promise<ApplicationResult<DatabaseReplacementOutcomeDto>> => {
+      const replaced = await data.replaceWorkingDatabase({ source: { kind: 'EMPTY_DATABASE' } });
+      return replaced.ok
+        ? { ok: true, value: { status: 'REPLACED', emergencyCopy: replaced.value.emergencyCopy } }
+        : replaced;
+    },
+    mapValue: command(ipcChannels.dataCreateDatabase),
+  });
+  register(input, {
+    channel: ipcChannels.dataRelaunch,
+    schema: z.undefined(),
+    invoke: async () => {
+      input.relaunchApplication();
+      return null;
+    },
+  });
   register(input, { channel: ipcChannels.homeGetDashboard, schema: z.undefined(), invoke: () => home.execute(), mapValue: command(ipcChannels.homeGetDashboard) });
 }

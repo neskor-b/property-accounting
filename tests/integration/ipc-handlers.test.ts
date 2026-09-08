@@ -160,6 +160,9 @@ describe('preload accounting API', () => {
       'revealDatabase',
       'createBackup',
       'checkIntegrity',
+      'restoreBackup',
+      'createDatabase',
+      'relaunch',
     ]);
     expect(Object.keys(api.home)).toEqual(['getDashboard']);
     expect(Object.isFrozen(api.home)).toBe(true);
@@ -534,6 +537,21 @@ describe('preload accounting API', () => {
         request: undefined,
       },
       {
+        invoke: () => api.data.restoreBackup(),
+        channel: ipcChannels.dataRestoreBackup,
+        request: undefined,
+      },
+      {
+        invoke: () => api.data.createDatabase(),
+        channel: ipcChannels.dataCreateDatabase,
+        request: undefined,
+      },
+      {
+        invoke: () => api.data.relaunch(),
+        channel: ipcChannels.dataRelaunch,
+        request: undefined,
+      },
+      {
         invoke: () => api.home.getDashboard(),
         channel: ipcChannels.homeGetDashboard,
         request: undefined,
@@ -691,6 +709,12 @@ function createStubIpcServices(): IpcServices {
         },
       }),
       databaseLocation: () => ({ path: '/tmp/accounting.sqlite' }),
+      replaceWorkingDatabase: async () => ({
+        ok: true as const,
+        value: {
+          emergencyCopy: { path: '/data/аварійна.pabak', structure: 'VERIFIED' as const },
+        },
+      }),
     },
     home: {
       execute: async () => ({
@@ -724,6 +748,8 @@ function registerForTest(
   capabilities: {
     readonly chooseBackupDestination?: () => Promise<string | null>;
     readonly revealDatabase?: () => void;
+    readonly chooseBackupSource?: () => Promise<string | null>;
+    readonly relaunchApplication?: () => void;
   } = {},
 ) {
   const handlers = new Map<string, IpcHandler>();
@@ -735,6 +761,8 @@ function registerForTest(
     diagnostics,
     chooseBackupDestination: capabilities.chooseBackupDestination ?? (async () => null),
     revealDatabase: capabilities.revealDatabase ?? vi.fn(),
+    chooseBackupSource: capabilities.chooseBackupSource ?? (async () => null),
+    relaunchApplication: capabilities.relaunchApplication ?? vi.fn(),
   });
   return { handlers, diagnostics };
 }
@@ -1118,6 +1146,8 @@ describe('main-process IPC handlers', () => {
       },
       chooseBackupDestination: async () => null,
       revealDatabase: vi.fn(),
+      chooseBackupSource: async () => null,
+      relaunchApplication: vi.fn(),
     });
 
     await expect(
@@ -1205,6 +1235,8 @@ describe('main-process IPC handlers', () => {
       },
       chooseBackupDestination: async () => null,
       revealDatabase: vi.fn(),
+      chooseBackupSource: async () => null,
+      relaunchApplication: vi.fn(),
     });
 
     await expect(
@@ -1650,6 +1682,7 @@ describe('IPC composition', () => {
         sqlite: database.sqlite,
         databasePath: '/tmp/accounting.sqlite',
         temporaryDirectory: tmpdir(),
+        closeWorkingDatabase: () => database.close(),
       });
 
       await expect(services.inventory.search({ query: '' })).resolves.toEqual({
@@ -1746,6 +1779,9 @@ describe('data channels', () => {
       ipcChannels.dataRevealDatabase,
       ipcChannels.dataCreateBackup,
       ipcChannels.dataCheckIntegrity,
+      ipcChannels.dataRestoreBackup,
+      ipcChannels.dataCreateDatabase,
+      ipcChannels.dataRelaunch,
     ];
 
     for (const channel of channels) {
@@ -1769,5 +1805,59 @@ describe('data channels', () => {
     );
 
     expect(result).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED_IPC_SENDER' } });
+  });
+
+  it('reports a cancelled restore dialog as a successful cancellation', async () => {
+    const { handlers } = registerForTest(createStubIpcServices(), true, {
+      chooseBackupSource: async () => null,
+    });
+
+    await expect(
+      handlers.get(ipcChannels.dataRestoreBackup)?.({} as never, undefined),
+    ).resolves.toEqual({ ok: true, value: { status: 'CANCELLED' } });
+  });
+
+  it('restores the chosen container and returns the emergency copy', async () => {
+    const replaceWorkingDatabase = vi.fn(async () => ({
+      ok: true as const,
+      value: { emergencyCopy: { path: '/data/аварійна.pabak', structure: 'VERIFIED' as const } },
+    }));
+    const { handlers } = registerForTest(servicesWithData({ replaceWorkingDatabase }), true, {
+      chooseBackupSource: async () => '/home/копія.pabak',
+    });
+
+    await expect(
+      handlers.get(ipcChannels.dataRestoreBackup)?.({} as never, undefined),
+    ).resolves.toEqual({
+      ok: true,
+      value: {
+        status: 'REPLACED',
+        emergencyCopy: { path: '/data/аварійна.pabak', structure: 'VERIFIED' },
+      },
+    });
+    expect(replaceWorkingDatabase).toHaveBeenCalledWith({
+      source: { kind: 'BACKUP_CONTAINER', containerPath: '/home/копія.pabak' },
+    });
+  });
+
+  it('creates an empty database without a dialog and relaunches on demand', async () => {
+    const replaceWorkingDatabase = vi.fn(async () => ({
+      ok: true as const,
+      value: { emergencyCopy: { path: '/data/аварійна.pabak', structure: 'CORRUPT' as const } },
+    }));
+    const relaunchApplication = vi.fn();
+    const { handlers } = registerForTest(servicesWithData({ replaceWorkingDatabase }), true, {
+      relaunchApplication,
+    });
+
+    await expect(
+      handlers.get(ipcChannels.dataCreateDatabase)?.({} as never, undefined),
+    ).resolves.toMatchObject({ ok: true, value: { status: 'REPLACED' } });
+    expect(replaceWorkingDatabase).toHaveBeenCalledWith({ source: { kind: 'EMPTY_DATABASE' } });
+
+    await expect(
+      handlers.get(ipcChannels.dataRelaunch)?.({} as never, undefined),
+    ).resolves.toEqual({ ok: true, value: null });
+    expect(relaunchApplication).toHaveBeenCalledOnce();
   });
 });

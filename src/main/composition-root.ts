@@ -19,6 +19,7 @@ import { ViewHome } from '../application/use-cases/home/view-home';
 import { ManageReferences } from '../application/use-cases/references/manage-references';
 import { CreateBackup } from '../application/use-cases/data/create-backup';
 import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
+import { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import {
   openDatabase,
   type DatabaseContext,
@@ -36,6 +37,7 @@ import { SqliteHomeQueries } from '../infrastructure/database/sqlite-home-querie
 import { SqliteIntegrityChecks } from '../infrastructure/database/sqlite-integrity-checks';
 import { SCHEMA_STAMP } from '../infrastructure/database/create-schema';
 import { SqliteDatabaseSnapshotGateway } from '../infrastructure/backup/sqlite-database-snapshot-gateway';
+import { SqliteWorkingDatabaseReplacement } from '../infrastructure/backup/sqlite-working-database-replacement';
 import { BACKUP_FILE_EXTENSION, defaultBackupFileName } from '../infrastructure/backup/backup-container';
 import { createDiagnosticsLogger } from '../infrastructure/logging';
 import { getDatabasePath } from '../infrastructure/paths';
@@ -71,6 +73,7 @@ export function createIpcServices(input: {
   readonly sqlite: BetterSqlite3.Database;
   readonly databasePath: string;
   readonly temporaryDirectory: string;
+  readonly closeWorkingDatabase: () => void;
 }): IpcServices {
   const operationRepository = new SqliteOperationRepository(input.sqlite);
   const operationTypeRepository = new SqliteOperationTypeRepository(input.sqlite);
@@ -92,6 +95,14 @@ export function createIpcServices(input: {
   const checkDataIntegrity = new CheckDataIntegrity(
     new SqliteIntegrityChecks(input.sqlite),
     operationRepository,
+  );
+  const replaceWorkingDatabase = new ReplaceWorkingDatabase(
+    new SqliteWorkingDatabaseReplacement(
+      input.databasePath,
+      SCHEMA_STAMP,
+      input.closeWorkingDatabase,
+    ),
+    snapshotGateway,
   );
   return {
     inventory: new ManageInventory(
@@ -128,6 +139,7 @@ export function createIpcServices(input: {
       createBackup: createBackup.execute.bind(createBackup),
       checkIntegrity: checkDataIntegrity.execute.bind(checkDataIntegrity),
       databaseLocation: () => ({ path: input.databasePath }),
+      replaceWorkingDatabase: replaceWorkingDatabase.execute.bind(replaceWorkingDatabase),
     },
     home: new ViewHome(
       new SqliteHomeQueries(input.sqlite),
@@ -155,6 +167,10 @@ function registerApplicationHandlers(context: DatabaseContext): void {
       sqlite: context.sqlite,
       databasePath,
       temporaryDirectory: app.getPath('temp'),
+      closeWorkingDatabase: () => {
+        databaseContext?.close();
+        databaseContext = undefined;
+      },
     }),
     isTrustedSender: (event) =>
       mainWindow !== undefined &&
@@ -177,6 +193,23 @@ function registerApplicationHandlers(context: DatabaseContext): void {
       return chosen.canceled || !chosen.filePath ? null : chosen.filePath;
     },
     revealDatabase: () => shell.showItemInFolder(databasePath),
+    chooseBackupSource: async () => {
+      if (mainWindow === undefined) {
+        return null;
+      }
+      const chosen = await dialog.showOpenDialog(mainWindow, {
+        title: 'Відновити з резервної копії',
+        properties: ['openFile'],
+        filters: [
+          { name: 'Резервна копія обліку майна', extensions: [BACKUP_FILE_EXTENSION] },
+        ],
+      });
+      return chosen.canceled || chosen.filePaths.length === 0 ? null : chosen.filePaths[0];
+    },
+    relaunchApplication: () => {
+      app.relaunch();
+      app.quit();
+    },
   });
   handlersRegistered = true;
 }

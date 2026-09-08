@@ -425,6 +425,16 @@ export type BackupOutcomeDto =
       readonly schemaStamp: number;
     };
 
+export type DatabaseReplacementOutcomeDto =
+  | { readonly status: 'CANCELLED' }
+  | {
+      readonly status: 'REPLACED';
+      readonly emergencyCopy: {
+        readonly path: string;
+        readonly structure: 'VERIFIED' | 'CORRUPT';
+      };
+    };
+
 export type ForeignKeyProblemDto = {
   readonly table: string;
   readonly rowId: number | null;
@@ -534,6 +544,9 @@ export type AccountingApi = Readonly<{
     revealDatabase(): Promise<Result<null>>;
     createBackup(): Promise<Result<BackupOutcomeDto>>;
     checkIntegrity(): Promise<Result<DataIntegrityReportDto>>;
+    restoreBackup(): Promise<Result<DatabaseReplacementOutcomeDto>>;
+    createDatabase(): Promise<Result<DatabaseReplacementOutcomeDto>>;
+    relaunch(): Promise<Result<null>>;
   }>;
   home: Readonly<{
     getDashboard(): Promise<Result<HomeDashboardDto>>;
