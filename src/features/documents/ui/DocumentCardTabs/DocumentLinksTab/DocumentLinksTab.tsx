@@ -53,22 +53,21 @@ export function DocumentLinksTab({ document }: DocumentLinksTabProps) {
   return (
     <Flex vertical gap="middle">
       <Flex gap="small" align="flex-start" wrap>
-        <div style={{ flex: '1 1 360px', minWidth: 240 }}>
-          <SearchSelect
-            id="document-link-target"
-            label="Зв’язати з документом"
-            placeholder="Оберіть документ"
-            source={candidates}
-            value={targetDocumentId}
-            onChange={setTargetDocumentId}
-            onBlur={() => undefined}
-            disabled={false}
-            emptyNotice={
-              <Typography.Text type="secondary">Інших документів ще немає</Typography.Text>
-            }
-            popupAction={null}
-          />
-        </div>
+        <SearchSelect
+          id="document-link-target"
+          className={styles.documentSelect}
+          label="Зв’язати з документом"
+          placeholder="Оберіть документ"
+          source={candidates}
+          value={targetDocumentId}
+          onChange={setTargetDocumentId}
+          onBlur={() => undefined}
+          disabled={false}
+          emptyNotice={
+            <Typography.Text type="secondary">Інших документів ще немає</Typography.Text>
+          }
+          popupAction={null}
+        />
 
         <Button
           type="primary"

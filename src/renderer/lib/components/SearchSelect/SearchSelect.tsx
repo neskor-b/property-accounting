@@ -5,6 +5,7 @@ import styles from './SearchSelect.module.css';
 
 type SearchSelectProps = {
   readonly id: string;
+  readonly className?: string;
   readonly label: string;
   readonly placeholder: string;
   readonly source: SearchSelectSource;
@@ -20,6 +21,7 @@ type SearchSelectProps = {
 
 export function SearchSelect({
   id,
+  className,
   label,
   placeholder,
   source,
@@ -34,6 +36,7 @@ export function SearchSelect({
     <>
       <Select
         id={id}
+        className={className}
         aria-label={label}
         allowClear
         showSearch={{
