@@ -425,6 +425,7 @@ export type BackupOutcomeDto =
       readonly schemaStamp: number;
     };
 
+/** `emergencyCopy` — `null`, коли новій базі не передувала жодна копія (§10, рішення 92). */
 export type DatabaseReplacementOutcomeDto =
   | { readonly status: 'CANCELLED' }
   | {
@@ -432,7 +433,7 @@ export type DatabaseReplacementOutcomeDto =
       readonly emergencyCopy: {
         readonly path: string;
         readonly structure: 'VERIFIED' | 'CORRUPT';
-      };
+      } | null;
     };
 
 export type ForeignKeyProblemDto = {
@@ -545,7 +546,7 @@ export type AccountingApi = Readonly<{
     createBackup(): Promise<Result<BackupOutcomeDto>>;
     checkIntegrity(): Promise<Result<DataIntegrityReportDto>>;
     restoreBackup(): Promise<Result<DatabaseReplacementOutcomeDto>>;
-    createDatabase(): Promise<Result<DatabaseReplacementOutcomeDto>>;
+    createDatabase(createBackup: boolean): Promise<Result<DatabaseReplacementOutcomeDto>>;
     relaunch(): Promise<Result<null>>;
   }>;
   home: Readonly<{

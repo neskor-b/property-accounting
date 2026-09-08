@@ -8,8 +8,7 @@ import type { DatabaseReplacementOutcomeDto, PublicError } from '../../../shared
 export type ReplacementOutcome =
   | {
       readonly kind: 'REPLACED';
-      readonly emergencyCopyPath: string;
-      readonly emergencyCopyStructure: 'VERIFIED' | 'CORRUPT';
+      readonly emergencyCopy: { readonly path: string; readonly structure: 'VERIFIED' | 'CORRUPT' } | null;
     }
   | { readonly kind: 'INTERRUPTED'; readonly message: string };
 
@@ -21,11 +20,7 @@ export function replacementOutcomeOf(input: {
     return { kind: 'INTERRUPTED', message: input.error.message };
   }
   if (input.value?.status === 'REPLACED') {
-    return {
-      kind: 'REPLACED',
-      emergencyCopyPath: input.value.emergencyCopy.path,
-      emergencyCopyStructure: input.value.emergencyCopy.structure,
-    };
+    return { kind: 'REPLACED', emergencyCopy: input.value.emergencyCopy };
   }
   return null;
 }

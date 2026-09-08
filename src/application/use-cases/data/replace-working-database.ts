@@ -17,7 +17,9 @@ const EMERGENCY_COPY_FAILED_MESSAGE =
 /**
  * Порядок кроків і є правилом §10: кандидат → перевірка кандидата → аварійна
  * копія → підміна. Робоча база не змінюється, доки перші три кроки не пройшли,
- * а кандидат прибирається в кожній гілці.
+ * а кандидат прибирається в кожній гілці. Аварійна копія відновлення завжди
+ * обовʼязкова — страховка від чужого файла; копія перед новою порожньою базою
+ * ставиться, лише якщо користувач сам обрав для неї місце (§10, рішення 92).
  */
 export class ReplaceWorkingDatabase {
   public constructor(
@@ -48,7 +50,9 @@ export class ReplaceWorkingDatabase {
         });
       }
 
-      const emergencyCopy = await this.captureEmergencyCopy();
+      const destinationPath = this.emergencyCopyDestination(input.source);
+      const emergencyCopy =
+        destinationPath === null ? ok(null) : await this.captureEmergencyCopy(destinationPath);
       if (!emergencyCopy.ok) {
         return emergencyCopy;
       }
@@ -64,12 +68,20 @@ export class ReplaceWorkingDatabase {
     }
   }
 
+  private emergencyCopyDestination(source: ReplacementSource): string | null {
+    return source.kind === 'BACKUP_CONTAINER'
+      ? this.replacement.emergencyCopyPath()
+      : source.emergencyCopyDestinationPath;
+  }
+
   /**
    * Аварійна копія запечатується навіть із пошкодженого знімка (рішення 83):
    * вона фіксує стан «до дії», а не претендує на здорову базу. Інакше саме той
    * випадок, заради якого існує відновлення, лишився б без відновлення.
    */
-  private async captureEmergencyCopy(): Promise<Result<EmergencyCopyDto, MaintenanceError>> {
+  private async captureEmergencyCopy(
+    destinationPath: string,
+  ): Promise<Result<EmergencyCopyDto, MaintenanceError>> {
     const snapshot = await this.snapshots.createSnapshot();
     if (!snapshot.ok) {
       return err({ code: 'EMERGENCY_COPY_FAILED', message: EMERGENCY_COPY_FAILED_MESSAGE });
@@ -81,7 +93,7 @@ export class ReplaceWorkingDatabase {
         verified.ok && structureProblems(verified.value).length === 0 ? 'VERIFIED' : 'CORRUPT';
       const sealed = await this.snapshots.sealSnapshot({
         snapshot: snapshot.value,
-        destinationPath: this.replacement.emergencyCopyPath(),
+        destinationPath,
       });
       if (!sealed.ok) {
         return err({ code: 'EMERGENCY_COPY_FAILED', message: EMERGENCY_COPY_FAILED_MESSAGE });

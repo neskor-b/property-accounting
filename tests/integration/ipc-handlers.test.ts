@@ -542,9 +542,9 @@ describe('preload accounting API', () => {
         request: undefined,
       },
       {
-        invoke: () => api.data.createDatabase(),
+        invoke: () => api.data.createDatabase(false),
         channel: ipcChannels.dataCreateDatabase,
-        request: undefined,
+        request: { createBackup: false },
       },
       {
         invoke: () => api.data.relaunch(),
@@ -1780,7 +1780,6 @@ describe('data channels', () => {
       ipcChannels.dataCreateBackup,
       ipcChannels.dataCheckIntegrity,
       ipcChannels.dataRestoreBackup,
-      ipcChannels.dataCreateDatabase,
       ipcChannels.dataRelaunch,
     ];
 
@@ -1794,6 +1793,20 @@ describe('data channels', () => {
         error: { code: 'INVALID_REQUEST', message: 'Некоректні дані запиту' },
       });
     }
+  });
+
+  it('rejects an invalid createDatabase payload', async () => {
+    const { handlers } = registerForTest(servicesWithData({}));
+
+    const result = await handlers.get(ipcChannels.dataCreateDatabase)?.(
+      {} as IpcMainInvokeEvent,
+      { createBackup: 'yes' },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'INVALID_REQUEST', message: 'Некоректні дані запиту' },
+    });
   });
 
   it('rejects an untrusted sender on every data channel', async () => {
@@ -1840,24 +1853,64 @@ describe('data channels', () => {
     });
   });
 
-  it('creates an empty database without a dialog and relaunches on demand', async () => {
+  it('creates an empty database without a dialog when no backup is requested', async () => {
     const replaceWorkingDatabase = vi.fn(async () => ({
       ok: true as const,
-      value: { emergencyCopy: { path: '/data/аварійна.pabak', structure: 'CORRUPT' as const } },
+      value: { emergencyCopy: null },
     }));
+    const chooseBackupDestination = vi.fn(async () => '/home/копія.pabak');
     const relaunchApplication = vi.fn();
     const { handlers } = registerForTest(servicesWithData({ replaceWorkingDatabase }), true, {
+      chooseBackupDestination,
       relaunchApplication,
     });
 
     await expect(
-      handlers.get(ipcChannels.dataCreateDatabase)?.({} as never, undefined),
-    ).resolves.toMatchObject({ ok: true, value: { status: 'REPLACED' } });
-    expect(replaceWorkingDatabase).toHaveBeenCalledWith({ source: { kind: 'EMPTY_DATABASE' } });
+      handlers.get(ipcChannels.dataCreateDatabase)?.({} as never, { createBackup: false }),
+    ).resolves.toEqual({ ok: true, value: { status: 'REPLACED', emergencyCopy: null } });
+    expect(chooseBackupDestination).not.toHaveBeenCalled();
+    expect(replaceWorkingDatabase).toHaveBeenCalledWith({
+      source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath: null },
+    });
 
     await expect(
       handlers.get(ipcChannels.dataRelaunch)?.({} as never, undefined),
     ).resolves.toEqual({ ok: true, value: null });
     expect(relaunchApplication).toHaveBeenCalledOnce();
+  });
+
+  it('returns a cancelled outcome and never touches the database when the save dialog is closed', async () => {
+    const replaceWorkingDatabase = vi.fn();
+    const { handlers } = registerForTest(servicesWithData({ replaceWorkingDatabase }), true, {
+      chooseBackupDestination: vi.fn(async () => null),
+    });
+
+    await expect(
+      handlers.get(ipcChannels.dataCreateDatabase)?.({} as never, { createBackup: true }),
+    ).resolves.toEqual({ ok: true, value: { status: 'CANCELLED' } });
+    expect(replaceWorkingDatabase).not.toHaveBeenCalled();
+  });
+
+  it('creates a backup at the chosen destination before starting a fresh database', async () => {
+    const replaceWorkingDatabase = vi.fn(async () => ({
+      ok: true as const,
+      value: { emergencyCopy: { path: '/home/копія.pabak', structure: 'VERIFIED' as const } },
+    }));
+    const { handlers } = registerForTest(servicesWithData({ replaceWorkingDatabase }), true, {
+      chooseBackupDestination: vi.fn(async () => '/home/копія.pabak'),
+    });
+
+    await expect(
+      handlers.get(ipcChannels.dataCreateDatabase)?.({} as never, { createBackup: true }),
+    ).resolves.toEqual({
+      ok: true,
+      value: {
+        status: 'REPLACED',
+        emergencyCopy: { path: '/home/копія.pabak', structure: 'VERIFIED' },
+      },
+    });
+    expect(replaceWorkingDatabase).toHaveBeenCalledWith({
+      source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath: '/home/копія.pabak' },
+    });
   });
 });

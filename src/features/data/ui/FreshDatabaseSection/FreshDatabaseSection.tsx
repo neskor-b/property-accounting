@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react';
-import { Alert, Button, Card, Flex, Popconfirm, Typography } from 'antd';
+import { useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Card, Flex, Modal, Typography } from 'antd';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useCreateDatabaseMutation } from '../../api/data-api';
 import { replacementOutcomeOf, type ReplacementOutcome } from '../../model/replacement-outcome';
@@ -9,6 +9,7 @@ type FreshDatabaseSectionProps = {
 };
 
 export function FreshDatabaseSection({ onReplacementFinished }: FreshDatabaseSectionProps) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const createDatabase = useCreateDatabaseMutation();
   const failure = publicErrorOf(createDatabase.error, 'Не вдалося створити нову базу');
   /**
@@ -36,24 +37,48 @@ export function FreshDatabaseSection({ onReplacementFinished }: FreshDatabaseSec
     <Card id="fresh-database" title="Нова база">
       <Flex vertical gap="small" align="flex-start">
         <Typography.Paragraph style={{ marginBottom: 0 }}>
-          Нова база починається порожньою: без майна, документів і операцій. Перед заміною
-          застосунок збереже аварійну копію поточної бази поруч із робочою.
+          Нова база починається порожньою: без майна, документів і операцій. Поточні дані буде
+          видалено.
         </Typography.Paragraph>
-        <Popconfirm
-          title="Почати з нової бази?"
-          description="Поточні дані буде замінено порожньою базою. Повернутись до них можна лише відновленням аварійної копії."
-          okText="Створити нову базу"
-          cancelText="Скасувати"
-          onConfirm={() => createDatabase.mutate()}
-        >
-          <Button danger loading={createDatabase.isPending}>
-            Створити нову базу
-          </Button>
-        </Popconfirm>
-        {failure && failure.code !== 'REPLACEMENT_INTERRUPTED' && (
-          <Alert type="error" showIcon title={failure.message} />
-        )}
+        <Button danger onClick={() => setConfirmOpen(true)}>
+          Створити нову базу
+        </Button>
       </Flex>
+      <Modal
+        open={confirmOpen && !outcome}
+        title="Створити резервну копію перед новою базою?"
+        onCancel={() => setConfirmOpen(false)}
+        footer={
+          <Flex justify="end" gap="small">
+            <Button disabled={createDatabase.isPending} onClick={() => setConfirmOpen(false)}>
+              Скасувати
+            </Button>
+            <Button
+              loading={createDatabase.isPending}
+              onClick={() => createDatabase.mutate(false)}
+            >
+              Ні, не потрібно
+            </Button>
+            <Button
+              type="primary"
+              loading={createDatabase.isPending}
+              onClick={() => createDatabase.mutate(true)}
+            >
+              Так, обрати місце
+            </Button>
+          </Flex>
+        }
+      >
+        <Flex vertical gap="small">
+          <Typography.Paragraph style={{ marginBottom: 0 }}>
+            Поточні дані буде замінено порожньою базою. Повернутись до них можна лише з резервної
+            копії.
+          </Typography.Paragraph>
+          {failure && failure.code !== 'REPLACEMENT_INTERRUPTED' && (
+            <Alert type="error" showIcon title={failure.message} />
+          )}
+        </Flex>
+      </Modal>
     </Card>
   );
 }

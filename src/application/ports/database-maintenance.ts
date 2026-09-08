@@ -53,9 +53,15 @@ export type BackupFailure =
 /** Готовий до підміни файл бази. Живе поруч із робочою базою (рішення 88). */
 export type DatabaseCandidate = { readonly path: string };
 
+/**
+ * Відновлення з контейнера завжди отримує аварійну копію за автоматичним
+ * шляхом (`emergencyCopyPath()`) — це страховка від чужого файла. Нова
+ * порожня база — вибір користувача: `null`, коли він відмовився від копії,
+ * інакше шлях, обраний ним самим для збереження копії поточної бази.
+ */
 export type ReplacementSource =
   | { readonly kind: 'BACKUP_CONTAINER'; readonly containerPath: string }
-  | { readonly kind: 'EMPTY_DATABASE' };
+  | { readonly kind: 'EMPTY_DATABASE'; readonly emergencyCopyDestinationPath: string | null };
 
 /** Аварійна копія фіксує стан «до дії», тому її структура лише називається (рішення 83). */
 export type EmergencyCopyDto = {
@@ -63,8 +69,9 @@ export type EmergencyCopyDto = {
   readonly structure: 'VERIFIED' | 'CORRUPT';
 };
 
+/** `null`, коли користувач відмовився від копії перед новою базою. */
 export type ReplacementReceipt = {
-  readonly emergencyCopy: EmergencyCopyDto;
+  readonly emergencyCopy: EmergencyCopyDto | null;
 };
 
 export type ReplacementFailure =

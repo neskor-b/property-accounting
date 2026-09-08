@@ -102,8 +102,8 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
       call(ipcChannels.dataCheckIntegrity),
     restoreBackup: (): ReturnType<AccountingApi['data']['restoreBackup']> =>
       call(ipcChannels.dataRestoreBackup),
-    createDatabase: (): ReturnType<AccountingApi['data']['createDatabase']> =>
-      call(ipcChannels.dataCreateDatabase),
+    createDatabase: (createBackup): ReturnType<AccountingApi['data']['createDatabase']> =>
+      call(ipcChannels.dataCreateDatabase, { createBackup }),
     relaunch: (): ReturnType<AccountingApi['data']['relaunch']> =>
       call(ipcChannels.dataRelaunch),
   });

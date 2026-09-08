@@ -86,22 +86,36 @@ describe('working database replacement', () => {
     }
   });
 
-  it('writes the emergency copy beside the working database as a readable container', async () => {
+  it('writes the emergency copy at the destination chosen for a fresh database', async () => {
+    const target = openWorkingDatabase();
+    const { replacement } = replacementFor(target);
+    const destination = join(temporaryDirectory('destination'), 'копія-перед-новою.pabak');
+
+    const result = await new ReplaceWorkingDatabase(
+      replacement,
+      snapshotsFor(target.context),
+    ).execute({
+      source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath: destination },
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { emergencyCopy: { path: destination, structure: 'VERIFIED' } },
+    });
+    expect(existsSync(destination)).toBe(true);
+    expect(readFileSync(destination).subarray(0, 1).toString()).toBe('{');
+  });
+
+  it('creates a fresh database without an emergency copy when none is requested', async () => {
     const target = openWorkingDatabase();
     const { replacement } = replacementFor(target);
 
     const result = await new ReplaceWorkingDatabase(
       replacement,
       snapshotsFor(target.context),
-    ).execute({ source: { kind: 'EMPTY_DATABASE' } });
+    ).execute({ source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath: null } });
 
-    expect(result).toMatchObject({
-      ok: true,
-      value: { emergencyCopy: { structure: 'VERIFIED' } },
-    });
-    const emergencyPath = result.ok ? result.value.emergencyCopy.path : '';
-    expect(existsSync(emergencyPath)).toBe(true);
-    expect(readFileSync(emergencyPath).subarray(0, 1).toString()).toBe('{');
+    expect(result).toEqual({ ok: true, value: { emergencyCopy: null } });
   });
 
   it('starts an empty database with the current schema and no accounting rows', async () => {
@@ -109,7 +123,7 @@ describe('working database replacement', () => {
     const { replacement } = replacementFor(target);
 
     await new ReplaceWorkingDatabase(replacement, snapshotsFor(target.context)).execute({
-      source: { kind: 'EMPTY_DATABASE' },
+      source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath: null },
     });
 
     const fresh = new BetterSqlite3(target.path, { readonly: true });

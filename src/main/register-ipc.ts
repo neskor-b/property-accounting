@@ -23,6 +23,7 @@ import type {
 } from '../shared/contracts';
 import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
 import {
+  dataCreateDatabaseRequestSchema,
   documentCreateRequestSchema,
   documentLinkRequestSchema,
   documentSearchRequestSchema,
@@ -362,9 +363,19 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   });
   register(input, {
     channel: ipcChannels.dataCreateDatabase,
-    schema: z.undefined(),
-    invoke: async (): Promise<ApplicationResult<DatabaseReplacementOutcomeDto>> => {
-      const replaced = await data.replaceWorkingDatabase({ source: { kind: 'EMPTY_DATABASE' } });
+    schema: dataCreateDatabaseRequestSchema,
+    invoke: async ({
+      createBackup,
+    }): Promise<ApplicationResult<DatabaseReplacementOutcomeDto>> => {
+      const emergencyCopyDestinationPath = createBackup
+        ? await input.chooseBackupDestination()
+        : null;
+      if (createBackup && emergencyCopyDestinationPath === null) {
+        return { ok: true, value: { status: 'CANCELLED' } };
+      }
+      const replaced = await data.replaceWorkingDatabase({
+        source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath },
+      });
       return replaced.ok
         ? { ok: true, value: { status: 'REPLACED', emergencyCopy: replaced.value.emergencyCopy } }
         : replaced;

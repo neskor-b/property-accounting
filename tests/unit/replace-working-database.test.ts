@@ -67,17 +67,42 @@ describe('ReplaceWorkingDatabase', () => {
       kind: 'BACKUP_CONTAINER',
       containerPath: '/home/копія.pabak',
     });
+    expect(replacement.emergencyCopyPath).toHaveBeenCalledOnce();
     expect(replacement.swapWorkingDatabase).toHaveBeenCalledWith(candidate);
     expect(replacement.discardCandidate).toHaveBeenCalledWith(candidate);
   });
 
-  it('creates an empty database through the same order', async () => {
-    const { replacement, replace } = replacementWith();
+  it('creates an empty database without an emergency copy when no destination is chosen', async () => {
+    const { replacement, snapshots, replace } = replacementWith();
 
-    const result = await replace.execute({ source: { kind: 'EMPTY_DATABASE' } });
+    const result = await replace.execute({
+      source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath: null },
+    });
+
+    expect(result).toEqual({ ok: true, value: { emergencyCopy: null } });
+    expect(replacement.prepareCandidate).toHaveBeenCalledWith({
+      kind: 'EMPTY_DATABASE',
+      emergencyCopyDestinationPath: null,
+    });
+    expect(snapshots.createSnapshot).not.toHaveBeenCalled();
+    expect(replacement.emergencyCopyPath).not.toHaveBeenCalled();
+    expect(replacement.swapWorkingDatabase).toHaveBeenCalledWith(candidate);
+  });
+
+  it('seals the emergency copy at the destination chosen for a fresh database', async () => {
+    const chosenPath = '/home/бекапи/перед-новою-базою.pabak';
+    const { replacement, snapshots, replace } = replacementWith();
+
+    const result = await replace.execute({
+      source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath: chosenPath },
+    });
 
     expect(result).toMatchObject({ ok: true });
-    expect(replacement.prepareCandidate).toHaveBeenCalledWith({ kind: 'EMPTY_DATABASE' });
+    expect(snapshots.sealSnapshot).toHaveBeenCalledWith({
+      snapshot,
+      destinationPath: chosenPath,
+    });
+    expect(replacement.emergencyCopyPath).not.toHaveBeenCalled();
   });
 
   it('refuses a corrupt candidate and never touches the working database', async () => {
@@ -85,7 +110,9 @@ describe('ReplaceWorkingDatabase', () => {
       verifyCandidate: vi.fn(async () => ({ ok: true as const, value: corrupt })),
     });
 
-    const result = await replace.execute({ source: { kind: 'EMPTY_DATABASE' } });
+    const result = await replace.execute({
+      source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath: null },
+    });
 
     expect(result).toMatchObject({
       ok: false,
@@ -102,7 +129,9 @@ describe('ReplaceWorkingDatabase', () => {
       { verifySnapshot: vi.fn(async () => ({ ok: true as const, value: corrupt })) },
     );
 
-    const result = await replace.execute({ source: { kind: 'EMPTY_DATABASE' } });
+    const result = await replace.execute({
+      source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath: emergencyPath },
+    });
 
     expect(result).toEqual({
       ok: true,
@@ -129,7 +158,9 @@ describe('ReplaceWorkingDatabase', () => {
       },
     );
 
-    const result = await replace.execute({ source: { kind: 'EMPTY_DATABASE' } });
+    const result = await replace.execute({
+      source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath: emergencyPath },
+    });
 
     expect(result).toMatchObject({ ok: false, error: { code: 'EMERGENCY_COPY_FAILED' } });
     expect(replacement.swapWorkingDatabase).not.toHaveBeenCalled();
@@ -148,7 +179,9 @@ describe('ReplaceWorkingDatabase', () => {
       swapWorkingDatabase: vi.fn(async () => failure),
     });
 
-    const result = await replace.execute({ source: { kind: 'EMPTY_DATABASE' } });
+    const result = await replace.execute({
+      source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath: null },
+    });
 
     expect(result).toEqual(failure);
     expect(replacement.discardCandidate).toHaveBeenCalledWith(candidate);

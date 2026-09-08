@@ -63,9 +63,9 @@ export function useRestoreBackupMutation() {
 
 export function useCreateDatabaseMutation() {
   return useMutation({
-    mutationFn: (): Promise<DatabaseReplacementOutcomeDto> =>
+    mutationFn: (createBackup: boolean): Promise<DatabaseReplacementOutcomeDto> =>
       invokeAccountingApi(
-        () => window.accountingApi.data.createDatabase(),
+        () => window.accountingApi.data.createDatabase(createBackup),
         'Не вдалося створити нову базу',
       ),
     retry: false,

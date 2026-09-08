@@ -265,6 +265,10 @@ export const operationTypeAllowedDocumentTypesRequestSchema = z.strictObject({
   documentTypeIds: z.array(identifierSchema),
 });
 
+export const dataCreateDatabaseRequestSchema = z.strictObject({
+  createBackup: z.boolean(),
+});
+
 export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema>;
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
@@ -301,3 +305,4 @@ export type DocumentTypeStatusRouteRequest = z.infer<typeof documentTypeStatusRo
 export type DocumentTypeDeactivateRequest = z.infer<typeof documentTypeDeactivateRequestSchema>;
 export type DocumentSignedRequest = z.infer<typeof documentSignedRequestSchema>;
 export type OperationTypeAllowedDocumentTypesRequest = z.infer<typeof operationTypeAllowedDocumentTypesRequestSchema>;
+export type DataCreateDatabaseRequest = z.infer<typeof dataCreateDatabaseRequestSchema>;

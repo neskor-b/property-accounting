@@ -33,17 +33,25 @@ export function ReplacementCompleteModal({ outcome }: ReplacementCompleteModalPr
               Застосунок працюватиме з новою базою після перезапуску. До того часу дані на
               екранах застарілі.
             </Typography.Paragraph>
-            <Typography.Paragraph style={{ marginBottom: 0 }}>
-              Аварійна копія попередньої бази:{' '}
-              <Typography.Text code>{outcome.emergencyCopyPath}</Typography.Text>
-            </Typography.Paragraph>
-            {outcome.emergencyCopyStructure === 'CORRUPT' && (
-              <Alert
-                type="warning"
-                showIcon
-                title="Аварійну копію створено з пошкодженої бази"
-                description="Копія зберігає стан, який був до заміни, разом із виявленими пошкодженнями."
-              />
+            {outcome.emergencyCopy ? (
+              <>
+                <Typography.Paragraph style={{ marginBottom: 0 }}>
+                  Копія попередньої бази:{' '}
+                  <Typography.Text code>{outcome.emergencyCopy.path}</Typography.Text>
+                </Typography.Paragraph>
+                {outcome.emergencyCopy.structure === 'CORRUPT' && (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    title="Копію створено з пошкодженої бази"
+                    description="Копія зберігає стан, який був до заміни, разом із виявленими пошкодженнями."
+                  />
+                )}
+              </>
+            ) : (
+              <Typography.Paragraph style={{ marginBottom: 0 }}>
+                Резервну копію попередньої бази не створювали.
+              </Typography.Paragraph>
             )}
           </>
         ) : (
