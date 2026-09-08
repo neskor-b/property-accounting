@@ -1,4 +1,16 @@
-import { Alert, Button, Empty, Flex, Popconfirm, Space, Switch, Table, Tag, Typography } from 'antd';
+import {
+  Alert,
+  Button,
+  Dropdown,
+  Empty,
+  Flex,
+  Popconfirm,
+  Switch,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
+import { EditOutlined, MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import type { OperationTypeDto } from '../../../../shared/contracts';
@@ -30,6 +42,7 @@ export function OperationTypeSection() {
   const [isCreating, setIsCreating] = useState(false);
   const [renaming, setRenaming] = useState<OperationTypeDto | null>(null);
   const [editingAllowed, setEditingAllowed] = useState<OperationTypeDto | null>(null);
+  const [deactivationTarget, setDeactivationTarget] = useState<OperationTypeDto | null>(null);
   // Модалки перемонтовуються на кожне відкриття, щоб набране в попередній цілі не протікало
   // в наступну — той самий засіб, що ReferenceSection застосовує до ReferenceNameModal.
   const [modalSession, setModalSession] = useState(0);
@@ -53,19 +66,30 @@ export function OperationTypeSection() {
 
   const documentTypeById = (id: string): { name: string; isActive: boolean } => {
     const documentType = documentTypes.data?.find((type) => type.id === id);
-    return { name: documentType?.name ?? 'Невідомий тип', isActive: documentType?.isActive ?? true };
+    return {
+      name: documentType?.name ?? 'Невідомий тип',
+      isActive: documentType?.isActive ?? true,
+    };
   };
 
   const columns: ColumnsType<OperationTypeDto> = [
-    { title: 'Назва', dataIndex: 'name' },
-    { title: 'Примітив руху', render: (_, record) => movementPrimitiveLabel(record.primitive) },
+    { title: 'Назва', dataIndex: 'name', align: 'left' },
+    {
+      title: 'Примітив руху',
+      align: 'center',
+      render: (_, record) => movementPrimitiveLabel(record.primitive),
+    },
     {
       title: 'Підстава обовʼязкова',
+      align: 'center',
       render: (_, record) => (
         <Switch
+          size="small"
           checked={record.basisDocumentRequired}
           disabled={!record.isActive}
-          loading={basisRequired.isPending && basisRequired.variables?.operationTypeId === record.id}
+          loading={
+            basisRequired.isPending && basisRequired.variables?.operationTypeId === record.id
+          }
           onChange={(required) =>
             void basisRequired
               .mutateAsync({ operationTypeId: record.id, required })
@@ -76,80 +100,106 @@ export function OperationTypeSection() {
     },
     {
       title: 'Допустимі підстави',
+      align: 'center',
+      width: 280,
       render: (_, record) => (
-        <Space direction="vertical" size={4}>
+        <Flex vertical align="center" gap={4} style={{ width: '100%', maxWidth: 280 }}>
           {record.allowedDocumentTypeIds.length === 0 ? (
             <Typography.Text type="secondary">Не налаштовано</Typography.Text>
           ) : (
-            <Space size={[4, 4]} wrap>
+            <Flex wrap gap={4} justify="center">
               {record.allowedDocumentTypeIds.map((documentTypeId) => {
                 const documentType = documentTypeById(documentTypeId);
                 return (
-                  <Typography.Text key={documentTypeId}>
+                  <Tag
+                    key={documentTypeId}
+                    color={documentType.isActive ? undefined : 'warning'}
+                    aria-label={
+                      documentType.isActive
+                        ? documentType.name
+                        : `${documentType.name}, неактивний тип документа`
+                    }
+                  >
                     {documentType.name}
-                    {documentType.isActive ? null : (
-                      <Tag aria-label="Неактивний тип документа">Неактивний</Tag>
-                    )}
-                  </Typography.Text>
+                    {documentType.isActive ? null : ' · неактивний'}
+                  </Tag>
                 );
               })}
-            </Space>
+            </Flex>
           )}
           {record.isActive ? (
             <Button
               type="link"
+              icon={<EditOutlined />}
+              aria-label={`Змінити допустимі підстави для ${record.name}`}
               onClick={() => {
                 allowedTypes.reset();
                 setModalSession((session) => session + 1);
                 setEditingAllowed(record);
               }}
+              size="small"
             >
               Змінити
             </Button>
           ) : null}
-        </Space>
+        </Flex>
       ),
     },
     {
       title: 'Стан',
+      align: 'center',
       render: (_, record) =>
         record.isActive ? 'Активний' : <Tag aria-label="Неактивний тип">Неактивний</Tag>,
     },
     {
       title: 'Дії',
+      align: 'center',
+      width: 72,
       render: (_, record) => (
-        <Space>
-          <Button
-            type="link"
-            onClick={() => {
-              rename.reset();
-              setModalSession((session) => session + 1);
-              setRenaming(record);
+        <Popconfirm
+          open={deactivationTarget?.id === record.id}
+          title={`Деактивувати «${record.name}»?`}
+          description={
+            'Деактивований тип не пропонується в майстрі операції. Повернути його активним ' +
+            'не можна — доведеться створити тип наново.'
+          }
+          okText="Деактивувати"
+          cancelText="Скасувати"
+          onConfirm={() =>
+            void deactivation
+              .mutateAsync(record.id)
+              .then(() => setDeactivationTarget(null))
+              .catch(() => undefined)
+          }
+          onCancel={() => setDeactivationTarget(null)}
+        >
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: [
+                { key: 'rename', label: 'Перейменувати' },
+                ...(record.isActive
+                  ? [{ key: 'deactivate', label: 'Деактивувати', danger: true }]
+                  : []),
+              ],
+              onClick: ({ key }) => {
+                if (key === 'rename') {
+                  rename.reset();
+                  setModalSession((session) => session + 1);
+                  setRenaming(record);
+                }
+                if (key === 'deactivate') setDeactivationTarget(record);
+              },
             }}
           >
-            Перейменувати
-          </Button>
-          {record.isActive ? (
-            <Popconfirm
-              title={`Деактивувати «${record.name}»?`}
-              description={
-                'Деактивований тип не пропонується в майстрі операції. Повернути його активним ' +
-                'не можна — доведеться створити тип наново.'
-              }
-              okText="Деактивувати"
-              cancelText="Скасувати"
-              onConfirm={() => void deactivation.mutateAsync(record.id).catch(() => undefined)}
-            >
-              <Button
-                type="link"
-                danger
-                loading={deactivation.isPending && deactivation.variables === record.id}
-              >
-                Деактивувати
-              </Button>
-            </Popconfirm>
-          ) : null}
-        </Space>
+            <Button
+              type="text"
+              icon={<MoreOutlined />}
+              aria-label={`Дії для ${record.name}`}
+              loading={deactivation.isPending && deactivation.variables === record.id}
+            />
+          </Dropdown>
+        </Popconfirm>
       ),
     },
   ];

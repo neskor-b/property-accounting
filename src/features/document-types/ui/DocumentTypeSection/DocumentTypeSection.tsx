@@ -1,5 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Empty, Flex, Popconfirm, Table, Tag, Typography } from 'antd';
+import { Alert, Button, Dropdown, Empty, Flex, Popconfirm, Table, Tag, Typography } from 'antd';
+import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import type { DocumentTypeDto } from '../../../../shared/contracts';
@@ -19,6 +20,7 @@ export function DocumentTypeSection() {
   const deactivation = useDeactivateDocumentType();
   const navigate = useNavigate();
   const [isCreating, setIsCreating] = useState(false);
+  const [deactivationTarget, setDeactivationTarget] = useState<DocumentTypeDto | null>(null);
   const [modalSession, setModalSession] = useState(0);
 
   function openCreate(): void {
@@ -43,24 +45,37 @@ export function DocumentTypeSection() {
   const columns: ColumnsType<DocumentTypeDto> = [
     {
       title: 'Назва',
+      align: 'left',
       render: (_, record) => (
         <Link to="/document-types/$documentTypeId" params={{ documentTypeId: record.id }}>
           {record.name}
         </Link>
       ),
     },
-    { title: 'Спричиняє рух', render: (_, record) => (record.causesMovement ? 'Так' : 'Ні') },
-    { title: 'Обовʼязкові реквізити', render: (_, record) => requirementsSummary(record) },
+    {
+      title: 'Спричиняє рух',
+      align: 'center',
+      render: (_, record) => (record.causesMovement ? 'Так' : 'Ні'),
+    },
+    {
+      title: 'Обовʼязкові реквізити',
+      align: 'center',
+      render: (_, record) => requirementsSummary(record),
+    },
     {
       title: 'Стан',
+      align: 'center',
       render: (_, record) =>
         record.isActive ? 'Активний' : <Tag aria-label="Неактивний тип">Неактивний</Tag>,
     },
     {
       title: 'Дії',
+      align: 'center',
+      width: 72,
       render: (_, record) =>
         record.isActive ? (
           <Popconfirm
+            open={deactivationTarget?.id === record.id}
             title={`Деактивувати «${record.name}»?`}
             description={
               'Деактивований тип не пропонується для нових документів і не може бути підставою. ' +
@@ -69,18 +84,29 @@ export function DocumentTypeSection() {
             okText="Деактивувати"
             cancelText="Скасувати"
             onConfirm={() =>
-              void deactivation.mutateAsync({ documentTypeId: record.id }).catch(() => undefined)
+              void deactivation
+                .mutateAsync({ documentTypeId: record.id })
+                .then(() => setDeactivationTarget(null))
+                .catch(() => undefined)
             }
+            onCancel={() => setDeactivationTarget(null)}
           >
-            <Button
-              type="link"
-              danger
-              loading={
-                deactivation.isPending && deactivation.variables?.documentTypeId === record.id
-              }
+            <Dropdown
+              trigger={['click']}
+              menu={{
+                items: [{ key: 'deactivate', label: 'Деактивувати', danger: true }],
+                onClick: () => setDeactivationTarget(record),
+              }}
             >
-              Деактивувати
-            </Button>
+              <Button
+                type="text"
+                icon={<MoreOutlined />}
+                aria-label={`Дії для ${record.name}`}
+                loading={
+                  deactivation.isPending && deactivation.variables?.documentTypeId === record.id
+                }
+              />
+            </Dropdown>
           </Popconfirm>
         ) : null,
     },
