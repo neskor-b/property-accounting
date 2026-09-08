@@ -42,6 +42,7 @@ import { BACKUP_FILE_EXTENSION, defaultBackupFileName } from '../infrastructure/
 import { createDiagnosticsLogger } from '../infrastructure/logging';
 import { getDatabasePath } from '../infrastructure/paths';
 import { ipcChannels } from '../shared/ipc/channels';
+import { databaseOpenFailureMessage } from './database-open-failure';
 import {
   createMainWindow,
   isExpectedApplicationUrl,
@@ -214,8 +215,20 @@ function registerApplicationHandlers(context: DatabaseContext): void {
   handlersRegistered = true;
 }
 
-export function startApplication(): BrowserWindow {
-  databaseContext ??= openDatabase(getDatabasePath(app.getPath('userData')));
+export function startApplication(): BrowserWindow | undefined {
+  const databasePath = getDatabasePath(app.getPath('userData'));
+  if (databaseContext === undefined) {
+    try {
+      databaseContext = openDatabase(databasePath);
+    } catch (error) {
+      dialog.showErrorBox(
+        'Не вдалося відкрити базу даних',
+        databaseOpenFailureMessage(error, databasePath),
+      );
+      app.quit();
+      return undefined;
+    }
+  }
   applicationUrl = resolveApplicationUrl();
   mainWindow = createMainWindow(applicationUrl);
   registerApplicationHandlers(databaseContext);
