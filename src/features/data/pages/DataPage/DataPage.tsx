@@ -3,6 +3,7 @@ import { Flex } from 'antd';
 import { PageTitle } from '../../../../renderer/lib/components/PageTitle';
 import { BackupSection } from '../../ui/BackupSection';
 import { DatabaseLocationSection } from '../../ui/DatabaseLocationSection';
+import { FreshDatabaseSection } from '../../ui/FreshDatabaseSection';
 import { IntegrityReportSection } from '../../ui/IntegrityReportSection';
 import { ReplacementCompleteModal } from '../../ui/ReplacementCompleteModal';
 import type { ReplacementOutcome } from '../../model/replacement-outcome';
@@ -20,6 +21,7 @@ export function DataPage() {
         checkRequested={checkRequested}
         onCheckRequested={() => setCheckRequested(true)}
       />
+      <FreshDatabaseSection onReplacementFinished={setReplacementOutcome} />
       {replacementOutcome && <ReplacementCompleteModal outcome={replacementOutcome} />}
     </Flex>
   );

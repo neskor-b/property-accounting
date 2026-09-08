@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Alert, Button, Card, Flex, Popconfirm, Typography } from 'antd';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useCreateBackupMutation, useRestoreBackupMutation } from '../../api/data-api';
@@ -19,7 +19,20 @@ export function BackupSection({ onReplacementFinished }: BackupSectionProps) {
 
   const restore = useRestoreBackupMutation();
   const restoreFailure = publicErrorOf(restore.error, 'Не вдалося відновити резервну копію');
-  const restoreOutcome = replacementOutcomeOf({ value: restore.data, error: restoreFailure });
+  /**
+   * `restore.data`/`restore.error` are the only values TanStack Query keeps
+   * referentially stable between renders; `replacementOutcomeOf` always
+   * returns a new object, so building `restoreOutcome` straight from it on
+   * every render would retrigger the effect below forever.
+   */
+  const restoreOutcome = useMemo(
+    () =>
+      replacementOutcomeOf({
+        value: restore.data,
+        error: publicErrorOf(restore.error, 'Не вдалося відновити резервну копію'),
+      }),
+    [restore.data, restore.error],
+  );
 
   useEffect(() => {
     if (restoreOutcome) {
