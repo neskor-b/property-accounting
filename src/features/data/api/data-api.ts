@@ -3,6 +3,7 @@ import type {
   BackupOutcomeDto,
   DataIntegrityReportDto,
   DatabaseLocationDto,
+  DatabaseReplacementOutcomeDto,
 } from '../../../shared/contracts';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
@@ -44,6 +45,39 @@ export function useCreateBackupMutation() {
       invokeAccountingApi(
         () => window.accountingApi.data.createBackup(),
         'Не вдалося створити резервну копію',
+      ),
+    retry: false,
+  });
+}
+
+export function useRestoreBackupMutation() {
+  return useMutation({
+    mutationFn: (): Promise<DatabaseReplacementOutcomeDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.data.restoreBackup(),
+        'Не вдалося відновити резервну копію',
+      ),
+    retry: false,
+  });
+}
+
+export function useCreateDatabaseMutation() {
+  return useMutation({
+    mutationFn: (): Promise<DatabaseReplacementOutcomeDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.data.createDatabase(),
+        'Не вдалося створити нову базу',
+      ),
+    retry: false,
+  });
+}
+
+export function useRelaunchMutation() {
+  return useMutation({
+    mutationFn: () =>
+      invokeAccountingApi(
+        () => window.accountingApi.data.relaunch(),
+        'Не вдалося перезапустити застосунок',
       ),
     retry: false,
   });
