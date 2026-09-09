@@ -39,7 +39,7 @@ afterEach(() => {
 });
 
 describe('ManageOperationTypes', () => {
-  it('lists the six seeded types', () => {
+  it('lists the six fixture types', () => {
     const result = createService().list(false);
 
     expect(result.ok).toBe(true);
@@ -92,7 +92,7 @@ describe('ManageOperationTypes', () => {
     );
   });
 
-  it('lists the seeded allowlist with each type', () => {
+  it('lists the fixture allowlist with each type', () => {
     const result = createService().list(false);
     expect(result.ok).toBe(true);
     if (!result.ok) return;

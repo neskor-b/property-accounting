@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 describe('document type configuration', () => {
-  it('lists the seeded types with their flags', () => {
+  it('lists the fixture types with their flags', () => {
     const result = service.list(false);
     expect(result.ok).toBe(true);
     if (!result.ok) return;

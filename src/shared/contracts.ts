@@ -411,6 +411,22 @@ export type BalanceHealthDto =
   | { readonly status: 'MISMATCH' }
   | { readonly status: 'UNREPLAYABLE'; readonly message: string };
 
+export type SetupStepId =
+  | 'statuses'
+  | 'document-types'
+  | 'operation-types'
+  | 'locations';
+
+export type SetupStepDto = {
+  readonly id: SetupStepId;
+  readonly done: boolean;
+};
+
+export type SetupProgressDto = {
+  readonly complete: boolean;
+  readonly steps: readonly SetupStepDto[];
+};
+
 export type DatabaseLocationDto = {
   readonly path: string;
 };
@@ -470,6 +486,7 @@ export type HomeDashboardDto = {
   };
   readonly quickActions: readonly HomeQuickActionDto[];
   readonly balanceHealth: BalanceHealthDto;
+  readonly setupProgress: SetupProgressDto;
 };
 
 export type OperationTypeDto = {

@@ -732,7 +732,7 @@ function createStubIpcServices(): IpcServices {
           },
           quickActions: [],
           balanceHealth: { status: 'CONSISTENT' },
-          setupProgress: { complete: false, steps: [] },
+          setupProgress: { complete: true, steps: [] },
         },
       }),
     },

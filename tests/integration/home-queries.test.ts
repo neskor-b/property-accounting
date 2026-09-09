@@ -117,6 +117,9 @@ describe('home dashboard queries', () => {
       activeOperationTypeCount: 0,
       activeLocationCount: 0,
     });
+    await expect(new SqliteHomeQueries(context.sqlite).getDashboardContent()).resolves.toMatchObject({
+      quickActions: [],
+    });
   });
 
   it('counts only active configuration records', async () => {
