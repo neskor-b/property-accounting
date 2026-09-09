@@ -13,7 +13,7 @@ type InfoHintProps = {
  */
 export function InfoHint({ text }: InfoHintProps) {
   return (
-    <Tooltip title={text}>
+    <Tooltip title={text} trigger={['hover', 'focus']}>
       {/* Іконка несе зміст, тому не aria-hidden (§10): підказка доступна і мишею,
           і з клавіатури, і зчитувачем екрана — тим самим текстом. */}
       <InfoCircleOutlined
