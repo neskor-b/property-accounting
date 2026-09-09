@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 import {
   DatabaseOutlined,
   FileTextOutlined,
@@ -59,29 +58,15 @@ function selectedNavigationKey(pathname: string): string {
   return matches.at(0)?.key ?? 'home';
 }
 
-const BD_NAME = 'AssetLedger';
-
 export function ApplicationShell() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
   const selectedKey = selectedNavigationKey(pathname);
-  const [isSiderCollapsed, setIsSiderCollapsed] = useState(false);
+
   return (
     <Layout className={styles.shell}>
-      <Sider
-        onCollapse={(collapsed) => setIsSiderCollapsed(collapsed)}
-        collapsed={isSiderCollapsed}
-        collapsible
-        width={240}
-        className={styles.sidebar}
-      >
-        <div
-          className={isSiderCollapsed ? `${styles.brand} ${styles.brandCollapsed}` : styles.brand}
-          aria-label="AssetLedger"
-        >
-          <InboxOutlined aria-hidden="true" />
-          {!isSiderCollapsed && <span>{BD_NAME}</span>}
-        </div>
+      <Sider width={240} className={styles.sidebar}>
+        <div className={styles.sidebarChrome} aria-hidden="true" />
         <nav aria-label="Основна навігація">
           <Menu
             theme="dark"
@@ -102,7 +87,8 @@ export function ApplicationShell() {
           />
         </nav>
       </Sider>
-      <Layout>
+      <Layout className={styles.workspace}>
+        <div className={styles.contentChrome} aria-hidden="true" />
         <Content className={styles.content}>
           <Outlet />
         </Content>

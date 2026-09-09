@@ -10,29 +10,17 @@
   box-shadow: 2px 0 12px rgb(30 49 68 / 12%);
 }
 
-.brand {
-  height: 72px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 0 24px;
-  color: #ffffff;
-  font-size: 18px;
-  font-weight: 650;
-  transition: padding 0.2s;
+.sidebarChrome,
+.contentChrome {
+  height: env(titlebar-area-height, 44px);
+  min-height: 44px;
+  flex: none;
+  -webkit-app-region: drag;
+  user-select: none;
 }
 
-.brand span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.brandCollapsed {
-  justify-content: center;
-  padding: 0;
-  gap: 0;
-  font-size: 20px;
+.workspace {
+  min-width: 0;
 }
 
 .content {

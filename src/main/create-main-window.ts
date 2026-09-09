@@ -4,6 +4,9 @@ import { pathToFileURL } from 'node:url';
 
 const maximumWindowWidth = 1920;
 const maximumWindowHeight = 1200;
+const windowChromeHeight = 44;
+const windowChromeBackground = '#EEF2F6';
+const windowChromeForeground = '#273444';
 
 type ApplicationUrlInput = {
   readonly developmentServerUrl?: string;
@@ -74,6 +77,7 @@ export function isExpectedApplicationUrl(candidateUrl: string, applicationUrl: s
 
 export function createMainWindow(applicationUrl: string): BrowserWindow {
   const { width: workAreaWidth, height: workAreaHeight } = screen.getPrimaryDisplay().workArea;
+  const isMacOs = process.platform === 'darwin';
 
   const mainWindow = new BrowserWindow({
     width: Math.min(workAreaWidth, maximumWindowWidth),
@@ -82,6 +86,12 @@ export function createMainWindow(applicationUrl: string): BrowserWindow {
     minHeight: 680,
     center: true,
     title: 'AssetLedger',
+    titleBarStyle: isMacOs ? 'hiddenInset' : 'hidden',
+    titleBarOverlay: {
+      color: windowChromeBackground,
+      symbolColor: windowChromeForeground,
+      height: windowChromeHeight,
+    },
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       nodeIntegration: false,
