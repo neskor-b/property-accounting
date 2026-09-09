@@ -7,6 +7,7 @@ import { createAccountingApi } from '../../src/preload/accounting-api';
 import { ipcChannels } from '../../src/shared/ipc/channels';
 import { createDiagnosticsLogger } from '../../src/infrastructure/logging';
 import { openDatabase } from '../../src/infrastructure/database/connection';
+import { seedConfiguration } from '../support/seed-configuration';
 import {
   createIpcServices,
   isTrustedIpcSender,
@@ -1677,6 +1678,7 @@ describe('IPC composition', () => {
 
   it('wires real SQLite adapters into application capabilities', async () => {
     const database = openDatabase(':memory:');
+    seedConfiguration(database.sqlite);
     try {
       const services = createIpcServices({
         sqlite: database.sqlite,

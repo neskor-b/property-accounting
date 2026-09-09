@@ -15,6 +15,7 @@ import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { SqliteOperationQueries } from '../../src/infrastructure/database/sqlite-operation-queries';
+import { seedConfiguration } from '../support/seed-configuration';
 
 const contexts: DatabaseContext[] = [];
 const directories = new Set<string>();
@@ -24,6 +25,7 @@ function openTestDatabase(): DatabaseContext {
   directories.add(directory);
   const context = openDatabase(join(directory, 'accounting.sqlite'));
   contexts.push(context);
+  seedConfiguration(context.sqlite);
   return context;
 }
 

@@ -4,15 +4,22 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteHomeQueries } from '../../src/infrastructure/database/sqlite-home-queries';
+import { seedConfiguration } from '../support/seed-configuration';
 
 const contexts: DatabaseContext[] = [];
 const directories: string[] = [];
 
-function openTestDatabase(): DatabaseContext {
+function openBareDatabase(): DatabaseContext {
   const directory = mkdtempSync(join(tmpdir(), 'property-accounting-home-'));
   directories.push(directory);
   const context = openDatabase(join(directory, 'accounting.sqlite'));
   contexts.push(context);
+  return context;
+}
+
+function openTestDatabase(): DatabaseContext {
+  const context = openBareDatabase();
+  seedConfiguration(context.sqlite);
   return context;
 }
 
@@ -22,7 +29,7 @@ afterEach(() => {
 });
 
 describe('home dashboard queries', () => {
-  it('returns empty statistics and active quick actions on an empty database', async () => {
+  it('returns empty statistics and the configured quick actions', async () => {
     const content = await new SqliteHomeQueries(openTestDatabase().sqlite).getDashboardContent();
 
     expect(content.summary).toEqual({
