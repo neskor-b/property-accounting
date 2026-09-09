@@ -16,17 +16,19 @@ const content: HomeDashboardContentDto = {
   quickActions: [],
 };
 
-function viewHomeWith(check: { ok: true; value: BalanceCheckDto } | { ok: false; error: { code: 'INCONSISTENT_JOURNAL'; message: string; operationId: string } }) {
+const emptyCounts = {
+  activeStatusCount: 0,
+  activeDocumentTypeCount: 0,
+  activeOperationTypeCount: 0,
+  activeLocationCount: 0,
+};
+
+function viewHomeWith(
+  check: { ok: true; value: BalanceCheckDto } | { ok: false; error: { code: 'INCONSISTENT_JOURNAL'; message: string; operationId: string } },
+  counts = emptyCounts,
+) {
   return new ViewHome(
-    {
-      getDashboardContent: async () => content,
-      getConfigurationCounts: async () => ({
-        activeStatusCount: 0,
-        activeDocumentTypeCount: 0,
-        activeOperationTypeCount: 0,
-        activeLocationCount: 0,
-      }),
-    },
+    { getDashboardContent: async () => content, getConfigurationCounts: async () => counts },
     { checkBalances: async () => check },
   );
 }
@@ -52,5 +54,33 @@ describe('ViewHome', () => {
       ok: true,
       value: { balanceHealth: { status: 'UNREPLAYABLE', message: 'Журнал операцій неможливо відтворити без від’ємного залишку' } },
     });
+  });
+
+  it('reports an unconfigured ledger as four undone steps', async () => {
+    const result = await viewHomeWith({ ok: true, value: { wasConsistent: true, operationCount: 0, balanceCount: 0 } }).execute();
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        setupProgress: {
+          complete: false,
+          steps: [
+            { id: 'statuses', done: false },
+            { id: 'document-types', done: false },
+            { id: 'operation-types', done: false },
+            { id: 'locations', done: false },
+          ],
+        },
+      },
+    });
+  });
+
+  it('reports a fully configured ledger as complete', async () => {
+    const result = await viewHomeWith(
+      { ok: true, value: { wasConsistent: true, operationCount: 0, balanceCount: 0 } },
+      { activeStatusCount: 4, activeDocumentTypeCount: 6, activeOperationTypeCount: 6, activeLocationCount: 1 },
+    ).execute();
+
+    expect(result).toMatchObject({ ok: true, value: { setupProgress: { complete: true } } });
   });
 });
