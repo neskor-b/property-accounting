@@ -9,10 +9,11 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses';
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    icon: 'assets/app-icon',
   },
   rebuildConfig: {},
   makers: [
-    new MakerSquirrel({}, ['win32']),
+    new MakerSquirrel({ setupIcon: 'assets/app-icon.ico' }, ['win32']),
     new MakerZIP({}, ['darwin', 'win32']),
     new MakerDMG({}, ['darwin']),
   ],
