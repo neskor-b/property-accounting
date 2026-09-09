@@ -1,0 +1,4 @@
+.drawer,
+.drawer * {
+  -webkit-app-region: no-drag;
+}

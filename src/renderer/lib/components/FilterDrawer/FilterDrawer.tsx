@@ -1,5 +1,6 @@
 import { Button, Drawer } from 'antd';
 import { useState } from 'react';
+import styles from './FilterDrawer.module.css';
 
 type FilterDrawerProps = {
   readonly title: string;
@@ -37,6 +38,7 @@ export function FilterDrawer({
     <>
       <Button onClick={handleOpenClick}>Фільтри</Button>
       <Drawer
+        rootClassName={styles.drawer}
         title={title}
         onClose={handleCancel}
         open={open}
