@@ -4,15 +4,22 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteHomeQueries } from '../../src/infrastructure/database/sqlite-home-queries';
+import { seedConfiguration } from '../support/seed-configuration';
 
 const contexts: DatabaseContext[] = [];
 const directories: string[] = [];
 
-function openTestDatabase(): DatabaseContext {
+function openBareDatabase(): DatabaseContext {
   const directory = mkdtempSync(join(tmpdir(), 'property-accounting-home-'));
   directories.push(directory);
   const context = openDatabase(join(directory, 'accounting.sqlite'));
   contexts.push(context);
+  return context;
+}
+
+function openTestDatabase(): DatabaseContext {
+  const context = openBareDatabase();
+  seedConfiguration(context.sqlite);
   return context;
 }
 
@@ -22,7 +29,7 @@ afterEach(() => {
 });
 
 describe('home dashboard queries', () => {
-  it('returns empty statistics and active quick actions on an empty database', async () => {
+  it('returns empty statistics and the configured quick actions', async () => {
     const content = await new SqliteHomeQueries(openTestDatabase().sqlite).getDashboardContent();
 
     expect(content.summary).toEqual({
@@ -99,5 +106,34 @@ describe('home dashboard queries', () => {
     expect(content.reminders.unsignedDocuments.items.map((item) => item.documentId)).toEqual([
       'unsigned-5', 'unsigned-4', 'unsigned-3', 'unsigned-2', 'unsigned-1',
     ]);
+  });
+
+  it('counts nothing on a database whose configuration was never filled', async () => {
+    const context = openBareDatabase();
+
+    await expect(new SqliteHomeQueries(context.sqlite).getConfigurationCounts()).resolves.toEqual({
+      activeStatusCount: 0,
+      activeDocumentTypeCount: 0,
+      activeOperationTypeCount: 0,
+      activeLocationCount: 0,
+    });
+    await expect(new SqliteHomeQueries(context.sqlite).getDashboardContent()).resolves.toMatchObject({
+      quickActions: [],
+    });
+  });
+
+  it('counts only active configuration records', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO locations (id, name) VALUES ('warehouse', 'Склад');
+      UPDATE statuses SET is_active = 0 WHERE id = 'closed';
+    `);
+
+    await expect(new SqliteHomeQueries(context.sqlite).getConfigurationCounts()).resolves.toEqual({
+      activeStatusCount: 3,
+      activeDocumentTypeCount: 6,
+      activeOperationTypeCount: 6,
+      activeLocationCount: 1,
+    });
   });
 });

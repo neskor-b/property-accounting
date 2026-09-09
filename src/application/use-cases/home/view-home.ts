@@ -10,10 +10,15 @@ import {
   resolveBalanceHealth,
   type BalanceHealthDto,
 } from '../operations/balance-health';
+import {
+  resolveSetupProgress,
+  type SetupProgressDto,
+} from './setup-progress';
 import { ok, type Result } from '../../../domain/result';
 
 export type HomeDashboardDto = HomeDashboardContentDto & {
   readonly balanceHealth: BalanceHealthDto;
+  readonly setupProgress: SetupProgressDto;
 };
 
 export class ViewHome {
@@ -24,12 +29,17 @@ export class ViewHome {
 
   public async execute(): Promise<Result<HomeDashboardDto, AppError>> {
     const content = await this.homeQueries.getDashboardContent();
+    const counts = await this.homeQueries.getConfigurationCounts();
     const health = resolveBalanceHealth(
       await this.balanceConsistency.checkBalances(),
     );
     if (!health.ok) {
       return health;
     }
-    return ok({ ...content, balanceHealth: health.value });
+    return ok({
+      ...content,
+      balanceHealth: health.value,
+      setupProgress: resolveSetupProgress(counts),
+    });
   }
 }

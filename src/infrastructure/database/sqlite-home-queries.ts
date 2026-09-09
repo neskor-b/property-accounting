@@ -7,6 +7,7 @@ import {
   CatalogQueryError,
 } from '../../application/ports/catalog-repositories';
 import type {
+  ConfigurationCountsDto,
   HomeDashboardContentDto,
   HomeDocumentReminderDto,
   HomeLocationDistributionDto,
@@ -135,6 +136,23 @@ export class SqliteHomeQueries implements HomeQueryRepository {
       throw new CatalogQueryError(
         'STORAGE_FAILURE',
         'Не вдалося завантажити головну сторінку',
+      );
+    }
+  }
+
+  public async getConfigurationCounts(): Promise<ConfigurationCountsDto> {
+    try {
+      return this.sqlite.prepare(`
+        SELECT
+          (SELECT COUNT(*) FROM statuses WHERE is_active = 1) AS activeStatusCount,
+          (SELECT COUNT(*) FROM document_types WHERE is_active = 1) AS activeDocumentTypeCount,
+          (SELECT COUNT(*) FROM operation_types WHERE is_active = 1) AS activeOperationTypeCount,
+          (SELECT COUNT(*) FROM locations WHERE is_active = 1) AS activeLocationCount
+      `).get() as ConfigurationCountsDto;
+    } catch {
+      throw new CatalogQueryError(
+        'STORAGE_FAILURE',
+        'Не вдалося прочитати стан налаштування обліку',
       );
     }
   }

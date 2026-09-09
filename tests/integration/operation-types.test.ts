@@ -8,6 +8,7 @@ import {
   type DatabaseContext,
 } from '../../src/infrastructure/database/connection';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
+import { seedConfiguration } from '../support/seed-configuration';
 
 const openContexts: DatabaseContext[] = [];
 const openDirectories = new Set<string>();
@@ -17,6 +18,7 @@ function createMigratedDatabase(): DatabaseContext {
   openDirectories.add(directory);
   const context = openDatabase(join(directory, 'accounting.sqlite'));
   openContexts.push(context);
+  seedConfiguration(context.sqlite);
   return context;
 }
 
@@ -37,7 +39,7 @@ afterEach(() => {
 });
 
 describe('ManageOperationTypes', () => {
-  it('lists the six seeded types', () => {
+  it('lists the six fixture types', () => {
     const result = createService().list(false);
 
     expect(result.ok).toBe(true);
@@ -90,7 +92,7 @@ describe('ManageOperationTypes', () => {
     );
   });
 
-  it('lists the seeded allowlist with each type', () => {
+  it('lists the fixture allowlist with each type', () => {
     const result = createService().list(false);
     expect(result.ok).toBe(true);
     if (!result.ok) return;

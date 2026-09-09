@@ -58,6 +58,20 @@ export type HomeDashboardContentDto = {
   readonly quickActions: readonly HomeQuickActionDto[];
 };
 
+/**
+ * Лічильники таблиць, без яких облік не запрацює. Читаються тим самим
+ * фасадом головної, бо єдиний екран, що їх показує, — головна (рішення 97).
+ * Назви навмисно не збігаються з `HomeSummaryDto.locationCount`: там ідеться
+ * про місця, що тримають залишок, тут — про активні записи довідника.
+ */
+export type ConfigurationCountsDto = {
+  readonly activeStatusCount: number;
+  readonly activeDocumentTypeCount: number;
+  readonly activeOperationTypeCount: number;
+  readonly activeLocationCount: number;
+};
+
 export interface HomeQueryRepository {
   getDashboardContent(): Promise<HomeDashboardContentDto>;
+  getConfigurationCounts(): Promise<ConfigurationCountsDto>;
 }

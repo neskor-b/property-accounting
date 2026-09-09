@@ -3,6 +3,7 @@ import { beforeEach, afterEach, describe, expect, it } from 'vitest';
 import { createSchema } from '../../src/infrastructure/database/create-schema';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { ManageDocumentTypes } from '../../src/application/use-cases/documents/manage-document-types';
+import { seedConfiguration } from '../support/seed-configuration';
 
 let sqlite: BetterSqlite3.Database;
 let service: ManageDocumentTypes;
@@ -11,6 +12,7 @@ beforeEach(() => {
   sqlite = new BetterSqlite3(':memory:');
   sqlite.pragma('foreign_keys = ON');
   createSchema(sqlite);
+  seedConfiguration(sqlite);
   service = new ManageDocumentTypes(new SqliteDocumentTypeRepository(sqlite));
 });
 
@@ -19,7 +21,7 @@ afterEach(() => {
 });
 
 describe('document type configuration', () => {
-  it('lists the seeded types with their flags', () => {
+  it('lists the fixture types with their flags', () => {
     const result = service.list(false);
     expect(result.ok).toBe(true);
     if (!result.ok) return;

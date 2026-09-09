@@ -12,6 +12,7 @@ import {
   SCHEMA_STAMP,
 } from '../../src/infrastructure/database/create-schema';
 import { getDatabasePath } from '../../src/infrastructure/paths';
+import { seedConfiguration } from '../support/seed-configuration';
 
 const testDatabaseContexts: DatabaseContext[] = [];
 const testDatabaseDirectories = new Set<string>();
@@ -28,9 +29,15 @@ function openTrackedDatabase(path: string): DatabaseContext {
   return context;
 }
 
-function openTestDatabase(): DatabaseContext {
+function openBareDatabase(): DatabaseContext {
   const path = createTestDatabasePath();
   return openTrackedDatabase(path);
+}
+
+function openTestDatabase(): DatabaseContext {
+  const context = openBareDatabase();
+  seedConfiguration(context.sqlite);
+  return context;
 }
 
 function seedBalanceReferences(context: DatabaseContext): void {
@@ -224,6 +231,7 @@ describe('database schema', () => {
   it('creates the complete schema and preserves it when the database is reopened', () => {
     const databasePath = createTestDatabasePath();
     const initialContext = openTrackedDatabase(databasePath);
+    seedConfiguration(initialContext.sqlite);
 
     const tableNames = initialContext.sqlite
       .prepare(
@@ -432,20 +440,24 @@ describe('database schema', () => {
   });
 
   describe('schema version 6', () => {
-    it('seeds six operation types mapped to three primitives', () => {
-      const context = openTestDatabase();
-      const rows = context.sqlite
-        .prepare('SELECT id, primitive FROM operation_types ORDER BY id')
-        .all();
+    it('leaves every configuration table empty for the user to fill', () => {
+      const context = openBareDatabase();
+      const countOf = (table: string) =>
+        (context.sqlite.prepare(`SELECT COUNT(*) AS rows FROM ${table}`).get() as { rows: number }).rows;
 
-      expect(rows).toEqual([
-        { id: 'issue-consumables', primitive: 'OUTGOING' },
-        { id: 'issue-to-unit', primitive: 'TRANSFER' },
-        { id: 'opening', primitive: 'INCOMING' },
-        { id: 'receipt-external', primitive: 'INCOMING' },
-        { id: 'transfer-to-other-unit', primitive: 'OUTGOING' },
-        { id: 'write-off', primitive: 'OUTGOING' },
-      ]);
+      expect({
+        operationTypes: countOf('operation_types'),
+        documentTypes: countOf('document_types'),
+        statuses: countOf('statuses'),
+        documentTypeStatuses: countOf('document_type_statuses'),
+        operationTypeDocumentTypes: countOf('operation_type_document_types'),
+      }).toEqual({
+        operationTypes: 0,
+        documentTypes: 0,
+        statuses: 0,
+        documentTypeStatuses: 0,
+        operationTypeDocumentTypes: 0,
+      });
     });
 
     it('rejects a fourth primitive', () => {
@@ -602,10 +614,11 @@ describe('document configuration', () => {
     const sqlite = new BetterSqlite3(':memory:');
     sqlite.pragma('foreign_keys = ON');
     createSchema(sqlite);
+    seedConfiguration(sqlite);
     return sqlite;
   }
 
-  it('seeds six document types and marks only the request as not causing movement', () => {
+  it('fixture document types mark only the request as not causing movement', () => {
     const sqlite = open();
     const rows = sqlite
       .prepare('SELECT id, name, causes_movement AS causesMovement FROM document_types ORDER BY id')
@@ -618,7 +631,7 @@ describe('document configuration', () => {
     sqlite.close();
   });
 
-  it('gives every document type a four-step route with exactly one final status', () => {
+  it('a fixture route has four steps with exactly one final status', () => {
     const sqlite = open();
     const rows = sqlite
       .prepare(`SELECT document_type_id AS documentTypeId,
@@ -636,7 +649,7 @@ describe('document configuration', () => {
     sqlite.close();
   });
 
-  it('seeds the basis document allowlist for the five operation types that need one', () => {
+  it('the fixture basis document allowlist covers the five operation types that need one', () => {
     const sqlite = open();
     const rows = sqlite
       .prepare(`SELECT operation_type_id AS operationTypeId, document_type_id AS documentTypeId
