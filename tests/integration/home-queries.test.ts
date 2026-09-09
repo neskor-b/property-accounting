@@ -107,4 +107,30 @@ describe('home dashboard queries', () => {
       'unsigned-5', 'unsigned-4', 'unsigned-3', 'unsigned-2', 'unsigned-1',
     ]);
   });
+
+  it('counts nothing on a database whose configuration was never filled', async () => {
+    const context = openBareDatabase();
+
+    await expect(new SqliteHomeQueries(context.sqlite).getConfigurationCounts()).resolves.toEqual({
+      activeStatusCount: 0,
+      activeDocumentTypeCount: 0,
+      activeOperationTypeCount: 0,
+      activeLocationCount: 0,
+    });
+  });
+
+  it('counts only active configuration records', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO locations (id, name) VALUES ('warehouse', 'Склад');
+      UPDATE statuses SET is_active = 0 WHERE id = 'closed';
+    `);
+
+    await expect(new SqliteHomeQueries(context.sqlite).getConfigurationCounts()).resolves.toEqual({
+      activeStatusCount: 3,
+      activeDocumentTypeCount: 6,
+      activeOperationTypeCount: 6,
+      activeLocationCount: 1,
+    });
+  });
 });

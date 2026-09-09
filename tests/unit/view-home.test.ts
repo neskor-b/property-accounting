@@ -18,7 +18,15 @@ const content: HomeDashboardContentDto = {
 
 function viewHomeWith(check: { ok: true; value: BalanceCheckDto } | { ok: false; error: { code: 'INCONSISTENT_JOURNAL'; message: string; operationId: string } }) {
   return new ViewHome(
-    { getDashboardContent: async () => content },
+    {
+      getDashboardContent: async () => content,
+      getConfigurationCounts: async () => ({
+        activeStatusCount: 0,
+        activeDocumentTypeCount: 0,
+        activeOperationTypeCount: 0,
+        activeLocationCount: 0,
+      }),
+    },
     { checkBalances: async () => check },
   );
 }
