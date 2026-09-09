@@ -12,6 +12,7 @@ import type {
 } from '../../../../shared/contracts';
 import { useHomeDashboardQuery } from '../../api/home-api';
 import { HomeDashboardSkeleton } from '../../ui/HomeDashboardSkeleton';
+import { SetupChecklist } from '../../ui/SetupChecklist';
 import { useBalanceRebuild } from '../../../../renderer/lib/balance-rebuild';
 import { formatHomeSharePercent, getHomeSharePercent } from '../../model/home-share';
 import {
@@ -200,6 +201,10 @@ export function HomePage() {
         </Dropdown>
       </Flex>
     </header>
+
+    {!dashboard.setupProgress.complete && (
+      <SetupChecklist progress={dashboard.setupProgress} />
+    )}
 
     {dashboard.balanceHealth.status === 'MISMATCH' && (
       <Alert
