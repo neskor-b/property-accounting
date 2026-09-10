@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex } from 'antd';
+import { Alert, Flex } from 'antd';
 import {
   AlertState,
   EmptyState,
@@ -7,11 +7,20 @@ import {
   Page,
   TagEditor,
 } from '../../../../renderer/lib/components';
+import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
 import { useDocumentCardQuery, useDocumentTagsMutation } from '../../api/document-api';
 import { DocumentCardTabs } from '../../ui/DocumentCardTabs';
 import { DocumentSummary } from '../../ui/DocumentSummary';
 
 const documentCardRoute = getRouteApi('/documents/$documentId');
+
+function mutationErrorMessage(error: Error | null): string | null {
+  if (!error) {
+    return null;
+  }
+
+  return error instanceof RendererError ? error.message : 'Не вдалося зберегти позначки';
+}
 
 export function DocumentCardPage() {
   const { documentId } = documentCardRoute.useParams();
@@ -45,6 +54,9 @@ export function DocumentCardPage() {
           disabled={setTags.isPending}
           onChange={(next) => setTags.mutate(next)}
         />
+        {setTags.error ? (
+          <Alert type="error" showIcon title={mutationErrorMessage(setTags.error)} />
+        ) : null}
         <DocumentSummary document={document} />
         <DocumentCardTabs
           document={document}
