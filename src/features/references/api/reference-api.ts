@@ -78,7 +78,7 @@ export function useDeactivateReference(kind: ReferenceKind) {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
-      // Дзеркально до `useCreateReference`: три з пʼяти видів входять у прогрес
+      // Дзеркально до `useRenameReference`: три з пʼяти видів входять у прогрес
       // налаштування на головній, тож зникнення останнього активного запису має
       // повертати крок у невиконані.
       if (kind === 'LOCATION' || kind === 'RESPONSIBLE_PERSON' || kind === 'STATUS') {
