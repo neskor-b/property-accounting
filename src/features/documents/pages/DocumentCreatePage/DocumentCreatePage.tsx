@@ -1,16 +1,13 @@
 import { Link } from '@tanstack/react-router';
 import { Alert } from 'antd';
-import { PageTitle } from '../../../../renderer/lib/components';
+import { Page } from '../../../../renderer/lib/components';
 import { useDocumentCreation } from '../../model/useDocumentCreation';
 import { DocumentCreateForm } from '../../ui/DocumentCreateForm';
 
 export function DocumentCreatePage() {
   const creation = useDocumentCreation();
   return (
-    <section aria-labelledby="document-create-title">
-      <PageTitle id="document-create-title" fallbackTo="/documents">
-        Створення документа
-      </PageTitle>
+    <Page title="Створення документа" backTo="/documents">
       <DocumentCreateForm
         submitLabel="Створити документ"
         saveFailure={creation.saveFailure}
@@ -39,6 +36,6 @@ export function DocumentCreatePage() {
           ) : undefined
         }
       />
-    </section>
+    </Page>
   );
 }

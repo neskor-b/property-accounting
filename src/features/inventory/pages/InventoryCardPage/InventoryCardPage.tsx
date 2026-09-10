@@ -6,7 +6,7 @@ import {
   useInventoryCardQuery,
   useInventoryUpdateMutation,
 } from '../../api/inventory-api';
-import { PageTitle, LoadingState, AlertState, EmptyState } from '../../../../renderer/lib/components';
+import { Page, LoadingState, AlertState, EmptyState } from '../../../../renderer/lib/components';
 import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
 import { InventorySummary } from '../../ui/InventorySummary';
 import { inventoryFormValuesToRequest } from '../../model/inventory-form-request';
@@ -52,25 +52,26 @@ export function InventoryCardPage() {
     }
   }
 
-  if (card.isLoading) {
-    return <LoadingState description="Завантаження картки майна…" />;
-  }
-  if (card.isError) {
-    return <AlertState description="Не вдалося завантажити картку майна" />;
-  }
-  if (!card.data) {
-    return <EmptyState description="Картку майна не знайдено" />;
+  if (card.isLoading || card.isError || !card.data) {
+    return (
+      <Page title="Картка майна" backTo="/inventory">
+        {card.isLoading ? <LoadingState description="Завантаження картки майна…" /> : null}
+        {card.isError ? <AlertState description="Не вдалося завантажити картку майна" /> : null}
+        {!card.isLoading && !card.isError && !card.data ? (
+          <EmptyState description="Картку майна не знайдено" />
+        ) : null}
+      </Page>
+    );
   }
 
   const inventory = card.data;
   const archiveFailure = mutationFailure(archive.error, 'Не вдалося архівувати картку');
   return (
-    <section aria-labelledby="inventory-card-title">
-      <Flex justify="space-between" align="flex-start" gap="small">
-        <PageTitle id="inventory-card-title" fallbackTo="/inventory">
-          {inventory.name}
-        </PageTitle>
-        {inventory.isActive ? (
+    <Page
+      title={inventory.name}
+      backTo="/inventory"
+      actions={
+        inventory.isActive ? (
           <Popconfirm
             title="Архівувати картку майна?"
             description="Архівна картка не пропонується у формах створення операцій."
@@ -80,28 +81,34 @@ export function InventoryCardPage() {
               void archiveInventory();
             }}
           >
-            <Button danger loading={archive.isPending}>Архівувати</Button>
+            <Button danger loading={archive.isPending}>
+              Архівувати
+            </Button>
           </Popconfirm>
+        ) : undefined
+      }
+    >
+      <Flex vertical gap="large">
+        {archiveFailure ? (
+          <Alert
+            className="inventory-archive-error"
+            type="error"
+            showIcon
+            title={archiveFailure.message}
+          />
         ) : null}
-      </Flex>
-      {archiveFailure ? (
-        <Alert
-          className="inventory-archive-error"
-          type="error"
-          showIcon
-          title={archiveFailure.message}
-          style={{ marginBottom: '1rem' }}
+        <InventorySummary inventory={inventory} />
+        <InventoryCardTabs
+          inventory={inventory}
+          tab={tab}
+          onTabChange={(nextTab) =>
+            navigate({ search: (current) => ({ ...current, tab: nextTab }) })
+          }
+          saveInventoryDetails={saveInventoryDetails}
+          saveFailure={mutationFailure(update.error, 'Не вдалося зберегти зміни')}
+          isSaving={update.isPending}
         />
-      ) : null}
-      <InventorySummary inventory={inventory} />
-      <InventoryCardTabs
-        inventory={inventory}
-        tab={tab}
-        onTabChange={(nextTab) => navigate({ search: (current) => ({ ...current, tab: nextTab }) })}
-        saveInventoryDetails={saveInventoryDetails}
-        saveFailure={mutationFailure(update.error, 'Не вдалося зберегти зміни')}
-        isSaving={update.isPending}
-      />
-    </section>
+      </Flex>
+    </Page>
   );
 }

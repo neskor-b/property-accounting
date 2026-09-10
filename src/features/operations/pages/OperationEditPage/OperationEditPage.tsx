@@ -1,6 +1,6 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { Alert, Empty, Space, Spin } from 'antd';
-import { PageTitle } from '../../../../renderer/lib/components';
+import { Alert, Empty, Spin } from 'antd';
+import { Page } from '../../../../renderer/lib/components';
 import { useOperationTypes } from '../../../operation-types';
 import { operationFormValuesFromCard } from '../../model/operation-form-values';
 import { type OperationFormValues } from '../../model/operation-form-schema';
@@ -20,13 +20,25 @@ export function OperationEditPage() {
   const editor = useOperationEditor({ operationId });
 
   if (card.isLoading) {
-    return <Spin description="Завантаження картки операції…" />;
+    return (
+      <Page title="Редагування операції" backTo="/operations">
+        <Spin description="Завантаження картки операції…" />
+      </Page>
+    );
   }
   if (card.isError) {
-    return <Alert type="error" showIcon title="Не вдалося завантажити картку операції" />;
+    return (
+      <Page title="Редагування операції" backTo="/operations">
+        <Alert type="error" showIcon title="Не вдалося завантажити картку операції" />
+      </Page>
+    );
   }
   if (!card.data) {
-    return <Empty description="Операцію не знайдено" />;
+    return (
+      <Page title="Редагування операції" backTo="/operations">
+        <Empty description="Операцію не знайдено" />
+      </Page>
+    );
   }
 
   const operation = card.data;
@@ -36,10 +48,7 @@ export function OperationEditPage() {
   // приймає `update` для проведеної операції, тому маршрут закриває екран, а не канал.
   if (operation.state === 'POSTED') {
     return (
-      <section aria-labelledby="operation-edit-title">
-        <PageTitle id="operation-edit-title" fallbackTo="/operations">
-          Редагування операції
-        </PageTitle>
+      <Page title="Редагування операції" backTo="/operations">
         <Alert
           type="info"
           showIcon
@@ -54,7 +63,7 @@ export function OperationEditPage() {
             </>
           }
         />
-      </section>
+      </Page>
     );
   }
 
@@ -86,20 +95,15 @@ export function OperationEditPage() {
   }
 
   return (
-    <section aria-labelledby="operation-edit-title">
-      <PageTitle id="operation-edit-title" fallbackTo="/operations">
-        Редагування операції
-      </PageTitle>
-      <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-        <OperationForm
-          mode="edit"
-          defaultValues={operationFormValuesFromCard(operation)}
-          failure={editor.failure}
-          isSaving={editor.isSaving}
-          onSaveDraft={handleSaveDraft}
-          onSaveAndPost={handleSaveAndPost}
-        />
-      </Space>
-    </section>
+    <Page title="Редагування операції" backTo="/operations">
+      <OperationForm
+        mode="edit"
+        defaultValues={operationFormValuesFromCard(operation)}
+        failure={editor.failure}
+        isSaving={editor.isSaving}
+        onSaveDraft={handleSaveDraft}
+        onSaveAndPost={handleSaveAndPost}
+      />
+    </Page>
   );
 }
