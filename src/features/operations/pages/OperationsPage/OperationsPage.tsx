@@ -30,16 +30,15 @@ export function OperationsPage() {
       title="Журнал операцій"
       subtitle="Історія операцій, проведення, чернетки та пошук за журналом"
       actions={
-        <Button type="primary" href={createLinkProps.href} onClick={createLinkProps.onClick}>
-          Створити операцію
-        </Button>
+        <Flex gap="middle" align="center" justify="space-between">
+          <Button type="primary" href={createLinkProps.href} onClick={createLinkProps.onClick}>
+            Створити операцію
+          </Button>
+          <OperationFilterDrawer filters={filters} onApply={applyFilters} />
+        </Flex>
       }
     >
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-        <Flex justify="flex-end">
-          <OperationFilterDrawer filters={filters} onApply={applyFilters} />
-        </Flex>
-
         <OperationFilterChips
           filters={filters}
           clearFilter={clearFilter}
