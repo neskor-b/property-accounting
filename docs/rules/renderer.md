@@ -157,6 +157,21 @@ Two shared components in `renderer/lib/components` carry every explanation the i
 
 **A dead end in one field is not a screen state.** When a single field has nothing to offer — an empty allowlist, no active types — the explanation is inline `Typography.Text` with a `Link`, under that field, where the user is already looking. `GuidanceAlert` is for explaining a screen's state as a whole — most often one that cannot be used as it stands, sometimes a standing constraint the whole screen operates under — and it stands above everything else on it.
 
+## 6d. Page layout: one shell, one place for screen-level actions
+
+Every route component renders `renderer/lib`'s `Page` as its outermost element and puts nothing above it. `Page` owns the `<section>`, the `aria-labelledby` wiring, the level-3 heading with zero margin, the optional subtitle line, the back link, the actions row and the single gap between header and body. A screen that draws its own header is a screen whose top edge will drift from every other one.
+
+**The boundary between `actions` and the body is the subject of the screen, not the visual position:**
+
+- **`Page.actions`** carries actions on **what the screen is about** — creating the entity a list lists (`Створити майно`, `Створити операцію`, `Створити документ`), and changing the record a card shows (`Архівувати`, `Провести операцію`, `Редагувати`).
+- **The body** carries the controls of the parts inside it — the search field, `Фільтри`, applied-filter chips, a form's own submit buttons, a section's own actions.
+
+The test: would this action still make sense if the block below it were replaced by something else? `Створити майно` would; `Фільтри` would not, because it operates the table it stands next to. Screen-level actions therefore share one row with the title on every screen, and a list's toolbar keeps its own row above its table — the same two rows, in the same order, everywhere.
+
+**At most one `type="primary"` button per header, at most three actions in total.** A header with four actions is a screen that has not decided what it is for; the fourth goes into the body next to what it acts on.
+
+**`Page` never learns about routes, queries, DTOs or business rules.** `title`, `subtitle` and `actions` arrive as ready React nodes built by the screen that owns them; the only thing `Page` knows about routing is the type of its own back link's destination. Loading, error and empty states render *inside* `Page`, so the heading and the way back never disappear while a query is in flight.
+
 ## 7. React 19 in this project
 
 - `ref` is a normal prop. `forwardRef` is not used.
