@@ -117,6 +117,7 @@ describe('preload accounting API', () => {
       'deleteDraft',
       'deletePosted',
       'setBasisDocument',
+      'setTags',
       'list',
       'getCard',
       'availableBalances',
@@ -136,6 +137,7 @@ describe('preload accounting API', () => {
       'update',
       'setStatus',
       'setSigned',
+      'setTags',
       'link',
     ]);
     expect(Object.keys(api.documentTypes)).toEqual([
@@ -272,6 +274,12 @@ describe('preload accounting API', () => {
         request: { operationId: 'operation-1', documentId: 'document-1' },
       },
       {
+        invoke: () =>
+          api.operations.setTags({ id: 'operation-1', labels: ['звірити'] }),
+        channel: ipcChannels.operationSetTags,
+        request: { id: 'operation-1', labels: ['звірити'] },
+      },
+      {
         invoke: () => api.operations.list({ state: 'ALL' }),
         channel: ipcChannels.operationList,
         request: { state: 'ALL' },
@@ -369,6 +377,12 @@ describe('preload accounting API', () => {
           api.documents.setSigned({ id: 'document-1', isSigned: true }),
         channel: ipcChannels.documentSetSigned,
         request: { id: 'document-1', isSigned: true },
+      },
+      {
+        invoke: () =>
+          api.documents.setTags({ id: 'document-1', labels: ['звірити'] }),
+        channel: ipcChannels.documentSetTags,
+        request: { id: 'document-1', labels: ['звірити'] },
       },
       {
         invoke: () =>
@@ -686,6 +700,10 @@ function createStubIpcServices(): IpcServices {
       update: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
       deactivate: successfulVoid,
     },
+    recordTags: {
+      setDocumentTags: async () => ({ ok: true, value: [] }),
+      setOperationTags: async () => ({ ok: true, value: [] }),
+    },
     data: {
       rebuildBalances: async () => ({
         ok: true,
@@ -843,6 +861,89 @@ describe('main-process IPC handlers', () => {
     );
 
     expect(setSigned).toHaveBeenCalledWith('doc-1', true);
+  });
+
+  it('відхиляє позначки з недозволеного контексту', async () => {
+    const { handlers } = registerForTest(createStubIpcServices(), false);
+
+    const result = await handlers.get(ipcChannels.documentSetTags)?.(
+      {} as IpcMainInvokeEvent,
+      { id: 'doc-1', labels: ['звірити'] },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'UNAUTHORIZED_IPC_SENDER',
+        message: 'Запит надійшов із недозволеного контексту',
+      },
+    });
+  });
+
+  it('відхиляє позначки з полем поза контрактом', async () => {
+    const { handlers } = registerForTest(createStubIpcServices());
+
+    const result = await handlers.get(ipcChannels.operationSetTags)?.(
+      {} as IpcMainInvokeEvent,
+      { id: 'op-1', labels: [], kind: 'DOCUMENT' },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'INVALID_REQUEST', message: 'Некоректні дані запиту' },
+    });
+  });
+
+  it('delegates a trusted document tags request and maps its success', async () => {
+    const setDocumentTags = vi.fn(async () => ({
+      ok: true as const,
+      value: ['на підпис', 'звірити'] as const,
+    }));
+    const setOperationTags = vi.fn(async () => ({
+      ok: true as const,
+      value: [] as const,
+    }));
+    const services = createStubIpcServices();
+    services.recordTags = { setDocumentTags, setOperationTags };
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.documentSetTags)?.(
+      {} as IpcMainInvokeEvent,
+      { id: 'doc-1', labels: ['  на  підпис ', 'звірити'] },
+    );
+
+    expect(setDocumentTags).toHaveBeenCalledWith('doc-1', [
+      '  на  підпис ',
+      'звірити',
+    ]);
+    expect(setOperationTags).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      ok: true,
+      value: ['на підпис', 'звірити'],
+    });
+  });
+
+  it('delegates a trusted operation tags request and maps its success', async () => {
+    const setDocumentTags = vi.fn(async () => ({
+      ok: true as const,
+      value: [] as const,
+    }));
+    const setOperationTags = vi.fn(async () => ({
+      ok: true as const,
+      value: ['звірити'] as const,
+    }));
+    const services = createStubIpcServices();
+    services.recordTags = { setDocumentTags, setOperationTags };
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.operationSetTags)?.(
+      {} as IpcMainInvokeEvent,
+      { id: 'op-1', labels: ['звірити'] },
+    );
+
+    expect(setOperationTags).toHaveBeenCalledWith('op-1', ['звірити']);
+    expect(setDocumentTags).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: true, value: ['звірити'] });
   });
 
   it('rejects a negative quantity before calling the operation use case', async () => {

@@ -28,6 +28,7 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
       call(ipcChannels.operationDeletePosted, { id }),
     setBasisDocument: (operationId, documentId) =>
       call(ipcChannels.operationSetBasisDocument, { operationId, documentId }),
+    setTags: (request) => call(ipcChannels.operationSetTags, request),
     list: (request) => call(ipcChannels.operationList, request),
     getCard: (id) => call(ipcChannels.operationGetCard, { id }),
     availableBalances: (request) => call(ipcChannels.operationAvailableBalances, request),
@@ -61,6 +62,7 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     setStatus: (id, statusId) =>
       call(ipcChannels.documentSetStatus, { id, statusId }),
     setSigned: (request) => call(ipcChannels.documentSetSigned, request),
+    setTags: (request) => call(ipcChannels.documentSetTags, request),
     link: (request) => call(ipcChannels.documentLink, request),
   });
 

@@ -260,6 +260,15 @@ export const documentSignedRequestSchema = z.strictObject({
   isSigned: z.boolean(),
 });
 
+/**
+ * Груба огорожа проти абсурдного payload, а не бізнес-правило: авторитетні межі
+ * 24 і 6 живуть у домені й повертаються типізованими кодами.
+ */
+export const recordTagsRequestSchema = z.strictObject({
+  id: identifierSchema,
+  labels: z.array(z.string().max(200)).max(64),
+});
+
 export const operationTypeAllowedDocumentTypesRequestSchema = z.strictObject({
   operationTypeId: identifierSchema,
   documentTypeIds: z.array(identifierSchema),
@@ -304,5 +313,6 @@ export type DocumentTypeCausesMovementRequest = z.infer<typeof documentTypeCause
 export type DocumentTypeStatusRouteRequest = z.infer<typeof documentTypeStatusRouteRequestSchema>;
 export type DocumentTypeDeactivateRequest = z.infer<typeof documentTypeDeactivateRequestSchema>;
 export type DocumentSignedRequest = z.infer<typeof documentSignedRequestSchema>;
+export type RecordTagsRequest = z.infer<typeof recordTagsRequestSchema>;
 export type OperationTypeAllowedDocumentTypesRequest = z.infer<typeof operationTypeAllowedDocumentTypesRequestSchema>;
 export type DataCreateDatabaseRequest = z.infer<typeof dataCreateDatabaseRequestSchema>;

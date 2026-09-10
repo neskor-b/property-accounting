@@ -10,6 +10,7 @@ import type { RebuildBalances } from '../application/use-cases/operations/rebuil
 import type { ViewOperations } from '../application/use-cases/operations/view-operations';
 import type { ViewHome } from '../application/use-cases/home/view-home';
 import type { ManageReferences } from '../application/use-cases/references/manage-references';
+import type { ManageRecordTags } from '../application/use-cases/tags/manage-record-tags';
 import type { CreateBackup } from '../application/use-cases/data/create-backup';
 import type { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import type { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
@@ -58,6 +59,7 @@ import {
   referenceDeactivateRequestSchema,
   referenceListRequestSchema,
   referenceUpdateRequestSchema,
+  recordTagsRequestSchema,
 } from '../shared/schemas';
 
 type ApplicationFailure = {
@@ -106,6 +108,7 @@ export type IpcServices = {
     ManageReferences,
     'list' | 'create' | 'update' | 'deactivate'
   >;
+  recordTags: Pick<ManageRecordTags, 'setDocumentTags' | 'setOperationTags'>;
   data: {
     readonly rebuildBalances: RebuildBalances['execute'];
     readonly createBackup: CreateBackup['execute'];
@@ -267,6 +270,7 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
     documents,
     documentTypes,
     references,
+    recordTags,
     data,
     home,
   } = input.services;
@@ -285,6 +289,7 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   register(input, { channel: ipcChannels.operationDeleteDraft, schema: identifierRequestSchema, invoke: ({ id }) => operations.deleteDraft(id), mapValue: command(ipcChannels.operationDeleteDraft) });
   register(input, { channel: ipcChannels.operationDeletePosted, schema: identifierRequestSchema, invoke: ({ id }) => operations.deletePosted(id), mapValue: command(ipcChannels.operationDeletePosted) });
   register(input, { channel: ipcChannels.operationSetBasisDocument, schema: operationBasisDocumentRequestSchema, invoke: ({ operationId, documentId }) => operations.setBasisDocument(operationId, documentId), mapValue: command(ipcChannels.operationSetBasisDocument) });
+  register(input, { channel: ipcChannels.operationSetTags, schema: recordTagsRequestSchema, invoke: ({ id, labels }) => recordTags.setOperationTags(id, labels), mapValue: command(ipcChannels.operationSetTags) });
   register(input, { channel: ipcChannels.operationList, schema: operationJournalRequestSchema, invoke: (request) => operationQueries.list(request) });
   register(input, { channel: ipcChannels.operationGetCard, schema: identifierRequestSchema, invoke: ({ id }) => operationQueries.getCard(id) });
   register(input, { channel: ipcChannels.operationAvailableBalances, schema: operationAvailableBalancesRequestSchema, invoke: (request) => operationQueries.availableBalances(request) });
@@ -301,6 +306,7 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   register(input, { channel: ipcChannels.documentUpdate, schema: documentUpdateRequestSchema, invoke: ({ id, request }) => documents.update(id, request), mapValue: command(ipcChannels.documentUpdate) });
   register(input, { channel: ipcChannels.documentSetStatus, schema: documentStatusRequestSchema, invoke: ({ id, statusId }) => documents.setStatus(id, statusId), mapValue: command(ipcChannels.documentSetStatus) });
   register(input, { channel: ipcChannels.documentSetSigned, schema: documentSignedRequestSchema, invoke: ({ id, isSigned }) => documents.setSigned(id, isSigned), mapValue: command(ipcChannels.documentSetSigned) });
+  register(input, { channel: ipcChannels.documentSetTags, schema: recordTagsRequestSchema, invoke: ({ id, labels }) => recordTags.setDocumentTags(id, labels), mapValue: command(ipcChannels.documentSetTags) });
   register(input, { channel: ipcChannels.documentLink, schema: documentLinkRequestSchema, invoke: (request) => documents.linkDocuments(request), mapValue: command(ipcChannels.documentLink) });
 
   register(input, { channel: ipcChannels.documentTypeList, schema: documentTypeListRequestSchema, invoke: ({ includeInactive }) => Promise.resolve(documentTypes.list(includeInactive ?? false)), mapValue: command(ipcChannels.documentTypeList) });

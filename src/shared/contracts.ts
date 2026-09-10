@@ -21,6 +21,7 @@ import type {
   ReferenceDeactivateRequest,
   ReferenceListRequest,
   ReferenceUpdateRequest,
+  RecordTagsRequest,
   OperationPostRequest,
   OperationTypeCreateRequest,
   MovementPrimitive,
@@ -85,6 +86,10 @@ export type PublicErrorCode =
   | 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT'
   | 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED'
   | 'DOCUMENT_NOT_FOUND'
+  | 'TAG_LABEL_REQUIRED'
+  | 'TAG_LABEL_TOO_LONG'
+  | 'TOO_MANY_TAGS'
+  | 'DUPLICATE_TAG_LABEL'
   | 'STATUS_ROUTE_REQUIRED'
   | 'BACKUP_SNAPSHOT_CORRUPT'
   | 'BACKUP_DESTINATION_UNWRITABLE'
@@ -513,6 +518,7 @@ export type AccountingApi = Readonly<{
     deleteDraft(id: string): Promise<Result<void>>;
     deletePosted(id: string): Promise<Result<void>>;
     setBasisDocument(operationId: string, documentId: string): Promise<Result<PostedOperationDto>>;
+    setTags(request: RecordTagsRequest): Promise<Result<readonly string[]>>;
     list(request: OperationJournalRequest): Promise<Result<PageDto<OperationJournalRowDto>>>;
     getCard(id: string): Promise<Result<OperationCardDto | null>>;
     availableBalances(request: OperationAvailableBalancesRequest): Promise<Result<readonly AvailableBalanceDto[]>>;
@@ -537,6 +543,7 @@ export type AccountingApi = Readonly<{
     update(id: string, request: DocumentDetailsRequest): Promise<Result<DocumentSaveDto>>;
     setStatus(id: string, statusId: string): Promise<Result<DocumentDto>>;
     setSigned(request: DocumentSignedRequest): Promise<Result<DocumentDto>>;
+    setTags(request: RecordTagsRequest): Promise<Result<readonly string[]>>;
     link(request: DocumentLinkRequest): Promise<Result<void>>;
   }>;
   documentTypes: Readonly<{
