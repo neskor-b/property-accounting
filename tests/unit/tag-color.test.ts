@@ -35,6 +35,10 @@ describe('колір позначки', () => {
     ]);
   });
 
+  it('хешує символ поза BMP як одну кодову точку', () => {
+    expect(tagColor('😀')).toBe('geekblue');
+  });
+
   it('ніколи не бере колір, який уже щось означає', () => {
     const labels = Array.from({ length: 200 }, (_, index) => `позначка ${index}`);
     for (const label of labels) {
