@@ -31,6 +31,7 @@ import { CatalogQueryError } from '../../application/ports/catalog-repositories'
 import type { DocumentDetails, DocumentInput } from '../../domain/documents';
 import { allocateLineValue, calculateLineTotal } from '../../domain/inventory';
 import { err, ok, type Result } from '../../domain/result';
+import { readTagsByRecord } from './sqlite-record-tag-queries';
 
 type CatalogSystem = {
   readonly createId: () => string;
@@ -52,7 +53,7 @@ type ReferenceRow = Omit<ReferenceDto, 'isActive'> & {
   readonly isActive: number;
 };
 
-type DocumentRow = Omit<DocumentDto, 'isSigned'> & {
+type DocumentRow = Omit<DocumentDto, 'isSigned' | 'tags'> & {
   readonly isSigned: number;
 };
 
@@ -729,8 +730,15 @@ export class SqliteDocumentRepository implements DocumentRepository {
            LIMIT ? OFFSET ?`,
         )
         .all(...parameters, query.limit, query.offset) as DocumentRow[];
+      const tagsByDocument = readTagsByRecord(
+        this.sqlite,
+        'DOCUMENT',
+        rows.map((row) => row.id),
+      );
       return {
-        items: rows.map((row) => this.toDocumentDto(row)),
+        items: rows.map((row) =>
+          this.toDocumentDto(row, tagsByDocument.get(row.id) ?? []),
+        ),
         total: total.count,
         limit: query.limit ?? 50,
         offset: query.offset ?? 0,
@@ -952,7 +960,13 @@ export class SqliteDocumentRepository implements DocumentRepository {
     const row = this.sqlite
       .prepare(`${this.documentSelect()} WHERE documents.id = ?`)
       .get(id) as DocumentRow | undefined;
-    return row ? this.toDocumentDto(row) : undefined;
+    if (!row) {
+      return undefined;
+    }
+    return this.toDocumentDto(
+      row,
+      readTagsByRecord(this.sqlite, 'DOCUMENT', [id]).get(id) ?? [],
+    );
   }
 
   private readLinkedDocuments(id: string): DocumentDto[] {
@@ -969,7 +983,14 @@ export class SqliteDocumentRepository implements DocumentRepository {
          ORDER BY documents.document_date DESC, documents.id`,
       )
       .all(id, id) as DocumentRow[];
-    return rows.map((row) => this.toDocumentDto(row));
+    const tagsByDocument = readTagsByRecord(
+      this.sqlite,
+      'DOCUMENT',
+      rows.map((row) => row.id),
+    );
+    return rows.map((row) =>
+      this.toDocumentDto(row, tagsByDocument.get(row.id) ?? []),
+    );
   }
 
   private readLinkedOperations(documentId: string): LinkedOperationDto[] {
@@ -1082,8 +1103,8 @@ export class SqliteDocumentRepository implements DocumentRepository {
     LEFT JOIN document_registers ON document_registers.id = documents.register_id`;
   }
 
-  private toDocumentDto(row: DocumentRow): DocumentDto {
-    return { ...row, isSigned: row.isSigned === 1 };
+  private toDocumentDto(row: DocumentRow, tags: readonly string[]): DocumentDto {
+    return { ...row, isSigned: row.isSigned === 1, tags };
   }
 
   private notFound(

@@ -302,6 +302,8 @@ export type DocumentDto = {
   readonly note: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** Короткі робочі позначки діловода; порядок — порядок введення. */
+  readonly tags: readonly string[];
 };
 
 export type DocumentCardDto = DocumentDto & {

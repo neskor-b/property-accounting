@@ -6,6 +6,8 @@ import type {
   RecordTagError,
   RecordTagTarget,
 } from '../../src/application/ports/record-tag-repository';
+import { ManageDocuments } from '../../src/application/use-cases/documents/manage-documents';
+import { ManageRecordTags } from '../../src/application/use-cases/tags/manage-record-tags';
 import { err, ok, type Result } from '../../src/domain/result';
 import type { TagLabel } from '../../src/domain/tags';
 import {
@@ -16,6 +18,11 @@ import {
   createSchema,
   SCHEMA_STAMP,
 } from '../../src/infrastructure/database/create-schema';
+import {
+  SqliteDocumentRepository,
+  SqliteReferenceRepository,
+} from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteRecordTagRepository } from '../../src/infrastructure/database/sqlite-record-tag-repository';
 import { readTagsByRecord } from '../../src/infrastructure/database/sqlite-record-tag-queries';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
@@ -58,6 +65,28 @@ function insertOperation(context: DatabaseContext, id: string): void {
        VALUES (?, 'opening', 'DRAFT', '2026-09-10')`,
     )
     .run(id);
+}
+
+function createDocumentService(context: DatabaseContext): ManageDocuments {
+  return new ManageDocuments(
+    new SqliteDocumentRepository(context.sqlite),
+    new SqliteDocumentTypeRepository(context.sqlite),
+    new SqliteReferenceRepository(context.sqlite),
+  );
+}
+
+async function setDocumentTags(
+  context: DatabaseContext,
+  documentId: string,
+  tagLabels: readonly string[],
+): Promise<void> {
+  const result = await new ManageRecordTags(
+    new SqliteTransactionRunner(context.sqlite),
+    new SqliteRecordTagRepository(),
+  ).setDocumentTags(documentId, tagLabels);
+  if (!result.ok) {
+    throw new Error(`Document tag fixture failed: ${result.error.code}`);
+  }
 }
 
 function notFound(target: RecordTagTarget): RecordTagError {
@@ -264,5 +293,51 @@ describe('сховище позначок', () => {
     expect(readTagsByRecord(context.sqlite, 'DOCUMENT', ['doc-1']).get('doc-1')).toEqual([
       'попередня',
     ]);
+  });
+});
+
+describe('позначки в читанні документів', () => {
+  it('віддає позначки і в списку, і в картці', async () => {
+    const context = openTestDatabase();
+    insertDocument(context, 'doc-1');
+    await setDocumentTags(context, 'doc-1', ['чекаємо накладну', 'звірити']);
+    const documents = createDocumentService(context);
+
+    const page = await documents.list({ query: '', limit: 50, offset: 0 });
+    const card = await documents.getCard('doc-1');
+
+    expect(page.items[0]?.tags).toEqual(['чекаємо накладну', 'звірити']);
+    expect(card?.tags).toEqual(['чекаємо накладну', 'звірити']);
+  });
+
+  it('віддає позначки пов’язаного документа в картці', async () => {
+    const context = openTestDatabase();
+    insertDocument(context, 'doc-1');
+    insertDocument(context, 'doc-2');
+    await setDocumentTags(context, 'doc-2', ['отримати оригінал']);
+    const documents = createDocumentService(context);
+    const linked = await documents.linkDocuments({
+      sourceDocumentId: 'doc-1',
+      targetDocumentId: 'doc-2',
+    });
+    if (!linked.ok) {
+      throw new Error(`Document link fixture failed: ${linked.error.code}`);
+    }
+
+    const card = await documents.getCard('doc-1');
+
+    expect(card?.linkedDocuments).toEqual([
+      expect.objectContaining({ id: 'doc-2', tags: ['отримати оригінал'] }),
+    ]);
+  });
+
+  it('віддає порожній перелік для документа без позначок', async () => {
+    const context = openTestDatabase();
+    insertDocument(context, 'doc-1');
+    const documents = createDocumentService(context);
+
+    const card = await documents.getCard('doc-1');
+
+    expect(card?.tags).toEqual([]);
   });
 });
