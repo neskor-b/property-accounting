@@ -18,7 +18,7 @@ export function DocumentTypeCardPage() {
   const documentType = catalog.data?.find((type) => type.id === documentTypeId) ?? null;
   if (catalog.isLoading || catalog.isError || !documentType) {
     return (
-      <Page title="Тип документа" backTo="/settings" backSearch={{ tab: 'document-types' }}>
+      <Page title="Тип документа">
         {catalog.isLoading ? <LoadingState description="Завантаження типу документа…" /> : null}
         {catalog.isError ? <AlertState description="Не вдалося завантажити тип документа" /> : null}
         {!catalog.isLoading && !catalog.isError && !documentType ? (
@@ -29,7 +29,7 @@ export function DocumentTypeCardPage() {
   }
 
   return (
-    <Page title={documentType.name} backTo="/settings" backSearch={{ tab: 'document-types' }}>
+    <Page title={documentType.name}>
       <Flex vertical gap="large">
         <DocumentTypeNameForm documentType={documentType} />
         <DocumentTypeMovementSwitch documentType={documentType} />

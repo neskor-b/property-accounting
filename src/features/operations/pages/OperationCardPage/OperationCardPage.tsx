@@ -93,7 +93,7 @@ export function OperationCardPage() {
 
   if (card.isLoading || card.isError || !card.data) {
     return (
-      <Page title="Картка операції" backTo="/operations">
+      <Page title="Картка операції">
         {card.isLoading ? <LoadingState description="Завантаження картки операції…" /> : null}
         {card.isError ? <AlertState description="Не вдалося завантажити картку операції" /> : null}
         {!card.isLoading && !card.isError && !card.data ? (
@@ -109,7 +109,6 @@ export function OperationCardPage() {
   return (
     <Page
       title={operation.operationTypeName}
-      backTo="/operations"
       subtitle={
         <>
           <Typography.Text type="secondary">
@@ -129,7 +128,9 @@ export function OperationCardPage() {
       actions={
         isPosted ? undefined : (
           <>
-            <Button href={editLinkProps.href} onClick={editLinkProps.onClick}>Редагувати</Button>
+            <Button href={editLinkProps.href} onClick={editLinkProps.onClick}>
+              Редагувати
+            </Button>
             <Popconfirm
               title="Провести операцію?"
               description="Операція вплине на залишки одразу після проведення."

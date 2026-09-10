@@ -5,7 +5,7 @@ import { InventoryCreateForm } from '../../ui/InventoryCreateForm';
 export function InventoryCreatePage() {
   const creation = useInventoryCreation();
   return (
-    <Page title="Створення майна" backTo="/inventory">
+    <Page title="Створення майна">
       <InventoryCreateForm
         createdInventory={creation.createdInventory}
         cardFailure={creation.cardFailure}

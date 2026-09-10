@@ -15,7 +15,7 @@ export function DocumentCardPage() {
 
   if (card.isLoading || card.isError || !card.data) {
     return (
-      <Page title="Картка документа" backTo="/documents">
+      <Page title="Картка документа">
         {card.isLoading ? <LoadingState description="Завантаження картки документа…" /> : null}
         {card.isError ? <AlertState description="Не вдалося завантажити картку документа" /> : null}
         {!card.isLoading && !card.isError && !card.data ? (
@@ -28,10 +28,7 @@ export function DocumentCardPage() {
   const document = card.data;
 
   return (
-    <Page
-      title={`${document.documentTypeName} ${document.number ?? ''}`.trim()}
-      backTo="/documents"
-    >
+    <Page title={`${document.documentTypeName} ${document.number ?? ''}`.trim()}>
       <Flex vertical gap="large">
         <DocumentSummary document={document} />
         <DocumentCardTabs

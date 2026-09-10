@@ -49,7 +49,7 @@ export function OperationCreatePage() {
   }
 
   return (
-    <Page title="Створення операції" backTo="/operations">
+    <Page title="Створення операції">
       <OperationForm
         mode="create"
         defaultValues={defaultValues}
