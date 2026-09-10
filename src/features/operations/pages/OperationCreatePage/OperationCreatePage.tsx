@@ -49,7 +49,10 @@ export function OperationCreatePage() {
   }
 
   return (
-    <Page title="Створення операції">
+    <Page
+      title="Створення операції"
+      subtitle="Створення нової операції, вибір типу, руху та запису в журнал"
+    >
       <OperationForm
         mode="create"
         defaultValues={defaultValues}

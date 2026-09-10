@@ -13,7 +13,10 @@ export function DataPage() {
   const [replacementOutcome, setReplacementOutcome] = useState<ReplacementOutcome | null>(null);
 
   return (
-    <Page title="Дані й резервні копії">
+    <Page
+      title="Дані й резервні копії"
+      subtitle="База даних, резервні копії, перевірка цілісності та відновлення робочого сховища"
+    >
       <Flex vertical gap="large">
         <DatabaseLocationSection />
         <BackupSection onReplacementFinished={setReplacementOutcome} />

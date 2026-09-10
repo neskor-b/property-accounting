@@ -7,7 +7,10 @@ import { DocumentCreateForm } from '../../ui/DocumentCreateForm';
 export function DocumentCreatePage() {
   const creation = useDocumentCreation();
   return (
-    <Page title="Створення документа">
+    <Page
+      title="Створення документа"
+      subtitle="Створення нового документа й прив’язка до облікового запису"
+    >
       <DocumentCreateForm
         submitLabel="Створити документ"
         saveFailure={creation.saveFailure}

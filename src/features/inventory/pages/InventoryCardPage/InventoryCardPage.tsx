@@ -54,7 +54,10 @@ export function InventoryCardPage() {
 
   if (card.isLoading || card.isError || !card.data) {
     return (
-      <Page title="Картка майна">
+      <Page
+        title="Картка майна"
+        subtitle="Картка майна, історія руху, архівний стан і пов’язані операції"
+      >
         {card.isLoading ? <LoadingState description="Завантаження картки майна…" /> : null}
         {card.isError ? <AlertState description="Не вдалося завантажити картку майна" /> : null}
         {!card.isLoading && !card.isError && !card.data ? (
@@ -69,6 +72,7 @@ export function InventoryCardPage() {
   return (
     <Page
       title={inventory.name}
+      subtitle="Картка майна, історія руху, архівний стан і пов’язані операції"
       actions={
         inventory.isActive ? (
           <Popconfirm

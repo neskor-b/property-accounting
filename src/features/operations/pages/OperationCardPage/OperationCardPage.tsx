@@ -93,7 +93,10 @@ export function OperationCardPage() {
 
   if (card.isLoading || card.isError || !card.data) {
     return (
-      <Page title="Картка операції">
+      <Page
+        title="Картка операції"
+        subtitle="Опис операції, документи, майно, рух і стан проведення"
+      >
         {card.isLoading ? <LoadingState description="Завантаження картки операції…" /> : null}
         {card.isError ? <AlertState description="Не вдалося завантажити картку операції" /> : null}
         {!card.isLoading && !card.isError && !card.data ? (

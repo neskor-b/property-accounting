@@ -33,6 +33,7 @@ export function DocumentsPage() {
   return (
     <Page
       title="Документи"
+      subtitle="Перелік документів, журнал записів, пошук і фільтрація"
       actions={
         <Button type="primary" href={createLinkProps.href} onClick={createLinkProps.onClick}>
           Створити документ

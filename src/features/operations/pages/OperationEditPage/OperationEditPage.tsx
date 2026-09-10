@@ -21,21 +21,30 @@ export function OperationEditPage() {
 
   if (card.isLoading) {
     return (
-      <Page title="Редагування операції">
+      <Page
+        title="Редагування операції"
+        subtitle="Редагування існуючої операції, її полів, типу й руху"
+      >
         <Spin description="Завантаження картки операції…" />
       </Page>
     );
   }
   if (card.isError) {
     return (
-      <Page title="Редагування операції">
+      <Page
+        title="Редагування операції"
+        subtitle="Редагування існуючої операції, її полів, типу й руху"
+      >
         <Alert type="error" showIcon title="Не вдалося завантажити картку операції" />
       </Page>
     );
   }
   if (!card.data) {
     return (
-      <Page title="Редагування операції">
+      <Page
+        title="Редагування операції"
+        subtitle="Редагування існуючої операції, її полів, типу й руху"
+      >
         <Empty description="Операцію не знайдено" />
       </Page>
     );
@@ -48,7 +57,10 @@ export function OperationEditPage() {
   // приймає `update` для проведеної операції, тому маршрут закриває екран, а не канал.
   if (operation.state === 'POSTED') {
     return (
-      <Page title="Редагування операції">
+      <Page
+        title="Редагування операції"
+        subtitle="Редагування існуючої операції, її полів, типу й руху"
+      >
         <Alert
           type="info"
           showIcon
@@ -95,7 +107,10 @@ export function OperationEditPage() {
   }
 
   return (
-    <Page title="Редагування операції">
+    <Page
+      title="Редагування операції"
+      subtitle="Редагування існуючої операції, її полів, типу й руху"
+    >
       <OperationForm
         mode="edit"
         defaultValues={operationFormValuesFromCard(operation)}

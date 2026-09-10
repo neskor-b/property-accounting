@@ -15,7 +15,10 @@ export function DocumentCardPage() {
 
   if (card.isLoading || card.isError || !card.data) {
     return (
-      <Page title="Картка документа">
+      <Page
+        title="Картка документа"
+        subtitle="Опис документа, прив’язані операції, місце в обліку і стан"
+      >
         {card.isLoading ? <LoadingState description="Завантаження картки документа…" /> : null}
         {card.isError ? <AlertState description="Не вдалося завантажити картку документа" /> : null}
         {!card.isLoading && !card.isError && !card.data ? (

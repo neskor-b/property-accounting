@@ -8,9 +8,7 @@ import { OperationFilterDrawer } from '../../ui/OperationFilterDrawer';
 import { OperationTable } from '../../ui/OperationTable';
 
 function journalErrorMessage(error: Error | null): string {
-  return error instanceof RendererError
-    ? error.message
-    : 'Не вдалося завантажити журнал операцій';
+  return error instanceof RendererError ? error.message : 'Не вдалося завантажити журнал операцій';
 }
 
 export function OperationsPage() {
@@ -30,6 +28,7 @@ export function OperationsPage() {
   return (
     <Page
       title="Журнал операцій"
+      subtitle="Історія операцій, проведення, чернетки та пошук за журналом"
       actions={
         <Button type="primary" href={createLinkProps.href} onClick={createLinkProps.onClick}>
           Створити операцію

@@ -3,10 +3,9 @@ import { Tabs } from 'antd';
 import { DocumentTypeSection } from '../../../document-types';
 import { OperationTypeSection } from '../../../operation-types';
 import { ReferenceSection, referenceCopy } from '../../../references';
-import { GuidanceAlert, Page } from '../../../../renderer/lib/components';
+import { Page } from '../../../../renderer/lib/components';
 import { settingsReferenceSections } from '../../model/settings-sections';
 import { toSettingsTab } from '../../model/settings-tab';
-import styles from './SettingsPage.module.css';
 
 const settingsRoute = getRouteApi('/settings');
 
@@ -16,17 +15,14 @@ export function SettingsPage() {
 
   return (
     // Landing-екран цього розділу шапки (§6d renderer.md): назад повертатися нема куди.
-    <Page title="Налаштування обліку">
-      <div className={styles.guidance}>
-        <GuidanceAlert
-          title={
-            'Тут можна змінювати назви, склад довідників, типи документів і операцій та їхні ' +
-            'маршрути. Три примітиви руху та правила залишку тут не редагуються: історичні ' +
-            'залишки мають відтворюватися однаково завжди.'
-          }
-        />
-      </div>
-
+    <Page
+      title="Налаштування обліку"
+      subtitle={
+        'Тут можна змінювати назви, склад довідників, типи документів і операцій та їхні маршрути. ' +
+        'Три примітиви руху та правила залишку тут не редагуються: історичні залишки мають ' +
+        'відтворюватися однаково завжди.'
+      }
+    >
       <Tabs
         tabPosition="left"
         activeKey={tab}

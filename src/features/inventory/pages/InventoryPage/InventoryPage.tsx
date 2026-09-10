@@ -33,6 +33,7 @@ export function InventoryPage() {
   return (
     <Page
       title="Майно"
+      subtitle="Перелік карток майна, інвентарний облік, пошук і фільтрація"
       actions={
         <Button type="primary" href={createLinkProps.href} onClick={createLinkProps.onClick}>
           Створити майно
@@ -53,7 +54,11 @@ export function InventoryPage() {
           <InventoryFilterDrawer filters={filters} onApply={applyFilters} />
         </Flex>
 
-        <InventoryFilterChips filters={filters} clearFilter={clearFilter} clearFilters={clearFilters} />
+        <InventoryFilterChips
+          filters={filters}
+          clearFilter={clearFilter}
+          clearFilters={clearFilters}
+        />
 
         {search.isError ? (
           <Alert type="error" showIcon title={inventorySearchErrorMessage(search.error)} />

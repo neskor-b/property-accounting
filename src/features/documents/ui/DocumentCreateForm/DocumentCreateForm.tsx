@@ -5,7 +5,6 @@ import type { ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { PublicError } from '../../../../shared/contracts';
 import type { DocumentCreateRequest } from '../../../../shared/schemas';
-import { GuidanceAlert } from '../../../../renderer/lib/components';
 import { useDocumentTypeStatuses, useDocumentTypes } from '../../../document-types';
 import {
   buildDocumentCreateSchema,
@@ -101,7 +100,9 @@ export function DocumentCreateForm({
     // реквізитами, ознакою руху й маршрутом статусів, тому має власну картку
     // налаштувань (рішення 74, поширене рішенням 103 на третє місце).
     return (
-      <GuidanceAlert
+      <Alert
+        type="info"
+        showIcon
         title={
           'Типів документів ще немає. Тип задає обовʼязкові реквізити документа та маршрут ' +
           'його статусів, тому заводиться на екрані налаштувань.'
