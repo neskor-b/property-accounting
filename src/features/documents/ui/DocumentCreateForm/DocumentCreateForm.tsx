@@ -1,9 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Form, Select, Space, Spin, Tag, Typography } from 'antd';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { PublicError } from '../../../../shared/contracts';
 import type { DocumentCreateRequest } from '../../../../shared/schemas';
+import { GuidanceAlert } from '../../../../renderer/lib/components';
 import { useDocumentTypeStatuses, useDocumentTypes } from '../../../document-types';
 import {
   buildDocumentCreateSchema,
@@ -94,7 +96,23 @@ export function DocumentCreateForm({
   }
 
   if (availableTypes.length === 0) {
-    return <Typography.Text type="secondary">Типів документів ще немає</Typography.Text>;
+    // Форма непридатна цілком, а не одним полем, тому це стан екрана (§6c).
+    // Тип документа не заводиться модалкою звідси: він володіє обовʼязковими
+    // реквізитами, ознакою руху й маршрутом статусів, тому має власну картку
+    // налаштувань (рішення 74, поширене рішенням 103 на третє місце).
+    return (
+      <GuidanceAlert
+        title={
+          'Типів документів ще немає. Тип задає обовʼязкові реквізити документа та маршрут ' +
+          'його статусів, тому заводиться на екрані налаштувань.'
+        }
+        action={
+          <Link to="/settings" search={{ tab: 'document-types' }}>
+            Налаштувати типи документів
+          </Link>
+        }
+      />
+    );
   }
 
   return (
