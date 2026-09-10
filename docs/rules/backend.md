@@ -24,7 +24,7 @@ Rigor follows the cost of a bug. Tiers are assigned by explicit module list, nev
 | Tier | Modules | Required |
 |---|---|---|
 | **1 — Accounting core** | `domain/*`, `application/use-cases/operations/*`, write paths in `application/use-cases/inventory/*` | Pure functions, zero I/O, persistence behind ports, exhaustive tests. Every rule in specification §4 has a named test |
-| **2 — Documents and configuration** | `application/use-cases/documents/*`, `application/use-cases/configuration/*`, `application/use-cases/data/*` | Use case plus repository, owned transaction, typed `Result`. Tests cover rules, not CRUD plumbing |
+| **2 — Documents and configuration** | `application/use-cases/documents/*`, `application/use-cases/configuration/*`, `application/use-cases/data/*`, `application/use-cases/tags/*` | Use case plus repository, owned transaction, typed `Result`. Tests cover rules, not CRUD plumbing |
 | **3 — Simple reference data** | `application/use-cases/references/*` | Validate and persist. No domain entities, no port interface; call a concrete repository module directly. One test per validation rule |
 
 Promotion rule: the moment a Tier 3 module acquires a rule beyond "name is non-empty, name is unique, deactivate instead of delete", move it to Tier 2 and record why. Never leave a business rule in Tier 3. Never apply Tier 1 ceremony to Tier 3 work — a port with one implementation and no rule behind it is noise.
