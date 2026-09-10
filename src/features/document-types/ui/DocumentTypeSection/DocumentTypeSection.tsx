@@ -4,7 +4,7 @@ import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import type { DocumentTypeDto } from '../../../../shared/contracts';
-import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
+import { AlertState, LoadingState } from '../../../../renderer/lib/components';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import {
   useCreateDocumentType,
@@ -119,12 +119,9 @@ export function DocumentTypeSection() {
   return (
     <section aria-labelledby="document-types-title">
       <Flex justify="space-between" align="center" style={{ marginBottom: 16 }}>
-        <Flex align="center" gap={6}>
-          <Typography.Title id="document-types-title" level={4} style={{ margin: 0 }}>
-            Типи документів
-          </Typography.Title>
-          <InfoHint text="Тип документа володіє обовʼязковими реквізитами, ознакою «спричиняє рух майна» й маршрутом статусів, тому налаштовується на власній картці, а не рядком таблиці." />
-        </Flex>
+        <Typography.Title id="document-types-title" level={4} style={{ margin: 0 }}>
+          Типи документів
+        </Typography.Title>
         <Button type="primary" onClick={openCreate}>
           Створити тип документа
         </Button>
