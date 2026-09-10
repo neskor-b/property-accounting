@@ -76,6 +76,9 @@ describe('керування позначками запису', () => {
         labels: ['на підпис', 'звірити'],
       },
     ]);
+    expect(repository.existenceCalls[0]?.transaction).toBe(
+      repository.replaceCalls[0]?.transaction,
+    );
   });
 
   it('адресує операцію власним видом цілі', async () => {

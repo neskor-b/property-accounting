@@ -37,3 +37,9 @@
 ## Concerns
 
 None for Task 4. The two pre-existing lint warnings above remain outside this task.
+
+## Fix round 1/5 — transaction-handle identity
+
+- Changed `tests/unit/manage-record-tags.test.ts:79-81`: added a `toBe` assertion comparing the transaction supplied to `targetExists` with the one supplied to `replaceTags`. This asserts object identity rather than structural equality and catches cloned transaction handles.
+- Command: `pnpm vitest run tests/unit/manage-record-tags.test.ts && pnpm typecheck`
+- Output: focused Vitest suite passed (1 file, 6 tests); `tsc --noEmit` exited successfully.
