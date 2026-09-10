@@ -10,6 +10,42 @@
   box-shadow: 2px 0 12px rgb(30 49 68 / 12%);
 }
 
+.sidebar :global(.ant-layout-sider-children) {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.navigation {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.navigationLabel {
+  padding: 4px 24px 8px;
+  color: rgb(255 255 255 / 45%);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.utilityNavigation {
+  margin-top: auto;
+  padding-bottom: 16px;
+}
+
+.utilityNavigation::before {
+  content: '';
+  display: block;
+  height: 1px;
+  margin: 0 16px 12px;
+  background: rgb(255 255 255 / 12%);
+}
+
 .sidebarChrome,
 .contentChrome {
   height: env(titlebar-area-height, 44px);
