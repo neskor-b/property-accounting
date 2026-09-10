@@ -1,6 +1,7 @@
 import {
   type QueryClient,
   queryOptions,
+  skipToken,
   useMutation,
   useQuery,
   useQueryClient,
@@ -58,11 +59,14 @@ export function useOperationCardQuery(operationId: string) {
 export function useAvailableBalancesQuery(request: OperationAvailableBalancesRequest | null) {
   return useQuery(queryOptions({
     queryKey: operationKeys.availableBalances(request),
-    queryFn: (): Promise<readonly AvailableBalanceDto[]> =>
-      invokeAccountingApi(
-        () => window.accountingApi.operations.availableBalances(request!),
-        'Не вдалося прочитати доступні залишки',
-      ),
+    queryFn:
+      request === null
+        ? skipToken
+        : (): Promise<readonly AvailableBalanceDto[]> =>
+            invokeAccountingApi(
+              () => window.accountingApi.operations.availableBalances(request),
+              'Не вдалося прочитати доступні залишки',
+            ),
     enabled: request !== null,
     retry: false,
   }));
@@ -107,6 +111,19 @@ export function useUpdateOperationMutation(operationId: string) {
       invokeAccountingApi(
         () => window.accountingApi.operations.update(operationId, request),
         'Не вдалося зберегти операцію',
+      ),
+    onSuccess: async () => invalidateOperations(queryClient, operationId),
+    retry: false,
+  });
+}
+
+export function useOperationTagsMutation(operationId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (labels: readonly string[]): Promise<readonly string[]> =>
+      invokeAccountingApi(
+        () => window.accountingApi.operations.setTags({ id: operationId, labels: [...labels] }),
+        'Не вдалося зберегти позначки',
       ),
     onSuccess: async () => invalidateOperations(queryClient, operationId),
     retry: false,

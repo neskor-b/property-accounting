@@ -2,7 +2,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link, useLinkProps, useNavigate } from '@tanstack/react-router';
 import { Alert, Button, Card, Descriptions, Popconfirm, Space, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
-import { AlertState, EmptyState, LoadingState, Page } from '../../../../renderer/lib/components';
+import {
+  AlertState,
+  EmptyState,
+  LoadingState,
+  Page,
+  TagEditor,
+} from '../../../../renderer/lib/components';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import type { OperationCardDto } from '../../../../shared/contracts';
 import { invalidateDocument } from '../../../documents';
@@ -10,6 +16,7 @@ import { invalidateInventory } from '../../../inventory';
 import {
   useDeleteDraftOperationMutation,
   useOperationCardQuery,
+  useOperationTagsMutation,
   useUpdateOperationMutation,
 } from '../../api/operation-api';
 import { operationFormValuesFromCard } from '../../model/operation-form-values';
@@ -50,6 +57,7 @@ export function OperationCardPage() {
   const queryClient = useQueryClient();
   const deleteDraft = useDeleteDraftOperationMutation(operationId);
   const postDraft = useUpdateOperationMutation(operationId);
+  const setTags = useOperationTagsMutation(operationId);
 
   /** Обидва стани операції видимі в історії майна й зв'язках документа. */
   async function invalidateAffectedCards(operation: OperationCardDto): Promise<void> {
@@ -150,6 +158,23 @@ export function OperationCardPage() {
       }
     >
       <Space direction="vertical" size="large" style={{ width: '100%' }}>
+        <TagEditor
+          value={operation.tags}
+          disabled={setTags.isPending}
+          onChange={(next) => setTags.mutate(next)}
+        />
+
+        {setTags.error ? (
+          <Alert
+            type="error"
+            showIcon
+            title={
+              publicErrorOf(setTags.error, 'Не вдалося зберегти позначки')?.message ??
+              'Не вдалося зберегти позначки'
+            }
+          />
+        ) : null}
+
         <Card title={`Рух майна · ${positionCountLabel(operation.lines.length)}`}>
           <OperationMovementTable
             lines={operation.lines}

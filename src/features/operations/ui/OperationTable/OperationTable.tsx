@@ -2,6 +2,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { Button, Empty, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
+import { TagChips } from '../../../../renderer/lib/components';
 import type { OperationJournalRowDto } from '../../../../shared/contracts';
 
 type OperationTableProps = {
@@ -59,6 +60,10 @@ const columns: ColumnsType<OperationJournalRowDto> = [
       operation.state === 'POSTED'
         ? <Tag color="green" aria-label="Операцію проведено">Проведено</Tag>
         : <Tag color="orange" aria-label="Чернетка операції">Чернетка</Tag>,
+  },
+  {
+    title: 'Позначки',
+    render: (_: unknown, operation: OperationJournalRowDto) => <TagChips labels={operation.tags} />,
   },
   {
     title: 'Документ-підстава',
