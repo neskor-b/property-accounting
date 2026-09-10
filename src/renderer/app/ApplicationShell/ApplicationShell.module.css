@@ -38,14 +38,6 @@
   padding-bottom: 16px;
 }
 
-.utilityNavigation::before {
-  content: '';
-  display: block;
-  height: 1px;
-  margin: 0 16px 12px;
-  background: rgb(255 255 255 / 12%);
-}
-
 .sidebarChrome,
 .contentChrome {
   height: env(titlebar-area-height, 44px);
