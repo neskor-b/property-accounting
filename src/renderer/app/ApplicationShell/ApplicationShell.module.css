@@ -46,6 +46,21 @@
   user-select: none;
 }
 
+/* Внизу, а не у верхній смузі: там на macOS лежать системні кнопки вікна
+   (titleBarStyle: hiddenInset), і в згорнутому стані сайдбару вони б перекрили тригер.
+   Колір форсований через !important: AntD-стилі кнопки типу "text" інакше перебивають
+   його власним темним кольором ховера, і іконка "зникає" на темному тлі сайдбару. */
+.collapseTrigger,
+.collapseTrigger:hover,
+.collapseTrigger:focus {
+  flex: none;
+  height: 40px;
+  border-radius: 0;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  background: transparent;
+  color: rgb(255 255 255 / 65%) !important;
+}
+
 .workspace {
   min-width: 0;
 }

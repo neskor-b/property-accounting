@@ -1,13 +1,15 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   DatabaseOutlined,
   FileTextOutlined,
   HomeOutlined,
   InboxOutlined,
+  MenuFoldOutlined,
+  MenuUnfoldOutlined,
   SettingOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
-import { Layout, Menu, type MenuProps } from 'antd';
+import { Button, Layout, Menu, type MenuProps } from 'antd';
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
 import type { NavigationItem } from '../../lib/navigation-item';
 import {
@@ -20,6 +22,13 @@ import { WindowChrome } from '../WindowChrome';
 import styles from './ApplicationShell.module.css';
 
 const { Content, Sider } = Layout;
+
+const SIDEBAR_COLLAPSED_STORAGE_KEY = 'sidebar.collapsed';
+const SIDEBAR_NAVIGATION_ID = 'sidebar-navigation';
+
+function readStoredSidebarCollapsed(): boolean {
+  return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
+}
 
 // Presentation the shell owns: an icon is not knowledge about a feature.
 const navigationIcons: Record<string, ReactNode> = {
@@ -46,6 +55,13 @@ export function ApplicationShell() {
   });
   const navigate = useNavigate();
   const selectedKey = selectedNavigationKey(pathname, sectionKey);
+  const [collapsed, setCollapsed] = useState(readStoredSidebarCollapsed);
+
+  function toggleSidebarCollapsed(): void {
+    const next = !collapsed;
+    setCollapsed(next);
+    window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, String(next));
+  }
 
   const handleNavigationClick: NonNullable<MenuProps['onClick']> = ({ key }) => {
     const item = navigationItems.find((candidate) => candidate.key === key);
@@ -61,11 +77,11 @@ export function ApplicationShell() {
 
   return (
     <Layout className={styles.shell}>
-      <Sider width={240} className={styles.sidebar}>
+      <Sider width={240} collapsible collapsed={collapsed} trigger={null} className={styles.sidebar}>
         <div className={styles.sidebarChrome} aria-hidden="true" />
-        <div className={styles.navigation}>
+        <div id={SIDEBAR_NAVIGATION_ID} className={styles.navigation}>
           <nav aria-label="Основна навігація">
-            <div className={styles.navigationLabel}>Облік</div>
+            {!collapsed && <div className={styles.navigationLabel}>Облік</div>}
             <Menu
               theme="dark"
               mode="inline"
@@ -75,7 +91,7 @@ export function ApplicationShell() {
             />
           </nav>
           <nav className={styles.utilityNavigation} aria-label="Службова навігація">
-            <div className={styles.navigationLabel}>Система</div>
+            {!collapsed && <div className={styles.navigationLabel}>Система</div>}
             <Menu
               theme="dark"
               mode="inline"
@@ -85,6 +101,22 @@ export function ApplicationShell() {
             />
           </nav>
         </div>
+        <Button
+          type="text"
+          block
+          className={styles.collapseTrigger}
+          aria-label={collapsed ? 'Розгорнути меню' : 'Згорнути меню'}
+          aria-expanded={!collapsed}
+          aria-controls={SIDEBAR_NAVIGATION_ID}
+          icon={
+            collapsed ? (
+              <MenuUnfoldOutlined aria-hidden="true" />
+            ) : (
+              <MenuFoldOutlined aria-hidden="true" />
+            )
+          }
+          onClick={toggleSidebarCollapsed}
+        />
       </Sider>
       <Layout className={styles.workspace}>
         <WindowChrome />
