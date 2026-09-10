@@ -3,7 +3,7 @@ import { Tabs } from 'antd';
 import { DocumentTypeSection } from '../../../document-types';
 import { OperationTypeSection } from '../../../operation-types';
 import { ReferenceSection, referenceCopy } from '../../../references';
-import { GuidanceAlert, PageTitle } from '../../../../renderer/lib/components';
+import { GuidanceAlert, Page } from '../../../../renderer/lib/components';
 import { settingsReferenceSections } from '../../model/settings-sections';
 import { toSettingsTab } from '../../model/settings-tab';
 import styles from './SettingsPage.module.css';
@@ -15,10 +15,8 @@ export function SettingsPage() {
   const navigate = settingsRoute.useNavigate();
 
   return (
-    <section aria-labelledby="settings-title">
-      {/* Landing-екран цього розділу шапки (§6 renderer.md): назад повертатися нема куди. */}
-      <PageTitle id="settings-title">Налаштування обліку</PageTitle>
-
+    // Landing-екран цього розділу шапки (§6d renderer.md): назад повертатися нема куди.
+    <Page title="Налаштування обліку">
       <div className={styles.guidance}>
         <GuidanceAlert
           title={
@@ -53,6 +51,6 @@ export function SettingsPage() {
           })),
         ]}
       />
-    </section>
+    </Page>
   );
 }

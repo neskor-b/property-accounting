@@ -1,7 +1,7 @@
 import { Alert, Button, Flex, Input, Space } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
-import { PageTitle } from '../../../../renderer/lib/components';
+import { Page } from '../../../../renderer/lib/components';
 import { useInventorySearch } from '../../model/useInventorySearch';
 import { InventoryFilterChips } from '../../ui/InventoryFilterChips';
 import { InventoryFilterDrawer } from '../../ui/InventoryFilterDrawer';
@@ -30,8 +30,10 @@ export function InventoryPage() {
   } = useInventorySearch();
 
   return (
-    <section aria-labelledby="inventory-page-title">
-      <PageTitle id="inventory-page-title">Майно</PageTitle>
+    <Page
+      title="Майно"
+      actions={<Link to="/inventory/new"><Button type="primary">Створити майно</Button></Link>}
+    >
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <Flex gap="middle" align="center" justify="space-between">
           <Input.Search
@@ -43,12 +45,7 @@ export function InventoryPage() {
             value={enteredQuery}
             onChange={(event) => setEnteredQuery(event.target.value)}
           />
-          <Flex gap="small">
-            <InventoryFilterDrawer filters={filters} onApply={applyFilters} />
-            <Link to="/inventory/new">
-              <Button type="primary">Створити майно</Button>
-            </Link>
-          </Flex>
+          <InventoryFilterDrawer filters={filters} onApply={applyFilters} />
         </Flex>
 
         <InventoryFilterChips filters={filters} clearFilter={clearFilter} clearFilters={clearFilters} />
@@ -70,6 +67,6 @@ export function InventoryPage() {
           />
         )}
       </Space>
-    </section>
+    </Page>
   );
 }

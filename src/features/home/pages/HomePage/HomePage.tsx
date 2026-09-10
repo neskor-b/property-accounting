@@ -2,7 +2,7 @@ import type { CollapseProps, MenuProps } from 'antd';
 import { Alert, Badge, Button, Collapse, Dropdown, Empty, Flex, Statistic, Table, Typography } from 'antd';
 import { DownOutlined, PlusOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { PageTitle, AlertState } from '../../../../renderer/lib/components';
+import { AlertState, Page } from '../../../../renderer/lib/components';
 import { formatHryvnia } from '../../../../renderer/lib/utils';
 import type {
   HomeDashboardDto,
@@ -177,31 +177,27 @@ export function HomePage() {
   const distributionRows = filterDistributionRowsWithProperty(dashboard.valueByLocation);
   const menuItems = quickActionMenu(dashboard.quickActions);
 
-  return <section aria-labelledby="home-title" className={styles.page}>
-    <header className={styles.pageHeader}>
-      <div className={styles.pageHeading}>
-        <PageTitle id="home-title">Головна</PageTitle>
-        <Typography.Text type="secondary">Стан обліку на сьогодні</Typography.Text>
-      </div>
-      <Flex gap="small" wrap>
-        <Dropdown
-          menu={{
-            items: menuItems,
-            onClick: ({ key }) => void navigate({
-              to: '/operations/new',
-              search: { operationTypeId: key },
-            }),
-          }}
-          trigger={['click']}
-          disabled={dashboard.quickActions.length === 0}
-        >
-          <Button type="primary" icon={<PlusOutlined />}>
-            Створити операцію <DownOutlined />
-          </Button>
-        </Dropdown>
-      </Flex>
-    </header>
-
+  return <Page
+    title="Головна"
+    subtitle="Стан обліку на сьогодні"
+    actions={
+      <Dropdown
+        menu={{
+          items: menuItems,
+          onClick: ({ key }) => void navigate({
+            to: '/operations/new',
+            search: { operationTypeId: key },
+          }),
+        }}
+        trigger={['click']}
+        disabled={dashboard.quickActions.length === 0}
+      >
+        <Button type="primary" icon={<PlusOutlined />}>
+          Створити операцію <DownOutlined />
+        </Button>
+      </Dropdown>
+    }
+  >
     {!dashboard.setupProgress.complete && (
       <SetupChecklist progress={dashboard.setupProgress} />
     )}
@@ -255,5 +251,5 @@ export function HomePage() {
         </div>
       </section>
     </div>
-  </section>;
+  </Page>;
 }

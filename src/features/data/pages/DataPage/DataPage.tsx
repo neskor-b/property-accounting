@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Flex } from 'antd';
-import { PageTitle } from '../../../../renderer/lib/components/PageTitle';
+import { Page } from '../../../../renderer/lib/components';
 import { BackupSection } from '../../ui/BackupSection';
 import { DatabaseLocationSection } from '../../ui/DatabaseLocationSection';
 import { FreshDatabaseSection } from '../../ui/FreshDatabaseSection';
@@ -13,16 +13,17 @@ export function DataPage() {
   const [replacementOutcome, setReplacementOutcome] = useState<ReplacementOutcome | null>(null);
 
   return (
-    <Flex vertical gap="large">
-      <PageTitle id="data-title">Дані й резервні копії</PageTitle>
-      <DatabaseLocationSection />
-      <BackupSection onReplacementFinished={setReplacementOutcome} />
-      <IntegrityReportSection
-        checkRequested={checkRequested}
-        onCheckRequested={() => setCheckRequested(true)}
-      />
-      <FreshDatabaseSection onReplacementFinished={setReplacementOutcome} />
-      {replacementOutcome && <ReplacementCompleteModal outcome={replacementOutcome} />}
-    </Flex>
+    <Page title="Дані й резервні копії">
+      <Flex vertical gap="large">
+        <DatabaseLocationSection />
+        <BackupSection onReplacementFinished={setReplacementOutcome} />
+        <IntegrityReportSection
+          checkRequested={checkRequested}
+          onCheckRequested={() => setCheckRequested(true)}
+        />
+        <FreshDatabaseSection onReplacementFinished={setReplacementOutcome} />
+        {replacementOutcome && <ReplacementCompleteModal outcome={replacementOutcome} />}
+      </Flex>
+    </Page>
   );
 }

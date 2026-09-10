@@ -1,6 +1,6 @@
 import { Alert, Button, Flex, Space } from 'antd';
 import { Link } from '@tanstack/react-router';
-import { PageTitle } from '../../../../renderer/lib/components';
+import { Page } from '../../../../renderer/lib/components';
 import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
 import { useOperationJournal } from '../../model/useOperationJournal';
 import { OperationFilterChips } from '../../ui/OperationFilterChips';
@@ -27,13 +27,12 @@ export function OperationsPage() {
   } = useOperationJournal();
 
   return (
-    <section aria-labelledby="operations-page-title">
-      <PageTitle id="operations-page-title">Журнал операцій</PageTitle>
+    <Page
+      title="Журнал операцій"
+      actions={<Link to="/operations/new"><Button type="primary">Створити операцію</Button></Link>}
+    >
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
-        <Flex justify="flex-end" gap="small">
-          <Link to="/operations/new">
-            <Button type="primary">Створити операцію</Button>
-          </Link>
+        <Flex justify="flex-end">
           <OperationFilterDrawer filters={filters} onApply={applyFilters} />
         </Flex>
 
@@ -59,6 +58,6 @@ export function OperationsPage() {
           />
         )}
       </Space>
-    </section>
+    </Page>
   );
 }

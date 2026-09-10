@@ -5,7 +5,7 @@ import { useDocumentSearch } from '../../model/useDocumentSearch';
 import { DocumentFilterChips } from '../../ui/DocumentFilterChips';
 import { DocumentFilterDrawer } from '../../ui/DocumentFilterDrawer';
 import { DocumentTable } from '../../ui/DocumentTable';
-import { PageTitle } from '../../../../renderer/lib/components';
+import { Page } from '../../../../renderer/lib/components';
 
 const searchFieldLabel = 'Номер документа або номер запису в журналі';
 
@@ -30,8 +30,10 @@ export function DocumentsPage() {
   } = useDocumentSearch();
 
   return (
-    <section aria-labelledby="documents-page-title">
-      <PageTitle id="documents-page-title">Документи</PageTitle>
+    <Page
+      title="Документи"
+      actions={<Link to="/documents/new"><Button type="primary">Створити документ</Button></Link>}
+    >
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <Flex gap="middle" align="center" justify="space-between">
           <Input.Search
@@ -43,12 +45,7 @@ export function DocumentsPage() {
             value={enteredQuery}
             onChange={(event) => setEnteredQuery(event.target.value)}
           />
-          <Flex gap="small">
-            <DocumentFilterDrawer filters={filters} onApply={applyFilters} />
-            <Link to="/documents/new">
-              <Button type="primary">Створити документ</Button>
-            </Link>
-          </Flex>
+          <DocumentFilterDrawer filters={filters} onApply={applyFilters} />
         </Flex>
 
         <DocumentFilterChips
@@ -74,6 +71,6 @@ export function DocumentsPage() {
           />
         )}
       </Space>
-    </section>
+    </Page>
   );
 }
