@@ -186,7 +186,7 @@ Dashboard має один приватний TanStack Query key. `retry: false`;
 
 Сторінка йде зверху вниз:
 
-1. `PageTitle` «Головна» без кнопки назад.
+1. Спільний `Page` із заголовком «Головна» без кнопки назад.
 2. Умовний `Alert` про health проєкції.
 3. Один `Card` із чотирма responsive `Statistic`.
 4. Два `Card` повних розподілів із `Table size="small"`, без пагінації.

@@ -23,6 +23,7 @@ export function createInventoryRoutes<TParent extends AnyRoute>(parentRoute: TPa
   const createCardRoute = createRoute({
     getParentRoute: () => parentRoute,
     path: '/inventory/new',
+    staticData: { screenLabel: 'Створення' },
     component: InventoryCreatePage,
   });
 
@@ -30,6 +31,7 @@ export function createInventoryRoutes<TParent extends AnyRoute>(parentRoute: TPa
     getParentRoute: () => parentRoute,
     path: '/inventory/$inventoryId',
     validateSearch: inventoryCardSearchParamsSchema,
+    staticData: { screenLabel: 'Картка' },
     component: InventoryCardPage,
   });
 

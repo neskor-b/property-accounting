@@ -1,19 +1,8 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
-import {
-  Alert,
-  Button,
-  Card,
-  Descriptions,
-  Empty,
-  Popconfirm,
-  Space,
-  Spin,
-  Tag,
-  Typography,
-} from 'antd';
+import { getRouteApi, Link, useLinkProps, useNavigate } from '@tanstack/react-router';
+import { Alert, Button, Card, Descriptions, Popconfirm, Space, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
-import { PageTitle } from '../../../../renderer/lib/components';
+import { AlertState, EmptyState, LoadingState, Page } from '../../../../renderer/lib/components';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import type { OperationCardDto } from '../../../../shared/contracts';
 import { invalidateDocument } from '../../../documents';
@@ -52,6 +41,10 @@ function positionCountLabel(count: number): string {
 
 export function OperationCardPage() {
   const { operationId } = operationCardRoute.useParams();
+  const editLinkProps = useLinkProps({
+    to: '/operations/$operationId/edit',
+    params: { operationId },
+  });
   const card = useOperationCardQuery(operationId);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -98,62 +91,61 @@ export function OperationCardPage() {
     void mutation().catch(() => undefined);
   }
 
-  if (card.isLoading) {
-    return <Spin description="Завантаження картки операції…" />;
-  }
-  if (card.isError) {
-    return <Alert type="error" showIcon title="Не вдалося завантажити картку операції" />;
-  }
-  if (!card.data) {
-    return <Empty description="Операцію не знайдено" />;
+  if (card.isLoading || card.isError || !card.data) {
+    return (
+      <Page title="Картка операції" backTo="/operations">
+        {card.isLoading ? <LoadingState description="Завантаження картки операції…" /> : null}
+        {card.isError ? <AlertState description="Не вдалося завантажити картку операції" /> : null}
+        {!card.isLoading && !card.isError && !card.data ? (
+          <EmptyState description="Операцію не знайдено" />
+        ) : null}
+      </Page>
+    );
   }
 
   const operation = card.data;
   const isPosted = operation.state === 'POSTED';
 
   return (
-    <section aria-labelledby="operation-card-title">
-      <Space direction="vertical" size="large" className={styles.stack}>
-        <header className={styles.header}>
-          <div className={styles.headerMain}>
-            <PageTitle id="operation-card-title" fallbackTo="/operations">
-              {operation.operationTypeName}
-            </PageTitle>
-            <div className={styles.headerMeta}>
-              <Typography.Text type="secondary">
-                {operationDateLabel(operation.operationDate)}
-              </Typography.Text>
-              {isPosted ? (
-                <Tag color="green" aria-label="Операцію проведено">
-                  Проведено
-                </Tag>
-              ) : (
-                <Tag color="orange" aria-label="Чернетка операції">
-                  Чернетка
-                </Tag>
-              )}
-            </div>
-          </div>
-          {!isPosted ? (
-            <div className={styles.headerActions}>
-              <Link to="/operations/$operationId/edit" params={{ operationId }}>
-                <Button>Редагувати</Button>
-              </Link>
-              <Popconfirm
-                title="Провести операцію?"
-                description="Операція вплине на залишки одразу після проведення."
-                okText="Провести"
-                cancelText="Скасувати"
-                onConfirm={() => runMutation(confirmPostDraft)}
-              >
-                <Button type="primary" loading={postDraft.isPending}>
-                  Провести операцію
-                </Button>
-              </Popconfirm>
-            </div>
-          ) : null}
-        </header>
-
+    <Page
+      title={operation.operationTypeName}
+      backTo="/operations"
+      subtitle={
+        <>
+          <Typography.Text type="secondary">
+            {operationDateLabel(operation.operationDate)}
+          </Typography.Text>
+          {isPosted ? (
+            <Tag color="green" aria-label="Операцію проведено">
+              Проведено
+            </Tag>
+          ) : (
+            <Tag color="orange" aria-label="Чернетка операції">
+              Чернетка
+            </Tag>
+          )}
+        </>
+      }
+      actions={
+        isPosted ? undefined : (
+          <>
+            <Button href={editLinkProps.href} onClick={editLinkProps.onClick}>Редагувати</Button>
+            <Popconfirm
+              title="Провести операцію?"
+              description="Операція вплине на залишки одразу після проведення."
+              okText="Провести"
+              cancelText="Скасувати"
+              onConfirm={() => runMutation(confirmPostDraft)}
+            >
+              <Button type="primary" loading={postDraft.isPending}>
+                Провести операцію
+              </Button>
+            </Popconfirm>
+          </>
+        )
+      }
+    >
+      <Space direction="vertical" size="large" style={{ width: '100%' }}>
         <Card title={`Рух майна · ${positionCountLabel(operation.lines.length)}`}>
           <OperationMovementTable
             lines={operation.lines}
@@ -259,6 +251,6 @@ export function OperationCardPage() {
           </div>
         ) : null}
       </Space>
-    </section>
+    </Page>
   );
 }

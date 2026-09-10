@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { getRouteApi } from '@tanstack/react-router';
-import { PageTitle } from '../../../../renderer/lib/components';
+import { Page } from '../../../../renderer/lib/components';
 import { useOperationTypes } from '../../../operation-types';
 import { emptyOperationForm, type OperationFormValues } from '../../model/operation-form-schema';
 import { operationPostRequest } from '../../model/operation-post-request';
@@ -29,7 +29,9 @@ export function OperationCreatePage() {
   const editor = useOperationEditor({ operationId: null });
 
   function primitiveFor(values: OperationFormValues) {
-    return operationTypes.data?.find((type) => type.id === values.operationTypeId)?.primitive ?? null;
+    return (
+      operationTypes.data?.find((type) => type.id === values.operationTypeId)?.primitive ?? null
+    );
   }
 
   function handleSaveDraft(values: OperationFormValues): void {
@@ -47,10 +49,7 @@ export function OperationCreatePage() {
   }
 
   return (
-    <section aria-labelledby="operation-create-title">
-      <PageTitle id="operation-create-title" fallbackTo="/operations">
-        Створення операції
-      </PageTitle>
+    <Page title="Створення операції" backTo="/operations">
       <OperationForm
         mode="create"
         defaultValues={defaultValues}
@@ -59,6 +58,6 @@ export function OperationCreatePage() {
         onSaveDraft={handleSaveDraft}
         onSaveAndPost={handleSaveAndPost}
       />
-    </section>
+    </Page>
   );
 }

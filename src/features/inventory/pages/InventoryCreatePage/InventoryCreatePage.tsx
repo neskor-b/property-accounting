@@ -1,14 +1,11 @@
-import { PageTitle } from '../../../../renderer/lib/components';
+import { Page } from '../../../../renderer/lib/components';
 import { useInventoryCreation } from '../../model/useInventoryCreation';
 import { InventoryCreateForm } from '../../ui/InventoryCreateForm';
 
 export function InventoryCreatePage() {
   const creation = useInventoryCreation();
   return (
-    <section aria-labelledby="inventory-create-title">
-      <PageTitle id="inventory-create-title" fallbackTo="/inventory">
-        Створення майна
-      </PageTitle>
+    <Page title="Створення майна" backTo="/inventory">
       <InventoryCreateForm
         createdInventory={creation.createdInventory}
         cardFailure={creation.cardFailure}
@@ -17,6 +14,6 @@ export function InventoryCreatePage() {
         saveCardOnly={creation.saveCardOnly}
         saveWithInitialBalance={creation.saveWithInitialBalance}
       />
-    </section>
+    </Page>
   );
 }

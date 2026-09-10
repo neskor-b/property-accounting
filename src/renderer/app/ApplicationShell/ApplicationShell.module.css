@@ -38,8 +38,7 @@
   padding-bottom: 16px;
 }
 
-.sidebarChrome,
-.contentChrome {
+.sidebarChrome {
   height: env(titlebar-area-height, 44px);
   min-height: 44px;
   flex: none;
@@ -52,7 +51,7 @@
 }
 
 .content {
-  padding: 32px;
+  padding: 8px 32px 32px;
   display: flex;
   flex-direction: column;
   align-items: stretch;

@@ -1,11 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Flex } from 'antd';
-import {
-  AlertState,
-  EmptyState,
-  LoadingState,
-  PageTitle,
-} from '../../../../renderer/lib/components';
+import { AlertState, EmptyState, LoadingState, Page } from '../../../../renderer/lib/components';
 import { useDocumentTypes } from '../../api/document-type-api';
 import { DocumentTypeMovementSwitch } from '../../ui/DocumentTypeMovementSwitch';
 import { DocumentTypeNameForm } from '../../ui/DocumentTypeNameForm';
@@ -20,29 +15,27 @@ export function DocumentTypeCardPage() {
   // і окремий канал читання одного типу дав би другий шлях до тих самих даних.
   const catalog = useDocumentTypes(true);
 
-  if (catalog.isLoading) {
-    return <LoadingState description="Завантаження типу документа…" />;
-  }
-  if (catalog.isError) {
-    return <AlertState description="Не вдалося завантажити тип документа" />;
-  }
-
   const documentType = catalog.data?.find((type) => type.id === documentTypeId) ?? null;
-  if (!documentType) {
-    return <EmptyState description="Тип документа не знайдено" />;
+  if (catalog.isLoading || catalog.isError || !documentType) {
+    return (
+      <Page title="Тип документа" backTo="/settings" backSearch={{ tab: 'document-types' }}>
+        {catalog.isLoading ? <LoadingState description="Завантаження типу документа…" /> : null}
+        {catalog.isError ? <AlertState description="Не вдалося завантажити тип документа" /> : null}
+        {!catalog.isLoading && !catalog.isError && !documentType ? (
+          <EmptyState description="Тип документа не знайдено" />
+        ) : null}
+      </Page>
+    );
   }
 
   return (
-    <section aria-labelledby="document-type-card-title">
-      <PageTitle id="document-type-card-title" fallbackTo="/settings">
-        {documentType.name}
-      </PageTitle>
+    <Page title={documentType.name} backTo="/settings" backSearch={{ tab: 'document-types' }}>
       <Flex vertical gap="large">
         <DocumentTypeNameForm documentType={documentType} />
         <DocumentTypeMovementSwitch documentType={documentType} />
         <DocumentTypeRequirementsForm documentType={documentType} />
         <DocumentTypeStatusRoute documentTypeId={documentType.id} />
       </Flex>
-    </section>
+    </Page>
   );
 }

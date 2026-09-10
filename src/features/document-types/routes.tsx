@@ -7,6 +7,7 @@ export function createDocumentTypeRoutes<TParent extends AnyRoute>(parentRoute: 
   const cardRoute = createRoute({
     getParentRoute: () => parentRoute,
     path: '/document-types/$documentTypeId',
+    staticData: { screenLabel: 'Тип документа', sectionKey: 'settings' },
     component: DocumentTypeCardPage,
   });
 

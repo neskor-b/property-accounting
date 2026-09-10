@@ -96,7 +96,7 @@ const inventoryKeys = {
 - No wrapper that only renames an Ant Design component without adding semantics or repeated composition.
 - User-facing Ukrainian text lives next to the feature that owns it. Never a global strings file.
 - Ant Design is presentation. Business rules never live in JSX, event handlers or column renderers.
-- A screen reached by drilling into a list — a card, a creation form — renders `renderer/lib`'s `BackButton` with `fallbackTo` set to that list's route, placed above the screen's title (specification §8). A list or landing screen never renders it: there is nothing to return to. `BackButton` prefers `history.back()`, so it retraces the path the user actually took and restores the list's search, filters and page; `fallbackTo` only covers a screen mounted with no preceding entry in history (a direct navigation, or a test). This is a `Button` with an `onClick`, not a `Link`: unlike cross-entity navigation (§10), its destination is the dynamic previous screen, not one fixed, nameable route.
+- A screen reached by drilling into a list — a card, a creation form — passes `backTo` to `Page`, naming **that list's own route** (specification §8). A list or landing screen never passes it: there is nothing to return to. The destination is fixed and declared, never `history.back()`: one control, one predictable outcome. The same arrow on the inventory card used to land on the inventory list, an operation card or the home screen depending on how the user arrived, and nothing on screen said which. Returning to exactly where you were — with the list's filters, page and search intact — is a different intent and has its own control, the history arrows in the window chrome (§6e). The one screen that also passes `backSearch` is the document type card, whose parent route needs a named tab; that is naming a place, not restoring a state.
 
 ## 6a. Styling
 
@@ -156,6 +156,32 @@ Two shared components in `renderer/lib/components` carry every explanation the i
 **Quantities are part of the rule.** At most one `InfoHint` per section, and at most one `GuidanceAlert` per screen, always at the top of it, carrying an action whenever the state it explains has a way out. A hint that appears everywhere stops meaning "this part is not obvious", which is the only thing it is for.
 
 **A dead end in one field is not a screen state.** When a single field has nothing to offer — an empty allowlist, no active types — the explanation is inline `Typography.Text` with a `Link`, under that field, where the user is already looking. `GuidanceAlert` is for explaining a screen's state as a whole — most often one that cannot be used as it stands, sometimes a standing constraint the whole screen operates under — and it stands above everything else on it.
+
+## 6d. Page layout: one shell, one place for screen-level actions
+
+Every route component renders `renderer/lib`'s `Page` as its outermost element and puts nothing above it. `Page` owns the `<section>`, the `aria-labelledby` wiring, the level-3 heading with zero margin, the optional subtitle line, the back link, the actions row and the single gap between header and body. A screen that draws its own header is a screen whose top edge will drift from every other one.
+
+**The boundary between `actions` and the body is the subject of the screen, not the visual position:**
+
+- **`Page.actions`** carries actions on **what the screen is about** — creating the entity a list lists (`Створити майно`, `Створити операцію`, `Створити документ`), and changing the record a card shows (`Архівувати`, `Провести операцію`, `Редагувати`).
+- **The body** carries the controls of the parts inside it — the search field, `Фільтри`, applied-filter chips, a form's own submit buttons, a section's own actions.
+
+The test: would this action still make sense if the block below it were replaced by something else? `Створити майно` would; `Фільтри` would not, because it operates the table it stands next to. Screen-level actions therefore share one row with the title on every screen, and a list's toolbar keeps its own row above its table — the same two rows, in the same order, everywhere.
+
+**At most one `type="primary"` button per header, at most three actions in total.** A header with four actions is a screen that has not decided what it is for; the fourth goes into the body next to what it acts on.
+
+**`Page` never learns about routes, queries, DTOs or business rules.** `title`, `subtitle` and `actions` arrive as ready React nodes built by the screen that owns them; the only thing `Page` knows about routing is the type of its own back link's destination. Loading, error and empty states render *inside* `Page`, so the heading and the way back never disappear while a query is in flight.
+
+`HomePage` is the sole deliberate loading/error exception: its existing dashboard skeleton owns the whole top edge, and the page has no useful data-backed header to retain until that query succeeds. Every other route keeps transport states inside `Page`.
+
+## 6e. The window chrome belongs to the composition root
+
+The 44 px strip above the working area is not decoration and not a screen's to use. `renderer/app/WindowChrome` owns it, and only the composition root renders it. It carries exactly two things: the two history arrows (back and forward through the routes the user actually visited) and a non-clickable line saying where they are — the menu section, plus the current route's own `screenLabel` when the route is not that section's root.
+
+- **History lives here, the parent list lives in the page header (§6).** The two answer different questions — "take me back to where I was" and "take me up to the list" — and giving each its own control is what makes either predictable.
+- **The position line is not a breadcrumb trail and gains no links.** The nesting is two levels deep and its only clickable target would be the section, which the header arrow already reaches; a second control for one action is the defect this codebase removed once already.
+- **A route declares its own label** in `staticData` (`screenLabel`, and `sectionKey` where the path does not reveal the section). No feature imports `WindowChrome`, and no lookup table in the shell maps paths to names.
+- **Both window control regions stay clear.** The strip is a drag region; only the arrows opt out with `-webkit-app-region: no-drag`. The group stays left-aligned, because the platform puts its own window buttons over the sidebar (macOS) or in the right edge (Windows, Linux).
 
 ## 7. React 19 in this project
 

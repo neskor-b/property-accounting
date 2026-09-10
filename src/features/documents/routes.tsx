@@ -23,6 +23,7 @@ export function createDocumentRoutes<TParent extends AnyRoute>(parentRoute: TPar
   const createDocumentRoute = createRoute({
     getParentRoute: () => parentRoute,
     path: '/documents/new',
+    staticData: { screenLabel: 'Створення' },
     component: DocumentCreatePage,
   });
 
@@ -30,6 +31,7 @@ export function createDocumentRoutes<TParent extends AnyRoute>(parentRoute: TPar
     getParentRoute: () => parentRoute,
     path: '/documents/$documentId',
     validateSearch: documentCardSearchParamsSchema,
+    staticData: { screenLabel: 'Картка' },
     component: DocumentCardPage,
   });
 
