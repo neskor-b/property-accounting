@@ -25,18 +25,21 @@ export function createOperationRoutes<TParent extends AnyRoute>(parentRoute: TPa
     getParentRoute: () => parentRoute,
     path: '/operations/new',
     validateSearch: operationCreateSearchParamsSchema,
+    staticData: { screenLabel: 'Створення' },
     component: OperationCreatePage,
   });
 
   const cardRoute = createRoute({
     getParentRoute: () => parentRoute,
     path: '/operations/$operationId',
+    staticData: { screenLabel: 'Картка' },
     component: OperationCardPage,
   });
 
   const editOperationRoute = createRoute({
     getParentRoute: () => parentRoute,
     path: '/operations/$operationId/edit',
+    staticData: { screenLabel: 'Редагування' },
     component: OperationEditPage,
   });
 

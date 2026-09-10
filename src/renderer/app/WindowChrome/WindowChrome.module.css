@@ -1,0 +1,23 @@
+.chrome {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: env(titlebar-area-height, 44px);
+  min-height: 44px;
+  padding-inline: 12px;
+  flex: none;
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+/* Кнопки мусять лишитись клікабельними всередині зони перетягування вікна. */
+.controls {
+  display: flex;
+  gap: 2px;
+  -webkit-app-region: no-drag;
+}
+
+.location {
+  min-width: 0;
+  max-width: min(560px, 50%);
+}

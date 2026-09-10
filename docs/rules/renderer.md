@@ -172,6 +172,15 @@ The test: would this action still make sense if the block below it were replaced
 
 **`Page` never learns about routes, queries, DTOs or business rules.** `title`, `subtitle` and `actions` arrive as ready React nodes built by the screen that owns them; the only thing `Page` knows about routing is the type of its own back link's destination. Loading, error and empty states render *inside* `Page`, so the heading and the way back never disappear while a query is in flight.
 
+## 6e. The window chrome belongs to the composition root
+
+The 44 px strip above the working area is not decoration and not a screen's to use. `renderer/app/WindowChrome` owns it, and only the composition root renders it. It carries exactly two things: the two history arrows (back and forward through the routes the user actually visited) and a non-clickable line saying where they are — the menu section, plus the current route's own `screenLabel` when the route is not that section's root.
+
+- **History lives here, the parent list lives in the page header (§6).** The two answer different questions — "take me back to where I was" and "take me up to the list" — and giving each its own control is what makes either predictable.
+- **The position line is not a breadcrumb trail and gains no links.** The nesting is two levels deep and its only clickable target would be the section, which the header arrow already reaches; a second control for one action is the defect this codebase removed once already.
+- **A route declares its own label** in `staticData` (`screenLabel`, and `sectionKey` where the path does not reveal the section). No feature imports `WindowChrome`, and no lookup table in the shell maps paths to names.
+- **Both window control regions stay clear.** The strip is a drag region; only the arrows opt out with `-webkit-app-region: no-drag`. The group stays left-aligned, because the platform puts its own window buttons over the sidebar (macOS) or in the right edge (Windows, Linux).
+
 ## 7. React 19 in this project
 
 - `ref` is a normal prop. `forwardRef` is not used.

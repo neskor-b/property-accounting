@@ -10,8 +10,7 @@
   box-shadow: 2px 0 12px rgb(30 49 68 / 12%);
 }
 
-.sidebarChrome,
-.contentChrome {
+.sidebarChrome {
   height: env(titlebar-area-height, 44px);
   min-height: 44px;
   flex: none;

@@ -9,28 +9,11 @@ import {
 } from '@ant-design/icons';
 import { Layout, Menu } from 'antd';
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
-import { documentsNavigationItem } from '../../../features/documents';
-import { inventoryNavigationItem } from '../../../features/inventory';
-import { homeNavigationItem } from '../../../features/home';
-import { operationsNavigationItem } from '../../../features/operations';
-import { settingsNavigationItem } from '../../../features/settings';
-import { dataNavigationItem } from '../../../features/data';
-import type { NavigationItem } from '../../lib/navigation-item';
+import { navigationItems, selectedNavigationKey } from '../navigation-items';
+import { WindowChrome } from '../WindowChrome';
 import styles from './ApplicationShell.module.css';
 
 const { Content, Sider } = Layout;
-
-// Published by features (`inventoryNavigationItem`, `documentsNavigationItem`) plus the sections
-// the shell owns until a feature exists for them. `path: null` keeps a section visible but
-// inert — see NavigationItem.
-const navigationItems: readonly NavigationItem[] = [
-  homeNavigationItem,
-  inventoryNavigationItem,
-  operationsNavigationItem,
-  documentsNavigationItem,
-  settingsNavigationItem,
-  dataNavigationItem,
-];
 
 // Presentation the shell owns: an icon is not knowledge about a feature.
 const navigationIcons: Record<string, ReactNode> = {
@@ -48,20 +31,13 @@ const menuItems = navigationItems.map((item) => ({
   label: item.label,
 }));
 
-function selectedNavigationKey(pathname: string): string {
-  const matches = navigationItems.filter(
-    (item) =>
-      item.path !== null &&
-      item.path !== '/' &&
-      (pathname === item.path || pathname.startsWith(`${item.path}/`)),
-  );
-  return matches.at(0)?.key ?? 'home';
-}
-
 export function ApplicationShell() {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const sectionKey = useRouterState({
+    select: (state) => state.matches.at(-1)?.staticData.sectionKey,
+  });
   const navigate = useNavigate();
-  const selectedKey = selectedNavigationKey(pathname);
+  const selectedKey = selectedNavigationKey(pathname, sectionKey);
 
   return (
     <Layout className={styles.shell}>
@@ -88,7 +64,7 @@ export function ApplicationShell() {
         </nav>
       </Sider>
       <Layout className={styles.workspace}>
-        <div className={styles.contentChrome} aria-hidden="true" />
+        <WindowChrome />
         <Content className={styles.content}>
           <Outlet />
         </Content>
