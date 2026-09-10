@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   RecordTagError,
   RecordTagTarget,
@@ -23,6 +23,7 @@ import {
   SqliteReferenceRepository,
 } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
+import { SqliteOperationQueries } from '../../src/infrastructure/database/sqlite-operation-queries';
 import { SqliteRecordTagRepository } from '../../src/infrastructure/database/sqlite-record-tag-repository';
 import { readTagsByRecord } from '../../src/infrastructure/database/sqlite-record-tag-queries';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
@@ -58,11 +59,25 @@ function insertDocument(context: DatabaseContext, id: string): void {
     .run(id);
 }
 
-function insertOperation(context: DatabaseContext, id: string): void {
+function insertDraftOperation(context: DatabaseContext, id: string): void {
   context.sqlite
     .prepare(
-      `INSERT INTO operations (id, operation_type_id, state, operation_date)
-       VALUES (?, 'opening', 'DRAFT', '2026-09-10')`,
+      `INSERT INTO operations (id, operation_type_id, state, operation_date, created_at, updated_at)
+       VALUES (?, 'opening', 'DRAFT', '2026-09-10', '2026-09-10T09:00:00.000Z', '2026-09-10T09:00:00.000Z')`,
+    )
+    .run(id);
+}
+
+function insertPostedOperation(context: DatabaseContext, id: string): void {
+  context.sqlite
+    .prepare(
+      `INSERT INTO operations (
+         id, operation_type_id, state, operation_date, posted_at, created_at, updated_at
+       )
+       VALUES (
+         ?, 'opening', 'POSTED', '2026-09-10', '2026-09-10T09:30:00.000Z',
+         '2026-09-10T09:00:00.000Z', '2026-09-10T09:30:00.000Z'
+       )`,
     )
     .run(id);
 }
@@ -87,6 +102,21 @@ async function setDocumentTags(
   if (!result.ok) {
     throw new Error(`Document tag fixture failed: ${result.error.code}`);
   }
+}
+
+async function setOperationTags(
+  context: DatabaseContext,
+  operationId: string,
+  tagLabels: readonly string[],
+): Promise<readonly string[]> {
+  const result = await new ManageRecordTags(
+    new SqliteTransactionRunner(context.sqlite),
+    new SqliteRecordTagRepository(),
+  ).setOperationTags(operationId, tagLabels);
+  if (!result.ok) {
+    throw new Error(`Operation tag fixture failed: ${result.error.code}`);
+  }
+  return result.value;
 }
 
 function notFound(target: RecordTagTarget): RecordTagError {
@@ -266,7 +296,7 @@ describe('сховище позначок', () => {
 
   it('видалення операції забирає її позначки каскадом', async () => {
     const context = openTestDatabase();
-    insertOperation(context, 'op-1');
+    insertDraftOperation(context, 'op-1');
     await replaceTags(context, { kind: 'OPERATION', recordId: 'op-1' }, labels('звірити'));
 
     context.sqlite.prepare('DELETE FROM operations WHERE id = ?').run('op-1');
@@ -339,5 +369,74 @@ describe('позначки в читанні документів', () => {
     const card = await documents.getCard('doc-1');
 
     expect(card?.tags).toEqual([]);
+  });
+});
+
+describe('позначки в читанні операцій', () => {
+  it('віддає позначки і в журналі, і в картці', async () => {
+    const context = openTestDatabase();
+    insertDraftOperation(context, 'op-1');
+    await setOperationTags(context, 'op-1', ['звірити з папером']);
+    const queries = new SqliteOperationQueries(context.sqlite);
+
+    const page = await queries.list({ state: 'ALL', limit: 50, offset: 0 });
+    const card = await queries.getCard('op-1');
+
+    expect(page.items[0]?.tags).toEqual(['звірити з папером']);
+    expect(card?.tags).toEqual(['звірити з папером']);
+  });
+
+  it('віддає порожній перелік у журналі й картці операції без позначок', async () => {
+    const context = openTestDatabase();
+    insertDraftOperation(context, 'op-1');
+    const queries = new SqliteOperationQueries(context.sqlite);
+
+    const page = await queries.list({ state: 'ALL', limit: 50, offset: 0 });
+    const card = await queries.getCard('op-1');
+
+    expect(page.items[0]?.tags).toEqual([]);
+    expect(card?.tags).toEqual([]);
+  });
+
+  it('читає позначки всього журналу одним пакетним запитом', async () => {
+    const context = openTestDatabase();
+    insertDraftOperation(context, 'op-1');
+    insertDraftOperation(context, 'op-2');
+    insertDraftOperation(context, 'op-3');
+    await setOperationTags(context, 'op-1', ['перша']);
+    await setOperationTags(context, 'op-2', ['друга']);
+    const prepare = vi.spyOn(context.sqlite, 'prepare');
+    const queries = new SqliteOperationQueries(context.sqlite);
+
+    const page = await queries.list({ state: 'ALL', limit: 50, offset: 0 });
+
+    expect(page.items.map(({ id, tags }) => ({ id, tags }))).toEqual([
+      { id: 'op-1', tags: ['перша'] },
+      { id: 'op-2', tags: ['друга'] },
+      { id: 'op-3', tags: [] },
+    ]);
+    expect(
+      prepare.mock.calls.filter(([sql]) => String(sql).includes('FROM operation_tags')),
+    ).toHaveLength(1);
+  });
+
+  it('змінює позначки проведеної операції без позначки редагування', async () => {
+    const context = openTestDatabase();
+    insertPostedOperation(context, 'op-posted');
+    await setOperationTags(context, 'op-posted', ['до звірки']);
+
+    const changed = await setOperationTags(context, 'op-posted', ['звірено']);
+    const queries = new SqliteOperationQueries(context.sqlite);
+    const page = await queries.list({ state: 'POSTED', limit: 50, offset: 0 });
+    const card = await queries.getCard('op-posted');
+    const stored = context.sqlite
+      .prepare('SELECT edited_at AS editedAt FROM operations WHERE id = ?')
+      .get('op-posted') as { readonly editedAt: string | null };
+
+    expect(changed).toEqual(['звірено']);
+    expect(page.items[0]?.tags).toEqual(['звірено']);
+    expect(card?.tags).toEqual(['звірено']);
+    expect(card?.editedAt).toBeNull();
+    expect(stored.editedAt).toBeNull();
   });
 });

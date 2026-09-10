@@ -35,6 +35,7 @@ export type OperationJournalRowDto = {
   readonly destinationPersonName: string | null;
   readonly lineCount: number;
   readonly editedAt: string | null;
+  readonly tags: readonly string[];
 };
 
 /**
@@ -94,6 +95,7 @@ export type OperationCardDto = {
   readonly editedAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+  readonly tags: readonly string[];
 };
 
 /** Тримач, для якого рахується доступність: та сама трійка, що й у проєкції. */

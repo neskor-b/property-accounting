@@ -10,6 +10,7 @@ import type {
   OperationJournalRowDto,
   OperationQueryRepository,
 } from '../../application/ports/operation-queries';
+import { readTagsByRecord, readTagsForRecord } from './sqlite-record-tag-queries';
 
 function quantityImpact(
   currentMilli: number,
@@ -102,9 +103,20 @@ export class SqliteOperationQueries implements OperationQueryRepository {
            ORDER BY operations.operation_date DESC, operations.created_at DESC, operations.id
            LIMIT ? OFFSET ?`,
         )
-        .all(...parameters, query.limit, query.offset) as OperationJournalRowDto[];
+        .all(...parameters, query.limit, query.offset) as Omit<
+          OperationJournalRowDto,
+          'tags'
+        >[];
+      const tagsByOperation = readTagsByRecord(
+        this.sqlite,
+        'OPERATION',
+        rows.map((row) => row.id),
+      );
       return {
-        items: rows,
+        items: rows.map((row) => ({
+          ...row,
+          tags: tagsByOperation.get(row.id) ?? [],
+        })),
         total: total.count,
         limit: query.limit ?? 50,
         offset: query.offset ?? 0,
@@ -124,7 +136,11 @@ export class SqliteOperationQueries implements OperationQueryRepository {
           `${journalSelect}
            WHERE operations.id = ?`,
         )
-        .get(operationId) as (OperationJournalRowDto & { readonly documentTypeId: string | null }) | undefined;
+        .get(operationId) as
+        | (Omit<OperationJournalRowDto, 'tags'> & {
+            readonly documentTypeId: string | null;
+          })
+        | undefined;
       if (!header) {
         return null;
       }
@@ -173,6 +189,7 @@ export class SqliteOperationQueries implements OperationQueryRepository {
         editedAt: header.editedAt,
         createdAt: detail.createdAt,
         updatedAt: detail.updatedAt,
+        tags: readTagsForRecord(this.sqlite, 'OPERATION', operationId),
       };
     } catch (error) {
       if (error instanceof CatalogQueryError) {
