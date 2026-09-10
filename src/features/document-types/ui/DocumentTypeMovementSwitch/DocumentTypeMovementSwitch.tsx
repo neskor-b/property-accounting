@@ -1,6 +1,7 @@
-import { Alert, Card, Space, Switch, Typography } from 'antd';
+import { Alert, Card, Flex, Space, Switch, Typography } from 'antd';
 import type { DocumentTypeDto } from '../../../../shared/contracts';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import { InfoHint } from '../../../../renderer/lib/components';
 import { useSetDocumentTypeCausesMovement } from '../../api/document-type-api';
 
 type DocumentTypeMovementSwitchProps = {
@@ -14,7 +15,14 @@ export function DocumentTypeMovementSwitch({ documentType }: DocumentTypeMovemen
     : null;
 
   return (
-    <Card title="Рух майна">
+    <Card
+      title={
+        <Flex align="center" gap={6}>
+          Рух майна
+          <InfoHint text="Позначає, що документ цього типу може бути підставою операції, яка змінює залишки. Заявка, наприклад, ініціює процес, але руху не спричиняє." />
+        </Flex>
+      }
+    >
       <Space direction="vertical" size="small">
         <Space>
           <Switch

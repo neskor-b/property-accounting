@@ -14,7 +14,7 @@ import {
 import { referenceCopy } from '../../lib/reference-copy';
 import { ReferenceNameModal } from '../ReferenceNameModal';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
-import { AlertState, LoadingState } from '../../../../renderer/lib/components';
+import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 
 type ReferenceSectionProps = {
   readonly kind: ReferenceKind;
@@ -158,9 +158,12 @@ export function ReferenceSection({ kind }: ReferenceSectionProps) {
   return (
     <section aria-labelledby={`reference-section-${kind}-title`}>
       <Flex justify="space-between" align="center" style={{ marginBottom: 16 }}>
-        <Typography.Title id={`reference-section-${kind}-title`} level={4} style={{ margin: 0 }}>
-          {copy.sectionTitle}
-        </Typography.Title>
+        <Flex align="center" gap={6}>
+          <Typography.Title id={`reference-section-${kind}-title`} level={4} style={{ margin: 0 }}>
+            {copy.sectionTitle}
+          </Typography.Title>
+          <InfoHint text={copy.hint} />
+        </Flex>
         <Button type="primary" onClick={openCreate}>
           {copy.createLabel}
         </Button>

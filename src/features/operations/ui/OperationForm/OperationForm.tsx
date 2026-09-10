@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Card, Form, Space } from 'antd';
+import { Alert, Button, Card, Flex, Form, Space } from 'antd';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { PublicError } from '../../../../shared/contracts';
+import { InfoHint } from '../../../../renderer/lib/components';
 import { parseQuantityMilli } from '../../../../renderer/lib/utils';
 import { useOperationTypes } from '../../../operation-types';
 import {
@@ -159,7 +160,16 @@ export function OperationForm({
           />
         </Card>
 
-        <Card title="Рух майна" size="small" className={styles.card}>
+        <Card
+          title={
+            <Flex align="center" gap={6}>
+              Рух майна
+              <InfoHint text="Які сторони руху потрібні, визначає примітив обраного типу: надходження має лише сторону призначення, вибуття — лише сторону вибуття, переміщення — обидві." />
+            </Flex>
+          }
+          size="small"
+          className={styles.card}
+        >
           <OperationHolderFields
             control={control}
             errors={errors}
@@ -209,6 +219,7 @@ export function OperationForm({
         >
           Провести операцію
         </Button>
+        <InfoHint text="Чернетку можна редагувати й видаляти, залишків вона не змінює. Проведена операція змінює залишки й далі незмінна." />
       </Space>
     </Form>
   );

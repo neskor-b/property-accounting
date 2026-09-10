@@ -12,6 +12,10 @@ export type ReferenceCopy = {
   readonly renameLabel: string;
   readonly emptyMessage: string;
   readonly deactivateConfirm: string;
+  // Підказка заголовка секції (§6c). Пояснює роль довідника в обліку, а не те,
+  // як користуватись таблицею: після 12a користувач бачить ці вкладки порожніми
+  // і має зрозуміти, що саме сюди вписувати.
+  readonly hint: string;
 };
 
 // Рішення 63: попередження про незворотність деактивації дослівне й однакове для всіх п'яти
@@ -31,6 +35,7 @@ export const referenceCopy: Readonly<Record<ReferenceKind, ReferenceCopy>> = {
     renameLabel: 'Перейменувати місце',
     emptyMessage: 'Місць зберігання ще немає',
     deactivateConfirm,
+    hint: 'Місце — обовʼязкова сторона будь-якого руху: залишок завжди лежить у якомусь місці.',
   },
   RESPONSIBLE_PERSON: {
     tabLabel: 'Відповідальні особи',
@@ -39,6 +44,7 @@ export const referenceCopy: Readonly<Record<ReferenceKind, ReferenceCopy>> = {
     renameLabel: 'Перейменувати особу',
     emptyMessage: 'Відповідальних осіб ще немає',
     deactivateConfirm,
+    hint: 'Відповідальна особа необовʼязкова: залишок може лежати в місці, не закріплений за людиною.',
   },
   STATUS: {
     tabLabel: 'Статуси',
@@ -47,6 +53,7 @@ export const referenceCopy: Readonly<Record<ReferenceKind, ReferenceCopy>> = {
     renameLabel: 'Перейменувати статус',
     emptyMessage: 'Статусів ще немає',
     deactivateConfirm,
+    hint: 'Спільний перелік кроків для всіх документів; порядок і завершальний крок задає маршрут кожного типу.',
   },
   ACCOUNTING_BOOK: {
     tabLabel: 'Книги обліку',
@@ -55,6 +62,7 @@ export const referenceCopy: Readonly<Record<ReferenceKind, ReferenceCopy>> = {
     renameLabel: 'Перейменувати книгу',
     emptyMessage: 'Книг обліку ще немає',
     deactivateConfirm,
+    hint: 'Реквізит картки майна. Назви беріть із ваших паперових книг обліку — вони мають збігатися дослівно.',
   },
   DOCUMENT_REGISTER: {
     tabLabel: 'Журнали реєстрації',
@@ -63,5 +71,6 @@ export const referenceCopy: Readonly<Record<ReferenceKind, ReferenceCopy>> = {
     renameLabel: 'Перейменувати журнал',
     emptyMessage: 'Журналів реєстрації ще немає',
     deactivateConfirm,
+    hint: 'Реквізит документа: назва паперового журналу, у якому документ зареєстровано.',
   },
 };
