@@ -3,6 +3,7 @@ import { Button, Empty, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import type { DocumentDto } from '../../../../shared/contracts';
+import { TagChips } from '../../../../renderer/lib/components';
 
 type DocumentTableProps = {
   readonly documents: readonly DocumentDto[];
@@ -26,6 +27,10 @@ const columns: ColumnsType<DocumentDto> = [
     render: (value: string | null) => value ?? '—',
   },
   { title: 'Статус', dataIndex: 'statusName' },
+  {
+    title: 'Позначки',
+    render: (_: unknown, document: DocumentDto) => <TagChips labels={document.tags} />,
+  },
   { title: 'Журнал', dataIndex: 'registerName', render: (value: string | null) => value ?? '—' },
   {
     title: 'Підписано',

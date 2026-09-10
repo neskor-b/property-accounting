@@ -193,6 +193,19 @@ export function useDocumentSignedMutation(documentId: string) {
   });
 }
 
+export function useDocumentTagsMutation(documentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (labels: readonly string[]): Promise<readonly string[]> =>
+      invokeAccountingApi(
+        () => window.accountingApi.documents.setTags({ id: documentId, labels: [...labels] }),
+        'Не вдалося зберегти позначки',
+      ),
+    onSuccess: async () => invalidateDocumentAndHome(queryClient, documentId),
+    retry: false,
+  });
+}
+
 export function useDocumentLinkMutation(documentId: string) {
   const queryClient = useQueryClient();
   return useMutation({

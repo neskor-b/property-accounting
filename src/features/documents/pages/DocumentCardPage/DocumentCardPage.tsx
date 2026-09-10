@@ -1,7 +1,13 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Flex } from 'antd';
-import { AlertState, EmptyState, LoadingState, Page } from '../../../../renderer/lib/components';
-import { useDocumentCardQuery } from '../../api/document-api';
+import {
+  AlertState,
+  EmptyState,
+  LoadingState,
+  Page,
+  TagEditor,
+} from '../../../../renderer/lib/components';
+import { useDocumentCardQuery, useDocumentTagsMutation } from '../../api/document-api';
 import { DocumentCardTabs } from '../../ui/DocumentCardTabs';
 import { DocumentSummary } from '../../ui/DocumentSummary';
 
@@ -12,6 +18,7 @@ export function DocumentCardPage() {
   const { tab } = documentCardRoute.useSearch();
   const navigate = documentCardRoute.useNavigate();
   const card = useDocumentCardQuery(documentId);
+  const setTags = useDocumentTagsMutation(documentId);
 
   if (card.isLoading || card.isError || !card.data) {
     return (
@@ -33,6 +40,11 @@ export function DocumentCardPage() {
   return (
     <Page title={`${document.documentTypeName} ${document.number ?? ''}`.trim()}>
       <Flex vertical gap="large">
+        <TagEditor
+          value={document.tags}
+          disabled={setTags.isPending}
+          onChange={(next) => setTags.mutate(next)}
+        />
         <DocumentSummary document={document} />
         <DocumentCardTabs
           document={document}
