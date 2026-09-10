@@ -140,9 +140,9 @@ The route is the single owner of applied filters:
 
 ## 6c. Explaining a screen: hints and guidance
 
-Two shared components in `renderer/lib/components` carry every explanation the interface offers, and the boundary between them is the size of what is being explained: **one sentence about one concept is an `InfoHint`; more than a sentence, or an explanation that needs an action, is a `GuidanceAlert`.**
+Two shared components in `renderer/lib/components` carry every explanation the interface offers, and the boundary between them is the kind of thing being explained: **a short explanation of a single concept, anchored to one field or heading and carrying no link, is an `InfoHint`; an explanation that needs an action or a link, or that describes the state of a whole screen or section, is a `GuidanceAlert`.**
 
-- **`InfoHint`** (`src/renderer/lib/components/InfoHint/`) — an information icon next to a field label or a section heading, showing one sentence on hover or focus. Props: `text`.
+- **`InfoHint`** (`src/renderer/lib/components/InfoHint/`) — an information icon next to a field label or a section heading, showing its explanation on hover or focus. Props: `text`.
 - **`GuidanceAlert`** (`src/renderer/lib/components/GuidanceAlert/`) — an information row that explains the state of a screen or a section and may carry a link. Props: `title`, `action`.
 
 **An `InfoHint` is allowed only where at least one of these holds:**
@@ -153,9 +153,9 @@ Two shared components in `renderer/lib/components` carry every explanation the i
 
 **Never** next to a field whose label already says everything (Назва, Дата, Кількість); never repeating the text of an error message; never instead of a proper label.
 
-**Quantities are part of the rule.** At most one `InfoHint` per section, and at most one `GuidanceAlert` per screen, always at the top of it, always carrying an action. A hint that appears everywhere stops meaning "this part is not obvious", which is the only thing it is for.
+**Quantities are part of the rule.** At most one `InfoHint` per section, and at most one `GuidanceAlert` per screen, always at the top of it, carrying an action whenever the state it explains has a way out. A hint that appears everywhere stops meaning "this part is not obvious", which is the only thing it is for.
 
-**A dead end in one field is not a screen state.** When a single field has nothing to offer — an empty allowlist, no active types — the explanation is inline `Typography.Text` with a `Link`, under that field, where the user is already looking. `GuidanceAlert` is for a screen that cannot be used at all, and it stands above everything else on it.
+**A dead end in one field is not a screen state.** When a single field has nothing to offer — an empty allowlist, no active types — the explanation is inline `Typography.Text` with a `Link`, under that field, where the user is already looking. `GuidanceAlert` is for explaining a screen's state as a whole — most often one that cannot be used as it stands, sometimes a standing constraint the whole screen operates under — and it stands above everything else on it.
 
 ## 7. React 19 in this project
 
