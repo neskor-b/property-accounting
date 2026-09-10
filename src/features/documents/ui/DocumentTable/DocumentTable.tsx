@@ -45,7 +45,6 @@ const columns: ColumnsType<DocumentDto> = [
         </Tag>
       ),
   },
-  { title: 'Оновлено', dataIndex: 'updatedAt' },
 ];
 
 export function DocumentTable({
