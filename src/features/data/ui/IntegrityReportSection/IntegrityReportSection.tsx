@@ -1,5 +1,6 @@
 import { Alert, Button, Card, Descriptions, Flex, Tag, Typography } from 'antd';
 import type { DataIntegrityReportDto } from '../../../../shared/contracts';
+import { InfoHint } from '../../../../renderer/lib/components';
 import { useBalanceRebuild } from '../../../../renderer/lib/balance-rebuild';
 import { useDataIntegrityQuery } from '../../api/data-api';
 
@@ -51,7 +52,15 @@ export function IntegrityReportSection({
   const rebuild = useBalanceRebuild();
 
   return (
-    <Card id="integrity" title="Перевірка цілісності">
+    <Card
+      id="integrity"
+      title={
+        <Flex align="center" gap={6}>
+          Перевірка цілісності
+          <InfoHint text="Три рівні перевірки: цілість файлу бази, зовнішні ключі й збіг залишків із журналом операцій. Сама перевірка нічого не змінює." />
+        </Flex>
+      }
+    >
       <Flex vertical gap="middle" align="flex-start">
         <Button loading={report.isFetching} onClick={onCheckRequested}>
           Перевірити цілісність даних

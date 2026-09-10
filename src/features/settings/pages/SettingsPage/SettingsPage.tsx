@@ -1,11 +1,12 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Tabs } from 'antd';
+import { Tabs } from 'antd';
 import { DocumentTypeSection } from '../../../document-types';
 import { OperationTypeSection } from '../../../operation-types';
 import { ReferenceSection, referenceCopy } from '../../../references';
-import { PageTitle } from '../../../../renderer/lib/components';
+import { GuidanceAlert, PageTitle } from '../../../../renderer/lib/components';
 import { settingsReferenceSections } from '../../model/settings-sections';
 import { toSettingsTab } from '../../model/settings-tab';
+import styles from './SettingsPage.module.css';
 
 const settingsRoute = getRouteApi('/settings');
 
@@ -18,16 +19,15 @@ export function SettingsPage() {
       {/* Landing-екран цього розділу шапки (§6 renderer.md): назад повертатися нема куди. */}
       <PageTitle id="settings-title">Налаштування обліку</PageTitle>
 
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginTop: 16, marginBottom: 16 }}
-        title={
-          'Тут можна змінювати назви, склад довідників, типи документів і операцій та їхні ' +
-          'маршрути. Три примітиви руху та правила залишку тут не редагуються: історичні ' +
-          'залишки мають відтворюватися однаково завжди.'
-        }
-      />
+      <div className={styles.guidance}>
+        <GuidanceAlert
+          title={
+            'Тут можна змінювати назви, склад довідників, типи документів і операцій та їхні ' +
+            'маршрути. Три примітиви руху та правила залишку тут не редагуються: історичні ' +
+            'залишки мають відтворюватися однаково завжди.'
+          }
+        />
+      </div>
 
       <Tabs
         tabPosition="left"

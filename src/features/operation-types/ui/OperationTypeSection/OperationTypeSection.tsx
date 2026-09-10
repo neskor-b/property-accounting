@@ -14,7 +14,7 @@ import { EditOutlined, MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import type { OperationTypeDto } from '../../../../shared/contracts';
-import { AlertState, LoadingState } from '../../../../renderer/lib/components';
+import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useDocumentTypes } from '../../../document-types';
 import { ReferenceNameModal } from '../../../references';
@@ -218,9 +218,12 @@ export function OperationTypeSection() {
   return (
     <section aria-labelledby="operation-types-title">
       <Flex justify="space-between" align="center" style={{ marginBottom: 16 }}>
-        <Typography.Title id="operation-types-title" level={4} style={{ margin: 0 }}>
-          Типи операцій
-        </Typography.Title>
+        <Flex align="center" gap={6}>
+          <Typography.Title id="operation-types-title" level={4} style={{ margin: 0 }}>
+            Типи операцій
+          </Typography.Title>
+          <InfoHint text="Примітив руху — надходження, переміщення чи вибуття — обирається при створенні типу й далі незмінний: саме від нього залежить, як операція вплине на залишок." />
+        </Flex>
         <Button type="primary" onClick={openCreate}>
           Створити тип операції
         </Button>

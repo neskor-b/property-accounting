@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Alert, Button, Card, Flex, Modal, Typography } from 'antd';
+import { InfoHint } from '../../../../renderer/lib/components';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useCreateDatabaseMutation } from '../../api/data-api';
 import { replacementOutcomeOf, type ReplacementOutcome } from '../../model/replacement-outcome';
@@ -34,7 +35,15 @@ export function FreshDatabaseSection({ onReplacementFinished }: FreshDatabaseSec
   }, [outcome, onReplacementFinished]);
 
   return (
-    <Card id="fresh-database" title="Нова база">
+    <Card
+      id="fresh-database"
+      title={
+        <Flex align="center" gap={6}>
+          Нова база
+          <InfoHint text="Замінює робочу базу порожньою. Поточні дані лишаються тільки в резервній копії, тому копію варто зробити до заміни." />
+        </Flex>
+      }
+    >
       <Flex vertical gap="small" align="flex-start">
         <Typography.Paragraph style={{ marginBottom: 0 }}>
           Нова база починається порожньою: без майна, документів і операцій. Поточні дані буде

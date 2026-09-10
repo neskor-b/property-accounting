@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from '@tanstack/react-router';
-import { Alert, Button, Form, Radio, Space } from 'antd';
+import { Alert, Button, Flex, Form, Radio, Space } from 'antd';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { InventorySummaryDto, PublicError } from '../../../../shared/contracts';
 import type { OperationPostRequest } from '../../../../shared/schemas';
+import { InfoHint } from '../../../../renderer/lib/components';
 import { useOperationTypes } from '../../../operation-types';
 import { canPostInitialBalance, incomingOperationTypes } from '../../model/initial-balance-policy';
 import {
@@ -84,7 +85,14 @@ export function InventoryCreateForm({
         <Alert type="error" showIcon title={cardFailure.message} />
       ) : null}
       {createdInventory === null ? (
-        <Form.Item label="Як майно потрапляє в облік">
+        <Form.Item
+          label={
+            <Flex align="center" gap={6}>
+              Як майно потрапляє в облік
+              <InfoHint text="«Поки лише картка» заводить позицію без залишку. «З початковим залишком» додатково проводить операцію надходження, тому вимагає типу операції та місця зберігання." />
+            </Flex>
+          }
+        >
           <Controller
             control={control}
             name="entry"

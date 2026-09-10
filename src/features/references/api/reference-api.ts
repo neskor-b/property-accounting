@@ -60,6 +60,8 @@ export function useRenameReference(kind: ReferenceKind) {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
+      // LOCATION і STATUS живлять прогрес налаштування на головній; RESPONSIBLE_PERSON туди
+      // не входить, але потрібна там для розподілу вартості за відповідальними особами.
       if (kind === 'LOCATION' || kind === 'RESPONSIBLE_PERSON' || kind === 'STATUS') void invalidateHome(queryClient);
     },
     retry: false,
@@ -78,6 +80,13 @@ export function useDeactivateReference(kind: ReferenceKind) {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
+      // Дзеркально до `useRenameReference`: LOCATION і STATUS входять у прогрес налаштування
+      // на головній, тож зникнення останнього активного запису має повертати крок у невиконані;
+      // RESPONSIBLE_PERSON інвалідується з тієї самої причини, що й вище, — розподіл вартості
+      // за відповідальними особами, не прогрес налаштування.
+      if (kind === 'LOCATION' || kind === 'RESPONSIBLE_PERSON' || kind === 'STATUS') {
+        void invalidateHome(queryClient);
+      }
     },
     retry: false,
   });

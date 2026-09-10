@@ -2,7 +2,7 @@ import { Alert, Button, Card, Empty, Flex, Select, Space, Switch, Table, Tag, Ty
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
-import { AlertState, LoadingState } from '../../../../renderer/lib/components';
+import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useReferenceOptions } from '../../../references';
 import {
@@ -112,7 +112,14 @@ export function DocumentTypeStatusRoute({ documentTypeId }: DocumentTypeStatusRo
     : null;
 
   return (
-    <Card title="Маршрут статусів">
+    <Card
+      title={
+        <Flex align="center" gap={6}>
+          Маршрут статусів
+          <InfoHint text="Порядок, у якому документ цього типу проходить статуси. Рівно один крок позначається завершальним — за ним фільтр списку відрізняє закриті документи від незакритих." />
+        </Flex>
+      }
+    >
       <Table
         rowKey="id"
         columns={columns}
