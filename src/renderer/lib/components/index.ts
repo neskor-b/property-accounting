@@ -7,4 +7,5 @@ export * from './GuidanceAlert';
 export * from './FilterDrawer';
 export * from './FilterChips';
 export * from './TagChips';
+export * from './TagEditor';
 export * from './SearchSelect';
