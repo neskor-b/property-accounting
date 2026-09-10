@@ -6,4 +6,5 @@ export * from './InfoHint';
 export * from './GuidanceAlert';
 export * from './FilterDrawer';
 export * from './FilterChips';
+export * from './TagChips';
 export * from './SearchSelect';
