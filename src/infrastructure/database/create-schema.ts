@@ -16,6 +16,31 @@ const operationHistoryIndexes = `
     ON operation_lines(inventory_item_id, operation_id, quantity_milli);
 `;
 
+/**
+ * Зворотно сумісний доважок, як і `operationHistoryIndexes`: порожня таблиця
+ * не змінює жодного наявного запиту, тому штамп схеми лишається `2`, а наявна
+ * робоча база й раніше зроблені копії доганяють схему на відкритті.
+ */
+const recordTagTables = `
+  CREATE TABLE IF NOT EXISTS document_tags (
+    document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    label_folded TEXT NOT NULL,
+    sort_order INTEGER NOT NULL,
+    PRIMARY KEY (document_id, sort_order),
+    UNIQUE (document_id, label_folded)
+  );
+
+  CREATE TABLE IF NOT EXISTS operation_tags (
+    operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE,
+    label TEXT NOT NULL,
+    label_folded TEXT NOT NULL,
+    sort_order INTEGER NOT NULL,
+    PRIMARY KEY (operation_id, sort_order),
+    UNIQUE (operation_id, label_folded)
+  );
+`;
+
 const baseline = `
   CREATE TABLE IF NOT EXISTS app_metadata (
     key TEXT PRIMARY KEY NOT NULL,
@@ -235,6 +260,8 @@ const baseline = `
   CREATE UNIQUE INDEX balance_unassigned_holder_unique
     ON balances(inventory_item_id, location_id)
     WHERE responsible_person_id IS NULL;
+
+  ${recordTagTables}
 `;
 
 function readStamp(sqlite: BetterSqlite3.Database): number | null {
@@ -264,8 +291,9 @@ export function createSchema(sqlite: BetterSqlite3.Database): void {
     );
   }
   if (stamp === SCHEMA_STAMP) {
-    // Index-only upgrades are backward compatible with the current pre-release schema stamp.
-    sqlite.exec(operationHistoryIndexes);
+    // Backward-compatible additions only: indexes and empty tables. An older build
+    // ignores them, so the stamp stays a compatibility marker rather than a version.
+    sqlite.exec(`${operationHistoryIndexes}${recordTagTables}`);
     return;
   }
 
