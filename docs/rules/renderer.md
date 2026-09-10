@@ -172,6 +172,8 @@ The test: would this action still make sense if the block below it were replaced
 
 **`Page` never learns about routes, queries, DTOs or business rules.** `title`, `subtitle` and `actions` arrive as ready React nodes built by the screen that owns them; the only thing `Page` knows about routing is the type of its own back link's destination. Loading, error and empty states render *inside* `Page`, so the heading and the way back never disappear while a query is in flight.
 
+`HomePage` is the sole deliberate loading/error exception: its existing dashboard skeleton owns the whole top edge, and the page has no useful data-backed header to retain until that query succeeds. Every other route keeps transport states inside `Page`.
+
 ## 6e. The window chrome belongs to the composition root
 
 The 44 px strip above the working area is not decoration and not a screen's to use. `renderer/app/WindowChrome` owns it, and only the composition root renders it. It carries exactly two things: the two history arrows (back and forward through the routes the user actually visited) and a non-clickable line saying where they are — the menu section, plus the current route's own `screenLabel` when the route is not that section's root.

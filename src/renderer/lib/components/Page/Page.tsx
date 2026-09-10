@@ -37,7 +37,7 @@ export function Page({ title, subtitle, backTo, backSearch, actions, children }:
         </div>
         {actions ? <div className={styles.actions}>{actions}</div> : null}
       </header>
-      {children}
+      <div className={styles.body}>{children}</div>
     </section>
   );
 }

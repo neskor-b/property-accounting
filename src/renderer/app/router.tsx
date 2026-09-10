@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-router';
 import { createDocumentRoutes } from '../../features/documents';
 import { createDocumentTypeRoutes } from '../../features/document-types';
+import type { NavigationSectionKey } from '../lib/navigation-item';
 import { createInventoryRoutes } from '../../features/inventory';
 import { createHomeRoutes } from '../../features/home';
 import { createOperationRoutes } from '../../features/operations';
@@ -44,6 +45,6 @@ declare module '@tanstack/react-router' {
     /** Мітка екрана у смузі вікна. Кореневий маршрут розділу її не має: його називає меню. */
     readonly screenLabel?: string;
     /** Розділ меню, якому належить маршрут, коли його шлях цього не каже. */
-    readonly sectionKey?: string;
+    readonly sectionKey?: NavigationSectionKey;
   }
 }

@@ -4,7 +4,7 @@ import { homeNavigationItem } from '../../features/home';
 import { operationsNavigationItem } from '../../features/operations';
 import { settingsNavigationItem } from '../../features/settings';
 import { dataNavigationItem } from '../../features/data';
-import type { NavigationItem } from '../lib/navigation-item';
+import type { NavigationItem, NavigationSectionKey } from '../lib/navigation-item';
 
 // Published by features (`inventoryNavigationItem`, `documentsNavigationItem`) plus the sections
 // the shell owns until a feature exists for them. `path: null` keeps a section visible but
@@ -18,7 +18,10 @@ export const navigationItems: readonly NavigationItem[] = [
   dataNavigationItem,
 ];
 
-export function selectedNavigationKey(pathname: string, declaredSectionKey?: string): string {
+export function selectedNavigationKey(
+  pathname: string,
+  declaredSectionKey?: NavigationSectionKey,
+): NavigationSectionKey {
   if (declaredSectionKey !== undefined) {
     return declaredSectionKey;
   }

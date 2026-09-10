@@ -1,5 +1,5 @@
 import { Alert, Button, Flex, Space } from 'antd';
-import { Link } from '@tanstack/react-router';
+import { Link, useLinkProps } from '@tanstack/react-router';
 import { Page } from '../../../../renderer/lib/components';
 import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
 import { useOperationJournal } from '../../model/useOperationJournal';
@@ -14,6 +14,7 @@ function journalErrorMessage(error: Error | null): string {
 }
 
 export function OperationsPage() {
+  const createLinkProps = useLinkProps({ to: '/operations/new' });
   const {
     applyFilters,
     clearFilter,
@@ -29,7 +30,11 @@ export function OperationsPage() {
   return (
     <Page
       title="Журнал операцій"
-      actions={<Link to="/operations/new"><Button type="primary">Створити операцію</Button></Link>}
+      actions={
+        <Button type="primary" href={createLinkProps.href} onClick={createLinkProps.onClick}>
+          Створити операцію
+        </Button>
+      }
     >
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <Flex justify="flex-end">

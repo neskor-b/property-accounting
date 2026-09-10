@@ -1,3 +1,9 @@
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
 .surface {
   overflow: hidden;
   background: var(--ant-color-bg-container);

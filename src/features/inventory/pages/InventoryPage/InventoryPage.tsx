@@ -1,5 +1,5 @@
 import { Alert, Button, Flex, Input, Space } from 'antd';
-import { Link } from '@tanstack/react-router';
+import { Link, useLinkProps } from '@tanstack/react-router';
 import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
 import { Page } from '../../../../renderer/lib/components';
 import { useInventorySearch } from '../../model/useInventorySearch';
@@ -14,6 +14,7 @@ function inventorySearchErrorMessage(error: Error | null): string {
 }
 
 export function InventoryPage() {
+  const createLinkProps = useLinkProps({ to: '/inventory/new' });
   const {
     applyFilters,
     clearFilter,
@@ -32,7 +33,11 @@ export function InventoryPage() {
   return (
     <Page
       title="Майно"
-      actions={<Link to="/inventory/new"><Button type="primary">Створити майно</Button></Link>}
+      actions={
+        <Button type="primary" href={createLinkProps.href} onClick={createLinkProps.onClick}>
+          Створити майно
+        </Button>
+      }
     >
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <Flex gap="middle" align="center" justify="space-between">

@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
+import { getRouteApi, Link, useLinkProps, useNavigate } from '@tanstack/react-router';
 import { Alert, Button, Card, Descriptions, Popconfirm, Space, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { AlertState, EmptyState, LoadingState, Page } from '../../../../renderer/lib/components';
@@ -41,6 +41,10 @@ function positionCountLabel(count: number): string {
 
 export function OperationCardPage() {
   const { operationId } = operationCardRoute.useParams();
+  const editLinkProps = useLinkProps({
+    to: '/operations/$operationId/edit',
+    params: { operationId },
+  });
   const card = useOperationCardQuery(operationId);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -125,9 +129,7 @@ export function OperationCardPage() {
       actions={
         isPosted ? undefined : (
           <>
-            <Link to="/operations/$operationId/edit" params={{ operationId }}>
-              <Button>Редагувати</Button>
-            </Link>
+            <Button href={editLinkProps.href} onClick={editLinkProps.onClick}>Редагувати</Button>
             <Popconfirm
               title="Провести операцію?"
               description="Операція вплине на залишки одразу після проведення."

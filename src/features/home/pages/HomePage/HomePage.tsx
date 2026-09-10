@@ -198,58 +198,60 @@ export function HomePage() {
       </Dropdown>
     }
   >
-    {!dashboard.setupProgress.complete && (
-      <SetupChecklist progress={dashboard.setupProgress} />
-    )}
+    <div className={styles.body}>
+      {!dashboard.setupProgress.complete && (
+        <SetupChecklist progress={dashboard.setupProgress} />
+      )}
 
-    {dashboard.balanceHealth.status === 'MISMATCH' && (
-      <Alert
-        type="warning"
-        showIcon
-        message="Залишки не відповідають журналу операцій"
-        action={<Button onClick={() => void rebuild.rebuild()} loading={rebuild.isPending}>Відновити залишки</Button>}
-      />
-    )}
-    {dashboard.balanceHealth.status === 'UNREPLAYABLE' && (
-      <Alert type="warning" showIcon message={dashboard.balanceHealth.message} />
-    )}
-    {rebuild.error && <Alert type="error" showIcon message={rebuild.error.message} />}
+      {dashboard.balanceHealth.status === 'MISMATCH' && (
+        <Alert
+          type="warning"
+          showIcon
+          message="Залишки не відповідають журналу операцій"
+          action={<Button onClick={() => void rebuild.rebuild()} loading={rebuild.isPending}>Відновити залишки</Button>}
+        />
+      )}
+      {dashboard.balanceHealth.status === 'UNREPLAYABLE' && (
+        <Alert type="warning" showIcon message={dashboard.balanceHealth.message} />
+      )}
+      {rebuild.error && <Alert type="error" showIcon message={rebuild.error.message} />}
 
-    <div className={styles.kpiStrip}>
-      <div className={`${styles.kpiItem} ${styles.primaryKpi}`}>
-        <Statistic title="Загальна вартість" value={formatHryvnia(dashboard.summary.totalValueMinor)} />
+      <div className={styles.kpiStrip}>
+        <div className={`${styles.kpiItem} ${styles.primaryKpi}`}>
+          <Statistic title="Загальна вартість" value={formatHryvnia(dashboard.summary.totalValueMinor)} />
+        </div>
+        <div className={styles.kpiItem}>
+          <Statistic title="Позицій із залишком" value={dashboard.summary.positionCount} />
+        </div>
+        <div className={styles.kpiItem}>
+          <Statistic title="Місць зберігання" value={dashboard.summary.locationCount} />
+        </div>
+        <div className={styles.kpiItem}>
+          <Statistic title="Відповідальних осіб" value={dashboard.summary.responsiblePersonCount} />
+        </div>
       </div>
-      <div className={styles.kpiItem}>
-        <Statistic title="Позицій із залишком" value={dashboard.summary.positionCount} />
-      </div>
-      <div className={styles.kpiItem}>
-        <Statistic title="Місць зберігання" value={dashboard.summary.locationCount} />
-      </div>
-      <div className={styles.kpiItem}>
-        <Statistic title="Відповідальних осіб" value={dashboard.summary.responsiblePersonCount} />
-      </div>
-    </div>
 
-    <div className={styles.contentGrid}>
-      <section aria-labelledby="distribution-title">
-        <div className={styles.sectionHeading}>
-          <Typography.Title id="distribution-title" level={4}>Детальний розподіл</Typography.Title>
-          <Typography.Text type="secondary">Місця зберігання та відповідальні особи</Typography.Text>
-        </div>
-        <div className={`${styles.surface} ${styles.tableSurface}`}>
-          {distributionTable(distributionRows, dashboard.summary.totalValueMinor)}
-        </div>
-      </section>
+      <div className={styles.contentGrid}>
+        <section aria-labelledby="distribution-title">
+          <div className={styles.sectionHeading}>
+            <Typography.Title id="distribution-title" level={4}>Детальний розподіл</Typography.Title>
+            <Typography.Text type="secondary">Місця зберігання та відповідальні особи</Typography.Text>
+          </div>
+          <div className={`${styles.surface} ${styles.tableSurface}`}>
+            {distributionTable(distributionRows, dashboard.summary.totalValueMinor)}
+          </div>
+        </section>
 
-      <section aria-labelledby="attention-title">
-        <div className={styles.sectionHeading}>
-          <Typography.Title id="attention-title" level={4}>Потребує уваги</Typography.Title>
-          <Typography.Text type="secondary">Незавершені документи й операції</Typography.Text>
-        </div>
-        <div className={styles.surface}>
-          {attentionPanel(dashboard.reminders)}
-        </div>
-      </section>
+        <section aria-labelledby="attention-title">
+          <div className={styles.sectionHeading}>
+            <Typography.Title id="attention-title" level={4}>Потребує уваги</Typography.Title>
+            <Typography.Text type="secondary">Незавершені документи й операції</Typography.Text>
+          </div>
+          <div className={styles.surface}>
+            {attentionPanel(dashboard.reminders)}
+          </div>
+        </section>
+      </div>
     </div>
   </Page>;
 }
