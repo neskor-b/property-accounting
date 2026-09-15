@@ -1,28 +1,28 @@
-# Excel Migration Tool
+# Інструмент міграції з Excel
 
-One-time migration script to populate the property-accounting database from Excel sources.
+Одноразовий скрипт для підготовки бази property-accounting із джерел Excel та звіту JSON.
 
-## Usage
+## Використання
 
 ```bash
 pnpm migrate --workbook <file> --report <file> --prices <file> --out <file> [--confirm]
 ```
 
-### Arguments
+### Аргументи
 
-- `--workbook` (required): Excel workbook with property data and movements
-- `--report` (required): JSON file with historical balances for reconciliation
-- `--prices` (required): Excel file with price lists for revaluation
-- `--out` (required): Output path for the SQLite database
-- `--confirm` (optional): Skip confirmation prompt and commit migration
+- `--workbook` (обовʼязковий): робоча книга Excel з даними про майно та рухами
+- `--report` (обовʼязковий): JSON-звіт для перевірки історичних залишків
+- `--prices` (обовʼязковий): книга Excel із цінами
+- `--out` (обовʼязковий): шлях до запечатаного вихідного файлу `.pabak`
+- `--confirm` (необовʼязковий): підтверджує створення бази після перевірки звіту
 
-## Output
+## Результат
 
-Creates an SQLite database at the specified path with:
-- Imported properties and movements
-- Calculated balances reconciled against the historical report
-- Prices applied for asset revaluation
+Після підтвердження скрипт створює базу даних у вказаному файлі `.pabak`. До підтвердження
+звіт можна переглянути та перевірити. Поточний каркас лише приймає аргументи й виводить їх;
+власне перенесення даних буде реалізовано наступними етапами.
 
-## Note
+## Примітка
 
-This script is one-time use but remains in the repository as the authoritative way to reproduce the database from source Excel files. It is not part of the application build.
+Скрипт одноразовий, але залишається в репозиторії як спосіб відтворити базу з вихідних
+файлів Excel і JSON. Він не входить до збірки застосунку.
