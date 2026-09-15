@@ -117,12 +117,33 @@ function unwrap<Value>(
   return result.value;
 }
 
+function validateStatusNames(statuses: readonly string[]): readonly string[] {
+  if (statuses.length === 0) {
+    throw new Error('Конфігурація статусів не може бути порожньою');
+  }
+
+  const normalized = statuses.map((name) => name.trim());
+  if (normalized.some((name) => name.length === 0)) {
+    throw new Error('Назва статусу не може бути порожньою');
+  }
+
+  const seen = new Set<string>();
+  for (const name of normalized) {
+    if (seen.has(name)) {
+      throw new Error(`Назви статусів мають бути унікальними: «${name}»`);
+    }
+    seen.add(name);
+  }
+  return normalized;
+}
+
 export async function seedConfiguration(
   services: MigrationServices,
   seed: SeedConfiguration,
 ): Promise<SeedIds> {
+  const statusNames = validateStatusNames(seed.statuses);
   const statusIds = new Map<string, string>();
-  for (const name of seed.statuses) {
+  for (const name of statusNames) {
     const created = unwrap(
       await services.references.create('STATUS', name),
       `статус «${name}»`,
@@ -130,7 +151,7 @@ export async function seedConfiguration(
     statusIds.set(name, created.id);
   }
 
-  const route = seed.statuses.map((name) => statusIds.get(name) as string);
+  const route = statusNames.map((name) => statusIds.get(name) as string);
   const finalStatusId = route[route.length - 1];
 
   const documentTypeIds = new Map<string, string>();
