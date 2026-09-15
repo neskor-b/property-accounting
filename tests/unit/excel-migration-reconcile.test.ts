@@ -122,4 +122,46 @@ describe('renderMigrationReport', () => {
     expect(markdown).toContain('123,45');
     expect(markdown).toContain('90 071 992 547 409,91');
   });
+
+  it('екранує службові символи підрозділу і не створює нових рядків таблиці', () => {
+    const markdown = renderMigrationReport({
+      notes: [], cards: [], unmatchedReportLines: [],
+      totals: [{ section: 'Сектор|А\\Б\nНовий рядок', quantityMilli: 1, valueMinor: 100 }],
+    });
+    expect(markdown).toContain('| Сектор\\|А\\\\Б Новий рядок |');
+    expect(markdown).not.toContain('Б\nНовий');
+  });
+
+  it('детерміновано сортує групи, позиції та підсумки і не втрачає жоден вид розбіжності', () => {
+    const notes = [
+      { kind: 'MISSING_SHEET' as const, rows: [60], detail: 'шостий' },
+      { kind: 'CONFLICT' as const, rows: [20, 21], detail: 'конфлікт' },
+      { kind: 'MISSING_NUMBER' as const, rows: [30], detail: 'номер' },
+      { kind: 'MISSING_QUANTITY' as const, rows: [50], detail: 'кількість' },
+      { kind: 'DAMAGED_NUMBER' as const, rows: [10], detail: 'пошкоджений' },
+      { kind: 'MULTIPLE_NUMBERS' as const, rows: [40], detail: 'кілька' },
+      { kind: 'CONFLICT' as const, rows: [5], detail: 'ранній конфлікт' },
+    ];
+    const unmatchedReportLines = [
+      { name: 'Яблуко', quantity: 2, person: 'Б' },
+      { name: 'Ананас', quantity: 10, person: 'А' },
+    ];
+    const cards = [
+      { key: 'x', inventoryNumber: 'GEN-INVOICE-1', name: 'X', unit: 'шт.', priceMinor: 1, bookName: null, sheet: null, tags: [], sourceRows: [1] },
+      { key: 'y', inventoryNumber: 'GEN-INV-0001', name: 'Y', unit: 'шт.', priceMinor: 1, bookName: null, sheet: null, tags: [], sourceRows: [2] },
+    ];
+    const totals = [
+      { section: 'Я', quantityMilli: 1, valueMinor: 1 },
+      { section: 'А', quantityMilli: 2, valueMinor: 2 },
+    ];
+    const input = { notes, cards, unmatchedReportLines, totals };
+    const permuted = { notes: [...notes].reverse(), cards, unmatchedReportLines: [...unmatchedReportLines].reverse(), totals: [...totals].reverse() };
+    const markdown = renderMigrationReport(input);
+    expect(markdown).toBe(renderMigrationReport(permuted));
+    expect(markdown).toContain('- із них із номером GEN-INV: 1');
+    for (const note of notes) expect(markdown).toContain(note.detail);
+    expect(markdown).toContain('Позиції рапорту без ціни (2)');
+    expect(markdown).toContain('Ананас');
+    expect(markdown).toContain('Яблуко');
+  });
 });

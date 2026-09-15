@@ -25,6 +25,22 @@ const ORDER: readonly ReconcileNote['kind'][] = [
   'MISSING_SHEET',
 ];
 
+function compareText(left: string, right: string): number {
+  return left.localeCompare(right, 'uk-UA', { sensitivity: 'variant' });
+}
+
+function compareNotes(left: ReconcileNote, right: ReconcileNote): number {
+  const rowOrder = (left.rows[0] ?? 0) - (right.rows[0] ?? 0);
+  if (rowOrder !== 0) return rowOrder;
+  const rowsOrder = left.rows.join(',').localeCompare(right.rows.join(','), 'en', { numeric: true });
+  if (rowsOrder !== 0) return rowsOrder;
+  return compareText(left.detail, right.detail);
+}
+
+function escapeTableCell(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ');
+}
+
 /** Format integer hundredths without going through floating point arithmetic. */
 function hryvnia(valueMinor: number): string {
   const value = BigInt(valueMinor);
@@ -49,7 +65,7 @@ export function renderMigrationReport(input: {
   }
 
   for (const kind of ORDER) {
-    const group = input.notes.filter((note) => note.kind === kind);
+    const group = input.notes.filter((note) => note.kind === kind).slice().sort(compareNotes);
     if (group.length === 0) continue;
     lines.push(`## ${HEADINGS[kind]} (${group.length})`, '');
     for (const note of group) {
@@ -60,13 +76,15 @@ export function renderMigrationReport(input: {
 
   if (input.unmatchedReportLines.length > 0) {
     lines.push(`## Позиції рапорту без ціни (${input.unmatchedReportLines.length})`, '');
-    for (const line of input.unmatchedReportLines) {
+    const unmatched = input.unmatchedReportLines.slice().sort((left, right) =>
+      compareText(`${left.name}\u0000${left.person}\u0000${left.quantity}`, `${right.name}\u0000${right.person}\u0000${right.quantity}`));
+    for (const line of unmatched) {
       lines.push(`- «${line.name}», ${line.quantity} — ${line.person}`);
     }
     lines.push('');
   }
 
-  const generated = input.cards.filter((card) => card.inventoryNumber?.startsWith('GEN-INV')).length;
+  const generated = input.cards.filter((card) => card.inventoryNumber?.startsWith('GEN-INV-')).length;
   lines.push(
     '## Підсумок',
     '',
@@ -77,8 +95,13 @@ export function renderMigrationReport(input: {
 
   if (input.totals.length > 0) {
     lines.push('## Звірка за підрозділами', '', '| підрозділ | к-ть (×1000) | вартість, грн |', '|---|---|---|');
-    for (const total of input.totals) {
-      lines.push(`| ${total.section} | ${total.quantityMilli} | ${hryvnia(total.valueMinor)} |`);
+    const totals = input.totals.slice().sort((left, right) => {
+      const sectionOrder = compareText(left.section, right.section);
+      if (sectionOrder !== 0) return sectionOrder;
+      return left.quantityMilli - right.quantityMilli || left.valueMinor - right.valueMinor;
+    });
+    for (const total of totals) {
+      lines.push(`| ${escapeTableCell(total.section)} | ${total.quantityMilli} | ${hryvnia(total.valueMinor)} |`);
     }
     lines.push('');
   }
