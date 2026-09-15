@@ -11,8 +11,8 @@ export function InventoryCreatePage() {
     >
       <InventoryCreateForm
         createdInventory={creation.createdInventory}
-        cardFailure={creation.cardFailure}
-        postingFailure={creation.postingFailure}
+        cardError={creation.cardError}
+        postingError={creation.postingError}
         isSaving={creation.isSaving}
         saveCardOnly={creation.saveCardOnly}
         saveWithInitialBalance={creation.saveWithInitialBalance}

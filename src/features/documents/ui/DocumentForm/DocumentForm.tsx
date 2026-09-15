@@ -1,10 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Form, Select, Space, Typography } from 'antd';
+import { App as AntdApp, Alert, Button, Form, Select, Space, Typography } from 'antd';
 import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import type { DocumentDto, PublicError } from '../../../../shared/contracts';
+import type { DocumentDto } from '../../../../shared/contracts';
 import { useDocumentTypes } from '../../../document-types';
-import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
+import {
+  failureNotification,
+  publicErrorOf,
+} from '../../../../renderer/lib/invoke-accounting-api';
 import {
   buildDocumentFormSchema,
   documentFormDefaults,
@@ -17,17 +20,15 @@ import { DocumentRequisiteFields } from '../DocumentRequisiteFields';
 type DocumentFormProps = {
   readonly document: DocumentDto;
   readonly saveDocumentDetails: (values: DocumentFormValues) => Promise<void>;
-  readonly saveFailure: PublicError | null;
   readonly isSaving: boolean;
 };
 
 export function DocumentForm({
   document,
   saveDocumentDetails,
-  saveFailure,
   isSaving,
 }: DocumentFormProps) {
-  const failedField = saveFailure ? documentSaveFailureField(saveFailure.code) : null;
+  const { notification } = AntdApp.useApp();
   const documentTypes = useDocumentTypes();
   const documentType =
     documentTypes.data?.find((type) => type.id === document.documentTypeId) ?? null;
@@ -40,6 +41,7 @@ export function DocumentForm({
     formState: { errors, isDirty },
     handleSubmit,
     reset,
+    setError,
   } = useForm<DocumentFormInput, undefined, DocumentFormValues>({
     resolver: schema ? zodResolver(schema) : undefined,
     defaultValues: documentFormDefaults(document, document.documentTypeId),
@@ -65,9 +67,13 @@ export function DocumentForm({
       await saveDocumentDetails(values);
     } catch (error) {
       resetAfterSuccessfulSave.current = false;
-      if (!(error instanceof RendererError)) {
+      const failure = publicErrorOf(error, 'Не вдалося зберегти документ');
+      const failedField = failure ? documentSaveFailureField(failure.code) : null;
+      if (failure && failedField) {
+        setError(failedField, { type: 'server', message: failure.message }, { shouldFocus: true });
         return;
       }
+      notification.error(failureNotification(error, 'Не вдалося зберегти документ'));
     }
   }
 
@@ -83,8 +89,8 @@ export function DocumentForm({
     // `submitDocumentDetails` reads/writes `resetAfterSuccessfulSave.current` in an event
     // handler, not during render — the same pattern `InventoryForm` uses successfully. Verified
     // empirically (temporary bisection, not committed): this specific component trips
-    // `react-hooks/refs` as a false positive only when it has no `watch()` call anywhere;
-    // `InventoryForm` happens to call `watch()` for its own dirty-state warning and never hits
+    // `react-hooks/refs` as a false positive only when it has no watched field anywhere;
+    // `InventoryForm` happens to call `useWatch()` for its own dirty-state warning and never hits
     // this, but nothing here needs a derived watched value. Reported to keep in mind if this
     // project ever adopts the React Compiler transform, not just the ESLint rule.
     // eslint-disable-next-line react-hooks/refs
@@ -109,15 +115,7 @@ export function DocumentForm({
           )}
         />
       </Form.Item>
-      <DocumentRequisiteFields
-        control={control}
-        errors={errors}
-        failedField={failedField}
-        saveFailure={saveFailure}
-      />
-      {saveFailure && failedField === null ? (
-        <Alert className="document-form-error" type="error" showIcon title={saveFailure.message} />
-      ) : null}
+      <DocumentRequisiteFields control={control} errors={errors} />
       <Space className="document-form-actions">
         <Button htmlType="submit" type="primary" loading={isSaving}>
           Зберегти зміни

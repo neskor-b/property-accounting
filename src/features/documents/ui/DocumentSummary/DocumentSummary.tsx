@@ -1,5 +1,5 @@
 import {
-  Alert,
+  App as AntdApp,
   Card,
   Descriptions,
   Flex,
@@ -13,7 +13,7 @@ import {
 import type { useDocumentCardQuery } from '../../api/document-api';
 import { useDocumentSignedMutation, useDocumentStatusMutation } from '../../api/document-api';
 import { useDocumentTypeStatuses } from '../../../document-types';
-import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { sortedStatusRoute } from '../../model/document-status-route';
 
 type DocumentCardData = NonNullable<ReturnType<typeof useDocumentCardQuery>['data']>;
@@ -22,15 +22,8 @@ interface DocumentSummaryProps {
   document: DocumentCardData;
 }
 
-function mutationErrorMessage(error: Error | null, fallbackMessage: string): string | null {
-  if (!error) {
-    return null;
-  }
-
-  return error instanceof RendererError ? error.message : fallbackMessage;
-}
-
 export function DocumentSummary({ document }: DocumentSummaryProps) {
+  const { notification } = AntdApp.useApp();
   const { token } = theme.useToken();
   const statuses = useDocumentTypeStatuses(document.documentTypeId);
   const setStatus = useDocumentStatusMutation(document.id);
@@ -99,7 +92,15 @@ export function DocumentSummary({ document }: DocumentSummaryProps) {
               loading={statuses.isLoading || setStatus.isPending}
               disabled={statuses.isError || routeStatuses.length === 0}
               value={document.statusId}
-              onChange={(statusId: string) => setStatus.mutate(statusId)}
+              onChange={(statusId: string) =>
+                void setStatus
+                  .mutateAsync(statusId)
+                  .catch((error: unknown) =>
+                    notification.error(
+                      failureNotification(error, 'Не вдалося змінити статус документа'),
+                    ),
+                  )
+              }
               options={routeStatuses.map((status) => ({
                 value: status.statusId,
                 label: status.statusName,
@@ -129,13 +130,6 @@ export function DocumentSummary({ document }: DocumentSummaryProps) {
             </Typography.Text>
           ) : null}
 
-          {setStatus.error ? (
-            <Alert
-              type="error"
-              showIcon
-              title={mutationErrorMessage(setStatus.error, 'Не вдалося змінити статус документа')}
-            />
-          ) : null}
         </Flex>
 
         <Flex vertical gap="small" style={{ minWidth: 240, flex: '0 1 320px' }}>
@@ -146,7 +140,15 @@ export function DocumentSummary({ document }: DocumentSummaryProps) {
               aria-label="Підписано"
               loading={setSigned.isPending}
               checked={document.isSigned}
-              onChange={(checked: boolean) => setSigned.mutate(checked)}
+              onChange={(checked: boolean) =>
+                void setSigned
+                  .mutateAsync(checked)
+                  .catch((error: unknown) =>
+                    notification.error(
+                      failureNotification(error, 'Не вдалося змінити ознаку «підписано»'),
+                    ),
+                  )
+              }
             />
 
             {document.isSigned ? (
@@ -156,13 +158,6 @@ export function DocumentSummary({ document }: DocumentSummaryProps) {
             )}
           </Space>
 
-          {setSigned.error ? (
-            <Alert
-              type="error"
-              showIcon
-              title={mutationErrorMessage(setSigned.error, 'Не вдалося змінити ознаку «підписано»')}
-            />
-          ) : null}
         </Flex>
       </Flex>
     </Card>

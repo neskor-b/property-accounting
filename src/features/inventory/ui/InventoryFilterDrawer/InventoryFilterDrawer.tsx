@@ -1,8 +1,9 @@
-import { Alert, Input, Select, Space } from 'antd';
-import { useState } from 'react';
+import { App as AntdApp, Input, Select, Space } from 'antd';
+import { useEffect, useState } from 'react';
 import { FilterDrawer } from '../../../../renderer/lib/components';
 import { useReferenceOptions } from '../../../references';
 import type { InventoryFilterValues } from '../../model/inventory-list-filters';
+import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 
 const fieldWidth = { width: '100%' };
 
@@ -21,10 +22,39 @@ type InventoryFilterDrawerProps = {
 };
 
 export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawerProps) {
+  const { notification } = AntdApp.useApp();
   const [draft, setDraft] = useState<InventoryFilterValues>(filters);
   const books = useReferenceOptions('ACCOUNTING_BOOK');
   const locations = useReferenceOptions('LOCATION');
   const persons = useReferenceOptions('RESPONSIBLE_PERSON');
+
+  useEffect(() => {
+    const failures = [
+      {
+        key: 'inventory-filter-books-error',
+        error: books.error,
+        message: 'Не вдалося завантажити книги обліку',
+      },
+      {
+        key: 'inventory-filter-locations-error',
+        error: locations.error,
+        message: 'Не вдалося завантажити місця зберігання',
+      },
+      {
+        key: 'inventory-filter-persons-error',
+        error: persons.error,
+        message: 'Не вдалося завантажити відповідальних осіб',
+      },
+    ];
+    for (const failure of failures) {
+      if (failure.error) {
+        notification.error({
+          key: failure.key,
+          ...failureNotification(failure.error, failure.message),
+        });
+      }
+    }
+  }, [books.error, locations.error, notification, persons.error]);
 
   function handleOpen(): void {
     // The draft's whole reason for existing (docs/rules/renderer.md §6b): re-seed from the
@@ -45,27 +75,6 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
   return (
     <FilterDrawer title="Фільтри" onOpen={handleOpen} onApply={handleApply} onCancel={handleCancel}>
       <Space orientation="vertical" size="middle" style={fieldWidth}>
-        {books.isError ? (
-          <Alert
-            type="error"
-            showIcon
-            title={books.error?.message ?? 'Не вдалося завантажити довідник'}
-          />
-        ) : null}
-        {locations.isError ? (
-          <Alert
-            type="error"
-            showIcon
-            title={locations.error?.message ?? 'Не вдалося завантажити довідник'}
-          />
-        ) : null}
-        {persons.isError ? (
-          <Alert
-            type="error"
-            showIcon
-            title={persons.error?.message ?? 'Не вдалося завантажити довідник'}
-          />
-        ) : null}
         <Select
           aria-label="Книга обліку"
           allowClear

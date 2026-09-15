@@ -42,13 +42,25 @@ export async function invokeAccountingApi<Value>(
  * повідомлення виклику.
  */
 export function publicErrorOf(
-  error: Error | null,
+  error: unknown,
   failureMessage: string,
 ): PublicError | null {
-  if (!error) {
+  if (error === null || error === undefined) {
     return null;
   }
   return error instanceof RendererError
     ? error.publicError
     : { code: 'INTERNAL_ERROR', message: failureMessage };
+}
+
+/**
+ * Готує зміст toast-повідомлення: дія лишається коротким заголовком, а публічна
+ * причина — описом. Якщо міст уже повернув лише запасний текст, не дублюємо його.
+ */
+export function failureNotification(error: unknown, failureMessage: string) {
+  const description = publicErrorOf(error, failureMessage)?.message ?? failureMessage;
+  return {
+    message: failureMessage,
+    description: description === failureMessage ? undefined : description,
+  };
 }

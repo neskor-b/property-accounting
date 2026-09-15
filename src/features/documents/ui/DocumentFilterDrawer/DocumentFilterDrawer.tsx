@@ -1,10 +1,11 @@
-import { Alert, DatePicker, Select, Space } from 'antd';
+import { App as AntdApp, DatePicker, Select, Space } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { FilterDrawer } from '../../../../renderer/lib/components';
 import { useDocumentTypeStatuses, useDocumentTypes } from '../../../document-types';
 import { useReferenceOptions } from '../../../references';
 import type { DocumentFilterValues } from '../../model/useDocumentSearch';
+import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 
 const filterDateFormat = 'YYYY-MM-DD';
 const fieldWidth = { width: '100%' };
@@ -26,10 +27,39 @@ type DocumentFilterDrawerProps = {
 };
 
 export function DocumentFilterDrawer({ filters, onApply }: DocumentFilterDrawerProps) {
+  const { notification } = AntdApp.useApp();
   const [draft, setDraft] = useState<DocumentFilterValues>(filters);
   const documentTypes = useDocumentTypes(true);
   const statuses = useDocumentTypeStatuses(draft.documentTypeId);
   const registers = useReferenceOptions('DOCUMENT_REGISTER');
+
+  useEffect(() => {
+    const failures = [
+      {
+        key: 'document-filter-types-error',
+        error: documentTypes.error,
+        message: 'Не вдалося завантажити типи документів',
+      },
+      {
+        key: 'document-filter-statuses-error',
+        error: statuses.error,
+        message: 'Не вдалося завантажити статуси документів',
+      },
+      {
+        key: 'document-filter-registers-error',
+        error: registers.error,
+        message: 'Не вдалося завантажити журнали реєстрації',
+      },
+    ];
+    for (const failure of failures) {
+      if (failure.error) {
+        notification.error({
+          key: failure.key,
+          ...failureNotification(failure.error, failure.message),
+        });
+      }
+    }
+  }, [documentTypes.error, notification, registers.error, statuses.error]);
 
   function handleOpen(): void {
     // The draft's whole reason for existing (docs/rules/renderer.md §6b): re-seed from the
@@ -50,25 +80,13 @@ export function DocumentFilterDrawer({ filters, onApply }: DocumentFilterDrawerP
   return (
     <FilterDrawer title="Фільтри" onOpen={handleOpen} onApply={handleApply} onCancel={handleCancel}>
       <Space orientation="vertical" size="middle" style={fieldWidth}>
-        {documentTypes.isError ? (
-          <Alert
-            type="error"
-            showIcon
-            title={documentTypes.error?.message ?? 'Не вдалося завантажити типи документів'}
-          />
-        ) : null}
-        {registers.isError ? (
-          <Alert
-            type="error"
-            showIcon
-            title={registers.error?.message ?? 'Не вдалося завантажити довідник'}
-          />
-        ) : null}
         <Select
           aria-label="Тип документа"
           allowClear
           placeholder="Тип документа"
           style={fieldWidth}
+          loading={documentTypes.isLoading}
+          disabled={documentTypes.isError}
           value={draft.documentTypeId}
           options={(documentTypes.data ?? []).map((type) => ({ value: type.id, label: type.name }))}
           onChange={(value) =>
@@ -81,6 +99,8 @@ export function DocumentFilterDrawer({ filters, onApply }: DocumentFilterDrawerP
             allowClear
             placeholder="Статус"
             style={fieldWidth}
+            loading={statuses.isLoading}
+            disabled={statuses.isError}
             value={draft.statusId}
             options={(statuses.data ?? []).map((status) => ({
               value: status.statusId,

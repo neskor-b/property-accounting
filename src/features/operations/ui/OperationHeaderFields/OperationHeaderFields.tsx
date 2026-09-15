@@ -7,11 +7,9 @@ import {
   type UseFormSetValue,
 } from 'react-hook-form';
 import dayjs from 'dayjs';
-import type { PublicError } from '../../../../shared/contracts';
 import { BasisDocumentSelect } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
 import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
-import { operationSaveFailureField } from '../../model/operation-save-failure';
 
 type OperationHeaderFieldsProps = {
   // TContext stays `any` (this component never reads it) to match InitialBalanceFields's own
@@ -19,7 +17,6 @@ type OperationHeaderFieldsProps = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly control: Control<OperationFormInput, any, OperationFormValues>;
   readonly errors: FieldErrors<OperationFormInput>;
-  readonly failure: PublicError | null;
   // The full React Hook Form setter, not a single-field narrowing like InitialBalanceFields's
   // `setValue`: decision 48 clears the basis document plus up to four holder fields depending on
   // the newly chosen type's primitive, so this component genuinely needs to set five different
@@ -30,7 +27,6 @@ type OperationHeaderFieldsProps = {
 export function OperationHeaderFields({
   control,
   errors,
-  failure,
   setValue,
 }: OperationHeaderFieldsProps) {
   // Configuration shared by the whole application arrives through a hook, not through a prop the
@@ -41,10 +37,8 @@ export function OperationHeaderFields({
   // wizard spans all three primitives (§3.2): every active type is offered here.
   const selectedOperationType =
     operationTypes.data?.find((type) => type.id === selectedOperationTypeId) ?? null;
-  const failedField = failure ? operationSaveFailureField(failure.code) : null;
-
   function helpFor(field: Exclude<keyof OperationFormInput, 'lines'>): string | undefined {
-    return errors[field]?.message ?? (failedField === field ? failure?.message : undefined);
+    return errors[field]?.message;
   }
 
   return (
@@ -54,9 +48,7 @@ export function OperationHeaderFields({
           <Form.Item
             label="Тип операції"
             htmlFor="operation-type"
-            validateStatus={
-              errors.operationTypeId || failedField === 'operationTypeId' ? 'error' : ''
-            }
+            validateStatus={errors.operationTypeId ? 'error' : ''}
             help={helpFor('operationTypeId')}
             style={{ marginBottom: 0 }}
           >
@@ -111,7 +103,7 @@ export function OperationHeaderFields({
           <Form.Item
             label="Дата операції"
             htmlFor="operation-date"
-            validateStatus={errors.operationDate || failedField === 'operationDate' ? 'error' : ''}
+            validateStatus={errors.operationDate ? 'error' : ''}
             help={helpFor('operationDate')}
             style={{ marginBottom: 0 }}
           >
@@ -141,7 +133,7 @@ export function OperationHeaderFields({
               : 'Документ-підстава'
           }
           htmlFor="operation-basis-document"
-          validateStatus={failedField === 'documentId' ? 'error' : ''}
+          validateStatus={errors.documentId ? 'error' : ''}
           help={helpFor('documentId')}
           style={{ marginBottom: 0 }}
         >

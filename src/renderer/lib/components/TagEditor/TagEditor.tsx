@@ -1,6 +1,9 @@
 import { PlusOutlined } from '@ant-design/icons';
-import { Button, Input, Tag, Typography } from 'antd';
-import { useId, useState, type KeyboardEvent } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { Button, Form, Input, Tag } from 'antd';
+import { useState, type KeyboardEvent } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { z } from 'zod';
 import { tagColor } from '../../utils/tag-color';
 import styles from './TagEditor.module.css';
 
@@ -23,35 +26,59 @@ function fold(label: string): string {
   return label.toLocaleLowerCase('uk-UA');
 }
 
-export function TagEditor({ value, onChange, disabled = false }: TagEditorProps) {
-  const [draft, setDraft] = useState('');
-  const [editing, setEditing] = useState(false);
-  const duplicateMessageId = useId();
+function buildTagDraftSchema(existingLabels: readonly string[]) {
+  return z.object({
+    label: z
+      .string()
+      .transform((value) => value.replace(/\s+/gu, ' ').trim())
+      .refine((value) => value.length <= maxLabelLength, {
+        message: `Позначка має містити не більш як ${maxLabelLength} символи`,
+      })
+      .refine(
+        (value) =>
+          value.length === 0 ||
+          !existingLabels.some((existing) => fold(existing) === fold(value)),
+        { message: 'Така позначка вже є на цьому записі' },
+      ),
+  });
+}
 
-  const candidate = draft.replace(/\s+/gu, ' ').trim();
-  const duplicate = candidate.length > 0 && value.some((label) => fold(label) === fold(candidate));
+type TagDraftInput = z.input<ReturnType<typeof buildTagDraftSchema>>;
+type TagDraftValues = z.output<ReturnType<typeof buildTagDraftSchema>>;
+
+export function TagEditor({ value, onChange, disabled = false }: TagEditorProps) {
+  const [editing, setEditing] = useState(false);
+  const {
+    control,
+    formState: { errors },
+    handleSubmit,
+    reset,
+  } = useForm<TagDraftInput, undefined, TagDraftValues>({
+    resolver: zodResolver(buildTagDraftSchema(value)),
+    defaultValues: { label: '' },
+  });
 
   const stopEditing = () => {
-    setDraft('');
+    reset({ label: '' });
     setEditing(false);
   };
 
-  const commit = () => {
-    if (disabled || duplicate || value.length >= maxTags) {
+  const commit = handleSubmit(({ label }) => {
+    if (disabled || value.length >= maxTags) {
       return;
     }
-    if (candidate.length === 0) {
+    if (label.length === 0) {
       stopEditing();
       return;
     }
-    onChange([...value, candidate]);
+    onChange([...value, label]);
     stopEditing();
-  };
+  });
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      commit();
+      void commit();
       return;
     }
     if (event.key === 'Escape') {
@@ -80,20 +107,32 @@ export function TagEditor({ value, onChange, disabled = false }: TagEditorProps)
           </Tag>
         ))}
         {editing ? (
-          <Input
-            autoFocus
-            size="small"
-            className={styles.input}
-            maxLength={maxLabelLength}
-            value={draft}
-            disabled={disabled}
-            aria-label="Текст нової позначки"
-            aria-invalid={duplicate}
-            aria-describedby={duplicate ? duplicateMessageId : undefined}
-            onChange={(event) => setDraft(event.target.value)}
-            onKeyDown={onKeyDown}
-            onBlur={commit}
-          />
+          <Form.Item
+            className={styles.field}
+            validateStatus={errors.label ? 'error' : undefined}
+            help={errors.label?.message}
+          >
+            <Controller
+              name="label"
+              control={control}
+              render={({ field }) => (
+                <Input
+                  {...field}
+                  autoFocus
+                  size="small"
+                  className={styles.input}
+                  maxLength={maxLabelLength}
+                  disabled={disabled}
+                  aria-label="Текст нової позначки"
+                  onKeyDown={onKeyDown}
+                  onBlur={() => {
+                    field.onBlur();
+                    void commit();
+                  }}
+                />
+              )}
+            />
+          </Form.Item>
         ) : null}
         {!editing && !disabled && value.length < maxTags ? (
           <Button
@@ -107,11 +146,6 @@ export function TagEditor({ value, onChange, disabled = false }: TagEditorProps)
           </Button>
         ) : null}
       </span>
-      {duplicate ? (
-        <Typography.Text id={duplicateMessageId} type="secondary" aria-live="polite">
-          Така позначка вже є на цьому записі
-        </Typography.Text>
-      ) : null}
     </div>
   );
 }

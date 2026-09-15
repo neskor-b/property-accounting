@@ -1,4 +1,14 @@
-import { Alert, Button, Dropdown, Empty, Flex, Popconfirm, Table, Tag, Typography } from 'antd';
+import {
+  App as AntdApp,
+  Button,
+  Dropdown,
+  Empty,
+  Flex,
+  Popconfirm,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
 import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
@@ -13,7 +23,10 @@ import {
 } from '../../api/reference-api';
 import { referenceCopy } from '../../lib/reference-copy';
 import { ReferenceNameModal } from '../ReferenceNameModal';
-import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import {
+  failureNotification,
+  publicErrorOf,
+} from '../../../../renderer/lib/invoke-accounting-api';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 
 type ReferenceSectionProps = {
@@ -26,6 +39,7 @@ type NameModalState =
   { readonly mode: 'create' } | { readonly mode: 'rename'; readonly record: ReferenceDto };
 
 export function ReferenceSection({ kind }: ReferenceSectionProps) {
+  const { notification } = AntdApp.useApp();
   const copy = referenceCopy[kind];
   const catalog = useReferenceOptions(kind);
   const creation = useCreateReference(kind);
@@ -53,28 +67,22 @@ export function ReferenceSection({ kind }: ReferenceSectionProps) {
 
   async function submitNameModal(name: string): Promise<void> {
     if (!nameModal) return;
-    try {
-      if (nameModal.mode === 'create') {
-        await creation.mutateAsync(name);
-      } else {
-        await rename.mutateAsync({ id: nameModal.record.id, name });
-      }
-      setNameModal(null);
-    } catch {
-      // A refusal keeps the modal and the typed name (§9): the mutation's own `error` drives
-      // `errorMessage` below, so nothing needs to be mirrored into local state.
-      return;
+    if (nameModal.mode === 'create') {
+      await creation.mutateAsync(name);
+    } else {
+      await rename.mutateAsync({ id: nameModal.record.id, name });
     }
+    setNameModal(null);
   }
 
   async function deactivateRecord(record: ReferenceDto): Promise<void> {
     try {
       await deactivation.mutateAsync(record.id);
       setDeactivationTarget(null);
-    } catch {
-      // The refusal already lives in the mutation state, and `deactivateFailure` below reads it
-      // from `deactivation.error` (§9).
-      return;
+    } catch (error) {
+      notification.error(
+        failureNotification(error, 'Не вдалося деактивувати довідниковий запис'),
+      );
     }
   }
 
@@ -149,12 +157,6 @@ export function ReferenceSection({ kind }: ReferenceSectionProps) {
     },
   ];
 
-  // While a deactivation is in flight, a previous attempt's error must not show as stale.
-  const deactivateFailure = !deactivation.isPending
-    ? (publicErrorOf(deactivation.error, 'Не вдалося деактивувати довідниковий запис')?.message ??
-      null)
-    : null;
-
   return (
     <section aria-labelledby={`reference-section-${kind}-title`}>
       <Flex justify="space-between" align="center" style={{ marginBottom: 16 }}>
@@ -168,9 +170,6 @@ export function ReferenceSection({ kind }: ReferenceSectionProps) {
           {copy.createLabel}
         </Button>
       </Flex>
-      {deactivateFailure ? (
-        <Alert type="error" showIcon title={deactivateFailure} style={{ marginBottom: 16 }} />
-      ) : null}
       <Table
         rowKey="id"
         columns={columns}
@@ -191,15 +190,7 @@ export function ReferenceSection({ kind }: ReferenceSectionProps) {
         okText={nameModal?.mode === 'rename' ? 'Перейменувати' : 'Створити'}
         initialValue={nameModal?.mode === 'rename' ? nameModal.record.name : ''}
         confirmLoading={nameModal?.mode === 'rename' ? rename.isPending : creation.isPending}
-        errorMessage={
-          nameModal
-            ? (publicErrorOf(
-                nameModal.mode === 'rename' ? rename.error : creation.error,
-                'Не вдалося зберегти довідниковий запис',
-              )?.message ?? null)
-            : null
-        }
-        onSubmit={(name) => void submitNameModal(name)}
+        onSubmit={submitNameModal}
         onCancel={() => setNameModal(null)}
       />
     </section>

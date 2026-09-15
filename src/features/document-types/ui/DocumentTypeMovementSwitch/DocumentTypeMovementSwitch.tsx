@@ -1,6 +1,6 @@
-import { Alert, Card, Flex, Space, Switch, Typography } from 'antd';
+import { App as AntdApp, Card, Flex, Space, Switch, Typography } from 'antd';
 import type { DocumentTypeDto } from '../../../../shared/contracts';
-import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { InfoHint } from '../../../../renderer/lib/components';
 import { useSetDocumentTypeCausesMovement } from '../../api/document-type-api';
 
@@ -9,10 +9,8 @@ type DocumentTypeMovementSwitchProps = {
 };
 
 export function DocumentTypeMovementSwitch({ documentType }: DocumentTypeMovementSwitchProps) {
+  const { notification } = AntdApp.useApp();
   const movement = useSetDocumentTypeCausesMovement();
-  const failure = !movement.isPending
-    ? publicErrorOf(movement.error, 'Не вдалося змінити ознаку руху')
-    : null;
 
   return (
     <Card
@@ -31,7 +29,11 @@ export function DocumentTypeMovementSwitch({ documentType }: DocumentTypeMovemen
             onChange={(causesMovement) =>
               void movement
                 .mutateAsync({ documentTypeId: documentType.id, causesMovement })
-                .catch(() => undefined)
+                .catch((error: unknown) =>
+                  notification.error(
+                    failureNotification(error, 'Не вдалося змінити ознаку руху'),
+                  ),
+                )
             }
           />
           <Typography.Text>Документ цього типу спричиняє рух майна</Typography.Text>
@@ -40,7 +42,6 @@ export function DocumentTypeMovementSwitch({ documentType }: DocumentTypeMovemen
           Лише тип, що спричиняє рух, можна вибрати підставою операції. Зняти ознаку в типу, який
           уже був підставою проведеної операції, не можна.
         </Typography.Text>
-        {failure ? <Alert type="error" showIcon title={failure.message} /> : null}
       </Space>
     </Card>
   );

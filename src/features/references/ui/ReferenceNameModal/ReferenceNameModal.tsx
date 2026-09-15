@@ -1,5 +1,18 @@
-import { Alert, Input, Modal } from 'antd';
-import { useId, useState } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { App as AntdApp, Form, Input, Modal } from 'antd';
+import { useId } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { z } from 'zod';
+import {
+  failureNotification,
+  publicErrorOf,
+} from '../../../../renderer/lib/invoke-accounting-api';
+
+const referenceNameSchema = z.object({
+  name: z.string().trim().min(1, 'Назва довідникового запису є обовʼязковою'),
+});
+
+type ReferenceNameFormValues = z.infer<typeof referenceNameSchema>;
 
 type ReferenceNameModalProps = {
   readonly open: boolean;
@@ -8,10 +21,7 @@ type ReferenceNameModalProps = {
   // '' for creation; a caller renaming an existing entry passes its current name.
   readonly initialValue?: string;
   readonly confirmLoading: boolean;
-  // null when the last submission has not failed; rendered as an Alert otherwise (§9). The modal
-  // never clears the typed name on a refusal — the caller controls `open`/closing on success.
-  readonly errorMessage: string | null;
-  readonly onSubmit: (name: string) => void;
+  readonly onSubmit: (name: string) => Promise<void>;
   readonly onCancel: () => void;
 };
 
@@ -19,23 +29,45 @@ type ReferenceNameModalProps = {
 // renaming from the settings table. It knows nothing about the reference kind or the mutation
 // that saves the name — the caller supplies both through props.
 //
-// `destroyOnHidden` only unmounts the `Modal`'s children, not this component itself — if a caller
-// keeps rendering `<ReferenceNameModal>` across separate opens (only toggling `open`), `name`
-// stays whatever was last typed instead of resetting to a new `initialValue`. A caller that opens
-// this for more than one target (a fresh creation after a refusal, a different row's rename) must
-// force a remount per open — e.g. a `key` that changes each time it opens — so this state re-seeds.
+// `destroyOnHidden` only unmounts the `Modal`'s children, not this component or its RHF state. A
+// caller that opens it for more than one target must force a remount per open (for example, with a
+// changing `key`) so the form re-seeds from the new `initialValue`.
 export function ReferenceNameModal({
   open,
   title,
   okText,
   initialValue = '',
   confirmLoading,
-  errorMessage,
   onSubmit,
   onCancel,
 }: ReferenceNameModalProps) {
-  const [name, setName] = useState(initialValue);
+  const { notification } = AntdApp.useApp();
   const inputId = useId();
+  const {
+    control,
+    formState: { errors },
+    handleSubmit,
+    setError,
+  } = useForm<ReferenceNameFormValues>({
+    resolver: zodResolver(referenceNameSchema),
+    defaultValues: { name: initialValue },
+  });
+
+  async function submit(values: ReferenceNameFormValues): Promise<void> {
+    try {
+      await onSubmit(values.name);
+    } catch (error) {
+      const failure = publicErrorOf(error, 'Не вдалося зберегти назву');
+      if (
+        failure?.code === 'REFERENCE_NAME_REQUIRED' ||
+        failure?.code === 'OPERATION_TYPE_NAME_TAKEN'
+      ) {
+        setError('name', { type: 'server', message: failure.message }, { shouldFocus: true });
+        return;
+      }
+      notification.error(failureNotification(error, 'Не вдалося зберегти назву'));
+    }
+  }
 
   return (
     <Modal
@@ -44,13 +76,24 @@ export function ReferenceNameModal({
       okText={okText}
       cancelText="Скасувати"
       confirmLoading={confirmLoading}
-      onOk={() => onSubmit(name)}
+      onOk={() => void handleSubmit(submit)()}
       onCancel={onCancel}
       destroyOnHidden
     >
-      <label htmlFor={inputId}>Назва</label>
-      <Input id={inputId} value={name} onChange={(event) => setName(event.target.value)} />
-      {errorMessage ? <Alert type="error" showIcon title={errorMessage} /> : null}
+      <Form layout="vertical">
+        <Form.Item
+          label="Назва"
+          htmlFor={inputId}
+          validateStatus={errors.name ? 'error' : undefined}
+          help={errors.name?.message}
+        >
+          <Controller
+            name="name"
+            control={control}
+            render={({ field }) => <Input id={inputId} {...field} />}
+          />
+        </Form.Item>
+      </Form>
     </Modal>
   );
 }

@@ -1,6 +1,4 @@
-import { Alert, Flex } from 'antd';
-import type { PublicError } from '../../../../../shared/contracts';
-import { RendererError } from '../../../../../renderer/lib/invoke-accounting-api';
+import { App as AntdApp } from 'antd';
 import type { useDocumentCardQuery } from '../../../api/document-api';
 import { useDocumentUpdateMutation } from '../../../api/document-api';
 import {
@@ -15,35 +13,25 @@ interface DocumentDetailsTabProps {
   document: DocumentCardData;
 }
 
-function documentSaveFailure(error: Error | null): PublicError | null {
-  if (!error) {
-    return null;
-  }
-
-  return error instanceof RendererError
-    ? error.publicError
-    : { code: 'INTERNAL_ERROR', message: 'Не вдалося зберегти документ' };
-}
-
 export function DocumentDetailsTab({ document }: DocumentDetailsTabProps) {
+  const { notification } = AntdApp.useApp();
   const update = useDocumentUpdateMutation(document.id);
 
   async function saveDocumentDetails(values: DocumentFormValues): Promise<void> {
-    await update.mutateAsync(documentFormValuesToRequest(values));
+    const saved = await update.mutateAsync(documentFormValuesToRequest(values));
+    if (saved.warnings.length > 0) {
+      notification.warning({
+        message: 'Документ збережено з попередженням',
+        description: saved.warnings.map((warning) => warning.message).join(' • '),
+      });
+    }
   }
 
   return (
-    <Flex vertical gap="middle">
-      <DocumentForm
-        document={document}
-        saveDocumentDetails={saveDocumentDetails}
-        saveFailure={documentSaveFailure(update.error)}
-        isSaving={update.isPending}
-      />
-
-      {(update.data?.warnings ?? []).map((warning) => (
-        <Alert key={warning.code} type="warning" showIcon title={warning.message} />
-      ))}
-    </Flex>
+    <DocumentForm
+      document={document}
+      saveDocumentDetails={saveDocumentDetails}
+      isSaving={update.isPending}
+    />
   );
 }

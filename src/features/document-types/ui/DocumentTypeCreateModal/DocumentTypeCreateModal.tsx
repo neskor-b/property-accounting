@@ -1,16 +1,19 @@
-import { Alert, Checkbox, Flex, Form, Input, Modal, Switch, Typography } from 'antd';
+import { App as AntdApp, Checkbox, Flex, Form, Input, Modal, Switch, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   documentTypeCreateSchema,
   type DocumentTypeCreateValues,
 } from '../../model/document-type-forms';
+import {
+  failureNotification,
+  publicErrorOf,
+} from '../../../../renderer/lib/invoke-accounting-api';
 
 type DocumentTypeCreateModalProps = {
   readonly open: boolean;
   readonly confirmLoading: boolean;
-  readonly errorMessage: string | null;
-  readonly onSubmit: (values: DocumentTypeCreateValues) => void;
+  readonly onSubmit: (values: DocumentTypeCreateValues) => Promise<void>;
   readonly onCancel: () => void;
 };
 
@@ -24,11 +27,11 @@ const requirementFields = [
 export function DocumentTypeCreateModal({
   open,
   confirmLoading,
-  errorMessage,
   onSubmit,
   onCancel,
 }: DocumentTypeCreateModalProps) {
-  const { control, handleSubmit, formState } = useForm<DocumentTypeCreateValues>({
+  const { notification } = AntdApp.useApp();
+  const { control, handleSubmit, formState, setError } = useForm<DocumentTypeCreateValues>({
     resolver: zodResolver(documentTypeCreateSchema),
     defaultValues: {
       name: '',
@@ -42,6 +45,22 @@ export function DocumentTypeCreateModal({
     },
   });
 
+  async function submit(values: DocumentTypeCreateValues): Promise<void> {
+    try {
+      await onSubmit(values);
+    } catch (error) {
+      const failure = publicErrorOf(error, 'Не вдалося створити тип документа');
+      if (
+        failure?.code === 'DOCUMENT_TYPE_NAME_REQUIRED' ||
+        failure?.code === 'DOCUMENT_TYPE_NAME_TAKEN'
+      ) {
+        setError('name', { type: 'server', message: failure.message }, { shouldFocus: true });
+        return;
+      }
+      notification.error(failureNotification(error, 'Не вдалося створити тип документа'));
+    }
+  }
+
   return (
     <Modal
       open={open}
@@ -49,17 +68,22 @@ export function DocumentTypeCreateModal({
       okText="Створити"
       cancelText="Скасувати"
       confirmLoading={confirmLoading}
-      onOk={() => void handleSubmit(onSubmit)()}
+      onOk={() => void handleSubmit(submit)()}
       onCancel={onCancel}
       destroyOnHidden
     >
       <Form layout="vertical">
         <Form.Item
           label="Назва"
+          htmlFor="document-type-name"
           validateStatus={formState.errors.name ? 'error' : undefined}
           help={formState.errors.name?.message}
         >
-          <Controller name="name" control={control} render={({ field }) => <Input {...field} />} />
+          <Controller
+            name="name"
+            control={control}
+            render={({ field }) => <Input id="document-type-name" {...field} />}
+          />
         </Form.Item>
         <Form.Item label="Спричиняє рух майна">
           <Controller
@@ -92,9 +116,6 @@ export function DocumentTypeCreateModal({
         Маршрут статусів налаштовується на картці типу одразу після створення: типом без жодного
         статусу документи створювати не можна.
       </Typography.Text>
-      {errorMessage ? (
-        <Alert type="error" showIcon title={errorMessage} style={{ marginTop: 16 }} />
-      ) : null}
     </Modal>
   );
 }

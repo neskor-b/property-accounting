@@ -1,6 +1,9 @@
 import { useEffect, useMemo } from 'react';
-import { Alert, Button, Card, Flex, Popconfirm, Typography } from 'antd';
-import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import { App as AntdApp, Button, Card, Flex, Popconfirm, Typography } from 'antd';
+import {
+  failureNotification,
+  publicErrorOf,
+} from '../../../../renderer/lib/invoke-accounting-api';
 import { useCreateBackupMutation, useRestoreBackupMutation } from '../../api/data-api';
 import { replacementOutcomeOf, type ReplacementOutcome } from '../../model/replacement-outcome';
 
@@ -13,12 +16,9 @@ type BackupSectionProps = {
 };
 
 export function BackupSection({ onReplacementFinished }: BackupSectionProps) {
+  const { notification } = AntdApp.useApp();
   const backup = useCreateBackupMutation();
-  const failure = publicErrorOf(backup.error, 'Не вдалося створити резервну копію');
-  const created = backup.data?.status === 'CREATED' ? backup.data : null;
-
   const restore = useRestoreBackupMutation();
-  const restoreFailure = publicErrorOf(restore.error, 'Не вдалося відновити резервну копію');
   /**
    * `restore.data`/`restore.error` are the only values TanStack Query keeps
    * referentially stable between renders; `replacementOutcomeOf` always
@@ -40,6 +40,43 @@ export function BackupSection({ onReplacementFinished }: BackupSectionProps) {
     }
   }, [restoreOutcome, onReplacementFinished]);
 
+  async function createBackup(): Promise<void> {
+    try {
+      const outcome = await backup.mutateAsync();
+      if (outcome.status === 'CREATED') {
+        notification.success({
+          message: 'Резервну копію створено',
+          description: `${outcome.path} · ${megabytes(outcome.byteLength)}`,
+        });
+      }
+    } catch (error) {
+      const failure = publicErrorOf(error, 'Не вдалося створити резервну копію');
+      notification.error({
+        ...failureNotification(error, 'Не вдалося створити резервну копію'),
+        description:
+          failure?.code === 'BACKUP_SNAPSHOT_CORRUPT'
+            ? 'Поки цілісність бази порушена, копія не створюється. Файл робочої бази можна зберегти вручну через розділ «Робоча база».'
+            : failure?.message,
+      });
+    }
+  }
+
+  async function restoreBackup(): Promise<void> {
+    try {
+      await restore.mutateAsync();
+    } catch (error) {
+      const failure = publicErrorOf(error, 'Не вдалося відновити резервну копію');
+      if (failure?.code === 'REPLACEMENT_INTERRUPTED') return;
+      notification.error({
+        ...failureNotification(error, 'Не вдалося відновити резервну копію'),
+        description:
+          failure?.code === 'RESTORE_SCHEMA_MISMATCH'
+            ? `${failure.message} Почати з порожньої бази можна в розділі «Нова база».`
+            : failure?.message,
+      });
+    }
+  }
+
   return (
     <Card id="backup" title="Резервна копія">
       <Flex vertical gap="small" align="flex-start">
@@ -51,7 +88,7 @@ export function BackupSection({ onReplacementFinished }: BackupSectionProps) {
           <Button
             type="primary"
             loading={backup.isPending}
-            onClick={() => backup.mutate()}
+            onClick={() => void createBackup()}
           >
             Створити резервну копію
           </Button>
@@ -60,43 +97,11 @@ export function BackupSection({ onReplacementFinished }: BackupSectionProps) {
             description="Поточні дані буде замінено вмістом копії. Перед заміною застосунок збереже аварійну копію поточної бази поруч із робочою."
             okText="Відновити"
             cancelText="Скасувати"
-            onConfirm={() => restore.mutate()}
+            onConfirm={() => void restoreBackup()}
           >
             <Button loading={restore.isPending}>Відновити з копії</Button>
           </Popconfirm>
         </Flex>
-        {created && (
-          <Alert
-            type="success"
-            showIcon
-            title="Резервну копію створено"
-            description={`${created.path} · ${megabytes(created.byteLength)}`}
-          />
-        )}
-        {failure && (
-          <Alert
-            type="error"
-            showIcon
-            title={failure.message}
-            description={
-              failure.code === 'BACKUP_SNAPSHOT_CORRUPT'
-                ? 'Поки цілісність бази порушена, копія не створюється: пошкоджена копія гірша за відсутню. Файл робочої бази можна зберегти вручну — його шлях і кнопка «Показати в теці» вище, у розділі «Робоча база».'
-                : undefined
-            }
-          />
-        )}
-        {restoreFailure && restoreFailure.code !== 'REPLACEMENT_INTERRUPTED' && (
-          <Alert
-            type="error"
-            showIcon
-            title={restoreFailure.message}
-            description={
-              restoreFailure.code === 'RESTORE_SCHEMA_MISMATCH'
-                ? 'Почати з порожньої бази можна в розділі «Нова база» нижче.'
-                : undefined
-            }
-          />
-        )}
       </Flex>
     </Card>
   );

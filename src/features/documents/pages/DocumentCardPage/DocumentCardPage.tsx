@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Flex } from 'antd';
+import { App as AntdApp, Flex } from 'antd';
 import {
   AlertState,
   EmptyState,
@@ -7,22 +7,15 @@ import {
   Page,
   TagEditor,
 } from '../../../../renderer/lib/components';
-import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { useDocumentCardQuery, useDocumentTagsMutation } from '../../api/document-api';
 import { DocumentCardTabs } from '../../ui/DocumentCardTabs';
 import { DocumentSummary } from '../../ui/DocumentSummary';
 
 const documentCardRoute = getRouteApi('/documents/$documentId');
 
-function mutationErrorMessage(error: Error | null): string | null {
-  if (!error) {
-    return null;
-  }
-
-  return error instanceof RendererError ? error.message : 'Не вдалося зберегти позначки';
-}
-
 export function DocumentCardPage() {
+  const { notification } = AntdApp.useApp();
   const { documentId } = documentCardRoute.useParams();
   const { tab } = documentCardRoute.useSearch();
   const navigate = documentCardRoute.useNavigate();
@@ -52,11 +45,16 @@ export function DocumentCardPage() {
         <TagEditor
           value={document.tags}
           disabled={setTags.isPending}
-          onChange={(next) => setTags.mutate(next)}
+          onChange={(next) =>
+            void setTags
+              .mutateAsync(next)
+              .catch((error: unknown) =>
+                notification.error(
+                  failureNotification(error, 'Не вдалося зберегти позначки'),
+                ),
+              )
+          }
         />
-        {setTags.error ? (
-          <Alert type="error" showIcon title={mutationErrorMessage(setTags.error)} />
-        ) : null}
         <DocumentSummary document={document} />
         <DocumentCardTabs
           document={document}

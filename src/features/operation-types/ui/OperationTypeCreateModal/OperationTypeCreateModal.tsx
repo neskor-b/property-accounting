@@ -1,9 +1,13 @@
-import { Alert, Form, Input, Modal, Select, Switch, Typography } from 'antd';
+import { App as AntdApp, Form, Input, Modal, Select, Switch, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import { movementPrimitiveLabel } from '../../lib/primitive-label';
+import {
+  failureNotification,
+  publicErrorOf,
+} from '../../../../renderer/lib/invoke-accounting-api';
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Назва обовʼязкова'),
@@ -16,8 +20,7 @@ export type OperationTypeCreateValues = z.infer<typeof schema>;
 type OperationTypeCreateModalProps = {
   readonly open: boolean;
   readonly confirmLoading: boolean;
-  readonly errorMessage: string | null;
-  readonly onSubmit: (values: OperationTypeCreateValues) => void;
+  readonly onSubmit: (values: OperationTypeCreateValues) => Promise<void>;
   readonly onCancel: () => void;
 };
 
@@ -26,14 +29,27 @@ const primitives: readonly MovementPrimitive[] = ['INCOMING', 'TRANSFER', 'OUTGO
 export function OperationTypeCreateModal({
   open,
   confirmLoading,
-  errorMessage,
   onSubmit,
   onCancel,
 }: OperationTypeCreateModalProps) {
-  const { control, handleSubmit, formState } = useForm<OperationTypeCreateValues>({
+  const { notification } = AntdApp.useApp();
+  const { control, handleSubmit, formState, setError } = useForm<OperationTypeCreateValues>({
     resolver: zodResolver(schema),
     defaultValues: { name: '', primitive: 'INCOMING', basisDocumentRequired: false },
   });
+
+  async function submit(values: OperationTypeCreateValues): Promise<void> {
+    try {
+      await onSubmit(values);
+    } catch (error) {
+      const failure = publicErrorOf(error, 'Не вдалося створити тип операції');
+      if (failure?.code === 'OPERATION_TYPE_NAME_TAKEN') {
+        setError('name', { type: 'server', message: failure.message }, { shouldFocus: true });
+        return;
+      }
+      notification.error(failureNotification(error, 'Не вдалося створити тип операції'));
+    }
+  }
 
   return (
     <Modal
@@ -42,17 +58,22 @@ export function OperationTypeCreateModal({
       okText="Створити"
       cancelText="Скасувати"
       confirmLoading={confirmLoading}
-      onOk={() => void handleSubmit(onSubmit)()}
+      onOk={() => void handleSubmit(submit)()}
       onCancel={onCancel}
       destroyOnHidden
     >
       <Form layout="vertical">
         <Form.Item
           label="Назва"
+          htmlFor="operation-type-name"
           validateStatus={formState.errors.name ? 'error' : undefined}
           help={formState.errors.name?.message}
         >
-          <Controller name="name" control={control} render={({ field }) => <Input {...field} />} />
+          <Controller
+            name="name"
+            control={control}
+            render={({ field }) => <Input id="operation-type-name" {...field} />}
+          />
         </Form.Item>
         <Form.Item label="Примітив руху">
           <Controller
@@ -83,7 +104,6 @@ export function OperationTypeCreateModal({
           />
         </Form.Item>
       </Form>
-      {errorMessage ? <Alert type="error" showIcon title={errorMessage} /> : null}
     </Modal>
   );
 }

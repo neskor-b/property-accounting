@@ -1,5 +1,5 @@
 import { Card, Tabs } from 'antd';
-import type { InventoryCardDto, PublicError } from '../../../../shared/contracts';
+import type { InventoryCardDto } from '../../../../shared/contracts';
 import { toInventoryCardTab, type InventoryCardTab } from '../../model/inventory-card-search-params';
 import type { InventoryFormValues } from '../../model/inventory-form-schema';
 import { InventoryForm } from '../InventoryForm';
@@ -13,7 +13,6 @@ type InventoryCardTabsProps = {
   readonly tab: InventoryCardTab;
   readonly onTabChange: (tab: InventoryCardTab) => void;
   readonly saveInventoryDetails: (values: InventoryFormValues) => Promise<void>;
-  readonly saveFailure: PublicError | null;
   readonly isSaving: boolean;
 };
 
@@ -22,7 +21,6 @@ export function InventoryCardTabs({
   tab,
   onTabChange,
   saveInventoryDetails,
-  saveFailure,
   isSaving,
 }: InventoryCardTabsProps) {
   function tabLabel(label: string, count: number) {
@@ -73,7 +71,6 @@ export function InventoryCardTabs({
               <InventoryForm
                 inventory={inventory}
                 saveInventoryDetails={saveInventoryDetails}
-                saveFailure={saveFailure}
                 isSaving={isSaving}
               />
             </Card>

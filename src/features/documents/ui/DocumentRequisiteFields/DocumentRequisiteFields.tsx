@@ -1,9 +1,7 @@
 import { DatePicker, Form, Input } from 'antd';
 import dayjs from 'dayjs';
 import { Controller, type Control, type FieldValues, type Path } from 'react-hook-form';
-import type { PublicError } from '../../../../shared/contracts';
 import { ReferenceSelect } from '../../../references';
-import type { DocumentCreateFormInput } from '../../model/document-create-schema';
 import type { DocumentFormInput } from '../../model/document-form-schema';
 
 // The card's edit form and the creation form render exactly these six requisites (§6.1), so they
@@ -29,28 +27,19 @@ type DocumentRequisiteFieldsProps<TValues extends DocumentFormInput> = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly control: Control<TValues, any, FieldValues>;
   readonly errors: Partial<Record<keyof DocumentFormInput, { readonly message?: string }>>;
-  // The edit form and the creation form map save-refusal codes to fields differently (Task 3),
-  // so this component takes the resolved field as a prop rather than computing it from
-  // `saveFailure` itself — it has no business choosing between the two mappings.
-  readonly failedField: keyof DocumentFormInput | keyof DocumentCreateFormInput | null;
-  readonly saveFailure: PublicError | null;
 };
 
 export function DocumentRequisiteFields<TValues extends DocumentFormInput>({
   control,
   errors,
-  failedField,
-  saveFailure,
 }: DocumentRequisiteFieldsProps<TValues>) {
   return (
     <>
       <Form.Item
         label="Номер документа"
         htmlFor="document-number"
-        validateStatus={errors.number || failedField === 'number' ? 'error' : ''}
-        help={
-          errors.number?.message ?? (failedField === 'number' ? saveFailure?.message : undefined)
-        }
+        validateStatus={errors.number ? 'error' : ''}
+        help={errors.number?.message}
       >
         <Controller
           control={control}
@@ -61,11 +50,8 @@ export function DocumentRequisiteFields<TValues extends DocumentFormInput>({
       <Form.Item
         label="Дата документа"
         htmlFor="document-date"
-        validateStatus={errors.documentDate || failedField === 'documentDate' ? 'error' : ''}
-        help={
-          errors.documentDate?.message ??
-          (failedField === 'documentDate' ? saveFailure?.message : undefined)
-        }
+        validateStatus={errors.documentDate ? 'error' : ''}
+        help={errors.documentDate?.message}
       >
         <Controller
           control={control}
@@ -85,11 +71,8 @@ export function DocumentRequisiteFields<TValues extends DocumentFormInput>({
       <Form.Item
         label="Журнал реєстрації"
         htmlFor="document-register-id"
-        validateStatus={errors.registerId || failedField === 'registerId' ? 'error' : ''}
-        help={
-          errors.registerId?.message ??
-          (failedField === 'registerId' ? saveFailure?.message : undefined)
-        }
+        validateStatus={errors.registerId ? 'error' : ''}
+        help={errors.registerId?.message}
       >
         <Controller
           control={control}
@@ -111,13 +94,8 @@ export function DocumentRequisiteFields<TValues extends DocumentFormInput>({
       <Form.Item
         label="Номер запису в журналі"
         htmlFor="document-register-entry-number"
-        validateStatus={
-          errors.registerEntryNumber || failedField === 'registerEntryNumber' ? 'error' : ''
-        }
-        help={
-          errors.registerEntryNumber?.message ??
-          (failedField === 'registerEntryNumber' ? saveFailure?.message : undefined)
-        }
+        validateStatus={errors.registerEntryNumber ? 'error' : ''}
+        help={errors.registerEntryNumber?.message}
       >
         <Controller
           control={control}
@@ -128,11 +106,8 @@ export function DocumentRequisiteFields<TValues extends DocumentFormInput>({
       <Form.Item
         label="Дата реєстрації"
         htmlFor="document-registered-on"
-        validateStatus={errors.registeredOn || failedField === 'registeredOn' ? 'error' : ''}
-        help={
-          errors.registeredOn?.message ??
-          (failedField === 'registeredOn' ? saveFailure?.message : undefined)
-        }
+        validateStatus={errors.registeredOn ? 'error' : ''}
+        help={errors.registeredOn?.message}
       >
         <Controller
           control={control}

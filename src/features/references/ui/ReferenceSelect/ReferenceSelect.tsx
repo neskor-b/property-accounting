@@ -3,7 +3,6 @@ import { useState } from 'react';
 import type { ReferenceKind } from '../../../../shared/schemas';
 import { useCreateReference, useReferenceOptions } from '../../api/reference-api';
 import { ReferenceNameModal } from '../ReferenceNameModal';
-import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
 import styles from './ReferenceSelect.module.css';
 
 type ReferenceSelectProps = {
@@ -32,7 +31,6 @@ export function ReferenceSelect({
   const catalog = useReferenceOptions(kind);
   const creation = useCreateReference(kind);
   const [isCreating, setIsCreating] = useState(false);
-  const [creationError, setCreationError] = useState<string | null>(null);
   // ReferenceNameModal keeps rendering (only its `open` prop toggles) so a refusal's typed value
   // survives while it is on screen — `destroyOnHidden` alone cannot reset state that lives above
   // the subtree it destroys. Bumping this on every open forces a fresh mount, so a new session
@@ -45,27 +43,16 @@ export function ReferenceSelect({
   const isEmptyCatalog = catalog.isSuccess && entries.length === 0;
 
   function openCreation(): void {
-    setCreationError(null);
     setCreationSession((session) => session + 1);
     setIsCreating(true);
   }
 
   async function submitCreation(name: string): Promise<void> {
-    setCreationError(null);
-    try {
-      const created = await creation.mutateAsync(name);
-      // The just-created entry is selected straight from the mutation's result, independent of the
-      // refetch race (§8.7): the field does not wait for the invalidated query to resolve.
-      onChange(created.id);
-      setIsCreating(false);
-    } catch (error) {
-      // A refusal keeps the modal and the typed name (§9): the user fixes the name in place.
-      setCreationError(
-        error instanceof RendererError
-          ? error.message
-          : 'Не вдалося створити довідниковий запис',
-      );
-    }
+    const created = await creation.mutateAsync(name);
+    // The just-created entry is selected straight from the mutation's result, independent of the
+    // refetch race (§8.7): the field does not wait for the invalidated query to resolve.
+    onChange(created.id);
+    setIsCreating(false);
   }
 
   const createAction = (
@@ -141,8 +128,7 @@ export function ReferenceSelect({
         title={createLabel}
         okText="Створити"
         confirmLoading={creation.isPending}
-        errorMessage={creationError}
-        onSubmit={(name) => void submitCreation(name)}
+        onSubmit={submitCreation}
         onCancel={() => setIsCreating(false)}
       />
     </>

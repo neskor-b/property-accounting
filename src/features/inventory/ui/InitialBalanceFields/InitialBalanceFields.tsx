@@ -1,14 +1,12 @@
 import { DatePicker, Form, Input, Select, Typography } from 'antd';
 import { Controller, useWatch, type Control, type FieldValues } from 'react-hook-form';
 import { Link } from '@tanstack/react-router';
-import type { PublicError } from '../../../../shared/contracts';
 import { BasisDocumentSelect } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
 import dayjs from 'dayjs';
 import { ReferenceSelect } from '../../../references';
 import { incomingOperationTypes } from '../../model/initial-balance-policy';
 import type { InventoryCreateFormInput } from '../../model/inventory-create-schema';
-import { operationSaveFailureField } from '../../model/operation-save-failure';
 
 type InitialBalanceFieldsProps = {
   // `InventoryCreateForm.tsx` calls `useForm<InventoryCreateFormInput, undefined,
@@ -21,7 +19,6 @@ type InitialBalanceFieldsProps = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly control: Control<InventoryCreateFormInput, any, FieldValues>;
   readonly errors: Partial<Record<keyof InventoryCreateFormInput, { readonly message?: string }>>;
-  readonly postingFailure: PublicError | null;
   // Narrowed to the one field this component resets itself (finding #2): switching the operation
   // type can leave a chosen document whose type the new operation type no longer allows, which is
   // a client/server policy split the field-level Controller cannot fix on its own.
@@ -31,7 +28,6 @@ type InitialBalanceFieldsProps = {
 export function InitialBalanceFields({
   control,
   errors,
-  postingFailure,
   setValue,
 }: InitialBalanceFieldsProps) {
   // Configuration shared by the whole application arrives through a hook, not through a prop the
@@ -42,10 +38,8 @@ export function InitialBalanceFields({
   const incoming = incomingOperationTypes(operationTypes.data ?? []);
   const selectedOperationType =
     incoming.find((type) => type.id === selectedOperationTypeId) ?? null;
-  const failedField = postingFailure ? operationSaveFailureField(postingFailure.code) : null;
-
   function helpFor(field: keyof InventoryCreateFormInput): string | undefined {
-    return errors[field]?.message ?? (failedField === field ? postingFailure?.message : undefined);
+    return errors[field]?.message;
   }
 
   return (
@@ -53,7 +47,7 @@ export function InitialBalanceFields({
       <Form.Item
         label="Тип операції"
         htmlFor="initial-operation-type"
-        validateStatus={errors.operationTypeId || failedField === 'operationTypeId' ? 'error' : ''}
+        validateStatus={errors.operationTypeId ? 'error' : ''}
         help={helpFor('operationTypeId')}
       >
         <Controller
@@ -103,7 +97,7 @@ export function InitialBalanceFields({
               : 'Документ-підстава'
           }
           htmlFor="initial-basis-document"
-          validateStatus={failedField === 'documentId' ? 'error' : ''}
+          validateStatus={errors.documentId ? 'error' : ''}
           help={helpFor('documentId')}
         >
           <Controller
@@ -126,7 +120,7 @@ export function InitialBalanceFields({
       <Form.Item
         label="Місце зберігання"
         htmlFor="initial-location"
-        validateStatus={errors.locationId || failedField === 'locationId' ? 'error' : ''}
+        validateStatus={errors.locationId ? 'error' : ''}
         help={helpFor('locationId')}
       >
         <Controller
@@ -169,7 +163,7 @@ export function InitialBalanceFields({
       <Form.Item
         label={unit === '' ? 'Кількість' : `Кількість, ${unit}`}
         htmlFor="initial-quantity"
-        validateStatus={errors.quantity || failedField === 'quantity' ? 'error' : ''}
+        validateStatus={errors.quantity ? 'error' : ''}
         help={helpFor('quantity')}
       >
         <Controller
@@ -186,7 +180,7 @@ export function InitialBalanceFields({
       <Form.Item
         label="Дата операції"
         htmlFor="initial-operation-date"
-        validateStatus={errors.operationDate || failedField === 'operationDate' ? 'error' : ''}
+        validateStatus={errors.operationDate ? 'error' : ''}
         help={helpFor('operationDate')}
       >
         <Controller

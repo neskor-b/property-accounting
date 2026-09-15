@@ -2,7 +2,6 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { OperationCardDto, PostedOperationDto } from '../../../shared/contracts';
 import type { OperationPostRequest } from '../../../shared/schemas';
-import { publicErrorOf } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateDocument } from '../../documents';
 import { invalidateInventory } from '../../inventory';
 import { usePostOperationMutation, useUpdateOperationMutation } from '../api/operation-api';
@@ -56,14 +55,9 @@ export function useOperationEditor({ operationId }: { operationId: string | null
   }
 
   async function save(request: OperationPostRequest, previous: OperationCardDto | null): Promise<void> {
-    try {
-      const result = await mutation.mutateAsync(request);
-      await invalidateAffectedCards(queryClient, result, previous);
-      openCard(operationId ?? result.id);
-    } catch {
-      // The refusal already lives in the mutation state, and the form reads it from there (§9).
-      return;
-    }
+    const result = await mutation.mutateAsync(request);
+    await invalidateAffectedCards(queryClient, result, previous);
+    openCard(operationId ?? result.id);
   }
 
   // Each entry point, not the caller, owns which state its save produces — `state` is
@@ -84,7 +78,6 @@ export function useOperationEditor({ operationId }: { operationId: string | null
   }
 
   return {
-    failure: publicErrorOf(mutation.error, 'Не вдалося зберегти операцію'),
     isSaving: mutation.isPending,
     saveDraft,
     saveAndPost,

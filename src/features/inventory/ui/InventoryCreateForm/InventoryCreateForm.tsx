@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from '@tanstack/react-router';
-import { Alert, Button, Flex, Form, Radio, Space } from 'antd';
-import { useState } from 'react';
+import { App as AntdApp, Button, Flex, Form, Radio, Space } from 'antd';
+import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import type { InventorySummaryDto, PublicError } from '../../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../../shared/contracts';
 import type { OperationPostRequest } from '../../../../shared/schemas';
 import { InfoHint } from '../../../../renderer/lib/components';
 import { useOperationTypes } from '../../../operation-types';
@@ -20,11 +20,15 @@ import { operationSaveFailureField } from '../../model/operation-save-failure';
 import { InitialBalanceFields } from '../InitialBalanceFields';
 import { InventoryDetailsFields } from '../InventoryDetailsFields';
 import styles from './InventoryCreateForm.module.css';
+import {
+  failureNotification,
+  publicErrorOf,
+} from '../../../../renderer/lib/invoke-accounting-api';
 
 type InventoryCreateFormProps = {
   readonly createdInventory: InventorySummaryDto | null;
-  readonly cardFailure: PublicError | null;
-  readonly postingFailure: PublicError | null;
+  readonly cardError: Error | null;
+  readonly postingError: Error | null;
   readonly isSaving: boolean;
   readonly saveCardOnly: (values: InventoryCreateFormValues) => Promise<void>;
   readonly saveWithInitialBalance: (
@@ -34,8 +38,14 @@ type InventoryCreateFormProps = {
 };
 
 export function InventoryCreateForm({
-  createdInventory, cardFailure, postingFailure, isSaving, saveCardOnly, saveWithInitialBalance,
+  createdInventory,
+  cardError,
+  postingError,
+  isSaving,
+  saveCardOnly,
+  saveWithInitialBalance,
 }: InventoryCreateFormProps) {
+  const { notification } = AntdApp.useApp();
   // The default date is read once per mount: a form that quietly changed its own date at midnight
   // would be a second owner of the value the user is looking at.
   const [defaultValues] = useState(() => inventoryCreateDefaults(todayIsoDate()));
@@ -43,6 +53,7 @@ export function InventoryCreateForm({
     control,
     formState: { errors },
     handleSubmit,
+    setError,
     setValue,
   } = useForm<InventoryCreateFormInput, undefined, InventoryCreateFormValues>({
     resolver: zodResolver(inventoryCreateSchema),
@@ -59,31 +70,52 @@ export function InventoryCreateForm({
     incomingOperationTypes(operationTypes.data ?? []).find((type) => type.id === operationTypeId) ?? null;
   const canPost = canPostInitialBalance({ operationType: selectedOperationType, documentId });
 
+  useEffect(() => {
+    if (!cardError) return;
+    const failure = publicErrorOf(cardError, 'Не вдалося створити картку майна');
+    const failedField = failure ? inventorySaveFailureField(failure.code) : null;
+    if (failure && failedField) {
+      setError(failedField, { type: 'server', message: failure.message }, { shouldFocus: true });
+      return;
+    }
+    notification.error({
+      key: 'inventory-create-card-error',
+      ...failureNotification(cardError, 'Не вдалося створити картку майна'),
+    });
+  }, [cardError, notification, setError]);
+
+  useEffect(() => {
+    if (!postingError) return;
+    const failure = publicErrorOf(postingError, 'Не вдалося зберегти операцію');
+    const failedField = failure ? operationSaveFailureField(failure.code) : null;
+    if (failure && failedField) {
+      setError(failedField, { type: 'server', message: failure.message }, { shouldFocus: true });
+      return;
+    }
+    notification.error({
+      key: 'inventory-create-posting-error',
+      ...failureNotification(postingError, 'Не вдалося зберегти операцію'),
+    });
+  }, [notification, postingError, setError]);
+
+  useEffect(() => {
+    if (createdInventory) {
+      notification.success({
+        key: 'inventory-card-created',
+        message: 'Картку створено',
+        description: `${createdInventory.inventoryNumber} · ${createdInventory.name}`,
+      });
+    }
+  }, [createdInventory, notification]);
+
   // Ant Design's Form supplies layout only. Three finishing actions (§8.2.1) mean each button
   // carries its own intent instead of one `onFinish` — the intent is the operation's state, a
   // domain value, not a boolean switch.
   return (
     <Form layout="vertical">
-      {createdInventory ? (
-        // Decision 23: the card is saved and stays saved, so block 1 becomes a summary and the
-        // only thing left to retry is the posting. The card cannot be created twice because
-        // nothing here can call the create mutation again.
-        <Alert
-          type="success"
-          showIcon
-          title="Картку створено"
-          description={
-            <Link to="/inventory/$inventoryId" params={{ inventoryId: createdInventory.id }}>
-              {`${createdInventory.inventoryNumber} · ${createdInventory.name}`}
-            </Link>
-          }
-        />
-      ) : (
-        <InventoryDetailsFields control={control} errors={errors} saveFailure={cardFailure} />
+      {createdInventory ? null : (
+        <InventoryDetailsFields control={control} errors={errors} />
       )}
-      {cardFailure && inventorySaveFailureField(cardFailure.code) === null ? (
-        <Alert type="error" showIcon title={cardFailure.message} />
-      ) : null}
       {createdInventory === null ? (
         <Form.Item
           label={
@@ -112,12 +144,8 @@ export function InventoryCreateForm({
         <InitialBalanceFields
           control={control}
           errors={errors}
-          postingFailure={postingFailure}
           setValue={(name, value) => setValue(name, value)}
         />
-      ) : null}
-      {postingFailure && operationSaveFailureField(postingFailure.code) === null ? (
-        <Alert type="error" showIcon title={postingFailure.message} />
       ) : null}
       <Space className={styles.actions}>
         {createdInventory === null && entry === 'CARD_ONLY' ? (

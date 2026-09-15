@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Alert, Button, Divider, Empty, Flex, Typography } from 'antd';
+import { App as AntdApp, Button, Divider, Empty, Flex, Typography } from 'antd';
 import { SearchSelect } from '../../../../../renderer/lib/components';
-import { RendererError } from '../../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification } from '../../../../../renderer/lib/invoke-accounting-api';
 import type { useDocumentCardQuery } from '../../../api/document-api';
 import { useDocumentLinkMutation, useDocumentOptionSource } from '../../../api/document-api';
 import styles from './DocumentLinksTab.module.css';
@@ -13,15 +13,8 @@ interface DocumentLinksTabProps {
   document: DocumentCardData;
 }
 
-function mutationErrorMessage(error: Error | null, fallbackMessage: string): string | null {
-  if (!error) {
-    return null;
-  }
-
-  return error instanceof RendererError ? error.message : fallbackMessage;
-}
-
 export function DocumentLinksTab({ document }: DocumentLinksTabProps) {
+  const { notification } = AntdApp.useApp();
   const link = useDocumentLinkMutation(document.id);
   const [targetDocumentId, setTargetDocumentId] = useState('');
   const candidates = useDocumentOptionSource({
@@ -44,9 +37,7 @@ export function DocumentLinksTab({ document }: DocumentLinksTabProps) {
       await link.mutateAsync(targetDocumentId);
       setTargetDocumentId('');
     } catch (error) {
-      if (!(error instanceof RendererError)) {
-        throw error;
-      }
+      notification.error(failureNotification(error, 'Не вдалося зв’язати документи'));
     }
   }
 
@@ -78,14 +69,6 @@ export function DocumentLinksTab({ document }: DocumentLinksTabProps) {
           Зв'язати
         </Button>
       </Flex>
-
-      {link.error ? (
-        <Alert
-          type="error"
-          showIcon
-          title={mutationErrorMessage(link.error, 'Не вдалося зв’язати документи')}
-        />
-      ) : null}
 
       <Divider style={{ margin: 0 }} />
 

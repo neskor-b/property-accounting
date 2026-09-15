@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Card, Flex, Modal, Typography } from 'antd';
+import { App as AntdApp, Button, Card, Flex, Modal, Typography } from 'antd';
 import { InfoHint } from '../../../../renderer/lib/components';
-import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import {
+  failureNotification,
+  publicErrorOf,
+} from '../../../../renderer/lib/invoke-accounting-api';
 import { useCreateDatabaseMutation } from '../../api/data-api';
 import { replacementOutcomeOf, type ReplacementOutcome } from '../../model/replacement-outcome';
 
@@ -10,9 +13,9 @@ type FreshDatabaseSectionProps = {
 };
 
 export function FreshDatabaseSection({ onReplacementFinished }: FreshDatabaseSectionProps) {
+  const { notification } = AntdApp.useApp();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const createDatabase = useCreateDatabaseMutation();
-  const failure = publicErrorOf(createDatabase.error, 'Не вдалося створити нову базу');
   /**
    * `createDatabase.data`/`.error` are the only values TanStack Query keeps
    * referentially stable between renders; `replacementOutcomeOf` always
@@ -33,6 +36,17 @@ export function FreshDatabaseSection({ onReplacementFinished }: FreshDatabaseSec
       onReplacementFinished(outcome);
     }
   }, [outcome, onReplacementFinished]);
+
+  async function createFreshDatabase(createBackup: boolean): Promise<void> {
+    try {
+      await createDatabase.mutateAsync(createBackup);
+    } catch (error) {
+      const failure = publicErrorOf(error, 'Не вдалося створити нову базу');
+      if (failure?.code !== 'REPLACEMENT_INTERRUPTED') {
+        notification.error(failureNotification(error, 'Не вдалося створити нову базу'));
+      }
+    }
+  }
 
   return (
     <Card
@@ -64,29 +78,24 @@ export function FreshDatabaseSection({ onReplacementFinished }: FreshDatabaseSec
             </Button>
             <Button
               loading={createDatabase.isPending}
-              onClick={() => createDatabase.mutate(false)}
+              onClick={() => void createFreshDatabase(false)}
             >
               Ні, не потрібно
             </Button>
             <Button
               type="primary"
               loading={createDatabase.isPending}
-              onClick={() => createDatabase.mutate(true)}
+              onClick={() => void createFreshDatabase(true)}
             >
               Так, обрати місце
             </Button>
           </Flex>
         }
       >
-        <Flex vertical gap="small">
-          <Typography.Paragraph style={{ marginBottom: 0 }}>
-            Поточні дані буде замінено порожньою базою. Повернутись до них можна лише з резервної
-            копії.
-          </Typography.Paragraph>
-          {failure && failure.code !== 'REPLACEMENT_INTERRUPTED' && (
-            <Alert type="error" showIcon title={failure.message} />
-          )}
-        </Flex>
+        <Typography.Paragraph style={{ marginBottom: 0 }}>
+          Поточні дані буде замінено порожньою базою. Повернутись до них можна лише з резервної
+          копії.
+        </Typography.Paragraph>
       </Modal>
     </Card>
   );

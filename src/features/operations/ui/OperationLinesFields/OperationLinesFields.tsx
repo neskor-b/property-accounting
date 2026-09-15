@@ -29,9 +29,7 @@ type OperationLinesFieldsProps = {
   readonly sourcePreviewReady: boolean;
   readonly destinationPreviewReady: boolean;
   readonly sourcePreviewLoading: boolean;
-  readonly sourcePreviewFailed: boolean;
   readonly destinationPreviewLoading: boolean;
-  readonly destinationPreviewFailed: boolean;
   // OperationForm owns the resolved-label map (it is also the one place calling
   // `postingConsequences`, which needs it); this component only forwards the callback to each row.
   readonly onResolveLabel: (inventoryItemId: string, label: string) => void;
@@ -49,9 +47,7 @@ export function OperationLinesFields({
   sourcePreviewReady,
   destinationPreviewReady,
   sourcePreviewLoading,
-  sourcePreviewFailed,
   destinationPreviewLoading,
-  destinationPreviewFailed,
   onResolveLabel,
 }: OperationLinesFieldsProps) {
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
@@ -77,9 +73,7 @@ export function OperationLinesFields({
           sourcePreviewReady={sourcePreviewReady}
           destinationPreviewReady={destinationPreviewReady}
           sourcePreviewLoading={sourcePreviewLoading}
-          sourcePreviewFailed={sourcePreviewFailed}
           destinationPreviewLoading={destinationPreviewLoading}
-          destinationPreviewFailed={destinationPreviewFailed}
           inventorySummary={summariesById.get(lines[index]?.inventoryItemId ?? '') ?? null}
           inventorySummaryError={inventorySummaries.error}
           canRemove={fields.length > 1}
@@ -107,9 +101,7 @@ type OperationLineRowProps = {
   readonly sourcePreviewReady: boolean;
   readonly destinationPreviewReady: boolean;
   readonly sourcePreviewLoading: boolean;
-  readonly sourcePreviewFailed: boolean;
   readonly destinationPreviewLoading: boolean;
-  readonly destinationPreviewFailed: boolean;
   readonly inventorySummary: InventorySummaryDto | null;
   readonly inventorySummaryError: Error | null;
   readonly canRemove: boolean;
@@ -127,9 +119,7 @@ function OperationLineRow({
   sourcePreviewReady,
   destinationPreviewReady,
   sourcePreviewLoading,
-  sourcePreviewFailed,
   destinationPreviewLoading,
-  destinationPreviewFailed,
   inventorySummary,
   inventorySummaryError,
   canRemove,
@@ -208,7 +198,6 @@ function OperationLineRow({
               unit={summaryData?.unit ?? ''}
               ready={sourcePreviewReady}
               loading={sourcePreviewLoading}
-              failed={sourcePreviewFailed}
             />
           ) : null}
           {primitive === 'INCOMING' || primitive === 'TRANSFER' ? (
@@ -218,7 +207,6 @@ function OperationLineRow({
               unit={summaryData?.unit ?? ''}
               ready={destinationPreviewReady}
               loading={destinationPreviewLoading}
-              failed={destinationPreviewFailed}
             />
           ) : null}
           {primitive === null ? (
@@ -246,19 +234,15 @@ function BalanceChange({
   unit,
   ready,
   loading,
-  failed,
 }: {
   readonly label: 'Звідки' | 'Куди';
   readonly consequence: PostingConsequence | null;
   readonly unit: string;
   readonly ready: boolean;
   readonly loading: boolean;
-  readonly failed: boolean;
 }) {
   let value = '—';
-  if (failed) {
-    value = 'Не вдалося розрахувати';
-  } else if (loading) {
+  if (loading) {
     value = 'Розрахунок…';
   } else if (ready && consequence !== null && consequence.requestedMilli > 0) {
     value = `${formatQuantity(consequence.availableMilli, unit)} → ${formatQuantity(consequence.afterMilli, unit)}`;
@@ -267,7 +251,7 @@ function BalanceChange({
   return (
     <div className={styles.balanceChange}>
       <Typography.Text className={styles.balanceChangeLabel}>{label}: було → після</Typography.Text>
-      <Typography.Text type={failed || consequence?.isNegative ? 'danger' : undefined}>
+      <Typography.Text type={consequence?.isNegative ? 'danger' : undefined}>
         {value}
       </Typography.Text>
     </div>

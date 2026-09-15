@@ -1,9 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Card, Flex, Form, Space } from 'antd';
+import { App as AntdApp, Button, Card, Flex, Form, Space } from 'antd';
 import { useNavigate } from '@tanstack/react-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import type { PublicError } from '../../../../shared/contracts';
 import { InfoHint } from '../../../../renderer/lib/components';
 import { parseQuantityMilli } from '../../../../renderer/lib/utils';
 import { useOperationTypes } from '../../../operation-types';
@@ -19,14 +18,17 @@ import { OperationHeaderFields } from '../OperationHeaderFields';
 import { OperationHolderFields } from '../OperationHolderFields';
 import { OperationLinesFields } from '../OperationLinesFields';
 import styles from './OperationForm.module.css';
+import {
+  failureNotification,
+  publicErrorOf,
+} from '../../../../renderer/lib/invoke-accounting-api';
 
 type OperationFormProps = {
   readonly mode: 'create' | 'edit';
   readonly defaultValues: OperationFormInput;
-  readonly failure: PublicError | null;
   readonly isSaving: boolean;
-  readonly onSaveDraft: (values: OperationFormValues) => void;
-  readonly onSaveAndPost: (values: OperationFormValues) => void;
+  readonly onSaveDraft: (values: OperationFormValues) => Promise<void>;
+  readonly onSaveAndPost: (values: OperationFormValues) => Promise<void>;
 };
 
 function quantityMilliForPreview(quantity: string): number {
@@ -39,11 +41,11 @@ function quantityMilliForPreview(quantity: string): number {
 export function OperationForm({
   mode,
   defaultValues,
-  failure,
   isSaving,
   onSaveDraft,
   onSaveAndPost,
 }: OperationFormProps) {
+  const { notification } = AntdApp.useApp();
   const operationTypes = useOperationTypes();
   // React Hook Form itself is created once and never `reset` (docs/rules/renderer.md §5 — a failed
   // save keeps entered values), so a plain `useWatch` on this same `control`, further down, is
@@ -52,6 +54,7 @@ export function OperationForm({
     control,
     formState: { errors },
     handleSubmit,
+    setError,
     setValue,
   } = useForm<OperationFormInput, undefined, OperationFormValues>({
     // A custom resolver, not `zodResolver(buildOperationFormSchema({ primitive }))` directly:
@@ -74,7 +77,6 @@ export function OperationForm({
   const operationTypeId = useWatch({ control, name: 'operationTypeId' });
   const selectedPrimitive =
     operationTypes.data?.find((type) => type.id === operationTypeId)?.primitive ?? null;
-  const failedField = failure ? operationSaveFailureField(failure.code) : null;
 
   const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
   const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
@@ -110,6 +112,30 @@ export function OperationForm({
       : null,
   );
 
+  useEffect(() => {
+    if (sourceBalances.error) {
+      notification.error({
+        key: 'operation-source-balance-preview-error',
+        ...failureNotification(
+          sourceBalances.error,
+          'Не вдалося розрахувати залишки сторони вибуття',
+        ),
+      });
+    }
+  }, [notification, sourceBalances.error]);
+
+  useEffect(() => {
+    if (destinationBalances.error) {
+      notification.error({
+        key: 'operation-destination-balance-preview-error',
+        ...failureNotification(
+          destinationBalances.error,
+          'Не вдалося розрахувати залишки сторони призначення',
+        ),
+      });
+    }
+  }, [destinationBalances.error, notification]);
+
   // No component outside `InventoryItemSelect` exposes a chosen item's friendly label; the line
   // list resolves all selected rows in one summary batch and reports each result through this callback.
   // This form is the one place that both composes the line rows and calls `postingConsequences`,
@@ -141,6 +167,23 @@ export function OperationForm({
           destinationBalances: destinationBalances.data ?? [],
         });
 
+  async function submit(
+    values: OperationFormValues,
+    save: (values: OperationFormValues) => Promise<void>,
+  ): Promise<void> {
+    try {
+      await save(values);
+    } catch (error) {
+      const failure = publicErrorOf(error, 'Не вдалося зберегти операцію');
+      const failedField = failure ? operationSaveFailureField(failure.code) : null;
+      if (failure && failedField) {
+        setError(failedField, { type: 'server', message: failure.message }, { shouldFocus: true });
+        return;
+      }
+      notification.error(failureNotification(error, 'Не вдалося зберегти операцію'));
+    }
+  }
+
   // Ant Design's Form supplies layout only (docs/rules/renderer.md §5); React Hook Form owns all
   // state, and two finishing actions (§8.3, крок 7) each carry their own intent instead of one
   // shared `onFinish`.
@@ -155,7 +198,6 @@ export function OperationForm({
           <OperationHeaderFields
             control={control}
             errors={errors}
-            failure={failure}
             setValue={setValue}
           />
         </Card>
@@ -174,7 +216,6 @@ export function OperationForm({
             control={control}
             errors={errors}
             primitive={selectedPrimitive}
-            failure={failure}
           />
         </Card>
 
@@ -195,27 +236,22 @@ export function OperationForm({
               && !destinationBalances.isError
             }
             sourcePreviewLoading={sourceBalances.isLoading}
-            sourcePreviewFailed={sourceBalances.isError}
             destinationPreviewLoading={destinationBalances.isLoading}
-            destinationPreviewFailed={destinationBalances.isError}
             onResolveLabel={handleResolveLabel}
           />
         </Card>
 
-        {failure && failedField === null ? (
-          <Alert type="error" showIcon title={failure.message} />
-        ) : null}
       </Space>
 
       <Space className={styles.actions} size="middle">
         <Button onClick={() => navigate({ to: '/operations' })}>Скасувати</Button>
-        <Button loading={isSaving} onClick={handleSubmit((values) => onSaveDraft(values))}>
+        <Button loading={isSaving} onClick={handleSubmit((values) => submit(values, onSaveDraft))}>
           Зберегти чернетку
         </Button>
         <Button
           type="primary"
           loading={isSaving}
-          onClick={handleSubmit((values) => onSaveAndPost(values))}
+          onClick={handleSubmit((values) => submit(values, onSaveAndPost))}
         >
           Провести операцію
         </Button>

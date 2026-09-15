@@ -1,17 +1,14 @@
 import { Col, Form, Row, Typography } from 'antd';
 import { Controller, type Control, type FieldErrors } from 'react-hook-form';
-import type { PublicError } from '../../../../shared/contracts';
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import { ReferenceSelect } from '../../../references';
 import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
-import { operationSaveFailureField } from '../../model/operation-save-failure';
 
 type OperationHolderFieldsProps = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly control: Control<OperationFormInput, any, OperationFormValues>;
   readonly errors: FieldErrors<OperationFormInput>;
   readonly primitive: MovementPrimitive | null;
-  readonly failure: PublicError | null;
 };
 
 /**
@@ -23,16 +20,14 @@ export function OperationHolderFields({
   control,
   errors,
   primitive,
-  failure,
 }: OperationHolderFieldsProps) {
-  const failedField = failure ? operationSaveFailureField(failure.code) : null;
   const hasSource = primitive === 'TRANSFER' || primitive === 'OUTGOING';
   const hasDestination = primitive === 'INCOMING' || primitive === 'TRANSFER';
   const sourceHeading = primitive === 'TRANSFER' ? 'Звідки' : 'Вибуває з';
   const destinationHeading = primitive === 'TRANSFER' ? 'Куди' : 'Надходить до';
 
   function helpFor(field: Exclude<keyof OperationFormInput, 'lines'>): string | undefined {
-    return errors[field]?.message ?? (failedField === field ? failure?.message : undefined);
+    return errors[field]?.message;
   }
 
   const sourceFields = hasSource ? (
@@ -43,9 +38,7 @@ export function OperationHolderFields({
       <Form.Item
         label="Місце зберігання"
         htmlFor="operation-source-location"
-        validateStatus={
-          errors.sourceLocationId || failedField === 'sourceLocationId' ? 'error' : ''
-        }
+        validateStatus={errors.sourceLocationId ? 'error' : ''}
         help={helpFor('sourceLocationId')}
         style={{ marginBottom: 12 }}
       >
@@ -101,9 +94,7 @@ export function OperationHolderFields({
       <Form.Item
         label="Місце зберігання"
         htmlFor="operation-destination-location"
-        validateStatus={
-          errors.destinationLocationId || failedField === 'destinationLocationId' ? 'error' : ''
-        }
+        validateStatus={errors.destinationLocationId ? 'error' : ''}
         help={helpFor('destinationLocationId')}
         style={{ marginBottom: 12 }}
       >

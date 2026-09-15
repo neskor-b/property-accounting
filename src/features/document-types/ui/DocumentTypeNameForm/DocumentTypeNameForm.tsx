@@ -1,8 +1,11 @@
-import { Alert, Button, Card, Form, Input } from 'antd';
+import { App as AntdApp, Alert, Button, Card, Form, Input } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { DocumentTypeDto } from '../../../../shared/contracts';
-import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import {
+  failureNotification,
+  publicErrorOf,
+} from '../../../../renderer/lib/invoke-accounting-api';
 import { useRenameDocumentType } from '../../api/document-type-api';
 import {
   documentTypeNameSchema,
@@ -14,38 +17,50 @@ type DocumentTypeNameFormProps = {
 };
 
 export function DocumentTypeNameForm({ documentType }: DocumentTypeNameFormProps) {
+  const { notification } = AntdApp.useApp();
   const rename = useRenameDocumentType();
-  const { control, handleSubmit, formState } = useForm<DocumentTypeNameValues>({
+  const { control, handleSubmit, formState, setError } = useForm<DocumentTypeNameValues>({
     resolver: zodResolver(documentTypeNameSchema),
     values: { name: documentType.name },
   });
-  const failure = publicErrorOf(rename.error, 'Не вдалося перейменувати тип документа');
+
+  async function submit(values: DocumentTypeNameValues): Promise<void> {
+    try {
+      await rename.mutateAsync({ documentTypeId: documentType.id, name: values.name });
+    } catch (error) {
+      const failure = publicErrorOf(error, 'Не вдалося перейменувати тип документа');
+      if (
+        failure?.code === 'DOCUMENT_TYPE_NAME_REQUIRED' ||
+        failure?.code === 'DOCUMENT_TYPE_NAME_TAKEN'
+      ) {
+        setError('name', { type: 'server', message: failure.message }, { shouldFocus: true });
+        return;
+      }
+      notification.error(failureNotification(error, 'Не вдалося перейменувати тип документа'));
+    }
+  }
 
   return (
     <Card title="Назва">
       <Form
         layout="vertical"
-        onFinish={() =>
-          void handleSubmit((values) =>
-            rename
-              .mutateAsync({ documentTypeId: documentType.id, name: values.name })
-              .catch(() => undefined),
-          )()
-        }
+        onFinish={handleSubmit(submit)}
       >
         <Form.Item
           label="Назва типу"
+          htmlFor="document-type-name"
           validateStatus={formState.errors.name ? 'error' : undefined}
           help={formState.errors.name?.message}
         >
-          <Controller name="name" control={control} render={({ field }) => <Input {...field} />} />
+          <Controller
+            name="name"
+            control={control}
+            render={({ field }) => <Input id="document-type-name" {...field} />}
+          />
         </Form.Item>
         <Button type="primary" htmlType="submit" loading={rename.isPending}>
           Зберегти назву
         </Button>
-        {failure ? (
-          <Alert type="error" showIcon title={failure.message} style={{ marginTop: 16 }} />
-        ) : null}
       </Form>
       <Alert
         type="info"

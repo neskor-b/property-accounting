@@ -1,14 +1,14 @@
-import { Alert, Checkbox, Modal, Typography } from 'antd';
+import { App as AntdApp, Checkbox, Modal, Typography } from 'antd';
 import { useState } from 'react';
 import { useDocumentTypes } from '../../../document-types';
+import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 
 type AllowedDocumentTypesModalProps = {
   readonly open: boolean;
   readonly operationTypeName: string;
   readonly selectedIds: readonly string[];
   readonly confirmLoading: boolean;
-  readonly errorMessage: string | null;
-  readonly onSubmit: (documentTypeIds: readonly string[]) => void;
+  readonly onSubmit: (documentTypeIds: readonly string[]) => Promise<void>;
   readonly onCancel: () => void;
 };
 
@@ -17,10 +17,10 @@ export function AllowedDocumentTypesModal({
   operationTypeName,
   selectedIds,
   confirmLoading,
-  errorMessage,
   onSubmit,
   onCancel,
 }: AllowedDocumentTypesModalProps) {
+  const { notification } = AntdApp.useApp();
   // Незбережений вибір — ефемерний стан модалки; викликач монтує її наново на кожне відкриття
   // (`key`), тож початкове значення не треба синхронізувати ефектом.
   const [checked, setChecked] = useState<readonly string[]>(selectedIds);
@@ -34,7 +34,13 @@ export function AllowedDocumentTypesModal({
       okText="Зберегти"
       cancelText="Скасувати"
       confirmLoading={confirmLoading}
-      onOk={() => onSubmit(checked)}
+      onOk={() =>
+        void onSubmit(checked).catch((error: unknown) =>
+          notification.error(
+            failureNotification(error, 'Не вдалося зберегти перелік допустимих підстав'),
+          ),
+        )
+      }
       onCancel={onCancel}
       destroyOnHidden
     >
@@ -51,7 +57,6 @@ export function AllowedDocumentTypesModal({
           style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
         />
       )}
-      {errorMessage ? <Alert type="error" showIcon title={errorMessage} /> : null}
     </Modal>
   );
 }

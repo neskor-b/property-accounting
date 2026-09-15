@@ -1,5 +1,6 @@
 import type { CollapseProps, MenuProps } from 'antd';
 import {
+  App as AntdApp,
   Alert,
   Badge,
   Button,
@@ -31,6 +32,7 @@ import {
   isDistributionParentRow,
 } from '../../model/distribution-row';
 import styles from './HomePage.module.css';
+import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 
 type DistributionRow = HomeDashboardDto['valueByLocation'][number]['children'][number] & {
   readonly children?: readonly DistributionRow[];
@@ -213,9 +215,20 @@ function quickActionMenu(actions: readonly HomeQuickActionDto[]): MenuProps['ite
 }
 
 export function HomePage() {
+  const { notification } = AntdApp.useApp();
   const query = useHomeDashboardQuery();
   const navigate = useNavigate();
   const rebuild = useBalanceRebuild();
+
+  async function rebuildBalances(): Promise<void> {
+    try {
+      await rebuild.rebuild();
+      notification.success({ message: 'Залишки відновлено з журналу' });
+    } catch (error) {
+      notification.error(failureNotification(error, 'Не вдалося відновити залишки'));
+    }
+  }
+
   if (query.isLoading) return <HomeDashboardSkeleton />;
   if (query.isError || !query.data) {
     return <AlertState description="Не вдалося завантажити головну сторінку" />;
@@ -257,7 +270,7 @@ export function HomePage() {
             showIcon
             message="Залишки не відповідають журналу операцій"
             action={
-              <Button onClick={() => void rebuild.rebuild()} loading={rebuild.isPending}>
+              <Button onClick={() => void rebuildBalances()} loading={rebuild.isPending}>
                 Відновити залишки
               </Button>
             }
@@ -266,8 +279,6 @@ export function HomePage() {
         {dashboard.balanceHealth.status === 'UNREPLAYABLE' && (
           <Alert type="warning" showIcon message={dashboard.balanceHealth.message} />
         )}
-        {rebuild.error && <Alert type="error" showIcon message={rebuild.error.message} />}
-
         <div className={styles.kpiStrip}>
           <div className={`${styles.kpiItem} ${styles.primaryKpi}`}>
             <Statistic

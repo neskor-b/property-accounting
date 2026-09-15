@@ -7,7 +7,7 @@ import type { DocumentFormInput } from './document-form-schema';
 // CATALOG_RECORD_NOT_FOUND is deliberately not mapped here: `ManageDocuments` returns it both for
 // "the registration journal you selected no longer exists" and for "the document itself no longer
 // exists", and `PublicError` carries only `{code, message}` — no recordType to tell the two apart
-// at this layer. An unmapped code falls through to the generic footer alert, which stays correct
+// at this layer. An unmapped code falls through to a generic toast, which stays correct
 // for both cases; disambiguating it is reference-catalog-screen territory (roadmap item 9, §8.5).
 const fieldByFailureCode: Readonly<Record<string, keyof DocumentFormInput>> = {
   DOCUMENT_NUMBER_REQUIRED: 'number',

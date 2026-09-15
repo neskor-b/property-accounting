@@ -18,3 +18,7 @@
 .input {
   width: 160px;
 }
+
+.field {
+  margin-bottom: 0;
+}

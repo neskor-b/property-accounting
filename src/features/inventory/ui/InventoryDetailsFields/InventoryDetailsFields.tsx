@@ -1,9 +1,7 @@
 import { Col, Form, Input, Row } from 'antd';
 import { Controller, type Control, type FieldValues, type Path } from 'react-hook-form';
-import type { PublicError } from '../../../../shared/contracts';
 import { ReferenceSelect } from '../../../references';
 import type { InventoryFormInput } from '../../model/inventory-form-schema';
-import { inventorySaveFailureField } from '../../model/inventory-save-failure';
 import styles from './InventoryDetailsFields.module.css';
 
 // The card's edit form and the creation form render exactly these six requisites (§4.1), so they
@@ -29,25 +27,19 @@ type InventoryDetailsFieldsProps<TValues extends InventoryFormInput> = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly control: Control<TValues, any, FieldValues>;
   readonly errors: Partial<Record<keyof InventoryFormInput, { readonly message?: string }>>;
-  readonly saveFailure: PublicError | null;
 };
 
 export function InventoryDetailsFields<TValues extends InventoryFormInput>({
   control,
   errors,
-  saveFailure,
 }: InventoryDetailsFieldsProps<TValues>) {
-  const failedField = saveFailure ? inventorySaveFailureField(saveFailure.code) : null;
   return (
     <>
       <Form.Item
         label="Інвентарний номер"
         htmlFor="inventory-number"
-        validateStatus={errors.inventoryNumber || failedField === 'inventoryNumber' ? 'error' : ''}
-        help={
-          errors.inventoryNumber?.message ??
-          (failedField === 'inventoryNumber' ? saveFailure?.message : undefined)
-        }
+        validateStatus={errors.inventoryNumber ? 'error' : ''}
+        help={errors.inventoryNumber?.message}
       >
         <Controller
           control={control}
@@ -60,8 +52,8 @@ export function InventoryDetailsFields<TValues extends InventoryFormInput>({
       <Form.Item
         label="Назва"
         htmlFor="inventory-name"
-        validateStatus={errors.name || failedField === 'name' ? 'error' : ''}
-        help={errors.name?.message ?? (failedField === 'name' ? saveFailure?.message : undefined)}
+        validateStatus={errors.name ? 'error' : ''}
+        help={errors.name?.message}
       >
         <Controller
           control={control}
@@ -74,8 +66,8 @@ export function InventoryDetailsFields<TValues extends InventoryFormInput>({
       <Form.Item
         label="Одиниця виміру"
         htmlFor="inventory-unit"
-        validateStatus={errors.unit || failedField === 'unit' ? 'error' : ''}
-        help={errors.unit?.message ?? (failedField === 'unit' ? saveFailure?.message : undefined)}
+        validateStatus={errors.unit ? 'error' : ''}
+        help={errors.unit?.message}
       >
         <Controller
           control={control}
@@ -88,11 +80,8 @@ export function InventoryDetailsFields<TValues extends InventoryFormInput>({
       <Form.Item
         label="Ціна за одиницю, грн"
         htmlFor="inventory-unit-price"
-        validateStatus={errors.unitPrice || failedField === 'unitPrice' ? 'error' : ''}
-        help={
-          errors.unitPrice?.message ??
-          (failedField === 'unitPrice' ? saveFailure?.message : undefined)
-        }
+        validateStatus={errors.unitPrice ? 'error' : ''}
+        help={errors.unitPrice?.message}
       >
         <Controller
           control={control}
@@ -113,8 +102,8 @@ export function InventoryDetailsFields<TValues extends InventoryFormInput>({
           <Form.Item
             label="Книга обліку"
             htmlFor="inventory-book-id"
-            validateStatus={failedField === 'bookId' ? 'error' : ''}
-            help={failedField === 'bookId' ? saveFailure?.message : undefined}
+            validateStatus={errors.bookId ? 'error' : ''}
+            help={errors.bookId?.message}
           >
             <Controller
               control={control}

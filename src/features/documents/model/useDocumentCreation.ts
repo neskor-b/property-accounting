@@ -1,39 +1,32 @@
 import { useNavigate } from '@tanstack/react-router';
-import type { DocumentSaveDto } from '../../../shared/contracts';
+import { App as AntdApp } from 'antd';
 import type { DocumentCreateRequest } from '../../../shared/schemas';
 import { useDocumentCreateMutation } from '../api/document-api';
-import { publicErrorOf } from '../../../renderer/lib/invoke-accounting-api';
 
 /**
- * The saved document is read from the mutation's own data, never mirrored into state — the same
- * structure decision 23 gave the inventory wizard. Two consequences fall out of it for free: a
- * second press cannot create a second document, and the phase the form renders is always the phase
- * the server actually produced.
- *
- * Navigation is the normal ending (§8.4: the created document opens as a card). A warning keeps the
- * user here instead: §9 says a possible duplicate is reported *after* saving and offers no
- * cancellation, so the report has to be somewhere the user is still standing.
+ * Navigation is the normal ending (§8.4: the created document opens as a card). A warning is
+ * emitted through the application-level notification context before navigation, so it stays
+ * visible without turning the form into a second owner of the saved result.
  */
 export function useDocumentCreation() {
+  const { notification } = AntdApp.useApp();
   const navigate = useNavigate();
   const create = useDocumentCreateMutation();
-  const saved: DocumentSaveDto | null = create.data ?? null;
 
   async function saveDocument(request: DocumentCreateRequest): Promise<void> {
-    try {
-      const result = saved ?? (await create.mutateAsync(request));
-      if (result.warnings.length === 0) {
-        navigate({ to: '/documents/$documentId', params: { documentId: result.document.id } });
-      }
-    } catch {
-      // The refusal already lives in the mutation state, and the form reads it from there (§9).
-      return;
+    const result = await create.mutateAsync(request);
+    if (result.warnings.length > 0) {
+      notification.warning({
+        message: 'Документ створено з попередженням',
+        description: result.warnings.map((warning) => warning.message).join(' • '),
+      });
+    } else {
+      notification.success({ message: 'Документ створено' });
     }
+    await navigate({ to: '/documents/$documentId', params: { documentId: result.document.id } });
   }
 
   return {
-    saved,
-    saveFailure: publicErrorOf(create.error, 'Не вдалося створити документ'),
     isSaving: create.isPending,
     saveDocument,
   };

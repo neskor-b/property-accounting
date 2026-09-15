@@ -1,8 +1,8 @@
-import { Alert, Button, Card, Checkbox, Flex, Form } from 'antd';
+import { App as AntdApp, Button, Card, Checkbox, Flex, Form } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { DocumentTypeDto } from '../../../../shared/contracts';
-import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { useSetDocumentTypeRequiredFields } from '../../api/document-type-api';
 import {
   documentTypeRequirementsSchema,
@@ -21,6 +21,7 @@ const fields: readonly { name: keyof DocumentTypeRequirementsValues; label: stri
 ];
 
 export function DocumentTypeRequirementsForm({ documentType }: DocumentTypeRequirementsFormProps) {
+  const { notification } = AntdApp.useApp();
   const requiredFields = useSetDocumentTypeRequiredFields();
   const { control, handleSubmit } = useForm<DocumentTypeRequirementsValues>({
     resolver: zodResolver(documentTypeRequirementsSchema),
@@ -31,19 +32,22 @@ export function DocumentTypeRequirementsForm({ documentType }: DocumentTypeRequi
       requiresRegisterEntryNumber: documentType.requiresRegisterEntryNumber,
     },
   });
-  const failure = publicErrorOf(requiredFields.error, 'Не вдалося зберегти обовʼязкові реквізити');
+
+  async function submit(values: DocumentTypeRequirementsValues): Promise<void> {
+    try {
+      await requiredFields.mutateAsync({ documentTypeId: documentType.id, requirements: values });
+    } catch (error) {
+      notification.error(
+        failureNotification(error, 'Не вдалося зберегти обовʼязкові реквізити'),
+      );
+    }
+  }
 
   return (
     <Card title="Обовʼязкові реквізити">
       <Form
         layout="vertical"
-        onFinish={() =>
-          void handleSubmit((values) =>
-            requiredFields
-              .mutateAsync({ documentTypeId: documentType.id, requirements: values })
-              .catch(() => undefined),
-          )()
-        }
+        onFinish={handleSubmit(submit)}
       >
         <Flex vertical gap="small" style={{ marginBottom: 16 }}>
           {fields.map((field) => (
@@ -65,9 +69,6 @@ export function DocumentTypeRequirementsForm({ documentType }: DocumentTypeRequi
         <Button type="primary" htmlType="submit" loading={requiredFields.isPending}>
           Зберегти реквізити
         </Button>
-        {failure ? (
-          <Alert type="error" showIcon title={failure.message} style={{ marginTop: 16 }} />
-        ) : null}
       </Form>
     </Card>
   );

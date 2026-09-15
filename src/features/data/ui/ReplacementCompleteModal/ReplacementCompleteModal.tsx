@@ -1,4 +1,5 @@
-import { Alert, Button, Flex, Modal, Typography } from 'antd';
+import { App as AntdApp, Alert, Button, Flex, Modal, Typography } from 'antd';
+import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { useRelaunchMutation } from '../../api/data-api';
 import type { ReplacementOutcome } from '../../model/replacement-outcome';
 
@@ -11,6 +12,7 @@ type ReplacementCompleteModalProps = {
  * технічну відмову. Вікно не закривається й лишає рівно один вихід — перезапуск.
  */
 export function ReplacementCompleteModal({ outcome }: ReplacementCompleteModalProps) {
+  const { notification } = AntdApp.useApp();
   const relaunch = useRelaunchMutation();
 
   return (
@@ -21,7 +23,19 @@ export function ReplacementCompleteModal({ outcome }: ReplacementCompleteModalPr
       keyboard={false}
       title={outcome.kind === 'REPLACED' ? 'Робочу базу замінено' : 'Заміну не виконано'}
       footer={
-        <Button type="primary" loading={relaunch.isPending} onClick={() => relaunch.mutate()}>
+        <Button
+          type="primary"
+          loading={relaunch.isPending}
+          onClick={() =>
+            void relaunch
+              .mutateAsync()
+              .catch((error: unknown) =>
+                notification.error(
+                  failureNotification(error, 'Не вдалося перезапустити застосунок'),
+                ),
+              )
+          }
+        >
           Перезапустити
         </Button>
       }

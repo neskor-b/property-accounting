@@ -34,18 +34,18 @@ export function OperationCreatePage() {
     );
   }
 
-  function handleSaveDraft(values: OperationFormValues): void {
+  async function handleSaveDraft(values: OperationFormValues): Promise<void> {
     const primitive = primitiveFor(values);
     // Unreachable in practice: the form's own schema requires a non-empty `operationTypeId`
     // before `handleSubmit` calls this at all. Guarded because TypeScript cannot know that.
-    if (primitive === null) return;
-    void editor.saveDraft(operationPostRequest(values, primitive, 'DRAFT'));
+    if (primitive === null) throw new Error('Не вдалося визначити тип операції');
+    await editor.saveDraft(operationPostRequest(values, primitive, 'DRAFT'));
   }
 
-  function handleSaveAndPost(values: OperationFormValues): void {
+  async function handleSaveAndPost(values: OperationFormValues): Promise<void> {
     const primitive = primitiveFor(values);
-    if (primitive === null) return;
-    void editor.saveAndPost(operationPostRequest(values, primitive, 'POSTED'));
+    if (primitive === null) throw new Error('Не вдалося визначити тип операції');
+    await editor.saveAndPost(operationPostRequest(values, primitive, 'POSTED'));
   }
 
   return (
@@ -56,7 +56,6 @@ export function OperationCreatePage() {
       <OperationForm
         mode="create"
         defaultValues={defaultValues}
-        failure={editor.failure}
         isSaving={editor.isSaving}
         onSaveDraft={handleSaveDraft}
         onSaveAndPost={handleSaveAndPost}

@@ -1,9 +1,21 @@
-import { Alert, Button, Card, Empty, Flex, Select, Space, Switch, Table, Tag, Typography } from 'antd';
+import {
+  App as AntdApp,
+  Button,
+  Card,
+  Empty,
+  Flex,
+  Select,
+  Space,
+  Switch,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
-import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { useReferenceOptions } from '../../../references';
 import {
   useDocumentTypeStatuses,
@@ -25,11 +37,21 @@ type RouteFormValues = {
 };
 
 export function DocumentTypeStatusRoute({ documentTypeId }: DocumentTypeStatusRouteProps) {
+  const { notification } = AntdApp.useApp();
   const savedRoute = useDocumentTypeStatuses(documentTypeId, true);
   const statuses = useReferenceOptions('STATUS');
   const saveRoute = useSetDocumentTypeStatusRoute();
   const finality = useSetDocumentTypeStatusFinality();
   const [statusToAdd, setStatusToAdd] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (statuses.error) {
+      notification.error({
+        key: 'document-type-status-options-error',
+        ...failureNotification(statuses.error, 'Не вдалося завантажити довідник статусів'),
+      });
+    }
+  }, [notification, statuses.error]);
 
   const saved = savedRoute.data ?? [];
   const { control, handleSubmit } = useForm<RouteFormValues>({
@@ -79,7 +101,11 @@ export function DocumentTypeStatusRoute({ documentTypeId }: DocumentTypeStatusRo
           onChange={(isFinal) =>
             void finality
               .mutateAsync({ documentTypeId, statusId: record.statusId, isFinal })
-              .catch(() => undefined)
+              .catch((error: unknown) =>
+                notification.error(
+                  failureNotification(error, 'Не вдалося змінити завершальність статусу'),
+                ),
+              )
           }
         />
       ),
@@ -106,10 +132,16 @@ export function DocumentTypeStatusRoute({ documentTypeId }: DocumentTypeStatusRo
     },
   ];
 
-  const routeFailure = publicErrorOf(saveRoute.error, 'Не вдалося зберегти маршрут статусів');
-  const finalityFailure = !finality.isPending
-    ? publicErrorOf(finality.error, 'Не вдалося змінити завершальність статусу')
-    : null;
+  async function submit(values: RouteFormValues): Promise<void> {
+    try {
+      await saveRoute.mutateAsync({
+        documentTypeId,
+        statusIds: values.steps.map((step) => step.statusId),
+      });
+    } catch (error) {
+      notification.error(failureNotification(error, 'Не вдалося зберегти маршрут статусів'));
+    }
+  }
 
   return (
     <Card
@@ -138,6 +170,8 @@ export function DocumentTypeStatusRoute({ documentTypeId }: DocumentTypeStatusRo
         <Select
           style={{ minWidth: 240 }}
           placeholder="Додати статус"
+          loading={statuses.isLoading}
+          disabled={statuses.isError}
           value={statusToAdd}
           onChange={(value: string) => setStatusToAdd(value)}
           options={addable.map((status) => ({ value: status.id, label: status.name }))}
@@ -165,16 +199,7 @@ export function DocumentTypeStatusRoute({ documentTypeId }: DocumentTypeStatusRo
           type="primary"
           loading={saveRoute.isPending}
           disabled={fields.length === 0}
-          onClick={() =>
-            void handleSubmit((values) =>
-              saveRoute
-                .mutateAsync({
-                  documentTypeId,
-                  statusIds: values.steps.map((step) => step.statusId),
-                })
-                .catch(() => undefined),
-            )()
-          }
+          onClick={() => void handleSubmit(submit)()}
         >
           Зберегти маршрут
         </Button>
@@ -182,12 +207,6 @@ export function DocumentTypeStatusRoute({ documentTypeId }: DocumentTypeStatusRo
           Завершальність зберігається окремо й одразу — лише для кроків уже збереженого маршруту.
         </Typography.Text>
       </Flex>
-      {routeFailure ? (
-        <Alert type="error" showIcon title={routeFailure.message} style={{ marginTop: 16 }} />
-      ) : null}
-      {finalityFailure ? (
-        <Alert type="error" showIcon title={finalityFailure.message} style={{ marginTop: 16 }} />
-      ) : null}
     </Card>
   );
 }

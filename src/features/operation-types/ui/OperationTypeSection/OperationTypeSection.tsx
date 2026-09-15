@@ -1,5 +1,5 @@
 import {
-  Alert,
+  App as AntdApp,
   Button,
   Dropdown,
   Empty,
@@ -15,7 +15,10 @@ import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import type { OperationTypeDto } from '../../../../shared/contracts';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
-import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import {
+  failureNotification,
+  publicErrorOf,
+} from '../../../../renderer/lib/invoke-accounting-api';
 import { useDocumentTypes } from '../../../document-types';
 import { ReferenceNameModal } from '../../../references';
 import {
@@ -31,6 +34,7 @@ import { AllowedDocumentTypesModal } from '../AllowedDocumentTypesModal';
 import { OperationTypeCreateModal } from '../OperationTypeCreateModal';
 
 export function OperationTypeSection() {
+  const { notification } = AntdApp.useApp();
   const catalog = useOperationTypes(true);
   const documentTypes = useDocumentTypes(true);
   const creation = useCreateOperationType();
@@ -93,7 +97,11 @@ export function OperationTypeSection() {
           onChange={(required) =>
             void basisRequired
               .mutateAsync({ operationTypeId: record.id, required })
-              .catch(() => undefined)
+              .catch((error: unknown) =>
+                notification.error(
+                  failureNotification(error, 'Не вдалося змінити обовʼязковість підстави'),
+                ),
+              )
           }
         />
       ),
@@ -169,7 +177,11 @@ export function OperationTypeSection() {
             void deactivation
               .mutateAsync(record.id)
               .then(() => setDeactivationTarget(null))
-              .catch(() => undefined)
+              .catch((error: unknown) =>
+                notification.error(
+                  failureNotification(error, 'Не вдалося деактивувати тип операції'),
+                ),
+              )
           }
           onCancel={() => setDeactivationTarget(null)}
         >
@@ -204,17 +216,6 @@ export function OperationTypeSection() {
     },
   ];
 
-  // Поки мутація в польоті, відмова попередньої спроби не показується як свіжа.
-  const rowFailure =
-    [
-      !basisRequired.isPending
-        ? publicErrorOf(basisRequired.error, 'Не вдалося змінити обовʼязковість підстави')?.message
-        : null,
-      !deactivation.isPending
-        ? publicErrorOf(deactivation.error, 'Не вдалося деактивувати тип операції')?.message
-        : null,
-    ].find((message) => message) ?? null;
-
   return (
     <section aria-labelledby="operation-types-title">
       <Flex justify="space-between" align="center" style={{ marginBottom: 16 }}>
@@ -228,9 +229,6 @@ export function OperationTypeSection() {
           Створити тип операції
         </Button>
       </Flex>
-      {rowFailure ? (
-        <Alert type="error" showIcon title={rowFailure} style={{ marginBottom: 16 }} />
-      ) : null}
       <Table
         rowKey="id"
         columns={columns}
@@ -248,15 +246,10 @@ export function OperationTypeSection() {
         key={`create-${modalSession}`}
         open={isCreating}
         confirmLoading={creation.isPending}
-        errorMessage={
-          publicErrorOf(creation.error, 'Не вдалося створити тип операції')?.message ?? null
-        }
-        onSubmit={(values) =>
-          void creation
-            .mutateAsync(values)
-            .then(() => setIsCreating(false))
-            .catch(() => undefined)
-        }
+        onSubmit={async (values) => {
+          await creation.mutateAsync(values);
+          setIsCreating(false);
+        }}
         onCancel={() => setIsCreating(false)}
       />
       <ReferenceNameModal
@@ -266,15 +259,10 @@ export function OperationTypeSection() {
         okText="Перейменувати"
         initialValue={renaming?.name ?? ''}
         confirmLoading={rename.isPending}
-        errorMessage={
-          publicErrorOf(rename.error, 'Не вдалося перейменувати тип операції')?.message ?? null
-        }
-        onSubmit={(name) => {
+        onSubmit={async (name) => {
           if (!renaming) return;
-          void rename
-            .mutateAsync({ operationTypeId: renaming.id, name })
-            .then(() => setRenaming(null))
-            .catch(() => undefined);
+          await rename.mutateAsync({ operationTypeId: renaming.id, name });
+          setRenaming(null);
         }}
         onCancel={() => setRenaming(null)}
       />
@@ -285,19 +273,13 @@ export function OperationTypeSection() {
           operationTypeName={editingAllowed.name}
           selectedIds={editingAllowed.allowedDocumentTypeIds}
           confirmLoading={allowedTypes.isPending}
-          errorMessage={
-            publicErrorOf(allowedTypes.error, 'Не вдалося зберегти перелік допустимих підстав')
-              ?.message ?? null
-          }
-          onSubmit={(documentTypeIds) =>
-            void allowedTypes
-              .mutateAsync({
-                operationTypeId: editingAllowed.id,
-                documentTypeIds: [...documentTypeIds],
-              })
-              .then(() => setEditingAllowed(null))
-              .catch(() => undefined)
-          }
+          onSubmit={async (documentTypeIds) => {
+            await allowedTypes.mutateAsync({
+              operationTypeId: editingAllowed.id,
+              documentTypeIds: [...documentTypeIds],
+            });
+            setEditingAllowed(null);
+          }}
           onCancel={() => setEditingAllowed(null)}
         />
       ) : null}

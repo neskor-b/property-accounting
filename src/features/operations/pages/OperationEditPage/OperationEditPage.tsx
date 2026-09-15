@@ -90,20 +90,20 @@ export function OperationEditPage() {
     );
   }
 
-  function handleSaveDraft(values: OperationFormValues): void {
+  async function handleSaveDraft(values: OperationFormValues): Promise<void> {
     const primitive = primitiveFor(values);
     // The fallback above covers the common case (operation's own type deactivated since posting),
     // but a genuinely different, no-longer-active type id the user picked before it was
-    // deactivated mid-session could still resolve to `null` here. That residual case is
-    // intentionally silent for now: the button simply does nothing rather than crash.
-    if (primitive === null) return;
-    void editor.saveDraft(operationPostRequest(values, primitive, 'DRAFT'), operation);
+    // deactivated mid-session could still resolve to `null` here. That residual case becomes a
+    // generic save toast through OperationForm.
+    if (primitive === null) throw new Error('Не вдалося визначити тип операції');
+    await editor.saveDraft(operationPostRequest(values, primitive, 'DRAFT'), operation);
   }
 
-  function handleSaveAndPost(values: OperationFormValues): void {
+  async function handleSaveAndPost(values: OperationFormValues): Promise<void> {
     const primitive = primitiveFor(values);
-    if (primitive === null) return;
-    void editor.saveAndPost(operationPostRequest(values, primitive, 'POSTED'), operation);
+    if (primitive === null) throw new Error('Не вдалося визначити тип операції');
+    await editor.saveAndPost(operationPostRequest(values, primitive, 'POSTED'), operation);
   }
 
   return (
@@ -114,7 +114,6 @@ export function OperationEditPage() {
       <OperationForm
         mode="edit"
         defaultValues={operationFormValuesFromCard(operation)}
-        failure={editor.failure}
         isSaving={editor.isSaving}
         onSaveDraft={handleSaveDraft}
         onSaveAndPost={handleSaveAndPost}

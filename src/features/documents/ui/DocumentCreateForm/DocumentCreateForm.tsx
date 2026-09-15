@@ -1,9 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Form, Select, Space, Spin, Tag, Typography } from 'antd';
+import { App as AntdApp, Alert, Button, Form, Select, Space, Spin, Tag, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import type { PublicError } from '../../../../shared/contracts';
 import type { DocumentCreateRequest } from '../../../../shared/schemas';
 import { useDocumentTypeStatuses, useDocumentTypes } from '../../../document-types';
 import {
@@ -16,16 +14,16 @@ import {
 import { documentCreateSaveFailureField } from '../../model/document-save-failure';
 import { effectiveStatusId, selectableStatuses } from '../../model/document-status-route';
 import { DocumentRequisiteFields } from '../DocumentRequisiteFields';
+import {
+  failureNotification,
+  publicErrorOf,
+} from '../../../../renderer/lib/invoke-accounting-api';
 
 type DocumentCreateFormProps = {
   // undefined means "every active type"; a narrowed list is what the basis-document modal passes
   // (Task 9), where only the operation type's allowed types may be created.
   readonly allowedDocumentTypeIds?: readonly string[];
   readonly submitLabel: string;
-  // Present only after the document exists. It carries both meanings at once: the phase (the form
-  // locks, the submit button goes away) and what to show instead — the caller's own notice.
-  readonly savedNotice?: ReactNode;
-  readonly saveFailure: PublicError | null;
   readonly isSaving: boolean;
   readonly saveDocument: (request: DocumentCreateRequest) => Promise<void>;
 };
@@ -33,11 +31,10 @@ type DocumentCreateFormProps = {
 export function DocumentCreateForm({
   allowedDocumentTypeIds,
   submitLabel,
-  savedNotice,
-  saveFailure,
   isSaving,
   saveDocument,
 }: DocumentCreateFormProps) {
+  const { notification } = AntdApp.useApp();
   const documentTypes = useDocumentTypes();
   const availableTypes = (documentTypes.data ?? []).filter(
     (type) => allowedDocumentTypeIds === undefined || allowedDocumentTypeIds.includes(type.id),
@@ -47,6 +44,7 @@ export function DocumentCreateForm({
     control,
     formState: { errors },
     handleSubmit,
+    setError,
   } = useForm<DocumentCreateFormInput, undefined, DocumentCreateFormValues>({
     // The schema depends on a field of the form it validates (the type decides which requisites are
     // required, §5.2). Reading the type out of the values being validated is what keeps that from
@@ -70,14 +68,23 @@ export function DocumentCreateForm({
   // document type correct with no effect: a status that belonged to the previous route simply
   // stops being selectable, and the next render falls back to the new route's own default.
   const statusId = effectiveStatusId(chosenStatusId, statuses.data ?? []);
-  const failedField = saveFailure ? documentCreateSaveFailureField(saveFailure.code) : null;
   // An obstacle visible before the save (§8.7): a route the repository would refuse outright is
   // explained the moment its emptiness is known, not after a failed submit.
   const routeHasNoActiveStatus =
     documentTypeId !== '' && statuses.data !== undefined && statusOptions.length === 0;
 
   async function submitDocument(values: DocumentCreateFormValues): Promise<void> {
-    await saveDocument(documentCreateValuesToRequest(values, statusId));
+    try {
+      await saveDocument(documentCreateValuesToRequest(values, statusId));
+    } catch (error) {
+      const failure = publicErrorOf(error, 'Не вдалося створити документ');
+      const failedField = failure ? documentCreateSaveFailureField(failure.code) : null;
+      if (failure && failedField) {
+        setError(failedField, { type: 'server', message: failure.message }, { shouldFocus: true });
+        return;
+      }
+      notification.error(failureNotification(error, 'Не вдалося створити документ'));
+    }
   }
 
   if (documentTypes.isError) {
@@ -118,22 +125,12 @@ export function DocumentCreateForm({
 
   return (
     <>
-      {/* Ant Design's `Form` propagates `disabled` to every field it lays out, including the
-          requisites this component composes from `DocumentRequisiteFields` — so locking the saved
-          phase needs no per-field prop threaded through that component. */}
-      <Form
-        layout="vertical"
-        disabled={Boolean(savedNotice)}
-        onFinish={handleSubmit(submitDocument)}
-      >
+      <Form layout="vertical" onFinish={handleSubmit(submitDocument)}>
         <Form.Item
           label="Тип документа"
           htmlFor="document-type-id"
-          validateStatus={errors.documentTypeId || failedField === 'documentTypeId' ? 'error' : ''}
-          help={
-            errors.documentTypeId?.message ??
-            (failedField === 'documentTypeId' ? saveFailure?.message : undefined)
-          }
+          validateStatus={errors.documentTypeId ? 'error' : ''}
+          help={errors.documentTypeId?.message}
         >
           <Controller
             control={control}
@@ -167,8 +164,8 @@ export function DocumentCreateForm({
           <Form.Item
             label="Статус документа"
             htmlFor="document-status-id"
-            validateStatus={failedField === 'statusId' ? 'error' : ''}
-            help={failedField === 'statusId' ? saveFailure?.message : undefined}
+            validateStatus={errors.statusId ? 'error' : ''}
+            help={errors.statusId?.message}
           >
             <Controller
               control={control}
@@ -197,31 +194,19 @@ export function DocumentCreateForm({
           </Form.Item>
         )}
 
-        <DocumentRequisiteFields
-          control={control}
-          errors={errors}
-          failedField={failedField}
-          saveFailure={saveFailure}
-        />
+        <DocumentRequisiteFields control={control} errors={errors} />
 
-        {saveFailure && failedField === null ? (
-          <Alert type="error" showIcon title={saveFailure.message} />
-        ) : null}
-
-        {savedNotice ? null : (
-          <Space>
-            <Button
-              htmlType="submit"
-              type="primary"
-              loading={isSaving}
-              disabled={routeHasNoActiveStatus}
-            >
-              {submitLabel}
-            </Button>
-          </Space>
-        )}
+        <Space>
+          <Button
+            htmlType="submit"
+            type="primary"
+            loading={isSaving}
+            disabled={routeHasNoActiveStatus}
+          >
+            {submitLabel}
+          </Button>
+        </Space>
       </Form>
-      {savedNotice ?? null}
     </>
   );
 }

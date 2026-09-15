@@ -1,7 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link, useLinkProps, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Card, Descriptions, Popconfirm, Space, Tag, Typography } from 'antd';
+import {
+  App as AntdApp,
+  Button,
+  Card,
+  Descriptions,
+  Popconfirm,
+  Space,
+  Tag,
+  Typography,
+} from 'antd';
 import dayjs from 'dayjs';
+import type { ReactNode } from 'react';
 import {
   AlertState,
   EmptyState,
@@ -9,7 +19,7 @@ import {
   Page,
   TagEditor,
 } from '../../../../renderer/lib/components';
-import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import type { OperationCardDto } from '../../../../shared/contracts';
 import { invalidateDocument } from '../../../documents';
 import { invalidateInventory } from '../../../inventory';
@@ -47,6 +57,7 @@ function positionCountLabel(count: number): string {
 }
 
 export function OperationCardPage() {
+  const { notification } = AntdApp.useApp();
   const { operationId } = operationCardRoute.useParams();
   const editLinkProps = useLinkProps({
     to: '/operations/$operationId/edit',
@@ -91,12 +102,26 @@ export function OperationCardPage() {
     await invalidateAffectedCards(operation);
   }
 
-  // `mutateAsync` кидає при відмові, тож ані інвалідація, ані навігація не
-  // станеться після невдачі — мутація вже записала причину у свій стан, і
-  // відповідний `Alert` її покаже. Обгортка лише ковтає відхилення проміса,
-  // щоб воно не спливло як unhandled rejection.
-  function runMutation(mutation: () => Promise<void>): void {
-    void mutation().catch(() => undefined);
+  function runMutation(
+    mutation: () => Promise<void>,
+    failureMessage: string,
+    recoveryAction?: ReactNode,
+  ): void {
+    void mutation().catch((error: unknown) => {
+      const failure = failureNotification(error, failureMessage);
+      notification.error({
+        ...failure,
+        description: recoveryAction ? (
+          <>
+            {failure.description}
+            {failure.description ? <br /> : null}
+            {recoveryAction}
+          </>
+        ) : (
+          failure.description
+        ),
+      });
+    });
   }
 
   if (card.isLoading || card.isError || !card.data) {
@@ -147,7 +172,15 @@ export function OperationCardPage() {
               description="Операція вплине на залишки одразу після проведення."
               okText="Провести"
               cancelText="Скасувати"
-              onConfirm={() => runMutation(confirmPostDraft)}
+              onConfirm={() =>
+                runMutation(
+                  confirmPostDraft,
+                  'Не вдалося провести операцію',
+                  <Link to="/operations/$operationId/edit" params={{ operationId }}>
+                    Відкрити для редагування
+                  </Link>,
+                )
+              }
             >
               <Button type="primary" loading={postDraft.isPending}>
                 Провести операцію
@@ -161,19 +194,16 @@ export function OperationCardPage() {
         <TagEditor
           value={operation.tags}
           disabled={setTags.isPending}
-          onChange={(next) => setTags.mutate(next)}
+          onChange={(next) =>
+            void setTags
+              .mutateAsync(next)
+              .catch((error: unknown) =>
+                notification.error(
+                  failureNotification(error, 'Не вдалося зберегти позначки'),
+                ),
+              )
+          }
         />
-
-        {setTags.error ? (
-          <Alert
-            type="error"
-            showIcon
-            title={
-              publicErrorOf(setTags.error, 'Не вдалося зберегти позначки')?.message ??
-              'Не вдалося зберегти позначки'
-            }
-          />
-        ) : null}
 
         <Card title={`Рух майна · ${positionCountLabel(operation.lines.length)}`}>
           <OperationMovementTable
@@ -231,33 +261,6 @@ export function OperationCardPage() {
           />
         </Card>
 
-        {postDraft.error ? (
-          <Alert
-            type="error"
-            showIcon
-            title={
-              publicErrorOf(postDraft.error, 'Не вдалося провести операцію')?.message ??
-              'Не вдалося провести операцію'
-            }
-            description={
-              <Link to="/operations/$operationId/edit" params={{ operationId }}>
-                Відкрити для редагування
-              </Link>
-            }
-          />
-        ) : null}
-
-        {deleteDraft.error ? (
-          <Alert
-            type="error"
-            showIcon
-            title={
-              publicErrorOf(deleteDraft.error, 'Не вдалося видалити чернетку операції')?.message ??
-              'Не вдалося видалити чернетку операції'
-            }
-          />
-        ) : null}
-
         {!isPosted ? (
           <div className={styles.dangerZone}>
             <div className={styles.dangerCopy}>
@@ -271,7 +274,9 @@ export function OperationCardPage() {
               description="Чернетка не впливає на залишки, тож видалення нічого не змінить в обліку."
               okText="Видалити"
               cancelText="Скасувати"
-              onConfirm={() => runMutation(confirmDeleteDraft)}
+              onConfirm={() =>
+                runMutation(confirmDeleteDraft, 'Не вдалося видалити чернетку операції')
+              }
             >
               <Button danger loading={deleteDraft.isPending}>
                 Видалити чернетку

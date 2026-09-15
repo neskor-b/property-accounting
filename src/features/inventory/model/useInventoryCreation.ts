@@ -1,27 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import type { InventorySummaryDto, PublicError } from '../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../shared/contracts';
 import type { OperationPostRequest } from '../../../shared/schemas';
 import { usePostOperationMutation } from '../../operations';
 import {
   invalidateInventory,
   useInventoryCreateMutation,
 } from '../api/inventory-api';
-import { RendererError } from '../../../renderer/lib/invoke-accounting-api';
 import { initialBalanceRequest } from './inventory-create-request';
 import type { InventoryCreateFormValues } from './inventory-create-schema';
 import { inventoryFormValuesToRequest } from './inventory-form-request';
-
-// Both the card mutation (this feature's own `useInventoryCreateMutation`) and the posting
-// mutation (`../../operations`) reject with the shared `RendererError`.
-function publicErrorOf(error: Error | null, failureMessage: string): PublicError | null {
-  if (!error) {
-    return null;
-  }
-  return error instanceof RendererError
-    ? error.publicError
-    : { code: 'INTERNAL_ERROR', message: failureMessage };
-}
 
 /**
  * Decision 23: the card and the posting are two business operations in two transactions. The
@@ -70,8 +58,8 @@ export function useInventoryCreation() {
 
   return {
     createdInventory,
-    cardFailure: publicErrorOf(createInventory.error, 'Не вдалося створити картку майна'),
-    postingFailure: publicErrorOf(postOperation.error, 'Не вдалося зберегти операцію'),
+    cardError: createInventory.error,
+    postingError: postOperation.error,
     isSaving: createInventory.isPending || postOperation.isPending,
     saveCardOnly,
     saveWithInitialBalance,

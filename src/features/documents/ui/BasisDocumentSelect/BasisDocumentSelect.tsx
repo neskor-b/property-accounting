@@ -1,11 +1,10 @@
-import { Alert, Button, Modal, Typography } from 'antd';
+import { App as AntdApp, Button, Modal, Typography } from 'antd';
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import type { DocumentDto, DocumentSaveDto } from '../../../../shared/contracts';
+import type { DocumentDto } from '../../../../shared/contracts';
 import type { DocumentCreateRequest } from '../../../../shared/schemas';
 import { SearchSelect } from '../../../../renderer/lib/components';
 import { useDocumentCreateMutation, useDocumentOptionSource } from '../../api/document-api';
-import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { DocumentCreateForm } from '../DocumentCreateForm';
 import styles from './BasisDocumentSelect.module.css';
 
@@ -35,6 +34,7 @@ export function BasisDocumentSelect({
   onBlur,
   disabled,
 }: BasisDocumentSelectProps) {
+  const { notification } = AntdApp.useApp();
   const documents = useDocumentOptionSource({
     selectedValue: value,
     documentTypeIds: allowedDocumentTypeIds,
@@ -43,11 +43,6 @@ export function BasisDocumentSelect({
   const creation = useDocumentCreateMutation();
   const [isCreating, setIsCreating] = useState(false);
   const hasNoAllowedTypes = allowedDocumentTypeIds.length === 0;
-
-  // The mutation's own data/error are read directly, never mirrored into state (`docs/rules/renderer.md`
-  // §1) — the same structure `useDocumentCreation` uses for the full-page creation screen.
-  const saved: DocumentSaveDto | null = creation.data ?? null;
-  const saveFailure = publicErrorOf(creation.error, 'Не вдалося створити документ');
 
   function openCreation(): void {
     // A locked field must stay locked even if some other trigger ever reaches this handler
@@ -67,18 +62,14 @@ export function BasisDocumentSelect({
   }
 
   async function saveDocument(request: DocumentCreateRequest): Promise<void> {
-    try {
-      const result = saved ?? (await creation.mutateAsync(request));
-      // §9: a possible duplicate is reported after saving and offers no cancellation, so it must
-      // stay visible until the user acts on it — the document is chosen only once they do.
-      if (result.warnings.length === 0) {
-        chooseCreated(result.document);
-      }
-    } catch {
-      // The refusal already lives in the mutation state, and `DocumentCreateForm` reads it from
-      // `saveFailure` (§9).
-      return;
+    const result = await creation.mutateAsync(request);
+    if (result.warnings.length > 0) {
+      notification.warning({
+        message: 'Документ створено з попередженням',
+        description: result.warnings.map((warning) => warning.message).join(' • '),
+      });
     }
+    chooseCreated(result.document);
   }
 
   // Gated on `disabled` too: this is a brand-new interactive affordance a parent's lock must be
@@ -134,21 +125,8 @@ export function BasisDocumentSelect({
         <DocumentCreateForm
           allowedDocumentTypeIds={allowedDocumentTypeIds}
           submitLabel="Створити документ"
-          saveFailure={saveFailure}
           isSaving={creation.isPending}
           saveDocument={saveDocument}
-          savedNotice={
-            saved && saved.warnings.length > 0 ? (
-              <>
-                {saved.warnings.map((warning) => (
-                  <Alert key={warning.code} type="warning" showIcon title={warning.message} />
-                ))}
-                <Button type="link" onClick={() => chooseCreated(saved.document)}>
-                  Обрати цей документ
-                </Button>
-              </>
-            ) : undefined
-          }
         />
       </Modal>
     </>

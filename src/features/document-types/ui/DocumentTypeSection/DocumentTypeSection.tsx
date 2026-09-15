@@ -1,11 +1,24 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Dropdown, Empty, Flex, Popconfirm, Table, Tag, Typography } from 'antd';
+import {
+  App as AntdApp,
+  Button,
+  Dropdown,
+  Empty,
+  Flex,
+  Popconfirm,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
 import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import type { DocumentTypeDto } from '../../../../shared/contracts';
 import { AlertState, LoadingState } from '../../../../renderer/lib/components';
-import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import {
+  failureNotification,
+  publicErrorOf,
+} from '../../../../renderer/lib/invoke-accounting-api';
 import {
   useCreateDocumentType,
   useDeactivateDocumentType,
@@ -15,6 +28,7 @@ import { requirementsSummary } from '../../lib/requirements-summary';
 import { DocumentTypeCreateModal } from '../DocumentTypeCreateModal';
 
 export function DocumentTypeSection() {
+  const { notification } = AntdApp.useApp();
   const catalog = useDocumentTypes(true);
   const creation = useCreateDocumentType();
   const deactivation = useDeactivateDocumentType();
@@ -87,7 +101,11 @@ export function DocumentTypeSection() {
               void deactivation
                 .mutateAsync({ documentTypeId: record.id })
                 .then(() => setDeactivationTarget(null))
-                .catch(() => undefined)
+                .catch((error: unknown) =>
+                  notification.error(
+                    failureNotification(error, 'Не вдалося деактивувати тип документа'),
+                  ),
+                )
             }
             onCancel={() => setDeactivationTarget(null)}
           >
@@ -112,10 +130,6 @@ export function DocumentTypeSection() {
     },
   ];
 
-  const deactivateFailure = !deactivation.isPending
-    ? (publicErrorOf(deactivation.error, 'Не вдалося деактивувати тип документа')?.message ?? null)
-    : null;
-
   return (
     <section aria-labelledby="document-types-title">
       <Flex justify="space-between" align="center" style={{ marginBottom: 16 }}>
@@ -126,9 +140,6 @@ export function DocumentTypeSection() {
           Створити тип документа
         </Button>
       </Flex>
-      {deactivateFailure ? (
-        <Alert type="error" showIcon title={deactivateFailure} style={{ marginBottom: 16 }} />
-      ) : null}
       <Table
         rowKey="id"
         columns={columns}
@@ -150,28 +161,20 @@ export function DocumentTypeSection() {
         key={modalSession}
         open={isCreating}
         confirmLoading={creation.isPending}
-        errorMessage={
-          publicErrorOf(creation.error, 'Не вдалося створити тип документа')?.message ?? null
-        }
-        onSubmit={(values) =>
-          void creation
-            .mutateAsync({
-              name: values.name,
-              causesMovement: values.causesMovement,
-              requirements: values.requirements,
-            })
-            .then((created) => {
-              // Друга фаза: `create` статусів не приймає, а тип без статусів §5.2 забороняє — тож
-              // екран веде на картку, де стан «маршрут не налаштовано» видно одразу (прецедент
-              // створення майна з початковим залишком, рішення 23–24).
-              setIsCreating(false);
-              void navigate({
-                to: '/document-types/$documentTypeId',
-                params: { documentTypeId: created.id },
-              });
-            })
-            .catch(() => undefined)
-        }
+        onSubmit={async (values) => {
+          const created = await creation.mutateAsync({
+            name: values.name,
+            causesMovement: values.causesMovement,
+            requirements: values.requirements,
+          });
+          // Друга фаза: `create` статусів не приймає, а тип без статусів §5.2 забороняє — тож
+          // екран веде на картку, де стан «маршрут не налаштовано» видно одразу.
+          setIsCreating(false);
+          await navigate({
+            to: '/document-types/$documentTypeId',
+            params: { documentTypeId: created.id },
+          });
+        }}
         onCancel={() => setIsCreating(false)}
       />
     </section>

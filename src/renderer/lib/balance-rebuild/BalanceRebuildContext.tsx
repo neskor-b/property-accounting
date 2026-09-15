@@ -3,7 +3,6 @@ import { createContext, useContext } from 'react';
 export type BalanceRebuildCapability = {
   readonly rebuild: () => Promise<void>;
   readonly isPending: boolean;
-  readonly error: Error | null;
 };
 
 export const BalanceRebuildContext = createContext<BalanceRebuildCapability | null>(null);

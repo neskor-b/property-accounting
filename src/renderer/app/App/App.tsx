@@ -1,4 +1,4 @@
-import { ConfigProvider } from 'antd';
+import { App as AntdApp, ConfigProvider } from 'antd';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, type RouterHistory } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -28,11 +28,13 @@ export function App({
   const [router] = useState(() => createAppRouter(history));
   return (
     <QueryClientProvider client={queryClient ?? fallbackQueryClient}>
-      <BalanceRebuildProvider>
-        <ConfigProvider locale={ukUA} theme={appTheme}>
-          <RouterProvider router={router} />
-        </ConfigProvider>
-      </BalanceRebuildProvider>
+      <ConfigProvider locale={ukUA} theme={appTheme}>
+        <AntdApp component={false} notification={{ placement: 'topRight', duration: 0 }}>
+          <BalanceRebuildProvider>
+            <RouterProvider router={router} />
+          </BalanceRebuildProvider>
+        </AntdApp>
+      </ConfigProvider>
     </QueryClientProvider>
   );
 }
