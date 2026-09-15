@@ -1,5 +1,16 @@
-import { readFileSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { randomUUID } from 'node:crypto';
+import {
+  closeSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  unlinkSync,
+  writeFileSync,
+  type Stats,
+} from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import type BetterSqlite3 from 'better-sqlite3';
 import { CheckDataIntegrity } from '../../src/application/use-cases/data/check-data-integrity';
 import {
@@ -334,6 +345,20 @@ export function compareTotals(
 export async function assertDatabaseIntegrity(
   sqlite: BetterSqlite3.Database,
 ): Promise<void> {
+  let schemaStamp: { readonly value: string } | undefined;
+  try {
+    schemaStamp = sqlite.prepare(
+      "SELECT value FROM app_metadata WHERE key = 'schema_stamp'",
+    ).get() as { readonly value: string } | undefined;
+  } catch {
+    throw new Error('Не вдалося прочитати штамп схеми міграційної бази');
+  }
+  if (schemaStamp?.value !== String(SCHEMA_STAMP)) {
+    throw new Error(
+      `Штамп схеми міграційної бази «${schemaStamp?.value ?? 'відсутній'}» не відповідає поточному «${SCHEMA_STAMP}»`,
+    );
+  }
+
   const check = new CheckDataIntegrity(
     new SqliteIntegrityChecks(sqlite),
     new SqliteOperationRepository(sqlite),
@@ -367,32 +392,105 @@ export async function assertDatabaseIntegrity(
   }
 }
 
-/** Читає готову SQLite лише як байти й записує окремий контейнер `.pabak`. */
-export function sealDatabase(input: {
-  readonly databasePath: string;
-  readonly outputPath: string;
-}): void {
-  if (resolve(input.databasePath) === resolve(input.outputPath)) {
+function sameFile(left: Stats, right: Stats): boolean {
+  return left.dev === right.dev && left.ino === right.ino;
+}
+
+function inspectDestination(
+  databasePath: string,
+  outputPath: string,
+  source: Stats,
+): void {
+  if (resolve(databasePath) === resolve(outputPath)) {
     throw new Error(
       'Шлях контейнера має відрізнятися від шляху вихідної бази міграції',
     );
   }
 
-  let body: Buffer;
+  let destination: Stats;
   try {
+    destination = lstatSync(outputPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return;
+    }
+    throw new Error('Не вдалося перевірити шлях резервної копії міграційної бази');
+  }
+  if (destination.isSymbolicLink()) {
+    throw new Error('Шлях контейнера не може бути символічним посиланням');
+  }
+  if (sameFile(source, destination)) {
+    throw new Error('Шлях контейнера посилається на вихідну базу міграції');
+  }
+}
+
+function removeTemporaryFile(path: string): void {
+  try {
+    unlinkSync(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      throw new Error('Не вдалося прибрати тимчасовий файл резервної копії');
+    }
+  }
+}
+
+/** Читає готову SQLite лише як байти й записує окремий контейнер `.pabak`. */
+export function sealDatabase(input: {
+  readonly databasePath: string;
+  readonly outputPath: string;
+}): void {
+  let body: Buffer;
+  let source: Stats;
+  try {
+    source = statSync(input.databasePath);
     body = readFileSync(input.databasePath);
   } catch {
     throw new Error('Не вдалося прочитати вихідну базу міграції');
   }
+  inspectDestination(
+    input.databasePath,
+    input.outputPath,
+    source,
+  );
 
   const container = encodeBackupContainer({
     schemaStamp: SCHEMA_STAMP,
     createdAt: new Date().toISOString(),
     body,
   });
+  const temporaryPath = join(
+    dirname(input.outputPath),
+    `.${basename(input.outputPath)}.${randomUUID()}.tmp`,
+  );
+  let descriptor: number | null = null;
+  let temporaryFileCreated = false;
   try {
-    writeFileSync(input.outputPath, container);
+    descriptor = openSync(temporaryPath, 'wx', 0o600);
+    temporaryFileCreated = true;
+    writeFileSync(descriptor, container);
+    closeSync(descriptor);
+    descriptor = null;
+    renameSync(temporaryPath, input.outputPath);
+    temporaryFileCreated = false;
   } catch {
+    let cleanupFailed = false;
+    if (descriptor !== null) {
+      try {
+        closeSync(descriptor);
+      } catch {
+        cleanupFailed = true;
+      }
+    }
+    if (temporaryFileCreated) {
+      try {
+        removeTemporaryFile(temporaryPath);
+      } catch {
+        cleanupFailed = true;
+      }
+    }
+    if (cleanupFailed) {
+      throw new Error('Не вдалося прибрати тимчасовий файл резервної копії');
+    }
     throw new Error('Не вдалося записати резервну копію міграційної бази');
   }
 }

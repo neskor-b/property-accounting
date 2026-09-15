@@ -1,8 +1,12 @@
 import {
   existsSync,
+  linkSync,
   mkdtempSync,
+  mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,6 +35,14 @@ import {
   expectedTotals,
   sealDatabase,
 } from '../../tools/excel-migration/verify';
+
+function filesystemLinksUnavailable(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException).code;
+  return code === 'EPERM' ||
+    code === 'EACCES' ||
+    code === 'ENOTSUP' ||
+    code === 'EOPNOTSUPP';
+}
 
 const expectedDocumentTypes = [
   { name: 'Видаткова накладна', causesMovement: true },
@@ -1307,6 +1319,28 @@ describe('перевірка цілісності міграційної баз�
       'порушені зовнішні ключі',
     );
   });
+
+  it('відхиляє базу з іншим штампом схеми', async () => {
+    sqlite.prepare(
+      "UPDATE app_metadata SET value = '999' WHERE key = 'schema_stamp'",
+    ).run();
+
+    await expect(assertDatabaseIntegrity(sqlite)).rejects.toThrow(
+      'Штамп схеми міграційної бази «999» не відповідає поточному',
+    );
+  });
+
+  it('відхиляє проблему, яку повертає справжній PRAGMA integrity_check', async () => {
+    sqlite.pragma('ignore_check_constraints = ON');
+    sqlite.prepare(
+      "INSERT INTO locations (id, name, is_active) VALUES ('broken', '1НБ', 2)",
+    ).run();
+    sqlite.pragma('ignore_check_constraints = OFF');
+
+    await expect(assertDatabaseIntegrity(sqlite)).rejects.toThrow(
+      'пошкоджені сторінки SQLite (CHECK constraint failed in locations)',
+    );
+  });
 });
 
 describe('запечатування міграційної бази', () => {
@@ -1325,6 +1359,62 @@ describe('запечатування міграційної бази', () => {
         outputPath: databasePath,
       })).toThrow(
         'Шлях контейнера має відрізнятися від шляху вихідної бази міграції',
+      );
+      expect(readFileSync(databasePath)).toEqual(sourceBefore);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('не переходить за символічним посиланням виходу на вихідну базу', ({ skip }) => {
+    const directory = mkdtempSync(join(tmpdir(), 'excel-migration-seal-'));
+    const databasePath = join(directory, 'migration.sqlite');
+    const outputPath = join(directory, 'migration.pabak');
+
+    try {
+      const fresh = new BetterSqlite3(databasePath);
+      createSchema(fresh);
+      fresh.close();
+      const sourceBefore = readFileSync(databasePath);
+      try {
+        symlinkSync(databasePath, outputPath);
+      } catch (error) {
+        if (filesystemLinksUnavailable(error)) {
+          skip(`Платформа не дозволяє створити symlink: ${(error as NodeJS.ErrnoException).code}`);
+        }
+        throw error;
+      }
+
+      expect(() => sealDatabase({ databasePath, outputPath })).toThrow(
+        'Шлях контейнера не може бути символічним посиланням',
+      );
+      expect(readFileSync(databasePath)).toEqual(sourceBefore);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('відхиляє жорстке посилання виходу на той самий файл бази', ({ skip }) => {
+    const directory = mkdtempSync(join(tmpdir(), 'excel-migration-seal-'));
+    const databasePath = join(directory, 'migration.sqlite');
+    const outputPath = join(directory, 'migration.pabak');
+
+    try {
+      const fresh = new BetterSqlite3(databasePath);
+      createSchema(fresh);
+      fresh.close();
+      const sourceBefore = readFileSync(databasePath);
+      try {
+        linkSync(databasePath, outputPath);
+      } catch (error) {
+        if (filesystemLinksUnavailable(error)) {
+          skip(`Платформа не дозволяє створити hardlink: ${(error as NodeJS.ErrnoException).code}`);
+        }
+        throw error;
+      }
+
+      expect(() => sealDatabase({ databasePath, outputPath })).toThrow(
+        'Шлях контейнера посилається на вихідну базу міграції',
       );
       expect(readFileSync(databasePath)).toEqual(sourceBefore);
     } finally {
@@ -1404,6 +1494,62 @@ describe('запечатування міграційної бази', () => {
         outputPath: join(directory, 'missing', 'migration.pabak'),
       })).toThrow('Не вдалося записати резервну копію міграційної бази');
       expect(readFileSync(databasePath)).toEqual(sourceBefore);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('прибирає тимчасовий файл, якщо атомарна заміна не вдалася', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'excel-migration-seal-'));
+    const databasePath = join(directory, 'migration.sqlite');
+    const outputPath = join(directory, 'migration.pabak');
+
+    try {
+      const fresh = new BetterSqlite3(databasePath);
+      createSchema(fresh);
+      fresh.close();
+      const sourceBefore = readFileSync(databasePath);
+      mkdirSync(outputPath);
+
+      expect(() => sealDatabase({ databasePath, outputPath })).toThrow(
+        'Не вдалося записати резервну копію міграційної бази',
+      );
+      expect(readFileSync(databasePath)).toEqual(sourceBefore);
+      expect(readdirSync(directory).sort()).toEqual([
+        'migration.pabak',
+        'migration.sqlite',
+      ]);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('атомарно замінює попередній звичайний контейнер без тимчасових файлів', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'excel-migration-seal-'));
+    const databasePath = join(directory, 'migration.sqlite');
+    const outputPath = join(directory, 'migration.pabak');
+
+    try {
+      const fresh = new BetterSqlite3(databasePath);
+      createSchema(fresh);
+      fresh.close();
+      const sourceBefore = readFileSync(databasePath);
+      writeFileSync(outputPath, 'попередній контейнер');
+
+      sealDatabase({ databasePath, outputPath });
+
+      expect(readFileSync(databasePath)).toEqual(sourceBefore);
+      const decoded = decodeBackupContainer(readFileSync(outputPath), {
+        schemaStamp: SCHEMA_STAMP,
+      });
+      expect(decoded).toMatchObject({ ok: true });
+      if (decoded.ok) {
+        expect(decoded.value.body).toEqual(sourceBefore);
+      }
+      expect(readdirSync(directory).sort()).toEqual([
+        'migration.pabak',
+        'migration.sqlite',
+      ]);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
