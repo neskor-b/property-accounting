@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest';
+import {
+  assignGeneratedNumbers,
+  isDamagedInventoryNumber,
+  reconcileWorkbook,
+} from '../../tools/excel-migration/reconcile';
+import type { WorkbookRow } from '../../tools/excel-migration/parse-workbook';
+
+function row(overrides: Partial<WorkbookRow> & { row: number }): WorkbookRow {
+  return {
+    section: 'НБЦПП', person: 'Бачурний Євген Юрійович', inventoryNumber: '1014046021',
+    name: 'Тренажер', bookName: '№ 5', sheet: '25', unit: 'шт.', priceMinor: 100000,
+    quantityMilli: 1000, ...overrides,
+  } as WorkbookRow;
+}
+
+describe('isDamagedInventoryNumber', () => {
+  it('число понад межу точності — пошкоджене', () => {
+    expect(isDamagedInventoryNumber('1.11606210035839e+19', true)).toBe(true);
+    expect(isDamagedInventoryNumber('11160621003583900000', true)).toBe(true);
+  });
+  it('текст із пʼятьма нулями на хвості — пошкоджений', () => expect(isDamagedInventoryNumber('11160641706814400000', false)).toBe(true));
+  it('довгий текстовий номер із живими цифрами — цілий', () => {
+    expect(isDamagedInventoryNumber('11160641706814489238', false)).toBe(false);
+    expect(isDamagedInventoryNumber('11160641706814492400', false)).toBe(false);
+  });
+  it('короткий номер — цілий', () => expect(isDamagedInventoryNumber('1014046021', true)).toBe(false));
+});
+
+describe('reconcileWorkbook', () => {
+  it('однаковий номер у двох секціях дає одну картку й два розміщення', () => {
+    const result = reconcileWorkbook([row({ row: 10, section: '1НБ' }), row({ row: 20, section: 'СКЛАД', person: null })]);
+    expect(result.cards).toHaveLength(1); expect(result.cards[0].sourceRows).toEqual([10, 20]);
+    expect(result.placements).toHaveLength(2); expect(result.placements.map((p) => p.cardKey)).toEqual([result.cards[0].key, result.cards[0].key]);
+    expect(result.notes).toHaveLength(0);
+  });
+  it('різна ціна під одним номером розводиться в дві картки', () => {
+    const result = reconcileWorkbook([row({ row: 904, priceMinor: 107560 }), row({ row: 905, priceMinor: 107562 })]);
+    expect(result.cards).toHaveLength(2); expect(result.cards[0].inventoryNumber).toBe('1014046021'); expect(result.cards[1].inventoryNumber).toBeNull();
+    expect(result.notes).toContainEqual(expect.objectContaining({ kind: 'CONFLICT', rows: [904, 905] }));
+  });
+  it('пошкоджений номер знімається, а старе значення йде в позначку', () => {
+    const result = reconcileWorkbook([row({ row: 498, inventoryNumber: '11160641706814400000', name: 'Тренажер БМП' }), row({ row: 648, inventoryNumber: '11160641706814400000', name: 'Затвор' })]);
+    expect(result.cards).toHaveLength(2); expect(result.cards.every((card) => card.inventoryNumber === null)).toBe(true); expect(result.cards[0].tags).toEqual(['№ з Excel: 11160641706814400000']);
+    expect(result.notes).toContainEqual(expect.objectContaining({ kind: 'DAMAGED_NUMBER' }));
+  });
+  it('порожній номер і «?» дають окремі картки без номера', () => {
+    const result = reconcileWorkbook([row({ row: 612, inventoryNumber: '' }), row({ row: 613, inventoryNumber: '?' })]);
+    expect(result.cards).toHaveLength(2); expect(result.cards.every((card) => card.inventoryNumber === null)).toBe(true); expect(result.notes.filter((n) => n.kind === 'MISSING_NUMBER')).toHaveLength(2);
+  });
+  it('кілька номерів у комірці лишаються текстом і потрапляють у звіт', () => {
+    const result = reconcileWorkbook([row({ row: 46, inventoryNumber: '1812023292, 1812023313' })]);
+    expect(result.cards[0].inventoryNumber).toBe('1812023292, 1812023313'); expect(result.notes).toContainEqual(expect.objectContaining({ kind: 'MULTIPLE_NUMBERS', rows: [46] }));
+  });
+  it('рядок без кількості дає картку, розміщення без руху і запис у звіті', () => {
+    const result = reconcileWorkbook([row({ row: 320, quantityMilli: null })]);
+    expect(result.cards).toHaveLength(1); expect(result.placements[0].quantityMilli).toBeNull(); expect(result.notes).toContainEqual(expect.objectContaining({ kind: 'MISSING_QUANTITY', rows: [320] }));
+  });
+});
+
+describe('assignGeneratedNumbers', () => {
+  it('нумерує лише картки без номера, наскрізно й з вирівнюванням', () => {
+    const assigned = assignGeneratedNumbers([
+      { key: 'a', inventoryNumber: '1014046021', name: 'A', unit: 'шт.', priceMinor: 1, bookName: null, sheet: null, tags: [], sourceRows: [1] },
+      { key: 'b', inventoryNumber: null, name: 'B', unit: 'шт.', priceMinor: 1, bookName: null, sheet: null, tags: [], sourceRows: [2] },
+      { key: 'c', inventoryNumber: null, name: 'C', unit: 'шт.', priceMinor: 1, bookName: null, sheet: null, tags: [], sourceRows: [3] },
+    ]);
+    expect(assigned.map((card) => card.inventoryNumber)).toEqual(['1014046021', 'GEN-INV-0001', 'GEN-INV-0002']);
+  });
+});
