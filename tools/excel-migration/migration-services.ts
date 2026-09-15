@@ -18,6 +18,7 @@ import { SqliteRecordTagRepository } from '../../src/infrastructure/database/sql
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 
 export type MigrationServices = {
+  readonly runAtomically: <Value>(work: () => Promise<Value>) => Promise<Value>;
   readonly references: ManageReferences;
   readonly documentTypes: ManageDocumentTypes;
   readonly operationTypes: ManageOperationTypes;
@@ -26,6 +27,32 @@ export type MigrationServices = {
   readonly operations: PostOperation;
   readonly tags: ManageRecordTags;
 };
+
+async function runAtomically<Value>(
+  sqlite: BetterSqlite3.Database,
+  work: () => Promise<Value>,
+): Promise<Value> {
+  try {
+    sqlite.exec('BEGIN IMMEDIATE');
+  } catch {
+    throw new Error('Не вдалося розпочати транзакцію наповнення бази');
+  }
+
+  try {
+    const value = await work();
+    sqlite.exec('COMMIT');
+    return value;
+  } catch (error) {
+    if (sqlite.inTransaction) {
+      try {
+        sqlite.exec('ROLLBACK');
+      } catch {
+        throw new Error('Не вдалося відкотити транзакцію наповнення бази');
+      }
+    }
+    throw error;
+  }
+}
 
 /**
  * Другий композиційний корінь, поруч із `src/main/composition-root.ts`. Той
@@ -41,6 +68,7 @@ export function createMigrationServices(
   const operationRepository = new SqliteOperationRepository(sqlite);
 
   return {
+    runAtomically: (work) => runAtomically(sqlite, work),
     references: new ManageReferences(referenceRepository),
     documentTypes: new ManageDocumentTypes(documentTypeRepository),
     operationTypes: new ManageOperationTypes(operationTypeRepository),

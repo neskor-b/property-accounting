@@ -94,3 +94,81 @@ Tests  537 passed (537)
 ## Concerns
 
 Немає. Task 9 має передати до `BuildInput.personLocations` вже перевірену унікальну мапу особа→секція, як вимагає binding ruling; її побудова не входить до Task 7.
+
+---
+
+## Fix round 1/5
+
+### Виправлення
+
+- `personLocations` більше не є довіреним input: preflight сам виводить множину секцій кожної особи з `placements`. Одна секція має точно збігтися з мапою; нуль секцій означає `Медичний пункт` і забороняє вигаданий map entry; кілька секцій завжди зупиняють build як неоднозначний.
+- Додано синхронний preflight, який до першої мутації перевіряє operation/report dates, report number, seeded IDs, card domain details, унікальні keys/numbers, placement references, positive bounded quantities, exact holder aggregates, `GEN-INV` numbers, collision-free report keys, report card details, person routing та already-placed corrections.
+- Доменні перевірки не дублюються: preflight викликає `validateInventoryDetails`, `validateQuantityMilli`, `validateDocumentInput` та `isValidCalendarDate`.
+- `MigrationServices` дістав migration-only `runAtomically`: `BEGIN IMMEDIATE`, awaited use-case work, `COMMIT`, `ROLLBACK` при будь-якій помилці. Вкладені repository transactions працюють як savepoints у межах того самого SQLite handle.
+- Mutation phase отримує тільки готовий `BuildPlan` і повністю виконується в `runAtomically`.
+- `alreadyPlaced` тепер вимагає authoritative sheet з `ALREADY_PLACED`, унікальний prefix identity та неповторне використання main card.
+- Додано multi-person сценарій: `operationCount = 3` для одного main holder і двох report people, точні keys `main`, `report:0001`, `report:0002`, а обидві receipt operations посилаються на той самий `Рапорт`.
+
+### TDD RED
+
+Команда:
+
+```bash
+pnpm vitest run tests/integration/excel-migration-build.test.ts
+```
+
+Після виправлення test-fixture placement помилок отримано очікуваний RED:
+
+```text
+Test Files  1 failed (1)
+Tests  15 failed | 27 passed (42)
+```
+
+Релевантні падіння: promise resolved для чотирьох invalid `personLocations`; partial rows лишалися після input failures; wrong/duplicate `alreadyPlaced` приймалися; late trigger failure лишала 2 cards, 2 people, 2 locations, book, document, opening operation/line та balance.
+
+### TDD GREEN
+
+Команда:
+
+```bash
+pnpm vitest run tests/integration/excel-migration-build.test.ts
+```
+
+Результат:
+
+```text
+✓ tests/integration/excel-migration-build.test.ts (42 tests)
+Test Files  1 passed (1)
+Tests  42 passed (42)
+```
+
+Late-failure test встановлює test-only SQLite trigger на report operation line. Після rejection вісім migration-owned tables мають count 0, а pre-seeded configuration лишається: 3 statuses, 10 document types, 6 operation types.
+
+### Full gate
+
+Команда:
+
+```bash
+pnpm typecheck && pnpm lint && pnpm test
+```
+
+Результат: exit 0.
+
+```text
+typecheck: tsc --noEmit — clean
+lint: eslint --ext .ts,.tsx . — clean
+Test Files  41 passed (41)
+Tests  552 passed (552)
+```
+
+### Self-review
+
+- Перевірено всі п'ять review findings і відповідні mutation paths.
+- Виробничий код не додає DDL чи balance SQL; єдиний прямий SQL — дозволене migration transaction control.
+- Preflight не мутує input; output key allocation, generated numbering, skipped-row sorting і holder grouping детерміновані.
+- Збережено один operation line на card/holder і одну receipt operation на report person.
+- `git diff --check` чистий; сторонні `.gitignore`, plan і design spec не змінено і не буде додано до fix commit.
+
+### Concerns
+
+Немає.

@@ -252,6 +252,45 @@ describe('buildDatabase', () => {
     sourceRows: [10, 20],
   };
 
+  const reportLine = {
+    name: 'Капнограф Capno Cube',
+    quantity: 1,
+    person: 'Бачурний Євген Юрійович',
+    unit: 'шт.',
+    priceMinor: 5000000,
+    matchedName: 'Капнограф Capno Cube',
+  };
+
+  function buildMutationCounts(): Record<string, number> {
+    return Object.fromEntries(
+      (
+        sqlite.prepare(`
+          SELECT 'inventory_items' AS tableName, COUNT(*) AS count FROM inventory_items
+          UNION ALL SELECT 'locations', COUNT(*) FROM locations
+          UNION ALL SELECT 'responsible_people', COUNT(*) FROM responsible_people
+          UNION ALL SELECT 'accounting_books', COUNT(*) FROM accounting_books
+          UNION ALL SELECT 'documents', COUNT(*) FROM documents
+          UNION ALL SELECT 'operations', COUNT(*) FROM operations
+          UNION ALL SELECT 'operation_lines', COUNT(*) FROM operation_lines
+          UNION ALL SELECT 'balances', COUNT(*) FROM balances
+        `).all() as { tableName: string; count: number }[]
+      ).map((row) => [row.tableName, row.count]),
+    );
+  }
+
+  function expectNoBuildMutations(): void {
+    expect(buildMutationCounts()).toEqual({
+      inventory_items: 0,
+      locations: 0,
+      responsible_people: 0,
+      accounting_books: 0,
+      documents: 0,
+      operations: 0,
+      operation_lines: 0,
+      balances: 0,
+    });
+  }
+
   beforeEach(() => {
     sqlite = new BetterSqlite3(':memory:');
     sqlite.pragma('foreign_keys = ON');
@@ -361,7 +400,15 @@ describe('buildDatabase', () => {
 
     const outcome = await buildDatabase(services, ids, {
       cards: [{ ...card, key: 'report:0002', inventoryNumber: 'GEN-INV-0042' }],
-      placements: [],
+      placements: [
+        {
+          row: 42,
+          cardKey: 'report:0002',
+          section: 'НБЦПП',
+          person: 'Бачурний Євген Юрійович',
+          quantityMilli: 1000,
+        },
+      ],
       report: [
         {
           line: {
@@ -396,7 +443,12 @@ describe('buildDatabase', () => {
 
     expect(outcome.cardIds.size).toBe(3);
     expect(new Set(outcome.cardIds.values()).size).toBe(3);
-    expect(outcome.operationCount).toBe(1);
+    expect([...outcome.cardIds.keys()].sort()).toEqual([
+      'report:0001',
+      'report:0002',
+      'report:0002:1',
+    ]);
+    expect(outcome.operationCount).toBe(2);
     const page = await services.inventory.search({ query: 'Капнограф' });
     expect(page.total).toBe(1);
     expect(page.items[0]).toMatchObject({
@@ -541,6 +593,7 @@ describe('buildDatabase', () => {
       reportDocumentDate: '2026-08-07',
       operationDate: '2026-09-15',
     })).rejects.toThrow(error);
+    expectNoBuildMutations();
   });
 
   it('відхиляє небезпечну суму повторних кількостей до проведення операції', async () => {
@@ -558,7 +611,8 @@ describe('buildDatabase', () => {
       reportDocumentNumber: '12/2026',
       reportDocumentDate: '2026-08-07',
       operationDate: '2026-09-15',
-    })).rejects.toThrow('Сума кількостей');
+    })).rejects.toThrow('Кількість перевищує допустимий діапазон');
+    expectNoBuildMutations();
   });
 
   it('передає помилку точного перетворення кількості рапорту українським контекстом', async () => {
@@ -585,6 +639,258 @@ describe('buildDatabase', () => {
       reportDocumentDate: '2026-08-07',
       operationDate: '2026-09-15',
     })).rejects.toThrow('Невірна кількість у рапорті');
+    expectNoBuildMutations();
+  });
+
+  it.each([
+    {
+      caseName: 'відому особу пропущено в мапі',
+      placements: [
+        { row: 10, cardKey: 'card-1', section: '1НБ', person: 'Бачурний Євген Юрійович', quantityMilli: 1000 },
+      ],
+      personLocations: new Map<string, string>(),
+      error: 'немає секції у personLocations',
+    },
+    {
+      caseName: 'відомій особі вказано іншу секцію',
+      placements: [
+        { row: 10, cardKey: 'card-1', section: '1НБ', person: 'Бачурний Євген Юрійович', quantityMilli: 1000 },
+      ],
+      personLocations: new Map([['Бачурний Євген Юрійович', 'СКЛАД']]),
+      error: 'не збігається із секцією основної таблиці',
+    },
+    {
+      caseName: 'відсутній особі вигадано секцію',
+      placements: [] as const,
+      personLocations: new Map([['Бачурний Євген Юрійович', 'НБЦПП']]),
+      error: 'не трапляється в основній таблиці',
+    },
+    {
+      caseName: 'особа трапляється в кількох секціях',
+      placements: [
+        { row: 10, cardKey: 'card-1', section: '1НБ', person: 'Бачурний Євген Юрійович', quantityMilli: 1000 },
+        { row: 11, cardKey: 'card-1', section: 'СКЛАД', person: 'Бачурний Євген Юрійович', quantityMilli: 1000 },
+      ],
+      personLocations: new Map([['Бачурний Євген Юрійович', '1НБ']]),
+      error: 'трапляється в кількох секціях',
+    },
+  ])('перевіряє personLocations до першого запису: $caseName', async ({ placements, personLocations, error }) => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+
+    await expect(buildDatabase(services, ids, {
+      cards: placements.length === 0 ? [] : [card],
+      placements,
+      report: [{ line: reportLine, sheet: '75', alreadyPlaced: false }],
+      personLocations,
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      operationDate: '2026-09-15',
+    })).rejects.toThrow(error);
+    expectNoBuildMutations();
+  });
+
+  it.each([
+    {
+      caseName: 'повторний ключ картки',
+      cards: [card, { ...card, inventoryNumber: '1014046022' }],
+      placements: [],
+      report: [],
+      operationDate: '2026-09-15',
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      error: 'Ключ картки',
+    },
+    {
+      caseName: 'повторний інвентарний номер',
+      cards: [card, { ...card, key: 'card-2' }],
+      placements: [],
+      report: [],
+      operationDate: '2026-09-15',
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      error: 'Інвентарний номер',
+    },
+    {
+      caseName: 'невідомий ключ розміщення',
+      cards: [card],
+      placements: [{ row: 10, cardKey: 'missing', section: '1НБ', person: null, quantityMilli: 1000 }],
+      report: [],
+      operationDate: '2026-09-15',
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      error: 'Рядок 10 посилається на невідому картку',
+    },
+    {
+      caseName: 'нульова кількість',
+      cards: [card],
+      placements: [{ row: 10, cardKey: 'card-1', section: '1НБ', person: null, quantityMilli: 0 }],
+      report: [],
+      operationDate: '2026-09-15',
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      error: 'Кількість має бути більшою за нуль',
+    },
+    {
+      caseName: 'невірна дата операції',
+      cards: [card],
+      placements: [{ row: 10, cardKey: 'card-1', section: '1НБ', person: null, quantityMilli: 1000 }],
+      report: [],
+      operationDate: '2026-02-30',
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      error: 'Дата операції має бути календарною',
+    },
+    {
+      caseName: 'порожній номер рапорту',
+      cards: [],
+      placements: [],
+      report: [{ line: { ...reportLine, person: 'Цікал Андрій Миколайович' }, sheet: '75', alreadyPlaced: false }],
+      operationDate: '2026-09-15',
+      reportDocumentNumber: '   ',
+      reportDocumentDate: '2026-08-07',
+      error: 'Номер документа є обов’язковим',
+    },
+    {
+      caseName: 'невірна дата рапорту',
+      cards: [],
+      placements: [],
+      report: [{ line: { ...reportLine, person: 'Цікал Андрій Миколайович' }, sheet: '75', alreadyPlaced: false }],
+      operationDate: '2026-09-15',
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-02-30',
+      error: 'Дата документа має бути календарною',
+    },
+  ])('відхиляє детерміновано невірний input до першої мутації: $caseName', async ({
+    cards,
+    placements,
+    report,
+    operationDate,
+    reportDocumentNumber,
+    reportDocumentDate,
+    error,
+  }) => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+
+    await expect(buildDatabase(services, ids, {
+      cards,
+      placements,
+      report,
+      personLocations: new Map(),
+      reportDocumentNumber,
+      reportDocumentDate,
+      operationDate,
+    })).rejects.toThrow(error);
+    expectNoBuildMutations();
+  });
+
+  it.each([
+    {
+      caseName: 'невірний аркуш',
+      sheets: ['69'],
+      error: 'має аркуш «70/2»',
+    },
+    {
+      caseName: 'повторна позиція',
+      sheets: ['70/2', '70/2'],
+      error: 'повторюється',
+    },
+  ])('відхиляє alreadyPlaced до першої мутації: $caseName', async ({ sheets, error }) => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+    const rescueName = 'RESCUE SHEET, silver or gold insulating foil 210 cm x 160 cm';
+
+    await expect(buildDatabase(services, ids, {
+      cards: [{ ...card, key: 'rescue', name: rescueName, bookName: '№ 4', sheet: '68/2' }],
+      placements: [],
+      report: sheets.map((sheet) => ({
+        line: { ...reportLine, name: rescueName, matchedName: rescueName },
+        sheet,
+        alreadyPlaced: true,
+      })),
+      personLocations: new Map(),
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      operationDate: '2026-09-15',
+    })).rejects.toThrow(error);
+    expectNoBuildMutations();
+  });
+
+  it('відкочує всі записи buildDatabase після пізньої помилки сховища', async () => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+    sqlite.exec(`
+      CREATE TRIGGER test_fail_report_operation_line
+      BEFORE INSERT ON operation_lines
+      WHEN EXISTS (
+        SELECT 1 FROM operations
+        WHERE id = NEW.operation_id AND document_id IS NOT NULL
+      )
+      BEGIN
+        SELECT RAISE(ABORT, 'test late report failure');
+      END;
+    `);
+
+    await expect(buildDatabase(services, ids, {
+      cards: [card],
+      placements: [
+        { row: 10, cardKey: 'card-1', section: '1НБ', person: 'Іваненко Іван Іванович', quantityMilli: 1000 },
+      ],
+      report: [{
+        line: { ...reportLine, person: 'Цікал Андрій Миколайович' },
+        sheet: '75',
+        alreadyPlaced: false,
+      }],
+      personLocations: new Map([['Іваненко Іван Іванович', '1НБ']]),
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      operationDate: '2026-09-15',
+    })).rejects.toThrow('Не вдалося провести надходження');
+
+    expectNoBuildMutations();
+    expect(sqlite.prepare('SELECT COUNT(*) AS count FROM statuses').get()).toEqual({ count: 3 });
+    expect(sqlite.prepare('SELECT COUNT(*) AS count FROM document_types').get()).toEqual({ count: 10 });
+    expect(sqlite.prepare('SELECT COUNT(*) AS count FROM operation_types').get()).toEqual({ count: 6 });
+  });
+
+  it('проводить окремі надходження двом особам на той самий рапорт', async () => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+
+    const outcome = await buildDatabase(services, ids, {
+      cards: [{ ...card, key: 'main' }],
+      placements: [
+        { row: 10, cardKey: 'main', section: '1НБ', person: 'Іваненко Іван Іванович', quantityMilli: 1000 },
+      ],
+      report: [
+        {
+          line: { ...reportLine, person: 'Іваненко Іван Іванович' },
+          sheet: '75',
+          alreadyPlaced: false,
+        },
+        {
+          line: { ...reportLine, name: 'Термометр', matchedName: 'Термометр', person: 'Цікал Андрій Миколайович' },
+          sheet: '75/2',
+          alreadyPlaced: false,
+        },
+      ],
+      personLocations: new Map([['Іваненко Іван Іванович', '1НБ']]),
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      operationDate: '2026-09-15',
+    });
+
+    expect(outcome.operationCount).toBe(3);
+    expect([...outcome.cardIds.keys()]).toEqual(['main', 'report:0001', 'report:0002']);
+    const reportDocument = await services.documents.list({ query: '' });
+    expect(reportDocument.total).toBe(1);
+    const first = await services.inventory.search({ query: 'Капнограф' });
+    const second = await services.inventory.search({ query: 'Термометр' });
+    const firstCard = await services.inventory.getCard(first.items[0].id);
+    const secondCard = await services.inventory.getCard(second.items[0].id);
+    expect(firstCard?.operationHistory[0].documentId).toBe(reportDocument.items[0].id);
+    expect(secondCard?.operationHistory[0].documentId).toBe(reportDocument.items[0].id);
   });
 });
 
