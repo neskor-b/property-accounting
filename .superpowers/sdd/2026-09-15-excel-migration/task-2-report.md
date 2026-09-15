@@ -22,3 +22,22 @@
 ## Concerns
 
 Немає.
+
+## Fix round 1: точне масштабування
+
+### Зміни
+
+Замінив floating-point множення в `toMinor` і `toMilli` на точний розбір десяткового представлення числа та масштабування через `BigInt`. Функції тепер відхиляють нечислові/нескінченні значення, зайву дробову точність (понад 2 знаки для грошей або 3 для кількості) та результати поза `Number.MAX_SAFE_INTEGER`. Додано 3 boundary-тести з ручними очікуваннями.
+
+### TDD-докази
+
+- RED: `pnpm vitest run tests/unit/excel-migration-parse.test.ts` — `2 failed`, boundary cases не викидали помилок (`expected [Function] to throw an error`), `16 passed`.
+- GREEN: `pnpm vitest run tests/unit/excel-migration-parse.test.ts` — `Test Files 1 passed`, `Tests 18 passed`.
+
+### Повний gate
+
+`pnpm typecheck && pnpm lint && pnpm test` — exit 0, без lint warnings; `38` test files і `458` tests passed.
+
+### Self-review
+
+Перевірено diff і `git diff --check`; конвертація не виконує floating-point множення/округлення, а всі збережені scaled values лишаються safe integers. Інші незв'язані зміни worktree не зачіпались.

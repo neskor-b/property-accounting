@@ -57,6 +57,24 @@ describe('toMinor / toMilli', () => {
     expect(toMilli(300)).toBe(300000);
     expect(toMilli(0.5)).toBe(500);
   });
+
+  it('точно конвертує допустимі десяткові значення', () => {
+    expect(toMinor(0.01)).toBe(1);
+    expect(toMinor(123456789.99)).toBe(12345678999);
+    expect(toMilli(0.001)).toBe(1);
+    expect(toMilli(123456.789)).toBe(123456789);
+  });
+
+  it('відхиляє зайву десяткову точність', () => {
+    expect(() => toMinor(1.001)).toThrow(/at most 2 decimal places/i);
+    expect(() => toMilli(1.0001)).toThrow(/at most 3 decimal places/i);
+  });
+
+  it('відхиляє нечислові та небезпечні значення', () => {
+    expect(() => toMinor(Number.NaN)).toThrow(/finite/i);
+    expect(() => toMilli(Number.POSITIVE_INFINITY)).toThrow(/finite/i);
+    expect(() => toMinor(Number.MAX_SAFE_INTEGER)).toThrow(/safe integer/i);
+  });
 });
 
 describe('parseWorkbookRows', () => {

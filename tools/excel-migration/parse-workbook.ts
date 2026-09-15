@@ -43,11 +43,41 @@ export function normalizePerson(raw: string): string | null {
 }
 
 export function toMinor(price: number): number {
-  return Math.round(price * MINOR_UNITS_PER_HRYVNIA);
+  return toScaledInteger(price, String(MINOR_UNITS_PER_HRYVNIA).length - 1);
 }
 
 export function toMilli(quantity: number): number {
-  return Math.round(quantity * quantityScale);
+  return toScaledInteger(quantity, String(quantityScale).length - 1);
+}
+
+function toScaledInteger(value: number, decimalPlaces: number): number {
+  if (!Number.isFinite(value)) {
+    throw new RangeError('Value must be finite');
+  }
+
+  const matched = /^([+-]?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/.exec(String(value).toLowerCase());
+  if (!matched) {
+    throw new RangeError('Value must be a decimal number');
+  }
+  const fraction = matched[3] ?? '';
+  const exponent = Number(matched[4] ?? 0);
+  const significantFractionPlaces = fraction.length - exponent;
+  if (significantFractionPlaces > decimalPlaces) {
+    throw new RangeError(`Value must have at most ${decimalPlaces} decimal places`);
+  }
+
+  let scaled = BigInt(`${matched[1] === '-' ? '-' : ''}${matched[2]}${fraction}`);
+  const power = decimalPlaces - significantFractionPlaces;
+  if (power >= 0) {
+    scaled *= 10n ** BigInt(power);
+  } else {
+    scaled /= 10n ** BigInt(-power);
+  }
+  const absolute = scaled < 0n ? -scaled : scaled;
+  if (absolute > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError('Scaled value must be within the safe integer range');
+  }
+  return Number(scaled);
 }
 
 function text(value: unknown): string {
