@@ -4,8 +4,10 @@ import {
   mkdtempSync,
   openSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -132,15 +134,80 @@ function workbookMatrixOf(worksheet: ExcelJS.Worksheet): readonly (readonly Cell
   return rows;
 }
 
-function hasWorkbookStructure(rows: readonly (readonly CellValue[])[]): boolean {
-  const hasSection = rows.some((row) => {
-    const section = sourceText(row[0]);
-    return section !== '' && section === sourceText(row[9]);
-  });
-  const hasColumns = rows.some(
-    (row) => sourceText(row[0]) === '№' && sourceText(row[3]) === 'Найменування',
-  );
-  return hasSection && hasColumns;
+const WORKBOOK_HEADERS = [
+  '№',
+  'ПІП',
+  'Н/н',
+  'Найменування',
+  '№ книги',
+  'Од.виміру',
+  'Ціна, грн.',
+  'Кількість',
+  'Сума,грн.',
+] as const;
+
+function isWorkbookSection(row: readonly CellValue[]): boolean {
+  const section = sourceText(row[0]);
+  return section !== '' && section === sourceText(row[9]);
+}
+
+function assertWorkbookHeader(
+  row: readonly CellValue[],
+  rowNumber: number,
+  section: string,
+): void {
+  for (const [index, expected] of WORKBOOK_HEADERS.entries()) {
+    if (sourceText(row[index]) !== expected) {
+      const column = String.fromCharCode('A'.charCodeAt(0) + index);
+      throw new Error(
+        `Рядок ${rowNumber} аркуша «V1» має некоректний заголовок ${column}: очікується «${expected}»`,
+      );
+    }
+  }
+  if (sourceText(row[9]) !== section) {
+    throw new Error(
+      `Колонка J рядка ${rowNumber} аркуша «V1» має містити поточну секцію «${section}»`,
+    );
+  }
+}
+
+function validateWorkbookStructure(rows: readonly (readonly CellValue[])[]): void {
+  let sectionCount = 0;
+  const validatedHeaderRows = new Set<number>();
+  let currentSection: string | null = null;
+
+  for (const [index, row] of rows.entries()) {
+    if (isWorkbookSection(row)) {
+      currentSection = sourceText(row[0]);
+      sectionCount += 1;
+      const header = rows[index + 1];
+      if (header === undefined) {
+        throw new Error(
+          `Після секції «${currentSection}» немає заголовка колонок аркуша «V1»`,
+        );
+      }
+      assertWorkbookHeader(header, index + 2, currentSection);
+      validatedHeaderRows.add(index + 1);
+      continue;
+    }
+
+    const looksLikeHeader = sourceText(row[0]) === WORKBOOK_HEADERS[0] ||
+      sourceText(row[3]) === WORKBOOK_HEADERS[3];
+    if (looksLikeHeader && !validatedHeaderRows.has(index)) {
+      if (currentSection === null) {
+        throw new Error(
+          `Рядок ${index + 1} заголовка аркуша «V1» не належить секції`,
+        );
+      }
+      assertWorkbookHeader(row, index + 1, currentSection);
+    }
+  }
+
+  if (sectionCount === 0) {
+    throw new Error(
+      'На аркуші «V1» не знайдено структури секцій і колонок майна',
+    );
+  }
 }
 
 export async function readWorkbookMatrix(
@@ -152,11 +219,7 @@ export async function readWorkbookMatrix(
     throw new Error('В основній книзі Excel немає аркуша «V1»');
   }
   const rows = workbookMatrixOf(worksheet);
-  if (!hasWorkbookStructure(rows)) {
-    throw new Error(
-      'На аркуші «V1» не знайдено структури секцій і колонок майна',
-    );
-  }
+  validateWorkbookStructure(rows);
   return rows;
 }
 
@@ -438,21 +501,100 @@ function writeMigrationReport(path: string, markdown: string): void {
   }
 }
 
+type MigrationPathIdentity = {
+  readonly canonicalPath: string;
+  readonly fileIdentity: string | null;
+};
+
+function isAbsentPathError(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException).code;
+  return code === 'ENOENT' || code === 'ENOTDIR';
+}
+
+function canonicalPath(path: string, kind: string): string {
+  let existingAncestor = resolve(path);
+  const missingSegments: string[] = [];
+  for (;;) {
+    try {
+      return resolve(
+        realpathSync.native(existingAncestor),
+        ...missingSegments.reverse(),
+      );
+    } catch (error) {
+      if (!isAbsentPathError(error)) {
+        throw new Error(`Не вдалося перевірити ${kind}`);
+      }
+      const parent = dirname(existingAncestor);
+      if (parent === existingAncestor) {
+        throw new Error(`Не вдалося перевірити ${kind}`);
+      }
+      missingSegments.push(basename(existingAncestor));
+      existingAncestor = parent;
+    }
+  }
+}
+
+function inspectMigrationPath(path: string, kind: string): MigrationPathIdentity {
+  const absolutePath = resolve(path);
+  let fileIdentity: string | null = null;
+  try {
+    const stats = statSync(absolutePath, { bigint: true });
+    fileIdentity = `${stats.dev}:${stats.ino}`;
+  } catch (error) {
+    if (!isAbsentPathError(error)) {
+      throw new Error(`Не вдалося перевірити ${kind}`);
+    }
+  }
+  return {
+    canonicalPath: canonicalPath(absolutePath, kind),
+    fileIdentity,
+  };
+}
+
+function sameMigrationPath(
+  left: MigrationPathIdentity,
+  right: MigrationPathIdentity,
+): boolean {
+  return left.canonicalPath === right.canonicalPath ||
+    (left.fileIdentity !== null && left.fileIdentity === right.fileIdentity);
+}
+
 function validateOutputPaths(
   options: MigrationOptions,
   migrationReportPath: string,
 ): void {
-  const sources = [options.workbook, options.report, options.prices].map((path) =>
-    resolve(path));
-  if (sources.includes(resolve(options.out))) {
+  const sources = [
+    inspectMigrationPath(options.workbook, 'шлях основної книги'),
+    inspectMigrationPath(options.report, 'шлях JSON-рапорту'),
+    inspectMigrationPath(options.prices, 'шлях оборотної відомості'),
+  ];
+  const output = inspectMigrationPath(options.out, 'шлях вихідної копії');
+  const migrationReport = inspectMigrationPath(
+    migrationReportPath,
+    'шлях звіту міграції',
+  );
+  if (sources.some((source) => sameMigrationPath(source, output))) {
     throw new Error('Шлях вихідної копії не може збігатися зі шляхом джерела');
   }
-  if (sources.includes(resolve(migrationReportPath))) {
+  if (sources.some((source) => sameMigrationPath(source, migrationReport))) {
     throw new Error('Шлях звіту міграції не може збігатися зі шляхом джерела');
   }
-  if (resolve(options.out) === resolve(migrationReportPath)) {
+  if (sameMigrationPath(output, migrationReport)) {
     throw new Error('Шляхи звіту міграції й вихідної копії мають відрізнятися');
   }
+}
+
+function localCalendarDate(date: Date): string {
+  if (!Number.isFinite(date.getTime())) {
+    throw new Error('Годинник міграції повернув некоректну дату');
+  }
+  const year = date.getFullYear();
+  if (year < 1 || year > 9999) {
+    throw new Error('Годинник міграції повернув некоректну дату');
+  }
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${String(year).padStart(4, '0')}-${month}-${day}`;
 }
 
 function allocatedReport(
@@ -500,6 +642,7 @@ export async function runMigration(
 ): Promise<MigrationRunOutcome> {
   const runtime: MigrationRuntime = { ...defaultRuntime(), ...overrides };
   validateOutputPaths(options, runtime.migrationReportPath);
+  const operationDate = localCalendarDate(runtime.now());
 
   const workbookMatrix = await readWorkbookMatrix(options.workbook);
   const reportLines = readReportLines(options.report);
@@ -577,7 +720,7 @@ export async function runMigration(
         personLocations,
         reportDocumentNumber: generateReportNumber(runtime.random),
         reportDocumentDate: '2026-08-07',
-        operationDate: runtime.now().toISOString().slice(0, 10),
+        operationDate,
       });
 
       const mismatches = compareTotals(totals, runtime.actualTotals(sqlite));

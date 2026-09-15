@@ -1,15 +1,17 @@
 import { spawnSync } from 'node:child_process';
 import {
   existsSync,
+  linkSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import ExcelJS from 'exceljs';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -26,6 +28,17 @@ import {
 } from '../../tools/excel-migration/run';
 
 const temporaryDirectories: string[] = [];
+const WORKBOOK_HEADERS = [
+  '№',
+  'ПІП',
+  'Н/н',
+  'Найменування',
+  '№ книги',
+  'Од.виміру',
+  'Ціна, грн.',
+  'Кількість',
+  'Сума,грн.',
+] as const;
 
 function temporaryDirectory(): string {
   const directory = mkdtempSync(join(tmpdir(), 'excel-migration-run-test-'));
@@ -55,7 +68,7 @@ async function writeSourceFixture(input: {
   const workbook = new ExcelJS.Workbook();
   const worksheet = workbook.addWorksheet('V1');
   worksheet.addRow(['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ']);
-  worksheet.addRow(['№', 'ПІП', 'Н/н', 'Найменування', '№ книги', 'Од.виміру', 'Ціна', 'Кількість', 'Сума']);
+  worksheet.addRow([...WORKBOOK_HEADERS, 'СЕКЦІЯ']);
   worksheet.addRow([1, 'Особа Один', 123, 'Основний комплект', '№ 1 (арк. 1)', 'шт.', 10, 1, 10]);
   await workbook.xlsx.writeFile(workbookPath);
 
@@ -208,7 +221,7 @@ describe('джерела міграції Excel', () => {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('V1');
     worksheet.addRow(['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ']);
-    worksheet.addRow(['№', 'ПІП', 'Н/н', 'Найменування', '№ книги', 'Од.виміру', 'Ціна', 'Кількість', 'Сума']);
+    worksheet.addRow([...WORKBOOK_HEADERS, 'СЕКЦІЯ']);
     worksheet.addRow([1, 'Особа Один', null, 'Комплект', '№ 5 (арк. 75)', 'шт.', 10, 1, 10]);
     worksheet.getCell('C3').value = { formula: '100+23', result: 123 };
     await workbook.xlsx.writeFile(path);
@@ -243,12 +256,63 @@ describe('джерела міграції Excel', () => {
     );
   });
 
+  it('перевіряє повний заголовок кожної секції V1', async () => {
+    const path = join(temporaryDirectory(), 'main.xlsx');
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('V1');
+    worksheet.addRow(['СЕКЦІЯ 1', null, null, null, null, null, null, null, null, 'СЕКЦІЯ 1']);
+    worksheet.addRow([...WORKBOOK_HEADERS, 'СЕКЦІЯ 1']);
+    worksheet.addRow([1, 'Особа Один', 123, 'Комплект 1', '№ 5 (арк. 1)', 'шт.', 10, 1, 10]);
+    worksheet.addRow(['СЕКЦІЯ 2', null, null, null, null, null, null, null, null, 'СЕКЦІЯ 2']);
+    worksheet.addRow([...WORKBOOK_HEADERS.slice(0, 8), null, 'СЕКЦІЯ 2']);
+    worksheet.addRow([2, 'Особа Два', 124, 'Комплект 2', '№ 5 (арк. 2)', 'шт.', 20, 1, 20]);
+    await workbook.xlsx.writeFile(path);
+
+    await expect(readWorkbookMatrix(path)).rejects.toThrow(
+      'Рядок 5 аркуша «V1» має некоректний заголовок I',
+    );
+  });
+
+  it('відхиляє V1 із переставленими заголовками ціни та кількості', async () => {
+    const path = join(temporaryDirectory(), 'main.xlsx');
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('V1');
+    worksheet.addRow(['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ']);
+    worksheet.addRow([
+      ...WORKBOOK_HEADERS.slice(0, 6),
+      'Кількість',
+      'Ціна, грн.',
+      WORKBOOK_HEADERS[8],
+      'СЕКЦІЯ',
+    ]);
+    worksheet.addRow([1, 'Особа Один', 123, 'Комплект', '№ 5 (арк. 1)', 'шт.', 10, 1, 10]);
+    await workbook.xlsx.writeFile(path);
+
+    await expect(readWorkbookMatrix(path)).rejects.toThrow(
+      'Рядок 2 аркуша «V1» має некоректний заголовок G',
+    );
+  });
+
+  it('вимагає в колонці J заголовка поточну секцію V1', async () => {
+    const path = join(temporaryDirectory(), 'main.xlsx');
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('V1');
+    worksheet.addRow(['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ']);
+    worksheet.addRow([...WORKBOOK_HEADERS, 'ІНША СЕКЦІЯ']);
+    worksheet.addRow([1, 'Особа Один', 123, 'Комплект', '№ 5 (арк. 1)', 'шт.', 10, 1, 10]);
+    await workbook.xlsx.writeFile(path);
+
+    await expect(readWorkbookMatrix(path)).rejects.toThrow(
+      'Колонка J рядка 2 аркуша «V1» має містити поточну секцію «СЕКЦІЯ»',
+    );
+  });
+
   it('відхиляє формулу V1 без збереженого результату', async () => {
     const path = join(temporaryDirectory(), 'main.xlsx');
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('V1');
     worksheet.addRow(['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ']);
-    worksheet.addRow(['№', 'ПІП', 'Н/н', 'Найменування']);
+    worksheet.addRow([...WORKBOOK_HEADERS, 'СЕКЦІЯ']);
     worksheet.addRow([1, 'Особа Один', null, 'Комплект']);
     worksheet.getCell('C3').value = { formula: '100+23' };
     await workbook.xlsx.writeFile(path);
@@ -394,6 +458,101 @@ describe('оркестрація міграції Excel', () => {
     expect(readFileSync(fixture.options.report)).toEqual(sourceBefore);
   });
 
+  it('не дозволяє виходу через symlink-батька перезаписати основну книгу', async () => {
+    const fixture = await writeSourceFixture({ confirm: true });
+    const sourceDirectory = dirname(fixture.options.workbook);
+    const aliasDirectory = join(sourceDirectory, 'alias');
+    symlinkSync(sourceDirectory, aliasDirectory, 'dir');
+    const sourceBytes = {
+      workbook: readFileSync(fixture.options.workbook),
+      report: readFileSync(fixture.options.report),
+      prices: readFileSync(fixture.options.prices),
+    };
+    let databaseOpened = false;
+
+    await expect(runMigration({
+      ...fixture.options,
+      out: join(aliasDirectory, 'main.xlsx'),
+    }, {
+      migrationReportPath: fixture.migrationReportPath,
+      temporaryRoot: fixture.temporaryRoot,
+      openDatabase: (path) => {
+        databaseOpened = true;
+        return new BetterSqlite3(path);
+      },
+    })).rejects.toThrow(
+      'Шлях вихідної копії не може збігатися зі шляхом джерела',
+    );
+
+    expect(readFileSync(fixture.options.workbook)).toEqual(sourceBytes.workbook);
+    expect(readFileSync(fixture.options.report)).toEqual(sourceBytes.report);
+    expect(readFileSync(fixture.options.prices)).toEqual(sourceBytes.prices);
+    expect(existsSync(fixture.migrationReportPath)).toBe(false);
+    expect(databaseOpened).toBe(false);
+  });
+
+  it('не дозволяє звіту й виходу збігтися через symlink-батька', async () => {
+    const fixture = await writeSourceFixture({ confirm: true });
+    const sourceDirectory = dirname(fixture.options.workbook);
+    const aliasDirectory = join(sourceDirectory, 'alias');
+    symlinkSync(sourceDirectory, aliasDirectory, 'dir');
+    const sourceBytes = {
+      workbook: readFileSync(fixture.options.workbook),
+      report: readFileSync(fixture.options.report),
+      prices: readFileSync(fixture.options.prices),
+    };
+    let databaseOpened = false;
+
+    await expect(runMigration(fixture.options, {
+      migrationReportPath: join(aliasDirectory, 'migration.pabak'),
+      temporaryRoot: fixture.temporaryRoot,
+      openDatabase: (path) => {
+        databaseOpened = true;
+        return new BetterSqlite3(path);
+      },
+    })).rejects.toThrow(
+      'Шляхи звіту міграції й вихідної копії мають відрізнятися',
+    );
+
+    expect(readFileSync(fixture.options.workbook)).toEqual(sourceBytes.workbook);
+    expect(readFileSync(fixture.options.report)).toEqual(sourceBytes.report);
+    expect(readFileSync(fixture.options.prices)).toEqual(sourceBytes.prices);
+    expect(existsSync(fixture.options.out)).toBe(false);
+    expect(databaseOpened).toBe(false);
+  });
+
+  it('не дозволяє hardlink-виходу збігтися з джерелом за файловою ідентичністю', async () => {
+    const fixture = await writeSourceFixture({ confirm: true });
+    const hardlinkOutput = join(dirname(fixture.options.workbook), 'prices-copy.pabak');
+    linkSync(fixture.options.prices, hardlinkOutput);
+    const sourceBytes = {
+      workbook: readFileSync(fixture.options.workbook),
+      report: readFileSync(fixture.options.report),
+      prices: readFileSync(fixture.options.prices),
+    };
+    let databaseOpened = false;
+
+    await expect(runMigration({
+      ...fixture.options,
+      out: hardlinkOutput,
+    }, {
+      migrationReportPath: fixture.migrationReportPath,
+      temporaryRoot: fixture.temporaryRoot,
+      openDatabase: (path) => {
+        databaseOpened = true;
+        return new BetterSqlite3(path);
+      },
+    })).rejects.toThrow(
+      'Шлях вихідної копії не може збігатися зі шляхом джерела',
+    );
+
+    expect(readFileSync(fixture.options.workbook)).toEqual(sourceBytes.workbook);
+    expect(readFileSync(fixture.options.report)).toEqual(sourceBytes.report);
+    expect(readFileSync(fixture.options.prices)).toEqual(sourceBytes.prices);
+    expect(existsSync(fixture.migrationReportPath)).toBe(false);
+    expect(databaseOpened).toBe(false);
+  });
+
   it('dry-run записує аудит і зупиняється до створення бази', async () => {
     const fixture = await writeSourceFixture({ confirm: false });
     let databaseOpened = false;
@@ -441,6 +600,63 @@ describe('оркестрація міграції Excel', () => {
       schemaStamp: SCHEMA_STAMP,
     });
     expect(decoded.ok).toBe(true);
+    expect(readdirSync(fixture.temporaryRoot)).toEqual([]);
+  });
+
+  it('передає в build локальну календарну дату Києва на межі UTC-доби', async () => {
+    const fixture = await writeSourceFixture({ confirm: true });
+    const previousTimezone = process.env.TZ;
+    process.env.TZ = 'Europe/Kyiv';
+    try {
+      await runMigration(fixture.options, {
+        migrationReportPath: fixture.migrationReportPath,
+        temporaryRoot: fixture.temporaryRoot,
+        random: () => 0.1234,
+        now: () => new Date('2026-09-14T21:30:00.000Z'),
+      });
+    } finally {
+      if (previousTimezone === undefined) {
+        delete process.env.TZ;
+      } else {
+        process.env.TZ = previousTimezone;
+      }
+    }
+
+    const decoded = decodeBackupContainer(readFileSync(fixture.options.out), {
+      schemaStamp: SCHEMA_STAMP,
+    });
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) {
+      throw new Error('Очікувалася валідна запечатана база');
+    }
+    const databasePath = join(temporaryDirectory(), 'decoded.sqlite');
+    writeFileSync(databasePath, decoded.value.body);
+    const sqlite = new BetterSqlite3(databasePath, { readonly: true });
+    try {
+      expect(sqlite.prepare(
+        'SELECT DISTINCT operation_date AS operationDate FROM operations ORDER BY operation_date',
+      ).all()).toEqual([{ operationDate: '2026-09-15' }]);
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it('відхиляє некоректне значення годинника до запису аудиту й бази', async () => {
+    const fixture = await writeSourceFixture({ confirm: true });
+    let databaseOpened = false;
+
+    await expect(runMigration(fixture.options, {
+      migrationReportPath: fixture.migrationReportPath,
+      temporaryRoot: fixture.temporaryRoot,
+      now: () => new Date(Number.NaN),
+      openDatabase: (path) => {
+        databaseOpened = true;
+        return new BetterSqlite3(path);
+      },
+    })).rejects.toThrow('Годинник міграції повернув некоректну дату');
+
+    expect(existsSync(fixture.migrationReportPath)).toBe(false);
+    expect(databaseOpened).toBe(false);
     expect(readdirSync(fixture.temporaryRoot)).toEqual([]);
   });
 
