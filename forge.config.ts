@@ -2,14 +2,36 @@ import type { ForgeConfig } from '@electron-forge/shared-types';
 import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { MakerZIP } from '@electron-forge/maker-zip';
 import { MakerDMG } from '@electron-forge/maker-dmg';
+import { AutoUnpackNativesPlugin } from '@electron-forge/plugin-auto-unpack-natives';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
+
+const runtimeDependencyPaths = [
+  '/node_modules/better-sqlite3',
+  '/node_modules/node-addon-api',
+];
 
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
     icon: 'assets/app-icon',
+    ignore: (file) => {
+      if (!file) {
+        return false;
+      }
+
+      const shouldInclude =
+        file === '/.vite' ||
+        file.startsWith('/.vite/') ||
+        file === '/node_modules' ||
+        runtimeDependencyPaths.some(
+          (runtimeDependencyPath) =>
+            file === runtimeDependencyPath || file.startsWith(`${runtimeDependencyPath}/`),
+        );
+
+      return !shouldInclude;
+    },
   },
   rebuildConfig: {},
   makers: [
@@ -18,6 +40,7 @@ const config: ForgeConfig = {
     new MakerDMG({}, ['darwin']),
   ],
   plugins: [
+    new AutoUnpackNativesPlugin({}),
     new VitePlugin({
       // `build` can specify multiple entry builds, which can be Main process, Preload scripts, Worker process, etc.
       // If you are familiar with Vite configuration, it will look really familiar.

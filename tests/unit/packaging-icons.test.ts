@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { MakerSquirrel } from '@electron-forge/maker-squirrel';
+import { AutoUnpackNativesPlugin } from '@electron-forge/plugin-auto-unpack-natives';
 import { describe, expect, it } from 'vitest';
 import forgeConfig from '../../forge.config';
 
@@ -29,5 +30,30 @@ describe('desktop packaging icons', () => {
     expect(squirrelMaker).toBeDefined();
     await squirrelMaker?.prepareConfig('x64');
     expect(squirrelMaker?.config).toMatchObject({ setupIcon: 'assets/app-icon.ico' });
+  });
+});
+
+describe('native dependency packaging', () => {
+  it('copies the Vite output and native runtime dependencies into the application', () => {
+    const ignore = forgeConfig.packagerConfig?.ignore;
+
+    expect(typeof ignore).toBe('function');
+    if (typeof ignore !== 'function') {
+      throw new Error('Expected packagerConfig.ignore to be a function');
+    }
+
+    expect(ignore('')).toBe(false);
+    expect(ignore('/.vite/build/main.js')).toBe(false);
+    expect(ignore('/node_modules')).toBe(false);
+    expect(ignore('/node_modules/better-sqlite3/lib/index.js')).toBe(false);
+    expect(ignore('/node_modules/node-addon-api/index.js')).toBe(false);
+    expect(ignore('/src/main/index.ts')).toBe(true);
+    expect(ignore('/node_modules/react/index.js')).toBe(true);
+  });
+
+  it('configures native Node binaries to be unpacked from the ASAR archive', () => {
+    expect(
+      forgeConfig.plugins?.some((plugin) => plugin instanceof AutoUnpackNativesPlugin),
+    ).toBe(true);
   });
 });

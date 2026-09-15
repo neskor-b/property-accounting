@@ -84,8 +84,12 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
     }
   }
 
+  function submitInventoryForm(): void {
+    void handleSubmit(submitInventoryDetails)();
+  }
+
   return (
-    <Form layout="vertical" onFinish={handleSubmit(submitInventoryDetails)}>
+    <Form layout="vertical" onFinish={submitInventoryForm}>
       <InventoryDetailsFields control={control} errors={errors} />
       <Space className={styles.actions}>
         <Button htmlType="submit" type="primary" loading={isSaving}>Зберегти зміни</Button>
