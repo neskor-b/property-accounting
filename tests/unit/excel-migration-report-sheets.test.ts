@@ -103,7 +103,7 @@ describe('matchReportToPrices', () => {
   });
   it('нормалізує лише пробіли та розділові знаки в назві', () => {
     const { priced, unmatched } = matchReportToPrices(
-      [{ name: '  Капнограф   Capno Cube ', quantity: 1, person: 'Бачурний Євген Юрійович' }],
+      [{ name: '  Капнограф   Capno Cube ', quantity: 1, person: '  БАЧУРНИЙ   ЄВГЕН ЮРІЙОВИЧ ' }],
       prices,
     );
     expect(unmatched).toHaveLength(0);
@@ -123,12 +123,17 @@ describe('matchReportToPrices', () => {
     expect(priced).toHaveLength(0);
     expect(unmatched).toHaveLength(1);
   });
-  it('не приймає неповну суму партій за повну кількість рапорту', () => {
+  it('за розбіжності сумарної кількості лишає без ціни всю групу', () => {
+    const lines = [
+      { name: 'Рюкзак військовий медичний', quantity: 2, person: 'Бачурний Євген Юрійович' },
+      { name: 'Рюкзак військовий медичний', quantity: 4, person: 'Бачурний Євген Юрійович' },
+    ];
     const { priced, unmatched } = matchReportToPrices(
-      [{ name: 'Рюкзак військовий медичний', quantity: 6, person: 'Бачурний Євген Юрійович' }], prices,
+      lines,
+      prices,
     );
     expect(priced).toHaveLength(0);
-    expect(unmatched).toHaveLength(1);
+    expect(unmatched).toEqual(lines);
   });
   it('не обирає першу з партій з різними цінами', () => {
     const mixed = [
@@ -165,10 +170,92 @@ describe('matchReportToPrices', () => {
   });
   it('обирає однаковий результат для тотожних цін незалежно від їх порядку', () => {
     const duplicates = [
-      { ...prices[0], name: 'Капнограф   Capno Cube' },
-      { ...prices[0], name: 'Капнограф Capno Cube' },
+      { ...prices[1], name: 'Рюкзак   військовий медичний' },
+      { ...prices[2], name: 'Рюкзак військовий медичний' },
     ];
-    const line = [{ name: 'Капнограф Capno Cube', quantity: 1, person: 'Бачурний Євген Юрійович' }];
+    const line = [{ name: 'Рюкзак військовий медичний', quantity: 5, person: 'Бачурний Євген Юрійович' }];
     expect(matchReportToPrices(line, duplicates).priced).toEqual(matchReportToPrices(line, [...duplicates].reverse()).priced);
+  });
+
+  it('зіставляє три однакові рядки з повним мультинабором двох цін', () => {
+    const name = 'Тренажер зупинки критичної кровотечі стегна HEMORRHAGE CONTROL LEG TRAINER';
+    const person = 'Бачурний Євген Юрійович';
+    const lines = [
+      { name, quantity: 1, person },
+      { name, quantity: 1, person },
+      { name, quantity: 1, person },
+    ];
+    const mixedPrices = [
+      { person, name, unit: 'шт.', priceMinor: 9225546, quantity: 1 },
+      { person, name, unit: 'шт.', priceMinor: 9137240, quantity: 1 },
+      { person, name, unit: 'шт.', priceMinor: 9137240, quantity: 1 },
+    ];
+
+    const result = matchReportToPrices(lines, mixedPrices);
+
+    expect(result.unmatched).toEqual([]);
+    expect(result.priced.map((line) => ({ unit: line.unit, priceMinor: line.priceMinor }))).toEqual([
+      { unit: 'шт.', priceMinor: 9137240 },
+      { unit: 'шт.', priceMinor: 9137240 },
+      { unit: 'шт.', priceMinor: 9225546 },
+    ]);
+    expect(matchReportToPrices(lines, [...mixedPrices].reverse())).toEqual(result);
+  });
+
+  it('не повторює кандидата, коли рядків змішаних цін не вистачає для повної групи', () => {
+    const name = 'Тренажер';
+    const person = 'Бачурний Євген Юрійович';
+    const lines = [
+      { name, quantity: 1, person },
+      { name, quantity: 1, person },
+      { name, quantity: 1, person },
+    ];
+    const insufficient = [
+      { person, name, unit: 'шт.', priceMinor: 100000, quantity: 1 },
+      { person, name, unit: 'шт.', priceMinor: 200000, quantity: 2 },
+    ];
+
+    expect(matchReportToPrices(lines, insufficient)).toEqual({ priced: [], unmatched: lines });
+  });
+
+  it('не зіставляє змішані ціни без повної взаємно-однозначної відповідності кількостей', () => {
+    const name = 'Набір';
+    const person = 'Бачурний Євген Юрійович';
+    const lines = [
+      { name, quantity: 1, person },
+      { name, quantity: 1, person },
+      { name, quantity: 4, person },
+    ];
+    const pricesWithoutBijection = [
+      { person, name, unit: 'шт.', priceMinor: 100000, quantity: 1 },
+      { person, name, unit: 'шт.', priceMinor: 200000, quantity: 2 },
+      { person, name, unit: 'шт.', priceMinor: 300000, quantity: 3 },
+    ];
+
+    expect(matchReportToPrices(lines, pricesWithoutBijection)).toEqual({ priced: [], unmatched: lines });
+  });
+
+  it('зберігає порядок рапорту між розірваними групами', () => {
+    const person = 'Бачурний Євген Юрійович';
+    const lines = [
+      { name: 'Набір для ноги', quantity: 1, person },
+      { name: 'Капнограф Capno Cube', quantity: 1, person },
+      { name: 'Набір   для ноги', quantity: 1, person },
+    ];
+    const sourcePrices = [
+      { person, name: 'Набір для ноги', unit: 'шт.', priceMinor: 200000, quantity: 1 },
+      prices[0],
+      { person, name: 'Набір для ноги', unit: 'шт.', priceMinor: 100000, quantity: 1 },
+    ];
+
+    const result = matchReportToPrices(lines, sourcePrices);
+
+    expect(result.unmatched).toEqual([]);
+    expect(result.priced.map((line) => line.name)).toEqual([
+      'Набір для ноги',
+      'Капнограф Capno Cube',
+      'Набір   для ноги',
+    ]);
+    expect(result.priced.map((line) => line.priceMinor)).toEqual([100000, 5000000, 200000]);
   });
 });

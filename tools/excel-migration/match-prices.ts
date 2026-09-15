@@ -26,54 +26,100 @@ function sameOutcome(left: PriceRow, right: PriceRow): boolean {
   return left.unit === right.unit && left.priceMinor === right.priceMinor;
 }
 
-function deterministicCandidate(candidates: readonly PriceRow[]): PriceRow {
-  return [...candidates].sort((left, right) =>
+function compareCandidates(left: PriceRow, right: PriceRow): number {
+  return (
     left.name.localeCompare(right.name, 'uk-UA') ||
     left.unit.localeCompare(right.unit, 'uk-UA') ||
     left.priceMinor - right.priceMinor ||
-    left.quantity - right.quantity,
-  )[0];
+    left.quantity - right.quantity
+  );
 }
 
-function compatibleCandidate(candidates: readonly PriceRow[]): PriceRow | undefined {
-  if (candidates.length === 0 || !candidates.every((candidate) => sameOutcome(candidates[0], candidate))) {
-    return undefined;
+function deterministicCandidate(candidates: readonly PriceRow[]): PriceRow {
+  return [...candidates].sort(compareCandidates)[0];
+}
+
+function groupKey(person: string, name: string): string | undefined {
+  const foldedPerson = fold(person);
+  const foldedName = fold(name);
+  if (foldedPerson === '' || foldedName === '') return undefined;
+  return `${foldedPerson}\u0000${foldedName}`;
+}
+
+function matchGroup(lines: readonly ReportLine[], candidates: readonly PriceRow[]): readonly PriceRow[] | undefined {
+  if (candidates.length === 0) return undefined;
+  const reportQuantity = lines.reduce((sum, line) => sum + line.quantity, 0);
+  const priceQuantity = candidates.reduce((sum, candidate) => sum + candidate.quantity, 0);
+  if (candidates.every((candidate) => sameOutcome(candidates[0], candidate))) {
+    if (priceQuantity !== reportQuantity) return undefined;
+    const outcome = deterministicCandidate(candidates);
+    return lines.map(() => outcome);
   }
-  return deterministicCandidate(candidates);
+
+  if (candidates.length !== lines.length) return undefined;
+  const remaining = [...candidates].sort(compareCandidates);
+  const matched: PriceRow[] = [];
+  for (const line of lines) {
+    const candidateIndex = remaining.findIndex((candidate) => candidate.quantity === line.quantity);
+    if (candidateIndex < 0) return undefined;
+    matched.push(remaining[candidateIndex]);
+    remaining.splice(candidateIndex, 1);
+  }
+  return matched;
 }
 
 /**
- * Зіставлення дозволене лише за непорожньою нормалізованою точною назвою в
- * межах однієї особи. Точна кількість має пріоритет; інакше кілька партій
- * приймаються лише за точної сумарної кількості та однакової ціни й одиниці.
+ * Зіставлення вирішується атомарно для кожної непорожньої нормалізованої
+ * пари «особа + точна назва». Партії з однаковою ціною й одиницею можуть
+ * агрегуватися за точної сумарної кількості; різні результати вимагають повної bijection.
  */
 export function matchReportToPrices(
   lines: readonly ReportLine[],
   prices: readonly PriceRow[],
 ): { readonly priced: readonly PricedReportLine[]; readonly unmatched: readonly ReportLine[] } {
+  const priceGroups = new Map<string, PriceRow[]>();
+  for (const price of prices) {
+    const key = groupKey(price.person, price.name);
+    if (key === undefined) continue;
+    const group = priceGroups.get(key) ?? [];
+    group.push(price);
+    priceGroups.set(key, group);
+  }
+
+  const lineGroups = new Map<string, { readonly index: number; readonly line: ReportLine }[]>();
+  lines.forEach((line, index) => {
+    const key = groupKey(line.person, line.name);
+    if (key === undefined) return;
+    const group = lineGroups.get(key) ?? [];
+    group.push({ index, line });
+    lineGroups.set(key, group);
+  });
+
+  const matches = new Map<number, PricedReportLine>();
+  for (const [key, group] of lineGroups) {
+    const candidates = matchGroup(group.map(({ line }) => line), priceGroups.get(key) ?? []);
+    if (candidates === undefined) continue;
+    group.forEach(({ index, line }, groupIndex) => {
+      const candidate = candidates[groupIndex];
+      matches.set(index, {
+        ...line,
+        unit: candidate.unit,
+        priceMinor: candidate.priceMinor,
+        matchedName: candidate.name,
+      });
+    });
+  }
+
   const priced: PricedReportLine[] = [];
   const unmatched: ReportLine[] = [];
-
-  for (const line of lines) {
-    const folded = fold(line.name);
-    if (folded === '') {
+  lines.forEach((line, index) => {
+    const match = matches.get(index);
+    if (match === undefined) {
       unmatched.push(line);
-      continue;
+    } else {
+      priced.push(match);
     }
-    const candidates = prices.filter((price) => price.person === line.person && fold(price.name) === folded);
-    const exact = candidates.filter((price) => price.quantity === line.quantity);
-    const candidate = exact.length > 0
-      ? compatibleCandidate(exact)
-      : candidates.reduce((sum, price) => sum + price.quantity, 0) === line.quantity
-        ? compatibleCandidate(candidates)
-        : undefined;
-
-    if (candidate === undefined) {
-      unmatched.push(line);
-      continue;
-    }
-    priced.push({ ...line, unit: candidate.unit, priceMinor: candidate.priceMinor, matchedName: candidate.name });
-  }
+  });
 
   return { priced, unmatched };
 }

@@ -51,7 +51,24 @@ describe('reconcileWorkbook', () => {
     expect(result.placements.map((placement) => placement.cardKey)).toEqual([
       result.cards[0].key, result.cards[1].key, result.cards[1].key,
     ]);
-    expect(result.notes).toContainEqual(expect.objectContaining({ kind: 'CONFLICT', rows: [10, 20] }));
+    expect(result.notes.filter((note) => note.kind === 'CONFLICT')).toEqual([
+      expect.objectContaining({ rows: [10, 20, 30] }),
+    ]);
+  });
+  it('три варіанти під одним номером дають одну детерміновану нотатку', () => {
+    const input = [
+      row({ row: 30, priceMinor: 300000 }),
+      row({ row: 10, priceMinor: 100000 }),
+      row({ row: 20, priceMinor: 200000 }),
+    ];
+
+    const conflicts = reconcileWorkbook(input).notes.filter((note) => note.kind === 'CONFLICT');
+    const reversedConflicts = reconcileWorkbook([...input].reverse()).notes.filter((note) => note.kind === 'CONFLICT');
+
+    expect(conflicts).toEqual([
+      expect.objectContaining({ rows: [10, 20, 30] }),
+    ]);
+    expect(reversedConflicts).toEqual(conflicts);
   });
   it('використовує прапорець числового походження для довгого номера', () => {
     const numeric = reconcileWorkbook([row({ row: 40, inventoryNumber: '1116062100358390', inventoryNumberWasNumeric: true })]);
@@ -62,7 +79,10 @@ describe('reconcileWorkbook', () => {
   it('пошкоджений номер знімається, а старе значення йде в позначку', () => {
     const result = reconcileWorkbook([row({ row: 498, inventoryNumber: '11160641706814400000', name: 'Тренажер БМП' }), row({ row: 648, inventoryNumber: '11160641706814400000', name: 'Затвор' })]);
     expect(result.cards).toHaveLength(2); expect(result.cards.every((card) => card.inventoryNumber === null)).toBe(true); expect(result.cards[0].tags).toEqual(['№ з Excel: 11160641706814400000']);
-    expect(result.notes).toContainEqual(expect.objectContaining({ kind: 'DAMAGED_NUMBER' }));
+    expect(result.notes.filter((note) => note.kind === 'DAMAGED_NUMBER')).toHaveLength(2);
+    expect(result.notes.filter((note) => note.kind === 'CONFLICT')).toEqual([
+      expect.objectContaining({ rows: [498, 648] }),
+    ]);
   });
   it('порожній номер і «?» дають окремі картки без номера', () => {
     const result = reconcileWorkbook([row({ row: 612, inventoryNumber: '' }), row({ row: 613, inventoryNumber: '?' })]);

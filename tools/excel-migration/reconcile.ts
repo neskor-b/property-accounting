@@ -31,6 +31,26 @@ function sameCard(left: WorkbookRow, right: WorkbookRow): boolean {
     left.unit === right.unit && left.priceMinor === right.priceMinor;
 }
 
+function conflictNotesFor(rows: readonly WorkbookRow[]): readonly ReconcileNote[] {
+  const rowsByRawNumber = new Map<string, WorkbookRow[]>();
+  for (const row of rows) {
+    const raw = row.inventoryNumber.trim();
+    if (raw === '' || raw === '?') continue;
+    const groupedRows = rowsByRawNumber.get(raw) ?? [];
+    groupedRows.push(row);
+    rowsByRawNumber.set(raw, groupedRows);
+  }
+
+  return [...rowsByRawNumber]
+    .filter(([, groupedRows]) => groupedRows.length > 1 && groupedRows.some((row) => !sameCard(groupedRows[0], row)))
+    .map(([raw, groupedRows]) => ({
+      kind: 'CONFLICT' as const,
+      rows: groupedRows.map((row) => row.row).sort((left, right) => left - right),
+      detail: `номер ${raw}: під ним різна ціна або назва — правило партій §4.2 розводить рядки в окремі картки`,
+    }))
+    .sort((left, right) => left.rows[0] - right.rows[0] || left.detail.localeCompare(right.detail, 'uk-UA'));
+}
+
 function draftFrom(row: WorkbookRow, key: string, damaged: boolean): CardDraft {
   return {
     key, inventoryNumber: damaged || row.inventoryNumber === '?' ? null : row.inventoryNumber || null, name: row.name, unit: row.unit,
@@ -71,11 +91,11 @@ export function reconcileWorkbook(rows: readonly WorkbookRow[]): {
       placements.push({ row: row.row, cardKey: merged.key, section: row.section, person: row.person, quantityMilli: row.quantityMilli });
       continue;
     }
-    notes.push({ kind: 'CONFLICT', rows: [...candidates.flatMap((candidate) => candidate.sourceRows), row.row], detail: `номер ${raw}: під ним різна ціна або назва — правило партій §4.2 розводить рядки в окремі картки` });
     const split: CardDraft = { ...draftFrom(row, `card-${cards.length + 1}`, damaged), inventoryNumber: null, tags: [`№ з Excel: ${raw}`] };
     cards.push(split); candidates.push(split); byNumber.set(raw, candidates);
     placements.push({ row: row.row, cardKey: split.key, section: row.section, person: row.person, quantityMilli: row.quantityMilli });
   }
+  notes.push(...conflictNotesFor(rows));
   return { cards, placements, notes };
 }
 
