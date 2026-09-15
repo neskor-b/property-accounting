@@ -453,13 +453,13 @@ function personSectionsOf(placements: readonly Placement[]): ReadonlyMap<string,
   return sections;
 }
 
-function validatePersonLocations(
-  placements: readonly Placement[],
-  freshReport: readonly PreparedReportPlacement[],
-  personLocations: ReadonlyMap<string, string>,
-): ReadonlyMap<string, string> {
-  const personSections = personSectionsOf(placements);
-  for (const [person, section] of personLocations) {
+export function deriveReportLocations(input: {
+  readonly placements: readonly Placement[];
+  readonly reportPeople: readonly string[];
+  readonly personLocations: ReadonlyMap<string, string>;
+}): ReadonlyMap<string, string> {
+  const personSections = personSectionsOf(input.placements);
+  for (const [person, section] of input.personLocations) {
     const sections = personSections.get(person);
     if (sections === undefined) {
       throw new Error(
@@ -480,8 +480,7 @@ function validatePersonLocations(
   }
 
   const reportLocations = new Map<string, string>();
-  for (const entry of freshReport) {
-    const person = entry.line.person;
+  for (const person of input.reportPeople) {
     const sections = personSections.get(person);
     if (sections === undefined) {
       reportLocations.set(person, MEDICAL_POINT_LOCATION);
@@ -492,7 +491,7 @@ function validatePersonLocations(
         `Особа рапорту «${person}» трапляється в кількох секціях основної таблиці: ${[...sections].join(', ')}`,
       );
     }
-    const section = personLocations.get(person);
+    const section = input.personLocations.get(person);
     if (section === undefined) {
       throw new Error(
         `Для відомої особи рапорту «${person}» немає секції у personLocations`,
@@ -532,11 +531,11 @@ function preflight(ids: SeedIds, input: BuildInput): BuildPlan {
   const cards = prepareCards(input.cards);
   const corrections = prepareCorrections(input.report, cards);
   const freshReport = prepareFreshReport(input.report, cards);
-  const reportLocations = validatePersonLocations(
-    input.placements,
-    freshReport,
-    input.personLocations,
-  );
+  const reportLocations = deriveReportLocations({
+    placements: input.placements,
+    reportPeople: freshReport.map((entry) => entry.line.person),
+    personLocations: input.personLocations,
+  });
   const main = prepareMainHolders(input.placements, cards);
   return {
     cards,

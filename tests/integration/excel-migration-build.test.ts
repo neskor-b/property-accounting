@@ -1,6 +1,19 @@
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createSchema } from '../../src/infrastructure/database/create-schema';
+import {
+  createSchema,
+  SCHEMA_STAMP,
+} from '../../src/infrastructure/database/create-schema';
+import { decodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
 import {
   buildDatabase,
   generateReportNumber,
@@ -10,6 +23,14 @@ import {
   seedConfiguration,
 } from '../../tools/excel-migration/seed';
 import { createMigrationServices } from '../../tools/excel-migration/migration-services';
+import {
+  actualTotals,
+  assertDatabaseIntegrity,
+  compareTotals,
+  expectedMigrationTotals,
+  expectedTotals,
+  sealDatabase,
+} from '../../tools/excel-migration/verify';
 
 const expectedDocumentTypes = [
   { name: 'Видаткова накладна', causesMovement: true },
@@ -911,4 +932,480 @@ describe('generateReportNumber', () => {
       );
     },
   );
+});
+
+describe('звірка сум міграції', () => {
+  it('однакові кількість і вартість не дають розбіжностей', () => {
+    const totals = [{ section: '1НБ', quantityMilli: 1000, valueMinor: 500 }];
+
+    expect(compareTotals(totals, totals)).toEqual([]);
+  });
+
+  it('порівнює кількість і вартість за об’єднанням секцій у сталому порядку', () => {
+    expect(compareTotals(
+      [
+        { section: '2НБ', quantityMilli: 1000, valueMinor: 500 },
+        { section: '1НБ', quantityMilli: 2000, valueMinor: 700 },
+      ],
+      [
+        { section: 'СКЛАД', quantityMilli: 3000, valueMinor: 900 },
+        { section: '2НБ', quantityMilli: 999, valueMinor: 500 },
+      ],
+    )).toEqual([
+      {
+        section: '1НБ',
+        expectedQuantityMilli: 2000,
+        actualQuantityMilli: 0,
+        expectedValueMinor: 700,
+        actualValueMinor: 0,
+      },
+      {
+        section: '2НБ',
+        expectedQuantityMilli: 1000,
+        actualQuantityMilli: 999,
+        expectedValueMinor: 500,
+        actualValueMinor: 500,
+      },
+      {
+        section: 'СКЛАД',
+        expectedQuantityMilli: 0,
+        actualQuantityMilli: 3000,
+        expectedValueMinor: 0,
+        actualValueMinor: 900,
+      },
+    ]);
+  });
+
+  it.each([
+    {
+      side: 'очікуваних',
+      expected: [
+        { section: '1НБ', quantityMilli: 1000, valueMinor: 500 },
+        { section: '1НБ', quantityMilli: 2000, valueMinor: 1000 },
+      ],
+      actual: [],
+    },
+    {
+      side: 'фактичних',
+      expected: [],
+      actual: [
+        { section: '1НБ', quantityMilli: 1000, valueMinor: 500 },
+        { section: '1НБ', quantityMilli: 2000, valueMinor: 1000 },
+      ],
+    },
+  ])('відхиляє повтор секції у $side підсумках', ({ expected, actual }) => {
+    expect(() => compareTotals(expected, actual)).toThrow(
+      'Підрозділ «1НБ» повторюється',
+    );
+  });
+
+  it('expectedTotals застосовує точне округлення кожного рядка до копійки', () => {
+    expect(expectedTotals([
+      {
+        row: 1,
+        section: '1НБ',
+        person: null,
+        inventoryNumber: '1',
+        inventoryNumberWasNumeric: false,
+        name: 'A',
+        bookName: null,
+        sheet: null,
+        unit: 'шт.',
+        priceMinor: 1,
+        quantityMilli: 500,
+      },
+      {
+        row: 2,
+        section: '1НБ',
+        person: null,
+        inventoryNumber: '2',
+        inventoryNumberWasNumeric: false,
+        name: 'B',
+        bookName: null,
+        sheet: null,
+        unit: 'шт.',
+        priceMinor: 250,
+        quantityMilli: 2000,
+      },
+      {
+        row: 3,
+        section: 'СКЛАД',
+        person: null,
+        inventoryNumber: '3',
+        inventoryNumberWasNumeric: false,
+        name: 'C',
+        bookName: null,
+        sheet: null,
+        unit: 'шт.',
+        priceMinor: 100,
+        quantityMilli: null,
+      },
+    ])).toEqual([
+      { section: '1НБ', quantityMilli: 2500, valueMinor: 501 },
+      { section: 'СКЛАД', quantityMilli: 0, valueMinor: 0 },
+    ]);
+  });
+
+  it('expectedTotals відхиляє переповнення підсумку секції', () => {
+    const base = {
+      section: '1НБ',
+      person: null,
+      inventoryNumberWasNumeric: false,
+      name: 'A',
+      bookName: null,
+      sheet: null,
+      unit: 'шт.',
+      quantityMilli: 1000,
+    } as const;
+
+    expect(() => expectedTotals([
+      {
+        ...base,
+        row: 1,
+        inventoryNumber: '1',
+        priceMinor: Number.MAX_SAFE_INTEGER,
+      },
+      { ...base, row: 2, inventoryNumber: '2', priceMinor: 1 },
+    ])).toThrow('Підсумок підрозділу «1НБ» перевищує безпечний числовий діапазон');
+  });
+
+  it('actualTotals розподіляє залишкову копійку між секціями як головна', () => {
+    const sqlite = new BetterSqlite3(':memory:');
+    try {
+      sqlite.pragma('foreign_keys = ON');
+      createSchema(sqlite);
+      sqlite.prepare(`
+        INSERT INTO inventory_items (
+          id, inventory_number, name, unit, unit_price_minor
+        ) VALUES ('item-1', '1', 'A', 'шт.', 1)
+      `).run();
+      sqlite.prepare(
+        "INSERT INTO locations (id, name) VALUES ('location-a', '1НБ'), ('location-b', 'СКЛАД')",
+      ).run();
+      sqlite.prepare(`
+        INSERT INTO balances (
+          inventory_item_id, location_id, responsible_person_id, quantity_milli
+        ) VALUES
+          ('item-1', 'location-a', NULL, 500),
+          ('item-1', 'location-b', NULL, 500)
+      `).run();
+
+      expect(actualTotals(sqlite)).toEqual([
+        { section: '1НБ', quantityMilli: 500, valueMinor: 1 },
+        { section: 'СКЛАД', quantityMilli: 500, valueMinor: 0 },
+      ]);
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  it('додає свіжі позиції рапорту до книги й маршрутизує відсутню особу в медпункт', () => {
+    expect(expectedMigrationTotals({
+      workbookRows: [{
+        row: 1,
+        section: '1НБ',
+        person: 'Іваненко Іван Іванович',
+        inventoryNumber: '1',
+        inventoryNumberWasNumeric: false,
+        name: 'A',
+        bookName: null,
+        sheet: null,
+        unit: 'шт.',
+        priceMinor: 100,
+        quantityMilli: 1000,
+      }],
+      placements: [{
+        row: 1,
+        cardKey: 'card-1',
+        section: '1НБ',
+        person: 'Іваненко Іван Іванович',
+        quantityMilli: 1000,
+      }],
+      report: [
+        {
+          line: {
+            name: 'B',
+            quantity: 0.5,
+            person: 'Іваненко Іван Іванович',
+            unit: 'шт.',
+            priceMinor: 1,
+            matchedName: 'B',
+          },
+          sheet: '75',
+          alreadyPlaced: false,
+        },
+        {
+          line: {
+            name: 'C',
+            quantity: 2,
+            person: 'Цікал Андрій Миколайович',
+            unit: 'шт.',
+            priceMinor: 100,
+            matchedName: 'C',
+          },
+          sheet: '75/2',
+          alreadyPlaced: false,
+        },
+        {
+          line: {
+            name: 'Вже рознесено',
+            quantity: 99,
+            person: 'Іваненко Іван Іванович',
+            unit: 'шт.',
+            priceMinor: 999,
+            matchedName: 'Вже рознесено',
+          },
+          sheet: '70/2',
+          alreadyPlaced: true,
+        },
+      ],
+      personLocations: new Map([
+        ['Іваненко Іван Іванович', '1НБ'],
+      ]),
+    })).toEqual([
+      { section: '1НБ', quantityMilli: 1500, valueMinor: 101 },
+      { section: 'Медичний пункт', quantityMilli: 2000, valueMinor: 200 },
+    ]);
+  });
+
+  it.each([
+    {
+      caseName: 'пропущене відоме місце',
+      placements: [{
+        row: 1,
+        cardKey: 'card-1',
+        section: '1НБ',
+        person: 'Іваненко Іван Іванович',
+        quantityMilli: 1000,
+      }],
+      personLocations: new Map<string, string>(),
+      error: 'немає секції у personLocations',
+    },
+    {
+      caseName: 'зайве місце відсутньої особи',
+      placements: [],
+      personLocations: new Map([
+        ['Іваненко Іван Іванович', '1НБ'],
+      ]),
+      error: 'не трапляється в основній таблиці',
+    },
+    {
+      caseName: 'неоднозначне місце відомої особи',
+      placements: [
+        {
+          row: 1,
+          cardKey: 'card-1',
+          section: '1НБ',
+          person: 'Іваненко Іван Іванович',
+          quantityMilli: 1000,
+        },
+        {
+          row: 2,
+          cardKey: 'card-1',
+          section: 'СКЛАД',
+          person: 'Іваненко Іван Іванович',
+          quantityMilli: 1000,
+        },
+      ],
+      personLocations: new Map([
+        ['Іваненко Іван Іванович', '1НБ'],
+      ]),
+      error: 'трапляється в кількох секціях',
+    },
+  ])('перевіряє personLocations для підсумків рапорту: $caseName', ({
+    placements,
+    personLocations,
+    error,
+  }) => {
+    expect(() => expectedMigrationTotals({
+      workbookRows: [],
+      placements,
+      report: [{
+        line: {
+          name: 'B',
+          quantity: 1,
+          person: 'Іваненко Іван Іванович',
+          unit: 'шт.',
+          priceMinor: 100,
+          matchedName: 'B',
+        },
+        sheet: '75',
+        alreadyPlaced: false,
+      }],
+      personLocations,
+    })).toThrow(error);
+  });
+
+  it('відхиляє неточну кількість свіжої позиції рапорту', () => {
+    expect(() => expectedMigrationTotals({
+      workbookRows: [],
+      placements: [],
+      report: [{
+        line: {
+          name: 'B',
+          quantity: 1.0001,
+          person: 'Цікал Андрій Миколайович',
+          unit: 'шт.',
+          priceMinor: 100,
+          matchedName: 'B',
+        },
+        sheet: '75',
+        alreadyPlaced: false,
+      }],
+      personLocations: new Map(),
+    })).toThrow('Невірна кількість у рапорті для «B»');
+  });
+});
+
+describe('перевірка цілісності міграційної бази', () => {
+  let sqlite: BetterSqlite3.Database;
+
+  beforeEach(() => {
+    sqlite = new BetterSqlite3(':memory:');
+    sqlite.pragma('foreign_keys = ON');
+    createSchema(sqlite);
+  });
+
+  afterEach(() => {
+    sqlite.close();
+  });
+
+  it('приймає чисту схему з узгодженим порожнім журналом', async () => {
+    await expect(assertDatabaseIntegrity(sqlite)).resolves.toBeUndefined();
+  });
+
+  it('відхиляє залишок, якого немає в журналі', async () => {
+    sqlite.prepare(`
+      INSERT INTO inventory_items (
+        id, inventory_number, name, unit, unit_price_minor
+      ) VALUES ('item-1', '1', 'A', 'шт.', 100)
+    `).run();
+    sqlite.prepare(
+      "INSERT INTO locations (id, name) VALUES ('location-1', '1НБ')",
+    ).run();
+    sqlite.prepare(`
+      INSERT INTO balances (
+        inventory_item_id, location_id, responsible_person_id, quantity_milli
+      ) VALUES ('item-1', 'location-1', NULL, 1000)
+    `).run();
+
+    await expect(assertDatabaseIntegrity(sqlite)).rejects.toThrow(
+      'залишки не збігаються з журналом',
+    );
+  });
+
+  it('відхиляє порушений зовнішній ключ', async () => {
+    sqlite.pragma('foreign_keys = OFF');
+    sqlite.prepare(`
+      INSERT INTO balances (
+        inventory_item_id, location_id, responsible_person_id, quantity_milli
+      ) VALUES ('missing-item', 'missing-location', NULL, 1000)
+    `).run();
+    sqlite.pragma('foreign_keys = ON');
+
+    await expect(assertDatabaseIntegrity(sqlite)).rejects.toThrow(
+      'порушені зовнішні ключі',
+    );
+  });
+});
+
+describe('запечатування міграційної бази', () => {
+  it('відхиляє однаковий шлях бази й контейнера до запису', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'excel-migration-seal-'));
+    const databasePath = join(directory, 'migration.sqlite');
+
+    try {
+      const fresh = new BetterSqlite3(databasePath);
+      createSchema(fresh);
+      fresh.close();
+      const sourceBefore = readFileSync(databasePath);
+
+      expect(() => sealDatabase({
+        databasePath,
+        outputPath: databasePath,
+      })).toThrow(
+        'Шлях контейнера має відрізнятися від шляху вихідної бази міграції',
+      );
+      expect(readFileSync(databasePath)).toEqual(sourceBefore);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('не змінює джерело, а тіло контейнера має чинний штамп і схему SQLite', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'excel-migration-seal-'));
+    const databasePath = join(directory, 'migration.sqlite');
+    const outputPath = join(directory, 'migration.pabak');
+    const restoredPath = join(directory, 'restored.sqlite');
+
+    try {
+      const fresh = new BetterSqlite3(databasePath);
+      createSchema(fresh);
+      fresh.close();
+      const sourceBefore = readFileSync(databasePath);
+
+      sealDatabase({ databasePath, outputPath });
+
+      expect(readFileSync(databasePath)).toEqual(sourceBefore);
+      const decoded = decodeBackupContainer(readFileSync(outputPath), {
+        schemaStamp: SCHEMA_STAMP,
+      });
+      expect(decoded.ok).toBe(true);
+      if (!decoded.ok) {
+        return;
+      }
+      writeFileSync(restoredPath, decoded.value.body);
+      const restored = new BetterSqlite3(restoredPath, { readonly: true });
+      try {
+        expect(restored.prepare(
+          "SELECT value FROM app_metadata WHERE key = 'schema_stamp'",
+        ).get()).toEqual({ value: String(SCHEMA_STAMP) });
+        expect(restored.prepare(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'operations'",
+        ).get()).toEqual({ name: 'operations' });
+        expect(restored.pragma('integrity_check')).toEqual([
+          { integrity_check: 'ok' },
+        ]);
+      } finally {
+        restored.close();
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('називає помилку читання джерела й не створює контейнер', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'excel-migration-seal-'));
+    const outputPath = join(directory, 'migration.pabak');
+
+    try {
+      expect(() => sealDatabase({
+        databasePath: join(directory, 'missing.sqlite'),
+        outputPath,
+      })).toThrow('Не вдалося прочитати вихідну базу міграції');
+      expect(existsSync(outputPath)).toBe(false);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  it('називає помилку запису контейнера й не змінює джерело', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'excel-migration-seal-'));
+    const databasePath = join(directory, 'migration.sqlite');
+
+    try {
+      const fresh = new BetterSqlite3(databasePath);
+      createSchema(fresh);
+      fresh.close();
+      const sourceBefore = readFileSync(databasePath);
+
+      expect(() => sealDatabase({
+        databasePath,
+        outputPath: join(directory, 'missing', 'migration.pabak'),
+      })).toThrow('Не вдалося записати резервну копію міграційної бази');
+      expect(readFileSync(databasePath)).toEqual(sourceBefore);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
 });
