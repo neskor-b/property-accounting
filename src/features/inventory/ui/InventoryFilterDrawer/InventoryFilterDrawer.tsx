@@ -75,8 +75,13 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
   return (
     <FilterDrawer title="Фільтри" onOpen={handleOpen} onApply={handleApply} onCancel={handleCancel}>
       <Space orientation="vertical" size="middle" style={fieldWidth}>
+        {/* The catalogs behind these three fields arrive in full — `references.list` has no
+            server-side search, and InventoryFilterChips resolves id → name from that same full
+            list — so narrowing a field is a local filter over already-loaded options, not a
+            request. «Стан» below keeps none: three fixed options need no search. */}
         <Select
           aria-label="Книга обліку"
+          showSearch={{ optionFilterProp: 'label' }}
           allowClear
           placeholder="Книга обліку"
           style={fieldWidth}
@@ -101,6 +106,7 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
         )}
         <Select
           aria-label="Місце зберігання"
+          showSearch={{ optionFilterProp: 'label' }}
           allowClear
           placeholder="Місце зберігання"
           style={fieldWidth}
@@ -113,6 +119,7 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
         />
         <Select
           aria-label="Відповідальна особа"
+          showSearch={{ optionFilterProp: 'label' }}
           allowClear
           placeholder="Відповідальна особа"
           style={fieldWidth}

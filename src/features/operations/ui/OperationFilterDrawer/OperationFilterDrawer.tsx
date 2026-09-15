@@ -62,8 +62,12 @@ export function OperationFilterDrawer({ filters, onApply }: OperationFilterDrawe
   return (
     <FilterDrawer title="Фільтри" onOpen={handleOpen} onApply={handleApply} onCancel={handleCancel}>
       <Space orientation="vertical" size="middle" style={fieldWidth}>
+        {/* Operation types are already loaded in full, so the search narrows loaded options
+            locally rather than issuing a request. «Стан» below is a fixed pair and keeps
+            none. */}
         <Select
           aria-label="Тип операції"
+          showSearch={{ optionFilterProp: 'label' }}
           allowClear
           placeholder="Тип операції"
           style={fieldWidth}

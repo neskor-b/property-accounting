@@ -130,6 +130,7 @@ Each feature owns its own consumers that assemble these components with domain l
 
 - **The search field stays on screen.** It identifies one record and is wanted constantly (specification §8).
 - **Filter controls live in a `Drawer`,** opened by a "Фільтри" button. A drawer, not a modal: it leaves the table visible, and filtering is iterative — apply, look, adjust.
+- **A filter select over user-editable data is searchable; one over a fixed set of options is not.** A catalog, a document or operation type, a status — anything the user can add to — grows past the point where scrolling is reasonable, so the field carries `showSearch={{ optionFilterProp: 'label' }}` and narrows its own already-loaded options. That filtering is local because the lists behind these fields are loaded in full and the chips resolve id → name from those same lists; it is not `SearchSelect`, which exists for the sets that do not fit in memory. «Стан», «Завершеність» and their kind hold two or three literal options defined in code and stay without search.
 - **Applied filters render as chips above the table** — `Книга: №7 ×`, `Склад: Основний ×` — plus "Скинути все". The row exists only while something is applied. Chips replace a count badge: a badge says how many filters are on, a chip says which one, and "why is this list empty" stops being a question that requires opening the drawer.
 
 The route is the single owner of applied filters:

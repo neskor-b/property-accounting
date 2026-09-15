@@ -80,8 +80,12 @@ export function DocumentFilterDrawer({ filters, onApply }: DocumentFilterDrawerP
   return (
     <FilterDrawer title="Фільтри" onOpen={handleOpen} onApply={handleApply} onCancel={handleCancel}>
       <Space orientation="vertical" size="middle" style={fieldWidth}>
+        {/* Types, statuses and registers are already loaded in full (the chips resolve id → name
+            from those same lists), so the search narrows already-loaded options locally rather
+            than issuing a request. «Завершеність» below is a fixed pair and keeps none. */}
         <Select
           aria-label="Тип документа"
+          showSearch={{ optionFilterProp: 'label' }}
           allowClear
           placeholder="Тип документа"
           style={fieldWidth}
@@ -96,6 +100,7 @@ export function DocumentFilterDrawer({ filters, onApply }: DocumentFilterDrawerP
         {draft.documentTypeId && (
           <Select
             aria-label="Статус"
+            showSearch={{ optionFilterProp: 'label' }}
             allowClear
             placeholder="Статус"
             style={fieldWidth}
@@ -111,6 +116,7 @@ export function DocumentFilterDrawer({ filters, onApply }: DocumentFilterDrawerP
         )}
         <Select
           aria-label="Журнал реєстрації"
+          showSearch={{ optionFilterProp: 'label' }}
           allowClear
           placeholder="Журнал реєстрації"
           style={fieldWidth}
