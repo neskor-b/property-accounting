@@ -4,6 +4,7 @@ import {
   isDamagedInventoryNumber,
   reconcileWorkbook,
 } from '../../tools/excel-migration/reconcile';
+import { renderMigrationReport } from '../../tools/excel-migration/report';
 import type { WorkbookRow } from '../../tools/excel-migration/parse-workbook';
 
 function row(overrides: Partial<WorkbookRow> & { row: number }): WorkbookRow {
@@ -85,5 +86,40 @@ describe('assignGeneratedNumbers', () => {
       { key: 'c', inventoryNumber: null, name: 'C', unit: 'шт.', priceMinor: 1, bookName: null, sheet: null, tags: [], sourceRows: [3] },
     ]);
     expect(assigned.map((card) => card.inventoryNumber)).toEqual(['1014046021', 'GEN-INV-0001', 'GEN-INV-0002']);
+  });
+});
+
+describe('renderMigrationReport', () => {
+  it('групує записи за видом і називає рядки джерела', () => {
+    const markdown = renderMigrationReport({
+      notes: [
+        { kind: 'CONFLICT', rows: [904, 905], detail: 'номер 111306210034918: різна ціна' },
+        { kind: 'MISSING_NUMBER', rows: [612], detail: '«OptiLube» — номера немає' },
+      ],
+      cards: [],
+      unmatchedReportLines: [],
+      totals: [{ section: 'НБЦПП', quantityMilli: 2000, valueMinor: 500000 }],
+    });
+    expect(markdown).toContain('## Конфлікти зведення');
+    expect(markdown).toContain('р. 904, 905');
+    expect(markdown).toContain('## Номери, яких немає');
+    expect(markdown).toContain('НБЦПП');
+  });
+
+  it('порожній звіт прямо каже, що розбіжностей немає', () => {
+    const markdown = renderMigrationReport({ notes: [], cards: [], unmatchedReportLines: [], totals: [] });
+    expect(markdown).toContain('Розбіжностей не знайдено');
+  });
+
+  it('форматує цілі мінорні одиниці з копійками та великим значенням', () => {
+    const markdown = renderMigrationReport({
+      notes: [], cards: [], unmatchedReportLines: [],
+      totals: [
+        { section: 'Копійки', quantityMilli: 1, valueMinor: 12345 },
+        { section: 'Велике', quantityMilli: 1, valueMinor: 9007199254740991 },
+      ],
+    });
+    expect(markdown).toContain('123,45');
+    expect(markdown).toContain('90 071 992 547 409,91');
   });
 });
