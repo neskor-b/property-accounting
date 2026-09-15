@@ -22,10 +22,30 @@ function fold(value: string): string {
     .trim();
 }
 
+function sameOutcome(left: PriceRow, right: PriceRow): boolean {
+  return left.unit === right.unit && left.priceMinor === right.priceMinor;
+}
+
+function deterministicCandidate(candidates: readonly PriceRow[]): PriceRow {
+  return [...candidates].sort((left, right) =>
+    left.name.localeCompare(right.name, 'uk-UA') ||
+    left.unit.localeCompare(right.unit, 'uk-UA') ||
+    left.priceMinor - right.priceMinor ||
+    left.quantity - right.quantity,
+  )[0];
+}
+
+function compatibleCandidate(candidates: readonly PriceRow[]): PriceRow | undefined {
+  if (candidates.length === 0 || !candidates.every((candidate) => sameOutcome(candidates[0], candidate))) {
+    return undefined;
+  }
+  return deterministicCandidate(candidates);
+}
+
 /**
- * Три проходи в порядку спадання певності: назва й кількість, потім назва з
- * будь-якою кількістю (позиція, розбита у відомості на кілька партій однієї
- * ціни), потім префікс назви (перенос рядка в скані обрізав хвіст).
+ * Зіставлення дозволене лише за непорожньою нормалізованою точною назвою в
+ * межах однієї особи. Точна кількість має пріоритет; інакше кілька партій
+ * приймаються лише за точної сумарної кількості та однакової ціни й одиниці.
  */
 export function matchReportToPrices(
   lines: readonly ReportLine[],
@@ -35,12 +55,18 @@ export function matchReportToPrices(
   const unmatched: ReportLine[] = [];
 
   for (const line of lines) {
-    const scope = prices.filter((price) => price.person === line.person);
     const folded = fold(line.name);
-    const candidate =
-      scope.find((price) => fold(price.name) === folded && price.quantity === line.quantity) ??
-      scope.find((price) => fold(price.name) === folded) ??
-      scope.find((price) => fold(price.name).startsWith(folded) || folded.startsWith(fold(price.name)));
+    if (folded === '') {
+      unmatched.push(line);
+      continue;
+    }
+    const candidates = prices.filter((price) => price.person === line.person && fold(price.name) === folded);
+    const exact = candidates.filter((price) => price.quantity === line.quantity);
+    const candidate = exact.length > 0
+      ? compatibleCandidate(exact)
+      : candidates.reduce((sum, price) => sum + price.quantity, 0) === line.quantity
+        ? compatibleCandidate(candidates)
+        : undefined;
 
     if (candidate === undefined) {
       unmatched.push(line);

@@ -23,6 +23,12 @@ export const REPORT_FIRST_PAGE = 75;
 
 /** Аркуші йдуть парами: ціла сторінка, потім її друга половина через скісну. */
 export function sheetSequence(count: number, firstPage: number): readonly string[] {
+  if (!Number.isFinite(count) || !Number.isInteger(count) || count < 0) {
+    throw new Error('Кількість аркушів має бути скінченним невід’ємним цілим числом');
+  }
+  if (!Number.isFinite(firstPage) || !Number.isInteger(firstPage) || firstPage <= 0) {
+    throw new Error('Перша сторінка має бути скінченним додатним цілим числом');
+  }
   const sheets: string[] = [];
   let page = firstPage;
   while (sheets.length < count) {
@@ -56,8 +62,15 @@ export function allocateReportSheets(lines: readonly ReportLine[]): readonly {
 }
 
 export function resolvePersonFullName(short: string, candidates: readonly string[]): string {
-  const surname = short.trim().split(/\s+/)[0];
-  const matches = candidates.filter((candidate) => candidate.startsWith(surname));
+  const surname = short.trim().split(/\s+/)[0] ?? '';
+  if (!/^\p{L}+(?:[-'’]\p{L}+)*$/u.test(surname)) {
+    throw new Error('У рапорті порожнє або некоректне прізвище');
+  }
+  const normalizedSurname = surname.toLocaleLowerCase('uk-UA');
+  const matches = candidates.filter((candidate) => {
+    const candidateSurname = candidate.trim().split(/\s+/)[0] ?? '';
+    return candidateSurname.toLocaleLowerCase('uk-UA') === normalizedSurname;
+  });
   if (matches.length !== 1) {
     throw new Error(`Прізвище «${surname}» з рапорту дає ${matches.length} збігів у довіднику осіб`);
   }

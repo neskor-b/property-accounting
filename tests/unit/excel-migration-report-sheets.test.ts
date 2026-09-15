@@ -21,6 +21,12 @@ describe('sheetSequence', () => {
   it('пише другу половину через скісну, не в дужках', () => {
     expect(sheetSequence(2, 75)[1]).toBe('75/2');
   });
+  it.each([-1, Number.NaN, Number.POSITIVE_INFINITY, 1.5])('відхиляє некоректну кількість %s', (count) => {
+    expect(() => sheetSequence(count, 75)).toThrow(/кількість/i);
+  });
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, 75.5])('відхиляє некоректну першу сторінку %s', (page) => {
+    expect(() => sheetSequence(1, page)).toThrow(/сторінк/i);
+  });
 });
 
 describe('allocateReportSheets', () => {
@@ -59,6 +65,18 @@ describe('resolvePersonFullName', () => {
   it('невідоме прізвище — помилка, а не мовчазний пропуск', () => {
     expect(() => resolvePersonFullName('Невідомий І.І.', candidates)).toThrow(/Невідомий/);
   });
+  it('порівнює точний токен прізвища без урахування регістру', () => {
+    expect(resolvePersonFullName('бачурний Є.Ю.', candidates)).toBe('Бачурний Євген Юрійович');
+  });
+  it('не приймає префікс прізвища за повний збіг', () => {
+    expect(() => resolvePersonFullName('Бачур Є.Ю.', candidates)).toThrow(/Бачур/);
+  });
+  it('відхиляє порожній запис рапорту', () => {
+    expect(() => resolvePersonFullName('   ', candidates)).toThrow(/порожн/i);
+  });
+  it('відхиляє неоднозначне точне прізвище', () => {
+    expect(() => resolvePersonFullName('Бачурний Є.Ю.', [...candidates, 'бачурний Інший'])).toThrow(/2 збіг/);
+  });
 });
 
 describe('matchReportToPrices', () => {
@@ -82,5 +100,75 @@ describe('matchReportToPrices', () => {
     const { priced, unmatched } = matchReportToPrices([{ name: 'Невідомий засіб', quantity: 1, person: 'Бачурний Євген Юрійович' }], prices);
     expect(priced).toHaveLength(0);
     expect(unmatched).toHaveLength(1);
+  });
+  it('нормалізує лише пробіли та розділові знаки в назві', () => {
+    const { priced, unmatched } = matchReportToPrices(
+      [{ name: '  Капнограф   Capno Cube ', quantity: 1, person: 'Бачурний Євген Юрійович' }],
+      prices,
+    );
+    expect(unmatched).toHaveLength(0);
+    expect(priced[0].priceMinor).toBe(5000000);
+  });
+  it('не зіставляє префікс назви з довшою позицією', () => {
+    const { priced, unmatched } = matchReportToPrices(
+      [{ name: 'Рюкзак', quantity: 5, person: 'Бачурний Євген Юрійович' }], prices,
+    );
+    expect(priced).toHaveLength(0);
+    expect(unmatched).toHaveLength(1);
+  });
+  it('не зіставляє порожню або пробільну назву', () => {
+    const { priced, unmatched } = matchReportToPrices(
+      [{ name: '   ', quantity: 1, person: 'Бачурний Євген Юрійович' }], prices,
+    );
+    expect(priced).toHaveLength(0);
+    expect(unmatched).toHaveLength(1);
+  });
+  it('не приймає неповну суму партій за повну кількість рапорту', () => {
+    const { priced, unmatched } = matchReportToPrices(
+      [{ name: 'Рюкзак військовий медичний', quantity: 6, person: 'Бачурний Євген Юрійович' }], prices,
+    );
+    expect(priced).toHaveLength(0);
+    expect(unmatched).toHaveLength(1);
+  });
+  it('не обирає першу з партій з різними цінами', () => {
+    const mixed = [
+      { ...prices[1], priceMinor: 330000 },
+      { ...prices[2], priceMinor: 330001 },
+    ];
+    const { priced, unmatched } = matchReportToPrices(
+      [{ name: 'Рюкзак військовий медичний', quantity: 5, person: 'Бачурний Євген Юрійович' }], mixed,
+    );
+    expect(priced).toHaveLength(0);
+    expect(unmatched).toHaveLength(1);
+  });
+  it('не обирає першу з партій з різними одиницями', () => {
+    const mixed = [
+      { ...prices[1], unit: 'шт.' },
+      { ...prices[2], unit: 'компл.' },
+    ];
+    const { priced, unmatched } = matchReportToPrices(
+      [{ name: 'Рюкзак військовий медичний', quantity: 5, person: 'Бачурний Євген Юрійович' }], mixed,
+    );
+    expect(priced).toHaveLength(0);
+    expect(unmatched).toHaveLength(1);
+  });
+  it('відхиляє неоднозначні дублікати точного збігу з різною ціною', () => {
+    const duplicates = [
+      { ...prices[0], priceMinor: 5000000 },
+      { ...prices[0], priceMinor: 5000001 },
+    ];
+    const { priced, unmatched } = matchReportToPrices(
+      [{ name: 'Капнограф Capno Cube', quantity: 1, person: 'Бачурний Євген Юрійович' }], duplicates,
+    );
+    expect(priced).toHaveLength(0);
+    expect(unmatched).toHaveLength(1);
+  });
+  it('обирає однаковий результат для тотожних цін незалежно від їх порядку', () => {
+    const duplicates = [
+      { ...prices[0], name: 'Капнограф   Capno Cube' },
+      { ...prices[0], name: 'Капнограф Capno Cube' },
+    ];
+    const line = [{ name: 'Капнограф Capno Cube', quantity: 1, person: 'Бачурний Євген Юрійович' }];
+    expect(matchReportToPrices(line, duplicates).priced).toEqual(matchReportToPrices(line, [...duplicates].reverse()).priced);
   });
 });
