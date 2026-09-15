@@ -46,7 +46,7 @@ function conflictNotesFor(rows: readonly WorkbookRow[]): readonly ReconcileNote[
     .map(([raw, groupedRows]) => ({
       kind: 'CONFLICT' as const,
       rows: groupedRows.map((row) => row.row).sort((left, right) => left - right),
-      detail: `номер ${raw}: під ним різна ціна або назва — правило партій §4.2 розводить рядки в окремі картки`,
+      detail: `номер ${raw}: під ним назва, одиниця виміру або ціна різниться — правило партій §4.2 розводить рядки в окремі картки`,
     }))
     .sort((left, right) => left.rows[0] - right.rows[0] || left.detail.localeCompare(right.detail, 'uk-UA'));
 }

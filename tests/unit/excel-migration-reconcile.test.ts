@@ -40,6 +40,19 @@ describe('reconcileWorkbook', () => {
     expect(result.cards).toHaveLength(2); expect(result.cards[0].inventoryNumber).toBe('1014046021'); expect(result.cards[1].inventoryNumber).toBeNull();
     expect(result.notes).toContainEqual(expect.objectContaining({ kind: 'CONFLICT', rows: [904, 905] }));
   });
+  it('конфлікт лише за одиницею виміру називає її в аудиті', () => {
+    const result = reconcileWorkbook([
+      row({ row: 100, unit: 'шт.' }),
+      row({ row: 101, unit: 'к-т' }),
+    ]);
+
+    expect(result.notes.filter(({ kind }) => kind === 'CONFLICT')).toEqual([
+      expect.objectContaining({
+        rows: [100, 101],
+        detail: expect.stringMatching(/назва, одиниця виміру або ціна/),
+      }),
+    ]);
+  });
   it('після конфлікту сумісний рядок приєднується до правильної групи', () => {
     const result = reconcileWorkbook([
       row({ row: 10, priceMinor: 100000 }),

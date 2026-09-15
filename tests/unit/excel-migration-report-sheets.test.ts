@@ -96,6 +96,22 @@ describe('matchReportToPrices', () => {
     expect(unmatched).toHaveLength(0);
     expect(priced[0].priceMinor).toBe(330000);
   });
+  it('зіставляє десятковий агрегат 0,1 + 0,2 з 0,3 без похибки', () => {
+    const person = 'Особа';
+    const name = 'Набір';
+    const lines = [
+      { name, quantity: 0.1, person },
+      { name, quantity: 0.2, person },
+    ];
+    const decimalPrices = [
+      { person, name, unit: 'к-т', priceMinor: 10000, quantity: 0.3 },
+    ];
+
+    const result = matchReportToPrices(lines, decimalPrices);
+
+    expect(result.unmatched).toEqual([]);
+    expect(result.priced).toHaveLength(2);
+  });
   it('те, чого немає у відомості, повертається окремим переліком', () => {
     const { priced, unmatched } = matchReportToPrices([{ name: 'Невідомий засіб', quantity: 1, person: 'Бачурний Євген Юрійович' }], prices);
     expect(priced).toHaveLength(0);
@@ -200,6 +216,37 @@ describe('matchReportToPrices', () => {
       { unit: 'шт.', priceMinor: 9225546 },
     ]);
     expect(matchReportToPrices(lines, [...mixedPrices].reverse())).toEqual(result);
+  });
+
+  it('зіставляє десятковий мультинабір змішаних цін один до одного', () => {
+    const person = 'Особа';
+    const name = 'Медичний набір';
+    const lines = [
+      { name, quantity: 0.1, person },
+      { name, quantity: 0.2, person },
+    ];
+    const decimalPrices = [
+      { person, name, unit: 'шт.', priceMinor: 20000, quantity: 0.2 },
+      { person, name, unit: 'шт.', priceMinor: 10000, quantity: 0.1 },
+    ];
+
+    const result = matchReportToPrices(lines, decimalPrices);
+
+    expect(result.unmatched).toEqual([]);
+    expect(result.priced.map(({ priceMinor }) => priceMinor)).toEqual([10000, 20000]);
+  });
+
+  it.each([
+    { caseName: 'зайва точність', quantity: 1.0001 },
+    { caseName: 'небезпечний діапазон', quantity: Number.MAX_SAFE_INTEGER },
+  ])('голосно відхиляє некоректну кількість: $caseName', ({ quantity }) => {
+    const person = 'Особа';
+    const name = 'Набір';
+
+    expect(() => matchReportToPrices(
+      [{ name, quantity, person }],
+      [{ person, name, unit: 'шт.', priceMinor: 10000, quantity }],
+    )).toThrow();
   });
 
   it('не повторює кандидата, коли рядків змішаних цін не вистачає для повної групи', () => {

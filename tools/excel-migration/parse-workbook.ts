@@ -95,6 +95,45 @@ function isColumnHeader(row: readonly unknown[]): boolean {
   return text(row[0]) === '№' && text(row[3]) === 'Найменування';
 }
 
+function cellError(rowNumber: number, column: string, field: string, detail: string): Error {
+  return new Error(`Рядок ${rowNumber}, колонка ${column} «${field}»: ${detail}`);
+}
+
+function priceMinorFrom(value: unknown, rowNumber: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw cellError(rowNumber, 'G', 'Ціна', 'очікується скінченне невідʼємне число');
+  }
+  try {
+    return toMinor(value);
+  } catch {
+    throw cellError(
+      rowNumber,
+      'G',
+      'Ціна',
+      'значення має зайву точність або виходить за безпечний діапазон',
+    );
+  }
+}
+
+function quantityMilliFrom(value: unknown, rowNumber: number): number | null {
+  const empty = value === null || value === undefined ||
+    (typeof value === 'string' && value.trim() === '');
+  if (empty) return null;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    throw cellError(rowNumber, 'H', 'Кількість', 'очікується скінченне додатне число');
+  }
+  try {
+    return toMilli(value);
+  } catch {
+    throw cellError(
+      rowNumber,
+      'H',
+      'Кількість',
+      'значення має зайву точність або виходить за безпечний діапазон',
+    );
+  }
+}
+
 export function parseWorkbookRows(rows: readonly (readonly unknown[])[]): readonly WorkbookRow[] {
   const parsed: WorkbookRow[] = [];
   let section: string | null = null;
@@ -103,9 +142,9 @@ export function parseWorkbookRows(rows: readonly (readonly unknown[])[]): readon
     if (section === null || isColumnHeader(row)) return;
     const name = text(row[3]);
     if (name === '') return;
-    const quantity = Number(text(row[7]));
+    const rowNumber = index + 1;
     parsed.push({
-      row: index + 1,
+      row: rowNumber,
       section,
       person: normalizePerson(text(row[1])),
       inventoryNumber: text(row[2]),
@@ -113,8 +152,8 @@ export function parseWorkbookRows(rows: readonly (readonly unknown[])[]): readon
       name,
       ...parseBookAndSheet(text(row[4]) === '' ? null : text(row[4])),
       unit: normalizeUnit(text(row[5])),
-      priceMinor: toMinor(Number(row[6])),
-      quantityMilli: text(row[7]) === '' || !Number.isFinite(quantity) || quantity <= 0 ? null : toMilli(quantity),
+      priceMinor: priceMinorFrom(row[6], rowNumber),
+      quantityMilli: quantityMilliFrom(row[7], rowNumber),
     });
   });
   return parsed;

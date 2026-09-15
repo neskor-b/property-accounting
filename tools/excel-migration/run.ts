@@ -15,7 +15,11 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import BetterSqlite3 from 'better-sqlite3';
-import ExcelJS, { type CellValue } from 'exceljs';
+import { strFromU8, unzipSync } from 'fflate';
+import readXlsxFile, {
+  type CellValue as ReadCellValue,
+  type Sheet as ReadSheet,
+} from 'read-excel-file/node';
 import { createSchema } from '../../src/infrastructure/database/create-schema';
 import {
   buildDatabase,
@@ -80,25 +84,7 @@ export function readOptions(argv: readonly string[]): MigrationOptions {
   };
 }
 
-function isFormulaValue(value: CellValue): value is Extract<
-  CellValue,
-  { formula: string } | { sharedFormula: string }
-> {
-  return typeof value === 'object' && value !== null &&
-    ('formula' in value || 'sharedFormula' in value);
-}
-
-function unwrapCellValue(value: CellValue, address: string): CellValue {
-  if (!isFormulaValue(value)) {
-    return value;
-  }
-  if (value.result === undefined) {
-    throw new Error(
-      `Формула в комірці ${address} не має збереженого результату`,
-    );
-  }
-  return value.result;
-}
+type CellValue = ReadCellValue | Date | null;
 
 function sourceText(value: CellValue): string {
   return typeof value === 'string' || typeof value === 'number'
@@ -106,31 +92,79 @@ function sourceText(value: CellValue): string {
     : '';
 }
 
-async function loadExcelWorkbook(path: string, kind: string): Promise<ExcelJS.Workbook> {
-  const workbook = new ExcelJS.Workbook();
+async function loadExcelWorkbook(
+  path: string,
+  kind: string,
+): Promise<readonly ReadSheet[]> {
   try {
-    await workbook.xlsx.readFile(path);
+    return await readXlsxFile(path);
   } catch {
     throw new Error(`Не вдалося прочитати ${kind} «${path}»`);
   }
-  return workbook;
 }
 
-function workbookMatrixOf(worksheet: ExcelJS.Worksheet): readonly (readonly CellValue[])[] {
-  const rows: CellValue[][] = [];
-  for (let rowNumber = 1; rowNumber <= worksheet.rowCount; rowNumber += 1) {
-    const row = worksheet.getRow(rowNumber);
-    const columnCount = Math.max(10, row.cellCount);
-    const values: CellValue[] = [];
-    for (let column = 1; column <= columnCount; column += 1) {
-      values.push(unwrapCellValue(
-        row.getCell(column).value,
-        `${worksheet.name}!${row.getCell(column).address}`,
-      ));
-    }
-    rows.push(values);
+function workbookMatrixOf(data: readonly (readonly CellValue[])[]): readonly (readonly CellValue[])[] {
+  return data.map((sourceRow) => {
+    const row = [...sourceRow];
+    while (row.length < 10) row.push(null);
+    return row;
+  });
+}
+
+function xmlAttribute(markup: string, name: string): string | undefined {
+  const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(?:^|\\s)${escapedName}="([^"]*)"`).exec(markup)?.[1];
+}
+
+function selectedWorksheetPath(
+  archive: Readonly<Record<string, Uint8Array>>,
+  sheetIndex: number,
+): string {
+  const workbookXml = archive['xl/workbook.xml'];
+  const relationshipsXml = archive['xl/_rels/workbook.xml.rels'];
+  if (workbookXml === undefined || relationshipsXml === undefined) {
+    throw new Error('У книзі Excel немає службового опису аркушів');
   }
-  return rows;
+  const sheets = [...strFromU8(workbookXml).matchAll(/<sheet\b[^>]*\/?\s*>/gu)];
+  const sheetMarkup = sheets[sheetIndex]?.[0];
+  const relationshipId = sheetMarkup === undefined
+    ? undefined
+    : xmlAttribute(sheetMarkup, 'r:id');
+  if (relationshipId === undefined) {
+    throw new Error('У книзі Excel немає звʼязку для обраного аркуша');
+  }
+  const relationships = [...strFromU8(relationshipsXml).matchAll(/<Relationship\b[^>]*\/?\s*>/gu)];
+  const relationship = relationships.find(
+    ([markup]) => xmlAttribute(markup, 'Id') === relationshipId,
+  )?.[0];
+  const target = relationship === undefined ? undefined : xmlAttribute(relationship, 'Target');
+  if (target === undefined) {
+    throw new Error('У книзі Excel немає файла для обраного аркуша');
+  }
+  return target.startsWith('/')
+    ? target.slice(1)
+    : `xl/${target.replace(/^\.\//u, '')}`;
+}
+
+function assertCachedFormulaResults(
+  path: string,
+  sheetIndex: number,
+  sheetName: string,
+): void {
+  const archive = unzipSync(readFileSync(path));
+  const worksheetPath = selectedWorksheetPath(archive, sheetIndex);
+  const worksheet = archive[worksheetPath];
+  if (worksheet === undefined) {
+    throw new Error(`У книзі Excel немає файла аркуша «${sheetName}»`);
+  }
+  for (const match of strFromU8(worksheet).matchAll(/<c\b([^>]*)>([\s\S]*?)<\/c>/gu)) {
+    const [, attributes, contents] = match;
+    if (!/<f\b/gu.test(contents) || /<v(?:\s[^>]*)?>/gu.test(contents)) continue;
+    const address = xmlAttribute(attributes, 'r') ?? '?';
+    throw new Error(
+      `Формула в комірці ${sheetName}!${address} не має збереженого результату`,
+    );
+  }
 }
 
 const WORKBOOK_HEADERS = [
@@ -213,11 +247,13 @@ export async function readWorkbookMatrix(
   path: string,
 ): Promise<readonly (readonly CellValue[])[]> {
   const workbook = await loadExcelWorkbook(path, 'основну книгу Excel');
-  const worksheet = workbook.getWorksheet('V1');
-  if (worksheet === undefined) {
+  const worksheetIndex = workbook.findIndex(({ sheet }) => sheet === 'V1');
+  const worksheet = workbook[worksheetIndex];
+  if (worksheetIndex < 0 || worksheet === undefined) {
     throw new Error('В основній книзі Excel немає аркуша «V1»');
   }
-  const rows = workbookMatrixOf(worksheet);
+  assertCachedFormulaResults(path, worksheetIndex, worksheet.sheet);
+  const rows = workbookMatrixOf(worksheet.data as readonly (readonly CellValue[])[]);
   validateWorkbookStructure(rows);
   return rows;
 }
@@ -245,19 +281,21 @@ function requiredPriceText(
 
 export async function readPriceRows(path: string): Promise<readonly PriceRow[]> {
   const workbook = await loadExcelWorkbook(path, 'оборотну відомість Excel');
-  const worksheet = workbook.worksheets[0];
+  const worksheet = workbook[0];
   if (worksheet === undefined) {
     throw new Error('В оборотній відомості Excel немає жодного аркуша');
   }
+  assertCachedFormulaResults(path, 0, worksheet.sheet);
 
   const prices: PriceRow[] = [];
-  for (let rowNumber = 1; rowNumber <= worksheet.rowCount; rowNumber += 1) {
-    const row = worksheet.getRow(rowNumber);
-    const person = unwrapCellValue(row.getCell(9).value, `${worksheet.name}!I${rowNumber}`);
-    const name = unwrapCellValue(row.getCell(10).value, `${worksheet.name}!J${rowNumber}`);
-    const unit = unwrapCellValue(row.getCell(12).value, `${worksheet.name}!L${rowNumber}`);
-    const price = unwrapCellValue(row.getCell(13).value, `${worksheet.name}!M${rowNumber}`);
-    const quantity = unwrapCellValue(row.getCell(20).value, `${worksheet.name}!T${rowNumber}`);
+  for (const [index, sourceRow] of worksheet.data.entries()) {
+    const rowNumber = index + 1;
+    const row = sourceRow as readonly CellValue[];
+    const person = row[8] ?? null;
+    const name = row[9] ?? null;
+    const unit = row[11] ?? null;
+    const price = row[12] ?? null;
+    const quantity = row[19] ?? null;
 
     if (isPriceHeader(price, quantity)) {
       continue;

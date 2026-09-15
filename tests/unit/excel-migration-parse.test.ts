@@ -106,6 +106,61 @@ describe('parseWorkbookRows', () => {
     ];
     expect(parseWorkbookRows(withBlank)[0].quantityMilli).toBeNull();
   });
+  it.each([null, undefined, '', '   '])('лише справді порожня кількість %s дає null', (quantity) => {
+    const withBlank = [
+      ['X', null, null, null, null, null, null, null, null, 'X'],
+      ['№', 'ПІП', 'Н/н', 'Найменування', '№ книги', 'Од.виміру', 'Ціна, грн.', 'Кількість', 'Сума,грн.'],
+      [1, 'Хтось', 111, 'Комплект', '№ 3 (арк. 107)', 'шт.', 2900, quantity, null],
+    ];
+
+    expect(parseWorkbookRows(withBlank)[0].quantityMilli).toBeNull();
+  });
+  it.each([
+    { caseName: 'текст', quantity: '1' },
+    { caseName: 'булеве значення', quantity: true },
+    { caseName: 'дата', quantity: new Date('2026-09-15T00:00:00.000Z') },
+    { caseName: 'нескінченність', quantity: Number.POSITIVE_INFINITY },
+    { caseName: 'нуль', quantity: 0 },
+    { caseName: 'відʼємне значення', quantity: -1 },
+    { caseName: 'зайва точність', quantity: 1.0001 },
+    { caseName: 'небезпечний діапазон', quantity: Number.MAX_SAFE_INTEGER },
+  ])('відхиляє некоректну кількість з контекстом рядка й колонки: $caseName', ({ quantity }) => {
+    const invalid = [
+      ['X', null, null, null, null, null, null, null, null, 'X'],
+      ['№', 'ПІП', 'Н/н', 'Найменування', '№ книги', 'Од.виміру', 'Ціна, грн.', 'Кількість', 'Сума,грн.'],
+      [1, 'Хтось', 111, 'Комплект', '№ 3 (арк. 107)', 'шт.', 2900, quantity, null],
+    ];
+
+    expect(() => parseWorkbookRows(invalid)).toThrow(/\u0420\u044f\u0434\u043e\u043a 3.+\u043a\u043e\u043b\u043e\u043d\u043a\u0430 H.+\u043a\u0456\u043b\u044c\u043a\u0456\u0441\u0442ь/iu);
+  });
+  it.each([
+    { caseName: 'порожній рядок', price: '' },
+    { caseName: 'null', price: null },
+    { caseName: 'текст', price: '10' },
+    { caseName: 'булеве значення', price: false },
+    { caseName: 'дата', price: new Date('2026-09-15T00:00:00.000Z') },
+    { caseName: 'нескінченність', price: Number.NaN },
+    { caseName: 'відʼємне значення', price: -0.01 },
+    { caseName: 'зайва точність', price: 1.001 },
+    { caseName: 'небезпечний діапазон', price: Number.MAX_SAFE_INTEGER },
+  ])('відхиляє некоректну ціну з контекстом рядка й колонки: $caseName', ({ price }) => {
+    const invalid = [
+      ['X', null, null, null, null, null, null, null, null, 'X'],
+      ['№', 'ПІП', 'Н/н', 'Найменування', '№ книги', 'Од.виміру', 'Ціна, грн.', 'Кількість', 'Сума,грн.'],
+      [1, 'Хтось', 111, 'Комплект', '№ 3 (арк. 107)', 'шт.', price, 1, null],
+    ];
+
+    expect(() => parseWorkbookRows(invalid)).toThrow(/\u0420\u044f\u0434\u043e\u043a 3.+\u043a\u043e\u043b\u043e\u043d\u043a\u0430 G.+\u0446\u0456\u043d\u0430/iu);
+  });
+  it('дозволяє явну числову нульову ціну', () => {
+    const zeroPrice = [
+      ['X', null, null, null, null, null, null, null, null, 'X'],
+      ['№', 'ПІП', 'Н/н', 'Найменування', '№ книги', 'Од.виміру', 'Ціна, грн.', 'Кількість', 'Сума,грн.'],
+      [1, 'Хтось', 111, 'Комплект', '№ 3 (арк. 107)', 'шт.', 0, 1, null],
+    ];
+
+    expect(parseWorkbookRows(zeroPrice)[0].priceMinor).toBe(0);
+  });
   it('зберігає числове походження номера незалежно від його текстового вигляду', () => {
     const numericCell = [['X', null, null, null, null, null, null, null, null, 'X'], ['№', 'ПІП', 'Н/н', 'Найменування', '№ книги', 'Од.виміру', 'Ціна, грн.', 'Кількість', 'Сума,грн.'], [1, 'Хтось', 1116062100358390, 'Числовий номер', '№ 3 (арк. 1)', 'шт.', 1, 1, 1]];
     const textCell = [['X', null, null, null, null, null, null, null, null, 'X'], ['№', 'ПІП', 'Н/н', 'Найменування', '№ книги', 'Од.виміру', 'Ціна, грн.', 'Кількість', 'Сума,грн.'], [1, 'Хтось', '1116062100358390', 'Текстовий номер', '№ 3 (арк. 1)', 'шт.', 1, 1, 1]];

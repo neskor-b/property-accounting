@@ -1,4 +1,5 @@
 import { spawnSync } from 'node:child_process';
+import type { Blob } from 'node:buffer';
 import {
   existsSync,
   linkSync,
@@ -13,9 +14,15 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import type Stream from 'node:stream';
 import BetterSqlite3 from 'better-sqlite3';
-import ExcelJS from 'exceljs';
 import { afterEach, describe, expect, it } from 'vitest';
+import writeXlsxFile, {
+  type Cell,
+  type Feature,
+  type Sheet,
+  type SheetData,
+} from 'write-excel-file/node';
 import { decodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
 import { SCHEMA_STAMP } from '../../src/infrastructure/database/create-schema';
 import { parseWorkbookRows } from '../../tools/excel-migration/parse-workbook';
@@ -40,6 +47,62 @@ const WORKBOOK_HEADERS = [
   'Кількість',
   'Сума,грн.',
 ] as const;
+
+type TestSheet = {
+  readonly sheet: string;
+  readonly data: SheetData;
+  readonly cachedFormulaResults?: Readonly<Record<string, number>>;
+};
+
+type NodeFileContent = Stream | Buffer | Blob;
+
+function formula(value: string): Cell {
+  return { type: 'Formula', value };
+}
+
+function sparseRow(cells: Readonly<Record<number, Cell>>): Cell[] {
+  const columns = Object.keys(cells).map(Number);
+  const row = Array<Cell>(Math.max(...columns)).fill(null);
+  for (const [column, value] of Object.entries(cells)) {
+    row[Number(column) - 1] = value;
+  }
+  return row;
+}
+
+function cachedFormulaFeature(sheets: readonly TestSheet[]): Feature<NodeFileContent> {
+  const resultsBySheet = new Map(
+    sheets.map(({ sheet, cachedFormulaResults }) => [sheet, cachedFormulaResults]),
+  );
+  return {
+    files: {
+      transform: {
+        'xl/worksheets/sheet{id}.xml': {
+          transform: (content, options) => {
+            const results = options.sheet === undefined
+              ? undefined
+              : resultsBySheet.get(options.sheet);
+            if (results === undefined) return content;
+            for (const [address, result] of Object.entries(results)) {
+              const cell = new RegExp(`(<c r="${address}"><f>[^<]*<\\/f>)(<\\/c>)`);
+              if (!cell.test(content)) {
+                throw new Error(`Тестова формула ${options.sheet}!${address} не знайдена`);
+              }
+              content = content.replace(cell, `$1<v>${result}</v>$2`);
+            }
+            return content;
+          },
+        },
+      },
+    },
+  };
+}
+
+async function writeWorkbook(path: string, sheets: readonly TestSheet[]): Promise<void> {
+  const workbook: Sheet<NodeFileContent>[] = sheets.map(({ sheet, data }) => ({ sheet, data }));
+  await writeXlsxFile(workbook, {
+    features: [cachedFormulaFeature(sheets)],
+  }).toFile(path);
+}
 
 function temporaryDirectory(): string {
   const directory = mkdtempSync(join(tmpdir(), 'excel-migration-run-test-'));
@@ -66,12 +129,14 @@ async function writeSourceFixture(input: {
   const temporaryRoot = join(directory, 'temporary');
   mkdirSync(temporaryRoot);
 
-  const workbook = new ExcelJS.Workbook();
-  const worksheet = workbook.addWorksheet('V1');
-  worksheet.addRow(['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ']);
-  worksheet.addRow([...WORKBOOK_HEADERS, 'СЕКЦІЯ']);
-  worksheet.addRow([1, 'Особа Один', 123, 'Основний комплект', '№ 1 (арк. 1)', 'шт.', 10, 1, 10]);
-  await workbook.xlsx.writeFile(workbookPath);
+  await writeWorkbook(workbookPath, [{
+    sheet: 'V1',
+    data: [
+      ['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ'],
+      [...WORKBOOK_HEADERS, 'СЕКЦІЯ'],
+      [1, 'Особа Один', 123, 'Основний комплект', '№ 1 (арк. 1)', 'шт.', 10, 1, 10],
+    ],
+  }]);
 
   writeFileSync(reportPath, JSON.stringify([{
     name: input.reportName ?? 'Новий комплект',
@@ -79,14 +144,16 @@ async function writeSourceFixture(input: {
     person: 'Особа',
   }]));
 
-  const prices = new ExcelJS.Workbook();
-  const priceSheet = prices.addWorksheet('Відомість');
-  priceSheet.getCell('I1').value = 'Особа Один';
-  priceSheet.getCell('J1').value = 'Новий комплект';
-  priceSheet.getCell('L1').value = 'шт.';
-  priceSheet.getCell('M1').value = 20;
-  priceSheet.getCell('T1').value = 2;
-  await prices.xlsx.writeFile(pricesPath);
+  await writeWorkbook(pricesPath, [{
+    sheet: 'Відомість',
+    data: [sparseRow({
+      9: 'Особа Один',
+      10: 'Новий комплект',
+      12: 'шт.',
+      13: 20,
+      20: 2,
+    })],
+  }]);
 
   return {
     options: readOptions([
@@ -219,13 +286,18 @@ describe('джерела міграції Excel', () => {
 
   it('читає точний аркуш V1 у нуль-базовані масиви й розгортає результат формули', async () => {
     const path = join(temporaryDirectory(), 'main.xlsx');
-    const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet('V1');
-    worksheet.addRow(['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ']);
-    worksheet.addRow([...WORKBOOK_HEADERS, 'СЕКЦІЯ']);
-    worksheet.addRow([1, 'Особа Один', null, 'Комплект', '№ 5 (арк. 75)', 'шт.', 10, 1, 10]);
-    worksheet.getCell('C3').value = { formula: '100+23', result: 123 };
-    await workbook.xlsx.writeFile(path);
+    await writeWorkbook(path, [
+      { sheet: 'Інший', data: [['цей аркуш не читати']] },
+      {
+        sheet: 'V1',
+        data: [
+          ['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ'],
+          [...WORKBOOK_HEADERS, 'СЕКЦІЯ'],
+          [1, 'Особа Один', formula('=100+23'), 'Комплект', '№ 5 (арк. 75)', 'шт.', 10, 1, 10],
+        ],
+        cachedFormulaResults: { C3: 123 },
+      },
+    ]);
 
     const matrix = await readWorkbookMatrix(path);
 
@@ -239,18 +311,14 @@ describe('джерела міграції Excel', () => {
 
   it('відхиляє основну книгу без аркуша V1', async () => {
     const path = join(temporaryDirectory(), 'main.xlsx');
-    const workbook = new ExcelJS.Workbook();
-    workbook.addWorksheet('Інший');
-    await workbook.xlsx.writeFile(path);
+    await writeWorkbook(path, [{ sheet: 'Інший', data: [['Дані']] }]);
 
     await expect(readWorkbookMatrix(path)).rejects.toThrow('аркуша «V1»');
   });
 
   it('відхиляє V1 без обовʼязкової структури секцій і колонок', async () => {
     const path = join(temporaryDirectory(), 'main.xlsx');
-    const workbook = new ExcelJS.Workbook();
-    workbook.addWorksheet('V1').addRow(['довільний текст']);
-    await workbook.xlsx.writeFile(path);
+    await writeWorkbook(path, [{ sheet: 'V1', data: [['довільний текст']] }]);
 
     await expect(readWorkbookMatrix(path)).rejects.toThrow(
       'не знайдено структури секцій і колонок',
@@ -259,15 +327,17 @@ describe('джерела міграції Excel', () => {
 
   it('перевіряє повний заголовок кожної секції V1', async () => {
     const path = join(temporaryDirectory(), 'main.xlsx');
-    const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet('V1');
-    worksheet.addRow(['СЕКЦІЯ 1', null, null, null, null, null, null, null, null, 'СЕКЦІЯ 1']);
-    worksheet.addRow([...WORKBOOK_HEADERS, 'СЕКЦІЯ 1']);
-    worksheet.addRow([1, 'Особа Один', 123, 'Комплект 1', '№ 5 (арк. 1)', 'шт.', 10, 1, 10]);
-    worksheet.addRow(['СЕКЦІЯ 2', null, null, null, null, null, null, null, null, 'СЕКЦІЯ 2']);
-    worksheet.addRow([...WORKBOOK_HEADERS.slice(0, 8), null, 'СЕКЦІЯ 2']);
-    worksheet.addRow([2, 'Особа Два', 124, 'Комплект 2', '№ 5 (арк. 2)', 'шт.', 20, 1, 20]);
-    await workbook.xlsx.writeFile(path);
+    await writeWorkbook(path, [{
+      sheet: 'V1',
+      data: [
+        ['СЕКЦІЯ 1', null, null, null, null, null, null, null, null, 'СЕКЦІЯ 1'],
+        [...WORKBOOK_HEADERS, 'СЕКЦІЯ 1'],
+        [1, 'Особа Один', 123, 'Комплект 1', '№ 5 (арк. 1)', 'шт.', 10, 1, 10],
+        ['СЕКЦІЯ 2', null, null, null, null, null, null, null, null, 'СЕКЦІЯ 2'],
+        [...WORKBOOK_HEADERS.slice(0, 8), null, 'СЕКЦІЯ 2'],
+        [2, 'Особа Два', 124, 'Комплект 2', '№ 5 (арк. 2)', 'шт.', 20, 1, 20],
+      ],
+    }]);
 
     await expect(readWorkbookMatrix(path)).rejects.toThrow(
       'Рядок 5 аркуша «V1» має некоректний заголовок I',
@@ -276,18 +346,20 @@ describe('джерела міграції Excel', () => {
 
   it('відхиляє V1 із переставленими заголовками ціни та кількості', async () => {
     const path = join(temporaryDirectory(), 'main.xlsx');
-    const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet('V1');
-    worksheet.addRow(['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ']);
-    worksheet.addRow([
-      ...WORKBOOK_HEADERS.slice(0, 6),
-      'Кількість',
-      'Ціна, грн.',
-      WORKBOOK_HEADERS[8],
-      'СЕКЦІЯ',
-    ]);
-    worksheet.addRow([1, 'Особа Один', 123, 'Комплект', '№ 5 (арк. 1)', 'шт.', 10, 1, 10]);
-    await workbook.xlsx.writeFile(path);
+    await writeWorkbook(path, [{
+      sheet: 'V1',
+      data: [
+        ['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ'],
+        [
+          ...WORKBOOK_HEADERS.slice(0, 6),
+          'Кількість',
+          'Ціна, грн.',
+          WORKBOOK_HEADERS[8],
+          'СЕКЦІЯ',
+        ],
+        [1, 'Особа Один', 123, 'Комплект', '№ 5 (арк. 1)', 'шт.', 10, 1, 10],
+      ],
+    }]);
 
     await expect(readWorkbookMatrix(path)).rejects.toThrow(
       'Рядок 2 аркуша «V1» має некоректний заголовок G',
@@ -296,12 +368,14 @@ describe('джерела міграції Excel', () => {
 
   it('вимагає в колонці J заголовка поточну секцію V1', async () => {
     const path = join(temporaryDirectory(), 'main.xlsx');
-    const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet('V1');
-    worksheet.addRow(['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ']);
-    worksheet.addRow([...WORKBOOK_HEADERS, 'ІНША СЕКЦІЯ']);
-    worksheet.addRow([1, 'Особа Один', 123, 'Комплект', '№ 5 (арк. 1)', 'шт.', 10, 1, 10]);
-    await workbook.xlsx.writeFile(path);
+    await writeWorkbook(path, [{
+      sheet: 'V1',
+      data: [
+        ['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ'],
+        [...WORKBOOK_HEADERS, 'ІНША СЕКЦІЯ'],
+        [1, 'Особа Один', 123, 'Комплект', '№ 5 (арк. 1)', 'шт.', 10, 1, 10],
+      ],
+    }]);
 
     await expect(readWorkbookMatrix(path)).rejects.toThrow(
       'Колонка J рядка 2 аркуша «V1» має містити поточну секцію «СЕКЦІЯ»',
@@ -310,13 +384,14 @@ describe('джерела міграції Excel', () => {
 
   it('відхиляє формулу V1 без збереженого результату', async () => {
     const path = join(temporaryDirectory(), 'main.xlsx');
-    const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet('V1');
-    worksheet.addRow(['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ']);
-    worksheet.addRow([...WORKBOOK_HEADERS, 'СЕКЦІЯ']);
-    worksheet.addRow([1, 'Особа Один', null, 'Комплект']);
-    worksheet.getCell('C3').value = { formula: '100+23' };
-    await workbook.xlsx.writeFile(path);
+    await writeWorkbook(path, [{
+      sheet: 'V1',
+      data: [
+        ['СЕКЦІЯ', null, null, null, null, null, null, null, null, 'СЕКЦІЯ'],
+        [...WORKBOOK_HEADERS, 'СЕКЦІЯ'],
+        [1, 'Особа Один', formula('=100+23'), 'Комплект'],
+      ],
+    }]);
 
     await expect(readWorkbookMatrix(path)).rejects.toThrow(
       'Формула в комірці V1!C3 не має збереженого результату',
@@ -325,24 +400,45 @@ describe('джерела міграції Excel', () => {
 
   it('читає точні колонки оборотної відомості й точну ціну з результату формули', async () => {
     const path = join(temporaryDirectory(), 'prices.xlsx');
-    const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet('Відомість');
-    worksheet.getCell('I1').value = 'Особа';
-    worksheet.getCell('J1').value = 'Найменування';
-    worksheet.getCell('L1').value = 'Одиниця';
-    worksheet.getCell('M1').value = 'Ціна';
-    worksheet.getCell('T1').value = 'Кінцева кількість';
-    worksheet.getCell('I2').value = 'Особа Один';
-    worksheet.getCell('J2').value = 'Комплект';
-    worksheet.getCell('L2').value = 'шт.';
-    worksheet.getCell('M2').value = { formula: '60+2.44', result: 62.44 };
-    worksheet.getCell('T2').value = 1.5;
-    worksheet.getCell('I3').value = 'Особа Два';
-    worksheet.getCell('J3').value = 'Нульовий залишок';
-    worksheet.getCell('L3').value = 'шт.';
-    worksheet.getCell('M3').value = 10;
-    worksheet.getCell('T3').value = 0;
-    await workbook.xlsx.writeFile(path);
+    await writeWorkbook(path, [
+      {
+        sheet: 'Відомість',
+        data: [
+          sparseRow({
+            9: 'Особа',
+            10: 'Найменування',
+            12: 'Одиниця',
+            13: 'Ціна',
+            20: 'Кінцева кількість',
+          }),
+          sparseRow({
+            9: 'Особа Один',
+            10: 'Комплект',
+            12: 'шт.',
+            13: formula('=60+2.44'),
+            20: 1.5,
+          }),
+          sparseRow({
+            9: 'Особа Два',
+            10: 'Нульовий залишок',
+            12: 'шт.',
+            13: 10,
+            20: 0,
+          }),
+        ],
+        cachedFormulaResults: { M2: 62.44 },
+      },
+      {
+        sheet: 'Інший',
+        data: [sparseRow({
+          9: 'Інша особа',
+          10: 'Інший комплект',
+          12: 'шт.',
+          13: 999,
+          20: 1,
+        })],
+      },
+    ]);
 
     await expect(readPriceRows(path)).resolves.toEqual([{
       person: 'Особа Один',
@@ -355,14 +451,16 @@ describe('джерела міграції Excel', () => {
 
   it('не перетворює мовчки текстову ціну додатного рядка відомості', async () => {
     const path = join(temporaryDirectory(), 'prices.xlsx');
-    const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet('Відомість');
-    worksheet.getCell('I2').value = 'Особа Один';
-    worksheet.getCell('J2').value = 'Комплект';
-    worksheet.getCell('L2').value = 'шт.';
-    worksheet.getCell('M2').value = '62.44';
-    worksheet.getCell('T2').value = 1;
-    await workbook.xlsx.writeFile(path);
+    await writeWorkbook(path, [{
+      sheet: 'Відомість',
+      data: [[], sparseRow({
+        9: 'Особа Один',
+        10: 'Комплект',
+        12: 'шт.',
+        13: '62.44',
+        20: 1,
+      })],
+    }]);
 
     await expect(readPriceRows(path)).rejects.toThrow(
       'Рядок 2 оборотної відомості має некоректну ціну',
@@ -371,14 +469,16 @@ describe('джерела міграції Excel', () => {
 
   it('не округлює зайву точність ціни додатного рядка відомості', async () => {
     const path = join(temporaryDirectory(), 'prices.xlsx');
-    const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet('Відомість');
-    worksheet.getCell('I2').value = 'Особа Один';
-    worksheet.getCell('J2').value = 'Комплект';
-    worksheet.getCell('L2').value = 'шт.';
-    worksheet.getCell('M2').value = 62.441;
-    worksheet.getCell('T2').value = 1;
-    await workbook.xlsx.writeFile(path);
+    await writeWorkbook(path, [{
+      sheet: 'Відомість',
+      data: [[], sparseRow({
+        9: 'Особа Один',
+        10: 'Комплект',
+        12: 'шт.',
+        13: 62.441,
+        20: 1,
+      })],
+    }]);
 
     await expect(readPriceRows(path)).rejects.toThrow(
       'Рядок 2 оборотної відомості має неточну або небезпечну ціну',
@@ -387,13 +487,15 @@ describe('джерела міграції Excel', () => {
 
   it('відхиляє додатний рядок відомості без обовʼязкової особи', async () => {
     const path = join(temporaryDirectory(), 'prices.xlsx');
-    const workbook = new ExcelJS.Workbook();
-    const worksheet = workbook.addWorksheet('Відомість');
-    worksheet.getCell('J2').value = 'Комплект';
-    worksheet.getCell('L2').value = 'шт.';
-    worksheet.getCell('M2').value = 62.44;
-    worksheet.getCell('T2').value = 1;
-    await workbook.xlsx.writeFile(path);
+    await writeWorkbook(path, [{
+      sheet: 'Відомість',
+      data: [[], sparseRow({
+        10: 'Комплект',
+        12: 'шт.',
+        13: 62.44,
+        20: 1,
+      })],
+    }]);
 
     await expect(readPriceRows(path)).rejects.toThrow(
       'Рядок 2 оборотної відомості має некоректне поле «особа»',

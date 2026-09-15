@@ -1,4 +1,5 @@
 import type { ReportLine } from './parse-report';
+import { toMilli } from './parse-workbook';
 
 export type PriceRow = {
   readonly person: string;
@@ -14,6 +15,17 @@ export type PricedReportLine = ReportLine & {
   readonly matchedName: string;
 };
 
+type ScaledPriceRow = {
+  readonly price: PriceRow;
+  readonly quantityMilli: number;
+};
+
+type ScaledReportLine = {
+  readonly index: number;
+  readonly line: ReportLine;
+  readonly quantityMilli: number;
+};
+
 function fold(value: string): string {
   return value
     .toLocaleLowerCase('uk-UA')
@@ -22,20 +34,24 @@ function fold(value: string): string {
     .trim();
 }
 
-function sameOutcome(left: PriceRow, right: PriceRow): boolean {
-  return left.unit === right.unit && left.priceMinor === right.priceMinor;
+function sameOutcome(left: ScaledPriceRow, right: ScaledPriceRow): boolean {
+  return left.price.unit === right.price.unit && left.price.priceMinor === right.price.priceMinor;
 }
 
-function compareCandidates(left: PriceRow, right: PriceRow): number {
+function compareScaledQuantities(left: number, right: number): number {
+  return left < right ? -1 : left > right ? 1 : 0;
+}
+
+function compareCandidates(left: ScaledPriceRow, right: ScaledPriceRow): number {
   return (
-    left.name.localeCompare(right.name, 'uk-UA') ||
-    left.unit.localeCompare(right.unit, 'uk-UA') ||
-    left.priceMinor - right.priceMinor ||
-    left.quantity - right.quantity
+    left.price.name.localeCompare(right.price.name, 'uk-UA') ||
+    left.price.unit.localeCompare(right.price.unit, 'uk-UA') ||
+    left.price.priceMinor - right.price.priceMinor ||
+    compareScaledQuantities(left.quantityMilli, right.quantityMilli)
   );
 }
 
-function deterministicCandidate(candidates: readonly PriceRow[]): PriceRow {
+function deterministicCandidate(candidates: readonly ScaledPriceRow[]): ScaledPriceRow {
   return [...candidates].sort(compareCandidates)[0];
 }
 
@@ -46,21 +62,28 @@ function groupKey(person: string, name: string): string | undefined {
   return `${foldedPerson}\u0000${foldedName}`;
 }
 
-function matchGroup(lines: readonly ReportLine[], candidates: readonly PriceRow[]): readonly PriceRow[] | undefined {
+function totalQuantity(rows: readonly { readonly quantityMilli: number }[]): bigint {
+  return rows.reduce((total, row) => total + BigInt(row.quantityMilli), 0n);
+}
+
+function matchGroup(
+  lines: readonly ScaledReportLine[],
+  candidates: readonly ScaledPriceRow[],
+): readonly ScaledPriceRow[] | undefined {
   if (candidates.length === 0) return undefined;
-  const reportQuantity = lines.reduce((sum, line) => sum + line.quantity, 0);
-  const priceQuantity = candidates.reduce((sum, candidate) => sum + candidate.quantity, 0);
   if (candidates.every((candidate) => sameOutcome(candidates[0], candidate))) {
-    if (priceQuantity !== reportQuantity) return undefined;
+    if (totalQuantity(candidates) !== totalQuantity(lines)) return undefined;
     const outcome = deterministicCandidate(candidates);
     return lines.map(() => outcome);
   }
 
   if (candidates.length !== lines.length) return undefined;
   const remaining = [...candidates].sort(compareCandidates);
-  const matched: PriceRow[] = [];
+  const matched: ScaledPriceRow[] = [];
   for (const line of lines) {
-    const candidateIndex = remaining.findIndex((candidate) => candidate.quantity === line.quantity);
+    const candidateIndex = remaining.findIndex(
+      (candidate) => candidate.quantityMilli === line.quantityMilli,
+    );
     if (candidateIndex < 0) return undefined;
     matched.push(remaining[candidateIndex]);
     remaining.splice(candidateIndex, 1);
@@ -77,30 +100,42 @@ export function matchReportToPrices(
   lines: readonly ReportLine[],
   prices: readonly PriceRow[],
 ): { readonly priced: readonly PricedReportLine[]; readonly unmatched: readonly ReportLine[] } {
-  const priceGroups = new Map<string, PriceRow[]>();
-  for (const price of prices) {
+  const scaledPrices = prices.map((price) => ({
+    price,
+    quantityMilli: toMilli(price.quantity),
+  }));
+  const scaledLines = lines.map((line, index) => ({
+    index,
+    line,
+    quantityMilli: toMilli(line.quantity),
+  }));
+
+  const priceGroups = new Map<string, ScaledPriceRow[]>();
+  for (const scaledPrice of scaledPrices) {
+    const { price } = scaledPrice;
     const key = groupKey(price.person, price.name);
     if (key === undefined) continue;
     const group = priceGroups.get(key) ?? [];
-    group.push(price);
+    group.push(scaledPrice);
     priceGroups.set(key, group);
   }
 
-  const lineGroups = new Map<string, { readonly index: number; readonly line: ReportLine }[]>();
-  lines.forEach((line, index) => {
+  const lineGroups = new Map<string, ScaledReportLine[]>();
+  scaledLines.forEach((scaledLine) => {
+    const { line } = scaledLine;
     const key = groupKey(line.person, line.name);
     if (key === undefined) return;
     const group = lineGroups.get(key) ?? [];
-    group.push({ index, line });
+    group.push(scaledLine);
     lineGroups.set(key, group);
   });
 
   const matches = new Map<number, PricedReportLine>();
   for (const [key, group] of lineGroups) {
-    const candidates = matchGroup(group.map(({ line }) => line), priceGroups.get(key) ?? []);
+    const candidates = matchGroup(group, priceGroups.get(key) ?? []);
     if (candidates === undefined) continue;
     group.forEach(({ index, line }, groupIndex) => {
-      const candidate = candidates[groupIndex];
+      const candidate = candidates[groupIndex].price;
       matches.set(index, {
         ...line,
         unit: candidate.unit,
