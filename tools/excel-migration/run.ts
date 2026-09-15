@@ -506,6 +506,11 @@ type MigrationPathIdentity = {
   readonly fileIdentity: string | null;
 };
 
+const plannedPathCollator = new Intl.Collator('und', {
+  usage: 'search',
+  sensitivity: 'base',
+});
+
 function isAbsentPathError(error: unknown): boolean {
   const code = (error as NodeJS.ErrnoException).code;
   return code === 'ENOENT' || code === 'ENOTDIR';
@@ -555,9 +560,9 @@ function sameMigrationPath(
   left: MigrationPathIdentity,
   right: MigrationPathIdentity,
 ): boolean {
-  const leftPlannedPath = left.canonicalPath.normalize('NFC').toLowerCase();
-  const rightPlannedPath = right.canonicalPath.normalize('NFC').toLowerCase();
-  return leftPlannedPath === rightPlannedPath ||
+  const leftPlannedPath = left.canonicalPath.normalize('NFC');
+  const rightPlannedPath = right.canonicalPath.normalize('NFC');
+  return plannedPathCollator.compare(leftPlannedPath, rightPlannedPath) === 0 ||
     (left.fileIdentity !== null && left.fileIdentity === right.fileIdentity);
 }
 
@@ -691,6 +696,7 @@ export async function runMigration(
       totals,
     }),
   );
+  validateOutputPaths(options, runtime.migrationReportPath);
 
   if (!options.confirm) {
     return {

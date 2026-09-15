@@ -570,6 +570,84 @@ describe('оркестрація міграції Excel', () => {
     expect(readdirSync(fixture.temporaryRoot)).toEqual([]);
   });
 
+  it('не дозволяє planned paths із грецькими Σ та ς стати одним файлом', async () => {
+    const fixture = await writeSourceFixture({ confirm: true });
+    const sourceDirectory = dirname(fixture.options.workbook);
+    const outputPath = join(sourceDirectory, 'migration-Σ.pabak');
+    const reportPath = join(sourceDirectory, 'migration-ς.pabak');
+    const sourceBytes = {
+      workbook: readFileSync(fixture.options.workbook),
+      report: readFileSync(fixture.options.report),
+      prices: readFileSync(fixture.options.prices),
+    };
+    let databaseOpened = false;
+
+    await expect(runMigration({
+      ...fixture.options,
+      out: outputPath,
+    }, {
+      migrationReportPath: reportPath,
+      temporaryRoot: fixture.temporaryRoot,
+      openDatabase: (path) => {
+        databaseOpened = true;
+        return new BetterSqlite3(path);
+      },
+    })).rejects.toThrow(
+      'Шляхи звіту міграції й вихідної копії мають відрізнятися',
+    );
+
+    expect(readFileSync(fixture.options.workbook)).toEqual(sourceBytes.workbook);
+    expect(readFileSync(fixture.options.report)).toEqual(sourceBytes.report);
+    expect(readFileSync(fixture.options.prices)).toEqual(sourceBytes.prices);
+    expect(databaseOpened).toBe(false);
+    for (const path of new Set([reportPath, outputPath])) {
+      if (existsSync(path)) {
+        const contents = readFileSync(path);
+        expect(contents.toString('utf8')).toContain('# Звіт міграції');
+        expect(contents.subarray(0, 2).toString('hex')).not.toBe('7b22');
+      }
+    }
+  });
+
+  it('повторно звіряє фізичні шляхи після atomic audit write', async () => {
+    const fixture = await writeSourceFixture({ confirm: false });
+    const outputPath = join(dirname(fixture.options.workbook), 'delayed-output.pabak');
+    const sourceBytes = {
+      workbook: readFileSync(fixture.options.workbook),
+      report: readFileSync(fixture.options.report),
+      prices: readFileSync(fixture.options.prices),
+    };
+    let databaseOpened = false;
+
+    await expect(runMigration({
+      ...fixture.options,
+      out: outputPath,
+    }, {
+      migrationReportPath: fixture.migrationReportPath,
+      temporaryRoot: fixture.temporaryRoot,
+      now: () => {
+        symlinkSync(fixture.migrationReportPath, outputPath);
+        return new Date('2026-09-15T12:00:00.000Z');
+      },
+      openDatabase: (path) => {
+        databaseOpened = true;
+        return new BetterSqlite3(path);
+      },
+    })).rejects.toThrow(
+      'Шляхи звіту міграції й вихідної копії мають відрізнятися',
+    );
+
+    expect(readFileSync(fixture.options.workbook)).toEqual(sourceBytes.workbook);
+    expect(readFileSync(fixture.options.report)).toEqual(sourceBytes.report);
+    expect(readFileSync(fixture.options.prices)).toEqual(sourceBytes.prices);
+    expect(databaseOpened).toBe(false);
+    const reportContents = readFileSync(fixture.migrationReportPath);
+    expect(reportContents.toString('utf8')).toContain('# Звіт міграції');
+    expect(reportContents.subarray(0, 2).toString('hex')).not.toBe('7b22');
+    expect(readFileSync(outputPath)).toEqual(reportContents);
+    expect(readdirSync(fixture.temporaryRoot)).toEqual([]);
+  });
+
   it('не дозволяє hardlink-виходу збігтися з джерелом за файловою ідентичністю', async () => {
     const fixture = await writeSourceFixture({ confirm: true });
     const hardlinkOutput = join(dirname(fixture.options.workbook), 'prices-copy.pabak');
