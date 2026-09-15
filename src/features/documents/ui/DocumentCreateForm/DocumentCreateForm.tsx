@@ -3,6 +3,7 @@ import { App as AntdApp, Alert, Button, Form, Select, Space, Spin, Tag, Typograp
 import { Link } from '@tanstack/react-router';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { DocumentCreateRequest } from '../../../../shared/schemas';
+import { generateAccountingNumber } from '../../../../renderer/lib/utils';
 import { useDocumentTypeStatuses, useDocumentTypes } from '../../../document-types';
 import {
   buildDocumentCreateSchema,
@@ -45,6 +46,7 @@ export function DocumentCreateForm({
     formState: { errors },
     handleSubmit,
     setError,
+    setValue,
   } = useForm<DocumentCreateFormInput, undefined, DocumentCreateFormValues>({
     // The schema depends on a field of the form it validates (the type decides which requisites are
     // required, §5.2). Reading the type out of the values being validated is what keeps that from
@@ -194,7 +196,16 @@ export function DocumentCreateForm({
           </Form.Item>
         )}
 
-        <DocumentRequisiteFields control={control} errors={errors} />
+        <DocumentRequisiteFields
+          control={control}
+          errors={errors}
+          onGenerateDocumentNumber={() =>
+            setValue('number', generateAccountingNumber('DOCUMENT'), {
+              shouldDirty: true,
+              shouldValidate: true,
+            })
+          }
+        />
 
         <Space>
           <Button

@@ -1,4 +1,4 @@
-import { Col, Form, Input, Row } from 'antd';
+import { Button, Col, Form, Input, Row, Space } from 'antd';
 import { Controller, type Control, type FieldValues, type Path } from 'react-hook-form';
 import { ReferenceSelect } from '../../../references';
 import type { InventoryFormInput } from '../../model/inventory-form-schema';
@@ -27,11 +27,13 @@ type InventoryDetailsFieldsProps<TValues extends InventoryFormInput> = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly control: Control<TValues, any, FieldValues>;
   readonly errors: Partial<Record<keyof InventoryFormInput, { readonly message?: string }>>;
+  readonly onGenerateInventoryNumber?: () => void;
 };
 
 export function InventoryDetailsFields<TValues extends InventoryFormInput>({
   control,
   errors,
+  onGenerateInventoryNumber,
 }: InventoryDetailsFieldsProps<TValues>) {
   return (
     <>
@@ -44,9 +46,25 @@ export function InventoryDetailsFields<TValues extends InventoryFormInput>({
         <Controller
           control={control}
           name={detailsFieldName<TValues>('inventoryNumber')}
-          render={({ field }) => (
-            <Input id="inventory-number" {...field} value={String(field.value ?? '')} />
-          )}
+          render={({ field }) => {
+            const value = String(field.value ?? '');
+            const input = <Input id="inventory-number" {...field} value={value} />;
+
+            return onGenerateInventoryNumber ? (
+              <Space.Compact block>
+                {input}
+                <Button
+                  htmlType="button"
+                  disabled={value.trim().length > 0}
+                  onClick={onGenerateInventoryNumber}
+                >
+                  Згенерувати
+                </Button>
+              </Space.Compact>
+            ) : (
+              input
+            );
+          }}
         />
       </Form.Item>
       <Form.Item

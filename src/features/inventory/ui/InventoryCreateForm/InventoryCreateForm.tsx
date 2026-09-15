@@ -6,6 +6,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
 import type { OperationPostRequest } from '../../../../shared/schemas';
 import { InfoHint } from '../../../../renderer/lib/components';
+import { generateAccountingNumber } from '../../../../renderer/lib/utils';
 import { useOperationTypes } from '../../../operation-types';
 import { canPostInitialBalance, incomingOperationTypes } from '../../model/initial-balance-policy';
 import {
@@ -114,7 +115,16 @@ export function InventoryCreateForm({
   return (
     <Form layout="vertical">
       {createdInventory ? null : (
-        <InventoryDetailsFields control={control} errors={errors} />
+        <InventoryDetailsFields
+          control={control}
+          errors={errors}
+          onGenerateInventoryNumber={() =>
+            setValue('inventoryNumber', generateAccountingNumber('INVENTORY'), {
+              shouldDirty: true,
+              shouldValidate: true,
+            })
+          }
+        />
       )}
       {createdInventory === null ? (
         <Form.Item

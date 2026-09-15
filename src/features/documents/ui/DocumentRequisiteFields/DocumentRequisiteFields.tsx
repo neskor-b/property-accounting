@@ -1,4 +1,4 @@
-import { DatePicker, Form, Input } from 'antd';
+import { Button, DatePicker, Form, Input, Space } from 'antd';
 import dayjs from 'dayjs';
 import { Controller, type Control, type FieldValues, type Path } from 'react-hook-form';
 import { ReferenceSelect } from '../../../references';
@@ -27,11 +27,13 @@ type DocumentRequisiteFieldsProps<TValues extends DocumentFormInput> = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly control: Control<TValues, any, FieldValues>;
   readonly errors: Partial<Record<keyof DocumentFormInput, { readonly message?: string }>>;
+  readonly onGenerateDocumentNumber?: () => void;
 };
 
 export function DocumentRequisiteFields<TValues extends DocumentFormInput>({
   control,
   errors,
+  onGenerateDocumentNumber,
 }: DocumentRequisiteFieldsProps<TValues>) {
   return (
     <>
@@ -44,7 +46,25 @@ export function DocumentRequisiteFields<TValues extends DocumentFormInput>({
         <Controller
           control={control}
           name={requisiteFieldName<TValues>('number')}
-          render={({ field }) => <Input id="document-number" {...field} />}
+          render={({ field }) => {
+            const value = String(field.value ?? '');
+            const input = <Input id="document-number" {...field} value={value} />;
+
+            return onGenerateDocumentNumber ? (
+              <Space.Compact block>
+                {input}
+                <Button
+                  htmlType="button"
+                  disabled={value.trim().length > 0}
+                  onClick={onGenerateDocumentNumber}
+                >
+                  Згенерувати
+                </Button>
+              </Space.Compact>
+            ) : (
+              input
+            );
+          }}
         />
       </Form.Item>
       <Form.Item
