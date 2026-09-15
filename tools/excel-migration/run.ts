@@ -555,7 +555,9 @@ function sameMigrationPath(
   left: MigrationPathIdentity,
   right: MigrationPathIdentity,
 ): boolean {
-  return left.canonicalPath === right.canonicalPath ||
+  const leftPlannedPath = left.canonicalPath.normalize('NFC').toLowerCase();
+  const rightPlannedPath = right.canonicalPath.normalize('NFC').toLowerCase();
+  return leftPlannedPath === rightPlannedPath ||
     (left.fileIdentity !== null && left.fileIdentity === right.fileIdentity);
 }
 

@@ -521,6 +521,55 @@ describe('оркестрація міграції Excel', () => {
     expect(databaseOpened).toBe(false);
   });
 
+  it.each([
+    {
+      caseName: 'регістром символів',
+      outputName: 'migration.pabak',
+      reportName: 'MIGRATION.PABAK',
+    },
+    {
+      caseName: 'формою Unicode NFC/NFD',
+      outputName: 'migration-é.pabak',
+      reportName: 'migration-e\u0301.pabak',
+    },
+  ])('не дозволяє ще неіснуючим звіту й виходу відрізнятися лише $caseName', async ({
+    outputName,
+    reportName,
+  }) => {
+    const fixture = await writeSourceFixture({ confirm: true });
+    const sourceDirectory = dirname(fixture.options.workbook);
+    const outputPath = join(sourceDirectory, outputName);
+    const reportPath = join(sourceDirectory, reportName);
+    const sourceBytes = {
+      workbook: readFileSync(fixture.options.workbook),
+      report: readFileSync(fixture.options.report),
+      prices: readFileSync(fixture.options.prices),
+    };
+    let databaseOpened = false;
+
+    await expect(runMigration({
+      ...fixture.options,
+      out: outputPath,
+    }, {
+      migrationReportPath: reportPath,
+      temporaryRoot: fixture.temporaryRoot,
+      openDatabase: (path) => {
+        databaseOpened = true;
+        return new BetterSqlite3(path);
+      },
+    })).rejects.toThrow(
+      'Шляхи звіту міграції й вихідної копії мають відрізнятися',
+    );
+
+    expect(readFileSync(fixture.options.workbook)).toEqual(sourceBytes.workbook);
+    expect(readFileSync(fixture.options.report)).toEqual(sourceBytes.report);
+    expect(readFileSync(fixture.options.prices)).toEqual(sourceBytes.prices);
+    expect(existsSync(outputPath)).toBe(false);
+    expect(existsSync(reportPath)).toBe(false);
+    expect(databaseOpened).toBe(false);
+    expect(readdirSync(fixture.temporaryRoot)).toEqual([]);
+  });
+
   it('не дозволяє hardlink-виходу збігтися з джерелом за файловою ідентичністю', async () => {
     const fixture = await writeSourceFixture({ confirm: true });
     const hardlinkOutput = join(dirname(fixture.options.workbook), 'prices-copy.pabak');
