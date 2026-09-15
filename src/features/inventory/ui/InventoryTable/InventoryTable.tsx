@@ -44,7 +44,14 @@ const columns: ColumnsType<InventorySummaryDto> = [
   },
   {
     title: 'Книга',
-    render: (inventory) => `${inventory.bookName || '—'}/ ${inventory.sheet || '—'}`,
+    // The header is one short word, so automatic layout squeezes this column until the sheet
+    // number wraps onto a second line and the pair stops reading as one value. `minWidth` (not
+    // `width`) keeps the column flexible: rc-table applies it only under `table-layout: auto`,
+    // which is this table's layout, and it sets a floor rather than a fixed size. An unusually
+    // long book name still wraps — the floor is sized for the everyday «№7 / 12», not for every
+    // possible name.
+    minWidth: 140,
+    render: (inventory) => `${inventory.bookName || '—'} / ${inventory.sheet || '—'}`,
   },
   {
     title: 'Кількість',
