@@ -2,6 +2,10 @@ import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createSchema } from '../../src/infrastructure/database/create-schema';
 import {
+  buildDatabase,
+  generateReportNumber,
+} from '../../tools/excel-migration/build-database';
+import {
   MIGRATION_SEED,
   seedConfiguration,
 } from '../../tools/excel-migration/seed';
@@ -231,4 +235,374 @@ describe('конфігурація міграції', () => {
       ]),
     );
   });
+});
+
+describe('buildDatabase', () => {
+  let sqlite: BetterSqlite3.Database;
+
+  const card = {
+    key: 'card-1',
+    inventoryNumber: '1014046021',
+    name: 'Тренажер',
+    unit: 'шт.',
+    priceMinor: 100000,
+    bookName: '№ 5',
+    sheet: '25',
+    tags: [] as readonly string[],
+    sourceRows: [10, 20],
+  };
+
+  beforeEach(() => {
+    sqlite = new BetterSqlite3(':memory:');
+    sqlite.pragma('foreign_keys = ON');
+    createSchema(sqlite);
+  });
+
+  afterEach(() => {
+    sqlite.close();
+  });
+
+  it('однакова картка у двох тримачів дає один запис майна й дві операції', async () => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+
+    const outcome = await buildDatabase(services, ids, {
+      cards: [card],
+      placements: [
+        { row: 10, cardKey: 'card-1', section: '1НБ', person: 'Іваненко Іван Іванович', quantityMilli: 2000 },
+        { row: 20, cardKey: 'card-1', section: 'СКЛАД', person: null, quantityMilli: 3000 },
+      ],
+      report: [],
+      personLocations: new Map([['Іваненко Іван Іванович', '1НБ']]),
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      operationDate: '2026-09-15',
+    });
+
+    expect(outcome.cardIds.size).toBe(1);
+    expect(outcome.operationCount).toBe(2);
+
+    const page = await services.inventory.search({ query: '' });
+    expect(page.total).toBe(1);
+    expect(page.items[0].totalQuantityMilli).toBe(5000);
+    expect(page.items[0].totalValueMinor).toBe(500000);
+  });
+
+  it('рядки без кількості дають картку з нульовим залишком і відсортовані пропущені рядки', async () => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+
+    const outcome = await buildDatabase(services, ids, {
+      cards: [card],
+      placements: [
+        { row: 320, cardKey: 'card-1', section: '1НР3НБ', person: 'Іваненко Іван Іванович', quantityMilli: null },
+        { row: 18, cardKey: 'card-1', section: '1НР3НБ', person: 'Іваненко Іван Іванович', quantityMilli: null },
+      ],
+      report: [],
+      personLocations: new Map([['Іваненко Іван Іванович', '1НР3НБ']]),
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      operationDate: '2026-09-15',
+    });
+
+    expect(outcome.skippedRows).toEqual([18, 320]);
+    expect(outcome.operationCount).toBe(0);
+    const page = await services.inventory.search({ query: '' });
+    expect(page.total).toBe(1);
+    expect(page.items[0].totalQuantityMilli).toBe(0);
+  });
+
+  it('дописує позначки до назви картки й зберігає український текст зіпсованого номера', async () => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+
+    await buildDatabase(services, ids, {
+      cards: [{ ...card, inventoryNumber: 'GEN-INV-0001', tags: ['№ з Excel: 101404602100000'] }],
+      placements: [],
+      report: [],
+      personLocations: new Map(),
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      operationDate: '2026-09-15',
+    });
+
+    const page = await services.inventory.search({ query: 'Excel' });
+    expect(page.items[0].name).toBe('Тренажер [№ з Excel: 101404602100000]');
+  });
+
+  it('об’єднує повторні рядки однієї картки в одного тримача в один рядок операції', async () => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+
+    const outcome = await buildDatabase(services, ids, {
+      cards: [card],
+      placements: [
+        { row: 10, cardKey: 'card-1', section: '1НБ', person: 'Іваненко Іван Іванович', quantityMilli: 2000 },
+        { row: 20, cardKey: 'card-1', section: '1НБ', person: 'Іваненко Іван Іванович', quantityMilli: 3000 },
+      ],
+      report: [],
+      personLocations: new Map([['Іваненко Іван Іванович', '1НБ']]),
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      operationDate: '2026-09-15',
+    });
+
+    expect(outcome.operationCount).toBe(1);
+    const page = await services.inventory.search({ query: 'Тренажер' });
+    const detail = await services.inventory.getCard(page.items[0].id);
+    expect(detail?.operationHistory).toHaveLength(1);
+    expect(detail?.operationHistory[0].quantityMilli).toBe(5000);
+    expect(detail?.totalQuantityMilli).toBe(5000);
+  });
+
+  it('створює свіжі позиції рапорту з точною кількістю, продовжує GEN-INV і проводить на підписаний рапорт', async () => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+
+    const outcome = await buildDatabase(services, ids, {
+      cards: [{ ...card, key: 'report:0002', inventoryNumber: 'GEN-INV-0042' }],
+      placements: [],
+      report: [
+        {
+          line: {
+            name: 'Капнограф Capno Cube',
+            quantity: 0.001,
+            person: 'Бачурний Євген Юрійович',
+            unit: 'шт.',
+            priceMinor: 5000000,
+            matchedName: 'Капнограф Capno Cube',
+          },
+          sheet: '75',
+          alreadyPlaced: false,
+        },
+        {
+          line: {
+            name: 'Пульсоксиметр',
+            quantity: 2,
+            person: 'Бачурний Євген Юрійович',
+            unit: 'шт.',
+            priceMinor: 200000,
+            matchedName: 'Пульсоксиметр',
+          },
+          sheet: '75/2',
+          alreadyPlaced: false,
+        },
+      ],
+      personLocations: new Map([['Бачурний Євген Юрійович', 'НБЦПП']]),
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      operationDate: '2026-09-15',
+    });
+
+    expect(outcome.cardIds.size).toBe(3);
+    expect(new Set(outcome.cardIds.values()).size).toBe(3);
+    expect(outcome.operationCount).toBe(1);
+    const page = await services.inventory.search({ query: 'Капнограф' });
+    expect(page.total).toBe(1);
+    expect(page.items[0]).toMatchObject({
+      inventoryNumber: 'GEN-INV-0043',
+      sheet: '75',
+      totalQuantityMilli: 1,
+    });
+    const secondPage = await services.inventory.search({ query: 'Пульсоксиметр' });
+    expect(secondPage.items[0]).toMatchObject({
+      inventoryNumber: 'GEN-INV-0044',
+      sheet: '75/2',
+      totalQuantityMilli: 2000,
+    });
+
+    const detail = await services.inventory.getCard(page.items[0].id);
+    expect(detail?.holderDistribution[0]).toMatchObject({
+      locationName: 'НБЦПП',
+      personName: 'Бачурний Євген Юрійович',
+      quantityMilli: 1,
+    });
+    expect(detail?.operationHistory[0].documentTypeName).toBe('Рапорт');
+    expect(detail?.documents[0]).toMatchObject({
+      number: '12/2026',
+      statusName: 'Виконано',
+      isSigned: true,
+    });
+  });
+
+  it('кладе майно відсутньої в основній таблиці особи до медичного пункту', async () => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+
+    await buildDatabase(services, ids, {
+      cards: [],
+      placements: [],
+      report: [
+        {
+          line: {
+            name: 'Термометр',
+            quantity: 1,
+            person: 'Цікал Андрій Миколайович',
+            unit: 'шт.',
+            priceMinor: 10000,
+            matchedName: 'Термометр',
+          },
+          sheet: '75',
+          alreadyPlaced: false,
+        },
+      ],
+      personLocations: new Map(),
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      operationDate: '2026-09-15',
+    });
+
+    const page = await services.inventory.search({ query: 'Термометр' });
+    const detail = await services.inventory.getCard(page.items[0].id);
+    expect(detail?.holderDistribution[0].locationName).toBe('Медичний пункт');
+  });
+
+  it('виправляє RESCUE SHEET на книгу № 5 аркуш 70/2 без нової картки, рапорту чи руху', async () => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+    const rescueName = 'RESCUE SHEET, silver or gold insulating foil 210 cm x 160 cm';
+
+    const outcome = await buildDatabase(services, ids, {
+      cards: [{ ...card, key: 'rescue', name: rescueName, bookName: '№ 4', sheet: '68/2' }],
+      placements: [
+        { row: 614, cardKey: 'rescue', section: 'НБЦПП', person: 'Бачурний Євген Юрійович', quantityMilli: 100000 },
+      ],
+      report: [
+        {
+          line: {
+            name: rescueName,
+            quantity: 100,
+            person: 'Бачурний Євген Юрійович',
+            unit: 'шт.',
+            priceMinor: 100000,
+            matchedName: rescueName,
+          },
+          sheet: '70/2',
+          alreadyPlaced: true,
+        },
+      ],
+      personLocations: new Map([['Бачурний Євген Юрійович', 'НБЦПП']]),
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      operationDate: '2026-09-15',
+    });
+
+    expect(outcome.cardIds.size).toBe(1);
+    expect(outcome.operationCount).toBe(1);
+    const page = await services.inventory.search({ query: 'RESCUE' });
+    expect(page).toMatchObject({
+      total: 1,
+      items: [{ bookName: '№ 5', sheet: '70/2', totalQuantityMilli: 100000 }],
+    });
+    await expect(services.documents.list({ query: '' })).resolves.toMatchObject({ total: 0 });
+    const detail = await services.inventory.getCard(page.items[0].id);
+    expect(detail?.operationHistory).toHaveLength(1);
+    expect(detail?.operationHistory[0].documentId).toBeNull();
+  });
+
+  it.each([
+    {
+      caseName: 'жодного збігу',
+      cards: [card],
+      error: 'не знайдено картки',
+    },
+    {
+      caseName: 'кілька збігів',
+      cards: [
+        { ...card, key: 'rescue-1', inventoryNumber: 'RESCUE-1', name: 'RESCUE SHEET срібний' },
+        { ...card, key: 'rescue-2', inventoryNumber: 'RESCUE-2', name: 'RESCUE SHEET золотий' },
+      ],
+      error: 'знайдено кілька карток',
+    },
+  ])('зупиняється українською помилкою, якщо для alreadyPlaced є $caseName', async ({ cards, error }) => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+    const rescueName = 'RESCUE SHEET, silver or gold insulating foil 210 cm x 160 cm';
+
+    await expect(buildDatabase(services, ids, {
+      cards,
+      placements: [],
+      report: [
+        {
+          line: {
+            name: rescueName,
+            quantity: 100,
+            person: 'Бачурний Євген Юрійович',
+            unit: 'шт.',
+            priceMinor: 100000,
+            matchedName: rescueName,
+          },
+          sheet: '70/2',
+          alreadyPlaced: true,
+        },
+      ],
+      personLocations: new Map(),
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      operationDate: '2026-09-15',
+    })).rejects.toThrow(error);
+  });
+
+  it('відхиляє небезпечну суму повторних кількостей до проведення операції', async () => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+
+    await expect(buildDatabase(services, ids, {
+      cards: [card],
+      placements: [
+        { row: 10, cardKey: 'card-1', section: '1НБ', person: null, quantityMilli: Number.MAX_SAFE_INTEGER },
+        { row: 20, cardKey: 'card-1', section: '1НБ', person: null, quantityMilli: 1 },
+      ],
+      report: [],
+      personLocations: new Map(),
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      operationDate: '2026-09-15',
+    })).rejects.toThrow('Сума кількостей');
+  });
+
+  it('передає помилку точного перетворення кількості рапорту українським контекстом', async () => {
+    const services = createMigrationServices(sqlite);
+    const ids = await seedConfiguration(services, MIGRATION_SEED);
+
+    await expect(buildDatabase(services, ids, {
+      cards: [],
+      placements: [],
+      report: [{
+        line: {
+          name: 'Набір',
+          quantity: 1.0001,
+          person: 'Цікал Анрій Миколайович',
+          unit: 'к-т',
+          priceMinor: 100,
+          matchedName: 'Набір',
+        },
+        sheet: '75',
+        alreadyPlaced: false,
+      }],
+      personLocations: new Map(),
+      reportDocumentNumber: '12/2026',
+      reportDocumentDate: '2026-08-07',
+      operationDate: '2026-09-15',
+    })).rejects.toThrow('Невірна кількість у рапорті');
+  });
+});
+
+describe('generateReportNumber', () => {
+  it.each([
+    { random: 0, expected: '0000/2026' },
+    { random: 0.42, expected: '4200/2026' },
+    { random: 1 - Number.EPSILON, expected: '9999/2026' },
+  ])('дає рівно чотири цифри для $random', ({ random, expected }) => {
+    expect(generateReportNumber(() => random)).toBe(expected);
+  });
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -Number.EPSILON, 1])(
+    'відхиляє нескінченне або позадіапазонне випадкове значення %s',
+    (random) => {
+      expect(() => generateReportNumber(() => random)).toThrow(
+        'Випадкове значення має бути скінченним числом від 0 до 1',
+      );
+    },
+  );
 });
