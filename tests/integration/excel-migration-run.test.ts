@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   linkSync,
+  lstatSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -458,6 +459,159 @@ describe('оркестрація міграції Excel', () => {
     expect(readFileSync(fixture.options.report)).toEqual(sourceBefore);
   });
 
+  it('відхиляє наявний --out до читання джерел, аудиту й бази', async () => {
+    const fixture = await writeSourceFixture({ confirm: false });
+    const existingOutput = Buffer.from('наявний контейнер');
+    writeFileSync(fixture.options.out, existingOutput);
+    writeFileSync(fixture.options.workbook, 'не книга Excel');
+    const outputIdentity = lstatSync(fixture.options.out, { bigint: true }).ino;
+    const sourceBytes = {
+      workbook: readFileSync(fixture.options.workbook),
+      report: readFileSync(fixture.options.report),
+      prices: readFileSync(fixture.options.prices),
+    };
+    let databaseOpened = false;
+
+    await expect(runMigration(fixture.options, {
+      migrationReportPath: fixture.migrationReportPath,
+      temporaryRoot: fixture.temporaryRoot,
+      openDatabase: (path) => {
+        databaseOpened = true;
+        return new BetterSqlite3(path);
+      },
+    })).rejects.toThrow(
+      'Вихідний файл резервної копії вже існує; виберіть інший шлях',
+    );
+
+    expect(readFileSync(fixture.options.workbook)).toEqual(sourceBytes.workbook);
+    expect(readFileSync(fixture.options.report)).toEqual(sourceBytes.report);
+    expect(readFileSync(fixture.options.prices)).toEqual(sourceBytes.prices);
+    expect(readFileSync(fixture.options.out)).toEqual(existingOutput);
+    expect(lstatSync(fixture.options.out, { bigint: true }).ino).toBe(outputIdentity);
+    expect(existsSync(fixture.migrationReportPath)).toBe(false);
+    expect(databaseOpened).toBe(false);
+  });
+
+  it('не змінює наявний audit з іншим вмістом', async () => {
+    const fixture = await writeSourceFixture({ confirm: false });
+    const existingAudit = Buffer.from('# Інший аудит\n');
+    writeFileSync(fixture.migrationReportPath, existingAudit);
+    const auditIdentity = lstatSync(fixture.migrationReportPath, { bigint: true }).ino;
+    const sourceBytes = {
+      workbook: readFileSync(fixture.options.workbook),
+      report: readFileSync(fixture.options.report),
+      prices: readFileSync(fixture.options.prices),
+    };
+    let databaseOpened = false;
+
+    await expect(runMigration(fixture.options, {
+      migrationReportPath: fixture.migrationReportPath,
+      temporaryRoot: fixture.temporaryRoot,
+      openDatabase: (path) => {
+        databaseOpened = true;
+        return new BetterSqlite3(path);
+      },
+    })).rejects.toThrow(
+      'Файл звіту міграції вже існує з іншим вмістом; виберіть інший шлях',
+    );
+
+    expect(readFileSync(fixture.options.workbook)).toEqual(sourceBytes.workbook);
+    expect(readFileSync(fixture.options.report)).toEqual(sourceBytes.report);
+    expect(readFileSync(fixture.options.prices)).toEqual(sourceBytes.prices);
+    expect(readFileSync(fixture.migrationReportPath)).toEqual(existingAudit);
+    expect(lstatSync(fixture.migrationReportPath, { bigint: true }).ino).toBe(auditIdentity);
+    expect(existsSync(fixture.options.out)).toBe(false);
+    expect(databaseOpened).toBe(false);
+  });
+
+  it('повторно використовує ідентичний audit без заміни перед confirm', async () => {
+    const fixture = await writeSourceFixture({ confirm: false });
+    const runtime = {
+      migrationReportPath: fixture.migrationReportPath,
+      temporaryRoot: fixture.temporaryRoot,
+      random: () => 0.1234,
+      now: () => new Date('2026-09-15T12:00:00.000Z'),
+    };
+
+    await runMigration(fixture.options, runtime);
+    const auditBefore = readFileSync(fixture.migrationReportPath);
+    const auditIdentity = lstatSync(fixture.migrationReportPath, { bigint: true }).ino;
+
+    const outcome = await runMigration({ ...fixture.options, confirm: true }, runtime);
+
+    expect(outcome.kind).toBe('COMPLETED');
+    expect(readFileSync(fixture.migrationReportPath)).toEqual(auditBefore);
+    expect(lstatSync(fixture.migrationReportPath, { bigint: true }).ino).toBe(auditIdentity);
+    expect(decodeBackupContainer(readFileSync(fixture.options.out), {
+      schemaStamp: SCHEMA_STAMP,
+    }).ok).toBe(true);
+  });
+
+  it('не переходить за final symlink аудиту, створеним після preflight', async () => {
+    const fixture = await writeSourceFixture({ confirm: false });
+    const sourceBytes = {
+      workbook: readFileSync(fixture.options.workbook),
+      report: readFileSync(fixture.options.report),
+      prices: readFileSync(fixture.options.prices),
+    };
+    let databaseOpened = false;
+
+    await expect(runMigration(fixture.options, {
+      migrationReportPath: fixture.migrationReportPath,
+      temporaryRoot: fixture.temporaryRoot,
+      beforeAuditWrite: () => {
+        symlinkSync(fixture.options.report, fixture.migrationReportPath);
+      },
+      openDatabase: (path) => {
+        databaseOpened = true;
+        return new BetterSqlite3(path);
+      },
+    })).rejects.toThrow(
+      'Файл звіту міграції вже існує з іншим вмістом; виберіть інший шлях',
+    );
+
+    expect(readFileSync(fixture.options.workbook)).toEqual(sourceBytes.workbook);
+    expect(readFileSync(fixture.options.report)).toEqual(sourceBytes.report);
+    expect(readFileSync(fixture.options.prices)).toEqual(sourceBytes.prices);
+    expect(lstatSync(fixture.migrationReportPath).isSymbolicLink()).toBe(true);
+    expect(databaseOpened).toBe(false);
+  });
+
+  it('не перезаписує джерело після заміни батька audit перед записом', async () => {
+    const fixture = await writeSourceFixture({ confirm: false });
+    const sourceDirectory = dirname(fixture.options.workbook);
+    const auditParent = join(sourceDirectory, 'audit-parent');
+    mkdirSync(auditParent);
+    const migrationReportPath = join(auditParent, 'main.xlsx');
+    const sourceBytes = {
+      workbook: readFileSync(fixture.options.workbook),
+      report: readFileSync(fixture.options.report),
+      prices: readFileSync(fixture.options.prices),
+    };
+    let databaseOpened = false;
+
+    await expect(runMigration(fixture.options, {
+      migrationReportPath,
+      temporaryRoot: fixture.temporaryRoot,
+      beforeAuditWrite: () => {
+        rmSync(auditParent, { recursive: true, force: true });
+        symlinkSync(sourceDirectory, auditParent, 'dir');
+      },
+      openDatabase: (path) => {
+        databaseOpened = true;
+        return new BetterSqlite3(path);
+      },
+    })).rejects.toThrow(
+      'Файл звіту міграції вже існує з іншим вмістом; виберіть інший шлях',
+    );
+
+    expect(readFileSync(fixture.options.workbook)).toEqual(sourceBytes.workbook);
+    expect(readFileSync(fixture.options.report)).toEqual(sourceBytes.report);
+    expect(readFileSync(fixture.options.prices)).toEqual(sourceBytes.prices);
+    expect(readFileSync(migrationReportPath)).toEqual(sourceBytes.workbook);
+    expect(databaseOpened).toBe(false);
+  });
+
   it('не дозволяє виходу через symlink-батька перезаписати основну книгу', async () => {
     const fixture = await writeSourceFixture({ confirm: true });
     const sourceDirectory = dirname(fixture.options.workbook);
@@ -645,6 +799,55 @@ describe('оркестрація міграції Excel', () => {
     expect(reportContents.toString('utf8')).toContain('# Звіт міграції');
     expect(reportContents.subarray(0, 2).toString('hex')).not.toBe('7b22');
     expect(readFileSync(outputPath)).toEqual(reportContents);
+    expect(readdirSync(fixture.temporaryRoot)).toEqual([]);
+  });
+
+  it.each([
+    { caseName: 'основну книгу', targetName: 'main.xlsx' },
+    { caseName: 'audit', targetName: 'migration-report.md' },
+  ])('exclusive seal не перезаписує $caseName після пізньої заміни батька out', async ({
+    targetName,
+  }) => {
+    const fixture = await writeSourceFixture({ confirm: true });
+    const sourceDirectory = dirname(fixture.options.workbook);
+    const outputParent = join(sourceDirectory, 'output-parent');
+    mkdirSync(outputParent);
+    const outputPath = join(outputParent, targetName);
+    const sourceBytes = {
+      workbook: readFileSync(fixture.options.workbook),
+      report: readFileSync(fixture.options.report),
+      prices: readFileSync(fixture.options.prices),
+    };
+    let databaseOpened = false;
+
+    await expect(runMigration({
+      ...fixture.options,
+      out: outputPath,
+    }, {
+      migrationReportPath: fixture.migrationReportPath,
+      temporaryRoot: fixture.temporaryRoot,
+      beforeSeal: () => {
+        rmSync(outputParent, { recursive: true, force: true });
+        symlinkSync(sourceDirectory, outputParent, 'dir');
+      },
+      openDatabase: (path) => {
+        databaseOpened = true;
+        return new BetterSqlite3(path);
+      },
+      random: () => 0.1234,
+      now: () => new Date('2026-09-15T12:00:00.000Z'),
+    })).rejects.toThrow(
+      'Вихідний файл резервної копії вже існує; виберіть інший шлях',
+    );
+
+    expect(databaseOpened).toBe(true);
+    expect(readFileSync(fixture.options.workbook)).toEqual(sourceBytes.workbook);
+    expect(readFileSync(fixture.options.report)).toEqual(sourceBytes.report);
+    expect(readFileSync(fixture.options.prices)).toEqual(sourceBytes.prices);
+    const audit = readFileSync(fixture.migrationReportPath);
+    expect(audit.toString('utf8')).toContain('# Звіт міграції');
+    expect(audit.subarray(0, 2).toString('hex')).not.toBe('7b22');
+    expect(readFileSync(outputPath).subarray(0, 2).toString('hex')).not.toBe('7b22');
     expect(readdirSync(fixture.temporaryRoot)).toEqual([]);
   });
 
@@ -890,7 +1093,10 @@ describe('оркестрація міграції Excel', () => {
     };
 
     await runMigration(fixture.options, runtime);
-    await runMigration(fixture.options, runtime);
+    await runMigration({
+      ...fixture.options,
+      out: join(dirname(fixture.options.out), 'migration-second.pabak'),
+    }, runtime);
 
     expect(databasePaths).toHaveLength(2);
     expect(databasePaths[0]).not.toBe(databasePaths[1]);

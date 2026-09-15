@@ -1,16 +1,11 @@
-import { randomUUID } from 'node:crypto';
 import {
   closeSync,
-  lstatSync,
+  fsyncSync,
   openSync,
   readFileSync,
-  renameSync,
-  statSync,
-  unlinkSync,
   writeFileSync,
-  type Stats,
 } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import type BetterSqlite3 from 'better-sqlite3';
 import { CheckDataIntegrity } from '../../src/application/use-cases/data/check-data-integrity';
 import {
@@ -392,45 +387,14 @@ export async function assertDatabaseIntegrity(
   }
 }
 
-function sameFile(left: Stats, right: Stats): boolean {
-  return left.dev === right.dev && left.ino === right.ino;
-}
-
-function inspectDestination(
+function assertSeparateDestination(
   databasePath: string,
   outputPath: string,
-  source: Stats,
 ): void {
   if (resolve(databasePath) === resolve(outputPath)) {
     throw new Error(
       'Шлях контейнера має відрізнятися від шляху вихідної бази міграції',
     );
-  }
-
-  let destination: Stats;
-  try {
-    destination = lstatSync(outputPath);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return;
-    }
-    throw new Error('Не вдалося перевірити шлях резервної копії міграційної бази');
-  }
-  if (destination.isSymbolicLink()) {
-    throw new Error('Шлях контейнера не може бути символічним посиланням');
-  }
-  if (sameFile(source, destination)) {
-    throw new Error('Шлях контейнера посилається на вихідну базу міграції');
-  }
-}
-
-function removeTemporaryFile(path: string): void {
-  try {
-    unlinkSync(path);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      throw new Error('Не вдалося прибрати тимчасовий файл резервної копії');
-    }
   }
 }
 
@@ -440,57 +404,47 @@ export function sealDatabase(input: {
   readonly outputPath: string;
 }): void {
   let body: Buffer;
-  let source: Stats;
   try {
-    source = statSync(input.databasePath);
     body = readFileSync(input.databasePath);
   } catch {
     throw new Error('Не вдалося прочитати вихідну базу міграції');
   }
-  inspectDestination(
-    input.databasePath,
-    input.outputPath,
-    source,
-  );
-
   const container = encodeBackupContainer({
     schemaStamp: SCHEMA_STAMP,
     createdAt: new Date().toISOString(),
     body,
   });
-  const temporaryPath = join(
-    dirname(input.outputPath),
-    `.${basename(input.outputPath)}.${randomUUID()}.tmp`,
-  );
+  assertSeparateDestination(input.databasePath, input.outputPath);
+
   let descriptor: number | null = null;
-  let temporaryFileCreated = false;
+  let destinationCreated = false;
   try {
-    descriptor = openSync(temporaryPath, 'wx', 0o600);
-    temporaryFileCreated = true;
+    descriptor = openSync(input.outputPath, 'wx', 0o600);
+    destinationCreated = true;
     writeFileSync(descriptor, container);
+    fsyncSync(descriptor);
     closeSync(descriptor);
     descriptor = null;
-    renameSync(temporaryPath, input.outputPath);
-    temporaryFileCreated = false;
-  } catch {
-    let cleanupFailed = false;
+  } catch (error) {
     if (descriptor !== null) {
       try {
         closeSync(descriptor);
       } catch {
-        cleanupFailed = true;
+        // The write-once destination is never unlinked through a mutable path.
       }
     }
-    if (temporaryFileCreated) {
-      try {
-        removeTemporaryFile(temporaryPath);
-      } catch {
-        cleanupFailed = true;
-      }
+    if (!destinationCreated && (error as NodeJS.ErrnoException).code === 'EEXIST') {
+      throw new Error(
+        'Вихідний файл резервної копії вже існує; виберіть інший шлях',
+      );
     }
-    if (cleanupFailed) {
-      throw new Error('Не вдалося прибрати тимчасовий файл резервної копії');
+    if (destinationCreated) {
+      throw new Error(
+        'Не вдалося повністю записати резервну копію; новий неповний файл міг залишитися',
+      );
     }
-    throw new Error('Не вдалося записати резервну копію міграційної бази');
+    throw new Error(
+      'Не вдалося створити вихідний файл резервної копії; виберіть інший шлях',
+    );
   }
 }

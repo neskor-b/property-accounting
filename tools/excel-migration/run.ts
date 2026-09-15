@@ -1,14 +1,13 @@
-import { randomUUID } from 'node:crypto';
 import {
   closeSync,
+  fsyncSync,
+  lstatSync,
   mkdtempSync,
   openSync,
   readFileSync,
   realpathSync,
-  renameSync,
   rmSync,
   statSync,
-  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -443,6 +442,8 @@ export type MigrationRuntime = {
   readonly assertDatabaseIntegrity: typeof checkDatabaseIntegrity;
   readonly random: () => number;
   readonly now: () => Date;
+  readonly beforeAuditWrite: () => void;
+  readonly beforeSeal: () => void;
 };
 
 function defaultRuntime(): MigrationRuntime {
@@ -454,50 +455,52 @@ function defaultRuntime(): MigrationRuntime {
     assertDatabaseIntegrity: checkDatabaseIntegrity,
     random: Math.random,
     now: () => new Date(),
+    beforeAuditWrite: () => undefined,
+    beforeSeal: () => undefined,
   };
 }
 
-function removeFileIfPresent(path: string): void {
-  try {
-    unlinkSync(path);
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
-      throw error;
-    }
-  }
-}
-
 function writeMigrationReport(path: string, markdown: string): void {
-  const temporaryPath = join(
-    dirname(path),
-    `.${basename(path)}.${randomUUID()}.tmp`,
-  );
+  const contents = Buffer.from(markdown, 'utf8');
   let descriptor: number | null = null;
-  let temporaryCreated = false;
   try {
-    descriptor = openSync(temporaryPath, 'wx', 0o600);
-    temporaryCreated = true;
-    writeFileSync(descriptor, markdown, 'utf8');
+    descriptor = openSync(path, 'wx', 0o600);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') {
+      throw new Error('Не вдалося створити файл звіту міграції');
+    }
+    let existing: Buffer;
+    try {
+      existing = readFileSync(path);
+    } catch {
+      throw new Error(
+        'Файл звіту міграції вже існує, але його не вдалося прочитати; виберіть інший шлях',
+      );
+    }
+    if (existing.equals(contents)) {
+      return;
+    }
+    throw new Error(
+      'Файл звіту міграції вже існує з іншим вмістом; виберіть інший шлях',
+    );
+  }
+
+  try {
+    writeFileSync(descriptor, contents);
+    fsyncSync(descriptor);
     closeSync(descriptor);
     descriptor = null;
-    renameSync(temporaryPath, path);
-    temporaryCreated = false;
   } catch {
     if (descriptor !== null) {
       try {
         closeSync(descriptor);
       } catch {
-        // The concise caller-facing error below owns this failed write.
+        // Never unlink a write-once file through a path that may have changed.
       }
     }
-    if (temporaryCreated) {
-      try {
-        removeFileIfPresent(temporaryPath);
-      } catch {
-        throw new Error('Не вдалося прибрати тимчасовий файл звіту міграції');
-      }
-    }
-    throw new Error(`Не вдалося атомарно записати звіт міграції «${path}»`);
+    throw new Error(
+      'Не вдалося повністю записати звіт міграції; новий неповний файл міг залишитися',
+    );
   }
 }
 
@@ -591,6 +594,23 @@ function validateOutputPaths(
   }
 }
 
+function assertOutputPathIsNew(path: string): void {
+  let exists = false;
+  try {
+    lstatSync(path);
+    exists = true;
+  } catch (error) {
+    if (!isAbsentPathError(error)) {
+      throw new Error('Не вдалося перевірити шлях вихідної копії');
+    }
+  }
+  if (exists) {
+    throw new Error(
+      'Вихідний файл резервної копії вже існує; виберіть інший шлях',
+    );
+  }
+}
+
 function localCalendarDate(date: Date): string {
   if (!Number.isFinite(date.getTime())) {
     throw new Error('Годинник міграції повернув некоректну дату');
@@ -649,6 +669,7 @@ export async function runMigration(
 ): Promise<MigrationRunOutcome> {
   const runtime: MigrationRuntime = { ...defaultRuntime(), ...overrides };
   validateOutputPaths(options, runtime.migrationReportPath);
+  assertOutputPathIsNew(options.out);
   const operationDate = localCalendarDate(runtime.now());
 
   const workbookMatrix = await readWorkbookMatrix(options.workbook);
@@ -687,15 +708,14 @@ export async function runMigration(
     report,
     personLocations,
   });
-  writeMigrationReport(
-    runtime.migrationReportPath,
-    renderMigrationReport({
-      notes: reconciled.notes,
-      cards,
-      unmatchedReportLines: unmatched,
-      totals,
-    }),
-  );
+  const migrationReportMarkdown = renderMigrationReport({
+    notes: reconciled.notes,
+    cards,
+    unmatchedReportLines: unmatched,
+    totals,
+  });
+  runtime.beforeAuditWrite();
+  writeMigrationReport(runtime.migrationReportPath, migrationReportMarkdown);
   validateOutputPaths(options, runtime.migrationReportPath);
 
   if (!options.confirm) {
@@ -742,6 +762,7 @@ export async function runMigration(
       }
     }
 
+    runtime.beforeSeal();
     writeSealedDatabase({
       databasePath: temporary.databasePath,
       outputPath: options.out,

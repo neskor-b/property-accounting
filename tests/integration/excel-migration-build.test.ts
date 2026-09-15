@@ -1,6 +1,7 @@
 import {
   existsSync,
   linkSync,
+  lstatSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -1386,7 +1387,7 @@ describe('запечатування міграційної бази', () => {
       }
 
       expect(() => sealDatabase({ databasePath, outputPath })).toThrow(
-        'Шлях контейнера не може бути символічним посиланням',
+        'Вихідний файл резервної копії вже існує; виберіть інший шлях',
       );
       expect(readFileSync(databasePath)).toEqual(sourceBefore);
     } finally {
@@ -1414,7 +1415,7 @@ describe('запечатування міграційної бази', () => {
       }
 
       expect(() => sealDatabase({ databasePath, outputPath })).toThrow(
-        'Шлях контейнера посилається на вихідну базу міграції',
+        'Вихідний файл резервної копії вже існує; виберіть інший шлях',
       );
       expect(readFileSync(databasePath)).toEqual(sourceBefore);
     } finally {
@@ -1492,14 +1493,16 @@ describe('запечатування міграційної бази', () => {
       expect(() => sealDatabase({
         databasePath,
         outputPath: join(directory, 'missing', 'migration.pabak'),
-      })).toThrow('Не вдалося записати резервну копію міграційної бази');
+      })).toThrow(
+        'Не вдалося створити вихідний файл резервної копії; виберіть інший шлях',
+      );
       expect(readFileSync(databasePath)).toEqual(sourceBefore);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
   });
 
-  it('прибирає тимчасовий файл, якщо атомарна заміна не вдалася', () => {
+  it('не змінює наявний каталог на шляху вихідного файла', () => {
     const directory = mkdtempSync(join(tmpdir(), 'excel-migration-seal-'));
     const databasePath = join(directory, 'migration.sqlite');
     const outputPath = join(directory, 'migration.pabak');
@@ -1512,7 +1515,7 @@ describe('запечатування міграційної бази', () => {
       mkdirSync(outputPath);
 
       expect(() => sealDatabase({ databasePath, outputPath })).toThrow(
-        'Не вдалося записати резервну копію міграційної бази',
+        'Вихідний файл резервної копії вже існує; виберіть інший шлях',
       );
       expect(readFileSync(databasePath)).toEqual(sourceBefore);
       expect(readdirSync(directory).sort()).toEqual([
@@ -1524,7 +1527,7 @@ describe('запечатування міграційної бази', () => {
     }
   });
 
-  it('атомарно замінює попередній звичайний контейнер без тимчасових файлів', () => {
+  it('не замінює наявний звичайний файл контейнера', () => {
     const directory = mkdtempSync(join(tmpdir(), 'excel-migration-seal-'));
     const databasePath = join(directory, 'migration.sqlite');
     const outputPath = join(directory, 'migration.pabak');
@@ -1534,18 +1537,17 @@ describe('запечатування міграційної бази', () => {
       createSchema(fresh);
       fresh.close();
       const sourceBefore = readFileSync(databasePath);
-      writeFileSync(outputPath, 'попередній контейнер');
+      const existingOutput = Buffer.from('попередній контейнер');
+      writeFileSync(outputPath, existingOutput);
+      const outputIdentity = lstatSync(outputPath, { bigint: true }).ino;
 
-      sealDatabase({ databasePath, outputPath });
+      expect(() => sealDatabase({ databasePath, outputPath })).toThrow(
+        'Вихідний файл резервної копії вже існує; виберіть інший шлях',
+      );
 
       expect(readFileSync(databasePath)).toEqual(sourceBefore);
-      const decoded = decodeBackupContainer(readFileSync(outputPath), {
-        schemaStamp: SCHEMA_STAMP,
-      });
-      expect(decoded).toMatchObject({ ok: true });
-      if (decoded.ok) {
-        expect(decoded.value.body).toEqual(sourceBefore);
-      }
+      expect(readFileSync(outputPath)).toEqual(existingOutput);
+      expect(lstatSync(outputPath, { bigint: true }).ino).toBe(outputIdentity);
       expect(readdirSync(directory).sort()).toEqual([
         'migration.pabak',
         'migration.sqlite',
