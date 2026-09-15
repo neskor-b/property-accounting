@@ -5,6 +5,7 @@ export type WorkbookRow = {
   readonly section: string;
   readonly person: string | null;
   readonly inventoryNumber: string;
+  readonly inventoryNumberWasNumeric: boolean;
   readonly name: string;
   readonly bookName: string | null;
   readonly sheet: string | null;
@@ -108,6 +109,7 @@ export function parseWorkbookRows(rows: readonly (readonly unknown[])[]): readon
       section,
       person: normalizePerson(text(row[1])),
       inventoryNumber: text(row[2]),
+      inventoryNumberWasNumeric: typeof row[2] === 'number',
       name,
       ...parseBookAndSheet(text(row[4]) === '' ? null : text(row[4])),
       unit: normalizeUnit(text(row[5])),

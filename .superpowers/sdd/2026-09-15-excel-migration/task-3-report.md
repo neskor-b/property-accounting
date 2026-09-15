@@ -45,3 +45,45 @@ Passed: TypeScript exited 0; ESLint exited 0; Vitest reported `Test Files 39 pas
 ## Concerns
 
 No known concerns within the Task 3 scope. Existing unrelated `.gitignore`, plan, and spec changes were preserved.
+
+## Fix round 1
+
+### Changes
+
+- Added required `inventoryNumberWasNumeric` provenance to `WorkbookRow`; parser populates it from the raw inventory-number cell type.
+- Reconciliation now indexes an inventory number to all candidate card groups. A row joins the matching compatible group after conflicts; unmatched rows create a new split card. Placement keys remain stable.
+- Conflict notes include all candidate-group source rows plus the conflicting row, preserving meaningful evidence when multiple groups exist.
+- Added regression tests for A → conflicting B → compatible B′ grouping, provenance-sensitive damaged detection, and parser provenance.
+
+### RED/GREEN evidence
+
+RED command:
+
+```text
+pnpm vitest run tests/unit/excel-migration-reconcile.test.ts tests/unit/excel-migration-parse.test.ts
+```
+
+Result before implementation: 4 failures — post-conflict sequence produced 3 cards, numeric provenance was ignored, parser output lacked the new field, and the numeric-vs-text reconciliation assertion failed.
+
+GREEN command:
+
+```text
+pnpm vitest run tests/unit/excel-migration-reconcile.test.ts tests/unit/excel-migration-parse.test.ts
+```
+
+Result: `Test Files 2 passed (2)`, `Tests 32 passed (32)`.
+
+### Full gate
+
+```text
+pnpm typecheck && pnpm lint && pnpm test
+```
+
+Passed: typecheck and lint exited 0; Vitest reported `Test Files 39 passed (39)` and `Tests 472 passed (472)`.
+
+### Self-review and concerns
+
+- Verified candidate groups are updated in place after merges, preserving card keys and all source rows.
+- Verified numeric provenance is required and all current fixtures/typecheck pass.
+- Verified conflict rows aggregate candidate groups rather than dropping prior groups.
+- `git diff --check` will be run before commit. No remaining concerns identified.

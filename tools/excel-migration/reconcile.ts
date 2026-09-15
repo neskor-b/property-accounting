@@ -43,33 +43,38 @@ export function reconcileWorkbook(rows: readonly WorkbookRow[]): {
   readonly cards: readonly CardDraft[]; readonly placements: readonly Placement[]; readonly notes: readonly ReconcileNote[];
 } {
   const cards: CardDraft[] = []; const placements: Placement[] = []; const notes: ReconcileNote[] = [];
-  const byNumber = new Map<string, CardDraft>();
+  const byNumber = new Map<string, CardDraft[]>();
   for (const row of rows) {
     const raw = row.inventoryNumber.trim();
-    const damaged = isDamagedInventoryNumber(raw, /e[+-]?\d+/i.test(raw));
+    const damaged = isDamagedInventoryNumber(raw, row.inventoryNumberWasNumeric || /e[+-]?\d+/i.test(raw));
     const usable = raw !== '' && raw !== '?' && !damaged;
     if (raw === '' || raw === '?') notes.push({ kind: 'MISSING_NUMBER', rows: [row.row], detail: `«${row.name}» — номера немає, картка дістане GEN-INV` });
     if (damaged) notes.push({ kind: 'DAMAGED_NUMBER', rows: [row.row], detail: `«${row.name}» — номер «${raw}» зруйнований Excel, картка дістане GEN-INV` });
     if (raw.includes(',')) notes.push({ kind: 'MULTIPLE_NUMBERS', rows: [row.row], detail: `«${row.name}» — у комірці кілька номерів: ${raw}` });
     if (row.quantityMilli === null) notes.push({ kind: 'MISSING_QUANTITY', rows: [row.row], detail: `«${row.name}» — кількості немає в джерелі, картка буде з нульовим залишком` });
     if (row.sheet === null && row.bookName !== null) notes.push({ kind: 'MISSING_SHEET', rows: [row.row], detail: `«${row.name}» — книга ${row.bookName} без аркуша` });
-    const existing = usable ? byNumber.get(raw) : undefined;
-    if (existing === undefined) {
+    const candidates = usable ? (byNumber.get(raw) ?? []) : [];
+    const existingIndex = candidates.findIndex((candidate) => {
+      const head = rows.find((item) => item.row === candidate.sourceRows[0]);
+      return head !== undefined && sameCard(head, row);
+    });
+    const existing = existingIndex >= 0 ? candidates[existingIndex] : undefined;
+    if (existing === undefined && candidates.length === 0) {
       const card = draftFrom(row, `card-${cards.length + 1}`, damaged); cards.push(card);
-      if (usable) byNumber.set(raw, card);
+      if (usable) byNumber.set(raw, [card]);
       placements.push({ row: row.row, cardKey: card.key, section: row.section, person: row.person, quantityMilli: row.quantityMilli });
       continue;
     }
-    const head = rows.find((candidate) => candidate.row === existing.sourceRows[0]);
-    if (head !== undefined && sameCard(head, row)) {
+    if (existing !== undefined) {
       const merged: CardDraft = { ...existing, sourceRows: [...existing.sourceRows, row.row] };
-      cards[cards.indexOf(existing)] = merged; byNumber.set(raw, merged);
+      cards[cards.indexOf(existing)] = merged; candidates[existingIndex] = merged; byNumber.set(raw, candidates);
       placements.push({ row: row.row, cardKey: merged.key, section: row.section, person: row.person, quantityMilli: row.quantityMilli });
       continue;
     }
-    notes.push({ kind: 'CONFLICT', rows: [...existing.sourceRows, row.row], detail: `номер ${raw}: під ним різна ціна або назва — правило партій §4.2 розводить рядки в окремі картки` });
+    notes.push({ kind: 'CONFLICT', rows: [...candidates.flatMap((candidate) => candidate.sourceRows), row.row], detail: `номер ${raw}: під ним різна ціна або назва — правило партій §4.2 розводить рядки в окремі картки` });
     const split: CardDraft = { ...draftFrom(row, `card-${cards.length + 1}`, damaged), inventoryNumber: null, tags: [`№ з Excel: ${raw}`] };
-    cards.push(split); placements.push({ row: row.row, cardKey: split.key, section: row.section, person: row.person, quantityMilli: row.quantityMilli });
+    cards.push(split); candidates.push(split); byNumber.set(raw, candidates);
+    placements.push({ row: row.row, cardKey: split.key, section: row.section, person: row.person, quantityMilli: row.quantityMilli });
   }
   return { cards, placements, notes };
 }

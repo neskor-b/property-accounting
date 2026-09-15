@@ -10,7 +10,7 @@ function row(overrides: Partial<WorkbookRow> & { row: number }): WorkbookRow {
   return {
     section: 'НБЦПП', person: 'Бачурний Євген Юрійович', inventoryNumber: '1014046021',
     name: 'Тренажер', bookName: '№ 5', sheet: '25', unit: 'шт.', priceMinor: 100000,
-    quantityMilli: 1000, ...overrides,
+    quantityMilli: 1000, inventoryNumberWasNumeric: false, ...overrides,
   } as WorkbookRow;
 }
 
@@ -38,6 +38,25 @@ describe('reconcileWorkbook', () => {
     const result = reconcileWorkbook([row({ row: 904, priceMinor: 107560 }), row({ row: 905, priceMinor: 107562 })]);
     expect(result.cards).toHaveLength(2); expect(result.cards[0].inventoryNumber).toBe('1014046021'); expect(result.cards[1].inventoryNumber).toBeNull();
     expect(result.notes).toContainEqual(expect.objectContaining({ kind: 'CONFLICT', rows: [904, 905] }));
+  });
+  it('після конфлікту сумісний рядок приєднується до правильної групи', () => {
+    const result = reconcileWorkbook([
+      row({ row: 10, priceMinor: 100000 }),
+      row({ row: 20, priceMinor: 200000 }),
+      row({ row: 30, priceMinor: 200000 }),
+    ]);
+    expect(result.cards).toHaveLength(2);
+    expect(result.cards.map((card) => card.sourceRows)).toEqual([[10], [20, 30]]);
+    expect(result.placements.map((placement) => placement.cardKey)).toEqual([
+      result.cards[0].key, result.cards[1].key, result.cards[1].key,
+    ]);
+    expect(result.notes).toContainEqual(expect.objectContaining({ kind: 'CONFLICT', rows: [10, 20] }));
+  });
+  it('використовує прапорець числового походження для довгого номера', () => {
+    const numeric = reconcileWorkbook([row({ row: 40, inventoryNumber: '1116062100358390', inventoryNumberWasNumeric: true })]);
+    const text = reconcileWorkbook([row({ row: 41, inventoryNumber: '1116062100358390', inventoryNumberWasNumeric: false })]);
+    expect(numeric.cards[0].inventoryNumber).toBeNull();
+    expect(text.cards[0].inventoryNumber).toBe('1116062100358390');
   });
   it('пошкоджений номер знімається, а старе значення йде в позначку', () => {
     const result = reconcileWorkbook([row({ row: 498, inventoryNumber: '11160641706814400000', name: 'Тренажер БМП' }), row({ row: 648, inventoryNumber: '11160641706814400000', name: 'Затвор' })]);

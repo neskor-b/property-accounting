@@ -90,7 +90,7 @@ describe('parseWorkbookRows', () => {
   it('розбирає дві секції й пропускає підсумкові рядки', () => {
     const parsed = parseWorkbookRows(sheet);
     expect(parsed).toHaveLength(2);
-    expect(parsed[0]).toEqual({ row: 3, section: '1НБ', person: 'Багряк Юрій Миколяйович', inventoryNumber: '1014046021', name: 'Тренажер № 1', bookName: '№ 5', sheet: '25', unit: 'к-т', priceMinor: 12285098, quantityMilli: 1000 });
+    expect(parsed[0]).toEqual({ row: 3, section: '1НБ', person: 'Багряк Юрій Миколяйович', inventoryNumber: '1014046021', inventoryNumberWasNumeric: true, name: 'Тренажер № 1', bookName: '№ 5', sheet: '25', unit: 'к-т', priceMinor: 12285098, quantityMilli: 1000 });
   });
   it('порожня особа й порожній номер не ламають розбір', () => {
     const parsed = parseWorkbookRows(sheet);
@@ -105,5 +105,11 @@ describe('parseWorkbookRows', () => {
       [1, 'Хтось', 111, 'Комплект', '№ 3 (арк. 107)', 'шт.', 2900, ' ', '#VALUE!'],
     ];
     expect(parseWorkbookRows(withBlank)[0].quantityMilli).toBeNull();
+  });
+  it('зберігає числове походження номера незалежно від його текстового вигляду', () => {
+    const numericCell = [['X', null, null, null, null, null, null, null, null, 'X'], ['№', 'ПІП', 'Н/н', 'Найменування', '№ книги', 'Од.виміру', 'Ціна, грн.', 'Кількість', 'Сума,грн.'], [1, 'Хтось', 1116062100358390, 'Числовий номер', '№ 3 (арк. 1)', 'шт.', 1, 1, 1]];
+    const textCell = [['X', null, null, null, null, null, null, null, null, 'X'], ['№', 'ПІП', 'Н/н', 'Найменування', '№ книги', 'Од.виміру', 'Ціна, грн.', 'Кількість', 'Сума,грн.'], [1, 'Хтось', '1116062100358390', 'Текстовий номер', '№ 3 (арк. 1)', 'шт.', 1, 1, 1]];
+    expect(parseWorkbookRows(numericCell)[0].inventoryNumberWasNumeric).toBe(true);
+    expect(parseWorkbookRows(textCell)[0].inventoryNumberWasNumeric).toBe(false);
   });
 });
