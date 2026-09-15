@@ -1,5 +1,9 @@
 .worktrees/
 .superpowers/
+.excel-migration-sources/
+*.pabak
+*.sqlite
+migration-report.md
 .superdesign/tmp/
 .claude/settings.local.json
 node_modules/
