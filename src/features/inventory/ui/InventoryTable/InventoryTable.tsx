@@ -27,7 +27,9 @@ const columns: ColumnsType<InventorySummaryDto> = [
       <>
         {inventory.name}
         {!inventory.isActive && (
-          <Tag aria-label="Архівна картка" style={{ marginInlineStart: 8 }}>Архівна</Tag>
+          <Tag aria-label="Архівна картка" style={{ marginInlineStart: 8 }}>
+            Архівна
+          </Tag>
         )}
       </>
     ),
@@ -50,7 +52,7 @@ const columns: ColumnsType<InventorySummaryDto> = [
     // which is this table's layout, and it sets a floor rather than a fixed size. An unusually
     // long book name still wraps — the floor is sized for the everyday «№7 / 12», not for every
     // possible name.
-    minWidth: 140,
+    minWidth: 100,
     render: (inventory) => `${inventory.bookName || '—'} / ${inventory.sheet || '—'}`,
   },
   {
@@ -132,7 +134,7 @@ export function InventoryTable({
               <Button onClick={onClearFilters}>Скинути фільтри</Button>
             ) : (
               // §8.7: створення першої картки; викликач — InventoryPage.
-              emptyAction ?? null
+              (emptyAction ?? null)
             )}
           </Empty>
         ),
