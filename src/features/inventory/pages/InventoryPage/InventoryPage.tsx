@@ -1,13 +1,19 @@
-import { Alert, Button, Flex, Input, Space } from 'antd';
+import { Alert, App as AntdApp, Button, Flex, Input, Space } from 'antd';
 import { Link, useLinkProps } from '@tanstack/react-router';
-import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
+import {
+  failureNotification,
+  RendererError,
+} from '../../../../renderer/lib/invoke-accounting-api';
 import { Page } from '../../../../renderer/lib/components';
+import { useExportInventoryListMutation } from '../../api/inventory-api';
+import { inventoryExportListRequestFrom } from '../../model/inventory-list-filters';
 import { useInventorySearch } from '../../model/useInventorySearch';
 import { InventoryFilterChips } from '../../ui/InventoryFilterChips';
 import { InventoryFilterDrawer } from '../../ui/InventoryFilterDrawer';
 import { InventoryTable } from '../../ui/InventoryTable';
 
 const searchFieldLabel = 'Інвентарний номер або найменування';
+const exportFailureMessage = 'Не вдалося експортувати перелік майна';
 
 function inventorySearchErrorMessage(error: Error | null): string {
   return error instanceof RendererError ? error.message : 'Не вдалося завантажити майно';
@@ -15,6 +21,7 @@ function inventorySearchErrorMessage(error: Error | null): string {
 
 export function InventoryPage() {
   const createLinkProps = useLinkProps({ to: '/inventory/new' });
+  const { notification } = AntdApp.useApp();
   const {
     applyFilters,
     clearFilter,
@@ -31,15 +38,43 @@ export function InventoryPage() {
     setHolderScope,
     setPage,
   } = useInventorySearch();
+  const exportInventoryList = useExportInventoryListMutation();
+  const isSelectionEmpty = (search.data?.total ?? 0) === 0;
+
+  async function exportList(): Promise<void> {
+    try {
+      const outcome = await exportInventoryList.mutateAsync(
+        inventoryExportListRequestFrom(query, filters, holderScope),
+      );
+      // Скасування діалогу збереження — не помилка (рішення 81 спеки): без повідомлення.
+      if (outcome.status === 'CREATED') {
+        notification.success({
+          message: 'Перелік майна експортовано',
+          description: `${outcome.filePath} · ${outcome.rowCount} поз.`,
+        });
+      }
+    } catch (error) {
+      notification.error(failureNotification(error, exportFailureMessage));
+    }
+  }
 
   return (
     <Page
       title="Майно"
       subtitle="Перелік карток майна, інвентарний облік, пошук і фільтрація"
       actions={
-        <Button type="primary" href={createLinkProps.href} onClick={createLinkProps.onClick}>
-          Створити майно
-        </Button>
+        <Flex gap="small">
+          <Button
+            loading={exportInventoryList.isPending}
+            disabled={isSelectionEmpty}
+            onClick={() => void exportList()}
+          >
+            Експортувати
+          </Button>
+          <Button type="primary" href={createLinkProps.href} onClick={createLinkProps.onClick}>
+            Створити майно
+          </Button>
+        </Flex>
       }
     >
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>

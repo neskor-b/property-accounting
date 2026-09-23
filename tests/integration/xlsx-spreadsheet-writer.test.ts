@@ -1,0 +1,70 @@
+import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { SpreadsheetTable } from '../../src/application/ports/spreadsheet-writer';
+import { XlsxSpreadsheetWriter, toSheetCell } from '../../src/infrastructure/export/xlsx-spreadsheet-writer';
+
+describe('toSheetCell', () => {
+  it('divides kopiykas by 100 exactly once for a MONEY cell', () => {
+    expect(toSheetCell({ kind: 'MONEY', minor: 123456 })).toMatchObject({ value: 1234.56 });
+  });
+
+  it('divides quantity-milli by 1000 exactly once for a QUANTITY cell', () => {
+    expect(toSheetCell({ kind: 'QUANTITY', milli: 2500 })).toMatchObject({ value: 2.5 });
+  });
+
+  it('carries a TEXT cell through unchanged', () => {
+    expect(toSheetCell({ kind: 'TEXT', value: 'Стілець' })).toMatchObject({ value: 'Стілець' });
+  });
+});
+
+describe('XlsxSpreadsheetWriter', () => {
+  const directories: string[] = [];
+
+  afterEach(() => {
+    for (const directory of directories.splice(0)) {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
+  function tempDestination(): string {
+    const directory = mkdtempSync(join(tmpdir(), 'property-accounting-export-'));
+    directories.push(directory);
+    return join(directory, 'перелік майна.xlsx');
+  }
+
+  const table: SpreadsheetTable = {
+    sheetName: 'Перелік майна',
+    heading: ['Перелік майна', 'Стан: активні'],
+    columns: [{ title: 'Найменування', width: 20 }, { title: 'Кількість', width: 10 }],
+    rows: [
+      [{ kind: 'TEXT', value: 'Стілець' }, { kind: 'QUANTITY', milli: 2000 }],
+    ],
+  };
+
+  it('writes a readable .xlsx file at the destination path', async () => {
+    const destinationPath = tempDestination();
+    const writer = new XlsxSpreadsheetWriter();
+
+    const result = await writer.write({ destinationPath, table });
+
+    expect(result).toEqual({ ok: true, value: undefined });
+    expect(existsSync(destinationPath)).toBe(true);
+    expect(statSync(destinationPath).size).toBeGreaterThan(0);
+  });
+
+  it('reports a typed failure when the destination directory does not exist', async () => {
+    const writer = new XlsxSpreadsheetWriter();
+
+    const result = await writer.write({
+      destinationPath: '/nonexistent-directory-property-accounting/list.xlsx',
+      table,
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'EXPORT_WRITE_FAILURE', message: expect.any(String) },
+    });
+  });
+});

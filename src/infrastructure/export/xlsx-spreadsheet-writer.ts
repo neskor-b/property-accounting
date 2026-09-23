@@ -1,0 +1,71 @@
+import writeXlsxFile from 'write-excel-file/node';
+import type { Row, SheetData } from 'write-excel-file/node';
+import { err, ok, type Result } from '../../domain/result';
+import { quantityScale } from '../../domain/quantity';
+import type {
+  SpreadsheetCell,
+  SpreadsheetTable,
+  SpreadsheetWriteError,
+  SpreadsheetWriter,
+} from '../../application/ports/spreadsheet-writer';
+
+const KOPIYKAS_PER_HRYVNIA = 100;
+const MONEY_FORMAT = '#,##0.00';
+const QUANTITY_FORMAT = '#,##0.###';
+
+/**
+ * Turns one scaled-integer cell into the decimal number the file shows — the single division per
+ * cell the UI-boundary rule requires (CLAUDE.md §1), isolated to this one function so no other
+ * line in the adapter (or anywhere upstream, in `application`) does float arithmetic.
+ */
+export function toSheetCell(cell: SpreadsheetCell): Row[number] {
+  switch (cell.kind) {
+    case 'TEXT':
+      return { value: cell.value, type: String };
+    case 'MONEY':
+      return { value: cell.minor / KOPIYKAS_PER_HRYVNIA, type: Number, format: MONEY_FORMAT };
+    case 'QUANTITY':
+      return { value: cell.milli / quantityScale, type: Number, format: QUANTITY_FORMAT };
+  }
+}
+
+function headingRow(line: string): Row {
+  return [{ value: line, type: String, fontWeight: 'bold' }];
+}
+
+function toSheetData(table: SpreadsheetTable): SheetData {
+  const headerRow: Row = table.columns.map((column) => ({
+    value: column.title,
+    type: String,
+    fontWeight: 'bold',
+  }));
+  return [
+    ...table.heading.map(headingRow),
+    [],
+    headerRow,
+    ...table.rows.map((row) => row.map(toSheetCell)),
+  ];
+}
+
+/** Knows the `.xlsx` format only: row layout, column widths, number formats. Business meaning —
+ * which columns exist, what the heading says, what the summary totals — stays in the use case
+ * that builds the `SpreadsheetTable` (decision 129 of the 14b design). */
+export class XlsxSpreadsheetWriter implements SpreadsheetWriter {
+  public async write(input: {
+    readonly destinationPath: string;
+    readonly table: SpreadsheetTable;
+  }): Promise<Result<void, SpreadsheetWriteError>> {
+    try {
+      await writeXlsxFile(toSheetData(input.table), {
+        sheet: input.table.sheetName,
+        columns: input.table.columns.map((column) => ({ width: column.width })),
+      }).toFile(input.destinationPath);
+      return ok(undefined);
+    } catch {
+      return err({
+        code: 'EXPORT_WRITE_FAILURE',
+        message: 'Не вдалося записати файл: тека недоступна, немає прав або бракує місця',
+      });
+    }
+  }
+}

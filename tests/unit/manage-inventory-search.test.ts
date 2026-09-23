@@ -27,6 +27,9 @@ function createRecordingRepository(): InventoryRepository & {
     async getCard(): Promise<InventoryCardDto | null> {
       return null;
     },
+    async listForExport() {
+      throw new Error('not used by these tests');
+    },
     async create(): Promise<Result<InventorySummaryDto, InventoryError>> {
       throw new Error('not used by these tests');
     },

@@ -7,10 +7,15 @@ import {
 } from '@tanstack/react-query';
 import type {
   InventoryCardDto,
+  InventoryExportOutcomeDto,
   InventorySummaryDto,
   PageDto,
 } from '../../../shared/contracts';
-import type { InventoryCreateRequest, InventorySearchRequest } from '../../../shared/schemas';
+import type {
+  InventoryCreateRequest,
+  InventoryExportListRequest,
+  InventorySearchRequest,
+} from '../../../shared/schemas';
 import {
   type SearchSelectOption,
   useSearchSelectSource,
@@ -169,6 +174,17 @@ export function useInventoryUpdateMutation(inventoryId: string) {
     mutationFn: (request: InventoryCreateRequest) =>
       invokeAccountingApi(() => window.accountingApi.inventory.update(inventoryId, request), 'Не вдалося зберегти зміни'),
     onSuccess: async () => Promise.all([invalidateInventory(queryClient, inventoryId), invalidateHome(queryClient)]).then(() => undefined),
+    retry: false,
+  });
+}
+
+export function useExportInventoryListMutation() {
+  return useMutation({
+    mutationFn: (request: InventoryExportListRequest): Promise<InventoryExportOutcomeDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.exportList(request),
+        'Не вдалося експортувати перелік майна',
+      ),
     retry: false,
   });
 }

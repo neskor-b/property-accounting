@@ -13,6 +13,7 @@ import type {
   DocumentTypeStatusRouteRequest,
   DocumentTypeStatusesRequest,
   InventoryCreateRequest,
+  InventoryExportListRequest,
   InventorySearchRequest,
   OperationAvailableBalancesRequest,
   OperationJournalRequest,
@@ -99,7 +100,9 @@ export type PublicErrorCode =
   | 'RESTORE_SCHEMA_MISMATCH'
   | 'REPLACEMENT_CANDIDATE_CORRUPT'
   | 'EMERGENCY_COPY_FAILED'
-  | 'REPLACEMENT_INTERRUPTED';
+  | 'REPLACEMENT_INTERRUPTED'
+  | 'EXPORT_EMPTY_SELECTION'
+  | 'EXPORT_WRITE_FAILURE';
 
 export type PublicError = {
   readonly code: PublicErrorCode;
@@ -454,6 +457,10 @@ export type BackupOutcomeDto =
       readonly schemaStamp: number;
     };
 
+export type InventoryExportOutcomeDto =
+  | { readonly status: 'CANCELLED' }
+  | { readonly status: 'CREATED'; readonly filePath: string; readonly rowCount: number };
+
 /** `emergencyCopy` — `null`, коли новій базі не передувала жодна копія (§10, рішення 92). */
 export type DatabaseReplacementOutcomeDto =
   | { readonly status: 'CANCELLED' }
@@ -519,6 +526,7 @@ export type AccountingApi = Readonly<{
     create(request: InventoryCreateRequest): Promise<Result<InventorySummaryDto>>;
     update(id: string, request: InventoryCreateRequest): Promise<Result<InventorySummaryDto>>;
     archive(id: string): Promise<Result<void>>;
+    exportList(request: InventoryExportListRequest): Promise<Result<InventoryExportOutcomeDto>>;
   }>;
   operations: Readonly<{
     post(request: OperationPostRequest): Promise<Result<PostedOperationDto>>;

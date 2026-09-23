@@ -110,6 +110,7 @@ describe('preload accounting API', () => {
       'create',
       'update',
       'archive',
+      'exportList',
     ]);
     expect(Object.keys(api.operations)).toEqual([
       'post',
@@ -246,6 +247,11 @@ describe('preload accounting API', () => {
         invoke: () => api.inventory.archive('inventory-1'),
         channel: ipcChannels.inventoryArchive,
         request: { id: 'inventory-1' },
+      },
+      {
+        invoke: () => api.inventory.exportList({ query: '', holderScope: 'HOLDER' }),
+        channel: ipcChannels.inventoryExportList,
+        request: { query: '', holderScope: 'HOLDER' },
       },
       {
         invoke: () => api.operations.post(operationRequest),
@@ -623,6 +629,10 @@ function createStubIpcServices(): IpcServices {
       }),
       archive: successfulVoid,
     },
+    inventoryExport: {
+      describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 1 }),
+      execute: async () => ({ ok: true, value: { rowCount: 1 } }),
+    },
     operations: {
       execute: async () => ({
         ok: false,
@@ -767,6 +777,7 @@ function registerForTest(
   trusted = true,
   capabilities: {
     readonly chooseBackupDestination?: () => Promise<string | null>;
+    readonly chooseExportDestination?: (suggestedFileName: string) => Promise<string | null>;
     readonly revealDatabase?: () => void;
     readonly chooseBackupSource?: () => Promise<string | null>;
     readonly relaunchApplication?: () => void;
@@ -780,6 +791,7 @@ function registerForTest(
     isTrustedSender: () => trusted,
     diagnostics,
     chooseBackupDestination: capabilities.chooseBackupDestination ?? (async () => null),
+    chooseExportDestination: capabilities.chooseExportDestination ?? (async () => null),
     revealDatabase: capabilities.revealDatabase ?? vi.fn(),
     chooseBackupSource: capabilities.chooseBackupSource ?? (async () => null),
     relaunchApplication: capabilities.relaunchApplication ?? vi.fn(),
@@ -790,6 +802,11 @@ function registerForTest(
 function servicesWithData(overrides: Partial<IpcServices['data']>): IpcServices {
   const services = createStubIpcServices();
   return { ...services, data: { ...services.data, ...overrides } };
+}
+
+function servicesWithInventoryExport(overrides: Partial<IpcServices['inventoryExport']>): IpcServices {
+  const services = createStubIpcServices();
+  return { ...services, inventoryExport: { ...services.inventoryExport, ...overrides } };
 }
 
 describe('main-process IPC handlers', () => {
@@ -1248,6 +1265,7 @@ describe('main-process IPC handlers', () => {
         },
       },
       chooseBackupDestination: async () => null,
+      chooseExportDestination: async () => null,
       revealDatabase: vi.fn(),
       chooseBackupSource: async () => null,
       relaunchApplication: vi.fn(),
@@ -1337,6 +1355,7 @@ describe('main-process IPC handlers', () => {
         },
       },
       chooseBackupDestination: async () => null,
+      chooseExportDestination: async () => null,
       revealDatabase: vi.fn(),
       chooseBackupSource: async () => null,
       relaunchApplication: vi.fn(),
@@ -2015,6 +2034,101 @@ describe('data channels', () => {
     });
     expect(replaceWorkingDatabase).toHaveBeenCalledWith({
       source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath: '/home/копія.pabak' },
+    });
+  });
+});
+
+describe('inventory export channel', () => {
+  it('refuses an empty selection without ever opening the save dialog', async () => {
+    const chooseExportDestination = vi.fn(async () => '/home/перелік.xlsx');
+    const { handlers } = registerForTest(
+      servicesWithInventoryExport({
+        describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 0 }),
+      }),
+      true,
+      { chooseExportDestination },
+    );
+
+    const result = await handlers.get(ipcChannels.inventoryExportList)?.(
+      {} as IpcMainInvokeEvent,
+      { query: '', holderScope: 'HOLDER' },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'EXPORT_EMPTY_SELECTION', message: expect.any(String) },
+    });
+    expect(chooseExportDestination).not.toHaveBeenCalled();
+  });
+
+  it('returns a cancelled outcome when the user closes the save dialog', async () => {
+    const { handlers } = registerForTest(
+      servicesWithInventoryExport({
+        describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 3 }),
+        execute: vi.fn(),
+      }),
+      true,
+      { chooseExportDestination: vi.fn(async () => null) },
+    );
+
+    const result = await handlers.get(ipcChannels.inventoryExportList)?.(
+      {} as IpcMainInvokeEvent,
+      { query: '', holderScope: 'HOLDER' },
+    );
+
+    expect(result).toEqual({ ok: true, value: { status: 'CANCELLED' } });
+  });
+
+  it('passes the suggested file name to the dialog and writes at the chosen path', async () => {
+    const execute = vi.fn(async () => ({ ok: true as const, value: { rowCount: 3 } }));
+    const chooseExportDestination = vi.fn(async () => '/home/documents/перелік.xlsx');
+    const { handlers } = registerForTest(
+      servicesWithInventoryExport({
+        describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 3 }),
+        execute,
+      }),
+      true,
+      { chooseExportDestination },
+    );
+
+    const result = await handlers.get(ipcChannels.inventoryExportList)?.(
+      {} as IpcMainInvokeEvent,
+      { query: '', locationId: 'location-1', holderScope: 'TOTAL' },
+    );
+
+    expect(chooseExportDestination).toHaveBeenCalledWith('Перелік майна.xlsx');
+    expect(execute).toHaveBeenCalledWith({
+      filters: { query: '', locationId: 'location-1' },
+      holderScope: 'TOTAL',
+      destinationPath: '/home/documents/перелік.xlsx',
+    });
+    expect(result).toEqual({
+      ok: true,
+      value: { status: 'CREATED', filePath: '/home/documents/перелік.xlsx', rowCount: 3 },
+    });
+  });
+
+  it('surfaces a write failure from the use case as the channel result', async () => {
+    const { handlers } = registerForTest(
+      servicesWithInventoryExport({
+        describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 3 }),
+        execute: async () => ({
+          ok: false,
+          error: { code: 'EXPORT_WRITE_FAILURE', message: 'тека недоступна' },
+        }),
+      }),
+      true,
+      { chooseExportDestination: vi.fn(async () => '/home/перелік.xlsx') },
+    );
+
+    const result = await handlers.get(ipcChannels.inventoryExportList)?.(
+      {} as IpcMainInvokeEvent,
+      { query: '', holderScope: 'HOLDER' },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'EXPORT_WRITE_FAILURE', message: 'тека недоступна' },
     });
   });
 });

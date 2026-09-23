@@ -35,6 +35,16 @@ export const inventorySearchRequestSchema = z.strictObject({
   state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
 });
 
+export const inventoryExportListRequestSchema = z.strictObject({
+  query: z.string(),
+  bookId: identifierSchema.optional(),
+  sheet: z.string().optional(),
+  locationId: identifierSchema.optional(),
+  personId: identifierSchema.optional(),
+  state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
+  holderScope: z.enum(['HOLDER', 'TOTAL']),
+});
+
 const inventoryDetailsRequestSchema = z.strictObject({
   inventoryNumber: z.string(),
   name: z.string(),
@@ -279,6 +289,7 @@ export const dataCreateDatabaseRequestSchema = z.strictObject({
 });
 
 export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema>;
+export type InventoryExportListRequest = z.infer<typeof inventoryExportListRequestSchema>;
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
 export type IdentifierRequest = z.infer<typeof identifierRequestSchema>;

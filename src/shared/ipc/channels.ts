@@ -4,6 +4,7 @@ export const ipcChannels = Object.freeze({
   inventoryCreate: 'accounting:inventory:create',
   inventoryUpdate: 'accounting:inventory:update',
   inventoryArchive: 'accounting:inventory:archive',
+  inventoryExportList: 'accounting:inventory:export-list',
   operationPost: 'accounting:operations:post',
   operationUpdate: 'accounting:operations:update',
   operationDeleteDraft: 'accounting:operations:delete-draft',

@@ -1,10 +1,37 @@
 import { describe, expect, it } from 'vitest';
-import { allocateLineValue, calculateLineTotal } from '../../src/domain/inventory';
+import { allocateLineValue, calculateLineTotal, holderMatchesFilter } from '../../src/domain/inventory';
 import {
   maximumQuantityMilli,
   quantityScale,
   validateQuantityMilli,
 } from '../../src/domain/quantity';
+
+describe('holderMatchesFilter', () => {
+  const holder = { locationId: 'location-a', personId: 'person-a' };
+
+  it('matches everything when the filter is empty', () => {
+    expect(holderMatchesFilter(holder, {})).toBe(true);
+  });
+
+  it('matches on location alone', () => {
+    expect(holderMatchesFilter(holder, { locationId: 'location-a' })).toBe(true);
+    expect(holderMatchesFilter(holder, { locationId: 'location-b' })).toBe(false);
+  });
+
+  it('matches on person alone', () => {
+    expect(holderMatchesFilter(holder, { personId: 'person-a' })).toBe(true);
+    expect(holderMatchesFilter(holder, { personId: 'person-b' })).toBe(false);
+  });
+
+  it('requires both on the same row, not independently (decision 35/126)', () => {
+    expect(
+      holderMatchesFilter(holder, { locationId: 'location-a', personId: 'person-b' }),
+    ).toBe(false);
+    expect(
+      holderMatchesFilter(holder, { locationId: 'location-a', personId: 'person-a' }),
+    ).toBe(true);
+  });
+});
 
 describe('validateQuantityMilli', () => {
   it('accepts one whole unit', () => {

@@ -4,6 +4,8 @@ import { validateInventoryDetails } from '../../../domain/inventory';
 import type {
   CreateInventoryInput,
   InventoryCardDto,
+  InventoryExportRow,
+  InventoryFilters,
   InventoryRepository,
   InventoryError,
   InventorySearch,
@@ -65,6 +67,21 @@ export class ManageInventory {
 
   public getCard(id: string): Promise<InventoryCardDto | null> {
     return this.repository.getCard(id);
+  }
+
+  /** Same filter normalization `search` applies (decision 36's sheet-needs-a-book rule, the
+   * trimmed query, the default state) — an export must never disagree with the screen about what
+   * a filter means. */
+  public listForExport(filters: InventoryFilters): Promise<readonly InventoryExportRow[]> {
+    const normalized = normalizeSearch(filters);
+    return this.repository.listForExport({
+      query: normalized.query,
+      bookId: normalized.bookId,
+      sheet: normalized.sheet,
+      locationId: normalized.locationId,
+      personId: normalized.personId,
+      state: normalized.state,
+    });
   }
 
   public async create(

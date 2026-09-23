@@ -21,6 +21,7 @@ import { ManageRecordTags } from '../application/use-cases/tags/manage-record-ta
 import { CreateBackup } from '../application/use-cases/data/create-backup';
 import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
+import { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
 import {
   openDatabase,
   type DatabaseContext,
@@ -42,6 +43,7 @@ import { SCHEMA_STAMP } from '../infrastructure/database/create-schema';
 import { SqliteDatabaseSnapshotGateway } from '../infrastructure/backup/sqlite-database-snapshot-gateway';
 import { SqliteWorkingDatabaseReplacement } from '../infrastructure/backup/sqlite-working-database-replacement';
 import { BACKUP_FILE_EXTENSION, defaultBackupFileName } from '../infrastructure/backup/backup-container';
+import { XlsxSpreadsheetWriter } from '../infrastructure/export/xlsx-spreadsheet-writer';
 import { createDiagnosticsLogger } from '../infrastructure/logging';
 import { getDatabasePath } from '../infrastructure/paths';
 import { ipcChannels } from '../shared/ipc/channels';
@@ -112,11 +114,18 @@ export function createIpcServices(input: {
     ),
     snapshotGateway,
   );
+  const inventoryRepository = new SqliteInventoryRepository(input.sqlite);
+  const exportInventoryList = new ExportInventoryList(
+    inventoryRepository,
+    referenceRepository,
+    new XlsxSpreadsheetWriter(),
+  );
   return {
-    inventory: new ManageInventory(
-      new SqliteInventoryRepository(input.sqlite),
-      referenceRepository,
-    ),
+    inventory: new ManageInventory(inventoryRepository, referenceRepository),
+    inventoryExport: {
+      describe: exportInventoryList.describe.bind(exportInventoryList),
+      execute: exportInventoryList.execute.bind(exportInventoryList),
+    },
     operations: {
       execute: operationCommands.execute.bind(operationCommands),
       update: operationCommands.update.bind(operationCommands),
@@ -198,6 +207,17 @@ function registerApplicationHandlers(context: DatabaseContext): void {
         filters: [
           { name: 'Резервна копія обліку майна', extensions: [BACKUP_FILE_EXTENSION] },
         ],
+      });
+      return chosen.canceled || !chosen.filePath ? null : chosen.filePath;
+    },
+    chooseExportDestination: async (suggestedFileName) => {
+      if (mainWindow === undefined) {
+        return null;
+      }
+      const chosen = await dialog.showSaveDialog(mainWindow, {
+        title: 'Експортувати перелік майна',
+        defaultPath: join(app.getPath('documents'), suggestedFileName),
+        filters: [{ name: 'Книга Excel', extensions: ['xlsx'] }],
       });
       return chosen.canceled || !chosen.filePath ? null : chosen.filePath;
     },

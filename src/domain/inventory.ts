@@ -69,6 +69,23 @@ export type AllocatedLineValue = LineValueHolder & {
   readonly valueMinor: number;
 };
 
+export type HolderFilter = {
+  readonly locationId?: string;
+  readonly personId?: string;
+};
+
+/** Whether one balance row satisfies a location/person filter — **one condition on one row**,
+ * never two independent ones (decision 35/126 of the spec): a card that holds ten units under a
+ * different person at the very same location does not belong in a "this person at this location"
+ * selection. The single rule behind the list's `EXISTS` filter, its holder totals, and the export
+ * file's per-row holder listing — kept in `domain` so none of those three can drift from it. */
+export function holderMatchesFilter(holder: Holder, filter: HolderFilter): boolean {
+  return (
+    (!filter.locationId || holder.locationId === filter.locationId) &&
+    (!filter.personId || holder.personId === filter.personId)
+  );
+}
+
 export type BalanceDelta = {
   inventoryItemId: string;
   holder: Holder;

@@ -30,6 +30,14 @@ export type InventorySearch = {
   readonly state?: InventoryStateFilter;
 };
 
+/** Which balance an export or a screen shows once a holder filter (location and/or person) is
+ * applied — display only, mirrors the renderer's route-only `holderScope`. */
+export type InventoryHolderScope = 'HOLDER' | 'TOTAL';
+
+/** `InventorySearch` without pagination or the point-lookup `ids` filter: an export reads the
+ * whole filtered selection, never a page or a specific set of cards. */
+export type InventoryFilters = Omit<InventorySearch, 'limit' | 'offset' | 'ids'>;
+
 export type InventorySummaryDto = {
   readonly id: string;
   readonly inventoryNumber: string;
@@ -290,9 +298,20 @@ export interface DocumentRepository {
   ): Promise<Result<void, DocumentCatalogError>>;
 }
 
+/** A card's summary plus its full holder distribution (the same shape `getCard` returns as
+ * `holderDistribution`) — an export needs every holder to list them under `TOTAL` scope, not only
+ * the ones a holder filter narrows to (see the 14b plan's note on this vs. the design's wording). */
+export type InventoryExportRow = InventorySummaryDto & {
+  readonly holders: readonly InventoryHolderDto[];
+};
+
 export interface InventoryRepository {
   search(query: InventorySearch): Promise<Page<InventorySummaryDto>>;
   getCard(id: string): Promise<InventoryCardDto | null>;
+  /** The whole filtered selection, unpaginated, for export (14b). Shares `search`'s filter and
+   * holder-total semantics exactly, so the file and the list never disagree on what "under this
+   * filter" means. */
+  listForExport(filters: InventoryFilters): Promise<readonly InventoryExportRow[]>;
   create(
     input: CreateInventoryInput,
   ): Promise<Result<InventorySummaryDto, InventoryError>>;

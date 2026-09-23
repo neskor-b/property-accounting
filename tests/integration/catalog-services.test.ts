@@ -1077,6 +1077,75 @@ describe('inventory catalog service', () => {
     const card = await inventory.getCard(created.value.id);
     expect(card).toMatchObject({ bookId: originalBook.value.id });
   });
+
+  it('lists the whole filtered selection for export, unpaginated', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES
+        ('export-a', '400001', 'Стілець', 'шт.', 1000, NULL, NULL),
+        ('export-b', '400002', 'Стіл', 'шт.', 1000, NULL, NULL);
+
+      INSERT INTO locations (id, name) VALUES ('export-location', 'Склад');
+
+      INSERT INTO balances (inventory_item_id, location_id, responsible_person_id, quantity_milli)
+      VALUES
+        ('export-a', 'export-location', NULL, 2000),
+        ('export-b', 'export-location', NULL, 3000);
+    `);
+    const inventory = createInventoryService(context);
+
+    const rows = await inventory.listForExport({ query: '' });
+
+    expect(rows.map((row) => row.inventoryNumber)).toEqual(['400001', '400002']);
+    expect(rows.every((row) => row.holderQuantityMilli === null)).toBe(true);
+    expect(rows[0]?.holders).toEqual([
+      expect.objectContaining({ locationId: 'export-location', quantityMilli: 2000 }),
+    ]);
+  });
+
+  it('narrows export rows to the applied holder filter the same way search does', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor)
+      VALUES ('export-holder', '400003', 'Шафа', 'шт.', 1000);
+
+      INSERT INTO locations (id, name)
+      VALUES ('export-holder-a', 'Склад А'), ('export-holder-b', 'Склад Б');
+
+      INSERT INTO balances (inventory_item_id, location_id, responsible_person_id, quantity_milli)
+      VALUES
+        ('export-holder', 'export-holder-a', NULL, 4000),
+        ('export-holder', 'export-holder-b', NULL, 6000);
+    `);
+    const inventory = createInventoryService(context);
+
+    const rows = await inventory.listForExport({ query: '', locationId: 'export-holder-a' });
+
+    expect(rows[0]).toMatchObject({
+      holderQuantityMilli: 4000,
+      holderValueMinor: 4000,
+    });
+    // `holders` stays the full distribution — the use case, not the repository, narrows it
+    // for `HOLDER` scope (14b plan note 1).
+    expect(rows[0]?.holders).toHaveLength(2);
+  });
+
+  it('excludes an item outside the filter from the export selection', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES ('export-excluded', '400004', 'Принтер', 'шт.', 1000, NULL, NULL);
+    `);
+    const inventory = createInventoryService(context);
+
+    const rows = await inventory.listForExport({ query: 'не знайдеться' });
+
+    expect(rows).toEqual([]);
+  });
 });
 
 describe('reference catalog service', () => {

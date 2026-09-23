@@ -14,11 +14,13 @@ import type { ManageRecordTags } from '../application/use-cases/tags/manage-reco
 import type { CreateBackup } from '../application/use-cases/data/create-backup';
 import type { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import type { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
+import type { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
 import type { Result as DomainResult } from '../domain/result';
 import type {
   BackupOutcomeDto,
   DatabaseLocationDto,
   DatabaseReplacementOutcomeDto,
+  InventoryExportOutcomeDto,
   PublicError,
   Result,
 } from '../shared/contracts';
@@ -42,6 +44,7 @@ import {
   documentUpdateRequestSchema,
   identifierRequestSchema,
   inventoryCreateRequestSchema,
+  inventoryExportListRequestSchema,
   inventorySearchRequestSchema,
   inventoryUpdateRequestSchema,
   operationAvailableBalancesRequestSchema,
@@ -74,6 +77,7 @@ export type IpcServices = {
     ManageInventory,
     'search' | 'getCard' | 'create' | 'update' | 'archive'
   >;
+  inventoryExport: Pick<ExportInventoryList, 'describe' | 'execute'>;
   operations: Pick<
     PostOperation,
     'execute' | 'update' | 'deleteDraft' | 'deletePosted' | 'setBasisDocument'
@@ -143,6 +147,9 @@ export type RegisterIpcHandlersInput = {
   readonly diagnostics: Diagnostics;
   /** Нативний діалог живе в `main`: порт із однією реалізацією й без правила за ним був би шумом. */
   readonly chooseBackupDestination: () => Promise<string | null>;
+  /** Дзеркальний до `chooseBackupDestination`, з іменем файла, яке вже назвав use case
+   * (рішення 136 — назва файла залежить від застосованого фільтра тримача). */
+  readonly chooseExportDestination: (suggestedFileName: string) => Promise<string | null>;
   readonly revealDatabase: () => void;
   /** Нативний діалог відкриття, дзеркально до `chooseBackupDestination` (рішення 89). */
   readonly chooseBackupSource: () => Promise<string | null>;
@@ -264,6 +271,7 @@ function register<Request, Value>(
 export function registerHandlers(input: RegisterIpcHandlersInput): void {
   const {
     inventory,
+    inventoryExport,
     operations,
     operationQueries,
     operationTypes,
@@ -283,6 +291,35 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   register(input, { channel: ipcChannels.inventoryCreate, schema: inventoryCreateRequestSchema, invoke: (request) => inventory.create(request), mapValue: command(ipcChannels.inventoryCreate) });
   register(input, { channel: ipcChannels.inventoryUpdate, schema: inventoryUpdateRequestSchema, invoke: ({ id, request }) => inventory.update(id, request), mapValue: command(ipcChannels.inventoryUpdate) });
   register(input, { channel: ipcChannels.inventoryArchive, schema: identifierRequestSchema, invoke: ({ id }) => inventory.archive(id), mapValue: command(ipcChannels.inventoryArchive) });
+  register(input, {
+    channel: ipcChannels.inventoryExportList,
+    schema: inventoryExportListRequestSchema,
+    invoke: async ({ holderScope, ...filters }): Promise<ApplicationResult<InventoryExportOutcomeDto>> => {
+      const description = await inventoryExport.describe({ filters });
+      // Авторитетна перевірка (рішення 133 — кнопка в рендерері лише дає швидкий відгук).
+      if (description.rowCount === 0) {
+        return {
+          ok: false,
+          error: {
+            code: 'EXPORT_EMPTY_SELECTION',
+            message: 'Немає майна для експорту за застосованими фільтрами',
+          },
+        };
+      }
+      const destinationPath = await input.chooseExportDestination(description.suggestedFileName);
+      if (destinationPath === null) {
+        return { ok: true, value: { status: 'CANCELLED' } };
+      }
+      const exported = await inventoryExport.execute({ filters, holderScope, destinationPath });
+      return exported.ok
+        ? {
+            ok: true,
+            value: { status: 'CREATED', filePath: destinationPath, rowCount: exported.value.rowCount },
+          }
+        : exported;
+    },
+    mapValue: command(ipcChannels.inventoryExportList),
+  });
 
   register(input, { channel: ipcChannels.operationPost, schema: operationPostRequestSchema, invoke: (request) => operations.execute(request), mapValue: command(ipcChannels.operationPost) });
   register(input, { channel: ipcChannels.operationUpdate, schema: operationUpdateRequestSchema, invoke: ({ id, request }) => operations.update(id, request), mapValue: command(ipcChannels.operationUpdate) });

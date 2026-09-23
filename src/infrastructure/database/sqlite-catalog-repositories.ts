@@ -4,6 +4,8 @@ import type {
   CreateInventoryInput,
   InventoryCardDto,
   InventoryDocumentDto,
+  InventoryExportRow,
+  InventoryFilters,
   InventoryHolderDto,
   InventoryOperationDto,
   InventoryRepository,
@@ -29,7 +31,12 @@ import type {
 } from '../../application/ports/catalog-repositories';
 import { CatalogQueryError } from '../../application/ports/catalog-repositories';
 import type { DocumentDetails, DocumentInput } from '../../domain/documents';
-import { allocateLineValue, calculateLineTotal } from '../../domain/inventory';
+import {
+  allocateLineValue,
+  calculateLineTotal,
+  holderMatchesFilter,
+  type HolderFilter,
+} from '../../domain/inventory';
 import { err, ok, type Result } from '../../domain/result';
 import { readTagsByRecord } from './sqlite-record-tag-queries';
 
@@ -46,11 +53,6 @@ type InventoryRow = Omit<
 };
 
 type InventoryHolderRow = Omit<InventoryHolderDto, 'valueMinor'>;
-
-type InventoryHolderFilter = {
-  readonly locationId?: string;
-  readonly personId?: string;
-};
 
 type InventoryDocumentRow = Omit<InventoryDocumentDto, 'isSigned'> & {
   readonly isSigned: number;
@@ -165,6 +167,29 @@ export class SqliteInventoryRepository implements InventoryRepository {
     });
   }
 
+  /** Columns and joins `search` and `listForExport` both select — only `WHERE`, `GROUP BY`,
+   * ordering and pagination differ between a page of the catalog and the whole filtered export. */
+  private readonly inventoryRowSelect = `
+    SELECT
+      inventory_items.id,
+      inventory_items.inventory_number AS inventoryNumber,
+      inventory_items.name,
+      inventory_items.unit,
+      inventory_items.unit_price_minor AS unitPriceMinor,
+      inventory_items.book_id AS bookId,
+      accounting_books.name AS bookName,
+      inventory_items.sheet,
+      inventory_items.is_active AS isActive,
+      inventory_items.created_at AS createdAt,
+      inventory_items.updated_at AS updatedAt,
+      catalog_safe_sum(balances.quantity_milli) AS totalQuantityMilli
+    FROM inventory_items
+    LEFT JOIN balances
+      ON balances.inventory_item_id = inventory_items.id
+    LEFT JOIN accounting_books
+      ON accounting_books.id = inventory_items.book_id
+  `;
+
   public async search(
     query: InventorySearch,
   ): Promise<Page<InventorySummaryDto>> {
@@ -175,24 +200,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
         .get(...parameters) as { count: number };
       const rows = this.sqlite
         .prepare(
-          `SELECT
-             inventory_items.id,
-             inventory_items.inventory_number AS inventoryNumber,
-             inventory_items.name,
-             inventory_items.unit,
-             inventory_items.unit_price_minor AS unitPriceMinor,
-             inventory_items.book_id AS bookId,
-             accounting_books.name AS bookName,
-             inventory_items.sheet,
-             inventory_items.is_active AS isActive,
-             inventory_items.created_at AS createdAt,
-             inventory_items.updated_at AS updatedAt,
-             catalog_safe_sum(balances.quantity_milli) AS totalQuantityMilli
-           FROM inventory_items
-           LEFT JOIN balances
-             ON balances.inventory_item_id = inventory_items.id
-           LEFT JOIN accounting_books
-             ON accounting_books.id = inventory_items.book_id
+          `${this.inventoryRowSelect}
            ${where}
            GROUP BY inventory_items.id
            ORDER BY inventory_items.inventory_number, inventory_items.id
@@ -210,15 +218,41 @@ export class SqliteInventoryRepository implements InventoryRepository {
         offset: query.offset ?? 0,
       };
     } catch (error) {
-      const message =
-        error instanceof Error && error.message.includes('safe integer')
-          ? 'Облікове значення перевищує безпечний числовий діапазон'
-          : 'Не вдалося прочитати каталог майна';
-      const code = error instanceof Error && error.message.includes('safe integer')
-        ? 'CATALOG_VALUE_OVERFLOW'
-        : 'STORAGE_FAILURE';
-      throw new CatalogQueryError(code, message);
+      throw this.toCatalogQueryError(error, 'Не вдалося прочитати каталог майна');
     }
+  }
+
+  public async listForExport(filters: InventoryFilters): Promise<readonly InventoryExportRow[]> {
+    try {
+      const { where, parameters } = this.buildInventoryFilter(filters);
+      const rows = this.sqlite
+        .prepare(
+          `${this.inventoryRowSelect}
+           ${where}
+           GROUP BY inventory_items.id
+           ORDER BY inventory_items.inventory_number, inventory_items.id`,
+        )
+        .all(...parameters) as InventoryRow[];
+      const items = this.applyHolderTotals(rows.map(inventorySummary), {
+        locationId: filters.locationId,
+        personId: filters.personId,
+      });
+      const balanceRowsByItem = this.readBalanceRowsByItem(items.map((item) => item.id));
+      return items.map((item) => ({
+        ...item,
+        holders: this.allocateHolderValues(balanceRowsByItem.get(item.id) ?? [], item.unitPriceMinor),
+      }));
+    } catch (error) {
+      throw this.toCatalogQueryError(error, 'Не вдалося прочитати перелік майна для експорту');
+    }
+  }
+
+  private toCatalogQueryError(error: unknown, defaultMessage: string): CatalogQueryError {
+    const isOverflow = error instanceof Error && error.message.includes('safe integer');
+    return new CatalogQueryError(
+      isOverflow ? 'CATALOG_VALUE_OVERFLOW' : 'STORAGE_FAILURE',
+      isOverflow ? 'Облікове значення перевищує безпечний числовий діапазон' : defaultMessage,
+    );
   }
 
   public async getCard(id: string): Promise<InventoryCardDto | null> {
@@ -506,7 +540,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
    * the filter as one condition per balance row (decision 35/126 — mirrors the `EXISTS` clause). */
   private applyHolderTotals(
     items: readonly InventorySummaryDto[],
-    filter: InventoryHolderFilter,
+    filter: HolderFilter,
   ): InventorySummaryDto[] {
     if (!filter.locationId && !filter.personId) {
       return [...items];
@@ -518,10 +552,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
       let holderQuantityMilli = 0;
       let holderValueMinor = 0;
       for (const holder of allocated) {
-        const matches =
-          (!filter.locationId || holder.locationId === filter.locationId) &&
-          (!filter.personId || holder.personId === filter.personId);
-        if (matches) {
+        if (holderMatchesFilter(holder, filter)) {
           holderQuantityMilli += holder.quantityMilli;
           holderValueMinor += holder.valueMinor;
         }

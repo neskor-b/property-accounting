@@ -1,4 +1,4 @@
-import type { InventorySearchRequest } from '../../../shared/schemas';
+import type { InventoryExportListRequest, InventorySearchRequest } from '../../../shared/schemas';
 import type { InventorySearchParams } from './inventory-search-params';
 
 // This module keeps its own page-size constant private (an implementation detail of
@@ -80,6 +80,26 @@ export function inventorySearchRequestFrom(
     ...(params.state !== 'ACTIVE' ? { state: params.state } : {}),
     limit: inventoryPageSize,
     offset,
+  };
+}
+
+/** Same sparse filters as `inventorySearchRequestFrom`, without pagination and with `holderScope`
+ * added: the export reads the whole current selection, in the same scope the screen shows it.
+ * Takes the typed `filters` a page already has, not raw route params — a page calls this from its
+ * own `useInventorySearch()` result, not from the route directly. */
+export function inventoryExportListRequestFrom(
+  query: string,
+  filters: InventoryFilterValues,
+  holderScope: InventoryHolderScope,
+): InventoryExportListRequest {
+  return {
+    query,
+    ...(filters.bookId ? { bookId: filters.bookId } : {}),
+    ...(filters.sheet ? { sheet: filters.sheet } : {}),
+    ...(filters.locationId ? { locationId: filters.locationId } : {}),
+    ...(filters.personId ? { personId: filters.personId } : {}),
+    ...(filters.state !== 'ACTIVE' ? { state: filters.state } : {}),
+    holderScope,
   };
 }
 
