@@ -5,7 +5,10 @@ import {
   RendererError,
 } from '../../../../renderer/lib/invoke-accounting-api';
 import { Page } from '../../../../renderer/lib/components';
-import { useExportInventoryListMutation } from '../../api/inventory-api';
+import {
+  useExportInventoryListMutation,
+  useOpenInventoryExportMutation,
+} from '../../api/inventory-api';
 import { inventoryExportListRequestFrom } from '../../model/inventory-list-filters';
 import { useInventorySearch } from '../../model/useInventorySearch';
 import { InventoryFilterChips } from '../../ui/InventoryFilterChips';
@@ -14,6 +17,7 @@ import { InventoryTable } from '../../ui/InventoryTable';
 
 const searchFieldLabel = 'Інвентарний номер або найменування';
 const exportFailureMessage = 'Не вдалося експортувати перелік майна';
+const openFailureMessage = 'Не вдалося відкрити файл';
 
 function inventorySearchErrorMessage(error: Error | null): string {
   return error instanceof RendererError ? error.message : 'Не вдалося завантажити майно';
@@ -39,7 +43,18 @@ export function InventoryPage() {
     setPage,
   } = useInventorySearch();
   const exportInventoryList = useExportInventoryListMutation();
+  const openInventoryExport = useOpenInventoryExportMutation();
   const isSelectionEmpty = (search.data?.total ?? 0) === 0;
+
+  /** Відкриває сам файл; якщо система не має чим — показує його в теці, і це теж успіх. */
+  async function openExportedFile(filePath: string, notificationKey: string): Promise<void> {
+    try {
+      await openInventoryExport.mutateAsync({ filePath });
+      notification.destroy(notificationKey);
+    } catch (error) {
+      notification.error(failureNotification(error, openFailureMessage));
+    }
+  }
 
   async function exportList(): Promise<void> {
     try {
@@ -48,9 +63,21 @@ export function InventoryPage() {
       );
       // Скасування діалогу збереження — не помилка (рішення 81 спеки): без повідомлення.
       if (outcome.status === 'CREATED') {
+        // Ключ від шляху: нотифікації накопичуються, і кожна має закриватися своєю кнопкою.
+        const notificationKey = `inventory-export:${outcome.filePath}`;
         notification.success({
+          key: notificationKey,
           message: 'Перелік майна експортовано',
           description: `${outcome.filePath} · ${outcome.rowCount} поз.`,
+          btn: (
+            <Button
+              size="small"
+              type="primary"
+              onClick={() => void openExportedFile(outcome.filePath, notificationKey)}
+            >
+              Відкрити
+            </Button>
+          ),
         });
       }
     } catch (error) {

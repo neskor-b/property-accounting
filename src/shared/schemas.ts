@@ -45,6 +45,10 @@ export const inventoryExportListRequestSchema = z.strictObject({
   holderScope: z.enum(['HOLDER', 'TOTAL']),
 });
 
+export const inventoryOpenExportRequestSchema = z.strictObject({
+  filePath: z.string().min(1),
+});
+
 const inventoryDetailsRequestSchema = z.strictObject({
   inventoryNumber: z.string(),
   name: z.string(),
@@ -290,6 +294,7 @@ export const dataCreateDatabaseRequestSchema = z.strictObject({
 
 export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema>;
 export type InventoryExportListRequest = z.infer<typeof inventoryExportListRequestSchema>;
+export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportRequestSchema>;
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
 export type IdentifierRequest = z.infer<typeof identifierRequestSchema>;

@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 import type {
   InventoryCardDto,
+  InventoryExportOpenOutcomeDto,
   InventoryExportOutcomeDto,
   InventorySummaryDto,
   PageDto,
@@ -14,6 +15,7 @@ import type {
 import type {
   InventoryCreateRequest,
   InventoryExportListRequest,
+  InventoryOpenExportRequest,
   InventorySearchRequest,
 } from '../../../shared/schemas';
 import {
@@ -184,6 +186,19 @@ export function useExportInventoryListMutation() {
       invokeAccountingApi(
         () => window.accountingApi.inventory.exportList(request),
         'Не вдалося експортувати перелік майна',
+      ),
+    retry: false,
+  });
+}
+
+/** Відкриває вже експортований файл. Шлях приходить із результату експорту, а `main` відкриває
+ * лише те, що сам записав (`src/main/exported-files.ts`). */
+export function useOpenInventoryExportMutation() {
+  return useMutation({
+    mutationFn: (request: InventoryOpenExportRequest): Promise<InventoryExportOpenOutcomeDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.openExport(request),
+        'Не вдалося відкрити файл',
       ),
     retry: false,
   });

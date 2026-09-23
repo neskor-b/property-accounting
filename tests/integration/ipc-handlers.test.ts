@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createAccountingApi } from '../../src/preload/accounting-api';
 import { ipcChannels } from '../../src/shared/ipc/channels';
+import type { OpenExportedFileOutcome } from '../../src/main/exported-files';
 import { createDiagnosticsLogger } from '../../src/infrastructure/logging';
 import { openDatabase } from '../../src/infrastructure/database/connection';
 import { seedConfiguration } from '../support/seed-configuration';
@@ -781,6 +782,8 @@ function registerForTest(
     readonly revealDatabase?: () => void;
     readonly chooseBackupSource?: () => Promise<string | null>;
     readonly relaunchApplication?: () => void;
+    readonly rememberExportedFile?: (filePath: string) => void;
+    readonly openExportedFile?: (filePath: string) => Promise<OpenExportedFileOutcome>;
   } = {},
 ) {
   const handlers = new Map<string, IpcHandler>();
@@ -793,6 +796,8 @@ function registerForTest(
     chooseBackupDestination: capabilities.chooseBackupDestination ?? (async () => null),
     chooseExportDestination: capabilities.chooseExportDestination ?? (async () => null),
     revealDatabase: capabilities.revealDatabase ?? vi.fn(),
+    rememberExportedFile: capabilities.rememberExportedFile ?? vi.fn(),
+    openExportedFile: capabilities.openExportedFile ?? (async () => ({ status: 'OPENED' })),
     chooseBackupSource: capabilities.chooseBackupSource ?? (async () => null),
     relaunchApplication: capabilities.relaunchApplication ?? vi.fn(),
   });
@@ -1267,6 +1272,8 @@ describe('main-process IPC handlers', () => {
       chooseBackupDestination: async () => null,
       chooseExportDestination: async () => null,
       revealDatabase: vi.fn(),
+      rememberExportedFile: vi.fn(),
+      openExportedFile: async () => ({ status: 'OPENED' }),
       chooseBackupSource: async () => null,
       relaunchApplication: vi.fn(),
     });
@@ -1357,6 +1364,8 @@ describe('main-process IPC handlers', () => {
       chooseBackupDestination: async () => null,
       chooseExportDestination: async () => null,
       revealDatabase: vi.fn(),
+      rememberExportedFile: vi.fn(),
+      openExportedFile: async () => ({ status: 'OPENED' }),
       chooseBackupSource: async () => null,
       relaunchApplication: vi.fn(),
     });
@@ -2129,6 +2138,82 @@ describe('inventory export channel', () => {
     expect(result).toEqual({
       ok: false,
       error: { code: 'EXPORT_WRITE_FAILURE', message: 'тека недоступна' },
+    });
+  });
+
+  it('remembers a written export so its notification button may open it', async () => {
+    const rememberExportedFile = vi.fn();
+    const { handlers } = registerForTest(
+      servicesWithInventoryExport({
+        describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 3 }),
+        execute: async () => ({ ok: true as const, value: { rowCount: 3 } }),
+      }),
+      true,
+      { chooseExportDestination: vi.fn(async () => '/home/перелік.xlsx'), rememberExportedFile },
+    );
+
+    await handlers.get(ipcChannels.inventoryExportList)?.(
+      {} as IpcMainInvokeEvent,
+      { query: '', holderScope: 'HOLDER' },
+    );
+
+    expect(rememberExportedFile).toHaveBeenCalledWith('/home/перелік.xlsx');
+  });
+
+  it('does not remember a path the write failed at', async () => {
+    const rememberExportedFile = vi.fn();
+    const { handlers } = registerForTest(
+      servicesWithInventoryExport({
+        describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 3 }),
+        execute: async () => ({
+          ok: false,
+          error: { code: 'EXPORT_WRITE_FAILURE', message: 'тека недоступна' },
+        }),
+      }),
+      true,
+      { chooseExportDestination: vi.fn(async () => '/home/перелік.xlsx'), rememberExportedFile },
+    );
+
+    await handlers.get(ipcChannels.inventoryExportList)?.(
+      {} as IpcMainInvokeEvent,
+      { query: '', holderScope: 'HOLDER' },
+    );
+
+    expect(rememberExportedFile).not.toHaveBeenCalled();
+  });
+
+  it('reports the folder fallback as a successful outcome of its own', async () => {
+    const { handlers } = registerForTest(createStubIpcServices(), true, {
+      openExportedFile: async () => ({ status: 'REVEALED' }),
+    });
+
+    const result = await handlers.get(ipcChannels.inventoryOpenExport)?.(
+      {} as IpcMainInvokeEvent,
+      { filePath: '/home/перелік.xlsx' },
+    );
+
+    expect(result).toEqual({ ok: true, value: { status: 'REVEALED' } });
+  });
+
+  it('turns a refused path into a typed failure, not a thrown exception', async () => {
+    const { handlers } = registerForTest(createStubIpcServices(), true, {
+      openExportedFile: async () => ({
+        status: 'REFUSED',
+        message: 'Цей файл не експортовано в цьому сеансі',
+      }),
+    });
+
+    const result = await handlers.get(ipcChannels.inventoryOpenExport)?.(
+      {} as IpcMainInvokeEvent,
+      { filePath: '/etc/passwd' },
+    );
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'EXPORT_OPEN_FAILURE',
+        message: 'Цей файл не експортовано в цьому сеансі',
+      },
     });
   });
 });

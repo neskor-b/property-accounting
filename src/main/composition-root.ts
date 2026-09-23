@@ -1,4 +1,5 @@
 import type BetterSqlite3 from 'better-sqlite3';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   app,
@@ -22,6 +23,7 @@ import { CreateBackup } from '../application/use-cases/data/create-backup';
 import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
+import { createExportedFiles } from './exported-files';
 import {
   openDatabase,
   type DatabaseContext,
@@ -59,6 +61,13 @@ let databaseContext: DatabaseContext | undefined;
 let mainWindow: BrowserWindow | undefined;
 let applicationUrl: string | undefined;
 let handlersRegistered = false;
+/** Сеансовий, а не привʼязаний до бази: заміна робочої бази (11b) перереєстровує хендлери, але
+ * вже експортовані файли від цього нікуди не діваються. */
+const exportedFiles = createExportedFiles({
+  fileExists: existsSync,
+  openFile: (filePath) => shell.openPath(filePath),
+  revealFile: (filePath) => shell.showItemInFolder(filePath),
+});
 
 export function isTrustedIpcSender(input: {
   readonly event: Pick<IpcMainInvokeEvent, 'sender' | 'senderFrame'>;
@@ -222,6 +231,8 @@ function registerApplicationHandlers(context: DatabaseContext): void {
       return chosen.canceled || !chosen.filePath ? null : chosen.filePath;
     },
     revealDatabase: () => shell.showItemInFolder(databasePath),
+    rememberExportedFile: exportedFiles.remember,
+    openExportedFile: exportedFiles.open,
     chooseBackupSource: async () => {
       if (mainWindow === undefined) {
         return null;

@@ -15,11 +15,13 @@ import type { CreateBackup } from '../application/use-cases/data/create-backup';
 import type { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import type { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import type { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
+import type { OpenExportedFileOutcome } from './exported-files';
 import type { Result as DomainResult } from '../domain/result';
 import type {
   BackupOutcomeDto,
   DatabaseLocationDto,
   DatabaseReplacementOutcomeDto,
+  InventoryExportOpenOutcomeDto,
   InventoryExportOutcomeDto,
   PublicError,
   Result,
@@ -45,6 +47,7 @@ import {
   identifierRequestSchema,
   inventoryCreateRequestSchema,
   inventoryExportListRequestSchema,
+  inventoryOpenExportRequestSchema,
   inventorySearchRequestSchema,
   inventoryUpdateRequestSchema,
   operationAvailableBalancesRequestSchema,
@@ -151,6 +154,10 @@ export type RegisterIpcHandlersInput = {
    * (рішення 136 — назва файла залежить від застосованого фільтра тримача). */
   readonly chooseExportDestination: (suggestedFileName: string) => Promise<string | null>;
   readonly revealDatabase: () => void;
+  /** Запамʼятовує щойно записаний експорт; відкривати рендерер може лише те, що тут є
+   * (`src/main/exported-files.ts` — чому саме набір, а не шлях із запиту). */
+  readonly rememberExportedFile: (filePath: string) => void;
+  readonly openExportedFile: (filePath: string) => Promise<OpenExportedFileOutcome>;
   /** Нативний діалог відкриття, дзеркально до `chooseBackupDestination` (рішення 89). */
   readonly chooseBackupSource: () => Promise<string | null>;
   readonly relaunchApplication: () => void;
@@ -311,14 +318,27 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
         return { ok: true, value: { status: 'CANCELLED' } };
       }
       const exported = await inventoryExport.execute({ filters, holderScope, destinationPath });
-      return exported.ok
-        ? {
-            ok: true,
-            value: { status: 'CREATED', filePath: destinationPath, rowCount: exported.value.rowCount },
-          }
-        : exported;
+      if (!exported.ok) {
+        return exported;
+      }
+      input.rememberExportedFile(destinationPath);
+      return {
+        ok: true,
+        value: { status: 'CREATED', filePath: destinationPath, rowCount: exported.value.rowCount },
+      };
     },
     mapValue: command(ipcChannels.inventoryExportList),
+  });
+  register(input, {
+    channel: ipcChannels.inventoryOpenExport,
+    schema: inventoryOpenExportRequestSchema,
+    invoke: async ({ filePath }): Promise<ApplicationResult<InventoryExportOpenOutcomeDto>> => {
+      const opened = await input.openExportedFile(filePath);
+      return opened.status === 'REFUSED'
+        ? { ok: false, error: { code: 'EXPORT_OPEN_FAILURE', message: opened.message } }
+        : { ok: true, value: { status: opened.status } };
+    },
+    mapValue: command(ipcChannels.inventoryOpenExport),
   });
 
   register(input, { channel: ipcChannels.operationPost, schema: operationPostRequestSchema, invoke: (request) => operations.execute(request), mapValue: command(ipcChannels.operationPost) });
