@@ -1,8 +1,12 @@
 import { CloseOutlined } from '@ant-design/icons';
-import { Button, Tag } from 'antd';
+import { Button, Flex, Tag } from 'antd';
 
 type FilterChipsProps = {
-  readonly chips: readonly { readonly key: string; readonly label: string; readonly onRemove: () => void }[];
+  readonly chips: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly onRemove: () => void;
+  }[];
   readonly onClearAll: () => void;
 };
 
@@ -12,7 +16,7 @@ export function FilterChips({ chips, onClearAll }: FilterChipsProps) {
   }
 
   return (
-    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
+    <Flex gap={8} wrap="wrap" align="center">
       {chips.map((chip) => (
         <Tag
           key={chip.key}
@@ -23,9 +27,14 @@ export function FilterChips({ chips, onClearAll }: FilterChipsProps) {
           {chip.label}
         </Tag>
       ))}
-      <Button type="link" onClick={onClearAll} size="small">
+      <Button
+        type="link"
+        onClick={onClearAll}
+        size="small"
+        style={{ display: 'inline-flex', alignItems: 'center' }}
+      >
         Скинути все
       </Button>
-    </div>
+    </Flex>
   );
 }

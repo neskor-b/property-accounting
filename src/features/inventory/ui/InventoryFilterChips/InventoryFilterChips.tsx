@@ -38,7 +38,8 @@ export function InventoryFilterChips({
 
   const chips = inventoryFilterChips(filters, {
     bookName: (bookId) => books.data?.find((book) => book.id === bookId)?.name,
-    locationName: (locationId) => locations.data?.find((location) => location.id === locationId)?.name,
+    locationName: (locationId) =>
+      locations.data?.find((location) => location.id === locationId)?.name,
     personName: (personId) => persons.data?.find((person) => person.id === personId)?.name,
   });
   const holderFilterApplied = hasAppliedHolderFilter(filters);
@@ -48,7 +49,7 @@ export function InventoryFilterChips({
   }
 
   return (
-    <Flex gap="middle" align="center" wrap="wrap">
+    <Flex gap="middle" align="center" wrap="wrap" style={{ alignItems: 'center' }}>
       <FilterChips
         chips={chips.map((chip) => ({
           ...chip,
@@ -65,6 +66,7 @@ export function InventoryFilterChips({
           value={holderScope}
           onChange={(value) => onHolderScopeChange(value as InventoryHolderScope)}
           options={[...holderScopeOptions]}
+          style={{ alignSelf: 'center' }}
         />
       )}
     </Flex>
