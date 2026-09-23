@@ -16,6 +16,8 @@ describe('formatInventoryItemLabel', () => {
         isActive: true,
         totalQuantityMilli: 0,
         totalValueMinor: 0,
+        holderQuantityMilli: null,
+        holderValueMinor: null,
         createdAt: '2026-08-30T00:00:00.000Z',
         updatedAt: '2026-08-30T00:00:00.000Z',
       }),

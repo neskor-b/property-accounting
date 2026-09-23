@@ -129,6 +129,10 @@ export type InventorySummaryDto = {
   readonly isActive: boolean;
   readonly totalQuantityMilli: number;
   readonly totalValueMinor: number;
+  /** Залишок у межах застосованого фільтра тримача (місце і/або особа); `null`, коли жодного не
+   * застосовано. */
+  readonly holderQuantityMilli: number | null;
+  readonly holderValueMinor: number | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 };

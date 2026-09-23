@@ -22,11 +22,13 @@ export function InventoryPage() {
     enteredQuery,
     filters,
     hasAppliedFilters,
+    holderScope,
     page,
     pageSize,
     query,
     search,
     setEnteredQuery,
+    setHolderScope,
     setPage,
   } = useInventorySearch();
 
@@ -58,6 +60,8 @@ export function InventoryPage() {
           filters={filters}
           clearFilter={clearFilter}
           clearFilters={clearFilters}
+          holderScope={holderScope}
+          onHolderScopeChange={setHolderScope}
         />
 
         {search.isError ? (
@@ -74,6 +78,8 @@ export function InventoryPage() {
             hasAppliedFilters={hasAppliedFilters}
             onClearFilters={clearFilters}
             emptyAction={<Link to="/inventory/new">Створити першу картку</Link>}
+            filters={filters}
+            holderScope={holderScope}
           />
         )}
       </Space>

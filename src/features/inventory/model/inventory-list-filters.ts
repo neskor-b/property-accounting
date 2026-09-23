@@ -32,6 +32,11 @@ export type InventoryFilterChip = {
   readonly label: string;
 };
 
+/** Which balance the list's quantity/value columns show once a holder filter is applied. Mirrors
+ * `InventorySearchParams['holderScope']` — kept as its own type so model functions that only need
+ * the scope, not the whole params shape, can say so. */
+export type InventoryHolderScope = 'HOLDER' | 'TOTAL';
+
 /** Resolves an id-based filter's display name. `undefined` means "name not known yet" (a
  * reference list still loading, or an id that no longer exists) — the chip for that filter is
  * then omitted rather than showing a raw id. */
@@ -150,4 +155,44 @@ export function inventoryFilterChips(
   }
 
   return chips;
+}
+
+/** A location and/or a person filter narrows the list to a holder's balance (decision 126: one
+ * rule, both filters). The backend fills `holderQuantityMilli`/`holderValueMinor` under exactly
+ * this same condition, so this is also the switch's visibility rule. */
+export function hasAppliedHolderFilter(filters: InventoryFilterValues): boolean {
+  return filters.locationId !== null || filters.personId !== null;
+}
+
+/** Names the balance a "Кількість"/«Загальна вартість» column currently shows, for the column
+ * header (decision 124 — the header must say whose number it is, never leave it ambiguous).
+ * `null` means no holder filter is applied, so the column stays unqualified as it always was.
+ * Under `TOTAL` the header just says "усього"; under `HOLDER` it names the applied location
+ * and/or person by their own resolved name, not a possessive phrase — a free-text name typed by
+ * the user cannot be declined into Ukrainian's genitive case reliably. */
+export function describeHolderScope(
+  filters: InventoryFilterValues,
+  scope: InventoryHolderScope,
+  names: Pick<InventoryFilterChipNames, 'locationName' | 'personName'>,
+): string | null {
+  if (!hasAppliedHolderFilter(filters)) {
+    return null;
+  }
+  if (scope === 'TOTAL') {
+    return 'усього';
+  }
+  const holderNames: string[] = [];
+  if (filters.locationId !== null) {
+    const name = names.locationName(filters.locationId);
+    if (name !== undefined) {
+      holderNames.push(name);
+    }
+  }
+  if (filters.personId !== null) {
+    const name = names.personName(filters.personId);
+    if (name !== undefined) {
+      holderNames.push(name);
+    }
+  }
+  return holderNames.length > 0 ? holderNames.join(', ') : null;
 }

@@ -7,9 +7,10 @@ import {
   inventoryFiltersFromParams,
   inventorySearchRequestFrom,
   type InventoryFilterValues,
+  type InventoryHolderScope,
 } from './inventory-list-filters';
 
-export type { InventoryFilterValues } from './inventory-list-filters';
+export type { InventoryFilterValues, InventoryHolderScope } from './inventory-list-filters';
 
 const inventoryListRoute = getRouteApi('/inventory');
 const inventoryPageSize = 20;
@@ -24,7 +25,7 @@ const unsetFilterValues: InventoryFilterValues = {
 };
 
 export function useInventorySearch() {
-  const { query, page, bookId, sheet, locationId, personId, state } =
+  const { query, page, bookId, sheet, locationId, personId, state, holderScope } =
     inventoryListRoute.useSearch();
   const navigate = inventoryListRoute.useNavigate();
   const [enteredQuery, setEnteredQuery] = useState(query);
@@ -47,7 +48,7 @@ export function useInventorySearch() {
     [enteredQuery],
   );
 
-  const params = { query, page, bookId, sheet, locationId, personId, state };
+  const params = { query, page, bookId, sheet, locationId, personId, state, holderScope };
   const filters = inventoryFiltersFromParams(params);
 
   /** Applies a full filter draft in one navigation (`docs/rules/renderer.md` §6b): computes the
@@ -75,6 +76,12 @@ export function useInventorySearch() {
     applyFilters(unsetFilterValues);
   }
 
+  /** Switches which balance the list's quantity/value columns show. Display only (14a design,
+   * "Перемикач на бекенд не їде") — it never changes the result set, so it never resets `page`. */
+  function setHolderScope(next: InventoryHolderScope): void {
+    navigate({ search: (current) => ({ ...current, holderScope: next }) });
+  }
+
   const offset = (page - 1) * inventoryPageSize;
   const search = useInventorySearchQuery(inventorySearchRequestFrom(params, offset));
 
@@ -87,6 +94,8 @@ export function useInventorySearch() {
     clearFilter,
     clearFilters,
     hasAppliedFilters: Boolean(bookId || sheet || locationId || personId || state !== 'ACTIVE'),
+    holderScope,
+    setHolderScope,
     page,
     setPage: (nextPage: number) =>
       navigate({ search: (current) => ({ ...current, page: nextPage }) }),

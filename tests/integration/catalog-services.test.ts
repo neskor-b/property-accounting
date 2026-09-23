@@ -394,7 +394,65 @@ describe('inventory catalog service', () => {
     expect(byLocationX.items[0]).toMatchObject({
       id: 'inventory-two-locations',
       totalQuantityMilli: 8000,
+      holderQuantityMilli: 5000,
+      holderValueMinor: 5000,
     });
+  });
+
+  it('leaves holder totals null when no holder filter is applied', async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      VALUES
+        ('inventory-no-holder-filter', '300004', 'Предмет без фільтра тримача', 'шт.', 1000, NULL, NULL);
+
+      INSERT INTO locations (id, name)
+      VALUES ('location-no-filter', 'Склад без фільтра');
+
+      INSERT INTO balances
+        (inventory_item_id, location_id, responsible_person_id, quantity_milli)
+      VALUES ('inventory-no-holder-filter', 'location-no-filter', NULL, 4000);
+    `);
+    const inventory = createInventoryService(context);
+
+    const unfiltered = await inventory.search({ query: '', ids: ['inventory-no-holder-filter'] });
+
+    expect(unfiltered.items[0]).toMatchObject({
+      totalQuantityMilli: 4000,
+      holderQuantityMilli: null,
+      holderValueMinor: null,
+    });
+  });
+
+  it("splits the holder's value under a filter the same way the card does (no ±1 kopiyka drift)", async () => {
+    const context = openTestDatabase();
+    context.sqlite.exec(`
+      INSERT INTO inventory_items
+        (id, inventory_number, name, unit, unit_price_minor)
+      VALUES ('fractional-item-search', 'fractional-item-search', 'Дробове майно', 'шт.', 1);
+      INSERT INTO locations (id, name)
+      VALUES ('fractional-search-a', 'Склад А'), ('fractional-search-b', 'Склад Б');
+      INSERT INTO balances
+        (inventory_item_id, location_id, responsible_person_id, quantity_milli)
+      VALUES
+        ('fractional-item-search', 'fractional-search-b', NULL, 500),
+        ('fractional-item-search', 'fractional-search-a', NULL, 500);
+    `);
+    const inventory = createInventoryService(context);
+
+    const card = await inventory.getCard('fractional-item-search');
+    const byLocationA = await inventory.search({
+      query: '',
+      locationId: 'fractional-search-a',
+    });
+
+    const cardShareForLocationA = card?.holderDistribution.find(
+      (holder) => holder.locationId === 'fractional-search-a',
+    )?.valueMinor;
+
+    expect(cardShareForLocationA).toBeDefined();
+    expect(byLocationA.items[0]?.holderValueMinor).toBe(cardShareForLocationA);
   });
 
   it('matches location and person on the same balances row, not independently across rows', async () => {
@@ -436,6 +494,10 @@ describe('inventory catalog service', () => {
 
     expect(mismatchedPair.items).toEqual([]);
     expect(matchingPair.items.map(({ id }) => id)).toEqual(['inventory-holder-pair']);
+    expect(matchingPair.items[0]).toMatchObject({
+      holderQuantityMilli: 6000,
+      holderValueMinor: 6000,
+    });
   });
 
   it('returns holder distribution, operation history, and linked documents on the inventory card', async () => {

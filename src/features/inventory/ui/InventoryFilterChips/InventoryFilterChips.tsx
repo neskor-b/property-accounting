@@ -1,6 +1,17 @@
+import { Flex, Segmented } from 'antd';
 import { FilterChips } from '../../../../renderer/lib/components';
 import { useReferenceOptions } from '../../../references';
-import { inventoryFilterChips, type InventoryFilterValues } from '../../model/inventory-list-filters';
+import {
+  hasAppliedHolderFilter,
+  inventoryFilterChips,
+  type InventoryFilterValues,
+  type InventoryHolderScope,
+} from '../../model/inventory-list-filters';
+
+const holderScopeOptions = [
+  { label: 'Тримача', value: 'HOLDER' },
+  { label: 'Усього', value: 'TOTAL' },
+] as const;
 
 // The applied filters and their removal handlers are the list screen's route-backed state, owned
 // by `useInventorySearch` (docs/rules/renderer.md §2, §6b). This component never reads the route
@@ -10,9 +21,17 @@ type InventoryFilterChipsProps = {
   readonly filters: InventoryFilterValues;
   readonly clearFilter: (key: keyof InventoryFilterValues) => void;
   readonly clearFilters: () => void;
+  readonly holderScope: InventoryHolderScope;
+  readonly onHolderScopeChange: (scope: InventoryHolderScope) => void;
 };
 
-export function InventoryFilterChips({ filters, clearFilter, clearFilters }: InventoryFilterChipsProps) {
+export function InventoryFilterChips({
+  filters,
+  clearFilter,
+  clearFilters,
+  holderScope,
+  onHolderScopeChange,
+}: InventoryFilterChipsProps) {
   const books = useReferenceOptions('ACCOUNTING_BOOK');
   const locations = useReferenceOptions('LOCATION');
   const persons = useReferenceOptions('RESPONSIBLE_PERSON');
@@ -22,17 +41,32 @@ export function InventoryFilterChips({ filters, clearFilter, clearFilters }: Inv
     locationName: (locationId) => locations.data?.find((location) => location.id === locationId)?.name,
     personName: (personId) => persons.data?.find((person) => person.id === personId)?.name,
   });
+  const holderFilterApplied = hasAppliedHolderFilter(filters);
+
+  if (chips.length === 0 && !holderFilterApplied) {
+    return null;
+  }
 
   return (
-    <FilterChips
-      chips={chips.map((chip) => ({
-        ...chip,
-        // `inventoryFilterChips` keys its chips exactly the way `clearFilter` expects
-        // ('bookId' | 'sheet' | 'locationId' | 'personId' | 'state'); the cast just recovers that
-        // narrower type from the chip's own, deliberately plain `string` key.
-        onRemove: () => clearFilter(chip.key as keyof InventoryFilterValues),
-      }))}
-      onClearAll={clearFilters}
-    />
+    <Flex gap="middle" align="center" wrap="wrap">
+      <FilterChips
+        chips={chips.map((chip) => ({
+          ...chip,
+          // `inventoryFilterChips` keys its chips exactly the way `clearFilter` expects
+          // ('bookId' | 'sheet' | 'locationId' | 'personId' | 'state'); the cast just recovers that
+          // narrower type from the chip's own, deliberately plain `string` key.
+          onRemove: () => clearFilter(chip.key as keyof InventoryFilterValues),
+        }))}
+        onClearAll={clearFilters}
+      />
+      {holderFilterApplied && (
+        <Segmented
+          aria-label="Кількість і вартість — тримача чи всієї картки"
+          value={holderScope}
+          onChange={(value) => onHolderScopeChange(value as InventoryHolderScope)}
+          options={[...holderScopeOptions]}
+        />
+      )}
+    </Flex>
   );
 }

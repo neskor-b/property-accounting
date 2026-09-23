@@ -38,11 +38,19 @@ type CatalogSystem = {
   readonly now: () => string;
 };
 
-type InventoryRow = Omit<InventorySummaryDto, 'isActive' | 'totalValueMinor'> & {
+type InventoryRow = Omit<
+  InventorySummaryDto,
+  'isActive' | 'totalValueMinor' | 'holderQuantityMilli' | 'holderValueMinor'
+> & {
   readonly isActive: number;
 };
 
 type InventoryHolderRow = Omit<InventoryHolderDto, 'valueMinor'>;
+
+type InventoryHolderFilter = {
+  readonly locationId?: string;
+  readonly personId?: string;
+};
 
 type InventoryDocumentRow = Omit<InventoryDocumentDto, 'isSigned'> & {
   readonly isSigned: number;
@@ -135,6 +143,8 @@ function inventorySummary(row: InventoryRow): InventorySummaryDto {
     ...row,
     isActive: row.isActive === 1,
     totalValueMinor: totalValue === 0 ? 0 : totalValue.value,
+    holderQuantityMilli: null,
+    holderValueMinor: null,
   };
 }
 
@@ -159,58 +169,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
     query: InventorySearch,
   ): Promise<Page<InventorySummaryDto>> {
     try {
-      const parameters: unknown[] = [];
-      const clauses: string[] = [];
-      const state = query.state ?? 'ACTIVE';
-      if (state === 'ACTIVE') {
-        clauses.push('inventory_items.is_active = 1');
-      } else if (state === 'ARCHIVED') {
-        clauses.push('inventory_items.is_active = 0');
-      }
-      if (query.query.length > 0) {
-        clauses.push(`(
-          catalog_casefold(inventory_items.inventory_number) LIKE catalog_casefold(?)
-          OR catalog_casefold(inventory_items.name) LIKE catalog_casefold(?)
-        )`);
-        parameters.push(
-          `%${query.query}%`,
-          `%${query.query}%`,
-        );
-      }
-      if (query.ids !== undefined) {
-        clauses.push(
-          query.ids.length === 0
-            ? '0 = 1'
-            : `inventory_items.id IN (${query.ids.map(() => '?').join(', ')})`,
-        );
-        parameters.push(...query.ids);
-      }
-      if (query.bookId) {
-        clauses.push('inventory_items.book_id = ?');
-        parameters.push(query.bookId);
-      }
-      if (query.sheet) {
-        clauses.push('catalog_casefold(inventory_items.sheet) = catalog_casefold(?)');
-        parameters.push(query.sheet);
-      }
-      if (query.locationId || query.personId) {
-        const holderConditions: string[] = [
-          'balances.inventory_item_id = inventory_items.id',
-          'balances.quantity_milli > 0',
-        ];
-        const holderParameters: unknown[] = [];
-        if (query.locationId) {
-          holderConditions.push('balances.location_id = ?');
-          holderParameters.push(query.locationId);
-        }
-        if (query.personId) {
-          holderConditions.push('balances.responsible_person_id = ?');
-          holderParameters.push(query.personId);
-        }
-        clauses.push(`EXISTS (SELECT 1 FROM balances WHERE ${holderConditions.join(' AND ')})`);
-        parameters.push(...holderParameters);
-      }
-      const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+      const { where, parameters } = this.buildInventoryFilter(query);
       const total = this.sqlite
         .prepare(`SELECT COUNT(*) AS count FROM inventory_items ${where}`)
         .get(...parameters) as { count: number };
@@ -240,8 +199,12 @@ export class SqliteInventoryRepository implements InventoryRepository {
            LIMIT ? OFFSET ?`,
         )
         .all(...parameters, query.limit, query.offset) as InventoryRow[];
+      const items = rows.map(inventorySummary);
       return {
-        items: rows.map(inventorySummary),
+        items: this.applyHolderTotals(items, {
+          locationId: query.locationId,
+          personId: query.personId,
+        }),
         total: total.count,
         limit: query.limit ?? 50,
         offset: query.offset ?? 0,
@@ -412,10 +375,80 @@ export class SqliteInventoryRepository implements InventoryRepository {
       .get(id) as InventoryRow | undefined;
   }
 
-  private readHolders(inventoryId: string, unitPriceMinor: number): InventoryHolderDto[] {
+  /**
+   * Builds the `WHERE` clause `search` (14a) and, later, `listForExport` (14b) both apply: single
+   * owner of inventory filter semantics, so the list and any export built on it never diverge.
+   */
+  private buildInventoryFilter(
+    query: Pick<InventorySearch, 'query' | 'ids' | 'bookId' | 'sheet' | 'locationId' | 'personId' | 'state'>,
+  ): { readonly where: string; readonly parameters: unknown[] } {
+    const parameters: unknown[] = [];
+    const clauses: string[] = [];
+    const state = query.state ?? 'ACTIVE';
+    if (state === 'ACTIVE') {
+      clauses.push('inventory_items.is_active = 1');
+    } else if (state === 'ARCHIVED') {
+      clauses.push('inventory_items.is_active = 0');
+    }
+    if (query.query.length > 0) {
+      clauses.push(`(
+        catalog_casefold(inventory_items.inventory_number) LIKE catalog_casefold(?)
+        OR catalog_casefold(inventory_items.name) LIKE catalog_casefold(?)
+      )`);
+      parameters.push(`%${query.query}%`, `%${query.query}%`);
+    }
+    if (query.ids !== undefined) {
+      clauses.push(
+        query.ids.length === 0
+          ? '0 = 1'
+          : `inventory_items.id IN (${query.ids.map(() => '?').join(', ')})`,
+      );
+      parameters.push(...query.ids);
+    }
+    if (query.bookId) {
+      clauses.push('inventory_items.book_id = ?');
+      parameters.push(query.bookId);
+    }
+    if (query.sheet) {
+      clauses.push('catalog_casefold(inventory_items.sheet) = catalog_casefold(?)');
+      parameters.push(query.sheet);
+    }
+    if (query.locationId || query.personId) {
+      const holderConditions: string[] = [
+        'balances.inventory_item_id = inventory_items.id',
+        'balances.quantity_milli > 0',
+      ];
+      const holderParameters: unknown[] = [];
+      if (query.locationId) {
+        holderConditions.push('balances.location_id = ?');
+        holderParameters.push(query.locationId);
+      }
+      if (query.personId) {
+        holderConditions.push('balances.responsible_person_id = ?');
+        holderParameters.push(query.personId);
+      }
+      clauses.push(`EXISTS (SELECT 1 FROM balances WHERE ${holderConditions.join(' AND ')})`);
+      parameters.push(...holderParameters);
+    }
+    return {
+      where: clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '',
+      parameters,
+    };
+  }
+
+  /** Balance rows for one or many cards, grouped by card id. The single reader behind both the
+   * card's `holderDistribution` and the list's per-page holder totals (14a design, "Читання"). */
+  private readBalanceRowsByItem(
+    inventoryIds: readonly string[],
+  ): Map<string, InventoryHolderRow[]> {
+    const byItem = new Map<string, InventoryHolderRow[]>();
+    if (inventoryIds.length === 0) {
+      return byItem;
+    }
     const rows = this.sqlite
       .prepare(
         `SELECT
+           balances.inventory_item_id AS inventoryItemId,
            balances.location_id AS locationId,
            locations.name AS locationName,
            balances.responsible_person_id AS personId,
@@ -425,13 +458,26 @@ export class SqliteInventoryRepository implements InventoryRepository {
          JOIN locations ON locations.id = balances.location_id
          LEFT JOIN responsible_people
            ON responsible_people.id = balances.responsible_person_id
-         WHERE balances.inventory_item_id = ? AND balances.quantity_milli > 0
+         WHERE balances.inventory_item_id IN (${inventoryIds.map(() => '?').join(', ')})
+           AND balances.quantity_milli > 0
          ORDER BY locations.name, responsible_people.name, balances.location_id`,
       )
-      .all(inventoryId) as InventoryHolderRow[];
+      .all(...inventoryIds) as (InventoryHolderRow & { readonly inventoryItemId: string })[];
+    for (const { inventoryItemId, ...holder } of rows) {
+      const holders = byItem.get(inventoryItemId) ?? [];
+      holders.push(holder);
+      byItem.set(inventoryItemId, holders);
+    }
+    return byItem;
+  }
+
+  private allocateHolderValues(
+    holders: readonly InventoryHolderRow[],
+    unitPriceMinor: number,
+  ): readonly InventoryHolderDto[] {
     const allocations = allocateLineValue({
       unitPriceMinor,
-      holders: rows.map(({ locationId, personId, quantityMilli }) => ({
+      holders: holders.map(({ locationId, personId, quantityMilli }) => ({
         locationId,
         personId,
         quantityMilli,
@@ -443,10 +489,45 @@ export class SqliteInventoryRepository implements InventoryRepository {
         'Облікове значення перевищує безпечний числовий діапазон',
       );
     }
-    return rows.map((holder, index) => ({
+    return holders.map((holder, index) => ({
       ...holder,
       valueMinor: allocations.value[index]?.valueMinor ?? 0,
     }));
+  }
+
+  private readHolders(inventoryId: string, unitPriceMinor: number): InventoryHolderDto[] {
+    const holders = this.readBalanceRowsByItem([inventoryId]).get(inventoryId) ?? [];
+    return [...this.allocateHolderValues(holders, unitPriceMinor)];
+  }
+
+  /** Fills `holderQuantityMilli`/`holderValueMinor` on each summary when a holder filter (location
+   * and/or person) is applied — `null` on both otherwise. Splits each card's full value across
+   * *all* its holders first (matching the card's own allocation), then sums the rows that satisfy
+   * the filter as one condition per balance row (decision 35/126 — mirrors the `EXISTS` clause). */
+  private applyHolderTotals(
+    items: readonly InventorySummaryDto[],
+    filter: InventoryHolderFilter,
+  ): InventorySummaryDto[] {
+    if (!filter.locationId && !filter.personId) {
+      return [...items];
+    }
+    const balanceRowsByItem = this.readBalanceRowsByItem(items.map((item) => item.id));
+    return items.map((item) => {
+      const holders = balanceRowsByItem.get(item.id) ?? [];
+      const allocated = this.allocateHolderValues(holders, item.unitPriceMinor);
+      let holderQuantityMilli = 0;
+      let holderValueMinor = 0;
+      for (const holder of allocated) {
+        const matches =
+          (!filter.locationId || holder.locationId === filter.locationId) &&
+          (!filter.personId || holder.personId === filter.personId);
+        if (matches) {
+          holderQuantityMilli += holder.quantityMilli;
+          holderValueMinor += holder.valueMinor;
+        }
+      }
+      return { ...item, holderQuantityMilli, holderValueMinor };
+    });
   }
 
   private readOperationHistory(inventoryId: string): InventoryOperationDto[] {

@@ -16,6 +16,10 @@ export const inventorySearchParamsSchema = z.object({
   // `search: { page: 'x' }` still compiles); kept because URL search values always arrive
   // as strings before Zod runs, and `.catch(1)` keeps the runtime value safe regardless.
   page: z.coerce.number().int().positive().catch(1).default(1),
+  // Which balance the quantity/value columns show once a holder filter (location and/or person)
+  // is applied — display only, never sent over IPC (decision 124/125 of the 14a design). Defaults
+  // to the holder's own share, because that is exactly what applying the filter asked to see.
+  holderScope: z.enum(['HOLDER', 'TOTAL']).catch('HOLDER').default('HOLDER'),
 });
 
 export type InventorySearchParams = z.infer<typeof inventorySearchParamsSchema>;
