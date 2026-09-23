@@ -4,6 +4,7 @@ import { err, ok, type Result } from '../../domain/result';
 import { quantityScale } from '../../domain/quantity';
 import type {
   SpreadsheetCell,
+  SpreadsheetRow,
   SpreadsheetTable,
   SpreadsheetWriteError,
   SpreadsheetWriter,
@@ -33,6 +34,14 @@ function headingRow(line: string): Row {
   return [{ value: line, type: String, fontWeight: 'bold' }];
 }
 
+/** A row carrying a role is set in bold — enough to separate a position from the balances listed
+ * under it without indentation tricks that a spreadsheet would treat as part of the value. */
+function toSheetRow(row: SpreadsheetRow): Row {
+  return row.cells.map((cell) =>
+    row.role === undefined ? toSheetCell(cell) : { ...toSheetCell(cell), fontWeight: 'bold' as const },
+  );
+}
+
 function toSheetData(table: SpreadsheetTable): SheetData {
   const headerRow: Row = table.columns.map((column) => ({
     value: column.title,
@@ -43,7 +52,7 @@ function toSheetData(table: SpreadsheetTable): SheetData {
     ...table.heading.map(headingRow),
     [],
     headerRow,
-    ...table.rows.map((row) => row.map(toSheetCell)),
+    ...table.rows.map(toSheetRow),
   ];
 }
 

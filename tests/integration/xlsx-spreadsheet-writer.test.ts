@@ -39,7 +39,8 @@ describe('XlsxSpreadsheetWriter', () => {
     heading: ['Перелік майна', 'Стан: активні'],
     columns: [{ title: 'Найменування', width: 20 }, { title: 'Кількість', width: 10 }],
     rows: [
-      [{ kind: 'TEXT', value: 'Стілець' }, { kind: 'QUANTITY', milli: 2000 }],
+      { cells: [{ kind: 'TEXT', value: 'Стілець' }, { kind: 'QUANTITY', milli: 2000 }], role: 'GROUP' },
+      { cells: [{ kind: 'TEXT', value: 'Склад А' }, { kind: 'QUANTITY', milli: 2000 }] },
     ],
   };
 

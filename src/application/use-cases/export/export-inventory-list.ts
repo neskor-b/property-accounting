@@ -10,6 +10,7 @@ import type {
 } from '../../ports/catalog-repositories';
 import type {
   SpreadsheetCell,
+  SpreadsheetRow,
   SpreadsheetTable,
   SpreadsheetWriteError,
   SpreadsheetWriter,
@@ -63,18 +64,20 @@ function formatHeadingTimestamp(now: Date): string {
   );
 }
 
-/** One comma-joined cell per holder property, deduplicated (decision 128: a person holding the
- * same card in two locations gets one row, with both locations named in one cell). */
-function joinHolderNames(holders: readonly InventoryHolderDto[], name: (holder: InventoryHolderDto) => string | null): string {
-  const names = new Set<string>();
-  for (const holder of holders) {
-    const value = name(holder);
-    if (value !== null) {
-      names.add(value);
-    }
-  }
-  return [...names].join(', ');
-}
+/** §8.1 already names a balance with no responsible person this way; the file reuses the term
+ * rather than inventing a second one for the same thing. */
+const unassignedPersonLabel = 'Не закріплено';
+
+/** A card with no balance at all: the row exists, but there is no holder to name. */
+const unknownHolderLabel = '—';
+
+/** One written row: a card's details plus the numbers of exactly one balance (decision 137). */
+type ExportLine = {
+  readonly locationName: string;
+  readonly personName: string;
+  readonly quantityMilli: number;
+  readonly valueMinor: number;
+};
 
 function sanitizeFileNameFragment(value: string): string {
   return value.replace(/[\\/:*?"<>|]/g, ' ').trim();
@@ -155,25 +158,44 @@ export class ExportInventoryList {
     holderScope: InventoryHolderScope,
   ): Promise<SpreadsheetTable> {
     const heading = await this.buildHeading(filters);
-    const dataRows = rows.map((row, index) => this.buildRow(row, index + 1, filters, holderScope));
-    const totalValueMinor = rows.reduce(
-      (sum, row) => sum + this.displayedValueMinor(row, holderScope),
-      0,
-    );
+    const dataRows: SpreadsheetRow[] = [];
+    let totalValueMinor = 0;
+    rows.forEach((row, index) => {
+      const lines = this.exportLines(row, filters, holderScope);
+      // A breakdown of one is not a breakdown: a card standing on a single balance in this
+      // selection stays one row, so a list filtered by person — where that is nearly always the
+      // case — does not double in length for nothing.
+      if (lines.length === 1) {
+        dataRows.push({ cells: this.buildCombinedRow(row, index + 1, lines[0]) });
+      } else {
+        dataRows.push({ cells: this.buildPositionRow(row, index + 1, lines), role: 'GROUP' });
+        for (const line of lines) {
+          dataRows.push({ cells: this.buildHolderRow(line) });
+        }
+      }
+      // Only the leaves are summed. A position row carries the same money again, and adding it
+      // would count every split card twice.
+      for (const line of lines) {
+        totalValueMinor += line.valueMinor;
+      }
+    });
     // Decision 132: only the position count and the value total — quantity never sums across
     // units outside one inventory number, and the file is the worst place for an exception.
-    const summaryRow: readonly SpreadsheetCell[] = [
-      text(''),
-      text(`Разом: ${rows.length} поз.`),
-      text(''),
-      text(''),
-      text(''),
-      text(''),
-      text(''),
-      money(totalValueMinor),
-      text(''),
-      text(''),
-    ];
+    const summaryRow: SpreadsheetRow = {
+      role: 'TOTAL',
+      cells: [
+        text(''),
+        text(`Разом: ${rows.length} поз.`),
+        text(''),
+        text(''),
+        text(''),
+        text(''),
+        text(''),
+        money(totalValueMinor),
+        text(''),
+        text(''),
+      ],
+    };
     return {
       sheetName: 'Перелік майна',
       heading,
@@ -235,24 +257,100 @@ export class ExportInventoryList {
     return row.holders.filter((holder) => holderMatchesFilter(holder, filters));
   }
 
-  private buildRow(
+  /**
+   * Decision 137, which supersedes 128: one written row per balance, not per card. Joining the
+   * holders into one cell lost the pairing — a card standing on three holders printed three
+   * locations in one cell and three people in another, and nothing in the file could say who held
+   * what, or how much. A card with no balance at all still gets its single row: dropping it would
+   * make the «усі картки» selection stop being a list of all cards.
+   */
+  private exportLines(
     row: InventoryExportRow,
-    position: number,
     filters: InventoryFilters,
     holderScope: InventoryHolderScope,
-  ): readonly SpreadsheetCell[] {
+  ): readonly ExportLine[] {
     const holders = this.scopedHolders(row, filters, holderScope);
+    if (holders.length === 0) {
+      return [
+        {
+          locationName: unknownHolderLabel,
+          personName: unknownHolderLabel,
+          quantityMilli: this.displayedQuantityMilli(row, holderScope),
+          valueMinor: this.displayedValueMinor(row, holderScope),
+        },
+      ];
+    }
+    return holders.map((holder) => ({
+      locationName: holder.locationName,
+      personName: holder.personName ?? unassignedPersonLabel,
+      quantityMilli: holder.quantityMilli,
+      valueMinor: holder.valueMinor,
+    }));
+  }
+
+  /**
+   * Decision 138, which revises 137: a card split across several balances is written as a
+   * position row carrying its own subtotal, followed by one row per balance. The flat version
+   * repeated the card's details on every row and read as unrelated duplicates of the same
+   * inventory number; the two levels say what the flat file could not — this is the position,
+   * and this is how it is spread.
+   */
+  private buildPositionRow(
+    row: InventoryExportRow,
+    position: number,
+    lines: readonly ExportLine[],
+  ): readonly SpreadsheetCell[] {
+    // Summing quantity inside one inventory number is the one place §8.1 allows it: one card,
+    // one unit of measure.
+    const quantityMilli = lines.reduce((sum, line) => sum + line.quantityMilli, 0);
+    const valueMinor = lines.reduce((sum, line) => sum + line.valueMinor, 0);
     return [
       text(String(position)),
       text(row.name),
       text(row.inventoryNumber),
       text(`${row.bookName ?? '—'} / ${row.sheet ?? '—'}`),
       text(row.unit),
-      quantity(this.displayedQuantityMilli(row, holderScope)),
+      quantity(quantityMilli),
       money(row.unitPriceMinor),
-      money(this.displayedValueMinor(row, holderScope)),
-      text(joinHolderNames(holders, (holder) => holder.locationName)),
-      text(joinHolderNames(holders, (holder) => holder.personName)),
+      money(valueMinor),
+      text(''),
+      text(''),
+    ];
+  }
+
+  /** A balance under its position row: only what differs between the balances is filled in. */
+  private buildHolderRow(line: ExportLine): readonly SpreadsheetCell[] {
+    return [
+      text(''),
+      text(''),
+      text(''),
+      text(''),
+      text(''),
+      quantity(line.quantityMilli),
+      text(''),
+      money(line.valueMinor),
+      text(line.locationName),
+      text(line.personName),
+    ];
+  }
+
+  /** A card whose selection holds a single balance: position and holder in one row. */
+  private buildCombinedRow(
+    row: InventoryExportRow,
+    position: number,
+    line: ExportLine,
+  ): readonly SpreadsheetCell[] {
+    return [
+      text(String(position)),
+      text(row.name),
+      text(row.inventoryNumber),
+      text(`${row.bookName ?? '—'} / ${row.sheet ?? '—'}`),
+      text(row.unit),
+      quantity(line.quantityMilli),
+      money(row.unitPriceMinor),
+      money(line.valueMinor),
+      text(line.locationName),
+      text(line.personName),
     ];
   }
 }

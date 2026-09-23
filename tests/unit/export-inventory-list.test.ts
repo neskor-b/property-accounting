@@ -125,6 +125,25 @@ describe('ExportInventoryList.describe', () => {
 });
 
 describe('ExportInventoryList.execute', () => {
+  const twoHolders = [
+    {
+      locationId: 'location-a',
+      locationName: 'Склад А',
+      personId: null,
+      personName: null,
+      quantityMilli: 2000,
+      valueMinor: 2000,
+    },
+    {
+      locationId: 'location-b',
+      locationName: 'Склад Б',
+      personId: null,
+      personName: null,
+      quantityMilli: 3000,
+      valueMinor: 3000,
+    },
+  ];
+
   it('refuses an empty selection without calling the writer', async () => {
     const writer = new FakeSpreadsheetWriter();
     const useCase = new ExportInventoryList(
@@ -147,29 +166,8 @@ describe('ExportInventoryList.execute', () => {
     expect(writer.lastTable).toBeNull();
   });
 
-  it('shows the holder share and only the matching holders under HOLDER scope', async () => {
-    const row = buildRow({
-      holderQuantityMilli: 2000,
-      holderValueMinor: 2000,
-      holders: [
-        {
-          locationId: 'location-a',
-          locationName: 'Склад А',
-          personId: null,
-          personName: null,
-          quantityMilli: 2000,
-          valueMinor: 2000,
-        },
-        {
-          locationId: 'location-b',
-          locationName: 'Склад Б',
-          personId: null,
-          personName: null,
-          quantityMilli: 3000,
-          valueMinor: 3000,
-        },
-      ],
-    });
+  it('keeps a card with one holder in scope on a single row, with no position row above it', async () => {
+    const row = buildRow({ holderQuantityMilli: 2000, holderValueMinor: 2000, holders: twoHolders });
     const writer = new FakeSpreadsheetWriter();
     const useCase = new ExportInventoryList(
       { listForExport: async () => [row] },
@@ -185,33 +183,78 @@ describe('ExportInventoryList.execute', () => {
     });
 
     expect(result).toEqual({ ok: true, value: { rowCount: 1 } });
+    // A breakdown of one is not a breakdown: one data row plus the summary, nothing else.
+    expect(writer.lastTable?.rows).toHaveLength(2);
     const dataRow = writer.lastTable?.rows[0];
-    expect(dataRow?.[5]).toEqual({ kind: 'QUANTITY', milli: 2000 });
-    expect(dataRow?.[7]).toEqual({ kind: 'MONEY', minor: 2000 });
-    expect(dataRow?.[8]).toEqual({ kind: 'TEXT', value: 'Склад А' });
-    const summaryRow = writer.lastTable?.rows[1];
-    expect(summaryRow?.[7]).toEqual({ kind: 'MONEY', minor: 2000 });
+    expect(dataRow?.role).toBe(undefined);
+    expect(dataRow?.cells[0]).toEqual({ kind: 'TEXT', value: '1' });
+    expect(dataRow?.cells[5]).toEqual({ kind: 'QUANTITY', milli: 2000 });
+    expect(dataRow?.cells[7]).toEqual({ kind: 'MONEY', minor: 2000 });
+    expect(dataRow?.cells[8]).toEqual({ kind: 'TEXT', value: 'Склад А' });
+    expect(dataRow?.cells[9]).toEqual({ kind: 'TEXT', value: 'Не закріплено' });
     expect(writer.lastTable?.heading).toContain('Місце зберігання: Склад А');
   });
 
-  it('shows the card total and every holder under TOTAL scope, even with a filter applied', async () => {
+  it('writes a position row with its own subtotal above one row per balance', async () => {
+    const row = buildRow({ holders: twoHolders });
+    const writer = new FakeSpreadsheetWriter();
+    const useCase = new ExportInventoryList(
+      { listForExport: async () => [row] },
+      new FakeReferenceQuery(),
+      writer,
+      () => fixedNow,
+    );
+
+    await useCase.execute({
+      filters: { query: '' },
+      holderScope: 'TOTAL',
+      destinationPath: '/tmp/list.xlsx',
+    });
+
+    expect(writer.lastTable?.rows).toHaveLength(4);
+    const [position, first, second, summary] = writer.lastTable?.rows ?? [];
+
+    // The position row carries the card and its subtotal across the balances below it.
+    expect(position?.role).toBe('GROUP');
+    expect(position?.cells[0]).toEqual({ kind: 'TEXT', value: '1' });
+    expect(position?.cells[1]).toEqual({ kind: 'TEXT', value: 'Стілець' });
+    expect(position?.cells[5]).toEqual({ kind: 'QUANTITY', milli: 5000 });
+    expect(position?.cells[7]).toEqual({ kind: 'MONEY', minor: 5000 });
+    // Holder columns stay empty on it — the breakdown is the rows beneath.
+    expect(position?.cells[8]).toEqual({ kind: 'TEXT', value: '' });
+    expect(position?.cells[9]).toEqual({ kind: 'TEXT', value: '' });
+
+    // Each balance names only what differs between them.
+    expect(first?.role).toBe(undefined);
+    expect(first?.cells[1]).toEqual({ kind: 'TEXT', value: '' });
+    expect(first?.cells[5]).toEqual({ kind: 'QUANTITY', milli: 2000 });
+    expect(first?.cells[7]).toEqual({ kind: 'MONEY', minor: 2000 });
+    expect(first?.cells[8]).toEqual({ kind: 'TEXT', value: 'Склад А' });
+    expect(second?.cells[5]).toEqual({ kind: 'QUANTITY', milli: 3000 });
+    expect(second?.cells[8]).toEqual({ kind: 'TEXT', value: 'Склад Б' });
+
+    // The total sums the balances only; adding the position row would count the card twice.
+    expect(summary?.role).toBe('TOTAL');
+    expect(summary?.cells[1]).toEqual({ kind: 'TEXT', value: 'Разом: 1 поз.' });
+    expect(summary?.cells[7]).toEqual({ kind: 'MONEY', minor: 5000 });
+  });
+
+  it('gives two people in one location a row each instead of one joined cell', async () => {
     const row = buildRow({
-      holderQuantityMilli: 2000,
-      holderValueMinor: 2000,
       holders: [
         {
           locationId: 'location-a',
           locationName: 'Склад А',
-          personId: null,
-          personName: null,
+          personId: 'person-1',
+          personName: 'Бачурний А.М.',
           quantityMilli: 2000,
           valueMinor: 2000,
         },
         {
-          locationId: 'location-b',
-          locationName: 'Склад Б',
-          personId: null,
-          personName: null,
+          locationId: 'location-a',
+          locationName: 'Склад А',
+          personId: 'person-2',
+          personName: 'Мартинюк І.І.',
           quantityMilli: 3000,
           valueMinor: 3000,
         },
@@ -226,20 +269,56 @@ describe('ExportInventoryList.execute', () => {
     );
 
     await useCase.execute({
-      filters: { query: '', locationId: 'location-a' },
+      filters: { query: '' },
       holderScope: 'TOTAL',
       destinationPath: '/tmp/list.xlsx',
     });
 
+    const [, first, second] = writer.lastTable?.rows ?? [];
+    expect(first?.cells[8]).toEqual({ kind: 'TEXT', value: 'Склад А' });
+    expect(first?.cells[9]).toEqual({ kind: 'TEXT', value: 'Бачурний А.М.' });
+    expect(second?.cells[8]).toEqual({ kind: 'TEXT', value: 'Склад А' });
+    expect(second?.cells[9]).toEqual({ kind: 'TEXT', value: 'Мартинюк І.І.' });
+  });
+
+  it('keeps a card without balances in the file as one zero row', async () => {
+    const row = buildRow({
+      isActive: false,
+      totalQuantityMilli: 0,
+      totalValueMinor: 0,
+      holders: [],
+    });
+    const writer = new FakeSpreadsheetWriter();
+    const useCase = new ExportInventoryList(
+      { listForExport: async () => [row] },
+      new FakeReferenceQuery(),
+      writer,
+      () => fixedNow,
+    );
+
+    await useCase.execute({
+      filters: { query: '', state: 'ALL' },
+      holderScope: 'TOTAL',
+      destinationPath: '/tmp/list.xlsx',
+    });
+
+    // Дропнути її означало б, що перелік «усі картки» перестав бути переліком усіх карток.
+    expect(writer.lastTable?.rows).toHaveLength(2);
     const dataRow = writer.lastTable?.rows[0];
-    expect(dataRow?.[5]).toEqual({ kind: 'QUANTITY', milli: 5000 });
-    expect(dataRow?.[8]).toEqual({ kind: 'TEXT', value: 'Склад А, Склад Б' });
+    expect(dataRow?.cells[5]).toEqual({ kind: 'QUANTITY', milli: 0 });
+    expect(dataRow?.cells[8]).toEqual({ kind: 'TEXT', value: '—' });
+    expect(dataRow?.cells[9]).toEqual({ kind: 'TEXT', value: '—' });
   });
 
   it('never sums quantity across the file, only positions and value (decision 132)', async () => {
     const writer = new FakeSpreadsheetWriter();
     const useCase = new ExportInventoryList(
-      { listForExport: async () => [buildRow(), buildRow({ id: 'inventory-2', inventoryNumber: '100002' })] },
+      {
+        listForExport: async () => [
+          buildRow(),
+          buildRow({ id: 'inventory-2', inventoryNumber: '100002' }),
+        ],
+      },
       new FakeReferenceQuery(),
       writer,
       () => fixedNow,
@@ -252,9 +331,9 @@ describe('ExportInventoryList.execute', () => {
     });
 
     const summaryRow = writer.lastTable?.rows[2];
-    expect(summaryRow?.[1]).toEqual({ kind: 'TEXT', value: 'Разом: 2 поз.' });
-    expect(summaryRow?.[5]).toEqual({ kind: 'TEXT', value: '' });
-    expect(summaryRow?.[7]).toEqual({ kind: 'MONEY', minor: 10000 });
+    expect(summaryRow?.cells[1]).toEqual({ kind: 'TEXT', value: 'Разом: 2 поз.' });
+    expect(summaryRow?.cells[5]).toEqual({ kind: 'TEXT', value: '' });
+    expect(summaryRow?.cells[7]).toEqual({ kind: 'MONEY', minor: 10000 });
   });
 
   it('always states which state subset the file represents, even the default', async () => {

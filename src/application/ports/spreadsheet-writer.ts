@@ -11,12 +11,24 @@ export type SpreadsheetCell =
   | { readonly kind: 'MONEY'; readonly minor: number }
   | { readonly kind: 'QUANTITY'; readonly milli: number };
 
+/**
+ * A row's structural role, not its styling: `GROUP` owns the rows written beneath it, `TOTAL`
+ * closes the table. How a role reads in the file — weight, a rule, indentation — is the adapter's
+ * call, the same division of labour decision 129 draws for everything else in this port.
+ */
+export type SpreadsheetRowRole = 'GROUP' | 'TOTAL';
+
+export type SpreadsheetRow = {
+  readonly cells: readonly SpreadsheetCell[];
+  readonly role?: SpreadsheetRowRole;
+};
+
 export type SpreadsheetTable = {
   readonly sheetName: string;
   /** Free-text lines above the table — filters applied, timestamp. One string per printed line. */
   readonly heading: readonly string[];
   readonly columns: readonly { readonly title: string; readonly width: number }[];
-  readonly rows: readonly (readonly SpreadsheetCell[])[];
+  readonly rows: readonly SpreadsheetRow[];
 };
 
 export type SpreadsheetWriteError = {
