@@ -1,7 +1,7 @@
 import { err, ok, type Result } from '../../domain/result';
 import type { Element } from '@xmldom/xmldom';
 import type { DocumentStructure, ParagraphLocation } from '../../domain/document-templates';
-import { elementChildren, hasAncestor, isElement, listParagraphs, loadDocument, MARKUP_NS, ownTexts, paragraphText, WORD_NS } from './ooxml-document';
+import { elementChildren, hasAncestor, indexSelectableTexts, isElement, listParagraphs, loadDocument, MARKUP_NS, ownTexts, paragraphText, WORD_NS, type SelectableTextIndex } from './ooxml-document';
 
 type MarkingSegment = { offset: number; text: string; bold: boolean; italic: boolean; underline: boolean };
 export type MarkingBlock =
@@ -32,9 +32,9 @@ function runProperties(text: Element): Element | undefined {
   return undefined;
 }
 
-function segments(paragraph: Element): MarkingSegment[] {
+function segments(paragraph: Element, index: SelectableTextIndex): MarkingSegment[] {
   let offset = 0;
-  return ownTexts(paragraph).map((textNode) => {
+  return ownTexts(paragraph, index).map((textNode) => {
     const text = textNode.textContent ?? '';
     const properties = runProperties(textNode);
     const segment = {
@@ -90,6 +90,7 @@ function textBoxes(paragraph: Element, renderChildren: (parent: Element) => Mark
 export function readMarkingView(bytes: Uint8Array): Result<{ view: MarkingViewDto; structure: DocumentStructure }, TemplateSourceError> {
   try {
     const { zip, xml } = loadDocument(bytes);
+    const textIndex = indexSelectableTexts(xml);
     const body = xml.getElementsByTagNameNS(WORD_NS, 'body').item(0);
     if (!body) throw new Error('Missing document body');
     const paragraphs = listParagraphs(xml);
@@ -104,7 +105,7 @@ export function readMarkingView(bytes: Uint8Array): Result<{ view: MarkingViewDt
         return [{
           kind: 'PARAGRAPH', paragraph, align: alignment(child),
           numbered: Boolean(wordProperty(directChild(child, 'pPr'), 'numPr')),
-          segments: segments(child), textBoxes: textBoxes(child, renderChildren),
+          segments: segments(child, textIndex), textBoxes: textBoxes(child, renderChildren),
         }];
       }
       if (isElement(child, WORD_NS, 'tbl')) {
@@ -114,7 +115,7 @@ export function readMarkingView(bytes: Uint8Array): Result<{ view: MarkingViewDt
     });
 
     const structure: DocumentStructure = {
-      paragraphs: paragraphs.map((paragraph, index) => ({ textLength: paragraphText(paragraph).length, location: places[index] })),
+      paragraphs: paragraphs.map((paragraph, index) => ({ textLength: paragraphText(paragraph, textIndex).length, location: places[index] })),
       tables: tables.map((table, tableNumber) => ({
         rows: tableRows(table).map((row, rowNumber) => ({
           cells: rowCells(row).map((_, cellNumber) => ({

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import PizZip from 'pizzip';
+import { indexSelectableTexts, listParagraphs, loadDocument, ownTexts, paragraphText, WORD_NS } from '../../src/infrastructure/docx/ooxml-document';
 import { readMarkingView } from '../../src/infrastructure/docx/ooxml-marking-view';
 import { buildDocx, emptyNumberedParagraph, splitRunsParagraph, textBoxParagraph, twoRowHeaderTable } from '../support/docx-fixture';
 
@@ -106,6 +107,38 @@ describe('DOCX marking view', () => {
       { kind: 'PARAGRAPH', paragraph: 1, segments: [{ offset: 0, text: 'Б' }] },
     ]);
     expect(result.value.structure.paragraphs.map((paragraph) => paragraph.textLength)).toEqual([1, 1]);
+  });
+
+  it('indexes a long document once and rebuilds selectable text after XML edits', () => {
+    const body = Array.from({ length: 400 }, (_, number) => {
+      const begin = number === 100 ? '<w:r><w:fldChar w:fldCharType="begin"/></w:r>' : '';
+      const end = number === 250 ? '<w:r><w:fldChar w:fldCharType="end"/></w:r>' : '';
+      return `<w:p>${begin}<w:r><w:t>N${number}</w:t></w:r>${end}</w:p>`;
+    }).join('');
+    const { xml } = loadDocument(buildDocx(body));
+    const paragraphs = listParagraphs(xml);
+    const index = indexSelectableTexts(xml);
+
+    expect(paragraphs).toHaveLength(400);
+    expect(paragraphText(paragraphs[99], index)).toBe('N99');
+    expect(ownTexts(paragraphs[100], index)).toEqual([]);
+    expect(paragraphText(paragraphs[249], index)).toBe('');
+    expect(paragraphText(paragraphs[250], index)).toBe('');
+    expect(paragraphText(paragraphs[251], index)).toBe('N251');
+    expect(paragraphText(paragraphs[399], index)).toBe('N399');
+    const marking = readMarkingView(buildDocx(body));
+    expect(marking.ok).toBe(true);
+    if (!marking.ok) return;
+    expect(marking.value.structure.paragraphs[249].textLength).toBe(0);
+    expect(marking.value.view.blocks[251]).toMatchObject({ kind: 'PARAGRAPH', paragraph: 251, segments: [{ offset: 0, text: 'N251' }] });
+
+    const run = xml.createElementNS(WORD_NS, 'w:r');
+    const text = xml.createElementNS(WORD_NS, 'w:t');
+    text.appendChild(xml.createTextNode('+'));
+    run.appendChild(text);
+    paragraphs[399].appendChild(run);
+    expect(paragraphText(paragraphs[399], index)).toBe('N399');
+    expect(paragraphText(paragraphs[399], indexSelectableTexts(xml))).toBe('N399+');
   });
 
   it('rejects bytes that are not a zip', () => {
