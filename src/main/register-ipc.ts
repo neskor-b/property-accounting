@@ -16,6 +16,10 @@ import type { CheckDataIntegrity } from '../application/use-cases/data/check-dat
 import type { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import type { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
 import type { OpenExportedFileOutcome } from './exported-files';
+import type { ManageDocumentTemplates } from '../application/use-cases/document-templates/manage-document-templates';
+import type { GenerateDocument } from '../application/use-cases/document-templates/generate-document';
+import type { ManageGeneratedDocuments } from '../application/use-cases/document-templates/manage-generated-documents';
+import { registerDocumentTemplateIpc } from './register-document-template-ipc';
 import type { Result as DomainResult } from '../domain/result';
 import type {
   BackupOutcomeDto,
@@ -74,6 +78,9 @@ type ApplicationFailure = PublicError;
 type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
 export type IpcServices = {
+  documentTemplates: Pick<ManageDocumentTemplates, 'list' | 'get' | 'import' | 'saveLayout' | 'rename' | 'delete' | 'readOriginal'>;
+  generateDocument: Pick<GenerateDocument, 'generate'>;
+  generatedDocuments: Pick<ManageGeneratedDocuments, 'list' | 'getValues' | 'rename' | 'link' | 'unlink' | 'delete' | 'readFile'>;
   inventory: Pick<
     ManageInventory,
     'search' | 'getCard' | 'create' | 'update' | 'archive'
@@ -159,6 +166,10 @@ export type RegisterIpcHandlersInput = {
   /** Нативний діалог відкриття, дзеркально до `chooseBackupDestination` (рішення 89). */
   readonly chooseBackupSource: () => Promise<string | null>;
   readonly relaunchApplication: () => void;
+  readonly chooseTemplateSource: () => Promise<{ fileName: string; bytes: Uint8Array } | null>;
+  readonly chooseGeneratedDestination: (suggestedFileName: string) => Promise<string | null>;
+  readonly writeFile: (path: string, bytes: Uint8Array) => void;
+  readonly openReadOnlyCopy: (input: { fileName: string; bytes: Uint8Array }) => Promise<{ status: 'OPENED' | 'REVEALED' }>;
 };
 
 const invalidRequest: PublicError = {
@@ -195,7 +206,7 @@ function recordUnexpectedFailure(
   }
 }
 
-function publicResult<Value>(input: {
+export function publicResult<Value>(input: {
   readonly result: ApplicationResult<Value>;
   readonly diagnostics: Diagnostics;
   readonly channel: IpcChannel;
@@ -216,6 +227,12 @@ function publicResult<Value>(input: {
       message: input.result.error.message,
       operationCount: input.result.error.operationCount,
     });
+  }
+  if (input.result.error.code === 'TEMPLATE_LAYOUT_INVALID') {
+    return failure({ code: input.result.error.code, message: input.result.error.message, violations: input.result.error.violations });
+  }
+  if (input.result.error.code === 'GENERATION_VALUES_INVALID') {
+    return failure({ code: input.result.error.code, message: input.result.error.message, keys: input.result.error.keys });
   }
   return failure({
     code: input.result.error.code,
@@ -261,7 +278,7 @@ function secureHandler<Request, Value>(input: {
   };
 }
 
-function register<Request, Value>(
+export function register<Request, Value>(
   input: RegisterIpcHandlersInput,
   definition: {
     readonly channel: IpcChannel;
@@ -297,6 +314,8 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   const command = (channel: IpcChannel) =>
     <Value>(value: ApplicationResult<Value>) =>
       publicResult({ result: value, diagnostics: input.diagnostics, channel });
+
+  registerDocumentTemplateIpc(input);
 
   register(input, { channel: ipcChannels.inventorySearch, schema: inventorySearchRequestSchema, invoke: (request) => inventory.search(request) });
   register(input, { channel: ipcChannels.inventoryGetCard, schema: identifierRequestSchema, invoke: ({ id }) => inventory.getCard(id) });

@@ -1,6 +1,7 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   app,
   dialog,
@@ -23,6 +24,13 @@ import { CreateBackup } from '../application/use-cases/data/create-backup';
 import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
+import { ManageDocumentTemplates } from '../application/use-cases/document-templates/manage-document-templates';
+import { GenerateDocument } from '../application/use-cases/document-templates/generate-document';
+import { ManageGeneratedDocuments } from '../application/use-cases/document-templates/manage-generated-documents';
+import { SqliteDocumentTemplateRepository } from '../infrastructure/database/sqlite-document-template-repository';
+import { SqliteGeneratedDocumentRepository } from '../infrastructure/database/sqlite-generated-document-repository';
+import { OoxmlDocxTemplateEngine } from '../infrastructure/docx/ooxml-docx-template-engine';
+import { createReadOnlyCopies } from './read-only-copies';
 import { createExportedFiles } from './exported-files';
 import {
   openDatabase,
@@ -68,6 +76,18 @@ const exportedFiles = createExportedFiles({
   openFile: (filePath) => shell.openPath(filePath),
   revealFile: (filePath) => shell.showItemInFolder(filePath),
 });
+function readOnlyCopies() { return createReadOnlyCopies({
+  root: join(app.getPath('userData'), 'opened'),
+  createId: randomUUID,
+  writeFile: (filePath, bytes) => {
+    mkdirSync(dirname(filePath), { recursive: true });
+    writeFileSync(filePath, bytes);
+  },
+  makeReadOnly: (filePath) => chmodSync(filePath, 0o444),
+  removeDirectory: (directory) => rmSync(directory, { recursive: true, force: true }),
+  openFile: (filePath) => shell.openPath(filePath),
+  revealFile: (filePath) => shell.showItemInFolder(filePath),
+}); }
 
 export function isTrustedIpcSender(input: {
   readonly event: Pick<IpcMainInvokeEvent, 'sender' | 'senderFrame'>;
@@ -129,7 +149,17 @@ export function createIpcServices(input: {
     referenceRepository,
     new XlsxSpreadsheetWriter(),
   );
+  const templateTransactions = new SqliteTransactionRunner(input.sqlite);
+  const templateRepository = new SqliteDocumentTemplateRepository();
+  const generatedRepository = new SqliteGeneratedDocumentRepository();
+  const templateEngine = new OoxmlDocxTemplateEngine();
   return {
+    documentTemplates: new ManageDocumentTemplates(templateTransactions, templateRepository, templateEngine, {
+      createId: randomUUID,
+      sha256: (bytes) => createHash('sha256').update(bytes).digest('hex'),
+    }),
+    generateDocument: new GenerateDocument(templateTransactions, templateRepository, generatedRepository, templateEngine),
+    generatedDocuments: new ManageGeneratedDocuments(templateTransactions, templateRepository, generatedRepository),
     inventory: new ManageInventory(inventoryRepository, referenceRepository),
     inventoryExport: {
       describe: exportInventoryList.describe.bind(exportInventoryList),
@@ -250,11 +280,33 @@ function registerApplicationHandlers(context: DatabaseContext): void {
       app.relaunch();
       app.quit();
     },
+    chooseTemplateSource: async () => {
+      if (mainWindow === undefined) return null;
+      const chosen = await dialog.showOpenDialog(mainWindow, {
+        title: 'Імпортувати шаблон', properties: ['openFile'],
+        filters: [{ name: 'Документ Word', extensions: ['docx', 'doc'] }],
+      });
+      if (chosen.canceled || chosen.filePaths.length === 0) return null;
+      const filePath = chosen.filePaths[0];
+      return { fileName: basename(filePath), bytes: readFileSync(filePath) };
+    },
+    chooseGeneratedDestination: async (suggestedFileName) => {
+      if (mainWindow === undefined) return null;
+      const chosen = await dialog.showSaveDialog(mainWindow, {
+        title: 'Зберегти сформований документ',
+        defaultPath: join(app.getPath('documents'), suggestedFileName),
+        filters: [{ name: 'Документ Word', extensions: ['docx'] }],
+      });
+      return chosen.canceled || !chosen.filePath ? null : chosen.filePath;
+    },
+    writeFile: (filePath, bytes) => writeFileSync(filePath, bytes),
+    openReadOnlyCopy: (source) => readOnlyCopies().open(source),
   });
   handlersRegistered = true;
 }
 
 export function startApplication(): BrowserWindow | undefined {
+  readOnlyCopies().clear();
   const databasePath = getDatabasePath(app.getPath('userData'));
   if (databaseContext === undefined) {
     try {

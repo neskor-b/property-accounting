@@ -54,6 +54,22 @@ export const ipcChannels = Object.freeze({
   dataCreateDatabase: 'accounting:data:create-database',
   dataRelaunch: 'accounting:data:relaunch',
   homeGetDashboard: 'accounting:home:get-dashboard',
+  documentTemplateList: 'accounting:document-templates:list',
+  documentTemplateGet: 'accounting:document-templates:get',
+  documentTemplateImport: 'accounting:document-templates:import',
+  documentTemplateSaveLayout: 'accounting:document-templates:save-layout',
+  documentTemplateRename: 'accounting:document-templates:rename',
+  documentTemplateDelete: 'accounting:document-templates:delete',
+  documentTemplateOpenOriginal: 'accounting:document-templates:open-original',
+  generatedDocumentGenerate: 'accounting:generated-documents:generate',
+  generatedDocumentList: 'accounting:generated-documents:list',
+  generatedDocumentGetValues: 'accounting:generated-documents:get-values',
+  generatedDocumentRename: 'accounting:generated-documents:rename',
+  generatedDocumentLink: 'accounting:generated-documents:link',
+  generatedDocumentUnlink: 'accounting:generated-documents:unlink',
+  generatedDocumentDelete: 'accounting:generated-documents:delete',
+  generatedDocumentOpen: 'accounting:generated-documents:open',
+  generatedDocumentSaveAs: 'accounting:generated-documents:save-as',
 } as const);
 
 export type IpcChannel = (typeof ipcChannels)[keyof typeof ipcChannels];

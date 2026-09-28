@@ -116,6 +116,28 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     getDashboard: () => call<ReturnType<AccountingApi['home']['getDashboard']> extends Promise<infer Value> ? Value : never>(ipcChannels.homeGetDashboard),
   });
 
+  const documentTemplateCapabilities = {
+    list: () => call(ipcChannels.documentTemplateList, {}),
+    get: (id) => call(ipcChannels.documentTemplateGet, { id }),
+    import: () => call(ipcChannels.documentTemplateImport, {}),
+    saveLayout: (id, layout) => call(ipcChannels.documentTemplateSaveLayout, { id, layout }),
+    rename: (id, name) => call(ipcChannels.documentTemplateRename, { id, name }),
+    delete: (id) => call(ipcChannels.documentTemplateDelete, { id }),
+    openOriginal: (id) => call(ipcChannels.documentTemplateOpenOriginal, { id }),
+  } satisfies AccountingApi['documentTemplates'];
+  const documentTemplates: AccountingApi['documentTemplates'] = Object.freeze(documentTemplateCapabilities);
+  const generatedDocuments: AccountingApi['generatedDocuments'] = Object.freeze({
+    generate: (request) => call(ipcChannels.generatedDocumentGenerate, request),
+    list: (request) => call(ipcChannels.generatedDocumentList, request),
+    getValues: (id) => call(ipcChannels.generatedDocumentGetValues, { id }),
+    rename: (id, title) => call(ipcChannels.generatedDocumentRename, { id, title }),
+    link: (id, documentId) => call(ipcChannels.generatedDocumentLink, { id, documentId }),
+    unlink: (id) => call(ipcChannels.generatedDocumentUnlink, { id }),
+    delete: (id) => call(ipcChannels.generatedDocumentDelete, { id }),
+    open: (id) => call(ipcChannels.generatedDocumentOpen, { id }),
+    saveAs: (id) => call(ipcChannels.generatedDocumentSaveAs, { id }),
+  });
+
   return Object.freeze({
     inventory,
     operations,
@@ -125,5 +147,7 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     references,
     data,
     home,
+    documentTemplates,
+    generatedDocuments,
   });
 }

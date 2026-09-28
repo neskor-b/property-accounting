@@ -28,6 +28,8 @@ import type {
   OperationPostRequest,
   OperationTypeCreateRequest,
   MovementPrimitive,
+  TemplateLayoutRequest,
+  GenerationValuesRequest,
 } from './schemas';
 
 export type PublicErrorCode =
@@ -106,15 +108,36 @@ export type PublicErrorCode =
   | 'REPLACEMENT_INTERRUPTED'
   | 'EXPORT_EMPTY_SELECTION'
   | 'EXPORT_WRITE_FAILURE'
-  | 'EXPORT_OPEN_FAILURE';
+  | 'EXPORT_OPEN_FAILURE'
+  | 'TEMPLATE_SOURCE_NOT_DOCX'
+  | 'TEMPLATE_SOURCE_TOO_LARGE'
+  | 'TEMPLATE_SOURCE_UNREADABLE'
+  | 'TEMPLATE_COMPILE_FAILED'
+  | 'TEMPLATE_LAYOUT_INVALID'
+  | 'TEMPLATE_NOT_FOUND'
+  | 'GENERATED_DOCUMENT_NOT_FOUND'
+  | 'GENERATION_VALUES_INVALID'
+  | 'FILE_OPEN_FAILED'
+  | 'TEMPLATE_NAME_INVALID'
+  | 'GENERATED_DOCUMENT_TITLE_INVALID';
+
+export type TemplateLayoutViolationDto = { readonly rule: string; readonly field?: string; readonly list?: string; readonly paragraph?: number };
 
 export type PublicError = {
-  readonly code: Exclude<PublicErrorCode, 'DOCUMENT_HAS_OPERATIONS'>;
+  readonly code: Exclude<PublicErrorCode, 'DOCUMENT_HAS_OPERATIONS' | 'TEMPLATE_LAYOUT_INVALID' | 'GENERATION_VALUES_INVALID'>;
   readonly message: string;
 } | {
   readonly code: 'DOCUMENT_HAS_OPERATIONS';
   readonly message: string;
   readonly operationCount: number;
+} | {
+  readonly code: 'TEMPLATE_LAYOUT_INVALID';
+  readonly message: string;
+  readonly violations: readonly TemplateLayoutViolationDto[];
+} | {
+  readonly code: 'GENERATION_VALUES_INVALID';
+  readonly message: string;
+  readonly keys: readonly string[];
 };
 
 export type Result<Value> =
@@ -532,7 +555,46 @@ export type OperationTypeDto = {
   readonly updatedAt: string;
 };
 
+export type TemplateSummaryDto = {
+  readonly id: string; readonly name: string; readonly sourceFileName: string;
+  readonly sourceSha256: string; readonly createdAt: string; readonly updatedAt: string;
+  readonly fieldCount: number; readonly listCount: number; readonly generatedCount: number;
+};
+export type TemplateMarkingBlockDto =
+  | { readonly kind: 'PARAGRAPH'; readonly paragraph: number; readonly align: 'left' | 'center' | 'right' | 'justify'; readonly numbered: boolean; readonly segments: readonly { readonly offset: number; readonly text: string; readonly bold: boolean; readonly italic: boolean; readonly underline: boolean }[]; readonly textBoxes: readonly (readonly TemplateMarkingBlockDto[])[] }
+  | { readonly kind: 'TABLE'; readonly table: number; readonly rows: readonly { readonly cells: readonly { readonly blocks: readonly TemplateMarkingBlockDto[] }[] }[] };
+export type TemplateMarkingViewDto = { readonly blocks: readonly TemplateMarkingBlockDto[]; readonly notices: readonly string[] };
+export type TemplateDetailsDto = { readonly template: TemplateSummaryDto; readonly layout: TemplateLayoutRequest; readonly view: TemplateMarkingViewDto };
+export type GeneratedDocumentSummaryDto = {
+  readonly id: string; readonly templateId: string | null; readonly templateName: string;
+  readonly documentId: string | null; readonly title: string; readonly fileName: string;
+  readonly createdAt: string; readonly updatedAt: string; readonly documentLabel: string | null;
+};
+export type GeneratedDocumentSearchRequest = { readonly query: string; readonly templateId?: string; readonly documentId?: string; readonly limit: number; readonly offset: number };
+export type GeneratedDocumentValuesDto = { readonly templateId: string | null; readonly values: GenerationValuesRequest; readonly discardedLabels: readonly string[] };
+export type OpenReadOnlyCopyOutcomeDto = { readonly status: 'OPENED' | 'REVEALED' };
+
 export type AccountingApi = Readonly<{
+  documentTemplates: Readonly<{
+    list(): Promise<Result<readonly TemplateSummaryDto[]>>;
+    get(id: string): Promise<Result<TemplateDetailsDto>>;
+    import(): Promise<Result<{ readonly status: 'CREATED'; readonly id: string } | { readonly status: 'CANCELLED' }>>;
+    saveLayout(id: string, layout: TemplateLayoutRequest): Promise<Result<void>>;
+    rename(id: string, name: string): Promise<Result<void>>;
+    delete(id: string): Promise<Result<void>>;
+    openOriginal(id: string): Promise<Result<OpenReadOnlyCopyOutcomeDto>>;
+  }>;
+  generatedDocuments: Readonly<{
+    generate(request: { readonly templateId: string; readonly values: GenerationValuesRequest; readonly title: string; readonly documentId: string | null }): Promise<Result<{ readonly id: string; readonly fileName: string }>>;
+    list(request: GeneratedDocumentSearchRequest): Promise<Result<{ readonly items: readonly GeneratedDocumentSummaryDto[]; readonly total: number }>>;
+    getValues(id: string): Promise<Result<GeneratedDocumentValuesDto>>;
+    rename(id: string, title: string): Promise<Result<void>>;
+    link(id: string, documentId: string): Promise<Result<void>>;
+    unlink(id: string): Promise<Result<void>>;
+    delete(id: string): Promise<Result<void>>;
+    open(id: string): Promise<Result<OpenReadOnlyCopyOutcomeDto>>;
+    saveAs(id: string): Promise<Result<{ readonly status: 'SAVED' | 'CANCELLED' }>>;
+  }>;
   inventory: Readonly<{
     search(request: InventorySearchRequest): Promise<Result<PageDto<InventorySummaryDto>>>;
     getCard(id: string): Promise<Result<InventoryCardDto | null>>;
