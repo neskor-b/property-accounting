@@ -2,7 +2,7 @@ import { Empty, Progress, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { InventoryCardDto } from '../../../../shared/contracts';
 import { formatHryvnia, formatQuantity } from '../../../../renderer/lib/utils';
-import { formatUkrainianCount } from '../../lib/formatUkrainianCount';
+import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import {
   buildInventoryAllocationRows,
   countAssignedPeople,

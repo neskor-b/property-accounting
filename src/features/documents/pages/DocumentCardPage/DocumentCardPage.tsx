@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { App as AntdApp, Flex } from 'antd';
+import { App as AntdApp, Button, Flex, Popconfirm, Typography } from 'antd';
 import {
   AlertState,
   EmptyState,
@@ -7,8 +7,10 @@ import {
   Page,
   TagEditor,
 } from '../../../../renderer/lib/components';
+import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
+import styles from './DocumentCardPage.module.css';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import { useDocumentCardQuery, useDocumentTagsMutation } from '../../api/document-api';
+import { useDocumentCardQuery, useDocumentDeleteMutation, useDocumentTagsMutation } from '../../api/document-api';
 import { DocumentCardTabs } from '../../ui/DocumentCardTabs';
 import { DocumentSummary } from '../../ui/DocumentSummary';
 
@@ -20,6 +22,7 @@ export function DocumentCardPage() {
   const { tab } = documentCardRoute.useSearch();
   const navigate = documentCardRoute.useNavigate();
   const card = useDocumentCardQuery(documentId);
+  const deleteDocument = useDocumentDeleteMutation(documentId);
   const setTags = useDocumentTagsMutation(documentId);
 
   if (card.isLoading || card.isError || !card.data) {
@@ -38,6 +41,18 @@ export function DocumentCardPage() {
   }
 
   const document = card.data;
+  const operationCount = document.linkedOperations.length;
+  const linkCount = document.linkedDocuments.length;
+
+  async function confirmDelete() {
+    try {
+      await deleteDocument.mutateAsync();
+      await navigate({ to: '/documents' });
+      notification.success({ title: 'Документ видалено' });
+    } catch (error) {
+      notification.error(failureNotification(error, 'Не вдалося видалити документ'));
+    }
+  }
 
   return (
     <Page title={`${document.documentTypeName} ${document.number ?? ''}`.trim()}>
@@ -63,6 +78,33 @@ export function DocumentCardPage() {
             navigate({ search: (current) => ({ ...current, tab: nextTab }) })
           }
         />
+        <div className={styles.dangerZone}>
+          <div className={styles.dangerCopy}>
+            <Typography.Text strong>Видалення документа</Typography.Text>
+            <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
+              {operationCount > 0
+                ? `Документ є підставою ${formatUkrainianCount(operationCount, {
+                    one: 'операції', few: 'операцій', many: 'операцій', other: 'операції',
+                  })}. Щоб видалити його, спершу видаліть ці операції або змініть у них підставу.`
+                : 'Документ без операцій можна видалити разом із його зв’язками й позначками.'}
+            </Typography.Paragraph>
+          </div>
+          {operationCount > 0 ? (
+            <Button danger disabled>Видалити документ</Button>
+          ) : (
+            <Popconfirm
+              title="Видалити документ?"
+              description={`Документ зникне з реєстру й головної.${linkCount > 0
+                ? ` Буде знято зв’язки з іншими документами: ${linkCount}.` : ''}`}
+              okText="Видалити"
+              cancelText="Скасувати"
+              okButtonProps={{ danger: true }}
+              onConfirm={confirmDelete}
+            >
+              <Button danger loading={deleteDocument.isPending}>Видалити документ</Button>
+            </Popconfirm>
+          )}
+        </div>
       </Flex>
     </Page>
   );

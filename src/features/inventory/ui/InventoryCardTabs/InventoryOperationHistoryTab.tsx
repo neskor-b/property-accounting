@@ -10,7 +10,7 @@ import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
 import type { InventoryCardDto, InventoryOperationDto } from '../../../../shared/contracts';
 import { formatQuantity } from '../../../../renderer/lib/utils';
-import { formatUkrainianCount } from '../../lib/formatUkrainianCount';
+import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import styles from './InventoryCardTabs.module.css';
 
 type InventoryOperationHistoryTabProps = {

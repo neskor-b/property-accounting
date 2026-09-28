@@ -18,6 +18,7 @@ import {
   useSearchSelectSource,
 } from '../../../renderer/lib/components';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
+import { invalidateDataIntegrity } from '../../data';
 import { invalidateHome } from '../../home';
 
 export type DocumentSearchParameters = DocumentSearchRequest;
@@ -218,6 +219,32 @@ export function useDocumentLinkMutation(documentId: string) {
       await Promise.all([
         invalidateDocument(queryClient, documentId),
         invalidateDocument(queryClient, targetDocumentId),
+      ]);
+    },
+    retry: false,
+  });
+}
+
+export function useDocumentDeleteMutation(documentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (): Promise<void> =>
+      invokeAccountingApi(
+        () => window.accountingApi.documents.delete({ id: documentId }),
+        'Не вдалося видалити документ',
+      ),
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: documentKeys.detail(documentId), exact: true });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: documentKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: documentKeys.summaries() }),
+        // Інші картки могли кешувати зв'язок із щойно видаленим документом.
+        queryClient.invalidateQueries({
+          queryKey: documentKeys.details(),
+          predicate: (query) => query.queryKey[2] !== documentId,
+        }),
+        invalidateHome(queryClient),
+        invalidateDataIntegrity(queryClient),
       ]);
     },
     retry: false,

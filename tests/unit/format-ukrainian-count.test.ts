@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatUkrainianCount } from '../../src/features/inventory/lib/formatUkrainianCount';
+import { formatUkrainianCount } from '../../src/renderer/lib/format-ukrainian-count';
 
 describe('formatUkrainianCount', () => {
   const operationForms = {
