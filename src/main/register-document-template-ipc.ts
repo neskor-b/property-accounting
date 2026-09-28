@@ -70,11 +70,14 @@ export function registerDocumentTemplateIpc(input: RegisterIpcHandlersInput): vo
     invoke: async ({ id }) => {
       const file = await generatedDocuments.readFile(id);
       if (!file.ok) return file;
-      const destination = await input.chooseGeneratedDestination(file.value.fileName);
-      if (destination === null) return { ok: true as const, value: { status: 'CANCELLED' as const } };
-      try { input.writeFile(destination, file.value.bytes); }
-      catch { return { ok: false as const, error: fileSaveFailure }; }
-      return { ok: true as const, value: { status: 'SAVED' as const } };
+      try {
+        const destination = await input.chooseGeneratedDestination(file.value.fileName);
+        if (destination === null) return { ok: true as const, value: { status: 'CANCELLED' as const } };
+        input.writeFile(destination, file.value.bytes);
+        return { ok: true as const, value: { status: 'SAVED' as const } };
+      } catch {
+        return { ok: false as const, error: fileSaveFailure };
+      }
     },
     mapValue: command(ipcChannels.generatedDocumentSaveAs),
   });

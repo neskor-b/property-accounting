@@ -187,6 +187,22 @@ describe('document template IPC boundary', () => {
     expect(await handlers.get(ipcChannels.generatedDocumentSaveAs)?.({} as never, { id: 'g1' })).toEqual({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'Не вдалося зберегти файл документа' } });
   });
 
+  it('returns a typed save failure when the destination dialog rejects without writing', async () => {
+    const services = createStubIpcServices();
+    services.generatedDocuments.readFile = async () => ({ ok: true, value: { fileName: 'a.docx', bytes: new Uint8Array([1]) } });
+    const writeFile = vi.fn();
+    const { handlers } = registerForTest(services, true, {
+      chooseGeneratedDestination: async () => { throw new Error('native dialog unavailable'); },
+      writeFile,
+    });
+
+    expect(await handlers.get(ipcChannels.generatedDocumentSaveAs)?.({} as never, { id: 'g1' })).toEqual({
+      ok: false,
+      error: { code: 'STORAGE_FAILURE', message: 'Не вдалося зберегти файл документа' },
+    });
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
   it('preserves layout violation addresses in a public failure', async () => {
     const services = createStubIpcServices();
     services.documentTemplates.saveLayout = async () => ({ ok: false, error: { code: 'TEMPLATE_LAYOUT_INVALID', message: 'Неправильна розмітка', violations: [{ rule: 'MARKS_OVERLAP', paragraph: 3, field: 'date' }] } });
