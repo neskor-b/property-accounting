@@ -1,5 +1,7 @@
 import { useId, type ReactNode } from 'react';
 import { Typography } from 'antd';
+import { ArrowLeftOutlined } from '@ant-design/icons';
+import { Link, type LinkProps } from '@tanstack/react-router';
 import styles from './Page.module.css';
 
 type PageProps = {
@@ -8,16 +10,22 @@ type PageProps = {
   readonly subtitle?: ReactNode;
   /** Дії над предметом сторінки. Межа з тілом — docs/rules/renderer.md §6d. */
   readonly actions?: ReactNode;
+  readonly backTo?: LinkProps['to'];
   readonly children: ReactNode;
 };
 
-export function Page({ title, subtitle, actions, children }: PageProps) {
+export function Page({ title, subtitle, actions, backTo, children }: PageProps) {
   const titleId = useId();
 
   return (
     <section className={styles.page} aria-labelledby={titleId}>
       <header className={styles.header}>
         <div className={styles.heading}>
+          {backTo ? (
+            <Link className={styles.back} to={backTo} aria-label="Назад">
+              <ArrowLeftOutlined aria-hidden="true" />
+            </Link>
+          ) : null}
           <div className={styles.headingText}>
             {/* Нульовий margin — інлайновим стилем, а не класом модуля: власне правило
                 Ant Design (`h3.ant-typography`) специфічніше за клас, і перебивати його

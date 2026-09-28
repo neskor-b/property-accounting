@@ -6,7 +6,8 @@ export type NavigationSectionKey =
   | 'operations'
   | 'documents'
   | 'settings'
-  | 'data';
+  | 'data'
+  | 'tools';
 
 // A feature-published shell menu entry. `path: null` marks a section whose screen does
 // not exist yet: it stays visible, because the six sections are part of the agreed shell,

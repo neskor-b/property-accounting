@@ -1,0 +1,1 @@
+export { createDocumentTemplateRoutes } from './routes';

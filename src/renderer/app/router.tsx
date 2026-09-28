@@ -12,6 +12,8 @@ import { createHomeRoutes } from '../../features/home';
 import { createOperationRoutes } from '../../features/operations';
 import { createSettingsRoutes } from '../../features/settings';
 import { createDataRoutes } from '../../features/data';
+import { createToolsRoutes } from '../../features/tools';
+import { createDocumentTemplateRoutes } from '../../features/document-templates';
 import { ApplicationShell } from './ApplicationShell';
 
 const rootRoute = createRootRoute({ component: ApplicationShell });
@@ -25,6 +27,8 @@ export function createAppRouter(history: RouterHistory = createHashHistory()) {
     ...createDocumentTypeRoutes(rootRoute),
     ...createSettingsRoutes(rootRoute),
     ...createDataRoutes(rootRoute),
+    ...createToolsRoutes(rootRoute),
+    ...createDocumentTemplateRoutes(rootRoute),
   ]);
   return createRouter({
     routeTree,

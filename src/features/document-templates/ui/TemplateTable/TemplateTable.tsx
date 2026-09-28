@@ -1,0 +1,109 @@
+import { useState } from 'react';
+import { App as AntdApp, Button, Empty, Popconfirm, Space, Table } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import { Link } from '@tanstack/react-router';
+import type { TemplateSummaryDto } from '../../../../shared/contracts';
+import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { useTemplateDeleteMutation, useTemplateOpenOriginalMutation } from '../../api/document-template-api';
+import { TemplateRenameModal } from './TemplateRenameModal';
+
+const dateTimeFormat = new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'short' });
+
+export function TemplateTable({ templates, loading, onImport }: {
+  readonly templates: readonly TemplateSummaryDto[];
+  readonly loading: boolean;
+  readonly onImport: () => Promise<void>;
+}) {
+  const { notification } = AntdApp.useApp();
+  const [renaming, setRenaming] = useState<TemplateSummaryDto | null>(null);
+  const remove = useTemplateDeleteMutation();
+  const openOriginal = useTemplateOpenOriginalMutation();
+
+  async function open(id: string): Promise<void> {
+    try {
+      await openOriginal.mutateAsync(id);
+    } catch (error) {
+      notification.error(failureNotification(error, 'Не вдалося відкрити оригінал шаблону'));
+    }
+  }
+
+  async function deleteTemplate(id: string): Promise<void> {
+    try {
+      await remove.mutateAsync(id);
+      notification.success({ title: 'Шаблон видалено' });
+    } catch (error) {
+      notification.error(failureNotification(error, 'Не вдалося видалити шаблон'));
+    }
+  }
+
+  const columns: ColumnsType<TemplateSummaryDto> = [
+    {
+      title: 'Назва',
+      dataIndex: 'name',
+      render: (_name: string, template) => (
+        <Link to="/tools/document-templates/$templateId" params={{ templateId: template.id }}>
+          {template.name}
+        </Link>
+      ),
+    },
+    {
+      title: 'Поля / списки',
+      render: (_value: unknown, template) => `${template.fieldCount} / ${template.listCount}`,
+    },
+    {
+      title: 'Змінено',
+      dataIndex: 'updatedAt',
+      render: (value: string) => dateTimeFormat.format(new Date(value)),
+    },
+    {
+      title: 'Дії',
+      render: (_value: unknown, template) => (
+        <Space wrap>
+          <Link to="/tools/document-templates/$templateId/generate" params={{ templateId: template.id }}>
+            Сформувати
+          </Link>
+          <Button type="link" onClick={() => void open(template.id)} loading={openOriginal.isPending && openOriginal.variables === template.id}>
+            Відкрити оригінал
+          </Button>
+          <Button type="link" onClick={() => setRenaming(template)}>Перейменувати</Button>
+          <Popconfirm
+            title="Видалити шаблон?"
+            description={template.generatedCount > 0
+              ? `Сформовані документи (${template.generatedCount}) залишаться доступними.`
+              : 'Шаблон буде видалено.'}
+            okText="Видалити"
+            cancelText="Скасувати"
+            okButtonProps={{ danger: true }}
+            onConfirm={() => deleteTemplate(template.id)}
+          >
+            <Button type="link" danger loading={remove.isPending && remove.variables === template.id}>
+              Видалити
+            </Button>
+          </Popconfirm>
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <Table
+        rowKey="id"
+        dataSource={[...templates]}
+        columns={columns}
+        loading={{ spinning: loading, description: 'Завантаження шаблонів…' }}
+        pagination={false}
+        locale={{
+          emptyText: (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Шаблонів ще немає">
+              <Button onClick={() => void onImport()}>Імпортувати перший шаблон</Button>
+            </Empty>
+          ),
+        }}
+      />
+      {renaming ? (
+        <TemplateRenameModal key={renaming.id} template={renaming} onClose={() => setRenaming(null)} />
+      ) : null}
+    </>
+  );
+}

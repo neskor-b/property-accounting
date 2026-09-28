@@ -4,6 +4,7 @@ import { homeNavigationItem } from '../../features/home';
 import { operationsNavigationItem } from '../../features/operations';
 import { settingsNavigationItem } from '../../features/settings';
 import { dataNavigationItem } from '../../features/data';
+import { toolsNavigationItem } from '../../features/tools';
 import type { NavigationItem, NavigationSectionKey } from '../lib/navigation-item';
 
 // Published by features (`inventoryNavigationItem`, `documentsNavigationItem`) plus the sections
@@ -19,6 +20,7 @@ export const primaryNavigationItems: readonly NavigationItem[] = [
 export const utilityNavigationItems: readonly NavigationItem[] = [
   settingsNavigationItem,
   dataNavigationItem,
+  toolsNavigationItem,
 ];
 
 export const navigationItems: readonly NavigationItem[] = [

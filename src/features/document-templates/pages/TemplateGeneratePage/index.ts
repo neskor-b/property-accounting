@@ -1,0 +1,1 @@
+export { TemplateGeneratePage } from './TemplateGeneratePage';
