@@ -87,6 +87,19 @@ describe('DOCX template compiler', () => {
     expect(children(run, 'rPr')[0]?.getElementsByTagNameNS(WORD_NS, 'rFonts').item(0)?.getAttributeNS(WORD_NS, 'ascii')).toBe('Times New Roman');
   });
 
+  it('fills an empty selectable anchor without altering excluded text-box text', () => {
+    const xml = compiled(buildDocx(textBoxParagraph), layout({
+      fields: [field], marks: [{ at: { paragraph: 0, start: 0, end: 0 }, target: { field: 'f1' } }],
+    }));
+    const paragraphs = listParagraphs(xml);
+    const index = indexSelectableTexts(xml);
+    expect(paragraphText(paragraphs[0], index)).toBe('{f1}');
+    expect(paragraphText(paragraphs[1], index)).toBe('Напис у рамці');
+    expect(Array.from(xml.getElementsByTagNameNS(WORD_NS, 'txbxContent'))
+      .map((content) => content.getElementsByTagNameNS(WORD_NS, 't').item(0)?.textContent))
+      .toEqual(['Напис у рамці', 'Напис у рамці']);
+  });
+
   it('mirrors a text box edit into mc:Fallback', () => {
     const xml = compiled(buildDocx(textBoxParagraph), layout({
       fields: [field], marks: [{ at: { paragraph: 1, start: 0, end: 13 }, target: { field: 'f1' } }],
@@ -94,6 +107,17 @@ describe('DOCX template compiler', () => {
     const contents = Array.from(xml.getElementsByTagNameNS(WORD_NS, 'txbxContent'));
     expect(contents).toHaveLength(2);
     expect(contents.map((content) => content.getElementsByTagNameNS(WORD_NS, 't').item(0)?.textContent)).toEqual(['{f1}', '{f1}']);
+  });
+
+  it('mirrors the edited later mc:Choice into mc:Fallback', () => {
+    const box = (value: string) => `<w:txbxContent><w:p><w:r><w:t>${value}</w:t></w:r></w:p></w:txbxContent>`;
+    const body = `<w:p><w:r><mc:AlternateContent><mc:Choice Requires="first"><wps:wsp><wps:txbx>${box('Перший')}</wps:txbx></wps:wsp></mc:Choice><mc:Choice Requires="second"><wps:wsp><wps:txbx>${box('Другий')}</wps:txbx></wps:wsp></mc:Choice><mc:Fallback><v:shape><v:textbox>${box('Запасний')}</v:textbox></v:shape></mc:Fallback></mc:AlternateContent></w:r></w:p>`;
+    const xml = compiled(buildDocx(body), layout({
+      fields: [field], marks: [{ at: { paragraph: 2, start: 0, end: 6 }, target: { field: 'f1' } }],
+    }));
+    expect(Array.from(xml.getElementsByTagNameNS(WORD_NS, 'txbxContent'))
+      .map((content) => content.getElementsByTagNameNS(WORD_NS, 't').item(0)?.textContent))
+      .toEqual(['Перший', '{f1}', '{f1}']);
   });
 
   it('preserves a text box fallback when the choice was not edited', () => {

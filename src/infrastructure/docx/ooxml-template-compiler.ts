@@ -44,8 +44,8 @@ function replaceRange(paragraph: Element, index: SelectableTextIndex, originalLe
   const total = texts.reduce((length, text) => length + required(originalLengths.get(text)), 0);
   if (start < 0 || end > total || start > end) throw new Error('Invalid text range');
   if (start === end) {
-    if (start !== 0 || total !== 0 || paragraph.getElementsByTagNameNS(WORD_NS, 't').length !== 0) {
-      throw new Error('Only a genuinely empty paragraph accepts an empty range');
+    if (start !== 0 || total !== 0) {
+      throw new Error('Only an empty selectable paragraph accepts an empty range');
     }
     addRun(paragraph, label);
     return;
@@ -129,25 +129,28 @@ function markerParagraph(source: Element, label: string): Element {
   return paragraph;
 }
 
-function choiceAlternative(node: Node): Element | undefined {
-  for (let parent = node.parentNode; parent; parent = parent.parentNode) {
-    if (isElement(parent, MARKUP_NS, 'Choice') && parent.parentNode
-      && isElement(parent.parentNode, MARKUP_NS, 'AlternateContent')) return parent.parentNode;
+function choiceTextBox(node: Node): Element | undefined {
+  let box: Element | undefined;
+  for (let parent: Node | null = node; parent; parent = parent.parentNode) {
+    if (!box && isElement(parent, WORD_NS, 'txbxContent')) box = parent;
+    if (isElement(parent, MARKUP_NS, 'Choice')) return box;
   }
   return undefined;
 }
 
-function mirrorTextBoxes(alternatives: ReadonlySet<Element>): void {
-  for (const alternative of alternatives) {
-    const choice = elementChildren(alternative).find((child) => isElement(child, MARKUP_NS, 'Choice'));
+function mirrorTextBoxes(changedBoxes: ReadonlySet<Element>): void {
+  for (const box of changedBoxes) {
+    let parent: Node | null = box.parentNode;
+    while (parent && !isElement(parent, MARKUP_NS, 'Choice')) parent = parent.parentNode;
+    const choice = parent;
+    const alternative = choice?.parentNode;
+    if (!choice || !alternative || !isElement(alternative, MARKUP_NS, 'AlternateContent')) continue;
     const fallback = elementChildren(alternative).find((child) => isElement(child, MARKUP_NS, 'Fallback'));
-    if (!choice || !fallback) continue;
+    if (!fallback) continue;
     const choiceContents = Array.from(choice.getElementsByTagNameNS(WORD_NS, 'txbxContent'));
     const fallbackContents = Array.from(fallback.getElementsByTagNameNS(WORD_NS, 'txbxContent'));
-    for (let i = 0; i < choiceContents.length; i += 1) {
-      const old = fallbackContents[i];
-      if (old) old.parentNode?.replaceChild(choiceContents[i].cloneNode(true), old);
-    }
+    const old = fallbackContents[choiceContents.indexOf(box)];
+    if (old) old.parentNode?.replaceChild(box.cloneNode(true), old);
   }
 }
 
@@ -160,10 +163,10 @@ export function compileTemplate(bytes: Uint8Array, layout: TemplateLayout): Resu
     const tables = Array.from(xml.getElementsByTagNameNS(WORD_NS, 'tbl'))
       .filter((table) => !hasAncestor(table, MARKUP_NS, 'Fallback'));
     const rows = tables.map((table) => children(table, 'tr'));
-    const changedAlternatives = new Set<Element>();
+    const changedBoxes = new Set<Element>();
     const noteChange = (node: Node): void => {
-      const alternative = choiceAlternative(node);
-      if (alternative) changedAlternatives.add(alternative);
+      const box = choiceTextBox(node);
+      if (box) changedBoxes.add(box);
     };
 
     for (const mark of layout.marks) noteChange(required(paragraphs[mark.at.paragraph]));
@@ -201,7 +204,7 @@ export function compileTemplate(bytes: Uint8Array, layout: TemplateLayout): Resu
       }
     }
 
-    mirrorTextBoxes(changedAlternatives);
+    mirrorTextBoxes(changedBoxes);
     zip.file('word/document.xml', new XMLSerializer().serializeToString(xml));
     return ok(zip.generate({ type: 'uint8array' }));
   } catch {
