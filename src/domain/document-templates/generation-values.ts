@@ -23,7 +23,8 @@ function isCalendarDate(value: string): boolean {
   return month >= 1 && month <= 12 && day >= 1 && day <= daysInMonth[month - 1];
 }
 
-function validValue(kind: ValueKind, value: string): boolean {
+function validValue(kind: ValueKind, value: unknown): boolean {
+  if (typeof value !== 'string') return false;
   if (value === '') return true;
   if (kind === 'DATE') return isCalendarDate(value);
   if (kind === 'NUMBER') return /^-?\d+([.,]\d+)?$/.test(value);

@@ -70,6 +70,20 @@ describe('document template generation values', () => {
     expect(result).toMatchObject({ ok: false, error: { keys: ['date', 'total', 'received', 'quantity'] } });
   });
 
+  it('rejects runtime non-string field values for text and number kinds', () => {
+    const malformed = { fields: { note: 42, total: 123 }, lists: {} } as unknown as GenerationValues;
+    expect(validateGenerationValues(layout, malformed)).toMatchObject({
+      ok: false, error: { keys: ['note', 'total'] },
+    });
+  });
+
+  it('rejects runtime non-string list column values for text and number kinds', () => {
+    const malformed = { fields: {}, lists: { items: [{ name: 42, quantity: 123 }] } } as unknown as GenerationValues;
+    expect(validateGenerationValues(layout, malformed)).toMatchObject({
+      ok: false, error: { keys: ['name', 'quantity'] },
+    });
+  });
+
   it('accepts empty strings for every editable kind and preserves number text', () => {
     const input = values({ date: '', note: '', total: '-001,50' }, [{ name: '', received: '', quantity: '' }]);
     expect(validateGenerationValues(layout, input)).toEqual({ ok: true, value: input });
