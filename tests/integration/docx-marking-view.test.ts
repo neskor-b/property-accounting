@@ -84,6 +84,30 @@ describe('DOCX marking view', () => {
     expect(result.value.view.blocks[1]).toMatchObject({ kind: 'PARAGRAPH', paragraph: 2 });
   });
 
+  it('omits nested complex field results and keeps surrounding offsets contiguous', () => {
+    const body = '<w:p><w:r><w:t>До </w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> DATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>01.01.2000</w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:t>вкладене</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:t>ще результат</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:t> після</w:t></w:r></w:p>';
+    const result = readMarkingView(buildDocx(body));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.view.blocks[0]).toMatchObject({
+      kind: 'PARAGRAPH', paragraph: 0,
+      segments: [{ offset: 0, text: 'До ' }, { offset: 3, text: ' після' }],
+    });
+    expect(result.value.structure.paragraphs[0].textLength).toBe(9);
+  });
+
+  it('keeps a complex field hidden across paragraph boundaries', () => {
+    const body = '<w:p><w:r><w:t>А</w:t></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r></w:p><w:p><w:r><w:t>2</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:r><w:t>Б</w:t></w:r></w:p>';
+    const result = readMarkingView(buildDocx(body));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.view.blocks).toMatchObject([
+      { kind: 'PARAGRAPH', paragraph: 0, segments: [{ offset: 0, text: 'А' }] },
+      { kind: 'PARAGRAPH', paragraph: 1, segments: [{ offset: 0, text: 'Б' }] },
+    ]);
+    expect(result.value.structure.paragraphs.map((paragraph) => paragraph.textLength)).toEqual([1, 1]);
+  });
+
   it('rejects bytes that are not a zip', () => {
     expect(readMarkingView(Buffer.from('not a zip'))).toMatchObject({ ok: false, error: { code: 'TEMPLATE_SOURCE_UNREADABLE' } });
   });

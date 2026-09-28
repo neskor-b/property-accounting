@@ -45,15 +45,35 @@ export function listParagraphs(doc: Document): Element[] {
   return Array.from(doc.getElementsByTagNameNS(WORD_NS, 'p')).filter((paragraph) => !hasAncestor(paragraph, MARKUP_NS, 'Fallback'));
 }
 
+// These are the paragraph's selectable text nodes, shared by the view and compiler.
+// Field results use ordinary w:t nodes, so their begin/end state must follow document order.
 export function ownTexts(paragraph: Element): Element[] {
-  return Array.from(paragraph.getElementsByTagNameNS(WORD_NS, 't')).filter((text) => {
-    if (excluded(text)) return false;
-    for (let parent = text.parentNode; parent; parent = parent.parentNode) {
-      if (parent === paragraph) return true;
-      if (isElement(parent, WORD_NS, 'p')) return false;
+  const texts: Element[] = [];
+  let fieldDepth = 0;
+  let foundParagraph = false;
+
+  const visit = (node: Element, currentParagraph: Element | undefined): boolean => {
+    if ((node.namespaceURI === MARKUP_NS && node.localName === 'Fallback')
+      || (node.namespaceURI === WORD_NS && (node.localName === 'sdt' || node.localName === 'fldSimple'))) return false;
+    const owner = node.namespaceURI === WORD_NS && node.localName === 'p' ? node : currentParagraph;
+    if (node === paragraph) foundParagraph = true;
+    if (node.namespaceURI === WORD_NS && node.localName === 'fldChar') {
+      const kind = node.getAttributeNS(WORD_NS, 'fldCharType');
+      if (kind === 'begin') fieldDepth += 1;
+      if (kind === 'end') fieldDepth = Math.max(0, fieldDepth - 1);
+    } else if (node.namespaceURI === WORD_NS && node.localName === 't' && owner === paragraph && fieldDepth === 0) {
+      texts.push(node);
     }
-    return false;
-  });
+    for (const child of elementChildren(node)) {
+      if (visit(child, owner)) return true;
+    }
+    return node === paragraph;
+  };
+
+  const root = paragraph.ownerDocument?.documentElement;
+  if (root) visit(root, undefined);
+  if (!foundParagraph && !excluded(paragraph)) visit(paragraph, undefined);
+  return texts;
 }
 
 export function paragraphText(paragraph: Element): string {
