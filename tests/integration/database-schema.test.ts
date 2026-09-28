@@ -248,9 +248,11 @@ describe('database schema', () => {
       'document_links',
       'document_registers',
       'document_tags',
+      'document_templates',
       'document_type_statuses',
       'document_types',
       'documents',
+      'generated_documents',
       'inventory_items',
       'locations',
       'operation_lines',
@@ -299,6 +301,18 @@ describe('database schema', () => {
         )
         .get(),
     ).toEqual({ required: 0 });
+  });
+
+  it('adds document template tables to an existing stamped database', () => {
+    const databasePath = createTestDatabasePath();
+    const original = openTrackedDatabase(databasePath);
+    original.sqlite.exec('DROP TABLE generated_documents; DROP TABLE document_templates;');
+    original.close();
+
+    const reopened = openTrackedDatabase(databasePath);
+    const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('document_templates', 'generated_documents') ORDER BY name").all();
+    expect(tables).toEqual([{ name: 'document_templates' }, { name: 'generated_documents' }]);
+    expect(reopened.sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get()).toEqual({ value: String(SCHEMA_STAMP) });
   });
 
   it('requires posting timestamps to match operation lifecycle state', () => {

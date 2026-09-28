@@ -1,0 +1,60 @@
+export type StoredTemplate = {
+  id: string;
+  name: string;
+  sourceFileName: string;
+  sourceBytes: Uint8Array;
+  sourceSha256: string;
+  layoutJson: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TemplateSummary = Omit<StoredTemplate, 'sourceBytes' | 'layoutJson'> & {
+  fieldCount: number;
+  listCount: number;
+  generatedCount: number;
+};
+
+export interface DocumentTemplateRepository<Transaction> {
+  insert(input: { transaction: Transaction; template: Omit<StoredTemplate, 'createdAt' | 'updatedAt'> }): StoredTemplate;
+  find(input: { transaction: Transaction; id: string }): StoredTemplate | null;
+  list(input: { transaction: Transaction }): readonly TemplateSummary[];
+  saveLayout(input: { transaction: Transaction; id: string; layoutJson: string }): void;
+  rename(input: { transaction: Transaction; id: string; name: string }): void;
+  delete(input: { transaction: Transaction; id: string }): void;
+}
+
+export type StoredGeneratedDocument = {
+  id: string;
+  templateId: string | null;
+  templateName: string;
+  documentId: string | null;
+  title: string;
+  fileName: string;
+  fileBytes: Uint8Array;
+  inputValuesJson: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type GeneratedDocumentSummary = Omit<StoredGeneratedDocument, 'fileBytes' | 'inputValuesJson'> & {
+  documentLabel: string | null;
+};
+
+export type GeneratedDocumentSearch = {
+  query: string;
+  templateId?: string;
+  documentId?: string;
+  limit: number;
+  offset: number;
+};
+
+export interface GeneratedDocumentRepository<Transaction> {
+  insert(input: { transaction: Transaction; document: Omit<StoredGeneratedDocument, 'id' | 'createdAt' | 'updatedAt'> }): StoredGeneratedDocument;
+  find(input: { transaction: Transaction; id: string }): StoredGeneratedDocument | null;
+  list(input: { transaction: Transaction; search: GeneratedDocumentSearch }): { items: readonly GeneratedDocumentSummary[]; total: number };
+  rename(input: { transaction: Transaction; id: string; title: string }): void;
+  setDocument(input: { transaction: Transaction; id: string; documentId: string | null }): void;
+  delete(input: { transaction: Transaction; id: string }): void;
+  documentExists(input: { transaction: Transaction; documentId: string }): boolean;
+}
