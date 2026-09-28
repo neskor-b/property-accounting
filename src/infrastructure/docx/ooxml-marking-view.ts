@@ -1,14 +1,8 @@
 import { err, ok, type Result } from '../../domain/result';
 import type { Element } from '@xmldom/xmldom';
 import type { DocumentStructure, ParagraphLocation } from '../../domain/document-templates';
+import type { MarkingBlock, MarkingSegment, MarkingViewDto, TemplateSourceError } from '../../application/ports/docx-template-engine';
 import { elementChildren, hasAncestor, indexSelectableTexts, isElement, listParagraphs, loadDocument, MARKUP_NS, ownTexts, paragraphText, WORD_NS, type SelectableTextIndex } from './ooxml-document';
-
-type MarkingSegment = { offset: number; text: string; bold: boolean; italic: boolean; underline: boolean };
-export type MarkingBlock =
-  | { kind: 'PARAGRAPH'; paragraph: number; align: 'left' | 'center' | 'right' | 'justify'; numbered: boolean; segments: readonly MarkingSegment[]; textBoxes: readonly (readonly MarkingBlock[])[] }
-  | { kind: 'TABLE'; table: number; rows: readonly { cells: readonly { blocks: readonly MarkingBlock[] }[] }[] };
-export type MarkingViewDto = { blocks: readonly MarkingBlock[]; notices: readonly string[] };
-type TemplateSourceError = { code: 'TEMPLATE_SOURCE_UNREADABLE'; message: string };
 
 function directChild(parent: Element, localName: string): Element | undefined {
   return elementChildren(parent).find((child) => isElement(child, WORD_NS, localName));

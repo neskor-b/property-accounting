@@ -1,12 +1,12 @@
 import { XMLSerializer, type Document, type Element, type Node } from '@xmldom/xmldom';
 import { err, ok, type Result } from '../../domain/result';
 import type { FieldMark, TemplateLayout } from '../../domain/document-templates';
+import type { TemplateCompileError } from '../../application/ports/docx-template-engine';
 import {
   elementChildren, hasAncestor, indexSelectableTexts, isElement, listParagraphs,
   loadDocument, MARKUP_NS, ownTexts, WORD_NS, type SelectableTextIndex,
 } from './ooxml-document';
 
-type CompileError = { code: 'TEMPLATE_COMPILE_FAILED'; message: string };
 const XML_NS = 'http://www.w3.org/XML/1998/namespace';
 
 function children(parent: Node, localName: string): Element[] {
@@ -91,6 +91,12 @@ function applyMarks(layout: TemplateLayout, paragraphs: readonly Element[], inde
         replaceRange(paragraph, index, originalLengths, mark.at.start, mark.at.end, markerText(mark));
         continue;
       }
+      const columnTarget = mark.target;
+      if (layout.repeats.some((repeat) => repeat.kind === 'PARAGRAPHS' && repeat.list === columnTarget.list
+        && mark.at.paragraph >= repeat.firstParagraph && mark.at.paragraph <= repeat.lastParagraph)) {
+        replaceRange(paragraph, index, originalLengths, mark.at.start, mark.at.end, markerText(mark));
+        continue;
+      }
       const cell = cellOf(paragraph);
       const cellParagraphs = children(cell, 'p');
       const first = required(cellParagraphs[0]);
@@ -110,7 +116,7 @@ function wrapTableRow(row: Element, list: string, xml: Document): void {
   const firstParagraph = required(children(required(cells[0]), 'p')[0]);
   const lastParagraph = required(children(required(cells[cells.length - 1]), 'p').at(-1));
   const first = firstOrLastText(firstParagraph, xml);
-  setText(first, `{#${list}}${first.textContent ?? ''}`);
+  setText(first, `{-w:tr ${list}}${first.textContent ?? ''}`);
   const lastTexts = ownTexts(lastParagraph, indexSelectableTexts(xml));
   const last = lastTexts.at(-1) ?? addRun(lastParagraph, '');
   setText(last, `${last.textContent ?? ''}{/${list}}`);
@@ -154,7 +160,7 @@ function mirrorTextBoxes(changedBoxes: ReadonlySet<Element>): void {
   }
 }
 
-export function compileTemplate(bytes: Uint8Array, layout: TemplateLayout): Result<Uint8Array, CompileError> {
+export function compileTemplate(bytes: Uint8Array, layout: TemplateLayout): Result<Uint8Array, TemplateCompileError> {
   try {
     const { zip, xml } = loadDocument(Uint8Array.from(bytes));
     const paragraphs = listParagraphs(xml);

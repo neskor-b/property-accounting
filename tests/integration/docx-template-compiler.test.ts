@@ -62,7 +62,7 @@ describe('DOCX template compiler', () => {
     const cells = children(rows[2], 'tc');
     expect(children(cells[0], 'p')).toHaveLength(1);
     const index = indexSelectableTexts(xml);
-    expect(paragraphText(children(cells[0], 'p')[0], index)).toBe('{#l1}{c1}');
+    expect(paragraphText(children(cells[0], 'p')[0], index)).toBe('{-w:tr l1}{c1}');
     expect(paragraphText(children(cells[2], 'p')[0], index)).toBe('Р4К3{/l1}');
   });
 
