@@ -137,7 +137,7 @@ export function useGeneratedDocumentValuesQuery(id: string) {
   }));
 }
 
-async function invalidateGeneratedDocuments(queryClient: QueryClient): Promise<void> {
+export async function invalidateGeneratedDocuments(queryClient: QueryClient): Promise<void> {
   await queryClient.invalidateQueries({ queryKey: generatedKeys.lists() });
 }
 
