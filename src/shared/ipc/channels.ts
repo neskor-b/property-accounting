@@ -26,6 +26,7 @@ export const ipcChannels = Object.freeze({
   documentCreate: 'accounting:documents:create',
   documentUpdate: 'accounting:documents:update',
   documentSetStatus: 'accounting:documents:set-status',
+  documentDelete: 'accounting:documents:delete',
   documentSetSigned: 'accounting:documents:set-signed',
   documentSetTags: 'accounting:documents:set-tags',
   documentLink: 'accounting:documents:link',

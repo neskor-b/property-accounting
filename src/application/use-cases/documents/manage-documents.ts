@@ -181,6 +181,22 @@ export class ManageDocuments {
     return this.repository.setStatus(id, statusId.trim());
   }
 
+  /** Чернетка теж блокує видалення: втрата документа-підстави змінила б її зміст. */
+  public async delete(id: string): Promise<Result<void, DocumentCatalogError>> {
+    if (!await this.repository.getCard(id)) {
+      return err(documentNotFound(id));
+    }
+    const operationCount = await this.repository.countReferencingOperations(id);
+    if (operationCount > 0) {
+      return err({
+        code: 'DOCUMENT_HAS_OPERATIONS',
+        message: 'Документ є підставою операцій — спершу видаліть їх або змініть підставу',
+        operationCount,
+      });
+    }
+    return this.repository.delete(id);
+  }
+
   public setSigned(
     id: string,
     isSigned: boolean,

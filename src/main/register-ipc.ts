@@ -33,6 +33,7 @@ import {
   documentLinkRequestSchema,
   documentSearchRequestSchema,
   documentSignedRequestSchema,
+  documentDeleteRequestSchema,
   documentStatusRequestSchema,
   documentTypeCausesMovementRequestSchema,
   documentTypeCreateRequestSchema,
@@ -68,10 +69,7 @@ import {
   recordTagsRequestSchema,
 } from '../shared/schemas';
 
-type ApplicationFailure = {
-  readonly code: PublicError['code'];
-  readonly message: string;
-};
+type ApplicationFailure = PublicError;
 
 type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
@@ -97,7 +95,7 @@ export type IpcServices = {
   >;
   documents: Pick<
     ManageDocuments,
-    'list' | 'getCard' | 'create' | 'update' | 'setStatus' | 'setSigned' | 'linkDocuments'
+    'list' | 'getCard' | 'create' | 'update' | 'setStatus' | 'setSigned' | 'delete' | 'linkDocuments'
   >;
   documentTypes: Pick<
     ManageDocumentTypes,
@@ -210,6 +208,13 @@ function publicResult<Value>(input: {
       code: input.result.error.code,
       module: input.channel,
       error: new Error(input.result.error.code),
+    });
+  }
+  if (input.result.error.code === 'DOCUMENT_HAS_OPERATIONS') {
+    return failure({
+      code: input.result.error.code,
+      message: input.result.error.message,
+      operationCount: input.result.error.operationCount,
     });
   }
   return failure({
@@ -362,6 +367,7 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   register(input, { channel: ipcChannels.documentCreate, schema: documentCreateRequestSchema, invoke: (request) => documents.create(request), mapValue: command(ipcChannels.documentCreate) });
   register(input, { channel: ipcChannels.documentUpdate, schema: documentUpdateRequestSchema, invoke: ({ id, request }) => documents.update(id, request), mapValue: command(ipcChannels.documentUpdate) });
   register(input, { channel: ipcChannels.documentSetStatus, schema: documentStatusRequestSchema, invoke: ({ id, statusId }) => documents.setStatus(id, statusId), mapValue: command(ipcChannels.documentSetStatus) });
+  register(input, { channel: ipcChannels.documentDelete, schema: documentDeleteRequestSchema, invoke: ({ id }) => documents.delete(id), mapValue: command(ipcChannels.documentDelete) });
   register(input, { channel: ipcChannels.documentSetSigned, schema: documentSignedRequestSchema, invoke: ({ id, isSigned }) => documents.setSigned(id, isSigned), mapValue: command(ipcChannels.documentSetSigned) });
   register(input, { channel: ipcChannels.documentSetTags, schema: recordTagsRequestSchema, invoke: ({ id, labels }) => recordTags.setDocumentTags(id, labels), mapValue: command(ipcChannels.documentSetTags) });
   register(input, { channel: ipcChannels.documentLink, schema: documentLinkRequestSchema, invoke: (request) => documents.linkDocuments(request), mapValue: command(ipcChannels.documentLink) });

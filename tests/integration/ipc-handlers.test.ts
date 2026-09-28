@@ -112,6 +112,7 @@ describe('preload accounting API', () => {
       'update',
       'archive',
       'exportList',
+      'openExport',
     ]);
     expect(Object.keys(api.operations)).toEqual([
       'post',
@@ -139,6 +140,7 @@ describe('preload accounting API', () => {
       'update',
       'setStatus',
       'setSigned',
+      'delete',
       'setTags',
       'link',
     ]);
@@ -253,6 +255,11 @@ describe('preload accounting API', () => {
         invoke: () => api.inventory.exportList({ query: '', holderScope: 'HOLDER' }),
         channel: ipcChannels.inventoryExportList,
         request: { query: '', holderScope: 'HOLDER' },
+      },
+      {
+        invoke: () => api.inventory.openExport({ filePath: '/tmp/export.xlsx' }),
+        channel: ipcChannels.inventoryOpenExport,
+        request: { filePath: '/tmp/export.xlsx' },
       },
       {
         invoke: () => api.operations.post(operationRequest),
@@ -384,6 +391,11 @@ describe('preload accounting API', () => {
           api.documents.setSigned({ id: 'document-1', isSigned: true }),
         channel: ipcChannels.documentSetSigned,
         request: { id: 'document-1', isSigned: true },
+      },
+      {
+        invoke: () => api.documents.delete({ id: 'document-1' }),
+        channel: ipcChannels.documentDelete,
+        request: { id: 'document-1' },
       },
       {
         invoke: () =>
@@ -692,6 +704,7 @@ function createStubIpcServices(): IpcServices {
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
+      delete: successfulVoid,
       linkDocuments: successfulVoid,
     },
     documentTypes: {
@@ -869,6 +882,43 @@ describe('main-process IPC handlers', () => {
       ok: false,
       error: { code: 'DOCUMENT_TYPE_NOT_FOUND', message: 'Тип документа не знайдено' },
     });
+  });
+
+  it('deletes the requested document through its command channel', async () => {
+    const services = createStubIpcServices();
+    const remove = vi.fn(services.documents.delete);
+    services.documents.delete = remove;
+    const { handlers } = registerForTest(services);
+    expect(await handlers.get(ipcChannels.documentDelete)?.({} as IpcMainInvokeEvent, { id: 'doc-1' }))
+      .toEqual({ ok: true, value: undefined });
+    expect(remove).toHaveBeenCalledExactlyOnceWith('doc-1');
+  });
+
+  it.each([
+    { trusted: true, request: { id: 'doc-1', extra: true }, code: 'INVALID_REQUEST' },
+    { trusted: true, request: { id: '' }, code: 'INVALID_REQUEST' },
+    { trusted: false, request: { id: 'doc-1' }, code: 'UNAUTHORIZED_IPC_SENDER' },
+  ])('rejects document deletion: $code ($request)', async ({ trusted, request, code }) => {
+    const services = createStubIpcServices();
+    const remove = vi.fn(services.documents.delete);
+    services.documents.delete = remove;
+    const { handlers } = registerForTest(services, trusted);
+    expect(await handlers.get(ipcChannels.documentDelete)?.({} as IpcMainInvokeEvent, request))
+      .toMatchObject({ ok: false, error: { code } });
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('preserves the operation count in a public document deletion refusal', async () => {
+    const services = createStubIpcServices();
+    services.documents.delete = async () => ({
+      ok: false,
+      error: { code: 'DOCUMENT_HAS_OPERATIONS', message: 'Документ є підставою операцій', operationCount: 2 },
+    });
+    const { handlers } = registerForTest(services);
+    expect(await handlers.get(ipcChannels.documentDelete)?.({} as IpcMainInvokeEvent, { id: 'doc-1' }))
+      .toEqual({ ok: false, error: {
+        code: 'DOCUMENT_HAS_OPERATIONS', message: 'Документ є підставою операцій', operationCount: 2,
+      } });
   });
 
   it('passes the signed flag to the document service', async () => {

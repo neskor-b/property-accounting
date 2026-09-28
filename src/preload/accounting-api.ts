@@ -64,6 +64,7 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     setStatus: (id, statusId) =>
       call(ipcChannels.documentSetStatus, { id, statusId }),
     setSigned: (request) => call(ipcChannels.documentSetSigned, request),
+    delete: (request) => call(ipcChannels.documentDelete, request),
     setTags: (request) => call(ipcChannels.documentSetTags, request),
     link: (request) => call(ipcChannels.documentLink, request),
   });

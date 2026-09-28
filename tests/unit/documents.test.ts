@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { validateDocumentInput, type DocumentInput } from '../../src/domain/documents';
 import type { DocumentTypeRequirements } from '../../src/domain/document-types';
 import type {
+  DocumentCardDto,
   DocumentDto,
   DocumentRepository,
   DocumentSearch,
@@ -126,5 +127,52 @@ describe('ManageDocuments.list — normalizeSearch', () => {
     expect(requests[0]?.ids).toEqual(['document-a']);
     expect(requests[1]?.ids).toEqual([]);
     expect(requests[2]?.ids).toBeUndefined();
+  });
+});
+
+
+describe('ManageDocuments.delete', () => {
+  function setup(operationCount: number, exists = true) {
+    const card: DocumentCardDto = {
+      ...input(), id: 'document', documentTypeName: 'Накладна', statusName: 'Оформлено',
+      registerName: 'Журнал', createdAt: '2026-09-28',
+      updatedAt: '2026-09-28', tags: [], linkedDocuments: [], linkedOperations: [],
+    };
+    const repository = {
+      getCard: vi.fn(async () => exists ? card : null),
+      countReferencingOperations: vi.fn(async () => operationCount),
+      delete: vi.fn(async () => ({ ok: true as const, value: undefined })),
+    };
+    const service = new ManageDocuments(
+      repository as unknown as DocumentRepository,
+      {} as DocumentTypeQuery,
+      {} as ReferenceQuery,
+    );
+    return { service, repository };
+  }
+
+  it('deletes an existing document without operations', async () => {
+    const { service, repository } = setup(0);
+    expect(await service.delete('document')).toEqual({ ok: true, value: undefined });
+    expect(repository.getCard).toHaveBeenCalledWith('document');
+    expect(repository.countReferencingOperations).toHaveBeenCalledWith('document');
+    expect(repository.delete).toHaveBeenCalledExactlyOnceWith('document');
+  });
+
+  it.each([1, 2])('refuses deletion with %i referencing operations, including drafts', async (operationCount) => {
+    const { service, repository } = setup(operationCount);
+    expect(await service.delete('document')).toMatchObject({
+      ok: false, error: { code: 'DOCUMENT_HAS_OPERATIONS', operationCount },
+    });
+    expect(repository.delete).not.toHaveBeenCalled();
+  });
+
+  it('reports a missing document without attempting deletion', async () => {
+    const { service, repository } = setup(0, false);
+    expect(await service.delete('missing')).toMatchObject({
+      ok: false, error: { code: 'CATALOG_RECORD_NOT_FOUND', recordType: 'DOCUMENT', recordId: 'missing' },
+    });
+    expect(repository.countReferencingOperations).not.toHaveBeenCalled();
+    expect(repository.delete).not.toHaveBeenCalled();
   });
 });

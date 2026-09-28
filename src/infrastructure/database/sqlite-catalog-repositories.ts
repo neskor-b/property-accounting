@@ -863,6 +863,41 @@ export class SqliteDocumentRepository implements DocumentRepository {
     }
   }
 
+  public async countReferencingOperations(id: string): Promise<number> {
+    try {
+      const row = this.sqlite.prepare(
+        'SELECT COUNT(*) AS count FROM operations WHERE document_id = ?',
+      ).get(id) as { count: number };
+      return row.count;
+    } catch {
+      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати операції документа');
+    }
+  }
+
+  public async delete(id: string): Promise<Result<void, DocumentCatalogError>> {
+    try {
+      return this.sqlite.transaction(() => {
+        if (!this.readDocument(id)) {
+          return err(this.notFound('DOCUMENT', id));
+        }
+        this.sqlite.prepare(
+          'DELETE FROM document_links WHERE source_document_id = ? OR target_document_id = ?',
+        ).run(id, id);
+        this.sqlite.prepare('DELETE FROM documents WHERE id = ?').run(id);
+        return ok(undefined);
+      }).immediate();
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('FOREIGN KEY constraint failed')) {
+        return err({
+          code: 'DOCUMENT_HAS_OPERATIONS',
+          message: 'Документ є підставою операцій — спершу видаліть їх або змініть підставу',
+          operationCount: await this.countReferencingOperations(id),
+        });
+      }
+      return err(storageFailure());
+    }
+  }
+
   public async getCard(id: string): Promise<DocumentCardDto | null> {
     try {
       const document = this.readDocument(id);

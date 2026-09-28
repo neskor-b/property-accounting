@@ -269,6 +269,8 @@ export const documentTypeDeactivateRequestSchema = z.strictObject({
   documentTypeId: identifierSchema,
 });
 
+export const documentDeleteRequestSchema = z.strictObject({ id: identifierSchema });
+
 export const documentSignedRequestSchema = z.strictObject({
   id: identifierSchema,
   isSigned: z.boolean(),
@@ -328,6 +330,7 @@ export type DocumentTypeRequiredFieldsRequest = z.infer<typeof documentTypeRequi
 export type DocumentTypeCausesMovementRequest = z.infer<typeof documentTypeCausesMovementRequestSchema>;
 export type DocumentTypeStatusRouteRequest = z.infer<typeof documentTypeStatusRouteRequestSchema>;
 export type DocumentTypeDeactivateRequest = z.infer<typeof documentTypeDeactivateRequestSchema>;
+export type DocumentDeleteRequest = z.infer<typeof documentDeleteRequestSchema>;
 export type DocumentSignedRequest = z.infer<typeof documentSignedRequestSchema>;
 export type RecordTagsRequest = z.infer<typeof recordTagsRequestSchema>;
 export type OperationTypeAllowedDocumentTypesRequest = z.infer<typeof operationTypeAllowedDocumentTypesRequestSchema>;

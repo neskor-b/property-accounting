@@ -172,6 +172,11 @@ export type ReferenceError = StorageError
   | RecordNotFoundError<ReferenceKind>;
 
 export type DocumentCatalogError = DocumentError
+  | {
+      readonly code: 'DOCUMENT_HAS_OPERATIONS';
+      readonly message: string;
+      readonly operationCount: number;
+    }
   | StorageError
   | {
       readonly code:
@@ -276,6 +281,8 @@ export type LinkDocumentsInput = {
 };
 
 export interface DocumentRepository {
+  countReferencingOperations(id: string): Promise<number>;
+  delete(id: string): Promise<Result<void, DocumentCatalogError>>;
   list(query: DocumentSearch): Promise<Page<DocumentDto>>;
   getCard(id: string): Promise<DocumentCardDto | null>;
   create(

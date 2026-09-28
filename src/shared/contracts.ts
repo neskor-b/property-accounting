@@ -1,5 +1,6 @@
 import type {
   DocumentCreateRequest,
+  DocumentDeleteRequest,
   DocumentDetailsRequest,
   DocumentLinkRequest,
   DocumentSearchRequest,
@@ -44,6 +45,7 @@ export type PublicErrorCode =
   | 'SOURCE_REQUIRED'
   | 'SOURCE_NOT_ALLOWED'
   | 'DESTINATION_REQUIRED'
+  | 'DOCUMENT_HAS_OPERATIONS'
   | 'DOCUMENT_NOT_ALLOWED'
   | 'SAME_ENDPOINT'
   | 'REFERENCE_NOT_FOUND'
@@ -107,8 +109,12 @@ export type PublicErrorCode =
   | 'EXPORT_OPEN_FAILURE';
 
 export type PublicError = {
-  readonly code: PublicErrorCode;
+  readonly code: Exclude<PublicErrorCode, 'DOCUMENT_HAS_OPERATIONS'>;
   readonly message: string;
+} | {
+  readonly code: 'DOCUMENT_HAS_OPERATIONS';
+  readonly message: string;
+  readonly operationCount: number;
 };
 
 export type Result<Value> =
@@ -567,6 +573,7 @@ export type AccountingApi = Readonly<{
     update(id: string, request: DocumentDetailsRequest): Promise<Result<DocumentSaveDto>>;
     setStatus(id: string, statusId: string): Promise<Result<DocumentDto>>;
     setSigned(request: DocumentSignedRequest): Promise<Result<DocumentDto>>;
+    delete(request: DocumentDeleteRequest): Promise<Result<void>>;
     setTags(request: RecordTagsRequest): Promise<Result<readonly string[]>>;
     link(request: DocumentLinkRequest): Promise<Result<void>>;
   }>;
