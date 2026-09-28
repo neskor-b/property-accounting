@@ -5,6 +5,27 @@ import type { DocumentTemplateRepository, GeneratedDocumentRepository } from '..
 import type { TransactionRunner } from '../../ports/transaction-runner';
 import { storageFailure, templateNotFound, validTitle, type TemplateFailure } from './manage-document-templates';
 
+function fileNameForTitle(title: string): string {
+  const encoder = new TextEncoder();
+  const invalid = '/\\:*?"<>|';
+  let baseName = '';
+  let bytes = 0;
+  for (const character of title) {
+    const codePoint = character.codePointAt(0) ?? 0;
+    const safe = codePoint < 32 || codePoint === 127 || (codePoint >= 0xd800 && codePoint <= 0xdfff)
+      || invalid.includes(character) ? '_' : character;
+    const width = encoder.encode(safe).length;
+    if (bytes + width > 250) break;
+    baseName += safe;
+    bytes += width;
+  }
+  baseName = baseName.replace(/[ .]+$/u, '') || '_';
+  if (/^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:[ .]*\..*)?$/iu.test(baseName)) {
+    baseName = `_${baseName}`;
+  }
+  return `${baseName}.docx`;
+}
+
 export class GenerateDocument<Transaction = unknown> {
   public constructor(
     private readonly transactions: TransactionRunner<Transaction>,
@@ -33,7 +54,7 @@ export class GenerateDocument<Transaction = unknown> {
         if (input.documentId && !this.generated.documentExists({ transaction, documentId: input.documentId })) {
           return err({ code: 'CATALOG_RECORD_NOT_FOUND', message: 'Документ не знайдено', recordType: 'DOCUMENT', recordId: input.documentId });
         }
-        const fileName = `${title.replace(/[\\:*?"<>|]/g, '_').replaceAll('/', '_')}.docx`;
+        const fileName = fileNameForTitle(title);
         const stored = this.generated.insert({ transaction, document: {
           templateId: template.id, templateName: template.name, documentId: input.documentId,
           title, fileName, fileBytes: rendered.value, inputValuesJson: JSON.stringify(input.values),

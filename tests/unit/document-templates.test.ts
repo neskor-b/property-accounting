@@ -118,6 +118,38 @@ describe('document template use cases', () => {
     expect(f.generated.get('generated-1')).toMatchObject({ templateName: 'Акт', fileBytes: new Uint8Array([9, 8]), inputValuesJson: JSON.stringify(values) });
   });
 
+  it.each([
+    ['CON', '_CON.docx'],
+    ['nul', '_nul.docx'],
+    ['AUX', '_AUX.docx'],
+    ['com1', '_com1.docx'],
+    ['LPT9.txt', '_LPT9.txt.docx'],
+  ])('generate makes reserved Windows device title %s a safe filename', async (title, fileName) => {
+    const f = fixtures();
+    f.templates.set('template-1', storedTemplate());
+    expect(await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title, documentId: null }))
+      .toMatchObject({ ok: true, value: { fileName } });
+    expect(f.generated.get('generated-1')?.title).toBe(title);
+  });
+
+  it('generate removes ASCII controls and trailing dots from the filename', async () => {
+    const f = fixtures();
+    f.templates.set('template-1', storedTemplate());
+    const title = 'Назва\u0000\u001f\u007f/кінець.';
+    expect(await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title, documentId: null }))
+      .toMatchObject({ ok: true, value: { fileName: 'Назва____кінець.docx' } });
+    expect(f.generated.get('generated-1')?.title).toBe(title);
+  });
+
+  it('generate limits a Unicode filename to 255 UTF-8 bytes without changing the title', async () => {
+    const f = fixtures();
+    f.templates.set('template-1', storedTemplate());
+    const title = 'Ж'.repeat(200);
+    const result = await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title, documentId: null });
+    expect(result).toMatchObject({ ok: true, value: { fileName: `${'Ж'.repeat(125)}.docx` } });
+    expect(f.generated.get('generated-1')?.title).toBe(title);
+  });
+
   it('generate rejects a missing document id without storing', async () => {
     const f = fixtures();
     f.templates.set('template-1', storedTemplate());
