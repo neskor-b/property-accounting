@@ -23,6 +23,9 @@ function fileNameForTitle(title: string): string {
   if (/^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:[ .]*\..*)?$/iu.test(baseName)) {
     baseName = `_${baseName}`;
   }
+  const characters = Array.from(baseName);
+  while (encoder.encode(characters.join('')).length > 250) characters.pop();
+  baseName = characters.join('').replace(/[ .]+$/u, '') || '_';
   return `${baseName}.docx`;
 }
 

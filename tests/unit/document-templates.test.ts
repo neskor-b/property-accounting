@@ -150,6 +150,17 @@ describe('document template use cases', () => {
     expect(f.generated.get('generated-1')?.title).toBe(title);
   });
 
+  it('generate reserves room for a device-name prefix when a Unicode filename reaches the byte limit', async () => {
+    const f = fixtures();
+    f.templates.set('template-1', storedTemplate());
+    const title = `CON.${'Ж'.repeat(123)}`;
+    const result = await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title, documentId: null });
+    expect(result).toMatchObject({ ok: true, value: { fileName: `_CON.${'Ж'.repeat(122)}.docx` } });
+    if (!result.ok) return;
+    expect(new TextEncoder().encode(result.value.fileName).length).toBeLessThanOrEqual(255);
+    expect(f.generated.get('generated-1')?.title).toBe(title);
+  });
+
   it('generate rejects a missing document id without storing', async () => {
     const f = fixtures();
     f.templates.set('template-1', storedTemplate());
