@@ -76,6 +76,13 @@ export function validateLayout(
         if (removed === repeat.row) violations.push({ rule: 'EXAMPLE_ROW_REMOVED', list: repeat.list });
         else if (!validIndex(removed, rowCount)) {
           violations.push({ rule: 'REMOVED_ROW_FROM_OTHER_TABLE', list: repeat.list });
+        } else {
+          const removedParagraphs = structure.tables[repeat.table].rows[removed].cells
+            .flatMap((cell) => cell.paragraphs);
+          const removesAnotherExample = layout.repeats.some((other, otherIndex) => otherIndex !== index
+            && ((other.kind === 'TABLE_ROW' && other.table === repeat.table && other.row === removed)
+              || removedParagraphs.some((paragraph) => repeatSets[otherIndex]?.has(paragraph))));
+          if (removesAnotherExample) violations.push({ rule: 'EXAMPLE_ROW_REMOVED', list: repeat.list });
         }
       }
     } else {
@@ -84,6 +91,9 @@ export function validateLayout(
           violations.push({ rule: 'EXAMPLE_ROW_REMOVED', list: repeat.list, paragraph: removed });
         } else if (!validIndex(removed, structure.paragraphs.length)) {
           violations.push({ rule: 'REPEAT_OUT_OF_RANGE', list: repeat.list, paragraph: removed });
+        } else if (repeatSets.some((paragraphs, otherIndex) => otherIndex !== index
+          && paragraphs?.has(removed))) {
+          violations.push({ rule: 'EXAMPLE_ROW_REMOVED', list: repeat.list, paragraph: removed });
         }
       }
     }

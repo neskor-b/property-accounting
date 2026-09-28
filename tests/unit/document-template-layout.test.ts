@@ -134,6 +134,42 @@ describe('document template layout', () => {
     expect(rules(layout)).toContain('REMOVED_ROW_FROM_OTHER_TABLE');
   });
 
+  it('rejects a removed row used by another table-row repeat', () => {
+    const layout = actLayout();
+    layout.repeats.push(
+      { kind: 'TABLE_ROW', list: 'l1', table: 0, row: 0, removeRows: [1] },
+      { kind: 'TABLE_ROW', list: 'l1', table: 0, row: 1, removeRows: [] },
+    );
+    expect(rules(layout)).toContain('EXAMPLE_ROW_REMOVED');
+  });
+
+  it('rejects a removed paragraph used by another paragraph repeat', () => {
+    const layout = actLayout();
+    layout.fields = [];
+    layout.marks.shift();
+    layout.repeats.push(
+      { kind: 'PARAGRAPHS', list: 'l1', firstParagraph: 1, lastParagraph: 1, removeParagraphs: [2] },
+      { kind: 'PARAGRAPHS', list: 'l1', firstParagraph: 2, lastParagraph: 2, removeParagraphs: [] },
+    );
+    expect(rules(layout)).toContain('EXAMPLE_ROW_REMOVED');
+  });
+
+  it('rejects a removed row containing a paragraph repeat', () => {
+    const layout = actLayout();
+    layout.repeats.push(
+      { kind: 'TABLE_ROW', list: 'l1', table: 0, row: 0, removeRows: [1] },
+      { kind: 'PARAGRAPHS', list: 'l1', firstParagraph: 6, lastParagraph: 6, removeParagraphs: [] },
+    );
+    expect(rules(layout)).toContain('EXAMPLE_ROW_REMOVED');
+  });
+
+  it('rejects a removed paragraph in a table-row repeat', () => {
+    const layout = actLayout();
+    layout.repeats[1] = { kind: 'PARAGRAPHS', list: 'l1', firstParagraph: 0, lastParagraph: 0, removeParagraphs: [6] };
+    layout.repeats.push({ kind: 'TABLE_ROW', list: 'l1', table: 0, row: 1, removeRows: [] });
+    expect(rules(layout)).toContain('EXAMPLE_ROW_REMOVED');
+  });
+
   it('rejects MULTIPLE_AUTO_NUMBER_COLUMNS', () => {
     const layout = actLayout();
     layout.lists[0].columns[1].autoNumber = true;
