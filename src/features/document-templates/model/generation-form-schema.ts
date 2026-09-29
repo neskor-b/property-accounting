@@ -9,7 +9,19 @@ export const buildGenerationSchema = (form: TemplateFormDto) => z.object({
   fields: z.array(cellSchema).length(form.fields.length),
   lists: z.array(z.object({
     rows: z.array(z.object({ cells: z.array(cellSchema) })),
-  })).length(form.lists.length),
+  })).length(form.lists.length).superRefine((lists, context) => {
+    form.lists.forEach((list, listIndex) => {
+      lists[listIndex]?.rows.forEach((row, rowIndex) => {
+        if (row.cells.length !== list.columns.length) {
+          context.addIssue({
+            code: 'custom',
+            path: [listIndex, 'rows', rowIndex, 'cells'],
+            message: `Рядок має містити ${list.columns.length} колонок`,
+          });
+        }
+      });
+    });
+  }),
 });
 
 export type GenerationFormValues = z.input<ReturnType<typeof buildGenerationSchema>>;
