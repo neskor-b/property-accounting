@@ -1,5 +1,6 @@
 import { type AnyRoute, createRoute } from '@tanstack/react-router';
 import { documentTemplatesSearchSchema } from './model/document-templates-search';
+import { templateGenerateSearchSchema } from './model/template-generate-search';
 import { DocumentTemplatesPage } from './pages/DocumentTemplatesPage';
 import { TemplateGeneratePage } from './pages/TemplateGeneratePage';
 
@@ -14,6 +15,7 @@ export function createDocumentTemplateRoutes<TParent extends AnyRoute>(parentRou
   const generateRoute = createRoute({
     getParentRoute: () => parentRoute,
     path: '/tools/document-templates/$templateId/generate',
+    validateSearch: templateGenerateSearchSchema,
     staticData: { sectionKey: 'tools', screenLabel: 'Формування документа' },
     component: TemplateGeneratePage,
   });

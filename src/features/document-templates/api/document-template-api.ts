@@ -109,13 +109,17 @@ export function useGeneratedDocumentListQuery(request: GeneratedDocumentSearchRe
   }));
 }
 
-export function useGeneratedDocumentValuesQuery(id: string) {
+export function useGeneratedDocumentValuesQuery(id: string | undefined) {
   return useQuery(queryOptions({
-    queryKey: generatedKeys.values(id),
-    queryFn: () => invokeAccountingApi(
-      () => window.accountingApi.generatedDocuments.getValues(id),
-      'Не вдалося завантажити значення документа',
-    ),
+    queryKey: generatedKeys.values(id ?? ''),
+    queryFn: () => {
+      if (id === undefined) throw new Error('Ідентифікатор сформованого документа відсутній');
+      return invokeAccountingApi(
+        () => window.accountingApi.generatedDocuments.getValues(id),
+        'Не вдалося завантажити значення документа',
+      );
+    },
+    enabled: id !== undefined,
     retry: false,
   }));
 }
