@@ -36,7 +36,7 @@ function paragraphContent(block: Extract<TemplateMarkingBlockDto, { kind: 'PARAG
       const markEnd = mark ? Math.min(end, mark.at.end) : undefined;
       return mark ? (
         <Dropdown key={`${segmentIndex}-${start}`} trigger={['click']} menu={{ items: [
-          { key: 'edit', label: 'Змінити поле', onClick: () => onMarkEdit(mark) },
+          ...('field' in mark.target ? [{ key: 'edit', label: 'Змінити поле', onClick: () => onMarkEdit(mark) }] : []),
           { key: 'remove', label: 'Зняти розмітку', onClick: () => onMarkRemove(mark.at) },
         ] }}>
           <span data-paragraph={block.paragraph} data-offset={start} data-mark-start={markStart} data-mark-end={markEnd} data-label={start === mark.at.start ? markLabel(mark, layout) : undefined} className={className} role="button" tabIndex={0} aria-label={`Розмітка: ${markLabel(mark, layout)}. ${text}`} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') event.currentTarget.click(); }}>{text}</span>
@@ -49,7 +49,7 @@ function paragraphContent(block: Extract<TemplateMarkingBlockDto, { kind: 'PARAG
 export function MarkingSheet({ view, layout, onSelection, onMarkEdit, onMarkRemove, onEmptyParagraph }: {
   readonly view: TemplateMarkingViewDto;
   readonly layout: TemplateLayoutRequest;
-  readonly onSelection: (result: SelectionAddressResult, text: string) => void;
+  readonly onSelection: (result: SelectionAddressResult | null, text: string) => void;
   readonly onMarkEdit: (mark: Mark) => void;
   readonly onMarkRemove: (at: TextAddress) => void;
   readonly onEmptyParagraph: (at: TextAddress) => void;
@@ -71,7 +71,7 @@ export function MarkingSheet({ view, layout, onSelection, onMarkEdit, onMarkRemo
           {paragraphContent(block, layout, onMarkEdit, onMarkRemove)}
           {emptyMark ? (
             <Dropdown trigger={['click']} menu={{ items: [
-              { key: 'edit', label: 'Змінити поле', onClick: () => onMarkEdit(emptyMark) },
+              ...('field' in emptyMark.target ? [{ key: 'edit', label: 'Змінити поле', onClick: () => onMarkEdit(emptyMark) }] : []),
               { key: 'remove', label: 'Зняти розмітку', onClick: () => onMarkRemove(emptyMark.at) },
             ] }}>
               <span className={styles.marked} data-paragraph={block.paragraph} data-offset={0} data-mark-start={0} data-mark-end={0} data-label={markLabel(emptyMark, layout)} role="button" tabIndex={0} aria-label={`Розмітка порожнього абзацу: ${markLabel(emptyMark, layout)}`} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') event.currentTarget.click(); }} />
@@ -92,7 +92,10 @@ export function MarkingSheet({ view, layout, onSelection, onMarkEdit, onMarkRemo
 
   function selectionChanged(): void {
     const selection = window.getSelection();
-    if (!selection || selection.isCollapsed) return;
+    if (!selection || selection.isCollapsed) {
+      onSelection(null, '');
+      return;
+    }
     onSelection(selectionToAddress(selection), selection.toString());
   }
 

@@ -5,6 +5,13 @@ import styles from './LayoutPanel.module.css';
 
 const kindLabel = { TEXT: 'Текст', MULTILINE_TEXT: 'Багаторядковий текст', DATE: 'Дата', NUMBER: 'Число' } as const;
 
+function repeatLocation(repeat: TemplateLayoutRequest['repeats'][number]): string {
+  if (repeat.kind === 'TABLE_ROW') return `Таблиця ${repeat.table + 1}, рядок ${repeat.row + 1}`;
+  return repeat.firstParagraph === repeat.lastParagraph
+    ? `Абзац ${repeat.firstParagraph + 1}`
+    : `Абзаци ${repeat.firstParagraph + 1}–${repeat.lastParagraph + 1}`;
+}
+
 export function LayoutPanel({ layout, onEditField, onRemoveField, onReorder }: {
   readonly layout: TemplateLayoutRequest;
   readonly onEditField: (key: string) => void;
@@ -44,7 +51,21 @@ export function LayoutPanel({ layout, onEditField, onRemoveField, onReorder }: {
         {layout.lists.map((list, index) => (
           <li key={list.key} className={styles.entry} draggable onDragStart={(event) => startDrag(event, 'lists', index)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => drop(event, 'lists', index)}>
             <div className={styles.entryHeading}><span className={styles.handle} aria-label="Перетягніть для зміни порядку">⋮⋮</span><strong>{list.label}</strong></div>
-            <Typography.Text type="secondary">{list.columns.length} колонок · {layout.repeats.filter((repeat) => repeat.list === list.key).length} місць</Typography.Text>
+            <Typography.Text type="secondary">Колонки</Typography.Text>
+            <ul className={styles.details}>
+              {list.columns.map((column) => (
+                <li key={column.key}>
+                  {column.label} · {column.autoNumber ? 'Автонумерація' : kindLabel[column.kind]}
+                  {' · '}{layout.marks.filter((mark) => 'list' in mark.target && mark.target.list === list.key && mark.target.column === column.key).length} місць
+                </li>
+              ))}
+            </ul>
+            <Typography.Text type="secondary">Місця в документі</Typography.Text>
+            <ul className={styles.details}>
+              {layout.repeats.filter((repeat) => repeat.list === list.key).map((repeat, repeatIndex) => (
+                <li key={repeatIndex}>{repeatLocation(repeat)}</li>
+              ))}
+            </ul>
             <Space size="small">
               <Button size="small" type="link" disabled={index === 0} onClick={() => onReorder('lists', index, index - 1)}>Вище</Button>
               <Button size="small" type="link" disabled={index === layout.lists.length - 1} onClick={() => onReorder('lists', index, index + 1)}>Нижче</Button>

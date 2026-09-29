@@ -1,6 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Alert, App as AntdApp, Button, Space, Typography } from 'antd';
-import { useReducer, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import type { TemplateDetailsDto } from '../../../../shared/contracts';
 import { Page } from '../../../../renderer/lib/components';
 import { failureNotification, RendererError } from '../../../../renderer/lib/invoke-accounting-api';
@@ -29,7 +29,25 @@ function TemplateMarkingEditor({ details }: { readonly details: TemplateDetailsD
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const toolbarInteraction = useRef(false);
+  const toolbarPopupOpen = useRef(false);
   const save = useTemplateSaveLayoutMutation(details.template.id);
+
+  useEffect(() => {
+    function selectionChanged(): void {
+      const browserSelection = window.getSelection();
+      if ((!browserSelection || browserSelection.isCollapsed) && !toolbarInteraction.current) setSelection(null);
+    }
+    function pointerReleased(): void {
+      window.setTimeout(() => { if (!toolbarPopupOpen.current) toolbarInteraction.current = false; }, 0);
+    }
+    document.addEventListener('selectionchange', selectionChanged);
+    document.addEventListener('pointerup', pointerReleased);
+    return () => {
+      document.removeEventListener('selectionchange', selectionChanged);
+      document.removeEventListener('pointerup', pointerReleased);
+    };
+  }, []);
   const dirty = JSON.stringify(layout) !== JSON.stringify(details.layout);
   const selectedAt = selection?.result.ok ? selection.result.at : null;
   const candidate = dialog && dialog.kind !== 'edit' ? dialog : null;
@@ -88,12 +106,23 @@ function TemplateMarkingEditor({ details }: { readonly details: TemplateDetailsD
     >
       <div className={styles.content}>
         {saveError ? <Alert type="error" showIcon title={saveError} /> : null}
-        <SelectionToolbar result={selection?.result ?? null} fields={layout.fields} onCreate={beginCreate} onAdd={beginAdd} />
+        <SelectionToolbar
+          result={selection?.result ?? null}
+          fields={layout.fields}
+          onCreate={beginCreate}
+          onAdd={beginAdd}
+          onInteractionStart={() => { toolbarInteraction.current = true; }}
+          onPopupOpenChange={(open) => {
+            toolbarPopupOpen.current = open;
+            toolbarInteraction.current = open;
+            if (!open && window.getSelection()?.isCollapsed) window.setTimeout(() => setSelection(null), 0);
+          }}
+        />
         <div className={styles.columns}>
           <MarkingSheet
             view={details.view}
             layout={layout}
-            onSelection={(result, text) => setSelection({ result, text })}
+            onSelection={(result, text) => setSelection(result ? { result, text } : null)}
             onMarkEdit={(mark) => { if ('field' in mark.target) setDialog({ kind: 'edit', key: mark.target.field }); }}
             onMarkRemove={(at) => dispatch({ type: 'REMOVE_MARK', at })}
             onEmptyParagraph={(at) => { setSelection({ result: { ok: true, at }, text: '' }); setDialog({ kind: 'new', at, text: '' }); }}

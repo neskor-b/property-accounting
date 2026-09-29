@@ -3,3 +3,4 @@
 .entry { border: 1px solid var(--ant-color-border-secondary); border-radius: var(--ant-border-radius-sm); padding: 8px; cursor: grab; display: grid; gap: 4px; }
 .entryHeading { display: flex; gap: 8px; align-items: center; }
 .handle { color: var(--ant-color-text-tertiary); }
+.details { margin: 0; padding-inline-start: 20px; }
