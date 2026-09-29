@@ -1,1 +1,0 @@
-export { TemplateMarkingPage } from './TemplateMarkingPage';

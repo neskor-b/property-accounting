@@ -4,22 +4,21 @@ export type StoredTemplate = {
   sourceFileName: string;
   sourceBytes: Uint8Array;
   sourceSha256: string;
-  layoutJson: string;
   createdAt: string;
   updatedAt: string;
 };
 
-export type TemplateSummary = Omit<StoredTemplate, 'sourceBytes' | 'layoutJson'> & {
-  fieldCount: number;
-  listCount: number;
+export type TemplateSummary = Omit<StoredTemplate, 'sourceBytes'> & {
   generatedCount: number;
 };
+
+export type TemplateListSource = TemplateSummary & { sourceBytes: Uint8Array };
 
 export interface DocumentTemplateRepository<Transaction> {
   insert(input: { transaction: Transaction; template: Omit<StoredTemplate, 'createdAt' | 'updatedAt'> }): StoredTemplate;
   find(input: { transaction: Transaction; id: string }): StoredTemplate | null;
-  list(input: { transaction: Transaction }): readonly TemplateSummary[];
-  saveLayout(input: { transaction: Transaction; id: string; layoutJson: string }): void;
+  findSummary(input: { transaction: Transaction; id: string }): TemplateSummary | null;
+  list(input: { transaction: Transaction }): readonly TemplateListSource[];
   rename(input: { transaction: Transaction; id: string; name: string }): void;
   delete(input: { transaction: Transaction; id: string }): void;
 }

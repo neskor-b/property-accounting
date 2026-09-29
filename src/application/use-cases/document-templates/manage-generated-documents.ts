@@ -1,7 +1,8 @@
-import { discardUnknownValues, parseLayout, type GenerationValues } from '../../../domain/document-templates';
+import { buildTemplateForm, discardUnknownValues, type GenerationValues } from '../../../domain/document-templates';
 import { err, ok, type Result } from '../../../domain/result';
 import type { DocumentTemplateRepository, GeneratedDocumentRepository, GeneratedDocumentSearch, GeneratedDocumentSummary } from '../../ports/document-template-repository';
 import type { TransactionRunner } from '../../ports/transaction-runner';
+import type { DocxTemplateEngine } from '../../ports/docx-template-engine';
 import { storageFailure, validTitle, type TemplateFailure } from './manage-document-templates';
 
 const generatedNotFound: TemplateFailure = { code: 'GENERATED_DOCUMENT_NOT_FOUND', message: 'Сформований документ не знайдено' };
@@ -26,6 +27,7 @@ export class ManageGeneratedDocuments<Transaction = unknown> {
     private readonly transactions: TransactionRunner<Transaction>,
     private readonly templates: DocumentTemplateRepository<Transaction>,
     private readonly generated: GeneratedDocumentRepository<Transaction>,
+    private readonly engine: DocxTemplateEngine,
   ) {}
 
   public list(search: GeneratedDocumentSearch): Promise<Result<{ items: readonly GeneratedDocumentSummary[]; total: number }, TemplateFailure>> {
@@ -76,18 +78,20 @@ export class ManageGeneratedDocuments<Transaction = unknown> {
     } });
   }
 
-  public getValues(id: string): Promise<Result<{ templateId: string | null; values: GenerationValues; discardedLabels: readonly string[] }, TemplateFailure>> {
-    return this.transactions.run<{ templateId: string | null; values: GenerationValues; discardedLabels: readonly string[] }, TemplateFailure>({ persistenceFailure: storageFailure, work: (transaction) => {
+  public getValues(id: string): Promise<Result<{ templateId: string; values: GenerationValues; discardedLabels: readonly string[] }, TemplateFailure>> {
+    return this.transactions.run<{ templateId: string; values: GenerationValues; discardedLabels: readonly string[] }, TemplateFailure>({ persistenceFailure: storageFailure, work: (transaction) => {
       const document = this.generated.find({ transaction, id });
       if (!document) return err(generatedNotFound);
       const parsedValues = parseValues(document.inputValuesJson);
       if (!parsedValues.ok) return parsedValues;
-      if (document.templateId === null) return ok({ templateId: null, values: parsedValues.value, discardedLabels: [] });
+      if (document.templateId === null) return err({ code: 'TEMPLATE_NOT_FOUND', message: 'Шаблон не знайдено' });
       const template = this.templates.find({ transaction, id: document.templateId });
       if (!template) return err({ code: 'TEMPLATE_NOT_FOUND', message: 'Шаблон не знайдено' });
-      const layout = parseLayout(template.layoutJson);
-      if (!layout.ok) return layout;
-      return ok({ templateId: template.id, ...discardUnknownValues(layout.value, parsedValues.value) });
+      const tags = this.engine.readTags(template.sourceBytes);
+      if (!tags.ok) return tags;
+      const form = buildTemplateForm(tags.value);
+      if (!form.ok) return form;
+      return ok({ templateId: template.id, ...discardUnknownValues(form.value, parsedValues.value) });
     } });
   }
 }

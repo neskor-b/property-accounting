@@ -1,115 +1,48 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildRenderData,
-  discardUnknownValues,
-  validateGenerationValues,
-  type GenerationValues,
-  type TemplateLayout,
-} from '../../src/domain/document-templates';
+import { buildRenderData, discardUnknownValues, validateGenerationValues, type GenerationValues } from '../../src/domain/document-templates/generation-values';
+import type { TemplateForm } from '../../src/domain/document-templates/template-form';
 
-const layout: TemplateLayout = {
-  formatVersion: 1,
-  fields: [
-    { key: 'date', label: 'Дата', kind: 'DATE', source: { kind: 'MANUAL' } },
-    { key: 'note', label: 'Примітка', kind: 'MULTILINE_TEXT', source: { kind: 'MANUAL' } },
-    { key: 'total', label: 'Сума', kind: 'NUMBER', source: { kind: 'MANUAL' } },
-  ],
-  lists: [{
-    key: 'items', label: 'Майно', columns: [
-      { key: 'position', label: '№', kind: 'TEXT', source: { kind: 'MANUAL' }, autoNumber: true },
-      { key: 'name', label: 'Назва', kind: 'TEXT', source: { kind: 'MANUAL' }, autoNumber: false },
-      { key: 'received', label: 'Дата отримання', kind: 'DATE', source: { kind: 'MANUAL' }, autoNumber: false },
-      { key: 'quantity', label: 'Кількість', kind: 'NUMBER', source: { kind: 'MANUAL' }, autoNumber: false },
-    ],
-  }],
-  marks: [], repeats: [],
-};
-
-function values(fields: Record<string, string> = {}, rows: readonly Record<string, string>[] = []): GenerationValues {
-  return { fields, lists: { items: rows } };
-}
+const form: TemplateForm = { fields: ['ПІБ', 'constructor'], lists: [{ name: 'Позиції', columns: ['Назва', 'Кількість', '__proto__'] }] };
 
 describe('document template generation values', () => {
-  it('formats calendar dates as dd.mm.yyyy in fields and list rows', () => {
-    expect(buildRenderData(layout, values({ date: '2026-10-10' }, [{ received: '2026-02-28' }]))).toMatchObject({
-      date: '10.10.2026', items: [{ received: '28.02.2026' }],
+  it('rejects an unknown field', () => {
+    expect(validateGenerationValues(form, { fields: { Видалене: 'x' }, lists: {} })).toMatchObject({
+      ok: false, error: { keys: ['Видалене'] },
     });
   });
 
-  it('numbers list rows from 1 with a dot', () => {
-    expect(buildRenderData(layout, values({}, [{ name: 'А' }, { name: 'Б' }]))).toMatchObject({
-      items: [{ position: '1.' }, { position: '2.' }],
+  it('rejects an unknown column', () => {
+    expect(validateGenerationValues(form, { fields: {}, lists: { Позиції: [{ Видалена: 'x' }] } })).toMatchObject({
+      ok: false, error: { keys: ['Видалена'] },
     });
   });
 
-  it('fills missing fields, lists, and list columns with empty values', () => {
-    expect(buildRenderData(layout, { fields: {}, lists: { items: [{}] } })).toEqual({
-      date: '', note: '', total: '',
-      items: [{ position: '1.', name: '', received: '', quantity: '' }],
-    });
-    expect(buildRenderData(layout, { fields: {}, lists: {} })).toMatchObject({ items: [] });
+  it('accepts empty strings', () => {
+    const values: GenerationValues = { fields: { ПІБ: '' }, lists: { Позиції: [{ Назва: '' }] } };
+    expect(validateGenerationValues(form, values)).toEqual({ ok: true, value: values });
   });
 
-  it('rejects unknown field, list, and column keys', () => {
-    const result = validateGenerationValues(layout, {
-      fields: { oldField: 'x' }, lists: { oldList: [], items: [{ oldColumn: 'x' }] },
-    });
-    expect(result).toMatchObject({ ok: false, error: { code: 'GENERATION_VALUES_INVALID' } });
-    if (!result.ok) expect(result.error.keys).toEqual(['oldField', 'oldList', 'oldColumn']);
+  it('fills missing columns with empty strings', () => {
+    const rendered = buildRenderData(form, { fields: {}, lists: { Позиції: [{ Назва: 'Стіл' }] } });
+    expect(rendered).toMatchObject({ ПІБ: '', constructor: '', Позиції: [{ Назва: 'Стіл', Кількість: '' }] });
+    expect(Object.hasOwn((rendered.Позиції as object[])[0], '__proto__')).toBe(true);
   });
 
-  it('rejects a value for an auto-numbered column', () => {
-    const result = validateGenerationValues(layout, values({}, [{ position: '' }]));
-    expect(result).toMatchObject({ ok: false, error: { keys: ['position'] } });
-  });
-
-  it('rejects non-calendar dates and malformed numbers', () => {
-    const result = validateGenerationValues(layout, values(
-      { date: '2026-02-30', total: '1e3' }, [{ received: '2025-13-01', quantity: '1 000' }],
-    ));
-    expect(result).toMatchObject({ ok: false, error: { keys: ['date', 'total', 'received', 'quantity'] } });
-  });
-
-  it('rejects runtime non-string field values for text and number kinds', () => {
-    const malformed = { fields: { note: 42, total: 123 }, lists: {} } as unknown as GenerationValues;
-    expect(validateGenerationValues(layout, malformed)).toMatchObject({
-      ok: false, error: { keys: ['note', 'total'] },
-    });
-  });
-
-  it('rejects runtime non-string list column values for text and number kinds', () => {
-    const malformed = { fields: {}, lists: { items: [{ name: 42, quantity: 123 }] } } as unknown as GenerationValues;
-    expect(validateGenerationValues(layout, malformed)).toMatchObject({
-      ok: false, error: { keys: ['name', 'quantity'] },
-    });
-  });
-
-  it('accepts empty strings for every editable kind and preserves number text', () => {
-    const input = values({ date: '', note: '', total: '-001,50' }, [{ name: '', received: '', quantity: '' }]);
-    expect(validateGenerationValues(layout, input)).toEqual({ ok: true, value: input });
-    expect(buildRenderData(layout, input)).toMatchObject({ total: '-001,50', items: [{ quantity: '' }] });
-  });
-
-  it('keeps known values and names dropped field, list, and column keys', () => {
-    expect(discardUnknownValues(layout, {
-      fields: { date: '2026-10-10', removedField: 'x' },
-      lists: { items: [{ name: 'Стіл', removedColumn: 'y' }], removedList: [{ old: 'z' }] },
+  it('discards values of removed tags and names them', () => {
+    expect(discardUnknownValues(form, {
+      fields: { ПІБ: 'Олена', Видалене: 'x' },
+      lists: { Позиції: [{ Назва: 'Стіл', Видалена: 'y' }], Старий: [] },
     })).toEqual({
-      values: { fields: { date: '2026-10-10' }, lists: { items: [{ name: 'Стіл' }] } },
-      discardedLabels: ['removedField', 'removedColumn', 'removedList'],
+      values: { fields: { ПІБ: 'Олена' }, lists: { Позиції: [{ Назва: 'Стіл' }] } },
+      discardedLabels: ['Видалене', 'Видалена', 'Старий'],
     });
   });
 
-  it('reports a removed column once across multiple saved rows', () => {
-    expect(discardUnknownValues(layout, values({}, [
-      { name: 'А', removedColumn: 'x' }, { name: 'Б', removedColumn: 'y' },
-    ])).discardedLabels).toEqual(['removedColumn']);
-  });
-
-  it('accepts leap day only in leap years', () => {
-    expect(validateGenerationValues(layout, values({ date: '2024-02-29' })).ok).toBe(true);
-    expect(validateGenerationValues(layout, values({ date: '2100-02-29' }))).toMatchObject({
-      ok: false, error: { keys: ['date'] },
-    });
+  it('uses only own values for prototype-shaped tag names', () => {
+    const values = { fields: JSON.parse('{"constructor":"Командир"}'), lists: { Позиції: [JSON.parse('{"__proto__":"Код"}')] } } as GenerationValues;
+    const rendered = buildRenderData(form, values);
+    expect(Object.getOwnPropertyDescriptor(rendered, 'constructor')?.value).toBe('Командир');
+    expect(Object.getOwnPropertyDescriptor((rendered.Позиції as object[])[0], '__proto__')?.value).toBe('Код');
+    expect(buildRenderData(form, { fields: {}, lists: {} }).constructor).toBe('');
   });
 });

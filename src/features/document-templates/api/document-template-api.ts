@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { GeneratedDocumentSearchRequest } from '../../../shared/contracts';
-import type { GenerationValuesRequest, TemplateLayoutRequest } from '../../../shared/schemas';
+import type { GenerationValuesRequest } from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
 const templateKeys = {
@@ -50,23 +50,6 @@ export function useTemplateImportMutation() {
       if (result.status === 'CREATED') {
         await queryClient.invalidateQueries({ queryKey: templateKeys.list() });
       }
-    },
-    retry: false,
-  });
-}
-
-export function useTemplateSaveLayoutMutation(id: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (layout: TemplateLayoutRequest) => invokeAccountingApi(
-      () => window.accountingApi.documentTemplates.saveLayout(id, layout),
-      'Не вдалося зберегти розмітку',
-    ),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: templateKeys.list() }),
-        queryClient.invalidateQueries({ queryKey: templateKeys.detail(id) }),
-      ]);
     },
     retry: false,
   });

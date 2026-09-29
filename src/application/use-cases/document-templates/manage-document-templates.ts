@@ -1,24 +1,30 @@
-import { emptyLayout, parseLayout, validateLayout, type GenerationValuesError, type LayoutFormatError, type TemplateLayout } from '../../../domain/document-templates';
+import { buildTemplateForm, type GenerationValuesError, type TemplateForm, type TemplateMarkupError } from '../../../domain/document-templates';
 import { err, ok, type Result } from '../../../domain/result';
-import type { DocxTemplateEngine, MarkingViewDto, TemplateCompileError, TemplateSourceError } from '../../ports/docx-template-engine';
-import type { DocumentTemplateRepository, TemplateSummary } from '../../ports/document-template-repository';
+import type { DocxTemplateEngine, TemplateRenderError, TemplateSourceError } from '../../ports/docx-template-engine';
+import type { DocumentTemplateRepository, TemplateListSource, TemplateSummary } from '../../ports/document-template-repository';
 import type { TransactionRunner } from '../../ports/transaction-runner';
 
 export type TemplateFailure =
-  | TemplateSourceError
-  | TemplateCompileError
-  | LayoutFormatError
-  | GenerationValuesError
+  | TemplateSourceError | TemplateMarkupError | TemplateRenderError | GenerationValuesError
   | { code: 'TEMPLATE_SOURCE_NOT_DOCX' | 'TEMPLATE_SOURCE_TOO_LARGE' | 'TEMPLATE_NOT_FOUND' | 'GENERATED_DOCUMENT_NOT_FOUND' | 'FILE_OPEN_FAILED' | 'STORAGE_FAILURE' | 'TEMPLATE_NAME_INVALID' | 'GENERATED_DOCUMENT_TITLE_INVALID'; message: string }
   | { code: 'CATALOG_RECORD_NOT_FOUND'; message: string; recordType: 'DOCUMENT'; recordId: string };
 
 export type TemplateSourceIdentity = { createId(): string; sha256(bytes: Uint8Array): string };
+export type ListedTemplateSummary = TemplateSummary & { fieldNames: readonly string[] };
 
 export const storageFailure: TemplateFailure = { code: 'STORAGE_FAILURE', message: 'Не вдалося зберегти дані документа' };
 export const templateNotFound: TemplateFailure = { code: 'TEMPLATE_NOT_FOUND', message: 'Шаблон не знайдено' };
 
 export function validTitle(title: string): boolean {
   return title.trim().length > 0 && title.trim().length <= 200;
+}
+
+function withoutBytes(template: TemplateListSource): TemplateSummary {
+  return {
+    id: template.id, name: template.name, sourceFileName: template.sourceFileName,
+    sourceSha256: template.sourceSha256, createdAt: template.createdAt,
+    updatedAt: template.updatedAt, generatedCount: template.generatedCount,
+  };
 }
 
 export class ManageDocumentTemplates<Transaction = unknown> {
@@ -29,16 +35,20 @@ export class ManageDocumentTemplates<Transaction = unknown> {
     private readonly identity: TemplateSourceIdentity,
   ) {}
 
+  private readForm(bytes: Uint8Array): Result<TemplateForm, TemplateFailure> {
+    const tags = this.engine.readTags(bytes);
+    return tags.ok ? buildTemplateForm(tags.value) : tags;
+  }
+
   public import(input: { fileName: string; bytes: Uint8Array }): Promise<Result<{ id: string }, TemplateFailure>> {
     if (!/\.docx$/i.test(input.fileName)) return Promise.resolve(err({
-      code: 'TEMPLATE_SOURCE_NOT_DOCX',
-      message: 'Підтримуються лише файли .docx. Збережіть документ у Word як .docx',
+      code: 'TEMPLATE_SOURCE_NOT_DOCX', message: 'Підтримуються лише файли .docx. Збережіть документ у Word як .docx',
     }));
     if (input.bytes.length > 10 * 1024 * 1024) return Promise.resolve(err({
       code: 'TEMPLATE_SOURCE_TOO_LARGE', message: 'Розмір шаблону перевищує 10 МБ',
     }));
-    const source = this.engine.readMarkingView(input.bytes);
-    if (!source.ok) return Promise.resolve(source);
+    const form = this.readForm(input.bytes);
+    if (!form.ok) return Promise.resolve(form);
     const name = input.fileName.slice(0, -5);
     if (!validTitle(name)) return Promise.resolve(err({ code: 'TEMPLATE_NAME_INVALID', message: 'Назва шаблону має містити від 1 до 200 символів' }));
     return this.transactions.run<{ id: string }, TemplateFailure>({
@@ -47,48 +57,22 @@ export class ManageDocumentTemplates<Transaction = unknown> {
         const id = this.identity.createId();
         this.repository.insert({ transaction, template: {
           id, name, sourceFileName: input.fileName, sourceBytes: input.bytes,
-          sourceSha256: this.identity.sha256(input.bytes), layoutJson: JSON.stringify(emptyLayout()),
+          sourceSha256: this.identity.sha256(input.bytes),
         } });
         return ok({ id });
       },
     });
   }
 
-  public get(id: string): Promise<Result<{ template: TemplateSummary; layout: TemplateLayout; view: MarkingViewDto }, TemplateFailure>> {
-    return this.transactions.run({
-      persistenceFailure: storageFailure,
-      work: (transaction) => {
-        const template = this.repository.find({ transaction, id });
-        if (!template) return err(templateNotFound);
-        const parsed = parseLayout(template.layoutJson);
-        if (!parsed.ok) return parsed;
-        const view = this.engine.readMarkingView(template.sourceBytes);
-        if (!view.ok) return view;
-        const summary = this.repository.list({ transaction }).find((candidate) => candidate.id === id);
-        if (!summary) return err(templateNotFound);
-        return ok({ template: summary, layout: parsed.value, view: view.value.view });
-      },
-    });
-  }
-
-  public saveLayout(input: { id: string; layout: TemplateLayout }): Promise<Result<void, TemplateFailure>> {
-    return this.transactions.run({
-      persistenceFailure: storageFailure,
-      work: (transaction) => {
-        const template = this.repository.find({ transaction, id: input.id });
-        if (!template) return err(templateNotFound);
-        const view = this.engine.readMarkingView(template.sourceBytes);
-        if (!view.ok) return view;
-        const valid = validateLayout(input.layout, view.value.structure);
-        if (!valid.ok) return valid;
-        const compiled = this.engine.compile(template.sourceBytes, input.layout);
-        if (!compiled.ok) return compiled;
-        const inspected = this.engine.inspect(compiled.value);
-        if (!inspected.ok) return inspected;
-        this.repository.saveLayout({ transaction, id: input.id, layoutJson: JSON.stringify(input.layout) });
-        return ok(undefined);
-      },
-    });
+  public get(id: string): Promise<Result<{ template: ListedTemplateSummary; form: TemplateForm }, TemplateFailure>> {
+    return this.transactions.run({ persistenceFailure: storageFailure, work: (transaction) => {
+      const template = this.repository.find({ transaction, id });
+      if (!template) return err(templateNotFound);
+      const form = this.readForm(template.sourceBytes);
+      if (!form.ok) return form;
+      const summary = this.repository.findSummary({ transaction, id });
+      return summary ? ok({ template: { ...summary, fieldNames: [...form.value.fields, ...form.value.lists.map((list) => list.name)] }, form: form.value }) : err(templateNotFound);
+    } });
   }
 
   public rename(input: { id: string; name: string }): Promise<Result<void, TemplateFailure>> {
@@ -116,7 +100,15 @@ export class ManageDocumentTemplates<Transaction = unknown> {
     } });
   }
 
-  public list(): Promise<Result<readonly TemplateSummary[], TemplateFailure>> {
-    return this.transactions.run({ persistenceFailure: storageFailure, work: (transaction) => ok(this.repository.list({ transaction })) });
+  public list(): Promise<Result<readonly ListedTemplateSummary[], TemplateFailure>> {
+    return this.transactions.run({ persistenceFailure: storageFailure, work: (transaction) => {
+      const summaries: ListedTemplateSummary[] = [];
+      for (const template of this.repository.list({ transaction })) {
+        const form = this.readForm(template.sourceBytes);
+        if (!form.ok) return form;
+        summaries.push({ ...withoutBytes(template), fieldNames: [...form.value.fields, ...form.value.lists.map((list) => list.name)] });
+      }
+      return ok(summaries);
+    } });
   }
 }

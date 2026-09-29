@@ -92,10 +92,10 @@ describe('typed IPC request schemas', () => {
 });
 
 describe('document template IPC boundary', () => {
-  it('registers all 16 document channels and rejects unknown input or untrusted senders', async () => {
+  it('registers all 15 document channels and rejects unknown input or untrusted senders', async () => {
     const expected = [
       'accounting:document-templates:list', 'accounting:document-templates:get',
-      'accounting:document-templates:import', 'accounting:document-templates:save-layout',
+      'accounting:document-templates:import',
       'accounting:document-templates:rename', 'accounting:document-templates:delete',
       'accounting:document-templates:open-original', 'accounting:generated-documents:generate',
       'accounting:generated-documents:list', 'accounting:generated-documents:get-values',
@@ -105,6 +105,7 @@ describe('document template IPC boundary', () => {
     ];
     const trusted = registerForTest(createStubIpcServices());
     const untrusted = registerForTest(createStubIpcServices(), false);
+    expect(trusted.handlers.has('accounting:document-templates:save-layout')).toBe(false);
     for (const channel of expected) {
       expect(trusted.handlers.has(channel), channel).toBe(true);
       expect(await trusted.handlers.get(channel)?.({} as never, { unexpectedPrivilege: true })).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
@@ -118,7 +119,6 @@ describe('document template IPC boundary', () => {
       [ipcChannels.documentTemplateList, {}, services.documentTemplates, 'list', []],
       [ipcChannels.documentTemplateGet, { id: 't1' }, services.documentTemplates, 'get', ['t1']],
       [ipcChannels.documentTemplateImport, {}, services.documentTemplates, 'import', [{ fileName: 'a.docx', bytes: new Uint8Array([1]) }]],
-      [ipcChannels.documentTemplateSaveLayout, { id: 't1', layout: { formatVersion: 1, fields: [], lists: [], marks: [], repeats: [] } }, services.documentTemplates, 'saveLayout', [{ id: 't1', layout: { formatVersion: 1, fields: [], lists: [], marks: [], repeats: [] } }]],
       [ipcChannels.documentTemplateRename, { id: 't1', name: 'Нова' }, services.documentTemplates, 'rename', [{ id: 't1', name: 'Нова' }]],
       [ipcChannels.documentTemplateDelete, { id: 't1' }, services.documentTemplates, 'delete', ['t1']],
       [ipcChannels.documentTemplateOpenOriginal, { id: 't1' }, services.documentTemplates, 'readOriginal', ['t1']],
@@ -203,17 +203,15 @@ describe('document template IPC boundary', () => {
     expect(writeFile).not.toHaveBeenCalled();
   });
 
-  it('preserves layout violation addresses in a public failure', async () => {
+  it('preserves markup issues in a public import failure', async () => {
     const services = createStubIpcServices();
-    services.documentTemplates.saveLayout = async () => ({ ok: false, error: { code: 'TEMPLATE_LAYOUT_INVALID', message: 'Неправильна розмітка', violations: [{ rule: 'MARKS_OVERLAP', paragraph: 3, field: 'date' }] } });
-    const { handlers } = registerForTest(services);
-    expect(await handlers.get(ipcChannels.documentTemplateSaveLayout)?.({} as never, { id: 't1', layout: { formatVersion: 1, fields: [], lists: [], marks: [], repeats: [] } })).toEqual({ ok: false, error: { code: 'TEMPLATE_LAYOUT_INVALID', message: 'Неправильна розмітка', violations: [{ rule: 'MARKS_OVERLAP', paragraph: 3, field: 'date' }] } });
+    services.documentTemplates.import = async () => ({ ok: false, error: { code: 'TEMPLATE_MARKUP_INVALID', message: 'Неправильна розмітка', issues: [{ tag: 'ПІБ', problem: 'SYNTAX', explanation: 'Мітку не закрито' }] } });
+    const { handlers } = registerForTest(services, true, { chooseTemplateSource: async () => ({ fileName: 'a.docx', bytes: new Uint8Array([1]) }) });
+    expect(await handlers.get(ipcChannels.documentTemplateImport)?.({} as never, {})).toEqual({ ok: false, error: { code: 'TEMPLATE_MARKUP_INVALID', message: 'Неправильна розмітка', issues: [{ tag: 'ПІБ', problem: 'SYNTAX', explanation: 'Мітку не закрито' }] } });
   });
 
-  it('rejects extra properties inside layout and generation values', async () => {
+  it('rejects extra properties inside generation values', async () => {
     const { handlers } = registerForTest(createStubIpcServices());
-    const layout = { formatVersion: 1, fields: [{ key: 'date', label: 'Дата', kind: 'DATE', source: { kind: 'MANUAL', hidden: true } }], lists: [], marks: [], repeats: [] };
-    expect(await handlers.get(ipcChannels.documentTemplateSaveLayout)?.({} as never, { id: 't1', layout })).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
     expect(await handlers.get(ipcChannels.generatedDocumentGenerate)?.({} as never, { templateId: 't1', title: 'Назва', documentId: null, values: { fields: {}, lists: {}, path: '/private' } })).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
   });
 });
@@ -301,7 +299,7 @@ describe('preload accounting API', () => {
       'relaunch',
     ]);
     expect(Object.keys(api.home)).toEqual(['getDashboard']);
-    expect(Object.keys(api.documentTemplates)).toEqual(['list', 'get', 'import', 'saveLayout', 'rename', 'delete', 'openOriginal']);
+    expect(Object.keys(api.documentTemplates)).toEqual(['list', 'get', 'import', 'rename', 'delete', 'openOriginal']);
     expect(Object.keys(api.generatedDocuments)).toEqual(['generate', 'list', 'getValues', 'rename', 'link', 'unlink', 'delete', 'open', 'saveAs']);
     expect(Object.isFrozen(api.home)).toBe(true);
     expect('ipcRenderer' in api).toBe(false);
@@ -724,7 +722,6 @@ describe('preload accounting API', () => {
       { invoke: () => api.documentTemplates.list(), channel: ipcChannels.documentTemplateList, request: {} },
       { invoke: () => api.documentTemplates.get('template-1'), channel: ipcChannels.documentTemplateGet, request: { id: 'template-1' } },
       { invoke: () => api.documentTemplates.import(), channel: ipcChannels.documentTemplateImport, request: {} },
-      { invoke: () => api.documentTemplates.saveLayout('template-1', { formatVersion: 1, fields: [], lists: [], marks: [], repeats: [] }), channel: ipcChannels.documentTemplateSaveLayout, request: { id: 'template-1', layout: { formatVersion: 1, fields: [], lists: [], marks: [], repeats: [] } } },
       { invoke: () => api.documentTemplates.rename('template-1', 'Нова назва'), channel: ipcChannels.documentTemplateRename, request: { id: 'template-1', name: 'Нова назва' } },
       { invoke: () => api.documentTemplates.delete('template-1'), channel: ipcChannels.documentTemplateDelete, request: { id: 'template-1' } },
       { invoke: () => api.documentTemplates.openOriginal('template-1'), channel: ipcChannels.documentTemplateOpenOriginal, request: { id: 'template-1' } },
@@ -780,7 +777,7 @@ function createStubIpcServices(): IpcServices {
   return {
     documentTemplates: {
       list: async () => ({ ok: true as const, value: [] }),
-      get: missingTemplate, import: missingTemplate, saveLayout: missingTemplate,
+      get: missingTemplate, import: missingTemplate,
       rename: missingTemplate, delete: missingTemplate, readOriginal: missingTemplate,
     },
     generateDocument: { generate: missingTemplate },

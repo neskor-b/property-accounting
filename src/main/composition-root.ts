@@ -29,7 +29,7 @@ import { GenerateDocument } from '../application/use-cases/document-templates/ge
 import { ManageGeneratedDocuments } from '../application/use-cases/document-templates/manage-generated-documents';
 import { SqliteDocumentTemplateRepository } from '../infrastructure/database/sqlite-document-template-repository';
 import { SqliteGeneratedDocumentRepository } from '../infrastructure/database/sqlite-generated-document-repository';
-import { OoxmlDocxTemplateEngine } from '../infrastructure/docx/ooxml-docx-template-engine';
+import { DocxtemplaterTemplateEngine } from '../infrastructure/docx/docxtemplater-template-engine';
 import { createReadOnlyCopies } from './read-only-copies';
 import { createExportedFiles } from './exported-files';
 import {
@@ -152,14 +152,14 @@ export function createIpcServices(input: {
   const templateTransactions = new SqliteTransactionRunner(input.sqlite);
   const templateRepository = new SqliteDocumentTemplateRepository();
   const generatedRepository = new SqliteGeneratedDocumentRepository();
-  const templateEngine = new OoxmlDocxTemplateEngine();
+  const templateEngine = new DocxtemplaterTemplateEngine();
   return {
     documentTemplates: new ManageDocumentTemplates(templateTransactions, templateRepository, templateEngine, {
       createId: randomUUID,
       sha256: (bytes) => createHash('sha256').update(bytes).digest('hex'),
     }),
     generateDocument: new GenerateDocument(templateTransactions, templateRepository, generatedRepository, templateEngine),
-    generatedDocuments: new ManageGeneratedDocuments(templateTransactions, templateRepository, generatedRepository),
+    generatedDocuments: new ManageGeneratedDocuments(templateTransactions, templateRepository, generatedRepository, templateEngine),
     inventory: new ManageInventory(inventoryRepository, referenceRepository),
     inventoryExport: {
       describe: exportInventoryList.describe.bind(exportInventoryList),

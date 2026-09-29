@@ -41,14 +41,14 @@ export function TemplateTable({ templates, loading, onImport }: {
       title: 'Назва',
       dataIndex: 'name',
       render: (_name: string, template) => (
-        <Link to="/tools/document-templates/$templateId" params={{ templateId: template.id }}>
+        <Link to="/tools/document-templates/$templateId/generate" params={{ templateId: template.id }}>
           {template.name}
         </Link>
       ),
     },
     {
-      title: 'Поля / списки',
-      render: (_value: unknown, template) => `${template.fieldCount} / ${template.listCount}`,
+      title: 'Поля',
+      render: (_value: unknown, template) => template.fieldNames.join(', '),
     },
     {
       title: 'Змінено',

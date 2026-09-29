@@ -1,4 +1,4 @@
-import { buildRenderData, parseLayout, validateGenerationValues, type GenerationValues } from '../../../domain/document-templates';
+import { buildRenderData, buildTemplateForm, validateGenerationValues, type GenerationValues } from '../../../domain/document-templates';
 import { err, ok, type Result } from '../../../domain/result';
 import type { DocxTemplateEngine } from '../../ports/docx-template-engine';
 import type { DocumentTemplateRepository, GeneratedDocumentRepository } from '../../ports/document-template-repository';
@@ -45,14 +45,14 @@ export class GenerateDocument<Transaction = unknown> {
       work: (transaction) => {
         const template = this.templates.find({ transaction, id: input.templateId });
         if (!template) return err(templateNotFound);
-        const layout = parseLayout(template.layoutJson);
-        if (!layout.ok) return layout;
-        const values = validateGenerationValues(layout.value, input.values);
+        const tags = this.engine.readTags(template.sourceBytes);
+        if (!tags.ok) return tags;
+        const form = buildTemplateForm(tags.value);
+        if (!form.ok) return form;
+        const values = validateGenerationValues(form.value, input.values);
         if (!values.ok) return values;
-        const renderData = buildRenderData(layout.value, values.value);
-        const compiled = this.engine.compile(template.sourceBytes, layout.value);
-        if (!compiled.ok) return compiled;
-        const rendered = this.engine.render(compiled.value, renderData);
+        const renderData = buildRenderData(form.value, values.value);
+        const rendered = this.engine.render(template.sourceBytes, renderData);
         if (!rendered.ok) return rendered;
         if (input.documentId && !this.generated.documentExists({ transaction, documentId: input.documentId })) {
           return err({ code: 'CATALOG_RECORD_NOT_FOUND', message: 'Документ не знайдено', recordType: 'DOCUMENT', recordId: input.documentId });

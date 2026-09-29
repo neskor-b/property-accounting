@@ -120,7 +120,6 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     list: () => call(ipcChannels.documentTemplateList, {}),
     get: (id) => call(ipcChannels.documentTemplateGet, { id }),
     import: () => call(ipcChannels.documentTemplateImport, {}),
-    saveLayout: (id, layout) => call(ipcChannels.documentTemplateSaveLayout, { id, layout }),
     rename: (id, name) => call(ipcChannels.documentTemplateRename, { id, name }),
     delete: (id) => call(ipcChannels.documentTemplateDelete, { id }),
     openOriginal: (id) => call(ipcChannels.documentTemplateOpenOriginal, { id }),

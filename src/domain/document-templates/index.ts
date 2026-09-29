@@ -1,3 +1,2 @@
-export * from './layout';
-export { validateLayout } from './validate-layout';
+export * from './template-form';
 export * from './generation-values';

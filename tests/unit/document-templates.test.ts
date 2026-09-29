@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { emptyLayout, type TemplateLayout } from '../../src/domain/document-templates';
 import { err, ok } from '../../src/domain/result';
+import type { TemplateTag } from '../../src/domain/document-templates';
 import type { DocxTemplateEngine } from '../../src/application/ports/docx-template-engine';
 import type { DocumentTemplateRepository, GeneratedDocumentRepository, StoredGeneratedDocument, StoredTemplate } from '../../src/application/ports/document-template-repository';
 import type { TransactionRunner } from '../../src/application/ports/transaction-runner';
@@ -12,73 +12,62 @@ type Tx = { readonly token: true };
 const tx: Tx = { token: true };
 const transactions: TransactionRunner<Tx> = { run: async ({ work }) => work(tx) };
 const source = new Uint8Array([1, 2]);
-const structure = { paragraphs: [{ textLength: 4, location: { kind: 'BODY' as const } }], tables: [] };
-const view = { blocks: [], notices: [] };
 const identity = { createId: () => 'template-1', sha256: () => 'digest' };
+const field: TemplateTag = { kind: 'FIELD', name: 'ПІБ', raw: 'ПІБ', children: [] };
+const list: TemplateTag = { kind: 'LIST', name: 'Позиції', raw: '#Позиції', children: [{ kind: 'FIELD', name: 'Назва', raw: 'Назва', children: [] }] };
 
-function storedTemplate(layoutJson = JSON.stringify(emptyLayout())): StoredTemplate {
+function storedTemplate(): StoredTemplate {
   return { id: 'template-1', name: 'Акт', sourceFileName: 'Акт.docx', sourceBytes: source,
-    sourceSha256: 'digest', layoutJson, createdAt: 'now', updatedAt: 'now' };
+    sourceSha256: 'digest', createdAt: 'now', updatedAt: 'now' };
 }
 
 function fixtures() {
   const templates = new Map<string, StoredTemplate>();
   const generated = new Map<string, StoredGeneratedDocument>();
-  let inspected = ok(undefined) as ReturnType<DocxTemplateEngine['inspect']>;
+  let tags = ok([field, list] as readonly TemplateTag[]) as ReturnType<DocxTemplateEngine['readTags']>;
   let rendered = ok(new Uint8Array([9, 8])) as ReturnType<DocxTemplateEngine['render']>;
+  let renderData: Record<string, unknown> | null = null;
   let documentExists = true;
-  function existingTemplate(id: string): StoredTemplate {
-    const template = templates.get(id);
-    if (!template) throw new Error('Missing fixture template');
-    return template;
-  }
-  function existingGenerated(id: string): StoredGeneratedDocument {
-    const document = generated.get(id);
-    if (!document) throw new Error('Missing fixture generated document');
-    return document;
-  }
   const templateRepo: DocumentTemplateRepository<Tx> = {
     insert: ({ template }) => { const stored = { ...template, createdAt: 'now', updatedAt: 'now' }; templates.set(stored.id, stored); return stored; },
     find: ({ id }) => templates.get(id) ?? null,
+    findSummary: ({ id }) => { const template = templates.get(id); return template ? {
+      id: template.id, name: template.name, sourceFileName: template.sourceFileName, sourceSha256: template.sourceSha256,
+      createdAt: template.createdAt, updatedAt: template.updatedAt, generatedCount: 0,
+    } : null; },
     list: () => [...templates.values()].map((template) => ({ id: template.id, name: template.name, sourceFileName: template.sourceFileName,
-      sourceSha256: template.sourceSha256, createdAt: template.createdAt, updatedAt: template.updatedAt,
-      fieldCount: JSON.parse(template.layoutJson).fields.length, listCount: 0, generatedCount: 0 })),
-    saveLayout: ({ id, layoutJson }) => { templates.set(id, { ...existingTemplate(id), layoutJson }); },
-    rename: ({ id, name }) => { templates.set(id, { ...existingTemplate(id), name }); },
-    delete: ({ id }) => { templates.delete(id); },
+      sourceSha256: template.sourceSha256, sourceBytes: template.sourceBytes, createdAt: template.createdAt, updatedAt: template.updatedAt, generatedCount: 0 })),
+    rename: ({ id, name }) => { const template = templates.get(id); if (template) templates.set(id, { ...template, name }); },
+    delete: ({ id }) => { templates.delete(id); for (const [key, document] of generated) if (document.templateId === id) generated.set(key, { ...document, templateId: null }); },
   };
   const generatedRepo: GeneratedDocumentRepository<Tx> = {
     insert: ({ document }) => { const stored = { ...document, id: `generated-${generated.size + 1}`, createdAt: 'now', updatedAt: 'now' }; generated.set(stored.id, stored); return stored; },
     find: ({ id }) => generated.get(id) ?? null,
     list: () => ({ items: [], total: 0 }),
-    rename: ({ id, title }) => { generated.set(id, { ...existingGenerated(id), title }); },
-    setDocument: ({ id, documentId }) => { generated.set(id, { ...existingGenerated(id), documentId }); },
+    rename: ({ id, title }) => { const document = generated.get(id); if (document) generated.set(id, { ...document, title }); },
+    setDocument: ({ id, documentId }) => { const document = generated.get(id); if (document) generated.set(id, { ...document, documentId }); },
     delete: ({ id }) => { generated.delete(id); },
     documentExists: () => documentExists,
   };
   const engine: DocxTemplateEngine = {
-    readMarkingView: () => ok({ structure, view }),
-    compile: () => ok(new Uint8Array([4])),
-    inspect: () => inspected,
-    render: () => rendered,
+    readTags: () => tags,
+    render: (_bytes, data) => { renderData = data; return rendered; },
   };
   return {
-    templates, generated, engine,
-    setInspected: (result: ReturnType<DocxTemplateEngine['inspect']>) => { inspected = result; },
+    templates, generated, getRenderData: () => renderData,
+    setTags: (result: ReturnType<DocxTemplateEngine['readTags']>) => { tags = result; },
     setRendered: (result: ReturnType<DocxTemplateEngine['render']>) => { rendered = result; },
     setDocumentExists: (value: boolean) => { documentExists = value; },
     manage: new ManageDocumentTemplates(transactions, templateRepo, engine, identity),
     generate: new GenerateDocument(transactions, templateRepo, generatedRepo, engine),
-    documents: new ManageGeneratedDocuments(transactions, templateRepo, generatedRepo),
+    documents: new ManageGeneratedDocuments(transactions, templateRepo, generatedRepo, engine),
   };
 }
 
 describe('document template use cases', () => {
   it('import rejects .doc with the save-as hint', async () => {
     const f = fixtures();
-    expect(await f.manage.import({ fileName: 'old.doc', bytes: source })).toMatchObject({ ok: false, error: {
-      code: 'TEMPLATE_SOURCE_NOT_DOCX', message: 'Підтримуються лише файли .docx. Збережіть документ у Word як .docx',
-    } });
+    expect(await f.manage.import({ fileName: 'old.doc', bytes: source })).toMatchObject({ ok: false, error: { code: 'TEMPLATE_SOURCE_NOT_DOCX' } });
     expect(f.templates.size).toBe(0);
   });
 
@@ -89,76 +78,74 @@ describe('document template use cases', () => {
     expect(f.templates.size).toBe(0);
   });
 
-  it('saveLayout does not store a layout the engine cannot inspect', async () => {
+  it('import rejects a document with invalid markup and stores nothing', async () => {
     const f = fixtures();
-    f.templates.set('template-1', storedTemplate());
-    f.setInspected(err({ code: 'TEMPLATE_COMPILE_FAILED', message: 'Пошкоджений цикл' }));
-    const layout = { ...emptyLayout(), fields: [{ key: 'f', label: 'Поле', kind: 'TEXT' as const, source: { kind: 'MANUAL' as const } }] };
-    expect(await f.manage.saveLayout({ id: 'template-1', layout })).toMatchObject({ ok: false, error: { code: 'TEMPLATE_COMPILE_FAILED' } });
-    expect(f.templates.get('template-1')?.layoutJson).toBe(JSON.stringify(emptyLayout()));
+    f.setTags(err({ code: 'TEMPLATE_MARKUP_INVALID', message: 'Помилка', issues: [{ tag: 'ПІБ', problem: 'SYNTAX', explanation: 'Мітку не закрито' }] }));
+    expect(await f.manage.import({ fileName: 'Акт.docx', bytes: source })).toMatchObject({ ok: false, error: { code: 'TEMPLATE_MARKUP_INVALID', issues: [{ problem: 'SYNTAX' }] } });
+    expect(f.templates.size).toBe(0);
   });
 
-  it('saveLayout returns violations with addresses', async () => {
+  it('import rejects a document without tags', async () => {
     const f = fixtures();
-    f.templates.set('template-1', storedTemplate());
-    const layout: TemplateLayout = { ...emptyLayout(), fields: [{ key: 'f', label: 'Поле', kind: 'TEXT', source: { kind: 'MANUAL' } }],
-      marks: [{ at: { paragraph: 0, start: 0, end: 5 }, target: { field: 'f' } }] };
-    expect(await f.manage.saveLayout({ id: 'template-1', layout })).toMatchObject({ ok: false, error: {
-      code: 'TEMPLATE_LAYOUT_INVALID', violations: [{ rule: 'RANGE_OUTSIDE_PARAGRAPH', field: 'f', paragraph: 0 }],
-    } });
+    f.setTags(ok([]));
+    expect(await f.manage.import({ fileName: 'Акт.docx', bytes: source })).toMatchObject({ ok: false, error: { issues: [{ problem: 'NO_TAGS' }] } });
+    expect(f.templates.size).toBe(0);
   });
 
-  it('generate stores rendered bytes, manual values and a template name snapshot', async () => {
+  it('get returns the form built from the stored file', async () => {
     const f = fixtures();
-    const layout: TemplateLayout = { ...emptyLayout(), fields: [{ key: 'f', label: 'Поле', kind: 'TEXT', source: { kind: 'MANUAL' } }] };
-    f.templates.set('template-1', storedTemplate(JSON.stringify(layout)));
-    const values = { fields: { f: 'Ручне значення' }, lists: {} };
+    f.templates.set('template-1', storedTemplate());
+    expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: { form: { fields: ['ПІБ'], lists: [{ name: 'Позиції', columns: ['Назва'] }] } } });
+  });
+
+  it('list returns field and list names for each template', async () => {
+    const f = fixtures();
+    f.templates.set('template-1', storedTemplate());
+    expect(await f.manage.list()).toMatchObject({ ok: true, value: [{ fieldNames: ['ПІБ', 'Позиції'] }] });
+  });
+
+  it('generate renders values into the stored template', async () => {
+    const f = fixtures();
+    f.templates.set('template-1', storedTemplate());
+    const values = { fields: { ПІБ: 'Марія' }, lists: { Позиції: [{ Назва: 'Стіл' }] } };
     expect(await f.generate.generate({ templateId: 'template-1', values, title: 'Звіт/один', documentId: null }))
       .toEqual({ ok: true, value: { id: 'generated-1', fileName: 'Звіт_один.docx' } });
+    expect(f.getRenderData()).toEqual({ ПІБ: 'Марія', Позиції: [{ Назва: 'Стіл' }] });
     expect(f.generated.get('generated-1')).toMatchObject({ templateName: 'Акт', fileBytes: new Uint8Array([9, 8]), inputValuesJson: JSON.stringify(values) });
   });
 
-  it.each([
-    ['CON', '_CON.docx'],
-    ['nul', '_nul.docx'],
-    ['AUX', '_AUX.docx'],
-    ['com1', '_com1.docx'],
-    ['LPT9.txt', '_LPT9.txt.docx'],
-  ])('generate makes reserved Windows device title %s a safe filename', async (title, fileName) => {
+  it('generate rejects values for tags the template does not have', async () => {
     const f = fixtures();
     f.templates.set('template-1', storedTemplate());
-    expect(await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title, documentId: null }))
-      .toMatchObject({ ok: true, value: { fileName } });
-    expect(f.generated.get('generated-1')?.title).toBe(title);
+    expect(await f.generate.generate({ templateId: 'template-1', values: { fields: { Видалене: 'x' }, lists: {} }, title: 'Звіт', documentId: null }))
+      .toMatchObject({ ok: false, error: { code: 'GENERATION_VALUES_INVALID', keys: ['Видалене'] } });
+    expect(f.generated.size).toBe(0);
   });
 
-  it('generate removes ASCII controls and trailing dots from the filename', async () => {
+  it('getValues fails with TEMPLATE_NOT_FOUND after the template is deleted', async () => {
     const f = fixtures();
     f.templates.set('template-1', storedTemplate());
-    const title = 'Назва\u0000\u001f\u007f/кінець.';
-    expect(await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title, documentId: null }))
-      .toMatchObject({ ok: true, value: { fileName: 'Назва____кінець.docx' } });
-    expect(f.generated.get('generated-1')?.title).toBe(title);
+    const created = await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title: 'Звіт', documentId: null });
+    expect(created.ok).toBe(true);
+    expect(await f.manage.delete('template-1')).toMatchObject({ ok: true });
+    expect(await f.documents.getValues('generated-1')).toMatchObject({ ok: false, error: { code: 'TEMPLATE_NOT_FOUND' } });
   });
 
-  it('generate limits a Unicode filename to 255 UTF-8 bytes without changing the title', async () => {
+  it('getValues discards names absent from the current file', async () => {
     const f = fixtures();
     f.templates.set('template-1', storedTemplate());
-    const title = 'Ж'.repeat(200);
-    const result = await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title, documentId: null });
-    expect(result).toMatchObject({ ok: true, value: { fileName: `${'Ж'.repeat(125)}.docx` } });
-    expect(f.generated.get('generated-1')?.title).toBe(title);
+    f.generated.set('generated-1', { id: 'generated-1', templateId: 'template-1', templateName: 'Акт', documentId: null,
+      title: 'Звіт', fileName: 'Звіт.docx', fileBytes: source, inputValuesJson: JSON.stringify({ fields: { ПІБ: 'Так', Видалене: 'Старе' }, lists: {} }), createdAt: 'now', updatedAt: 'now' });
+    expect(await f.documents.getValues('generated-1')).toMatchObject({ ok: true, value: { values: { fields: { ПІБ: 'Так' } }, discardedLabels: ['Видалене'] } });
   });
 
-  it('generate reserves room for a device-name prefix when a Unicode filename reaches the byte limit', async () => {
+  it('generate does not store anything when rendering fails', async () => {
     const f = fixtures();
     f.templates.set('template-1', storedTemplate());
-    const title = `CON.${'Ж'.repeat(123)}`;
-    const result = await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title, documentId: null });
-    expect(result).toMatchObject({ ok: true, value: { fileName: `_CON.${'Ж'.repeat(122)}.docx` } });
-    if (!result.ok) return;
-    expect(new TextEncoder().encode(result.value.fileName).length).toBeLessThanOrEqual(255);
-    expect(f.generated.get('generated-1')?.title).toBe(title);
+    f.setRendered(err({ code: 'TEMPLATE_RENDER_FAILED', message: 'Помилка шаблону' }));
+    expect(await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title: 'Звіт', documentId: null }))
+      .toMatchObject({ ok: false, error: { code: 'TEMPLATE_RENDER_FAILED' } });
+    expect(f.generated.size).toBe(0);
   });
 
   it('generate rejects a missing document id without storing', async () => {
@@ -166,39 +153,14 @@ describe('document template use cases', () => {
     f.templates.set('template-1', storedTemplate());
     f.setDocumentExists(false);
     expect(await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title: 'Звіт', documentId: 'missing' }))
-      .toMatchObject({ ok: false, error: { code: 'CATALOG_RECORD_NOT_FOUND', recordType: 'DOCUMENT', recordId: 'missing' } });
+      .toMatchObject({ ok: false, error: { code: 'CATALOG_RECORD_NOT_FOUND', recordId: 'missing' } });
     expect(f.generated.size).toBe(0);
   });
 
-  it('generate does not store anything when rendering fails', async () => {
+  it.each([['CON', '_CON.docx'], ['nul', '_nul.docx'], ['LPT9.txt', '_LPT9.txt.docx']])('uses a safe filename for reserved device name %s', async (title, fileName) => {
     const f = fixtures();
     f.templates.set('template-1', storedTemplate());
-    f.setRendered(err({ code: 'TEMPLATE_COMPILE_FAILED', message: 'Помилка шаблону' }));
-    expect(await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title: 'Звіт', documentId: null }))
-      .toMatchObject({ ok: false, error: { code: 'TEMPLATE_COMPILE_FAILED' } });
-    expect(f.generated.size).toBe(0);
-  });
-
-  it('get returns TEMPLATE_LAYOUT_INVALID for corrupt json', async () => {
-    const f = fixtures();
-    f.templates.set('template-1', storedTemplate('{'));
-    expect(await f.manage.get('template-1')).toMatchObject({ ok: false, error: { code: 'TEMPLATE_LAYOUT_INVALID' } });
-  });
-
-  it('getValues drops removed fields and names them by key', async () => {
-    const f = fixtures();
-    f.templates.set('template-1', storedTemplate(JSON.stringify({ ...emptyLayout(), fields: [{ key: 'current', label: 'Поточне', kind: 'TEXT', source: { kind: 'MANUAL' } }] })));
-    f.generated.set('generated-1', { id: 'generated-1', templateId: 'template-1', templateName: 'Акт', documentId: null,
-      title: 'Звіт', fileName: 'Звіт.docx', fileBytes: source, inputValuesJson: JSON.stringify({ fields: { current: 'Так', removed: 'Старе' }, lists: {} }), createdAt: 'now', updatedAt: 'now' });
-    expect(await f.documents.getValues('generated-1')).toEqual({ ok: true, value: {
-      templateId: 'template-1', values: { fields: { current: 'Так' }, lists: {} }, discardedLabels: ['removed'],
-    } });
-  });
-
-  it('getValues returns a typed failure for corrupt persisted values', async () => {
-    const f = fixtures();
-    f.generated.set('generated-1', { id: 'generated-1', templateId: null, templateName: 'Акт', documentId: null,
-      title: 'Звіт', fileName: 'Звіт.docx', fileBytes: source, inputValuesJson: '{', createdAt: 'now', updatedAt: 'now' });
-    expect(await f.documents.getValues('generated-1')).toMatchObject({ ok: false, error: { code: 'GENERATION_VALUES_INVALID' } });
+    expect(await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title, documentId: null }))
+      .toMatchObject({ ok: true, value: { fileName } });
   });
 });

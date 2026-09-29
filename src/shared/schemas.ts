@@ -67,32 +67,9 @@ export const inventoryUpdateRequestSchema = z.strictObject({
 
 export const identifierRequestSchema = z.strictObject({ id: identifierSchema });
 
-const templateValueKindSchema = z.enum(['TEXT', 'MULTILINE_TEXT', 'DATE', 'NUMBER']);
-const templateValueSourceSchema = z.strictObject({ kind: z.literal('MANUAL') });
-const templateFieldSchema = z.strictObject({ key: z.string(), label: z.string(), kind: templateValueKindSchema, source: templateValueSourceSchema });
-const templateColumnSchema = z.strictObject({ key: z.string(), label: z.string(), kind: templateValueKindSchema, source: templateValueSourceSchema, autoNumber: z.boolean() });
-const templateListSchema = z.strictObject({ key: z.string(), label: z.string(), columns: z.array(templateColumnSchema) });
-const addressIndexSchema = z.number().int().nonnegative().refine(Number.isSafeInteger);
-const templateMarkSchema = z.strictObject({
-  at: z.strictObject({ paragraph: addressIndexSchema, start: addressIndexSchema, end: addressIndexSchema }),
-  target: z.union([z.strictObject({ field: z.string() }), z.strictObject({ list: z.string(), column: z.string() })]),
-});
-const templateRepeatSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('TABLE_ROW'), list: z.string(), table: addressIndexSchema, row: addressIndexSchema, removeRows: z.array(addressIndexSchema) }),
-  z.strictObject({ kind: z.literal('PARAGRAPHS'), list: z.string(), firstParagraph: addressIndexSchema, lastParagraph: addressIndexSchema, removeParagraphs: z.array(addressIndexSchema) }),
-]);
-export const templateLayoutSchema = z.strictObject({
-  formatVersion: z.literal(1),
-  fields: z.array(templateFieldSchema),
-  lists: z.array(templateListSchema),
-  marks: z.array(templateMarkSchema),
-  repeats: z.array(templateRepeatSchema),
-});
-export type TemplateLayoutRequest = z.infer<typeof templateLayoutSchema>;
 export const documentTemplateListRequestSchema = z.strictObject({});
 export const documentTemplateGetRequestSchema = z.strictObject({ id: identifierSchema });
 export const documentTemplateImportRequestSchema = z.strictObject({});
-export const documentTemplateSaveLayoutRequestSchema = z.strictObject({ id: identifierSchema, layout: templateLayoutSchema });
 export const documentTemplateRenameRequestSchema = z.strictObject({ id: identifierSchema, name: z.string() });
 export const documentTemplateDeleteRequestSchema = z.strictObject({ id: identifierSchema });
 export const documentTemplateOpenOriginalRequestSchema = z.strictObject({ id: identifierSchema });

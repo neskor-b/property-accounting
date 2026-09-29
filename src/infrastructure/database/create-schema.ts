@@ -49,7 +49,6 @@ const documentTemplateTables = `
     source_file_name TEXT NOT NULL,
     source_bytes BLOB NOT NULL,
     source_sha256 TEXT NOT NULL,
-    layout TEXT NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );

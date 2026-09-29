@@ -1,7 +1,7 @@
 import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
 import {
   documentTemplateListRequestSchema, documentTemplateGetRequestSchema, documentTemplateImportRequestSchema,
-  documentTemplateSaveLayoutRequestSchema, documentTemplateRenameRequestSchema, documentTemplateDeleteRequestSchema,
+  documentTemplateRenameRequestSchema, documentTemplateDeleteRequestSchema,
   documentTemplateOpenOriginalRequestSchema, generatedDocumentGenerateRequestSchema, generatedDocumentListRequestSchema,
   generatedDocumentGetValuesRequestSchema, generatedDocumentRenameRequestSchema, generatedDocumentLinkRequestSchema,
   generatedDocumentUnlinkRequestSchema, generatedDocumentDeleteRequestSchema, generatedDocumentOpenRequestSchema,
@@ -35,7 +35,6 @@ export function registerDocumentTemplateIpc(input: RegisterIpcHandlersInput): vo
     },
     mapValue: command(ipcChannels.documentTemplateImport),
   });
-  register(input, { channel: ipcChannels.documentTemplateSaveLayout, schema: documentTemplateSaveLayoutRequestSchema, invoke: (request) => documentTemplates.saveLayout(request), mapValue: command(ipcChannels.documentTemplateSaveLayout) });
   register(input, { channel: ipcChannels.documentTemplateRename, schema: documentTemplateRenameRequestSchema, invoke: (request) => documentTemplates.rename(request), mapValue: command(ipcChannels.documentTemplateRename) });
   register(input, { channel: ipcChannels.documentTemplateDelete, schema: documentTemplateDeleteRequestSchema, invoke: ({ id }) => documentTemplates.delete(id), mapValue: command(ipcChannels.documentTemplateDelete) });
   register(input, {

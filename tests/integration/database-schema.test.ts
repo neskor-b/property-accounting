@@ -84,6 +84,13 @@ afterEach(() => {
 });
 
 describe('database schema', () => {
+  it('creates document templates without a layout column', () => {
+    const database = openBareDatabase();
+    const columns = database.sqlite.prepare('PRAGMA table_info(document_templates)').all() as { name: string }[];
+    expect(columns.map((column) => column.name)).toEqual([
+      'id', 'name', 'source_file_name', 'source_bytes', 'source_sha256', 'created_at', 'updated_at',
+    ]);
+  });
   it('places the database in the injected Electron user-data directory', () => {
     expect(getDatabasePath('/var/app-data')).toBe(
       '/var/app-data/property-accounting.sqlite',

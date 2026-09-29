@@ -78,7 +78,7 @@ type ApplicationFailure = PublicError;
 type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
 export type IpcServices = {
-  documentTemplates: Pick<ManageDocumentTemplates, 'list' | 'get' | 'import' | 'saveLayout' | 'rename' | 'delete' | 'readOriginal'>;
+  documentTemplates: Pick<ManageDocumentTemplates, 'list' | 'get' | 'import' | 'rename' | 'delete' | 'readOriginal'>;
   generateDocument: Pick<GenerateDocument, 'generate'>;
   generatedDocuments: Pick<ManageGeneratedDocuments, 'list' | 'getValues' | 'rename' | 'link' | 'unlink' | 'delete' | 'readFile'>;
   inventory: Pick<
@@ -228,8 +228,8 @@ export function publicResult<Value>(input: {
       operationCount: input.result.error.operationCount,
     });
   }
-  if (input.result.error.code === 'TEMPLATE_LAYOUT_INVALID') {
-    return failure({ code: input.result.error.code, message: input.result.error.message, violations: input.result.error.violations });
+  if (input.result.error.code === 'TEMPLATE_MARKUP_INVALID') {
+    return failure({ code: input.result.error.code, message: input.result.error.message, issues: input.result.error.issues });
   }
   if (input.result.error.code === 'GENERATION_VALUES_INVALID') {
     return failure({ code: input.result.error.code, message: input.result.error.message, keys: input.result.error.keys });
