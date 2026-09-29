@@ -19,6 +19,7 @@ const documentCardRoute = getRouteApi('/documents/$documentId');
 export function DocumentCardPage() {
   const { notification } = AntdApp.useApp();
   const { documentId } = documentCardRoute.useParams();
+  const { GeneratedFilesSection } = documentCardRoute.useRouteContext();
   const { tab } = documentCardRoute.useSearch();
   const navigate = documentCardRoute.useNavigate();
   const card = useDocumentCardQuery(documentId);
@@ -78,6 +79,7 @@ export function DocumentCardPage() {
             navigate({ search: (current) => ({ ...current, tab: nextTab }) })
           }
         />
+        <GeneratedFilesSection key={documentId} documentId={documentId} />
         <div className={styles.dangerZone}>
           <div className={styles.dangerCopy}>
             <Typography.Text strong>Видалення документа</Typography.Text>

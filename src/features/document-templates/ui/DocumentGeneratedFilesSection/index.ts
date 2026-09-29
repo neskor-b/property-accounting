@@ -1,0 +1,1 @@
+export { DocumentGeneratedFilesSection } from './DocumentGeneratedFilesSection';

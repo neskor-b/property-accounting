@@ -1,4 +1,5 @@
 import { type AnyRoute, createRoute } from '@tanstack/react-router';
+import type { ComponentType } from 'react';
 import type { NavigationItem } from '../../renderer/lib/navigation-item';
 import { documentCardSearchParamsSchema } from './model/document-card-search-params';
 import { documentSearchParamsSchema } from './model/document-search-params';
@@ -12,7 +13,10 @@ export const documentsNavigationItem: NavigationItem = {
   path: '/documents',
 };
 
-export function createDocumentRoutes<TParent extends AnyRoute>(parentRoute: TParent) {
+export function createDocumentRoutes<TParent extends AnyRoute>(
+  parentRoute: TParent,
+  GeneratedFilesSection: ComponentType<{ readonly documentId: string }>,
+) {
   const listRoute = createRoute({
     getParentRoute: () => parentRoute,
     path: '/documents',
@@ -32,6 +36,7 @@ export function createDocumentRoutes<TParent extends AnyRoute>(parentRoute: TPar
     path: '/documents/$documentId',
     validateSearch: documentCardSearchParamsSchema,
     staticData: { screenLabel: 'Картка' },
+    beforeLoad: () => ({ GeneratedFilesSection }),
     component: DocumentCardPage,
   });
 

@@ -13,7 +13,7 @@ import { createOperationRoutes } from '../../features/operations';
 import { createSettingsRoutes } from '../../features/settings';
 import { createDataRoutes } from '../../features/data';
 import { createToolsRoutes } from '../../features/tools';
-import { createDocumentTemplateRoutes } from '../../features/document-templates';
+import { createDocumentTemplateRoutes, DocumentGeneratedFilesSection } from '../../features/document-templates';
 import { ApplicationShell } from './ApplicationShell';
 
 const rootRoute = createRootRoute({ component: ApplicationShell });
@@ -23,7 +23,7 @@ export function createAppRouter(history: RouterHistory = createHashHistory()) {
     ...createHomeRoutes(rootRoute),
     ...createInventoryRoutes(rootRoute),
     ...createOperationRoutes(rootRoute),
-    ...createDocumentRoutes(rootRoute),
+    ...createDocumentRoutes(rootRoute, DocumentGeneratedFilesSection),
     ...createDocumentTypeRoutes(rootRoute),
     ...createSettingsRoutes(rootRoute),
     ...createDataRoutes(rootRoute),
