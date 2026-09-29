@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { App as AntdApp, Button, Empty, Popconfirm, Space, Table } from 'antd';
+import { App as AntdApp, Button, Dropdown, Empty, Popconfirm, Space, Table } from 'antd';
+import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { Link } from '@tanstack/react-router';
 import type { TemplateSummaryDto } from '../../../../shared/contracts';
@@ -17,6 +18,7 @@ export function TemplateTable({ templates, loading, onImport }: {
 }) {
   const { notification } = AntdApp.useApp();
   const [renaming, setRenaming] = useState<TemplateSummaryDto | null>(null);
+  const [deletionTarget, setDeletionTarget] = useState<TemplateSummaryDto | null>(null);
   const remove = useTemplateDeleteMutation();
   const openOriginal = useTemplateOpenOriginalMutation();
 
@@ -31,6 +33,7 @@ export function TemplateTable({ templates, loading, onImport }: {
   async function deleteTemplate(id: string): Promise<void> {
     try {
       await remove.mutateAsync(id);
+      setDeletionTarget(null);
       notification.success({ title: 'Шаблон видалено' });
     } catch (error) {
       notification.error(failureNotification(error, 'Не вдалося видалити шаблон'));
@@ -62,30 +65,53 @@ export function TemplateTable({ templates, loading, onImport }: {
     },
     {
       title: 'Дії',
+      align: 'center',
+      width: 72,
       render: (_value: unknown, template) => (
-        <Space wrap>
-          <Link to="/tools/document-templates/$templateId/generate" params={{ templateId: template.id }}>
-            Сформувати
-          </Link>
-          <Button type="link" onClick={() => void open(template.id)} loading={openOriginal.isPending && openOriginal.variables === template.id}>
-            Відкрити в Word
-          </Button>
-          <Button type="link" onClick={() => setRenaming(template)}>Перейменувати</Button>
-          <Popconfirm
-            title="Видалити шаблон?"
-            description={template.generatedCount > 0
-              ? `Сформовані документи (${template.generatedCount}) залишаться доступними.`
-              : 'Шаблон буде видалено.'}
-            okText="Видалити"
-            cancelText="Скасувати"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => deleteTemplate(template.id)}
+        <Popconfirm
+          open={deletionTarget?.id === template.id}
+          title="Видалити шаблон?"
+          description={template.generatedCount > 0
+            ? `Сформовані документи (${template.generatedCount}) залишаться доступними.`
+            : 'Шаблон буде видалено.'}
+          okText="Видалити"
+          cancelText="Скасувати"
+          okButtonProps={{ danger: true }}
+          onConfirm={() => deleteTemplate(template.id)}
+          onCancel={() => setDeletionTarget(null)}
+        >
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items: [
+                {
+                  key: 'generate',
+                  label: (
+                    <Link to="/tools/document-templates/$templateId/generate" params={{ templateId: template.id }}>
+                      Сформувати
+                    </Link>
+                  ),
+                },
+                { key: 'open', label: 'Відкрити в Word' },
+                { key: 'rename', label: 'Перейменувати' },
+                { key: 'delete', label: 'Видалити', danger: true },
+              ],
+              onClick: ({ key }) => {
+                if (key === 'open') void open(template.id);
+                if (key === 'rename') setRenaming(template);
+                if (key === 'delete') setDeletionTarget(template);
+              },
+            }}
           >
-            <Button type="link" danger loading={remove.isPending && remove.variables === template.id}>
-              Видалити
-            </Button>
-          </Popconfirm>
-        </Space>
+            <Button
+              type="text"
+              icon={<MoreOutlined />}
+              aria-label={`Дії для шаблону ${template.name}`}
+              loading={(openOriginal.isPending && openOriginal.variables === template.id)
+                || (remove.isPending && remove.variables === template.id)}
+            />
+          </Dropdown>
+        </Popconfirm>
       ),
     },
   ];

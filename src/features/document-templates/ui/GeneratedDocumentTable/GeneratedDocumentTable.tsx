@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { App as AntdApp, Button, Dropdown, Empty, Space, Table } from 'antd';
+import { App as AntdApp, Button, Dropdown, Empty, Table } from 'antd';
+import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import type { MenuProps } from 'antd';
 import { Link } from '@tanstack/react-router';
@@ -87,6 +88,7 @@ export function GeneratedDocumentTable({ documents, loading, page, pageSize, tot
   function actionsFor(document: GeneratedDocumentSummaryDto): MenuProps {
     return {
       items: [
+        { key: 'open', label: 'Відкрити' },
         { key: 'save', label: 'Зберегти як…' },
         {
           key: 'repeat',
@@ -108,6 +110,7 @@ export function GeneratedDocumentTable({ documents, loading, page, pageSize, tot
         { key: 'delete', label: 'Видалити', danger: true },
       ],
       onClick: ({ key }) => {
+        if (key === 'open') void openDocument(document.id);
         if (key === 'save') void saveDocument(document.id);
         if (key === 'link') setLinking(document);
         if (key === 'unlink') void unlinkDocument(document.id);
@@ -134,19 +137,17 @@ export function GeneratedDocumentTable({ documents, loading, page, pageSize, tot
     { title: 'Створено', dataIndex: 'createdAt', render: (value: string) => dateTimeFormat.format(new Date(value)) },
     {
       title: 'Дії',
+      align: 'center',
+      width: 72,
       render: (_value: unknown, document) => (
-        <Space>
+        <Dropdown menu={actionsFor(document)} trigger={['click']}>
           <Button
-            type="link"
-            onClick={() => void openDocument(document.id)}
+            type="text"
+            icon={<MoreOutlined />}
+            aria-label={`Дії з документом ${document.title}`}
             loading={open.isPending && open.variables === document.id}
-          >
-            Відкрити
-          </Button>
-          <Dropdown menu={actionsFor(document)} trigger={['click']}>
-            <Button aria-label={`Інші дії з документом ${document.title}`}>Інші дії</Button>
-          </Dropdown>
-        </Space>
+          />
+        </Dropdown>
       ),
     },
   ];
