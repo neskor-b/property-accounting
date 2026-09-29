@@ -24,22 +24,36 @@ type Props = {
   readonly onGenerated: (result: { readonly id: string; readonly fileName: string }) => void;
 };
 
-export function GenerationForm({ form, templateId, templateName, initialValues, documentId, onGenerated }: Props) {
+export function GenerationForm({
+  form,
+  templateId,
+  templateName,
+  initialValues,
+  documentId,
+  onGenerated,
+}: Props) {
   const id = useId();
   const { notification } = AntdApp.useApp();
   const generate = useGenerateDocumentMutation();
   const schema = buildGenerationSchema(form);
-  const { control, handleSubmit, formState, setError } = useForm<GenerationFormValues, unknown, GenerationFormSubmitValues>({
+  const { control, handleSubmit, formState, setError } = useForm<
+    GenerationFormValues,
+    unknown,
+    GenerationFormSubmitValues
+  >({
     resolver: zodResolver(schema),
     values: initialGenerationFormValues(form, templateName, initialValues),
   });
   const current = useWatch({ control });
   const unfilled = [
     ...form.fields.filter((_name, index) => !(current.fields?.[index]?.value ?? '').trim()),
-    ...form.lists.filter((_list, index) =>
-      !(current.lists?.[index]?.rows ?? []).some((row) =>
-        (row.cells ?? []).some((cell) => (cell.value ?? '').trim()))),
-  ].map((entry) => typeof entry === 'string' ? entry : entry.name);
+    ...form.lists.filter(
+      (_list, index) =>
+        !(current.lists?.[index]?.rows ?? []).some((row) =>
+          (row.cells ?? []).some((cell) => (cell.value ?? '').trim()),
+        ),
+    ),
+  ].map((entry) => (typeof entry === 'string' ? entry : entry.name));
 
   async function submit(values: GenerationFormSubmitValues): Promise<void> {
     try {
@@ -75,9 +89,12 @@ export function GenerationForm({ form, templateId, templateName, initialValues, 
           </Form.Item>
         ))}
         {form.lists.map((list, index) => (
-          <Card key={index} title={list.name}>
-            <GenerationListTable control={control} listIndex={index} name={list.name} columns={list.columns} />
-          </Card>
+          <GenerationListTable
+            control={control}
+            listIndex={index}
+            name={list.name}
+            columns={list.columns}
+          />
         ))}
         <Form.Item
           label="Назва документа"
@@ -85,9 +102,15 @@ export function GenerationForm({ form, templateId, templateName, initialValues, 
           validateStatus={formState.errors.title ? 'error' : undefined}
           help={formState.errors.title?.message}
         >
-          <Controller name="title" control={control} render={({ field }) => <Input id={`${id}-title`} {...field} />} />
+          <Controller
+            name="title"
+            control={control}
+            render={({ field }) => <Input id={`${id}-title`} {...field} />}
+          />
         </Form.Item>
-        {unfilled.length > 0 ? <Alert type="warning" showIcon title={`Не заповнено: ${unfilled.join(', ')}`} /> : null}
+        {unfilled.length > 0 ? (
+          <Alert type="warning" showIcon title={`Не заповнено: ${unfilled.join(', ')}`} />
+        ) : null}
         <Button type="primary" htmlType="submit" loading={generate.isPending}>
           Сформувати
         </Button>
