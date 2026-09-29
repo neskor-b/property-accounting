@@ -62,7 +62,7 @@ export function TemplateGeneratePage() {
   const wrongTemplate = from !== undefined && previous.data && previous.data.templateId !== templateId;
 
   return (
-    <Page title="Формування документа" backTo="/tools/document-templates">
+    <Page title="Формування документа">
       {isLoading ? <LoadingState description="Завантаження шаблону…" /> : null}
       {loadFailed ? <AlertState description="Не вдалося завантажити шаблон або значення документа" /> : null}
       {wrongTemplate ? <Alert type="error" showIcon title="Збережені значення належать іншому шаблону" /> : null}

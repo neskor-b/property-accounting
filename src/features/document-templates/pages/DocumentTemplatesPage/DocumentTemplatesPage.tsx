@@ -115,7 +115,6 @@ export function DocumentTemplatesPage() {
     <Page
       title="Документи з шаблонів"
       subtitle="Створюйте документи з власних файлів Word"
-      backTo="/tools"
       actions={tab === 'templates' ? (
         <Button type="primary" onClick={() => void startImport()} loading={importTemplate.isPending}>
           Новий шаблон
