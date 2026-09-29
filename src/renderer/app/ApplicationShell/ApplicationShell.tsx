@@ -8,6 +8,7 @@ import {
   MenuUnfoldOutlined,
   SettingOutlined,
   SwapOutlined,
+  ToolOutlined,
 } from '@ant-design/icons';
 import { Button, Layout, Menu, type MenuProps } from 'antd';
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router';
@@ -36,6 +37,7 @@ const navigationIcons: Record<string, ReactNode> = {
   inventory: <InboxOutlined aria-hidden="true" />,
   operations: <SwapOutlined aria-hidden="true" />,
   documents: <FileTextOutlined aria-hidden="true" />,
+  tools: <ToolOutlined aria-hidden="true" />,
   settings: <SettingOutlined aria-hidden="true" />,
   data: <DatabaseOutlined aria-hidden="true" />,
 };

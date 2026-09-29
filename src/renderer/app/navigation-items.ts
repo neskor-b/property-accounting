@@ -15,12 +15,12 @@ export const primaryNavigationItems: readonly NavigationItem[] = [
   inventoryNavigationItem,
   operationsNavigationItem,
   documentsNavigationItem,
+  toolsNavigationItem,
 ];
 
 export const utilityNavigationItems: readonly NavigationItem[] = [
   settingsNavigationItem,
   dataNavigationItem,
-  toolsNavigationItem,
 ];
 
 export const navigationItems: readonly NavigationItem[] = [
