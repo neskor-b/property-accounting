@@ -1973,17 +1973,17 @@ describe('Electron window trust boundary', () => {
       reportFailure: vi.fn(),
     });
 
-    expect(windowOpenHandler?.({ url: 'https://docxtemplater.com/docs/' })).toEqual({ action: 'deny' });
+    expect(windowOpenHandler?.({ url: 'https://docxtemplater.com/docs/tag-types/' })).toEqual({ action: 'deny' });
     for (const url of [
-      'https://docxtemplater.com/docs/?from=app',
-      'https://docxtemplater.com/docs/tag-types/',
+      'https://docxtemplater.com/docs/tag-types/?from=app',
+      'https://docxtemplater.com/docs/',
       'https://docxtemplater.com.evil.example/docs/',
       'http://docxtemplater.com/docs/',
       'https://attacker.example/',
     ]) {
       expect(windowOpenHandler?.({ url })).toEqual({ action: 'deny' });
     }
-    await vi.waitFor(() => expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://docxtemplater.com/docs/'));
+    await vi.waitFor(() => expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://docxtemplater.com/docs/tag-types/'));
   });
 
   it('reports an external documentation open failure', async () => {
@@ -2003,7 +2003,7 @@ describe('Electron window trust boundary', () => {
       reportFailure,
     });
 
-    expect(windowOpenHandler?.({ url: 'https://docxtemplater.com/docs/' })).toEqual({ action: 'deny' });
+    expect(windowOpenHandler?.({ url: 'https://docxtemplater.com/docs/tag-types/' })).toEqual({ action: 'deny' });
     await vi.waitFor(() => expect(reportFailure).toHaveBeenCalledExactlyOnceWith(failure));
   });
 });
