@@ -214,7 +214,7 @@ export function publicResult<Value>(input: {
   if (input.result.ok) {
     return success(input.result.value);
   }
-  if (input.result.error.code === 'STORAGE_FAILURE') {
+  if (input.result.error.code === 'STORAGE_FAILURE' || input.result.error.code === 'TEMPLATE_RENDER_FAILED') {
     recordUnexpectedFailure(input.diagnostics, {
       code: input.result.error.code,
       module: input.channel,

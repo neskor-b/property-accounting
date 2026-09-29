@@ -17,6 +17,12 @@ describe('document template generation values', () => {
     });
   });
 
+  it('rejects an unknown list and non-string runtime field or cell values', () => {
+    expect(validateGenerationValues(form, { fields: {}, lists: { Видалений: [] } })).toMatchObject({ ok: false, error: { keys: ['Видалений'] } });
+    expect(validateGenerationValues(form, { fields: { ПІБ: 7 } as never, lists: {} })).toMatchObject({ ok: false, error: { keys: ['ПІБ'] } });
+    expect(validateGenerationValues(form, { fields: {}, lists: { Позиції: [{ Назва: 7 }] } as never })).toMatchObject({ ok: false, error: { keys: ['Назва'] } });
+  });
+
   it('accepts empty strings', () => {
     const values: GenerationValues = { fields: { ПІБ: '' }, lists: { Позиції: [{ Назва: '' }] } };
     expect(validateGenerationValues(form, values)).toEqual({ ok: true, value: values });

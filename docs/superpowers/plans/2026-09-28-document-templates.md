@@ -39,14 +39,16 @@
 
 ## Частина B′ — перехід на розмітку у Word
 
+Код завдань 11–17 реалізовано й перевірено повним гейтом; ручні перевірки Word/UI в завданнях 14–17 залишаються відкритими. Активний план видаляється лише після цього приймання.
+
 ### Task 11: Архівувати й прибрати розмітку в застосунку
 
 **Files:**
 - Delete (через `git rm`): `src/domain/document-templates/layout.ts`, `src/domain/document-templates/validate-layout.ts`, `src/infrastructure/docx/ooxml-marking-view.ts`, `src/infrastructure/docx/ooxml-template-compiler.ts`, `src/infrastructure/docx/ooxml-document.ts` (якщо після видалення не має споживачів), `src/features/document-templates/pages/TemplateMarkingPage/`, `src/features/document-templates/ui/{FieldDialog,LayoutPanel,MarkingSheet,RepeatParagraphsDialog,RepeatRowDialog,SelectionToolbar}/`, `src/features/document-templates/model/{layout-draft,repeat-options,selection-address}.ts`, відповідні тести в `tests/unit` і `tests/integration` (подання, компілятор, `validateLayout`, `parseLayout`).
 - Modify: `src/features/document-templates/routes.tsx` — прибрати маршрут `/tools/document-templates/$templateId` (лишається `/$templateId/generate`).
 
-- [ ] **Step 1:** Із worktree: `git tag archive/in-app-marking feat/document-templates` — тег на поточну голову гілки (там є працююча розмітка в застосунку). Перевірка: `git tag --list 'archive/*'` показує тег.
-- [ ] **Step 2:** Видалити файли зі списку. Поки не виконано Задачі 12–13, `pnpm typecheck` падатиме в споживачах — це очікувано; **не комітити окремо**, Задачі 11–13 ідуть одним комітом (крок 5 Задачі 13).
+- [x] **Step 1:** Із worktree: `git tag archive/in-app-marking feat/document-templates` — тег на поточну голову гілки (там є працююча розмітка в застосунку). Перевірка: `git tag --list 'archive/*'` показує тег.
+- [x] **Step 2:** Видалити файли зі списку. Поки не виконано Задачі 12–13, `pnpm typecheck` падатиме в споживачах — це очікувано; **не комітити окремо**, Задачі 11–13 ідуть одним комітом (крок 5 Задачі 13).
 
 ### Task 12: Домен і рушій — форма з міток
 
@@ -92,16 +94,18 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 | `unclosed_loop` | «Список відкрито, але не закрито: бракує `{/назва}`» |
 | `unopened_loop` | «Список закрито, але не відкрито: бракує `{#назва}`» |
 | `closing_tag_does_not_match_opening_tag` | «Назва в `{/…}` не збігається з `{#…}`» |
+| `loop_position_invalid` | «Мітки початку й кінця списку розташовано в несумісних частинах документа або таблиці» |
+| `unbalanced_loop_tags` | «Мітки початку й кінця списку не збалансовано» |
 | `duplicate_open_tag` / `duplicate_close_tag` | «Подвоєна дужка `{{` або `}}`» |
-| інше | «Помилка розмітки» + `properties.explanation` |
+| інше | Безпечне українське пояснення «Помилка розмітки: перевірте парні мітки та їхнє розташування в документі» |
 
-`tag` — `properties.xtag` або `properties.id`. Не-zip / немає `word/document.xml` → `TEMPLATE_SOURCE_UNREADABLE` (як було).
+`tag` — `properties.xtag` або порожній рядок; ідентифікатори та необроблені пояснення бібліотеки не показуються користувачеві. Не-zip / немає `word/document.xml` → `TEMPLATE_SOURCE_UNREADABLE` (як було).
 
-- [ ] **Step 1: Failing tests (домен):** `buildTemplateForm` — `builds a field`, `builds a list with columns in first-appearance order`, `merges a list used in a table and in paragraphs`, `keeps field order by first appearance`, `rejects a nested list`, `rejects inverted and raw tags`, `rejects a name used as field and list`, `rejects a document without tags`, `reports every problem`. `generation-values` — `rejects an unknown field`, `rejects an unknown column`, `accepts empty strings`, `fills missing columns with empty strings`, `discards values of removed tags and names them`.
-- [ ] **Step 2: Failing tests (рушій)**, фікстури у `docx-fixture.ts` з мітками прямо в XML: `reads a tag split across three runs as one field` (`{П`, `ІБ ко`, `мандира}` у трьох `w:r` з різним `w:rPr` → поле `ПІБ командира`); `reads a table row list`; `reads a paragraph list around a numbered paragraph`; `renders one list into a table row and a paragraph repeat` (3 рядки таблиці + 3 абзаци); `renders a numbered paragraph list as separate numbered paragraphs`; `reports an unclosed tag in Ukrainian` (`{ПІБ` → `issues[0].explanation` починається з «Мітку не закрито»); `reports an inverted section as unsupported` (`{^x}{/x}`); `reports a stray closing brace in ordinary text` (текст `див. 5}` → `SYNTAX`, `unopened_tag`); `renders braces and xml specials literally` (перенести наявний).
-- [ ] **Step 3:** Run `pnpm vitest run tests/unit/document-template-form.test.ts tests/unit/document-template-values.test.ts tests/integration/docx-template-engine.test.ts` → FAIL.
-- [ ] **Step 4:** Реалізувати.
-- [ ] **Step 5:** Ті самі тести → PASS.
+- [x] **Step 1: Failing tests (домен):** `buildTemplateForm` — `builds a field`, `builds a list with columns in first-appearance order`, `merges a list used in a table and in paragraphs`, `keeps field order by first appearance`, `rejects a nested list`, `rejects inverted and raw tags`, `rejects a name used as field and list`, `rejects a document without tags`, `reports every problem`. `generation-values` — `rejects an unknown field`, `rejects an unknown column`, `accepts empty strings`, `fills missing columns with empty strings`, `discards values of removed tags and names them`.
+- [x] **Step 2: Failing tests (рушій)**, фікстури у `docx-fixture.ts` з мітками прямо в XML: `reads a tag split across three runs as one field` (`{П`, `ІБ ко`, `мандира}` у трьох `w:r` з різним `w:rPr` → поле `ПІБ командира`); `reads a table row list`; `reads a paragraph list around a numbered paragraph`; `renders one list into a table row and a paragraph repeat` (3 рядки таблиці + 3 абзаци); `renders a numbered paragraph list as separate numbered paragraphs`; `reports an unclosed tag in Ukrainian` (`{ПІБ` → `issues[0].explanation` починається з «Мітку не закрито»); `reports an inverted section as unsupported` (`{^x}{/x}`); `reports a stray closing brace in ordinary text` (текст `див. 5}` → `SYNTAX`, `unopened_tag`); `renders braces and xml specials literally` (перенести наявний).
+- [x] **Step 3:** Run `pnpm vitest run tests/unit/document-template-form.test.ts tests/unit/document-template-values.test.ts tests/integration/docx-template-engine.test.ts` → FAIL.
+- [x] **Step 4:** Реалізувати.
+- [x] **Step 5:** Ті самі тести → PASS.
 
 ### Task 13: Сховище, use cases, канали — без розмітки
 
@@ -120,9 +124,9 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 - `ManageGeneratedDocuments.getValues(id)` — `discardUnknownValues` проти форми поточного файла шаблону; якщо шаблон видалено — `TEMPLATE_NOT_FOUND`.
 - `TemplateFailure` — коди Д§10.
 
-- [ ] **Step 1: Failing tests:** `import rejects a document with invalid markup and stores nothing` (issues доходять до IPC-результату); `import rejects a document without tags`; `get returns the form built from the stored file`; `generate renders values into the stored template`; `generate rejects values for tags the template does not have`; `getValues fails with TEMPLATE_NOT_FOUND after the template is deleted`; `schema has no layout column`; у `ipc-handlers.test.ts` — каналу `save-layout` більше немає, `import` передає `issues`.
-- [ ] **Step 2:** Run → FAIL. **Step 3:** Реалізувати. **Step 4:** Повний гейт `pnpm typecheck && pnpm lint && pnpm test` → зелено (renderer ще може посилатись на прибране — виправити імпорти до мінімуму, екрани переробляє Задача 14).
-- [ ] **Step 5:** Коміт Задач 11–13 одним: `refactor(document-templates): read docxtemplater tags authored in Word instead of in-app marking`. Нотатка для користувача в описі коміту: база, створена на цій гілці до коміту, має таблицю зі стовпцем `layout NOT NULL` — перед запуском створити нову базу через «Дані й резервні копії» або видалити таблицю `document_templates`.
+- [x] **Step 1: Failing tests:** `import rejects a document with invalid markup and stores nothing` (issues доходять до IPC-результату); `import rejects a document without tags`; `get returns the form built from the stored file`; `generate renders values into the stored template`; `generate rejects values for tags the template does not have`; `getValues fails with TEMPLATE_NOT_FOUND after the template is deleted`; `schema has no layout column`; у `ipc-handlers.test.ts` — каналу `save-layout` більше немає, `import` передає `issues`.
+- [x] **Step 2:** Run → FAIL. **Step 3:** Реалізувати. **Step 4:** Повний гейт `pnpm typecheck && pnpm lint && pnpm test` → зелено (renderer ще може посилатись на прибране — виправити імпорти до мінімуму, екрани переробляє Задача 14).
+- [x] **Step 5:** Коміт Задач 11–13 одним: `refactor(document-templates): read docxtemplater tags authored in Word instead of in-app marking`. Нотатка для користувача в описі коміту: база, створена на цій гілці до коміту, має таблицю зі стовпцем `layout NOT NULL` — перед запуском створити нову базу через «Дані й резервні копії» або видалити таблицю `document_templates`.
 
 ### Task 14: Список шаблонів, імпорт і підказка
 
@@ -133,10 +137,10 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 - Modify: `src/features/document-templates/pages/DocumentTemplatesPage/*` — «Новий шаблон»: при `CREATED` — перехід на `/tools/document-templates/$templateId/generate`; при `TEMPLATE_MARKUP_INVALID` — `MarkupErrorsModal`; інші відмови — `failureNotification`. Порожній стан: опис + `MarkupHelp` + «Новий шаблон».
 - Modify: `src/features/document-templates/api/document-template-api.ts` — прибрати `saveLayout`.
 
-- [ ] **Step 1:** Реалізувати.
-- [ ] **Step 2:** `pnpm typecheck && pnpm lint`.
+- [x] **Step 1:** Реалізувати.
+- [x] **Step 2:** `pnpm typecheck && pnpm lint`.
 - [ ] **Step 3:** Ручна перевірка: розмітити у Word заявку (`{ПІБ командира}`, `{Звання}`, нумерований список позицій `{#Позиції}` / `{Найменування} – {Кількість}` / `{/Позиції}`) і акт (рядок таблиці + абзаци «пункт …» з тим самим `{#Позиції}`); обидва імпортуються; документ із `{ПІБ` показує вікно помилок; `.doc` — підказку.
-- [ ] **Step 4:** Коміт `feat(document-templates): import Word-marked templates with markup help`.
+- [x] **Step 4:** Коміт `feat(document-templates): import Word-marked templates with markup help`.
 
 ---
 
@@ -149,10 +153,10 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 - Create: `src/features/document-templates/ui/GenerationForm/*` — поля `Input.TextArea autoSize={{ minRows: 1 }}` з підписом = назва мітки; список — таблиця з колонками-`Input`, «Додати рядок», прибрати, вгору/вниз; «Назва документа» (за замовчуванням `${name} — ${dd.mm.yyyy}`); попередження «Не заповнено: …» (поля й порожні таблиці); «Сформувати». Пропси: `form`, `initialValues?`, `documentId: string | null`, `onGenerated(result)`. Маршруту не читає.
 - Modify: `src/features/document-templates/pages/TemplateGeneratePage/*` — `get` → `GenerationForm`; `from` у search → `getValues` → початкові значення + `Alert` про відкинуті; після успіху — сповіщення «Документ сформовано» з «Відкрити» / «Зберегти як…» і перехід на `?tab=generated`.
 
-- [ ] **Step 1:** Реалізувати.
-- [ ] **Step 2:** `pnpm typecheck && pnpm lint`.
+- [x] **Step 1:** Реалізувати.
+- [x] **Step 2:** `pnpm typecheck && pnpm lint`.
 - [ ] **Step 3:** Ручна перевірка: заявка з 3 позиціями й акт з 3 позиціями формуються; «Відкрити» — Word із копією лише для читання; переноси рядків у полі стають розривами; порожнє поле — попередження, документ формується.
-- [ ] **Step 4:** Коміт `feat(document-templates): generation form`.
+- [x] **Step 4:** Коміт `feat(document-templates): generation form`.
 
 ### Task 16: Вкладка «Сформовані документи» і прив'язка
 
@@ -160,9 +164,9 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 - Create: `ui/GeneratedDocumentTable/*`, `ui/LinkDocumentDialog/*` (вибір документа — `BasisDocumentSelect` з `features/documents/index.ts`, якщо дозволяє будь-який документ; інакше `SearchSelect` з `useDocumentOptionSource`, експортованим тим самим `index.ts` з коментарем-обґрунтуванням).
 - Modify: `pages/DocumentTemplatesPage` — вкладка `generated`: пошук, фільтр шаблону (search-параметри), колонки й дії Д§8; «Сформувати ще раз» неактивна, якщо шаблон видалено.
 
-- [ ] **Step 1:** Реалізувати. **Step 2:** `pnpm typecheck && pnpm lint`.
+- [x] **Step 1:** Реалізувати. **Step 2:** `pnpm typecheck && pnpm lint`.
 - [ ] **Step 3:** Ручна перевірка: пошук/фільтр переживають перехід на картку документа й назад; прив'язка показує документ у колонці; видалений шаблон — «(шаблон видалено)», «Сформувати ще раз» неактивна; мітку прибрано з файла (новий шаблон) — попередження про відкинуті значення.
-- [ ] **Step 4:** Коміт `feat(document-templates): generated documents tab and linking`.
+- [x] **Step 4:** Коміт `feat(document-templates): generated documents tab and linking`.
 
 ### Task 17: Секція на картці документа, документація
 
@@ -172,7 +176,8 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 - Modify: `docs/spec.md` §8.8 — переписати абзаци «Шаблони» й «Розмітка» за Д§3 і Д§7 (мітки у Word, форма похідна, типів полів немає); §14 — рядок про розмітку в застосунку (Д§4); §12 — рішення за переглядом.
 - Modify: `docs/status.md` — бекенд (нові use cases, канали, `-1` `save-layout`), рендерер (екран «Інструменти», секція на картці), дата звірки, рахунок тестів.
 
-- [ ] **Step 1:** Реалізувати.
-- [ ] **Step 2:** Повний гейт.
+- [x] **Step 1:** Реалізувати.
+- [x] **Step 2:** Повний гейт.
 - [ ] **Step 3:** Ручна перевірка: з картки «Акт приймання» сформувати акт → файл у секції; видалити документ без операцій → файл лишився у «Сформованих» без прив'язки. Чек-лист «Before marking a step complete» з `CLAUDE.md` (пункти 2, 3, 12, 13, 14).
-- [ ] **Step 4:** Коміт `feat(documents): generated files section on the document card`; окремим комітом — видалити цей план.
+- [x] **Step 4a:** Коміт `feat(documents): generated files section on the document card`.
+- [ ] **Step 4b:** Після ручного приймання окремим комітом видалити цей план.

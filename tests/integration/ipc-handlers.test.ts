@@ -9,6 +9,8 @@ import type { OpenExportedFileOutcome } from '../../src/main/exported-files';
 import { createDiagnosticsLogger } from '../../src/infrastructure/logging';
 import { openDatabase } from '../../src/infrastructure/database/connection';
 import { seedConfiguration } from '../support/seed-configuration';
+import PizZip from 'pizzip';
+import { buildDocx, paragraph } from '../support/docx-fixture';
 import {
   createIpcServices,
   isTrustedIpcSender,
@@ -21,6 +23,7 @@ import {
 import { CatalogQueryError } from '../../src/application/ports/catalog-repositories';
 import {
   registerHandlers,
+  publicResult,
   type IpcHandler,
   type IpcServices,
 } from '../../src/main/register-ipc';
@@ -92,6 +95,14 @@ describe('typed IPC request schemas', () => {
 });
 
 describe('document template IPC boundary', () => {
+  it('records a sanitized render failure and keeps the public result if diagnostics fail', () => {
+    const failure = { ok: false as const, error: { code: 'TEMPLATE_RENDER_FAILED' as const, message: 'private template explanation' } };
+    const diagnostics = { error: vi.fn() };
+    expect(publicResult({ result: failure, diagnostics, channel: ipcChannels.generatedDocumentGenerate })).toEqual(failure);
+    expect(diagnostics.error).toHaveBeenCalledWith({ code: 'TEMPLATE_RENDER_FAILED', module: ipcChannels.generatedDocumentGenerate, error: expect.any(Error) });
+    expect(diagnostics.error.mock.calls[0][0].error.message).toBe('TEMPLATE_RENDER_FAILED');
+    expect(publicResult({ result: failure, diagnostics: { error: () => { throw new Error('log unavailable'); } }, channel: ipcChannels.generatedDocumentGenerate })).toEqual(failure);
+  });
   it('registers all 15 document channels and rejects unknown input or untrusted senders', async () => {
     const expected = [
       'accounting:document-templates:list', 'accounting:document-templates:get',
@@ -213,6 +224,66 @@ describe('document template IPC boundary', () => {
   it('rejects extra properties inside generation values', async () => {
     const { handlers } = registerForTest(createStubIpcServices());
     expect(await handlers.get(ipcChannels.generatedDocumentGenerate)?.({} as never, { templateId: 't1', title: 'Назва', documentId: null, values: { fields: {}, lists: {}, path: '/private' } })).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+  });
+
+  it('preserves literal field, list, and cell names through generation, persistence, and getValues', async () => {
+    const database = openDatabase(':memory:');
+    try {
+      const services = createIpcServices({ sqlite: database.sqlite, databasePath: ':memory:', temporaryDirectory: tmpdir(), closeWorkingDatabase: () => database.close() });
+      let source = buildDocx(
+        paragraph('{__proto__}|{constructor}|{prototype}|{a.b}|{a[b]}|{ПІБ командира}')
+        + paragraph('{#Повтори}') + paragraph('L:{cell}') + paragraph('{/Повтори}')
+        + paragraph('{#Рядки}') + paragraph('C:{__proto__}|{constructor}|{prototype}|{a.b}|{a[b]}|{Назва майна}') + paragraph('{/Рядки}'),
+      );
+      const { handlers } = registerForTest(services, true, { chooseTemplateSource: async () => ({ fileName: 'literal.docx', bytes: source }) });
+      const imported = await handlers.get(ipcChannels.documentTemplateImport)?.({} as never, {});
+      expect(imported).toMatchObject({ ok: true, value: { status: 'CREATED' } });
+      const importedValue = imported?.ok ? imported.value as { status: string; id: string } : null;
+      if (importedValue?.status !== 'CREATED') return;
+      const fields = Object.fromEntries([['__proto__', 'FIELD'], ['constructor', 'CTOR'], ['prototype', 'PROTO'], ['a.b', 'DOT'], ['a[b]', 'BRACKET'], ['ПІБ командира', 'УКР']]);
+      const lists = Object.fromEntries([
+        ['Повтори', [{ cell: 'ROW' }]],
+        ['Рядки', [Object.fromEntries([['__proto__', 'OWN_CELL_VALUE'], ['constructor', 'CELL-CTOR'], ['prototype', 'CELL-PROTO'], ['a.b', 'CELL-DOT'], ['a[b]', 'CELL-BRACKET'], ['Назва майна', 'СТІЛ']])]],
+      ]);
+      const generated = await handlers.get(ipcChannels.generatedDocumentGenerate)?.({} as never, { templateId: importedValue.id, title: 'Літеральні назви', documentId: null, values: { fields, lists } });
+      expect(generated).toMatchObject({ ok: true });
+      const generatedValue = generated?.ok ? generated.value as { id: string } : null;
+      if (!generatedValue) return;
+      const saved = await services.generatedDocuments.readFile(generatedValue.id);
+      expect(saved.ok).toBe(true);
+      if (!saved.ok) return;
+      const xml = new PizZip(saved.value.bytes).file('word/document.xml')?.asText() ?? '';
+      for (const value of ['FIELD', 'CTOR', 'PROTO', 'DOT', 'BRACKET', 'УКР', 'ROW', 'OWN_CELL_VALUE', 'CELL-CTOR', 'CELL-PROTO', 'CELL-DOT', 'CELL-BRACKET', 'СТІЛ']) expect(xml).toContain(value);
+      const recalled = await handlers.get(ipcChannels.generatedDocumentGetValues)?.({} as never, { id: generatedValue.id });
+      expect(recalled).toMatchObject({ ok: true, value: { discardedLabels: [] } });
+      const recalledValue = recalled?.ok ? recalled.value as { values: { fields: Record<string, string>; lists: Record<string, Record<string, string>[]> } } : null;
+      if (!recalledValue) return;
+      expect(recalledValue.values).toEqual({ fields, lists });
+      expect(Object.hasOwn(recalledValue.values.fields, '__proto__')).toBe(true);
+      expect(Object.hasOwn(recalledValue.values.lists.Рядки[0], '__proto__')).toBe(true);
+
+      source = buildDocx(paragraph('{#__proto__}') + paragraph('R:{Назва}') + paragraph('{/__proto__}'));
+      const secondImport = await handlers.get(ipcChannels.documentTemplateImport)?.({} as never, {});
+      expect(secondImport).toMatchObject({ ok: true, value: { status: 'CREATED' } });
+      const secondImportValue = secondImport?.ok ? secondImport.value as { status: string; id: string } : null;
+      if (secondImportValue?.status !== 'CREATED') return;
+      const secondLists = Object.fromEntries([['__proto__', [{ Назва: 'LIST ROW' }]]]);
+      const secondGenerated = await handlers.get(ipcChannels.generatedDocumentGenerate)?.({} as never, { templateId: secondImportValue.id, title: 'Список', documentId: null, values: { fields: {}, lists: secondLists } });
+      expect(secondGenerated).toMatchObject({ ok: true });
+      const secondGeneratedValue = secondGenerated?.ok ? secondGenerated.value as { id: string } : null;
+      if (!secondGeneratedValue) return;
+      const secondFile = await services.generatedDocuments.readFile(secondGeneratedValue.id);
+      expect(secondFile).toMatchObject({ ok: true });
+      if (!secondFile.ok) return;
+      expect(new PizZip(secondFile.value.bytes).file('word/document.xml')?.asText()).toContain('LIST ROW');
+      const secondRecall = await handlers.get(ipcChannels.generatedDocumentGetValues)?.({} as never, { id: secondGeneratedValue.id });
+      expect(secondRecall).toMatchObject({ ok: true });
+      if (secondRecall?.ok) {
+        const recalledLists = (secondRecall.value as { values: { lists: object } }).values.lists;
+        expect(Object.hasOwn(recalledLists, '__proto__')).toBe(true);
+        expect(recalledLists).toEqual(secondLists);
+      }
+    } finally { database.close(); }
   });
 });
 

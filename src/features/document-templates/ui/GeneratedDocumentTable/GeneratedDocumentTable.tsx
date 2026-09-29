@@ -16,7 +16,7 @@ import { GeneratedDocumentRenameModal } from './GeneratedDocumentRenameModal';
 
 const dateTimeFormat = new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'short' });
 
-export function GeneratedDocumentTable({ documents, loading, page, pageSize, total, onPageChange, onDeleted, hasQuery, hasFilter, onClearFilter }: {
+export function GeneratedDocumentTable({ documents, loading, page, pageSize, total, onPageChange, onDeleted, hasQuery, hasFilter, onClearQuery, onClearFilter }: {
   readonly documents: readonly GeneratedDocumentSummaryDto[];
   readonly loading: boolean;
   readonly page: number;
@@ -26,6 +26,7 @@ export function GeneratedDocumentTable({ documents, loading, page, pageSize, tot
   readonly onDeleted: () => void;
   readonly hasQuery: boolean;
   readonly hasFilter: boolean;
+  readonly onClearQuery: () => void;
   readonly onClearFilter: () => void;
 }) {
   const { notification, modal } = AntdApp.useApp();
@@ -150,11 +151,13 @@ export function GeneratedDocumentTable({ documents, loading, page, pageSize, tot
     },
   ];
 
-  const emptyDescription = hasFilter
-    ? 'За вибраним шаблоном сформованих документів немає'
-    : hasQuery
-      ? 'Сформованих документів не знайдено'
-      : 'Сформованих документів ще немає';
+  const emptyDescription = hasFilter && hasQuery
+    ? 'За поточним пошуком і вибраним шаблоном документів не знайдено'
+    : hasFilter
+      ? 'За вибраним шаблоном сформованих документів немає'
+      : hasQuery
+        ? 'За поточним пошуком документів не знайдено'
+        : 'Сформованих документів ще немає';
 
   return (
     <>
@@ -166,7 +169,8 @@ export function GeneratedDocumentTable({ documents, loading, page, pageSize, tot
         scroll={{ x: 900 }}
         locale={{ emptyText: (
           <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyDescription}>
-            {hasFilter ? <Button onClick={onClearFilter}>Скинути фільтр</Button> : null}
+            {hasQuery ? <Button onClick={onClearQuery}>Скинути пошук</Button> : null}
+            {hasFilter ? <Button onClick={onClearFilter}>Скинути фільтр шаблону</Button> : null}
           </Empty>
         ) }}
         pagination={{ current: page, pageSize, total, showSizeChanger: false, onChange: onPageChange }}

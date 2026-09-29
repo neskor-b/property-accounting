@@ -139,6 +139,14 @@ describe('document template use cases', () => {
     expect(await f.documents.getValues('generated-1')).toMatchObject({ ok: true, value: { values: { fields: { ПІБ: 'Так' } }, discardedLabels: ['Видалене'] } });
   });
 
+  it.each(['{', '[]', '{"fields":{},"lists":{"Позиції":"bad"}}', '{"fields":{"ПІБ":7},"lists":{}}', '{"fields":{},"lists":{"Позиції":[{"Назва":7}]}}'])('rejects corrupt saved values: %s', async (inputValuesJson) => {
+    const f = fixtures();
+    f.templates.set('template-1', storedTemplate());
+    f.generated.set('generated-1', { id: 'generated-1', templateId: 'template-1', templateName: 'Акт', documentId: null,
+      title: 'Звіт', fileName: 'Звіт.docx', fileBytes: source, inputValuesJson, createdAt: 'now', updatedAt: 'now' });
+    expect(await f.documents.getValues('generated-1')).toMatchObject({ ok: false, error: { code: 'GENERATION_VALUES_INVALID' } });
+  });
+
   it('generate does not store anything when rendering fails', async () => {
     const f = fixtures();
     f.templates.set('template-1', storedTemplate());
@@ -162,5 +170,12 @@ describe('document template use cases', () => {
     f.templates.set('template-1', storedTemplate());
     expect(await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title, documentId: null }))
       .toMatchObject({ ok: true, value: { fileName } });
+  });
+
+  it.each([['звіт. ', 'звіт.docx'], ['A\u0001B\ud800', 'A_B_.docx'], ['CON.' + 'ї'.repeat(123), '_CON.' + 'ї'.repeat(122) + '.docx']])('sanitizes filename edge case %s', async (title, expected) => {
+    const f = fixtures();
+    f.templates.set('template-1', storedTemplate());
+    const result = await f.generate.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title, documentId: null });
+    expect(result).toMatchObject({ ok: true, value: { fileName: expected } });
   });
 });

@@ -30,7 +30,23 @@ describe('read-only copies', () => {
 
     expect(await copies.open({ fileName: 'file.docx', bytes: new Uint8Array() })).toEqual({ status: 'REVEALED' });
     expect(revealFile).toHaveBeenCalledWith(join('/user/opened', 'copy-2', 'file.docx'));
-    copies.clear();
+    copies.clearOnStartup(vi.fn());
     expect(removeDirectory).toHaveBeenCalledWith('/user/opened');
+  });
+
+  it('continues startup and records sanitized cleanup failure if an opened copy is locked', () => {
+    const diagnostic = vi.fn();
+    const copies = createReadOnlyCopies({
+      root: '/user/opened', createId: () => 'copy-3', writeFile: vi.fn(), makeReadOnly: vi.fn(),
+      removeDirectory: () => { throw Object.assign(new Error('private file path'), { code: 'EBUSY' }); },
+      openFile: async () => '', revealFile: vi.fn(),
+    });
+    expect(() => copies.clearOnStartup(diagnostic)).not.toThrow();
+    expect(diagnostic).toHaveBeenCalledWith({ code: 'STORAGE_FAILURE', module: 'startup:opened-copies', error: expect.any(Error) });
+    expect(diagnostic.mock.calls[0][0].error.message).not.toContain('private file path');
+    diagnostic.mockImplementation(() => { throw new Error('log unavailable'); });
+    const startupSteps: string[] = [];
+    expect(() => { copies.clearOnStartup(diagnostic); startupSteps.push('database-and-window'); }).not.toThrow();
+    expect(startupSteps).toEqual(['database-and-window']);
   });
 });

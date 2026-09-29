@@ -14,7 +14,7 @@ type StructuredTag = {
   subparsed?: readonly StructuredTag[];
 };
 
-type SyntaxErrorProperties = { id?: string; xtag?: string; explanation?: string };
+type SyntaxErrorProperties = { id?: string; xtag?: string };
 
 const sourceFailure: TemplateSourceError = { code: 'TEMPLATE_SOURCE_UNREADABLE', message: 'Не вдалося прочитати файл шаблону DOCX' };
 
@@ -25,9 +25,11 @@ function explanation(properties: SyntaxErrorProperties): string {
     case 'unclosed_loop': return 'Список відкрито, але не закрито: бракує `{/назва}`';
     case 'unopened_loop': return 'Список закрито, але не відкрито: бракує `{#назва}`';
     case 'closing_tag_does_not_match_opening_tag': return 'Назва в `{/…}` не збігається з `{#…}`';
+    case 'loop_position_invalid': return 'Мітки початку й кінця списку розташовано в несумісних частинах документа або таблиці';
+    case 'unbalanced_loop_tags': return 'Мітки початку й кінця списку не збалансовано';
     case 'duplicate_open_tag':
     case 'duplicate_close_tag': return 'Подвоєна дужка `{{` або `}}`';
-    default: return `Помилка розмітки${properties.explanation ? `: ${properties.explanation}` : ''}`;
+    default: return 'Помилка розмітки: перевірте парні мітки та їхнє розташування в документі';
   }
 }
 
@@ -39,7 +41,7 @@ function syntaxFailure(cause: unknown): TemplateMarkupError | null {
     code: 'TEMPLATE_MARKUP_INVALID', message: 'Розмітка шаблону містить помилки',
     issues: properties.errors.map((failure: { properties?: SyntaxErrorProperties }) => {
       const details = failure.properties ?? {};
-      return { tag: details.xtag ?? details.id ?? '', problem: 'SYNTAX' as const, explanation: explanation(details) };
+      return { tag: details.xtag ?? '', problem: 'SYNTAX' as const, explanation: explanation(details) };
     }),
   };
 }

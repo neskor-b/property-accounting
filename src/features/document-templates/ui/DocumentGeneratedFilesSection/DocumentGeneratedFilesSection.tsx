@@ -105,9 +105,10 @@ export function DocumentGeneratedFilesSection({ documentId }: { readonly documen
             showSearch
             optionFilterProp="label"
             loading={templates.isLoading}
-            notFoundContent={templates.isLoading ? 'Завантаження шаблонів…' : (
-              <Link to="/tools/document-templates">Імпортувати шаблон</Link>
-            )}
+            notFoundContent={templates.isLoading ? 'Завантаження шаблонів…'
+              : templates.isError ? <Button type="link" onClick={() => void templates.refetch()}>Повторити завантаження шаблонів</Button>
+                : templates.data?.length === 0 ? <Link to="/tools/document-templates">Імпортувати шаблон</Link>
+                  : 'За пошуком шаблонів не знайдено'}
             style={{ minWidth: 240 }}
             options={templates.data?.map((template) => ({ value: template.id, label: template.name })) ?? []}
             onChange={(value: string) => {

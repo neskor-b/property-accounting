@@ -16,7 +16,7 @@ const LOG_FILE_NAME = 'accounting.log';
 
 export type DiagnosticsError = {
   readonly code: PublicErrorCode;
-  readonly module: IpcChannel;
+  readonly module: IpcChannel | 'startup:opened-copies';
   readonly error: unknown;
 };
 

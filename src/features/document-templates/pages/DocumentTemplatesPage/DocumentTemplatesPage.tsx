@@ -104,6 +104,7 @@ export function DocumentTemplatesPage() {
           }}
           hasQuery={generated.query !== ''}
           hasFilter={generated.templateId !== undefined}
+          onClearQuery={() => generated.setEnteredQuery('')}
           onClearFilter={() => generated.setTemplateId(undefined)}
         />
       )}

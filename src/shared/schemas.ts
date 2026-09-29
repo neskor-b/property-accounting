@@ -73,7 +73,17 @@ export const documentTemplateImportRequestSchema = z.strictObject({});
 export const documentTemplateRenameRequestSchema = z.strictObject({ id: identifierSchema, name: z.string() });
 export const documentTemplateDeleteRequestSchema = z.strictObject({ id: identifierSchema });
 export const documentTemplateOpenOriginalRequestSchema = z.strictObject({ id: identifierSchema });
-const generationValuesSchema = z.strictObject({ fields: z.record(z.string(), z.string()), lists: z.record(z.string(), z.array(z.record(z.string(), z.string()))) });
+const isOwnRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+  && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+// z.record reconstructs its output and drops an own `__proto__` key. Keep the
+// validated input object so every literal Word tag survives the IPC boundary.
+const stringValuesSchema = z.custom<Record<string, string>>((value) =>
+  isOwnRecord(value) && Object.values(value).every((entry) => typeof entry === 'string'));
+const listValuesSchema = z.custom<Record<string, Record<string, string>[]>>((value) =>
+  isOwnRecord(value) && Object.values(value).every((rows) =>
+    Array.isArray(rows) && rows.every((row) => stringValuesSchema.safeParse(row).success)));
+const generationValuesSchema = z.strictObject({ fields: stringValuesSchema, lists: listValuesSchema });
 export type GenerationValuesRequest = z.infer<typeof generationValuesSchema>;
 export const generatedDocumentGenerateRequestSchema = z.strictObject({ templateId: identifierSchema, values: generationValuesSchema, title: z.string(), documentId: identifierSchema.nullable() });
 export const generatedDocumentListRequestSchema = z.strictObject({ query: z.string(), templateId: identifierSchema.optional(), documentId: identifierSchema.optional(), limit: z.number().int().positive().max(200), offset: z.number().int().nonnegative() });

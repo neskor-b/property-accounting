@@ -18,6 +18,17 @@ describe('DOCX template engine', () => {
   it('reads a tag split across three runs as one field', () => {
     const source = '<w:p><w:r><w:t>{П</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>ІБ ко</w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>мандира}</w:t></w:r></w:p>';
     expect(read(source)).toMatchObject({ ok: true, value: [{ kind: 'FIELD', name: 'ПІБ командира' }] });
+    expect(render(source, { 'ПІБ командира': 'Іван Петренко' })).toContain('Іван Петренко');
+  });
+
+  it('explains a table loop closed outside the table in Ukrainian', () => {
+    const malformed = '<w:tbl><w:tr><w:tc>' + paragraph('{#Рядки}{Назва}') + '</w:tc></w:tr></w:tbl>' + paragraph('{/Рядки}');
+    const result = read(malformed);
+    expect(result).toMatchObject({ ok: false, error: { code: 'TEMPLATE_MARKUP_INVALID', issues: [{ problem: 'SYNTAX', explanation: expect.any(String) }] } });
+    if (!result.ok && result.error.code === 'TEMPLATE_MARKUP_INVALID') {
+      expect(result.error.issues[0].explanation).not.toMatch(/[A-Za-z]{3,}/);
+      expect(result.error.issues[0].explanation).toMatch(/спис|таблиц/iu);
+    }
   });
 
   it('reads a table row list', () => {

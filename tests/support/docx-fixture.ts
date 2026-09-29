@@ -1,11 +1,5 @@
 import PizZip from 'pizzip';
 
-export const splitRunsParagraph = '<w:p><w:r><w:t>Прошу пере</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>дати від Москал</w:t></w:r><w:r><w:t>енка Євгенія Васильовича</w:t></w:r></w:p>';
-
-export const textBoxParagraph = `<w:p><w:r><mc:AlternateContent><mc:Choice Requires="wps"><wps:wsp><wps:txbx><w:txbxContent><w:p><w:r><w:t>Напис у рамці</w:t></w:r></w:p></w:txbxContent></wps:txbx></wps:wsp></mc:Choice><mc:Fallback><v:shape><v:textbox><w:txbxContent><w:p><w:r><w:t>Напис у рамці</w:t></w:r></w:p></w:txbxContent></v:textbox></v:shape></mc:Fallback></mc:AlternateContent></w:r></w:p>`;
-
-export const twoRowHeaderTable = `<w:tbl>${Array.from({ length: 5 }, (_, row) => `<w:tr>${Array.from({ length: 3 }, (_, cell) => `<w:tc><w:p><w:r><w:t>Р${row + 1}К${cell + 1}</w:t></w:r></w:p>${row === 3 && cell === 0 ? '<w:p><w:r><w:t>Другий абзац</w:t></w:r></w:p>' : ''}</w:tc>`).join('')}</w:tr>`).join('')}</w:tbl>`;
-
 export const emptyNumberedParagraph = '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:rPr><w:rFonts w:ascii="Times New Roman"/></w:rPr></w:pPr></w:p>';
 
 export const paragraph = (text: string): string => `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`;

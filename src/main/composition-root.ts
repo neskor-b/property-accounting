@@ -306,7 +306,7 @@ function registerApplicationHandlers(context: DatabaseContext): void {
 }
 
 export function startApplication(): BrowserWindow | undefined {
-  readOnlyCopies().clear();
+  readOnlyCopies().clearOnStartup(createDiagnosticsLogger({ directory: app.getPath('logs') }).error);
   const databasePath = getDatabasePath(app.getPath('userData'));
   if (databaseContext === undefined) {
     try {
