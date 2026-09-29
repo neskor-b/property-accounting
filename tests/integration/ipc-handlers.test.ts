@@ -1848,7 +1848,7 @@ describe('Electron window trust boundary', () => {
       string,
       (event: { preventDefault(): void }, url: string) => void
     >();
-    let windowOpenHandler: (() => { action: string }) | undefined;
+    let windowOpenHandler: ((details: { url: string }) => { action: string }) | undefined;
     const target = {
       webContents: {
         on: (
@@ -1857,7 +1857,7 @@ describe('Electron window trust boundary', () => {
         ) => {
           navigationHandlers.set(eventName, handler);
         },
-        setWindowOpenHandler: (handler: () => { action: string }) => {
+        setWindowOpenHandler: (handler: (details: { url: string }) => { action: string }) => {
           windowOpenHandler = handler;
         },
       },
@@ -1883,7 +1883,57 @@ describe('Electron window trust boundary', () => {
     ]);
     expect(sameDocumentEvent.preventDefault).not.toHaveBeenCalled();
     expect(externalEvent.preventDefault).toHaveBeenCalledOnce();
-    expect(windowOpenHandler?.()).toEqual({ action: 'deny' });
+    expect(windowOpenHandler?.({ url: 'https://attacker.example/' })).toEqual({ action: 'deny' });
+  });
+
+  it('opens only the exact docxtemplater help URL outside Electron', async () => {
+    let windowOpenHandler: ((details: { url: string }) => { action: string }) | undefined;
+    const openExternal = vi.fn().mockResolvedValue(undefined);
+    const target = {
+      webContents: {
+        on: vi.fn(),
+        setWindowOpenHandler: (handler: (details: { url: string }) => { action: string }) => {
+          windowOpenHandler = handler;
+        },
+      },
+    };
+    configureWindowSecurity(target as never, 'file:///app/index.html', {
+      openExternal,
+      reportFailure: vi.fn(),
+    });
+
+    expect(windowOpenHandler?.({ url: 'https://docxtemplater.com/docs/' })).toEqual({ action: 'deny' });
+    for (const url of [
+      'https://docxtemplater.com/docs/?from=app',
+      'https://docxtemplater.com/docs/tag-types/',
+      'https://docxtemplater.com.evil.example/docs/',
+      'http://docxtemplater.com/docs/',
+      'https://attacker.example/',
+    ]) {
+      expect(windowOpenHandler?.({ url })).toEqual({ action: 'deny' });
+    }
+    await vi.waitFor(() => expect(openExternal).toHaveBeenCalledExactlyOnceWith('https://docxtemplater.com/docs/'));
+  });
+
+  it('reports an external documentation open failure', async () => {
+    let windowOpenHandler: ((details: { url: string }) => { action: string }) | undefined;
+    const failure = new Error('No default browser');
+    const reportFailure = vi.fn();
+    const target = {
+      webContents: {
+        on: vi.fn(),
+        setWindowOpenHandler: (handler: (details: { url: string }) => { action: string }) => {
+          windowOpenHandler = handler;
+        },
+      },
+    };
+    configureWindowSecurity(target as never, 'file:///app/index.html', {
+      openExternal: () => Promise.reject(failure),
+      reportFailure,
+    });
+
+    expect(windowOpenHandler?.({ url: 'https://docxtemplater.com/docs/' })).toEqual({ action: 'deny' });
+    await vi.waitFor(() => expect(reportFailure).toHaveBeenCalledExactlyOnceWith(failure));
   });
 });
 

@@ -6,6 +6,7 @@ import type { TemplateSummaryDto } from '../../../../shared/contracts';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { useTemplateDeleteMutation, useTemplateOpenOriginalMutation } from '../../api/document-template-api';
 import { TemplateRenameModal } from './TemplateRenameModal';
+import { MarkupHelp } from '../MarkupHelp';
 
 const dateTimeFormat = new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'short' });
 
@@ -48,7 +49,11 @@ export function TemplateTable({ templates, loading, onImport }: {
     },
     {
       title: 'Поля',
-      render: (_value: unknown, template) => template.fieldNames.join(', '),
+      render: (_value: unknown, template) => {
+        const names = template.fieldNames.join(', ');
+        const characters = Array.from(names);
+        return <span title={names}>{characters.length > 60 ? `${characters.slice(0, 59).join('')}…` : names}</span>;
+      },
     },
     {
       title: 'Змінено',
@@ -63,7 +68,7 @@ export function TemplateTable({ templates, loading, onImport }: {
             Сформувати
           </Link>
           <Button type="link" onClick={() => void open(template.id)} loading={openOriginal.isPending && openOriginal.variables === template.id}>
-            Відкрити оригінал
+            Відкрити в Word
           </Button>
           <Button type="link" onClick={() => setRenaming(template)}>Перейменувати</Button>
           <Popconfirm
@@ -95,12 +100,20 @@ export function TemplateTable({ templates, loading, onImport }: {
         pagination={false}
         locale={{
           emptyText: (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Шаблонів ще немає">
-              <Button onClick={() => void onImport()}>Імпортувати перший шаблон</Button>
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Шаблонів ще немає. Додайте мітки у файл Word і імпортуйте його.">
+              <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+                <MarkupHelp />
+                <Button onClick={() => void onImport()}>Новий шаблон</Button>
+              </Space>
             </Empty>
           ),
         }}
       />
+      {templates.length > 0 ? (
+        <div style={{ marginTop: 16 }}>
+          <MarkupHelp />
+        </div>
+      ) : null}
       {renaming ? (
         <TemplateRenameModal key={renaming.id} template={renaming} onClose={() => setRenaming(null)} />
       ) : null}

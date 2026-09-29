@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { App as AntdApp, Alert, Button, Empty, Tabs } from 'antd';
+import type { TemplateMarkupIssueDto } from '../../../../shared/contracts';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Page } from '../../../../renderer/lib/components';
-import { failureNotification, RendererError } from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification, publicErrorOf, RendererError } from '../../../../renderer/lib/invoke-accounting-api';
 import { useTemplateImportMutation, useTemplateListQuery } from '../../api/document-template-api';
+import { MarkupErrorsModal } from '../../ui/MarkupErrorsModal';
 import { TemplateTable } from '../../ui/TemplateTable';
 
 const listRoute = getRouteApi('/tools/document-templates');
@@ -13,6 +16,7 @@ export function DocumentTemplatesPage() {
   const navigate = useNavigate();
   const templates = useTemplateListQuery();
   const importTemplate = useTemplateImportMutation();
+  const [markupIssues, setMarkupIssues] = useState<readonly TemplateMarkupIssueDto[] | null>(null);
 
   async function startImport(): Promise<void> {
     try {
@@ -24,7 +28,12 @@ export function DocumentTemplatesPage() {
         });
       }
     } catch (error) {
-      notification.error(failureNotification(error, 'Не вдалося імпортувати шаблон'));
+      const failure = publicErrorOf(error, 'Не вдалося імпортувати шаблон');
+      if (failure?.code === 'TEMPLATE_MARKUP_INVALID') {
+        setMarkupIssues(failure.issues);
+      } else {
+        notification.error(failureNotification(error, 'Не вдалося імпортувати шаблон'));
+      }
     }
   }
 
@@ -68,6 +77,7 @@ export function DocumentTemplatesPage() {
           },
         ]}
       />
+      {markupIssues !== null ? <MarkupErrorsModal issues={markupIssues} onClose={() => setMarkupIssues(null)} /> : null}
     </Page>
   );
 }

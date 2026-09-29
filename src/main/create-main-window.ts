@@ -1,6 +1,7 @@
-import { BrowserWindow, screen } from 'electron';
+import { BrowserWindow, screen, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { docxtemplaterDocumentationUrl } from '../shared/document-template-documentation';
 
 const maximumWindowWidth = 1920;
 const maximumWindowHeight = 1200;
@@ -15,6 +16,10 @@ type ApplicationUrlInput = {
 };
 
 type WindowSecurityTarget = Pick<BrowserWindow, 'webContents'>;
+type ExternalDocumentation = {
+  readonly openExternal: (url: string) => Promise<void>;
+  readonly reportFailure: (error: unknown) => void;
+};
 
 const developmentLoopbackHosts = new Set(['localhost', '127.0.0.1', '[::1]']);
 
@@ -60,6 +65,10 @@ function isExpectedApplicationDocument(navigationUrl: string, applicationUrl: st
 export function configureWindowSecurity(
   target: WindowSecurityTarget,
   applicationUrl: string,
+  externalDocumentation: ExternalDocumentation = {
+    openExternal: (url) => shell.openExternal(url),
+    reportFailure: (error) => console.error('Не вдалося відкрити документацію docxtemplater', error),
+  },
 ): void {
   const guardNavigation = (event: Electron.Event, navigationUrl: string): void => {
     if (!isExpectedApplicationDocument(navigationUrl, applicationUrl)) {
@@ -68,7 +77,14 @@ export function configureWindowSecurity(
   };
   target.webContents.on('will-navigate', guardNavigation);
   target.webContents.on('will-redirect', guardNavigation);
-  target.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  target.webContents.setWindowOpenHandler(({ url }) => {
+    if (url === docxtemplaterDocumentationUrl) {
+      void Promise.resolve()
+        .then(() => externalDocumentation.openExternal(docxtemplaterDocumentationUrl))
+        .catch(externalDocumentation.reportFailure);
+    }
+    return { action: 'deny' };
+  });
 }
 
 export function isExpectedApplicationUrl(candidateUrl: string, applicationUrl: string): boolean {
