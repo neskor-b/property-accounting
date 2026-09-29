@@ -14,7 +14,7 @@ const tools = [
 
 export function ToolsPage() {
   return (
-    <Page title="Інструменти" subtitle="Додаткові можливості для роботи з документами">
+    <Page title="Інструменти" subtitle="Додаткові можливості для щоденної роботи">
       <div className={styles.catalog}>
         {tools.map((tool) => {
           const Icon = tool.icon;
