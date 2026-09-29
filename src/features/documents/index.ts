@@ -3,6 +3,9 @@ export { createDocumentRoutes, documentsNavigationItem } from './routes';
 // (docs/rules/renderer.md §3a): the feature that owns documents owns the one field that chooses
 // one, including its in-place creation, rather than leaving that to a consumer.
 export { BasisDocumentSelect } from './ui/BasisDocumentSelect';
+// Generated files can link to any registered document. BasisDocumentSelect requires a type
+// allowlist, so the generated-file picker reuses this feature-owned unrestricted source.
+export { useDocumentOptionSource } from './api/document-api';
 // Видалення операції змінює перелік пов'язаних операцій на картці документа.
 // Ключами документів володіє ця фіча, тож інвалідатор експортує саме вона
 // (docs/rules/renderer.md §3a) — перший міжфічевий викликач з'явився в пункті 7a.

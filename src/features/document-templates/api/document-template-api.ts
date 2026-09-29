@@ -82,7 +82,10 @@ export function useTemplateDeleteMutation() {
     ),
     onSuccess: async (_value, id) => {
       queryClient.removeQueries({ queryKey: templateKeys.detail(id), exact: true });
-      await queryClient.invalidateQueries({ queryKey: templateKeys.list() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: templateKeys.list() }),
+        invalidateGeneratedDocuments(queryClient),
+      ]);
     },
     retry: false,
   });

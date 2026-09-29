@@ -1,20 +1,21 @@
 import { useState } from 'react';
-import { App as AntdApp, Alert, Button, Empty, Tabs } from 'antd';
+import { App as AntdApp, Alert, Button, Flex, Input, Tabs } from 'antd';
 import type { TemplateMarkupIssueDto } from '../../../../shared/contracts';
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { Page } from '../../../../renderer/lib/components';
+import { useNavigate } from '@tanstack/react-router';
+import { FilterChips, Page } from '../../../../renderer/lib/components';
 import { failureNotification, publicErrorOf, RendererError } from '../../../../renderer/lib/invoke-accounting-api';
 import { useTemplateImportMutation, useTemplateListQuery } from '../../api/document-template-api';
+import { useGeneratedDocumentSearch } from '../../model/useGeneratedDocumentSearch';
+import { GeneratedDocumentFilters, GeneratedDocumentTable } from '../../ui/GeneratedDocumentTable';
 import { MarkupErrorsModal } from '../../ui/MarkupErrorsModal';
 import { TemplateTable } from '../../ui/TemplateTable';
 
-const listRoute = getRouteApi('/tools/document-templates');
-
 export function DocumentTemplatesPage() {
   const { notification } = AntdApp.useApp();
-  const { tab } = listRoute.useSearch();
   const navigate = useNavigate();
   const templates = useTemplateListQuery();
+  const generated = useGeneratedDocumentSearch();
+  const { tab } = generated;
   const importTemplate = useTemplateImportMutation();
   const [markupIssues, setMarkupIssues] = useState<readonly TemplateMarkupIssueDto[] | null>(null);
 
@@ -49,6 +50,66 @@ export function DocumentTemplatesPage() {
     <TemplateTable templates={templates.data ?? []} loading={templates.isLoading} onImport={startImport} />
   );
 
+  const generatedContent = (
+    <Flex vertical gap="middle">
+      <Flex gap="middle" align="center" justify="space-between">
+        <Input.Search
+          aria-label="Пошук за назвою сформованого документа"
+          type="search"
+          allowClear
+          placeholder="Пошук за назвою"
+          style={{ maxWidth: 560, flex: 1 }}
+          value={generated.enteredQuery}
+          onChange={(event) => generated.setEnteredQuery(event.target.value)}
+        />
+        <GeneratedDocumentFilters
+          templates={templates.data ?? []}
+          templateId={generated.templateId}
+          onChange={generated.setTemplateId}
+        />
+      </Flex>
+      {generated.templateId ? (
+        <FilterChips
+          chips={[{
+            key: 'templateId',
+            label: `Шаблон: ${templates.data?.find((template) => template.id === generated.templateId)?.name ?? '(шаблон видалено)'}`,
+            onRemove: () => generated.setTemplateId(undefined),
+          }]}
+          onClearAll={() => generated.setTemplateId(undefined)}
+        />
+      ) : null}
+      {templates.isError ? (
+        <Alert type="error" showIcon title="Не вдалося завантажити шаблони для фільтра" />
+      ) : null}
+      {generated.search.isError ? (
+        <Alert
+          type="error"
+          showIcon
+          title={generated.search.error instanceof RendererError
+            ? generated.search.error.message
+            : 'Не вдалося завантажити сформовані документи'}
+        />
+      ) : (
+        <GeneratedDocumentTable
+          documents={generated.search.data?.items ?? []}
+          loading={generated.search.isLoading}
+          page={generated.page}
+          pageSize={generated.pageSize}
+          total={generated.search.data?.total ?? 0}
+          onPageChange={generated.setPage}
+          onDeleted={() => {
+            if (generated.search.data?.items.length === 1 && generated.page > 1) {
+              generated.setPage(generated.page - 1);
+            }
+          }}
+          hasQuery={generated.query !== ''}
+          hasFilter={generated.templateId !== undefined}
+          onClearFilter={() => generated.setTemplateId(undefined)}
+        />
+      )}
+    </Flex>
+  );
+
   return (
     <Page
       title="Документи з шаблонів"
@@ -73,7 +134,7 @@ export function DocumentTemplatesPage() {
           {
             key: 'generated',
             label: 'Сформовані документи',
-            children: <Empty description="Перелік сформованих документів з’явиться тут" />,
+            children: generatedContent,
           },
         ]}
       />
