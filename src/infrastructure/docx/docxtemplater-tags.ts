@@ -48,7 +48,8 @@ function toTemplateTag(part: StructuredTag): TemplateTag {
   const name = part.value ?? '';
   const raw = part.raw ?? name;
   const children = (part.subparsed ?? []).map(toTemplateTag);
-  if (part.type === 'placeholder' && !part.module && name !== '.') return { kind: 'FIELD', name, raw, children };
+  if (name === '.') return { kind: 'UNSUPPORTED', name, raw, children };
+  if (part.type === 'placeholder' && !part.module) return { kind: 'FIELD', name, raw, children };
   if (part.type === 'placeholder' && part.module === 'loop' && !part.inverted) return { kind: 'LIST', name, raw, children };
   return { kind: 'UNSUPPORTED', name, raw, children };
 }

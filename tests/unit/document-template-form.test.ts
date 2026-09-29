@@ -46,6 +46,12 @@ describe('buildTemplateForm', () => {
     }] } });
   });
 
+  it('explains why a current-scope loop is unsupported', () => {
+    expect(buildTemplateForm([unsupported('.', '#.')])).toMatchObject({ ok: false, error: { issues: [{
+      tag: '#.', problem: 'UNSUPPORTED_TAG', explanation: 'Мітка {#.} посилається на весь поточний контекст і не підтримується',
+    }] } });
+  });
+
   it('rejects a name used as field and list', () => {
     expect(buildTemplateForm([field('Рядки'), list('Рядки', [field('Назва')])])).toMatchObject({
       ok: false, error: { issues: [{ problem: 'NAME_USED_AS_FIELD_AND_LIST' }] },

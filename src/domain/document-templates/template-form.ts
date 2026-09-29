@@ -19,9 +19,11 @@ export type TemplateMarkupError = {
   issues: readonly { tag: string; problem: MarkupProblem; explanation: string }[];
 };
 
-const unsupportedExplanation = (raw: string): string => raw === '.'
-  ? 'Мітка {.} посилається на весь поточний контекст і не підтримується'
-  : 'Цей тип мітки не підтримується';
+const unsupportedExplanation = (raw: string): string => {
+  if (raw === '.') return 'Мітка {.} посилається на весь поточний контекст і не підтримується';
+  if (raw === '#.') return 'Мітка {#.} посилається на весь поточний контекст і не підтримується';
+  return 'Цей тип мітки не підтримується';
+};
 
 export function buildTemplateForm(tags: readonly TemplateTag[]): Result<TemplateForm, TemplateMarkupError> {
   const fields: string[] = [];

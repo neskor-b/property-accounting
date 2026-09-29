@@ -78,6 +78,15 @@ describe('DOCX template engine', () => {
     expect(read(paragraph('{.}'))).toMatchObject({ ok: true, value: [{ kind: 'UNSUPPORTED', name: '.', raw: '.' }] });
   });
 
+  it('rejects a current-scope loop before offering rows that docxtemplater would omit', () => {
+    const tags = read(paragraph('{#.}') + paragraph('{Назва}') + paragraph('{/.}'));
+    expect(tags).toMatchObject({ ok: true, value: [{ kind: 'UNSUPPORTED', name: '.', raw: '#.' }] });
+    if (!tags.ok) return;
+    expect(buildTemplateForm(tags.value)).toMatchObject({ ok: false, error: { code: 'TEMPLATE_MARKUP_INVALID', issues: [{
+      tag: '#.', problem: 'UNSUPPORTED_TAG', explanation: 'Мітка {#.} посилається на весь поточний контекст і не підтримується',
+    }] } });
+  });
+
   it('reports a stray closing brace in ordinary text', () => {
     expect(read(paragraph('див. 5}'))).toMatchObject({ ok: false, error: { issues: [{ problem: 'SYNTAX', explanation: expect.stringMatching(/^Зайва/) }] } });
   });
