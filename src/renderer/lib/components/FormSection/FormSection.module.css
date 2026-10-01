@@ -1,0 +1,45 @@
+.section {
+  container-type: inline-size;
+}
+
+/* Розділювач лише між секціями. Нижній відступ останнього поля секції (24 px Ant Design) дає
+   простір над лінією, `padding-top` — такий самий під нею. */
+.section + .section {
+  padding-top: 24px;
+  border-top: 1px solid var(--ant-color-split);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(180px, 260px) minmax(0, 760px);
+  gap: 12px 40px;
+}
+
+.header {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  color: var(--ant-color-text-heading);
+  font-size: var(--ant-font-size-lg);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.description {
+  margin: 4px 0 0;
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  line-height: 1.5;
+}
+
+.fields {
+  min-width: 0;
+}
+
+@container (max-width: 760px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

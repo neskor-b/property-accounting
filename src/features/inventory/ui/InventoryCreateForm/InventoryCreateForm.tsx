@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from '@tanstack/react-router';
-import { App as AntdApp, Button, Flex, Form, Radio, Space } from 'antd';
+import { App as AntdApp, Button, Form, Radio } from 'antd';
 import { useEffect, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
 import type { OperationPostRequest } from '../../../../shared/schemas';
-import { InfoHint } from '../../../../renderer/lib/components';
+import { FormActions, FormSection } from '../../../../renderer/lib/components';
 import { generateAccountingNumber } from '../../../../renderer/lib/utils';
 import { useOperationTypes } from '../../../operation-types';
 import { canPostInitialBalance, incomingOperationTypes } from '../../model/initial-balance-policy';
@@ -25,6 +25,20 @@ import {
   failureNotification,
   publicErrorOf,
 } from '../../../../renderer/lib/invoke-accounting-api';
+
+// Два способи з §8.2.1. Наслідки кожного видно до вибору — тому текст, а не підказка.
+const entryOptions = [
+  {
+    value: 'CARD_ONLY',
+    title: 'Поки лише картка',
+    description: 'Позиція з’явиться без залишку; надходження проведете пізніше.',
+  },
+  {
+    value: 'WITH_BALANCE',
+    title: 'З початковим залишком',
+    description: 'Одразу проводиться надходження: потрібні тип операції, місце й кількість.',
+  },
+] as const;
 
 type InventoryCreateFormProps = {
   readonly createdInventory: InventorySummaryDto | null;
@@ -127,37 +141,67 @@ export function InventoryCreateForm({
         />
       )}
       {createdInventory === null ? (
-        <Form.Item
-          label={
-            <Flex align="center" gap={6}>
-              Як майно потрапляє в облік
-              <InfoHint text="«Поки лише картка» заводить позицію без залишку. «З початковим залишком» додатково проводить операцію надходження, тому вимагає типу операції та місця зберігання." />
-            </Flex>
-          }
+        <FormSection
+          title="Як майно потрапляє в облік"
+          description="Картку можна завести без залишку або одразу провести надходження."
         >
-          <Controller
-            control={control}
-            name="entry"
-            render={({ field }) => (
-              <Radio.Group
-                {...field}
-                options={[
-                  { value: 'CARD_ONLY', label: 'Поки лише картка' },
-                  { value: 'WITH_BALANCE', label: 'З початковим залишком' },
-                ]}
-              />
-            )}
-          />
-        </Form.Item>
+          <Form.Item>
+            <Controller
+              control={control}
+              name="entry"
+              render={({ field }) => (
+                <Radio.Group
+                  aria-label="Як майно потрапляє в облік"
+                  value={field.value}
+                  onChange={(event) => field.onChange(event.target.value)}
+                  onBlur={field.onBlur}
+                  className={styles.entryChoice}
+                >
+                  {entryOptions.map((option) => (
+                    <Radio
+                      key={option.value}
+                      value={option.value}
+                      className={
+                        field.value === option.value
+                          ? `${styles.entryOption} ${styles.entryOptionSelected}`
+                          : styles.entryOption
+                      }
+                    >
+                      <span className={styles.entryTitle}>{option.title}</span>
+                      <span className={styles.entryDescription}>{option.description}</span>
+                    </Radio>
+                  ))}
+                </Radio.Group>
+              )}
+            />
+          </Form.Item>
+        </FormSection>
       ) : null}
       {createdInventory !== null || entry === 'WITH_BALANCE' ? (
-        <InitialBalanceFields
-          control={control}
-          errors={errors}
-          setValue={(name, value) => setValue(name, value)}
-        />
+        <FormSection
+          title="Операція надходження"
+          description={
+            createdInventory
+              ? `Картку ${createdInventory.inventoryNumber} уже створено — лишилося провести залишок.`
+              : 'Без документа-підстави операцію можна зберегти чернеткою й провести пізніше.'
+          }
+        >
+          <InitialBalanceFields
+            control={control}
+            errors={errors}
+            setValue={(name, value) => setValue(name, value)}
+          />
+        </FormSection>
       ) : null}
-      <Space className={styles.actions}>
+      <FormActions
+        status={
+          createdInventory ? (
+            <Link to="/inventory/$inventoryId" params={{ inventoryId: createdInventory.id }}>
+              Перейти до картки
+            </Link>
+          ) : null
+        }
+      >
         {createdInventory === null && entry === 'CARD_ONLY' ? (
           <Button type="primary" loading={isSaving} onClick={handleSubmit((values) => saveCardOnly(values))}>
             Зберегти картку
@@ -183,12 +227,7 @@ export function InventoryCreateForm({
             </Button>
           </>
         )}
-        {createdInventory ? (
-          <Link to="/inventory/$inventoryId" params={{ inventoryId: createdInventory.id }}>
-            Перейти до картки
-          </Link>
-        ) : null}
-      </Space>
+      </FormActions>
     </Form>
   );
 }

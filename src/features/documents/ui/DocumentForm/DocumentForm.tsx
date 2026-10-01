@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { App as AntdApp, Alert, Button, Form, Select, Space, Typography } from 'antd';
+import { App as AntdApp, Alert, Button, Col, Form, Row, Select, Typography } from 'antd';
 import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { DocumentDto } from '../../../../shared/contracts';
+import { FormActions } from '../../../../renderer/lib/components';
 import { useDocumentTypes } from '../../../document-types';
 import {
   failureNotification,
@@ -95,32 +96,51 @@ export function DocumentForm({
     // project ever adopts the React Compiler transform, not just the ESLint rule.
     // eslint-disable-next-line react-hooks/refs
     <Form layout="vertical" onFinish={handleSubmit(submitDocumentDetails)}>
-      <Form.Item label="Тип документа" htmlFor="document-type-id">
-        <Controller
-          control={control}
-          name="documentTypeId"
-          render={({ field }) => (
-            <Select
-              id="document-type-id"
-              aria-label="Тип документа"
-              disabled
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              options={(documentTypes.data ?? []).map((type) => ({
-                value: type.id,
-                label: type.name,
-              }))}
-            />
-          )}
-        />
-      </Form.Item>
-      <DocumentRequisiteFields control={control} errors={errors} />
-      <Space className="document-form-actions">
+      <DocumentRequisiteFields
+        control={control}
+        errors={errors}
+        requirements={documentType}
+        typeFields={
+          <Row gutter={16}>
+            <Col span={14}>
+              {/* Тип задає маршрут статусів і обов’язкові реквізити вже створеного документа, тож
+                  тут його лише видно. */}
+              <Form.Item label="Тип документа" htmlFor="document-type-id">
+                <Controller
+                  control={control}
+                  name="documentTypeId"
+                  render={({ field }) => (
+                    <Select
+                      id="document-type-id"
+                      aria-label="Тип документа"
+                      disabled
+                      value={field.value}
+                      onChange={field.onChange}
+                      onBlur={field.onBlur}
+                      options={(documentTypes.data ?? []).map((type) => ({
+                        value: type.id,
+                        label: type.name,
+                      }))}
+                    />
+                  )}
+                />
+              </Form.Item>
+            </Col>
+          </Row>
+        }
+      />
+      <FormActions status={isDirty ? 'Є незбережені зміни' : 'Змін немає'}>
+        <Button
+          htmlType="button"
+          disabled={!isDirty || isSaving}
+          onClick={() => reset(documentFormDefaults(document, document.documentTypeId))}
+        >
+          Скасувати зміни
+        </Button>
         <Button htmlType="submit" type="primary" loading={isSaving}>
           Зберегти зміни
         </Button>
-      </Space>
+      </FormActions>
     </Form>
   );
 }

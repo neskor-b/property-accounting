@@ -1,4 +1,4 @@
-import { App as AntdApp, Alert, Button, Card, Form, Input } from 'antd';
+import { App as AntdApp, Button, Card, Flex, Form, Input, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { DocumentTypeDto } from '../../../../shared/contracts';
@@ -19,7 +19,12 @@ type DocumentTypeNameFormProps = {
 export function DocumentTypeNameForm({ documentType }: DocumentTypeNameFormProps) {
   const { notification } = AntdApp.useApp();
   const rename = useRenameDocumentType();
-  const { control, handleSubmit, formState, setError } = useForm<DocumentTypeNameValues>({
+  const {
+    control,
+    handleSubmit,
+    formState: { errors, isDirty },
+    setError,
+  } = useForm<DocumentTypeNameValues>({
     resolver: zodResolver(documentTypeNameSchema),
     values: { name: documentType.name },
   });
@@ -42,32 +47,37 @@ export function DocumentTypeNameForm({ documentType }: DocumentTypeNameFormProps
 
   return (
     <Card title="Назва">
-      <Form
-        layout="vertical"
-        onFinish={handleSubmit(submit)}
-      >
-        <Form.Item
-          label="Назва типу"
-          htmlFor="document-type-name"
-          validateStatus={formState.errors.name ? 'error' : undefined}
-          help={formState.errors.name?.message}
-        >
-          <Controller
-            name="name"
-            control={control}
-            render={({ field }) => <Input id="document-type-name" {...field} />}
-          />
-        </Form.Item>
-        <Button type="primary" htmlType="submit" loading={rename.isPending}>
-          Зберегти назву
-        </Button>
+      <Form layout="vertical" onFinish={handleSubmit(submit)}>
+        {/* Одне поле — одна дія поруч із ним: кнопка стоїть у рядку поля, а не під ним. */}
+        <Flex align="flex-start" gap={8}>
+          <Form.Item
+            label="Назва типу"
+            htmlFor="document-type-name"
+            required
+            validateStatus={errors.name ? 'error' : undefined}
+            help={errors.name?.message}
+            style={{ flex: '0 1 480px', marginBottom: 0 }}
+          >
+            <Controller
+              name="name"
+              control={control}
+              render={({ field }) => <Input id="document-type-name" {...field} />}
+            />
+          </Form.Item>
+          <Button
+            type="primary"
+            htmlType="submit"
+            disabled={!isDirty}
+            loading={rename.isPending}
+            style={{ marginTop: 30 }}
+          >
+            Зберегти назву
+          </Button>
+        </Flex>
       </Form>
-      <Alert
-        type="info"
-        showIcon
-        style={{ marginTop: 16 }}
-        title="Назва зберігається посиланням: зміна видно й на вже створених документах цього типу."
-      />
+      <Typography.Paragraph type="secondary" style={{ margin: '12px 0 0' }}>
+        Назва зберігається посиланням: зміну видно й на вже створених документах цього типу.
+      </Typography.Paragraph>
     </Card>
   );
 }

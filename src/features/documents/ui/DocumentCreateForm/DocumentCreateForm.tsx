@@ -1,8 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { App as AntdApp, Alert, Button, Form, Select, Space, Spin, Tag, Typography } from 'antd';
+import { App as AntdApp, Alert, Button, Col, Form, Row, Select, Spin, Tag, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { DocumentCreateRequest } from '../../../../shared/schemas';
+import { FormActions } from '../../../../renderer/lib/components';
 import { generateAccountingNumber } from '../../../../renderer/lib/utils';
 import { useDocumentTypeStatuses, useDocumentTypes } from '../../../document-types';
 import {
@@ -62,6 +63,7 @@ export function DocumentCreateForm({
   });
 
   const documentTypeId = useWatch({ control, name: 'documentTypeId' });
+  const chosenType = availableTypes.find((type) => type.id === documentTypeId) ?? null;
   const chosenStatusId = useWatch({ control, name: 'statusId' });
   const statuses = useDocumentTypeStatuses(documentTypeId === '' ? null : documentTypeId);
   const statusOptions = selectableStatuses(statuses.data ?? []);
@@ -125,12 +127,13 @@ export function DocumentCreateForm({
     );
   }
 
-  return (
-    <>
-      <Form layout="vertical" onFinish={handleSubmit(submitDocument)}>
+  const typeFields = (
+    <Row gutter={16}>
+      <Col span={14}>
         <Form.Item
           label="Тип документа"
           htmlFor="document-type-id"
+          required
           validateStatus={errors.documentTypeId ? 'error' : ''}
           help={errors.documentTypeId?.message}
         >
@@ -141,7 +144,9 @@ export function DocumentCreateForm({
               <Select
                 id="document-type-id"
                 aria-label="Тип документа"
-                value={field.value}
+                placeholder="Оберіть тип"
+                showSearch={{ optionFilterProp: 'label' }}
+                value={field.value === '' ? null : field.value}
                 onChange={field.onChange}
                 onBlur={field.onBlur}
                 options={availableTypes.map((type) => ({ value: type.id, label: type.name }))}
@@ -149,7 +154,8 @@ export function DocumentCreateForm({
             )}
           />
         </Form.Item>
-
+      </Col>
+      <Col span={10}>
         {documentTypeId === '' ? null : statuses.isLoading ? (
           <Spin size="small" />
         ) : statuses.isError ? (
@@ -158,10 +164,6 @@ export function DocumentCreateForm({
             showIcon
             title={statuses.error?.message ?? 'Не вдалося завантажити статуси типу документа'}
           />
-        ) : routeHasNoActiveStatus ? (
-          <Typography.Text type="secondary">
-            Для цього типу не налаштовано жодного активного статусу
-          </Typography.Text>
         ) : (
           <Form.Item
             label="Статус документа"
@@ -169,55 +171,66 @@ export function DocumentCreateForm({
             validateStatus={errors.statusId ? 'error' : ''}
             help={errors.statusId?.message}
           >
-            <Controller
-              control={control}
-              name="statusId"
-              render={({ field }) => (
-                <Select
-                  id="document-status-id"
-                  aria-label="Статус документа"
-                  value={statusId}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  options={statusOptions.map((status) => ({
-                    value: status.statusId,
-                    label: (
-                      <span>
-                        {status.statusName}
-                        {status.isFinal ? (
-                          <Tag aria-label="Завершальний статус">Завершальний</Tag>
-                        ) : null}
-                      </span>
-                    ),
-                  }))}
-                />
-              )}
-            />
+            {routeHasNoActiveStatus ? (
+              <Typography.Text type="secondary">
+                Для цього типу не налаштовано жодного активного статусу
+              </Typography.Text>
+            ) : (
+              <Controller
+                control={control}
+                name="statusId"
+                render={({ field }) => (
+                  <Select
+                    id="document-status-id"
+                    aria-label="Статус документа"
+                    value={statusId}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    options={statusOptions.map((status) => ({
+                      value: status.statusId,
+                      label: (
+                        <span>
+                          {status.statusName}
+                          {status.isFinal ? (
+                            <Tag aria-label="Завершальний статус">Завершальний</Tag>
+                          ) : null}
+                        </span>
+                      ),
+                    }))}
+                  />
+                )}
+              />
+            )}
           </Form.Item>
         )}
+      </Col>
+    </Row>
+  );
 
-        <DocumentRequisiteFields
-          control={control}
-          errors={errors}
-          onGenerateDocumentNumber={() =>
-            setValue('number', generateAccountingNumber('DOCUMENT'), {
-              shouldDirty: true,
-              shouldValidate: true,
-            })
-          }
-        />
-
-        <Space>
-          <Button
-            htmlType="submit"
-            type="primary"
-            loading={isSaving}
-            disabled={routeHasNoActiveStatus}
-          >
-            {submitLabel}
-          </Button>
-        </Space>
-      </Form>
-    </>
+  return (
+    <Form layout="vertical" onFinish={handleSubmit(submitDocument)}>
+      <DocumentRequisiteFields
+        control={control}
+        errors={errors}
+        requirements={chosenType}
+        typeFields={typeFields}
+        onGenerateDocumentNumber={() =>
+          setValue('number', generateAccountingNumber('DOCUMENT'), {
+            shouldDirty: true,
+            shouldValidate: true,
+          })
+        }
+      />
+      <FormActions>
+        <Button
+          htmlType="submit"
+          type="primary"
+          loading={isSaving}
+          disabled={routeHasNoActiveStatus}
+        >
+          {submitLabel}
+        </Button>
+      </FormActions>
+    </Form>
   );
 }

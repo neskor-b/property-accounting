@@ -118,6 +118,7 @@ export function BasisDocumentSelect({
       <Modal
         open={isCreating}
         title="Створити документ"
+        width={720}
         footer={null}
         onCancel={() => setIsCreating(false)}
         destroyOnHidden

@@ -1,4 +1,4 @@
-import { App as AntdApp, Checkbox, Flex, Form, Input, Modal, Switch, Typography } from 'antd';
+import { App as AntdApp, Checkbox, Col, Flex, Form, Input, Modal, Row, Switch, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -72,44 +72,65 @@ export function DocumentTypeCreateModal({
       onCancel={onCancel}
       destroyOnHidden
     >
-      <Form layout="vertical">
+      <Form layout="vertical" onFinish={() => void handleSubmit(submit)()}>
         <Form.Item
           label="Назва"
           htmlFor="document-type-name"
+          required
           validateStatus={formState.errors.name ? 'error' : undefined}
           help={formState.errors.name?.message}
         >
           <Controller
             name="name"
             control={control}
-            render={({ field }) => <Input id="document-type-name" {...field} />}
+            render={({ field }) => (
+              <Input id="document-type-name" autoFocus placeholder="Напр. Акт приймання" {...field} />
+            )}
           />
         </Form.Item>
-        <Form.Item label="Спричиняє рух майна">
-          <Controller
-            name="causesMovement"
-            control={control}
-            render={({ field }) => <Switch checked={field.value} onChange={field.onChange} />}
-          />
+        {/* Перемикач — у рядку з тим, що він вмикає, а не під окремим підписом: так читається
+            як твердження «так/ні», а пояснення стоїть поруч. */}
+        <Form.Item>
+          <Flex justify="space-between" align="flex-start" gap={16}>
+            <label htmlFor="document-type-causes-movement">
+              <Typography.Text strong>Спричиняє рух майна</Typography.Text>
+              <br />
+              <Typography.Text type="secondary">
+                Лише такий тип можна обрати підставою операції.
+              </Typography.Text>
+            </label>
+            <Controller
+              name="causesMovement"
+              control={control}
+              render={({ field }) => (
+                <Switch
+                  id="document-type-causes-movement"
+                  checked={field.value}
+                  onChange={field.onChange}
+                />
+              )}
+            />
+          </Flex>
         </Form.Item>
         <Form.Item label="Обовʼязкові реквізити">
-          <Flex vertical gap="small">
+          <Row gutter={[16, 8]}>
             {requirementFields.map((requirement) => (
-              <Controller
-                key={requirement.name}
-                name={requirement.name}
-                control={control}
-                render={({ field }) => (
-                  <Checkbox
-                    checked={field.value}
-                    onChange={(event) => field.onChange(event.target.checked)}
-                  >
-                    {requirement.label}
-                  </Checkbox>
-                )}
-              />
+              <Col span={12} key={requirement.name}>
+                <Controller
+                  name={requirement.name}
+                  control={control}
+                  render={({ field }) => (
+                    <Checkbox
+                      checked={field.value}
+                      onChange={(event) => field.onChange(event.target.checked)}
+                    >
+                      {requirement.label}
+                    </Checkbox>
+                  )}
+                />
+              </Col>
             ))}
-          </Flex>
+          </Row>
         </Form.Item>
       </Form>
       <Typography.Text type="secondary">

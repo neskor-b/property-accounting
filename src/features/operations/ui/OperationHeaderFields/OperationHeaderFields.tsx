@@ -48,6 +48,7 @@ export function OperationHeaderFields({
           <Form.Item
             label="Тип операції"
             htmlFor="operation-type"
+            required
             validateStatus={errors.operationTypeId ? 'error' : ''}
             help={helpFor('operationTypeId')}
             style={{ marginBottom: 0 }}
@@ -103,6 +104,7 @@ export function OperationHeaderFields({
           <Form.Item
             label="Дата операції"
             htmlFor="operation-date"
+            required
             validateStatus={errors.operationDate ? 'error' : ''}
             help={helpFor('operationDate')}
             style={{ marginBottom: 0 }}
@@ -127,12 +129,9 @@ export function OperationHeaderFields({
       </Row>
       {selectedOperationType !== null ? (
         <Form.Item
-          label={
-            selectedOperationType.basisDocumentRequired
-              ? 'Документ-підстава (обов’язковий)'
-              : 'Документ-підстава'
-          }
+          label="Документ-підстава"
           htmlFor="operation-basis-document"
+          required={selectedOperationType.basisDocumentRequired}
           validateStatus={errors.documentId ? 'error' : ''}
           help={helpFor('documentId')}
           style={{ marginBottom: 0 }}

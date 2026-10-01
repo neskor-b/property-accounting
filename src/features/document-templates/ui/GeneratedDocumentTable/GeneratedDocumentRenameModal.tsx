@@ -55,7 +55,7 @@ export function GeneratedDocumentRenameModal({ document, onClose }: {
           validateStatus={formState.errors.title ? 'error' : undefined}
           help={formState.errors.title?.message}
         >
-          <Controller name="title" control={control} render={({ field }) => <Input id={inputId} {...field} />} />
+          <Controller name="title" control={control} render={({ field }) => <Input id={inputId} autoFocus {...field} />} />
         </Form.Item>
       </Form>
     </Modal>

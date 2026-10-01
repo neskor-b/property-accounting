@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { App as AntdApp, Button, Form, Space } from 'antd';
+import { App as AntdApp, Button, Form } from 'antd';
 import { useEffect, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { InventoryCardDto } from '../../../../shared/contracts';
@@ -13,9 +13,9 @@ import {
   type InventoryFormInput,
   type InventoryFormValues,
 } from '../../model/inventory-form-schema';
+import { FormActions } from '../../../../renderer/lib/components';
 import { inventorySaveFailureField } from '../../model/inventory-save-failure';
 import { InventoryDetailsFields } from '../InventoryDetailsFields';
-import styles from './InventoryForm.module.css';
 
 type InventoryFormProps = {
   readonly inventory: InventoryCardDto;
@@ -91,9 +91,18 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
   return (
     <Form layout="vertical" onFinish={submitInventoryForm}>
       <InventoryDetailsFields control={control} errors={errors} />
-      <Space className={styles.actions}>
-        <Button htmlType="submit" type="primary" loading={isSaving}>Зберегти зміни</Button>
-      </Space>
+      <FormActions status={isDirty ? 'Є незбережені зміни' : 'Змін немає'}>
+        <Button
+          htmlType="button"
+          disabled={!isDirty || isSaving}
+          onClick={() => reset(inventoryFormDefaults(inventory))}
+        >
+          Скасувати зміни
+        </Button>
+        <Button htmlType="submit" type="primary" loading={isSaving}>
+          Зберегти зміни
+        </Button>
+      </FormActions>
     </Form>
   );
 }
