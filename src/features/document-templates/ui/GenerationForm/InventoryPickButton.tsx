@@ -1,9 +1,8 @@
 import { DatabaseOutlined } from '@ant-design/icons';
-import { Button, Modal } from 'antd';
+import { Button, Form, Modal } from 'antd';
 import { useId, useState, type ReactNode } from 'react';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
 import { InventoryItemSelect, useInventorySummariesQuery } from '../../../inventory';
-
 type Props = {
   readonly label: string;
   readonly onPick: (item: InventorySummaryDto) => void;
@@ -44,20 +43,25 @@ export function InventoryPickButton({ label, onPick, children }: Props) {
         open={open}
         onCancel={close}
         onOk={insert}
+        width={520}
         okText="Вставити"
         cancelText="Скасувати"
         okButtonProps={{ disabled: selectedItem === null }}
       >
-        <InventoryItemSelect
-          id={selectId}
-          label="Майно"
-          value={inventoryItemId}
-          selectedItem={selectedItem}
-          selectedItemError={inventoryItemId === '' ? null : summaries.error}
-          onChange={setInventoryItemId}
-          onBlur={() => undefined}
-          disabled={false}
-        />
+        <Form layout="vertical">
+          <Form.Item label="Майно" htmlFor={selectId} style={{ marginBottom: 0 }}>
+            <InventoryItemSelect
+              id={selectId}
+              label="Майно"
+              value={inventoryItemId}
+              selectedItem={selectedItem}
+              selectedItemError={inventoryItemId === '' ? null : summaries.error}
+              onChange={setInventoryItemId}
+              onBlur={() => undefined}
+              disabled={false}
+            />
+          </Form.Item>
+        </Form>
       </Modal>
     </>
   );
