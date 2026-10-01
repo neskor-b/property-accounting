@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { hasTemplateField } from '../../src/domain/document-templates/field-kind';
+import { templateFieldKinds, hasTemplateField } from '../../src/domain/document-templates/field-kind';
+import { templateFieldKindSchema } from '../../src/shared/schemas';
 import { buildTemplateForm, type TemplateForm, type TemplateTag } from '../../src/domain/document-templates/template-form';
 
 const field = (name: string): TemplateTag => ({ kind: 'FIELD', name, raw: name, children: [] });
@@ -94,5 +95,11 @@ describe('hasTemplateField', () => {
     expect(hasTemplateField(form, { list: null, name: 'Назва' })).toBe(false);
     expect(hasTemplateField(form, { list: 'Позиції', name: 'ПІБ' })).toBe(false);
     expect(hasTemplateField(form, { list: 'Інше', name: 'Назва' })).toBe(false);
+  });
+});
+
+describe('templateFieldKinds', () => {
+  it('matches the kinds accepted at the IPC boundary', () => {
+    expect(templateFieldKindSchema.options).toEqual([...templateFieldKinds]);
   });
 });

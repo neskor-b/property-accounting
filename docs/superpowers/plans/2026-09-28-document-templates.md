@@ -296,8 +296,8 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 - Modify: `docs/status.md` — рядок §8.8 (типи полів, новий канал — 16 каналів), дата звірки, рахунок тестів після повного гейту.
 - Modify: `src/features/document-templates/ui/MarkupHelp/MarkupHelp.tsx` — одне речення: «Тип поля (дата, довідник, майно) задається кнопкою біля поля на формі формування, не у Word.»
 
-- [ ] **Step 1:** Оновити документи.
-- [ ] **Step 2:** Повний гейт `pnpm typecheck && pnpm lint && pnpm test`.
-- [ ] **Step 3:** Чек-лист «Before marking a step complete» з `CLAUDE.md` (пункти 1–3, 7, 9, 10, 13, 14).
-- [ ] **Step 4:** Коміт `docs: field kinds status`.
+- [x] **Step 1:** Оновити документи.
+- [x] **Step 2:** Повний гейт `pnpm typecheck && pnpm lint && pnpm test`.
+- [x] **Step 3:** Чек-лист «Before marking a step complete» з `CLAUDE.md` (пункти 1–3, 7, 9, 10, 13, 14).
+- [x] **Step 4:** Коміт `docs: field kinds status`.
 - [ ] **Step 5:** Після ручного приймання Частин B′–D окремим комітом видалити цей план (замінює крок 4b Task 17).
