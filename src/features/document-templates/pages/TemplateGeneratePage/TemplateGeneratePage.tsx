@@ -1,6 +1,7 @@
 import { Alert, App as AntdApp, Button, Flex } from 'antd';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { AlertState, LoadingState, Page } from '../../../../renderer/lib/components';
+import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import {
   useGeneratedDocumentOpenMutation,
@@ -11,6 +12,9 @@ import {
 import { GenerationForm } from '../../ui/GenerationForm';
 
 const generateRoute = getRouteApi('/tools/document-templates/$templateId/generate');
+
+const fieldForms = { one: 'поле', few: 'поля', many: 'полів', other: 'поля' } as const;
+const listForms = { one: 'список', few: 'списки', many: 'списків', other: 'списку' } as const;
 
 export function TemplateGeneratePage() {
   const { templateId } = generateRoute.useParams();
@@ -49,23 +53,46 @@ export function TemplateGeneratePage() {
       duration: 0,
       btn: (
         <Flex gap="small">
-          <Button size="small" onClick={() => void openGenerated(result.id)}>Відкрити</Button>
-          <Button size="small" onClick={() => void saveGenerated(result.id)}>Зберегти як…</Button>
+          <Button size="small" onClick={() => void openGenerated(result.id)}>
+            Відкрити
+          </Button>
+          <Button size="small" onClick={() => void saveGenerated(result.id)}>
+            Зберегти як…
+          </Button>
         </Flex>
       ),
     });
-    void navigate({ to: '/tools/document-templates', search: (current) => ({ ...current, tab: 'generated', page: 1 }) });
+    void navigate({
+      to: '/tools/document-templates',
+      search: (current) => ({ ...current, tab: 'generated', page: 1 }),
+    });
   }
 
   const isLoading = template.isLoading || (from !== undefined && previous.isLoading);
   const loadFailed = template.isError || (from !== undefined && previous.isError);
-  const wrongTemplate = from !== undefined && previous.data && previous.data.templateId !== templateId;
+  const wrongTemplate =
+    from !== undefined && previous.data && previous.data.templateId !== templateId;
+
+  const form = template.data?.form;
+  const subtitle = form
+    ? [
+        'Формування документа з шаблону',
+        form.fields.length > 0 ? formatUkrainianCount(form.fields.length, fieldForms) : null,
+        form.lists.length > 0 ? formatUkrainianCount(form.lists.length, listForms) : null,
+      ]
+        .filter((part) => part !== null)
+        .join(' · ')
+    : undefined;
 
   return (
-    <Page title="Формування документа">
+    <Page title={template.data?.template.name ?? 'Формування документа'} subtitle={subtitle}>
       {isLoading ? <LoadingState description="Завантаження шаблону…" /> : null}
-      {loadFailed ? <AlertState description="Не вдалося завантажити шаблон або значення документа" /> : null}
-      {wrongTemplate ? <Alert type="error" showIcon title="Збережені значення належать іншому шаблону" /> : null}
+      {loadFailed ? (
+        <AlertState description="Не вдалося завантажити шаблон або значення документа" />
+      ) : null}
+      {wrongTemplate ? (
+        <Alert type="error" showIcon title="Збережені значення належать іншому шаблону" />
+      ) : null}
       {!isLoading && !loadFailed && !wrongTemplate && template.data ? (
         <Flex vertical gap="middle">
           {previous.data && previous.data.discardedLabels.length > 0 ? (

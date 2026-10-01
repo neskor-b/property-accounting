@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, App as AntdApp, Button, Card, Flex, Form, Input } from 'antd';
-import { useId } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { App as AntdApp, Form } from 'antd';
+import { useForm, useWatch } from 'react-hook-form';
 import type { TemplateFormDto } from '../../../../shared/contracts';
 import type { GenerationValuesRequest } from '../../../../shared/schemas';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useGenerateDocumentMutation } from '../../api/document-template-api';
+import { generationCompleteness } from '../../model/generation-completeness';
 import {
   buildGenerationSchema,
   initialGenerationFormValues,
@@ -13,7 +13,10 @@ import {
   type GenerationFormSubmitValues,
   type GenerationFormValues,
 } from '../../model/generation-form-schema';
+import { GenerationFieldsCard } from './GenerationFieldsCard';
 import { GenerationListTable } from './GenerationListTable';
+import { GenerationSummary } from './GenerationSummary';
+import styles from './GenerationForm.module.css';
 
 type Props = {
   readonly form: TemplateFormDto;
@@ -32,7 +35,6 @@ export function GenerationForm({
   documentId,
   onGenerated,
 }: Props) {
-  const id = useId();
   const { notification } = AntdApp.useApp();
   const generate = useGenerateDocumentMutation();
   const schema = buildGenerationSchema(form);
@@ -44,16 +46,7 @@ export function GenerationForm({
     resolver: zodResolver(schema),
     values: initialGenerationFormValues(form, templateName, initialValues),
   });
-  const current = useWatch({ control });
-  const unfilled = [
-    ...form.fields.filter((_name, index) => !(current.fields?.[index]?.value ?? '').trim()),
-    ...form.lists.filter(
-      (_list, index) =>
-        !(current.lists?.[index]?.rows ?? []).some((row) =>
-          (row.cells ?? []).some((cell) => (cell.value ?? '').trim()),
-        ),
-    ),
-  ].map((entry) => (typeof entry === 'string' ? entry : entry.name));
+  const completeness = generationCompleteness(form, useWatch({ control }));
 
   async function submit(values: GenerationFormSubmitValues): Promise<void> {
     try {
@@ -75,46 +68,29 @@ export function GenerationForm({
   }
 
   return (
-    <Form layout="vertical" onFinish={handleSubmit(submit)}>
-      <Flex vertical gap="middle">
-        {form.fields.map((name, index) => (
-          <Form.Item key={index} label={name} htmlFor={`${id}-field-${index}`}>
-            <Controller
-              name={`fields.${index}.value`}
+    <Form layout="vertical" onFinish={handleSubmit(submit)} className={styles.root}>
+      <div className={styles.layout}>
+        <div className={styles.main}>
+          {form.fields.length > 0 ? <GenerationFieldsCard control={control} fields={form.fields} /> : null}
+          {form.lists.map((list, index) => (
+            <GenerationListTable
+              key={index}
               control={control}
-              render={({ field }) => (
-                <Input.TextArea id={`${id}-field-${index}`} {...field} autoSize={{ minRows: 1 }} />
-              )}
+              listIndex={index}
+              name={list.name}
+              columns={list.columns}
             />
-          </Form.Item>
-        ))}
-        {form.lists.map((list, index) => (
-          <GenerationListTable
+          ))}
+        </div>
+        <aside className={styles.aside} aria-label="Документ">
+          <GenerationSummary
             control={control}
-            listIndex={index}
-            name={list.name}
-            columns={list.columns}
+            titleError={formState.errors.title}
+            completeness={completeness}
+            isGenerating={generate.isPending}
           />
-        ))}
-        <Form.Item
-          label="Назва документа"
-          htmlFor={`${id}-title`}
-          validateStatus={formState.errors.title ? 'error' : undefined}
-          help={formState.errors.title?.message}
-        >
-          <Controller
-            name="title"
-            control={control}
-            render={({ field }) => <Input id={`${id}-title`} {...field} />}
-          />
-        </Form.Item>
-        {unfilled.length > 0 ? (
-          <Alert type="warning" showIcon title={`Не заповнено: ${unfilled.join(', ')}`} />
-        ) : null}
-        <Button type="primary" htmlType="submit" loading={generate.isPending}>
-          Сформувати
-        </Button>
-      </Flex>
+        </aside>
+      </div>
     </Form>
   );
 }

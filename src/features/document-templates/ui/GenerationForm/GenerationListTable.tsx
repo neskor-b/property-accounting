@@ -1,7 +1,10 @@
-import { Button, Flex, Input, Table } from 'antd';
+import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { Button, Card, Flex, Input, Table, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Controller, useFieldArray, type Control } from 'react-hook-form';
+import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
+import styles from './GenerationForm.module.css';
 
 type Props = {
   readonly control: Control<GenerationFormValues>;
@@ -10,6 +13,8 @@ type Props = {
   readonly columns: readonly string[];
 };
 
+const rowForms = { one: 'рядок', few: 'рядки', many: 'рядків', other: 'рядка' } as const;
+
 export function GenerationListTable({ control, listIndex, name, columns }: Props) {
   const { fields: rows, append, remove, move } = useFieldArray({
     control,
@@ -17,6 +22,13 @@ export function GenerationListTable({ control, listIndex, name, columns }: Props
   });
 
   const tableColumns: ColumnsType<(typeof rows)[number]> = [
+    {
+      title: '№',
+      key: 'number',
+      width: 44,
+      align: 'right',
+      render: (_value, _row, rowIndex) => <span className={styles.rowNumber}>{rowIndex + 1}</span>,
+    },
     ...columns.map((column, columnIndex) => ({
       title: column,
       key: columnIndex,
@@ -24,42 +36,78 @@ export function GenerationListTable({ control, listIndex, name, columns }: Props
         <Controller
           name={`lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}.value`}
           control={control}
-          render={({ field }) => <Input {...field} aria-label={`${name}, рядок ${rowIndex + 1}, ${column}`} />}
+          render={({ field }) => (
+            <Input {...field} variant="filled" aria-label={`${name}, рядок ${rowIndex + 1}, ${column}`} />
+          )}
         />
       ),
     })),
     {
-      title: 'Дії',
       key: 'actions',
+      width: 112,
       render: (_value, _row, rowIndex) => (
-        <Flex gap="small" wrap>
-          <Button type="link" disabled={rowIndex === 0} onClick={() => move(rowIndex, rowIndex - 1)}>
-            Вгору
-          </Button>
-          <Button type="link" disabled={rowIndex === rows.length - 1} onClick={() => move(rowIndex, rowIndex + 1)}>
-            Вниз
-          </Button>
-          <Button type="link" danger onClick={() => remove(rowIndex)}>
-            Прибрати
-          </Button>
+        <Flex gap={2} justify="flex-end">
+          <Tooltip title="Вище">
+            <Button
+              type="text"
+              size="small"
+              icon={<ArrowUpOutlined aria-hidden="true" />}
+              aria-label={`Перемістити рядок ${rowIndex + 1} вище`}
+              disabled={rowIndex === 0}
+              onClick={() => move(rowIndex, rowIndex - 1)}
+            />
+          </Tooltip>
+          <Tooltip title="Нижче">
+            <Button
+              type="text"
+              size="small"
+              icon={<ArrowDownOutlined aria-hidden="true" />}
+              aria-label={`Перемістити рядок ${rowIndex + 1} нижче`}
+              disabled={rowIndex === rows.length - 1}
+              onClick={() => move(rowIndex, rowIndex + 1)}
+            />
+          </Tooltip>
+          <Tooltip title="Прибрати">
+            <Button
+              type="text"
+              size="small"
+              danger
+              icon={<DeleteOutlined aria-hidden="true" />}
+              aria-label={`Прибрати рядок ${rowIndex + 1}`}
+              onClick={() => remove(rowIndex)}
+            />
+          </Tooltip>
         </Flex>
       ),
     },
   ];
 
   return (
-    <Flex vertical gap="small">
-      <Table
-        rowKey="id"
-        columns={tableColumns}
-        dataSource={rows}
-        pagination={false}
-        locale={{ emptyText: 'Рядків немає' }}
-        scroll={{ x: 'max-content' }}
-      />
-      <Button onClick={() => append({ cells: columns.map(() => ({ value: '' })) })}>
-        Додати рядок
-      </Button>
-    </Flex>
+    <Card
+      size="small"
+      title={name}
+      extra={<Typography.Text type="secondary">{formatUkrainianCount(rows.length, rowForms)}</Typography.Text>}
+      className={styles.card}
+    >
+      <Flex vertical gap="small">
+        <Table
+          rowKey="id"
+          size="small"
+          columns={tableColumns}
+          dataSource={rows}
+          pagination={false}
+          locale={{ emptyText: 'Рядків ще немає' }}
+          scroll={{ x: 'max-content' }}
+        />
+        <Button
+          type="dashed"
+          block
+          icon={<PlusOutlined aria-hidden="true" />}
+          onClick={() => append({ cells: columns.map(() => ({ value: '' })) })}
+        >
+          Додати рядок
+        </Button>
+      </Flex>
+    </Card>
   );
 }
