@@ -105,6 +105,7 @@ export function TemplateGeneratePage() {
           <GenerationForm
             key={`${templateId}:${from ?? ''}`}
             form={template.data.form}
+            fieldKinds={template.data.fieldKinds}
             templateId={templateId}
             templateName={template.data.template.name}
             initialValues={previous.data?.values}

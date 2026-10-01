@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { App as AntdApp, Form } from 'antd';
 import { useForm, useWatch } from 'react-hook-form';
-import type { TemplateFormDto } from '../../../../shared/contracts';
+import type { TemplateFieldKindDto, TemplateFormDto } from '../../../../shared/contracts';
 import type { GenerationValuesRequest } from '../../../../shared/schemas';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useGenerateDocumentMutation } from '../../api/document-template-api';
@@ -20,6 +20,7 @@ import styles from './GenerationForm.module.css';
 
 type Props = {
   readonly form: TemplateFormDto;
+  readonly fieldKinds: readonly TemplateFieldKindDto[];
   readonly templateId: string;
   readonly templateName: string;
   readonly initialValues?: GenerationValuesRequest;
@@ -29,6 +30,7 @@ type Props = {
 
 export function GenerationForm({
   form,
+  fieldKinds,
   templateId,
   templateName,
   initialValues,
@@ -44,7 +46,8 @@ export function GenerationForm({
     GenerationFormSubmitValues
   >({
     resolver: zodResolver(schema),
-    values: initialGenerationFormValues(form, templateName, initialValues),
+    // defaultValues, not values: re-fetching the template after a kind change must not reset typed input.
+    defaultValues: initialGenerationFormValues(form, templateName, initialValues),
   });
   const completeness = generationCompleteness(form, useWatch({ control }));
 
@@ -71,7 +74,9 @@ export function GenerationForm({
     <Form layout="vertical" onFinish={handleSubmit(submit)} className={styles.root}>
       <div className={styles.layout}>
         <div className={styles.main}>
-          {form.fields.length > 0 ? <GenerationFieldsCard control={control} fields={form.fields} /> : null}
+          {form.fields.length > 0 ? (
+            <GenerationFieldsCard control={control} fields={form.fields} templateId={templateId} fieldKinds={fieldKinds} />
+          ) : null}
           {form.lists.map((list, index) => (
             <GenerationListTable
               key={index}
@@ -79,6 +84,8 @@ export function GenerationForm({
               listIndex={index}
               name={list.name}
               columns={list.columns}
+              templateId={templateId}
+              fieldKinds={fieldKinds}
             />
           ))}
         </div>

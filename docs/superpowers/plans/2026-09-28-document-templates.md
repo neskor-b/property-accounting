@@ -270,11 +270,11 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 
 `TemplateFieldAddressDto` — `Pick<TemplateFieldKindDto, 'list' | 'name'>`, оголосити в `model/template-field-kinds.ts`, а не в `shared`.
 
-- [ ] **Step 1:** Реалізувати.
-- [ ] **Step 2:** Перевірити відсутність циклу: `grep -rn "document-templates" src/features/references src/features/inventory` — порожньо.
-- [ ] **Step 3:** `pnpm typecheck && pnpm lint`.
+- [x] **Step 1:** Реалізувати.
+- [x] **Step 2:** Перевірити відсутність циклу: `grep -rn "document-templates" src/features/references src/features/inventory` — порожньо.
+- [x] **Step 3:** `pnpm typecheck && pnpm lint`.
 - [ ] **Step 4:** Ручна перевірка: ввести кілька значень → змінити тип іншого поля → введене лишилось; «Відповідальна особа» пропонує активних осіб і приймає довільний текст; «Дата» вставляє `01.10.2026`, текст правиться; перезапуск застосунку — типи збережені; та сама форма з картки документа (модалка) показує ті самі типи.
-- [ ] **Step 5:** Коміт `feat(document-templates): field kind button, date and reference inputs`.
+- [x] **Step 5:** Коміт `feat(document-templates): field kind button, date and reference inputs`.
 
 ### Task 21: Рендерер — «Вибрати майно»
 

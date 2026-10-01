@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { GeneratedDocumentSearchRequest } from '../../../shared/contracts';
-import type { GenerationValuesRequest } from '../../../shared/schemas';
+import type { GenerationValuesRequest, TemplateFieldKind } from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
 const templateKeys = {
@@ -97,6 +97,20 @@ export function useTemplateOpenOriginalMutation() {
       () => window.accountingApi.documentTemplates.openOriginal(id),
       'Не вдалося відкрити оригінал шаблону',
     ),
+    retry: false,
+  });
+}
+
+export function useTemplateFieldKindMutation(templateId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: { readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind }) => invokeAccountingApi(
+      () => window.accountingApi.documentTemplates.setFieldKind({ id: templateId, ...request }),
+      'Не вдалося змінити тип поля',
+    ),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: templateKeys.detail(templateId) });
+    },
     retry: false,
   });
 }
