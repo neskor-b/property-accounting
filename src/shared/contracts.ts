@@ -29,6 +29,7 @@ import type {
   OperationTypeCreateRequest,
   MovementPrimitive,
   GenerationValuesRequest,
+  TemplateFieldKind,
 } from './schemas';
 
 export type PublicErrorCode =
@@ -114,6 +115,7 @@ export type PublicErrorCode =
   | 'TEMPLATE_RENDER_FAILED'
   | 'TEMPLATE_MARKUP_INVALID'
   | 'TEMPLATE_NOT_FOUND'
+  | 'TEMPLATE_FIELD_NOT_FOUND'
   | 'GENERATED_DOCUMENT_NOT_FOUND'
   | 'GENERATION_VALUES_INVALID'
   | 'FILE_OPEN_FAILED'
@@ -560,7 +562,8 @@ export type TemplateSummaryDto = {
   readonly generatedCount: number; readonly fieldNames: readonly string[];
 };
 export type TemplateFormDto = { readonly fields: readonly string[]; readonly lists: readonly { readonly name: string; readonly columns: readonly string[] }[] };
-export type DocumentTemplateDetailsDto = { readonly template: TemplateSummaryDto; readonly form: TemplateFormDto };
+export type TemplateFieldKindDto = { readonly list: string | null; readonly name: string; readonly kind: Exclude<TemplateFieldKind, 'TEXT'> };
+export type DocumentTemplateDetailsDto = { readonly template: TemplateSummaryDto; readonly form: TemplateFormDto; readonly fieldKinds: readonly TemplateFieldKindDto[] };
 export type GeneratedDocumentSummaryDto = {
   readonly id: string; readonly templateId: string | null; readonly templateName: string;
   readonly documentId: string | null; readonly title: string; readonly fileName: string;
@@ -578,6 +581,7 @@ export type AccountingApi = Readonly<{
     rename(id: string, name: string): Promise<Result<void>>;
     delete(id: string): Promise<Result<void>>;
     openOriginal(id: string): Promise<Result<OpenReadOnlyCopyOutcomeDto>>;
+    setFieldKind(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind }): Promise<Result<void>>;
   }>;
   generatedDocuments: Readonly<{
     generate(request: { readonly templateId: string; readonly values: GenerationValuesRequest; readonly title: string; readonly documentId: string | null }): Promise<Result<{ readonly id: string; readonly fileName: string }>>;

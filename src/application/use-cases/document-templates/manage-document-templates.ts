@@ -1,4 +1,4 @@
-import { buildTemplateForm, type GenerationValuesError, type TemplateForm, type TemplateMarkupError } from '../../../domain/document-templates';
+import { buildTemplateForm, hasTemplateField, type GenerationValuesError, type TemplateFieldKind, type TemplateFieldKindSetting, type TemplateForm, type TemplateMarkupError } from '../../../domain/document-templates';
 import { err, ok, type Result } from '../../../domain/result';
 import type { DocxTemplateEngine, TemplateRenderError, TemplateSourceError } from '../../ports/docx-template-engine';
 import type { DocumentTemplateRepository, TemplateListSource, TemplateSummary } from '../../ports/document-template-repository';
@@ -7,6 +7,7 @@ import type { TransactionRunner } from '../../ports/transaction-runner';
 export type TemplateFailure =
   | TemplateSourceError | TemplateMarkupError | TemplateRenderError | GenerationValuesError
   | { code: 'TEMPLATE_SOURCE_NOT_DOCX' | 'TEMPLATE_SOURCE_TOO_LARGE' | 'TEMPLATE_NOT_FOUND' | 'GENERATED_DOCUMENT_NOT_FOUND' | 'FILE_OPEN_FAILED' | 'STORAGE_FAILURE' | 'TEMPLATE_NAME_INVALID' | 'GENERATED_DOCUMENT_TITLE_INVALID'; message: string }
+  | { code: 'TEMPLATE_FIELD_NOT_FOUND'; message: 'Такого поля немає в шаблоні' }
   | { code: 'CATALOG_RECORD_NOT_FOUND'; message: string; recordType: 'DOCUMENT'; recordId: string };
 
 export type TemplateSourceIdentity = { createId(): string; sha256(bytes: Uint8Array): string };
@@ -14,6 +15,7 @@ export type ListedTemplateSummary = TemplateSummary & { fieldNames: readonly str
 
 export const storageFailure: TemplateFailure = { code: 'STORAGE_FAILURE', message: 'Не вдалося зберегти дані документа' };
 export const templateNotFound: TemplateFailure = { code: 'TEMPLATE_NOT_FOUND', message: 'Шаблон не знайдено' };
+const templateFieldNotFound: TemplateFailure = { code: 'TEMPLATE_FIELD_NOT_FOUND', message: 'Такого поля немає в шаблоні' };
 
 export function validTitle(title: string): boolean {
   return title.trim().length > 0 && title.trim().length <= 200;
@@ -64,14 +66,32 @@ export class ManageDocumentTemplates<Transaction = unknown> {
     });
   }
 
-  public get(id: string): Promise<Result<{ template: ListedTemplateSummary; form: TemplateForm }, TemplateFailure>> {
+  public get(id: string): Promise<Result<{ template: ListedTemplateSummary; form: TemplateForm; fieldKinds: readonly TemplateFieldKindSetting[] }, TemplateFailure>> {
     return this.transactions.run({ persistenceFailure: storageFailure, work: (transaction) => {
       const template = this.repository.find({ transaction, id });
       if (!template) return err(templateNotFound);
       const form = this.readForm(template.sourceBytes);
       if (!form.ok) return form;
       const summary = this.repository.findSummary({ transaction, id });
-      return summary ? ok({ template: { ...summary, fieldNames: [...form.value.fields, ...form.value.lists.map((list) => list.name)] }, form: form.value }) : err(templateNotFound);
+      if (!summary) return err(templateNotFound);
+      return ok({
+        template: { ...summary, fieldNames: [...form.value.fields, ...form.value.lists.map((list) => list.name)] },
+        form: form.value,
+        fieldKinds: this.repository.listFieldKinds({ transaction, templateId: id }),
+      });
+    } });
+  }
+
+  public setFieldKind(input: { templateId: string; list: string | null; name: string; kind: TemplateFieldKind }): Promise<Result<void, TemplateFailure>> {
+    return this.transactions.run({ persistenceFailure: storageFailure, work: (transaction) => {
+      const template = this.repository.find({ transaction, id: input.templateId });
+      if (!template) return err(templateNotFound);
+      const form = this.readForm(template.sourceBytes);
+      if (!form.ok) return form;
+      const address = { list: input.list, name: input.name };
+      if (!hasTemplateField(form.value, address)) return err(templateFieldNotFound);
+      this.repository.saveFieldKind({ transaction, templateId: input.templateId, address, kind: input.kind });
+      return ok(undefined);
     } });
   }
 

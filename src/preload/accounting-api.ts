@@ -123,6 +123,7 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     rename: (id, name) => call(ipcChannels.documentTemplateRename, { id, name }),
     delete: (id) => call(ipcChannels.documentTemplateDelete, { id }),
     openOriginal: (id) => call(ipcChannels.documentTemplateOpenOriginal, { id }),
+    setFieldKind: (request) => call(ipcChannels.documentTemplateSetFieldKind, request),
   } satisfies AccountingApi['documentTemplates'];
   const documentTemplates: AccountingApi['documentTemplates'] = Object.freeze(documentTemplateCapabilities);
   const generatedDocuments: AccountingApi['generatedDocuments'] = Object.freeze({
