@@ -9,7 +9,10 @@ on:
 
 jobs:
   make:
-    runs-on: windows-latest
+    # windows-2022 ships Visual Studio 2022 with the C++ workload, which
+    # @electron/node-gyp needs to compile better-sqlite3 for Electron.
+    # windows-latest has a newer Visual Studio this node-gyp does not detect.
+    runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
 
