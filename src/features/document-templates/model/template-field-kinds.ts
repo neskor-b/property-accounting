@@ -71,3 +71,15 @@ export function inventoryValue(item: InventorySummaryDto, kind: InventoryFieldKi
       return formatPrintPrice(item.unitPriceMinor);
   }
 }
+
+export type FormFieldEntry = { readonly name: string; readonly index: number };
+
+// Inventory fields outside lists belong to one inventory card, so they are shown together.
+export function splitFieldsByInventory(
+  fields: readonly string[],
+  kinds: readonly TemplateFieldKindDto[],
+): { readonly general: readonly FormFieldEntry[]; readonly inventory: readonly FormFieldEntry[] } {
+  const entries = fields.map((name, index) => ({ name, index }));
+  const isInventory = (entry: FormFieldEntry) => isInventoryKind(fieldKindAt(kinds, { list: null, name: entry.name }));
+  return { general: entries.filter((entry) => !isInventory(entry)), inventory: entries.filter(isInventory) };
+}

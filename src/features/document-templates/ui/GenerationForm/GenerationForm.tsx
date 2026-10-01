@@ -5,7 +5,7 @@ import type { InventorySummaryDto, TemplateFieldKindDto, TemplateFormDto } from 
 import type { GenerationValuesRequest } from '../../../../shared/schemas';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useGenerateDocumentMutation } from '../../api/document-template-api';
-import { fieldKindAt, inventoryValue, isInventoryKind } from '../../model/template-field-kinds';
+import { fieldKindAt, inventoryValue, isInventoryKind, splitFieldsByInventory } from '../../model/template-field-kinds';
 import { generationCompleteness } from '../../model/generation-completeness';
 import {
   buildGenerationSchema,
@@ -16,6 +16,7 @@ import {
 } from '../../model/generation-form-schema';
 import { GenerationFieldsCard } from './GenerationFieldsCard';
 import { GenerationListTable } from './GenerationListTable';
+import { InventoryPickButton } from './InventoryPickButton';
 import { GenerationSummary } from './GenerationSummary';
 import styles from './GenerationForm.module.css';
 
@@ -51,6 +52,8 @@ export function GenerationForm({
     defaultValues: initialGenerationFormValues(form, templateName, initialValues),
   });
   const completeness = generationCompleteness(form, useWatch({ control }));
+
+  const fieldGroups = splitFieldsByInventory(form.fields, fieldKinds);
 
   function fillFieldsFromInventory(item: InventorySummaryDto): void {
     form.fields.forEach((name, index) => {
@@ -91,8 +94,18 @@ export function GenerationForm({
     <Form layout="vertical" onFinish={handleSubmit(submit)} className={styles.root}>
       <div className={styles.layout}>
         <div className={styles.main}>
-          {form.fields.length > 0 ? (
-            <GenerationFieldsCard control={control} fields={form.fields} templateId={templateId} fieldKinds={fieldKinds} onPickInventory={fillFieldsFromInventory} />
+          {fieldGroups.inventory.length > 0 ? (
+            <GenerationFieldsCard
+              control={control}
+              title="Майно"
+              entries={fieldGroups.inventory}
+              templateId={templateId}
+              fieldKinds={fieldKinds}
+              action={<InventoryPickButton label="Вибрати майно" onPick={fillFieldsFromInventory}>Вибрати майно</InventoryPickButton>}
+            />
+          ) : null}
+          {fieldGroups.general.length > 0 ? (
+            <GenerationFieldsCard control={control} title="Поля" entries={fieldGroups.general} templateId={templateId} fieldKinds={fieldKinds} />
           ) : null}
           {form.lists.map((list, index) => (
             <GenerationListTable

@@ -1,4 +1,7 @@
-import { SettingOutlined } from '@ant-design/icons';
+import {
+  BookOutlined, CalendarOutlined, DatabaseOutlined, EnvironmentOutlined, FontSizeOutlined, ProfileOutlined, UserOutlined,
+} from '@ant-design/icons';
+import type { ReactNode } from 'react';
 import { App as AntdApp, Button, Dropdown, Tooltip, type MenuProps } from 'antd';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import type { TemplateFieldKind } from '../../../../shared/schemas';
@@ -11,9 +14,23 @@ type Props = {
   readonly kind: TemplateFieldKind;
 };
 
+// The icon is the indicator of the current kind: a plain-text field keeps a muted button, any other kind is accented.
+const kindIcons: Record<TemplateFieldKind, ReactNode> = {
+  TEXT: <FontSizeOutlined aria-hidden="true" />,
+  DATE: <CalendarOutlined aria-hidden="true" />,
+  RESPONSIBLE_PERSON: <UserOutlined aria-hidden="true" />,
+  LOCATION: <EnvironmentOutlined aria-hidden="true" />,
+  ACCOUNTING_BOOK: <BookOutlined aria-hidden="true" />,
+  DOCUMENT_REGISTER: <ProfileOutlined aria-hidden="true" />,
+  INVENTORY_NAME: <DatabaseOutlined aria-hidden="true" />,
+  INVENTORY_NUMBER: <DatabaseOutlined aria-hidden="true" />,
+  INVENTORY_UNIT: <DatabaseOutlined aria-hidden="true" />,
+  INVENTORY_PRICE: <DatabaseOutlined aria-hidden="true" />,
+};
+
 const items: MenuProps['items'] = fieldKindGroups.flatMap((group, index) => [
   ...(index > 0 ? [{ type: 'divider' as const, key: `divider-${index}` }] : []),
-  ...group.map((kind) => ({ key: kind, label: fieldKindLabels[kind] })),
+  ...group.map((kind) => ({ key: kind, icon: kindIcons[kind], label: fieldKindLabels[kind] })),
 ]);
 
 export function FieldKindButton({ templateId, address, kind }: Props) {
@@ -41,11 +58,11 @@ export function FieldKindButton({ templateId, address, kind }: Props) {
     >
       <Tooltip title={`Тип поля: ${fieldKindLabels[kind]}`}>
         <Button
-          type="text"
+          type={kind === 'TEXT' ? 'text' : 'link'}
           size="small"
           loading={setKind.isPending}
-          icon={<SettingOutlined aria-hidden="true" />}
-          aria-label={`Тип поля «${address.name}»`}
+          icon={kindIcons[kind]}
+          aria-label={`Тип поля «${address.name}»: ${fieldKindLabels[kind]}`}
         />
       </Tooltip>
     </Dropdown>
