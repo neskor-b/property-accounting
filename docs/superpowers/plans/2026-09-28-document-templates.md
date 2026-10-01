@@ -284,11 +284,11 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 - Modify: `GenerationForm.tsx` — `fillFieldsFromInventory(item)` і `fillRowFromInventory(listIndex, rowIndex, item)` через `setValue(…, { shouldDirty: true })` для кожної позиції з `isInventoryKind`; решта позицій не змінюється.
 - Modify: `GenerationFieldsCard.tsx` — `InventoryPickButton` у `extra` картки, лише якщо є поле з типом майна; `GenerationListTable.tsx` — у колонці дій рядка, лише якщо є колонка з типом майна (`label={`Вибрати майно для рядка ${rowIndex + 1}`}`); ширину колонки дій збільшити під четверту кнопку.
 
-- [ ] **Step 1:** Реалізувати.
-- [ ] **Step 2:** `pnpm typecheck && pnpm lint`.
+- [x] **Step 1:** Реалізувати.
+- [x] **Step 2:** `pnpm typecheck && pnpm lint`.
 - [ ] **Step 3:** Ручна перевірка: список із колонками «Назва», «Інв. №», «Од.», «Ціна», «Кількість» — після «Вибрати майно» заповнені перші чотири, «Кількість» не зачеплена; ціна `1 234,56`; повторний вибір перезаписує колонки майна.
 - [ ] **Step 4:** Ручна перевірка Review Focus 5: деактивувати особу — її немає в підказках, введений текст лишився; змінити назву картки майна — раніше сформований файл відкривається зі старою назвою.
-- [ ] **Step 5:** Коміт `feat(document-templates): fill inventory columns from an inventory card`.
+- [x] **Step 5:** Коміт `feat(document-templates): fill inventory columns from an inventory card`.
 
 ### Task 22: Документація й приймання
 

@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { App as AntdApp, Form } from 'antd';
 import { useForm, useWatch } from 'react-hook-form';
-import type { TemplateFieldKindDto, TemplateFormDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto, TemplateFieldKindDto, TemplateFormDto } from '../../../../shared/contracts';
 import type { GenerationValuesRequest } from '../../../../shared/schemas';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useGenerateDocumentMutation } from '../../api/document-template-api';
+import { fieldKindAt, inventoryValue, isInventoryKind } from '../../model/template-field-kinds';
 import { generationCompleteness } from '../../model/generation-completeness';
 import {
   buildGenerationSchema,
@@ -40,7 +41,7 @@ export function GenerationForm({
   const { notification } = AntdApp.useApp();
   const generate = useGenerateDocumentMutation();
   const schema = buildGenerationSchema(form);
-  const { control, handleSubmit, formState, setError } = useForm<
+  const { control, handleSubmit, formState, setError, setValue } = useForm<
     GenerationFormValues,
     unknown,
     GenerationFormSubmitValues
@@ -50,6 +51,22 @@ export function GenerationForm({
     defaultValues: initialGenerationFormValues(form, templateName, initialValues),
   });
   const completeness = generationCompleteness(form, useWatch({ control }));
+
+  function fillFieldsFromInventory(item: InventorySummaryDto): void {
+    form.fields.forEach((name, index) => {
+      const kind = fieldKindAt(fieldKinds, { list: null, name });
+      if (isInventoryKind(kind)) setValue(`fields.${index}.value`, inventoryValue(item, kind), { shouldDirty: true });
+    });
+  }
+
+  function fillRowFromInventory(listIndex: number, rowIndex: number, item: InventorySummaryDto): void {
+    form.lists[listIndex].columns.forEach((column, columnIndex) => {
+      const kind = fieldKindAt(fieldKinds, { list: form.lists[listIndex].name, name: column });
+      if (isInventoryKind(kind)) {
+        setValue(`lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}.value`, inventoryValue(item, kind), { shouldDirty: true });
+      }
+    });
+  }
 
   async function submit(values: GenerationFormSubmitValues): Promise<void> {
     try {
@@ -75,7 +92,7 @@ export function GenerationForm({
       <div className={styles.layout}>
         <div className={styles.main}>
           {form.fields.length > 0 ? (
-            <GenerationFieldsCard control={control} fields={form.fields} templateId={templateId} fieldKinds={fieldKinds} />
+            <GenerationFieldsCard control={control} fields={form.fields} templateId={templateId} fieldKinds={fieldKinds} onPickInventory={fillFieldsFromInventory} />
           ) : null}
           {form.lists.map((list, index) => (
             <GenerationListTable
@@ -86,6 +103,7 @@ export function GenerationForm({
               columns={list.columns}
               templateId={templateId}
               fieldKinds={fieldKinds}
+              onPickInventory={(rowIndex, item) => fillRowFromInventory(index, rowIndex, item)}
             />
           ))}
         </div>

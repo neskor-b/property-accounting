@@ -1,4 +1,4 @@
-import type { TemplateFieldKindDto } from '../../../shared/contracts';
+import type { InventorySummaryDto, TemplateFieldKindDto } from '../../../shared/contracts';
 import type { ReferenceKind, TemplateFieldKind } from '../../../shared/schemas';
 
 export type TemplateFieldAddressDto = Pick<TemplateFieldKindDto, 'list' | 'name'>;
@@ -39,7 +39,9 @@ export function referenceKindOf(kind: TemplateFieldKind): ReferenceKind | null {
   }
 }
 
-export function isInventoryKind(kind: TemplateFieldKind): boolean {
+export type InventoryFieldKind = Extract<TemplateFieldKind, `INVENTORY_${string}`>;
+
+export function isInventoryKind(kind: TemplateFieldKind): kind is InventoryFieldKind {
   return kind.startsWith('INVENTORY_');
 }
 
@@ -47,4 +49,25 @@ const printDateFormat = new Intl.DateTimeFormat('uk-UA', { day: '2-digit', month
 
 export function formatPrintDate(date: Date): string {
   return printDateFormat.format(date);
+}
+
+const printWholeFormat = new Intl.NumberFormat('uk-UA');
+
+// Integer split of kopiykas, as in renderer/lib/utils/format-hryvnia.ts; no currency sign.
+export function formatPrintPrice(minorUnits: number): string {
+  const padded = String(minorUnits).padStart(3, '0');
+  return `${printWholeFormat.format(Number(padded.slice(0, -2)))},${padded.slice(-2)}`;
+}
+
+export function inventoryValue(item: InventorySummaryDto, kind: InventoryFieldKind): string {
+  switch (kind) {
+    case 'INVENTORY_NAME':
+      return item.name;
+    case 'INVENTORY_NUMBER':
+      return item.inventoryNumber;
+    case 'INVENTORY_UNIT':
+      return item.unit;
+    case 'INVENTORY_PRICE':
+      return formatPrintPrice(item.unitPriceMinor);
+  }
 }
