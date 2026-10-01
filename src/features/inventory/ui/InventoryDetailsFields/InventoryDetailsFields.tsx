@@ -1,11 +1,11 @@
 import { Button, Col, Form, Input, Row, Space } from 'antd';
+import { FormSection } from '../../../../renderer/lib/components';
 import { Controller, type Control, type FieldValues, type Path } from 'react-hook-form';
 import { ReferenceSelect } from '../../../references';
 import type { InventoryFormInput } from '../../model/inventory-form-schema';
-import styles from './InventoryDetailsFields.module.css';
 
 // The card's edit form and the creation form render exactly these six requisites (§4.1), so they
-// live in one place. The generic parameter is what lets the creation form add its own fields on
+// live in one place, already split into the two sections both forms show. The generic parameter is what lets the creation form add its own fields on
 // top: React Hook Form's `Control<T>` is invariant, so `Control<InventoryCreateFormInput>` is not
 // assignable to `Control<InventoryFormInput>`; this one cast helper is the price of not
 // duplicating six fields and their refusal wiring.
@@ -37,123 +37,154 @@ export function InventoryDetailsFields<TValues extends InventoryFormInput>({
 }: InventoryDetailsFieldsProps<TValues>) {
   return (
     <>
-      <Form.Item
-        label="Інвентарний номер"
-        htmlFor="inventory-number"
-        validateStatus={errors.inventoryNumber ? 'error' : ''}
-        help={errors.inventoryNumber?.message}
+      <FormSection
+        title="Ідентифікація"
+        description="За номером і назвою майно знаходять у списках, операціях і документах."
       >
-        <Controller
-          control={control}
-          name={detailsFieldName<TValues>('inventoryNumber')}
-          render={({ field }) => {
-            const value = String(field.value ?? '');
-            const input = <Input id="inventory-number" {...field} value={value} />;
+        <Row gutter={16}>
+          <Col span={12}>
+            <Form.Item
+              label="Інвентарний номер"
+              htmlFor="inventory-number"
+              required
+              validateStatus={errors.inventoryNumber ? 'error' : ''}
+              help={errors.inventoryNumber?.message}
+            >
+              <Controller
+                control={control}
+                name={detailsFieldName<TValues>('inventoryNumber')}
+                render={({ field }) => {
+                  const value = String(field.value ?? '');
+                  const input = <Input id="inventory-number" {...field} value={value} />;
 
-            return onGenerateInventoryNumber ? (
-              <Space.Compact block>
-                {input}
-                <Button
-                  htmlType="button"
-                  disabled={value.trim().length > 0}
-                  onClick={onGenerateInventoryNumber}
-                >
-                  Згенерувати
-                </Button>
-              </Space.Compact>
-            ) : (
-              input
-            );
-          }}
-        />
-      </Form.Item>
-      <Form.Item
-        label="Назва"
-        htmlFor="inventory-name"
-        validateStatus={errors.name ? 'error' : ''}
-        help={errors.name?.message}
+                  return onGenerateInventoryNumber ? (
+                    <Space.Compact block>
+                      {input}
+                      <Button
+                        htmlType="button"
+                        disabled={value.trim().length > 0}
+                        onClick={onGenerateInventoryNumber}
+                      >
+                        Згенерувати
+                      </Button>
+                    </Space.Compact>
+                  ) : (
+                    input
+                  );
+                }}
+              />
+            </Form.Item>
+          </Col>
+          <Col span={24}>
+            <Form.Item
+              label="Назва"
+              htmlFor="inventory-name"
+              required
+              validateStatus={errors.name ? 'error' : ''}
+              help={errors.name?.message}
+            >
+              <Controller
+                control={control}
+                name={detailsFieldName<TValues>('name')}
+                render={({ field }) => (
+                  <Input id="inventory-name" {...field} value={String(field.value ?? '')} />
+                )}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+      </FormSection>
+      <FormSection
+        title="Облік і вартість"
+        description="Одиниця й ціна визначають вартість залишку; книга й аркуш — де позицію записано на папері."
       >
-        <Controller
-          control={control}
-          name={detailsFieldName<TValues>('name')}
-          render={({ field }) => (
-            <Input id="inventory-name" {...field} value={String(field.value ?? '')} />
-          )}
-        />
-      </Form.Item>
-      <Form.Item
-        label="Одиниця виміру"
-        htmlFor="inventory-unit"
-        validateStatus={errors.unit ? 'error' : ''}
-        help={errors.unit?.message}
-      >
-        <Controller
-          control={control}
-          name={detailsFieldName<TValues>('unit')}
-          render={({ field }) => (
-            <Input id="inventory-unit" {...field} value={String(field.value ?? '')} />
-          )}
-        />
-      </Form.Item>
-      <Form.Item
-        label="Ціна за одиницю, грн"
-        htmlFor="inventory-unit-price"
-        validateStatus={errors.unitPrice ? 'error' : ''}
-        help={errors.unitPrice?.message}
-      >
-        <Controller
-          control={control}
-          name={detailsFieldName<TValues>('unitPrice')}
-          render={({ field }) => (
-            <Input
-              id="inventory-unit-price"
-              {...field}
-              value={String(field.value ?? '')}
-              inputMode="decimal"
-              className={styles.priceInput}
-            />
-          )}
-        />
-      </Form.Item>
-      <Row gutter={[16, 0]}>
-        <Col span={12}>
-          <Form.Item
-            label="Книга обліку"
-            htmlFor="inventory-book-id"
-            validateStatus={errors.bookId ? 'error' : ''}
-            help={errors.bookId?.message}
-          >
-            <Controller
-              control={control}
-              name={detailsFieldName<TValues>('bookId')}
-              render={({ field }) => (
-                <ReferenceSelect
-                  kind="ACCOUNTING_BOOK"
-                  id="inventory-book-id"
-                  label="Книга обліку"
-                  createLabel="Створити книгу обліку"
-                  emptyMessage="Книг обліку ще немає"
-                  value={field.value}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                />
-              )}
-            />
-          </Form.Item>
-        </Col>
-
-        <Col span={3}>
-          <Form.Item label="Аркуш" htmlFor="inventory-sheet">
-            <Controller
-              control={control}
-              name={detailsFieldName<TValues>('sheet')}
-              render={({ field }) => (
-                <Input id="inventory-sheet" {...field} value={String(field.value ?? '')} />
-              )}
-            />
-          </Form.Item>
-        </Col>
-      </Row>
+        <Row gutter={16}>
+          <Col span={8}>
+            <Form.Item
+              label="Одиниця виміру"
+              htmlFor="inventory-unit"
+              required
+              validateStatus={errors.unit ? 'error' : ''}
+              help={errors.unit?.message}
+            >
+              <Controller
+                control={control}
+                name={detailsFieldName<TValues>('unit')}
+                render={({ field }) => (
+                  <Input
+                    id="inventory-unit"
+                    placeholder="шт, кг, л…"
+                    {...field}
+                    value={String(field.value ?? '')}
+                  />
+                )}
+              />
+            </Form.Item>
+          </Col>
+          <Col span={8}>
+            <Form.Item
+              label="Ціна за одиницю"
+              htmlFor="inventory-unit-price"
+              required
+              validateStatus={errors.unitPrice ? 'error' : ''}
+              help={errors.unitPrice?.message}
+            >
+              <Controller
+                control={control}
+                name={detailsFieldName<TValues>('unitPrice')}
+                render={({ field }) => (
+                  <Input
+                    id="inventory-unit-price"
+                    {...field}
+                    value={String(field.value ?? '')}
+                    inputMode="decimal"
+                    placeholder="0,00"
+                    suffix="грн"
+                  />
+                )}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+        <Row gutter={16}>
+          <Col span={16}>
+            <Form.Item
+              label="Книга обліку"
+              htmlFor="inventory-book-id"
+              validateStatus={errors.bookId ? 'error' : ''}
+              help={errors.bookId?.message}
+            >
+              <Controller
+                control={control}
+                name={detailsFieldName<TValues>('bookId')}
+                render={({ field }) => (
+                  <ReferenceSelect
+                    kind="ACCOUNTING_BOOK"
+                    id="inventory-book-id"
+                    label="Книга обліку"
+                    createLabel="Створити книгу обліку"
+                    emptyMessage="Книг обліку ще немає"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                  />
+                )}
+              />
+            </Form.Item>
+          </Col>
+          <Col span={8}>
+            <Form.Item label="Аркуш" htmlFor="inventory-sheet">
+              <Controller
+                control={control}
+                name={detailsFieldName<TValues>('sheet')}
+                render={({ field }) => (
+                  <Input id="inventory-sheet" {...field} value={String(field.value ?? '')} />
+                )}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+      </FormSection>
     </>
   );
 }

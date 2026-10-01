@@ -1,4 +1,4 @@
-import { App as AntdApp, Form, Input, Modal, Select, Switch, Typography } from 'antd';
+import { App as AntdApp, Flex, Form, Input, Modal, Radio, Switch, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -62,28 +62,34 @@ export function OperationTypeCreateModal({
       onCancel={onCancel}
       destroyOnHidden
     >
-      <Form layout="vertical">
+      <Form layout="vertical" onFinish={() => void handleSubmit(submit)()}>
         <Form.Item
           label="Назва"
           htmlFor="operation-type-name"
+          required
           validateStatus={formState.errors.name ? 'error' : undefined}
           help={formState.errors.name?.message}
         >
           <Controller
             name="name"
             control={control}
-            render={({ field }) => <Input id="operation-type-name" {...field} />}
+            render={({ field }) => <Input id="operation-type-name" autoFocus {...field} />}
           />
         </Form.Item>
-        <Form.Item label="Примітив руху">
+        {/* Три варіанти видно одразу — перемикач, а не випадний список: вибір незворотний, і
+            порівнювати варіанти треба до нього, а не після відкриття меню. */}
+        <Form.Item label="Примітив руху" required>
           <Controller
             name="primitive"
             control={control}
             render={({ field }) => (
-              <Select
+              <Radio.Group
+                aria-label="Примітив руху"
+                optionType="button"
+                buttonStyle="solid"
+                block
                 value={field.value}
-                onChange={field.onChange}
-                onBlur={field.onBlur}
+                onChange={(event) => field.onChange(event.target.value)}
                 options={primitives.map((primitive) => ({
                   value: primitive,
                   label: movementPrimitiveLabel(primitive),
@@ -91,17 +97,28 @@ export function OperationTypeCreateModal({
               />
             )}
           />
-          <Typography.Text type="secondary">
+          <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
             Примітив не змінюється після створення: історичні залишки мають відтворюватися
             однаково завжди. Потрібен інший механізм — створіть новий тип.
           </Typography.Text>
         </Form.Item>
-        <Form.Item label="Документ-підстава обовʼязковий">
-          <Controller
-            name="basisDocumentRequired"
-            control={control}
-            render={({ field }) => <Switch checked={field.value} onChange={field.onChange} />}
-          />
+        <Form.Item>
+          <Flex justify="space-between" align="center" gap={16}>
+            <label htmlFor="operation-type-basis-required">
+              <Typography.Text strong>Документ-підстава обовʼязковий</Typography.Text>
+            </label>
+            <Controller
+              name="basisDocumentRequired"
+              control={control}
+              render={({ field }) => (
+                <Switch
+                  id="operation-type-basis-required"
+                  checked={field.value}
+                  onChange={field.onChange}
+                />
+              )}
+            />
+          </Flex>
         </Form.Item>
       </Form>
     </Modal>

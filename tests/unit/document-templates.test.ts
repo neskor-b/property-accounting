@@ -39,6 +39,8 @@ function fixtures() {
       sourceSha256: template.sourceSha256, sourceBytes: template.sourceBytes, createdAt: template.createdAt, updatedAt: template.updatedAt, generatedCount: 0 })),
     rename: ({ id, name }) => { const template = templates.get(id); if (template) templates.set(id, { ...template, name }); },
     delete: ({ id }) => { templates.delete(id); for (const [key, document] of generated) if (document.templateId === id) generated.set(key, { ...document, templateId: null }); },
+    listFieldKinds: () => [],
+    saveFieldKind: () => undefined,
   };
   const generatedRepo: GeneratedDocumentRepository<Tx> = {
     insert: ({ document }) => { const stored = { ...document, id: `generated-${generated.size + 1}`, createdAt: 'now', updatedAt: 'now' }; generated.set(stored.id, stored); return stored; },

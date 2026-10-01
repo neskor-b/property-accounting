@@ -19,6 +19,7 @@ export function GenerateFromTemplateModal({ documentId, templateId, onClose, onG
       {template.data ? (
         <GenerationForm
           form={template.data.form}
+          fieldKinds={template.data.fieldKinds}
           templateId={templateId}
           templateName={template.data.template.name}
           documentId={documentId}

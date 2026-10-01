@@ -60,6 +60,7 @@ export const ipcChannels = Object.freeze({
   documentTemplateRename: 'accounting:document-templates:rename',
   documentTemplateDelete: 'accounting:document-templates:delete',
   documentTemplateOpenOriginal: 'accounting:document-templates:open-original',
+  documentTemplateSetFieldKind: 'accounting:document-templates:set-field-kind',
   generatedDocumentGenerate: 'accounting:generated-documents:generate',
   generatedDocumentList: 'accounting:generated-documents:list',
   generatedDocumentGetValues: 'accounting:generated-documents:get-values',

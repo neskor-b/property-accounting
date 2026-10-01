@@ -184,6 +184,23 @@ The 44 px strip above the working area is not decoration and not a screen's to u
 - **A route declares its own label** in `staticData` (`screenLabel`, and `sectionKey` where the path does not reveal the section). No feature imports `WindowChrome`, and no lookup table in the shell maps paths to names.
 - **Both window control regions stay clear.** The strip is a drag region; only the arrows opt out with `-webkit-app-region: no-drag`. The group stays left-aligned, because the platform puts its own window buttons over the sidebar (macOS) or in the right edge (Windows, Linux).
 
+## 6f. Long forms: sections, field widths, one action bar
+
+A form with more than a handful of fields is not a column of full-width inputs. Two shared leaf components in `renderer/lib/components` carry its layout:
+
+- **`FormSection`** (`src/renderer/lib/components/FormSection/`) — one named group of fields: title and a one-sentence description on the left, fields on the right; below 760 px of *container* width the title moves above the fields, so the same form works on a page and in a modal. Props: `title`, `description`, `children`. Sections are separated by a line; no card per section.
+- **`FormActions`** (`src/renderer/lib/components/FormActions/`) — the form's finishing buttons in a bar that sticks to the bottom of the window while the form is longer than the screen. Props: `status` (left: "Є незбережені зміни", a link next to the result), `children` (buttons, primary last).
+
+Rules:
+
+- **Group by meaning, not by order of the table columns.** Each section answers one question ("Ідентифікація", "Облік і вартість", "Реєстрація"); its description says why the fields belong together, never repeats their labels.
+- **Field width follows the expected value,** through Ant Design `Row`/`Col` inside a section: a name or a reference select takes the full or two-thirds row, a unit, a sheet, a date or a quantity a third. Units and currency are an input `suffix` (`грн`, the item's unit), not part of the label.
+- **Required fields carry the Ant Design required mark** (`Form.Item required`), driven by the same configuration as the schema — a document type's requisite flags, an operation type's basis requirement. The schema stays the rule; the mark is feedback. Never "(обов’язковий)" in the label text.
+- **The surface belongs to the page.** A page wraps its form in one `Card`; a form reused in a modal or a card tab brings no surface of its own.
+- **An edit form shows whether it has unsaved changes** in `FormActions.status` and offers "Скасувати зміни", which resets to the loaded record.
+- **A choice of two or three options with consequences** is a visible radio group with a line of explanation per option, not a select and not an `InfoHint`.
+- **A modal form submits on Enter** (`Form onFinish`) and focuses its first field.
+
 ## 7. React 19 in this project
 
 - `ref` is a normal prop. `forwardRef` is not used.

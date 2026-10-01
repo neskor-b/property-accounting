@@ -1,3 +1,42 @@
-.actions {
-  margin-top: 16px;
+/* Два способи обліку — картки-варіанти поруч, а не дві кнопки-перемикачі: кожен варіант
+   пояснює свої наслідки текстом, який видно до вибору. */
+.entryChoice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.entryOption {
+  align-items: flex-start;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--ant-color-border);
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-bg-container);
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+
+.entryOption:hover {
+  border-color: var(--ant-color-primary-border-hover);
+}
+
+.entryOptionSelected {
+  border-color: var(--ant-color-primary);
+  background: var(--ant-color-primary-bg);
+}
+
+.entryTitle {
+  display: block;
+  font-weight: 600;
+}
+
+.entryDescription {
+  display: block;
+  margin-top: 2px;
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  line-height: 1.45;
 }

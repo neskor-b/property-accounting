@@ -1,9 +1,14 @@
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Button, Card, Flex, Input, Table, Tooltip, Typography } from 'antd';
+import { Button, Card, Flex, Table, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Controller, useFieldArray, type Control } from 'react-hook-form';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
+import type { InventorySummaryDto, TemplateFieldKindDto } from '../../../../shared/contracts';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
+import { fieldKindAt, isInventoryKind } from '../../model/template-field-kinds';
+import { FieldKindButton } from './FieldKindButton';
+import { InventoryPickButton } from './InventoryPickButton';
+import { TemplateValueInput } from './TemplateValueInput';
 import styles from './GenerationForm.module.css';
 
 type Props = {
@@ -11,15 +16,20 @@ type Props = {
   readonly listIndex: number;
   readonly name: string;
   readonly columns: readonly string[];
+  readonly templateId: string;
+  readonly fieldKinds: readonly TemplateFieldKindDto[];
+  readonly onPickInventory: (rowIndex: number, item: InventorySummaryDto) => void;
 };
 
 const rowForms = { one: 'рядок', few: 'рядки', many: 'рядків', other: 'рядка' } as const;
 
-export function GenerationListTable({ control, listIndex, name, columns }: Props) {
+export function GenerationListTable({ control, listIndex, name, columns, templateId, fieldKinds, onPickInventory }: Props) {
   const { fields: rows, append, remove, move } = useFieldArray({
     control,
     name: `lists.${listIndex}.rows`,
   });
+
+  const hasInventoryColumn = columns.some((column) => isInventoryKind(fieldKindAt(fieldKinds, { list: name, name: column })));
 
   const tableColumns: ColumnsType<(typeof rows)[number]> = [
     {
@@ -29,24 +39,44 @@ export function GenerationListTable({ control, listIndex, name, columns }: Props
       align: 'right',
       render: (_value, _row, rowIndex) => <span className={styles.rowNumber}>{rowIndex + 1}</span>,
     },
-    ...columns.map((column, columnIndex) => ({
-      title: column,
-      key: columnIndex,
-      render: (_value: unknown, _row: (typeof rows)[number], rowIndex: number) => (
-        <Controller
-          name={`lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}.value`}
-          control={control}
-          render={({ field }) => (
-            <Input {...field} variant="filled" aria-label={`${name}, рядок ${rowIndex + 1}, ${column}`} />
-          )}
-        />
-      ),
-    })),
+    ...columns.map((column, columnIndex) => {
+      const address = { list: name, name: column };
+      const kind = fieldKindAt(fieldKinds, address);
+      return {
+        title: (
+          <Flex align="center" gap={2}>
+            {column}
+            <FieldKindButton templateId={templateId} address={address} kind={kind} />
+          </Flex>
+        ),
+        key: columnIndex,
+        render: (_value: unknown, _row: (typeof rows)[number], rowIndex: number) => (
+          <Controller
+            name={`lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}.value`}
+            control={control}
+            render={({ field }) => (
+              <TemplateValueInput
+                kind={kind}
+                variant="filled"
+                ariaLabel={`${name}, рядок ${rowIndex + 1}, ${column}`}
+                field={field}
+              />
+            )}
+          />
+        ),
+      };
+    }),
     {
       key: 'actions',
-      width: 112,
+      width: hasInventoryColumn ? 148 : 112,
       render: (_value, _row, rowIndex) => (
         <Flex gap={2} justify="flex-end">
+          {hasInventoryColumn ? (
+            <InventoryPickButton
+              label={`Вибрати майно для рядка ${rowIndex + 1}`}
+              onPick={(item) => onPickInventory(rowIndex, item)}
+            />
+          ) : null}
           <Tooltip title="Вище">
             <Button
               type="text"

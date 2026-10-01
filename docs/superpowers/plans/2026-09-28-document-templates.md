@@ -223,9 +223,9 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 - Produces (domain): `templateFieldKinds` (readonly tuple з Global Constraints), `type TemplateFieldKind`, `type TemplateFieldAddress = { list: string | null; name: string }`, `type TemplateFieldKindSetting = TemplateFieldAddress & { kind: Exclude<TemplateFieldKind, 'TEXT'> }`, `hasTemplateField(form: TemplateForm, address: TemplateFieldAddress): boolean`.
 - Produces (port): `listFieldKinds(input: { transaction; templateId: string }): readonly TemplateFieldKindSetting[]` (порядок — `list_name, field_name`); `saveFieldKind(input: { transaction; templateId: string; address: TemplateFieldAddress; kind: TemplateFieldKind }): void` — `TEXT` видаляє рядок, інше — upsert.
 
-- [ ] **Step 1: Тести.** Unit: `hasTemplateField` для форми `{ fields: ['ПІБ'], lists: [{ name: 'Позиції', columns: ['Назва'] }] }` → `true` для `{list:null,name:'ПІБ'}` і `{list:'Позиції',name:'Назва'}`; `false` для `{list:null,name:'Назва'}`, `{list:'Позиції',name:'ПІБ'}`, `{list:'Інше',name:'Назва'}`. Integration (репозиторій): `keeps a field and a column with the same name apart` — `DATE` для `{null,'Назва'}` і `INVENTORY_NAME` для `{'Позиції','Назва'}` читаються обидва; `saving TEXT removes the setting`; `stores kinds for literal mark names` — `__proto__`, `ПІБ командира`; `deleting a template deletes its field kinds` (рядків у таблиці 0). Схема: додати `document_template_field_kinds` у перелік таблиць (за алфавітом) і в тест `adds document template tables to an existing stamped database` (дропнути й переконатися, що таблиця повертається, штамп той самий); `INSERT` з `kind = 'TEXT'` або `'FOO'` падає на `CHECK`.
-- [ ] **Step 2:** `pnpm vitest run tests/unit/document-template-form.test.ts tests/integration/document-template-repositories.test.ts tests/integration/database-schema.test.ts` — FAIL.
-- [ ] **Step 3: Реалізація.** Таблиця:
+- [x] **Step 1: Тести.** Unit: `hasTemplateField` для форми `{ fields: ['ПІБ'], lists: [{ name: 'Позиції', columns: ['Назва'] }] }` → `true` для `{list:null,name:'ПІБ'}` і `{list:'Позиції',name:'Назва'}`; `false` для `{list:null,name:'Назва'}`, `{list:'Позиції',name:'ПІБ'}`, `{list:'Інше',name:'Назва'}`. Integration (репозиторій): `keeps a field and a column with the same name apart` — `DATE` для `{null,'Назва'}` і `INVENTORY_NAME` для `{'Позиції','Назва'}` читаються обидва; `saving TEXT removes the setting`; `stores kinds for literal mark names` — `__proto__`, `ПІБ командира`; `deleting a template deletes its field kinds` (рядків у таблиці 0). Схема: додати `document_template_field_kinds` у перелік таблиць (за алфавітом) і в тест `adds document template tables to an existing stamped database` (дропнути й переконатися, що таблиця повертається, штамп той самий); `INSERT` з `kind = 'TEXT'` або `'FOO'` падає на `CHECK`.
+- [x] **Step 2:** `pnpm vitest run tests/unit/document-template-form.test.ts tests/integration/document-template-repositories.test.ts tests/integration/database-schema.test.ts` — FAIL.
+- [x] **Step 3: Реалізація.** Таблиця:
   ```sql
   CREATE TABLE IF NOT EXISTS document_template_field_kinds (
     template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
@@ -236,8 +236,8 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
   );
   ```
   Upsert — `INSERT … ON CONFLICT(template_id, list_name, field_name) DO UPDATE SET kind = excluded.kind`. Коментар біля `list_name`: `''` — поле поза списком.
-- [ ] **Step 4:** Ті самі тести — PASS; `pnpm typecheck`.
-- [ ] **Step 5:** Коміт `feat(document-templates): store field kinds per template`.
+- [x] **Step 4:** Ті самі тести — PASS; `pnpm typecheck`.
+- [x] **Step 5:** Коміт `feat(document-templates): store field kinds per template`.
 
 ### Task 19: Use case, канал, preload
 
@@ -251,11 +251,11 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 - Produces (use case): `setFieldKind(input: { templateId: string; list: string | null; name: string; kind: TemplateFieldKind }): Promise<Result<void, TemplateFailure>>`; `get(id)` повертає `{ template, form, fieldKinds: readonly TemplateFieldKindSetting[] }`. Нова помилка в `TemplateFailure`: `{ code: 'TEMPLATE_FIELD_NOT_FOUND'; message: 'Такого поля немає в шаблоні' }`.
 - Produces (shared): `templateFieldKindSchema = z.enum([...10 типів])`, `type TemplateFieldKind = z.infer<…>`; `documentTemplateSetFieldKindRequestSchema = z.strictObject({ id: identifierSchema, list: z.string().min(1).nullable(), name: z.string().min(1), kind: templateFieldKindSchema })`; `TemplateFieldKindDto = { readonly list: string | null; readonly name: string; readonly kind: Exclude<TemplateFieldKind, 'TEXT'> }`; `DocumentTemplateDetailsDto` отримує `readonly fieldKinds: readonly TemplateFieldKindDto[]`; `AccountingApi['documentTemplates'].setFieldKind(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind }): Promise<Result<void>>`; канал `documentTemplateSetFieldKind: 'accounting:document-templates:set-field-kind'`.
 
-- [ ] **Step 1: Тести.** Flow: `sets, reads and resets a field kind` — після імпорту `{ПІБ}` + `{#Рядки}{Назва}{/Рядки}`: `setFieldKind` `RESPONSIBLE_PERSON` для `ПІБ` і `INVENTORY_NAME` для `Рядки/Назва` → `get` повертає обидва; `TEXT` для `ПІБ` → лишається тільки другий; `updatedAt` шаблону не змінився. `rejects a kind for a missing template or mark` — неіснуючий шаблон → `TEMPLATE_NOT_FOUND`; `{list:null,name:'Назва'}` → `TEMPLATE_FIELD_NOT_FOUND`; рядків у таблиці 0. IPC: рядок у таблиці маршрутизації (`{ id:'t1', list:null, name:'ПІБ', kind:'DATE' }` → `setFieldKind` з `{ templateId:'t1', list:null, name:'ПІБ', kind:'DATE' }`); відмова на `kind:'FOO'`, `name:''`, `list:''` і зайвому полі; рядок у тесті preload (рядок ~798).
-- [ ] **Step 2:** `pnpm vitest run tests/integration/document-templates-flow.test.ts tests/integration/ipc-handlers.test.ts` — FAIL.
-- [ ] **Step 3: Реалізація.** `setFieldKind` в одній транзакції: `find` → `readForm(sourceBytes)` → `hasTemplateField` → `saveFieldKind`. Хендлер мапить `id` → `templateId`. Тип `TemplateFieldKind` з `shared` має бути присвоюваним доменному — перевіряє TypeScript у хендлері, окремого маппера не писати.
-- [ ] **Step 4:** Тести — PASS; повний гейт `pnpm typecheck && pnpm lint && pnpm test`.
-- [ ] **Step 5:** Коміт `feat(document-templates): set-field-kind channel`.
+- [x] **Step 1: Тести.** Flow: `sets, reads and resets a field kind` — після імпорту `{ПІБ}` + `{#Рядки}{Назва}{/Рядки}`: `setFieldKind` `RESPONSIBLE_PERSON` для `ПІБ` і `INVENTORY_NAME` для `Рядки/Назва` → `get` повертає обидва; `TEXT` для `ПІБ` → лишається тільки другий; `updatedAt` шаблону не змінився. `rejects a kind for a missing template or mark` — неіснуючий шаблон → `TEMPLATE_NOT_FOUND`; `{list:null,name:'Назва'}` → `TEMPLATE_FIELD_NOT_FOUND`; рядків у таблиці 0. IPC: рядок у таблиці маршрутизації (`{ id:'t1', list:null, name:'ПІБ', kind:'DATE' }` → `setFieldKind` з `{ templateId:'t1', list:null, name:'ПІБ', kind:'DATE' }`); відмова на `kind:'FOO'`, `name:''`, `list:''` і зайвому полі; рядок у тесті preload (рядок ~798).
+- [x] **Step 2:** `pnpm vitest run tests/integration/document-templates-flow.test.ts tests/integration/ipc-handlers.test.ts` — FAIL.
+- [x] **Step 3: Реалізація.** `setFieldKind` в одній транзакції: `find` → `readForm(sourceBytes)` → `hasTemplateField` → `saveFieldKind`. Хендлер мапить `id` → `templateId`. Тип `TemplateFieldKind` з `shared` має бути присвоюваним доменному — перевіряє TypeScript у хендлері, окремого маппера не писати.
+- [x] **Step 4:** Тести — PASS; повний гейт `pnpm typecheck && pnpm lint && pnpm test`.
+- [x] **Step 5:** Коміт `feat(document-templates): set-field-kind channel`.
 
 ### Task 20: Рендерер — кнопка «Тип поля», дата й довідники
 
@@ -270,11 +270,11 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 
 `TemplateFieldAddressDto` — `Pick<TemplateFieldKindDto, 'list' | 'name'>`, оголосити в `model/template-field-kinds.ts`, а не в `shared`.
 
-- [ ] **Step 1:** Реалізувати.
-- [ ] **Step 2:** Перевірити відсутність циклу: `grep -rn "document-templates" src/features/references src/features/inventory` — порожньо.
-- [ ] **Step 3:** `pnpm typecheck && pnpm lint`.
+- [x] **Step 1:** Реалізувати.
+- [x] **Step 2:** Перевірити відсутність циклу: `grep -rn "document-templates" src/features/references src/features/inventory` — порожньо.
+- [x] **Step 3:** `pnpm typecheck && pnpm lint`.
 - [ ] **Step 4:** Ручна перевірка: ввести кілька значень → змінити тип іншого поля → введене лишилось; «Відповідальна особа» пропонує активних осіб і приймає довільний текст; «Дата» вставляє `01.10.2026`, текст правиться; перезапуск застосунку — типи збережені; та сама форма з картки документа (модалка) показує ті самі типи.
-- [ ] **Step 5:** Коміт `feat(document-templates): field kind button, date and reference inputs`.
+- [x] **Step 5:** Коміт `feat(document-templates): field kind button, date and reference inputs`.
 
 ### Task 21: Рендерер — «Вибрати майно»
 
@@ -284,11 +284,11 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 - Modify: `GenerationForm.tsx` — `fillFieldsFromInventory(item)` і `fillRowFromInventory(listIndex, rowIndex, item)` через `setValue(…, { shouldDirty: true })` для кожної позиції з `isInventoryKind`; решта позицій не змінюється.
 - Modify: `GenerationFieldsCard.tsx` — `InventoryPickButton` у `extra` картки, лише якщо є поле з типом майна; `GenerationListTable.tsx` — у колонці дій рядка, лише якщо є колонка з типом майна (`label={`Вибрати майно для рядка ${rowIndex + 1}`}`); ширину колонки дій збільшити під четверту кнопку.
 
-- [ ] **Step 1:** Реалізувати.
-- [ ] **Step 2:** `pnpm typecheck && pnpm lint`.
+- [x] **Step 1:** Реалізувати.
+- [x] **Step 2:** `pnpm typecheck && pnpm lint`.
 - [ ] **Step 3:** Ручна перевірка: список із колонками «Назва», «Інв. №», «Од.», «Ціна», «Кількість» — після «Вибрати майно» заповнені перші чотири, «Кількість» не зачеплена; ціна `1 234,56`; повторний вибір перезаписує колонки майна.
 - [ ] **Step 4:** Ручна перевірка Review Focus 5: деактивувати особу — її немає в підказках, введений текст лишився; змінити назву картки майна — раніше сформований файл відкривається зі старою назвою.
-- [ ] **Step 5:** Коміт `feat(document-templates): fill inventory columns from an inventory card`.
+- [x] **Step 5:** Коміт `feat(document-templates): fill inventory columns from an inventory card`.
 
 ### Task 22: Документація й приймання
 
@@ -296,8 +296,8 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 - Modify: `docs/status.md` — рядок §8.8 (типи полів, новий канал — 16 каналів), дата звірки, рахунок тестів після повного гейту.
 - Modify: `src/features/document-templates/ui/MarkupHelp/MarkupHelp.tsx` — одне речення: «Тип поля (дата, довідник, майно) задається кнопкою біля поля на формі формування, не у Word.»
 
-- [ ] **Step 1:** Оновити документи.
-- [ ] **Step 2:** Повний гейт `pnpm typecheck && pnpm lint && pnpm test`.
-- [ ] **Step 3:** Чек-лист «Before marking a step complete» з `CLAUDE.md` (пункти 1–3, 7, 9, 10, 13, 14).
-- [ ] **Step 4:** Коміт `docs: field kinds status`.
+- [x] **Step 1:** Оновити документи.
+- [x] **Step 2:** Повний гейт `pnpm typecheck && pnpm lint && pnpm test`.
+- [x] **Step 3:** Чек-лист «Before marking a step complete» з `CLAUDE.md` (пункти 1–3, 7, 9, 10, 13, 14).
+- [x] **Step 4:** Коміт `docs: field kinds status`.
 - [ ] **Step 5:** Після ручного приймання Частин B′–D окремим комітом видалити цей план (замінює крок 4b Task 17).

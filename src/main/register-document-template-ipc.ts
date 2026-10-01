@@ -2,7 +2,7 @@ import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
 import {
   documentTemplateListRequestSchema, documentTemplateGetRequestSchema, documentTemplateImportRequestSchema,
   documentTemplateRenameRequestSchema, documentTemplateDeleteRequestSchema,
-  documentTemplateOpenOriginalRequestSchema, generatedDocumentGenerateRequestSchema, generatedDocumentListRequestSchema,
+  documentTemplateOpenOriginalRequestSchema, documentTemplateSetFieldKindRequestSchema, generatedDocumentGenerateRequestSchema, generatedDocumentListRequestSchema,
   generatedDocumentGetValuesRequestSchema, generatedDocumentRenameRequestSchema, generatedDocumentLinkRequestSchema,
   generatedDocumentUnlinkRequestSchema, generatedDocumentDeleteRequestSchema, generatedDocumentOpenRequestSchema,
   generatedDocumentSaveAsRequestSchema,
@@ -46,6 +46,11 @@ export function registerDocumentTemplateIpc(input: RegisterIpcHandlersInput): vo
       catch { return { ok: false as const, error: fileOpenFailure }; }
     },
     mapValue: command(ipcChannels.documentTemplateOpenOriginal),
+  });
+  register(input, {
+    channel: ipcChannels.documentTemplateSetFieldKind, schema: documentTemplateSetFieldKindRequestSchema,
+    invoke: ({ id, list, name, kind }) => documentTemplates.setFieldKind({ templateId: id, list, name, kind }),
+    mapValue: command(ipcChannels.documentTemplateSetFieldKind),
   });
   register(input, { channel: ipcChannels.generatedDocumentGenerate, schema: generatedDocumentGenerateRequestSchema, invoke: (request) => generateDocument.generate(request), mapValue: command(ipcChannels.generatedDocumentGenerate) });
   register(input, { channel: ipcChannels.generatedDocumentList, schema: generatedDocumentListRequestSchema, invoke: (request) => generatedDocuments.list(request), mapValue: command(ipcChannels.generatedDocumentList) });

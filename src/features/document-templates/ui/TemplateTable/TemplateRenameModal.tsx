@@ -57,7 +57,7 @@ export function TemplateRenameModal({ template, onClose }: {
           validateStatus={formState.errors.name ? 'error' : undefined}
           help={formState.errors.name?.message}
         >
-          <Controller name="name" control={control} render={({ field }) => <Input id={inputId} {...field} />} />
+          <Controller name="name" control={control} render={({ field }) => <Input id={inputId} autoFocus {...field} />} />
         </Form.Item>
       </Form>
     </Modal>

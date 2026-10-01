@@ -1,4 +1,4 @@
-import { App as AntdApp, Button, Card, Checkbox, Flex, Form } from 'antd';
+import { App as AntdApp, Button, Card, Checkbox, Col, Form, Row, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { DocumentTypeDto } from '../../../../shared/contracts';
@@ -23,7 +23,11 @@ const fields: readonly { name: keyof DocumentTypeRequirementsValues; label: stri
 export function DocumentTypeRequirementsForm({ documentType }: DocumentTypeRequirementsFormProps) {
   const { notification } = AntdApp.useApp();
   const requiredFields = useSetDocumentTypeRequiredFields();
-  const { control, handleSubmit } = useForm<DocumentTypeRequirementsValues>({
+  const {
+    control,
+    handleSubmit,
+    formState: { isDirty },
+  } = useForm<DocumentTypeRequirementsValues>({
     resolver: zodResolver(documentTypeRequirementsSchema),
     values: {
       requiresNumber: documentType.requiresNumber,
@@ -49,24 +53,33 @@ export function DocumentTypeRequirementsForm({ documentType }: DocumentTypeRequi
         layout="vertical"
         onFinish={handleSubmit(submit)}
       >
-        <Flex vertical gap="small" style={{ marginBottom: 16 }}>
+        <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
+          Позначені реквізити треба буде заповнити, щоб створити чи зберегти документ цього типу.
+        </Typography.Paragraph>
+        <Row gutter={[16, 8]} style={{ marginBottom: 16, maxWidth: 560 }}>
           {fields.map((field) => (
-            <Controller
-              key={field.name}
-              name={field.name}
-              control={control}
-              render={({ field: controlled }) => (
-                <Checkbox
-                  checked={controlled.value}
-                  onChange={(event) => controlled.onChange(event.target.checked)}
-                >
-                  {field.label}
-                </Checkbox>
-              )}
-            />
+            <Col span={12} key={field.name}>
+              <Controller
+                name={field.name}
+                control={control}
+                render={({ field: controlled }) => (
+                  <Checkbox
+                    checked={controlled.value}
+                    onChange={(event) => controlled.onChange(event.target.checked)}
+                  >
+                    {field.label}
+                  </Checkbox>
+                )}
+              />
+            </Col>
           ))}
-        </Flex>
-        <Button type="primary" htmlType="submit" loading={requiredFields.isPending}>
+        </Row>
+        <Button
+          type="primary"
+          htmlType="submit"
+          disabled={!isDirty}
+          loading={requiredFields.isPending}
+        >
           Зберегти реквізити
         </Button>
       </Form>

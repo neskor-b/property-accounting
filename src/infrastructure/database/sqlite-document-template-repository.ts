@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
+import type { TemplateFieldAddress, TemplateFieldKind, TemplateFieldKindSetting } from '../../domain/document-templates';
 import type { DocumentTemplateRepository, StoredTemplate, TemplateListSource, TemplateSummary } from '../../application/ports/document-template-repository';
 
 type RepositorySystem = { readonly createId: () => string; readonly now: () => string };
@@ -51,5 +52,26 @@ export class SqliteDocumentTemplateRepository implements DocumentTemplateReposit
 
   public delete(input: { transaction: BetterSqlite3.Database; id: string }): void {
     input.transaction.prepare('DELETE FROM document_templates WHERE id = ?').run(input.id);
+  }
+
+  public listFieldKinds(input: { transaction: BetterSqlite3.Database; templateId: string }): readonly TemplateFieldKindSetting[] {
+    const rows = input.transaction.prepare(`SELECT list_name AS listName, field_name AS name, kind
+      FROM document_template_field_kinds WHERE template_id = ? ORDER BY list_name, field_name`)
+      .all(input.templateId) as { listName: string; name: string; kind: TemplateFieldKindSetting['kind'] }[];
+    return rows.map((row) => ({ list: row.listName === '' ? null : row.listName, name: row.name, kind: row.kind }));
+  }
+
+  public saveFieldKind(input: { transaction: BetterSqlite3.Database; templateId: string; address: TemplateFieldAddress; kind: TemplateFieldKind }): void {
+    const { transaction, templateId, address, kind } = input;
+    const listName = address.list ?? '';
+    if (kind === 'TEXT') {
+      transaction.prepare('DELETE FROM document_template_field_kinds WHERE template_id = ? AND list_name = ? AND field_name = ?')
+        .run(templateId, listName, address.name);
+      return;
+    }
+    transaction.prepare(`INSERT INTO document_template_field_kinds (template_id, list_name, field_name, kind)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(template_id, list_name, field_name) DO UPDATE SET kind = excluded.kind`)
+      .run(templateId, listName, address.name, kind);
   }
 }

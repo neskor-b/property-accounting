@@ -73,6 +73,17 @@ export const documentTemplateImportRequestSchema = z.strictObject({});
 export const documentTemplateRenameRequestSchema = z.strictObject({ id: identifierSchema, name: z.string() });
 export const documentTemplateDeleteRequestSchema = z.strictObject({ id: identifierSchema });
 export const documentTemplateOpenOriginalRequestSchema = z.strictObject({ id: identifierSchema });
+export const templateFieldKindSchema = z.enum([
+  'TEXT', 'DATE', 'RESPONSIBLE_PERSON', 'LOCATION', 'ACCOUNTING_BOOK', 'DOCUMENT_REGISTER',
+  'INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE',
+]);
+export type TemplateFieldKind = z.infer<typeof templateFieldKindSchema>;
+export const documentTemplateSetFieldKindRequestSchema = z.strictObject({
+  id: identifierSchema,
+  list: z.string().min(1).nullable(),
+  name: z.string().min(1),
+  kind: templateFieldKindSchema,
+});
 const isOwnRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
   && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);

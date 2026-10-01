@@ -80,7 +80,7 @@ export function ReferenceNameModal({
       onCancel={onCancel}
       destroyOnHidden
     >
-      <Form layout="vertical">
+      <Form layout="vertical" onFinish={() => void handleSubmit(submit)()}>
         <Form.Item
           label="Назва"
           htmlFor={inputId}
@@ -90,7 +90,7 @@ export function ReferenceNameModal({
           <Controller
             name="name"
             control={control}
-            render={({ field }) => <Input id={inputId} {...field} />}
+            render={({ field }) => <Input id={inputId} autoFocus {...field} />}
           />
         </Form.Item>
       </Form>

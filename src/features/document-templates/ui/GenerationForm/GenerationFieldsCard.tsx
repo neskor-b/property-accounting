@@ -1,36 +1,63 @@
-import { Card, Form, Input, Typography } from 'antd';
+import { Card, Flex, Form, Typography } from 'antd';
 import { useId } from 'react';
 import { Controller, type Control } from 'react-hook-form';
+import type { InventorySummaryDto, TemplateFieldKindDto } from '../../../../shared/contracts';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
+import { fieldKindAt, isInventoryKind } from '../../model/template-field-kinds';
+import { FieldKindButton } from './FieldKindButton';
+import { InventoryPickButton } from './InventoryPickButton';
+import { TemplateValueInput } from './TemplateValueInput';
 import styles from './GenerationForm.module.css';
 
 type Props = {
   readonly control: Control<GenerationFormValues>;
   readonly fields: readonly string[];
+  readonly templateId: string;
+  readonly fieldKinds: readonly TemplateFieldKindDto[];
+  readonly onPickInventory: (item: InventorySummaryDto) => void;
 };
 
-export function GenerationFieldsCard({ control, fields }: Props) {
+export function GenerationFieldsCard({ control, fields, templateId, fieldKinds, onPickInventory }: Props) {
   const id = useId();
+  const hasInventoryField = fields.some((name) => isInventoryKind(fieldKindAt(fieldKinds, { list: null, name })));
 
   return (
     <Card
       size="small"
       title="Поля"
-      extra={<Typography.Text type="secondary">{fields.length}</Typography.Text>}
+      extra={
+        <Flex align="center" gap="small">
+          {hasInventoryField ? (
+            <InventoryPickButton label="Вибрати майно" onPick={onPickInventory}>Вибрати майно</InventoryPickButton>
+          ) : null}
+          <Typography.Text type="secondary">{fields.length}</Typography.Text>
+        </Flex>
+      }
       className={styles.card}
     >
       <div className={styles.fieldGrid}>
-        {fields.map((name, index) => (
-          <Form.Item key={index} label={name} htmlFor={`${id}-${index}`}>
-            <Controller
-              name={`fields.${index}.value`}
-              control={control}
-              render={({ field }) => (
-                <Input.TextArea id={`${id}-${index}`} {...field} autoSize={{ minRows: 1, maxRows: 6 }} />
-              )}
-            />
-          </Form.Item>
-        ))}
+        {fields.map((name, index) => {
+          const address = { list: null, name };
+          const kind = fieldKindAt(fieldKinds, address);
+          return (
+            <Form.Item
+              key={index}
+              label={
+                <Flex align="center" gap={2}>
+                  {name}
+                  <FieldKindButton templateId={templateId} address={address} kind={kind} />
+                </Flex>
+              }
+              htmlFor={`${id}-${index}`}
+            >
+              <Controller
+                name={`fields.${index}.value`}
+                control={control}
+                render={({ field }) => <TemplateValueInput id={`${id}-${index}`} kind={kind} field={field} />}
+              />
+            </Form.Item>
+          );
+        })}
       </div>
     </Card>
   );
