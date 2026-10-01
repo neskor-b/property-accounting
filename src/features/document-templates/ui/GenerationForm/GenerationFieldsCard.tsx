@@ -1,39 +1,42 @@
 import { Card, Flex, Form, Typography } from 'antd';
-import { useId, type ReactNode } from 'react';
+import { useId } from 'react';
 import { Controller, type Control } from 'react-hook-form';
-import type { TemplateFieldKindDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto, TemplateFieldKindDto } from '../../../../shared/contracts';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
-import { fieldKindAt, type FormFieldEntry } from '../../model/template-field-kinds';
+import { fieldKindAt, isInventoryKind } from '../../model/template-field-kinds';
 import { FieldKindButton } from './FieldKindButton';
+import { InventoryPickButton } from './InventoryPickButton';
 import { TemplateValueInput } from './TemplateValueInput';
 import styles from './GenerationForm.module.css';
 
 type Props = {
   readonly control: Control<GenerationFormValues>;
-  readonly title: string;
-  readonly entries: readonly FormFieldEntry[];
+  readonly fields: readonly string[];
   readonly templateId: string;
   readonly fieldKinds: readonly TemplateFieldKindDto[];
-  readonly action?: ReactNode;
+  readonly onPickInventory: (item: InventorySummaryDto) => void;
 };
 
-export function GenerationFieldsCard({ control, title, entries, templateId, fieldKinds, action }: Props) {
+export function GenerationFieldsCard({ control, fields, templateId, fieldKinds, onPickInventory }: Props) {
   const id = useId();
+  const hasInventoryField = fields.some((name) => isInventoryKind(fieldKindAt(fieldKinds, { list: null, name })));
 
   return (
     <Card
       size="small"
-      title={title}
+      title="Поля"
       extra={
         <Flex align="center" gap="small">
-          {action}
-          <Typography.Text type="secondary">{entries.length}</Typography.Text>
+          {hasInventoryField ? (
+            <InventoryPickButton label="Вибрати майно" onPick={onPickInventory}>Вибрати майно</InventoryPickButton>
+          ) : null}
+          <Typography.Text type="secondary">{fields.length}</Typography.Text>
         </Flex>
       }
       className={styles.card}
     >
       <div className={styles.fieldGrid}>
-        {entries.map(({ name, index }) => {
+        {fields.map((name, index) => {
           const address = { list: null, name };
           const kind = fieldKindAt(fieldKinds, address);
           return (
