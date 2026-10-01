@@ -1,38 +1,126 @@
-.lineRow {
-  display: grid;
-  grid-template-columns: minmax(0, 2.2fr) minmax(150px, 0.8fr) minmax(260px, 1.5fr) auto;
-  align-items: end;
-  gap: 12px;
+/* The line list is a table built from grids: one header row, one grid row per line. A container
+   query rather than a media query, because the width that matters is the card's, and the sidebar
+   can be collapsed or expanded at the same window width. */
+.lines {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
   width: 100%;
 }
 
-.balanceChanges {
+.grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 8px;
+  grid-template-columns: 24px minmax(0, 2fr) minmax(130px, 1fr) 32px;
+  grid-template-areas: 'index item quantity remove';
+  column-gap: 12px;
+  align-items: start;
+}
+
+.withBalances {
+  grid-template-columns: 24px minmax(0, 2fr) minmax(130px, 1fr) minmax(0, 2fr) 32px;
+  grid-template-areas: 'index item quantity balances remove';
+}
+
+.header {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ant-color-split);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+}
+
+.row {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--ant-color-split);
+}
+
+.index {
+  grid-area: index;
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--ant-color-text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.item {
+  grid-area: item;
+  min-width: 0;
+}
+
+.quantity {
+  grid-area: quantity;
+}
+
+.remove {
+  grid-area: remove;
+  display: flex;
+  align-items: center;
   min-height: 32px;
 }
 
-.balanceChange {
-  min-width: 0;
-  padding: 6px 10px;
-  border-radius: var(--ant-border-radius);
-  background: var(--ant-color-fill-alter);
+.balances {
+  grid-area: balances;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  column-gap: 12px;
 }
 
-.balanceChangeLabel {
-  display: block;
-  margin-bottom: 2px;
-  color: var(--ant-color-text-secondary);
-  font-size: 12px;
+.balance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  min-height: 32px;
+  font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 1180px) {
-  .lineRow {
-    grid-template-columns: minmax(0, 1.7fr) minmax(140px, 0.7fr) minmax(220px, 1fr) auto;
+/* In the wide layout the column header names the value, so the per-cell label is only for screen
+   readers. In the narrow layout the header column disappears and the label becomes visible. */
+.balanceLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+@container (max-width: 760px) {
+  .withBalances {
+    grid-template-columns: 24px minmax(0, 2fr) minmax(120px, 1fr) 32px;
+    grid-template-areas:
+      'index item quantity remove'
+      '. balances balances .';
+    row-gap: 6px;
   }
 
-  .balanceChanges {
-    grid-template-columns: 1fr;
+  .header .balances {
+    display: none;
+  }
+
+  .row .balances {
+    grid-auto-flow: row;
+    row-gap: 2px;
+  }
+
+  .balance {
+    min-height: auto;
+  }
+
+  .balanceLabel {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+    color: var(--ant-color-text-secondary);
   }
 }

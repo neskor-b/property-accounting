@@ -16,11 +16,7 @@ type OperationHolderFieldsProps = {
  * джерело, TRANSFER обидва. Доки тип операції не обрано (`primitive === null`), жодного боку
  * ще не видно: показувати «джерело» чи «отримувач» без відомого примітиву нічим обґрунтувати.
  */
-export function OperationHolderFields({
-  control,
-  errors,
-  primitive,
-}: OperationHolderFieldsProps) {
+export function OperationHolderFields({ control, errors, primitive }: OperationHolderFieldsProps) {
   const hasSource = primitive === 'TRANSFER' || primitive === 'OUTGOING';
   const hasDestination = primitive === 'INCOMING' || primitive === 'TRANSFER';
   const sourceHeading = primitive === 'TRANSFER' ? 'Звідки' : 'Вибуває з';
@@ -142,22 +138,9 @@ export function OperationHolderFields({
 
   if (primitive === 'TRANSFER') {
     return (
-      <Row gutter={16} align="middle">
+      <Row gutter={16} align="middle" justify="space-between">
         <Col xs={24} lg={11}>
           {sourceFields}
-        </Col>
-        <Col
-          xs={24}
-          lg={2}
-          style={{ display: 'flex', justifyContent: 'center', alignItems: 'center' }}
-        >
-          <Typography.Text
-            type="secondary"
-            style={{ fontSize: 20, lineHeight: 1 }}
-            aria-hidden="true"
-          >
-            →
-          </Typography.Text>
         </Col>
         <Col xs={24} lg={11}>
           {destinationFields}

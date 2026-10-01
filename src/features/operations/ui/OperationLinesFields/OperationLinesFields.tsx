@@ -1,5 +1,5 @@
-import { DeleteOutlined } from '@ant-design/icons';
-import { Button, Flex, Form, Input, Typography } from 'antd';
+import { ArrowRightOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { Button, Form, Input, Typography } from 'antd';
 import { useEffect } from 'react';
 import {
   Controller,
@@ -60,15 +60,32 @@ export function OperationLinesFields({
     (inventorySummaries.data ?? []).map((summary) => [summary.id, summary]),
   );
 
+  const balanceSides = balanceSidesOf(primitive);
+  const gridClassName = `${styles.grid} ${balanceSides.length > 0 ? styles.withBalances : ''}`;
+
   return (
-    <Flex vertical gap="small" style={{ width: '100%' }}>
+    <div className={styles.lines}>
+      {/* Visual column titles only: every control and value below carries its own accessible name. */}
+      <div className={`${gridClassName} ${styles.header}`} aria-hidden="true">
+        <span className={styles.index}>№</span>
+        <span className={styles.item}>Майно</span>
+        <span className={styles.quantity}>Кількість</span>
+        {balanceSides.length > 0 ? (
+          <span className={styles.balances}>
+            {balanceSides.map((side) => (
+              <span key={side.holder}>{side.columnTitle}</span>
+            ))}
+          </span>
+        ) : null}
+      </div>
       {fields.map((field, index) => (
         <OperationLineRow
           key={field.id}
           index={index}
+          className={`${gridClassName} ${styles.row}`}
           control={control}
           errors={errors}
-          primitive={primitive}
+          balanceSides={balanceSides}
           consequences={consequences.filter((consequence) => consequence.lineIndex === index)}
           sourcePreviewReady={sourcePreviewReady}
           destinationPreviewReady={destinationPreviewReady}
@@ -81,22 +98,58 @@ export function OperationLinesFields({
           onResolveLabel={onResolveLabel}
         />
       ))}
-      <Button type="dashed" onClick={() => append({ inventoryItemId: '', quantity: '' })}>
-        Додати майно
-      </Button>
-      <Typography.Text type="secondary">
-        Розрахунок використовує поточні залишки, а не стан на дату операції.
-      </Typography.Text>
-    </Flex>
+      <div className={styles.footer}>
+        <Button
+          type="dashed"
+          block
+          icon={<PlusOutlined aria-hidden="true" />}
+          onClick={() => append({ inventoryItemId: '', quantity: '' })}
+        >
+          Додати майно
+        </Button>
+        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          {primitive === null
+            ? 'Зміну залишку буде показано після вибору типу операції.'
+            : 'Розрахунок використовує поточні залишки, а не стан на дату операції.'}
+        </Typography.Text>
+      </div>
+    </div>
   );
+}
+
+type BalanceSide = {
+  readonly holder: PostingConsequence['holder'];
+  readonly columnTitle: string;
+  readonly cellLabel: string;
+};
+
+// Which balance columns a line shows is the same §3.2 rule that decides which holder sides the
+// form draws: a transfer has both, incoming only the destination, outgoing only the source.
+function balanceSidesOf(primitive: MovementPrimitive | null): readonly BalanceSide[] {
+  switch (primitive) {
+    case 'TRANSFER':
+      return [
+        { holder: 'SOURCE', columnTitle: 'Звідки: було → стане', cellLabel: 'Звідки:' },
+        { holder: 'DESTINATION', columnTitle: 'Куди: було → стане', cellLabel: 'Куди:' },
+      ];
+    case 'OUTGOING':
+      return [{ holder: 'SOURCE', columnTitle: 'Залишок: було → стане', cellLabel: 'Залишок:' }];
+    case 'INCOMING':
+      return [
+        { holder: 'DESTINATION', columnTitle: 'Залишок: було → стане', cellLabel: 'Залишок:' },
+      ];
+    case null:
+      return [];
+  }
 }
 
 type OperationLineRowProps = {
   readonly index: number;
+  readonly className: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly control: Control<OperationFormInput, any, OperationFormValues>;
   readonly errors: FieldErrors<OperationFormInput>;
-  readonly primitive: MovementPrimitive | null;
+  readonly balanceSides: readonly BalanceSide[];
   readonly consequences: readonly PostingConsequence[];
   readonly sourcePreviewReady: boolean;
   readonly destinationPreviewReady: boolean;
@@ -112,9 +165,10 @@ type OperationLineRowProps = {
 // Not exported: tightly coupled to `useFieldArray` above and not reusable outside it.
 function OperationLineRow({
   index,
+  className,
   control,
   errors,
-  primitive,
+  balanceSides,
   consequences,
   sourcePreviewReady,
   destinationPreviewReady,
@@ -139,13 +193,15 @@ function OperationLineRow({
   }, [summaryData, inventoryItemId, onResolveLabel]);
 
   const lineErrors = errors.lines?.[index];
-  const sourceConsequence = consequences.find((row) => row.holder === 'SOURCE') ?? null;
-  const destinationConsequence = consequences.find((row) => row.holder === 'DESTINATION') ?? null;
+  const lineNumber = index + 1;
 
   return (
-    <div className={styles.lineRow}>
+    <div className={className} role="group" aria-label={`Рядок майна ${lineNumber}`}>
+      <span className={styles.index} aria-hidden="true">
+        {lineNumber}
+      </span>
       <Form.Item
-        label={index === 0 ? 'Майно' : undefined}
+        className={styles.item}
         validateStatus={lineErrors?.inventoryItemId ? 'error' : ''}
         help={lineErrors?.inventoryItemId?.message}
         style={{ marginBottom: 0 }}
@@ -170,7 +226,7 @@ function OperationLineRow({
         />
       </Form.Item>
       <Form.Item
-        label={index === 0 ? 'Кількість в операції' : undefined}
+        className={styles.quantity}
         validateStatus={lineErrors?.quantity ? 'error' : ''}
         help={lineErrors?.quantity?.message}
         style={{ marginBottom: 0 }}
@@ -183,47 +239,40 @@ function OperationLineRow({
               id={`operation-line-${index}-quantity`}
               aria-label="Кількість в операції"
               inputMode="decimal"
-              addonAfter={summaryData?.unit}
+              placeholder="0"
+              suffix={summaryData?.unit}
               {...field}
             />
           )}
         />
       </Form.Item>
-      <Form.Item label={index === 0 ? 'Зміна залишку' : undefined} style={{ marginBottom: 0 }}>
-        <div className={styles.balanceChanges}>
-          {primitive === 'TRANSFER' || primitive === 'OUTGOING' ? (
-            <BalanceChange
-              label="Звідки"
-              consequence={sourceConsequence}
-              unit={summaryData?.unit ?? ''}
-              ready={sourcePreviewReady}
-              loading={sourcePreviewLoading}
-            />
-          ) : null}
-          {primitive === 'INCOMING' || primitive === 'TRANSFER' ? (
-            <BalanceChange
-              label="Куди"
-              consequence={destinationConsequence}
-              unit={summaryData?.unit ?? ''}
-              ready={destinationPreviewReady}
-              loading={destinationPreviewLoading}
-            />
-          ) : null}
-          {primitive === null ? (
-            <Typography.Text type="secondary">Оберіть тип операції</Typography.Text>
-          ) : null}
+      {balanceSides.length > 0 ? (
+        <div className={styles.balances}>
+          {balanceSides.map((side) => {
+            const isSource = side.holder === 'SOURCE';
+            return (
+              <BalanceChange
+                key={side.holder}
+                label={side.cellLabel}
+                consequence={consequences.find((row) => row.holder === side.holder) ?? null}
+                unit={summaryData?.unit ?? ''}
+                ready={isSource ? sourcePreviewReady : destinationPreviewReady}
+                loading={isSource ? sourcePreviewLoading : destinationPreviewLoading}
+              />
+            );
+          })}
         </div>
-      </Form.Item>
-      <Form.Item label={index === 0 ? ' ' : undefined} style={{ marginBottom: 0 }}>
+      ) : null}
+      <div className={styles.remove}>
         <Button
           type="text"
           danger
-          aria-label={`Видалити рядок майна ${index + 1}`}
+          aria-label={`Видалити рядок майна ${lineNumber}`}
           icon={<DeleteOutlined aria-hidden="true" />}
           disabled={!canRemove}
           onClick={onRemove}
         />
-      </Form.Item>
+      </div>
     </div>
   );
 }
@@ -235,25 +284,33 @@ function BalanceChange({
   ready,
   loading,
 }: {
-  readonly label: 'Звідки' | 'Куди';
+  readonly label: string;
   readonly consequence: PostingConsequence | null;
   readonly unit: string;
   readonly ready: boolean;
   readonly loading: boolean;
 }) {
-  let value = '—';
+  let value = <Typography.Text type="secondary">—</Typography.Text>;
   if (loading) {
-    value = 'Розрахунок…';
+    value = <Typography.Text type="secondary">Розрахунок…</Typography.Text>;
   } else if (ready && consequence !== null && consequence.requestedMilli > 0) {
-    value = `${formatQuantity(consequence.availableMilli, unit)} → ${formatQuantity(consequence.afterMilli, unit)}`;
+    value = (
+      <>
+        <Typography.Text type="secondary">
+          {formatQuantity(consequence.availableMilli, unit)}
+        </Typography.Text>
+        <ArrowRightOutlined aria-label="стане" style={{ fontSize: 11 }} />
+        <Typography.Text strong type={consequence.isNegative ? 'danger' : undefined}>
+          {formatQuantity(consequence.afterMilli, unit)}
+        </Typography.Text>
+      </>
+    );
   }
 
   return (
-    <div className={styles.balanceChange}>
-      <Typography.Text className={styles.balanceChangeLabel}>{label}: було → після</Typography.Text>
-      <Typography.Text type={consequence?.isNegative ? 'danger' : undefined}>
-        {value}
-      </Typography.Text>
+    <div className={styles.balance}>
+      <span className={styles.balanceLabel}>{label}</span>
+      {value}
     </div>
   );
 }
