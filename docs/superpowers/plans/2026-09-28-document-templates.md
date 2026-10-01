@@ -223,9 +223,9 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 - Produces (domain): `templateFieldKinds` (readonly tuple з Global Constraints), `type TemplateFieldKind`, `type TemplateFieldAddress = { list: string | null; name: string }`, `type TemplateFieldKindSetting = TemplateFieldAddress & { kind: Exclude<TemplateFieldKind, 'TEXT'> }`, `hasTemplateField(form: TemplateForm, address: TemplateFieldAddress): boolean`.
 - Produces (port): `listFieldKinds(input: { transaction; templateId: string }): readonly TemplateFieldKindSetting[]` (порядок — `list_name, field_name`); `saveFieldKind(input: { transaction; templateId: string; address: TemplateFieldAddress; kind: TemplateFieldKind }): void` — `TEXT` видаляє рядок, інше — upsert.
 
-- [ ] **Step 1: Тести.** Unit: `hasTemplateField` для форми `{ fields: ['ПІБ'], lists: [{ name: 'Позиції', columns: ['Назва'] }] }` → `true` для `{list:null,name:'ПІБ'}` і `{list:'Позиції',name:'Назва'}`; `false` для `{list:null,name:'Назва'}`, `{list:'Позиції',name:'ПІБ'}`, `{list:'Інше',name:'Назва'}`. Integration (репозиторій): `keeps a field and a column with the same name apart` — `DATE` для `{null,'Назва'}` і `INVENTORY_NAME` для `{'Позиції','Назва'}` читаються обидва; `saving TEXT removes the setting`; `stores kinds for literal mark names` — `__proto__`, `ПІБ командира`; `deleting a template deletes its field kinds` (рядків у таблиці 0). Схема: додати `document_template_field_kinds` у перелік таблиць (за алфавітом) і в тест `adds document template tables to an existing stamped database` (дропнути й переконатися, що таблиця повертається, штамп той самий); `INSERT` з `kind = 'TEXT'` або `'FOO'` падає на `CHECK`.
-- [ ] **Step 2:** `pnpm vitest run tests/unit/document-template-form.test.ts tests/integration/document-template-repositories.test.ts tests/integration/database-schema.test.ts` — FAIL.
-- [ ] **Step 3: Реалізація.** Таблиця:
+- [x] **Step 1: Тести.** Unit: `hasTemplateField` для форми `{ fields: ['ПІБ'], lists: [{ name: 'Позиції', columns: ['Назва'] }] }` → `true` для `{list:null,name:'ПІБ'}` і `{list:'Позиції',name:'Назва'}`; `false` для `{list:null,name:'Назва'}`, `{list:'Позиції',name:'ПІБ'}`, `{list:'Інше',name:'Назва'}`. Integration (репозиторій): `keeps a field and a column with the same name apart` — `DATE` для `{null,'Назва'}` і `INVENTORY_NAME` для `{'Позиції','Назва'}` читаються обидва; `saving TEXT removes the setting`; `stores kinds for literal mark names` — `__proto__`, `ПІБ командира`; `deleting a template deletes its field kinds` (рядків у таблиці 0). Схема: додати `document_template_field_kinds` у перелік таблиць (за алфавітом) і в тест `adds document template tables to an existing stamped database` (дропнути й переконатися, що таблиця повертається, штамп той самий); `INSERT` з `kind = 'TEXT'` або `'FOO'` падає на `CHECK`.
+- [x] **Step 2:** `pnpm vitest run tests/unit/document-template-form.test.ts tests/integration/document-template-repositories.test.ts tests/integration/database-schema.test.ts` — FAIL.
+- [x] **Step 3: Реалізація.** Таблиця:
   ```sql
   CREATE TABLE IF NOT EXISTS document_template_field_kinds (
     template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
@@ -236,8 +236,8 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
   );
   ```
   Upsert — `INSERT … ON CONFLICT(template_id, list_name, field_name) DO UPDATE SET kind = excluded.kind`. Коментар біля `list_name`: `''` — поле поза списком.
-- [ ] **Step 4:** Ті самі тести — PASS; `pnpm typecheck`.
-- [ ] **Step 5:** Коміт `feat(document-templates): store field kinds per template`.
+- [x] **Step 4:** Ті самі тести — PASS; `pnpm typecheck`.
+- [x] **Step 5:** Коміт `feat(document-templates): store field kinds per template`.
 
 ### Task 19: Use case, канал, preload
 

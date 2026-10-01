@@ -1,3 +1,5 @@
+import type { TemplateFieldAddress, TemplateFieldKind, TemplateFieldKindSetting } from '../../domain/document-templates';
+
 export type StoredTemplate = {
   id: string;
   name: string;
@@ -21,6 +23,8 @@ export interface DocumentTemplateRepository<Transaction> {
   list(input: { transaction: Transaction }): readonly TemplateListSource[];
   rename(input: { transaction: Transaction; id: string; name: string }): void;
   delete(input: { transaction: Transaction; id: string }): void;
+  listFieldKinds(input: { transaction: Transaction; templateId: string }): readonly TemplateFieldKindSetting[];
+  saveFieldKind(input: { transaction: Transaction; templateId: string; address: TemplateFieldAddress; kind: TemplateFieldKind }): void;
 }
 
 export type StoredGeneratedDocument = {

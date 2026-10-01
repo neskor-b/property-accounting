@@ -67,6 +67,15 @@ const documentTemplateTables = `
   );
   CREATE INDEX IF NOT EXISTS generated_documents_by_template ON generated_documents(template_id);
   CREATE INDEX IF NOT EXISTS generated_documents_by_document ON generated_documents(document_id);
+
+  -- list_name = '' addresses a field outside any list.
+  CREATE TABLE IF NOT EXISTS document_template_field_kinds (
+    template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
+    list_name TEXT NOT NULL,
+    field_name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('DATE','RESPONSIBLE_PERSON','LOCATION','ACCOUNTING_BOOK','DOCUMENT_REGISTER','INVENTORY_NAME','INVENTORY_NUMBER','INVENTORY_UNIT','INVENTORY_PRICE')),
+    PRIMARY KEY (template_id, list_name, field_name)
+  );
 `;
 
 const baseline = `

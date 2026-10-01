@@ -148,4 +148,53 @@ describe('document template repositories', () => {
       search: { query: '100%', limit: 10, offset: 0 },
     })).toMatchObject({ total: 1, items: [{ id: matchingId }] });
   });
+
+  it('keeps a field and a column with the same name apart', () => {
+    const sqlite = database();
+    const repository = new SqliteDocumentTemplateRepository(system);
+    const templateId = addTemplate(sqlite);
+    repository.saveFieldKind({ transaction: sqlite, templateId, address: { list: null, name: 'Назва' }, kind: 'DATE' });
+    repository.saveFieldKind({ transaction: sqlite, templateId, address: { list: 'Позиції', name: 'Назва' }, kind: 'INVENTORY_NAME' });
+
+    expect(repository.listFieldKinds({ transaction: sqlite, templateId })).toEqual([
+      { list: null, name: 'Назва', kind: 'DATE' },
+      { list: 'Позиції', name: 'Назва', kind: 'INVENTORY_NAME' },
+    ]);
+  });
+
+  it('replaces a stored kind and removes it when saving TEXT', () => {
+    const sqlite = database();
+    const repository = new SqliteDocumentTemplateRepository(system);
+    const templateId = addTemplate(sqlite);
+    const address = { list: null, name: 'ПІБ' };
+    repository.saveFieldKind({ transaction: sqlite, templateId, address, kind: 'DATE' });
+    repository.saveFieldKind({ transaction: sqlite, templateId, address, kind: 'LOCATION' });
+    expect(repository.listFieldKinds({ transaction: sqlite, templateId })).toEqual([{ ...address, kind: 'LOCATION' }]);
+
+    repository.saveFieldKind({ transaction: sqlite, templateId, address, kind: 'TEXT' });
+    expect(repository.listFieldKinds({ transaction: sqlite, templateId })).toEqual([]);
+  });
+
+  it('stores kinds for literal mark names', () => {
+    const sqlite = database();
+    const repository = new SqliteDocumentTemplateRepository(system);
+    const templateId = addTemplate(sqlite);
+    repository.saveFieldKind({ transaction: sqlite, templateId, address: { list: null, name: '__proto__' }, kind: 'DATE' });
+    repository.saveFieldKind({ transaction: sqlite, templateId, address: { list: null, name: 'ПІБ командира' }, kind: 'RESPONSIBLE_PERSON' });
+
+    expect(repository.listFieldKinds({ transaction: sqlite, templateId })).toEqual([
+      { list: null, name: '__proto__', kind: 'DATE' },
+      { list: null, name: 'ПІБ командира', kind: 'RESPONSIBLE_PERSON' },
+    ]);
+  });
+
+  it('deleting a template deletes its field kinds', () => {
+    const sqlite = database();
+    const repository = new SqliteDocumentTemplateRepository(system);
+    const templateId = addTemplate(sqlite);
+    repository.saveFieldKind({ transaction: sqlite, templateId, address: { list: null, name: 'ПІБ' }, kind: 'DATE' });
+    repository.delete({ transaction: sqlite, id: templateId });
+
+    expect(sqlite.prepare('SELECT COUNT(*) AS total FROM document_template_field_kinds').get()).toEqual({ total: 0 });
+  });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildTemplateForm, type TemplateTag } from '../../src/domain/document-templates/template-form';
+import { hasTemplateField } from '../../src/domain/document-templates/field-kind';
+import { buildTemplateForm, type TemplateForm, type TemplateTag } from '../../src/domain/document-templates/template-form';
 
 const field = (name: string): TemplateTag => ({ kind: 'FIELD', name, raw: name, children: [] });
 const list = (name: string, children: readonly TemplateTag[]): TemplateTag => ({ kind: 'LIST', name, raw: `#${name}`, children });
@@ -78,5 +79,20 @@ describe('buildTemplateForm', () => {
     if (!result.ok) expect(result.error.issues.map((issue) => issue.problem)).toEqual([
       'NESTED_LIST', 'UNSUPPORTED_TAG', 'NESTED_LIST',
     ]);
+  });
+});
+
+describe('hasTemplateField', () => {
+  const form: TemplateForm = { fields: ['ПІБ'], lists: [{ name: 'Позиції', columns: ['Назва'] }] };
+
+  it('finds a field and a list column by address', () => {
+    expect(hasTemplateField(form, { list: null, name: 'ПІБ' })).toBe(true);
+    expect(hasTemplateField(form, { list: 'Позиції', name: 'Назва' })).toBe(true);
+  });
+
+  it('does not mix fields, columns and lists', () => {
+    expect(hasTemplateField(form, { list: null, name: 'Назва' })).toBe(false);
+    expect(hasTemplateField(form, { list: 'Позиції', name: 'ПІБ' })).toBe(false);
+    expect(hasTemplateField(form, { list: 'Інше', name: 'Назва' })).toBe(false);
   });
 });
