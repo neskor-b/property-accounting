@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
+import { backfillTemplateRoles } from './backfill-template-roles';
 
 export const SCHEMA_STAMP = 2;
 
@@ -403,6 +405,7 @@ export function createSchema(sqlite: BetterSqlite3.Database): void {
     // Backward-compatible additions only: indexes and empty tables. An older build
     // ignores them, so the stamp stays a compatibility marker rather than a version.
     sqlite.exec(`${operationHistoryIndexes}${recordTagTables}${responsiblePersonAttributeTables}${documentTemplateTables}`);
+    backfillTemplateRoles({ sqlite, createId: randomUUID, now: () => new Date().toISOString() });
     return;
   }
 
