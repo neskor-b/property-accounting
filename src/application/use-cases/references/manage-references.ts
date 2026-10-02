@@ -1,21 +1,11 @@
-import { err, type Result } from '../../../domain/result';
+import { normalizeReferenceName } from '../../../domain/reference-name';
+import type { Result } from '../../../domain/result';
 import type {
   ReferenceDto,
   ReferenceKind,
   ReferenceError,
   ReferenceRepository,
 } from '../../ports/catalog-repositories';
-
-function validateName(name: string): Result<string, ReferenceError> {
-  const normalized = name.trim();
-  if (normalized.length === 0) {
-    return err({
-      code: 'REFERENCE_NAME_REQUIRED',
-      message: 'Назва довідникового запису є обов’язковою',
-    });
-  }
-  return { ok: true, value: normalized };
-}
 
 export class ManageReferences {
   public constructor(private readonly repository: ReferenceRepository) {}
@@ -31,7 +21,7 @@ export class ManageReferences {
     kind: ReferenceKind,
     name: string,
   ): Promise<Result<ReferenceDto, ReferenceError>> {
-    const validation = validateName(name);
+    const validation = normalizeReferenceName(name);
     return validation.ok
       ? this.repository.create(kind, validation.value)
       : Promise.resolve(validation);
@@ -42,7 +32,7 @@ export class ManageReferences {
     id: string,
     name: string,
   ): Promise<Result<ReferenceDto, ReferenceError>> {
-    const validation = validateName(name);
+    const validation = normalizeReferenceName(name);
     return validation.ok
       ? this.repository.update(kind, id, validation.value)
       : Promise.resolve(validation);
