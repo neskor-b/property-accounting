@@ -1,0 +1,19 @@
+/* Панель сягає верхнього краю вікна, де діє зона перетягування: без цього хрестик не клікається. */
+.drawer,
+.drawer * {
+  -webkit-app-region: no-drag;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--ant-color-split);
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

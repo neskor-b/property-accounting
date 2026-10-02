@@ -55,14 +55,20 @@ export class ManageResponsiblePersonAttributes<Transaction = unknown> {
     });
   }
 
-  /** Moving past either end changes nothing and is not a failure. */
+  /**
+   * An active attribute swaps with its nearest active neighbour: a deactivated one is not on
+   * screen, so swapping with it would look like nothing happened. Moving past either end
+   * changes nothing and is not a failure.
+   */
   public move(input: { id: string; direction: 'UP' | 'DOWN' }): Promise<Result<void, PersonAttributesFailure>> {
     return this.transactions.run({
       persistenceFailure: storageFailure,
       work: (transaction) => {
-        const attributes = this.repository.listAttributes({ transaction });
+        const all = this.repository.listAttributes({ transaction });
+        const target = all.find((attribute) => attribute.id === input.id);
+        if (!target) return err(notFound);
+        const attributes = target.isActive ? all.filter((attribute) => attribute.isActive) : all;
         const index = attributes.findIndex((attribute) => attribute.id === input.id);
-        if (index < 0) return err(notFound);
         const neighbour = attributes[index + (input.direction === 'UP' ? -1 : 1)];
         if (neighbour) this.repository.swapAttributeOrder({ transaction, firstId: input.id, secondId: neighbour.id });
         return ok(undefined);

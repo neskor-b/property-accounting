@@ -185,6 +185,20 @@ describe('responsible people flow', () => {
     expect(await f.attributes.activate('missing')).toMatchObject({ ok: false, error: { code: 'PERSON_ATTRIBUTE_NOT_FOUND' } });
   });
 
+  it('moves an active attribute past a deactivated neighbour', async () => {
+    const f = flow();
+    const { rank, post } = await twoAttributes(f);
+    const third = await f.attributes.create('Підрозділ');
+    if (!third.ok) throw new Error('create failed');
+    await f.attributes.deactivate(post);
+
+    await f.attributes.move({ id: third.value.id, direction: 'UP' });
+
+    const list = await f.attributes.list();
+    expect(list.ok && list.value.filter((attribute) => attribute.isActive).map((attribute) => attribute.name)).toEqual(['Підрозділ', 'Звання']);
+    expect(list.ok && list.value.map((attribute) => attribute.id)).toContain(rank);
+  });
+
   it('deactivates an attribute and reports a missing one', async () => {
     const f = flow();
     const { rank } = await twoAttributes(f);
