@@ -24,6 +24,12 @@ import { CreateBackup } from '../application/use-cases/data/create-backup';
 import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
+import { ManageResponsiblePeople } from '../application/use-cases/responsible-people/manage-responsible-people';
+import { ManageResponsiblePersonAttributes } from '../application/use-cases/responsible-people/manage-responsible-person-attributes';
+import { SqliteResponsiblePeopleQueries } from '../infrastructure/database/sqlite-responsible-people-queries';
+import { SqliteResponsiblePersonRepository } from '../infrastructure/database/sqlite-responsible-person-repository';
+import { InflectTemplateValues } from '../application/use-cases/document-templates/inflect-template-values';
+import { ShevchenkoInflector } from '../infrastructure/inflection/shevchenko-inflector';
 import { ManageDocumentTemplates } from '../application/use-cases/document-templates/manage-document-templates';
 import { GenerateDocument } from '../application/use-cases/document-templates/generate-document';
 import { ManageGeneratedDocuments } from '../application/use-cases/document-templates/manage-generated-documents';
@@ -152,12 +158,16 @@ export function createIpcServices(input: {
   const templateTransactions = new SqliteTransactionRunner(input.sqlite);
   const templateRepository = new SqliteDocumentTemplateRepository();
   const generatedRepository = new SqliteGeneratedDocumentRepository();
+  const responsiblePersonRepository = new SqliteResponsiblePersonRepository();
   const templateEngine = new DocxtemplaterTemplateEngine();
   return {
     documentTemplates: new ManageDocumentTemplates(templateTransactions, templateRepository, templateEngine, {
       createId: randomUUID,
       sha256: (bytes) => createHash('sha256').update(bytes).digest('hex'),
     }),
+    inflectTemplateValues: new InflectTemplateValues(new ShevchenkoInflector()),
+    responsiblePersonAttributes: new ManageResponsiblePersonAttributes(templateTransactions, responsiblePersonRepository, randomUUID),
+    responsiblePeople: new ManageResponsiblePeople(templateTransactions, responsiblePersonRepository, new SqliteResponsiblePeopleQueries(input.sqlite), randomUUID),
     generateDocument: new GenerateDocument(templateTransactions, templateRepository, generatedRepository, templateEngine),
     generatedDocuments: new ManageGeneratedDocuments(templateTransactions, templateRepository, generatedRepository, templateEngine),
     inventory: new ManageInventory(inventoryRepository, referenceRepository),

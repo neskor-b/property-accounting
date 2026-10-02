@@ -75,14 +75,52 @@ export const documentTemplateDeleteRequestSchema = z.strictObject({ id: identifi
 export const documentTemplateOpenOriginalRequestSchema = z.strictObject({ id: identifierSchema });
 export const templateFieldKindSchema = z.enum([
   'TEXT', 'DATE', 'RESPONSIBLE_PERSON', 'LOCATION', 'ACCOUNTING_BOOK', 'DOCUMENT_REGISTER',
-  'INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE',
+  'INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE', 'PERSON_ATTRIBUTE',
 ]);
 export type TemplateFieldKind = z.infer<typeof templateFieldKindSchema>;
+export const grammaticalCaseSchema = z.enum(['NOMINATIVE', 'GENITIVE', 'DATIVE', 'ACCUSATIVE', 'ABLATIVE', 'LOCATIVE', 'VOCATIVE']);
+export type GrammaticalCase = z.infer<typeof grammaticalCaseSchema>;
+export const documentTemplateSetFieldCaseRequestSchema = z.strictObject({
+  id: identifierSchema,
+  list: z.string().min(1).nullable(),
+  name: z.string().min(1),
+  grammaticalCase: grammaticalCaseSchema,
+});
+export const documentTemplateInflectRequestSchema = z.strictObject({
+  items: z.array(z.strictObject({
+    text: z.string().max(500),
+    grammaticalCase: grammaticalCaseSchema,
+    as: z.enum(['PERSON_NAME', 'PHRASE']),
+    gender: z.enum(['MASCULINE', 'FEMININE']).nullable(),
+  })).min(1).max(200),
+});
+export const responsiblePersonAttributeListRequestSchema = z.strictObject({});
+export const responsiblePersonAttributeCreateRequestSchema = z.strictObject({ name: z.string() });
+export const responsiblePersonAttributeRenameRequestSchema = z.strictObject({ id: identifierSchema, name: z.string() });
+export const responsiblePersonAttributeMoveRequestSchema = z.strictObject({ id: identifierSchema, direction: z.enum(['UP', 'DOWN']) });
+export const responsiblePersonAttributeDeactivateRequestSchema = z.strictObject({ id: identifierSchema });
+export const responsiblePersonListRequestSchema = z.strictObject({ includeInactive: z.boolean().optional() });
+const personGenderSchema = z.enum(['MASCULINE', 'FEMININE']).nullable();
+const attributeValuesSchema = z.record(identifierSchema, z.string());
+export const responsiblePersonCreateRequestSchema = z.strictObject({
+  name: z.string(), gender: personGenderSchema, attributeValues: attributeValuesSchema,
+});
+export const responsiblePersonUpdateRequestSchema = z.strictObject({
+  id: identifierSchema, name: z.string(), gender: personGenderSchema, attributeValues: attributeValuesSchema,
+});
+export type ResponsiblePersonCreateRequest = z.infer<typeof responsiblePersonCreateRequestSchema>;
+export type ResponsiblePersonUpdateRequest = z.infer<typeof responsiblePersonUpdateRequestSchema>;
 export const documentTemplateSetFieldKindRequestSchema = z.strictObject({
   id: identifierSchema,
   list: z.string().min(1).nullable(),
   name: z.string().min(1),
   kind: templateFieldKindSchema,
+  attributeId: identifierSchema.nullable(),
+}).superRefine((request, context) => {
+  // The attribute is required for, and only allowed with, a person attribute field.
+  if ((request.kind === 'PERSON_ATTRIBUTE') !== (request.attributeId !== null)) {
+    context.addIssue({ code: 'custom', path: ['attributeId'], message: 'attributeId is set exactly for PERSON_ATTRIBUTE' });
+  }
 });
 const isOwnRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)

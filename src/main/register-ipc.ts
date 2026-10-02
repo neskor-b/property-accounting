@@ -16,10 +16,14 @@ import type { CheckDataIntegrity } from '../application/use-cases/data/check-dat
 import type { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import type { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
 import type { OpenExportedFileOutcome } from './exported-files';
+import type { ManageResponsiblePeople } from '../application/use-cases/responsible-people/manage-responsible-people';
+import type { ManageResponsiblePersonAttributes } from '../application/use-cases/responsible-people/manage-responsible-person-attributes';
+import type { InflectTemplateValues } from '../application/use-cases/document-templates/inflect-template-values';
 import type { ManageDocumentTemplates } from '../application/use-cases/document-templates/manage-document-templates';
 import type { GenerateDocument } from '../application/use-cases/document-templates/generate-document';
 import type { ManageGeneratedDocuments } from '../application/use-cases/document-templates/manage-generated-documents';
 import { registerDocumentTemplateIpc } from './register-document-template-ipc';
+import { registerResponsiblePeopleIpc } from './register-responsible-people-ipc';
 import type { Result as DomainResult } from '../domain/result';
 import type {
   BackupOutcomeDto,
@@ -78,7 +82,10 @@ type ApplicationFailure = PublicError;
 type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
 export type IpcServices = {
-  documentTemplates: Pick<ManageDocumentTemplates, 'list' | 'get' | 'import' | 'rename' | 'delete' | 'readOriginal' | 'setFieldKind'>;
+  documentTemplates: Pick<ManageDocumentTemplates, 'list' | 'get' | 'import' | 'rename' | 'delete' | 'readOriginal' | 'setFieldKind' | 'setFieldCase'>;
+  inflectTemplateValues: Pick<InflectTemplateValues, 'inflect'>;
+  responsiblePersonAttributes: Pick<ManageResponsiblePersonAttributes, 'list' | 'create' | 'rename' | 'move' | 'deactivate'>;
+  responsiblePeople: Pick<ManageResponsiblePeople, 'list' | 'create' | 'update'>;
   generateDocument: Pick<GenerateDocument, 'generate'>;
   generatedDocuments: Pick<ManageGeneratedDocuments, 'list' | 'getValues' | 'rename' | 'link' | 'unlink' | 'delete' | 'readFile'>;
   inventory: Pick<
@@ -214,7 +221,7 @@ export function publicResult<Value>(input: {
   if (input.result.ok) {
     return success(input.result.value);
   }
-  if (input.result.error.code === 'STORAGE_FAILURE' || input.result.error.code === 'TEMPLATE_RENDER_FAILED') {
+  if (input.result.error.code === 'STORAGE_FAILURE' || input.result.error.code === 'TEMPLATE_RENDER_FAILED' || input.result.error.code === 'INFLECTION_FAILED') {
     recordUnexpectedFailure(input.diagnostics, {
       code: input.result.error.code,
       module: input.channel,
@@ -316,6 +323,7 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
       publicResult({ result: value, diagnostics: input.diagnostics, channel });
 
   registerDocumentTemplateIpc(input);
+  registerResponsiblePeopleIpc(input);
 
   register(input, { channel: ipcChannels.inventorySearch, schema: inventorySearchRequestSchema, invoke: (request) => inventory.search(request) });
   register(input, { channel: ipcChannels.inventoryGetCard, schema: identifierRequestSchema, invoke: ({ id }) => inventory.getCard(id) });

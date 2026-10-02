@@ -1,4 +1,5 @@
-import { buildTemplateForm, hasTemplateField, type GenerationValuesError, type TemplateFieldKind, type TemplateFieldKindSetting, type TemplateForm, type TemplateMarkupError } from '../../../domain/document-templates';
+import { buildTemplateForm, fieldKindHasCase, hasTemplateField, type GenerationValuesError, type TemplateFieldCaseSetting, type TemplateFieldKind, type TemplateFieldKindSetting, type TemplateForm, type TemplateMarkupError } from '../../../domain/document-templates';
+import type { GrammaticalCase } from '../../../domain/inflection';
 import { err, ok, type Result } from '../../../domain/result';
 import type { DocxTemplateEngine, TemplateRenderError, TemplateSourceError } from '../../ports/docx-template-engine';
 import type { DocumentTemplateRepository, TemplateListSource, TemplateSummary } from '../../ports/document-template-repository';
@@ -8,6 +9,8 @@ export type TemplateFailure =
   | TemplateSourceError | TemplateMarkupError | TemplateRenderError | GenerationValuesError
   | { code: 'TEMPLATE_SOURCE_NOT_DOCX' | 'TEMPLATE_SOURCE_TOO_LARGE' | 'TEMPLATE_NOT_FOUND' | 'GENERATED_DOCUMENT_NOT_FOUND' | 'FILE_OPEN_FAILED' | 'STORAGE_FAILURE' | 'TEMPLATE_NAME_INVALID' | 'GENERATED_DOCUMENT_TITLE_INVALID'; message: string }
   | { code: 'TEMPLATE_FIELD_NOT_FOUND'; message: 'Такого поля немає в шаблоні' }
+  | { code: 'TEMPLATE_FIELD_CASE_NOT_APPLICABLE'; message: 'Для цього типу поля відмінок не задається' }
+  | { code: 'PERSON_ATTRIBUTE_NOT_FOUND'; message: 'Реквізит не знайдено' }
   | { code: 'CATALOG_RECORD_NOT_FOUND'; message: string; recordType: 'DOCUMENT'; recordId: string };
 
 export type TemplateSourceIdentity = { createId(): string; sha256(bytes: Uint8Array): string };
@@ -16,6 +19,8 @@ export type ListedTemplateSummary = TemplateSummary & { fieldNames: readonly str
 export const storageFailure: TemplateFailure = { code: 'STORAGE_FAILURE', message: 'Не вдалося зберегти дані документа' };
 export const templateNotFound: TemplateFailure = { code: 'TEMPLATE_NOT_FOUND', message: 'Шаблон не знайдено' };
 const templateFieldNotFound: TemplateFailure = { code: 'TEMPLATE_FIELD_NOT_FOUND', message: 'Такого поля немає в шаблоні' };
+const personAttributeNotFound: TemplateFailure = { code: 'PERSON_ATTRIBUTE_NOT_FOUND', message: 'Реквізит не знайдено' };
+const fieldCaseNotApplicable: TemplateFailure = { code: 'TEMPLATE_FIELD_CASE_NOT_APPLICABLE', message: 'Для цього типу поля відмінок не задається' };
 
 export function validTitle(title: string): boolean {
   return title.trim().length > 0 && title.trim().length <= 200;
@@ -66,7 +71,7 @@ export class ManageDocumentTemplates<Transaction = unknown> {
     });
   }
 
-  public get(id: string): Promise<Result<{ template: ListedTemplateSummary; form: TemplateForm; fieldKinds: readonly TemplateFieldKindSetting[] }, TemplateFailure>> {
+  public get(id: string): Promise<Result<{ template: ListedTemplateSummary; form: TemplateForm; fieldKinds: readonly TemplateFieldKindSetting[]; fieldCases: readonly TemplateFieldCaseSetting[] }, TemplateFailure>> {
     return this.transactions.run({ persistenceFailure: storageFailure, work: (transaction) => {
       const template = this.repository.find({ transaction, id });
       if (!template) return err(templateNotFound);
@@ -78,11 +83,12 @@ export class ManageDocumentTemplates<Transaction = unknown> {
         template: { ...summary, fieldNames: [...form.value.fields, ...form.value.lists.map((list) => list.name)] },
         form: form.value,
         fieldKinds: this.repository.listFieldKinds({ transaction, templateId: id }),
+        fieldCases: this.repository.listFieldCases({ transaction, templateId: id }),
       });
     } });
   }
 
-  public setFieldKind(input: { templateId: string; list: string | null; name: string; kind: TemplateFieldKind }): Promise<Result<void, TemplateFailure>> {
+  public setFieldKind(input: { templateId: string; list: string | null; name: string; kind: TemplateFieldKind; attributeId: string | null }): Promise<Result<void, TemplateFailure>> {
     return this.transactions.run({ persistenceFailure: storageFailure, work: (transaction) => {
       const template = this.repository.find({ transaction, id: input.templateId });
       if (!template) return err(templateNotFound);
@@ -90,7 +96,29 @@ export class ManageDocumentTemplates<Transaction = unknown> {
       if (!form.ok) return form;
       const address = { list: input.list, name: input.name };
       if (!hasTemplateField(form.value, address)) return err(templateFieldNotFound);
-      this.repository.saveFieldKind({ transaction, templateId: input.templateId, address, kind: input.kind });
+      if (input.kind === 'PERSON_ATTRIBUTE' && (input.attributeId === null || !this.repository.personAttributeExists({ transaction, attributeId: input.attributeId }))) {
+        return err(personAttributeNotFound);
+      }
+      this.repository.saveFieldKind({ transaction, templateId: input.templateId, address, kind: input.kind, attributeId: input.attributeId });
+      if (!fieldKindHasCase(input.kind)) {
+        this.repository.saveFieldCase({ transaction, templateId: input.templateId, address, grammaticalCase: 'NOMINATIVE' });
+      }
+      return ok(undefined);
+    } });
+  }
+
+  public setFieldCase(input: { templateId: string; list: string | null; name: string; grammaticalCase: GrammaticalCase }): Promise<Result<void, TemplateFailure>> {
+    return this.transactions.run({ persistenceFailure: storageFailure, work: (transaction) => {
+      const template = this.repository.find({ transaction, id: input.templateId });
+      if (!template) return err(templateNotFound);
+      const form = this.readForm(template.sourceBytes);
+      if (!form.ok) return form;
+      const address = { list: input.list, name: input.name };
+      if (!hasTemplateField(form.value, address)) return err(templateFieldNotFound);
+      const stored = this.repository.listFieldKinds({ transaction, templateId: input.templateId })
+        .find((setting) => setting.list === address.list && setting.name === address.name);
+      if (!stored || !fieldKindHasCase(stored.kind)) return err(fieldCaseNotApplicable);
+      this.repository.saveFieldCase({ transaction, templateId: input.templateId, address, grammaticalCase: input.grammaticalCase });
       return ok(undefined);
     } });
   }

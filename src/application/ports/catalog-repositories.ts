@@ -2,6 +2,7 @@ import type { MovementPrimitive } from '../../domain/movement';
 import type { OperationState } from '../../domain/operations';
 import type { DocumentDetails, DocumentError, DocumentInput } from '../../domain/documents';
 import type { Result } from '../../domain/result';
+import type { ReferenceNameFailure } from '../../domain/reference-name';
 
 export type Page<T> = {
   readonly items: readonly T[];
@@ -165,10 +166,7 @@ export type InventoryError = StorageError
   | ReferenceInactiveError;
 
 export type ReferenceError = StorageError
-  | {
-      readonly code: 'REFERENCE_NAME_REQUIRED';
-      readonly message: string;
-    }
+  | ReferenceNameFailure
   | RecordNotFoundError<ReferenceKind>;
 
 export type DocumentCatalogError = DocumentError

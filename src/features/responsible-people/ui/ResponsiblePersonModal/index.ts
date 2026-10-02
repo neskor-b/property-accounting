@@ -1,0 +1,1 @@
+export { ResponsiblePersonModal } from './ResponsiblePersonModal';

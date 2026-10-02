@@ -1,0 +1,86 @@
+import type BetterSqlite3 from 'better-sqlite3';
+import type { ResponsiblePersonRepository, StoredPersonAttribute } from '../../application/ports/responsible-person-repository';
+import type { GrammaticalGender } from '../../domain/inflection';
+
+type RepositorySystem = { readonly now: () => string };
+const defaultSystem: RepositorySystem = { now: () => new Date().toISOString() };
+
+type Database = BetterSqlite3.Database;
+
+export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepository<Database> {
+  public constructor(private readonly system: RepositorySystem = defaultSystem) {}
+
+  public listAttributes(input: { transaction: Database }): readonly StoredPersonAttribute[] {
+    const rows = input.transaction.prepare(`SELECT id, name, sort_order AS sortOrder, is_active AS isActive
+      FROM responsible_person_attributes ORDER BY sort_order`).all() as (Omit<StoredPersonAttribute, 'isActive'> & { isActive: number })[];
+    return rows.map((row) => ({ ...row, isActive: row.isActive === 1 }));
+  }
+
+  public attributeNameTaken(input: { transaction: Database; folded: string; exceptId: string | null }): boolean {
+    return input.transaction.prepare('SELECT 1 FROM responsible_person_attributes WHERE name_folded = ? AND id IS NOT ?')
+      .get(input.folded, input.exceptId) !== undefined;
+  }
+
+  public insertAttribute(input: { transaction: Database; attribute: { id: string; name: string; folded: string } }): StoredPersonAttribute {
+    const { transaction, attribute } = input;
+    const now = this.system.now();
+    const sortOrder = (transaction.prepare('SELECT COALESCE(MAX(sort_order), 0) + 1 AS next FROM responsible_person_attributes').get() as { next: number }).next;
+    transaction.prepare(`INSERT INTO responsible_person_attributes (id, name, name_folded, sort_order, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?)`).run(attribute.id, attribute.name, attribute.folded, sortOrder, now, now);
+    return { id: attribute.id, name: attribute.name, sortOrder, isActive: true };
+  }
+
+  public renameAttribute(input: { transaction: Database; id: string; name: string; folded: string }): void {
+    input.transaction.prepare('UPDATE responsible_person_attributes SET name = ?, name_folded = ?, updated_at = ? WHERE id = ?')
+      .run(input.name, input.folded, this.system.now(), input.id);
+  }
+
+  public swapAttributeOrder(input: { transaction: Database; firstId: string; secondId: string }): void {
+    const { transaction, firstId, secondId } = input;
+    const order = transaction.prepare('SELECT sort_order AS sortOrder FROM responsible_person_attributes WHERE id = ?');
+    const first = order.get(firstId) as { sortOrder: number };
+    const second = order.get(secondId) as { sortOrder: number };
+    const update = transaction.prepare('UPDATE responsible_person_attributes SET sort_order = ?, updated_at = ? WHERE id = ?');
+    const now = this.system.now();
+    update.run(second.sortOrder, now, firstId);
+    update.run(first.sortOrder, now, secondId);
+  }
+
+  public deactivateAttribute(input: { transaction: Database; id: string }): void {
+    input.transaction.prepare('UPDATE responsible_person_attributes SET is_active = 0, updated_at = ? WHERE id = ?')
+      .run(this.system.now(), input.id);
+  }
+
+  public insertPerson(input: { transaction: Database; person: { id: string; name: string } }): void {
+    const now = this.system.now();
+    input.transaction.prepare('INSERT INTO responsible_people (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)')
+      .run(input.person.id, input.person.name, now, now);
+  }
+
+  public renamePerson(input: { transaction: Database; id: string; name: string }): boolean {
+    return input.transaction.prepare('UPDATE responsible_people SET name = ?, updated_at = ? WHERE id = ?')
+      .run(input.name, this.system.now(), input.id).changes > 0;
+  }
+
+  public savePersonGender(input: { transaction: Database; personId: string; gender: GrammaticalGender | null }): void {
+    const { transaction, personId, gender } = input;
+    if (gender === null) {
+      transaction.prepare('DELETE FROM responsible_person_genders WHERE person_id = ?').run(personId);
+      return;
+    }
+    transaction.prepare(`INSERT INTO responsible_person_genders (person_id, gender) VALUES (?, ?)
+      ON CONFLICT(person_id) DO UPDATE SET gender = excluded.gender`).run(personId, gender);
+  }
+
+  public saveAttributeValues(input: {
+    transaction: Database; personId: string;
+    upserts: readonly { attributeId: string; value: string }[]; removals: readonly string[];
+  }): void {
+    const { transaction, personId } = input;
+    const upsert = transaction.prepare(`INSERT INTO responsible_person_attribute_values (person_id, attribute_id, value)
+      VALUES (?, ?, ?) ON CONFLICT(person_id, attribute_id) DO UPDATE SET value = excluded.value`);
+    for (const change of input.upserts) upsert.run(personId, change.attributeId, change.value);
+    const remove = transaction.prepare('DELETE FROM responsible_person_attribute_values WHERE person_id = ? AND attribute_id = ?');
+    for (const attributeId of input.removals) remove.run(personId, attributeId);
+  }
+}

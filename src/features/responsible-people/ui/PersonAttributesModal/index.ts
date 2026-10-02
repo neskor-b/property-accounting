@@ -1,0 +1,1 @@
+export { PersonAttributesModal } from './PersonAttributesModal';

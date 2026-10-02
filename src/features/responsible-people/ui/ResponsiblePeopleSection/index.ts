@@ -1,0 +1,1 @@
+export { ResponsiblePeopleSection } from './ResponsiblePeopleSection';

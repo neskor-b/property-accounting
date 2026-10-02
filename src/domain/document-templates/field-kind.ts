@@ -1,3 +1,4 @@
+import type { IndirectCase } from '../inflection';
 import type { TemplateForm } from './template-form';
 
 export const templateFieldKinds = [
@@ -11,6 +12,7 @@ export const templateFieldKinds = [
   'INVENTORY_NUMBER',
   'INVENTORY_UNIT',
   'INVENTORY_PRICE',
+  'PERSON_ATTRIBUTE',
 ] as const;
 
 export type TemplateFieldKind = (typeof templateFieldKinds)[number];
@@ -18,8 +20,18 @@ export type TemplateFieldKind = (typeof templateFieldKinds)[number];
 /** `list === null` addresses a field outside any list. */
 export type TemplateFieldAddress = { list: string | null; name: string };
 
-/** `TEXT` is the absence of a setting, so it is never stored. */
-export type TemplateFieldKindSetting = TemplateFieldAddress & { kind: Exclude<TemplateFieldKind, 'TEXT'> };
+/** `TEXT` is the absence of a setting, so it is never stored; a person attribute field also carries the attribute it is bound to. */
+export type TemplateFieldKindSetting = TemplateFieldAddress & (
+  | { kind: Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE'> }
+  | { kind: 'PERSON_ATTRIBUTE'; attributeId: string }
+);
+
+/** `NOMINATIVE` is the absence of a setting, so it is never stored. */
+export type TemplateFieldCaseSetting = TemplateFieldAddress & { grammaticalCase: IndirectCase };
+
+export function fieldKindHasCase(kind: TemplateFieldKind): boolean {
+  return kind === 'RESPONSIBLE_PERSON' || kind === 'PERSON_ATTRIBUTE';
+}
 
 export function hasTemplateField(form: TemplateForm, address: TemplateFieldAddress): boolean {
   if (address.list === null) return form.fields.includes(address.name);

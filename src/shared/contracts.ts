@@ -30,6 +30,9 @@ import type {
   MovementPrimitive,
   GenerationValuesRequest,
   TemplateFieldKind,
+  GrammaticalCase,
+  ResponsiblePersonCreateRequest,
+  ResponsiblePersonUpdateRequest,
 } from './schemas';
 
 export type PublicErrorCode =
@@ -113,9 +116,16 @@ export type PublicErrorCode =
   | 'TEMPLATE_SOURCE_TOO_LARGE'
   | 'TEMPLATE_SOURCE_UNREADABLE'
   | 'TEMPLATE_RENDER_FAILED'
+  | 'INFLECTION_FAILED'
+  | 'PERSON_ATTRIBUTE_NAME_REQUIRED'
+  | 'PERSON_ATTRIBUTE_NAME_TAKEN'
+  | 'PERSON_ATTRIBUTE_NOT_FOUND'
+  | 'PERSON_ATTRIBUTE_INACTIVE'
+  | 'PERSON_ATTRIBUTE_VALUE_TOO_LONG'
   | 'TEMPLATE_MARKUP_INVALID'
   | 'TEMPLATE_NOT_FOUND'
   | 'TEMPLATE_FIELD_NOT_FOUND'
+  | 'TEMPLATE_FIELD_CASE_NOT_APPLICABLE'
   | 'GENERATED_DOCUMENT_NOT_FOUND'
   | 'GENERATION_VALUES_INVALID'
   | 'FILE_OPEN_FAILED'
@@ -562,8 +572,26 @@ export type TemplateSummaryDto = {
   readonly generatedCount: number; readonly fieldNames: readonly string[];
 };
 export type TemplateFormDto = { readonly fields: readonly string[]; readonly lists: readonly { readonly name: string; readonly columns: readonly string[] }[] };
-export type TemplateFieldKindDto = { readonly list: string | null; readonly name: string; readonly kind: Exclude<TemplateFieldKind, 'TEXT'> };
-export type DocumentTemplateDetailsDto = { readonly template: TemplateSummaryDto; readonly form: TemplateFormDto; readonly fieldKinds: readonly TemplateFieldKindDto[] };
+export type TemplateFieldKindDto = { readonly list: string | null; readonly name: string } & (
+  | { readonly kind: Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE'> }
+  | { readonly kind: 'PERSON_ATTRIBUTE'; readonly attributeId: string }
+);
+export type TemplateFieldCaseDto = { readonly list: string | null; readonly name: string; readonly grammaticalCase: Exclude<GrammaticalCase, 'NOMINATIVE'> };
+export type DocumentTemplateDetailsDto = {
+  readonly template: TemplateSummaryDto; readonly form: TemplateFormDto;
+  readonly fieldKinds: readonly TemplateFieldKindDto[]; readonly fieldCases: readonly TemplateFieldCaseDto[];
+};
+export type PersonAttributeDto = { readonly id: string; readonly name: string; readonly sortOrder: number; readonly isActive: boolean };
+export type ResponsiblePersonDto = {
+  readonly id: string; readonly name: string; readonly isActive: boolean; readonly updatedAt: string;
+  readonly gender: 'MASCULINE' | 'FEMININE' | null;
+  readonly attributeValues: readonly { readonly attributeId: string; readonly value: string }[];
+};
+export type InflectedValueDto = { readonly text: string; readonly warning: 'GENDER_UNKNOWN' | 'NAME_NOT_RECOGNIZED' | null };
+export type InflectionRequestDto = {
+  readonly text: string; readonly grammaticalCase: GrammaticalCase;
+  readonly as: 'PERSON_NAME' | 'PHRASE'; readonly gender: 'MASCULINE' | 'FEMININE' | null;
+};
 export type GeneratedDocumentSummaryDto = {
   readonly id: string; readonly templateId: string | null; readonly templateName: string;
   readonly documentId: string | null; readonly title: string; readonly fileName: string;
@@ -581,7 +609,19 @@ export type AccountingApi = Readonly<{
     rename(id: string, name: string): Promise<Result<void>>;
     delete(id: string): Promise<Result<void>>;
     openOriginal(id: string): Promise<Result<OpenReadOnlyCopyOutcomeDto>>;
-    setFieldKind(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind }): Promise<Result<void>>;
+    setFieldKind(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind; readonly attributeId: string | null }): Promise<Result<void>>;
+    setFieldCase(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly grammaticalCase: GrammaticalCase }): Promise<Result<void>>;
+    inflect(items: readonly InflectionRequestDto[]): Promise<Result<readonly InflectedValueDto[]>>;
+  }>;
+  responsiblePeople: Readonly<{
+    listAttributes(): Promise<Result<readonly PersonAttributeDto[]>>;
+    createAttribute(name: string): Promise<Result<PersonAttributeDto>>;
+    renameAttribute(request: { readonly id: string; readonly name: string }): Promise<Result<void>>;
+    moveAttribute(request: { readonly id: string; readonly direction: 'UP' | 'DOWN' }): Promise<Result<void>>;
+    deactivateAttribute(id: string): Promise<Result<void>>;
+    list(request: { readonly includeInactive?: boolean }): Promise<Result<readonly ResponsiblePersonDto[]>>;
+    create(request: ResponsiblePersonCreateRequest): Promise<Result<{ readonly id: string }>>;
+    update(request: ResponsiblePersonUpdateRequest): Promise<Result<void>>;
   }>;
   generatedDocuments: Readonly<{
     generate(request: { readonly templateId: string; readonly values: GenerationValuesRequest; readonly title: string; readonly documentId: string | null }): Promise<Result<{ readonly id: string; readonly fileName: string }>>;

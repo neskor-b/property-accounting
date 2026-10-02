@@ -1,4 +1,5 @@
-import type { TemplateFieldAddress, TemplateFieldKind, TemplateFieldKindSetting } from '../../domain/document-templates';
+import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting } from '../../domain/document-templates';
+import type { GrammaticalCase } from '../../domain/inflection';
 
 export type StoredTemplate = {
   id: string;
@@ -24,7 +25,12 @@ export interface DocumentTemplateRepository<Transaction> {
   rename(input: { transaction: Transaction; id: string; name: string }): void;
   delete(input: { transaction: Transaction; id: string }): void;
   listFieldKinds(input: { transaction: Transaction; templateId: string }): readonly TemplateFieldKindSetting[];
-  saveFieldKind(input: { transaction: Transaction; templateId: string; address: TemplateFieldAddress; kind: TemplateFieldKind }): void;
+  /** `attributeId` is set exactly when `kind` is `PERSON_ATTRIBUTE`; the other table's row for the address is removed. */
+  saveFieldKind(input: { transaction: Transaction; templateId: string; address: TemplateFieldAddress; kind: TemplateFieldKind; attributeId: string | null }): void;
+  /** Inactive attributes exist too: a bound field keeps working after its attribute is deactivated. */
+  personAttributeExists(input: { transaction: Transaction; attributeId: string }): boolean;
+  listFieldCases(input: { transaction: Transaction; templateId: string }): readonly TemplateFieldCaseSetting[];
+  saveFieldCase(input: { transaction: Transaction; templateId: string; address: TemplateFieldAddress; grammaticalCase: GrammaticalCase }): void;
 }
 
 export type StoredGeneratedDocument = {
