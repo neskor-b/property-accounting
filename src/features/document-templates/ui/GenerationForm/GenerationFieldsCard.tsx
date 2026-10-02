@@ -1,9 +1,9 @@
 import { Card, Flex, Form, Typography } from 'antd';
 import { useId } from 'react';
 import { Controller, type Control } from 'react-hook-form';
-import type { InventorySummaryDto, TemplateFieldKindDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto, TemplateFieldCaseDto, TemplateFieldKindDto } from '../../../../shared/contracts';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
-import { fieldKindAt, isInventoryKind } from '../../model/template-field-kinds';
+import { fieldCaseAt, fieldKindAt, isInventoryKind } from '../../model/template-field-kinds';
 import { FieldKindButton } from './FieldKindButton';
 import { InventoryPickButton } from './InventoryPickButton';
 import { TemplateValueInput } from './TemplateValueInput';
@@ -14,10 +14,11 @@ type Props = {
   readonly fields: readonly string[];
   readonly templateId: string;
   readonly fieldKinds: readonly TemplateFieldKindDto[];
+  readonly fieldCases: readonly TemplateFieldCaseDto[];
   readonly onPickInventory: (item: InventorySummaryDto) => void;
 };
 
-export function GenerationFieldsCard({ control, fields, templateId, fieldKinds, onPickInventory }: Props) {
+export function GenerationFieldsCard({ control, fields, templateId, fieldKinds, fieldCases, onPickInventory }: Props) {
   const id = useId();
   const hasInventoryField = fields.some((name) => isInventoryKind(fieldKindAt(fieldKinds, { list: null, name })));
 
@@ -39,13 +40,14 @@ export function GenerationFieldsCard({ control, fields, templateId, fieldKinds, 
         {fields.map((name, index) => {
           const address = { list: null, name };
           const kind = fieldKindAt(fieldKinds, address);
+          const grammaticalCase = fieldCaseAt(fieldCases, address);
           return (
             <Form.Item
               key={index}
               label={
                 <Flex align="center" gap={2}>
                   {name}
-                  <FieldKindButton templateId={templateId} address={address} kind={kind} />
+                  <FieldKindButton templateId={templateId} address={address} kind={kind} grammaticalCase={grammaticalCase} />
                 </Flex>
               }
               htmlFor={`${id}-${index}`}
@@ -53,7 +55,7 @@ export function GenerationFieldsCard({ control, fields, templateId, fieldKinds, 
               <Controller
                 name={`fields.${index}.value`}
                 control={control}
-                render={({ field }) => <TemplateValueInput id={`${id}-${index}`} kind={kind} field={field} />}
+                render={({ field }) => <TemplateValueInput id={`${id}-${index}`} kind={kind} grammaticalCase={grammaticalCase} field={field} />}
               />
             </Form.Item>
           );

@@ -4,15 +4,20 @@ import {
 import type { ReactNode } from 'react';
 import { App as AntdApp, Button, Dropdown, Tooltip, type MenuProps } from 'antd';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import type { TemplateFieldKind } from '../../../../shared/schemas';
-import { useTemplateFieldKindMutation } from '../../api/document-template-api';
-import { fieldKindGroups, fieldKindLabels, type TemplateFieldAddressDto } from '../../model/template-field-kinds';
+import type { GrammaticalCase, TemplateFieldKind } from '../../../../shared/schemas';
+import { useTemplateFieldCaseMutation, useTemplateFieldKindMutation } from '../../api/document-template-api';
+import {
+  fieldKindGroups, fieldKindHasCase, fieldKindLabels, grammaticalCaseLabels, grammaticalCases, type TemplateFieldAddressDto,
+} from '../../model/template-field-kinds';
 
 type Props = {
   readonly templateId: string;
   readonly address: TemplateFieldAddressDto;
   readonly kind: TemplateFieldKind;
+  readonly grammaticalCase: GrammaticalCase;
 };
+
+const casePrefix = 'case:';
 
 // The icon is the indicator of the current kind: a plain-text field keeps a muted button, any other kind is accented.
 const kindIcons: Record<TemplateFieldKind, ReactNode> = {
@@ -28,14 +33,26 @@ const kindIcons: Record<TemplateFieldKind, ReactNode> = {
   INVENTORY_PRICE: <DatabaseOutlined aria-hidden="true" />,
 };
 
-const items: MenuProps['items'] = fieldKindGroups.flatMap((group, index) => [
+const kindItems: NonNullable<MenuProps['items']> = fieldKindGroups.flatMap((group, index) => [
   ...(index > 0 ? [{ type: 'divider' as const, key: `divider-${index}` }] : []),
   ...group.map((kind) => ({ key: kind, icon: kindIcons[kind], label: fieldKindLabels[kind] })),
 ]);
 
-export function FieldKindButton({ templateId, address, kind }: Props) {
+const caseItems: NonNullable<MenuProps['items']> = [
+  { type: 'divider', key: 'divider-case' },
+  {
+    type: 'group',
+    key: 'case-group',
+    label: 'Відмінок',
+    children: grammaticalCases.map((grammaticalCase) => ({ key: `${casePrefix}${grammaticalCase}`, label: grammaticalCaseLabels[grammaticalCase] })),
+  },
+];
+
+export function FieldKindButton({ templateId, address, kind, grammaticalCase }: Props) {
   const { notification } = AntdApp.useApp();
   const setKind = useTemplateFieldKindMutation(templateId);
+  const setCase = useTemplateFieldCaseMutation(templateId);
+  const hasCase = fieldKindHasCase(kind);
 
   async function select(next: TemplateFieldKind): Promise<void> {
     if (next === kind) return;
@@ -46,21 +63,33 @@ export function FieldKindButton({ templateId, address, kind }: Props) {
     }
   }
 
+  async function selectCase(next: GrammaticalCase): Promise<void> {
+    if (next === grammaticalCase) return;
+    try {
+      await setCase.mutateAsync({ ...address, grammaticalCase: next });
+    } catch (error) {
+      notification.error(failureNotification(error, 'Не вдалося змінити відмінок поля'));
+    }
+  }
+
   return (
     <Dropdown
       trigger={['click']}
       menu={{
-        items,
+        items: hasCase ? [...kindItems, ...caseItems] : kindItems,
         selectable: true,
-        selectedKeys: [kind],
-        onClick: ({ key }) => void select(key as TemplateFieldKind),
+        selectedKeys: hasCase ? [kind, `${casePrefix}${grammaticalCase}`] : [kind],
+        onClick: ({ key }) => {
+          if (key.startsWith(casePrefix)) void selectCase(key.slice(casePrefix.length) as GrammaticalCase);
+          else void select(key as TemplateFieldKind);
+        },
       }}
     >
-      <Tooltip title={`Тип поля: ${fieldKindLabels[kind]}`}>
+      <Tooltip title={`Тип поля: ${fieldKindLabels[kind]}${hasCase ? `, ${grammaticalCaseLabels[grammaticalCase]}` : ''}`}>
         <Button
           type={kind === 'TEXT' ? 'text' : 'link'}
           size="small"
-          loading={setKind.isPending}
+          loading={setKind.isPending || setCase.isPending}
           icon={kindIcons[kind]}
           aria-label={`Тип поля «${address.name}»: ${fieldKindLabels[kind]}`}
         />

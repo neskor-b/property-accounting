@@ -1,5 +1,5 @@
-import type { InventorySummaryDto, TemplateFieldKindDto } from '../../../shared/contracts';
-import type { ReferenceKind, TemplateFieldKind } from '../../../shared/schemas';
+import type { InventorySummaryDto, TemplateFieldCaseDto, TemplateFieldKindDto } from '../../../shared/contracts';
+import type { GrammaticalCase, ReferenceKind, TemplateFieldKind } from '../../../shared/schemas';
 
 export type TemplateFieldAddressDto = Pick<TemplateFieldKindDto, 'list' | 'name'>;
 
@@ -22,6 +22,31 @@ export const fieldKindGroups: readonly (readonly TemplateFieldKind[])[] = [
   ['RESPONSIBLE_PERSON', 'LOCATION', 'ACCOUNTING_BOOK', 'DOCUMENT_REGISTER'],
   ['INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE'],
 ];
+
+export const grammaticalCaseLabels: Record<GrammaticalCase, string> = {
+  NOMINATIVE: 'Називний (хто? що?)',
+  GENITIVE: 'Родовий (кого? чого?)',
+  DATIVE: 'Давальний (кому? чому?)',
+  ACCUSATIVE: 'Знахідний (кого? що?)',
+  ABLATIVE: 'Орудний (ким? чим?)',
+  LOCATIVE: 'Місцевий (на кому? на чому?)',
+  VOCATIVE: 'Кличний',
+};
+
+export const grammaticalCases: readonly GrammaticalCase[] = [
+  'NOMINATIVE', 'GENITIVE', 'DATIVE', 'ACCUSATIVE', 'ABLATIVE', 'LOCATIVE', 'VOCATIVE',
+];
+
+export const indirectCases = grammaticalCases.filter((grammaticalCase) => grammaticalCase !== 'NOMINATIVE');
+
+// Mirrors the backend rule (domain fieldKindHasCase): the server rejects a case for any other kind.
+export function fieldKindHasCase(kind: TemplateFieldKind): boolean {
+  return kind === 'RESPONSIBLE_PERSON';
+}
+
+export function fieldCaseAt(cases: readonly TemplateFieldCaseDto[], address: TemplateFieldAddressDto): GrammaticalCase {
+  return cases.find((setting) => setting.list === address.list && setting.name === address.name)?.grammaticalCase ?? 'NOMINATIVE';
+}
 
 export function fieldKindAt(kinds: readonly TemplateFieldKindDto[], address: TemplateFieldAddressDto): TemplateFieldKind {
   return kinds.find((setting) => setting.list === address.list && setting.name === address.name)?.kind ?? 'TEXT';

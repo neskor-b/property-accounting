@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { App as AntdApp, Form } from 'antd';
 import { useForm, useWatch } from 'react-hook-form';
-import type { InventorySummaryDto, TemplateFieldKindDto, TemplateFormDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto, TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFormDto } from '../../../../shared/contracts';
 import type { GenerationValuesRequest } from '../../../../shared/schemas';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useGenerateDocumentMutation } from '../../api/document-template-api';
@@ -22,6 +22,7 @@ import styles from './GenerationForm.module.css';
 type Props = {
   readonly form: TemplateFormDto;
   readonly fieldKinds: readonly TemplateFieldKindDto[];
+  readonly fieldCases: readonly TemplateFieldCaseDto[];
   readonly templateId: string;
   readonly templateName: string;
   readonly initialValues?: GenerationValuesRequest;
@@ -32,6 +33,7 @@ type Props = {
 export function GenerationForm({
   form,
   fieldKinds,
+  fieldCases,
   templateId,
   templateName,
   initialValues,
@@ -92,7 +94,7 @@ export function GenerationForm({
       <div className={styles.layout}>
         <div className={styles.main}>
           {form.fields.length > 0 ? (
-            <GenerationFieldsCard control={control} fields={form.fields} templateId={templateId} fieldKinds={fieldKinds} onPickInventory={fillFieldsFromInventory} />
+            <GenerationFieldsCard control={control} fields={form.fields} templateId={templateId} fieldKinds={fieldKinds} fieldCases={fieldCases} onPickInventory={fillFieldsFromInventory} />
           ) : null}
           {form.lists.map((list, index) => (
             <GenerationListTable
@@ -103,6 +105,7 @@ export function GenerationForm({
               columns={list.columns}
               templateId={templateId}
               fieldKinds={fieldKinds}
+              fieldCases={fieldCases}
               onPickInventory={(rowIndex, item) => fillRowFromInventory(index, rowIndex, item)}
             />
           ))}
