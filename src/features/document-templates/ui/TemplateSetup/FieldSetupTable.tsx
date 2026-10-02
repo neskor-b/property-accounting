@@ -116,7 +116,10 @@ export function FieldSetupTable({ templateId, scope, details, previewPerson, pre
     void changeKind(row, { ...next, role: roleChoiceOf(row, next.kind) });
   }
 
-  const columns: ColumnsType<Row> = [
+  const hasPersonFields = rows.some((row) => fieldKindTakesRole(row.kind));
+  const hasSubstitutes = hasPersonFields || rows.some((row) => isInventoryKind(row.kind));
+
+  const allColumns: ColumnsType<Row> = [
     { title: 'Поле', width: 180, render: (_value, row) => <Typography.Text strong>{row.address.name}</Typography.Text> },
     {
       title: 'Тип',
@@ -133,6 +136,7 @@ export function FieldSetupTable({ templateId, scope, details, previewPerson, pre
       ),
     },
     {
+      key: 'role',
       title: 'Роль',
       width: 220,
       render: (_value, row) => {
@@ -158,6 +162,7 @@ export function FieldSetupTable({ templateId, scope, details, previewPerson, pre
       },
     },
     {
+      key: 'substitute',
       title: 'Що підставити',
       width: 200,
       render: (_value, row) => {
@@ -175,6 +180,7 @@ export function FieldSetupTable({ templateId, scope, details, previewPerson, pre
       },
     },
     {
+      key: 'case',
       title: 'Відмінок',
       width: 210,
       render: (_value, row) => fieldKindHasCase(row.kind) ? (
@@ -193,6 +199,11 @@ export function FieldSetupTable({ templateId, scope, details, previewPerson, pre
       render: (_value, row) => <Typography.Text type="secondary">{examples[rows.indexOf(row)] || '—'}</Typography.Text>,
     },
   ];
+
+  // A scope without person fields shows no role or case columns, and one with neither person nor
+  // inventory fields shows no «Що підставити»: an always-empty column reads as a setting that applies.
+  const columns = allColumns.filter((column) =>
+    (column.key !== 'role' && column.key !== 'case' || hasPersonFields) && (column.key !== 'substitute' || hasSubstitutes));
 
   return (
     <Table
