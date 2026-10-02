@@ -21,18 +21,20 @@ export function ResponsiblePersonPage() {
   const deactivation = useDeactivateResponsiblePerson();
   const person = people.data?.find((candidate) => candidate.id === personId) ?? null;
 
+  // Екран, до якого заходять зі списку осіб: назад — у цей список (§6 renderer.md).
+  const header = { backTo: '/settings', backSearch: { tab: 'persons' } } as const;
   if (people.isLoading || attributes.isLoading) {
-    return <Page title="Відповідальна особа"><LoadingState description="Завантаження особи…" /></Page>;
+    return <Page title="Відповідальна особа" {...header}><LoadingState description="Завантаження особи…" /></Page>;
   }
   const loadFailure = people.isError ? people.error : attributes.isError ? attributes.error : null;
   if (loadFailure) {
     return (
-      <Page title="Відповідальна особа">
+      <Page title="Відповідальна особа" {...header}>
         <AlertState description={publicErrorOf(loadFailure, 'Не вдалося завантажити особу')?.message} />
       </Page>
     );
   }
-  if (!person) return <Page title="Відповідальна особа"><EmptyState description="Особу не знайдено" /></Page>;
+  if (!person) return <Page title="Відповідальна особа" {...header}><EmptyState description="Особу не знайдено" /></Page>;
 
   const allAttributes = attributes.data ?? [];
   const showView = () => void navigate({ search: (current) => ({ ...current, mode: 'view' }) });
@@ -54,6 +56,7 @@ export function ResponsiblePersonPage() {
           <span>{mode === 'edit' ? 'Редагування' : 'Картка відповідальної особи'} · оновлено {dayjs(person.updatedAt).format('DD.MM.YYYY HH:mm')}</span>
         </Space>
       }
+      {...header}
       actions={mode === 'view' ? (
         <>
           {person.isActive ? (

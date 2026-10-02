@@ -10,7 +10,8 @@ export function ResponsiblePersonCreatePage() {
   const toList = () => void navigate({ to: '/settings', search: { tab: 'persons' } });
 
   return (
-    <Page title="Додати особу" subtitle="Нова відповідальна особа та її реквізити">
+    // Екран, до якого заходять зі списку осіб: назад — у цей список (§6 renderer.md).
+    <Page title="Додати особу" subtitle="Нова відповідальна особа та її реквізити" backTo="/settings" backSearch={{ tab: 'persons' }}>
       {attributes.isLoading ? <LoadingState description="Завантаження реквізитів…" /> : null}
       {attributes.isError ? <AlertState description={publicErrorOf(attributes.error, 'Не вдалося завантажити реквізити осіб')?.message} /> : null}
       {attributes.isSuccess ? (
