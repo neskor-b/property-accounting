@@ -103,11 +103,11 @@ CREATE TABLE IF NOT EXISTS document_template_roles (
   template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
   list_name TEXT NOT NULL,              -- '' — поза списками
   name TEXT NOT NULL,
+  name_folded TEXT NOT NULL,            -- name.toLocaleLowerCase('uk-UA'): NOCASE не згортає кирилицю
   kind TEXT NOT NULL CHECK (kind IN ('PERSON','INVENTORY')),
-  created_at TEXT NOT NULL
+  created_at TEXT NOT NULL,
+  UNIQUE (template_id, list_name, name_folded)
 );
-CREATE UNIQUE INDEX IF NOT EXISTS document_template_roles_name
-  ON document_template_roles(template_id, list_name, name COLLATE NOCASE);
 
 CREATE TABLE IF NOT EXISTS document_template_field_roles (
   template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
