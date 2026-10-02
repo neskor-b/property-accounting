@@ -188,6 +188,42 @@ describe('document template repositories', () => {
     ]);
   });
 
+  it('saving NOMINATIVE removes the case', () => {
+    const sqlite = database();
+    const repository = new SqliteDocumentTemplateRepository(system);
+    const templateId = addTemplate(sqlite);
+    const address = { list: null, name: 'ПІБ' };
+    repository.saveFieldCase({ transaction: sqlite, templateId, address, grammaticalCase: 'DATIVE' });
+    repository.saveFieldCase({ transaction: sqlite, templateId, address, grammaticalCase: 'ABLATIVE' });
+    expect(repository.listFieldCases({ transaction: sqlite, templateId })).toEqual([{ ...address, grammaticalCase: 'ABLATIVE' }]);
+
+    repository.saveFieldCase({ transaction: sqlite, templateId, address, grammaticalCase: 'NOMINATIVE' });
+    expect(repository.listFieldCases({ transaction: sqlite, templateId })).toEqual([]);
+  });
+
+  it('keeps a field and a column with the same name apart for cases', () => {
+    const sqlite = database();
+    const repository = new SqliteDocumentTemplateRepository(system);
+    const templateId = addTemplate(sqlite);
+    repository.saveFieldCase({ transaction: sqlite, templateId, address: { list: null, name: 'ПІБ' }, grammaticalCase: 'DATIVE' });
+    repository.saveFieldCase({ transaction: sqlite, templateId, address: { list: 'Особи', name: 'ПІБ' }, grammaticalCase: 'GENITIVE' });
+
+    expect(repository.listFieldCases({ transaction: sqlite, templateId })).toEqual([
+      { list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' },
+      { list: 'Особи', name: 'ПІБ', grammaticalCase: 'GENITIVE' },
+    ]);
+  });
+
+  it('deleting a template deletes its field cases', () => {
+    const sqlite = database();
+    const repository = new SqliteDocumentTemplateRepository(system);
+    const templateId = addTemplate(sqlite);
+    repository.saveFieldCase({ transaction: sqlite, templateId, address: { list: null, name: 'ПІБ' }, grammaticalCase: 'DATIVE' });
+    repository.delete({ transaction: sqlite, id: templateId });
+
+    expect(sqlite.prepare('SELECT COUNT(*) AS total FROM document_template_field_cases').get()).toEqual({ total: 0 });
+  });
+
   it('deleting a template deletes its field kinds', () => {
     const sqlite = database();
     const repository = new SqliteDocumentTemplateRepository(system);

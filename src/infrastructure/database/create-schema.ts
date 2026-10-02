@@ -76,6 +76,15 @@ const documentTemplateTables = `
     kind TEXT NOT NULL CHECK (kind IN ('DATE','RESPONSIBLE_PERSON','LOCATION','ACCOUNTING_BOOK','DOCUMENT_REGISTER','INVENTORY_NAME','INVENTORY_NUMBER','INVENTORY_UNIT','INVENTORY_PRICE')),
     PRIMARY KEY (template_id, list_name, field_name)
   );
+
+  -- list_name = '' addresses a field outside any list. NOMINATIVE is the absence of a row.
+  CREATE TABLE IF NOT EXISTS document_template_field_cases (
+    template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
+    list_name TEXT NOT NULL,
+    field_name TEXT NOT NULL,
+    grammatical_case TEXT NOT NULL CHECK (grammatical_case IN ('GENITIVE','DATIVE','ACCUSATIVE','ABLATIVE','LOCATIVE','VOCATIVE')),
+    PRIMARY KEY (template_id, list_name, field_name)
+  );
 `;
 
 const baseline = `

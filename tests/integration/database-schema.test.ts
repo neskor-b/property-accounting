@@ -255,6 +255,7 @@ describe('database schema', () => {
       'document_links',
       'document_registers',
       'document_tags',
+      'document_template_field_cases',
       'document_template_field_kinds',
       'document_templates',
       'document_type_statuses',
@@ -322,15 +323,26 @@ describe('database schema', () => {
     expect(insert.run('DATE').changes).toBe(1);
   });
 
+  it('rejects NOMINATIVE and unknown values in document template field cases', () => {
+    const context = openTestDatabase();
+    context.sqlite.prepare(`INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
+      VALUES ('t', 'Акт', 'a.docx', x'00', 'd', 'now', 'now')`).run();
+    const insert = context.sqlite.prepare("INSERT INTO document_template_field_cases (template_id, list_name, field_name, grammatical_case) VALUES ('t', '', 'ПІБ', ?)");
+
+    expect(() => insert.run('NOMINATIVE')).toThrow(/CHECK/);
+    expect(() => insert.run('FOO')).toThrow(/CHECK/);
+    expect(insert.run('DATIVE').changes).toBe(1);
+  });
+
   it('adds document template tables to an existing stamped database', () => {
     const databasePath = createTestDatabasePath();
     const original = openTrackedDatabase(databasePath);
-    original.sqlite.exec('DROP TABLE document_template_field_kinds; DROP TABLE generated_documents; DROP TABLE document_templates;');
+    original.sqlite.exec('DROP TABLE document_template_field_cases; DROP TABLE document_template_field_kinds; DROP TABLE generated_documents; DROP TABLE document_templates;');
     original.close();
 
     const reopened = openTrackedDatabase(databasePath);
-    const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('document_template_field_kinds', 'document_templates', 'generated_documents') ORDER BY name").all();
-    expect(tables).toEqual([{ name: 'document_template_field_kinds' }, { name: 'document_templates' }, { name: 'generated_documents' }]);
+    const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('document_template_field_cases', 'document_template_field_kinds', 'document_templates', 'generated_documents') ORDER BY name").all();
+    expect(tables).toEqual([{ name: 'document_template_field_cases' }, { name: 'document_template_field_kinds' }, { name: 'document_templates' }, { name: 'generated_documents' }]);
     expect(reopened.sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get()).toEqual({ value: String(SCHEMA_STAMP) });
   });
 

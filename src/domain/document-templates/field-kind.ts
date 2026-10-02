@@ -1,3 +1,4 @@
+import type { IndirectCase } from '../inflection';
 import type { TemplateForm } from './template-form';
 
 export const templateFieldKinds = [
@@ -20,6 +21,13 @@ export type TemplateFieldAddress = { list: string | null; name: string };
 
 /** `TEXT` is the absence of a setting, so it is never stored. */
 export type TemplateFieldKindSetting = TemplateFieldAddress & { kind: Exclude<TemplateFieldKind, 'TEXT'> };
+
+/** `NOMINATIVE` is the absence of a setting, so it is never stored. */
+export type TemplateFieldCaseSetting = TemplateFieldAddress & { grammaticalCase: IndirectCase };
+
+export function fieldKindHasCase(kind: TemplateFieldKind): boolean {
+  return kind === 'RESPONSIBLE_PERSON';
+}
 
 export function hasTemplateField(form: TemplateForm, address: TemplateFieldAddress): boolean {
   if (address.list === null) return form.fields.includes(address.name);

@@ -1,4 +1,5 @@
-import type { TemplateFieldAddress, TemplateFieldKind, TemplateFieldKindSetting } from '../../domain/document-templates';
+import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting } from '../../domain/document-templates';
+import type { GrammaticalCase } from '../../domain/inflection';
 
 export type StoredTemplate = {
   id: string;
@@ -25,6 +26,8 @@ export interface DocumentTemplateRepository<Transaction> {
   delete(input: { transaction: Transaction; id: string }): void;
   listFieldKinds(input: { transaction: Transaction; templateId: string }): readonly TemplateFieldKindSetting[];
   saveFieldKind(input: { transaction: Transaction; templateId: string; address: TemplateFieldAddress; kind: TemplateFieldKind }): void;
+  listFieldCases(input: { transaction: Transaction; templateId: string }): readonly TemplateFieldCaseSetting[];
+  saveFieldCase(input: { transaction: Transaction; templateId: string; address: TemplateFieldAddress; grammaticalCase: GrammaticalCase }): void;
 }
 
 export type StoredGeneratedDocument = {

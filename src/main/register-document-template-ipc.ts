@@ -2,7 +2,7 @@ import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
 import {
   documentTemplateListRequestSchema, documentTemplateGetRequestSchema, documentTemplateImportRequestSchema,
   documentTemplateRenameRequestSchema, documentTemplateDeleteRequestSchema,
-  documentTemplateOpenOriginalRequestSchema, documentTemplateSetFieldKindRequestSchema, documentTemplateInflectRequestSchema, generatedDocumentGenerateRequestSchema, generatedDocumentListRequestSchema,
+  documentTemplateOpenOriginalRequestSchema, documentTemplateSetFieldKindRequestSchema, documentTemplateInflectRequestSchema, documentTemplateSetFieldCaseRequestSchema, generatedDocumentGenerateRequestSchema, generatedDocumentListRequestSchema,
   generatedDocumentGetValuesRequestSchema, generatedDocumentRenameRequestSchema, generatedDocumentLinkRequestSchema,
   generatedDocumentUnlinkRequestSchema, generatedDocumentDeleteRequestSchema, generatedDocumentOpenRequestSchema,
   generatedDocumentSaveAsRequestSchema,
@@ -51,6 +51,11 @@ export function registerDocumentTemplateIpc(input: RegisterIpcHandlersInput): vo
     channel: ipcChannels.documentTemplateSetFieldKind, schema: documentTemplateSetFieldKindRequestSchema,
     invoke: ({ id, list, name, kind }) => documentTemplates.setFieldKind({ templateId: id, list, name, kind }),
     mapValue: command(ipcChannels.documentTemplateSetFieldKind),
+  });
+  register(input, {
+    channel: ipcChannels.documentTemplateSetFieldCase, schema: documentTemplateSetFieldCaseRequestSchema,
+    invoke: ({ id, list, name, grammaticalCase }) => documentTemplates.setFieldCase({ templateId: id, list, name, grammaticalCase }),
+    mapValue: command(ipcChannels.documentTemplateSetFieldCase),
   });
   register(input, { channel: ipcChannels.documentTemplateInflect, schema: documentTemplateInflectRequestSchema, invoke: ({ items }) => inflectTemplateValues.inflect(items), mapValue: command(ipcChannels.documentTemplateInflect) });
   register(input, { channel: ipcChannels.generatedDocumentGenerate, schema: generatedDocumentGenerateRequestSchema, invoke: (request) => generateDocument.generate(request), mapValue: command(ipcChannels.generatedDocumentGenerate) });

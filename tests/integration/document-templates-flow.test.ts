@@ -79,6 +79,47 @@ describe('document templates application flow', () => {
     if (reset.ok) expect(reset.value.template.updatedAt).toBe(before.value.template.updatedAt);
   });
 
+  it('sets and reads a field case', async () => {
+    const f = flow();
+    await f.manage.import({ fileName: 'Акт.docx', bytes: buildDocx(paragraph('{ПІБ}')) });
+    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON' });
+
+    expect(await f.manage.setFieldCase({ templateId: 'template-1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' })).toEqual({ ok: true, value: undefined });
+    expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: { fieldCases: [{ list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' }] } });
+
+    await f.manage.setFieldCase({ templateId: 'template-1', list: null, name: 'ПІБ', grammaticalCase: 'NOMINATIVE' });
+    expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: { fieldCases: [] } });
+  });
+
+  it('rejects a case for a text field', async () => {
+    const f = flow();
+    await f.manage.import({ fileName: 'Акт.docx', bytes: buildDocx(paragraph('{ПІБ}')) });
+
+    expect(await f.manage.setFieldCase({ templateId: 'template-1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' }))
+      .toMatchObject({ ok: false, error: { code: 'TEMPLATE_FIELD_CASE_NOT_APPLICABLE', message: 'Для цього типу поля відмінок не задається' } });
+    expect(f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_template_field_cases').get()).toEqual({ count: 0 });
+  });
+
+  it('changing the kind to DATE resets the case', async () => {
+    const f = flow();
+    await f.manage.import({ fileName: 'Акт.docx', bytes: buildDocx(paragraph('{ПІБ}')) });
+    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON' });
+    await f.manage.setFieldCase({ templateId: 'template-1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' });
+
+    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'DATE' });
+    expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: { fieldCases: [] } });
+  });
+
+  it('rejects a case for a missing template or mark', async () => {
+    const f = flow();
+    await f.manage.import({ fileName: 'Акт.docx', bytes: buildDocx(paragraph('{ПІБ}')) });
+
+    expect(await f.manage.setFieldCase({ templateId: 'missing', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' }))
+      .toMatchObject({ ok: false, error: { code: 'TEMPLATE_NOT_FOUND' } });
+    expect(await f.manage.setFieldCase({ templateId: 'template-1', list: 'Рядки', name: 'ПІБ', grammaticalCase: 'DATIVE' }))
+      .toMatchObject({ ok: false, error: { code: 'TEMPLATE_FIELD_NOT_FOUND' } });
+  });
+
   it('rejects a kind for a missing template or mark', async () => {
     const f = flow();
     await f.manage.import({ fileName: 'Акт.docx', bytes: buildDocx(paragraph('{ПІБ}') + paragraph('{#Рядки}') + paragraph('{Назва}') + paragraph('{/Рядки}')) });

@@ -41,6 +41,8 @@ function fixtures() {
     delete: ({ id }) => { templates.delete(id); for (const [key, document] of generated) if (document.templateId === id) generated.set(key, { ...document, templateId: null }); },
     listFieldKinds: () => [],
     saveFieldKind: () => undefined,
+    listFieldCases: () => [],
+    saveFieldCase: () => undefined,
   };
   const generatedRepo: GeneratedDocumentRepository<Tx> = {
     insert: ({ document }) => { const stored = { ...document, id: `generated-${generated.size + 1}`, createdAt: 'now', updatedAt: 'now' }; generated.set(stored.id, stored); return stored; },

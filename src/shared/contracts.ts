@@ -118,6 +118,7 @@ export type PublicErrorCode =
   | 'TEMPLATE_MARKUP_INVALID'
   | 'TEMPLATE_NOT_FOUND'
   | 'TEMPLATE_FIELD_NOT_FOUND'
+  | 'TEMPLATE_FIELD_CASE_NOT_APPLICABLE'
   | 'GENERATED_DOCUMENT_NOT_FOUND'
   | 'GENERATION_VALUES_INVALID'
   | 'FILE_OPEN_FAILED'
@@ -565,7 +566,11 @@ export type TemplateSummaryDto = {
 };
 export type TemplateFormDto = { readonly fields: readonly string[]; readonly lists: readonly { readonly name: string; readonly columns: readonly string[] }[] };
 export type TemplateFieldKindDto = { readonly list: string | null; readonly name: string; readonly kind: Exclude<TemplateFieldKind, 'TEXT'> };
-export type DocumentTemplateDetailsDto = { readonly template: TemplateSummaryDto; readonly form: TemplateFormDto; readonly fieldKinds: readonly TemplateFieldKindDto[] };
+export type TemplateFieldCaseDto = { readonly list: string | null; readonly name: string; readonly grammaticalCase: Exclude<GrammaticalCase, 'NOMINATIVE'> };
+export type DocumentTemplateDetailsDto = {
+  readonly template: TemplateSummaryDto; readonly form: TemplateFormDto;
+  readonly fieldKinds: readonly TemplateFieldKindDto[]; readonly fieldCases: readonly TemplateFieldCaseDto[];
+};
 export type InflectedValueDto = { readonly text: string; readonly warning: 'GENDER_UNKNOWN' | 'NAME_NOT_RECOGNIZED' | null };
 export type InflectionRequestDto = {
   readonly text: string; readonly grammaticalCase: GrammaticalCase;
@@ -589,6 +594,7 @@ export type AccountingApi = Readonly<{
     delete(id: string): Promise<Result<void>>;
     openOriginal(id: string): Promise<Result<OpenReadOnlyCopyOutcomeDto>>;
     setFieldKind(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind }): Promise<Result<void>>;
+    setFieldCase(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly grammaticalCase: GrammaticalCase }): Promise<Result<void>>;
     inflect(items: readonly InflectionRequestDto[]): Promise<Result<readonly InflectedValueDto[]>>;
   }>;
   generatedDocuments: Readonly<{

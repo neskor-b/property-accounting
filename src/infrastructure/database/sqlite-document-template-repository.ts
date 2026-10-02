@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
-import type { TemplateFieldAddress, TemplateFieldKind, TemplateFieldKindSetting } from '../../domain/document-templates';
+import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting } from '../../domain/document-templates';
+import type { GrammaticalCase } from '../../domain/inflection';
 import type { DocumentTemplateRepository, StoredTemplate, TemplateListSource, TemplateSummary } from '../../application/ports/document-template-repository';
 
 type RepositorySystem = { readonly createId: () => string; readonly now: () => string };
@@ -73,5 +74,26 @@ export class SqliteDocumentTemplateRepository implements DocumentTemplateReposit
       VALUES (?, ?, ?, ?)
       ON CONFLICT(template_id, list_name, field_name) DO UPDATE SET kind = excluded.kind`)
       .run(templateId, listName, address.name, kind);
+  }
+
+  public listFieldCases(input: { transaction: BetterSqlite3.Database; templateId: string }): readonly TemplateFieldCaseSetting[] {
+    const rows = input.transaction.prepare(`SELECT list_name AS listName, field_name AS name, grammatical_case AS grammaticalCase
+      FROM document_template_field_cases WHERE template_id = ? ORDER BY list_name, field_name`)
+      .all(input.templateId) as { listName: string; name: string; grammaticalCase: TemplateFieldCaseSetting['grammaticalCase'] }[];
+    return rows.map((row) => ({ list: row.listName === '' ? null : row.listName, name: row.name, grammaticalCase: row.grammaticalCase }));
+  }
+
+  public saveFieldCase(input: { transaction: BetterSqlite3.Database; templateId: string; address: TemplateFieldAddress; grammaticalCase: GrammaticalCase }): void {
+    const { transaction, templateId, address, grammaticalCase } = input;
+    const listName = address.list ?? '';
+    if (grammaticalCase === 'NOMINATIVE') {
+      transaction.prepare('DELETE FROM document_template_field_cases WHERE template_id = ? AND list_name = ? AND field_name = ?')
+        .run(templateId, listName, address.name);
+      return;
+    }
+    transaction.prepare(`INSERT INTO document_template_field_cases (template_id, list_name, field_name, grammatical_case)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(template_id, list_name, field_name) DO UPDATE SET grammatical_case = excluded.grammatical_case`)
+      .run(templateId, listName, address.name, grammaticalCase);
   }
 }
