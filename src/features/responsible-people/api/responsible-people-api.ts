@@ -75,6 +75,18 @@ export function useMovePersonAttribute() {
   });
 }
 
+export function useActivatePersonAttribute() {
+  const invalidate = useInvalidateAttributes();
+  return useMutation({
+    mutationFn: (id: string): Promise<void> => invokeAccountingApi(
+      () => window.accountingApi.responsiblePeople.activateAttribute(id),
+      'Не вдалося активувати реквізит',
+    ),
+    onSuccess: invalidate,
+    retry: false,
+  });
+}
+
 export function useDeactivatePersonAttribute() {
   const invalidate = useInvalidateAttributes();
   return useMutation({

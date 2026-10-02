@@ -67,6 +67,7 @@ export const ipcChannels = Object.freeze({
   responsiblePersonAttributeCreate: 'accounting:responsible-person-attributes:create',
   responsiblePersonAttributeRename: 'accounting:responsible-person-attributes:rename',
   responsiblePersonAttributeMove: 'accounting:responsible-person-attributes:move',
+  responsiblePersonAttributeActivate: 'accounting:responsible-person-attributes:activate',
   responsiblePersonAttributeDeactivate: 'accounting:responsible-person-attributes:deactivate',
   responsiblePersonList: 'accounting:responsible-people:list',
   responsiblePersonCreate: 'accounting:responsible-people:create',

@@ -70,6 +70,17 @@ export class ManageResponsiblePersonAttributes<Transaction = unknown> {
     });
   }
 
+  public activate(id: string): Promise<Result<void, PersonAttributesFailure>> {
+    return this.transactions.run({
+      persistenceFailure: storageFailure,
+      work: (transaction) => {
+        if (!this.repository.listAttributes({ transaction }).some((attribute) => attribute.id === id)) return err(notFound);
+        this.repository.activateAttribute({ transaction, id });
+        return ok(undefined);
+      },
+    });
+  }
+
   public deactivate(id: string): Promise<Result<void, PersonAttributesFailure>> {
     return this.transactions.run({
       persistenceFailure: storageFailure,

@@ -1,0 +1,1 @@
+export { PersonAttributesDrawer } from './PersonAttributesDrawer';

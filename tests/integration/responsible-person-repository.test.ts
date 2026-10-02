@@ -62,6 +62,14 @@ describe('SqliteResponsiblePersonRepository', () => {
     expect(sqlite.prepare('SELECT value FROM responsible_person_attribute_values').all()).toEqual([{ value: 'солдат' }]);
   });
 
+  it('activating restores a deactivated attribute', () => {
+    const { repository, sqlite, addAttribute } = setup();
+    addAttribute('Звання');
+    repository.deactivateAttribute({ transaction: sqlite, id: 'attr-Звання' });
+    repository.activateAttribute({ transaction: sqlite, id: 'attr-Звання' });
+    expect(repository.listAttributes({ transaction: sqlite })).toMatchObject([{ isActive: true }]);
+  });
+
   it('replaces and removes values', () => {
     const { repository, sqlite, addAttribute } = setup();
     addAttribute('Звання');

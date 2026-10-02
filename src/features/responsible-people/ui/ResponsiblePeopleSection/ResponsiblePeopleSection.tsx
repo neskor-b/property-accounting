@@ -13,7 +13,7 @@ import {
   usePersonAttributesQuery,
   useResponsiblePeopleQuery,
 } from '../../api/responsible-people-api';
-import { PersonAttributesModal } from '../PersonAttributesModal';
+import { PersonAttributesDrawer } from '../PersonAttributesDrawer';
 
 const copy = referenceCopy.RESPONSIBLE_PERSON;
 
@@ -132,7 +132,7 @@ export function ResponsiblePeopleSection() {
           ),
         }}
       />
-      <PersonAttributesModal open={attributesOpen} onClose={() => setAttributesOpen(false)} />
+      <PersonAttributesDrawer open={attributesOpen} onClose={() => setAttributesOpen(false)} />
     </section>
   );
 }

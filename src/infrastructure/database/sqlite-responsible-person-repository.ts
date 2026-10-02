@@ -51,6 +51,11 @@ export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepos
       .run(this.system.now(), input.id);
   }
 
+  public activateAttribute(input: { transaction: Database; id: string }): void {
+    input.transaction.prepare('UPDATE responsible_person_attributes SET is_active = 1, updated_at = ? WHERE id = ?')
+      .run(this.system.now(), input.id);
+  }
+
   public insertPerson(input: { transaction: Database; person: { id: string; name: string } }): void {
     const now = this.system.now();
     input.transaction.prepare('INSERT INTO responsible_people (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)')

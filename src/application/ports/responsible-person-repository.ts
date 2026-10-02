@@ -12,6 +12,8 @@ export interface ResponsiblePersonRepository<Transaction> {
   swapAttributeOrder(input: { transaction: Transaction; firstId: string; secondId: string }): void;
   /** Values stay in the database: deactivation hides an attribute, it does not delete data. */
   deactivateAttribute(input: { transaction: Transaction; id: string }): void;
+  /** Brings a deactivated attribute back; its stored values were never touched. */
+  activateAttribute(input: { transaction: Transaction; id: string }): void;
   insertPerson(input: { transaction: Transaction; person: { id: string; name: string } }): void;
   /** `false` when no such person exists. */
   renamePerson(input: { transaction: Transaction; id: string; name: string }): boolean;

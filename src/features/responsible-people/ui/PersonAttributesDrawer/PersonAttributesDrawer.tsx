@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
-import { App as AntdApp, Button, Flex, Form, Input, List, Modal, Popconfirm, Tag, Tooltip } from 'antd';
+import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, EditOutlined, UndoOutlined } from '@ant-design/icons';
+import { App as AntdApp, Button, Drawer, Flex, Form, Input, List, Popconfirm, Tag, Tooltip } from 'antd';
 import { useId, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -9,6 +9,7 @@ import { failureNotification, publicErrorOf } from '../../../../renderer/lib/inv
 import type { PersonAttributeDto } from '../../../../shared/contracts';
 import { ReferenceNameModal } from '../../../references';
 import {
+  useActivatePersonAttribute,
   useCreatePersonAttribute,
   useDeactivatePersonAttribute,
   useMovePersonAttribute,
@@ -24,7 +25,7 @@ type Props = {
 const newAttributeSchema = z.object({ name: z.string().trim().min(1, 'Назва реквізиту є обовʼязковою') });
 type NewAttributeValues = z.infer<typeof newAttributeSchema>;
 
-export function PersonAttributesModal({ open, onClose }: Props) {
+export function PersonAttributesDrawer({ open, onClose }: Props) {
   const { notification } = AntdApp.useApp();
   const inputId = useId();
   const attributes = usePersonAttributesQuery();
@@ -32,6 +33,7 @@ export function PersonAttributesModal({ open, onClose }: Props) {
   const rename = useRenamePersonAttribute();
   const move = useMovePersonAttribute();
   const deactivate = useDeactivatePersonAttribute();
+  const activate = useActivatePersonAttribute();
   const [renaming, setRenaming] = useState<PersonAttributeDto | null>(null);
   // ReferenceNameModal не скидає введене між відкриттями; новий key монтує його наново (див. його коментар).
   const [renameSession, setRenameSession] = useState(0);
@@ -71,7 +73,8 @@ export function PersonAttributesModal({ open, onClose }: Props) {
   const list = attributes.data ?? [];
 
   return (
-    <Modal open={open} title="Реквізити осіб" footer={<Button onClick={onClose}>Закрити</Button>} onCancel={onClose} destroyOnHidden>
+    <>
+    <Drawer open={open} title="Реквізити осіб" size={480} onClose={onClose} destroyOnHidden>
       {attributes.isLoading ? <LoadingState description="Завантаження реквізитів…" /> : null}
       {attributes.isError ? (
         <AlertState description={publicErrorOf(attributes.error, 'Не вдалося завантажити реквізити осіб')?.message} />
@@ -115,7 +118,15 @@ export function PersonAttributesModal({ open, onClose }: Props) {
                   >
                     <Button type="text" size="small" danger icon={<DeleteOutlined aria-hidden="true" />} aria-label={`Деактивувати «${attribute.name}»`} />
                   </Popconfirm>
-                ) : null,
+                ) : (
+                  <Tooltip key="activate" title="Активувати">
+                    <Button
+                      type="text" size="small" icon={<UndoOutlined aria-hidden="true" />}
+                      aria-label={`Активувати «${attribute.name}»`}
+                      onClick={() => void run(() => activate.mutateAsync(attribute.id), 'Не вдалося активувати реквізит')}
+                    />
+                  </Tooltip>
+                ),
               ].filter((action) => action !== null)}
             >
               <Flex gap="small" align="center">
@@ -134,6 +145,7 @@ export function PersonAttributesModal({ open, onClose }: Props) {
           </Flex>
         </Form.Item>
       </Form>
+    </Drawer>
       <ReferenceNameModal
         key={renameSession}
         open={renaming !== null}
@@ -148,6 +160,6 @@ export function PersonAttributesModal({ open, onClose }: Props) {
         }}
         onCancel={() => setRenaming(null)}
       />
-    </Modal>
+    </>
   );
 }
