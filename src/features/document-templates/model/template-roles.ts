@@ -1,4 +1,4 @@
-import type { TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFieldRoleChoiceDto, TemplateFieldRoleDto, TemplateRoleDto } from '../../../shared/contracts';
+import type { TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFieldRoleDto, TemplateRoleDto } from '../../../shared/contracts';
 import type { TemplateFieldKind } from '../../../shared/schemas';
 import { fieldCaseAt, fieldKindAt, fieldKindHasCase, grammaticalCaseLabels, isInventoryKind, type TemplateFieldAddressDto } from './template-field-kinds';
 
@@ -19,20 +19,6 @@ export function fieldsOfRole(fieldRoles: readonly TemplateFieldRoleDto[], roleId
 // Mirrors the backend rule (domain fieldKindTakesRole): only person fields belong to a role.
 export function fieldKindTakesRole(kind: TemplateFieldKind): boolean {
   return kind === 'RESPONSIBLE_PERSON' || kind === 'PERSON_ATTRIBUTE';
-}
-
-// A field switched to a person kind joins the scope's first role, and starts a role named after itself
-// when the scope has none. The name gets « 2», « 3»… when the scope already has a role named like the field.
-export function defaultRoleChoice(input: {
-  readonly roles: readonly TemplateRoleDto[];
-  readonly list: string | null;
-  readonly kind: TemplateFieldKind;
-  readonly fieldName: string;
-}): TemplateFieldRoleChoiceDto | null {
-  if (!fieldKindTakesRole(input.kind)) return null;
-  const scopeRoles = rolesInScope(input.roles, input.list);
-  if (scopeRoles.length > 0) return { roleId: scopeRoles[0].id };
-  return { newRoleName: input.fieldName };
 }
 
 // One picker on the generation form: a person role, or the one inventory card that all inventory

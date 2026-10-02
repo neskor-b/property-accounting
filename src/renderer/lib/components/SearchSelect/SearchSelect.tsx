@@ -6,6 +6,7 @@ import styles from './SearchSelect.module.css';
 type SearchSelectProps = {
   readonly id: string;
   readonly className?: string;
+  readonly popupWidth?: number;
   readonly label: string;
   readonly placeholder: string;
   readonly source: SearchSelectSource;
@@ -22,6 +23,7 @@ type SearchSelectProps = {
 export function SearchSelect({
   id,
   className,
+  popupWidth,
   label,
   placeholder,
   source,
@@ -37,6 +39,10 @@ export function SearchSelect({
       <Select
         id={id}
         className={className}
+        style={{ width: '100%' }}
+        popupMatchSelectWidth={popupWidth}
+        styles={{ popup: { root: { maxWidth: 'calc(100vw - 32px)' } } }}
+        optionRender={popupWidth ? (option) => <div style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{option.label}</div> : undefined}
         aria-label={label}
         allowClear
         showSearch={{

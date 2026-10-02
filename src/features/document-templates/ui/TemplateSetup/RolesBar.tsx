@@ -27,7 +27,7 @@ export function RolesBar({ templateId, list, roles, fieldRoles }: Props) {
     try {
       await rename.mutateAsync({ roleId: role.id, name });
     } catch (error) {
-      notification.error(failureNotification(error, 'Не вдалося перейменувати роль'));
+      notification.error(failureNotification(error, 'Не вдалося перейменувати учасника'));
     }
   }
 
@@ -35,13 +35,14 @@ export function RolesBar({ templateId, list, roles, fieldRoles }: Props) {
     try {
       await remove.mutateAsync(role.id);
     } catch (error) {
-      notification.error(failureNotification(error, 'Не вдалося видалити роль'));
+      notification.error(failureNotification(error, 'Не вдалося видалити учасника'));
     }
   }
 
   return (
     <Flex align="center" gap="small" wrap className={styles.rolesBar}>
-      <Typography.Text strong>Особи в документі</Typography.Text>
+      <Typography.Paragraph type="secondary" style={{ width: '100%', marginBottom: 0 }}>Зміни учасників зберігаються одразу й діють для всіх їхніх полів у цьому блоці.</Typography.Paragraph>
+      <Typography.Text strong>Учасники</Typography.Text>
       {roles.map((role) => (
         <Tag
           key={role.id}
@@ -52,19 +53,19 @@ export function RolesBar({ templateId, list, roles, fieldRoles }: Props) {
             {role.name}
           </Typography.Text>
           <Popconfirm
-            title={`Видалити роль «${role.name}»?`}
-            description={`Поля ролі стануть текстовими: ${fieldsOfRole(fieldRoles, role.id).length}`}
+            title={`Видалити учасника «${role.name}»?`}
+            description={`Поля учасника стануть текстовими: ${fieldsOfRole(fieldRoles, role.id).length}`}
             okText="Видалити"
             cancelText="Скасувати"
             okButtonProps={{ danger: true }}
             onConfirm={() => removeRole(role)}
           >
-            <Button type="text" size="small" icon={<CloseOutlined aria-hidden="true" />} aria-label={`Видалити роль «${role.name}»`} />
+            <Button type="text" size="small" icon={<CloseOutlined aria-hidden="true" />} aria-label={`Видалити учасника «${role.name}»`} />
           </Popconfirm>
         </Tag>
       ))}
       <Button size="small" icon={<PlusOutlined aria-hidden="true" />} onClick={() => setCreating(true)}>
-        Додати роль
+        Додати учасника
       </Button>
       {creating ? <RoleCreateModal templateId={templateId} list={list} onClose={() => setCreating(false)} /> : null}
     </Flex>

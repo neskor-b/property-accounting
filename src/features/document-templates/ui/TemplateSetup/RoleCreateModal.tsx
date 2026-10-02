@@ -4,19 +4,21 @@ import { useId } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import type { TemplateRoleDto } from '../../../../shared/contracts';
 import { useTemplateRoleCreateMutation } from '../../api/document-template-api';
 
 const roleSchema = z.object({
-  name: z.string().trim().min(1, 'Укажіть назву ролі').max(100, 'Назва має містити не більше 100 символів'),
+  name: z.string().trim().min(1, 'Укажіть назву учасника').max(100, 'Назва має містити не більше 100 символів'),
 });
 
 type RoleValues = z.input<typeof roleSchema>;
 type RoleOutput = z.output<typeof roleSchema>;
 
-export function RoleCreateModal({ templateId, list, onClose }: {
+export function RoleCreateModal({ templateId, list, onClose, onCreated }: {
   readonly templateId: string;
   readonly list: string | null;
   readonly onClose: () => void;
+  readonly onCreated?: (role: TemplateRoleDto) => void;
 }) {
   const nameId = useId();
   const { notification } = AntdApp.useApp();
@@ -28,14 +30,15 @@ export function RoleCreateModal({ templateId, list, onClose }: {
 
   async function submit(values: RoleOutput): Promise<void> {
     try {
-      await create.mutateAsync({ list, name: values.name });
-      onClose();
+      const role = await create.mutateAsync({ list, name: values.name });
+      if (onCreated) onCreated(role);
+      else onClose();
     } catch (error) {
-      const failure = publicErrorOf(error, 'Не вдалося створити роль');
+      const failure = publicErrorOf(error, 'Не вдалося додати учасника');
       if (failure?.code === 'TEMPLATE_ROLE_NAME_INVALID' || failure?.code === 'TEMPLATE_ROLE_NAME_TAKEN') {
         setError('name', { type: 'server', message: failure.message }, { shouldFocus: true });
       } else {
-        notification.error(failureNotification(error, 'Не вдалося створити роль'));
+        notification.error(failureNotification(error, 'Не вдалося додати учасника'));
       }
     }
   }
@@ -43,12 +46,13 @@ export function RoleCreateModal({ templateId, list, onClose }: {
   return (
     <Modal
       open
-      title="Нова роль"
+      title="Новий учасник"
       okText="Створити"
       cancelText="Скасувати"
       confirmLoading={create.isPending}
       onOk={() => void handleSubmit(submit)()}
-      onCancel={onClose}
+      onCancel={() => { if (!create.isPending) onClose(); }}
+      cancelButtonProps={{ disabled: create.isPending }}
       destroyOnHidden
     >
       <Form layout="vertical" onFinish={handleSubmit(submit)}>
@@ -59,7 +63,7 @@ export function RoleCreateModal({ templateId, list, onClose }: {
           help={formState.errors.name?.message ?? 'Хто в документі: наприклад, Здав, Прийняв, Начальник'}
           style={{ marginBottom: 0 }}
         >
-          <Controller name="name" control={control} render={({ field }) => <Input id={nameId} autoFocus placeholder="Наприклад, Здав" {...field} />} />
+          <Controller name="name" control={control} render={({ field }) => <Input id={nameId} autoFocus placeholder="Наприклад, Отримувач" {...field} />} />
         </Form.Item>
       </Form>
     </Modal>

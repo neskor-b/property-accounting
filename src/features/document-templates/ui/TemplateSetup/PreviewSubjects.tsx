@@ -6,6 +6,7 @@ import { PersonSelect } from '../../../responsible-people';
 import styles from './TemplateSetup.module.css';
 
 type Props = {
+  readonly source: 'PERSON' | 'INVENTORY';
   readonly person: ResponsiblePersonDto | null;
   readonly onPersonChange: (person: ResponsiblePersonDto) => void;
   readonly itemId: string;
@@ -15,17 +16,17 @@ type Props = {
 };
 
 // Only the examples in the field tables depend on these: nothing here is saved with the template.
-export function PreviewSubjects({ person, onPersonChange, itemId, item, itemError, onItemChange }: Props) {
+export function PreviewSubjects({ source, person, onPersonChange, itemId, item, itemError, onItemChange }: Props) {
   const personId = useId();
   const itemFieldId = useId();
 
   return (
     <Form layout="vertical" className={styles.preview}>
       <Flex gap="middle" wrap>
-        <Form.Item label="Показувати приклад для особи" htmlFor={personId} style={{ flex: 1, minWidth: 240, marginBottom: 0 }}>
+        {source === 'PERSON' ? <Form.Item label="Особа для прикладу" htmlFor={personId} style={{ flex: 1, minWidth: 240, marginBottom: 0 }}>
           <PersonSelect id={personId} value={person?.id ?? null} onChange={onPersonChange} attributeIds={[]} />
-        </Form.Item>
-        <Form.Item label="Показувати приклад для майна" htmlFor={itemFieldId} style={{ flex: 1, minWidth: 240, marginBottom: 0 }}>
+        </Form.Item> : null}
+        {source === 'INVENTORY' ? <Form.Item label="Майно для прикладу" htmlFor={itemFieldId} style={{ flex: 1, minWidth: 240, marginBottom: 0 }}>
           <InventoryItemSelect
             id={itemFieldId}
             label="Майно для прикладу"
@@ -36,7 +37,7 @@ export function PreviewSubjects({ person, onPersonChange, itemId, item, itemErro
             onBlur={() => undefined}
             disabled={false}
           />
-        </Form.Item>
+        </Form.Item> : null}
       </Flex>
     </Form>
   );

@@ -16,9 +16,10 @@ type Props = {
   // The id picked last: a person or an inventory card, by the slot's kind.
   readonly value: string | null;
   readonly onPick: (input: { readonly subject: RoleSubject; readonly subjectId: string }) => void;
+  readonly onClear: () => void;
 };
 
-export function RolePicker({ id, ariaLabel, slot, attributeIds, value, onPick }: Props) {
+export function RolePicker({ id, ariaLabel, slot, attributeIds, value, onPick, onClear }: Props) {
   const generatedId = useId();
   if (slot.kind === 'PERSON') {
     return (
@@ -32,15 +33,19 @@ export function RolePicker({ id, ariaLabel, slot, attributeIds, value, onPick }:
       />
     );
   }
-  return <InventoryPicker id={id ?? generatedId} ariaLabel={ariaLabel} value={value} onPick={onPick} />;
+  return <InventoryPicker id={id ?? generatedId} ariaLabel={ariaLabel} value={value} onPick={onPick} onClear={onClear} />;
 }
 
-function InventoryPicker({ id, ariaLabel, value, onPick }: Pick<Props, 'ariaLabel' | 'value' | 'onPick'> & { readonly id: string }) {
+function InventoryPicker({ id, ariaLabel, value, onPick, onClear }: Pick<Props, 'ariaLabel' | 'value' | 'onPick' | 'onClear'> & { readonly id: string }) {
   const { notification } = AntdApp.useApp();
-  const summaries = useInventorySummariesQuery(value === null ? [] : [value]);
+  const summaries = useInventorySummariesQuery(value ? [value] : []);
   const loadSummaries = useInventorySummariesLoader();
 
   async function pick(inventoryItemId: string): Promise<void> {
+    if (inventoryItemId === '') {
+      onClear();
+      return;
+    }
     try {
       const item = (await loadSummaries([inventoryItemId])).find((candidate) => candidate.id === inventoryItemId);
       if (item) onPick({ subject: { kind: 'INVENTORY', item }, subjectId: item.id });

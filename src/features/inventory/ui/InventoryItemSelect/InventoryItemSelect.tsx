@@ -40,6 +40,7 @@ export function InventoryItemSelect({
     <SearchSelect
       id={id}
       label={label}
+      popupWidth={560}
       placeholder="Не вказано"
       source={source}
       value={value}

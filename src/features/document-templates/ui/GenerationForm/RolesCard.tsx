@@ -46,6 +46,7 @@ export function RolesCard({ control, slots, fields, fieldRoles, fieldKinds, fiel
                     slot={slot}
                     attributeIds={attributeIds}
                     value={field.value ?? null}
+                    onClear={() => field.onChange('')}
                     onPick={({ subject, subjectId }) => onPick({ slot, subject, subjectId })}
                   />
                 )}

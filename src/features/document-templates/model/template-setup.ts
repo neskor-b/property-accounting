@@ -61,7 +61,7 @@ export type TemplateScope = {
 // Fields outside any list first, then one scope per list; roles and fields never cross a scope.
 export function templateScopes(form: TemplateFormDto): readonly TemplateScope[] {
   return [
-    ...(form.fields.length > 0 ? [{ list: null, title: 'Поля поза списками', fields: form.fields }] : []),
+    ...(form.fields.length > 0 ? [{ list: null, title: 'Основні поля документа', fields: form.fields }] : []),
     ...form.lists.map((list) => ({ list: list.name, title: `Список «${list.name}»`, fields: list.columns })),
   ];
 }

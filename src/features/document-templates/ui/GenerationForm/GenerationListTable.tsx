@@ -76,7 +76,7 @@ export function GenerationListTable({ control, listIndex, name, columns, fieldKi
     ...slots.map((slot) => ({
       title: slot.name,
       key: `slot-${slot.key}`,
-      width: 260,
+      width: 320,
       render: (_value: unknown, _row: (typeof rows)[number], rowIndex: number) => (
         <Controller
           name={`lists.${listIndex}.rows.${rowIndex}.rolePicks.${slot.key}`}
@@ -87,6 +87,7 @@ export function GenerationListTable({ control, listIndex, name, columns, fieldKi
               slot={slot}
               attributeIds={columnsOfSlot(slot.key).flatMap((column) => fieldAttributeIdAt(fieldKinds, { list: name, name: column }) ?? [])}
               value={field.value ?? null}
+              onClear={() => field.onChange('')}
               onPick={({ subject, subjectId }) => onPickSlot({ rowIndex, slot, subject, subjectId })}
             />
           )}
@@ -109,6 +110,7 @@ export function GenerationListTable({ control, listIndex, name, columns, fieldKi
           </Flex>
         ),
         key: columnIndex,
+        width: kind === 'INVENTORY_NAME' ? 300 : kind === 'INVENTORY_UNIT' ? 100 : kind === 'INVENTORY_PRICE' ? 140 : 180,
         render: (_value: unknown, _row: (typeof rows)[number], rowIndex: number) => (
           <Controller
             name={`lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}.value`}
@@ -127,6 +129,7 @@ export function GenerationListTable({ control, listIndex, name, columns, fieldKi
     }),
     {
       key: 'actions',
+      fixed: 'right',
       width: 112,
       render: (_value, _row, rowIndex) => (
         <Flex gap={2} justify="flex-end">
@@ -179,8 +182,9 @@ export function GenerationListTable({ control, listIndex, name, columns, fieldKi
           columns={tableColumns}
           dataSource={rows}
           pagination={false}
+          tableLayout="fixed"
           locale={{ emptyText: 'Рядків ще немає' }}
-          scroll={{ x: 'max-content' }}
+          scroll={{ x: tableColumns.reduce((width, column) => width + Number(column.width ?? 220), 0) }}
         />
         <Flex gap="small">
           <Button

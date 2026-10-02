@@ -140,6 +140,17 @@ export function GenerationForm({
               onApplyCase={(index, field) => inflection.applyCase([fieldCell(index, field)])}
             />
           ) : null}
+
+        </div>
+        <aside className={styles.aside} aria-label="Документ">
+          <GenerationSummary
+            control={control}
+            titleError={formState.errors.title}
+            completeness={completeness}
+            isGenerating={generate.isPending}
+          />
+        </aside>
+        <div className={styles.lists}>
           {form.lists.map((list, index) => (
             <GenerationListTable
               key={index}
@@ -156,14 +167,6 @@ export function GenerationForm({
             />
           ))}
         </div>
-        <aside className={styles.aside} aria-label="Документ">
-          <GenerationSummary
-            control={control}
-            titleError={formState.errors.title}
-            completeness={completeness}
-            isGenerating={generate.isPending}
-          />
-        </aside>
       </div>
     </Form>
   );
