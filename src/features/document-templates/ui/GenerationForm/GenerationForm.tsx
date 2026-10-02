@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { App as AntdApp, Form } from 'antd';
 import { useForm, useWatch } from 'react-hook-form';
-import type { InventorySummaryDto, TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFieldRoleDto, TemplateFormDto, TemplateRoleDto } from '../../../../shared/contracts';
+import type { TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFieldRoleDto, TemplateFormDto, TemplateRoleDto } from '../../../../shared/contracts';
 import type { GenerationValuesRequest } from '../../../../shared/schemas';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useGenerateDocumentMutation } from '../../api/document-template-api';
-import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt, inventoryValue, isInventoryKind } from '../../model/template-field-kinds';
+import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt } from '../../model/template-field-kinds';
 import { fieldRoleIdAt, rolesInScope } from '../../model/template-roles';
 import { generationCompleteness } from '../../model/generation-completeness';
 import {
@@ -65,15 +65,6 @@ export function GenerationForm({
   const completeness = generationCompleteness(form, useWatch({ control }));
   const rolesOutsideLists = rolesInScope(roles, null);
 
-  function fillRowFromInventory(listIndex: number, rowIndex: number, item: InventorySummaryDto): void {
-    form.lists[listIndex].columns.forEach((column, columnIndex) => {
-      const kind = fieldKindAt(fieldKinds, { list: form.lists[listIndex].name, name: column });
-      if (isInventoryKind(kind)) {
-        setValue(`lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}.value`, inventoryValue(item, kind), { shouldDirty: true });
-      }
-    });
-  }
-
   // The path of a cell; the field knows how it is inflected, the form knows where it lives.
   const fieldCell = (index: number, field: FieldInflection) => ({ ...field, path: `fields.${index}` as const });
   const listCell = (listIndex: number, rowIndex: number, columnIndex: number, column: FieldInflection) =>
@@ -94,6 +85,23 @@ export function GenerationForm({
 
   function pickFieldsRole(input: { readonly role: TemplateRoleDto; readonly subject: RoleSubject; readonly subjectId: string }): void {
     void pickRole({ ...input, cells: roleFieldCells(input.role.id), picksPath: `rolePicks.${input.role.id}` });
+  }
+
+  function pickRowRole(listIndex: number, input: { readonly rowIndex: number; readonly role: TemplateRoleDto; readonly subject: RoleSubject; readonly subjectId: string }): void {
+    const { name, columns } = form.lists[listIndex];
+    const cells = columns.flatMap((column, columnIndex) => {
+      const address = { list: name, name: column };
+      if (fieldRoleIdAt(fieldRoles, address) !== input.role.id) return [];
+      return [listCell(listIndex, input.rowIndex, columnIndex, {
+        kind: fieldKindAt(fieldKinds, address),
+        attributeId: fieldAttributeIdAt(fieldKinds, address),
+        grammaticalCase: fieldCaseAt(fieldCases, address),
+      })];
+    });
+    void pickRole({
+      role: input.role, subject: input.subject, subjectId: input.subjectId, cells,
+      picksPath: `lists.${listIndex}.rows.${input.rowIndex}.rolePicks.${input.role.id}`,
+    });
   }
 
   function applyColumnCase(listIndex: number, columnIndex: number, column: FieldInflection): Promise<void> {
@@ -141,7 +149,9 @@ export function GenerationForm({
               columns={list.columns}
               fieldKinds={fieldKinds}
               fieldCases={fieldCases}
-              onPickInventory={(rowIndex, item) => fillRowFromInventory(index, rowIndex, item)}
+              roles={rolesInScope(roles, list.name)}
+              fieldRoles={fieldRoles}
+              onPickRole={(pick) => pickRowRole(index, pick)}
               onApplyCase={(columnIndex, column) => applyColumnCase(index, columnIndex, column)}
             />
           ))}

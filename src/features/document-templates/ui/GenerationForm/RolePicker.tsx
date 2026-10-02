@@ -1,4 +1,5 @@
 import { App as AntdApp } from 'antd';
+import { useId } from 'react';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import type { TemplateRoleDto } from '../../../../shared/contracts';
 import { InventoryItemSelect, useInventorySummariesLoader, useInventorySummariesQuery } from '../../../inventory';
@@ -6,7 +7,9 @@ import { PersonSelect } from '../../../responsible-people';
 import type { RoleSubject } from './useGenerationInflection';
 
 type Props = {
-  readonly id: string;
+  readonly id?: string;
+  // The name of a picker that has no label beside it, such as a list cell.
+  readonly ariaLabel?: string;
   readonly role: TemplateRoleDto;
   // Attributes the role's fields take from a person: shown under the name and searched with it.
   readonly attributeIds: readonly string[];
@@ -15,11 +18,13 @@ type Props = {
   readonly onPick: (input: { readonly subject: RoleSubject; readonly subjectId: string }) => void;
 };
 
-export function RolePicker({ id, role, attributeIds, value, onPick }: Props) {
+export function RolePicker({ id, ariaLabel, role, attributeIds, value, onPick }: Props) {
+  const generatedId = useId();
   if (role.kind === 'PERSON') {
     return (
       <PersonSelect
-        id={id}
+        id={id ?? generatedId}
+        ariaLabel={ariaLabel}
         value={value}
         attributeIds={attributeIds}
         placeholder={`Оберіть особу для ролі «${role.name}»`}
@@ -27,10 +32,10 @@ export function RolePicker({ id, role, attributeIds, value, onPick }: Props) {
       />
     );
   }
-  return <InventoryRolePicker id={id} role={role} value={value} onPick={onPick} />;
+  return <InventoryRolePicker id={id ?? generatedId} role={role} value={value} onPick={onPick} />;
 }
 
-function InventoryRolePicker({ id, role, value, onPick }: Pick<Props, 'id' | 'role' | 'value' | 'onPick'>) {
+function InventoryRolePicker({ id, role, value, onPick }: Pick<Props, 'role' | 'value' | 'onPick'> & { readonly id: string }) {
   const { notification } = AntdApp.useApp();
   const summaries = useInventorySummariesQuery(value === null ? [] : [value]);
   const loadSummaries = useInventorySummariesLoader();

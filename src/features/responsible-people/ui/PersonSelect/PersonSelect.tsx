@@ -4,6 +4,8 @@ import { useResponsiblePeopleQuery } from '../../api/responsible-people-api';
 
 type PersonSelectProps = {
   readonly id?: string;
+  // For a select with no visible label of its own, such as a table cell.
+  readonly ariaLabel?: string;
   readonly value: string | null;
   readonly onChange: (person: ResponsiblePersonDto) => void;
   // Attributes whose values are shown under the name and searched together with it.
@@ -17,7 +19,7 @@ function attributeValuesOf(person: ResponsiblePersonDto, attributeIds: readonly 
     .filter((text) => text !== '');
 }
 
-export function PersonSelect({ id, value, onChange, attributeIds, placeholder = 'Оберіть особу' }: PersonSelectProps) {
+export function PersonSelect({ id, ariaLabel, value, onChange, attributeIds, placeholder = 'Оберіть особу' }: PersonSelectProps) {
   const people = useResponsiblePeopleQuery({ includeInactive: false });
   const options = (people.data ?? []).map((person) => {
     const details = attributeValuesOf(person, attributeIds).join(' · ');
@@ -27,6 +29,7 @@ export function PersonSelect({ id, value, onChange, attributeIds, placeholder = 
   return (
     <Select
       id={id}
+      aria-label={ariaLabel}
       showSearch={{ filterOption: (input, option) => option?.searchText.includes(input.trim().toLocaleLowerCase('uk-UA')) ?? false }}
       placeholder={placeholder}
       loading={people.isLoading}

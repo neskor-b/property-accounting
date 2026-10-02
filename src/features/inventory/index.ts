@@ -3,6 +3,8 @@ export { createInventoryRoutes, inventoryNavigationItem } from './routes';
 // `BasisDocumentSelect` are (docs/rules/renderer.md §3a): the feature that owns inventory cards
 // owns the one field that chooses one.
 export { InventoryItemSelect } from './ui/InventoryItemSelect';
+// Те саме для вибору багатьох карток одразу: форма генерації документа додає з них рядки списку.
+export { InventoryItemsPicker } from './ui/InventoryItemsPicker';
 // Видалення проведеної операції змінює залишки й історію карток її рядків.
 export { invalidateAllInventory, invalidateInventory } from './api/inventory-api';
 // Майстер операції резолвить підпис і одиницю виміру обраного рядка тим самим легким

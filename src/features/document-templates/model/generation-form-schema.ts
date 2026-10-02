@@ -49,6 +49,13 @@ export type GenerationFormSubmitValues = z.output<ReturnType<typeof buildGenerat
 const ownValue = (values: Record<string, string>, name: string): string =>
   Object.hasOwn(values, name) ? values[name] : '';
 
+export type GenerationRow = GenerationFormValues['lists'][number]['rows'][number];
+
+// A row nobody has touched: "Додати кілька" fills such rows at the end of a list before it adds new ones.
+export function isBlankRow(row: GenerationRow): boolean {
+  return row.cells.every((cell) => cell.value.trim() === '') && Object.keys(row.rolePicks).length === 0;
+}
+
 export function initialGenerationFormValues(
   form: TemplateFormDto,
   templateName: string,

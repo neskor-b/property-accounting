@@ -1,0 +1,1 @@
+export { InventoryItemsPicker } from './InventoryItemsPicker';
