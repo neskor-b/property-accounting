@@ -1,5 +1,5 @@
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { GeneratedDocumentSearchRequest, InflectionRequestDto, TemplateFieldRoleChoiceDto } from '../../../shared/contracts';
+import type { GeneratedDocumentSearchRequest, InflectionRequestDto, TemplateFieldRoleChoiceDto, TemplateRoleDto } from '../../../shared/contracts';
 import type { GrammaticalCase, GenerationValuesRequest, TemplateFieldKind } from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
@@ -112,6 +112,50 @@ export function useTemplateFieldKindMutation(templateId: string) {
       await queryClient.invalidateQueries({ queryKey: templateKeys.detail(templateId) });
     },
     retry: false,
+  });
+}
+
+function useTemplateRoleMutation<Request, Value>(input: {
+  readonly templateId: string;
+  readonly call: (request: Request) => Promise<Value>;
+}) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: input.call,
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: templateKeys.detail(input.templateId) });
+    },
+    retry: false,
+  });
+}
+
+export function useTemplateRoleCreateMutation(templateId: string) {
+  return useTemplateRoleMutation({
+    templateId,
+    call: (request: { readonly list: string | null; readonly name: string; readonly kind: TemplateRoleDto['kind'] }) => invokeAccountingApi(
+      () => window.accountingApi.documentTemplates.createRole({ id: templateId, ...request }),
+      'Не вдалося створити роль',
+    ),
+  });
+}
+
+export function useTemplateRoleRenameMutation(templateId: string) {
+  return useTemplateRoleMutation({
+    templateId,
+    call: (request: { readonly roleId: string; readonly name: string }) => invokeAccountingApi(
+      () => window.accountingApi.documentTemplates.renameRole({ id: templateId, ...request }),
+      'Не вдалося перейменувати роль',
+    ),
+  });
+}
+
+export function useTemplateRoleDeleteMutation(templateId: string) {
+  return useTemplateRoleMutation({
+    templateId,
+    call: (roleId: string) => invokeAccountingApi(
+      () => window.accountingApi.documentTemplates.deleteRole({ id: templateId, roleId }),
+      'Не вдалося видалити роль',
+    ),
   });
 }
 

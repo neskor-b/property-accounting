@@ -1,0 +1,39 @@
+import type { TemplateFieldRoleChoiceDto, TemplateFieldRoleDto, TemplateRoleDto } from '../../../shared/contracts';
+import type { TemplateFieldKind } from '../../../shared/schemas';
+import type { TemplateFieldAddressDto } from './template-field-kinds';
+
+export const roleKindLabels: Record<TemplateRoleDto['kind'], string> = { PERSON: 'Особа', INVENTORY: 'Майно' };
+
+export function rolesInScope(roles: readonly TemplateRoleDto[], list: string | null): readonly TemplateRoleDto[] {
+  return roles.filter((role) => role.list === list);
+}
+
+export function fieldRoleIdAt(fieldRoles: readonly TemplateFieldRoleDto[], address: TemplateFieldAddressDto): string | null {
+  return fieldRoles.find((setting) => setting.list === address.list && setting.name === address.name)?.roleId ?? null;
+}
+
+export function fieldsOfRole(fieldRoles: readonly TemplateFieldRoleDto[], roleId: string): readonly TemplateFieldAddressDto[] {
+  return fieldRoles
+    .filter((setting) => setting.roleId === roleId)
+    .map((setting) => ({ list: setting.list, name: setting.name }));
+}
+
+// Mirrors the backend rule (domain roleKindForFieldKind): the server rejects a role of any other kind.
+export function roleKindOfFieldKind(kind: TemplateFieldKind): TemplateRoleDto['kind'] | null {
+  if (kind === 'RESPONSIBLE_PERSON' || kind === 'PERSON_ATTRIBUTE') return 'PERSON';
+  return kind.startsWith('INVENTORY_') ? 'INVENTORY' : null;
+}
+
+// A field switched to a person or inventory kind joins the scope's only role of that kind, the first one
+// when there are several, and starts a role named after itself when there is none.
+export function defaultRoleChoice(input: {
+  readonly roles: readonly TemplateRoleDto[];
+  readonly list: string | null;
+  readonly kind: TemplateFieldKind;
+  readonly fieldName: string;
+}): TemplateFieldRoleChoiceDto | null {
+  const roleKind = roleKindOfFieldKind(input.kind);
+  if (roleKind === null) return null;
+  const role = rolesInScope(input.roles, input.list).find((candidate) => candidate.kind === roleKind);
+  return role ? { roleId: role.id } : { newRoleName: input.fieldName };
+}
