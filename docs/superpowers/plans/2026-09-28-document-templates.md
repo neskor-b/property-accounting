@@ -300,4 +300,229 @@ export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: str
 - [x] **Step 2:** Повний гейт `pnpm typecheck && pnpm lint && pnpm test`.
 - [x] **Step 3:** Чек-лист «Before marking a step complete» з `CLAUDE.md` (пункти 1–3, 7, 9, 10, 13, 14).
 - [x] **Step 4:** Коміт `docs: field kinds status`.
-- [ ] **Step 5:** Після ручного приймання Частин B′–D окремим комітом видалити цей план (замінює крок 4b Task 17).
+- [ ] **Step 5:** ~~Видалити план~~ — перенесено в Task 34 Step 5 (Частини E–F додано 02.10.2026).
+
+---
+
+## Частина E — відмінювання в шаблонах (зріз 1)
+
+> Додано 02.10.2026 до цього ж плану, бо активний план має бути один (прецедент — Частина D). Виконується після ручного приймання Частин B′–D або паралельно з ним. Видалення плану — Task 34 Step 5.
+
+**Goal:** ПІБ у полі «Відповідальна особа» вставляється у відмінку поля, а будь-який текст можна поставити у відмінок одним вибором; відмінок поля зберігається для шаблону.
+
+**Architecture:** Чисті правила розбору й регістру в `domain/inflection`; порт `Inflector` з єдиним адаптером над `shevchenko` в `infrastructure/inflection`; use case `InflectTemplateValues` без транзакції й пакетний канал `inflect`. Відмінок поля — таблиця `document_template_field_cases` поруч із типами полів, канал `set-field-case`. Значення завжди лишається текстом; генерація й сформовані файли не змінюються.
+
+**Tech Stack:** як вище + `shevchenko`.
+
+**Spec:** `docs/superpowers/specs/2026-10-02-person-attributes-and-inflection-design.md` (далі «І§N»), `docs/spec.md` §8.8 «Типи полів», рішення 47–52.
+
+### Global Constraints (Частини E–F)
+
+- Відмінки — фіксований перелік, рівно 7, у цьому порядку: `NOMINATIVE`, `GENITIVE`, `DATIVE`, `ACCUSATIVE`, `ABLATIVE`, `LOCATIVE`, `VOCATIVE`. `NOMINATIVE` у базі не зберігається — це відсутність рядка.
+- Підписи: «Називний (хто? що?)», «Родовий (кого? чого?)», «Давальний (кому? чому?)», «Знахідний (кого? що?)», «Орудний (ким? чим?)», «Місцевий (на кому? на чому?)», «Кличний».
+- Відмінок мають лише типи `RESPONSIBLE_PERSON` і (Частина F) `PERSON_ATTRIBUTE`.
+- `shevchenko` імпортує лише `src/infrastructure/inflection/shevchenko-inflector.ts`. Дозволені ліцензії — MIT і Unlicense; інша — стоп і питання користувачу.
+- ПІБ — передана стать (з картки особи), інакше рід від бібліотеки, інакше `MASCULINE` + `GENDER_UNKNOWN`; фраза — завжди `MASCULINE`, кожне слово як прізвище (І§3.2).
+- Стать особи: `'MASCULINE' | 'FEMININE' | null`; `null` — «Визначати автоматично», у базі — відсутність рядка. Підписи: «Стать (для відмінювання)», «Визначати автоматично», «Чоловіча», «Жіноча».
+- `inflect`: 1–200 елементів, текст до 500 символів; `as` ∈ `PERSON_NAME | PHRASE`.
+- Нові канали — `z.strictObject`, перевірка відправника через наявний `register`, префікс `accounting:`.
+- Таблиці — сумісні доважки (`CREATE TABLE IF NOT EXISTS`) і в `baseline`, і в гілці `stamp === SCHEMA_STAMP`; `SCHEMA_STAMP` лишається `2`.
+
+### Review Focus (Частини E–F)
+
+1. **«Нескорожений Б.С.»** — найчастіший військовий формат: прізвище відмінюється за чоловічими правилами, ініціали незмінні, попередження `GENDER_UNKNOWN` видно. Тест — Task 24 (`inflects family name with initials as masculine and warns`).
+2. **«Богдан НЕСКОРОЖЕНИЙ»** (ім'я перед прізвищем) — розбір вважатиме «Богдан» прізвищем; очікувано: без винятку, з попередженням, значення можна виправити. Тест — Task 24 (`name in given-family order does not throw`), ручна перевірка — Task 27 Step 4.
+3. **Повторне «Поставити у відмінок»** на вже відмінюваному тексті псує слова; захисту немає, діловод бачить результат до генерації. Ручна перевірка — Task 27 Step 4.
+4. **Реквізит деактивовано, поки відкрита форма особи** — збереження відхиляється цілком (`PERSON_ATTRIBUTE_INACTIVE`), ПІБ теж не змінено. Тест — Task 30 (`rejects the whole save when an attribute became inactive`).
+5. **Два поля особи в одному рядку з різними відмінками** (`{ПІБ_кому}`, `{ПІБ_ким}`) — кожне отримує свій відмінок з одного вибору особи. Ручна перевірка — Task 33 Step 3.
+
+### Task 23: Специфікація, ліцензія й залежність
+
+**Files:**
+- Modify: `docs/spec.md` — пункти І§5 (§3, §4.4, §5.6, §8.5, §8.8, §12 рішення 47–52, §14).
+- Modify: `package.json`, `pnpm-lock.yaml`.
+
+- [ ] **Step 1:** Внести зміни І§5 у `docs/spec.md` у теперішньому часі; таблиця рішень — рядки 47–52 дослівно з І§5.
+- [ ] **Step 2:** `pnpm add shevchenko`; перевірити `node_modules/shevchenko/package.json` → `license` і ліцензії його прямих залежностей (`pnpm licenses list --prod`). Не MIT/Unlicense → зупинитись і спитати користувача. Ліцензію вписати в рішення 50.
+- [ ] **Step 3:** Перевірити, що пакет збирається в main-бандл Electron Forge/Vite (ESM): тимчасовий виклик у `main` → `pnpm start` → без помилки імпорту; тимчасовий код прибрати.
+- [ ] **Step 4:** Коміт `docs: person attributes and inflection spec; add shevchenko`.
+
+### Task 24: Домен відмінювання, порт і адаптер
+
+**Files:**
+- Create: `src/domain/inflection/grammatical-case.ts`, `src/domain/inflection/text-tokens.ts`, `src/domain/inflection/index.ts`
+- Create: `src/application/ports/inflector.ts`
+- Create: `src/infrastructure/inflection/shevchenko-inflector.ts`
+- Test: `tests/unit/inflection.test.ts`, `tests/integration/shevchenko-inflector.test.ts`
+
+**Interfaces:**
+- Produces (domain): `grammaticalCases` (tuple з Global Constraints), `type GrammaticalCase`, `type IndirectCase = Exclude<GrammaticalCase, 'NOMINATIVE'>`, `type GrammaticalGender = 'MASCULINE' | 'FEMININE'`; `type TextToken = { kind: 'SPACE' | 'WORD' | 'FIXED'; text: string }`; `splitWords(text: string): readonly TextToken[]` (`WORD` — лише літери, `'`, `ʼ`, `’`, `-`; інакше `FIXED`); `recognizePersonName(tokens: readonly TextToken[]): { familyName: string; givenName: string | null; patronymicName: string | null } | null` (`null` при 0 або понад 3 `WORD`); `applyLetterCase(input: { pattern: string; word: string }): string`; `joinTokens(tokens: readonly TextToken[]): string`.
+- Produces (port): `interface Inflector { detectGender(input: { givenName: string | null; patronymicName: string | null }): Promise<GrammaticalGender | null>; inflectName(input: { gender: GrammaticalGender; grammaticalCase: IndirectCase; familyName: string; givenName: string | null; patronymicName: string | null }): Promise<{ familyName: string; givenName: string | null; patronymicName: string | null }> }`.
+- Produces (infra): `class ShevchenkoInflector implements Inflector`.
+
+- [ ] **Step 1: Unit-тести.** `splitWords('Нескорожений  Б.С.')` → `WORD`, `SPACE('  ')`, `FIXED('Б.С.')`; `Нечуй-Левицький` і `Мар'яна`, `Марʼяна` — одне `WORD`; `ст.`, `№7`, `3070` — `FIXED`; `joinTokens(splitWords(x)) === x` для рядків з подвійними пробілами й табуляцією. `recognizePersonName`: 1/2/3 слова → частини по порядку, ініціали ігноруються; 4 слова → `null`; лише ініціали → `null`. `applyLetterCase`: `{pattern:'НЕСКОРОЖЕНИЙ', word:'нескороженому'}` → `НЕСКОРОЖЕНОМУ`; `Старший`→`Старшому`; `солдат`→`солдату`.
+- [ ] **Step 2: Інтеграційні тести адаптера.** «Нескорожений Богдан Святославович» (`detectGender` → `MASCULINE`) у шести непрямих відмінках — очікувані форми записати з фактичного виводу бібліотеки після ручної звірки з граматикою (зафіксувати в тесті); жіноче «Іваненко Олена Петрівна» у давальному → «Іваненко Олені Петрівні»; `detectGender({ givenName: null, patronymicName: null })` → `null`; фраза «старший» + «солдат» як прізвища `MASCULINE` у давальному → `старшому`, `солдату`.
+- [ ] **Step 3:** `pnpm vitest run tests/unit/inflection.test.ts tests/integration/shevchenko-inflector.test.ts` — FAIL.
+- [ ] **Step 4:** Реалізувати. Адаптер мапить `MASCULINE`/`FEMININE` і відмінки на API `shevchenko`; порожні частини (`null`) не передає. Регістр адаптер не нормалізує — це робить use case через `applyLetterCase`.
+- [ ] **Step 5:** Тести — PASS; `pnpm typecheck`.
+- [ ] **Step 6:** Коміт `feat(inflection): domain tokens and shevchenko adapter`.
+
+### Task 25: Use case `InflectTemplateValues` і канал `inflect`
+
+**Files:**
+- Create: `src/application/use-cases/document-templates/inflect-template-values.ts`
+- Modify: `src/main/composition-root.ts`, `src/main/register-ipc.ts`, `src/main/register-document-template-ipc.ts`, `src/shared/schemas.ts`, `src/shared/contracts.ts`, `src/shared/ipc/channels.ts`, `src/preload/accounting-api.ts`
+- Test: `tests/unit/inflect-template-values.test.ts`, `tests/integration/ipc-handlers.test.ts`
+
+**Interfaces:**
+- Consumes: Task 24.
+- Produces (use case): `type InflectionTarget = 'PERSON_NAME' | 'PHRASE'`; `type InflectionWarning = 'GENDER_UNKNOWN' | 'NAME_NOT_RECOGNIZED'`; `class InflectTemplateValues { constructor(inflector: Inflector); inflect(items: readonly { text: string; grammaticalCase: GrammaticalCase; as: InflectionTarget; gender: GrammaticalGender | null }[]): Promise<Result<readonly { text: string; warning: InflectionWarning | null }[], { code: 'INFLECTION_FAILED'; message: 'Не вдалося відмінити значення' }>> }`.
+- Produces (shared): `grammaticalCaseSchema = z.enum([...7])`, `type GrammaticalCase`; `documentTemplateInflectRequestSchema = z.strictObject({ items: z.array(z.strictObject({ text: z.string().max(500), grammaticalCase: grammaticalCaseSchema, as: z.enum(['PERSON_NAME', 'PHRASE']), gender: z.enum(['MASCULINE', 'FEMININE']).nullable() })).min(1).max(200) })`; `InflectedValueDto = { readonly text: string; readonly warning: 'GENDER_UNKNOWN' | 'NAME_NOT_RECOGNIZED' | null }`; канал `documentTemplateInflect: 'accounting:document-templates:inflect'`; `AccountingApi['documentTemplates'].inflect(items: readonly { readonly text: string; readonly grammaticalCase: GrammaticalCase; readonly as: 'PERSON_NAME' | 'PHRASE'; readonly gender: 'MASCULINE' | 'FEMININE' | null }[]): Promise<Result<readonly InflectedValueDto[]>>`.
+
+- [ ] **Step 1: Тести (фейковий `Inflector`).** `returns nominative unchanged without calling the inflector`; `empty text stays empty without warning`; `inflects family name with initials as masculine and warns` — «Нескорожений Б.С.» → фейк отримав `MASCULINE`, ініціали на місці, `GENDER_UNKNOWN`; `four words are not recognized` → текст без змін, `NAME_NOT_RECOGNIZED`; `name in given-family order does not throw` — «Богдан НЕСКОРОЖЕНИЙ»; `explicit gender wins over detection` — «Іваненко О.П.» з `FEMININE` → фейк отримав `FEMININE`, попередження немає; `gender is ignored for a phrase` (завжди `MASCULINE`); `phrase inflects each word as masculine family name and keeps fixed tokens` — «ст. старший солдат 3070»; `keeps letter case and spacing`; `keeps item order`; `inflector exception → INFLECTION_FAILED` (виняток логується так само, як `TEMPLATE_RENDER_FAILED`). IPC: маршрутизація; відмова на `items: []`, 201 елементі, тексті 501 символ, `as: 'X'`, `gender: 'OTHER'`, відсутньому `gender`, зайвому полі; рядок у тесті preload.
+- [ ] **Step 2:** Тести — FAIL.
+- [ ] **Step 3:** Реалізувати; для фрази кожне `WORD` — окремий `inflectName({ gender: 'MASCULINE', familyName: word, givenName: null, patronymicName: null })`, далі `applyLetterCase`. Композиція: `new InflectTemplateValues(new ShevchenkoInflector())`.
+- [ ] **Step 4:** Тести — PASS; повний гейт.
+- [ ] **Step 5:** Коміт `feat(document-templates): inflect channel`.
+
+### Task 26: Відмінок поля шаблону
+
+**Files:**
+- Modify: `src/domain/document-templates/field-kind.ts`, `src/infrastructure/database/create-schema.ts`, `src/application/ports/document-template-repository.ts`, `src/infrastructure/database/sqlite-document-template-repository.ts`, `src/application/use-cases/document-templates/manage-document-templates.ts`, `src/shared/*`, `src/main/register-document-template-ipc.ts`, `src/main/register-ipc.ts`, `src/preload/accounting-api.ts`
+- Test: `tests/integration/document-template-repositories.test.ts`, `tests/integration/database-schema.test.ts`, `tests/integration/document-templates-flow.test.ts`, `tests/integration/ipc-handlers.test.ts`
+
+**Interfaces:**
+- Produces (domain): `type TemplateFieldCaseSetting = TemplateFieldAddress & { grammaticalCase: IndirectCase }`; `fieldKindHasCase(kind: TemplateFieldKind): boolean` (`RESPONSIBLE_PERSON`).
+- Produces (port): `listFieldCases(input: { transaction; templateId: string }): readonly TemplateFieldCaseSetting[]`; `saveFieldCase(input: { transaction; templateId: string; address: TemplateFieldAddress; grammaticalCase: GrammaticalCase }): void` — `NOMINATIVE` видаляє рядок.
+- Produces (use case): `setFieldCase(input: { templateId: string; list: string | null; name: string; grammaticalCase: GrammaticalCase }): Promise<Result<void, TemplateFailure>>`; нова гілка `TemplateFailure`: `{ code: 'TEMPLATE_FIELD_CASE_NOT_APPLICABLE'; message: 'Для цього типу поля відмінок не задається' }`; `get` повертає ще `fieldCases: readonly TemplateFieldCaseSetting[]`; `setFieldKind` на тип без відмінка скидає відмінок у тій самій транзакції.
+- Produces (shared): `documentTemplateSetFieldCaseRequestSchema = z.strictObject({ id: identifierSchema, list: z.string().min(1).nullable(), name: z.string().min(1), grammaticalCase: grammaticalCaseSchema })`; `TemplateFieldCaseDto = { readonly list: string | null; readonly name: string; readonly grammaticalCase: Exclude<GrammaticalCase, 'NOMINATIVE'> }`; `DocumentTemplateDetailsDto.fieldCases`; канал `documentTemplateSetFieldCase: 'accounting:document-templates:set-field-case'`; `setFieldCase(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly grammaticalCase: GrammaticalCase }): Promise<Result<void>>`.
+
+- [ ] **Step 1: Тести.** Репозиторій: `saving NOMINATIVE removes the case`; `keeps a field and a column with the same name apart` (відмінки); `deleting a template deletes its field cases`. Схема: таблиця `document_template_field_cases` у переліку; повертається на базі зі штампом 2; `CHECK` відхиляє `'NOMINATIVE'` і `'FOO'`. Flow: `sets and reads a field case` (`ПІБ` з типом `RESPONSIBLE_PERSON` → `DATIVE` → `get`); `rejects a case for a text field` → `TEMPLATE_FIELD_CASE_NOT_APPLICABLE`, рядків 0; `changing the kind to DATE resets the case`; `TEMPLATE_NOT_FOUND` / `TEMPLATE_FIELD_NOT_FOUND`. IPC: маршрутизація (`id` → `templateId`), відмова на `grammaticalCase: 'FOO'`, `list: ''`, зайвому полі; рядок у тесті preload.
+- [ ] **Step 2:** Тести — FAIL.
+- [ ] **Step 3:** Реалізувати (SQL — І§3.5; upsert як у типів полів).
+- [ ] **Step 4:** Тести — PASS; повний гейт.
+- [ ] **Step 5:** Коміт `feat(document-templates): grammatical case per field`.
+
+### Task 27: Рендерер — відмінок у меню типу, вставка особи, «Поставити у відмінок»
+
+**Files:**
+- Modify: `src/features/document-templates/model/template-field-kinds.ts` — `grammaticalCaseLabels: Record<GrammaticalCase, string>`, `fieldCaseAt(cases: readonly TemplateFieldCaseDto[], address: TemplateFieldAddressDto): GrammaticalCase` (типово `NOMINATIVE`), `fieldKindHasCase(kind)`.
+- Modify: `src/features/document-templates/api/document-template-api.ts` — `useTemplateFieldCaseMutation(templateId)` (інвалідує `templateKeys.detail`), `useInflectMutation()` (без кешу).
+- Modify: `ui/GenerationForm/FieldKindButton.tsx` — проп `grammaticalCase`; якщо `fieldKindHasCase(kind)`, після груп типів — роздільник, заголовок групи «Відмінок» і сім пунктів (`selectedKeys` містить і тип, і відмінок; ключі відмінків з префіксом `case:`).
+- Modify: `ui/GenerationForm/TemplateValueInput.tsx` — проп `grammaticalCase`; для `RESPONSIBLE_PERSON` `onSelect` підказки → `inflect([{ text, grammaticalCase, as: 'PERSON_NAME', gender: null }])` → `field.onChange(result)`; `GENDER_UNKNOWN` → `message.warning(`Не вдалося визначити рід для «${text}» — перевірте відмінок або вкажіть стать у картці особи`)`; `NAME_NOT_RECOGNIZED` → `message.warning(`Не вдалося розпізнати ПІБ «${text}» — вставлено без змін`)`; помилка → значення без змін, `message.error('Не вдалося відмінити значення')`.
+- Create: `ui/GenerationForm/InflectTextButton.tsx` — props `{ value: string; onInflected: (text: string) => void }`; `Dropdown` з шести непрямих відмінків, кнопка `aria-label="Поставити у відмінок"`, неактивна при `value.trim() === ''`; `as: 'PHRASE'`, `gender: null`.
+- Modify: `GenerationFieldsCard.tsx`, `GenerationListTable.tsx`, `GenerationForm.tsx`, `pages/TemplateGeneratePage`, `GenerateFromTemplateModal.tsx` — прокинути `fieldCases` і показати `InflectTextButton` біля полів типу `TEXT`.
+
+- [ ] **Step 1:** Реалізувати.
+- [ ] **Step 2:** `pnpm typecheck && pnpm lint`.
+- [ ] **Step 3:** `MarkupHelp.tsx`: доповнити речення про тип поля — «…і відмінок для полів особи».
+- [ ] **Step 4:** Ручна перевірка: `{ПІБ_кому}` тип «Відповідальна особа» + «Давальний» → вибір особи вставляє «Нескороженому Богдану Святославовичу»; «Нескорожений Б.С.» — попередження й «Нескороженому Б.С.»; «Богдан НЕСКОРОЖЕНИЙ» — без збою, з попередженням; набраний руками текст не змінюється; «Поставити у відмінок» → «Орудний» на «старший солдат» → «старшим солдатом», повторне застосування видно й виправляється руками; зміна типу на «Дата» прибирає групу «Відмінок»; перезапуск — відмінок збережений.
+- [ ] **Step 5:** `docs/status.md` — рядок §8.8 (2 нові канали, відмінки), повний гейт, чек-лист `CLAUDE.md` (1–3, 7, 9, 10, 13, 14). Коміт `feat(document-templates): grammatical case in generation form`.
+
+---
+
+## Частина F — реквізити відповідальних осіб (зріз 2)
+
+**Goal:** Користувач заводить довільні реквізити осіб, заповнює їх у формі особи, а «Вибрати особу» на формі генерації заповнює ПІБ і реквізити у відмінках полів.
+
+**Architecture:** Реквізити й значення — модуль рівня 2 (`application/use-cases/responsible-people`) з доменною перевіркою, репозиторієм і окремим читанням. Поле шаблону, прив'язане до реквізиту, — окрема таблиця й доменний тип `PERSON_ATTRIBUTE`. Renderer — нова фіча `features/responsible-people` замість загальної секції довідника для осіб.
+
+**Spec:** І§4, `docs/spec.md` §4.4, §5.6, §8.5, §8.8.
+
+### Task 28: Підвищення рівня й назва довідникового запису в домені
+
+**Files:**
+- Modify: `docs/rules/backend.md` §2 — у рядок рівня 2 додати `application/use-cases/responsible-people/*`; одне речення: «Значення реквізитів осіб мають правила понад назву (рішення 47), тому модуль на рівні 2.»
+- Create: `src/domain/reference-name.ts` — `type ReferenceNameFailure = { code: 'REFERENCE_NAME_REQUIRED'; message: 'Назва довідникового запису є обов’язковою' }`, `normalizeReferenceName(name: string): Result<string, ReferenceNameFailure>`; Modify: `manage-references.ts` — використати його замість локального `validateName` (видалити).
+- Test: наявні `tests/integration/catalog-services.test.ts` мають лишитися зеленими.
+
+- [ ] **Step 1:** Перенести, гейт зелений.
+- [ ] **Step 2:** Коміт `refactor(references): name rule in domain`.
+
+### Task 29: Домен, схема й репозиторій реквізитів
+
+**Files:**
+- Create: `src/domain/responsible-people.ts`; `src/application/ports/responsible-person-repository.ts`; `src/infrastructure/database/sqlite-responsible-person-repository.ts`
+- Modify: `src/infrastructure/database/create-schema.ts` — `const responsiblePersonAttributeTables` (три таблиці І§4.3: реквізити, стать, значення) перед `documentTemplateTables` і в `baseline`, і в гілці штампа.
+- Test: `tests/unit/responsible-people.test.ts`, `tests/integration/responsible-person-repository.test.ts`, `tests/integration/database-schema.test.ts`
+
+**Interfaces:**
+- Produces (domain): `type PersonAttributeFailure = { code: 'PERSON_ATTRIBUTE_NAME_REQUIRED'; message: 'Назва реквізиту має містити від 1 до 200 символів' } | { code: 'PERSON_ATTRIBUTE_NAME_TAKEN'; message: 'Реквізит з такою назвою вже є' } | { code: 'PERSON_ATTRIBUTE_NOT_FOUND'; message: 'Реквізит не знайдено' } | { code: 'PERSON_ATTRIBUTE_INACTIVE'; message: 'Реквізит деактивовано' } | { code: 'PERSON_ATTRIBUTE_VALUE_TOO_LONG'; message: 'Значення реквізиту має містити не більше 500 символів' }`; `normalizeAttributeName(name: string): Result<{ name: string; folded: string }, PersonAttributeFailure>` (`folded = name.toLocaleLowerCase('uk-UA')`); `planAttributeValues(input: { requested: readonly { attributeId: string; value: string }[]; attributes: readonly { id: string; isActive: boolean }[] }): Result<{ upserts: readonly { attributeId: string; value: string }[]; removals: readonly string[] }, PersonAttributeFailure>` — значення trim; порожнє → `removals`; активний реквізит, відсутній у запиті → `removals`; неактивні не з'являються ні там, ні там.
+- Produces (port): `type StoredPersonAttribute = { id: string; name: string; sortOrder: number; isActive: boolean }`; `interface ResponsiblePersonRepository<Transaction> { listAttributes({ transaction }): readonly StoredPersonAttribute[] /* за sort_order */; attributeNameTaken({ transaction; folded: string; exceptId: string | null }): boolean; insertAttribute({ transaction; attribute: { id: string; name: string; folded: string } }): StoredPersonAttribute /* sort_order = max + 1 */; renameAttribute({ transaction; id; name; folded }): void; swapAttributeOrder({ transaction; firstId: string; secondId: string }): void; deactivateAttribute({ transaction; id: string }): void; insertPerson({ transaction; person: { id: string; name: string } }): void; renamePerson({ transaction; id: string; name: string }): boolean; savePersonGender({ transaction; personId: string; gender: 'MASCULINE' | 'FEMININE' | null }): void /* null видаляє рядок */; saveAttributeValues({ transaction; personId: string; upserts; removals }): void }`.
+
+- [ ] **Step 1: Unit-тести.** Назва: `'  '` і 201 символ → `NAME_REQUIRED`; `' Звання '` → `{ name: 'Звання', folded: 'звання' }`. `planAttributeValues`: порожнє й пробіли → removal; активний відсутній → removal; невідомий id → `NOT_FOUND`; неактивний у запиті → `INACTIVE`; 501 символ → `VALUE_TOO_LONG`; неактивні не в результаті.
+- [ ] **Step 2: Інтеграційні тести.** `attributeNameTaken` без урахування регістру, з `exceptId`; `insertAttribute` дає наростаючий `sortOrder`; `swapAttributeOrder`; `deactivating keeps values`; `saving a null gender removes it`; `CHECK` відхиляє порожнє значення й стать `'OTHER'`; схема — три таблиці в переліку, повертаються на базі зі штампом 2.
+- [ ] **Step 3:** Тести — FAIL. **Step 4:** Реалізувати. **Step 5:** Тести — PASS; `pnpm typecheck`.
+- [ ] **Step 6:** Коміт `feat(responsible-people): attribute domain and storage`.
+
+### Task 30: Use cases, читання, канали
+
+**Files:**
+- Create: `src/application/use-cases/responsible-people/manage-responsible-person-attributes.ts`, `manage-responsible-people.ts`; `src/infrastructure/database/sqlite-responsible-people-queries.ts`; `src/main/register-responsible-people-ipc.ts`
+- Modify: `src/main/composition-root.ts`, `src/main/register-ipc.ts`, `src/shared/schemas.ts`, `src/shared/contracts.ts`, `src/shared/ipc/channels.ts`, `src/preload/accounting-api.ts`
+- Test: `tests/integration/responsible-people-flow.test.ts`, `tests/integration/ipc-handlers.test.ts`
+
+**Interfaces:**
+- Consumes: Task 28–29.
+- Produces (shared DTO): `PersonAttributeDto = { readonly id: string; readonly name: string; readonly sortOrder: number; readonly isActive: boolean }`; `ResponsiblePersonDto = { readonly id: string; readonly name: string; readonly isActive: boolean; readonly updatedAt: string; readonly gender: 'MASCULINE' | 'FEMININE' | null; readonly attributeValues: readonly { readonly attributeId: string; readonly value: string }[] }`.
+- Produces (use cases): `ManageResponsiblePersonAttributes { list(): Promise<Result<readonly PersonAttributeDto[]>>; create(name: string): Promise<Result<PersonAttributeDto, PersonAttributeFailure>>; rename(input: { id: string; name: string }); move(input: { id: string; direction: 'UP' | 'DOWN' }) /* на краю — без змін, ok */; deactivate(id: string) }`; `ManageResponsiblePeople { list(input: { includeInactive: boolean }): Promise<Result<readonly ResponsiblePersonDto[]>>; create(input: { name: string; gender: GrammaticalGender | null; attributeValues: readonly { attributeId: string; value: string }[] }): Promise<Result<{ id: string }, PersonAttributeFailure | ReferenceNameFailure>>; update(input: { id: string; name: string; gender: GrammaticalGender | null; attributeValues: … }): Promise<Result<void, PersonAttributeFailure | ReferenceNameFailure | { code: 'REFERENCE_NOT_FOUND'; … }>> }` — одна транзакція на виклик.
+- Produces (channels): `accounting:responsible-person-attributes:{list,create,rename,move,deactivate}`, `accounting:responsible-people:{list,create,update}`. Запити: `{}`, `{ name: z.string() }`, `{ id, name }`, `{ id, direction: z.enum(['UP','DOWN']) }`, `{ id }`, `{ includeInactive: z.boolean().optional() }`, `{ name: z.string(), gender: z.enum(['MASCULINE','FEMININE']).nullable(), attributeValues: z.record(identifierSchema, z.string()) }`, `{ id, name, gender, attributeValues }` — усі `z.strictObject`; хендлер перетворює запис на масив.
+- Produces (preload): `AccountingApi.responsiblePeople: { listAttributes; createAttribute; renameAttribute; moveAttribute; deactivateAttribute; list; create; update }` з типами вище.
+
+- [ ] **Step 1: Тести.** `creates a person with gender and attribute values in one transaction`; `update sets and clears gender`; `rejects the whole save when an attribute became inactive` (ПІБ не змінено, значення ті самі); `update keeps values of inactive attributes`; `removes a value when it is blank`; `rename to a taken name → NAME_TAKEN`; `move at the edge keeps order`; `list returns attribute values with one query` (читання з бази, без N+1 — перевірити кількість запитів не треба, достатньо одного SQL у модулі); IPC — маршрутизація 8 каналів, відмова на зайвих полях, `direction: 'LEFT'`, неідентифікаторі ключа в `attributeValues`; рядки в тесті preload.
+- [ ] **Step 2:** FAIL. **Step 3:** Реалізувати. **Step 4:** PASS; повний гейт.
+- [ ] **Step 5:** Коміт `feat(responsible-people): use cases and channels`.
+
+### Task 31: Рендерер — фіча `responsible-people`
+
+**Files:**
+- Create: `src/features/responsible-people/{index.ts, api/responsible-people-api.ts, ui/ResponsiblePeopleSection/, ui/PersonAttributesModal/, ui/ResponsiblePersonModal/}`
+- Modify: `src/features/settings/model/settings-sections.ts` (прибрати `persons`), `src/features/settings/pages/SettingsPage/SettingsPage.tsx` (вкладка `persons` з `ResponsiblePeopleSection`, ярлик `referenceCopy.RESPONSIBLE_PERSON.tabLabel`), `src/features/references/index.ts` (експорт `useDeactivateReference` — споживач `responsible-people`)
+
+**Interfaces:**
+- Produces (public API): `ResponsiblePeopleSection`, `useResponsiblePeopleQuery(input: { includeInactive: boolean })`, `usePersonAttributesQuery()`.
+- Мутації особи інвалідують і власні ключі, і ключі `useReferenceOptions('RESPONSIBLE_PERSON')`, щоб `ReferenceSelect` бачив нові імена.
+
+- [ ] **Step 1:** Реалізувати за І§4.1: таблиця (ПІБ, колонки активних реквізитів за `sortOrder`, «Стан», «Оновлено», «Дії» — «Редагувати», «Деактивувати»); кнопки «Реквізити» й «Додати особу»; `PersonAttributesModal` — перелік усіх реквізитів з тегом «Неактивний», створення полем унизу, «Перейменувати» через `ReferenceNameModal`, вгору/вниз, «Деактивувати» з `Popconfirm` «Значення в осіб збережуться»; `ResponsiblePersonModal` — React Hook Form + Zod, «ПІБ» обов'язкове, «Стать (для відмінювання)» — `Select` з трьома пунктами (типово «Визначати автоматично»), по полю на активний реквізит; помилки з бекенду — у сповіщенні, після `PERSON_ATTRIBUTE_INACTIVE` — перезапит реквізитів.
+- [ ] **Step 2:** `grep -rn "features/document-templates" src/features/responsible-people` — порожньо; `pnpm typecheck && pnpm lint`.
+- [ ] **Step 3:** Ручна перевірка: порожній стан без реквізитів; «Звання» → колонка й поле; порядок змінюється; деактивація прибирає колонку, повторне створення «звання» → «вже є»; особа, створена з форми операції, з'являється в таблиці; деактивація особи.
+- [ ] **Step 4:** Коміт `feat(responsible-people): settings section with attributes`.
+
+### Task 32: Тип поля `PERSON_ATTRIBUTE` (бекенд)
+
+**Files:**
+- Modify: `src/domain/document-templates/field-kind.ts`, `create-schema.ts` (`document_template_person_attribute_fields` у `documentTemplateTables`, після таблиць реквізитів), порт і `sqlite-document-template-repository.ts`, `manage-document-templates.ts`, `src/shared/*`, `register-document-template-ipc.ts`
+- Test: `document-template-repositories.test.ts`, `document-templates-flow.test.ts`, `database-schema.test.ts`, `ipc-handlers.test.ts`
+
+**Interfaces:**
+- Produces (domain): `templateFieldKinds` — додати `'PERSON_ATTRIBUTE'` у кінець (11 типів); `TemplateFieldKindSetting = TemplateFieldAddress & ({ kind: Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE'> } | { kind: 'PERSON_ATTRIBUTE'; attributeId: string })`; `fieldKindHasCase` → також `PERSON_ATTRIBUTE`.
+- Produces (port): `saveFieldKind` отримує `attributeId: string | null` і пише в одну з двох таблиць, видаляючи рядок з іншої; `listFieldKinds` об'єднує обидві; `personAttributeExists({ transaction; attributeId }): boolean`.
+- Produces (use case): `setFieldKind(input: { …; kind; attributeId: string | null })`; `PERSON_ATTRIBUTE` з неіснуючим реквізитом → `{ code: 'PERSON_ATTRIBUTE_NOT_FOUND'; message: 'Реквізит не знайдено' }` у `TemplateFailure`.
+- Produces (shared): `templateFieldKindSchema` + `'PERSON_ATTRIBUTE'`; `documentTemplateSetFieldKindRequestSchema` + `attributeId: identifierSchema.nullable()` із `superRefine`: не `null` тоді й лише тоді, коли `kind === 'PERSON_ATTRIBUTE'`; `TemplateFieldKindDto` — той самий union; `setFieldKind` у preload отримує `attributeId`.
+
+- [ ] **Step 1: Тести.** `attribute field and regular kind are mutually exclusive` (DATE → PERSON_ATTRIBUTE → у `document_template_field_kinds` 0 рядків, і навпаки); `PERSON_ATTRIBUTE keeps its case`; `unknown attribute → PERSON_ATTRIBUTE_NOT_FOUND, nothing written`; `deactivated attribute stays bound`; IPC: `PERSON_ATTRIBUTE` без `attributeId` і `DATE` з `attributeId` — відмова; наявні виклики з `attributeId: null` працюють.
+- [ ] **Step 2:** FAIL. **Step 3:** Реалізувати; оновити наявні виклики `setFieldKind` (`attributeId: null`). **Step 4:** PASS; повний гейт.
+- [ ] **Step 5:** Коміт `feat(document-templates): fields bound to person attributes`.
+
+### Task 33: Рендерер — група «Особа» і «Вибрати особу»
+
+**Files:**
+- Modify: `model/template-field-kinds.ts` — `fieldKindGroups` залишається для статичних груп, група «Особа» будується з `usePersonAttributesQuery()`: `RESPONSIBLE_PERSON` + `PERSON_ATTRIBUTE` на кожен активний реквізит (ключ `attribute:<id>`, підпис «Особа: <назва>»); підпис поточного типу для неактивного — «Особа: <назва> (неактивний)»; `isPersonKind(kind)`; `personFieldValue(person: ResponsiblePersonDto, setting): { text: string; as: 'PERSON_NAME' | 'PHRASE' }` (відсутній реквізит → `''`).
+- Create: `ui/GenerationForm/PersonPickButton.tsx` — за зразком `InventoryPickButton`: `Modal title="Вибрати особу"`, `Select` активних осіб з `useResponsiblePeopleQuery({ includeInactive: false })`, «Вставити» → один `inflect` на всі поля особи секції/рядка (ПІБ з `gender` особи, реквізити з `gender: null`; порожні значення не надсилаються) → `setValue(…, { shouldDirty: true })`; попередження — як у Task 27.
+- Modify: `TemplateValueInput.tsx` — підказки поля `RESPONSIBLE_PERSON` беруться з `useResponsiblePeopleQuery({ includeInactive: false })` (замість `useReferenceOptions`), вибір передає `gender` особи в `inflect`.
+- Modify: `FieldKindButton.tsx`, `GenerationForm.tsx`, `GenerationFieldsCard.tsx`, `GenerationListTable.tsx` (кнопка в рядку, `aria-label={`Вибрати особу для рядка ${rowIndex + 1}`}`; ширина колонки дій — під п'яту кнопку).
+
+- [ ] **Step 1:** Реалізувати. **Step 2:** `pnpm typecheck && pnpm lint`.
+- [ ] **Step 3:** Ручна перевірка: `{Звання_кому} {ПІБ_кому}` → «старшому солдату Нескороженому Богдану Святославовичу»; особа «Іваненко О.П.» зі статтю «Жіноча» → «Іваненко О.П.» без попередження, з «Визначати автоматично» → попередження; `{ПІБ_кому}` і `{ПІБ_ким}` в одному рядку — кожне у своєму відмінку; особа без звання → поле порожнє; інші поля не зачеплені; перейменування реквізиту видно в меню; деактивований реквізит — «(неактивний)», поле заповнюється.
+- [ ] **Step 4:** Коміт `feat(document-templates): pick a person into person fields`.
+
+### Task 34: Документація й приймання
+
+**Files:**
+- Modify: `docs/status.md` — рядки §4.4/§8.5 (реквізити) і §8.8 (тип «Особа: …», 8 + 2 нові канали), дата звірки, рахунок тестів.
+- Modify: `docs/architecture.md` — абзац про `features/responsible-people` і порт `Inflector` (чому `main`, рішення 51).
+- Modify: `MarkupHelp.tsx` — «…типи полів особи й реквізитів».
+
+- [ ] **Step 1:** Оновити документи. **Step 2:** Повний гейт. **Step 3:** Чек-лист `CLAUDE.md` 1–14.
+- [ ] **Step 4:** Коміт `docs: person attributes and inflection status`.
+- [ ] **Step 5:** Після ручного приймання Частин B′–F окремим комітом видалити цей план.
