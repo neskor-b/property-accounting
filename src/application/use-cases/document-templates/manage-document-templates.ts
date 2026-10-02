@@ -1,4 +1,4 @@
-import { buildTemplateForm, fieldKindHasCase, hasTemplateField, type GenerationValuesError, type TemplateFieldCaseSetting, type TemplateFieldKind, type TemplateFieldKindSetting, type TemplateForm, type TemplateMarkupError } from '../../../domain/document-templates';
+import { buildTemplateForm, checkFieldRole, fieldKindHasCase, hasTemplateField, roleKindForFieldKind, roleNameTaken, templateRoleName, type GenerationValuesError, type TemplateFieldCaseSetting, type TemplateFieldKind, type TemplateFieldKindSetting, type TemplateFieldRoleSetting, type TemplateForm, type TemplateMarkupError, type TemplateRole, type TemplateRoleFailure } from '../../../domain/document-templates';
 import type { GrammaticalCase } from '../../../domain/inflection';
 import { err, ok, type Result } from '../../../domain/result';
 import type { DocxTemplateEngine, TemplateRenderError, TemplateSourceError } from '../../ports/docx-template-engine';
@@ -6,12 +6,14 @@ import type { DocumentTemplateRepository, TemplateListSource, TemplateSummary } 
 import type { TransactionRunner } from '../../ports/transaction-runner';
 
 export type TemplateFailure =
-  | TemplateSourceError | TemplateMarkupError | TemplateRenderError | GenerationValuesError
+  | TemplateSourceError | TemplateMarkupError | TemplateRenderError | GenerationValuesError | TemplateRoleFailure
   | { code: 'TEMPLATE_SOURCE_NOT_DOCX' | 'TEMPLATE_SOURCE_TOO_LARGE' | 'TEMPLATE_NOT_FOUND' | 'GENERATED_DOCUMENT_NOT_FOUND' | 'FILE_OPEN_FAILED' | 'STORAGE_FAILURE' | 'TEMPLATE_NAME_INVALID' | 'GENERATED_DOCUMENT_TITLE_INVALID'; message: string }
   | { code: 'TEMPLATE_FIELD_NOT_FOUND'; message: 'Такого поля немає в шаблоні' }
   | { code: 'TEMPLATE_FIELD_CASE_NOT_APPLICABLE'; message: 'Для цього типу поля відмінок не задається' }
   | { code: 'PERSON_ATTRIBUTE_NOT_FOUND'; message: 'Реквізит не знайдено' }
   | { code: 'CATALOG_RECORD_NOT_FOUND'; message: string; recordType: 'DOCUMENT'; recordId: string };
+
+export type TemplateFieldRoleChoice = { roleId: string } | { newRoleName: string };
 
 export type TemplateSourceIdentity = { createId(): string; sha256(bytes: Uint8Array): string };
 export type ListedTemplateSummary = TemplateSummary & { fieldNames: readonly string[] };
@@ -71,7 +73,7 @@ export class ManageDocumentTemplates<Transaction = unknown> {
     });
   }
 
-  public get(id: string): Promise<Result<{ template: ListedTemplateSummary; form: TemplateForm; fieldKinds: readonly TemplateFieldKindSetting[]; fieldCases: readonly TemplateFieldCaseSetting[] }, TemplateFailure>> {
+  public get(id: string): Promise<Result<{ template: ListedTemplateSummary; form: TemplateForm; fieldKinds: readonly TemplateFieldKindSetting[]; fieldCases: readonly TemplateFieldCaseSetting[]; roles: readonly TemplateRole[]; fieldRoles: readonly TemplateFieldRoleSetting[] }, TemplateFailure>> {
     return this.transactions.run({ persistenceFailure: storageFailure, work: (transaction) => {
       const template = this.repository.find({ transaction, id });
       if (!template) return err(templateNotFound);
@@ -84,11 +86,13 @@ export class ManageDocumentTemplates<Transaction = unknown> {
         form: form.value,
         fieldKinds: this.repository.listFieldKinds({ transaction, templateId: id }),
         fieldCases: this.repository.listFieldCases({ transaction, templateId: id }),
+        roles: this.repository.listRoles({ transaction, templateId: id }),
+        fieldRoles: this.repository.listFieldRoles({ transaction, templateId: id }),
       });
     } });
   }
 
-  public setFieldKind(input: { templateId: string; list: string | null; name: string; kind: TemplateFieldKind; attributeId: string | null }): Promise<Result<void, TemplateFailure>> {
+  public setFieldKind(input: { templateId: string; list: string | null; name: string; kind: TemplateFieldKind; attributeId: string | null; role: TemplateFieldRoleChoice | null }): Promise<Result<void, TemplateFailure>> {
     return this.transactions.run({ persistenceFailure: storageFailure, work: (transaction) => {
       const template = this.repository.find({ transaction, id: input.templateId });
       if (!template) return err(templateNotFound);
@@ -99,7 +103,32 @@ export class ManageDocumentTemplates<Transaction = unknown> {
       if (input.kind === 'PERSON_ATTRIBUTE' && (input.attributeId === null || !this.repository.personAttributeExists({ transaction, attributeId: input.attributeId }))) {
         return err(personAttributeNotFound);
       }
+      const roleKind = roleKindForFieldKind(input.kind);
+      const roles = this.repository.listRoles({ transaction, templateId: input.templateId });
+      let roleId: string | null = null;
+      let newRole: { name: string } | null = null;
+      if (roleKind === null) {
+        if (input.role !== null) return err({ code: 'TEMPLATE_ROLE_KIND_MISMATCH', message: 'Роль не підходить до типу поля' });
+      } else if (input.role === null) {
+        return err({ code: 'TEMPLATE_FIELD_ROLE_REQUIRED', message: 'Для цього типу поля потрібна роль' });
+      } else if ('roleId' in input.role) {
+        const roleIdChosen = input.role.roleId;
+        const role = roles.find((candidate) => candidate.id === roleIdChosen);
+        if (!role) return err({ code: 'TEMPLATE_ROLE_NOT_FOUND', message: 'Роль не знайдено' });
+        const checked = checkFieldRole({ address, fieldKind: input.kind, role });
+        if (!checked.ok) return checked;
+        roleId = role.id;
+      } else {
+        const name = templateRoleName(input.role.newRoleName);
+        if (!name.ok) return name;
+        if (roleNameTaken({ roles, list: input.list, name: name.value })) return err({ code: 'TEMPLATE_ROLE_NAME_TAKEN', message: 'Роль з такою назвою вже є' });
+        newRole = { name: name.value };
+      }
+      if (newRole !== null && roleKind !== null) {
+        roleId = this.repository.insertRole({ transaction, templateId: input.templateId, list: input.list, name: newRole.name, kind: roleKind }).id;
+      }
       this.repository.saveFieldKind({ transaction, templateId: input.templateId, address, kind: input.kind, attributeId: input.attributeId });
+      this.repository.saveFieldRole({ transaction, templateId: input.templateId, address, roleId });
       if (!fieldKindHasCase(input.kind)) {
         this.repository.saveFieldCase({ transaction, templateId: input.templateId, address, grammaticalCase: 'NOMINATIVE' });
       }

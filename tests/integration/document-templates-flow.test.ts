@@ -3,6 +3,7 @@ import BetterSqlite3 from 'better-sqlite3';
 import PizZip from 'pizzip';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ManageDocumentTemplates } from '../../src/application/use-cases/document-templates/manage-document-templates';
+import { ManageTemplateRoles } from '../../src/application/use-cases/document-templates/manage-template-roles';
 import { GenerateDocument } from '../../src/application/use-cases/document-templates/generate-document';
 import { ManageGeneratedDocuments } from '../../src/application/use-cases/document-templates/manage-generated-documents';
 import { createSchema } from '../../src/infrastructure/database/create-schema';
@@ -27,7 +28,7 @@ function flow() {
   const manage = new ManageDocumentTemplates(transaction, templates, engine, {
     createId: () => 'template-1', sha256: (bytes) => createHash('sha256').update(bytes).digest('hex'),
   });
-  return { sqlite, manage, generate: new GenerateDocument(transaction, templates, generated, engine),
+  return { sqlite, manage, roles: new ManageTemplateRoles(transaction, templates, engine), generate: new GenerateDocument(transaction, templates, generated, engine),
     documents: new ManageGeneratedDocuments(transaction, templates, generated, engine) };
 }
 
@@ -35,6 +36,12 @@ function attribute(f: ReturnType<typeof flow>, name: string): Promise<string> {
   f.sqlite.prepare('INSERT INTO responsible_person_attributes (id, name, name_folded, sort_order, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)')
     .run(`attribute-${name}`, name, name.toLocaleLowerCase('uk-UA'), 'now', 'now');
   return Promise.resolve(`attribute-${name}`);
+}
+
+async function rolesOf(f: ReturnType<typeof flow>) {
+  const details = await f.manage.get('template-1');
+  if (!details.ok) throw new Error('template missing');
+  return details.value.roles;
 }
 
 describe('document templates application flow', () => {
@@ -71,15 +78,15 @@ describe('document templates application flow', () => {
     const before = await f.manage.get('template-1');
     if (!before.ok) throw new Error('template missing');
 
-    expect(await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null })).toEqual({ ok: true, value: undefined });
-    expect(await f.manage.setFieldKind({ templateId: 'template-1', list: 'Рядки', name: 'Назва', kind: 'INVENTORY_NAME', attributeId: null })).toEqual({ ok: true, value: undefined });
+    expect(await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { newRoleName: 'ПІБ' } })).toEqual({ ok: true, value: undefined });
+    expect(await f.manage.setFieldKind({ templateId: 'template-1', list: 'Рядки', name: 'Назва', kind: 'INVENTORY_NAME', attributeId: null, role: { newRoleName: 'Назва' } })).toEqual({ ok: true, value: undefined });
     const both = await f.manage.get('template-1');
     expect(both).toMatchObject({ ok: true, value: { fieldKinds: [
       { list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON' },
       { list: 'Рядки', name: 'Назва', kind: 'INVENTORY_NAME' },
     ] } });
 
-    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'TEXT', attributeId: null });
+    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'TEXT', attributeId: null, role: null });
     const reset = await f.manage.get('template-1');
     expect(reset).toMatchObject({ ok: true, value: { fieldKinds: [{ list: 'Рядки', name: 'Назва', kind: 'INVENTORY_NAME' }] } });
     if (reset.ok) expect(reset.value.template.updatedAt).toBe(before.value.template.updatedAt);
@@ -88,7 +95,7 @@ describe('document templates application flow', () => {
   it('sets and reads a field case', async () => {
     const f = flow();
     await f.manage.import({ fileName: 'Акт.docx', bytes: buildDocx(paragraph('{ПІБ}')) });
-    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null });
+    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { newRoleName: 'ПІБ' } });
 
     expect(await f.manage.setFieldCase({ templateId: 'template-1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' })).toEqual({ ok: true, value: undefined });
     expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: { fieldCases: [{ list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' }] } });
@@ -109,10 +116,10 @@ describe('document templates application flow', () => {
   it('changing the kind to DATE resets the case', async () => {
     const f = flow();
     await f.manage.import({ fileName: 'Акт.docx', bytes: buildDocx(paragraph('{ПІБ}')) });
-    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null });
+    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { newRoleName: 'ПІБ' } });
     await f.manage.setFieldCase({ templateId: 'template-1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' });
 
-    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'DATE', attributeId: null });
+    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'DATE', attributeId: null, role: null });
     expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: { fieldCases: [] } });
   });
 
@@ -123,12 +130,12 @@ describe('document templates application flow', () => {
     const kinds = () => f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_template_field_kinds').get();
     const bound = () => f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_template_person_attribute_fields').get();
 
-    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'DATE', attributeId: null });
-    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'PERSON_ATTRIBUTE', attributeId: rank });
+    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'DATE', attributeId: null, role: null });
+    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'PERSON_ATTRIBUTE', attributeId: rank, role: { newRoleName: 'Звання_кому' } });
     expect(kinds()).toEqual({ count: 0 });
     expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: { fieldKinds: [{ kind: 'PERSON_ATTRIBUTE', attributeId: rank }] } });
 
-    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'DATE', attributeId: null });
+    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'DATE', attributeId: null, role: null });
     expect(bound()).toEqual({ count: 0 });
     expect(kinds()).toEqual({ count: 1 });
   });
@@ -137,10 +144,11 @@ describe('document templates application flow', () => {
     const f = flow();
     await f.manage.import({ fileName: 'Акт.docx', bytes: buildDocx(paragraph('{Звання_кому}')) });
     const rank = await attribute(f, 'Звання');
-    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'PERSON_ATTRIBUTE', attributeId: rank });
+    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'PERSON_ATTRIBUTE', attributeId: rank, role: { newRoleName: 'Звання_кому' } });
 
     expect(await f.manage.setFieldCase({ templateId: 'template-1', list: null, name: 'Звання_кому', grammaticalCase: 'DATIVE' })).toEqual({ ok: true, value: undefined });
-    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'PERSON_ATTRIBUTE', attributeId: rank });
+    const [role] = await rolesOf(f);
+    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'PERSON_ATTRIBUTE', attributeId: rank, role: { roleId: role!.id } });
     expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: { fieldCases: [{ grammaticalCase: 'DATIVE' }] } });
   });
 
@@ -148,7 +156,7 @@ describe('document templates application flow', () => {
     const f = flow();
     await f.manage.import({ fileName: 'Акт.docx', bytes: buildDocx(paragraph('{Звання_кому}')) });
 
-    expect(await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'PERSON_ATTRIBUTE', attributeId: 'missing' }))
+    expect(await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'PERSON_ATTRIBUTE', attributeId: 'missing', role: { newRoleName: 'Звання_кому' } }))
       .toMatchObject({ ok: false, error: { code: 'PERSON_ATTRIBUTE_NOT_FOUND', message: 'Реквізит не знайдено' } });
     expect(f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_template_person_attribute_fields').get()).toEqual({ count: 0 });
   });
@@ -157,7 +165,7 @@ describe('document templates application flow', () => {
     const f = flow();
     await f.manage.import({ fileName: 'Акт.docx', bytes: buildDocx(paragraph('{Звання_кому}')) });
     const rank = await attribute(f, 'Звання');
-    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'PERSON_ATTRIBUTE', attributeId: rank });
+    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'PERSON_ATTRIBUTE', attributeId: rank, role: { newRoleName: 'Звання_кому' } });
     f.sqlite.prepare('UPDATE responsible_person_attributes SET is_active = 0').run();
 
     expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: { fieldKinds: [{ kind: 'PERSON_ATTRIBUTE', attributeId: rank }] } });
@@ -177,10 +185,151 @@ describe('document templates application flow', () => {
     const f = flow();
     await f.manage.import({ fileName: 'Акт.docx', bytes: buildDocx(paragraph('{ПІБ}') + paragraph('{#Рядки}') + paragraph('{Назва}') + paragraph('{/Рядки}')) });
 
-    expect(await f.manage.setFieldKind({ templateId: 'missing', list: null, name: 'ПІБ', kind: 'DATE', attributeId: null }))
+    expect(await f.manage.setFieldKind({ templateId: 'missing', list: null, name: 'ПІБ', kind: 'DATE', attributeId: null, role: null }))
       .toMatchObject({ ok: false, error: { code: 'TEMPLATE_NOT_FOUND' } });
-    expect(await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Назва', kind: 'DATE', attributeId: null }))
+    expect(await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Назва', kind: 'DATE', attributeId: null, role: null }))
       .toMatchObject({ ok: false, error: { code: 'TEMPLATE_FIELD_NOT_FOUND', message: 'Такого поля немає в шаблоні' } });
     expect(f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_template_field_kinds').get()).toEqual({ count: 0 });
+  });
+
+  describe('roles', () => {
+    const listed = () => buildDocx(paragraph('{ПІБ}') + paragraph('{Звання}') + paragraph('{ПІБ_2}') + paragraph('{Дата}')
+      + paragraph('{#Позиції}') + paragraph('{Назва}') + paragraph('{Особа}') + paragraph('{/Позиції}'));
+
+    async function prepared() {
+      const f = flow();
+      await f.manage.import({ fileName: 'Акт.docx', bytes: listed() });
+      return f;
+    }
+
+    it('creates a person role and binds two fields to it', async () => {
+      const f = await prepared();
+      const rank = await attribute(f, 'Звання');
+      const created = await f.roles.create({ templateId: 'template-1', list: null, name: ' Здав ', kind: 'PERSON' });
+      if (!created.ok) throw new Error('role not created');
+
+      await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { roleId: created.value.id } });
+      await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання', kind: 'PERSON_ATTRIBUTE', attributeId: rank, role: { roleId: created.value.id } });
+
+      expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: {
+        roles: [{ id: created.value.id, list: null, name: 'Здав', kind: 'PERSON' }],
+        fieldRoles: [
+          { list: null, name: 'Звання', roleId: created.value.id },
+          { list: null, name: 'ПІБ', roleId: created.value.id },
+        ],
+      } });
+    });
+
+    it('creates a role from newRoleName in the scope of the field', async () => {
+      const f = await prepared();
+
+      expect(await f.manage.setFieldKind({ templateId: 'template-1', list: 'Позиції', name: 'Особа', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { newRoleName: 'Особа рядка' } }))
+        .toEqual({ ok: true, value: undefined });
+
+      expect(await rolesOf(f)).toMatchObject([{ list: 'Позиції', name: 'Особа рядка', kind: 'PERSON' }]);
+    });
+
+    it('requires a role for person and inventory kinds', async () => {
+      const f = await prepared();
+
+      expect(await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: null }))
+        .toMatchObject({ ok: false, error: { code: 'TEMPLATE_FIELD_ROLE_REQUIRED', message: 'Для цього типу поля потрібна роль' } });
+      expect(f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_template_field_kinds').get()).toEqual({ count: 0 });
+    });
+
+    it('rejects a role of another kind and writes nothing', async () => {
+      const f = await prepared();
+      const person = await f.roles.create({ templateId: 'template-1', list: 'Позиції', name: 'Особа', kind: 'PERSON' });
+      if (!person.ok) throw new Error('role not created');
+
+      expect(await f.manage.setFieldKind({ templateId: 'template-1', list: 'Позиції', name: 'Назва', kind: 'INVENTORY_NAME', attributeId: null, role: { roleId: person.value.id } }))
+        .toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_KIND_MISMATCH', message: 'Роль не підходить до типу поля' } });
+      expect(f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_template_field_kinds').get()).toEqual({ count: 0 });
+      expect(f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_template_field_roles').get()).toEqual({ count: 0 });
+    });
+
+    it('rejects a role of another scope', async () => {
+      const f = await prepared();
+      const inList = await f.roles.create({ templateId: 'template-1', list: 'Позиції', name: 'Особа', kind: 'PERSON' });
+      if (!inList.ok) throw new Error('role not created');
+
+      expect(await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { roleId: inList.value.id } }))
+        .toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_SCOPE_MISMATCH' } });
+    });
+
+    it('rejects an unknown role', async () => {
+      const f = await prepared();
+
+      expect(await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { roleId: 'missing' } }))
+        .toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_NOT_FOUND', message: 'Роль не знайдено' } });
+    });
+
+    it('rejects a taken newRoleName', async () => {
+      const f = await prepared();
+      await f.roles.create({ templateId: 'template-1', list: null, name: 'Здав', kind: 'PERSON' });
+
+      expect(await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { newRoleName: 'ЗДАВ' } }))
+        .toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_NAME_TAKEN', message: 'Роль з такою назвою вже є' } });
+      expect(await rolesOf(f)).toHaveLength(1);
+    });
+
+    it('changing a person field to DATE drops its role', async () => {
+      const f = await prepared();
+      await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { newRoleName: 'Здав' } });
+
+      await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'DATE', attributeId: null, role: null });
+
+      expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: { fieldRoles: [], roles: [{ name: 'Здав' }] } });
+    });
+
+    it('renames a role and rejects a taken or invalid name', async () => {
+      const f = await prepared();
+      const first = await f.roles.create({ templateId: 'template-1', list: null, name: 'Здав', kind: 'PERSON' });
+      await f.roles.create({ templateId: 'template-1', list: null, name: 'Прийняв', kind: 'PERSON' });
+      if (!first.ok) throw new Error('role not created');
+
+      expect(await f.roles.rename({ templateId: 'template-1', roleId: first.value.id, name: ' Передав ' })).toEqual({ ok: true, value: undefined });
+      expect((await rolesOf(f))[0]?.name).toBe('Передав');
+      expect(await f.roles.rename({ templateId: 'template-1', roleId: first.value.id, name: 'ПРИЙНЯВ' }))
+        .toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_NAME_TAKEN' } });
+      expect(await f.roles.rename({ templateId: 'template-1', roleId: first.value.id, name: '  ' }))
+        .toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_NAME_INVALID' } });
+      expect(await f.roles.rename({ templateId: 'template-1', roleId: 'missing', name: 'Х' }))
+        .toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_NOT_FOUND' } });
+      expect(await f.roles.rename({ templateId: 'template-1', roleId: first.value.id, name: 'передав' })).toEqual({ ok: true, value: undefined });
+    });
+
+    it('deleting a role turns its fields into text and drops their case and attribute', async () => {
+      const f = await prepared();
+      const rank = await attribute(f, 'Звання');
+      const gave = await f.roles.create({ templateId: 'template-1', list: null, name: 'Здав', kind: 'PERSON' });
+      const took = await f.roles.create({ templateId: 'template-1', list: null, name: 'Прийняв', kind: 'PERSON' });
+      if (!gave.ok || !took.ok) throw new Error('roles not created');
+      await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { roleId: gave.value.id } });
+      await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання', kind: 'PERSON_ATTRIBUTE', attributeId: rank, role: { roleId: gave.value.id } });
+      await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ_2', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { roleId: took.value.id } });
+      await f.manage.setFieldCase({ templateId: 'template-1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' });
+      await f.manage.setFieldCase({ templateId: 'template-1', list: null, name: 'Звання', grammaticalCase: 'DATIVE' });
+      await f.manage.setFieldCase({ templateId: 'template-1', list: null, name: 'ПІБ_2', grammaticalCase: 'GENITIVE' });
+
+      expect(await f.roles.delete({ templateId: 'template-1', roleId: gave.value.id })).toEqual({ ok: true, value: undefined });
+
+      expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: {
+        roles: [{ name: 'Прийняв' }],
+        fieldKinds: [{ list: null, name: 'ПІБ_2', kind: 'RESPONSIBLE_PERSON' }],
+        fieldCases: [{ list: null, name: 'ПІБ_2', grammaticalCase: 'GENITIVE' }],
+        fieldRoles: [{ list: null, name: 'ПІБ_2', roleId: took.value.id }],
+      } });
+      expect(f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_template_person_attribute_fields').get()).toEqual({ count: 0 });
+    });
+
+    it('rejects a role in a list the template does not have', async () => {
+      const f = await prepared();
+
+      expect(await f.roles.create({ templateId: 'template-1', list: 'Немає', name: 'Здав', kind: 'PERSON' }))
+        .toMatchObject({ ok: false, error: { code: 'TEMPLATE_FIELD_NOT_FOUND' } });
+      expect(await f.roles.create({ templateId: 'missing', list: null, name: 'Здав', kind: 'PERSON' }))
+        .toMatchObject({ ok: false, error: { code: 'TEMPLATE_NOT_FOUND' } });
+    });
   });
 });
