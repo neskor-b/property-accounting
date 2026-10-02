@@ -30,6 +30,7 @@ import type {
   MovementPrimitive,
   GenerationValuesRequest,
   TemplateFieldKind,
+  GrammaticalCase,
 } from './schemas';
 
 export type PublicErrorCode =
@@ -113,6 +114,7 @@ export type PublicErrorCode =
   | 'TEMPLATE_SOURCE_TOO_LARGE'
   | 'TEMPLATE_SOURCE_UNREADABLE'
   | 'TEMPLATE_RENDER_FAILED'
+  | 'INFLECTION_FAILED'
   | 'TEMPLATE_MARKUP_INVALID'
   | 'TEMPLATE_NOT_FOUND'
   | 'TEMPLATE_FIELD_NOT_FOUND'
@@ -564,6 +566,11 @@ export type TemplateSummaryDto = {
 export type TemplateFormDto = { readonly fields: readonly string[]; readonly lists: readonly { readonly name: string; readonly columns: readonly string[] }[] };
 export type TemplateFieldKindDto = { readonly list: string | null; readonly name: string; readonly kind: Exclude<TemplateFieldKind, 'TEXT'> };
 export type DocumentTemplateDetailsDto = { readonly template: TemplateSummaryDto; readonly form: TemplateFormDto; readonly fieldKinds: readonly TemplateFieldKindDto[] };
+export type InflectedValueDto = { readonly text: string; readonly warning: 'GENDER_UNKNOWN' | 'NAME_NOT_RECOGNIZED' | null };
+export type InflectionRequestDto = {
+  readonly text: string; readonly grammaticalCase: GrammaticalCase;
+  readonly as: 'PERSON_NAME' | 'PHRASE'; readonly gender: 'MASCULINE' | 'FEMININE' | null;
+};
 export type GeneratedDocumentSummaryDto = {
   readonly id: string; readonly templateId: string | null; readonly templateName: string;
   readonly documentId: string | null; readonly title: string; readonly fileName: string;
@@ -582,6 +589,7 @@ export type AccountingApi = Readonly<{
     delete(id: string): Promise<Result<void>>;
     openOriginal(id: string): Promise<Result<OpenReadOnlyCopyOutcomeDto>>;
     setFieldKind(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind }): Promise<Result<void>>;
+    inflect(items: readonly InflectionRequestDto[]): Promise<Result<readonly InflectedValueDto[]>>;
   }>;
   generatedDocuments: Readonly<{
     generate(request: { readonly templateId: string; readonly values: GenerationValuesRequest; readonly title: string; readonly documentId: string | null }): Promise<Result<{ readonly id: string; readonly fileName: string }>>;

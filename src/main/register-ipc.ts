@@ -16,6 +16,7 @@ import type { CheckDataIntegrity } from '../application/use-cases/data/check-dat
 import type { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import type { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
 import type { OpenExportedFileOutcome } from './exported-files';
+import type { InflectTemplateValues } from '../application/use-cases/document-templates/inflect-template-values';
 import type { ManageDocumentTemplates } from '../application/use-cases/document-templates/manage-document-templates';
 import type { GenerateDocument } from '../application/use-cases/document-templates/generate-document';
 import type { ManageGeneratedDocuments } from '../application/use-cases/document-templates/manage-generated-documents';
@@ -79,6 +80,7 @@ type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
 export type IpcServices = {
   documentTemplates: Pick<ManageDocumentTemplates, 'list' | 'get' | 'import' | 'rename' | 'delete' | 'readOriginal' | 'setFieldKind'>;
+  inflectTemplateValues: Pick<InflectTemplateValues, 'inflect'>;
   generateDocument: Pick<GenerateDocument, 'generate'>;
   generatedDocuments: Pick<ManageGeneratedDocuments, 'list' | 'getValues' | 'rename' | 'link' | 'unlink' | 'delete' | 'readFile'>;
   inventory: Pick<
@@ -214,7 +216,7 @@ export function publicResult<Value>(input: {
   if (input.result.ok) {
     return success(input.result.value);
   }
-  if (input.result.error.code === 'STORAGE_FAILURE' || input.result.error.code === 'TEMPLATE_RENDER_FAILED') {
+  if (input.result.error.code === 'STORAGE_FAILURE' || input.result.error.code === 'TEMPLATE_RENDER_FAILED' || input.result.error.code === 'INFLECTION_FAILED') {
     recordUnexpectedFailure(input.diagnostics, {
       code: input.result.error.code,
       module: input.channel,

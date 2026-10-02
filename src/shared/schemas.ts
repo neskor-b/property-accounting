@@ -78,6 +78,16 @@ export const templateFieldKindSchema = z.enum([
   'INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE',
 ]);
 export type TemplateFieldKind = z.infer<typeof templateFieldKindSchema>;
+export const grammaticalCaseSchema = z.enum(['NOMINATIVE', 'GENITIVE', 'DATIVE', 'ACCUSATIVE', 'ABLATIVE', 'LOCATIVE', 'VOCATIVE']);
+export type GrammaticalCase = z.infer<typeof grammaticalCaseSchema>;
+export const documentTemplateInflectRequestSchema = z.strictObject({
+  items: z.array(z.strictObject({
+    text: z.string().max(500),
+    grammaticalCase: grammaticalCaseSchema,
+    as: z.enum(['PERSON_NAME', 'PHRASE']),
+    gender: z.enum(['MASCULINE', 'FEMININE']).nullable(),
+  })).min(1).max(200),
+});
 export const documentTemplateSetFieldKindRequestSchema = z.strictObject({
   id: identifierSchema,
   list: z.string().min(1).nullable(),

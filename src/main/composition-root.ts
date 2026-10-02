@@ -24,6 +24,8 @@ import { CreateBackup } from '../application/use-cases/data/create-backup';
 import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
+import { InflectTemplateValues } from '../application/use-cases/document-templates/inflect-template-values';
+import { ShevchenkoInflector } from '../infrastructure/inflection/shevchenko-inflector';
 import { ManageDocumentTemplates } from '../application/use-cases/document-templates/manage-document-templates';
 import { GenerateDocument } from '../application/use-cases/document-templates/generate-document';
 import { ManageGeneratedDocuments } from '../application/use-cases/document-templates/manage-generated-documents';
@@ -158,6 +160,7 @@ export function createIpcServices(input: {
       createId: randomUUID,
       sha256: (bytes) => createHash('sha256').update(bytes).digest('hex'),
     }),
+    inflectTemplateValues: new InflectTemplateValues(new ShevchenkoInflector()),
     generateDocument: new GenerateDocument(templateTransactions, templateRepository, generatedRepository, templateEngine),
     generatedDocuments: new ManageGeneratedDocuments(templateTransactions, templateRepository, generatedRepository, templateEngine),
     inventory: new ManageInventory(inventoryRepository, referenceRepository),

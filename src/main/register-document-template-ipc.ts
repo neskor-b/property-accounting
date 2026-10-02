@@ -2,7 +2,7 @@ import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
 import {
   documentTemplateListRequestSchema, documentTemplateGetRequestSchema, documentTemplateImportRequestSchema,
   documentTemplateRenameRequestSchema, documentTemplateDeleteRequestSchema,
-  documentTemplateOpenOriginalRequestSchema, documentTemplateSetFieldKindRequestSchema, generatedDocumentGenerateRequestSchema, generatedDocumentListRequestSchema,
+  documentTemplateOpenOriginalRequestSchema, documentTemplateSetFieldKindRequestSchema, documentTemplateInflectRequestSchema, generatedDocumentGenerateRequestSchema, generatedDocumentListRequestSchema,
   generatedDocumentGetValuesRequestSchema, generatedDocumentRenameRequestSchema, generatedDocumentLinkRequestSchema,
   generatedDocumentUnlinkRequestSchema, generatedDocumentDeleteRequestSchema, generatedDocumentOpenRequestSchema,
   generatedDocumentSaveAsRequestSchema,
@@ -15,7 +15,7 @@ const fileSaveFailure: PublicError = { code: 'STORAGE_FAILURE', message: 'Не �
 const sourceReadFailure: PublicError = { code: 'TEMPLATE_SOURCE_UNREADABLE', message: 'Не вдалося прочитати файл шаблону' };
 
 export function registerDocumentTemplateIpc(input: RegisterIpcHandlersInput): void {
-  const { documentTemplates, generateDocument, generatedDocuments } = input.services;
+  const { documentTemplates, generateDocument, generatedDocuments, inflectTemplateValues } = input.services;
   const command = (channel: IpcChannel) => (result: Result<unknown>) =>
     publicResult({ result, diagnostics: input.diagnostics, channel });
 
@@ -52,6 +52,7 @@ export function registerDocumentTemplateIpc(input: RegisterIpcHandlersInput): vo
     invoke: ({ id, list, name, kind }) => documentTemplates.setFieldKind({ templateId: id, list, name, kind }),
     mapValue: command(ipcChannels.documentTemplateSetFieldKind),
   });
+  register(input, { channel: ipcChannels.documentTemplateInflect, schema: documentTemplateInflectRequestSchema, invoke: ({ items }) => inflectTemplateValues.inflect(items), mapValue: command(ipcChannels.documentTemplateInflect) });
   register(input, { channel: ipcChannels.generatedDocumentGenerate, schema: generatedDocumentGenerateRequestSchema, invoke: (request) => generateDocument.generate(request), mapValue: command(ipcChannels.generatedDocumentGenerate) });
   register(input, { channel: ipcChannels.generatedDocumentList, schema: generatedDocumentListRequestSchema, invoke: (request) => generatedDocuments.list(request), mapValue: command(ipcChannels.generatedDocumentList) });
   register(input, { channel: ipcChannels.generatedDocumentGetValues, schema: generatedDocumentGetValuesRequestSchema, invoke: ({ id }) => generatedDocuments.getValues(id), mapValue: command(ipcChannels.generatedDocumentGetValues) });

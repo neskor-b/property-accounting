@@ -103,12 +103,19 @@ describe('document template IPC boundary', () => {
     expect(diagnostics.error.mock.calls[0][0].error.message).toBe('TEMPLATE_RENDER_FAILED');
     expect(publicResult({ result: failure, diagnostics: { error: () => { throw new Error('log unavailable'); } }, channel: ipcChannels.generatedDocumentGenerate })).toEqual(failure);
   });
-  it('registers all 16 document channels and rejects unknown input or untrusted senders', async () => {
+  it('records an inflection failure without exposing details', () => {
+    const failure = { ok: false as const, error: { code: 'INFLECTION_FAILED' as const, message: 'Не вдалося відмінити значення' } };
+    const diagnostics = { error: vi.fn() };
+    expect(publicResult({ result: failure, diagnostics, channel: ipcChannels.documentTemplateInflect })).toEqual(failure);
+    expect(diagnostics.error).toHaveBeenCalledWith({ code: 'INFLECTION_FAILED', module: ipcChannels.documentTemplateInflect, error: expect.any(Error) });
+  });
+  it('registers all 17 document channels and rejects unknown input or untrusted senders', async () => {
     const expected = [
       'accounting:document-templates:list', 'accounting:document-templates:get',
       'accounting:document-templates:import',
       'accounting:document-templates:rename', 'accounting:document-templates:delete',
       'accounting:document-templates:open-original', 'accounting:document-templates:set-field-kind',
+      'accounting:document-templates:inflect',
       'accounting:generated-documents:generate',
       'accounting:generated-documents:list', 'accounting:generated-documents:get-values',
       'accounting:generated-documents:rename', 'accounting:generated-documents:link',
@@ -138,6 +145,29 @@ describe('document template IPC boundary', () => {
     expect(setFieldKind).not.toHaveBeenCalled();
   });
 
+  it('rejects malformed inflect requests', async () => {
+    const services = createStubIpcServices();
+    const inflect = vi.spyOn(services.inflectTemplateValues, 'inflect');
+    const { handlers } = registerForTest(services);
+    const handler = handlers.get(ipcChannels.documentTemplateInflect);
+    const item = { text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null };
+
+    for (const request of [
+      { items: [] },
+      { items: Array.from({ length: 201 }, () => item) },
+      { items: [{ ...item, text: 'я'.repeat(501) }] },
+      { items: [{ ...item, as: 'X' }] },
+      { items: [{ ...item, grammaticalCase: 'FOO' }] },
+      { items: [{ ...item, gender: 'OTHER' }] },
+      { items: [{ text: item.text, grammaticalCase: item.grammaticalCase, as: item.as }] },
+      { items: [{ ...item, extra: true }] },
+      { items: [item], extra: true },
+    ]) expect(await handler?.({} as never, request), JSON.stringify(request).slice(0, 80)).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    expect(inflect).not.toHaveBeenCalled();
+    expect(await handler?.({} as never, { items: [item, { ...item, text: 'я'.repeat(500) }] })).toMatchObject({ ok: true });
+    expect(inflect).toHaveBeenCalledTimes(1);
+  });
+
   it('maps each trusted channel to its exact application method', async () => {
     const services = createStubIpcServices();
     const targets = [
@@ -148,6 +178,7 @@ describe('document template IPC boundary', () => {
       [ipcChannels.documentTemplateDelete, { id: 't1' }, services.documentTemplates, 'delete', ['t1']],
       [ipcChannels.documentTemplateOpenOriginal, { id: 't1' }, services.documentTemplates, 'readOriginal', ['t1']],
       [ipcChannels.documentTemplateSetFieldKind, { id: 't1', list: null, name: 'ПІБ', kind: 'DATE' }, services.documentTemplates, 'setFieldKind', [{ templateId: 't1', list: null, name: 'ПІБ', kind: 'DATE' }]],
+      [ipcChannels.documentTemplateInflect, { items: [{ text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null }] }, services.inflectTemplateValues, 'inflect', [[{ text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null }]]],
       [ipcChannels.generatedDocumentGenerate, { templateId: 't1', title: 'Нова', values: { fields: {}, lists: {} }, documentId: null }, services.generateDocument, 'generate', [{ templateId: 't1', title: 'Нова', values: { fields: {}, lists: {} }, documentId: null }]],
       [ipcChannels.generatedDocumentList, { query: '', limit: 20, offset: 0 }, services.generatedDocuments, 'list', [{ query: '', limit: 20, offset: 0 }]],
       [ipcChannels.generatedDocumentGetValues, { id: 'g1' }, services.generatedDocuments, 'getValues', ['g1']],
@@ -385,7 +416,7 @@ describe('preload accounting API', () => {
       'relaunch',
     ]);
     expect(Object.keys(api.home)).toEqual(['getDashboard']);
-    expect(Object.keys(api.documentTemplates)).toEqual(['list', 'get', 'import', 'rename', 'delete', 'openOriginal', 'setFieldKind']);
+    expect(Object.keys(api.documentTemplates)).toEqual(['list', 'get', 'import', 'rename', 'delete', 'openOriginal', 'setFieldKind', 'inflect']);
     expect(Object.keys(api.generatedDocuments)).toEqual(['generate', 'list', 'getValues', 'rename', 'link', 'unlink', 'delete', 'open', 'saveAs']);
     expect(Object.isFrozen(api.home)).toBe(true);
     expect('ipcRenderer' in api).toBe(false);
@@ -812,6 +843,7 @@ describe('preload accounting API', () => {
       { invoke: () => api.documentTemplates.delete('template-1'), channel: ipcChannels.documentTemplateDelete, request: { id: 'template-1' } },
       { invoke: () => api.documentTemplates.openOriginal('template-1'), channel: ipcChannels.documentTemplateOpenOriginal, request: { id: 'template-1' } },
       { invoke: () => api.documentTemplates.setFieldKind({ id: 'template-1', list: null, name: 'ПІБ', kind: 'DATE' }), channel: ipcChannels.documentTemplateSetFieldKind, request: { id: 'template-1', list: null, name: 'ПІБ', kind: 'DATE' } },
+      { invoke: () => api.documentTemplates.inflect([{ text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null }]), channel: ipcChannels.documentTemplateInflect, request: { items: [{ text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null }] } },
       { invoke: () => api.generatedDocuments.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title: 'Документ', documentId: null }), channel: ipcChannels.generatedDocumentGenerate, request: { templateId: 'template-1', values: { fields: {}, lists: {} }, title: 'Документ', documentId: null } },
       { invoke: () => api.generatedDocuments.list({ query: '', limit: 20, offset: 0 }), channel: ipcChannels.generatedDocumentList, request: { query: '', limit: 20, offset: 0 } },
       { invoke: () => api.generatedDocuments.getValues('generated-1'), channel: ipcChannels.generatedDocumentGetValues, request: { id: 'generated-1' } },
@@ -868,6 +900,7 @@ function createStubIpcServices(): IpcServices {
       rename: missingTemplate, delete: missingTemplate, readOriginal: missingTemplate, setFieldKind: missingTemplate,
     },
     generateDocument: { generate: missingTemplate },
+    inflectTemplateValues: { inflect: async () => ({ ok: true as const, value: [] }) },
     generatedDocuments: {
       list: async () => ({ ok: true as const, value: { items: [], total: 0 } }),
       rename: missingGenerated, link: missingGenerated, unlink: missingGenerated,
