@@ -38,17 +38,6 @@ export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepos
       .run(input.name, input.folded, this.system.now(), input.id);
   }
 
-  public swapAttributeOrder(input: { transaction: Database; firstId: string; secondId: string }): void {
-    const { transaction, firstId, secondId } = input;
-    const order = transaction.prepare('SELECT sort_order AS sortOrder FROM responsible_person_attributes WHERE id = ?');
-    const first = order.get(firstId) as { sortOrder: number };
-    const second = order.get(secondId) as { sortOrder: number };
-    const update = transaction.prepare('UPDATE responsible_person_attributes SET sort_order = ?, updated_at = ? WHERE id = ?');
-    const now = this.system.now();
-    update.run(second.sortOrder, now, firstId);
-    update.run(first.sortOrder, now, secondId);
-  }
-
   public deactivateAttribute(input: { transaction: Database; id: string }): void {
     input.transaction.prepare('UPDATE responsible_person_attributes SET is_active = 0, updated_at = ? WHERE id = ?')
       .run(this.system.now(), input.id);

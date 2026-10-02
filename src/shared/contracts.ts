@@ -619,7 +619,6 @@ export type AccountingApi = Readonly<{
     listAttributes(): Promise<Result<readonly PersonAttributeDto[]>>;
     createAttribute(name: string): Promise<Result<PersonAttributeDto>>;
     renameAttribute(request: { readonly id: string; readonly name: string }): Promise<Result<void>>;
-    moveAttribute(request: { readonly id: string; readonly direction: 'UP' | 'DOWN' }): Promise<Result<void>>;
     setAttributeShownInTable(request: { readonly id: string; readonly shown: boolean }): Promise<Result<void>>;
     activateAttribute(id: string): Promise<Result<void>>;
     deactivateAttribute(id: string): Promise<Result<void>>;

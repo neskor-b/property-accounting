@@ -145,23 +145,6 @@ describe('responsible people flow', () => {
     expect(await f.attributes.rename({ id: 'missing', name: 'Нова' })).toMatchObject({ ok: false, error: { code: 'PERSON_ATTRIBUTE_NOT_FOUND' } });
   });
 
-  it('moves an attribute and keeps the order at the edge', async () => {
-    const f = flow();
-    const { rank, post } = await twoAttributes(f);
-    const names = async () => {
-      const list = await f.attributes.list();
-      return list.ok ? list.value.map((attribute) => attribute.name) : [];
-    };
-
-    expect(await f.attributes.move({ id: rank, direction: 'UP' })).toEqual({ ok: true, value: undefined });
-    expect(await names()).toEqual(['Звання', 'Посада']);
-    expect(await f.attributes.move({ id: post, direction: 'DOWN' })).toEqual({ ok: true, value: undefined });
-    expect(await names()).toEqual(['Звання', 'Посада']);
-    await f.attributes.move({ id: rank, direction: 'DOWN' });
-    expect(await names()).toEqual(['Посада', 'Звання']);
-    expect(await f.attributes.move({ id: 'missing', direction: 'UP' })).toMatchObject({ ok: false, error: { code: 'PERSON_ATTRIBUTE_NOT_FOUND' } });
-  });
-
   it('sets whether an attribute is shown in the table', async () => {
     const f = flow();
     const { rank } = await twoAttributes(f);
@@ -183,20 +166,6 @@ describe('responsible people flow', () => {
     expect(await f.attributes.list()).toMatchObject({ ok: true, value: [{ id: rank, isActive: true }, { isActive: true }] });
     expect(await f.people.list({ includeInactive: false })).toMatchObject({ ok: true, value: [{ attributeValues: [{ attributeId: rank, value: 'солдат' }] }] });
     expect(await f.attributes.activate('missing')).toMatchObject({ ok: false, error: { code: 'PERSON_ATTRIBUTE_NOT_FOUND' } });
-  });
-
-  it('moves an active attribute past a deactivated neighbour', async () => {
-    const f = flow();
-    const { rank, post } = await twoAttributes(f);
-    const third = await f.attributes.create('Підрозділ');
-    if (!third.ok) throw new Error('create failed');
-    await f.attributes.deactivate(post);
-
-    await f.attributes.move({ id: third.value.id, direction: 'UP' });
-
-    const list = await f.attributes.list();
-    expect(list.ok && list.value.filter((attribute) => attribute.isActive).map((attribute) => attribute.name)).toEqual(['Підрозділ', 'Звання']);
-    expect(list.ok && list.value.map((attribute) => attribute.id)).toContain(rank);
   });
 
   it('deactivates an attribute and reports a missing one', async () => {

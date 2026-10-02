@@ -63,18 +63,6 @@ export function useRenamePersonAttribute() {
   });
 }
 
-export function useMovePersonAttribute() {
-  const invalidate = useInvalidateAttributes();
-  return useMutation({
-    mutationFn: (request: { readonly id: string; readonly direction: 'UP' | 'DOWN' }): Promise<void> => invokeAccountingApi(
-      () => window.accountingApi.responsiblePeople.moveAttribute(request),
-      'Не вдалося перемістити реквізит',
-    ),
-    onSuccess: invalidate,
-    retry: false,
-  });
-}
-
 export function useSetAttributeShownInTable() {
   const invalidate = useInvalidateAttributes();
   return useMutation({

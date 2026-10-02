@@ -9,7 +9,6 @@ export interface ResponsiblePersonRepository<Transaction> {
   /** The new attribute goes last. */
   insertAttribute(input: { transaction: Transaction; attribute: { id: string; name: string; folded: string } }): StoredPersonAttribute;
   renameAttribute(input: { transaction: Transaction; id: string; name: string; folded: string }): void;
-  swapAttributeOrder(input: { transaction: Transaction; firstId: string; secondId: string }): void;
   /** Values stay in the database: deactivation hides an attribute, it does not delete data. */
   deactivateAttribute(input: { transaction: Transaction; id: string }): void;
   setAttributeShownInTable(input: { transaction: Transaction; id: string; shown: boolean }): void;

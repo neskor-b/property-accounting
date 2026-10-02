@@ -1,0 +1,174 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { EditOutlined } from '@ant-design/icons';
+import { App as AntdApp, Button, Checkbox, Flex, Form, Input, Modal, Popconfirm, Space, Table, Tag, Tooltip, Typography } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
+import { useId, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { AlertState, LoadingState } from '../../../../renderer/lib/components';
+import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import type { PersonAttributeDto } from '../../../../shared/contracts';
+import { ReferenceNameModal } from '../../../references';
+import {
+  useActivatePersonAttribute,
+  useCreatePersonAttribute,
+  useDeactivatePersonAttribute,
+  usePersonAttributesQuery,
+  useRenamePersonAttribute,
+  useSetAttributeShownInTable,
+} from '../../api/responsible-people-api';
+
+type Props = {
+  readonly open: boolean;
+  readonly onClose: () => void;
+};
+
+const newAttributeSchema = z.object({ name: z.string().trim().min(1, 'Назва реквізиту є обовʼязковою') });
+type NewAttributeValues = z.infer<typeof newAttributeSchema>;
+
+export function PersonAttributesModal({ open, onClose }: Props) {
+  const { notification } = AntdApp.useApp();
+  const inputId = useId();
+  const attributes = usePersonAttributesQuery();
+  const create = useCreatePersonAttribute();
+  const rename = useRenamePersonAttribute();
+  const deactivate = useDeactivatePersonAttribute();
+  const activate = useActivatePersonAttribute();
+  const setShown = useSetAttributeShownInTable();
+  const [renaming, setRenaming] = useState<PersonAttributeDto | null>(null);
+  // ReferenceNameModal не скидає введене між відкриттями; новий key монтує його наново (див. його коментар).
+  const [renameSession, setRenameSession] = useState(0);
+  const { control, handleSubmit, reset, setError, formState: { errors } } = useForm<NewAttributeValues>({
+    resolver: zodResolver(newAttributeSchema),
+    defaultValues: { name: '' },
+  });
+
+  async function submitNew(values: NewAttributeValues): Promise<void> {
+    try {
+      await create.mutateAsync(values.name);
+      reset();
+    } catch (error) {
+      const failure = publicErrorOf(error, 'Не вдалося створити реквізит');
+      if (failure?.code === 'PERSON_ATTRIBUTE_NAME_TAKEN' || failure?.code === 'PERSON_ATTRIBUTE_NAME_REQUIRED') {
+        // Назва зайнята деактивованим реквізитом: правильна дія — активувати його, а не створювати наново.
+        const folded = values.name.trim().toLocaleLowerCase('uk-UA');
+        const deactivated = (attributes.data ?? []).some((attribute) => !attribute.isActive && attribute.name.toLocaleLowerCase('uk-UA') === folded);
+        const message = failure.code === 'PERSON_ATTRIBUTE_NAME_TAKEN' && deactivated
+          ? 'Реквізит із такою назвою деактивовано — активуйте його в таблиці нижче'
+          : failure.message;
+        setError('name', { type: 'server', message }, { shouldFocus: true });
+        return;
+      }
+      notification.error(failureNotification(error, 'Не вдалося створити реквізит'));
+    }
+  }
+
+  async function run(action: () => Promise<unknown>, failureMessage: string): Promise<void> {
+    try {
+      await action();
+    } catch (error) {
+      notification.error(failureNotification(error, failureMessage));
+    }
+  }
+
+  function openRename(attribute: PersonAttributeDto): void {
+    rename.reset();
+    setRenameSession((session) => session + 1);
+    setRenaming(attribute);
+  }
+
+  const columns: ColumnsType<PersonAttributeDto> = [
+    {
+      title: 'Назва',
+      render: (_, attribute) => (attribute.isActive ? attribute.name : <Typography.Text type="secondary">{attribute.name}</Typography.Text>),
+    },
+    {
+      title: 'Стан',
+      width: 120,
+      render: (_, attribute) => (attribute.isActive ? 'Активний' : <Tag>Неактивний</Tag>),
+    },
+    {
+      title: 'У таблиці',
+      align: 'center',
+      width: 100,
+      render: (_, attribute) => (
+        <Checkbox
+          checked={attribute.showInTable}
+          disabled={!attribute.isActive}
+          aria-label={`Показувати «${attribute.name}» у таблиці осіб`}
+          onChange={(event) => void run(() => setShown.mutateAsync({ id: attribute.id, shown: event.target.checked }), 'Не вдалося змінити показ реквізиту в таблиці')}
+        />
+      ),
+    },
+    {
+      title: 'Дії',
+      align: 'right',
+      width: 220,
+      render: (_, attribute) => (
+        <Space size={4}>
+          <Tooltip title="Перейменувати">
+            <Button type="text" size="small" icon={<EditOutlined aria-hidden="true" />} aria-label={`Перейменувати «${attribute.name}»`} onClick={() => openRename(attribute)} />
+          </Tooltip>
+          {attribute.isActive ? (
+            <Popconfirm
+              title={`Деактивувати «${attribute.name}»?`}
+              description="Значення в осіб збережуться, реквізит можна буде активувати знову."
+              okText="Деактивувати"
+              cancelText="Скасувати"
+              onConfirm={() => void run(() => deactivate.mutateAsync(attribute.id), 'Не вдалося деактивувати реквізит')}
+            >
+              <Button size="small" danger>Деактивувати</Button>
+            </Popconfirm>
+          ) : (
+            <Button
+              size="small"
+              type="primary"
+              ghost
+              loading={activate.isPending && activate.variables === attribute.id}
+              onClick={() => void run(() => activate.mutateAsync(attribute.id), 'Не вдалося активувати реквізит')}
+            >
+              Активувати
+            </Button>
+          )}
+        </Space>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <Modal open={open} title="Реквізити осіб" width={760} footer={<Button onClick={onClose}>Закрити</Button>} onCancel={onClose} destroyOnHidden>
+        <Typography.Paragraph type="secondary">
+          Довільні дані особи — звання, посада, табельний номер. Колонки в таблиці осіб ідуть у порядку створення реквізитів.
+        </Typography.Paragraph>
+        <Form layout="vertical" onFinish={() => void handleSubmit(submitNew)()}>
+          <Form.Item label="Новий реквізит" htmlFor={inputId} validateStatus={errors.name ? 'error' : undefined} help={errors.name?.message}>
+            <Flex gap="small">
+              <Controller name="name" control={control} render={({ field }) => <Input id={inputId} placeholder="Наприклад, «Звання»" {...field} />} />
+              <Button type="primary" htmlType="submit" loading={create.isPending}>Додати</Button>
+            </Flex>
+          </Form.Item>
+        </Form>
+        {attributes.isLoading ? <LoadingState description="Завантаження реквізитів…" /> : null}
+        {attributes.isError ? <AlertState description={publicErrorOf(attributes.error, 'Не вдалося завантажити реквізити осіб')?.message} /> : null}
+        {attributes.isSuccess ? (
+          <Table rowKey="id" size="small" columns={columns} dataSource={[...attributes.data]} pagination={false} locale={{ emptyText: 'Реквізитів ще немає' }} />
+        ) : null}
+      </Modal>
+      <ReferenceNameModal
+        key={renameSession}
+        open={renaming !== null}
+        title="Перейменувати реквізит"
+        okText="Перейменувати"
+        initialValue={renaming?.name ?? ''}
+        confirmLoading={rename.isPending}
+        onSubmit={async (name) => {
+          if (!renaming) return;
+          await rename.mutateAsync({ id: renaming.id, name });
+          setRenaming(null);
+        }}
+        onCancel={() => setRenaming(null)}
+      />
+    </>
+  );
+}

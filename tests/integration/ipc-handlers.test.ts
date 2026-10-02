@@ -197,7 +197,6 @@ describe('document template IPC boundary', () => {
     const services = createStubIpcServices();
     const { handlers } = registerForTest(services);
     const create = vi.spyOn(services.responsiblePeople, 'create');
-    const move = vi.spyOn(services.responsiblePersonAttributes, 'move');
     const person = { name: 'Іваненко', gender: null, attributeValues: {} };
 
     for (const [channel, request] of [
@@ -206,14 +205,12 @@ describe('document template IPC boundary', () => {
       [ipcChannels.responsiblePersonCreate, { name: 'Іваненко', attributeValues: {} }],
       [ipcChannels.responsiblePersonCreate, { ...person, attributeValues: { '': 'x' } }],
       [ipcChannels.responsiblePersonCreate, { ...person, attributeValues: { a1: 1 } }],
-      [ipcChannels.responsiblePersonAttributeMove, { id: 'a1', direction: 'LEFT' }],
       [ipcChannels.responsiblePersonAttributeCreate, { name: 'Звання', extra: true }],
       [ipcChannels.responsiblePersonList, { includeInactive: 'yes' }],
     ] as const) {
       expect(await handlers.get(channel)?.({} as never, request), `${channel} ${JSON.stringify(request)}`).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
     }
     expect(create).not.toHaveBeenCalled();
-    expect(move).not.toHaveBeenCalled();
   });
 
   it('rejects malformed inflect requests', async () => {
@@ -490,7 +487,7 @@ describe('preload accounting API', () => {
     ]);
     expect(Object.keys(api.home)).toEqual(['getDashboard']);
     expect(Object.keys(api.documentTemplates)).toEqual(['list', 'get', 'import', 'rename', 'delete', 'openOriginal', 'setFieldKind', 'setFieldCase', 'inflect']);
-    expect(Object.keys(api.responsiblePeople)).toEqual(['listAttributes', 'createAttribute', 'renameAttribute', 'moveAttribute', 'setAttributeShownInTable', 'activateAttribute', 'deactivateAttribute', 'list', 'create', 'update']);
+    expect(Object.keys(api.responsiblePeople)).toEqual(['listAttributes', 'createAttribute', 'renameAttribute', 'setAttributeShownInTable', 'activateAttribute', 'deactivateAttribute', 'list', 'create', 'update']);
     expect(Object.keys(api.generatedDocuments)).toEqual(['generate', 'list', 'getValues', 'rename', 'link', 'unlink', 'delete', 'open', 'saveAs']);
     expect(Object.isFrozen(api.home)).toBe(true);
     expect('ipcRenderer' in api).toBe(false);
@@ -920,7 +917,6 @@ describe('preload accounting API', () => {
       { invoke: () => api.responsiblePeople.listAttributes(), channel: ipcChannels.responsiblePersonAttributeList, request: {} },
       { invoke: () => api.responsiblePeople.createAttribute('Звання'), channel: ipcChannels.responsiblePersonAttributeCreate, request: { name: 'Звання' } },
       { invoke: () => api.responsiblePeople.renameAttribute({ id: 'a1', name: 'Посада' }), channel: ipcChannels.responsiblePersonAttributeRename, request: { id: 'a1', name: 'Посада' } },
-      { invoke: () => api.responsiblePeople.moveAttribute({ id: 'a1', direction: 'UP' }), channel: ipcChannels.responsiblePersonAttributeMove, request: { id: 'a1', direction: 'UP' } },
       { invoke: () => api.responsiblePeople.setAttributeShownInTable({ id: 'a1', shown: false }), channel: ipcChannels.responsiblePersonAttributeSetShownInTable, request: { id: 'a1', shown: false } },
       { invoke: () => api.responsiblePeople.activateAttribute('a1'), channel: ipcChannels.responsiblePersonAttributeActivate, request: { id: 'a1' } },
       { invoke: () => api.responsiblePeople.deactivateAttribute('a1'), channel: ipcChannels.responsiblePersonAttributeDeactivate, request: { id: 'a1' } },
@@ -987,7 +983,7 @@ function createStubIpcServices(): IpcServices {
     generateDocument: { generate: missingTemplate },
     responsiblePersonAttributes: {
       list: async () => ({ ok: true as const, value: [] }), create: async () => ({ ok: true as const, value: { id: 'a1', name: 'Звання', sortOrder: 1, isActive: true, showInTable: true } }),
-      rename: successfulVoid, move: successfulVoid, deactivate: successfulVoid, activate: successfulVoid, setShownInTable: successfulVoid,
+      rename: successfulVoid, deactivate: successfulVoid, activate: successfulVoid, setShownInTable: successfulVoid,
     },
     responsiblePeople: {
       list: async () => ({ ok: true as const, value: [] }), create: async () => ({ ok: true as const, value: { id: 'p1' } }), update: successfulVoid,

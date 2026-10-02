@@ -42,14 +42,6 @@ describe('SqliteResponsiblePersonRepository', () => {
     expect(repository.listAttributes({ transaction: sqlite })).toMatchObject([{ name: 'Військове звання' }]);
   });
 
-  it('swaps the order of two attributes', () => {
-    const { repository, sqlite, addAttribute } = setup();
-    addAttribute('Звання');
-    addAttribute('Посада');
-    repository.swapAttributeOrder({ transaction: sqlite, firstId: 'attr-Звання', secondId: 'attr-Посада' });
-    expect(repository.listAttributes({ transaction: sqlite }).map((attribute) => attribute.name)).toEqual(['Посада', 'Звання']);
-  });
-
   it('deactivating keeps the stored values', () => {
     const { repository, sqlite, addAttribute } = setup();
     addAttribute('Звання');
