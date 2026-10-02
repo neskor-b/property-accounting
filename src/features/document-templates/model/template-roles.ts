@@ -25,7 +25,8 @@ export function roleKindOfFieldKind(kind: TemplateFieldKind): TemplateRoleDto['k
 }
 
 // A field switched to a person or inventory kind joins the scope's only role of that kind, the first one
-// when there are several, and starts a role named after itself when there is none.
+// when there are several, and starts a role named after itself when there is none. The name gets « 2», « 3»…
+// when the scope already has a role of the other kind named like the field (a «ПІБ» field turned into inventory).
 export function defaultRoleChoice(input: {
   readonly roles: readonly TemplateRoleDto[];
   readonly list: string | null;
@@ -35,7 +36,11 @@ export function defaultRoleChoice(input: {
   const roleKind = roleKindOfFieldKind(input.kind);
   if (roleKind === null) return null;
   const role = rolesInScope(input.roles, input.list).find((candidate) => candidate.kind === roleKind);
-  return role ? { roleId: role.id } : { newRoleName: input.fieldName };
+  if (role) return { roleId: role.id };
+  const taken = new Set(rolesInScope(input.roles, input.list).map((candidate) => candidate.name.toLocaleLowerCase('uk-UA')));
+  let name = input.fieldName;
+  for (let suffix = 2; taken.has(name.toLocaleLowerCase('uk-UA')); suffix += 1) name = `${input.fieldName} ${suffix}`;
+  return { newRoleName: name };
 }
 
 // «Заповнює: ПІБ (давальний), Звання (давальний)» — what a role fills, for the line under its picker.
