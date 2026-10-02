@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { App as AntdApp, Button, Card, Col, Flex, Form, Input, Radio, Row, Typography } from 'antd';
+import { App as AntdApp, Button, Card, Col, Form, Input, Radio, Row, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { useId } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import { FormActions, FormSection } from '../../../../renderer/lib/components';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
@@ -73,8 +73,11 @@ export function ResponsiblePersonForm({ person, attributes, onSaved, onCancel }:
     }
   }
 
+  const gender = useWatch({ control, name: 'gender' });
+
   return (
-    <Form layout="vertical" onFinish={() => void handleSubmit(submit)()} style={{ maxWidth: 960 }}>
+    // Картку, що огортає форму, дає сторінка в іншій фічі; тут — як на формі документа: смуга дій усередині картки.
+    <Form layout="vertical" onFinish={() => void handleSubmit(submit)()}>
       <Card>
         <FormSection title="Особа" description="За цим ім'ям особу обирають в операціях і документах з шаблонів.">
           <Form.Item
@@ -82,25 +85,24 @@ export function ResponsiblePersonForm({ person, attributes, onSaved, onCancel }:
             required
             htmlFor={`${formId}-name`}
             validateStatus={errors.name ? 'error' : undefined}
-            help={errors.name?.message ?? 'Прізвище, ім\'я, по батькові — у цьому порядку: так ПІБ відмінюється точніше.'}
+            help={errors.name?.message}
+            extra="Прізвище, ім'я, по батькові — у цьому порядку: так ПІБ відмінюється точніше."
           >
             <Controller name="name" control={control} render={({ field }) => <Input id={`${formId}-name`} autoFocus {...field} />} />
           </Form.Item>
-          <Form.Item label="Стать (для відмінювання)" style={{ marginBottom: 0 }}>
+          <Form.Item label="Стать (для відмінювання)" extra={genderHints[gender]}>
             <Controller
               name="gender"
               control={control}
               render={({ field }) => (
-                <Radio.Group value={field.value} onChange={field.onChange} aria-label="Стать для відмінювання">
-                  <Flex vertical gap={8}>
-                    {genderValues.map((value) => (
-                      <Radio key={value} value={value}>
-                        {genderLabels[value]}
-                        <Typography.Text type="secondary" style={{ display: 'block' }}>{genderHints[value]}</Typography.Text>
-                      </Radio>
-                    ))}
-                  </Flex>
-                </Radio.Group>
+                <Radio.Group
+                  value={field.value}
+                  onChange={field.onChange}
+                  optionType="button"
+                  buttonStyle="solid"
+                  aria-label="Стать для відмінювання"
+                  options={genderValues.map((value) => ({ value, label: genderLabels[value] }))}
+                />
               )}
             />
           </Form.Item>
@@ -114,7 +116,7 @@ export function ResponsiblePersonForm({ person, attributes, onSaved, onCancel }:
             <Row gutter={16}>
               {attributes.map((attribute) => (
                 <Col xs={24} md={12} key={attribute.id}>
-                  <Form.Item label={attribute.name} htmlFor={`${formId}-${attribute.id}`} style={{ marginBottom: 12 }}>
+                  <Form.Item label={attribute.name} htmlFor={`${formId}-${attribute.id}`}>
                     <Controller
                       name={`attributeValues.${attribute.id}`}
                       control={control}
@@ -126,14 +128,14 @@ export function ResponsiblePersonForm({ person, attributes, onSaved, onCancel }:
             </Row>
           )}
         </FormSection>
+        <FormActions status={isDirty ? 'Є незбережені зміни' : null}>
+          {person && isDirty ? <Button onClick={() => reset()}>Скасувати зміни</Button> : null}
+          <Button onClick={onCancel}>{person ? 'Закрити' : 'Скасувати'}</Button>
+          <Button type="primary" htmlType="submit" loading={create.isPending || update.isPending}>
+            {person ? 'Зберегти' : 'Створити'}
+          </Button>
+        </FormActions>
       </Card>
-      <FormActions status={isDirty ? 'Є незбережені зміни' : null}>
-        {person && isDirty ? <Button onClick={() => reset()}>Скасувати зміни</Button> : null}
-        <Button onClick={onCancel}>{person ? 'Закрити' : 'Скасувати'}</Button>
-        <Button type="primary" htmlType="submit" loading={create.isPending || update.isPending}>
-          {person ? 'Зберегти' : 'Створити'}
-        </Button>
-      </FormActions>
     </Form>
   );
 }

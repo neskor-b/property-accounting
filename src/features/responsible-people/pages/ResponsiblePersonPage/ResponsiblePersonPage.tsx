@@ -1,5 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { App as AntdApp, Button, Popconfirm } from 'antd';
+import { App as AntdApp, Button, Popconfirm, Space, Tag } from 'antd';
+import dayjs from 'dayjs';
 import { AlertState, EmptyState, LoadingState, Page } from '../../../../renderer/lib/components';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { referenceCopy } from '../../../references';
@@ -20,19 +21,18 @@ export function ResponsiblePersonPage() {
   const deactivation = useDeactivateResponsiblePerson();
   const person = people.data?.find((candidate) => candidate.id === personId) ?? null;
 
-  const header = { backTo: '/settings', backSearch: { tab: 'persons' } } as const;
   if (people.isLoading || attributes.isLoading) {
-    return <Page title="Відповідальна особа" {...header}><LoadingState description="Завантаження особи…" /></Page>;
+    return <Page title="Відповідальна особа"><LoadingState description="Завантаження особи…" /></Page>;
   }
   const loadFailure = people.isError ? people.error : attributes.isError ? attributes.error : null;
   if (loadFailure) {
     return (
-      <Page title="Відповідальна особа" {...header}>
+      <Page title="Відповідальна особа">
         <AlertState description={publicErrorOf(loadFailure, 'Не вдалося завантажити особу')?.message} />
       </Page>
     );
   }
-  if (!person) return <Page title="Відповідальна особа" {...header}><EmptyState description="Особу не знайдено" /></Page>;
+  if (!person) return <Page title="Відповідальна особа"><EmptyState description="Особу не знайдено" /></Page>;
 
   const allAttributes = attributes.data ?? [];
   const showView = () => void navigate({ search: (current) => ({ ...current, mode: 'view' }) });
@@ -48,8 +48,12 @@ export function ResponsiblePersonPage() {
   return (
     <Page
       title={person.name}
-      subtitle={mode === 'edit' ? 'Редагування особи' : 'Картка відповідальної особи'}
-      {...header}
+      subtitle={
+        <Space size="small" wrap>
+          {person.isActive ? <Tag color="success">Активна</Tag> : <Tag>Неактивна</Tag>}
+          <span>{mode === 'edit' ? 'Редагування' : 'Картка відповідальної особи'} · оновлено {dayjs(person.updatedAt).format('DD.MM.YYYY HH:mm')}</span>
+        </Space>
+      }
       actions={mode === 'view' ? (
         <>
           {person.isActive ? (
