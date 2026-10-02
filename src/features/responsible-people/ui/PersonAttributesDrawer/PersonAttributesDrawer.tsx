@@ -51,7 +51,13 @@ export function PersonAttributesDrawer({ open, onClose }: Props) {
     } catch (error) {
       const failure = publicErrorOf(error, 'Не вдалося створити реквізит');
       if (failure?.code === 'PERSON_ATTRIBUTE_NAME_TAKEN' || failure?.code === 'PERSON_ATTRIBUTE_NAME_REQUIRED') {
-        setError('name', { type: 'server', message: failure.message }, { shouldFocus: true });
+        // Назва зайнята деактивованим реквізитом: правильна дія — активувати його, а не створювати наново.
+        const folded = values.name.trim().toLocaleLowerCase('uk-UA');
+        const deactivated = (attributes.data ?? []).some((attribute) => !attribute.isActive && attribute.name.toLocaleLowerCase('uk-UA') === folded);
+        const message = failure.code === 'PERSON_ATTRIBUTE_NAME_TAKEN' && deactivated
+          ? 'Реквізит із такою назвою деактивовано — активуйте його в списку вище'
+          : failure.message;
+        setError('name', { type: 'server', message }, { shouldFocus: true });
         return;
       }
       notification.error(failureNotification(error, 'Не вдалося створити реквізит'));
