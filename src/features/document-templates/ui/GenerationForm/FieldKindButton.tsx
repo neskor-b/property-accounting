@@ -7,7 +7,7 @@ import { failureNotification } from '../../../../renderer/lib/invoke-accounting-
 import { usePersonAttributesQuery } from '../../../responsible-people';
 import type { TemplateFieldKind } from '../../../../shared/schemas';
 import { useTemplateFieldKindMutation } from '../../api/document-template-api';
-import { fieldKindGroups, fieldKindLabels, type TemplateFieldAddressDto } from '../../model/template-field-kinds';
+import { fieldKindGroups, fieldKindLabels, isInventoryKind, type TemplateFieldAddressDto } from '../../model/template-field-kinds';
 
 type Props = {
   readonly templateId: string;
@@ -70,7 +70,9 @@ export function FieldKindButton({ templateId, address, kind, attributeId }: Prop
       ? { kind: 'PERSON_ATTRIBUTE' as const, attributeId: key.slice(attributePrefix.length) }
       : { kind: key as TemplateFieldKind, attributeId: null };
     try {
-      await setKind.mutateAsync({ ...address, ...next });
+      // Interim until the setup page picks roles explicitly: a person or inventory field gets a role named after it.
+      const takesRole = next.kind === 'RESPONSIBLE_PERSON' || next.kind === 'PERSON_ATTRIBUTE' || isInventoryKind(next.kind);
+      await setKind.mutateAsync({ ...address, ...next, role: takesRole ? { newRoleName: address.name } : null });
     } catch (error) {
       notification.error(failureNotification(error, 'Не вдалося змінити тип поля'));
     }

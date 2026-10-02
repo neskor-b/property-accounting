@@ -126,6 +126,9 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     setFieldKind: (request) => call(ipcChannels.documentTemplateSetFieldKind, request),
     setFieldCase: (request) => call(ipcChannels.documentTemplateSetFieldCase, request),
     inflect: (items) => call(ipcChannels.documentTemplateInflect, { items }),
+    createRole: (request) => call(ipcChannels.documentTemplateCreateRole, request),
+    renameRole: (request) => call(ipcChannels.documentTemplateRenameRole, request),
+    deleteRole: (request) => call(ipcChannels.documentTemplateDeleteRole, request),
   } satisfies AccountingApi['documentTemplates'];
   const documentTemplates: AccountingApi['documentTemplates'] = Object.freeze(documentTemplateCapabilities);
   const responsiblePeopleCapabilities = {

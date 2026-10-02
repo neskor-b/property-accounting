@@ -31,6 +31,7 @@ import { SqliteResponsiblePersonRepository } from '../infrastructure/database/sq
 import { InflectTemplateValues } from '../application/use-cases/document-templates/inflect-template-values';
 import { ShevchenkoInflector } from '../infrastructure/inflection/shevchenko-inflector';
 import { ManageDocumentTemplates } from '../application/use-cases/document-templates/manage-document-templates';
+import { ManageTemplateRoles } from '../application/use-cases/document-templates/manage-template-roles';
 import { GenerateDocument } from '../application/use-cases/document-templates/generate-document';
 import { ManageGeneratedDocuments } from '../application/use-cases/document-templates/manage-generated-documents';
 import { SqliteDocumentTemplateRepository } from '../infrastructure/database/sqlite-document-template-repository';
@@ -165,6 +166,7 @@ export function createIpcServices(input: {
       createId: randomUUID,
       sha256: (bytes) => createHash('sha256').update(bytes).digest('hex'),
     }),
+    templateRoles: new ManageTemplateRoles(templateTransactions, templateRepository, templateEngine),
     inflectTemplateValues: new InflectTemplateValues(new ShevchenkoInflector()),
     responsiblePersonAttributes: new ManageResponsiblePersonAttributes(templateTransactions, responsiblePersonRepository, randomUUID),
     responsiblePeople: new ManageResponsiblePeople(templateTransactions, responsiblePersonRepository, new SqliteResponsiblePeopleQueries(input.sqlite), randomUUID),

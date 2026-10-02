@@ -20,6 +20,7 @@ import type { ManageResponsiblePeople } from '../application/use-cases/responsib
 import type { ManageResponsiblePersonAttributes } from '../application/use-cases/responsible-people/manage-responsible-person-attributes';
 import type { InflectTemplateValues } from '../application/use-cases/document-templates/inflect-template-values';
 import type { ManageDocumentTemplates } from '../application/use-cases/document-templates/manage-document-templates';
+import type { ManageTemplateRoles } from '../application/use-cases/document-templates/manage-template-roles';
 import type { GenerateDocument } from '../application/use-cases/document-templates/generate-document';
 import type { ManageGeneratedDocuments } from '../application/use-cases/document-templates/manage-generated-documents';
 import { registerDocumentTemplateIpc } from './register-document-template-ipc';
@@ -83,6 +84,7 @@ type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
 export type IpcServices = {
   documentTemplates: Pick<ManageDocumentTemplates, 'list' | 'get' | 'import' | 'rename' | 'delete' | 'readOriginal' | 'setFieldKind' | 'setFieldCase'>;
+  templateRoles: Pick<ManageTemplateRoles, 'create' | 'rename' | 'delete'>;
   inflectTemplateValues: Pick<InflectTemplateValues, 'inflect'>;
   responsiblePersonAttributes: Pick<ManageResponsiblePersonAttributes, 'list' | 'create' | 'rename' | 'setShownInTable' | 'activate' | 'deactivate'>;
   responsiblePeople: Pick<ManageResponsiblePeople, 'list' | 'create' | 'update'>;

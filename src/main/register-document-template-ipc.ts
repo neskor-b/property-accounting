@@ -2,7 +2,7 @@ import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
 import {
   documentTemplateListRequestSchema, documentTemplateGetRequestSchema, documentTemplateImportRequestSchema,
   documentTemplateRenameRequestSchema, documentTemplateDeleteRequestSchema,
-  documentTemplateOpenOriginalRequestSchema, documentTemplateSetFieldKindRequestSchema, documentTemplateInflectRequestSchema, documentTemplateSetFieldCaseRequestSchema, generatedDocumentGenerateRequestSchema, generatedDocumentListRequestSchema,
+  documentTemplateOpenOriginalRequestSchema, documentTemplateSetFieldKindRequestSchema, documentTemplateInflectRequestSchema, documentTemplateSetFieldCaseRequestSchema, documentTemplateCreateRoleRequestSchema, documentTemplateRenameRoleRequestSchema, documentTemplateDeleteRoleRequestSchema, generatedDocumentGenerateRequestSchema, generatedDocumentListRequestSchema,
   generatedDocumentGetValuesRequestSchema, generatedDocumentRenameRequestSchema, generatedDocumentLinkRequestSchema,
   generatedDocumentUnlinkRequestSchema, generatedDocumentDeleteRequestSchema, generatedDocumentOpenRequestSchema,
   generatedDocumentSaveAsRequestSchema,
@@ -15,7 +15,7 @@ const fileSaveFailure: PublicError = { code: 'STORAGE_FAILURE', message: 'Не �
 const sourceReadFailure: PublicError = { code: 'TEMPLATE_SOURCE_UNREADABLE', message: 'Не вдалося прочитати файл шаблону' };
 
 export function registerDocumentTemplateIpc(input: RegisterIpcHandlersInput): void {
-  const { documentTemplates, generateDocument, generatedDocuments, inflectTemplateValues } = input.services;
+  const { documentTemplates, templateRoles, generateDocument, generatedDocuments, inflectTemplateValues } = input.services;
   const command = (channel: IpcChannel) => (result: Result<unknown>) =>
     publicResult({ result, diagnostics: input.diagnostics, channel });
 
@@ -49,13 +49,28 @@ export function registerDocumentTemplateIpc(input: RegisterIpcHandlersInput): vo
   });
   register(input, {
     channel: ipcChannels.documentTemplateSetFieldKind, schema: documentTemplateSetFieldKindRequestSchema,
-    invoke: ({ id, list, name, kind, attributeId }) => documentTemplates.setFieldKind({ templateId: id, list, name, kind, attributeId }),
+    invoke: ({ id, list, name, kind, attributeId, role }) => documentTemplates.setFieldKind({ templateId: id, list, name, kind, attributeId, role }),
     mapValue: command(ipcChannels.documentTemplateSetFieldKind),
   });
   register(input, {
     channel: ipcChannels.documentTemplateSetFieldCase, schema: documentTemplateSetFieldCaseRequestSchema,
     invoke: ({ id, list, name, grammaticalCase }) => documentTemplates.setFieldCase({ templateId: id, list, name, grammaticalCase }),
     mapValue: command(ipcChannels.documentTemplateSetFieldCase),
+  });
+  register(input, {
+    channel: ipcChannels.documentTemplateCreateRole, schema: documentTemplateCreateRoleRequestSchema,
+    invoke: ({ id, list, name, kind }) => templateRoles.create({ templateId: id, list, name, kind }),
+    mapValue: command(ipcChannels.documentTemplateCreateRole),
+  });
+  register(input, {
+    channel: ipcChannels.documentTemplateRenameRole, schema: documentTemplateRenameRoleRequestSchema,
+    invoke: ({ id, roleId, name }) => templateRoles.rename({ templateId: id, roleId, name }),
+    mapValue: command(ipcChannels.documentTemplateRenameRole),
+  });
+  register(input, {
+    channel: ipcChannels.documentTemplateDeleteRole, schema: documentTemplateDeleteRoleRequestSchema,
+    invoke: ({ id, roleId }) => templateRoles.delete({ templateId: id, roleId }),
+    mapValue: command(ipcChannels.documentTemplateDeleteRole),
   });
   register(input, { channel: ipcChannels.documentTemplateInflect, schema: documentTemplateInflectRequestSchema, invoke: ({ items }) => inflectTemplateValues.inflect(items), mapValue: command(ipcChannels.documentTemplateInflect) });
   register(input, { channel: ipcChannels.generatedDocumentGenerate, schema: generatedDocumentGenerateRequestSchema, invoke: (request) => generateDocument.generate(request), mapValue: command(ipcChannels.generatedDocumentGenerate) });

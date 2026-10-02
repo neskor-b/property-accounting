@@ -147,8 +147,9 @@ describe('document templates application flow', () => {
     await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'PERSON_ATTRIBUTE', attributeId: rank, role: { newRoleName: 'Звання_кому' } });
 
     expect(await f.manage.setFieldCase({ templateId: 'template-1', list: null, name: 'Звання_кому', grammaticalCase: 'DATIVE' })).toEqual({ ok: true, value: undefined });
-    const [role] = await rolesOf(f);
-    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'PERSON_ATTRIBUTE', attributeId: rank, role: { roleId: role!.id } });
+    const role = (await rolesOf(f))[0];
+    if (!role) throw new Error('role missing');
+    await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання_кому', kind: 'PERSON_ATTRIBUTE', attributeId: rank, role: { roleId: role.id } });
     expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: { fieldCases: [{ grammaticalCase: 'DATIVE' }] } });
   });
 

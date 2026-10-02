@@ -117,12 +117,26 @@ export const documentTemplateSetFieldKindRequestSchema = z.strictObject({
   name: z.string().min(1),
   kind: templateFieldKindSchema,
   attributeId: identifierSchema.nullable(),
+  role: z.union([z.strictObject({ roleId: identifierSchema }), z.strictObject({ newRoleName: z.string() })]).nullable(),
 }).superRefine((request, context) => {
   // The attribute is required for, and only allowed with, a person attribute field.
   if ((request.kind === 'PERSON_ATTRIBUTE') !== (request.attributeId !== null)) {
     context.addIssue({ code: 'custom', path: ['attributeId'], message: 'attributeId is set exactly for PERSON_ATTRIBUTE' });
   }
+  // A role is required for, and only allowed with, a person or an inventory field.
+  const takesRole = request.kind === 'RESPONSIBLE_PERSON' || request.kind === 'PERSON_ATTRIBUTE' || request.kind.startsWith('INVENTORY_');
+  if (takesRole !== (request.role !== null)) {
+    context.addIssue({ code: 'custom', path: ['role'], message: 'role is set exactly for person and inventory kinds' });
+  }
 });
+export const documentTemplateCreateRoleRequestSchema = z.strictObject({
+  id: identifierSchema,
+  list: z.string().min(1).nullable(),
+  name: z.string(),
+  kind: z.enum(['PERSON', 'INVENTORY']),
+});
+export const documentTemplateRenameRoleRequestSchema = z.strictObject({ id: identifierSchema, roleId: identifierSchema, name: z.string() });
+export const documentTemplateDeleteRoleRequestSchema = z.strictObject({ id: identifierSchema, roleId: identifierSchema });
 const isOwnRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
   && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);

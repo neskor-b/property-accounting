@@ -126,6 +126,12 @@ export type PublicErrorCode =
   | 'TEMPLATE_NOT_FOUND'
   | 'TEMPLATE_FIELD_NOT_FOUND'
   | 'TEMPLATE_FIELD_CASE_NOT_APPLICABLE'
+  | 'TEMPLATE_ROLE_NAME_INVALID'
+  | 'TEMPLATE_ROLE_NAME_TAKEN'
+  | 'TEMPLATE_ROLE_NOT_FOUND'
+  | 'TEMPLATE_ROLE_KIND_MISMATCH'
+  | 'TEMPLATE_ROLE_SCOPE_MISMATCH'
+  | 'TEMPLATE_FIELD_ROLE_REQUIRED'
   | 'GENERATED_DOCUMENT_NOT_FOUND'
   | 'GENERATION_VALUES_INVALID'
   | 'FILE_OPEN_FAILED'
@@ -577,9 +583,13 @@ export type TemplateFieldKindDto = { readonly list: string | null; readonly name
   | { readonly kind: 'PERSON_ATTRIBUTE'; readonly attributeId: string }
 );
 export type TemplateFieldCaseDto = { readonly list: string | null; readonly name: string; readonly grammaticalCase: Exclude<GrammaticalCase, 'NOMINATIVE'> };
+export type TemplateRoleDto = { readonly id: string; readonly list: string | null; readonly name: string; readonly kind: 'PERSON' | 'INVENTORY' };
+export type TemplateFieldRoleDto = { readonly list: string | null; readonly name: string; readonly roleId: string };
+export type TemplateFieldRoleChoiceDto = { readonly roleId: string } | { readonly newRoleName: string };
 export type DocumentTemplateDetailsDto = {
   readonly template: TemplateSummaryDto; readonly form: TemplateFormDto;
   readonly fieldKinds: readonly TemplateFieldKindDto[]; readonly fieldCases: readonly TemplateFieldCaseDto[];
+  readonly roles: readonly TemplateRoleDto[]; readonly fieldRoles: readonly TemplateFieldRoleDto[];
 };
 export type PersonAttributeDto = {
   readonly id: string; readonly name: string; readonly sortOrder: number; readonly isActive: boolean; readonly showInTable: boolean;
@@ -611,9 +621,12 @@ export type AccountingApi = Readonly<{
     rename(id: string, name: string): Promise<Result<void>>;
     delete(id: string): Promise<Result<void>>;
     openOriginal(id: string): Promise<Result<OpenReadOnlyCopyOutcomeDto>>;
-    setFieldKind(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind; readonly attributeId: string | null }): Promise<Result<void>>;
+    setFieldKind(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind; readonly attributeId: string | null; readonly role: TemplateFieldRoleChoiceDto | null }): Promise<Result<void>>;
     setFieldCase(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly grammaticalCase: GrammaticalCase }): Promise<Result<void>>;
     inflect(items: readonly InflectionRequestDto[]): Promise<Result<readonly InflectedValueDto[]>>;
+    createRole(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly kind: TemplateRoleDto['kind'] }): Promise<Result<TemplateRoleDto>>;
+    renameRole(request: { readonly id: string; readonly roleId: string; readonly name: string }): Promise<Result<void>>;
+    deleteRole(request: { readonly id: string; readonly roleId: string }): Promise<Result<void>>;
   }>;
   responsiblePeople: Readonly<{
     listAttributes(): Promise<Result<readonly PersonAttributeDto[]>>;
