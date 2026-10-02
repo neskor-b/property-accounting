@@ -50,6 +50,9 @@ importers:
       shevchenko:
         specifier: ^3.2.2
         version: 3.2.2(encoding@0.1.13)(seedrandom@3.0.5)
+      shevchenko-ext-military:
+        specifier: 0.0.0-beta.3
+        version: 0.0.0-beta.3(shevchenko@3.2.2(encoding@0.1.13)(seedrandom@3.0.5))
       zod:
         specifier: ^4.4.3
         version: 4.4.3
@@ -3685,6 +3688,11 @@ packages:
   shebang-regex@3.0.0:
     resolution: {integrity: sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A==}
     engines: {node: '>=8'}
+
+  shevchenko-ext-military@0.0.0-beta.3:
+    resolution: {integrity: sha512-TIMRMSGcxbnnCG3z2j3MUdGEfdCNuGEz4F8XTRLKfH2dT2clbIBWLCxyG6RylBfa7HKDR22FUZsTCYryKGA43g==}
+    peerDependencies:
+      shevchenko: ^3.1.4
 
   shevchenko@3.2.2:
     resolution: {integrity: sha512-PP+9dnifDb+gv1C2hjToERDSSQSka2u4Tu2NdBOvjBpx8QHmM1VIf9VYuX/DLQxGT/CqQ+hFwjAxIdHzAbaEcw==}
@@ -8335,6 +8343,10 @@ snapshots:
   shebang-regex@1.0.0: {}
 
   shebang-regex@3.0.0: {}
+
+  shevchenko-ext-military@0.0.0-beta.3(shevchenko@3.2.2(encoding@0.1.13)(seedrandom@3.0.5)):
+    dependencies:
+      shevchenko: 3.2.2(encoding@0.1.13)(seedrandom@3.0.5)
 
   shevchenko@3.2.2(encoding@0.1.13)(seedrandom@3.0.5):
     dependencies:
