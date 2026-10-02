@@ -24,7 +24,7 @@ export function DocumentTemplatesPage() {
       const result = await importTemplate.mutateAsync();
       if (result.status === 'CREATED') {
         await navigate({
-          to: '/tools/document-templates/$templateId/generate',
+          to: '/tools/document-templates/$templateId/setup',
           params: { templateId: result.id },
         });
       }

@@ -1,0 +1,11 @@
+.card {
+  border-radius: 12px;
+}
+
+.rolesBar {
+  margin-bottom: 12px;
+}
+
+.preview {
+  max-width: 720px;
+}

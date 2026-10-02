@@ -184,6 +184,19 @@ export function useInflectMutation() {
   });
 }
 
+// Inflection only reads, so the setup page asks for it as a query keyed by the texts: no effect, no stale result.
+export function useInflectionPreviewQuery(items: readonly InflectionRequestDto[]) {
+  return useQuery(queryOptions({
+    queryKey: [...templateKeys.all, 'inflection-preview', items] as const,
+    queryFn: () => invokeAccountingApi(
+      () => window.accountingApi.documentTemplates.inflect(items),
+      'Не вдалося відмінити значення',
+    ),
+    enabled: items.length > 0,
+    retry: false,
+  }));
+}
+
 export function useGeneratedDocumentListQuery(request: GeneratedDocumentSearchRequest) {
   return useQuery(queryOptions({
     queryKey: generatedKeys.list(request),

@@ -5,7 +5,6 @@ import type { InventorySummaryDto, ResponsiblePersonDto, TemplateFieldCaseDto, T
 import type { GenerationFormValues } from '../../model/generation-form-schema';
 import { fieldAttributeIdAt, fieldCaseAt, fieldKindAllowsCaseChoice, fieldKindAt, isInventoryKind } from '../../model/template-field-kinds';
 import { FieldCaseButton } from './FieldCaseButton';
-import { FieldKindButton } from './FieldKindButton';
 import { InventoryPickButton } from './InventoryPickButton';
 import { TemplateValueInput } from './TemplateValueInput';
 import type { FieldInflection } from './useGenerationInflection';
@@ -53,7 +52,6 @@ export function GenerationFieldsCard({ control, fields, templateId, fieldKinds, 
               label={
                 <Flex align="center" gap={2}>
                   {name}
-                  <FieldKindButton templateId={templateId} address={address} kind={kind} attributeId={attributeId} />
                   {fieldKindAllowsCaseChoice(kind) ? (
                     <FieldCaseButton
                       templateId={templateId}

@@ -92,6 +92,14 @@ export function TemplateTable({ templates, loading, onImport }: {
                     </Link>
                   ),
                 },
+                {
+                  key: 'setup',
+                  label: (
+                    <Link to="/tools/document-templates/$templateId/setup" params={{ templateId: template.id }}>
+                      Налаштувати поля
+                    </Link>
+                  ),
+                },
                 { key: 'open', label: 'Відкрити в Word' },
                 { key: 'rename', label: 'Перейменувати' },
                 { key: 'delete', label: 'Видалити', danger: true },

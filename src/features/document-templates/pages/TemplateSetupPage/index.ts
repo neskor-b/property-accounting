@@ -1,0 +1,1 @@
+export { TemplateSetupPage } from './TemplateSetupPage';

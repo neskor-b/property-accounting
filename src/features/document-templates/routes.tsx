@@ -3,6 +3,7 @@ import { documentTemplatesSearchSchema } from './model/document-templates-search
 import { templateGenerateSearchSchema } from './model/template-generate-search';
 import { DocumentTemplatesPage } from './pages/DocumentTemplatesPage';
 import { TemplateGeneratePage } from './pages/TemplateGeneratePage';
+import { TemplateSetupPage } from './pages/TemplateSetupPage';
 
 export function createDocumentTemplateRoutes<TParent extends AnyRoute>(parentRoute: TParent) {
   const listRoute = createRoute({
@@ -19,5 +20,11 @@ export function createDocumentTemplateRoutes<TParent extends AnyRoute>(parentRou
     staticData: { sectionKey: 'tools', screenLabel: 'Формування документа' },
     component: TemplateGeneratePage,
   });
-  return [listRoute, generateRoute] as const;
+  const setupRoute = createRoute({
+    getParentRoute: () => parentRoute,
+    path: '/tools/document-templates/$templateId/setup',
+    staticData: { sectionKey: 'tools', screenLabel: 'Налаштування полів' },
+    component: TemplateSetupPage,
+  });
+  return [listRoute, generateRoute, setupRoute] as const;
 }
