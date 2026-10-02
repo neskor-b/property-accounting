@@ -139,12 +139,12 @@ export function PersonAttributesModal({ open, onClose }: Props) {
     <>
       <Modal open={open} title="Реквізити осіб" width={760} footer={<Button onClick={onClose}>Закрити</Button>} onCancel={onClose} destroyOnHidden>
         <Typography.Paragraph type="secondary">
-          Довільні дані особи — звання, посада, табельний номер. Колонки в таблиці осіб ідуть у порядку створення реквізитів.
+          Додаткові дані особи. Їх можна показувати в таблиці осіб і підставляти в документи з шаблонів.
         </Typography.Paragraph>
         <Form layout="vertical" onFinish={() => void handleSubmit(submitNew)()}>
           <Form.Item label="Новий реквізит" htmlFor={inputId} validateStatus={errors.name ? 'error' : undefined} help={errors.name?.message}>
             <Flex gap="small">
-              <Controller name="name" control={control} render={({ field }) => <Input id={inputId} placeholder="Наприклад, «Звання»" {...field} />} />
+              <Controller name="name" control={control} render={({ field }) => <Input id={inputId} placeholder="Назва реквізиту" {...field} />} />
               <Button type="primary" htmlType="submit" loading={create.isPending}>Додати</Button>
             </Flex>
           </Form.Item>
