@@ -44,7 +44,8 @@ export function ResponsiblePeopleSection() {
     return <AlertState description={publicErrorOf(loadFailure, 'Не вдалося завантажити довідник')?.message} />;
   }
 
-  const activeAttributes = (attributes.data ?? []).filter((attribute) => attribute.isActive);
+  // Колонкою стає лише активний реквізит, який не сховано прапорцем «У таблиці».
+  const tableAttributes = (attributes.data ?? []).filter((attribute) => attribute.isActive && attribute.showInTable);
 
   const columns: ColumnsType<ResponsiblePersonDto> = [
     {
@@ -52,7 +53,7 @@ export function ResponsiblePeopleSection() {
       align: 'left',
       render: (_, person) => <Link to="/settings/people/$personId" params={{ personId: person.id }}>{person.name}</Link>,
     },
-    ...activeAttributes.map((attribute) => ({
+    ...tableAttributes.map((attribute) => ({
       title: attribute.name,
       key: attribute.id,
       render: (_: unknown, person: ResponsiblePersonDto) =>

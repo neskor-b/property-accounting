@@ -1,6 +1,6 @@
 import type { GrammaticalGender } from '../../domain/inflection';
 
-export type StoredPersonAttribute = { id: string; name: string; sortOrder: number; isActive: boolean };
+export type StoredPersonAttribute = { id: string; name: string; sortOrder: number; isActive: boolean; showInTable: boolean };
 
 export interface ResponsiblePersonRepository<Transaction> {
   /** In display order. */
@@ -12,6 +12,7 @@ export interface ResponsiblePersonRepository<Transaction> {
   swapAttributeOrder(input: { transaction: Transaction; firstId: string; secondId: string }): void;
   /** Values stay in the database: deactivation hides an attribute, it does not delete data. */
   deactivateAttribute(input: { transaction: Transaction; id: string }): void;
+  setAttributeShownInTable(input: { transaction: Transaction; id: string; shown: boolean }): void;
   /** Brings a deactivated attribute back; its stored values were never touched. */
   activateAttribute(input: { transaction: Transaction; id: string }): void;
   insertPerson(input: { transaction: Transaction; person: { id: string; name: string } }): void;

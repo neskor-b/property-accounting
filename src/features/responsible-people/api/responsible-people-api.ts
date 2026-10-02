@@ -75,6 +75,18 @@ export function useMovePersonAttribute() {
   });
 }
 
+export function useSetAttributeShownInTable() {
+  const invalidate = useInvalidateAttributes();
+  return useMutation({
+    mutationFn: (request: { readonly id: string; readonly shown: boolean }): Promise<void> => invokeAccountingApi(
+      () => window.accountingApi.responsiblePeople.setAttributeShownInTable(request),
+      'Не вдалося змінити показ реквізиту в таблиці',
+    ),
+    onSuccess: invalidate,
+    retry: false,
+  });
+}
+
 export function useActivatePersonAttribute() {
   const invalidate = useInvalidateAttributes();
   return useMutation({

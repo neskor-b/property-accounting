@@ -162,6 +162,16 @@ describe('responsible people flow', () => {
     expect(await f.attributes.move({ id: 'missing', direction: 'UP' })).toMatchObject({ ok: false, error: { code: 'PERSON_ATTRIBUTE_NOT_FOUND' } });
   });
 
+  it('sets whether an attribute is shown in the table', async () => {
+    const f = flow();
+    const { rank } = await twoAttributes(f);
+    expect(await f.attributes.list()).toMatchObject({ ok: true, value: [{ showInTable: true }, { showInTable: true }] });
+
+    expect(await f.attributes.setShownInTable({ id: rank, shown: false })).toEqual({ ok: true, value: undefined });
+    expect(await f.attributes.list()).toMatchObject({ ok: true, value: [{ id: rank, showInTable: false }, { showInTable: true }] });
+    expect(await f.attributes.setShownInTable({ id: 'missing', shown: true })).toMatchObject({ ok: false, error: { code: 'PERSON_ATTRIBUTE_NOT_FOUND' } });
+  });
+
   it('activates a deactivated attribute and keeps its values', async () => {
     const f = flow();
     const { rank } = await twoAttributes(f);

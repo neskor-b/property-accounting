@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, EditOutlined, UndoOutlined } from '@ant-design/icons';
-import { App as AntdApp, Button, Drawer, Flex, Form, Input, List, Popconfirm, Tag, Tooltip } from 'antd';
+import { App as AntdApp, Button, Checkbox, Drawer, Flex, Form, Input, List, Popconfirm, Tag, Tooltip } from 'antd';
 import { useId, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -14,6 +14,7 @@ import {
   useDeactivatePersonAttribute,
   useMovePersonAttribute,
   useRenamePersonAttribute,
+  useSetAttributeShownInTable,
   usePersonAttributesQuery,
 } from '../../api/responsible-people-api';
 
@@ -34,6 +35,7 @@ export function PersonAttributesDrawer({ open, onClose }: Props) {
   const move = useMovePersonAttribute();
   const deactivate = useDeactivatePersonAttribute();
   const activate = useActivatePersonAttribute();
+  const setShown = useSetAttributeShownInTable();
   const [renaming, setRenaming] = useState<PersonAttributeDto | null>(null);
   // ReferenceNameModal не скидає введене між відкриттями; новий key монтує його наново (див. його коментар).
   const [renameSession, setRenameSession] = useState(0);
@@ -87,6 +89,14 @@ export function PersonAttributesDrawer({ open, onClose }: Props) {
           renderItem={(attribute, index) => (
             <List.Item
               actions={[
+                <Checkbox
+                  key="shown"
+                  checked={attribute.showInTable}
+                  onChange={(event) => void run(() => setShown.mutateAsync({ id: attribute.id, shown: event.target.checked }), 'Не вдалося змінити показ реквізиту в таблиці')}
+                  aria-label={`Показувати «${attribute.name}» у таблиці`}
+                >
+                  У таблиці
+                </Checkbox>,
                 <Tooltip key="up" title="Вище">
                   <Button
                     type="text" size="small" icon={<ArrowUpOutlined aria-hidden="true" />}
