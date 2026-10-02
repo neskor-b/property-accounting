@@ -1,11 +1,11 @@
 import { App as AntdApp } from 'antd';
 import type { UseFormGetValues, UseFormSetValue } from 'react-hook-form';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import type { InflectionRequestDto, ResponsiblePersonDto } from '../../../../shared/contracts';
+import type { InflectionRequestDto, InventorySummaryDto, ResponsiblePersonDto } from '../../../../shared/contracts';
 import type { GrammaticalCase, TemplateFieldKind } from '../../../../shared/schemas';
 import { useInflectMutation } from '../../api/document-template-api';
 import type { GenerationFormValues, InflectionSource } from '../../model/generation-form-schema';
-import { inflectionWarningMessage, personFieldSetting, personNominative } from '../../model/template-field-kinds';
+import { inflectionWarningMessage, inventoryValue, isInventoryKind, personFieldSetting, personNominative } from '../../model/template-field-kinds';
 
 export type CellPath = `fields.${number}` | `lists.${number}.rows.${number}.cells.${number}`;
 
@@ -19,6 +19,11 @@ export type CellTarget = {
 
 // What a field says about itself; the form adds where the text lives.
 export type FieldInflection = Omit<CellTarget, 'path'>;
+
+// What a picked role gives its fields: a person gives names and attributes, an inventory card its own columns.
+export type RoleSubject =
+  | { readonly kind: 'PERSON'; readonly person: ResponsiblePersonDto }
+  | { readonly kind: 'INVENTORY'; readonly item: InventorySummaryDto };
 
 type Form = {
   readonly getValues: UseFormGetValues<GenerationFormValues>;
@@ -79,12 +84,23 @@ export function useGenerationInflection({ getValues, setValue }: Form) {
         return { cell, base: text, gender, as: cell.kind === 'RESPONSIBLE_PERSON' ? 'PERSON_NAME' : 'PHRASE' };
       }));
     },
-    // Fills one person field with what the person gives it, in the case of that field.
-    fillFromPerson(input: { readonly cell: CellTarget; readonly person: ResponsiblePersonDto }): Promise<void> {
-      const setting = personFieldSetting(input.cell.kind, input.cell.attributeId);
-      if (setting === null) return Promise.resolve();
-      const nominative = personNominative(input.person, setting);
-      return inflectChanges([{ cell: input.cell, base: nominative.text, gender: nominative.gender, as: nominative.as }]);
+    // Fills every given cell of one role with what the subject gives it, each in the case of its field.
+    fillRole(input: { readonly cells: readonly CellTarget[]; readonly subject: RoleSubject }): Promise<void> {
+      const { subject } = input;
+      if (subject.kind === 'INVENTORY') {
+        for (const cell of input.cells) {
+          if (!isInventoryKind(cell.kind)) continue;
+          const value = inventoryValue(subject.item, cell.kind);
+          write(cell.path, value, { base: value, result: value, gender: null });
+        }
+        return Promise.resolve();
+      }
+      return inflectChanges(input.cells.flatMap((cell) => {
+        const setting = personFieldSetting(cell.kind, cell.attributeId);
+        if (setting === null) return [];
+        const nominative = personNominative(subject.person, setting);
+        return [{ cell, base: nominative.text, gender: nominative.gender, as: nominative.as }];
+      }));
     },
     isInflecting: inflect.isPending,
   };

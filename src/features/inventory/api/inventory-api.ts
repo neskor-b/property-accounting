@@ -99,14 +99,24 @@ async function fetchInventorySummaries(
  * filter rather than adding another IPC channel; a row consumes only the matching result from
  * this batch, never a query of its own.
  */
-export function useInventorySummariesQuery(inventoryItemIds: readonly string[]) {
+function inventorySummariesOptions(inventoryItemIds: readonly string[]) {
   const uniqueIds = uniqueInventoryItemIds(inventoryItemIds);
-  return useQuery(queryOptions({
+  return queryOptions({
     queryKey: inventoryKeys.summaryList(uniqueIds),
     queryFn: () => fetchInventorySummaries(uniqueIds),
     enabled: uniqueIds.length > 0,
     retry: false,
-  }));
+  });
+}
+
+export function useInventorySummariesQuery(inventoryItemIds: readonly string[]) {
+  return useQuery(inventorySummariesOptions(inventoryItemIds));
+}
+
+/** Те саме зведення за вимогою — для вибору, який одразу потребує всієї картки, а не лише ідентифікатора. */
+export function useInventorySummariesLoader() {
+  const queryClient = useQueryClient();
+  return (inventoryItemIds: readonly string[]) => queryClient.fetchQuery(inventorySummariesOptions(inventoryItemIds));
 }
 
 export function useInventoryOptionSource(parameters: {

@@ -3,9 +3,9 @@ import { Button, Card, Flex, Table, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Controller, useFieldArray, type Control } from 'react-hook-form';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
-import type { InventorySummaryDto, ResponsiblePersonDto, TemplateFieldCaseDto, TemplateFieldKindDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto, TemplateFieldCaseDto, TemplateFieldKindDto } from '../../../../shared/contracts';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
-import { fieldAttributeIdAt, fieldCaseAt, fieldKindAllowsCaseChoice, fieldKindAt, isInventoryKind } from '../../model/template-field-kinds';
+import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt, isInventoryKind } from '../../model/template-field-kinds';
 import { FieldCaseButton } from './FieldCaseButton';
 import { InventoryPickButton } from './InventoryPickButton';
 import { TemplateValueInput } from './TemplateValueInput';
@@ -17,17 +17,15 @@ type Props = {
   readonly listIndex: number;
   readonly name: string;
   readonly columns: readonly string[];
-  readonly templateId: string;
   readonly fieldKinds: readonly TemplateFieldKindDto[];
   readonly fieldCases: readonly TemplateFieldCaseDto[];
   readonly onPickInventory: (rowIndex: number, item: InventorySummaryDto) => void;
   readonly onApplyCase: (columnIndex: number, column: FieldInflection) => Promise<void>;
-  readonly onPickPerson: (rowIndex: number, columnIndex: number, column: FieldInflection, person: ResponsiblePersonDto) => void;
 };
 
 const rowForms = { one: 'рядок', few: 'рядки', many: 'рядків', other: 'рядка' } as const;
 
-export function GenerationListTable({ control, listIndex, name, columns, templateId, fieldKinds, fieldCases, onPickInventory, onApplyCase, onPickPerson }: Props) {
+export function GenerationListTable({ control, listIndex, name, columns, fieldKinds, fieldCases, onPickInventory, onApplyCase }: Props) {
   const { fields: rows, append, remove, move } = useFieldArray({
     control,
     name: `lists.${listIndex}.rows`,
@@ -53,14 +51,8 @@ export function GenerationListTable({ control, listIndex, name, columns, templat
         title: (
           <Flex align="center" gap={2}>
             {column}
-            {fieldKindAllowsCaseChoice(kind) ? (
-              <FieldCaseButton
-                templateId={templateId}
-                address={address}
-                kind={kind}
-                grammaticalCase={grammaticalCase}
-                onApply={(next) => onApplyCase(columnIndex, { ...inflection, grammaticalCase: next })}
-              />
+            {kind === 'TEXT' ? (
+              <FieldCaseButton fieldName={column} onApply={(next) => onApplyCase(columnIndex, { ...inflection, grammaticalCase: next })} />
             ) : null}
           </Flex>
         ),
@@ -72,8 +64,6 @@ export function GenerationListTable({ control, listIndex, name, columns, templat
             render={({ field }) => (
               <TemplateValueInput
                 kind={kind}
-                pickLabel={`${name}, рядок ${rowIndex + 1}: вибрати особу для «${column}»`}
-                onPickPerson={(person) => onPickPerson(rowIndex, columnIndex, inflection, person)}
                 variant="filled"
                 ariaLabel={`${name}, рядок ${rowIndex + 1}, ${column}`}
                 field={field}
@@ -150,7 +140,7 @@ export function GenerationListTable({ control, listIndex, name, columns, templat
           type="dashed"
           block
           icon={<PlusOutlined aria-hidden="true" />}
-          onClick={() => append({ cells: columns.map(() => ({ value: '', source: null })) })}
+          onClick={() => append({ cells: columns.map(() => ({ value: '', source: null })), rolePicks: {} })}
         >
           Додати рядок
         </Button>

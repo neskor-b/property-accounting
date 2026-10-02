@@ -11,14 +11,23 @@ const inflectionSourceSchema = z.object({
   gender: z.enum(['MASCULINE', 'FEMININE']).nullable(),
 });
 const cellSchema = z.object({ value: z.string(), source: inflectionSourceSchema.nullable() });
+// Who was picked for each role (role id → person or inventory card id). Form state only, like `source`:
+// it decides nothing in the document and never reaches `toGenerationValues`.
+const rolePicksSchema = z.record(z.string(), z.string());
 
 export type InflectionSource = z.infer<typeof inflectionSourceSchema>;
 
+// Text the user typed or kept from a saved document: anything but what the last pick put there.
+export function hasManualText(cell: { readonly value: string; readonly source: InflectionSource | null }): boolean {
+  return cell.value.trim() !== '' && (cell.source === null || cell.source.result !== cell.value);
+}
+
 export const buildGenerationSchema = (form: TemplateFormDto) => z.object({
   title: z.string().trim().min(1, 'Укажіть назву документа').max(200, 'Назва має містити не більше 200 символів'),
+  rolePicks: rolePicksSchema,
   fields: z.array(cellSchema).length(form.fields.length),
   lists: z.array(z.object({
-    rows: z.array(z.object({ cells: z.array(cellSchema) })),
+    rows: z.array(z.object({ cells: z.array(cellSchema), rolePicks: rolePicksSchema })),
   })).length(form.lists.length).superRefine((lists, context) => {
     form.lists.forEach((list, listIndex) => {
       lists[listIndex]?.rows.forEach((row, rowIndex) => {
@@ -47,13 +56,14 @@ export function initialGenerationFormValues(
 ): GenerationFormValues {
   return {
     title: `${templateName} — ${new Intl.DateTimeFormat('uk-UA').format(new Date())}`,
+    rolePicks: {},
     fields: form.fields.map((name) => ({ value: ownValue(initialValues?.fields ?? {}, name), source: null })),
     lists: form.lists.map((list) => {
       const rows = Object.hasOwn(initialValues?.lists ?? {}, list.name)
         ? initialValues?.lists[list.name] ?? []
         : [];
       return {
-        rows: rows.map((row) => ({ cells: list.columns.map((column) => ({ value: ownValue(row, column), source: null })) })),
+        rows: rows.map((row) => ({ cells: list.columns.map((column) => ({ value: ownValue(row, column), source: null })), rolePicks: {} })),
       };
     }),
   };

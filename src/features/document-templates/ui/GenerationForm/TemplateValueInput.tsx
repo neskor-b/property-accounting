@@ -2,12 +2,10 @@ import { CalendarOutlined } from '@ant-design/icons';
 import { AutoComplete, Button, Calendar, Flex, Input, Popover } from 'antd';
 import { useState } from 'react';
 import type { ControllerRenderProps } from 'react-hook-form';
-import type { ResponsiblePersonDto } from '../../../../shared/contracts';
 import type { ReferenceKind, TemplateFieldKind } from '../../../../shared/schemas';
 import { useReferenceOptions } from '../../../references';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
 import { formatPrintDate, referenceKindOf } from '../../model/template-field-kinds';
-import { PersonPickButton } from './PersonPickButton';
 
 type FormValuePath =
   | `fields.${number}.value`
@@ -17,29 +15,18 @@ type Props = {
   readonly id?: string;
   readonly ariaLabel?: string;
   readonly kind: TemplateFieldKind;
-  // The person field's own picker: it fills this input alone.
-  readonly pickLabel: string;
-  readonly onPickPerson: (person: ResponsiblePersonDto) => void;
   readonly variant?: 'outlined' | 'filled';
   readonly field: ControllerRenderProps<GenerationFormValues, FormValuePath>;
 };
 
-type InputProps = Omit<Props, 'kind' | 'pickLabel' | 'onPickPerson'>;
+type InputProps = Omit<Props, 'kind'>;
 
 const autoSize = { minRows: 1, maxRows: 6 } as const;
 
-export function TemplateValueInput({ kind, pickLabel, onPickPerson, ...props }: Props) {
+export function TemplateValueInput({ kind, ...props }: Props) {
   const referenceKind = referenceKindOf(kind);
   if (referenceKind !== null) return <ReferenceValueInput referenceKind={referenceKind} {...props} />;
   if (kind === 'DATE') return <DateValueInput {...props} />;
-  if (kind === 'RESPONSIBLE_PERSON' || kind === 'PERSON_ATTRIBUTE') {
-    return (
-      <Flex gap={4} align="flex-start">
-        <PlainValueInput {...props} />
-        <PersonPickButton label={pickLabel} onPick={onPickPerson} />
-      </Flex>
-    );
-  }
   return <PlainValueInput {...props} />;
 }
 

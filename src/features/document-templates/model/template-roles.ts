@@ -1,6 +1,6 @@
-import type { TemplateFieldRoleChoiceDto, TemplateFieldRoleDto, TemplateRoleDto } from '../../../shared/contracts';
+import type { TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFieldRoleChoiceDto, TemplateFieldRoleDto, TemplateRoleDto } from '../../../shared/contracts';
 import type { TemplateFieldKind } from '../../../shared/schemas';
-import type { TemplateFieldAddressDto } from './template-field-kinds';
+import { fieldCaseAt, fieldKindAt, fieldKindHasCase, grammaticalCaseLabels, type TemplateFieldAddressDto } from './template-field-kinds';
 
 export const roleKindLabels: Record<TemplateRoleDto['kind'], string> = { PERSON: 'Особа', INVENTORY: 'Майно' };
 
@@ -36,4 +36,19 @@ export function defaultRoleChoice(input: {
   if (roleKind === null) return null;
   const role = rolesInScope(input.roles, input.list).find((candidate) => candidate.kind === roleKind);
   return role ? { roleId: role.id } : { newRoleName: input.fieldName };
+}
+
+// «Заповнює: ПІБ (давальний), Звання (давальний)» — what a role fills, for the line under its picker.
+export function roleFillHint(input: {
+  readonly fields: readonly TemplateFieldAddressDto[];
+  readonly kinds: readonly TemplateFieldKindDto[];
+  readonly cases: readonly TemplateFieldCaseDto[];
+}): string {
+  const parts = input.fields.map((address) => {
+    const grammaticalCase = fieldCaseAt(input.cases, address);
+    return grammaticalCase === 'NOMINATIVE' || !fieldKindHasCase(fieldKindAt(input.kinds, address))
+      ? address.name
+      : `${address.name} (${grammaticalCaseLabels[grammaticalCase].split(' (')[0].toLowerCase()})`;
+  });
+  return `Заповнює: ${parts.join(', ')}`;
 }

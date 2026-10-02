@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { App as AntdApp, Form } from 'antd';
 import { useForm, useWatch } from 'react-hook-form';
-import type { InventorySummaryDto, TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFormDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto, TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFieldRoleDto, TemplateFormDto, TemplateRoleDto } from '../../../../shared/contracts';
 import type { GenerationValuesRequest } from '../../../../shared/schemas';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useGenerateDocumentMutation } from '../../api/document-template-api';
-import { fieldKindAt, inventoryValue, isInventoryKind } from '../../model/template-field-kinds';
+import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt, inventoryValue, isInventoryKind } from '../../model/template-field-kinds';
+import { fieldRoleIdAt, rolesInScope } from '../../model/template-roles';
 import { generationCompleteness } from '../../model/generation-completeness';
 import {
   buildGenerationSchema,
@@ -15,7 +16,9 @@ import {
   type GenerationFormValues,
 } from '../../model/generation-form-schema';
 import { GenerationFieldsCard } from './GenerationFieldsCard';
-import { useGenerationInflection, type FieldInflection } from './useGenerationInflection';
+import { RolesCard } from './RolesCard';
+import { useRolePick } from './useRolePick';
+import { useGenerationInflection, type FieldInflection, type RoleSubject } from './useGenerationInflection';
 import { GenerationListTable } from './GenerationListTable';
 import { GenerationSummary } from './GenerationSummary';
 import styles from './GenerationForm.module.css';
@@ -24,6 +27,8 @@ type Props = {
   readonly form: TemplateFormDto;
   readonly fieldKinds: readonly TemplateFieldKindDto[];
   readonly fieldCases: readonly TemplateFieldCaseDto[];
+  readonly roles: readonly TemplateRoleDto[];
+  readonly fieldRoles: readonly TemplateFieldRoleDto[];
   readonly templateId: string;
   readonly templateName: string;
   readonly initialValues?: GenerationValuesRequest;
@@ -35,6 +40,8 @@ export function GenerationForm({
   form,
   fieldKinds,
   fieldCases,
+  roles,
+  fieldRoles,
   templateId,
   templateName,
   initialValues,
@@ -54,14 +61,9 @@ export function GenerationForm({
     defaultValues: initialGenerationFormValues(form, templateName, initialValues),
   });
   const inflection = useGenerationInflection({ getValues, setValue });
+  const pickRole = useRolePick({ getValues, setValue, fillRole: inflection.fillRole });
   const completeness = generationCompleteness(form, useWatch({ control }));
-
-  function fillFieldsFromInventory(item: InventorySummaryDto): void {
-    form.fields.forEach((name, index) => {
-      const kind = fieldKindAt(fieldKinds, { list: null, name });
-      if (isInventoryKind(kind)) setValue(`fields.${index}.value`, inventoryValue(item, kind), { shouldDirty: true });
-    });
-  }
+  const rolesOutsideLists = rolesInScope(roles, null);
 
   function fillRowFromInventory(listIndex: number, rowIndex: number, item: InventorySummaryDto): void {
     form.lists[listIndex].columns.forEach((column, columnIndex) => {
@@ -76,6 +78,23 @@ export function GenerationForm({
   const fieldCell = (index: number, field: FieldInflection) => ({ ...field, path: `fields.${index}` as const });
   const listCell = (listIndex: number, rowIndex: number, columnIndex: number, column: FieldInflection) =>
     ({ ...column, path: `lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}` as const });
+
+  // The cells of the fields outside lists that belong to one role.
+  function roleFieldCells(roleId: string) {
+    return form.fields.flatMap((name, index) => {
+      const address = { list: null, name };
+      if (fieldRoleIdAt(fieldRoles, address) !== roleId) return [];
+      return [fieldCell(index, {
+        kind: fieldKindAt(fieldKinds, address),
+        attributeId: fieldAttributeIdAt(fieldKinds, address),
+        grammaticalCase: fieldCaseAt(fieldCases, address),
+      })];
+    });
+  }
+
+  function pickFieldsRole(input: { readonly role: TemplateRoleDto; readonly subject: RoleSubject; readonly subjectId: string }): void {
+    void pickRole({ ...input, cells: roleFieldCells(input.role.id), picksPath: `rolePicks.${input.role.id}` });
+  }
 
   function applyColumnCase(listIndex: number, columnIndex: number, column: FieldInflection): Promise<void> {
     const rowCount = getValues(`lists.${listIndex}.rows`).length;
@@ -105,10 +124,12 @@ export function GenerationForm({
     <Form layout="vertical" onFinish={handleSubmit(submit)} className={styles.root}>
       <div className={styles.layout}>
         <div className={styles.main}>
+          {rolesOutsideLists.length > 0 ? (
+            <RolesCard control={control} roles={rolesOutsideLists} fieldRoles={fieldRoles} fieldKinds={fieldKinds} fieldCases={fieldCases} onPick={pickFieldsRole} />
+          ) : null}
           {form.fields.length > 0 ? (
-            <GenerationFieldsCard control={control} fields={form.fields} templateId={templateId} fieldKinds={fieldKinds} fieldCases={fieldCases} onPickInventory={fillFieldsFromInventory}
+            <GenerationFieldsCard control={control} fields={form.fields} fieldKinds={fieldKinds} fieldCases={fieldCases} roles={roles} fieldRoles={fieldRoles}
               onApplyCase={(index, field) => inflection.applyCase([fieldCell(index, field)])}
-              onPickPerson={(index, field, person) => void inflection.fillFromPerson({ cell: fieldCell(index, field), person })}
             />
           ) : null}
           {form.lists.map((list, index) => (
@@ -118,13 +139,10 @@ export function GenerationForm({
               listIndex={index}
               name={list.name}
               columns={list.columns}
-              templateId={templateId}
               fieldKinds={fieldKinds}
               fieldCases={fieldCases}
               onPickInventory={(rowIndex, item) => fillRowFromInventory(index, rowIndex, item)}
               onApplyCase={(columnIndex, column) => applyColumnCase(index, columnIndex, column)}
-              onPickPerson={(rowIndex, columnIndex, column, person) =>
-                void inflection.fillFromPerson({ cell: listCell(index, rowIndex, columnIndex, column), person })}
             />
           ))}
         </div>

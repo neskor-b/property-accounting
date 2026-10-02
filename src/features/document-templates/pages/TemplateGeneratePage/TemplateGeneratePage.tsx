@@ -115,6 +115,8 @@ export function TemplateGeneratePage() {
             form={template.data.form}
             fieldKinds={template.data.fieldKinds}
             fieldCases={template.data.fieldCases}
+            roles={template.data.roles}
+            fieldRoles={template.data.fieldRoles}
             templateId={templateId}
             templateName={template.data.template.name}
             initialValues={previous.data?.values}
