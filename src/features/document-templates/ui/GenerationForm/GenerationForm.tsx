@@ -70,6 +70,14 @@ export function GenerationForm({
     });
   }
 
+  function fillFieldsFromPerson(fills: readonly { readonly index: number; readonly text: string }[]): void {
+    for (const fill of fills) setValue(`fields.${fill.index}.value`, fill.text, { shouldDirty: true });
+  }
+
+  function fillRowFromPerson(listIndex: number, rowIndex: number, fills: readonly { readonly index: number; readonly text: string }[]): void {
+    for (const fill of fills) setValue(`lists.${listIndex}.rows.${rowIndex}.cells.${fill.index}.value`, fill.text, { shouldDirty: true });
+  }
+
   async function submit(values: GenerationFormSubmitValues): Promise<void> {
     try {
       const result = await generate.mutateAsync({
@@ -94,7 +102,7 @@ export function GenerationForm({
       <div className={styles.layout}>
         <div className={styles.main}>
           {form.fields.length > 0 ? (
-            <GenerationFieldsCard control={control} fields={form.fields} templateId={templateId} fieldKinds={fieldKinds} fieldCases={fieldCases} onPickInventory={fillFieldsFromInventory} />
+            <GenerationFieldsCard control={control} fields={form.fields} templateId={templateId} fieldKinds={fieldKinds} fieldCases={fieldCases} onPickInventory={fillFieldsFromInventory} onPickPerson={fillFieldsFromPerson} />
           ) : null}
           {form.lists.map((list, index) => (
             <GenerationListTable
@@ -107,6 +115,7 @@ export function GenerationForm({
               fieldKinds={fieldKinds}
               fieldCases={fieldCases}
               onPickInventory={(rowIndex, item) => fillRowFromInventory(index, rowIndex, item)}
+              onPickPerson={(rowIndex, fills) => fillRowFromPerson(index, rowIndex, fills)}
             />
           ))}
         </div>

@@ -5,9 +5,10 @@ import { Controller, useFieldArray, type Control } from 'react-hook-form';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import type { InventorySummaryDto, TemplateFieldCaseDto, TemplateFieldKindDto } from '../../../../shared/contracts';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
-import { fieldCaseAt, fieldKindAt, isInventoryKind } from '../../model/template-field-kinds';
+import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt, isInventoryKind, personTargets } from '../../model/template-field-kinds';
 import { FieldKindButton } from './FieldKindButton';
 import { InventoryPickButton } from './InventoryPickButton';
+import { PersonPickButton } from './PersonPickButton';
 import { TemplateValueInput } from './TemplateValueInput';
 import styles from './GenerationForm.module.css';
 
@@ -20,17 +21,20 @@ type Props = {
   readonly fieldKinds: readonly TemplateFieldKindDto[];
   readonly fieldCases: readonly TemplateFieldCaseDto[];
   readonly onPickInventory: (rowIndex: number, item: InventorySummaryDto) => void;
+  readonly onPickPerson: (rowIndex: number, fills: readonly { readonly index: number; readonly text: string }[]) => void;
 };
 
 const rowForms = { one: 'рядок', few: 'рядки', many: 'рядків', other: 'рядка' } as const;
 
-export function GenerationListTable({ control, listIndex, name, columns, templateId, fieldKinds, fieldCases, onPickInventory }: Props) {
+export function GenerationListTable({ control, listIndex, name, columns, templateId, fieldKinds, fieldCases, onPickInventory, onPickPerson }: Props) {
   const { fields: rows, append, remove, move } = useFieldArray({
     control,
     name: `lists.${listIndex}.rows`,
   });
 
   const hasInventoryColumn = columns.some((column) => isInventoryKind(fieldKindAt(fieldKinds, { list: name, name: column })));
+
+  const personColumns = personTargets({ names: columns, list: name, fieldKinds, fieldCases });
 
   const tableColumns: ColumnsType<(typeof rows)[number]> = [
     {
@@ -48,7 +52,7 @@ export function GenerationListTable({ control, listIndex, name, columns, templat
         title: (
           <Flex align="center" gap={2}>
             {column}
-            <FieldKindButton templateId={templateId} address={address} kind={kind} grammaticalCase={grammaticalCase} />
+            <FieldKindButton templateId={templateId} address={address} kind={kind} attributeId={fieldAttributeIdAt(fieldKinds, address)} grammaticalCase={grammaticalCase} />
           </Flex>
         ),
         key: columnIndex,
@@ -71,9 +75,16 @@ export function GenerationListTable({ control, listIndex, name, columns, templat
     }),
     {
       key: 'actions',
-      width: hasInventoryColumn ? 148 : 112,
+      width: 112 + (hasInventoryColumn ? 36 : 0) + (personColumns.length > 0 ? 36 : 0),
       render: (_value, _row, rowIndex) => (
         <Flex gap={2} justify="flex-end">
+          {personColumns.length > 0 ? (
+            <PersonPickButton
+              label={`Вибрати особу для рядка ${rowIndex + 1}`}
+              targets={personColumns}
+              onPick={(fills) => onPickPerson(rowIndex, fills)}
+            />
+          ) : null}
           {hasInventoryColumn ? (
             <InventoryPickButton
               label={`Вибрати майно для рядка ${rowIndex + 1}`}
