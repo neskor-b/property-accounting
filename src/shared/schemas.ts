@@ -75,7 +75,7 @@ export const documentTemplateDeleteRequestSchema = z.strictObject({ id: identifi
 export const documentTemplateOpenOriginalRequestSchema = z.strictObject({ id: identifierSchema });
 export const templateFieldKindSchema = z.enum([
   'TEXT', 'DATE', 'RESPONSIBLE_PERSON', 'LOCATION', 'ACCOUNTING_BOOK', 'DOCUMENT_REGISTER',
-  'INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE',
+  'INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE', 'PERSON_ATTRIBUTE',
 ]);
 export type TemplateFieldKind = z.infer<typeof templateFieldKindSchema>;
 export const grammaticalCaseSchema = z.enum(['NOMINATIVE', 'GENITIVE', 'DATIVE', 'ACCUSATIVE', 'ABLATIVE', 'LOCATIVE', 'VOCATIVE']);
@@ -115,6 +115,12 @@ export const documentTemplateSetFieldKindRequestSchema = z.strictObject({
   list: z.string().min(1).nullable(),
   name: z.string().min(1),
   kind: templateFieldKindSchema,
+  attributeId: identifierSchema.nullable(),
+}).superRefine((request, context) => {
+  // The attribute is required for, and only allowed with, a person attribute field.
+  if ((request.kind === 'PERSON_ATTRIBUTE') !== (request.attributeId !== null)) {
+    context.addIssue({ code: 'custom', path: ['attributeId'], message: 'attributeId is set exactly for PERSON_ATTRIBUTE' });
+  }
 });
 const isOwnRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)

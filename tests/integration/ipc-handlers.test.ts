@@ -137,12 +137,18 @@ describe('document template IPC boundary', () => {
     const setFieldKind = vi.spyOn(services.documentTemplates, 'setFieldKind');
     const { handlers } = registerForTest(services);
     const handler = handlers.get(ipcChannels.documentTemplateSetFieldKind);
-    const valid = { id: 't1', list: null, name: 'ПІБ', kind: 'DATE' };
+    const valid = { id: 't1', list: null, name: 'ПІБ', kind: 'DATE', attributeId: null };
 
     for (const request of [
       { ...valid, kind: 'FOO' }, { ...valid, name: '' }, { ...valid, list: '' }, { ...valid, extra: true },
+      { id: 't1', list: null, name: 'ПІБ', kind: 'DATE' },
+      { ...valid, kind: 'PERSON_ATTRIBUTE' },
+      { ...valid, attributeId: 'a1' },
+      { ...valid, kind: 'PERSON_ATTRIBUTE', attributeId: '' },
     ]) expect(await handler?.({} as never, request), JSON.stringify(request)).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
     expect(setFieldKind).not.toHaveBeenCalled();
+    expect(await handler?.({} as never, { ...valid, kind: 'PERSON_ATTRIBUTE', attributeId: 'a1' })).toMatchObject({ ok: false, error: { code: 'TEMPLATE_NOT_FOUND' } });
+    expect(setFieldKind).toHaveBeenCalledWith({ templateId: 't1', list: null, name: 'ПІБ', kind: 'PERSON_ATTRIBUTE', attributeId: 'a1' });
   });
 
   it('rejects malformed set-field-case requests', async () => {
@@ -232,7 +238,7 @@ describe('document template IPC boundary', () => {
       [ipcChannels.documentTemplateRename, { id: 't1', name: 'Нова' }, services.documentTemplates, 'rename', [{ id: 't1', name: 'Нова' }]],
       [ipcChannels.documentTemplateDelete, { id: 't1' }, services.documentTemplates, 'delete', ['t1']],
       [ipcChannels.documentTemplateOpenOriginal, { id: 't1' }, services.documentTemplates, 'readOriginal', ['t1']],
-      [ipcChannels.documentTemplateSetFieldKind, { id: 't1', list: null, name: 'ПІБ', kind: 'DATE' }, services.documentTemplates, 'setFieldKind', [{ templateId: 't1', list: null, name: 'ПІБ', kind: 'DATE' }]],
+      [ipcChannels.documentTemplateSetFieldKind, { id: 't1', list: null, name: 'ПІБ', kind: 'DATE', attributeId: null }, services.documentTemplates, 'setFieldKind', [{ templateId: 't1', list: null, name: 'ПІБ', kind: 'DATE', attributeId: null }]],
       [ipcChannels.documentTemplateSetFieldCase, { id: 't1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' }, services.documentTemplates, 'setFieldCase', [{ templateId: 't1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' }]],
       [ipcChannels.documentTemplateInflect, { items: [{ text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null }] }, services.inflectTemplateValues, 'inflect', [[{ text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null }]]],
       [ipcChannels.generatedDocumentGenerate, { templateId: 't1', title: 'Нова', values: { fields: {}, lists: {} }, documentId: null }, services.generateDocument, 'generate', [{ templateId: 't1', title: 'Нова', values: { fields: {}, lists: {} }, documentId: null }]],
@@ -900,7 +906,7 @@ describe('preload accounting API', () => {
       { invoke: () => api.documentTemplates.rename('template-1', 'Нова назва'), channel: ipcChannels.documentTemplateRename, request: { id: 'template-1', name: 'Нова назва' } },
       { invoke: () => api.documentTemplates.delete('template-1'), channel: ipcChannels.documentTemplateDelete, request: { id: 'template-1' } },
       { invoke: () => api.documentTemplates.openOriginal('template-1'), channel: ipcChannels.documentTemplateOpenOriginal, request: { id: 'template-1' } },
-      { invoke: () => api.documentTemplates.setFieldKind({ id: 'template-1', list: null, name: 'ПІБ', kind: 'DATE' }), channel: ipcChannels.documentTemplateSetFieldKind, request: { id: 'template-1', list: null, name: 'ПІБ', kind: 'DATE' } },
+      { invoke: () => api.documentTemplates.setFieldKind({ id: 'template-1', list: null, name: 'ПІБ', kind: 'DATE', attributeId: null }), channel: ipcChannels.documentTemplateSetFieldKind, request: { id: 'template-1', list: null, name: 'ПІБ', kind: 'DATE', attributeId: null } },
       { invoke: () => api.responsiblePeople.listAttributes(), channel: ipcChannels.responsiblePersonAttributeList, request: {} },
       { invoke: () => api.responsiblePeople.createAttribute('Звання'), channel: ipcChannels.responsiblePersonAttributeCreate, request: { name: 'Звання' } },
       { invoke: () => api.responsiblePeople.renameAttribute({ id: 'a1', name: 'Посада' }), channel: ipcChannels.responsiblePersonAttributeRename, request: { id: 'a1', name: 'Посада' } },

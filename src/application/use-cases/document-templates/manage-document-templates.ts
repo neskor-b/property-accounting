@@ -10,6 +10,7 @@ export type TemplateFailure =
   | { code: 'TEMPLATE_SOURCE_NOT_DOCX' | 'TEMPLATE_SOURCE_TOO_LARGE' | 'TEMPLATE_NOT_FOUND' | 'GENERATED_DOCUMENT_NOT_FOUND' | 'FILE_OPEN_FAILED' | 'STORAGE_FAILURE' | 'TEMPLATE_NAME_INVALID' | 'GENERATED_DOCUMENT_TITLE_INVALID'; message: string }
   | { code: 'TEMPLATE_FIELD_NOT_FOUND'; message: 'Такого поля немає в шаблоні' }
   | { code: 'TEMPLATE_FIELD_CASE_NOT_APPLICABLE'; message: 'Для цього типу поля відмінок не задається' }
+  | { code: 'PERSON_ATTRIBUTE_NOT_FOUND'; message: 'Реквізит не знайдено' }
   | { code: 'CATALOG_RECORD_NOT_FOUND'; message: string; recordType: 'DOCUMENT'; recordId: string };
 
 export type TemplateSourceIdentity = { createId(): string; sha256(bytes: Uint8Array): string };
@@ -18,6 +19,7 @@ export type ListedTemplateSummary = TemplateSummary & { fieldNames: readonly str
 export const storageFailure: TemplateFailure = { code: 'STORAGE_FAILURE', message: 'Не вдалося зберегти дані документа' };
 export const templateNotFound: TemplateFailure = { code: 'TEMPLATE_NOT_FOUND', message: 'Шаблон не знайдено' };
 const templateFieldNotFound: TemplateFailure = { code: 'TEMPLATE_FIELD_NOT_FOUND', message: 'Такого поля немає в шаблоні' };
+const personAttributeNotFound: TemplateFailure = { code: 'PERSON_ATTRIBUTE_NOT_FOUND', message: 'Реквізит не знайдено' };
 const fieldCaseNotApplicable: TemplateFailure = { code: 'TEMPLATE_FIELD_CASE_NOT_APPLICABLE', message: 'Для цього типу поля відмінок не задається' };
 
 export function validTitle(title: string): boolean {
@@ -86,7 +88,7 @@ export class ManageDocumentTemplates<Transaction = unknown> {
     } });
   }
 
-  public setFieldKind(input: { templateId: string; list: string | null; name: string; kind: TemplateFieldKind }): Promise<Result<void, TemplateFailure>> {
+  public setFieldKind(input: { templateId: string; list: string | null; name: string; kind: TemplateFieldKind; attributeId: string | null }): Promise<Result<void, TemplateFailure>> {
     return this.transactions.run({ persistenceFailure: storageFailure, work: (transaction) => {
       const template = this.repository.find({ transaction, id: input.templateId });
       if (!template) return err(templateNotFound);
@@ -94,7 +96,10 @@ export class ManageDocumentTemplates<Transaction = unknown> {
       if (!form.ok) return form;
       const address = { list: input.list, name: input.name };
       if (!hasTemplateField(form.value, address)) return err(templateFieldNotFound);
-      this.repository.saveFieldKind({ transaction, templateId: input.templateId, address, kind: input.kind });
+      if (input.kind === 'PERSON_ATTRIBUTE' && (input.attributeId === null || !this.repository.personAttributeExists({ transaction, attributeId: input.attributeId }))) {
+        return err(personAttributeNotFound);
+      }
+      this.repository.saveFieldKind({ transaction, templateId: input.templateId, address, kind: input.kind, attributeId: input.attributeId });
       if (!fieldKindHasCase(input.kind)) {
         this.repository.saveFieldCase({ transaction, templateId: input.templateId, address, grammaticalCase: 'NOMINATIVE' });
       }

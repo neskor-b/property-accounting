@@ -49,7 +49,7 @@ export function registerDocumentTemplateIpc(input: RegisterIpcHandlersInput): vo
   });
   register(input, {
     channel: ipcChannels.documentTemplateSetFieldKind, schema: documentTemplateSetFieldKindRequestSchema,
-    invoke: ({ id, list, name, kind }) => documentTemplates.setFieldKind({ templateId: id, list, name, kind }),
+    invoke: ({ id, list, name, kind, attributeId }) => documentTemplates.setFieldKind({ templateId: id, list, name, kind, attributeId }),
     mapValue: command(ipcChannels.documentTemplateSetFieldKind),
   });
   register(input, {

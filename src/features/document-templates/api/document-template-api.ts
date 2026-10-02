@@ -104,7 +104,7 @@ export function useTemplateOpenOriginalMutation() {
 export function useTemplateFieldKindMutation(templateId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (request: { readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind }) => invokeAccountingApi(
+    mutationFn: (request: { readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind; readonly attributeId: string | null }) => invokeAccountingApi(
       () => window.accountingApi.documentTemplates.setFieldKind({ id: templateId, ...request }),
       'Не вдалося змінити тип поля',
     ),

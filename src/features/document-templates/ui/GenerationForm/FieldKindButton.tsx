@@ -31,6 +31,7 @@ const kindIcons: Record<TemplateFieldKind, ReactNode> = {
   INVENTORY_NUMBER: <DatabaseOutlined aria-hidden="true" />,
   INVENTORY_UNIT: <DatabaseOutlined aria-hidden="true" />,
   INVENTORY_PRICE: <DatabaseOutlined aria-hidden="true" />,
+  PERSON_ATTRIBUTE: <UserOutlined aria-hidden="true" />,
 };
 
 const kindItems: NonNullable<MenuProps['items']> = fieldKindGroups.flatMap((group, index) => [
@@ -57,7 +58,7 @@ export function FieldKindButton({ templateId, address, kind, grammaticalCase }: 
   async function select(next: TemplateFieldKind): Promise<void> {
     if (next === kind) return;
     try {
-      await setKind.mutateAsync({ ...address, kind: next });
+      await setKind.mutateAsync({ ...address, kind: next, attributeId: null });
     } catch (error) {
       notification.error(failureNotification(error, 'Не вдалося змінити тип поля'));
     }

@@ -102,6 +102,16 @@ const documentTemplateTables = `
     PRIMARY KEY (template_id, list_name, field_name)
   );
 
+  -- A field bound to a person attribute; mutually exclusive with document_template_field_kinds.
+  -- The attribute may later be deactivated: the binding stays.
+  CREATE TABLE IF NOT EXISTS document_template_person_attribute_fields (
+    template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
+    list_name TEXT NOT NULL,
+    field_name TEXT NOT NULL,
+    attribute_id TEXT NOT NULL REFERENCES responsible_person_attributes(id),
+    PRIMARY KEY (template_id, list_name, field_name)
+  );
+
   -- list_name = '' addresses a field outside any list. NOMINATIVE is the absence of a row.
   CREATE TABLE IF NOT EXISTS document_template_field_cases (
     template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,

@@ -14,6 +14,7 @@ export const fieldKindLabels: Record<TemplateFieldKind, string> = {
   INVENTORY_NUMBER: 'Майно: інвентарний номер',
   INVENTORY_UNIT: 'Майно: одиниця виміру',
   INVENTORY_PRICE: 'Майно: ціна',
+  PERSON_ATTRIBUTE: 'Особа: реквізит',
 };
 
 // Groups are separated by dividers in the kind menu.

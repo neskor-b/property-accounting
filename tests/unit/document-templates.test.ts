@@ -41,6 +41,7 @@ function fixtures() {
     delete: ({ id }) => { templates.delete(id); for (const [key, document] of generated) if (document.templateId === id) generated.set(key, { ...document, templateId: null }); },
     listFieldKinds: () => [],
     saveFieldKind: () => undefined,
+    personAttributeExists: () => false,
     listFieldCases: () => [],
     saveFieldCase: () => undefined,
   };

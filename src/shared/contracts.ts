@@ -572,7 +572,10 @@ export type TemplateSummaryDto = {
   readonly generatedCount: number; readonly fieldNames: readonly string[];
 };
 export type TemplateFormDto = { readonly fields: readonly string[]; readonly lists: readonly { readonly name: string; readonly columns: readonly string[] }[] };
-export type TemplateFieldKindDto = { readonly list: string | null; readonly name: string; readonly kind: Exclude<TemplateFieldKind, 'TEXT'> };
+export type TemplateFieldKindDto = { readonly list: string | null; readonly name: string } & (
+  | { readonly kind: Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE'> }
+  | { readonly kind: 'PERSON_ATTRIBUTE'; readonly attributeId: string }
+);
 export type TemplateFieldCaseDto = { readonly list: string | null; readonly name: string; readonly grammaticalCase: Exclude<GrammaticalCase, 'NOMINATIVE'> };
 export type DocumentTemplateDetailsDto = {
   readonly template: TemplateSummaryDto; readonly form: TemplateFormDto;
@@ -606,7 +609,7 @@ export type AccountingApi = Readonly<{
     rename(id: string, name: string): Promise<Result<void>>;
     delete(id: string): Promise<Result<void>>;
     openOriginal(id: string): Promise<Result<OpenReadOnlyCopyOutcomeDto>>;
-    setFieldKind(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind }): Promise<Result<void>>;
+    setFieldKind(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind; readonly attributeId: string | null }): Promise<Result<void>>;
     setFieldCase(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly grammaticalCase: GrammaticalCase }): Promise<Result<void>>;
     inflect(items: readonly InflectionRequestDto[]): Promise<Result<readonly InflectedValueDto[]>>;
   }>;

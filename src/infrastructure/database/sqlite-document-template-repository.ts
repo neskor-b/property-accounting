@@ -56,24 +56,40 @@ export class SqliteDocumentTemplateRepository implements DocumentTemplateReposit
   }
 
   public listFieldKinds(input: { transaction: BetterSqlite3.Database; templateId: string }): readonly TemplateFieldKindSetting[] {
-    const rows = input.transaction.prepare(`SELECT list_name AS listName, field_name AS name, kind
-      FROM document_template_field_kinds WHERE template_id = ? ORDER BY list_name, field_name`)
-      .all(input.templateId) as { listName: string; name: string; kind: TemplateFieldKindSetting['kind'] }[];
-    return rows.map((row) => ({ list: row.listName === '' ? null : row.listName, name: row.name, kind: row.kind }));
+    const rows = input.transaction.prepare(`SELECT list_name AS listName, field_name AS name, kind, NULL AS attributeId
+        FROM document_template_field_kinds WHERE template_id = ?
+      UNION ALL
+      SELECT list_name, field_name, 'PERSON_ATTRIBUTE', attribute_id
+        FROM document_template_person_attribute_fields WHERE template_id = ?
+      ORDER BY listName, name`)
+      .all(input.templateId, input.templateId) as { listName: string; name: string; kind: TemplateFieldKind; attributeId: string | null }[];
+    return rows.map((row): TemplateFieldKindSetting => {
+      const address = { list: row.listName === '' ? null : row.listName, name: row.name };
+      return row.attributeId === null
+        ? { ...address, kind: row.kind as Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE'> }
+        : { ...address, kind: 'PERSON_ATTRIBUTE', attributeId: row.attributeId };
+    });
   }
 
-  public saveFieldKind(input: { transaction: BetterSqlite3.Database; templateId: string; address: TemplateFieldAddress; kind: TemplateFieldKind }): void {
-    const { transaction, templateId, address, kind } = input;
+  public saveFieldKind(input: { transaction: BetterSqlite3.Database; templateId: string; address: TemplateFieldAddress; kind: TemplateFieldKind; attributeId: string | null }): void {
+    const { transaction, templateId, address, kind, attributeId } = input;
     const listName = address.list ?? '';
-    if (kind === 'TEXT') {
-      transaction.prepare('DELETE FROM document_template_field_kinds WHERE template_id = ? AND list_name = ? AND field_name = ?')
-        .run(templateId, listName, address.name);
+    transaction.prepare('DELETE FROM document_template_field_kinds WHERE template_id = ? AND list_name = ? AND field_name = ?')
+      .run(templateId, listName, address.name);
+    transaction.prepare('DELETE FROM document_template_person_attribute_fields WHERE template_id = ? AND list_name = ? AND field_name = ?')
+      .run(templateId, listName, address.name);
+    if (kind === 'TEXT') return;
+    if (kind === 'PERSON_ATTRIBUTE') {
+      transaction.prepare('INSERT INTO document_template_person_attribute_fields (template_id, list_name, field_name, attribute_id) VALUES (?, ?, ?, ?)')
+        .run(templateId, listName, address.name, attributeId);
       return;
     }
-    transaction.prepare(`INSERT INTO document_template_field_kinds (template_id, list_name, field_name, kind)
-      VALUES (?, ?, ?, ?)
-      ON CONFLICT(template_id, list_name, field_name) DO UPDATE SET kind = excluded.kind`)
+    transaction.prepare('INSERT INTO document_template_field_kinds (template_id, list_name, field_name, kind) VALUES (?, ?, ?, ?)')
       .run(templateId, listName, address.name, kind);
+  }
+
+  public personAttributeExists(input: { transaction: BetterSqlite3.Database; attributeId: string }): boolean {
+    return input.transaction.prepare('SELECT 1 FROM responsible_person_attributes WHERE id = ?').get(input.attributeId) !== undefined;
   }
 
   public listFieldCases(input: { transaction: BetterSqlite3.Database; templateId: string }): readonly TemplateFieldCaseSetting[] {
