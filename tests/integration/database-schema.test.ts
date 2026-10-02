@@ -259,7 +259,9 @@ describe('database schema', () => {
       'document_tags',
       'document_template_field_cases',
       'document_template_field_kinds',
+      'document_template_field_roles',
       'document_template_person_attribute_fields',
+      'document_template_roles',
       'document_templates',
       'document_type_statuses',
       'document_types',
@@ -330,6 +332,29 @@ describe('database schema', () => {
     expect(insert.run('DATE').changes).toBe(1);
   });
 
+  it('rejects an unknown role kind', () => {
+    const context = openTestDatabase();
+    context.sqlite.prepare(`INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
+      VALUES ('t', 'Акт', 'a.docx', x'00', 'd', 'now', 'now')`).run();
+    const insert = context.sqlite.prepare("INSERT INTO document_template_roles (id, template_id, list_name, name, name_folded, kind, created_at) VALUES (?, 't', '', 'Здав', 'здав', ?, 'now')");
+
+    expect(() => insert.run('r1', 'OTHER')).toThrow(/CHECK/);
+    expect(insert.run('r2', 'PERSON').changes).toBe(1);
+  });
+
+  it('deletes roles and field roles with their template', () => {
+    const context = openTestDatabase();
+    context.sqlite.prepare(`INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
+      VALUES ('t', 'Акт', 'a.docx', x'00', 'd', 'now', 'now')`).run();
+    context.sqlite.prepare("INSERT INTO document_template_roles (id, template_id, list_name, name, name_folded, kind, created_at) VALUES ('r1', 't', '', 'Здав', 'здав', 'PERSON', 'now')").run();
+    context.sqlite.prepare("INSERT INTO document_template_field_roles (template_id, list_name, field_name, role_id) VALUES ('t', '', 'ПІБ', 'r1')").run();
+
+    context.sqlite.prepare("DELETE FROM document_templates WHERE id = 't'").run();
+
+    expect(context.sqlite.prepare('SELECT COUNT(*) AS total FROM document_template_roles').get()).toEqual({ total: 0 });
+    expect(context.sqlite.prepare('SELECT COUNT(*) AS total FROM document_template_field_roles').get()).toEqual({ total: 0 });
+  });
+
   it('rejects NOMINATIVE and unknown values in document template field cases', () => {
     const context = openTestDatabase();
     context.sqlite.prepare(`INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
@@ -344,12 +369,12 @@ describe('database schema', () => {
   it('adds document template tables to an existing stamped database', () => {
     const databasePath = createTestDatabasePath();
     const original = openTrackedDatabase(databasePath);
-    original.sqlite.exec('DROP TABLE responsible_person_attributes_hidden_in_table; DROP TABLE responsible_person_attribute_values; DROP TABLE responsible_person_genders; DROP TABLE responsible_person_attributes; DROP TABLE document_template_person_attribute_fields; DROP TABLE document_template_field_cases; DROP TABLE document_template_field_kinds; DROP TABLE generated_documents; DROP TABLE document_templates;');
+    original.sqlite.exec('DROP TABLE responsible_person_attributes_hidden_in_table; DROP TABLE responsible_person_attribute_values; DROP TABLE responsible_person_genders; DROP TABLE responsible_person_attributes; DROP TABLE document_template_field_roles; DROP TABLE document_template_roles; DROP TABLE document_template_person_attribute_fields; DROP TABLE document_template_field_cases; DROP TABLE document_template_field_kinds; DROP TABLE generated_documents; DROP TABLE document_templates;');
     original.close();
 
     const reopened = openTrackedDatabase(databasePath);
-    const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('document_template_field_cases', 'document_template_field_kinds', 'document_template_person_attribute_fields', 'document_templates', 'generated_documents', 'responsible_person_attribute_values', 'responsible_person_attributes', 'responsible_person_attributes_hidden_in_table', 'responsible_person_genders') ORDER BY name").all();
-    expect(tables).toEqual([{ name: 'document_template_field_cases' }, { name: 'document_template_field_kinds' }, { name: 'document_template_person_attribute_fields' }, { name: 'document_templates' }, { name: 'generated_documents' }, { name: 'responsible_person_attribute_values' }, { name: 'responsible_person_attributes' }, { name: 'responsible_person_attributes_hidden_in_table' }, { name: 'responsible_person_genders' }]);
+    const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('document_template_field_cases', 'document_template_field_kinds', 'document_template_field_roles', 'document_template_person_attribute_fields', 'document_template_roles', 'document_templates', 'generated_documents', 'responsible_person_attribute_values', 'responsible_person_attributes', 'responsible_person_attributes_hidden_in_table', 'responsible_person_genders') ORDER BY name").all();
+    expect(tables).toEqual([{ name: 'document_template_field_cases' }, { name: 'document_template_field_kinds' }, { name: 'document_template_field_roles' }, { name: 'document_template_person_attribute_fields' }, { name: 'document_template_roles' }, { name: 'document_templates' }, { name: 'generated_documents' }, { name: 'responsible_person_attribute_values' }, { name: 'responsible_person_attributes' }, { name: 'responsible_person_attributes_hidden_in_table' }, { name: 'responsible_person_genders' }]);
     expect(reopened.sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get()).toEqual({ value: String(SCHEMA_STAMP) });
   });
 

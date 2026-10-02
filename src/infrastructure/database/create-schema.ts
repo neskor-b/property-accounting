@@ -126,6 +126,26 @@ const documentTemplateTables = `
     grammatical_case TEXT NOT NULL CHECK (grammatical_case IN ('GENITIVE','DATIVE','ACCUSATIVE','ABLATIVE','LOCATIVE','VOCATIVE')),
     PRIMARY KEY (template_id, list_name, field_name)
   );
+
+  -- list_name = '' is the scope outside any list. name_folded is name.toLocaleLowerCase('uk-UA'): NOCASE does not fold Cyrillic.
+  CREATE TABLE IF NOT EXISTS document_template_roles (
+    id TEXT PRIMARY KEY NOT NULL,
+    template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
+    list_name TEXT NOT NULL,
+    name TEXT NOT NULL,
+    name_folded TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('PERSON','INVENTORY')),
+    created_at TEXT NOT NULL,
+    UNIQUE (template_id, list_name, name_folded)
+  );
+
+  CREATE TABLE IF NOT EXISTS document_template_field_roles (
+    template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
+    list_name TEXT NOT NULL,
+    field_name TEXT NOT NULL,
+    role_id TEXT NOT NULL REFERENCES document_template_roles(id) ON DELETE CASCADE,
+    PRIMARY KEY (template_id, list_name, field_name)
+  );
 `;
 
 const baseline = `

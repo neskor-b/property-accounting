@@ -287,4 +287,61 @@ describe('document template repositories', () => {
 
     expect(sqlite.prepare('SELECT COUNT(*) AS total FROM document_template_field_kinds').get()).toEqual({ total: 0 });
   });
+
+  const person = (list: string | null, name: string) => ({ list, name });
+
+  it('inserts, lists in creation order, renames and deletes roles', () => {
+    const sqlite = database();
+    const repository = new SqliteDocumentTemplateRepository(system);
+    const templateId = addTemplate(sqlite);
+    const first = repository.insertRole({ transaction: sqlite, templateId, list: null, name: 'Здав', kind: 'PERSON' });
+    const second = repository.insertRole({ transaction: sqlite, templateId, list: null, name: 'Прийняв', kind: 'PERSON' });
+
+    expect(repository.listRoles({ transaction: sqlite, templateId })).toEqual([
+      { id: first.id, list: null, name: 'Здав', kind: 'PERSON' },
+      { id: second.id, list: null, name: 'Прийняв', kind: 'PERSON' },
+    ]);
+    repository.renameRole({ transaction: sqlite, roleId: first.id, name: 'Передав' });
+    expect(repository.listRoles({ transaction: sqlite, templateId })[0]?.name).toBe('Передав');
+    repository.deleteRole({ transaction: sqlite, roleId: first.id });
+    expect(repository.listRoles({ transaction: sqlite, templateId })).toEqual([second]);
+  });
+
+  it('saves, replaces and clears a field role', () => {
+    const sqlite = database();
+    const repository = new SqliteDocumentTemplateRepository(system);
+    const templateId = addTemplate(sqlite);
+    const first = repository.insertRole({ transaction: sqlite, templateId, list: null, name: 'Здав', kind: 'PERSON' });
+    const second = repository.insertRole({ transaction: sqlite, templateId, list: null, name: 'Прийняв', kind: 'PERSON' });
+    const address = person(null, 'ПІБ');
+
+    repository.saveFieldRole({ transaction: sqlite, templateId, address, roleId: first.id });
+    expect(repository.listFieldRoles({ transaction: sqlite, templateId })).toEqual([{ ...address, roleId: first.id }]);
+    repository.saveFieldRole({ transaction: sqlite, templateId, address, roleId: second.id });
+    expect(repository.listFieldRoles({ transaction: sqlite, templateId })).toEqual([{ ...address, roleId: second.id }]);
+    repository.saveFieldRole({ transaction: sqlite, templateId, address, roleId: null });
+    expect(repository.listFieldRoles({ transaction: sqlite, templateId })).toEqual([]);
+  });
+
+  it('drops field roles with their role', () => {
+    const sqlite = database();
+    const repository = new SqliteDocumentTemplateRepository(system);
+    const templateId = addTemplate(sqlite);
+    const role = repository.insertRole({ transaction: sqlite, templateId, list: null, name: 'Здав', kind: 'PERSON' });
+    repository.saveFieldRole({ transaction: sqlite, templateId, address: person(null, 'ПІБ'), roleId: role.id });
+
+    repository.deleteRole({ transaction: sqlite, roleId: role.id });
+
+    expect(repository.listFieldRoles({ transaction: sqlite, templateId })).toEqual([]);
+  });
+
+  it('rejects a second role with the same folded name in one scope', () => {
+    const sqlite = database();
+    const repository = new SqliteDocumentTemplateRepository(system);
+    const templateId = addTemplate(sqlite);
+    repository.insertRole({ transaction: sqlite, templateId, list: null, name: 'Здав', kind: 'PERSON' });
+
+    expect(() => repository.insertRole({ transaction: sqlite, templateId, list: null, name: 'ЗДАВ', kind: 'PERSON' })).toThrow();
+    expect(repository.insertRole({ transaction: sqlite, templateId, list: 'Позиції', name: 'ЗДАВ', kind: 'PERSON' }).list).toBe('Позиції');
+  });
 });

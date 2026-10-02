@@ -1,4 +1,4 @@
-import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting } from '../../domain/document-templates';
+import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting, TemplateFieldRoleSetting, TemplateRole, TemplateRoleKind } from '../../domain/document-templates';
 import type { GrammaticalCase } from '../../domain/inflection';
 
 export type StoredTemplate = {
@@ -31,6 +31,15 @@ export interface DocumentTemplateRepository<Transaction> {
   personAttributeExists(input: { transaction: Transaction; attributeId: string }): boolean;
   listFieldCases(input: { transaction: Transaction; templateId: string }): readonly TemplateFieldCaseSetting[];
   saveFieldCase(input: { transaction: Transaction; templateId: string; address: TemplateFieldAddress; grammaticalCase: GrammaticalCase }): void;
+  /** In creation order. */
+  listRoles(input: { transaction: Transaction; templateId: string }): readonly TemplateRole[];
+  insertRole(input: { transaction: Transaction; templateId: string; list: string | null; name: string; kind: TemplateRoleKind }): TemplateRole;
+  renameRole(input: { transaction: Transaction; roleId: string; name: string }): void;
+  /** The role's field bindings go with it. */
+  deleteRole(input: { transaction: Transaction; roleId: string }): void;
+  listFieldRoles(input: { transaction: Transaction; templateId: string }): readonly TemplateFieldRoleSetting[];
+  /** `null` removes the binding. */
+  saveFieldRole(input: { transaction: Transaction; templateId: string; address: TemplateFieldAddress; roleId: string | null }): void;
 }
 
 export type StoredGeneratedDocument = {

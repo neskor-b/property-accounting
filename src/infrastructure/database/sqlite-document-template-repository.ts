@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
-import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting } from '../../domain/document-templates';
+import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting, TemplateFieldRoleSetting, TemplateRole, TemplateRoleKind } from '../../domain/document-templates';
 import type { GrammaticalCase } from '../../domain/inflection';
 import type { DocumentTemplateRepository, StoredTemplate, TemplateListSource, TemplateSummary } from '../../application/ports/document-template-repository';
 
@@ -111,5 +111,50 @@ export class SqliteDocumentTemplateRepository implements DocumentTemplateReposit
       VALUES (?, ?, ?, ?)
       ON CONFLICT(template_id, list_name, field_name) DO UPDATE SET grammatical_case = excluded.grammatical_case`)
       .run(templateId, listName, address.name, grammaticalCase);
+  }
+
+  public listRoles(input: { transaction: BetterSqlite3.Database; templateId: string }): readonly TemplateRole[] {
+    const rows = input.transaction.prepare(`SELECT id, list_name AS listName, name, kind
+      FROM document_template_roles WHERE template_id = ? ORDER BY created_at, rowid`)
+      .all(input.templateId) as { id: string; listName: string; name: string; kind: TemplateRoleKind }[];
+    return rows.map((row) => ({ id: row.id, list: row.listName === '' ? null : row.listName, name: row.name, kind: row.kind }));
+  }
+
+  public insertRole(input: { transaction: BetterSqlite3.Database; templateId: string; list: string | null; name: string; kind: TemplateRoleKind }): TemplateRole {
+    const id = this.system.createId();
+    input.transaction.prepare(`INSERT INTO document_template_roles (id, template_id, list_name, name, name_folded, kind, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .run(id, input.templateId, input.list ?? '', input.name, input.name.toLocaleLowerCase('uk-UA'), input.kind, this.system.now());
+    return { id, list: input.list, name: input.name, kind: input.kind };
+  }
+
+  public renameRole(input: { transaction: BetterSqlite3.Database; roleId: string; name: string }): void {
+    input.transaction.prepare('UPDATE document_template_roles SET name = ?, name_folded = ? WHERE id = ?')
+      .run(input.name, input.name.toLocaleLowerCase('uk-UA'), input.roleId);
+  }
+
+  public deleteRole(input: { transaction: BetterSqlite3.Database; roleId: string }): void {
+    input.transaction.prepare('DELETE FROM document_template_roles WHERE id = ?').run(input.roleId);
+  }
+
+  public listFieldRoles(input: { transaction: BetterSqlite3.Database; templateId: string }): readonly TemplateFieldRoleSetting[] {
+    const rows = input.transaction.prepare(`SELECT list_name AS listName, field_name AS name, role_id AS roleId
+      FROM document_template_field_roles WHERE template_id = ? ORDER BY list_name, field_name`)
+      .all(input.templateId) as { listName: string; name: string; roleId: string }[];
+    return rows.map((row) => ({ list: row.listName === '' ? null : row.listName, name: row.name, roleId: row.roleId }));
+  }
+
+  public saveFieldRole(input: { transaction: BetterSqlite3.Database; templateId: string; address: TemplateFieldAddress; roleId: string | null }): void {
+    const { transaction, templateId, address, roleId } = input;
+    const listName = address.list ?? '';
+    if (roleId === null) {
+      transaction.prepare('DELETE FROM document_template_field_roles WHERE template_id = ? AND list_name = ? AND field_name = ?')
+        .run(templateId, listName, address.name);
+      return;
+    }
+    transaction.prepare(`INSERT INTO document_template_field_roles (template_id, list_name, field_name, role_id)
+      VALUES (?, ?, ?, ?)
+      ON CONFLICT(template_id, list_name, field_name) DO UPDATE SET role_id = excluded.role_id`)
+      .run(templateId, listName, address.name, roleId);
   }
 }

@@ -44,6 +44,12 @@ function fixtures() {
     personAttributeExists: () => false,
     listFieldCases: () => [],
     saveFieldCase: () => undefined,
+    listRoles: () => [],
+    insertRole: ({ list, name, kind }) => ({ id: 'role-1', list, name, kind }),
+    renameRole: () => undefined,
+    deleteRole: () => undefined,
+    listFieldRoles: () => [],
+    saveFieldRole: () => undefined,
   };
   const generatedRepo: GeneratedDocumentRepository<Tx> = {
     insert: ({ document }) => { const stored = { ...document, id: `generated-${generated.size + 1}`, createdAt: 'now', updatedAt: 'now' }; generated.set(stored.id, stored); return stored; },
