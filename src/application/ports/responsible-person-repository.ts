@@ -1,0 +1,26 @@
+import type { GrammaticalGender } from '../../domain/inflection';
+
+export type StoredPersonAttribute = { id: string; name: string; sortOrder: number; isActive: boolean };
+
+export interface ResponsiblePersonRepository<Transaction> {
+  /** In display order. */
+  listAttributes(input: { transaction: Transaction }): readonly StoredPersonAttribute[];
+  attributeNameTaken(input: { transaction: Transaction; folded: string; exceptId: string | null }): boolean;
+  /** The new attribute goes last. */
+  insertAttribute(input: { transaction: Transaction; attribute: { id: string; name: string; folded: string } }): StoredPersonAttribute;
+  renameAttribute(input: { transaction: Transaction; id: string; name: string; folded: string }): void;
+  swapAttributeOrder(input: { transaction: Transaction; firstId: string; secondId: string }): void;
+  /** Values stay in the database: deactivation hides an attribute, it does not delete data. */
+  deactivateAttribute(input: { transaction: Transaction; id: string }): void;
+  insertPerson(input: { transaction: Transaction; person: { id: string; name: string } }): void;
+  /** `false` when no such person exists. */
+  renamePerson(input: { transaction: Transaction; id: string; name: string }): boolean;
+  /** `null` is "detect automatically" and removes the stored gender. */
+  savePersonGender(input: { transaction: Transaction; personId: string; gender: GrammaticalGender | null }): void;
+  saveAttributeValues(input: {
+    transaction: Transaction;
+    personId: string;
+    upserts: readonly { attributeId: string; value: string }[];
+    removals: readonly string[];
+  }): void;
+}

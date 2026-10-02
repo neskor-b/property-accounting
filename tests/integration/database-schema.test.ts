@@ -70,6 +70,8 @@ function seedInactiveActiveFlagRows(context: DatabaseContext): void {
       VALUES ('book-active-flag', 'Книга', 0);
     INSERT INTO document_registers (id, name, is_active)
       VALUES ('register-active-flag', 'Журнал', 0);
+    INSERT INTO responsible_person_attributes (id, name, name_folded, sort_order, is_active, created_at, updated_at)
+      VALUES ('attribute-active-flag', 'Звання', 'звання', 1, 0, 'now', 'now');
   `);
 }
 
@@ -270,6 +272,9 @@ describe('database schema', () => {
       'operation_types',
       'operations',
       'responsible_people',
+      'responsible_person_attribute_values',
+      'responsible_person_attributes',
+      'responsible_person_genders',
       'statuses',
     ]);
 
@@ -337,12 +342,12 @@ describe('database schema', () => {
   it('adds document template tables to an existing stamped database', () => {
     const databasePath = createTestDatabasePath();
     const original = openTrackedDatabase(databasePath);
-    original.sqlite.exec('DROP TABLE document_template_field_cases; DROP TABLE document_template_field_kinds; DROP TABLE generated_documents; DROP TABLE document_templates;');
+    original.sqlite.exec('DROP TABLE responsible_person_attribute_values; DROP TABLE responsible_person_genders; DROP TABLE responsible_person_attributes; DROP TABLE document_template_field_cases; DROP TABLE document_template_field_kinds; DROP TABLE generated_documents; DROP TABLE document_templates;');
     original.close();
 
     const reopened = openTrackedDatabase(databasePath);
-    const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('document_template_field_cases', 'document_template_field_kinds', 'document_templates', 'generated_documents') ORDER BY name").all();
-    expect(tables).toEqual([{ name: 'document_template_field_cases' }, { name: 'document_template_field_kinds' }, { name: 'document_templates' }, { name: 'generated_documents' }]);
+    const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('document_template_field_cases', 'document_template_field_kinds', 'document_templates', 'generated_documents', 'responsible_person_attribute_values', 'responsible_person_attributes', 'responsible_person_genders') ORDER BY name").all();
+    expect(tables).toEqual([{ name: 'document_template_field_cases' }, { name: 'document_template_field_kinds' }, { name: 'document_templates' }, { name: 'generated_documents' }, { name: 'responsible_person_attribute_values' }, { name: 'responsible_person_attributes' }, { name: 'responsible_person_genders' }]);
     expect(reopened.sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get()).toEqual({ value: String(SCHEMA_STAMP) });
   });
 

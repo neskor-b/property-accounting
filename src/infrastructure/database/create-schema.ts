@@ -42,6 +42,31 @@ const recordTagTables = `
 `;
 
 /** Empty, backward-compatible tables can be added to databases with the current stamp. */
+const responsiblePersonAttributeTables = `
+  CREATE TABLE IF NOT EXISTS responsible_person_attributes (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    name_folded TEXT NOT NULL UNIQUE,
+    sort_order INTEGER NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  -- Absence of a row means "detect automatically".
+  CREATE TABLE IF NOT EXISTS responsible_person_genders (
+    person_id TEXT PRIMARY KEY NOT NULL REFERENCES responsible_people(id),
+    gender TEXT NOT NULL CHECK (gender IN ('MASCULINE','FEMININE'))
+  );
+
+  CREATE TABLE IF NOT EXISTS responsible_person_attribute_values (
+    person_id TEXT NOT NULL REFERENCES responsible_people(id),
+    attribute_id TEXT NOT NULL REFERENCES responsible_person_attributes(id),
+    value TEXT NOT NULL CHECK (length(value) > 0),
+    PRIMARY KEY (person_id, attribute_id)
+  );
+`;
+
 const documentTemplateTables = `
   CREATE TABLE IF NOT EXISTS document_templates (
     id TEXT PRIMARY KEY NOT NULL,
@@ -308,6 +333,7 @@ const baseline = `
     WHERE responsible_person_id IS NULL;
 
   ${recordTagTables}
+  ${responsiblePersonAttributeTables}
   ${documentTemplateTables}
 `;
 
@@ -340,7 +366,7 @@ export function createSchema(sqlite: BetterSqlite3.Database): void {
   if (stamp === SCHEMA_STAMP) {
     // Backward-compatible additions only: indexes and empty tables. An older build
     // ignores them, so the stamp stays a compatibility marker rather than a version.
-    sqlite.exec(`${operationHistoryIndexes}${recordTagTables}${documentTemplateTables}`);
+    sqlite.exec(`${operationHistoryIndexes}${recordTagTables}${responsiblePersonAttributeTables}${documentTemplateTables}`);
     return;
   }
 
