@@ -60,7 +60,9 @@ export function ReferenceNameModal({
       const failure = publicErrorOf(error, 'Не вдалося зберегти назву');
       if (
         failure?.code === 'REFERENCE_NAME_REQUIRED' ||
-        failure?.code === 'OPERATION_TYPE_NAME_TAKEN'
+        failure?.code === 'OPERATION_TYPE_NAME_TAKEN' ||
+        failure?.code === 'PERSON_ATTRIBUTE_NAME_REQUIRED' ||
+        failure?.code === 'PERSON_ATTRIBUTE_NAME_TAKEN'
       ) {
         setError('name', { type: 'server', message: failure.message }, { shouldFocus: true });
         return;

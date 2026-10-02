@@ -1,0 +1,4 @@
+// Відповідальні особи з реквізитами (рішення 47). Публічний API: вкладка налаштувань і два хуки,
+// з яких `document-templates` бере перелік осіб та реквізитів для «Вибрати особу» й меню типу поля.
+export { ResponsiblePeopleSection } from './ui/ResponsiblePeopleSection';
+export { useResponsiblePeopleQuery, usePersonAttributesQuery } from './api/responsible-people-api';

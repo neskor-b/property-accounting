@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ReferenceDto } from '../../../shared/contracts';
 import type { ReferenceKind } from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
@@ -12,6 +12,12 @@ const referenceKeys = {
   lists: () => [...referenceKeys.all, 'list'] as const,
   list: (kind: ReferenceKind) => [...referenceKeys.lists(), kind] as const,
 };
+
+// Фіча `responsible-people` редагує особу власним каналом, а `ReferenceSelect` читає особи цим
+// кешем: після збереження особи кеш цього виду мусить оновитися.
+export function invalidateReferenceOptions(queryClient: QueryClient, kind: ReferenceKind): Promise<void> {
+  return queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
+}
 
 export function useReferenceOptions(kind: ReferenceKind) {
   return useQuery(queryOptions({

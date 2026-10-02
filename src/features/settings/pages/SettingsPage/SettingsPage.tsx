@@ -3,6 +3,7 @@ import { Tabs } from 'antd';
 import { DocumentTypeSection } from '../../../document-types';
 import { OperationTypeSection } from '../../../operation-types';
 import { ReferenceSection, referenceCopy } from '../../../references';
+import { ResponsiblePeopleSection } from '../../../responsible-people';
 import { Page } from '../../../../renderer/lib/components';
 import { settingsReferenceSections } from '../../model/settings-sections';
 import { toSettingsTab } from '../../model/settings-tab';
@@ -43,7 +44,8 @@ export function SettingsPage() {
           ...settingsReferenceSections.map((section) => ({
             key: section.tab,
             label: referenceCopy[section.kind].tabLabel,
-            children: <ReferenceSection kind={section.kind} />,
+            // Особи мають реквізити, тож вкладка не ReferenceSection, а власна секція (рішення 47).
+            children: section.kind === 'RESPONSIBLE_PERSON' ? <ResponsiblePeopleSection /> : <ReferenceSection kind={section.kind} />,
           })),
         ]}
       />
