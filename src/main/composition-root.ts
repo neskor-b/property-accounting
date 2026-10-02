@@ -1,3 +1,5 @@
+import { ManageInventoryDocuments } from '../application/use-cases/documents/manage-inventory-documents';
+import { SqliteInventoryDocumentRepository } from '../infrastructure/database/sqlite-inventory-document-repository';
 import type BetterSqlite3 from 'better-sqlite3';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -202,6 +204,7 @@ export function createIpcServices(input: {
     ),
     documentTypes: new ManageDocumentTypes(documentTypeRepository),
     references: new ManageReferences(referenceRepository),
+    inventoryDocuments: new ManageInventoryDocuments(new SqliteTransactionRunner(input.sqlite), new SqliteInventoryDocumentRepository()),
     recordTags,
     data: {
       rebuildBalances: rebuildBalances.execute.bind(rebuildBalances),

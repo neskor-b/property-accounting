@@ -21,6 +21,12 @@ export const movementPrimitiveSchema = z.enum([
   'OUTGOING',
 ]);
 
+export const inventoryDocumentLinkRequestSchema = z.strictObject({
+  inventoryItemId: identifierSchema,
+  documentId: identifierSchema,
+});
+export type InventoryDocumentLinkRequest = z.infer<typeof inventoryDocumentLinkRequestSchema>;
+
 export const inventorySearchRequestSchema = z.strictObject({
   query: z.string(),
   // Межа та сама, що в `operationAvailableBalancesRequestSchema`: майстер операцій резолвить

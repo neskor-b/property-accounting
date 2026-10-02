@@ -6,6 +6,17 @@ export const SCHEMA_STAMP = 2;
 
 const STAMP_KEY = 'schema_stamp';
 
+const inventoryDocumentLinkTables = `
+  CREATE TABLE IF NOT EXISTS inventory_document_links (
+    inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
+    document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    PRIMARY KEY (inventory_item_id, document_id)
+  );
+  CREATE INDEX IF NOT EXISTS inventory_document_links_document_idx
+    ON inventory_document_links(document_id);
+`;
+
 const operationHistoryIndexes = `
   CREATE INDEX IF NOT EXISTS operations_posted_order_idx
     ON operations(posted_at, id)
@@ -372,6 +383,7 @@ const baseline = `
     ON balances(inventory_item_id, location_id)
     WHERE responsible_person_id IS NULL;
 
+  ${inventoryDocumentLinkTables}
   ${recordTagTables}
   ${responsiblePersonAttributeTables}
   ${documentTemplateTables}
@@ -406,7 +418,7 @@ export function createSchema(sqlite: BetterSqlite3.Database): void {
   if (stamp === SCHEMA_STAMP) {
     // Backward-compatible additions only: indexes and empty tables. An older build
     // ignores them, so the stamp stays a compatibility marker rather than a version.
-    sqlite.exec(`${operationHistoryIndexes}${recordTagTables}${responsiblePersonAttributeTables}${documentTemplateTables}`);
+    sqlite.exec(`${operationHistoryIndexes}${inventoryDocumentLinkTables}${recordTagTables}${responsiblePersonAttributeTables}${documentTemplateTables}`);
     backfillTemplateRoles({ sqlite, createId: randomUUID, now: () => new Date().toISOString() });
     return;
   }

@@ -267,6 +267,7 @@ describe('database schema', () => {
       'document_types',
       'documents',
       'generated_documents',
+      'inventory_document_links',
       'inventory_items',
       'locations',
       'operation_lines',

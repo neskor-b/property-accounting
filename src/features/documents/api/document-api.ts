@@ -1,3 +1,4 @@
+import { invalidateInventoryCards } from '../../inventory';
 import {
   type QueryClient,
   queryOptions,
@@ -148,7 +149,7 @@ export async function invalidateDocument(queryClient: QueryClient, documentId: s
 }
 
 async function invalidateDocumentAndHome(queryClient: QueryClient, documentId: string): Promise<void> {
-  await Promise.all([invalidateDocument(queryClient, documentId), invalidateHome(queryClient)]);
+  await Promise.all([invalidateDocument(queryClient, documentId), invalidateHome(queryClient), invalidateInventoryCards(queryClient)]);
 }
 
 export function useDocumentCreateMutation() {
@@ -245,6 +246,7 @@ export function useDocumentDeleteMutation(documentId: string) {
         }),
         invalidateHome(queryClient),
         invalidateDataIntegrity(queryClient),
+        invalidateInventoryCards(queryClient),
       ]);
     },
     retry: false,

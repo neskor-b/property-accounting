@@ -92,12 +92,13 @@ export type InventoryDocumentDto = {
   readonly id: string;
   readonly documentTypeId: string;
   readonly documentTypeName: string;
-  readonly number: string;
-  readonly documentDate: string;
+  readonly number: string | null;
+  readonly documentDate: string | null;
   readonly statusId: string;
   readonly statusName: string;
   readonly isSigned: boolean;
   readonly operationCount: number;
+  readonly isManuallyLinked: boolean;
   readonly note: string | null;
 };
 

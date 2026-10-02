@@ -1,4 +1,6 @@
 export const ipcChannels = Object.freeze({
+  inventoryAttachDocument: 'accounting:inventory:attach-document',
+  inventoryDetachDocument: 'accounting:inventory:detach-document',
   inventorySearch: 'accounting:inventory:search',
   inventoryGetCard: 'accounting:inventory:get-card',
   inventoryCreate: 'accounting:inventory:create',

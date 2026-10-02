@@ -450,6 +450,8 @@ describe('preload accounting API', () => {
       'responsiblePeople',
     ]);
     expect(Object.keys(api.inventory)).toEqual([
+      'attachDocument',
+      'detachDocument',
       'search',
       'getCard',
       'create',
@@ -592,6 +594,16 @@ describe('preload accounting API', () => {
         invoke: () => api.inventory.update('inventory-1', inventoryUpdateRequest),
         channel: ipcChannels.inventoryUpdate,
         request: { id: 'inventory-1', request: inventoryUpdateRequest },
+      },
+      {
+        invoke: () => api.inventory.attachDocument({ inventoryItemId: 'inventory-1', documentId: 'document-1' }),
+        channel: ipcChannels.inventoryAttachDocument,
+        request: { inventoryItemId: 'inventory-1', documentId: 'document-1' },
+      },
+      {
+        invoke: () => api.inventory.detachDocument({ inventoryItemId: 'inventory-1', documentId: 'document-1' }),
+        channel: ipcChannels.inventoryDetachDocument,
+        request: { inventoryItemId: 'inventory-1', documentId: 'document-1' },
       },
       {
         invoke: () => api.inventory.archive('inventory-1'),
@@ -1028,6 +1040,7 @@ function createStubIpcServices(): IpcServices {
       rename: missingGenerated, link: missingGenerated, unlink: missingGenerated,
       delete: missingGenerated, readFile: missingGenerated, getValues: missingGenerated,
     },
+    inventoryDocuments: { attach: successfulVoid, detach: successfulVoid },
     inventory: {
       search: emptyPage,
       getCard: async () => null,
@@ -2730,5 +2743,26 @@ describe('inventory export channel', () => {
         message: 'Цей файл не експортовано в цьому сеансі',
       },
     });
+  });
+});
+
+
+describe('inventory document link IPC', () => {
+  it.each([
+    [ipcChannels.inventoryAttachDocument, 'attach'],
+    [ipcChannels.inventoryDetachDocument, 'detach'],
+  ] as const)('%s validates input and sender before forwarding the exact pair', async (channel, action) => {
+    const services = createStubIpcServices();
+    const change = vi.spyOn(services.inventoryDocuments, action);
+    const trusted = registerForTest(services);
+    const untrusted = registerForTest(services, false);
+    const request = { inventoryItemId: 'item-a', documentId: 'doc-a' };
+    expect(await untrusted.handlers.get(channel)?.({} as never, request)).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED_IPC_SENDER' } });
+    for (const invalid of [{}, { ...request, documentId: '' }, { ...request, inventoryItemId: null }, { ...request, extra: true }]) {
+      expect(await trusted.handlers.get(channel)?.({} as never, invalid)).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    }
+    expect(change).not.toHaveBeenCalled();
+    expect(await trusted.handlers.get(channel)?.({} as never, request)).toEqual({ ok: true, value: undefined });
+    expect(change).toHaveBeenCalledExactlyOnceWith(request);
   });
 });

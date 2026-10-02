@@ -57,6 +57,7 @@ export function InventoryCardTabs({
           label: tabLabel('Документи', inventory.documents.length),
           children: (
             <InventoryDocumentsTab
+              inventoryItemId={inventory.id}
               documents={inventory.documents}
               operations={inventory.operationHistory}
               unit={inventory.unit}

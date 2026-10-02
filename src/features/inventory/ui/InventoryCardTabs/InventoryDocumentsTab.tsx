@@ -1,5 +1,8 @@
-import { CheckCircleOutlined, FileTextOutlined } from '@ant-design/icons';
-import { Empty, Flex, List, Space, Table, Tag, Typography } from 'antd';
+import { InventoryDocumentAttachForm } from './InventoryDocumentAttachForm';
+import { useInventoryDetachDocumentMutation } from '../../api/inventory-api';
+import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { CheckCircleOutlined, FileTextOutlined, PaperClipOutlined } from '@ant-design/icons';
+import { App as AntdApp, Button, Flex, List, Space, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
@@ -13,6 +16,7 @@ import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-
 import styles from './InventoryCardTabs.module.css';
 
 type InventoryDocumentsTabProps = {
+  readonly inventoryItemId: string;
   readonly documents: InventoryCardDto['documents'];
   readonly operations: InventoryCardDto['operationHistory'];
   readonly unit: string;
@@ -26,12 +30,21 @@ function relatedOperations(
 }
 
 export function InventoryDocumentsTab({
+  inventoryItemId,
   documents,
   operations,
   unit,
 }: InventoryDocumentsTabProps) {
-  if (documents.length === 0) {
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Документи відсутні" />;
+  const { notification } = AntdApp.useApp();
+  const detach = useInventoryDetachDocumentMutation(inventoryItemId);
+
+  async function detachDocument(documentId: string): Promise<void> {
+    try {
+      await detach.mutateAsync(documentId);
+      notification.success({ message: 'Ручне прикріплення документа знято' });
+    } catch (error) {
+      notification.error(failureNotification(error, 'Не вдалося відкріпити документ'));
+    }
   }
 
   const signedCount = documents.filter(({ isSigned }) => isSigned).length;
@@ -49,14 +62,17 @@ export function InventoryDocumentsTab({
           >
             № {document.number || 'без номера'}
           </Link>
+          {document.isManuallyLinked ? (
+            <Tag icon={<PaperClipOutlined aria-hidden="true" />}>Прикріплено вручну</Tag>
+          ) : null}
         </div>
       ),
     },
     {
       title: 'Дата',
       dataIndex: 'documentDate',
-      sorter: (left, right) => left.documentDate.localeCompare(right.documentDate),
-      render: (documentDate: string) => dayjs(documentDate).format('DD.MM.YYYY'),
+      sorter: (left, right) => (left.documentDate ?? '').localeCompare(right.documentDate ?? ''),
+      render: (documentDate: string | null) => documentDate ? dayjs(documentDate).format('DD.MM.YYYY') : '—',
     },
     {
       title: 'Статус',
@@ -80,10 +96,20 @@ export function InventoryDocumentsTab({
       align: 'right',
       sorter: (left, right) => left.operationCount - right.operationCount,
     },
+    {
+      title: 'Дії',
+      key: 'actions',
+      render: (_: unknown, document) => document.isManuallyLinked ? (
+        <Button type="link" disabled={detach.isPending} onClick={() => void detachDocument(document.id)}>
+          Відкріпити
+        </Button>
+      ) : null,
+    },
   ];
 
   return (
     <div className={styles.tabPanel}>
+      <InventoryDocumentAttachForm inventoryItemId={inventoryItemId} documents={documents} />
       <Typography.Text type="secondary" className={styles.tabSummary}>
         {formatUkrainianCount(documents.length, {
           one: 'документ',
@@ -101,6 +127,7 @@ export function InventoryDocumentsTab({
 
       <Table
         rowKey="id"
+        locale={{ emptyText: 'Документи відсутні' }}
         size="small"
         bordered
         pagination={false}

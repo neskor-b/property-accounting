@@ -229,3 +229,32 @@ export function useInventoryArchiveMutation(inventoryId: string) {
     retry: false,
   });
 }
+
+export function useInventoryAttachDocumentMutation(inventoryItemId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (documentId: string) => invokeAccountingApi(
+      () => window.accountingApi.inventory.attachDocument({ inventoryItemId, documentId }),
+      'Не вдалося прикріпити документ',
+    ),
+    onSuccess: () => invalidateInventory(queryClient, inventoryItemId),
+    retry: false,
+  });
+}
+
+export function useInventoryDetachDocumentMutation(inventoryItemId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (documentId: string) => invokeAccountingApi(
+      () => window.accountingApi.inventory.detachDocument({ inventoryItemId, documentId }),
+      'Не вдалося відкріпити документ',
+    ),
+    onSuccess: () => invalidateInventory(queryClient, inventoryItemId),
+    retry: false,
+  });
+}
+
+/** Document edits and deletion affect metadata shown on already cached inventory cards. */
+export async function invalidateInventoryCards(queryClient: QueryClient): Promise<void> {
+  await queryClient.invalidateQueries({ queryKey: inventoryKeys.details() });
+}

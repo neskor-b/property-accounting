@@ -6,7 +6,7 @@ export { InventoryItemSelect } from './ui/InventoryItemSelect';
 // Те саме для вибору багатьох карток одразу: форма генерації документа додає з них рядки списку.
 export { InventoryItemsPicker } from './ui/InventoryItemsPicker';
 // Видалення проведеної операції змінює залишки й історію карток її рядків.
-export { invalidateAllInventory, invalidateInventory } from './api/inventory-api';
+export { invalidateAllInventory, invalidateInventory, invalidateInventoryCards } from './api/inventory-api';
 // Майстер операції резолвить підпис і одиницю виміру обраного рядка тим самим легким
 // зведенням, яким користується поле вибору майна — не повною карткою (див. architecture.md
 // §5.1, «Доступний залишок — один запит на тримача»).

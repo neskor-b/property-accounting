@@ -54,9 +54,9 @@ type InventoryRow = Omit<
 
 type InventoryHolderRow = Omit<InventoryHolderDto, 'valueMinor'>;
 
-type InventoryDocumentRow = Omit<InventoryDocumentDto, 'isSigned'> & {
+type InventoryDocumentRow = Omit<InventoryDocumentDto, 'isSigned' | 'isManuallyLinked'> & {
   readonly isSigned: number;
-  readonly latestOperationCreatedAt: string;
+  readonly isManuallyLinked: number;
 };
 
 type ReferenceRow = Omit<ReferenceDto, 'isActive'> & {
@@ -603,43 +603,41 @@ export class SqliteInventoryRepository implements InventoryRepository {
   }
 
   private readDocuments(inventoryId: string): InventoryDocumentDto[] {
-    const rows = this.sqlite
-      .prepare(
-        `SELECT
-           documents.id,
-           documents.document_type_id AS documentTypeId,
-           document_types.name AS documentTypeName,
-           documents.number,
-           documents.document_date AS documentDate,
-           documents.status_id AS statusId,
-           statuses.name AS statusName,
-           documents.is_signed AS isSigned,
-           documents.note,
-           COUNT(DISTINCT operations.id) AS operationCount,
-           MAX(operations.created_at) AS latestOperationCreatedAt
-         FROM operation_lines
-         JOIN operations ON operations.id = operation_lines.operation_id
-         JOIN documents ON documents.id = operations.document_id
-         JOIN document_types ON document_types.id = documents.document_type_id
-         JOIN statuses ON statuses.id = documents.status_id
-         WHERE operation_lines.inventory_item_id = ?
-         GROUP BY documents.id
-         ORDER BY latestOperationCreatedAt DESC, documents.id DESC`,
+    const rows = this.sqlite.prepare(`
+      WITH related_operations AS (
+        SELECT operations.document_id AS documentId,
+               COUNT(DISTINCT operations.id) AS operationCount,
+               MAX(operations.created_at) AS latestOperationCreatedAt
+        FROM operation_lines
+        JOIN operations ON operations.id = operation_lines.operation_id
+        WHERE operation_lines.inventory_item_id = ? AND operations.document_id IS NOT NULL
+        GROUP BY operations.document_id
+      ), linked_ids AS (
+        SELECT documentId FROM related_operations
+        UNION
+        SELECT document_id FROM inventory_document_links WHERE inventory_item_id = ?
       )
-      .all(inventoryId) as InventoryDocumentRow[];
+      SELECT documents.id, documents.document_type_id AS documentTypeId,
+             document_types.name AS documentTypeName, documents.number,
+             documents.document_date AS documentDate, documents.status_id AS statusId,
+             statuses.name AS statusName, documents.is_signed AS isSigned, documents.note,
+             COALESCE(related_operations.operationCount, 0) AS operationCount,
+             manual.document_id IS NOT NULL AS isManuallyLinked
+      FROM linked_ids
+      JOIN documents ON documents.id = linked_ids.documentId
+      JOIN document_types ON document_types.id = documents.document_type_id
+      JOIN statuses ON statuses.id = documents.status_id
+      LEFT JOIN related_operations ON related_operations.documentId = documents.id
+      LEFT JOIN inventory_document_links manual ON manual.document_id = documents.id AND manual.inventory_item_id = ?
+      ORDER BY COALESCE(related_operations.latestOperationCreatedAt, manual.created_at) DESC, documents.id DESC
+    `).all(inventoryId, inventoryId, inventoryId) as InventoryDocumentRow[];
     return rows.map((row) => ({
-      id: row.id,
-      documentTypeId: row.documentTypeId,
-      documentTypeName: row.documentTypeName,
-      number: row.number,
-      documentDate: row.documentDate,
-      statusId: row.statusId,
-      statusName: row.statusName,
+      ...row,
       isSigned: row.isSigned === 1,
-      operationCount: row.operationCount,
-      note: row.note,
+      isManuallyLinked: row.isManuallyLinked === 1,
     }));
   }
+
 }
 
 export class SqliteReferenceRepository implements ReferenceRepository, ReferenceQuery {

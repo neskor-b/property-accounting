@@ -1,3 +1,4 @@
+import type { ManageInventoryDocuments } from '../application/use-cases/documents/manage-inventory-documents';
 import type { IpcMainInvokeEvent } from 'electron';
 import { z, type ZodType } from 'zod';
 import { CatalogQueryError } from '../application/ports/catalog-repositories';
@@ -56,6 +57,7 @@ import {
   documentUpdateRequestSchema,
   identifierRequestSchema,
   inventoryCreateRequestSchema,
+  inventoryDocumentLinkRequestSchema,
   inventoryExportListRequestSchema,
   inventoryOpenExportRequestSchema,
   inventorySearchRequestSchema,
@@ -83,6 +85,7 @@ type ApplicationFailure = PublicError;
 type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
 export type IpcServices = {
+  inventoryDocuments: Pick<ManageInventoryDocuments, 'attach' | 'detach'>;
   documentTemplates: Pick<ManageDocumentTemplates, 'list' | 'get' | 'import' | 'rename' | 'delete' | 'readOriginal' | 'setFieldKind' | 'setFieldCase'>;
   templateRoles: Pick<ManageTemplateRoles, 'create' | 'rename' | 'delete'>;
   inflectTemplateValues: Pick<InflectTemplateValues, 'inflect'>;
@@ -327,6 +330,8 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   registerDocumentTemplateIpc(input);
   registerResponsiblePeopleIpc(input);
 
+  register(input, { channel: ipcChannels.inventoryAttachDocument, schema: inventoryDocumentLinkRequestSchema, invoke: (request) => input.services.inventoryDocuments.attach(request), mapValue: command(ipcChannels.inventoryAttachDocument) });
+  register(input, { channel: ipcChannels.inventoryDetachDocument, schema: inventoryDocumentLinkRequestSchema, invoke: (request) => input.services.inventoryDocuments.detach(request), mapValue: command(ipcChannels.inventoryDetachDocument) });
   register(input, { channel: ipcChannels.inventorySearch, schema: inventorySearchRequestSchema, invoke: (request) => inventory.search(request) });
   register(input, { channel: ipcChannels.inventoryGetCard, schema: identifierRequestSchema, invoke: ({ id }) => inventory.getCard(id) });
   register(input, { channel: ipcChannels.inventoryCreate, schema: inventoryCreateRequestSchema, invoke: (request) => inventory.create(request), mapValue: command(ipcChannels.inventoryCreate) });
