@@ -1,0 +1,1 @@
+export { ResponsiblePersonForm } from './ResponsiblePersonForm';

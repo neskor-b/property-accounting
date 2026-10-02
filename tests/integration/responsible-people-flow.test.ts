@@ -145,21 +145,27 @@ describe('responsible people flow', () => {
     expect(await f.attributes.rename({ id: 'missing', name: 'Нова' })).toMatchObject({ ok: false, error: { code: 'PERSON_ATTRIBUTE_NOT_FOUND' } });
   });
 
-  it('moves an attribute and keeps the order at the edge', async () => {
+  it('sets whether an attribute is shown in the table', async () => {
     const f = flow();
-    const { rank, post } = await twoAttributes(f);
-    const names = async () => {
-      const list = await f.attributes.list();
-      return list.ok ? list.value.map((attribute) => attribute.name) : [];
-    };
+    const { rank } = await twoAttributes(f);
+    expect(await f.attributes.list()).toMatchObject({ ok: true, value: [{ showInTable: true }, { showInTable: true }] });
 
-    expect(await f.attributes.move({ id: rank, direction: 'UP' })).toEqual({ ok: true, value: undefined });
-    expect(await names()).toEqual(['Звання', 'Посада']);
-    expect(await f.attributes.move({ id: post, direction: 'DOWN' })).toEqual({ ok: true, value: undefined });
-    expect(await names()).toEqual(['Звання', 'Посада']);
-    await f.attributes.move({ id: rank, direction: 'DOWN' });
-    expect(await names()).toEqual(['Посада', 'Звання']);
-    expect(await f.attributes.move({ id: 'missing', direction: 'UP' })).toMatchObject({ ok: false, error: { code: 'PERSON_ATTRIBUTE_NOT_FOUND' } });
+    expect(await f.attributes.setShownInTable({ id: rank, shown: false })).toEqual({ ok: true, value: undefined });
+    expect(await f.attributes.list()).toMatchObject({ ok: true, value: [{ id: rank, showInTable: false }, { showInTable: true }] });
+    expect(await f.attributes.setShownInTable({ id: 'missing', shown: true })).toMatchObject({ ok: false, error: { code: 'PERSON_ATTRIBUTE_NOT_FOUND' } });
+  });
+
+  it('activates a deactivated attribute and keeps its values', async () => {
+    const f = flow();
+    const { rank } = await twoAttributes(f);
+    const created = await f.people.create({ name: 'Особа', gender: null, attributeValues: [{ attributeId: rank, value: 'солдат' }] });
+    if (!created.ok) throw new Error('create failed');
+    await f.attributes.deactivate(rank);
+
+    expect(await f.attributes.activate(rank)).toEqual({ ok: true, value: undefined });
+    expect(await f.attributes.list()).toMatchObject({ ok: true, value: [{ id: rank, isActive: true }, { isActive: true }] });
+    expect(await f.people.list({ includeInactive: false })).toMatchObject({ ok: true, value: [{ attributeValues: [{ attributeId: rank, value: 'солдат' }] }] });
+    expect(await f.attributes.activate('missing')).toMatchObject({ ok: false, error: { code: 'PERSON_ATTRIBUTE_NOT_FOUND' } });
   });
 
   it('deactivates an attribute and reports a missing one', async () => {

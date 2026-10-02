@@ -42,14 +42,6 @@ describe('SqliteResponsiblePersonRepository', () => {
     expect(repository.listAttributes({ transaction: sqlite })).toMatchObject([{ name: 'Військове звання' }]);
   });
 
-  it('swaps the order of two attributes', () => {
-    const { repository, sqlite, addAttribute } = setup();
-    addAttribute('Звання');
-    addAttribute('Посада');
-    repository.swapAttributeOrder({ transaction: sqlite, firstId: 'attr-Звання', secondId: 'attr-Посада' });
-    expect(repository.listAttributes({ transaction: sqlite }).map((attribute) => attribute.name)).toEqual(['Посада', 'Звання']);
-  });
-
   it('deactivating keeps the stored values', () => {
     const { repository, sqlite, addAttribute } = setup();
     addAttribute('Звання');
@@ -60,6 +52,24 @@ describe('SqliteResponsiblePersonRepository', () => {
 
     expect(repository.listAttributes({ transaction: sqlite })).toMatchObject([{ isActive: false }]);
     expect(sqlite.prepare('SELECT value FROM responsible_person_attribute_values').all()).toEqual([{ value: 'солдат' }]);
+  });
+
+  it('shows an attribute in the table until it is hidden', () => {
+    const { repository, sqlite, addAttribute } = setup();
+    expect(addAttribute('Звання')).toMatchObject({ showInTable: true });
+    repository.setAttributeShownInTable({ transaction: sqlite, id: 'attr-Звання', shown: false });
+    expect(repository.listAttributes({ transaction: sqlite })).toMatchObject([{ showInTable: false }]);
+    repository.setAttributeShownInTable({ transaction: sqlite, id: 'attr-Звання', shown: false });
+    repository.setAttributeShownInTable({ transaction: sqlite, id: 'attr-Звання', shown: true });
+    expect(repository.listAttributes({ transaction: sqlite })).toMatchObject([{ showInTable: true }]);
+  });
+
+  it('activating restores a deactivated attribute', () => {
+    const { repository, sqlite, addAttribute } = setup();
+    addAttribute('Звання');
+    repository.deactivateAttribute({ transaction: sqlite, id: 'attr-Звання' });
+    repository.activateAttribute({ transaction: sqlite, id: 'attr-Звання' });
+    expect(repository.listAttributes({ transaction: sqlite })).toMatchObject([{ isActive: true }]);
   });
 
   it('replaces and removes values', () => {

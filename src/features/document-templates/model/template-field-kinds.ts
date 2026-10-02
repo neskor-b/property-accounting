@@ -39,11 +39,14 @@ export const grammaticalCases: readonly GrammaticalCase[] = [
   'NOMINATIVE', 'GENITIVE', 'DATIVE', 'ACCUSATIVE', 'ABLATIVE', 'LOCATIVE', 'VOCATIVE',
 ];
 
-export const indirectCases = grammaticalCases.filter((grammaticalCase) => grammaticalCase !== 'NOMINATIVE');
-
 // Mirrors the backend rule (domain fieldKindHasCase): the server rejects a case for any other kind.
 export function fieldKindHasCase(kind: TemplateFieldKind): boolean {
   return kind === 'RESPONSIBLE_PERSON' || kind === 'PERSON_ATTRIBUTE';
+}
+
+// A case can be chosen for plain text and for person fields; the other kinds hold values with no case.
+export function fieldKindAllowsCaseChoice(kind: TemplateFieldKind): boolean {
+  return kind === 'TEXT' || fieldKindHasCase(kind);
 }
 
 export function fieldCaseAt(cases: readonly TemplateFieldCaseDto[], address: TemplateFieldAddressDto): GrammaticalCase {
@@ -62,35 +65,20 @@ export function fieldAttributeIdAt(kinds: readonly TemplateFieldKindDto[], addre
 
 export type PersonFieldSetting = { readonly kind: 'RESPONSIBLE_PERSON' } | { readonly kind: 'PERSON_ATTRIBUTE'; readonly attributeId: string };
 
-// One field of a person-picking target (a section or a list row): its position among the fields
-// or columns, what it shows and the case it is written in.
-export type PersonTarget = { readonly index: number; readonly setting: PersonFieldSetting; readonly grammaticalCase: GrammaticalCase };
-
-export function personTargets(input: {
-  readonly names: readonly string[];
-  readonly list: string | null;
-  readonly fieldKinds: readonly TemplateFieldKindDto[];
-  readonly fieldCases: readonly TemplateFieldCaseDto[];
-}): readonly PersonTarget[] {
-  return input.names.flatMap((name, index): PersonTarget[] => {
-    const address = { list: input.list, name };
-    const kind = fieldKindAt(input.fieldKinds, address);
-    const grammaticalCase = fieldCaseAt(input.fieldCases, address);
-    if (kind === 'RESPONSIBLE_PERSON') return [{ index, setting: { kind }, grammaticalCase }];
-    const attributeId = fieldAttributeIdAt(input.fieldKinds, address);
-    return attributeId === null ? [] : [{ index, setting: { kind: 'PERSON_ATTRIBUTE', attributeId }, grammaticalCase }];
-  });
+export function personFieldSetting(kind: TemplateFieldKind, attributeId: string | null): PersonFieldSetting | null {
+  if (kind === 'RESPONSIBLE_PERSON') return { kind };
+  return kind === 'PERSON_ATTRIBUTE' && attributeId !== null ? { kind, attributeId } : null;
 }
 
-// The full name is inflected as a name (with the person's gender); an attribute value as a phrase.
-// A person without the attribute gives an empty value.
-export function personInflectionRequest(person: ResponsiblePersonDto, target: PersonTarget): InflectionRequestDto | null {
-  if (target.setting.kind === 'RESPONSIBLE_PERSON') {
-    return { text: person.name, grammaticalCase: target.grammaticalCase, as: 'PERSON_NAME', gender: person.gender };
-  }
-  const { attributeId } = target.setting;
-  const text = person.attributeValues.find((entry) => entry.attributeId === attributeId)?.value ?? '';
-  return text === '' ? null : { text, grammaticalCase: target.grammaticalCase, as: 'PHRASE', gender: null };
+// What a person gives a field in the nominative: the full name (inflected as a name, with the
+// person's gender) or an attribute value (inflected as a phrase). A person without the attribute
+// gives an empty text.
+export function personNominative(person: ResponsiblePersonDto, setting: PersonFieldSetting): {
+  readonly text: string; readonly as: InflectionRequestDto['as']; readonly gender: InflectionRequestDto['gender'];
+} {
+  if (setting.kind === 'RESPONSIBLE_PERSON') return { text: person.name, as: 'PERSON_NAME', gender: person.gender };
+  const text = person.attributeValues.find((entry) => entry.attributeId === setting.attributeId)?.value ?? '';
+  return { text, as: 'PHRASE', gender: null };
 }
 
 export function inflectionWarningMessage(input: { readonly warning: InflectedValueDto['warning']; readonly text: string }): string | null {

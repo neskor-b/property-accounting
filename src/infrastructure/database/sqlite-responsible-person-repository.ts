@@ -11,9 +11,12 @@ export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepos
   public constructor(private readonly system: RepositorySystem = defaultSystem) {}
 
   public listAttributes(input: { transaction: Database }): readonly StoredPersonAttribute[] {
-    const rows = input.transaction.prepare(`SELECT id, name, sort_order AS sortOrder, is_active AS isActive
-      FROM responsible_person_attributes ORDER BY sort_order`).all() as (Omit<StoredPersonAttribute, 'isActive'> & { isActive: number })[];
-    return rows.map((row) => ({ ...row, isActive: row.isActive === 1 }));
+    const rows = input.transaction.prepare(`SELECT attributes.id, attributes.name, attributes.sort_order AS sortOrder,
+        attributes.is_active AS isActive, hidden.attribute_id IS NULL AS showInTable
+      FROM responsible_person_attributes AS attributes
+      LEFT JOIN responsible_person_attributes_hidden_in_table AS hidden ON hidden.attribute_id = attributes.id
+      ORDER BY attributes.sort_order`).all() as (Omit<StoredPersonAttribute, 'isActive' | 'showInTable'> & { isActive: number; showInTable: number })[];
+    return rows.map((row) => ({ ...row, isActive: row.isActive === 1, showInTable: row.showInTable === 1 }));
   }
 
   public attributeNameTaken(input: { transaction: Database; folded: string; exceptId: string | null }): boolean {
@@ -27,7 +30,7 @@ export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepos
     const sortOrder = (transaction.prepare('SELECT COALESCE(MAX(sort_order), 0) + 1 AS next FROM responsible_person_attributes').get() as { next: number }).next;
     transaction.prepare(`INSERT INTO responsible_person_attributes (id, name, name_folded, sort_order, created_at, updated_at)
       VALUES (?, ?, ?, ?, ?, ?)`).run(attribute.id, attribute.name, attribute.folded, sortOrder, now, now);
-    return { id: attribute.id, name: attribute.name, sortOrder, isActive: true };
+    return { id: attribute.id, name: attribute.name, sortOrder, isActive: true, showInTable: true };
   }
 
   public renameAttribute(input: { transaction: Database; id: string; name: string; folded: string }): void {
@@ -35,19 +38,19 @@ export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepos
       .run(input.name, input.folded, this.system.now(), input.id);
   }
 
-  public swapAttributeOrder(input: { transaction: Database; firstId: string; secondId: string }): void {
-    const { transaction, firstId, secondId } = input;
-    const order = transaction.prepare('SELECT sort_order AS sortOrder FROM responsible_person_attributes WHERE id = ?');
-    const first = order.get(firstId) as { sortOrder: number };
-    const second = order.get(secondId) as { sortOrder: number };
-    const update = transaction.prepare('UPDATE responsible_person_attributes SET sort_order = ?, updated_at = ? WHERE id = ?');
-    const now = this.system.now();
-    update.run(second.sortOrder, now, firstId);
-    update.run(first.sortOrder, now, secondId);
-  }
-
   public deactivateAttribute(input: { transaction: Database; id: string }): void {
     input.transaction.prepare('UPDATE responsible_person_attributes SET is_active = 0, updated_at = ? WHERE id = ?')
+      .run(this.system.now(), input.id);
+  }
+
+  public setAttributeShownInTable(input: { transaction: Database; id: string; shown: boolean }): void {
+    input.transaction.prepare(input.shown
+      ? 'DELETE FROM responsible_person_attributes_hidden_in_table WHERE attribute_id = ?'
+      : 'INSERT OR IGNORE INTO responsible_person_attributes_hidden_in_table (attribute_id) VALUES (?)').run(input.id);
+  }
+
+  public activateAttribute(input: { transaction: Database; id: string }): void {
+    input.transaction.prepare('UPDATE responsible_person_attributes SET is_active = 1, updated_at = ? WHERE id = ?')
       .run(this.system.now(), input.id);
   }
 

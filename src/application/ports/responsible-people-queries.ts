@@ -5,6 +5,7 @@ export type PersonAttributeDto = {
   readonly name: string;
   readonly sortOrder: number;
   readonly isActive: boolean;
+  readonly showInTable: boolean;
 };
 
 export type ResponsiblePersonDto = {

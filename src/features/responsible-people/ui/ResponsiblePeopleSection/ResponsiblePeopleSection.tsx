@@ -1,4 +1,5 @@
 import { MoreOutlined } from '@ant-design/icons';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { App as AntdApp, Button, Dropdown, Empty, Flex, Popconfirm, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
@@ -13,27 +14,20 @@ import {
   useResponsiblePeopleQuery,
 } from '../../api/responsible-people-api';
 import { PersonAttributesModal } from '../PersonAttributesModal';
-import { ResponsiblePersonModal } from '../ResponsiblePersonModal';
 
 const copy = referenceCopy.RESPONSIBLE_PERSON;
-
-type PersonModalState = { readonly person: ResponsiblePersonDto | null };
 
 export function ResponsiblePeopleSection() {
   const { notification } = AntdApp.useApp();
   const people = useResponsiblePeopleQuery({ includeInactive: true });
   const attributes = usePersonAttributesQuery();
   const deactivation = useDeactivateResponsiblePerson();
-  const [personModal, setPersonModal] = useState<PersonModalState | null>(null);
-  // Форма особи монтується наново при кожному відкритті, щоб `defaultValues` брались з потрібної особи.
-  const [personSession, setPersonSession] = useState(0);
   const [attributesOpen, setAttributesOpen] = useState(false);
   const [deactivationTarget, setDeactivationTarget] = useState<ResponsiblePersonDto | null>(null);
 
-  function openPerson(person: ResponsiblePersonDto | null): void {
-    setPersonSession((session) => session + 1);
-    setPersonModal({ person });
-  }
+  const navigate = useNavigate();
+  const createPerson = () => void navigate({ to: '/settings/people/new' });
+  const editPerson = (personId: string) => void navigate({ to: '/settings/people/$personId', params: { personId }, search: { mode: 'edit' } });
 
   async function deactivatePerson(person: ResponsiblePersonDto): Promise<void> {
     try {
@@ -50,11 +44,16 @@ export function ResponsiblePeopleSection() {
     return <AlertState description={publicErrorOf(loadFailure, 'Не вдалося завантажити довідник')?.message} />;
   }
 
-  const activeAttributes = (attributes.data ?? []).filter((attribute) => attribute.isActive);
+  // Колонкою стає лише активний реквізит, який не сховано прапорцем «У таблиці».
+  const tableAttributes = (attributes.data ?? []).filter((attribute) => attribute.isActive && attribute.showInTable);
 
   const columns: ColumnsType<ResponsiblePersonDto> = [
-    { title: 'ПІБ', dataIndex: 'name', align: 'left' },
-    ...activeAttributes.map((attribute) => ({
+    {
+      title: 'ПІБ',
+      align: 'left',
+      render: (_, person) => <Link to="/settings/people/$personId" params={{ personId: person.id }}>{person.name}</Link>,
+    },
+    ...tableAttributes.map((attribute) => ({
       title: attribute.name,
       key: attribute.id,
       render: (_: unknown, person: ResponsiblePersonDto) =>
@@ -84,11 +83,13 @@ export function ResponsiblePeopleSection() {
             trigger={['click']}
             menu={{
               items: [
+                { key: 'open', label: 'Відкрити' },
                 { key: 'edit', label: 'Редагувати' },
                 ...(person.isActive ? [{ key: 'deactivate', label: 'Деактивувати', danger: true }] : []),
               ],
               onClick: ({ key }) => {
-                if (key === 'edit') openPerson(person);
+                if (key === 'open') void navigate({ to: '/settings/people/$personId', params: { personId: person.id } });
+                if (key === 'edit') editPerson(person.id);
                 if (key === 'deactivate') setDeactivationTarget(person);
               },
             }}
@@ -116,7 +117,7 @@ export function ResponsiblePeopleSection() {
         </Flex>
         <Flex gap="small">
           <Button onClick={() => setAttributesOpen(true)}>Реквізити</Button>
-          <Button type="primary" onClick={() => openPerson(null)}>{copy.createLabel}</Button>
+          <Button type="primary" onClick={createPerson}>{copy.createLabel}</Button>
         </Flex>
       </Flex>
       <Table
@@ -127,17 +128,10 @@ export function ResponsiblePeopleSection() {
         locale={{
           emptyText: (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={copy.emptyMessage}>
-              <Button onClick={() => openPerson(null)}>{copy.createLabel}</Button>
+              <Button onClick={createPerson}>{copy.createLabel}</Button>
             </Empty>
           ),
         }}
-      />
-      <ResponsiblePersonModal
-        key={personSession}
-        open={personModal !== null}
-        person={personModal?.person ?? null}
-        attributes={activeAttributes}
-        onClose={() => setPersonModal(null)}
       />
       <PersonAttributesModal open={attributesOpen} onClose={() => setAttributesOpen(false)} />
     </section>

@@ -55,16 +55,23 @@ export class ManageResponsiblePersonAttributes<Transaction = unknown> {
     });
   }
 
-  /** Moving past either end changes nothing and is not a failure. */
-  public move(input: { id: string; direction: 'UP' | 'DOWN' }): Promise<Result<void, PersonAttributesFailure>> {
+  public setShownInTable(input: { id: string; shown: boolean }): Promise<Result<void, PersonAttributesFailure>> {
     return this.transactions.run({
       persistenceFailure: storageFailure,
       work: (transaction) => {
-        const attributes = this.repository.listAttributes({ transaction });
-        const index = attributes.findIndex((attribute) => attribute.id === input.id);
-        if (index < 0) return err(notFound);
-        const neighbour = attributes[index + (input.direction === 'UP' ? -1 : 1)];
-        if (neighbour) this.repository.swapAttributeOrder({ transaction, firstId: input.id, secondId: neighbour.id });
+        if (!this.repository.listAttributes({ transaction }).some((attribute) => attribute.id === input.id)) return err(notFound);
+        this.repository.setAttributeShownInTable({ transaction, id: input.id, shown: input.shown });
+        return ok(undefined);
+      },
+    });
+  }
+
+  public activate(id: string): Promise<Result<void, PersonAttributesFailure>> {
+    return this.transactions.run({
+      persistenceFailure: storageFailure,
+      work: (transaction) => {
+        if (!this.repository.listAttributes({ transaction }).some((attribute) => attribute.id === id)) return err(notFound);
+        this.repository.activateAttribute({ transaction, id });
         return ok(undefined);
       },
     });

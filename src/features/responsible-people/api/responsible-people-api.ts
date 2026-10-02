@@ -63,12 +63,24 @@ export function useRenamePersonAttribute() {
   });
 }
 
-export function useMovePersonAttribute() {
+export function useSetAttributeShownInTable() {
   const invalidate = useInvalidateAttributes();
   return useMutation({
-    mutationFn: (request: { readonly id: string; readonly direction: 'UP' | 'DOWN' }): Promise<void> => invokeAccountingApi(
-      () => window.accountingApi.responsiblePeople.moveAttribute(request),
-      'Не вдалося перемістити реквізит',
+    mutationFn: (request: { readonly id: string; readonly shown: boolean }): Promise<void> => invokeAccountingApi(
+      () => window.accountingApi.responsiblePeople.setAttributeShownInTable(request),
+      'Не вдалося змінити показ реквізиту в таблиці',
+    ),
+    onSuccess: invalidate,
+    retry: false,
+  });
+}
+
+export function useActivatePersonAttribute() {
+  const invalidate = useInvalidateAttributes();
+  return useMutation({
+    mutationFn: (id: string): Promise<void> => invokeAccountingApi(
+      () => window.accountingApi.responsiblePeople.activateAttribute(id),
+      'Не вдалося активувати реквізит',
     ),
     onSuccess: invalidate,
     retry: false,

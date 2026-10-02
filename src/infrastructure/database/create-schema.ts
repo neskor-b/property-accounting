@@ -53,6 +53,12 @@ const responsiblePersonAttributeTables = `
     updated_at TEXT NOT NULL
   );
 
+  -- A row hides the attribute's column in the people table; no row — shown. Kept apart from the
+  -- attributes table because adding a column to an existing table is not a compatible addition.
+  CREATE TABLE IF NOT EXISTS responsible_person_attributes_hidden_in_table (
+    attribute_id TEXT PRIMARY KEY NOT NULL REFERENCES responsible_person_attributes(id)
+  );
+
   -- Absence of a row means "detect automatically".
   CREATE TABLE IF NOT EXISTS responsible_person_genders (
     person_id TEXT PRIMARY KEY NOT NULL REFERENCES responsible_people(id),

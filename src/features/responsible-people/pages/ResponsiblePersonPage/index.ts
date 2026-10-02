@@ -1,0 +1,1 @@
+export { ResponsiblePersonPage } from './ResponsiblePersonPage';

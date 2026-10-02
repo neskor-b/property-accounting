@@ -1,0 +1,42 @@
+import { Card, Descriptions, Typography } from 'antd';
+import { FormSection } from '../../../../renderer/lib/components';
+import type { PersonAttributeDto, ResponsiblePersonDto } from '../../../../shared/contracts';
+import { genderLabel } from '../../model/person-copy';
+
+type Props = {
+  readonly person: ResponsiblePersonDto;
+  // Усі реквізити: неактивний показується, лише якщо в особи є його значення.
+  readonly attributes: readonly PersonAttributeDto[];
+};
+
+const notSpecified = <Typography.Text type="secondary">Не вказано</Typography.Text>;
+
+// Той самий поділ на секції, що й у формі: перегляд і редагування мають виглядати як одна сторінка.
+export function ResponsiblePersonDetails({ person, attributes }: Props) {
+  const valueOf = (attributeId: string) => person.attributeValues.find((entry) => entry.attributeId === attributeId)?.value;
+  const shown = attributes.filter((attribute) => attribute.isActive || valueOf(attribute.id) !== undefined);
+
+  return (
+    <Card>
+      <FormSection title="Особа" description="За цим ім'ям особу обирають в операціях і документах з шаблонів.">
+        <Descriptions column={1} size="small" colon={false} styles={{ label: { width: 220 } }} style={{ paddingBottom: 24 }}>
+          <Descriptions.Item label="ПІБ"><Typography.Text strong>{person.name}</Typography.Text></Descriptions.Item>
+          <Descriptions.Item label="Стать (для відмінювання)">{genderLabel(person.gender)}</Descriptions.Item>
+        </Descriptions>
+      </FormSection>
+      <FormSection title="Реквізити" description="Додаткові дані особи: їх можна показувати в таблиці осіб і підставляти в документи з шаблонів.">
+        {shown.length === 0 ? (
+          <Typography.Text type="secondary">Реквізитів ще немає.</Typography.Text>
+        ) : (
+          <Descriptions column={{ xs: 1, md: 2 }} layout="vertical" size="small" colon={false}>
+            {shown.map((attribute) => (
+              <Descriptions.Item key={attribute.id} label={attribute.isActive ? attribute.name : `${attribute.name} (неактивний)`}>
+                {valueOf(attribute.id) ?? notSpecified}
+              </Descriptions.Item>
+            ))}
+          </Descriptions>
+        )}
+      </FormSection>
+    </Card>
+  );
+}
