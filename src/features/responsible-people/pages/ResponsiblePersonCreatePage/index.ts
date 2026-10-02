@@ -1,0 +1,1 @@
+export { ResponsiblePersonCreatePage } from './ResponsiblePersonCreatePage';

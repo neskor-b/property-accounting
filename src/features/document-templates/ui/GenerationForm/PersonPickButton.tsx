@@ -1,24 +1,18 @@
 import { UserOutlined } from '@ant-design/icons';
-import { App as AntdApp, Button, Form, Modal, Select } from 'antd';
-import { useId, useState, type ReactNode } from 'react';
-import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { Button, Form, Modal, Select } from 'antd';
+import { useId, useState } from 'react';
+import type { ResponsiblePersonDto } from '../../../../shared/contracts';
 import { useResponsiblePeopleQuery } from '../../../responsible-people';
-import { useInflectMutation } from '../../api/document-template-api';
-import { inflectionWarningMessage, personInflectionRequest, type PersonTarget } from '../../model/template-field-kinds';
 
 type Props = {
   readonly label: string;
-  // Every person field of the section or the row: each is filled in the case of its own field.
-  readonly targets: readonly PersonTarget[];
-  readonly onPick: (fills: readonly { readonly index: number; readonly text: string }[]) => void;
-  readonly children?: ReactNode;
+  readonly onPick: (person: ResponsiblePersonDto) => void;
 };
 
-export function PersonPickButton({ label, targets, onPick, children }: Props) {
-  const { message, notification } = AntdApp.useApp();
+// Every person field has its own button: it fills that field alone, in the field's own case.
+export function PersonPickButton({ label, onPick }: Props) {
   const selectId = useId();
   const people = useResponsiblePeopleQuery({ includeInactive: false });
-  const inflect = useInflectMutation();
   const [open, setOpen] = useState(false);
   const [personId, setPersonId] = useState<string | null>(null);
   const person = people.data?.find((candidate) => candidate.id === personId) ?? null;
@@ -28,49 +22,23 @@ export function PersonPickButton({ label, targets, onPick, children }: Props) {
     setPersonId(null);
   }
 
-  // One request for every field. A value the person does not have is not sent and fills an empty text.
-  async function insert(): Promise<void> {
+  function insert(): void {
     if (person === null) return;
-    const requests = targets.map((target) => personInflectionRequest(person, target));
-    const sent = requests.filter((request) => request !== null);
-    try {
-      const inflected = sent.length === 0 ? [] : await inflect.mutateAsync(sent);
-      let next = 0;
-      onPick(targets.map((target, position) => ({
-        index: target.index,
-        text: requests[position] === null ? '' : inflected[next++].text,
-      })));
-      const warnings = new Set(inflected.flatMap((value, position) => {
-        const text = inflectionWarningMessage({ warning: value.warning, text: sent[position].text });
-        return text === null ? [] : [text];
-      }));
-      warnings.forEach((warning) => void message.warning(warning));
-      close();
-    } catch (error) {
-      notification.error(failureNotification(error, 'Не вдалося відмінити значення'));
-    }
+    onPick(person);
+    close();
   }
 
   return (
     <>
-      <Button
-        type={children ? 'default' : 'text'}
-        size="small"
-        icon={<UserOutlined aria-hidden="true" />}
-        aria-label={label}
-        onClick={() => setOpen(true)}
-      >
-        {children}
-      </Button>
+      <Button icon={<UserOutlined aria-hidden="true" />} aria-label={label} onClick={() => setOpen(true)} />
       <Modal
         title="Вибрати особу"
         open={open}
         onCancel={close}
-        onOk={() => void insert()}
+        onOk={insert}
         width={520}
         okText="Вставити"
         cancelText="Скасувати"
-        confirmLoading={inflect.isPending}
         okButtonProps={{ disabled: person === null }}
       >
         <Form layout="vertical">

@@ -15,6 +15,7 @@ import {
   type GenerationFormValues,
 } from '../../model/generation-form-schema';
 import { GenerationFieldsCard } from './GenerationFieldsCard';
+import { useGenerationInflection, type FieldInflection } from './useGenerationInflection';
 import { GenerationListTable } from './GenerationListTable';
 import { GenerationSummary } from './GenerationSummary';
 import styles from './GenerationForm.module.css';
@@ -43,7 +44,7 @@ export function GenerationForm({
   const { notification } = AntdApp.useApp();
   const generate = useGenerateDocumentMutation();
   const schema = buildGenerationSchema(form);
-  const { control, handleSubmit, formState, setError, setValue } = useForm<
+  const { control, handleSubmit, formState, setError, setValue, getValues } = useForm<
     GenerationFormValues,
     unknown,
     GenerationFormSubmitValues
@@ -52,6 +53,7 @@ export function GenerationForm({
     // defaultValues, not values: re-fetching the template after a kind change must not reset typed input.
     defaultValues: initialGenerationFormValues(form, templateName, initialValues),
   });
+  const inflection = useGenerationInflection({ getValues, setValue });
   const completeness = generationCompleteness(form, useWatch({ control }));
 
   function fillFieldsFromInventory(item: InventorySummaryDto): void {
@@ -70,12 +72,14 @@ export function GenerationForm({
     });
   }
 
-  function fillFieldsFromPerson(fills: readonly { readonly index: number; readonly text: string }[]): void {
-    for (const fill of fills) setValue(`fields.${fill.index}.value`, fill.text, { shouldDirty: true });
-  }
+  // The path of a cell; the field knows how it is inflected, the form knows where it lives.
+  const fieldCell = (index: number, field: FieldInflection) => ({ ...field, path: `fields.${index}` as const });
+  const listCell = (listIndex: number, rowIndex: number, columnIndex: number, column: FieldInflection) =>
+    ({ ...column, path: `lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}` as const });
 
-  function fillRowFromPerson(listIndex: number, rowIndex: number, fills: readonly { readonly index: number; readonly text: string }[]): void {
-    for (const fill of fills) setValue(`lists.${listIndex}.rows.${rowIndex}.cells.${fill.index}.value`, fill.text, { shouldDirty: true });
+  function applyColumnCase(listIndex: number, columnIndex: number, column: FieldInflection): Promise<void> {
+    const rowCount = getValues(`lists.${listIndex}.rows`).length;
+    return inflection.applyCase(Array.from({ length: rowCount }, (_, rowIndex) => listCell(listIndex, rowIndex, columnIndex, column)));
   }
 
   async function submit(values: GenerationFormSubmitValues): Promise<void> {
@@ -102,7 +106,10 @@ export function GenerationForm({
       <div className={styles.layout}>
         <div className={styles.main}>
           {form.fields.length > 0 ? (
-            <GenerationFieldsCard control={control} fields={form.fields} templateId={templateId} fieldKinds={fieldKinds} fieldCases={fieldCases} onPickInventory={fillFieldsFromInventory} onPickPerson={fillFieldsFromPerson} />
+            <GenerationFieldsCard control={control} fields={form.fields} templateId={templateId} fieldKinds={fieldKinds} fieldCases={fieldCases} onPickInventory={fillFieldsFromInventory}
+              onApplyCase={(index, field) => inflection.applyCase([fieldCell(index, field)])}
+              onPickPerson={(index, field, person) => void inflection.fillFromPerson({ cell: fieldCell(index, field), person })}
+            />
           ) : null}
           {form.lists.map((list, index) => (
             <GenerationListTable
@@ -115,7 +122,9 @@ export function GenerationForm({
               fieldKinds={fieldKinds}
               fieldCases={fieldCases}
               onPickInventory={(rowIndex, item) => fillRowFromInventory(index, rowIndex, item)}
-              onPickPerson={(rowIndex, fills) => fillRowFromPerson(index, rowIndex, fills)}
+              onApplyCase={(columnIndex, column) => applyColumnCase(index, columnIndex, column)}
+              onPickPerson={(rowIndex, columnIndex, column, person) =>
+                void inflection.fillFromPerson({ cell: listCell(index, rowIndex, columnIndex, column), person })}
             />
           ))}
         </div>

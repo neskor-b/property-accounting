@@ -11,6 +11,7 @@ import { createInventoryRoutes } from '../../features/inventory';
 import { createHomeRoutes } from '../../features/home';
 import { createOperationRoutes } from '../../features/operations';
 import { createSettingsRoutes } from '../../features/settings';
+import { createResponsiblePeopleRoutes } from '../../features/responsible-people';
 import { createDataRoutes } from '../../features/data';
 import { createToolsRoutes } from '../../features/tools';
 import { createDocumentTemplateRoutes, DocumentGeneratedFilesSection } from '../../features/document-templates';
@@ -26,6 +27,7 @@ export function createAppRouter(history: RouterHistory = createHashHistory()) {
     ...createDocumentRoutes(rootRoute, DocumentGeneratedFilesSection),
     ...createDocumentTypeRoutes(rootRoute),
     ...createSettingsRoutes(rootRoute),
+    ...createResponsiblePeopleRoutes(rootRoute),
     ...createDataRoutes(rootRoute),
     ...createToolsRoutes(rootRoute),
     ...createDocumentTemplateRoutes(rootRoute),

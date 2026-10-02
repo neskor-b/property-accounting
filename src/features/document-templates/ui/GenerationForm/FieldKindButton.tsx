@@ -5,11 +5,9 @@ import type { ReactNode } from 'react';
 import { App as AntdApp, Button, Dropdown, Tooltip, type MenuProps } from 'antd';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { usePersonAttributesQuery } from '../../../responsible-people';
-import type { GrammaticalCase, TemplateFieldKind } from '../../../../shared/schemas';
-import { useTemplateFieldCaseMutation, useTemplateFieldKindMutation } from '../../api/document-template-api';
-import {
-  fieldKindGroups, fieldKindHasCase, fieldKindLabels, grammaticalCaseLabels, grammaticalCases, type TemplateFieldAddressDto,
-} from '../../model/template-field-kinds';
+import type { TemplateFieldKind } from '../../../../shared/schemas';
+import { useTemplateFieldKindMutation } from '../../api/document-template-api';
+import { fieldKindGroups, fieldKindLabels, type TemplateFieldAddressDto } from '../../model/template-field-kinds';
 
 type Props = {
   readonly templateId: string;
@@ -17,10 +15,8 @@ type Props = {
   readonly kind: TemplateFieldKind;
   // The attribute a `PERSON_ATTRIBUTE` field is bound to.
   readonly attributeId: string | null;
-  readonly grammaticalCase: GrammaticalCase;
 };
 
-const casePrefix = 'case:';
 const attributePrefix = 'attribute:';
 
 // The icon is the indicator of the current kind: a plain-text field keeps a muted button, any other kind is accented.
@@ -49,22 +45,10 @@ function kindMenuItems(personGroup: NonNullable<MenuProps['items']>): NonNullabl
   ]);
 }
 
-const caseItems: NonNullable<MenuProps['items']> = [
-  { type: 'divider', key: 'divider-case' },
-  {
-    type: 'group',
-    key: 'case-group',
-    label: 'Відмінок',
-    children: grammaticalCases.map((grammaticalCase) => ({ key: `${casePrefix}${grammaticalCase}`, label: grammaticalCaseLabels[grammaticalCase] })),
-  },
-];
-
-export function FieldKindButton({ templateId, address, kind, attributeId, grammaticalCase }: Props) {
+export function FieldKindButton({ templateId, address, kind, attributeId }: Props) {
   const { notification } = AntdApp.useApp();
   const setKind = useTemplateFieldKindMutation(templateId);
-  const setCase = useTemplateFieldCaseMutation(templateId);
   const attributes = usePersonAttributesQuery().data ?? [];
-  const hasCase = fieldKindHasCase(kind);
   const selectedKey = kind === 'PERSON_ATTRIBUTE' ? `${attributePrefix}${attributeId}` : kind;
   const boundAttribute = attributeId === null ? undefined : attributes.find((attribute) => attribute.id === attributeId);
   const kindLabel = kind !== 'PERSON_ATTRIBUTE'
@@ -92,33 +76,21 @@ export function FieldKindButton({ templateId, address, kind, attributeId, gramma
     }
   }
 
-  async function selectCase(next: GrammaticalCase): Promise<void> {
-    if (next === grammaticalCase) return;
-    try {
-      await setCase.mutateAsync({ ...address, grammaticalCase: next });
-    } catch (error) {
-      notification.error(failureNotification(error, 'Не вдалося змінити відмінок поля'));
-    }
-  }
-
   return (
     <Dropdown
       trigger={['click']}
       menu={{
-        items: hasCase ? [...items, ...caseItems] : items,
+        items,
         selectable: true,
-        selectedKeys: hasCase ? [selectedKey, `${casePrefix}${grammaticalCase}`] : [selectedKey],
-        onClick: ({ key }) => {
-          if (key.startsWith(casePrefix)) void selectCase(key.slice(casePrefix.length) as GrammaticalCase);
-          else void select(key);
-        },
+        selectedKeys: [selectedKey],
+        onClick: ({ key }) => void select(key),
       }}
     >
-      <Tooltip title={`Тип поля: ${kindLabel}${hasCase ? `, ${grammaticalCaseLabels[grammaticalCase]}` : ''}`}>
+      <Tooltip title={`Тип поля: ${kindLabel}`}>
         <Button
           type={kind === 'TEXT' ? 'text' : 'link'}
           size="small"
-          loading={setKind.isPending || setCase.isPending}
+          loading={setKind.isPending}
           icon={kindIcons[kind]}
           aria-label={`Тип поля «${address.name}»: ${kindLabel}`}
         />

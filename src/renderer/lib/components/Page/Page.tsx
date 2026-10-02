@@ -11,10 +11,12 @@ type PageProps = {
   /** Дії над предметом сторінки. Межа з тілом — docs/rules/renderer.md §6d. */
   readonly actions?: ReactNode;
   readonly backTo?: LinkProps['to'];
+  /** Іменує місце призначення, а не відновлює стан: вкладка, на якій живе перелік. */
+  readonly backSearch?: LinkProps['search'];
   readonly children: ReactNode;
 };
 
-export function Page({ title, subtitle, actions, backTo, children }: PageProps) {
+export function Page({ title, subtitle, actions, backTo, backSearch, children }: PageProps) {
   const titleId = useId();
 
   return (
@@ -22,7 +24,7 @@ export function Page({ title, subtitle, actions, backTo, children }: PageProps) 
       <header className={styles.header}>
         <div className={styles.heading}>
           {backTo ? (
-            <Link className={styles.back} to={backTo} aria-label="Назад">
+            <Link className={styles.back} to={backTo} search={backSearch} aria-label="Назад">
               <ArrowLeftOutlined aria-hidden="true" />
             </Link>
           ) : null}
