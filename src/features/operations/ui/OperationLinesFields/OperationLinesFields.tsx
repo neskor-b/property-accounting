@@ -9,7 +9,7 @@ import {
   type FieldErrors,
 } from 'react-hook-form';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
-import type { MovementPrimitive } from '../../../../shared/schemas';
+import type { InventorySearchRequest, MovementPrimitive } from '../../../../shared/schemas';
 import { formatQuantity } from '../../../../renderer/lib/utils';
 import {
   formatInventoryItemLabel,
@@ -52,6 +52,14 @@ export function OperationLinesFields({
 }: OperationLinesFieldsProps) {
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
   const lines = useWatch({ control, name: 'lines' });
+  const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
+  const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
+  const needsSource = primitive === 'OUTGOING' || primitive === 'TRANSFER';
+  const inventoryFilters = needsSource
+    ? sourceLocationId === ''
+      ? { ids: [] }
+      : { locationId: sourceLocationId, personId: sourcePersonId || null }
+    : undefined;
   const inventoryItemIds = lines.map((line) => line.inventoryItemId).filter((id) => id !== '');
   // A summary carries the label and unit that every line needs. This reuses the existing inventory
   // search `ids` filter, so one operation still means one IPC request instead of one per row.
@@ -85,6 +93,8 @@ export function OperationLinesFields({
           className={`${gridClassName} ${styles.row}`}
           control={control}
           errors={errors}
+          inventoryFilters={inventoryFilters}
+          inventorySelectionDisabled={needsSource && sourceLocationId === ''}
           balanceSides={balanceSides}
           consequences={consequences.filter((consequence) => consequence.lineIndex === index)}
           sourcePreviewReady={sourcePreviewReady}
@@ -99,6 +109,13 @@ export function OperationLinesFields({
         />
       ))}
       <div className={styles.footer}>
+        {needsSource ? (
+          <Typography.Text type="secondary">
+            {sourceLocationId === ''
+              ? 'Спочатку виберіть місце зберігання сторони вибуття.'
+              : 'Доступне майно вибраного місця зберігання та відповідальної особи сторони вибуття.'}
+          </Typography.Text>
+        ) : null}
         <Button
           type="dashed"
           block
@@ -144,6 +161,8 @@ function balanceSidesOf(primitive: MovementPrimitive | null): readonly BalanceSi
 }
 
 type OperationLineRowProps = {
+  readonly inventoryFilters: Pick<InventorySearchRequest, 'locationId' | 'personId' | 'ids'> | undefined;
+  readonly inventorySelectionDisabled: boolean;
   readonly index: number;
   readonly className: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -164,6 +183,8 @@ type OperationLineRowProps = {
 
 // Not exported: tightly coupled to `useFieldArray` above and not reusable outside it.
 function OperationLineRow({
+  inventoryFilters,
+  inventorySelectionDisabled,
   index,
   className,
   control,
@@ -194,6 +215,10 @@ function OperationLineRow({
 
   const lineErrors = errors.lines?.[index];
   const lineNumber = index + 1;
+  const unavailableAtSource = sourcePreviewReady && !sourcePreviewLoading
+    && consequences.some((row) => row.holder === 'SOURCE' && row.availableMilli <= 0);
+  const inventoryError = lineErrors?.inventoryItemId?.message
+    ?? (unavailableAtSource ? 'Цього майна немає у вибраного джерела. Виберіть інше майно або змініть джерело.' : undefined);
 
   return (
     <div className={className} role="group" aria-label={`Рядок майна ${lineNumber}`}>
@@ -202,8 +227,8 @@ function OperationLineRow({
       </span>
       <Form.Item
         className={styles.item}
-        validateStatus={lineErrors?.inventoryItemId ? 'error' : ''}
-        help={lineErrors?.inventoryItemId?.message}
+        validateStatus={inventoryError ? 'error' : ''}
+        help={inventoryError}
         style={{ marginBottom: 0 }}
       >
         <Controller
@@ -211,6 +236,7 @@ function OperationLineRow({
           name={`lines.${index}.inventoryItemId`}
           render={({ field }) => (
             <InventoryItemSelect
+              filters={inventoryFilters}
               id={`operation-line-${index}-inventory`}
               label="Майно"
               value={field.value}
@@ -220,7 +246,7 @@ function OperationLineRow({
               selectedItemError={inventoryItemId === '' ? null : inventorySummaryError}
               onChange={field.onChange}
               onBlur={field.onBlur}
-              disabled={false}
+              disabled={inventorySelectionDisabled}
             />
           )}
         />

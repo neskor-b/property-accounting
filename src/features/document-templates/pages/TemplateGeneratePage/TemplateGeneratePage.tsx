@@ -50,7 +50,6 @@ export function TemplateGeneratePage() {
       key: `generated-document:${result.id}`,
       message: 'Документ сформовано',
       description: result.fileName,
-      duration: 0,
       btn: (
         <Flex gap="small">
           <Button size="small" onClick={() => void openGenerated(result.id)}>

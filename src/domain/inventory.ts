@@ -71,7 +71,7 @@ export type AllocatedLineValue = LineValueHolder & {
 
 export type HolderFilter = {
   readonly locationId?: string;
-  readonly personId?: string;
+  readonly personId?: string | null;
 };
 
 /** Whether one balance row satisfies a location/person filter — **one condition on one row**,
@@ -82,7 +82,7 @@ export type HolderFilter = {
 export function holderMatchesFilter(holder: Holder, filter: HolderFilter): boolean {
   return (
     (!filter.locationId || holder.locationId === filter.locationId) &&
-    (!filter.personId || holder.personId === filter.personId)
+    (filter.personId === undefined || holder.personId === filter.personId)
   );
 }
 

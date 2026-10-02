@@ -27,7 +27,8 @@ export type InventorySearch = {
   readonly bookId?: string;
   readonly sheet?: string;
   readonly locationId?: string;
-  readonly personId?: string;
+  /** undefined means any person; null means stock without a responsible person. */
+  readonly personId?: string | null;
   readonly state?: InventoryStateFilter;
 };
 

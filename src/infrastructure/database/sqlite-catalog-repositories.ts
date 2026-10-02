@@ -447,7 +447,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
       clauses.push('catalog_casefold(inventory_items.sheet) = catalog_casefold(?)');
       parameters.push(query.sheet);
     }
-    if (query.locationId || query.personId) {
+    if (query.locationId || query.personId !== undefined) {
       const holderConditions: string[] = [
         'balances.inventory_item_id = inventory_items.id',
         'balances.quantity_milli > 0',
@@ -457,7 +457,9 @@ export class SqliteInventoryRepository implements InventoryRepository {
         holderConditions.push('balances.location_id = ?');
         holderParameters.push(query.locationId);
       }
-      if (query.personId) {
+      if (query.personId === null) {
+        holderConditions.push('balances.responsible_person_id IS NULL');
+      } else if (query.personId !== undefined) {
         holderConditions.push('balances.responsible_person_id = ?');
         holderParameters.push(query.personId);
       }
@@ -542,7 +544,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
     items: readonly InventorySummaryDto[],
     filter: HolderFilter,
   ): InventorySummaryDto[] {
-    if (!filter.locationId && !filter.personId) {
+    if (!filter.locationId && filter.personId === undefined) {
       return [...items];
     }
     const balanceRowsByItem = this.readBalanceRowsByItem(items.map((item) => item.id));

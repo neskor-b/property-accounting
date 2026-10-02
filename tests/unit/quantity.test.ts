@@ -7,6 +7,12 @@ import {
 } from '../../src/domain/quantity';
 
 describe('holderMatchesFilter', () => {
+  it('distinguishes an unassigned holder from an omitted person filter', () => {
+    expect(holderMatchesFilter({ locationId: 'a', personId: 'person-a' }, { personId: null })).toBe(false);
+    expect(holderMatchesFilter({ locationId: 'a', personId: null }, { personId: null })).toBe(true);
+    expect(holderMatchesFilter({ locationId: 'a', personId: null }, { personId: 'person-a' })).toBe(false);
+  });
+
   const holder = { locationId: 'location-a', personId: 'person-a' };
 
   it('matches everything when the filter is empty', () => {

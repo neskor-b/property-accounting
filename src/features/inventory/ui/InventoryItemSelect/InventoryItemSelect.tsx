@@ -1,3 +1,4 @@
+import type { InventorySearchRequest } from '../../../../shared/schemas';
 import { Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
@@ -7,6 +8,7 @@ import { formatInventoryItemLabel } from '../../lib/formatInventoryItemLabel';
 import styles from './InventoryItemSelect.module.css';
 
 type InventoryItemSelectProps = {
+  readonly filters?: Pick<InventorySearchRequest, 'locationId' | 'personId' | 'ids'>;
   readonly id: string;
   readonly label: string;
   readonly value: string;
@@ -20,6 +22,7 @@ type InventoryItemSelectProps = {
 };
 
 export function InventoryItemSelect({
+  filters,
   id,
   label,
   value,
@@ -30,6 +33,7 @@ export function InventoryItemSelect({
   disabled,
 }: InventoryItemSelectProps) {
   const source = useInventoryOptionSource({
+    filters,
     selectedValue: value,
     selectedItem,
     selectedItemError,
@@ -47,9 +51,11 @@ export function InventoryItemSelect({
       onChange={onChange}
       onBlur={onBlur}
       disabled={disabled}
-      emptyNotice={
+      emptyNotice={disabled ? null :
         <Typography.Text type="secondary" className={styles.notice}>
-          Карток майна ще немає. <Link to="/inventory/new">Створити першу картку</Link>
+          {filters
+            ? 'У вибраного джерела немає доступного майна.'
+            : <>Карток майна ще немає. <Link to="/inventory/new">Створити першу картку</Link></>}
         </Typography.Text>
       }
       popupAction={null}

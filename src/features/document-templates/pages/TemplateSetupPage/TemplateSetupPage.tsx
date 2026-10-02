@@ -27,7 +27,6 @@ export function TemplateSetupPage() {
         void navigate({ to: '/tools/document-templates/$templateId/generate', params: { templateId } });
       }}>Створити документ</Button>,
       key: `template-ready:${templateId}`,
-      duration: 0,
     });
     void navigate({ to: '/tools/document-templates', search: (current) => ({ ...current, tab: 'templates' }) });
   }

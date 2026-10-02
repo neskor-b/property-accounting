@@ -120,16 +120,21 @@ export function useInventorySummariesLoader() {
 }
 
 export function useInventoryOptionSource(parameters: {
+  readonly filters?: Pick<InventorySearchRequest, 'locationId' | 'personId' | 'ids'>;
   readonly selectedValue: string;
   readonly selectedItem: InventorySummaryDto | null;
   readonly selectedItemError: Error | null;
   readonly toOption: (item: InventorySummaryDto) => SearchSelectOption;
 }) {
   return useSearchSelectSource<InventorySummaryDto>({
-    optionsQueryKey: inventoryKeys.options(),
+    optionsQueryKey: [...inventoryKeys.options(), parameters.filters ?? {}],
     selection: {
       kind: 'provided',
-      option: parameters.selectedItem ? parameters.toOption(parameters.selectedItem) : null,
+      // Retain a saved label without offering an out-of-scope selection as a search result.
+      // When it belongs to the loaded page, that page supplies the enabled option instead.
+      option: parameters.selectedItem
+        ? { ...parameters.toOption(parameters.selectedItem), disabled: parameters.filters !== undefined }
+        : null,
       error: parameters.selectedItemError,
     },
     fetchPage: ({ query, limit, offset }) =>
@@ -141,6 +146,7 @@ export function useInventoryOptionSource(parameters: {
             offset,
             // §7.4: заархівована картка не пропонується при створенні й редагуванні операції.
             state: 'ACTIVE',
+            ...parameters.filters,
           }),
         'Не вдалося завантажити майно',
       ),

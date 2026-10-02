@@ -1,3 +1,4 @@
+import { inventorySearchRequestSchema } from '../../src/shared/schemas';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -167,6 +168,29 @@ afterEach(() => {
 });
 
 describe('inventory catalog service', () => {
+  it('filters unassigned stock before pagination and keeps its holder totals separate', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    context.sqlite.exec(`
+      INSERT INTO balances (inventory_item_id, location_id, responsible_person_id, quantity_milli)
+      VALUES ('inventory-main', 'location-a', NULL, 7000),
+             ('inventory-prefix', 'location-a', NULL, 0);
+    `);
+    const inventory = createInventoryService(context);
+    const request = inventorySearchRequestSchema.parse({
+      query: '', locationId: 'location-a', personId: null, limit: 1,
+    });
+    const page = await inventory.search(request);
+    expect(page.total).toBe(1);
+    expect(page.items).toMatchObject([{ id: 'inventory-main', holderQuantityMilli: 7000 }]);
+    expect((await inventory.search({ ...request, offset: 1 })).items).toEqual([]);
+    expect((await inventory.search({ ...request, query: 'Інше' })).total).toBe(0);
+    const unassignedEverywhere = await inventory.search({ query: '', personId: null });
+    expect(unassignedEverywhere.items).toMatchObject([{ id: 'inventory-main', holderQuantityMilli: 7000 }]);
+    const allPeople = await inventory.search({ query: '', locationId: 'location-a' });
+    expect(allPeople.items[0].holderQuantityMilli).toBe(12000);
+  });
+
   it('filters by identifiers and ignores the search string beside them', async () => {
     const context = openTestDatabase();
     seedInventoryCard(context);

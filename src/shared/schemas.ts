@@ -31,7 +31,7 @@ export const inventorySearchRequestSchema = z.strictObject({
   bookId: identifierSchema.optional(),
   sheet: z.string().optional(),
   locationId: identifierSchema.optional(),
-  personId: identifierSchema.optional(),
+  personId: identifierSchema.nullable().optional(),
   state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
 });
 
