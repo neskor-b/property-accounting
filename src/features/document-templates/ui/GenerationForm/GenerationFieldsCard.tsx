@@ -4,7 +4,7 @@ import { Controller, type Control } from 'react-hook-form';
 import type { TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFieldRoleDto, TemplateRoleDto } from '../../../../shared/contracts';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
 import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt } from '../../model/template-field-kinds';
-import { fieldRoleIdAt } from '../../model/template-roles';
+import { fillSlotKeyOf, fillSlots } from '../../model/template-roles';
 import { FieldCaseButton } from './FieldCaseButton';
 import { TemplateValueInput } from './TemplateValueInput';
 import type { FieldInflection } from './useGenerationInflection';
@@ -22,6 +22,7 @@ type Props = {
 
 export function GenerationFieldsCard({ control, fields, fieldKinds, fieldCases, roles, fieldRoles, onApplyCase }: Props) {
   const id = useId();
+  const slots = fillSlots({ roles, fieldRoles, fieldKinds, list: null, fields });
 
   return (
     <Card size="small" title="Поля" extra={<Typography.Text type="secondary">{fields.length}</Typography.Text>} className={styles.card}>
@@ -32,15 +33,15 @@ export function GenerationFieldsCard({ control, fields, fieldKinds, fieldCases, 
           const grammaticalCase = fieldCaseAt(fieldCases, address);
           const attributeId = fieldAttributeIdAt(fieldKinds, address);
           const inflection: FieldInflection = { kind, attributeId, grammaticalCase };
-          const roleId = fieldRoleIdAt(fieldRoles, address);
-          const role = roleId === null ? undefined : roles.find((candidate) => candidate.id === roleId);
+          const slotKey = fillSlotKeyOf({ fieldRoles, fieldKinds, list: null, name });
+          const slot = slots.find((candidate) => candidate.key === slotKey);
           return (
             <Form.Item
               key={index}
               label={
                 <Flex align="center" gap={4}>
                   {name}
-                  {role ? <Tag style={{ marginInlineEnd: 0 }}>{role.name}</Tag> : null}
+                  {slot ? <Tag style={{ marginInlineEnd: 0 }}>{slot.name}</Tag> : null}
                   {kind === 'TEXT' ? (
                     <FieldCaseButton fieldName={name} onApply={(next) => onApplyCase(index, { ...inflection, grammaticalCase: next })} />
                   ) : null}

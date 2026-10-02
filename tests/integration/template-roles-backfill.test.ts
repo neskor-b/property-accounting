@@ -58,36 +58,40 @@ describe('backfillTemplateRoles', () => {
     ].sort((a, b) => a.field.localeCompare(b.field)));
   });
 
-  it('binds every unbound inventory field of a scope to one role «Майно»', () => {
+  it('creates no role for inventory fields', () => {
     const sqlite = database();
     kind(sqlite, '', 'Назва', 'INVENTORY_NAME');
-    kind(sqlite, '', 'Інв', 'INVENTORY_NUMBER');
     kind(sqlite, 'Позиції', 'Ціна', 'INVENTORY_PRICE');
 
     run(sqlite);
 
-    expect(roles(sqlite)).toEqual([
-      { list: '', name: 'Майно', kind: 'INVENTORY' },
-      { list: 'Позиції', name: 'Майно', kind: 'INVENTORY' },
-    ]);
-    expect(bindings(sqlite)).toHaveLength(3);
+    expect(roles(sqlite)).toEqual([]);
+    expect(bindings(sqlite)).toEqual([]);
   });
 
-  it('suffixes a role name already taken in the scope', () => {
-    const sqlite = database();
-    sqlite.prepare(`INSERT INTO document_template_roles (id, template_id, list_name, name, name_folded, kind, created_at)
-      VALUES ('r0', 't', '', 'ПІБ', 'піб', 'PERSON', 'now')`).run();
-    kind(sqlite, '', 'ПІБ', 'RESPONSIBLE_PERSON');
-    kind(sqlite, '', 'Майно', 'RESPONSIBLE_PERSON');
-    kind(sqlite, '', 'Назва', 'INVENTORY_NAME');
+  it('removes inventory roles and their bindings left by an earlier build, keeping the fields', () => {
+    // A database opened by a build that still had inventory roles: its schema accepted the kind.
+    const sqlite = new BetterSqlite3(':memory:');
+    databases.push(sqlite);
+    sqlite.pragma('foreign_keys = ON');
+    sqlite.exec(`
+      CREATE TABLE document_template_roles (id TEXT PRIMARY KEY NOT NULL, template_id TEXT NOT NULL, list_name TEXT NOT NULL,
+        name TEXT NOT NULL, name_folded TEXT NOT NULL, kind TEXT NOT NULL, created_at TEXT NOT NULL);
+      CREATE TABLE document_template_field_roles (template_id TEXT NOT NULL, list_name TEXT NOT NULL, field_name TEXT NOT NULL,
+        role_id TEXT NOT NULL REFERENCES document_template_roles(id) ON DELETE CASCADE, PRIMARY KEY (template_id, list_name, field_name));
+      CREATE TABLE document_template_field_kinds (template_id TEXT NOT NULL, list_name TEXT NOT NULL, field_name TEXT NOT NULL, kind TEXT NOT NULL);
+      CREATE TABLE document_template_person_attribute_fields (template_id TEXT NOT NULL, list_name TEXT NOT NULL, field_name TEXT NOT NULL, attribute_id TEXT NOT NULL);
+      INSERT INTO document_template_roles VALUES ('inv', 't', 'Позиції', 'Майно', 'майно', 'INVENTORY', 'now'), ('p', 't', '', 'Здав', 'здав', 'PERSON', 'now');
+      INSERT INTO document_template_field_kinds VALUES ('t', 'Позиції', 'Назва', 'INVENTORY_NAME'), ('t', '', 'ПІБ', 'RESPONSIBLE_PERSON');
+      INSERT INTO document_template_field_roles VALUES ('t', 'Позиції', 'Назва', 'inv'), ('t', '', 'ПІБ', 'p');
+    `);
 
     run(sqlite);
 
-    expect(roles(sqlite).map((role) => role.name).sort()).toEqual(['Майно', 'Майно 2', 'ПІБ', 'ПІБ 2']);
-    expect(bindings(sqlite)).toEqual(expect.arrayContaining([
-      { list: '', field: 'ПІБ', role: 'ПІБ 2' },
-      { list: '', field: 'Назва', role: 'Майно 2' },
-    ]));
+    expect(roles(sqlite)).toEqual([{ list: '', name: 'Здав', kind: 'PERSON' }]);
+    expect(bindings(sqlite)).toEqual([{ list: '', field: 'ПІБ', role: 'Здав' }]);
+    expect(sqlite.prepare('SELECT field_name AS name, kind FROM document_template_field_kinds ORDER BY field_name').all())
+      .toEqual([{ name: 'Назва', kind: 'INVENTORY_NAME' }, { name: 'ПІБ', kind: 'RESPONSIBLE_PERSON' }]);
   });
 
   it('leaves bound fields and text fields alone', () => {

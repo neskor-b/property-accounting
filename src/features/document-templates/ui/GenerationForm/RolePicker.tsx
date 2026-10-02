@@ -1,41 +1,41 @@
 import { App as AntdApp } from 'antd';
 import { useId } from 'react';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import type { TemplateRoleDto } from '../../../../shared/contracts';
 import { InventoryItemSelect, useInventorySummariesLoader, useInventorySummariesQuery } from '../../../inventory';
 import { PersonSelect } from '../../../responsible-people';
+import type { FillSlot } from '../../model/template-roles';
 import type { RoleSubject } from './useGenerationInflection';
 
 type Props = {
   readonly id?: string;
   // The name of a picker that has no label beside it, such as a list cell.
   readonly ariaLabel?: string;
-  readonly role: TemplateRoleDto;
+  readonly slot: FillSlot;
   // Attributes the role's fields take from a person: shown under the name and searched with it.
   readonly attributeIds: readonly string[];
-  // The id picked last: a person or an inventory card, by the role's kind.
+  // The id picked last: a person or an inventory card, by the slot's kind.
   readonly value: string | null;
   readonly onPick: (input: { readonly subject: RoleSubject; readonly subjectId: string }) => void;
 };
 
-export function RolePicker({ id, ariaLabel, role, attributeIds, value, onPick }: Props) {
+export function RolePicker({ id, ariaLabel, slot, attributeIds, value, onPick }: Props) {
   const generatedId = useId();
-  if (role.kind === 'PERSON') {
+  if (slot.kind === 'PERSON') {
     return (
       <PersonSelect
         id={id ?? generatedId}
         ariaLabel={ariaLabel}
         value={value}
         attributeIds={attributeIds}
-        placeholder={`Оберіть особу для ролі «${role.name}»`}
+        placeholder={`Оберіть особу для ролі «${slot.name}»`}
         onChange={(person) => onPick({ subject: { kind: 'PERSON', person }, subjectId: person.id })}
       />
     );
   }
-  return <InventoryRolePicker id={id ?? generatedId} role={role} value={value} onPick={onPick} />;
+  return <InventoryPicker id={id ?? generatedId} ariaLabel={ariaLabel} value={value} onPick={onPick} />;
 }
 
-function InventoryRolePicker({ id, role, value, onPick }: Pick<Props, 'role' | 'value' | 'onPick'> & { readonly id: string }) {
+function InventoryPicker({ id, ariaLabel, value, onPick }: Pick<Props, 'ariaLabel' | 'value' | 'onPick'> & { readonly id: string }) {
   const { notification } = AntdApp.useApp();
   const summaries = useInventorySummariesQuery(value === null ? [] : [value]);
   const loadSummaries = useInventorySummariesLoader();
@@ -52,7 +52,7 @@ function InventoryRolePicker({ id, role, value, onPick }: Pick<Props, 'role' | '
   return (
     <InventoryItemSelect
       id={id}
-      label={`Майно для ролі «${role.name}»`}
+      label={ariaLabel ?? 'Майно'}
       value={value ?? ''}
       selectedItem={summaries.data?.find((item) => item.id === value) ?? null}
       selectedItemError={value === null ? null : summaries.error}

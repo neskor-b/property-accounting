@@ -79,7 +79,7 @@ describe('document templates application flow', () => {
     if (!before.ok) throw new Error('template missing');
 
     expect(await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { newRoleName: 'ПІБ' } })).toEqual({ ok: true, value: undefined });
-    expect(await f.manage.setFieldKind({ templateId: 'template-1', list: 'Рядки', name: 'Назва', kind: 'INVENTORY_NAME', attributeId: null, role: { newRoleName: 'Назва' } })).toEqual({ ok: true, value: undefined });
+    expect(await f.manage.setFieldKind({ templateId: 'template-1', list: 'Рядки', name: 'Назва', kind: 'INVENTORY_NAME', attributeId: null, role: null })).toEqual({ ok: true, value: undefined });
     const both = await f.manage.get('template-1');
     expect(both).toMatchObject({ ok: true, value: { fieldKinds: [
       { list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON' },
@@ -206,14 +206,14 @@ describe('document templates application flow', () => {
     it('creates a person role and binds two fields to it', async () => {
       const f = await prepared();
       const rank = await attribute(f, 'Звання');
-      const created = await f.roles.create({ templateId: 'template-1', list: null, name: ' Здав ', kind: 'PERSON' });
+      const created = await f.roles.create({ templateId: 'template-1', list: null, name: ' Здав ' });
       if (!created.ok) throw new Error('role not created');
 
       await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { roleId: created.value.id } });
       await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання', kind: 'PERSON_ATTRIBUTE', attributeId: rank, role: { roleId: created.value.id } });
 
       expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: {
-        roles: [{ id: created.value.id, list: null, name: 'Здав', kind: 'PERSON' }],
+        roles: [{ id: created.value.id, list: null, name: 'Здав' }],
         fieldRoles: [
           { list: null, name: 'Звання', roleId: created.value.id },
           { list: null, name: 'ПІБ', roleId: created.value.id },
@@ -227,10 +227,10 @@ describe('document templates application flow', () => {
       expect(await f.manage.setFieldKind({ templateId: 'template-1', list: 'Позиції', name: 'Особа', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { newRoleName: 'Особа рядка' } }))
         .toEqual({ ok: true, value: undefined });
 
-      expect(await rolesOf(f)).toMatchObject([{ list: 'Позиції', name: 'Особа рядка', kind: 'PERSON' }]);
+      expect(await rolesOf(f)).toMatchObject([{ list: 'Позиції', name: 'Особа рядка' }]);
     });
 
-    it('requires a role for person and inventory kinds', async () => {
+    it('requires a role for person kinds', async () => {
       const f = await prepared();
 
       expect(await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: null }))
@@ -238,9 +238,9 @@ describe('document templates application flow', () => {
       expect(f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_template_field_kinds').get()).toEqual({ count: 0 });
     });
 
-    it('rejects a role of another kind and writes nothing', async () => {
+    it('rejects a role for an inventory field and writes nothing', async () => {
       const f = await prepared();
-      const person = await f.roles.create({ templateId: 'template-1', list: 'Позиції', name: 'Особа', kind: 'PERSON' });
+      const person = await f.roles.create({ templateId: 'template-1', list: 'Позиції', name: 'Особа' });
       if (!person.ok) throw new Error('role not created');
 
       expect(await f.manage.setFieldKind({ templateId: 'template-1', list: 'Позиції', name: 'Назва', kind: 'INVENTORY_NAME', attributeId: null, role: { roleId: person.value.id } }))
@@ -249,9 +249,18 @@ describe('document templates application flow', () => {
       expect(f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_template_field_roles').get()).toEqual({ count: 0 });
     });
 
+    it('binds no role to an inventory field', async () => {
+      const f = await prepared();
+
+      expect(await f.manage.setFieldKind({ templateId: 'template-1', list: 'Позиції', name: 'Назва', kind: 'INVENTORY_NAME', attributeId: null, role: null }))
+        .toEqual({ ok: true, value: undefined });
+      expect(await rolesOf(f)).toEqual([]);
+      expect(f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_template_field_roles').get()).toEqual({ count: 0 });
+    });
+
     it('rejects a role of another scope', async () => {
       const f = await prepared();
-      const inList = await f.roles.create({ templateId: 'template-1', list: 'Позиції', name: 'Особа', kind: 'PERSON' });
+      const inList = await f.roles.create({ templateId: 'template-1', list: 'Позиції', name: 'Особа' });
       if (!inList.ok) throw new Error('role not created');
 
       expect(await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { roleId: inList.value.id } }))
@@ -267,7 +276,7 @@ describe('document templates application flow', () => {
 
     it('rejects a taken newRoleName', async () => {
       const f = await prepared();
-      await f.roles.create({ templateId: 'template-1', list: null, name: 'Здав', kind: 'PERSON' });
+      await f.roles.create({ templateId: 'template-1', list: null, name: 'Здав' });
 
       expect(await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { newRoleName: 'ЗДАВ' } }))
         .toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_NAME_TAKEN', message: 'Роль з такою назвою вже є' } });
@@ -285,8 +294,8 @@ describe('document templates application flow', () => {
 
     it('renames a role and rejects a taken or invalid name', async () => {
       const f = await prepared();
-      const first = await f.roles.create({ templateId: 'template-1', list: null, name: 'Здав', kind: 'PERSON' });
-      await f.roles.create({ templateId: 'template-1', list: null, name: 'Прийняв', kind: 'PERSON' });
+      const first = await f.roles.create({ templateId: 'template-1', list: null, name: 'Здав' });
+      await f.roles.create({ templateId: 'template-1', list: null, name: 'Прийняв' });
       if (!first.ok) throw new Error('role not created');
 
       expect(await f.roles.rename({ templateId: 'template-1', roleId: first.value.id, name: ' Передав ' })).toEqual({ ok: true, value: undefined });
@@ -303,8 +312,8 @@ describe('document templates application flow', () => {
     it('deleting a role turns its fields into text and drops their case and attribute', async () => {
       const f = await prepared();
       const rank = await attribute(f, 'Звання');
-      const gave = await f.roles.create({ templateId: 'template-1', list: null, name: 'Здав', kind: 'PERSON' });
-      const took = await f.roles.create({ templateId: 'template-1', list: null, name: 'Прийняв', kind: 'PERSON' });
+      const gave = await f.roles.create({ templateId: 'template-1', list: null, name: 'Здав' });
+      const took = await f.roles.create({ templateId: 'template-1', list: null, name: 'Прийняв' });
       if (!gave.ok || !took.ok) throw new Error('roles not created');
       await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'ПІБ', kind: 'RESPONSIBLE_PERSON', attributeId: null, role: { roleId: gave.value.id } });
       await f.manage.setFieldKind({ templateId: 'template-1', list: null, name: 'Звання', kind: 'PERSON_ATTRIBUTE', attributeId: rank, role: { roleId: gave.value.id } });
@@ -327,9 +336,9 @@ describe('document templates application flow', () => {
     it('rejects a role in a list the template does not have', async () => {
       const f = await prepared();
 
-      expect(await f.roles.create({ templateId: 'template-1', list: 'Немає', name: 'Здав', kind: 'PERSON' }))
+      expect(await f.roles.create({ templateId: 'template-1', list: 'Немає', name: 'Здав' }))
         .toMatchObject({ ok: false, error: { code: 'TEMPLATE_FIELD_NOT_FOUND' } });
-      expect(await f.roles.create({ templateId: 'missing', list: null, name: 'Здав', kind: 'PERSON' }))
+      expect(await f.roles.create({ templateId: 'missing', list: null, name: 'Здав' }))
         .toMatchObject({ ok: false, error: { code: 'TEMPLATE_NOT_FOUND' } });
     });
   });

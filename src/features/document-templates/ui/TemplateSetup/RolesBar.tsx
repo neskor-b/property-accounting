@@ -1,4 +1,4 @@
-import { CloseOutlined, DatabaseOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons';
+import { CloseOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons';
 import { App as AntdApp, Button, Flex, Popconfirm, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
@@ -41,11 +41,11 @@ export function RolesBar({ templateId, list, roles, fieldRoles }: Props) {
 
   return (
     <Flex align="center" gap="small" wrap className={styles.rolesBar}>
-      <Typography.Text strong>Особи та майно</Typography.Text>
+      <Typography.Text strong>Особи в документі</Typography.Text>
       {roles.map((role) => (
         <Tag
           key={role.id}
-          icon={role.kind === 'PERSON' ? <UserOutlined aria-hidden="true" /> : <DatabaseOutlined aria-hidden="true" />}
+          icon={<UserOutlined aria-hidden="true" />}
           style={{ marginInlineEnd: 0 }}
         >
           <Typography.Text editable={{ text: role.name, onChange: (name) => void renameRole(role, name), tooltip: 'Перейменувати' }}>

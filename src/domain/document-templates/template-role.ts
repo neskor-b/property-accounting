@@ -1,10 +1,12 @@
 import { err, ok, type Result } from '../result';
 import type { TemplateFieldAddress, TemplateFieldKind } from './field-kind';
 
-export type TemplateRoleKind = 'PERSON' | 'INVENTORY';
-
-/** `list === null` is the scope outside any list. */
-export type TemplateRole = { id: string; list: string | null; name: string; kind: TemplateRoleKind };
+/**
+ * A person slot of a template («Здав», «Прийняв»): the person fields bound to it are filled from one
+ * picked person. Inventory fields need no role: all of them in a scope describe one card.
+ * `list === null` is the scope outside any list.
+ */
+export type TemplateRole = { id: string; list: string | null; name: string };
 
 export type TemplateFieldRoleSetting = TemplateFieldAddress & { roleId: string };
 
@@ -37,10 +39,8 @@ export function roleNameTaken(input: {
     role.id !== input.exceptId && role.list === input.list && role.name.toLocaleLowerCase('uk-UA') === folded);
 }
 
-export function roleKindForFieldKind(kind: TemplateFieldKind): TemplateRoleKind | null {
-  if (kind === 'RESPONSIBLE_PERSON' || kind === 'PERSON_ATTRIBUTE') return 'PERSON';
-  if (kind.startsWith('INVENTORY_')) return 'INVENTORY';
-  return null;
+export function fieldKindTakesRole(kind: TemplateFieldKind): boolean {
+  return kind === 'RESPONSIBLE_PERSON' || kind === 'PERSON_ATTRIBUTE';
 }
 
 export function checkFieldRole(input: {
@@ -48,7 +48,7 @@ export function checkFieldRole(input: {
   fieldKind: TemplateFieldKind;
   role: TemplateRole;
 }): Result<void, TemplateRoleFailure> {
-  if (roleKindForFieldKind(input.fieldKind) !== input.role.kind) {
+  if (!fieldKindTakesRole(input.fieldKind)) {
     return err({ code: 'TEMPLATE_ROLE_KIND_MISMATCH', message: 'Роль не підходить до типу поля' });
   }
   if (input.role.list !== input.address.list) {

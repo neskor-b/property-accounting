@@ -1,5 +1,5 @@
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { GeneratedDocumentSearchRequest, InflectionRequestDto, TemplateFieldRoleChoiceDto, TemplateRoleDto } from '../../../shared/contracts';
+import type { GeneratedDocumentSearchRequest, InflectionRequestDto, TemplateFieldRoleChoiceDto } from '../../../shared/contracts';
 import type { GrammaticalCase, GenerationValuesRequest, TemplateFieldKind } from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
@@ -132,7 +132,7 @@ function useTemplateRoleMutation<Request, Value>(input: {
 export function useTemplateRoleCreateMutation(templateId: string) {
   return useTemplateRoleMutation({
     templateId,
-    call: (request: { readonly list: string | null; readonly name: string; readonly kind: TemplateRoleDto['kind'] }) => invokeAccountingApi(
+    call: (request: { readonly list: string | null; readonly name: string }) => invokeAccountingApi(
       () => window.accountingApi.documentTemplates.createRole({ id: templateId, ...request }),
       'Не вдалося створити роль',
     ),

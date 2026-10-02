@@ -14,21 +14,10 @@ const unboundPersonFields = `
       AND bound.list_name = person_fields.list_name AND bound.field_name = person_fields.field_name)
   ORDER BY template_id, list_name, field_name`;
 
-const unboundInventoryFields = `
-  SELECT template_id AS templateId, list_name AS listName, field_name AS fieldName
-  FROM document_template_field_kinds AS inventory_fields
-  WHERE kind LIKE 'INVENTORY\\_%' ESCAPE '\\'
-    AND NOT EXISTS (
-      SELECT 1 FROM document_template_field_roles AS bound
-      WHERE bound.template_id = inventory_fields.template_id
-        AND bound.list_name = inventory_fields.list_name AND bound.field_name = inventory_fields.field_name)
-  ORDER BY template_id, list_name, field_name`;
-
-const inventoryRoleName = 'Майно';
-
 /**
- * Templates imported before roles existed get them: every person field its own role, all inventory
- * fields of a scope one role. Only unbound fields are touched, so repeating the run changes nothing.
+ * Templates imported before roles existed get them: every person field its own role. Inventory fields
+ * take no role, so roles of that kind left by an earlier build are removed together with their bindings;
+ * the inventory fields keep their kinds. Only unbound fields are touched, so repeating the run changes nothing.
  */
 export function backfillTemplateRoles(input: {
   sqlite: BetterSqlite3.Database;
@@ -37,9 +26,10 @@ export function backfillTemplateRoles(input: {
 }): void {
   const { sqlite } = input;
   sqlite.transaction(() => {
+    sqlite.prepare("DELETE FROM document_template_field_roles WHERE role_id IN (SELECT id FROM document_template_roles WHERE kind <> 'PERSON')").run();
+    sqlite.prepare("DELETE FROM document_template_roles WHERE kind <> 'PERSON'").run();
     const person = sqlite.prepare(unboundPersonFields).all() as UnboundField[];
-    const inventory = sqlite.prepare(unboundInventoryFields).all() as UnboundField[];
-    if (person.length === 0 && inventory.length === 0) return;
+    if (person.length === 0) return;
 
     const takenNames = new Set<string>();
     const scopeKey = (field: { templateId: string; listName: string }, folded: string): string =>
@@ -53,7 +43,7 @@ export function backfillTemplateRoles(input: {
     const bindField = sqlite.prepare('INSERT INTO document_template_field_roles (template_id, list_name, field_name, role_id) VALUES (?, ?, ?, ?)');
     const createdAt = input.now();
 
-    const createRole = (scope: { templateId: string; listName: string }, wanted: string, kind: 'PERSON' | 'INVENTORY'): string => {
+    const createRole = (scope: { templateId: string; listName: string }, wanted: string): string => {
       let name = wanted;
       for (let suffix = 2; takenNames.has(scopeKey(scope, name.toLocaleLowerCase('uk-UA'))); suffix += 1) {
         name = `${wanted} ${suffix}`;
@@ -61,22 +51,12 @@ export function backfillTemplateRoles(input: {
       const folded = name.toLocaleLowerCase('uk-UA');
       takenNames.add(scopeKey(scope, folded));
       const id = input.createId();
-      insertRole.run(id, scope.templateId, scope.listName, name, folded, kind, createdAt);
+      insertRole.run(id, scope.templateId, scope.listName, name, folded, 'PERSON', createdAt);
       return id;
     };
 
     for (const field of person) {
-      bindField.run(field.templateId, field.listName, field.fieldName, createRole(field, field.fieldName, 'PERSON'));
-    }
-    const inventoryRoleByScope = new Map<string, string>();
-    for (const field of inventory) {
-      const key = scopeKey(field, '');
-      let roleId = inventoryRoleByScope.get(key);
-      if (roleId === undefined) {
-        roleId = createRole(field, inventoryRoleName, 'INVENTORY');
-        inventoryRoleByScope.set(key, roleId);
-      }
-      bindField.run(field.templateId, field.listName, field.fieldName, roleId);
+      bindField.run(field.templateId, field.listName, field.fieldName, createRole(field, field.fieldName));
     }
   })();
 }

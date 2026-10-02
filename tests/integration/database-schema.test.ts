@@ -332,13 +332,14 @@ describe('database schema', () => {
     expect(insert.run('DATE').changes).toBe(1);
   });
 
-  it('rejects an unknown role kind', () => {
+  it('stores person roles only', () => {
     const context = openTestDatabase();
     context.sqlite.prepare(`INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
       VALUES ('t', 'Акт', 'a.docx', x'00', 'd', 'now', 'now')`).run();
     const insert = context.sqlite.prepare("INSERT INTO document_template_roles (id, template_id, list_name, name, name_folded, kind, created_at) VALUES (?, 't', '', 'Здав', 'здав', ?, 'now')");
 
     expect(() => insert.run('r1', 'OTHER')).toThrow(/CHECK/);
+    expect(() => insert.run('r3', 'INVENTORY')).toThrow(/CHECK/);
     expect(insert.run('r2', 'PERSON').changes).toBe(1);
   });
 

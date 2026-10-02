@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
-import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting, TemplateFieldRoleSetting, TemplateRole, TemplateRoleKind } from '../../domain/document-templates';
+import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting, TemplateFieldRoleSetting, TemplateRole } from '../../domain/document-templates';
 import type { GrammaticalCase } from '../../domain/inflection';
 import type { DocumentTemplateRepository, StoredTemplate, TemplateListSource, TemplateSummary } from '../../application/ports/document-template-repository';
 
@@ -114,18 +114,18 @@ export class SqliteDocumentTemplateRepository implements DocumentTemplateReposit
   }
 
   public listRoles(input: { transaction: BetterSqlite3.Database; templateId: string }): readonly TemplateRole[] {
-    const rows = input.transaction.prepare(`SELECT id, list_name AS listName, name, kind
+    const rows = input.transaction.prepare(`SELECT id, list_name AS listName, name
       FROM document_template_roles WHERE template_id = ? ORDER BY created_at, rowid`)
-      .all(input.templateId) as { id: string; listName: string; name: string; kind: TemplateRoleKind }[];
-    return rows.map((row) => ({ id: row.id, list: row.listName === '' ? null : row.listName, name: row.name, kind: row.kind }));
+      .all(input.templateId) as { id: string; listName: string; name: string }[];
+    return rows.map((row) => ({ id: row.id, list: row.listName === '' ? null : row.listName, name: row.name }));
   }
 
-  public insertRole(input: { transaction: BetterSqlite3.Database; templateId: string; list: string | null; name: string; kind: TemplateRoleKind }): TemplateRole {
+  public insertRole(input: { transaction: BetterSqlite3.Database; templateId: string; list: string | null; name: string }): TemplateRole {
     const id = this.system.createId();
     input.transaction.prepare(`INSERT INTO document_template_roles (id, template_id, list_name, name, name_folded, kind, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)`)
-      .run(id, input.templateId, input.list ?? '', input.name, input.name.toLocaleLowerCase('uk-UA'), input.kind, this.system.now());
-    return { id, list: input.list, name: input.name, kind: input.kind };
+      VALUES (?, ?, ?, ?, ?, 'PERSON', ?)`)
+      .run(id, input.templateId, input.list ?? '', input.name, input.name.toLocaleLowerCase('uk-UA'), this.system.now());
+    return { id, list: input.list, name: input.name };
   }
 
   public renameRole(input: { transaction: BetterSqlite3.Database; roleId: string; name: string }): void {

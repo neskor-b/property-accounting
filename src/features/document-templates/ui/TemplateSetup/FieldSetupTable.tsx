@@ -13,7 +13,7 @@ import {
   fieldTypeOf, fieldTypeOptions, inventorySubstituteKinds, inventorySubstituteLabels, kindOfFieldType, personPreview,
   personSubstituteKey, personSubstituteSetting, type FieldTypeChoice, type TemplateScope,
 } from '../../model/template-setup';
-import { defaultRoleChoice, fieldRoleIdAt, roleKindOfFieldKind, rolesInScope } from '../../model/template-roles';
+import { defaultRoleChoice, fieldKindTakesRole, fieldRoleIdAt, rolesInScope } from '../../model/template-roles';
 import { NewRolePopover } from './NewRolePopover';
 
 type Props = {
@@ -109,7 +109,7 @@ export function FieldSetupTable({ templateId, scope, details, previewPerson, pre
 
   function chooseSubstitute(row: Row, key: string): void {
     if (isInventoryKind(row.kind)) {
-      void changeKind(row, { kind: key as TemplateFieldKind, attributeId: null, role: roleChoiceOf(row, key as TemplateFieldKind) });
+      void changeKind(row, { kind: key as TemplateFieldKind, attributeId: null, role: null });
       return;
     }
     const next = personSubstituteSetting(key);
@@ -136,9 +136,8 @@ export function FieldSetupTable({ templateId, scope, details, previewPerson, pre
       title: 'Роль',
       width: 220,
       render: (_value, row) => {
-        const roleKind = roleKindOfFieldKind(row.kind);
-        if (roleKind === null) return null;
-        const roles = rolesInScope(details.roles, scope.list).filter((role) => role.kind === roleKind);
+        if (!fieldKindTakesRole(row.kind)) return null;
+        const roles = rolesInScope(details.roles, scope.list);
         return (
           <Space.Compact style={{ width: '100%' }}>
             <Select
@@ -162,7 +161,7 @@ export function FieldSetupTable({ templateId, scope, details, previewPerson, pre
       title: 'Що підставити',
       width: 200,
       render: (_value, row) => {
-        if (roleKindOfFieldKind(row.kind) === null) return null;
+        if (!fieldKindTakesRole(row.kind) && !isInventoryKind(row.kind)) return null;
         return (
           <Select
             aria-label={`Що підставити в «${row.address.name}»`}

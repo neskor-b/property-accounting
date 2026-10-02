@@ -59,7 +59,7 @@ export function registerDocumentTemplateIpc(input: RegisterIpcHandlersInput): vo
   });
   register(input, {
     channel: ipcChannels.documentTemplateCreateRole, schema: documentTemplateCreateRoleRequestSchema,
-    invoke: ({ id, list, name, kind }) => templateRoles.create({ templateId: id, list, name, kind }),
+    invoke: ({ id, list, name }) => templateRoles.create({ templateId: id, list, name }),
     mapValue: command(ipcChannels.documentTemplateCreateRole),
   });
   register(input, {

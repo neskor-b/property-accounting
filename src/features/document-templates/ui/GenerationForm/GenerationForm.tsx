@@ -6,7 +6,7 @@ import type { GenerationValuesRequest } from '../../../../shared/schemas';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useGenerateDocumentMutation } from '../../api/document-template-api';
 import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt } from '../../model/template-field-kinds';
-import { fieldRoleIdAt, rolesInScope } from '../../model/template-roles';
+import { fillSlotKeyOf, fillSlots, type FillSlot } from '../../model/template-roles';
 import { generationCompleteness } from '../../model/generation-completeness';
 import {
   buildGenerationSchema,
@@ -63,18 +63,18 @@ export function GenerationForm({
   const inflection = useGenerationInflection({ getValues, setValue });
   const pickRole = useRolePick({ getValues, setValue, fillRole: inflection.fillRole });
   const completeness = generationCompleteness(form, useWatch({ control }));
-  const rolesOutsideLists = rolesInScope(roles, null);
+  const slotsOutsideLists = fillSlots({ roles, fieldRoles, fieldKinds, list: null, fields: form.fields });
 
   // The path of a cell; the field knows how it is inflected, the form knows where it lives.
   const fieldCell = (index: number, field: FieldInflection) => ({ ...field, path: `fields.${index}` as const });
   const listCell = (listIndex: number, rowIndex: number, columnIndex: number, column: FieldInflection) =>
     ({ ...column, path: `lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}` as const });
 
-  // The cells of the fields outside lists that belong to one role.
-  function roleFieldCells(roleId: string) {
+  // The cells of the fields outside lists that one slot fills.
+  function slotFieldCells(slotKey: string) {
     return form.fields.flatMap((name, index) => {
       const address = { list: null, name };
-      if (fieldRoleIdAt(fieldRoles, address) !== roleId) return [];
+      if (fillSlotKeyOf({ fieldRoles, fieldKinds, list: null, name }) !== slotKey) return [];
       return [fieldCell(index, {
         kind: fieldKindAt(fieldKinds, address),
         attributeId: fieldAttributeIdAt(fieldKinds, address),
@@ -83,15 +83,15 @@ export function GenerationForm({
     });
   }
 
-  function pickFieldsRole(input: { readonly role: TemplateRoleDto; readonly subject: RoleSubject; readonly subjectId: string }): void {
-    void pickRole({ ...input, cells: roleFieldCells(input.role.id), picksPath: `rolePicks.${input.role.id}` });
+  function pickFieldsSlot(input: { readonly slot: FillSlot; readonly subject: RoleSubject; readonly subjectId: string }): void {
+    void pickRole({ ...input, cells: slotFieldCells(input.slot.key), picksPath: `rolePicks.${input.slot.key}` });
   }
 
-  function pickRowRole(listIndex: number, input: { readonly rowIndex: number; readonly role: TemplateRoleDto; readonly subject: RoleSubject; readonly subjectId: string }): void {
+  function pickRowSlot(listIndex: number, input: { readonly rowIndex: number; readonly slot: FillSlot; readonly subject: RoleSubject; readonly subjectId: string }): void {
     const { name, columns } = form.lists[listIndex];
     const cells = columns.flatMap((column, columnIndex) => {
       const address = { list: name, name: column };
-      if (fieldRoleIdAt(fieldRoles, address) !== input.role.id) return [];
+      if (fillSlotKeyOf({ fieldRoles, fieldKinds, list: name, name: column }) !== input.slot.key) return [];
       return [listCell(listIndex, input.rowIndex, columnIndex, {
         kind: fieldKindAt(fieldKinds, address),
         attributeId: fieldAttributeIdAt(fieldKinds, address),
@@ -99,8 +99,8 @@ export function GenerationForm({
       })];
     });
     void pickRole({
-      role: input.role, subject: input.subject, subjectId: input.subjectId, cells,
-      picksPath: `lists.${listIndex}.rows.${input.rowIndex}.rolePicks.${input.role.id}`,
+      slot: input.slot, subject: input.subject, subjectId: input.subjectId, cells,
+      picksPath: `lists.${listIndex}.rows.${input.rowIndex}.rolePicks.${input.slot.key}`,
     });
   }
 
@@ -132,8 +132,8 @@ export function GenerationForm({
     <Form layout="vertical" onFinish={handleSubmit(submit)} className={styles.root}>
       <div className={styles.layout}>
         <div className={styles.main}>
-          {rolesOutsideLists.length > 0 ? (
-            <RolesCard control={control} roles={rolesOutsideLists} fieldRoles={fieldRoles} fieldKinds={fieldKinds} fieldCases={fieldCases} onPick={pickFieldsRole} />
+          {slotsOutsideLists.length > 0 ? (
+            <RolesCard control={control} slots={slotsOutsideLists} fields={form.fields} fieldRoles={fieldRoles} fieldKinds={fieldKinds} fieldCases={fieldCases} onPick={pickFieldsSlot} />
           ) : null}
           {form.fields.length > 0 ? (
             <GenerationFieldsCard control={control} fields={form.fields} fieldKinds={fieldKinds} fieldCases={fieldCases} roles={roles} fieldRoles={fieldRoles}
@@ -149,9 +149,9 @@ export function GenerationForm({
               columns={list.columns}
               fieldKinds={fieldKinds}
               fieldCases={fieldCases}
-              roles={rolesInScope(roles, list.name)}
+              slots={fillSlots({ roles, fieldRoles, fieldKinds, list: list.name, fields: list.columns })}
               fieldRoles={fieldRoles}
-              onPickRole={(pick) => pickRowRole(index, pick)}
+              onPickSlot={(pick) => pickRowSlot(index, pick)}
               onApplyCase={(columnIndex, column) => applyColumnCase(index, columnIndex, column)}
             />
           ))}

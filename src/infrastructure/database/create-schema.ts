@@ -136,7 +136,9 @@ const documentTemplateTables = `
     list_name TEXT NOT NULL,
     name TEXT NOT NULL,
     name_folded TEXT NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('PERSON','INVENTORY')),
+    -- Always PERSON: inventory roles were dropped, and a database opened by the build that had them
+    -- keeps the wider check; the column stays so that database still accepts new roles.
+    kind TEXT NOT NULL CHECK (kind = 'PERSON'),
     created_at TEXT NOT NULL,
     UNIQUE (template_id, list_name, name_folded)
   );

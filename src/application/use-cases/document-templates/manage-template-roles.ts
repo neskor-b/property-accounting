@@ -1,4 +1,4 @@
-import { buildTemplateForm, templateRoleName, roleNameTaken, type TemplateForm, type TemplateRole, type TemplateRoleKind } from '../../../domain/document-templates';
+import { buildTemplateForm, templateRoleName, roleNameTaken, type TemplateForm, type TemplateRole } from '../../../domain/document-templates';
 import { err, ok, type Result } from '../../../domain/result';
 import type { DocxTemplateEngine } from '../../ports/docx-template-engine';
 import type { DocumentTemplateRepository } from '../../ports/document-template-repository';
@@ -21,7 +21,7 @@ export class ManageTemplateRoles<Transaction = unknown> {
     return tags.ok ? buildTemplateForm(tags.value) : tags;
   }
 
-  public create(input: { templateId: string; list: string | null; name: string; kind: TemplateRoleKind }): Promise<Result<TemplateRole, TemplateFailure>> {
+  public create(input: { templateId: string; list: string | null; name: string }): Promise<Result<TemplateRole, TemplateFailure>> {
     const name = templateRoleName(input.name);
     if (!name.ok) return Promise.resolve(name);
     return this.transactions.run({ persistenceFailure: storageFailure, work: (transaction) => {
@@ -32,7 +32,7 @@ export class ManageTemplateRoles<Transaction = unknown> {
       if (input.list !== null && !form.value.lists.some((list) => list.name === input.list)) return err(listNotFound);
       const roles = this.repository.listRoles({ transaction, templateId: input.templateId });
       if (roleNameTaken({ roles, list: input.list, name: name.value })) return err(roleNameTakenFailure);
-      return ok(this.repository.insertRole({ transaction, templateId: input.templateId, list: input.list, name: name.value, kind: input.kind }));
+      return ok(this.repository.insertRole({ transaction, templateId: input.templateId, list: input.list, name: name.value }));
     } });
   }
 
@@ -50,7 +50,7 @@ export class ManageTemplateRoles<Transaction = unknown> {
     } });
   }
 
-  /** The role's fields fall back to plain text: a field without a role cannot stay a person or an inventory field. */
+  /** The role's fields fall back to plain text: a field without a role cannot stay a person field. */
   public delete(input: { templateId: string; roleId: string }): Promise<Result<void, TemplateFailure>> {
     return this.transactions.run({ persistenceFailure: storageFailure, work: (transaction) => {
       if (!this.repository.find({ transaction, id: input.templateId })) return err(templateNotFound);

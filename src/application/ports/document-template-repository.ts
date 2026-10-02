@@ -1,4 +1,4 @@
-import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting, TemplateFieldRoleSetting, TemplateRole, TemplateRoleKind } from '../../domain/document-templates';
+import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting, TemplateFieldRoleSetting, TemplateRole } from '../../domain/document-templates';
 import type { GrammaticalCase } from '../../domain/inflection';
 
 export type StoredTemplate = {
@@ -33,7 +33,7 @@ export interface DocumentTemplateRepository<Transaction> {
   saveFieldCase(input: { transaction: Transaction; templateId: string; address: TemplateFieldAddress; grammaticalCase: GrammaticalCase }): void;
   /** In creation order. */
   listRoles(input: { transaction: Transaction; templateId: string }): readonly TemplateRole[];
-  insertRole(input: { transaction: Transaction; templateId: string; list: string | null; name: string; kind: TemplateRoleKind }): TemplateRole;
+  insertRole(input: { transaction: Transaction; templateId: string; list: string | null; name: string }): TemplateRole;
   renameRole(input: { transaction: Transaction; roleId: string; name: string }): void;
   /** The role's field bindings go with it. */
   deleteRole(input: { transaction: Transaction; roleId: string }): void;

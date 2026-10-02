@@ -123,17 +123,16 @@ export const documentTemplateSetFieldKindRequestSchema = z.strictObject({
   if ((request.kind === 'PERSON_ATTRIBUTE') !== (request.attributeId !== null)) {
     context.addIssue({ code: 'custom', path: ['attributeId'], message: 'attributeId is set exactly for PERSON_ATTRIBUTE' });
   }
-  // A role is required for, and only allowed with, a person or an inventory field.
-  const takesRole = request.kind === 'RESPONSIBLE_PERSON' || request.kind === 'PERSON_ATTRIBUTE' || request.kind.startsWith('INVENTORY_');
+  // A role is required for, and only allowed with, a person field.
+  const takesRole = request.kind === 'RESPONSIBLE_PERSON' || request.kind === 'PERSON_ATTRIBUTE';
   if (takesRole !== (request.role !== null)) {
-    context.addIssue({ code: 'custom', path: ['role'], message: 'role is set exactly for person and inventory kinds' });
+    context.addIssue({ code: 'custom', path: ['role'], message: 'role is set exactly for person kinds' });
   }
 });
 export const documentTemplateCreateRoleRequestSchema = z.strictObject({
   id: identifierSchema,
   list: z.string().min(1).nullable(),
   name: z.string(),
-  kind: z.enum(['PERSON', 'INVENTORY']),
 });
 export const documentTemplateRenameRoleRequestSchema = z.strictObject({ id: identifierSchema, roleId: identifierSchema, name: z.string() });
 export const documentTemplateDeleteRoleRequestSchema = z.strictObject({ id: identifierSchema, roleId: identifierSchema });

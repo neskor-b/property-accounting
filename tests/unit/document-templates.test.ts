@@ -45,7 +45,7 @@ function fixtures() {
     listFieldCases: () => [],
     saveFieldCase: () => undefined,
     listRoles: () => [],
-    insertRole: ({ list, name, kind }) => ({ id: 'role-1', list, name, kind }),
+    insertRole: ({ list, name }) => ({ id: 'role-1', list, name }),
     renameRole: () => undefined,
     deleteRole: () => undefined,
     listFieldRoles: () => [],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkFieldRole, roleKindForFieldKind, roleNameTaken, templateRoleName } from '../../src/domain/document-templates';
+import { checkFieldRole, fieldKindTakesRole, roleNameTaken, templateRoleName } from '../../src/domain/document-templates';
 
 describe('template roles', () => {
   it('trims a role name and accepts 1..100 characters', () => {
@@ -17,40 +17,40 @@ describe('template roles', () => {
   });
 
   it('finds a taken name case-insensitively within one scope only', () => {
-    const roles = [{ id: 'r1', list: null, name: 'Здав', kind: 'PERSON' as const }];
+    const roles = [{ id: 'r1', list: null, name: 'Здав' }];
     expect(roleNameTaken({ roles, list: null, name: 'ЗДАВ' })).toBe(true);
     expect(roleNameTaken({ roles, list: 'Позиції', name: 'Здав' })).toBe(false);
     expect(roleNameTaken({ roles, list: null, name: 'здав', exceptId: 'r1' })).toBe(false);
   });
 
-  it('maps field kinds to role kinds', () => {
-    expect(roleKindForFieldKind('RESPONSIBLE_PERSON')).toBe('PERSON');
-    expect(roleKindForFieldKind('PERSON_ATTRIBUTE')).toBe('PERSON');
-    expect(roleKindForFieldKind('INVENTORY_PRICE')).toBe('INVENTORY');
-    expect(roleKindForFieldKind('DATE')).toBeNull();
-    expect(roleKindForFieldKind('TEXT')).toBeNull();
+  it('gives roles to person fields only', () => {
+    expect(fieldKindTakesRole('RESPONSIBLE_PERSON')).toBe(true);
+    expect(fieldKindTakesRole('PERSON_ATTRIBUTE')).toBe(true);
+    expect(fieldKindTakesRole('INVENTORY_PRICE')).toBe(false);
+    expect(fieldKindTakesRole('DATE')).toBe(false);
+    expect(fieldKindTakesRole('TEXT')).toBe(false);
   });
 
-  it('rejects a role of another kind', () => {
-    const role = { id: 'r1', list: null, name: 'Майно', kind: 'INVENTORY' as const };
-    expect(checkFieldRole({ address: { list: null, name: 'ПІБ' }, fieldKind: 'RESPONSIBLE_PERSON', role }))
+  it('rejects a role for an inventory field', () => {
+    const role = { id: 'r1', list: null, name: 'Здав' };
+    expect(checkFieldRole({ address: { list: null, name: 'Назва' }, fieldKind: 'INVENTORY_NAME', role }))
       .toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_KIND_MISMATCH' } });
   });
 
   it('rejects a role of another scope', () => {
-    const role = { id: 'r1', list: 'Позиції', name: 'Здав', kind: 'PERSON' as const };
+    const role = { id: 'r1', list: 'Позиції', name: 'Здав' };
     expect(checkFieldRole({ address: { list: null, name: 'ПІБ' }, fieldKind: 'RESPONSIBLE_PERSON', role }))
       .toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_SCOPE_MISMATCH' } });
   });
 
   it('rejects a role for a kind that takes none', () => {
-    const role = { id: 'r1', list: null, name: 'Здав', kind: 'PERSON' as const };
+    const role = { id: 'r1', list: null, name: 'Здав' };
     expect(checkFieldRole({ address: { list: null, name: 'Дата' }, fieldKind: 'DATE', role }))
       .toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_KIND_MISMATCH' } });
   });
 
   it('accepts a matching role', () => {
-    const role = { id: 'r1', list: null, name: 'Здав', kind: 'PERSON' as const };
+    const role = { id: 'r1', list: null, name: 'Здав' };
     expect(checkFieldRole({ address: { list: null, name: 'ПІБ' }, fieldKind: 'RESPONSIBLE_PERSON', role }).ok).toBe(true);
   });
 });

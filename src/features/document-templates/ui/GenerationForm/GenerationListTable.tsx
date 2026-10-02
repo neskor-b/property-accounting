@@ -4,11 +4,11 @@ import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import { Controller, useFieldArray, useWatch, type Control } from 'react-hook-form';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
-import type { InventorySummaryDto, TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFieldRoleDto, TemplateRoleDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto, TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFieldRoleDto } from '../../../../shared/contracts';
 import { InventoryItemsPicker } from '../../../inventory';
 import { isBlankRow, type GenerationFormValues, type GenerationRow } from '../../model/generation-form-schema';
 import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt, inventoryValue, isInventoryKind } from '../../model/template-field-kinds';
-import { fieldRoleIdAt } from '../../model/template-roles';
+import { fillSlotKeyOf, type FillSlot } from '../../model/template-roles';
 import { FieldCaseButton } from './FieldCaseButton';
 import { RolePicker } from './RolePicker';
 import { TemplateValueInput } from './TemplateValueInput';
@@ -22,16 +22,16 @@ type Props = {
   readonly columns: readonly string[];
   readonly fieldKinds: readonly TemplateFieldKindDto[];
   readonly fieldCases: readonly TemplateFieldCaseDto[];
-  // The roles of this list only.
-  readonly roles: readonly TemplateRoleDto[];
+  // The person roles of this list, and its inventory card when it has inventory columns.
+  readonly slots: readonly FillSlot[];
   readonly fieldRoles: readonly TemplateFieldRoleDto[];
   readonly onApplyCase: (columnIndex: number, column: FieldInflection) => Promise<void>;
-  readonly onPickRole: (input: { readonly rowIndex: number; readonly role: TemplateRoleDto; readonly subject: RoleSubject; readonly subjectId: string }) => void;
+  readonly onPickSlot: (input: { readonly rowIndex: number; readonly slot: FillSlot; readonly subject: RoleSubject; readonly subjectId: string }) => void;
 };
 
 const rowForms = { one: 'рядок', few: 'рядки', many: 'рядків', other: 'рядка' } as const;
 
-export function GenerationListTable({ control, listIndex, name, columns, fieldKinds, fieldCases, roles, fieldRoles, onApplyCase, onPickRole }: Props) {
+export function GenerationListTable({ control, listIndex, name, columns, fieldKinds, fieldCases, slots, fieldRoles, onApplyCase, onPickSlot }: Props) {
   const { fields: rows, append, remove, move, replace } = useFieldArray({
     control,
     name: `lists.${listIndex}.rows`,
@@ -39,32 +39,30 @@ export function GenerationListTable({ control, listIndex, name, columns, fieldKi
   const currentRows = useWatch({ control, name: `lists.${listIndex}.rows` });
   const [pickingItems, setPickingItems] = useState(false);
 
-  const inventoryRoles = roles.filter((role) => role.kind === 'INVENTORY');
-  // Rows come from inventory cards only when the list has exactly one inventory role to say which fields they fill.
-  const itemsRole = inventoryRoles.length === 1 ? inventoryRoles[0] : null;
+  // A list with inventory columns takes rows straight from inventory cards.
+  const itemsSlot = slots.find((slot) => slot.kind === 'INVENTORY') ?? null;
 
-  const columnsOfRole = (roleId: string) => columns.filter((column) => fieldRoleIdAt(fieldRoles, { list: name, name: column }) === roleId);
+  const columnsOfSlot = (slotKey: string) => columns.filter((column) => fillSlotKeyOf({ fieldRoles, fieldKinds, list: name, name: column }) === slotKey);
 
-  function rowFromItem(role: TemplateRoleDto, item: InventorySummaryDto): GenerationRow {
-    const roleColumns = columnsOfRole(role.id);
+  function rowFromItem(slot: FillSlot, item: InventorySummaryDto): GenerationRow {
     return {
       cells: columns.map((column) => {
         const kind = fieldKindAt(fieldKinds, { list: name, name: column });
-        if (!roleColumns.includes(column) || !isInventoryKind(kind)) return { value: '', source: null };
+        if (!isInventoryKind(kind)) return { value: '', source: null };
         const value = inventoryValue(item, kind);
         return { value, source: { base: value, result: value, gender: null } };
       }),
-      rolePicks: { [role.id]: item.id },
+      rolePicks: { [slot.key]: item.id },
     };
   }
 
   function addItems(items: readonly InventorySummaryDto[]): void {
     setPickingItems(false);
-    if (itemsRole === null) return;
+    if (itemsSlot === null) return;
     const existing = currentRows ?? [];
     let kept = existing.length;
     while (kept > 0 && isBlankRow(existing[kept - 1])) kept -= 1;
-    replace([...existing.slice(0, kept), ...items.map((item) => rowFromItem(itemsRole, item))]);
+    replace([...existing.slice(0, kept), ...items.map((item) => rowFromItem(itemsSlot, item))]);
   }
 
   const tableColumns: ColumnsType<(typeof rows)[number]> = [
@@ -75,21 +73,21 @@ export function GenerationListTable({ control, listIndex, name, columns, fieldKi
       align: 'right',
       render: (_value, _row, rowIndex) => <span className={styles.rowNumber}>{rowIndex + 1}</span>,
     },
-    ...roles.map((role) => ({
-      title: role.name,
-      key: `role-${role.id}`,
+    ...slots.map((slot) => ({
+      title: slot.name,
+      key: `slot-${slot.key}`,
       width: 260,
       render: (_value: unknown, _row: (typeof rows)[number], rowIndex: number) => (
         <Controller
-          name={`lists.${listIndex}.rows.${rowIndex}.rolePicks.${role.id}`}
+          name={`lists.${listIndex}.rows.${rowIndex}.rolePicks.${slot.key}`}
           control={control}
           render={({ field }) => (
             <RolePicker
-              ariaLabel={`${name}, рядок ${rowIndex + 1}, роль «${role.name}»`}
-              role={role}
-              attributeIds={columnsOfRole(role.id).flatMap((column) => fieldAttributeIdAt(fieldKinds, { list: name, name: column }) ?? [])}
+              ariaLabel={`${name}, рядок ${rowIndex + 1}, «${slot.name}»`}
+              slot={slot}
+              attributeIds={columnsOfSlot(slot.key).flatMap((column) => fieldAttributeIdAt(fieldKinds, { list: name, name: column }) ?? [])}
               value={field.value ?? null}
-              onPick={({ subject, subjectId }) => onPickRole({ rowIndex, role, subject, subjectId })}
+              onPick={({ subject, subjectId }) => onPickSlot({ rowIndex, slot, subject, subjectId })}
             />
           )}
         />
@@ -193,7 +191,7 @@ export function GenerationListTable({ control, listIndex, name, columns, fieldKi
           >
             Додати рядок
           </Button>
-          {itemsRole !== null ? (
+          {itemsSlot !== null ? (
             <Button type="dashed" block icon={<PlusOutlined aria-hidden="true" />} onClick={() => setPickingItems(true)}>
               Додати кілька
             </Button>
