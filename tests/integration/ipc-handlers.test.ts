@@ -158,6 +158,48 @@ describe('document template IPC boundary', () => {
     expect(setFieldCase).not.toHaveBeenCalled();
   });
 
+  it('routes the responsible people channels to their use cases', async () => {
+    const services = createStubIpcServices();
+    const { handlers } = registerForTest(services);
+    const attributes = vi.spyOn(services.responsiblePersonAttributes, 'create');
+    const create = vi.spyOn(services.responsiblePeople, 'create');
+    const update = vi.spyOn(services.responsiblePeople, 'update');
+    const list = vi.spyOn(services.responsiblePeople, 'list');
+
+    await handlers.get(ipcChannels.responsiblePersonAttributeCreate)?.({} as never, { name: 'Звання' });
+    await handlers.get(ipcChannels.responsiblePersonCreate)?.({} as never, { name: 'Іваненко', gender: 'FEMININE', attributeValues: { a1: 'солдат' } });
+    await handlers.get(ipcChannels.responsiblePersonUpdate)?.({} as never, { id: 'p1', name: 'Іваненко', gender: null, attributeValues: {} });
+    await handlers.get(ipcChannels.responsiblePersonList)?.({} as never, {});
+
+    expect(attributes).toHaveBeenCalledWith('Звання');
+    expect(create).toHaveBeenCalledWith({ name: 'Іваненко', gender: 'FEMININE', attributeValues: [{ attributeId: 'a1', value: 'солдат' }] });
+    expect(update).toHaveBeenCalledWith({ id: 'p1', name: 'Іваненко', gender: null, attributeValues: [] });
+    expect(list).toHaveBeenCalledWith({ includeInactive: false });
+  });
+
+  it('rejects malformed responsible people requests', async () => {
+    const services = createStubIpcServices();
+    const { handlers } = registerForTest(services);
+    const create = vi.spyOn(services.responsiblePeople, 'create');
+    const move = vi.spyOn(services.responsiblePersonAttributes, 'move');
+    const person = { name: 'Іваненко', gender: null, attributeValues: {} };
+
+    for (const [channel, request] of [
+      [ipcChannels.responsiblePersonCreate, { ...person, extra: true }],
+      [ipcChannels.responsiblePersonCreate, { ...person, gender: 'OTHER' }],
+      [ipcChannels.responsiblePersonCreate, { name: 'Іваненко', attributeValues: {} }],
+      [ipcChannels.responsiblePersonCreate, { ...person, attributeValues: { '': 'x' } }],
+      [ipcChannels.responsiblePersonCreate, { ...person, attributeValues: { a1: 1 } }],
+      [ipcChannels.responsiblePersonAttributeMove, { id: 'a1', direction: 'LEFT' }],
+      [ipcChannels.responsiblePersonAttributeCreate, { name: 'Звання', extra: true }],
+      [ipcChannels.responsiblePersonList, { includeInactive: 'yes' }],
+    ] as const) {
+      expect(await handlers.get(channel)?.({} as never, request), `${channel} ${JSON.stringify(request)}`).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    }
+    expect(create).not.toHaveBeenCalled();
+    expect(move).not.toHaveBeenCalled();
+  });
+
   it('rejects malformed inflect requests', async () => {
     const services = createStubIpcServices();
     const inflect = vi.spyOn(services.inflectTemplateValues, 'inflect');
@@ -362,6 +404,7 @@ describe('preload accounting API', () => {
       'home',
       'documentTemplates',
       'generatedDocuments',
+      'responsiblePeople',
     ]);
     expect(Object.keys(api.inventory)).toEqual([
       'search',
@@ -431,6 +474,7 @@ describe('preload accounting API', () => {
     ]);
     expect(Object.keys(api.home)).toEqual(['getDashboard']);
     expect(Object.keys(api.documentTemplates)).toEqual(['list', 'get', 'import', 'rename', 'delete', 'openOriginal', 'setFieldKind', 'setFieldCase', 'inflect']);
+    expect(Object.keys(api.responsiblePeople)).toEqual(['listAttributes', 'createAttribute', 'renameAttribute', 'moveAttribute', 'deactivateAttribute', 'list', 'create', 'update']);
     expect(Object.keys(api.generatedDocuments)).toEqual(['generate', 'list', 'getValues', 'rename', 'link', 'unlink', 'delete', 'open', 'saveAs']);
     expect(Object.isFrozen(api.home)).toBe(true);
     expect('ipcRenderer' in api).toBe(false);
@@ -857,6 +901,14 @@ describe('preload accounting API', () => {
       { invoke: () => api.documentTemplates.delete('template-1'), channel: ipcChannels.documentTemplateDelete, request: { id: 'template-1' } },
       { invoke: () => api.documentTemplates.openOriginal('template-1'), channel: ipcChannels.documentTemplateOpenOriginal, request: { id: 'template-1' } },
       { invoke: () => api.documentTemplates.setFieldKind({ id: 'template-1', list: null, name: 'ПІБ', kind: 'DATE' }), channel: ipcChannels.documentTemplateSetFieldKind, request: { id: 'template-1', list: null, name: 'ПІБ', kind: 'DATE' } },
+      { invoke: () => api.responsiblePeople.listAttributes(), channel: ipcChannels.responsiblePersonAttributeList, request: {} },
+      { invoke: () => api.responsiblePeople.createAttribute('Звання'), channel: ipcChannels.responsiblePersonAttributeCreate, request: { name: 'Звання' } },
+      { invoke: () => api.responsiblePeople.renameAttribute({ id: 'a1', name: 'Посада' }), channel: ipcChannels.responsiblePersonAttributeRename, request: { id: 'a1', name: 'Посада' } },
+      { invoke: () => api.responsiblePeople.moveAttribute({ id: 'a1', direction: 'UP' }), channel: ipcChannels.responsiblePersonAttributeMove, request: { id: 'a1', direction: 'UP' } },
+      { invoke: () => api.responsiblePeople.deactivateAttribute('a1'), channel: ipcChannels.responsiblePersonAttributeDeactivate, request: { id: 'a1' } },
+      { invoke: () => api.responsiblePeople.list({ includeInactive: true }), channel: ipcChannels.responsiblePersonList, request: { includeInactive: true } },
+      { invoke: () => api.responsiblePeople.create({ name: 'Іваненко', gender: null, attributeValues: { a1: 'солдат' } }), channel: ipcChannels.responsiblePersonCreate, request: { name: 'Іваненко', gender: null, attributeValues: { a1: 'солдат' } } },
+      { invoke: () => api.responsiblePeople.update({ id: 'p1', name: 'Іваненко', gender: 'FEMININE', attributeValues: {} }), channel: ipcChannels.responsiblePersonUpdate, request: { id: 'p1', name: 'Іваненко', gender: 'FEMININE', attributeValues: {} } },
       { invoke: () => api.documentTemplates.setFieldCase({ id: 'template-1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' }), channel: ipcChannels.documentTemplateSetFieldCase, request: { id: 'template-1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' } },
       { invoke: () => api.documentTemplates.inflect([{ text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null }]), channel: ipcChannels.documentTemplateInflect, request: { items: [{ text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null }] } },
       { invoke: () => api.generatedDocuments.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title: 'Документ', documentId: null }), channel: ipcChannels.generatedDocumentGenerate, request: { templateId: 'template-1', values: { fields: {}, lists: {} }, title: 'Документ', documentId: null } },
@@ -915,6 +967,13 @@ function createStubIpcServices(): IpcServices {
       rename: missingTemplate, delete: missingTemplate, readOriginal: missingTemplate, setFieldKind: missingTemplate, setFieldCase: missingTemplate,
     },
     generateDocument: { generate: missingTemplate },
+    responsiblePersonAttributes: {
+      list: async () => ({ ok: true as const, value: [] }), create: async () => ({ ok: true as const, value: { id: 'a1', name: 'Звання', sortOrder: 1, isActive: true } }),
+      rename: successfulVoid, move: successfulVoid, deactivate: successfulVoid,
+    },
+    responsiblePeople: {
+      list: async () => ({ ok: true as const, value: [] }), create: async () => ({ ok: true as const, value: { id: 'p1' } }), update: successfulVoid,
+    },
     inflectTemplateValues: { inflect: async () => ({ ok: true as const, value: [] }) },
     generatedDocuments: {
       list: async () => ({ ok: true as const, value: { items: [], total: 0 } }),

@@ -94,6 +94,22 @@ export const documentTemplateInflectRequestSchema = z.strictObject({
     gender: z.enum(['MASCULINE', 'FEMININE']).nullable(),
   })).min(1).max(200),
 });
+export const responsiblePersonAttributeListRequestSchema = z.strictObject({});
+export const responsiblePersonAttributeCreateRequestSchema = z.strictObject({ name: z.string() });
+export const responsiblePersonAttributeRenameRequestSchema = z.strictObject({ id: identifierSchema, name: z.string() });
+export const responsiblePersonAttributeMoveRequestSchema = z.strictObject({ id: identifierSchema, direction: z.enum(['UP', 'DOWN']) });
+export const responsiblePersonAttributeDeactivateRequestSchema = z.strictObject({ id: identifierSchema });
+export const responsiblePersonListRequestSchema = z.strictObject({ includeInactive: z.boolean().optional() });
+const personGenderSchema = z.enum(['MASCULINE', 'FEMININE']).nullable();
+const attributeValuesSchema = z.record(identifierSchema, z.string());
+export const responsiblePersonCreateRequestSchema = z.strictObject({
+  name: z.string(), gender: personGenderSchema, attributeValues: attributeValuesSchema,
+});
+export const responsiblePersonUpdateRequestSchema = z.strictObject({
+  id: identifierSchema, name: z.string(), gender: personGenderSchema, attributeValues: attributeValuesSchema,
+});
+export type ResponsiblePersonCreateRequest = z.infer<typeof responsiblePersonCreateRequestSchema>;
+export type ResponsiblePersonUpdateRequest = z.infer<typeof responsiblePersonUpdateRequestSchema>;
 export const documentTemplateSetFieldKindRequestSchema = z.strictObject({
   id: identifierSchema,
   list: z.string().min(1).nullable(),
