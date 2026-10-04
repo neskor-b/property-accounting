@@ -273,7 +273,7 @@ describe('database schema', () => {
       'inventory_categories',
       'inventory_document_links',
       'inventory_item_categories',
-      'inventory_item_service_overrides',
+      'inventory_item_service_starts',
       'inventory_items',
       'locations',
       'operation_lines',
@@ -372,30 +372,6 @@ describe('database schema', () => {
     expect(() => insert.run('NOMINATIVE')).toThrow(/CHECK/);
     expect(() => insert.run('FOO')).toThrow(/CHECK/);
     expect(insert.run('DATIVE').changes).toBe(1);
-  });
-
-  it('adds document template tables to an existing stamped database', () => {
-    const databasePath = createTestDatabasePath();
-    const original = openTrackedDatabase(databasePath);
-    original.sqlite.exec('DROP TABLE responsible_person_attributes_hidden_in_table; DROP TABLE responsible_person_attribute_values; DROP TABLE responsible_person_genders; DROP TABLE responsible_person_attributes; DROP TABLE document_template_field_roles; DROP TABLE document_template_roles; DROP TABLE document_template_person_attribute_fields; DROP TABLE document_template_field_cases; DROP TABLE document_template_field_kinds; DROP TABLE generated_documents; DROP TABLE document_templates;');
-    original.close();
-
-    const reopened = openTrackedDatabase(databasePath);
-    const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('document_template_field_cases', 'document_template_field_kinds', 'document_template_field_roles', 'document_template_person_attribute_fields', 'document_template_roles', 'document_templates', 'generated_documents', 'responsible_person_attribute_values', 'responsible_person_attributes', 'responsible_person_attributes_hidden_in_table', 'responsible_person_genders') ORDER BY name").all();
-    expect(tables).toEqual([{ name: 'document_template_field_cases' }, { name: 'document_template_field_kinds' }, { name: 'document_template_field_roles' }, { name: 'document_template_person_attribute_fields' }, { name: 'document_template_roles' }, { name: 'document_templates' }, { name: 'generated_documents' }, { name: 'responsible_person_attribute_values' }, { name: 'responsible_person_attributes' }, { name: 'responsible_person_attributes_hidden_in_table' }, { name: 'responsible_person_genders' }]);
-    expect(reopened.sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get()).toEqual({ value: String(SCHEMA_STAMP) });
-  });
-
-  it('adds the inventory attribute tables to an existing stamp-2 database', () => {
-    const databasePath = createTestDatabasePath();
-    const original = openTrackedDatabase(databasePath);
-    original.sqlite.exec('DROP TABLE inventory_item_service_overrides; DROP TABLE inventory_item_categories; DROP TABLE inventory_categories;');
-    original.close();
-
-    const reopened = openTrackedDatabase(databasePath);
-    const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('inventory_categories', 'inventory_item_categories', 'inventory_item_service_overrides') ORDER BY name").all();
-    expect(tables).toEqual([{ name: 'inventory_categories' }, { name: 'inventory_item_categories' }, { name: 'inventory_item_service_overrides' }]);
-    expect(reopened.sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get()).toEqual({ value: '2' });
   });
 
   it('requires posting timestamps to match operation lifecycle state', () => {
@@ -678,6 +654,31 @@ describe('baseline schema', () => {
       .get() as { value: string } | undefined;
 
     expect(stamp?.value).toBe(String(SCHEMA_STAMP));
+    sqlite.close();
+  });
+
+  it('refuses legacy stamp-2 databases without changing their schema or data', () => {
+    const sqlite = new BetterSqlite3(':memory:');
+    sqlite.exec(`
+      CREATE TABLE app_metadata (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+      INSERT INTO app_metadata VALUES ('schema_stamp', '2');
+      CREATE TABLE legacy_records (id TEXT PRIMARY KEY, value TEXT);
+      INSERT INTO legacy_records VALUES ('retained', 'original');
+    `);
+    const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
+    expect(() => createSchema(sqlite)).toThrow(/несумісн/);
+    expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(schema);
+    expect(sqlite.prepare('SELECT * FROM legacy_records').all()).toEqual([{ id: 'retained', value: 'original' }]);
+    sqlite.close();
+  });
+
+  it('does not repair or extend the schema on reopen', () => {
+    const sqlite = new BetterSqlite3(':memory:');
+    createSchema(sqlite);
+    sqlite.exec('DROP INDEX operations_posted_order_idx');
+    const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
+    createSchema(sqlite);
+    expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(schema);
     sqlite.close();
   });
 

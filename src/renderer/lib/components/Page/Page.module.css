@@ -64,3 +64,24 @@
 .body {
   min-width: 0;
 }
+
+.header:has(.titleActions) .heading {
+  flex: 1;
+}
+
+.header:has(.titleActions) .headingText {
+  flex: 1;
+}
+
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.titleActions {
+  flex-shrink: 0;
+}

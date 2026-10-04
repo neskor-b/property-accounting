@@ -1,8 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
-import { backfillTemplateRoles } from './backfill-template-roles';
 
-export const SCHEMA_STAMP = 2;
+export const SCHEMA_STAMP = 3;
 
 const STAMP_KEY = 'schema_stamp';
 
@@ -18,9 +16,8 @@ const inventoryDocumentLinkTables = `
 `;
 
 /**
- * Зворотно сумісний доважок: категорія майна і ручний строк експлуатації живуть
- * в окремих таблицях, тож `inventory_items` не змінюється, а штамп лишається `2`.
- * Відсутність рядка означає «без категорії» і «рахувати від початку періоду».
+ * Категорія майна і запуск експлуатації — окремі реквізити картки.
+ * Відсутність рядка означає «без категорії» і «на зберіганні».
  */
 const inventoryAttributeTables = `
   CREATE TABLE IF NOT EXISTS inventory_categories (
@@ -39,7 +36,7 @@ const inventoryAttributeTables = `
   CREATE INDEX IF NOT EXISTS inventory_item_categories_category_idx
     ON inventory_item_categories(category_id);
 
-  CREATE TABLE IF NOT EXISTS inventory_item_service_overrides (
+  CREATE TABLE IF NOT EXISTS inventory_item_service_starts (
     inventory_item_id TEXT PRIMARY KEY NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
     period_start_date TEXT NOT NULL,
     served_since_date TEXT NOT NULL
@@ -58,11 +55,6 @@ const operationHistoryIndexes = `
     ON operation_lines(inventory_item_id, operation_id, quantity_milli);
 `;
 
-/**
- * Зворотно сумісний доважок, як і `operationHistoryIndexes`: порожня таблиця
- * не змінює жодного наявного запиту, тому штамп схеми лишається `2`, а наявна
- * робоча база й раніше зроблені копії доганяють схему на відкритті.
- */
 const recordTagTables = `
   CREATE TABLE IF NOT EXISTS document_tags (
     document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
@@ -457,10 +449,6 @@ export function createSchema(sqlite: BetterSqlite3.Database): void {
     );
   }
   if (stamp === SCHEMA_STAMP) {
-    // Backward-compatible additions only: indexes and empty tables. An older build
-    // ignores them, so the stamp stays a compatibility marker rather than a version.
-    sqlite.exec(`${operationHistoryIndexes}${inventoryDocumentLinkTables}${inventoryAttributeTables}${recordTagTables}${responsiblePersonAttributeTables}${documentTemplateTables}`);
-    backfillTemplateRoles({ sqlite, createId: randomUUID, now: () => new Date().toISOString() });
     return;
   }
 

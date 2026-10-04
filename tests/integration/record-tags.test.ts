@@ -15,10 +15,6 @@ import {
   type DatabaseContext,
 } from '../../src/infrastructure/database/connection';
 import {
-  createSchema,
-  SCHEMA_STAMP,
-} from '../../src/infrastructure/database/create-schema';
-import {
   SqliteDocumentRepository,
   SqliteReferenceRepository,
 } from '../../src/infrastructure/database/sqlite-catalog-repositories';
@@ -155,10 +151,6 @@ afterEach(() => {
 });
 
 describe('схема позначок', () => {
-  it('лишає штамп схеми незмінним', () => {
-    expect(SCHEMA_STAMP).toBe(2);
-  });
-
   it('створює обидві таблиці позначок', () => {
     const context = openTestDatabase();
     const tables = context.sqlite
@@ -186,26 +178,7 @@ describe('схема позначок', () => {
     expect(() => insert.run('doc-1', 'терміново', 'терміново', 1)).toThrow();
   });
 
-  it('додає таблиці до наявної бази з тим самим штампом', () => {
-    const context = openTestDatabase();
-    context.sqlite.exec('DROP TABLE document_tags; DROP TABLE operation_tags;');
 
-    createSchema(context.sqlite);
-
-    const tables = context.sqlite
-      .prepare(
-        `SELECT name FROM sqlite_master
-         WHERE type = 'table' AND name IN ('document_tags', 'operation_tags')
-         ORDER BY name`,
-      )
-      .all() as { readonly name: string }[];
-    expect(tables.map((table) => table.name)).toEqual(['document_tags', 'operation_tags']);
-    expect(
-      context.sqlite
-        .prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'")
-        .get(),
-    ).toEqual({ value: String(SCHEMA_STAMP) });
-  });
 });
 
 describe('сховище позначок', () => {

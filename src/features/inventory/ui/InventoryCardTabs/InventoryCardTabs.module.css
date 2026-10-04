@@ -39,20 +39,6 @@
   border-top: 1px solid var(--ant-color-border-secondary);
 }
 
-.timelineGroups {
-  display: grid;
-  gap: 8px;
-}
-
-.monthTitle {
-  margin: 0 0 14px !important;
-  color: var(--ant-color-text-secondary) !important;
-  font-size: 13px !important;
-  font-weight: 600 !important;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-}
-
 .operationTimeline {
   margin-inline-start: 4px;
 }
@@ -121,7 +107,3 @@
   }
 }
 
-.documentSelect {
-  flex: 1;
-  min-width: 240px;
-}

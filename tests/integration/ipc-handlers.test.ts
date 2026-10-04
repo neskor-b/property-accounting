@@ -29,6 +29,7 @@ import {
 } from '../../src/main/register-ipc';
 import {
   inventorySearchRequestSchema,
+  inventoryCreateRequestSchema,
   inventoryUpdateRequestSchema,
   operationPostRequestSchema,
   type OperationPostRequest,
@@ -60,6 +61,21 @@ describe('typed IPC request schemas', () => {
     expect(result.success).toBe(false);
   });
 
+  it('rejects a service term on card creation', () => {
+    const result = inventoryCreateRequestSchema.safeParse({
+      inventoryNumber: 'INV-1',
+      name: 'Printer',
+      unit: 'шт.',
+      unitPriceMinor: 100,
+      bookId: null,
+      sheet: null,
+      categoryId: null,
+      serviceTermChange: { kind: 'KEEP' },
+    });
+
+    expect(result.success).toBe(false);
+  });
+
   it('accepts every editable inventory field as exact serializable values', () => {
     const request = {
       id: 'inventory-1',
@@ -85,6 +101,7 @@ describe('typed IPC request schemas', () => {
     { kind: 'SET', parts: { years: 0, months: 0, days: 1.5 } },
     { kind: 'KEEP', parts: { years: 0, months: 0, days: 0 } },
     { kind: 'CLEAR' },
+    { kind: 'RESET' },
   ])('rejects the service term change %o', (serviceTermChange) => {
     const result = inventoryUpdateRequestSchema.safeParse({
       id: 'inventory-1',
@@ -478,6 +495,7 @@ describe('preload accounting API', () => {
     ]);
     expect(Object.keys(api.inventory)).toEqual([
       'attachDocument',
+      'attachDocumentToMany',
       'detachDocument',
       'search',
       'getCard',
@@ -486,6 +504,8 @@ describe('preload accounting API', () => {
       'archive',
       'exportList',
       'openExport',
+      'startService',
+      'cancelService',
     ]);
     expect(Object.keys(api.operations)).toEqual([
       'post',
@@ -579,7 +599,6 @@ describe('preload accounting API', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
-      initialServiceTerm: null,
     } as const;
     const inventoryUpdateRequest = {
       inventoryNumber: '0000000000000000000000000000042',
@@ -632,6 +651,11 @@ describe('preload accounting API', () => {
         request: { inventoryItemId: 'inventory-1', documentId: 'document-1' },
       },
       {
+        invoke: () => api.inventory.attachDocumentToMany({ documentId: 'document-1', inventoryItemIds: ['inventory-1', 'inventory-2'] }),
+        channel: ipcChannels.inventoryAttachDocumentToMany,
+        request: { documentId: 'document-1', inventoryItemIds: ['inventory-1', 'inventory-2'] },
+      },
+      {
         invoke: () => api.inventory.detachDocument({ inventoryItemId: 'inventory-1', documentId: 'document-1' }),
         channel: ipcChannels.inventoryDetachDocument,
         request: { inventoryItemId: 'inventory-1', documentId: 'document-1' },
@@ -650,6 +674,16 @@ describe('preload accounting API', () => {
         invoke: () => api.inventory.openExport({ filePath: '/tmp/export.xlsx' }),
         channel: ipcChannels.inventoryOpenExport,
         request: { filePath: '/tmp/export.xlsx' },
+      },
+      {
+        invoke: () => api.inventory.startService({ target: { kind: 'IDS', ids: ['inventory-1'] }, servedSince: '2026-10-04' }),
+        channel: ipcChannels.inventoryStartService,
+        request: { target: { kind: 'IDS', ids: ['inventory-1'] }, servedSince: '2026-10-04' },
+      },
+      {
+        invoke: () => api.inventory.cancelService('inventory-1'),
+        channel: ipcChannels.inventoryCancelService,
+        request: { id: 'inventory-1' },
       },
       {
         invoke: () => api.operations.post(operationRequest),
@@ -1071,7 +1105,7 @@ function createStubIpcServices(): IpcServices {
       rename: missingGenerated, link: missingGenerated, unlink: missingGenerated,
       delete: missingGenerated, readFile: missingGenerated, getValues: missingGenerated,
     },
-    inventoryDocuments: { attach: successfulVoid, detach: successfulVoid },
+    inventoryDocuments: { attach: successfulVoid, attachMany: successfulVoid, detach: successfulVoid },
     inventory: {
       search: emptyPage,
       getCard: async () => null,
@@ -1085,6 +1119,8 @@ function createStubIpcServices(): IpcServices {
       }),
       archive: successfulVoid,
     },
+    startInventoryService: { execute: async () => ({ ok: true as const, value: { startedIds: [], skipped: [] } }) },
+    cancelInventoryService: { execute: successfulVoid },
     inventoryExport: {
       describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 1 }),
       execute: async () => ({ ok: true, value: { rowCount: 1 } }),
@@ -1333,6 +1369,50 @@ describe('main-process IPC handlers', () => {
       ok: false,
       error: { code: 'DOCUMENT_TYPE_NOT_FOUND', message: 'Тип документа не знайдено' },
     });
+  });
+
+  it('routes a service start to its use case', async () => {
+    const services = createStubIpcServices();
+    const start = vi.fn(services.startInventoryService.execute);
+    services.startInventoryService.execute = start;
+    const { handlers } = registerForTest(services);
+    const request = { target: { kind: 'FILTER', filters: { query: 'стіл', categoryId: 'cat-1' } }, servedSince: '2026-10-04' };
+
+    expect(await handlers.get(ipcChannels.inventoryStartService)?.({} as IpcMainInvokeEvent, request))
+      .toEqual({ ok: true, value: { startedIds: [], skipped: [] } });
+    expect(start).toHaveBeenCalledExactlyOnceWith(request);
+  });
+
+  it('routes a service cancellation to its use case', async () => {
+    const services = createStubIpcServices();
+    const cancel = vi.fn(services.cancelInventoryService.execute);
+    services.cancelInventoryService.execute = cancel;
+    const { handlers } = registerForTest(services);
+
+    expect(await handlers.get(ipcChannels.inventoryCancelService)?.({} as IpcMainInvokeEvent, { id: 'inventory-1' }))
+      .toEqual({ ok: true, value: undefined });
+    expect(cancel).toHaveBeenCalledExactlyOnceWith('inventory-1');
+  });
+
+  const validServiceStart = { target: { kind: 'IDS', ids: ['inventory-1'] }, servedSince: '2026-10-04' };
+  it.each([
+    { channel: ipcChannels.inventoryStartService, trusted: true, request: { ...validServiceStart, extra: true }, code: 'INVALID_REQUEST' },
+    { channel: ipcChannels.inventoryStartService, trusted: true, request: { ...validServiceStart, target: { kind: 'IDS', ids: [] } }, code: 'INVALID_REQUEST' },
+    { channel: ipcChannels.inventoryStartService, trusted: true, request: { ...validServiceStart, target: { kind: 'FILTER', filters: { query: '', holderScope: 'HOLDER' } } }, code: 'INVALID_REQUEST' },
+    { channel: ipcChannels.inventoryStartService, trusted: false, request: validServiceStart, code: 'UNAUTHORIZED_IPC_SENDER' },
+    { channel: ipcChannels.inventoryCancelService, trusted: true, request: { id: 'inventory-1', extra: true }, code: 'INVALID_REQUEST' },
+    { channel: ipcChannels.inventoryCancelService, trusted: false, request: { id: 'inventory-1' }, code: 'UNAUTHORIZED_IPC_SENDER' },
+  ])('rejects inventory service request on $channel: $code', async ({ channel, trusted, request, code }) => {
+    const services = createStubIpcServices();
+    const start = vi.fn(services.startInventoryService.execute);
+    const cancel = vi.fn(services.cancelInventoryService.execute);
+    services.startInventoryService.execute = start;
+    services.cancelInventoryService.execute = cancel;
+    const { handlers } = registerForTest(services, trusted);
+
+    expect(await handlers.get(channel)?.({} as IpcMainInvokeEvent, request)).toMatchObject({ ok: false, error: { code } });
+    expect(start).not.toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
   });
 
   it('deletes the requested document through its command channel', async () => {
@@ -1845,7 +1925,6 @@ describe('main-process IPC handlers', () => {
         bookId: null,
         sheet: null,
         categoryId: null,
-        initialServiceTerm: null,
       },
     );
 
@@ -1896,7 +1975,6 @@ describe('main-process IPC handlers', () => {
           bookId: null,
           sheet: null,
           categoryId: null,
-          initialServiceTerm: null,
         },
       ),
     ).resolves.toEqual({
@@ -2803,5 +2881,28 @@ describe('inventory document link IPC', () => {
     expect(change).not.toHaveBeenCalled();
     expect(await trusted.handlers.get(channel)?.({} as never, request)).toEqual({ ok: true, value: undefined });
     expect(change).toHaveBeenCalledExactlyOnceWith(request);
+  });
+  it('validates the attach-to-many input and sender before forwarding the exact request', async () => {
+    const services = createStubIpcServices();
+    const attachMany = vi.spyOn(services.inventoryDocuments, 'attachMany');
+    const trusted = registerForTest(services);
+    const untrusted = registerForTest(services, false);
+    const channel = ipcChannels.inventoryAttachDocumentToMany;
+    const request = { documentId: 'doc-a', inventoryItemIds: ['item-a', 'item-b'] };
+    expect(channel).toBe('accounting:inventory:attach-document-many');
+    expect(await untrusted.handlers.get(channel)?.({} as never, request)).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED_IPC_SENDER' } });
+    for (const invalid of [
+      {},
+      { ...request, documentId: '' },
+      { ...request, inventoryItemIds: [] },
+      { ...request, inventoryItemIds: [''] },
+      { ...request, inventoryItemIds: Array.from({ length: 1001 }, (_, index) => `item-${index}`) },
+      { ...request, inventoryItemId: 'item-a' },
+    ]) {
+      expect(await trusted.handlers.get(channel)?.({} as never, invalid)).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    }
+    expect(attachMany).not.toHaveBeenCalled();
+    expect(await trusted.handlers.get(channel)?.({} as never, request)).toEqual({ ok: true, value: undefined });
+    expect(attachMany).toHaveBeenCalledExactlyOnceWith(request);
   });
 });

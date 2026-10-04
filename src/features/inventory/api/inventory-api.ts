@@ -9,6 +9,7 @@ import type {
   InventoryCardDto,
   InventoryExportOpenOutcomeDto,
   InventoryExportOutcomeDto,
+  InventoryServiceStartReportDto,
   InventorySummaryDto,
   PageDto,
 } from '../../../shared/contracts';
@@ -18,6 +19,7 @@ import type {
   InventoryExportListRequest,
   InventoryOpenExportRequest,
   InventorySearchRequest,
+  InventoryStartServiceRequest,
 } from '../../../shared/schemas';
 import {
   type SearchSelectOption,
@@ -231,14 +233,62 @@ export function useInventoryArchiveMutation(inventoryId: string) {
   });
 }
 
-export function useInventoryAttachDocumentMutation(inventoryItemId: string) {
+/** Each IPC request respects the 1000-card limit; retries skip existing links. */
+export function useInventoryAttachDocumentMutation(inventoryItemIds: readonly string[]) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (documentId: string) => invokeAccountingApi(
-      () => window.accountingApi.inventory.attachDocument({ inventoryItemId, documentId }),
-      'Не вдалося прикріпити документ',
-    ),
-    onSuccess: () => invalidateInventory(queryClient, inventoryItemId),
+    mutationFn: async (documentId: string) => {
+      if (inventoryItemIds.length === 1) {
+        await invokeAccountingApi(
+          () => window.accountingApi.inventory.attachDocument({ inventoryItemId: inventoryItemIds[0], documentId }),
+          'Не вдалося прикріпити документ',
+        );
+        return;
+      }
+      // FILTER starts may exceed the explicit-list IPC limit. Each batch is atomic;
+      // if a later batch fails, retrying all batches is safe because links are idempotent.
+      const attachmentBatchSize = 1000;
+      for (let offset = 0; offset < inventoryItemIds.length; offset += attachmentBatchSize) {
+        await invokeAccountingApi(
+          () => window.accountingApi.inventory.attachDocumentToMany({
+            documentId,
+            inventoryItemIds: inventoryItemIds.slice(offset, offset + attachmentBatchSize),
+          }),
+          'Не вдалося прикріпити документ до всіх карток. Повторіть прикріплення: наявні зв’язки збережено',
+        );
+      }
+    },
+    // Refresh partial successes too, without one invalidation per card.
+    onSettled: () => inventoryItemIds.length === 1
+      ? invalidateInventory(queryClient, inventoryItemIds[0])
+      : invalidateAllInventory(queryClient),
+    retry: false,
+  });
+}
+
+/** A filter target names no cards up front, so every cached card and list is refreshed at once. */
+export function useInventoryStartServiceMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: InventoryStartServiceRequest): Promise<InventoryServiceStartReportDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.startService(request),
+        'Не вдалося почати експлуатацію',
+      ),
+    onSuccess: async () => Promise.all([invalidateAllInventory(queryClient), invalidateHome(queryClient)]).then(() => undefined),
+    retry: false,
+  });
+}
+
+export function useInventoryCancelServiceMutation(inventoryId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.cancelService(inventoryId),
+        'Не вдалося скасувати експлуатацію',
+      ),
+    onSuccess: async () => Promise.all([invalidateInventory(queryClient, inventoryId), invalidateHome(queryClient)]).then(() => undefined),
     retry: false,
   });
 }

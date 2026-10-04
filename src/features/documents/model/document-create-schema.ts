@@ -33,8 +33,9 @@ export type DocumentCreateSchema = ReturnType<typeof buildDocumentCreateSchema>;
 export type DocumentCreateFormInput = z.input<DocumentCreateSchema>;
 export type DocumentCreateFormValues = z.output<DocumentCreateSchema>;
 
-export function documentCreateDefaults(): DocumentCreateFormInput {
-  return { ...documentFormDefaults(null, ''), statusId: '' };
+/** `documentDate` lets a caller pre-fill the date it already knows (an ISO date), still editable. */
+export function documentCreateDefaults(documentDate = ''): DocumentCreateFormInput {
+  return { ...documentFormDefaults(null, ''), documentDate, statusId: '' };
 }
 
 /**

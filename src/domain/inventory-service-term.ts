@@ -1,6 +1,7 @@
 import {
   addCalendarDays,
   calendarDifference,
+  isValidCalendarDate,
   subtractCalendarMonths,
   type CalendarDuration,
 } from './calendar-date';
@@ -15,18 +16,10 @@ export type ServiceMovement = {
 
 export type ServicePeriod = { readonly start: string; readonly end: string | null };
 
-export type ServiceOverride = { readonly periodStart: string; readonly servedSince: string };
-
-export type InventoryServiceTerm = CalendarDuration & {
-  readonly since: string;
-  readonly until: string | null;
-  readonly isManual: boolean;
-};
-
 const maximumYears = 100;
 const maximumMonths = 11;
 const maximumDays = 30;
-const notInServiceText = 'не в експлуатації';
+const invalidServedSinceMessage = 'Дата початку експлуатації має бути коректною і не пізніше сьогодні';
 const invalidTermMessage = 'Строк має бути цілим: років 0–100, місяців 0–11, днів 0–30';
 
 const pluralRules = new Intl.PluralRules('uk-UA');
@@ -66,21 +59,6 @@ export function currentServicePeriod(movements: readonly ServiceMovement[]): Ser
   return period;
 }
 
-export function describeServiceTerm(input: {
-  readonly movements: readonly ServiceMovement[];
-  readonly override: ServiceOverride | null;
-  readonly today: string;
-}): InventoryServiceTerm | null {
-  const period = currentServicePeriod(input.movements);
-  if (!period) {
-    return null;
-  }
-  const isManual = input.override?.periodStart === period.start;
-  const since = isManual && input.override ? input.override.servedSince : period.start;
-  const until = period.end;
-  return { ...calendarDifference(since, until ?? input.today), since, until, isManual };
-}
-
 export type ServiceTermInvalid = {
   readonly code: 'INVENTORY_SERVICE_TERM_INVALID';
   readonly message: string;
@@ -111,10 +89,7 @@ export function servedSinceDate(today: string, parts: CalendarDuration): string 
   return addCalendarDays(subtractCalendarMonths(today, parts.years * 12 + parts.months), -parts.days);
 }
 
-export function formatServiceTerm(term: InventoryServiceTerm | null): string {
-  if (!term) {
-    return notInServiceText;
-  }
+function formatDuration(term: CalendarDuration): string {
   const texts = (['years', 'months', 'days'] as const)
     .filter((unit) => term[unit] > 0)
     .map((unit) => {
@@ -122,4 +97,85 @@ export function formatServiceTerm(term: InventoryServiceTerm | null): string {
       return `${term[unit]} ${unitForms[unit][form] ?? unitForms[unit].many}`;
     });
   return texts.length > 0 ? texts.join(' ') : '0 днів';
+}
+
+export type ServiceStart = { readonly periodStart: string; readonly servedSince: string };
+
+export type InventoryServiceState =
+  | { readonly kind: 'NONE' }
+  | { readonly kind: 'STORED' }
+  | { readonly kind: 'IN_SERVICE'; readonly term: CalendarDuration; readonly since: string }
+  | {
+      readonly kind: 'WITHDRAWN';
+      readonly term: CalendarDuration;
+      readonly since: string;
+      readonly withdrawnOn: string;
+    };
+
+/** The states a list can be narrowed to: a card with no state is never asked for by name. */
+export type ServiceStateFilter = Exclude<InventoryServiceState['kind'], 'NONE'>;
+
+export function describeServiceState(input: {
+  readonly movements: readonly ServiceMovement[];
+  readonly start: ServiceStart | null;
+  readonly today: string;
+}): InventoryServiceState {
+  const period = currentServicePeriod(input.movements);
+  if (!period) {
+    return { kind: 'NONE' };
+  }
+  const start = input.start?.periodStart === period.start ? input.start : null;
+  if (!start) {
+    return period.end === null ? { kind: 'STORED' } : { kind: 'NONE' };
+  }
+  const since = start.servedSince;
+  const term = calendarDifference(since, period.end ?? input.today);
+  return period.end === null
+    ? { kind: 'IN_SERVICE', term, since }
+    : { kind: 'WITHDRAWN', term, since, withdrawnOn: period.end };
+}
+
+export function serviceStartRefusal(
+  state: InventoryServiceState,
+): 'ZERO_BALANCE' | 'ALREADY_IN_SERVICE' | null {
+  switch (state.kind) {
+    case 'STORED':
+      return null;
+    case 'IN_SERVICE':
+      return 'ALREADY_IN_SERVICE';
+    case 'NONE':
+    case 'WITHDRAWN':
+      return 'ZERO_BALANCE';
+  }
+}
+
+export type ServiceDateInvalid = {
+  readonly code: 'INVENTORY_SERVICE_DATE_INVALID';
+  readonly message: string;
+};
+
+export function validateServedSince(input: {
+  readonly servedSince: string;
+  readonly today: string;
+}): Result<string, ServiceDateInvalid> {
+  // ISO calendar dates compare correctly as strings.
+  const isValid = isValidCalendarDate(input.servedSince) && input.servedSince <= input.today;
+  return isValid
+    ? ok(input.servedSince)
+    : err({ code: 'INVENTORY_SERVICE_DATE_INVALID', message: invalidServedSinceMessage });
+}
+
+export function formatServiceState(state: InventoryServiceState): string {
+  switch (state.kind) {
+    case 'NONE':
+      return '—';
+    case 'STORED':
+      return 'на зберіганні';
+    case 'IN_SERVICE':
+      return formatDuration(state.term);
+    case 'WITHDRAWN': {
+      const [year, month, day] = state.withdrawnOn.split('-');
+      return `${formatDuration(state.term)}, знято ${day}.${month}.${year}`;
+    }
+  }
 }

@@ -14,7 +14,7 @@ The business specification splits the system in two, and the code preserves that
 - A type's primitive is immutable once an operation has been posted with it, otherwise historical balances stop reconciling.
 - Never generate DDL at runtime. Never create tables or columns from user input.
 - Configuration is referenced, never copied: renaming a type or a status shows everywhere, including on documents created earlier. No configuration snapshot in the first iteration.
-- The schema is a single baseline DDL in `src/infrastructure/database/create-schema.ts`. No migration chain until the first release: the database is recreated and re-imported instead.
+- The schema is a single baseline DDL in `src/infrastructure/database/create-schema.ts`. No migration chain until the first release: new databases use the current baseline; incompatible databases are refused without conversion.
 - The `is_signed` flag warns. It never blocks posting an operation or changing a status.
 
 ## 2. Tiers of rigor

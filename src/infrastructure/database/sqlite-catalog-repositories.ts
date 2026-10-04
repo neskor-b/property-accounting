@@ -35,10 +35,15 @@ import {
   holderMatchesFilter,
   type HolderFilter,
 } from '../../domain/inventory';
-import { describeServiceTerm, formatServiceTerm } from '../../domain/inventory-service-term';
+import {
+  describeServiceState,
+  formatServiceState,
+  type InventoryServiceState,
+  type ServiceStateFilter,
+} from '../../domain/inventory-service-term';
 import { err, ok, type Result } from '../../domain/result';
 import { localCalendarDate } from '../local-calendar-date';
-import { readServiceMovements, readServiceOverrides } from './sqlite-inventory-service-inputs';
+import { readServiceMovements, readServiceStarts } from './sqlite-inventory-service-inputs';
 import { readTagsByRecord } from './sqlite-record-tag-queries';
 
 type CatalogSystem = {
@@ -50,7 +55,7 @@ type CatalogSystem = {
 
 type InventoryRow = Omit<
   InventorySummaryDto,
-  'isActive' | 'totalValueMinor' | 'holderQuantityMilli' | 'holderValueMinor' | 'serviceTerm' | 'serviceTermText'
+  'isActive' | 'totalValueMinor' | 'holderQuantityMilli' | 'holderValueMinor' | 'serviceState' | 'serviceStateText'
 > & {
   readonly isActive: number;
 };
@@ -121,7 +126,7 @@ function addCatalogQuantity(total: number, next: number | null): number {
 
 function inventorySummary(
   row: InventoryRow,
-  serviceTerm: InventorySummaryDto['serviceTerm'],
+  serviceState: InventorySummaryDto['serviceState'],
 ): InventorySummaryDto {
   if (!Number.isSafeInteger(row.totalQuantityMilli)) {
     throw new Error('Catalog total exceeds the safe integer range');
@@ -138,8 +143,8 @@ function inventorySummary(
   return {
     ...row,
     isActive: row.isActive === 1,
-    serviceTerm,
-    serviceTermText: formatServiceTerm(serviceTerm),
+    serviceState,
+    serviceStateText: formatServiceState(serviceState),
     totalValueMinor: totalValue === 0 ? 0 : totalValue.value,
     holderQuantityMilli: null,
     holderValueMinor: null,
@@ -196,7 +201,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
     query: InventorySearch,
   ): Promise<Page<InventorySummaryDto>> {
     try {
-      const { where, parameters } = this.buildInventoryFilter(query);
+      const { where, parameters } = this.selectInventory(query);
       const total = this.sqlite
         .prepare(`SELECT COUNT(*) AS count FROM inventory_items ${where}`)
         .get(...parameters) as { count: number };
@@ -226,7 +231,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
 
   public async listForExport(filters: InventoryFilters): Promise<readonly InventoryExportRow[]> {
     try {
-      const { where, parameters } = this.buildInventoryFilter(filters);
+      const { where, parameters } = this.selectInventory(filters);
       const rows = this.sqlite
         .prepare(
           `${this.inventoryRowSelect}
@@ -304,22 +309,51 @@ export class SqliteInventoryRepository implements InventoryRepository {
     }
   }
 
-  /** Service terms are derived from the journal for the whole batch of rows at once, never stored. */
-  private summaries(rows: readonly InventoryRow[]): InventorySummaryDto[] {
-    const ids = rows.map((row) => row.id);
+  /** Service states are derived from the journal for the whole batch of cards at once, never stored. */
+  private serviceStates(ids: readonly string[]): Map<string, InventoryServiceState> {
     const movements = readServiceMovements(this.sqlite, ids);
-    const overrides = readServiceOverrides(this.sqlite, ids);
+    const starts = readServiceStarts(this.sqlite, ids);
     const today = this.system.today();
-    return rows.map((row) =>
-      inventorySummary(
-        row,
-        describeServiceTerm({
-          movements: movements.get(row.id) ?? [],
-          override: overrides.get(row.id) ?? null,
-          today,
-        }),
-      ),
+    return new Map(
+      ids.map((id) => [
+        id,
+        describeServiceState({ movements: movements.get(id) ?? [], start: starts.get(id) ?? null, today }),
+      ]),
     );
+  }
+
+  private summaries(rows: readonly InventoryRow[]): InventorySummaryDto[] {
+    const states = this.serviceStates(rows.map((row) => row.id));
+    return rows.map((row) => inventorySummary(row, states.get(row.id) ?? { kind: 'NONE' }));
+  }
+
+  /**
+   * The selection `search` pages through and `listForExport` (and a bulk action over it) reads
+   * whole. A service state is derived from the journal, not stored, so it cannot be a SQL
+   * condition: the remaining filters pick the candidate cards, the domain describes their states
+   * in one batch, and the matching ids become the selection — counting, ordering and paging then
+   * run over it exactly as without the filter.
+   */
+  private selectInventory(
+    query: Pick<InventorySearch, 'query' | 'ids' | 'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'state' | 'serviceState'>,
+  ): { readonly where: string; readonly parameters: unknown[] } {
+    const filter = this.buildInventoryFilter(query);
+    if (!query.serviceState) {
+      return filter;
+    }
+    const candidateIds = this.sqlite
+      .prepare(`SELECT inventory_items.id FROM inventory_items ${filter.where}`)
+      .pluck()
+      .all(...filter.parameters) as string[];
+    return {
+      where: 'WHERE inventory_items.id IN (SELECT value FROM json_each(?))',
+      parameters: [JSON.stringify(this.idsInServiceState(candidateIds, query.serviceState))],
+    };
+  }
+
+  private idsInServiceState(ids: readonly string[], serviceState: ServiceStateFilter): string[] {
+    const states = this.serviceStates(ids);
+    return ids.filter((id) => states.get(id)?.kind === serviceState);
   }
 
   private readInventoryRow(id: string): InventoryRow | undefined {

@@ -16,9 +16,11 @@ import type {
   InventoryCreateRequest,
   InventoryUpdateRequest,
   InventoryDocumentLinkRequest,
+  InventoryDocumentAttachManyRequest,
   InventoryExportListRequest,
   InventoryOpenExportRequest,
   InventorySearchRequest,
+  InventoryStartServiceRequest,
   OperationAvailableBalancesRequest,
   OperationJournalRequest,
   OperationTypeAllowedDocumentTypesRequest,
@@ -76,6 +78,8 @@ export type PublicErrorCode =
   | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
   | 'INVENTORY_NOT_IN_SERVICE'
   | 'INVENTORY_SERVICE_TERM_INVALID'
+  | 'INVENTORY_SERVICE_DATE_INVALID'
+  | 'INVENTORY_SERVICE_NOT_STARTED'
   | 'CATALOG_RECORD_NOT_FOUND'
   | 'REFERENCE_NAME_REQUIRED'
   | 'DUPLICATE_STATUS_CONFIGURATION'
@@ -172,16 +176,24 @@ export type PageDto<Value> = {
   readonly offset: number;
 };
 
-export type InventoryServiceTermDto = {
+type ServiceTermPartsDto = {
   readonly years: number;
   readonly months: number;
   readonly days: number;
-  /** Дата «в експлуатації з» (YYYY-MM-DD). */
-  readonly since: string;
-  /** Кінець періоду, коли залишок нульовий; `null`, поки майно в експлуатації. */
-  readonly until: string | null;
-  readonly isManual: boolean;
 };
+
+/** Стан експлуатації картки: `NONE` — без стану, `STORED` — на зберіганні, `IN_SERVICE` — в
+ * експлуатації, `WITHDRAWN` — знято з експлуатації. Дати — YYYY-MM-DD. */
+export type InventoryServiceStateDto =
+  | { readonly kind: 'NONE' }
+  | { readonly kind: 'STORED' }
+  | { readonly kind: 'IN_SERVICE'; readonly term: ServiceTermPartsDto; readonly since: string }
+  | {
+      readonly kind: 'WITHDRAWN';
+      readonly term: ServiceTermPartsDto;
+      readonly since: string;
+      readonly withdrawnOn: string;
+    };
 
 export type InventorySummaryDto = {
   readonly id: string;
@@ -195,9 +207,8 @@ export type InventorySummaryDto = {
   readonly categoryName: string | null;
   readonly sheet: string | null;
   readonly isActive: boolean;
-  /** `null` — картка не в експлуатації (жодного разу не мала додатного залишку). */
-  readonly serviceTerm: InventoryServiceTermDto | null;
-  readonly serviceTermText: string;
+  readonly serviceState: InventoryServiceStateDto;
+  readonly serviceStateText: string;
   readonly totalQuantityMilli: number;
   readonly totalValueMinor: number;
   /** Залишок у межах застосованого фільтра тримача (місце і/або особа); `null`, коли жодного не
@@ -530,6 +541,16 @@ export type InventoryExportOutcomeDto =
   | { readonly status: 'CANCELLED' }
   | { readonly status: 'CREATED'; readonly filePath: string; readonly rowCount: number };
 
+/** Пропущена картка називається інвентарним номером: звіт показує її без окремого запиту. */
+export type InventoryServiceStartReportDto = {
+  readonly startedIds: readonly string[];
+  readonly skipped: readonly {
+    readonly inventoryItemId: string;
+    readonly inventoryNumber: string;
+    readonly reason: 'ZERO_BALANCE' | 'ALREADY_IN_SERVICE';
+  }[];
+};
+
 /** `REVEALED` — систему не вдалося попросити відкрити файл, тому показано його в теці. */
 export type InventoryExportOpenOutcomeDto = {
   readonly status: 'OPENED' | 'REVEALED';
@@ -673,6 +694,7 @@ export type AccountingApi = Readonly<{
   }>;
   inventory: Readonly<{
     attachDocument(request: InventoryDocumentLinkRequest): Promise<Result<void>>;
+    attachDocumentToMany(request: InventoryDocumentAttachManyRequest): Promise<Result<void>>;
     detachDocument(request: InventoryDocumentLinkRequest): Promise<Result<void>>;
     search(request: InventorySearchRequest): Promise<Result<PageDto<InventorySummaryDto>>>;
     getCard(id: string): Promise<Result<InventoryCardDto | null>>;
@@ -681,6 +703,8 @@ export type AccountingApi = Readonly<{
     archive(id: string): Promise<Result<void>>;
     exportList(request: InventoryExportListRequest): Promise<Result<InventoryExportOutcomeDto>>;
     openExport(request: InventoryOpenExportRequest): Promise<Result<InventoryExportOpenOutcomeDto>>;
+    startService(request: InventoryStartServiceRequest): Promise<Result<InventoryServiceStartReportDto>>;
+    cancelService(id: string): Promise<Result<void>>;
   }>;
   operations: Readonly<{
     post(request: OperationPostRequest): Promise<Result<PostedOperationDto>>;

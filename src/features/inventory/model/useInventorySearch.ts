@@ -23,10 +23,11 @@ const unsetFilterValues: InventoryFilterValues = {
   locationId: null,
   personId: null,
   state: 'ACTIVE',
+  serviceState: null,
 };
 
 export function useInventorySearch() {
-  const { query, page, bookId, categoryId, sheet, locationId, personId, state, holderScope } =
+  const { query, page, bookId, categoryId, sheet, locationId, personId, state, serviceState, holderScope } =
     inventoryListRoute.useSearch();
   const navigate = inventoryListRoute.useNavigate();
   const [enteredQuery, setEnteredQuery] = useState(query);
@@ -49,7 +50,18 @@ export function useInventorySearch() {
     [enteredQuery],
   );
 
-  const params = { query, page, bookId, categoryId, sheet, locationId, personId, state, holderScope };
+  const params = {
+    query,
+    page,
+    bookId,
+    categoryId,
+    sheet,
+    locationId,
+    personId,
+    state,
+    serviceState,
+    holderScope,
+  };
   const filters = inventoryFiltersFromParams(params);
 
   /** Applies a full filter draft in one navigation (`docs/rules/renderer.md` §6b): computes the
@@ -87,6 +99,7 @@ export function useInventorySearch() {
   const search = useInventorySearchQuery(inventorySearchRequestFrom(params, offset));
 
   return {
+    params,
     query,
     enteredQuery,
     setEnteredQuery,
@@ -94,7 +107,9 @@ export function useInventorySearch() {
     applyFilters,
     clearFilter,
     clearFilters,
-    hasAppliedFilters: Boolean(bookId || categoryId || sheet || locationId || personId || state !== 'ACTIVE'),
+    hasAppliedFilters: Boolean(
+      bookId || categoryId || sheet || locationId || personId || serviceState || state !== 'ACTIVE',
+    ),
     holderScope,
     setHolderScope,
     page,

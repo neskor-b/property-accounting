@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { Button, Empty, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
@@ -24,7 +24,18 @@ type InventoryTableProps = {
   readonly emptyAction?: ReactNode;
   readonly filters: InventoryFilterValues;
   readonly holderScope: InventoryHolderScope;
+  readonly selectedIds: readonly string[];
+  readonly onSelectionChange: (ids: readonly string[]) => void;
 };
+
+/** A click or key press aimed at a control inside the row (the selection checkbox, the copy
+ * button) belongs to that control and must not also open the card. */
+function isAimedAtNestedControl(target: EventTarget): boolean {
+  return (
+    target instanceof Element &&
+    target.closest('button, a, input, label, select, textarea, [role="button"], [role="link"]') !== null
+  );
+}
 
 /** The quantity a "Кількість" cell shows: the holder's own share while `HOLDER` is selected and
  * resolved for this card, the card's full total otherwise (decision 124/125). */
@@ -85,7 +96,7 @@ function buildColumns(scopeLabel: string | null, holderScope: InventoryHolderSco
     },
     {
       title: 'Строк експлуатації',
-      render: (inventory) => inventory.serviceTermText,
+      render: (inventory) => inventory.serviceStateText,
     },
     {
       title: `Кількість${suffix}`,
@@ -116,6 +127,8 @@ export function InventoryTable({
   emptyAction,
   filters,
   holderScope,
+  selectedIds,
+  onSelectionChange,
 }: InventoryTableProps) {
   const locations = useReferenceOptions('LOCATION');
   const persons = useReferenceOptions('RESPONSIBLE_PERSON');
@@ -140,12 +153,13 @@ export function InventoryTable({
     return {
       tabIndex: 0,
       'aria-label': `Відкрити картку майна ${inventory.name}; натисніть Enter або Пробіл`,
-      onClick: () => openInventoryCard(inventory.id),
+      onClick: (event: MouseEvent<HTMLDivElement>) => {
+        if (!isAimedAtNestedControl(event.target)) {
+          openInventoryCard(inventory.id);
+        }
+      },
       onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
-        if (
-          event.target instanceof Element &&
-          event.target.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
-        ) {
+        if (isAimedAtNestedControl(event.target)) {
           return;
         }
         if (event.key === 'Enter' || event.key === ' ') {
@@ -183,6 +197,13 @@ export function InventoryTable({
         ),
       }}
       onRow={onRow}
+      rowSelection={{
+        selectedRowKeys: [...selectedIds],
+        // Keeps rows ticked on other pages in the selection (design §3.5).
+        preserveSelectedRowKeys: true,
+        onChange: (keys) => onSelectionChange(keys.map(String)),
+        getCheckboxProps: (inventory) => ({ 'aria-label': `Вибрати ${inventory.name}` }),
+      }}
       pagination={{
         current: page,
         pageSize,

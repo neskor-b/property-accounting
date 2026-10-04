@@ -17,6 +17,8 @@ import {
 import { ManageDocuments } from '../application/use-cases/documents/manage-documents';
 import { ManageDocumentTypes } from '../application/use-cases/documents/manage-document-types';
 import { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
+import { StartInventoryService } from '../application/use-cases/inventory/start-inventory-service';
+import { CancelInventoryService } from '../application/use-cases/inventory/cancel-inventory-service';
 import { PostOperation } from '../application/use-cases/operations/post-operation';
 import { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
 import { ManageOperationTypes } from '../application/use-cases/operations/manage-operation-types';
@@ -182,6 +184,17 @@ export function createIpcServices(input: {
       inventoryRepository,
       referenceRepository,
       { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
+    ),
+    startInventoryService: new StartInventoryService(
+      new SqliteTransactionRunner(input.sqlite),
+      new SqliteInventoryCardWriter(),
+      inventoryRepository,
+      { today: localCalendarDate },
+    ),
+    cancelInventoryService: new CancelInventoryService(
+      new SqliteTransactionRunner(input.sqlite),
+      new SqliteInventoryCardWriter(),
+      { today: localCalendarDate },
     ),
     inventoryExport: {
       describe: exportInventoryList.describe.bind(exportInventoryList),

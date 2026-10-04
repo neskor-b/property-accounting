@@ -1,6 +1,6 @@
 import type { CalendarDuration } from '../../domain/calendar-date';
 import type { InventoryDetailsInput } from '../../domain/inventory';
-import type { InventoryServiceTerm } from '../../domain/inventory-service-term';
+import type { InventoryServiceState, ServiceStateFilter } from '../../domain/inventory-service-term';
 import type { MovementPrimitive } from '../../domain/movement';
 import type { OperationState } from '../../domain/operations';
 import type { DocumentDetails, DocumentError, DocumentInput } from '../../domain/documents';
@@ -34,6 +34,8 @@ export type InventorySearch = {
   /** undefined means any person; null means stock without a responsible person. */
   readonly personId?: string | null;
   readonly state?: InventoryStateFilter;
+  /** Derived from the journal, so it narrows the selection after the SQL filters, before paging. */
+  readonly serviceState?: ServiceStateFilter;
 };
 
 /** Which balance an export or a screen shows once a holder filter (location and/or person) is
@@ -44,7 +46,7 @@ export type InventoryHolderScope = 'HOLDER' | 'TOTAL';
  * whole filtered selection, never a page or a specific set of cards. */
 export type InventoryFilters = Omit<InventorySearch, 'limit' | 'offset' | 'ids'>;
 
-export type InventoryServiceTermDto = InventoryServiceTerm;
+export type InventoryServiceStateDto = InventoryServiceState;
 
 export type InventorySummaryDto = {
   readonly id: string;
@@ -58,9 +60,8 @@ export type InventorySummaryDto = {
   readonly categoryName: string | null;
   readonly sheet: string | null;
   readonly isActive: boolean;
-  /** `null` — картка не в експлуатації (жодного разу не мала додатного залишку). */
-  readonly serviceTerm: InventoryServiceTermDto | null;
-  readonly serviceTermText: string;
+  readonly serviceState: InventoryServiceStateDto;
+  readonly serviceStateText: string;
   readonly totalQuantityMilli: number;
   readonly totalValueMinor: number;
   /** Залишок у межах застосованого фільтра тримача (місце і/або особа); `null`, коли жодного не
@@ -121,16 +122,10 @@ export type InventoryCardDto = InventorySummaryDto & {
 
 export type ServiceTermChange =
   | { readonly kind: 'KEEP' }
-  | { readonly kind: 'SET'; readonly parts: CalendarDuration }
-  | { readonly kind: 'RESET' };
+  | { readonly kind: 'SET'; readonly parts: CalendarDuration };
 
 export type CreateInventoryInput = InventoryDetailsInput & {
   readonly categoryId: string | null;
-  /** A manual term entered together with the opening balance, bound to that operation's date. */
-  readonly initialServiceTerm: {
-    readonly parts: CalendarDuration;
-    readonly periodStart: string;
-  } | null;
 };
 
 export type UpdateInventoryInput = InventoryDetailsInput & {
@@ -175,7 +170,9 @@ export type InventoryError = StorageError
         | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
         | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
         | 'INVENTORY_NOT_IN_SERVICE'
-        | 'INVENTORY_SERVICE_TERM_INVALID';
+        | 'INVENTORY_SERVICE_TERM_INVALID'
+        | 'INVENTORY_SERVICE_DATE_INVALID'
+        | 'INVENTORY_SERVICE_NOT_STARTED';
       readonly message: string;
     }
   | RecordNotFoundError<'INVENTORY_ITEM'>

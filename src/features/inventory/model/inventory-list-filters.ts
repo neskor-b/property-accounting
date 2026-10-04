@@ -7,6 +7,15 @@ import type { InventorySearchParams } from './inventory-search-params';
 // rather than reaching into this module's internals (mirrors documents' equivalent pair).
 const inventoryPageSize = 20;
 
+export type InventoryServiceStateFilter = NonNullable<InventorySearchRequest['serviceState']>;
+
+/** Shared by the drawer's options and the applied chip, so both name a state the same way. */
+export const serviceStateLabels = {
+  STORED: 'на зберіганні',
+  IN_SERVICE: 'в експлуатації',
+  WITHDRAWN: 'знято з експлуатації',
+} as const satisfies Record<InventoryServiceStateFilter, string>;
+
 /**
  * Typed, UI-friendly mirror of the filter fields in `InventorySearchParams`. An unset id filter is
  * `null` (never `undefined`) so a controlled Ant Design `Select` always has a defined value;
@@ -20,12 +29,13 @@ export type InventoryFilterValues = {
   readonly locationId: string | null;
   readonly personId: string | null;
   readonly state: 'ACTIVE' | 'ARCHIVED' | 'ALL';
+  readonly serviceState: InventoryServiceStateFilter | null;
 };
 
 /** The subset of `InventorySearchParams` that `inventoryFilterPatch` writes back to the route. */
 export type InventoryFilterPatch = Pick<
   InventorySearchParams,
-  'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'state'
+  'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'state' | 'serviceState'
 >;
 
 export type InventoryFilterChip = {
@@ -62,13 +72,14 @@ export function inventoryFiltersFromParams(params: InventorySearchParams): Inven
     locationId: params.locationId ?? null,
     personId: params.personId ?? null,
     state: params.state,
+    serviceState: params.serviceState ?? null,
   };
 }
 
 /** Converts route search params (plus a computed page offset) into the request shape the search
  * query sends over IPC. Sparse: an unset filter is omitted, never sent as `''`/`null`; `state` is
  * omitted for its default `'ACTIVE'` too, since the backend already defaults to it when absent
- * (`ManageInventory.normalizeSearch`) — sending it explicitly would just be a second way to say
+ * (`normalizeInventorySearch` in `src/application/use-cases/inventory/inventory-filters.ts`) — sending it explicitly would just be a second way to say
  * the same thing. */
 export function inventorySearchRequestFrom(
   params: InventorySearchParams,
@@ -82,20 +93,23 @@ export function inventorySearchRequestFrom(
     ...(params.locationId ? { locationId: params.locationId } : {}),
     ...(params.personId ? { personId: params.personId } : {}),
     ...(params.state !== 'ACTIVE' ? { state: params.state } : {}),
+    ...(params.serviceState ? { serviceState: params.serviceState } : {}),
     limit: inventoryPageSize,
     offset,
   };
 }
 
-/** Same sparse filters as `inventorySearchRequestFrom`, without pagination and with `holderScope`
- * added: the export reads the whole current selection, in the same scope the screen shows it.
- * Takes the typed `filters` a page already has, not raw route params — a page calls this from its
- * own `useInventorySearch()` result, not from the route directly. */
-export function inventoryExportListRequestFrom(
+/** The filters a FILTER start-service target carries: the export's filters without `holderScope`. */
+export type InventoryListFilterRequest = Omit<InventoryExportListRequest, 'holderScope'>;
+
+/** Same sparse filters as `inventorySearchRequestFrom`, without pagination: the whole current
+ * selection, as both the export and «Вибрати всі за фільтром» address it. Takes the typed `filters`
+ * a page already has, not raw route params — a page calls this from its own `useInventorySearch()`
+ * result, not from the route directly. */
+export function inventoryListFilterRequestFrom(
   query: string,
   filters: InventoryFilterValues,
-  holderScope: InventoryHolderScope,
-): InventoryExportListRequest {
+): InventoryListFilterRequest {
   return {
     query,
     ...(filters.bookId ? { bookId: filters.bookId } : {}),
@@ -104,8 +118,17 @@ export function inventoryExportListRequestFrom(
     ...(filters.locationId ? { locationId: filters.locationId } : {}),
     ...(filters.personId ? { personId: filters.personId } : {}),
     ...(filters.state !== 'ACTIVE' ? { state: filters.state } : {}),
-    holderScope,
+    ...(filters.serviceState ? { serviceState: filters.serviceState } : {}),
   };
+}
+
+/** The export reads the whole current selection, in the same scope the screen shows it. */
+export function inventoryExportListRequestFrom(
+  query: string,
+  filters: InventoryFilterValues,
+  holderScope: InventoryHolderScope,
+): InventoryExportListRequest {
+  return { ...inventoryListFilterRequestFrom(query, filters), holderScope };
 }
 
 /** `''` reads as "cleared" everywhere a filter value crosses back into the route: the schema
@@ -139,6 +162,7 @@ export function inventoryFilterPatch(draft: InventoryFilterValues): InventoryFil
     locationId: normalizedFilterValue(draft.locationId),
     personId: normalizedFilterValue(draft.personId),
     state: draft.state,
+    serviceState: draft.serviceState ?? undefined,
   };
 }
 
@@ -185,6 +209,10 @@ export function inventoryFilterChips(
 
   if (filters.state !== 'ACTIVE') {
     chips.push({ key: 'state', label: `Стан: ${stateLabels[filters.state]}` });
+  }
+
+  if (filters.serviceState !== null) {
+    chips.push({ key: 'serviceState', label: `Експлуатація: ${serviceStateLabels[filters.serviceState]}` });
   }
 
   return chips;

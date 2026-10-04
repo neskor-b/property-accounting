@@ -27,6 +27,14 @@ export const inventoryDocumentLinkRequestSchema = z.strictObject({
 });
 export type InventoryDocumentLinkRequest = z.infer<typeof inventoryDocumentLinkRequestSchema>;
 
+export const inventoryDocumentAttachManyRequestSchema = z.strictObject({
+  documentId: identifierSchema,
+  inventoryItemIds: z.array(identifierSchema).min(1).max(1000),
+});
+export type InventoryDocumentAttachManyRequest = z.infer<typeof inventoryDocumentAttachManyRequestSchema>;
+
+const serviceStateFilterSchema = z.enum(['STORED', 'IN_SERVICE', 'WITHDRAWN']);
+
 export const inventorySearchRequestSchema = z.strictObject({
   query: z.string(),
   // Межа та сама, що в `operationAvailableBalancesRequestSchema`: майстер операцій резолвить
@@ -40,6 +48,7 @@ export const inventorySearchRequestSchema = z.strictObject({
   locationId: identifierSchema.optional(),
   personId: identifierSchema.nullable().optional(),
   state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
+  serviceState: serviceStateFilterSchema.optional(),
 });
 
 export const inventoryExportListRequestSchema = z.strictObject({
@@ -50,7 +59,17 @@ export const inventoryExportListRequestSchema = z.strictObject({
   locationId: identifierSchema.optional(),
   personId: identifierSchema.optional(),
   state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
+  serviceState: serviceStateFilterSchema.optional(),
   holderScope: z.enum(['HOLDER', 'TOTAL']),
+});
+
+// Вибір «усі N за фільтром» передається фільтрами, тож перелік лишається вибором рядків.
+export const inventoryStartServiceRequestSchema = z.strictObject({
+  target: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('IDS'), ids: z.array(identifierSchema).min(1).max(1000) }),
+    z.strictObject({ kind: z.literal('FILTER'), filters: inventoryExportListRequestSchema.omit({ holderScope: true }) }),
+  ]),
+  servedSince: z.string(),
 });
 
 export const inventoryOpenExportRequestSchema = z.strictObject({
@@ -74,7 +93,6 @@ const serviceTermPartsSchema = z.strictObject({
 
 export const inventoryCreateRequestSchema = inventoryDetailsRequestSchema.extend({
   categoryId: identifierSchema.nullable(),
-  initialServiceTerm: z.strictObject({ parts: serviceTermPartsSchema, periodStart: z.string() }).nullable(),
 });
 
 const inventoryUpdateDetailsRequestSchema = inventoryDetailsRequestSchema.extend({
@@ -82,7 +100,6 @@ const inventoryUpdateDetailsRequestSchema = inventoryDetailsRequestSchema.extend
   serviceTermChange: z.discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('KEEP') }),
     z.strictObject({ kind: z.literal('SET'), parts: serviceTermPartsSchema }),
-    z.strictObject({ kind: z.literal('RESET') }),
   ]),
 });
 
@@ -415,6 +432,7 @@ export const dataCreateDatabaseRequestSchema = z.strictObject({
 export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema>;
 export type InventoryExportListRequest = z.infer<typeof inventoryExportListRequestSchema>;
 export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportRequestSchema>;
+export type InventoryStartServiceRequest = z.infer<typeof inventoryStartServiceRequestSchema>;
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
 export type IdentifierRequest = z.infer<typeof identifierRequestSchema>;

@@ -25,6 +25,8 @@ type DocumentCreateFormProps = {
   // undefined means "every active type"; a narrowed list is what the basis-document modal passes
   // (Task 9), where only the operation type's allowed types may be created.
   readonly allowedDocumentTypeIds?: readonly string[];
+  // An ISO date the caller already knows; the user can still change it.
+  readonly initialDocumentDate?: string;
   readonly submitLabel: string;
   readonly isSaving: boolean;
   readonly saveDocument: (request: DocumentCreateRequest) => Promise<void>;
@@ -32,6 +34,7 @@ type DocumentCreateFormProps = {
 
 export function DocumentCreateForm({
   allowedDocumentTypeIds,
+  initialDocumentDate,
   submitLabel,
   isSaving,
   saveDocument,
@@ -59,7 +62,7 @@ export function DocumentCreateForm({
           availableTypes.find((type) => type.id === values.documentTypeId) ?? null,
         ),
       )(values, context, options),
-    defaultValues: documentCreateDefaults(),
+    defaultValues: documentCreateDefaults(initialDocumentDate),
   });
 
   const documentTypeId = useWatch({ control, name: 'documentTypeId' });
