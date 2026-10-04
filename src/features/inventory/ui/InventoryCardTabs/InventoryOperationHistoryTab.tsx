@@ -5,7 +5,7 @@ import {
   FileTextOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
-import { Empty, Flex, Space, Tag, Timeline, Typography } from 'antd';
+import { Collapse, Empty, Flex, Space, Tag, Timeline, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
 import type { InventoryCardDto, InventoryOperationDto } from '../../../../shared/contracts';
@@ -88,16 +88,19 @@ export function InventoryOperationHistoryTab({
         · найновіші події показано першими
       </Typography.Text>
 
-      <div className={styles.timelineGroups}>
-        {groupedOperations.map((group) => (
-          <section key={group.key} aria-labelledby={`operation-month-${group.key}`}>
-            <Typography.Title
-              id={`operation-month-${group.key}`}
-              level={5}
-              className={styles.monthTitle}
-            >
-              {group.label}
-            </Typography.Title>
+      <Collapse
+        defaultActiveKey={[groupedOperations[0].key]}
+        items={groupedOperations.map((group) => ({
+          key: group.key,
+          label: group.label,
+          extra: (
+            <Typography.Text type="secondary">
+              {formatUkrainianCount(group.operations.length, {
+                one: 'операція', few: 'операції', many: 'операцій', other: 'операції',
+              })}
+            </Typography.Text>
+          ),
+          children: (
             <Timeline
               className={styles.operationTimeline}
               items={group.operations.map((operation) => ({
@@ -173,9 +176,9 @@ export function InventoryOperationHistoryTab({
                 ),
               }))}
             />
-          </section>
-        ))}
-      </div>
+          ),
+        }))}
+      />
     </div>
   );
 }
