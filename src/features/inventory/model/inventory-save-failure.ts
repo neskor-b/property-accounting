@@ -16,6 +16,8 @@ const fieldByFailureCode: Readonly<Record<string, keyof InventoryFormInput>> = {
   INVENTORY_NAME_REQUIRED: 'name',
   INVENTORY_UNIT_REQUIRED: 'unit',
   INVENTORY_PRICE_INVALID: 'unitPrice',
+  INVENTORY_SERVICE_TERM_INVALID: 'serviceYears',
+  INVENTORY_NOT_IN_SERVICE: 'serviceYears',
 };
 
 export type NewlyChosenReferences = {

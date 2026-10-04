@@ -13,13 +13,15 @@ import {
   type InventoryFormInput,
   type InventoryFormValues,
 } from '../../model/inventory-form-schema';
-import { FormActions } from '../../../../renderer/lib/components';
+import { FormActions, FormSection } from '../../../../renderer/lib/components';
+import type { ServiceTermAction } from '../../model/inventory-form-request';
 import { inventorySaveFailureField } from '../../model/inventory-save-failure';
+import { ServiceTermFields } from '../ServiceTermFields';
 import { InventoryDetailsFields } from '../InventoryDetailsFields';
 
 type InventoryFormProps = {
   readonly inventory: InventoryCardDto;
-  readonly saveInventoryDetails: (values: InventoryFormValues) => Promise<void>;
+  readonly saveInventoryDetails: (values: InventoryFormValues, termAction: ServiceTermAction) => Promise<void>;
   readonly isSaving: boolean;
 };
 
@@ -68,10 +70,10 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
     }
   }, [inventory, isDirty, reset]);
 
-  async function submitInventoryDetails(values: InventoryFormValues): Promise<void> {
+  async function submitInventoryDetails(values: InventoryFormValues, termAction: ServiceTermAction): Promise<void> {
     resetAfterSuccessfulSave.current = true;
     try {
-      await saveInventoryDetails(values);
+      await saveInventoryDetails(values, termAction);
     } catch (error) {
       resetAfterSuccessfulSave.current = false;
       const failure = publicErrorOf(error, 'Не вдалося зберегти зміни');
@@ -90,12 +92,31 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
   }
 
   function submitInventoryForm(): void {
-    void handleSubmit(submitInventoryDetails)();
+    void handleSubmit((values) => submitInventoryDetails(values, 'AS_ENTERED'))();
+  }
+
+  function resetServiceTerm(): void {
+    void handleSubmit((values) => submitInventoryDetails(values, 'RESET'))();
   }
 
   return (
     <Form layout="vertical" onFinish={submitInventoryForm}>
       <InventoryDetailsFields control={control} errors={errors} />
+      <FormSection
+        title="Експлуатація"
+        description="Строк рахується з журналу руху; вказати його вручну можна, поки залишок більший за нуль."
+      >
+        <ServiceTermFields
+          control={control}
+          errors={errors}
+          disabledReason={inventory.totalQuantityMilli === 0 ? 'Майно не в експлуатації: залишок нульовий' : null}
+        />
+        {inventory.serviceTerm?.isManual ? (
+          <Button htmlType="button" disabled={isSaving} onClick={resetServiceTerm}>
+            Рахувати від початку періоду
+          </Button>
+        ) : null}
+      </FormSection>
       <FormActions status={isDirty ? 'Є незбережені зміни' : 'Змін немає'}>
         <Button
           htmlType="button"
