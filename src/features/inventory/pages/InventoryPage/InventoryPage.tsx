@@ -1,5 +1,7 @@
-import { Alert, App as AntdApp, Button, Flex, Input, Space } from 'antd';
+import { Alert, App as AntdApp, Button, Flex, Input, Space, Typography } from 'antd';
 import { Link, useLinkProps } from '@tanstack/react-router';
+import { useState } from 'react';
+import type { InventoryStartServiceRequest } from '../../../../shared/schemas';
 import {
   failureNotification,
   RendererError,
@@ -9,15 +11,24 @@ import {
   useExportInventoryListMutation,
   useOpenInventoryExportMutation,
 } from '../../api/inventory-api';
-import { inventoryExportListRequestFrom } from '../../model/inventory-list-filters';
+import {
+  inventoryExportListRequestFrom,
+  inventoryListFilterRequestFrom,
+} from '../../model/inventory-list-filters';
 import { useInventorySearch } from '../../model/useInventorySearch';
+import { useInventorySelection } from '../../model/useInventorySelection';
+import { InventoryBulkActions } from '../../ui/InventoryBulkActions';
 import { InventoryFilterChips } from '../../ui/InventoryFilterChips';
 import { InventoryFilterDrawer } from '../../ui/InventoryFilterDrawer';
 import { InventoryTable } from '../../ui/InventoryTable';
+import { StartServiceModal } from '../../ui/StartServiceModal';
 
 const searchFieldLabel = 'Інвентарний номер або найменування';
 const exportFailureMessage = 'Не вдалося експортувати перелік майна';
 const openFailureMessage = 'Не вдалося відкрити файл';
+// The IDS target's own bound (`inventoryStartServiceRequestSchema`); a larger selection is addressed
+// by its filters through «Вибрати всі за фільтром».
+const startServiceIdsLimit = 1000;
 
 function inventorySearchErrorMessage(error: Error | null): string {
   return error instanceof RendererError ? error.message : 'Не вдалося завантажити майно';
@@ -36,6 +47,7 @@ export function InventoryPage() {
     holderScope,
     page,
     pageSize,
+    params,
     query,
     search,
     setEnteredQuery,
@@ -44,7 +56,30 @@ export function InventoryPage() {
   } = useInventorySearch();
   const exportInventoryList = useExportInventoryListMutation();
   const openInventoryExport = useOpenInventoryExportMutation();
-  const isSelectionEmpty = (search.data?.total ?? 0) === 0;
+  const isListEmpty = (search.data?.total ?? 0) === 0;
+  const selection = useInventorySelection(params);
+  const [isStartServiceOpen, setStartServiceOpen] = useState(false);
+  const pageItems = search.data?.items ?? [];
+  const matchingCount = search.data?.total ?? 0;
+  const selectedCount = selection.allMatching ? matchingCount : selection.selectedIds.length;
+  const isWholePageSelected =
+    pageItems.length > 0 && pageItems.every((inventory) => selection.selectedIds.includes(inventory.id));
+  // «Усі за фільтром» addresses the exact filters the current search was sent with, so the action
+  // starts the same cards the list shows — including those on pages never opened.
+  const startServiceTarget: InventoryStartServiceRequest['target'] = selection.allMatching
+    ? { kind: 'FILTER', filters: inventoryListFilterRequestFrom(query, filters) }
+    : { kind: 'IDS', ids: [...selection.selectedIds] };
+
+  function openStartService(): void {
+    if (!selection.allMatching && selection.selectedIds.length > startServiceIdsLimit) {
+      notification.warning({
+        message: `Можна вибрати не більше ${startServiceIdsLimit} карток`,
+        description: 'Щоб діяти над більшою кількістю, звузьте фільтри й скористайтеся «Вибрати всі за фільтром».',
+      });
+      return;
+    }
+    setStartServiceOpen(true);
+  }
 
   /** Відкриває сам файл; якщо система не має чим — показує його в теці, і це теж успіх. */
   async function openExportedFile(filePath: string, notificationKey: string): Promise<void> {
@@ -93,7 +128,7 @@ export function InventoryPage() {
         <Flex gap="small">
           <Button
             loading={exportInventoryList.isPending}
-            disabled={isSelectionEmpty}
+            disabled={isListEmpty}
             onClick={() => void exportList()}
           >
             Експортувати
@@ -126,11 +161,30 @@ export function InventoryPage() {
           onHolderScopeChange={setHolderScope}
         />
 
+        {selectedCount > 0 ? (
+          <Flex gap="middle" align="center" wrap>
+            <InventoryBulkActions selectedCount={selectedCount} onStartService={openStartService} />
+            {selection.allMatching ? (
+              <Typography.Text>Вибрано всі {matchingCount} за фільтром.</Typography.Text>
+            ) : isWholePageSelected && matchingCount > selection.selectedIds.length ? (
+              <>
+                <Typography.Text>Вибрано {pageItems.length} на сторінці.</Typography.Text>
+                <Button type="link" onClick={selection.selectAllMatching}>
+                  Вибрати всі {matchingCount} за фільтром
+                </Button>
+              </>
+            ) : null}
+            <Button type="link" onClick={selection.clear}>
+              Скасувати вибір
+            </Button>
+          </Flex>
+        ) : null}
+
         {search.isError ? (
           <Alert type="error" showIcon title={inventorySearchErrorMessage(search.error)} />
         ) : (
           <InventoryTable
-            items={search.data?.items ?? []}
+            items={pageItems}
             loading={search.isLoading}
             page={page}
             pageSize={pageSize}
@@ -142,9 +196,20 @@ export function InventoryPage() {
             emptyAction={<Link to="/inventory/new">Створити першу картку</Link>}
             filters={filters}
             holderScope={holderScope}
+            // Under «усі за фільтром» every row of the list is in the selection; unticking one
+            // falls back to an explicit list of ids.
+            selectedIds={selection.allMatching ? pageItems.map((inventory) => inventory.id) : selection.selectedIds}
+            onSelectionChange={selection.select}
           />
         )}
       </Space>
+      <StartServiceModal
+        target={startServiceTarget}
+        cardCount={selectedCount}
+        open={isStartServiceOpen}
+        onClose={() => setStartServiceOpen(false)}
+        onStarted={selection.clear}
+      />
     </Page>
   );
 }

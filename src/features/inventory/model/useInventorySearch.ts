@@ -99,6 +99,7 @@ export function useInventorySearch() {
   const search = useInventorySearchQuery(inventorySearchRequestFrom(params, offset));
 
   return {
+    params,
     query,
     enteredQuery,
     setEnteredQuery,

@@ -99,15 +99,17 @@ export function inventorySearchRequestFrom(
   };
 }
 
-/** Same sparse filters as `inventorySearchRequestFrom`, without pagination and with `holderScope`
- * added: the export reads the whole current selection, in the same scope the screen shows it.
- * Takes the typed `filters` a page already has, not raw route params — a page calls this from its
- * own `useInventorySearch()` result, not from the route directly. */
-export function inventoryExportListRequestFrom(
+/** The filters a FILTER start-service target carries: the export's filters without `holderScope`. */
+export type InventoryListFilterRequest = Omit<InventoryExportListRequest, 'holderScope'>;
+
+/** Same sparse filters as `inventorySearchRequestFrom`, without pagination: the whole current
+ * selection, as both the export and «Вибрати всі за фільтром» address it. Takes the typed `filters`
+ * a page already has, not raw route params — a page calls this from its own `useInventorySearch()`
+ * result, not from the route directly. */
+export function inventoryListFilterRequestFrom(
   query: string,
   filters: InventoryFilterValues,
-  holderScope: InventoryHolderScope,
-): InventoryExportListRequest {
+): InventoryListFilterRequest {
   return {
     query,
     ...(filters.bookId ? { bookId: filters.bookId } : {}),
@@ -117,8 +119,16 @@ export function inventoryExportListRequestFrom(
     ...(filters.personId ? { personId: filters.personId } : {}),
     ...(filters.state !== 'ACTIVE' ? { state: filters.state } : {}),
     ...(filters.serviceState ? { serviceState: filters.serviceState } : {}),
-    holderScope,
   };
+}
+
+/** The export reads the whole current selection, in the same scope the screen shows it. */
+export function inventoryExportListRequestFrom(
+  query: string,
+  filters: InventoryFilterValues,
+  holderScope: InventoryHolderScope,
+): InventoryExportListRequest {
+  return { ...inventoryListFilterRequestFrom(query, filters), holderScope };
 }
 
 /** `''` reads as "cleared" everywhere a filter value crosses back into the route: the schema
