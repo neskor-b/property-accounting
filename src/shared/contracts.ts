@@ -19,6 +19,7 @@ import type {
   InventoryExportListRequest,
   InventoryOpenExportRequest,
   InventorySearchRequest,
+  InventoryStartServiceRequest,
   OperationAvailableBalancesRequest,
   OperationJournalRequest,
   OperationTypeAllowedDocumentTypesRequest,
@@ -76,6 +77,8 @@ export type PublicErrorCode =
   | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
   | 'INVENTORY_NOT_IN_SERVICE'
   | 'INVENTORY_SERVICE_TERM_INVALID'
+  | 'INVENTORY_SERVICE_DATE_INVALID'
+  | 'INVENTORY_SERVICE_NOT_STARTED'
   | 'CATALOG_RECORD_NOT_FOUND'
   | 'REFERENCE_NAME_REQUIRED'
   | 'DUPLICATE_STATUS_CONFIGURATION'
@@ -537,6 +540,16 @@ export type InventoryExportOutcomeDto =
   | { readonly status: 'CANCELLED' }
   | { readonly status: 'CREATED'; readonly filePath: string; readonly rowCount: number };
 
+/** Пропущена картка називається інвентарним номером: звіт показує її без окремого запиту. */
+export type InventoryServiceStartReportDto = {
+  readonly startedIds: readonly string[];
+  readonly skipped: readonly {
+    readonly inventoryItemId: string;
+    readonly inventoryNumber: string;
+    readonly reason: 'ZERO_BALANCE' | 'ALREADY_IN_SERVICE';
+  }[];
+};
+
 /** `REVEALED` — систему не вдалося попросити відкрити файл, тому показано його в теці. */
 export type InventoryExportOpenOutcomeDto = {
   readonly status: 'OPENED' | 'REVEALED';
@@ -688,6 +701,8 @@ export type AccountingApi = Readonly<{
     archive(id: string): Promise<Result<void>>;
     exportList(request: InventoryExportListRequest): Promise<Result<InventoryExportOutcomeDto>>;
     openExport(request: InventoryOpenExportRequest): Promise<Result<InventoryExportOpenOutcomeDto>>;
+    startService(request: InventoryStartServiceRequest): Promise<Result<InventoryServiceStartReportDto>>;
+    cancelService(id: string): Promise<Result<void>>;
   }>;
   operations: Readonly<{
     post(request: OperationPostRequest): Promise<Result<PostedOperationDto>>;

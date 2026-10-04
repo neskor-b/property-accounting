@@ -23,9 +23,8 @@ import type {
 } from '../../ports/catalog-repositories';
 import type { InventoryCardRecord, InventoryCardWriter } from '../../ports/inventory-card-writer';
 import type { TransactionRunner } from '../../ports/transaction-runner';
-
-const DEFAULT_PAGE_LIMIT = 50;
-const MAXIMUM_PAGE_LIMIT = 200;
+import { inventoryCardNotFound, inventoryStorageFailure } from './inventory-failures';
+import { normalizeInventoryFilters, normalizeInventorySearch } from './inventory-filters';
 
 type SelectableReference = {
   readonly kind: Extract<ReferenceKind, 'ACCOUNTING_BOOK' | 'INVENTORY_CATEGORY'>;
@@ -45,46 +44,12 @@ const inventoryCategory: SelectableReference = {
   inactiveMessage: 'Категорію майна деактивовано',
 };
 
-const storageFailure: InventoryError = {
-  code: 'STORAGE_FAILURE',
-  message: 'Не вдалося виконати операцію з даними',
-};
-
 export type InventoryClock = {
   readonly createId: () => string;
   readonly now: () => string;
   /** Local calendar date `YYYY-MM-DD`. */
   readonly today: () => string;
 };
-
-function normalizeSearch(query: InventorySearch): InventorySearch {
-  const requestedLimit = Number.isFinite(query.limit)
-    ? query.limit ?? DEFAULT_PAGE_LIMIT
-    : DEFAULT_PAGE_LIMIT;
-  const requestedOffset = Number.isFinite(query.offset) ? query.offset ?? 0 : 0;
-  // Decision 36: a sheet only means something within a chosen book, so a sheet
-  // filter without a book — or a blank sheet — is not a filter at all.
-  const trimmedSheet = query.sheet?.trim();
-  const sheet = query.bookId && trimmedSheet ? trimmedSheet : undefined;
-  return {
-    ...query,
-    query: query.query.trim(),
-    limit: Math.min(Math.max(Math.trunc(requestedLimit), 1), MAXIMUM_PAGE_LIMIT),
-    offset: Math.max(Math.trunc(requestedOffset), 0),
-    state: query.state ?? 'ACTIVE',
-    sheet,
-    ...(query.ids === undefined ? {} : { ids: [...new Set(query.ids)] }),
-  };
-}
-
-function inventoryCardNotFound(id: string): InventoryError {
-  return {
-    code: 'CATALOG_RECORD_NOT_FOUND',
-    message: 'Картку майна не знайдено',
-    recordType: 'INVENTORY_ITEM',
-    recordId: id,
-  };
-}
 
 function inventoryArchiveNonzeroBalance(): InventoryError {
   return {
@@ -117,7 +82,7 @@ export class ManageInventory<Transaction = unknown> {
   ) {}
 
   public search(query: InventorySearch): Promise<Page<InventorySummaryDto>> {
-    return this.repository.search(normalizeSearch(query));
+    return this.repository.search(normalizeInventorySearch(query));
   }
 
   public getCard(id: string): Promise<InventoryCardDto | null> {
@@ -128,16 +93,7 @@ export class ManageInventory<Transaction = unknown> {
    * trimmed query, the default state) — an export must never disagree with the screen about what
    * a filter means. */
   public listForExport(filters: InventoryFilters): Promise<readonly InventoryExportRow[]> {
-    const normalized = normalizeSearch(filters);
-    return this.repository.listForExport({
-      query: normalized.query,
-      bookId: normalized.bookId,
-      categoryId: normalized.categoryId,
-      sheet: normalized.sheet,
-      locationId: normalized.locationId,
-      personId: normalized.personId,
-      state: normalized.state,
-    });
+    return this.repository.listForExport(normalizeInventoryFilters(filters));
   }
 
   public async create(
@@ -154,7 +110,7 @@ export class ManageInventory<Transaction = unknown> {
     const id = this.clock.createId();
     const card: InventoryCardRecord = { ...validation.value, categoryId: input.categoryId };
     const written = await this.transactions.run<void, InventoryError>({
-      persistenceFailure: storageFailure,
+      persistenceFailure: inventoryStorageFailure,
       work: (transaction) => {
         if (this.writer.inventoryNumberTaken(transaction, { inventoryNumber: card.inventoryNumber, exceptId: null })) {
           return err(inventoryNumberTaken());
@@ -194,7 +150,7 @@ export class ManageInventory<Transaction = unknown> {
     }
     const card: InventoryCardRecord = { ...validation.value, categoryId: input.categoryId };
     const written = await this.transactions.run<void, InventoryError>({
-      persistenceFailure: storageFailure,
+      persistenceFailure: inventoryStorageFailure,
       work: (transaction) => {
         if (this.writer.inventoryNumberTaken(transaction, { inventoryNumber: card.inventoryNumber, exceptId: id })) {
           return err(inventoryNumberTaken());
@@ -249,7 +205,7 @@ export class ManageInventory<Transaction = unknown> {
   private async readSummary(id: string): Promise<Result<InventorySummaryDto, InventoryError>> {
     const page = await this.repository.search({ query: '', ids: [id], state: 'ALL', limit: 1, offset: 0 });
     const summary = page.items[0];
-    return summary ? ok(summary) : err(storageFailure);
+    return summary ? ok(summary) : err(inventoryStorageFailure);
   }
 
   /**

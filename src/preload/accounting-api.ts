@@ -21,6 +21,8 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     archive: (id) => call(ipcChannels.inventoryArchive, { id }),
     exportList: (request) => call(ipcChannels.inventoryExportList, request),
     openExport: (request) => call(ipcChannels.inventoryOpenExport, request),
+    startService: (request) => call(ipcChannels.inventoryStartService, request),
+    cancelService: (id) => call(ipcChannels.inventoryCancelService, { id }),
   });
 
   const operationCapabilities = {

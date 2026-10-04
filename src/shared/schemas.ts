@@ -53,6 +53,15 @@ export const inventoryExportListRequestSchema = z.strictObject({
   holderScope: z.enum(['HOLDER', 'TOTAL']),
 });
 
+// Вибір «усі N за фільтром» передається фільтрами, тож перелік лишається вибором рядків.
+export const inventoryStartServiceRequestSchema = z.strictObject({
+  target: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('IDS'), ids: z.array(identifierSchema).min(1).max(1000) }),
+    z.strictObject({ kind: z.literal('FILTER'), filters: inventoryExportListRequestSchema.omit({ holderScope: true }) }),
+  ]),
+  servedSince: z.string(),
+});
+
 export const inventoryOpenExportRequestSchema = z.strictObject({
   filePath: z.string().min(1),
 });
@@ -413,6 +422,7 @@ export const dataCreateDatabaseRequestSchema = z.strictObject({
 export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema>;
 export type InventoryExportListRequest = z.infer<typeof inventoryExportListRequestSchema>;
 export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportRequestSchema>;
+export type InventoryStartServiceRequest = z.infer<typeof inventoryStartServiceRequestSchema>;
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
 export type IdentifierRequest = z.infer<typeof identifierRequestSchema>;

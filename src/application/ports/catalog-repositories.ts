@@ -168,7 +168,9 @@ export type InventoryError = StorageError
         | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
         | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
         | 'INVENTORY_NOT_IN_SERVICE'
-        | 'INVENTORY_SERVICE_TERM_INVALID';
+        | 'INVENTORY_SERVICE_TERM_INVALID'
+        | 'INVENTORY_SERVICE_DATE_INVALID'
+        | 'INVENTORY_SERVICE_NOT_STARTED';
       readonly message: string;
     }
   | RecordNotFoundError<'INVENTORY_ITEM'>

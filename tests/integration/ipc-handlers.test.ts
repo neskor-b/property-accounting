@@ -503,6 +503,8 @@ describe('preload accounting API', () => {
       'archive',
       'exportList',
       'openExport',
+      'startService',
+      'cancelService',
     ]);
     expect(Object.keys(api.operations)).toEqual([
       'post',
@@ -666,6 +668,16 @@ describe('preload accounting API', () => {
         invoke: () => api.inventory.openExport({ filePath: '/tmp/export.xlsx' }),
         channel: ipcChannels.inventoryOpenExport,
         request: { filePath: '/tmp/export.xlsx' },
+      },
+      {
+        invoke: () => api.inventory.startService({ target: { kind: 'IDS', ids: ['inventory-1'] }, servedSince: '2026-10-04' }),
+        channel: ipcChannels.inventoryStartService,
+        request: { target: { kind: 'IDS', ids: ['inventory-1'] }, servedSince: '2026-10-04' },
+      },
+      {
+        invoke: () => api.inventory.cancelService('inventory-1'),
+        channel: ipcChannels.inventoryCancelService,
+        request: { id: 'inventory-1' },
       },
       {
         invoke: () => api.operations.post(operationRequest),
@@ -1101,6 +1113,8 @@ function createStubIpcServices(): IpcServices {
       }),
       archive: successfulVoid,
     },
+    startInventoryService: { execute: async () => ({ ok: true as const, value: { startedIds: [], skipped: [] } }) },
+    cancelInventoryService: { execute: successfulVoid },
     inventoryExport: {
       describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 1 }),
       execute: async () => ({ ok: true, value: { rowCount: 1 } }),
@@ -1349,6 +1363,50 @@ describe('main-process IPC handlers', () => {
       ok: false,
       error: { code: 'DOCUMENT_TYPE_NOT_FOUND', message: 'Тип документа не знайдено' },
     });
+  });
+
+  it('routes a service start to its use case', async () => {
+    const services = createStubIpcServices();
+    const start = vi.fn(services.startInventoryService.execute);
+    services.startInventoryService.execute = start;
+    const { handlers } = registerForTest(services);
+    const request = { target: { kind: 'FILTER', filters: { query: 'стіл', categoryId: 'cat-1' } }, servedSince: '2026-10-04' };
+
+    expect(await handlers.get(ipcChannels.inventoryStartService)?.({} as IpcMainInvokeEvent, request))
+      .toEqual({ ok: true, value: { startedIds: [], skipped: [] } });
+    expect(start).toHaveBeenCalledExactlyOnceWith(request);
+  });
+
+  it('routes a service cancellation to its use case', async () => {
+    const services = createStubIpcServices();
+    const cancel = vi.fn(services.cancelInventoryService.execute);
+    services.cancelInventoryService.execute = cancel;
+    const { handlers } = registerForTest(services);
+
+    expect(await handlers.get(ipcChannels.inventoryCancelService)?.({} as IpcMainInvokeEvent, { id: 'inventory-1' }))
+      .toEqual({ ok: true, value: undefined });
+    expect(cancel).toHaveBeenCalledExactlyOnceWith('inventory-1');
+  });
+
+  const validServiceStart = { target: { kind: 'IDS', ids: ['inventory-1'] }, servedSince: '2026-10-04' };
+  it.each([
+    { channel: ipcChannels.inventoryStartService, trusted: true, request: { ...validServiceStart, extra: true }, code: 'INVALID_REQUEST' },
+    { channel: ipcChannels.inventoryStartService, trusted: true, request: { ...validServiceStart, target: { kind: 'IDS', ids: [] } }, code: 'INVALID_REQUEST' },
+    { channel: ipcChannels.inventoryStartService, trusted: true, request: { ...validServiceStart, target: { kind: 'FILTER', filters: { query: '', holderScope: 'HOLDER' } } }, code: 'INVALID_REQUEST' },
+    { channel: ipcChannels.inventoryStartService, trusted: false, request: validServiceStart, code: 'UNAUTHORIZED_IPC_SENDER' },
+    { channel: ipcChannels.inventoryCancelService, trusted: true, request: { id: 'inventory-1', extra: true }, code: 'INVALID_REQUEST' },
+    { channel: ipcChannels.inventoryCancelService, trusted: false, request: { id: 'inventory-1' }, code: 'UNAUTHORIZED_IPC_SENDER' },
+  ])('rejects inventory service request on $channel: $code', async ({ channel, trusted, request, code }) => {
+    const services = createStubIpcServices();
+    const start = vi.fn(services.startInventoryService.execute);
+    const cancel = vi.fn(services.cancelInventoryService.execute);
+    services.startInventoryService.execute = start;
+    services.cancelInventoryService.execute = cancel;
+    const { handlers } = registerForTest(services, trusted);
+
+    expect(await handlers.get(channel)?.({} as IpcMainInvokeEvent, request)).toMatchObject({ ok: false, error: { code } });
+    expect(start).not.toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
   });
 
   it('deletes the requested document through its command channel', async () => {
