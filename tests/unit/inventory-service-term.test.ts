@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
   currentServicePeriod,
+  describeServiceState,
   describeServiceTerm,
+  formatServiceState,
   formatServiceTerm,
+  serviceStartRefusal,
   servedSinceDate,
+  validateServedSince,
   validateServiceTermParts,
   type ServiceMovement,
 } from '../../src/domain/inventory-service-term';
@@ -103,4 +107,46 @@ describe('formatServiceTerm', () => {
   );
 
   it('formats a missing term', () => expect(formatServiceTerm(null)).toBe('не в експлуатації'));
+});
+
+describe('service state', () => {
+  const open = [m('2025-06-01', 1000)];
+  const closed = [m('2024-01-01', 1), m('2025-01-01', -1)];
+  it('is NONE without a period', () =>
+    expect(describeServiceState({ movements: [], start: null, today: '2026-10-04' })).toEqual({ kind: 'NONE' }));
+  it('is STORED in an open period without a start', () =>
+    expect(describeServiceState({ movements: open, start: null, today: '2026-10-04' })).toEqual({ kind: 'STORED' }));
+  it('is IN_SERVICE from servedSince (spec example)', () =>
+    expect(describeServiceState({ movements: open, start: { periodStart: '2025-06-01', servedSince: '2025-06-01' }, today: '2026-10-04' }))
+      .toEqual({ kind: 'IN_SERVICE', term: { years: 1, months: 4, days: 3 }, since: '2025-06-01' }));
+  it('counts a servedSince before the period (used property)', () =>
+    expect(describeServiceState({ movements: open, start: { periodStart: '2025-06-01', servedSince: '2024-10-04' }, today: '2026-10-04' }))
+      .toMatchObject({ kind: 'IN_SERVICE', term: { years: 2, months: 0, days: 0 } }));
+  it('is WITHDRAWN with the term frozen at the period end', () =>
+    expect(describeServiceState({ movements: closed, start: { periodStart: '2024-01-01', servedSince: '2024-01-01' }, today: '2026-10-04' }))
+      .toEqual({ kind: 'WITHDRAWN', term: { years: 1, months: 0, days: 0 }, since: '2024-01-01', withdrawnOn: '2025-01-01' }));
+  it('is NONE in a closed period without a start', () =>
+    expect(describeServiceState({ movements: closed, start: null, today: '2026-10-04' })).toEqual({ kind: 'NONE' }));
+  it('a start of another period does not apply', () =>
+    expect(describeServiceState({ movements: [...closed, m('2025-06-01', 1)], start: { periodStart: '2024-01-01', servedSince: '2024-01-01' }, today: '2026-10-04' }))
+      .toEqual({ kind: 'STORED' }));
+  it('refuses to start anything but STORED', () => {
+    expect(serviceStartRefusal({ kind: 'STORED' })).toBeNull();
+    expect(serviceStartRefusal({ kind: 'NONE' })).toBe('ZERO_BALANCE');
+    expect(serviceStartRefusal({ kind: 'WITHDRAWN', term: { years: 0, months: 0, days: 1 }, since: '2026-01-01', withdrawnOn: '2026-01-02' })).toBe('ZERO_BALANCE');
+    expect(serviceStartRefusal({ kind: 'IN_SERVICE', term: { years: 0, months: 0, days: 0 }, since: '2026-10-04' })).toBe('ALREADY_IN_SERVICE');
+  });
+  it('validates the start date', () => {
+    expect(validateServedSince({ servedSince: '2026-10-05', today: '2026-10-04' }).ok).toBe(false);
+    expect(validateServedSince({ servedSince: '2026-02-30', today: '2026-10-04' }).ok).toBe(false);
+    expect(validateServedSince({ servedSince: '2026-10-04', today: '2026-10-04' }).ok).toBe(true);
+  });
+  it('formats every state', () => {
+    expect(formatServiceState({ kind: 'NONE' })).toBe('—');
+    expect(formatServiceState({ kind: 'STORED' })).toBe('на зберіганні');
+    expect(formatServiceState({ kind: 'IN_SERVICE', term: { years: 1, months: 5, days: 23 }, since: '2020-01-01' })).toBe('1 рік 5 місяців 23 дні');
+    expect(formatServiceState({ kind: 'IN_SERVICE', term: { years: 0, months: 0, days: 0 }, since: '2026-10-04' })).toBe('0 днів');
+    expect(formatServiceState({ kind: 'WITHDRAWN', term: { years: 1, months: 0, days: 0 }, since: '2024-01-01', withdrawnOn: '2025-03-01' }))
+      .toBe('1 рік, знято 01.03.2025');
+  });
 });
