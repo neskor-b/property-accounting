@@ -192,10 +192,10 @@ describe('ExportInventoryList.execute', () => {
     const dataRow = writer.lastTable?.rows[0];
     expect(dataRow?.role).toBe(undefined);
     expect(dataRow?.cells[0]).toEqual({ kind: 'TEXT', value: '1' });
-    expect(dataRow?.cells[5]).toEqual({ kind: 'QUANTITY', milli: 2000 });
-    expect(dataRow?.cells[7]).toEqual({ kind: 'MONEY', minor: 2000 });
-    expect(dataRow?.cells[8]).toEqual({ kind: 'TEXT', value: 'Склад А' });
-    expect(dataRow?.cells[9]).toEqual({ kind: 'TEXT', value: 'Не закріплено' });
+    expect(dataRow?.cells[7]).toEqual({ kind: 'QUANTITY', milli: 2000 });
+    expect(dataRow?.cells[9]).toEqual({ kind: 'MONEY', minor: 2000 });
+    expect(dataRow?.cells[10]).toEqual({ kind: 'TEXT', value: 'Склад А' });
+    expect(dataRow?.cells[11]).toEqual({ kind: 'TEXT', value: 'Не закріплено' });
     expect(writer.lastTable?.heading).toContain('Місце зберігання: Склад А');
   });
 
@@ -222,25 +222,25 @@ describe('ExportInventoryList.execute', () => {
     expect(position?.role).toBe('GROUP');
     expect(position?.cells[0]).toEqual({ kind: 'TEXT', value: '1' });
     expect(position?.cells[1]).toEqual({ kind: 'TEXT', value: 'Стілець' });
-    expect(position?.cells[5]).toEqual({ kind: 'QUANTITY', milli: 5000 });
-    expect(position?.cells[7]).toEqual({ kind: 'MONEY', minor: 5000 });
+    expect(position?.cells[7]).toEqual({ kind: 'QUANTITY', milli: 5000 });
+    expect(position?.cells[9]).toEqual({ kind: 'MONEY', minor: 5000 });
     // Holder columns stay empty on it — the breakdown is the rows beneath.
-    expect(position?.cells[8]).toEqual({ kind: 'TEXT', value: '' });
-    expect(position?.cells[9]).toEqual({ kind: 'TEXT', value: '' });
+    expect(position?.cells[10]).toEqual({ kind: 'TEXT', value: '' });
+    expect(position?.cells[11]).toEqual({ kind: 'TEXT', value: '' });
 
     // Each balance names only what differs between them.
     expect(first?.role).toBe(undefined);
     expect(first?.cells[1]).toEqual({ kind: 'TEXT', value: '' });
-    expect(first?.cells[5]).toEqual({ kind: 'QUANTITY', milli: 2000 });
-    expect(first?.cells[7]).toEqual({ kind: 'MONEY', minor: 2000 });
-    expect(first?.cells[8]).toEqual({ kind: 'TEXT', value: 'Склад А' });
-    expect(second?.cells[5]).toEqual({ kind: 'QUANTITY', milli: 3000 });
-    expect(second?.cells[8]).toEqual({ kind: 'TEXT', value: 'Склад Б' });
+    expect(first?.cells[7]).toEqual({ kind: 'QUANTITY', milli: 2000 });
+    expect(first?.cells[9]).toEqual({ kind: 'MONEY', minor: 2000 });
+    expect(first?.cells[10]).toEqual({ kind: 'TEXT', value: 'Склад А' });
+    expect(second?.cells[7]).toEqual({ kind: 'QUANTITY', milli: 3000 });
+    expect(second?.cells[10]).toEqual({ kind: 'TEXT', value: 'Склад Б' });
 
     // The total sums the balances only; adding the position row would count the card twice.
     expect(summary?.role).toBe('TOTAL');
     expect(summary?.cells[1]).toEqual({ kind: 'TEXT', value: 'Разом: 1 поз.' });
-    expect(summary?.cells[7]).toEqual({ kind: 'MONEY', minor: 5000 });
+    expect(summary?.cells[9]).toEqual({ kind: 'MONEY', minor: 5000 });
   });
 
   it('gives two people in one location a row each instead of one joined cell', async () => {
@@ -279,10 +279,10 @@ describe('ExportInventoryList.execute', () => {
     });
 
     const [, first, second] = writer.lastTable?.rows ?? [];
-    expect(first?.cells[8]).toEqual({ kind: 'TEXT', value: 'Склад А' });
-    expect(first?.cells[9]).toEqual({ kind: 'TEXT', value: 'Бачурний А.М.' });
-    expect(second?.cells[8]).toEqual({ kind: 'TEXT', value: 'Склад А' });
-    expect(second?.cells[9]).toEqual({ kind: 'TEXT', value: 'Мартинюк І.І.' });
+    expect(first?.cells[10]).toEqual({ kind: 'TEXT', value: 'Склад А' });
+    expect(first?.cells[11]).toEqual({ kind: 'TEXT', value: 'Бачурний А.М.' });
+    expect(second?.cells[10]).toEqual({ kind: 'TEXT', value: 'Склад А' });
+    expect(second?.cells[11]).toEqual({ kind: 'TEXT', value: 'Мартинюк І.І.' });
   });
 
   it('keeps a card without balances in the file as one zero row', async () => {
@@ -309,9 +309,9 @@ describe('ExportInventoryList.execute', () => {
     // Дропнути її означало б, що перелік «усі картки» перестав бути переліком усіх карток.
     expect(writer.lastTable?.rows).toHaveLength(2);
     const dataRow = writer.lastTable?.rows[0];
-    expect(dataRow?.cells[5]).toEqual({ kind: 'QUANTITY', milli: 0 });
-    expect(dataRow?.cells[8]).toEqual({ kind: 'TEXT', value: '—' });
-    expect(dataRow?.cells[9]).toEqual({ kind: 'TEXT', value: '—' });
+    expect(dataRow?.cells[7]).toEqual({ kind: 'QUANTITY', milli: 0 });
+    expect(dataRow?.cells[10]).toEqual({ kind: 'TEXT', value: '—' });
+    expect(dataRow?.cells[11]).toEqual({ kind: 'TEXT', value: '—' });
   });
 
   it('never sums quantity across the file, only positions and value (decision 132)', async () => {
@@ -336,8 +336,8 @@ describe('ExportInventoryList.execute', () => {
 
     const summaryRow = writer.lastTable?.rows[2];
     expect(summaryRow?.cells[1]).toEqual({ kind: 'TEXT', value: 'Разом: 2 поз.' });
-    expect(summaryRow?.cells[5]).toEqual({ kind: 'TEXT', value: '' });
-    expect(summaryRow?.cells[7]).toEqual({ kind: 'MONEY', minor: 10000 });
+    expect(summaryRow?.cells[7]).toEqual({ kind: 'TEXT', value: '' });
+    expect(summaryRow?.cells[9]).toEqual({ kind: 'MONEY', minor: 10000 });
   });
 
   it('always states which state subset the file represents, even the default', async () => {
@@ -381,5 +381,68 @@ describe('ExportInventoryList.execute', () => {
     });
 
     expect(result).toEqual(failure);
+  });
+
+  it('adds category and term columns after the book column', async () => {
+    const writer = new FakeSpreadsheetWriter();
+    const useCase = new ExportInventoryList(
+      { listForExport: async () => [buildRow()] },
+      new FakeReferenceQuery(),
+      writer,
+      () => fixedNow,
+    );
+
+    await useCase.execute({ filters: { query: '' }, holderScope: 'HOLDER', destinationPath: '/tmp/list.xlsx' });
+
+    expect(writer.lastTable?.columns[3]?.title).toBe('Книга / Аркуш');
+    expect(writer.lastTable?.columns[4]?.title).toBe('Категорія');
+    expect(writer.lastTable?.columns[5]?.title).toBe('Строк експлуатації');
+  });
+
+  it('writes category and term on the position row only', async () => {
+    const row = buildRow({
+      categoryId: 'category-1',
+      categoryName: 'Меблі',
+      serviceTermText: '1 рік 4 місяці 3 дні',
+      holders: twoHolders,
+    });
+    const plain = buildRow({ id: 'inventory-2', inventoryNumber: '100002' });
+    const writer = new FakeSpreadsheetWriter();
+    const useCase = new ExportInventoryList(
+      { listForExport: async () => [row, plain] },
+      new FakeReferenceQuery(),
+      writer,
+      () => fixedNow,
+    );
+
+    await useCase.execute({ filters: { query: '' }, holderScope: 'TOTAL', destinationPath: '/tmp/list.xlsx' });
+
+    const [position, first, second, single, summary] = writer.lastTable?.rows ?? [];
+    expect(position?.cells[4]).toEqual({ kind: 'TEXT', value: 'Меблі' });
+    expect(position?.cells[5]).toEqual({ kind: 'TEXT', value: '1 рік 4 місяці 3 дні' });
+    for (const holderRow of [first, second, summary]) {
+      expect(holderRow?.cells[4]).toEqual({ kind: 'TEXT', value: '' });
+      expect(holderRow?.cells[5]).toEqual({ kind: 'TEXT', value: '' });
+    }
+    expect(single?.cells[4]).toEqual({ kind: 'TEXT', value: '—' });
+    expect(single?.cells[5]).toEqual({ kind: 'TEXT', value: 'не в експлуатації' });
+  });
+
+  it('names the category filter in the heading', async () => {
+    const writer = new FakeSpreadsheetWriter();
+    const useCase = new ExportInventoryList(
+      { listForExport: async () => [buildRow()] },
+      new FakeReferenceQuery({ 'INVENTORY_CATEGORY:category-1': reference('Меблі') }),
+      writer,
+      () => fixedNow,
+    );
+
+    await useCase.execute({
+      filters: { query: '', categoryId: 'category-1' },
+      holderScope: 'HOLDER',
+      destinationPath: '/tmp/list.xlsx',
+    });
+
+    expect(writer.lastTable?.heading).toContain('Категорія: Меблі');
   });
 });
