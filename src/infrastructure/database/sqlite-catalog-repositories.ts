@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
 import type {
-  CreateInventoryInput,
   InventoryCardDto,
   InventoryDocumentDto,
   InventoryExportRow,
@@ -27,7 +26,6 @@ import type {
   LinkedOperationDto,
   LinkedOperationLineDto,
   LinkDocumentsInput,
-  UpdateInventoryInput,
 } from '../../application/ports/catalog-repositories';
 import { CatalogQueryError } from '../../application/ports/catalog-repositories';
 import type { DocumentDetails, DocumentInput } from '../../domain/documents';
@@ -39,6 +37,7 @@ import {
 } from '../../domain/inventory';
 import { describeServiceTerm, formatServiceTerm } from '../../domain/inventory-service-term';
 import { err, ok, type Result } from '../../domain/result';
+import { localCalendarDate } from '../local-calendar-date';
 import { readServiceMovements, readServiceOverrides } from './sqlite-inventory-service-inputs';
 import { readTagsByRecord } from './sqlite-record-tag-queries';
 
@@ -83,7 +82,7 @@ const referenceTables: Record<ReferenceKind, string> = {
 const defaultSystem: CatalogSystem = {
   createId: randomUUID,
   now: () => new Date().toISOString(),
-  today: () => new Intl.DateTimeFormat('sv-SE').format(new Date()),
+  today: localCalendarDate,
 };
 
 function storageFailure(): {
@@ -103,20 +102,6 @@ function inventoryNotFound(inventoryId: string): InventoryError {
     recordType: 'INVENTORY_ITEM',
     recordId: inventoryId,
   };
-}
-
-function activeInventoryNumberExists(): InventoryError {
-  return {
-    code: 'ACTIVE_INVENTORY_NUMBER_EXISTS',
-    message: 'Активна картка з таким інвентарним номером уже існує',
-  };
-}
-
-function isInventoryNumberConflict(error: unknown): boolean {
-  return error instanceof Error &&
-    error.message.includes(
-      'UNIQUE constraint failed: inventory_items.inventory_number',
-    );
 }
 
 function addCatalogQuantity(total: number, next: number | null): number {
@@ -298,88 +283,6 @@ export class SqliteInventoryRepository implements InventoryRepository {
       throw new CatalogQueryError(
         'STORAGE_FAILURE',
         'Не вдалося прочитати картку майна',
-      );
-    }
-  }
-
-  public async create(
-    input: CreateInventoryInput,
-  ): Promise<Result<InventorySummaryDto, InventoryError>> {
-    try {
-      const activeIdentity = this.sqlite
-        .prepare(
-          `SELECT id
-           FROM inventory_items
-           WHERE inventory_number = ? AND is_active = 1`,
-        )
-        .get(input.inventoryNumber);
-      if (activeIdentity) {
-        return err(activeInventoryNumberExists());
-      }
-      const id = this.system.createId();
-      const timestamp = this.system.now();
-      this.sqlite
-        .prepare(
-          `INSERT INTO inventory_items (
-             id, inventory_number, name, unit, unit_price_minor,
-             book_id, sheet, is_active, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-        )
-        .run(
-          id,
-          input.inventoryNumber,
-          input.name,
-          input.unit,
-          input.unitPriceMinor,
-          input.bookId,
-          input.sheet,
-          timestamp,
-          timestamp,
-        );
-      const created = this.readInventoryRow(id);
-      return created ? ok(this.summaries([created])[0]) : err(storageFailure());
-    } catch (error) {
-      return err(
-        isInventoryNumberConflict(error)
-          ? activeInventoryNumberExists()
-          : storageFailure(),
-      );
-    }
-  }
-
-  public async update(
-    id: string,
-    input: UpdateInventoryInput,
-  ): Promise<Result<InventorySummaryDto, InventoryError>> {
-    try {
-      const result = this.sqlite
-        .prepare(
-          `UPDATE inventory_items
-           SET
-             inventory_number = ?, name = ?, unit = ?, unit_price_minor = ?,
-             book_id = ?, sheet = ?, updated_at = ?
-           WHERE id = ?`,
-        )
-        .run(
-          input.inventoryNumber,
-          input.name,
-          input.unit,
-          input.unitPriceMinor,
-          input.bookId,
-          input.sheet,
-          this.system.now(),
-          id,
-        );
-      if (result.changes === 0) {
-        return err(inventoryNotFound(id));
-      }
-      const updated = this.readInventoryRow(id);
-      return updated ? ok(this.summaries([updated])[0]) : err(storageFailure());
-    } catch (error) {
-      return err(
-        isInventoryNumberConflict(error)
-          ? activeInventoryNumberExists()
-          : storageFailure(),
       );
     }
   }

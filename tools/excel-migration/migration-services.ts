@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
 import { ManageDocuments } from '../../src/application/use-cases/documents/manage-documents';
 import { ManageDocumentTypes } from '../../src/application/use-cases/documents/manage-document-types';
@@ -11,6 +12,8 @@ import {
   SqliteInventoryRepository,
   SqliteReferenceRepository,
 } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { SqliteInventoryCardWriter } from '../../src/infrastructure/database/sqlite-inventory-card-writer';
+import { localCalendarDate } from '../../src/infrastructure/local-calendar-date';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
@@ -73,8 +76,11 @@ export function createMigrationServices(
     documentTypes: new ManageDocumentTypes(documentTypeRepository),
     operationTypes: new ManageOperationTypes(operationTypeRepository),
     inventory: new ManageInventory(
+      new SqliteTransactionRunner(sqlite),
+      new SqliteInventoryCardWriter(),
       new SqliteInventoryRepository(sqlite),
       referenceRepository,
+      { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
     ),
     documents: new ManageDocuments(
       new SqliteDocumentRepository(sqlite),

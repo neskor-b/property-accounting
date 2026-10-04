@@ -50,6 +50,7 @@ export const inventoryFormSchema = z.strictObject({
   unit: z.string().trim().min(1, 'Вкажіть одиницю виміру'),
   unitPrice: z.string().transform(validateHryvniaText),
   bookId: z.string().transform(blankTextToNull),
+  categoryId: z.string().transform(blankTextToNull),
   sheet: z.string().transform(blankTextToNull),
 });
 
@@ -63,6 +64,7 @@ export function inventoryFormDefaults(inventory: {
   readonly unit: string;
   readonly unitPriceMinor: number;
   readonly bookId: string | null;
+  readonly categoryId: string | null;
   readonly sheet: string | null;
 }): InventoryFormInput {
   return {
@@ -71,6 +73,7 @@ export function inventoryFormDefaults(inventory: {
     unit: inventory.unit,
     unitPrice: minorUnitsToHryvniaText(inventory.unitPriceMinor),
     bookId: inventory.bookId ?? '',
+    categoryId: inventory.categoryId ?? '',
     sheet: inventory.sheet ?? '',
   };
 }

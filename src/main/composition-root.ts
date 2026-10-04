@@ -1,5 +1,7 @@
 import { ManageInventoryDocuments } from '../application/use-cases/documents/manage-inventory-documents';
+import { SqliteInventoryCardWriter } from '../infrastructure/database/sqlite-inventory-card-writer';
 import { SqliteInventoryDocumentRepository } from '../infrastructure/database/sqlite-inventory-document-repository';
+import { localCalendarDate } from '../infrastructure/local-calendar-date';
 import type BetterSqlite3 from 'better-sqlite3';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -174,7 +176,13 @@ export function createIpcServices(input: {
     responsiblePeople: new ManageResponsiblePeople(templateTransactions, responsiblePersonRepository, new SqliteResponsiblePeopleQueries(input.sqlite), randomUUID),
     generateDocument: new GenerateDocument(templateTransactions, templateRepository, generatedRepository, templateEngine),
     generatedDocuments: new ManageGeneratedDocuments(templateTransactions, templateRepository, generatedRepository, templateEngine),
-    inventory: new ManageInventory(inventoryRepository, referenceRepository),
+    inventory: new ManageInventory(
+      new SqliteTransactionRunner(input.sqlite),
+      new SqliteInventoryCardWriter(),
+      inventoryRepository,
+      referenceRepository,
+      { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
+    ),
     inventoryExport: {
       describe: exportInventoryList.describe.bind(exportInventoryList),
       execute: exportInventoryList.execute.bind(exportInventoryList),

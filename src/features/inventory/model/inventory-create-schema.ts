@@ -72,6 +72,7 @@ export function inventoryCreateDefaults(today: string): InventoryCreateFormInput
     unit: '',
     unitPrice: '',
     bookId: '',
+    categoryId: '',
     sheet: '',
     entry: 'CARD_ONLY',
     operationTypeId: '',

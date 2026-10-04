@@ -58,6 +58,11 @@ export function InventorySummary({ inventory }: InventorySummaryProps) {
             children: accountingBook,
           },
           {
+            key: 'category',
+            label: 'Категорія',
+            children: inventory.categoryName ?? '—',
+          },
+          {
             key: 'createdAt',
             label: 'Створено',
             children: dayjs(inventory.createdAt).format('DD.MM.YYYY HH:mm'),

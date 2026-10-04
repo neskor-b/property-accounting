@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CatalogQueryError } from '../../src/application/ports/catalog-repositories';
-import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
+import type BetterSqlite3 from 'better-sqlite3';
+import type { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
 import { ManageDocuments } from '../../src/application/use-cases/documents/manage-documents';
 import { ManageDocumentTypes } from '../../src/application/use-cases/documents/manage-document-types';
 import type { DocumentDetails, DocumentInput } from '../../src/domain/documents';
@@ -15,13 +16,13 @@ import {
   type DatabaseContext,
 } from '../../src/infrastructure/database/connection';
 import {
-  SqliteInventoryRepository,
   SqliteDocumentRepository,
   SqliteReferenceRepository,
 } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
+import { createManageInventory } from '../support/create-manage-inventory';
 import { seedConfiguration } from '../support/seed-configuration';
 
 const databaseContexts: DatabaseContext[] = [];
@@ -36,11 +37,8 @@ function openTestDatabase(): DatabaseContext {
   return context;
 }
 
-function createInventoryService(context: DatabaseContext): ManageInventory {
-  return new ManageInventory(
-    new SqliteInventoryRepository(context.sqlite),
-    new SqliteReferenceRepository(context.sqlite),
-  );
+function createInventoryService(context: DatabaseContext): ManageInventory<BetterSqlite3.Database> {
+  return createManageInventory(context.sqlite);
 }
 
 function createReferenceService(context: DatabaseContext): ManageReferences {
@@ -682,6 +680,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 20000,
       bookId: 'book-12',
       sheet: '34',
+      categoryId: null,
+      serviceTermChange: { kind: 'KEEP' },
     });
     const after = await inventory.getCard('inventory-main');
 
@@ -748,6 +748,8 @@ describe('inventory catalog service', () => {
       bookId: 'book-12',
       sheet: 'changed-sheet',
       ...override,
+      categoryId: null,
+      serviceTermChange: { kind: 'KEEP' },
     });
 
     expect(result).toMatchObject({ ok: false, error: { code: errorCode } });
@@ -767,6 +769,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 1,
       bookId: null,
       sheet: null,
+      categoryId: null,
+      serviceTermChange: { kind: 'KEEP' },
     });
     expect(conflict).toMatchObject({
       ok: false,
@@ -780,6 +784,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 12345,
       bookId: 'book-7',
       sheet: '19',
+      categoryId: null,
+      serviceTermChange: { kind: 'KEEP' },
     });
     expect(retained).toMatchObject({
       ok: true,
@@ -814,6 +820,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 250050,
       bookId: null,
       sheet: '2',
+      categoryId: null,
+      initialServiceTerm: null,
     });
     if (!created.ok) {
       throw new Error(`Inventory fixture failed: ${created.error.code}`);
@@ -826,6 +834,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 250050,
       bookId: null,
       sheet: '25',
+      categoryId: null,
+      serviceTermChange: { kind: 'KEEP' },
     });
     const duplicate = await inventory.create({
       inventoryNumber: '00000000000000123',
@@ -834,6 +844,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 250050,
       bookId: null,
       sheet: null,
+      categoryId: null,
+      initialServiceTerm: null,
     });
     const archived = await inventory.archive(created.value.id);
     const reused = await inventory.create({
@@ -843,6 +855,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 250051,
       bookId: null,
       sheet: null,
+      categoryId: null,
+      initialServiceTerm: null,
     });
     const page = await inventory.search({ query: '', limit: 500 });
     const nonFinitePage = await inventory.search({
@@ -928,6 +942,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 5000,
       bookId: book.value.id,
       sheet: '3',
+      categoryId: null,
+      initialServiceTerm: null,
     });
     if (!created.ok) {
       throw new Error(`Inventory creation failed: ${created.error.code}`);
@@ -955,6 +971,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 5000,
       bookId: null,
       sheet: null,
+      categoryId: null,
+      initialServiceTerm: null,
     });
 
     expect(created).toMatchObject({
@@ -974,6 +992,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 5000,
       bookId: 'no-such-book',
       sheet: null,
+      categoryId: null,
+      initialServiceTerm: null,
     });
 
     expect(result).toMatchObject({
@@ -1006,6 +1026,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 5000,
       bookId: book.value.id,
       sheet: null,
+      categoryId: null,
+      initialServiceTerm: null,
     });
 
     expect(result).toMatchObject({
@@ -1032,6 +1054,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 4000,
       bookId: book.value.id,
       sheet: null,
+      categoryId: null,
+      initialServiceTerm: null,
     });
     if (!created.ok) {
       throw new Error(`Inventory creation failed: ${created.error.code}`);
@@ -1045,6 +1069,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 4500,
       bookId: book.value.id,
       sheet: '5',
+      categoryId: null,
+      serviceTermChange: { kind: 'KEEP' },
     });
 
     expect(updated).toMatchObject({
@@ -1075,6 +1101,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 3000,
       bookId: originalBook.value.id,
       sheet: null,
+      categoryId: null,
+      initialServiceTerm: null,
     });
     if (!created.ok) {
       throw new Error(`Inventory creation failed: ${created.error.code}`);
@@ -1087,6 +1115,8 @@ describe('inventory catalog service', () => {
       unitPriceMinor: 3000,
       bookId: otherBook.value.id,
       sheet: null,
+      categoryId: null,
+      serviceTermChange: { kind: 'KEEP' },
     });
 
     expect(result).toMatchObject({
@@ -1187,6 +1217,8 @@ describe('reference catalog service', () => {
       unitPriceMinor: 10000,
       bookId: null,
       sheet: null,
+      categoryId: null,
+      initialServiceTerm: null,
     });
     if (!location.ok || !firstPerson.ok || !secondPerson.ok || !inventoryItem.ok) {
       throw new Error('Reference fixture could not be created');
@@ -1289,6 +1321,8 @@ describe('reference catalog service', () => {
       unitPriceMinor: 20000,
       bookId: null,
       sheet: null,
+      categoryId: null,
+      initialServiceTerm: null,
     });
     if (
       !location.ok || !person.ok || !documentType.ok || !status.ok ||
@@ -1886,6 +1920,8 @@ describe('document catalog service', () => {
       unitPriceMinor: 100000,
       bookId: null,
       sheet: null,
+      categoryId: null,
+      initialServiceTerm: null,
     });
     if (
       !documentType.ok || !status.ok || !location.ok || !inventoryItem.ok
@@ -2699,6 +2735,8 @@ describe('catalog failure boundaries', () => {
       unitPriceMinor: 1,
       bookId: null,
       sheet: null,
+      categoryId: null,
+      initialServiceTerm: null,
     });
     const documentFailure = await documents.create(documentInput({
       documentTypeId: 'missing-type',

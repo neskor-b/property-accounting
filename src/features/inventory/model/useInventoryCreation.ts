@@ -9,7 +9,7 @@ import {
 } from '../api/inventory-api';
 import { initialBalanceRequest } from './inventory-create-request';
 import type { InventoryCreateFormValues } from './inventory-create-schema';
-import { inventoryFormValuesToRequest } from './inventory-form-request';
+import { inventoryCreateRequestFrom } from './inventory-form-request';
 
 /**
  * Decision 23: the card and the posting are two business operations in two transactions. The
@@ -24,7 +24,7 @@ export function useInventoryCreation() {
   const createdInventory: InventorySummaryDto | null = createInventory.data ?? null;
 
   async function ensureCard(values: InventoryCreateFormValues): Promise<InventorySummaryDto> {
-    return createdInventory ?? createInventory.mutateAsync(inventoryFormValuesToRequest(values));
+    return createdInventory ?? createInventory.mutateAsync(inventoryCreateRequestFrom(values));
   }
 
   function openCard(inventoryId: string): void {

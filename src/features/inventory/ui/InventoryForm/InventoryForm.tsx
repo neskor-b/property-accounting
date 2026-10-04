@@ -75,7 +75,12 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
     } catch (error) {
       resetAfterSuccessfulSave.current = false;
       const failure = publicErrorOf(error, 'Не вдалося зберегти зміни');
-      const failedField = failure ? inventorySaveFailureField(failure.code) : null;
+      const failedField = failure
+        ? inventorySaveFailureField(failure.code, {
+            bookId: values.bookId !== null && values.bookId !== inventory.bookId,
+            categoryId: values.categoryId !== null && values.categoryId !== inventory.categoryId,
+          })
+        : null;
       if (failure && failedField) {
         setError(failedField, { type: 'server', message: failure.message }, { shouldFocus: true });
         return;

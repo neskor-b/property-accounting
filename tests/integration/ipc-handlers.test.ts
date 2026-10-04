@@ -70,10 +70,37 @@ describe('typed IPC request schemas', () => {
         unitPriceMinor: 100,
         bookId: null,
         sheet: '9',
+        categoryId: 'category-1',
+        serviceTermChange: { kind: 'SET', parts: { years: 1, months: 2, days: 3 } },
       },
     };
 
     expect(inventoryUpdateRequestSchema.parse(request)).toEqual(request);
+  });
+
+  it.each([
+    { kind: 'SET', parts: { years: 101, months: 0, days: 0 } },
+    { kind: 'SET', parts: { years: 0, months: 12, days: 0 } },
+    { kind: 'SET', parts: { years: 0, months: 0, days: 31 } },
+    { kind: 'SET', parts: { years: 0, months: 0, days: 1.5 } },
+    { kind: 'KEEP', parts: { years: 0, months: 0, days: 0 } },
+    { kind: 'CLEAR' },
+  ])('rejects the service term change %o', (serviceTermChange) => {
+    const result = inventoryUpdateRequestSchema.safeParse({
+      id: 'inventory-1',
+      request: {
+        inventoryNumber: 'INV-1',
+        name: 'Printer',
+        unit: 'шт.',
+        unitPriceMinor: 100,
+        bookId: null,
+        sheet: null,
+        categoryId: null,
+        serviceTermChange,
+      },
+    });
+
+    expect(result.success).toBe(false);
   });
 
   it('rejects unknown inventory update fields', () => {
@@ -551,6 +578,8 @@ describe('preload accounting API', () => {
       unitPriceMinor: 100,
       bookId: null,
       sheet: null,
+      categoryId: null,
+      initialServiceTerm: null,
     } as const;
     const inventoryUpdateRequest = {
       inventoryNumber: '0000000000000000000000000000042',
@@ -559,6 +588,8 @@ describe('preload accounting API', () => {
       unitPriceMinor: 200,
       bookId: 'B-1',
       sheet: 'S-1',
+      categoryId: null,
+      serviceTermChange: { kind: 'KEEP' },
     } as const;
     const documentDetailsRequest = {
       documentTypeId: 'type-1',
@@ -1547,6 +1578,8 @@ describe('main-process IPC handlers', () => {
       unitPriceMinor: 200,
       bookId: 'B-2',
       sheet: 'S-2',
+      categoryId: null,
+      serviceTermChange: { kind: 'KEEP' },
     };
 
     const result = await handlers.get(ipcChannels.inventoryUpdate)?.(
@@ -1586,6 +1619,8 @@ describe('main-process IPC handlers', () => {
           unitPriceMinor: 100,
           bookId: null,
           sheet: null,
+          categoryId: null,
+          serviceTermChange: { kind: 'KEEP' },
         },
       },
     );
@@ -1809,6 +1844,8 @@ describe('main-process IPC handlers', () => {
         unitPriceMinor: 100,
         bookId: null,
         sheet: null,
+        categoryId: null,
+        initialServiceTerm: null,
       },
     );
 
@@ -1858,6 +1895,8 @@ describe('main-process IPC handlers', () => {
           unitPriceMinor: 100,
           bookId: null,
           sheet: null,
+          categoryId: null,
+          initialServiceTerm: null,
         },
       ),
     ).resolves.toEqual({

@@ -81,9 +81,19 @@ export function describeServiceTerm(input: {
   return { ...calendarDifference(since, until ?? input.today), since, until, isManual };
 }
 
+export type ServiceTermInvalid = {
+  readonly code: 'INVENTORY_SERVICE_TERM_INVALID';
+  readonly message: string;
+};
+
+export const serviceTermInvalid: ServiceTermInvalid = {
+  code: 'INVENTORY_SERVICE_TERM_INVALID',
+  message: invalidTermMessage,
+};
+
 export function validateServiceTermParts(
   parts: CalendarDuration,
-): Result<CalendarDuration, { readonly code: 'INVENTORY_SERVICE_TERM_INVALID'; readonly message: string }> {
+): Result<CalendarDuration, ServiceTermInvalid> {
   const isValid =
     Number.isInteger(parts.years) &&
     Number.isInteger(parts.months) &&
@@ -94,7 +104,7 @@ export function validateServiceTermParts(
     parts.months <= maximumMonths &&
     parts.days >= 0 &&
     parts.days <= maximumDays;
-  return isValid ? ok(parts) : err({ code: 'INVENTORY_SERVICE_TERM_INVALID', message: invalidTermMessage });
+  return isValid ? ok(parts) : err(serviceTermInvalid);
 }
 
 export function servedSinceDate(today: string, parts: CalendarDuration): string {

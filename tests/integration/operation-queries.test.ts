@@ -2,19 +2,18 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
 import { ManageReferences } from '../../src/application/use-cases/references/manage-references';
 import { ManageOperationTypes } from '../../src/application/use-cases/operations/manage-operation-types';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import {
-  SqliteInventoryRepository,
   SqliteReferenceRepository,
 } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { SqliteOperationQueries } from '../../src/infrastructure/database/sqlite-operation-queries';
+import { createManageInventory } from '../support/create-manage-inventory';
 import { seedConfiguration } from '../support/seed-configuration';
 
 const contexts: DatabaseContext[] = [];
@@ -41,10 +40,7 @@ afterEach(() => {
 
 async function seed(context: DatabaseContext) {
   const sqlite = context.sqlite;
-  const inventory = new ManageInventory(
-    new SqliteInventoryRepository(sqlite),
-    new SqliteReferenceRepository(sqlite),
-  );
+  const inventory = createManageInventory(sqlite);
   const references = new ManageReferences(new SqliteReferenceRepository(sqlite));
   const operations = new PostOperation(
     new SqliteOperationRepository(sqlite),
@@ -78,6 +74,8 @@ async function seed(context: DatabaseContext) {
   const item = await inventory.create({
     inventoryNumber: '10-000-001', name: 'Ноутбук', unit: 'шт',
     unitPriceMinor: 2_500_00, bookId: null, sheet: null,
+    categoryId: null,
+    initialServiceTerm: null,
   });
   if (!item.ok) throw new Error('seed: inventory');
 

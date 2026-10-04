@@ -14,6 +14,7 @@ import type {
   DocumentTypeStatusRouteRequest,
   DocumentTypeStatusesRequest,
   InventoryCreateRequest,
+  InventoryUpdateRequest,
   InventoryDocumentLinkRequest,
   InventoryExportListRequest,
   InventoryOpenExportRequest,
@@ -73,6 +74,8 @@ export type PublicErrorCode =
   | 'INVENTORY_PRICE_INVALID'
   | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
   | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
+  | 'INVENTORY_NOT_IN_SERVICE'
+  | 'INVENTORY_SERVICE_TERM_INVALID'
   | 'CATALOG_RECORD_NOT_FOUND'
   | 'REFERENCE_NAME_REQUIRED'
   | 'DUPLICATE_STATUS_CONFIGURATION'
@@ -674,7 +677,7 @@ export type AccountingApi = Readonly<{
     search(request: InventorySearchRequest): Promise<Result<PageDto<InventorySummaryDto>>>;
     getCard(id: string): Promise<Result<InventoryCardDto | null>>;
     create(request: InventoryCreateRequest): Promise<Result<InventorySummaryDto>>;
-    update(id: string, request: InventoryCreateRequest): Promise<Result<InventorySummaryDto>>;
+    update(id: string, request: InventoryUpdateRequest['request']): Promise<Result<InventorySummaryDto>>;
     archive(id: string): Promise<Result<void>>;
     exportList(request: InventoryExportListRequest): Promise<Result<InventoryExportOutcomeDto>>;
     openExport(request: InventoryOpenExportRequest): Promise<Result<InventoryExportOpenOutcomeDto>>;

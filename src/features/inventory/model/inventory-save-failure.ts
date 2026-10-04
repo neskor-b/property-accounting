@@ -1,23 +1,37 @@
 import type { InventoryFormInput } from './inventory-form-schema';
 
-// Which field fixes which refusal (§9). The card's only catalog field is the accounting book, so
-// REFERENCE_INACTIVE is unambiguous here; when the card gains a second catalog field (item 4 of
-// the roadmap adds location), this mapping needs the referenceType the error already carries.
+// Which field fixes which refusal (§9). The card has two catalog fields — the accounting book and
+// the category — and `PublicError` is `{code, message}`: it does not say which of them was
+// refused. A newly chosen value is the only one the backend can refuse, so REFERENCE_INACTIVE
+// is pinned to a field only when exactly one of the two was newly chosen; otherwise it falls
+// through to a toast, whose message names the reference.
 //
 // CATALOG_RECORD_NOT_FOUND is deliberately not mapped here: `ManageInventory` returns it both for
-// "the accounting book you selected no longer exists" and for "the inventory card itself no longer
-// exists", and `PublicError` carries only `{code, message}` — no recordType to tell the two apart
-// at this layer. An unmapped code falls through to a generic toast, which stays correct
-// for both cases; disambiguating it is reference-catalog-screen territory (roadmap item 9, §8.5).
+// "the book or category you selected no longer exists" and for "the inventory card itself no longer
+// exists", and the code alone cannot tell them apart. An unmapped code falls through to a generic
+// toast, which stays correct for both cases.
 const fieldByFailureCode: Readonly<Record<string, keyof InventoryFormInput>> = {
   INVENTORY_NUMBER_REQUIRED: 'inventoryNumber',
   ACTIVE_INVENTORY_NUMBER_EXISTS: 'inventoryNumber',
   INVENTORY_NAME_REQUIRED: 'name',
   INVENTORY_UNIT_REQUIRED: 'unit',
   INVENTORY_PRICE_INVALID: 'unitPrice',
-  REFERENCE_INACTIVE: 'bookId',
 };
 
-export function inventorySaveFailureField(code: string): keyof InventoryFormInput | null {
+export type NewlyChosenReferences = {
+  readonly bookId: boolean;
+  readonly categoryId: boolean;
+};
+
+export function inventorySaveFailureField(
+  code: string,
+  newlyChosen: NewlyChosenReferences,
+): keyof InventoryFormInput | null {
+  if (code === 'REFERENCE_INACTIVE') {
+    if (newlyChosen.bookId !== newlyChosen.categoryId) {
+      return newlyChosen.bookId ? 'bookId' : 'categoryId';
+    }
+    return null;
+  }
   return fieldByFailureCode[code] ?? null;
 }

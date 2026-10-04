@@ -9,6 +9,8 @@ import type {
   Page,
   ReferenceQuery,
 } from '../../src/application/ports/catalog-repositories';
+import type { InventoryCardWriter } from '../../src/application/ports/inventory-card-writer';
+import type { TransactionRunner } from '../../src/application/ports/transaction-runner';
 import type { Result } from '../../src/domain/result';
 
 /**
@@ -30,17 +32,25 @@ function createRecordingRepository(): InventoryRepository & {
     async listForExport() {
       throw new Error('not used by these tests');
     },
-    async create(): Promise<Result<InventorySummaryDto, InventoryError>> {
-      throw new Error('not used by these tests');
-    },
-    async update(): Promise<Result<InventorySummaryDto, InventoryError>> {
-      throw new Error('not used by these tests');
-    },
     async archive(): Promise<Result<void, InventoryError>> {
       throw new Error('not used by these tests');
     },
   };
 }
+
+const unusedTransactions: TransactionRunner<never> = {
+  async run() {
+    throw new Error('not used by these tests');
+  },
+};
+
+const unusedWriter = {} as InventoryCardWriter<never>;
+
+const unusedClock = {
+  createId: () => 'unused',
+  now: () => '2026-01-01T00:00:00.000Z',
+  today: () => '2026-01-01',
+};
 
 function createReferences(): ReferenceQuery {
   return {
@@ -53,7 +63,7 @@ function createReferences(): ReferenceQuery {
 describe('ManageInventory.search — normalizeSearch', () => {
   it('defaults the state filter to ACTIVE when omitted', async () => {
     const repository = createRecordingRepository();
-    const service = new ManageInventory(repository, createReferences());
+    const service = new ManageInventory(unusedTransactions, unusedWriter, repository, createReferences(), unusedClock);
 
     await service.search({ query: '' });
 
@@ -62,7 +72,7 @@ describe('ManageInventory.search — normalizeSearch', () => {
 
   it('passes an explicit ARCHIVED state through unchanged', async () => {
     const repository = createRecordingRepository();
-    const service = new ManageInventory(repository, createReferences());
+    const service = new ManageInventory(unusedTransactions, unusedWriter, repository, createReferences(), unusedClock);
 
     await service.search({ query: '', state: 'ARCHIVED' });
 
@@ -71,7 +81,7 @@ describe('ManageInventory.search — normalizeSearch', () => {
 
   it('passes an explicit ALL state through unchanged', async () => {
     const repository = createRecordingRepository();
-    const service = new ManageInventory(repository, createReferences());
+    const service = new ManageInventory(unusedTransactions, unusedWriter, repository, createReferences(), unusedClock);
 
     await service.search({ query: '', state: 'ALL' });
 
@@ -80,7 +90,7 @@ describe('ManageInventory.search — normalizeSearch', () => {
 
   it('drops a sheet filter to undefined when no book is selected', async () => {
     const repository = createRecordingRepository();
-    const service = new ManageInventory(repository, createReferences());
+    const service = new ManageInventory(unusedTransactions, unusedWriter, repository, createReferences(), unusedClock);
 
     await service.search({ query: '', sheet: '12' });
 
@@ -89,7 +99,7 @@ describe('ManageInventory.search — normalizeSearch', () => {
 
   it('drops a blank sheet filter to undefined even when a book is selected', async () => {
     const repository = createRecordingRepository();
-    const service = new ManageInventory(repository, createReferences());
+    const service = new ManageInventory(unusedTransactions, unusedWriter, repository, createReferences(), unusedClock);
 
     await service.search({ query: '', bookId: 'book-1', sheet: '   ' });
 
@@ -98,7 +108,7 @@ describe('ManageInventory.search — normalizeSearch', () => {
 
   it('keeps a non-blank sheet filter when a book is selected', async () => {
     const repository = createRecordingRepository();
-    const service = new ManageInventory(repository, createReferences());
+    const service = new ManageInventory(unusedTransactions, unusedWriter, repository, createReferences(), unusedClock);
 
     await service.search({ query: '', bookId: 'book-1', sheet: '12' });
 
@@ -107,7 +117,7 @@ describe('ManageInventory.search — normalizeSearch', () => {
 
   it('deduplicates the identifier filter', async () => {
     const repository = createRecordingRepository();
-    const service = new ManageInventory(repository, createReferences());
+    const service = new ManageInventory(unusedTransactions, unusedWriter, repository, createReferences(), unusedClock);
 
     await service.search({ query: '', ids: ['inventory-a', 'inventory-a', 'inventory-b'] });
 
@@ -116,7 +126,7 @@ describe('ManageInventory.search — normalizeSearch', () => {
 
   it('keeps an empty identifier filter empty: it means "nothing qualifies", not "no filter"', async () => {
     const repository = createRecordingRepository();
-    const service = new ManageInventory(repository, createReferences());
+    const service = new ManageInventory(unusedTransactions, unusedWriter, repository, createReferences(), unusedClock);
 
     await service.search({ query: '', ids: [] });
 
@@ -125,7 +135,7 @@ describe('ManageInventory.search — normalizeSearch', () => {
 
   it('leaves the identifier filter undefined when the caller omits it', async () => {
     const repository = createRecordingRepository();
-    const service = new ManageInventory(repository, createReferences());
+    const service = new ManageInventory(unusedTransactions, unusedWriter, repository, createReferences(), unusedClock);
 
     await service.search({ query: '' });
 

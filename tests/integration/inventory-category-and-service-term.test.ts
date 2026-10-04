@@ -2,11 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type BetterSqlite3 from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
+import type { CreateInventoryInput, UpdateInventoryInput } from '../../src/application/ports/catalog-repositories';
+import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import type { OperationDraft } from '../../src/domain/operations';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { SqliteInventoryRepository, SqliteReferenceRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { SqliteInventoryCardWriter } from '../../src/infrastructure/database/sqlite-inventory-card-writer';
+import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
@@ -166,5 +171,223 @@ describe('category reads', () => {
 
     const exported = await repository.listForExport({ query: '', categoryId: 'cat-1', state: 'ALL' });
     expect(exported.map((item) => item.id)).toEqual([categorized]);
+  });
+});
+
+function createWriteServices() {
+  const base = setup();
+  const system = { createId: randomUUID, now: () => new Date().toISOString(), today: () => today };
+  const inventory = new ManageInventory(
+    new SqliteTransactionRunner(base.sqlite),
+    new SqliteInventoryCardWriter(),
+    base.repository,
+    new SqliteReferenceRepository(base.sqlite),
+    system,
+  );
+  base.sqlite.exec(`
+    INSERT INTO inventory_categories (id, name) VALUES ('cat-1', 'Меблі'), ('cat-2', 'Техніка');
+    INSERT INTO inventory_categories (id, name, is_active) VALUES ('cat-off', 'Застаріла', 0);
+  `);
+  return { ...base, inventory };
+}
+
+const details = {
+  inventoryNumber: 'INV-1',
+  name: 'Шафа',
+  unit: 'шт.',
+  unitPriceMinor: 5000,
+  bookId: null,
+  sheet: null,
+};
+const create = (overrides: Partial<CreateInventoryInput> = {}): CreateInventoryInput => ({
+  ...details,
+  categoryId: null,
+  initialServiceTerm: null,
+  ...overrides,
+});
+const update = (overrides: Partial<UpdateInventoryInput> = {}): UpdateInventoryInput => ({
+  ...details,
+  categoryId: null,
+  serviceTermChange: { kind: 'KEEP' },
+  ...overrides,
+});
+
+function cardCount(sqlite: BetterSqlite3.Database): number {
+  return (sqlite.prepare('SELECT COUNT(*) AS total FROM inventory_items').get() as { total: number }).total;
+}
+
+describe('card writes with category and term', () => {
+  it('creates a card with a category in one transaction', async () => {
+    const { inventory } = createWriteServices();
+
+    const created = await inventory.create(create({ categoryId: 'cat-1' }));
+
+    expect(created).toMatchObject({ ok: true, value: { categoryId: 'cat-1', categoryName: 'Меблі' } });
+  });
+
+  it('refuses an unknown category', async () => {
+    const { inventory, sqlite } = createWriteServices();
+
+    const created = await inventory.create(create({ categoryId: 'missing' }));
+
+    expect(created).toMatchObject({
+      ok: false,
+      error: { code: 'CATALOG_RECORD_NOT_FOUND', recordType: 'INVENTORY_CATEGORY', recordId: 'missing' },
+    });
+    expect(cardCount(sqlite)).toBe(0);
+  });
+
+  it('refuses a deactivated category newly chosen', async () => {
+    const { inventory } = createWriteServices();
+
+    expect(await inventory.create(create({ categoryId: 'cat-off' }))).toMatchObject({
+      ok: false,
+      error: { code: 'REFERENCE_INACTIVE', referenceType: 'INVENTORY_CATEGORY' },
+    });
+  });
+
+  it('keeps a deactivated category already stored on the card', async () => {
+    const { inventory, sqlite } = createWriteServices();
+    const created = await inventory.create(create({ categoryId: 'cat-1' }));
+    if (!created.ok) throw new Error('fixture');
+    sqlite.exec("UPDATE inventory_categories SET is_active = 0 WHERE id = 'cat-1'");
+
+    const renamed = await inventory.update(created.value.id, update({ categoryId: 'cat-1', name: 'Шафа нова' }));
+
+    expect(renamed).toMatchObject({ ok: true, value: { name: 'Шафа нова', categoryId: 'cat-1' } });
+  });
+
+  it('removes the category when the card is saved without one', async () => {
+    const { inventory } = createWriteServices();
+    const created = await inventory.create(create({ categoryId: 'cat-1' }));
+    if (!created.ok) throw new Error('fixture');
+
+    expect(await inventory.update(created.value.id, update())).toMatchObject({
+      ok: true,
+      value: { categoryId: null, categoryName: null },
+    });
+  });
+
+  it('refuses a taken inventory number, archived cards included', async () => {
+    const { inventory, sqlite } = createWriteServices();
+    const first = await inventory.create(create());
+    if (!first.ok) throw new Error('fixture');
+    sqlite.prepare('UPDATE inventory_items SET is_active = 0 WHERE id = ?').run(first.value.id);
+
+    expect(await inventory.create(create())).toMatchObject({
+      ok: false,
+      error: { code: 'ACTIVE_INVENTORY_NUMBER_EXISTS' },
+    });
+    expect(cardCount(sqlite)).toBe(1);
+  });
+
+  it('stores an initial manual term bound to the initial operation date', async () => {
+    const { inventory, repository, post } = createWriteServices();
+    const created = await inventory.create(
+      create({ initialServiceTerm: { parts: { years: 2, months: 0, days: 0 }, periodStart: '2026-10-01' } }),
+    );
+    if (!created.ok) throw new Error('fixture');
+    await post(created.value.id, { typeId: 'opening', date: '2026-10-01' });
+
+    expect(await summaryOf(repository, created.value.id)).toMatchObject({
+      serviceTerm: { since: '2024-10-04', isManual: true },
+      serviceTermText: '2 роки',
+    });
+  });
+
+  it('sets a manual term while in service', async () => {
+    const { inventory, repository, post } = createWriteServices();
+    const created = await inventory.create(create());
+    if (!created.ok) throw new Error('fixture');
+    await post(created.value.id, { typeId: 'opening', date: '2026-01-01' });
+
+    const changed = await inventory.update(
+      created.value.id,
+      update({ serviceTermChange: { kind: 'SET', parts: { years: 1, months: 2, days: 3 } } }),
+    );
+
+    expect(changed).toMatchObject({ ok: true, value: { serviceTermText: '1 рік 2 місяці 3 дні' } });
+    expect(await summaryOf(repository, created.value.id)).toMatchObject({ serviceTerm: { isManual: true } });
+  });
+
+  it('refuses a manual term at zero balance and saves nothing else', async () => {
+    const { inventory, repository } = createWriteServices();
+    const created = await inventory.create(create());
+    if (!created.ok) throw new Error('fixture');
+
+    const refused = await inventory.update(
+      created.value.id,
+      update({ name: 'Інша назва', serviceTermChange: { kind: 'SET', parts: { years: 1, months: 0, days: 0 } } }),
+    );
+
+    expect(refused).toMatchObject({ ok: false, error: { code: 'INVENTORY_NOT_IN_SERVICE' } });
+    expect((await summaryOf(repository, created.value.id))?.name).toBe('Шафа');
+  });
+
+  it('removes the manual term on RESET and keeps it on KEEP', async () => {
+    const { inventory, repository, post } = createWriteServices();
+    const created = await inventory.create(create());
+    if (!created.ok) throw new Error('fixture');
+    await post(created.value.id, { typeId: 'opening', date: '2026-01-01' });
+    await inventory.update(
+      created.value.id,
+      update({ serviceTermChange: { kind: 'SET', parts: { years: 1, months: 0, days: 0 } } }),
+    );
+
+    await inventory.update(created.value.id, update({ name: 'Нова' }));
+    expect(await summaryOf(repository, created.value.id)).toMatchObject({ serviceTerm: { isManual: true } });
+
+    await inventory.update(created.value.id, update({ serviceTermChange: { kind: 'RESET' } }));
+    expect(await summaryOf(repository, created.value.id)).toMatchObject({
+      serviceTerm: { since: '2026-01-01', isManual: false },
+    });
+  });
+
+  it('refuses parts out of range', async () => {
+    const { inventory, post } = createWriteServices();
+    const created = await inventory.create(create());
+    if (!created.ok) throw new Error('fixture');
+    await post(created.value.id, { typeId: 'opening', date: '2026-01-01' });
+
+    expect(
+      await inventory.update(
+        created.value.id,
+        update({ serviceTermChange: { kind: 'SET', parts: { years: 0, months: 12, days: 0 } } }),
+      ),
+    ).toMatchObject({ ok: false, error: { code: 'INVENTORY_SERVICE_TERM_INVALID' } });
+  });
+
+  it('drops the manual term once the receipt date changes', async () => {
+    const { inventory, repository, sqlite, post } = createWriteServices();
+    const created = await inventory.create(create());
+    if (!created.ok) throw new Error('fixture');
+    await post(created.value.id, { typeId: 'opening', date: '2026-01-01' });
+    await inventory.update(
+      created.value.id,
+      update({ serviceTermChange: { kind: 'SET', parts: { years: 1, months: 0, days: 0 } } }),
+    );
+
+    const operationId = (sqlite.prepare('SELECT id FROM operations').get() as { id: string }).id;
+    const operations = new PostOperation(
+      new SqliteOperationRepository(sqlite),
+      new SqliteOperationTypeRepository(sqlite),
+      new SqliteDocumentTypeRepository(sqlite),
+    );
+    const holder = { locationId: 'loc-1', personId: null };
+    const edited = await operations.update(operationId, {
+      operationTypeId: 'opening',
+      state: 'POSTED',
+      operationDate: '2026-02-01',
+      note: null,
+      documentId: null,
+      source: null,
+      destination: holder,
+      lines: [{ inventoryItemId: created.value.id, quantityMilli: 1000 }],
+    });
+    expect(edited.ok).toBe(true);
+
+    expect(await summaryOf(repository, created.value.id)).toMatchObject({
+      serviceTerm: { since: '2026-02-01', isManual: false },
+    });
   });
 });

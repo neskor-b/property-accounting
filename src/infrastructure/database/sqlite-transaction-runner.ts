@@ -17,7 +17,9 @@ export class SqliteTransactionRunner
     try {
       return this.sqlite.transaction(() => input.work(this.sqlite)).immediate();
     } catch (error) {
-      if (error instanceof BetterSqlite3.SqliteError) {
+      // A closed connection raises a plain TypeError, yet it is the same «storage is unavailable»
+      // outcome the callers answer with their persistence failure.
+      if (error instanceof BetterSqlite3.SqliteError || !this.sqlite.open) {
         return err(input.persistenceFailure);
       }
       throw error;

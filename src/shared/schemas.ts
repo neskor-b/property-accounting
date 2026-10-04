@@ -66,11 +66,29 @@ const inventoryDetailsRequestSchema = z.strictObject({
   sheet: optionalTextSchema,
 });
 
-export const inventoryCreateRequestSchema = inventoryDetailsRequestSchema;
+const serviceTermPartsSchema = z.strictObject({
+  years: z.int().min(0).max(100),
+  months: z.int().min(0).max(11),
+  days: z.int().min(0).max(30),
+});
+
+export const inventoryCreateRequestSchema = inventoryDetailsRequestSchema.extend({
+  categoryId: identifierSchema.nullable(),
+  initialServiceTerm: z.strictObject({ parts: serviceTermPartsSchema, periodStart: z.string() }).nullable(),
+});
+
+const inventoryUpdateDetailsRequestSchema = inventoryDetailsRequestSchema.extend({
+  categoryId: identifierSchema.nullable(),
+  serviceTermChange: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('KEEP') }),
+    z.strictObject({ kind: z.literal('SET'), parts: serviceTermPartsSchema }),
+    z.strictObject({ kind: z.literal('RESET') }),
+  ]),
+});
 
 export const inventoryUpdateRequestSchema = z.strictObject({
   id: identifierSchema,
-  request: inventoryDetailsRequestSchema,
+  request: inventoryUpdateDetailsRequestSchema,
 });
 
 export const identifierRequestSchema = z.strictObject({ id: identifierSchema });
