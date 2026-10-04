@@ -6,6 +6,7 @@
    простір над лінією, `padding-top` — такий самий під нею. */
 .section + .section {
   padding-top: 24px;
+  padding-bottom: 24px;
   border-top: 1px solid var(--ant-color-split);
 }
 
