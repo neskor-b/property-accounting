@@ -77,6 +77,7 @@ export class ManageInventory {
     return this.repository.listForExport({
       query: normalized.query,
       bookId: normalized.bookId,
+      categoryId: normalized.categoryId,
       sheet: normalized.sheet,
       locationId: normalized.locationId,
       personId: normalized.personId,

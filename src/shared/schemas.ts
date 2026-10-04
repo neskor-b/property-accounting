@@ -35,6 +35,7 @@ export const inventorySearchRequestSchema = z.strictObject({
   limit: pageLimitSchema,
   offset: pageOffsetSchema,
   bookId: identifierSchema.optional(),
+  categoryId: identifierSchema.optional(),
   sheet: z.string().optional(),
   locationId: identifierSchema.optional(),
   personId: identifierSchema.nullable().optional(),
@@ -44,6 +45,7 @@ export const inventorySearchRequestSchema = z.strictObject({
 export const inventoryExportListRequestSchema = z.strictObject({
   query: z.string(),
   bookId: identifierSchema.optional(),
+  categoryId: identifierSchema.optional(),
   sheet: z.string().optional(),
   locationId: identifierSchema.optional(),
   personId: identifierSchema.optional(),

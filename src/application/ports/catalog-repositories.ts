@@ -1,3 +1,4 @@
+import type { InventoryServiceTerm } from '../../domain/inventory-service-term';
 import type { MovementPrimitive } from '../../domain/movement';
 import type { OperationState } from '../../domain/operations';
 import type { DocumentDetails, DocumentError, DocumentInput } from '../../domain/documents';
@@ -25,6 +26,7 @@ export type InventorySearch = {
   readonly limit?: number;
   readonly offset?: number;
   readonly bookId?: string;
+  readonly categoryId?: string;
   readonly sheet?: string;
   readonly locationId?: string;
   /** undefined means any person; null means stock without a responsible person. */
@@ -40,6 +42,8 @@ export type InventoryHolderScope = 'HOLDER' | 'TOTAL';
  * whole filtered selection, never a page or a specific set of cards. */
 export type InventoryFilters = Omit<InventorySearch, 'limit' | 'offset' | 'ids'>;
 
+export type InventoryServiceTermDto = InventoryServiceTerm;
+
 export type InventorySummaryDto = {
   readonly id: string;
   readonly inventoryNumber: string;
@@ -48,8 +52,13 @@ export type InventorySummaryDto = {
   readonly unitPriceMinor: number;
   readonly bookId: string | null;
   readonly bookName: string | null;
+  readonly categoryId: string | null;
+  readonly categoryName: string | null;
   readonly sheet: string | null;
   readonly isActive: boolean;
+  /** `null` — картка не в експлуатації (жодного разу не мала додатного залишку). */
+  readonly serviceTerm: InventoryServiceTermDto | null;
+  readonly serviceTermText: string;
   readonly totalQuantityMilli: number;
   readonly totalValueMinor: number;
   /** Залишок у межах застосованого фільтра тримача (місце і/або особа); `null`, коли жодного не
