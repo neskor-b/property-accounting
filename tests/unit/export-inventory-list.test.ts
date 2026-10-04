@@ -445,4 +445,27 @@ describe('ExportInventoryList.execute', () => {
 
     expect(writer.lastTable?.heading).toContain('Категорія: Меблі');
   });
+
+  it('names the service state filter in the export heading', async () => {
+    const writer = new FakeSpreadsheetWriter();
+    const useCase = new ExportInventoryList(
+      { listForExport: async () => [buildRow()] },
+      new FakeReferenceQuery(),
+      writer,
+      () => fixedNow,
+    );
+
+    await useCase.execute({
+      filters: { query: '', serviceState: 'STORED' },
+      holderScope: 'HOLDER',
+      destinationPath: '/tmp/list.xlsx',
+    });
+
+    expect(writer.lastTable?.heading).toEqual([
+      'Перелік майна',
+      'Стан: активні',
+      'Експлуатація: на зберіганні',
+      'Станом на 22.09.2026 14:32',
+    ]);
+  });
 });

@@ -112,6 +112,9 @@ export type InventoryServiceState =
       readonly withdrawnOn: string;
     };
 
+/** The states a list can be narrowed to: a card with no state is never asked for by name. */
+export type ServiceStateFilter = Exclude<InventoryServiceState['kind'], 'NONE'>;
+
 export function describeServiceState(input: {
   readonly movements: readonly ServiceMovement[];
   readonly start: ServiceStart | null;

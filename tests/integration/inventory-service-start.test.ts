@@ -154,6 +154,23 @@ describe('starting inventory service', () => {
     expect(storedStarts().map((stored) => stored.id)).toEqual(furniture);
   });
 
+  it('starts exactly the filtered selection under a service state filter', async () => {
+    const { repository, start, addCard, post, storedStarts } = setup();
+    const ids = [addCard('cat-1'), addCard('cat-1'), addCard('cat-1')];
+    for (const id of ids) {
+      await post(id, { typeId: 'opening', date: '2026-01-01' });
+    }
+    await start.execute({ target: { kind: 'IDS', ids: [ids[1]] }, servedSince: '2026-02-01' });
+    const filters = { query: '', categoryId: 'cat-1', serviceState: 'STORED' } as const;
+    const page = await repository.search({ ...filters, limit: 200, offset: 0 });
+
+    const result = await start.execute({ target: { kind: 'FILTER', filters }, servedSince: '2026-06-01' });
+
+    expect(page.items.map((summary) => summary.id)).toEqual([ids[0], ids[2]]);
+    expect(result).toEqual({ ok: true, value: { startedIds: [ids[0], ids[2]], skipped: [] } });
+    expect(storedStarts().map((stored) => stored.id)).toEqual(ids);
+  });
+
   it('refuses a future date', async () => {
     const { start, addCard, post, storedStarts } = setup();
     const id = addCard();

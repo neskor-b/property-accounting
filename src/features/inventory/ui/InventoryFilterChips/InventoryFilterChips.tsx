@@ -56,7 +56,7 @@ export function InventoryFilterChips({
         chips={chips.map((chip) => ({
           ...chip,
           // `inventoryFilterChips` keys its chips exactly the way `clearFilter` expects
-          // ('bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'state'); the cast just recovers that
+          // ('bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'state' | 'serviceState'); the cast just recovers that
           // narrower type from the chip's own, deliberately plain `string` key.
           onRemove: () => clearFilter(chip.key as keyof InventoryFilterValues),
         }))}

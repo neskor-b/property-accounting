@@ -46,6 +46,12 @@ const stateHeadingLabels = {
   ALL: 'усі',
 } as const;
 
+const serviceStateHeadingLabels = {
+  STORED: 'на зберіганні',
+  IN_SERVICE: 'в експлуатації',
+  WITHDRAWN: 'знято з експлуатації',
+} as const;
+
 function text(value: string): SpreadsheetCell {
   return { kind: 'TEXT', value };
 }
@@ -238,6 +244,9 @@ export class ExportInventoryList {
       }
     }
     lines.push(`Стан: ${stateHeadingLabels[filters.state ?? 'ACTIVE']}`);
+    if (filters.serviceState) {
+      lines.push(`Експлуатація: ${serviceStateHeadingLabels[filters.serviceState]}`);
+    }
     lines.push(`Станом на ${formatHeadingTimestamp(this.now())}`);
     return lines;
   }

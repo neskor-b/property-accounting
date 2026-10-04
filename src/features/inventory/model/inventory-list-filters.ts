@@ -7,6 +7,15 @@ import type { InventorySearchParams } from './inventory-search-params';
 // rather than reaching into this module's internals (mirrors documents' equivalent pair).
 const inventoryPageSize = 20;
 
+export type InventoryServiceStateFilter = NonNullable<InventorySearchRequest['serviceState']>;
+
+/** Shared by the drawer's options and the applied chip, so both name a state the same way. */
+export const serviceStateLabels = {
+  STORED: 'на зберіганні',
+  IN_SERVICE: 'в експлуатації',
+  WITHDRAWN: 'знято з експлуатації',
+} as const satisfies Record<InventoryServiceStateFilter, string>;
+
 /**
  * Typed, UI-friendly mirror of the filter fields in `InventorySearchParams`. An unset id filter is
  * `null` (never `undefined`) so a controlled Ant Design `Select` always has a defined value;
@@ -20,12 +29,13 @@ export type InventoryFilterValues = {
   readonly locationId: string | null;
   readonly personId: string | null;
   readonly state: 'ACTIVE' | 'ARCHIVED' | 'ALL';
+  readonly serviceState: InventoryServiceStateFilter | null;
 };
 
 /** The subset of `InventorySearchParams` that `inventoryFilterPatch` writes back to the route. */
 export type InventoryFilterPatch = Pick<
   InventorySearchParams,
-  'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'state'
+  'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'state' | 'serviceState'
 >;
 
 export type InventoryFilterChip = {
@@ -62,6 +72,7 @@ export function inventoryFiltersFromParams(params: InventorySearchParams): Inven
     locationId: params.locationId ?? null,
     personId: params.personId ?? null,
     state: params.state,
+    serviceState: params.serviceState ?? null,
   };
 }
 
@@ -82,6 +93,7 @@ export function inventorySearchRequestFrom(
     ...(params.locationId ? { locationId: params.locationId } : {}),
     ...(params.personId ? { personId: params.personId } : {}),
     ...(params.state !== 'ACTIVE' ? { state: params.state } : {}),
+    ...(params.serviceState ? { serviceState: params.serviceState } : {}),
     limit: inventoryPageSize,
     offset,
   };
@@ -104,6 +116,7 @@ export function inventoryExportListRequestFrom(
     ...(filters.locationId ? { locationId: filters.locationId } : {}),
     ...(filters.personId ? { personId: filters.personId } : {}),
     ...(filters.state !== 'ACTIVE' ? { state: filters.state } : {}),
+    ...(filters.serviceState ? { serviceState: filters.serviceState } : {}),
     holderScope,
   };
 }
@@ -139,6 +152,7 @@ export function inventoryFilterPatch(draft: InventoryFilterValues): InventoryFil
     locationId: normalizedFilterValue(draft.locationId),
     personId: normalizedFilterValue(draft.personId),
     state: draft.state,
+    serviceState: draft.serviceState ?? undefined,
   };
 }
 
@@ -185,6 +199,10 @@ export function inventoryFilterChips(
 
   if (filters.state !== 'ACTIVE') {
     chips.push({ key: 'state', label: `Стан: ${stateLabels[filters.state]}` });
+  }
+
+  if (filters.serviceState !== null) {
+    chips.push({ key: 'serviceState', label: `Експлуатація: ${serviceStateLabels[filters.serviceState]}` });
   }
 
   return chips;

@@ -27,6 +27,8 @@ export const inventoryDocumentLinkRequestSchema = z.strictObject({
 });
 export type InventoryDocumentLinkRequest = z.infer<typeof inventoryDocumentLinkRequestSchema>;
 
+const serviceStateFilterSchema = z.enum(['STORED', 'IN_SERVICE', 'WITHDRAWN']);
+
 export const inventorySearchRequestSchema = z.strictObject({
   query: z.string(),
   // Межа та сама, що в `operationAvailableBalancesRequestSchema`: майстер операцій резолвить
@@ -40,6 +42,7 @@ export const inventorySearchRequestSchema = z.strictObject({
   locationId: identifierSchema.optional(),
   personId: identifierSchema.nullable().optional(),
   state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
+  serviceState: serviceStateFilterSchema.optional(),
 });
 
 export const inventoryExportListRequestSchema = z.strictObject({
@@ -50,6 +53,7 @@ export const inventoryExportListRequestSchema = z.strictObject({
   locationId: identifierSchema.optional(),
   personId: identifierSchema.optional(),
   state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
+  serviceState: serviceStateFilterSchema.optional(),
   holderScope: z.enum(['HOLDER', 'TOTAL']),
 });
 

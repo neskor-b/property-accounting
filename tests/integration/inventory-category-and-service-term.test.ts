@@ -161,6 +161,63 @@ describe('service state reads', () => {
   });
 });
 
+describe('service state filter', () => {
+  it('filters by service state', async () => {
+    const { sqlite, repository, addCard, post } = setup();
+    addCard();
+    const stored = addCard();
+    await post(stored, { typeId: 'opening', date: '2026-01-01' });
+    const inService = addCard();
+    await post(inService, { typeId: 'opening', date: '2026-01-01' });
+    startService(sqlite, { id: inService, periodStart: '2026-01-01', servedSince: '2026-02-01' });
+    const withdrawn = addCard();
+    await post(withdrawn, { typeId: 'opening', date: '2026-01-01' });
+    startService(sqlite, { id: withdrawn, periodStart: '2026-01-01', servedSince: '2026-01-01' });
+    await post(withdrawn, { typeId: 'free-outgoing', date: '2026-03-01' });
+
+    for (const [serviceState, id] of [['STORED', stored], ['IN_SERVICE', inService], ['WITHDRAWN', withdrawn]] as const) {
+      const page = await repository.search({ query: '', serviceState, limit: 50, offset: 0 });
+      const exported = await repository.listForExport({ query: '', serviceState });
+
+      expect(page.items.map((summary) => summary.id)).toEqual([id]);
+      expect(page.total).toBe(1);
+      expect(exported.map((row) => row.id)).toEqual([id]);
+    }
+  });
+
+  it('paginates after the service state filter', async () => {
+    const { sqlite, repository, addCard, post } = setup();
+    const ids = [addCard(), addCard(), addCard(), addCard(), addCard()];
+    for (const id of ids) {
+      await post(id, { typeId: 'opening', date: '2026-01-01' });
+    }
+    for (const id of [ids[0], ids[2]]) {
+      startService(sqlite, { id, periodStart: '2026-01-01', servedSince: '2026-01-01' });
+    }
+
+    const first = await repository.search({ query: '', serviceState: 'STORED', limit: 2, offset: 0 });
+    const second = await repository.search({ query: '', serviceState: 'STORED', limit: 2, offset: 2 });
+
+    expect(first).toMatchObject({ total: 3, limit: 2, offset: 0 });
+    expect(first.items.map((summary) => summary.id)).toEqual([ids[1], ids[3]]);
+    expect(second).toMatchObject({ total: 3, limit: 2, offset: 2 });
+    expect(second.items.map((summary) => summary.id)).toEqual([ids[4]]);
+  });
+
+  it('combines the service state filter with the other filters', async () => {
+    const { repository, addCard, post } = setup();
+    const chair = addCard('Стілець');
+    await post(chair, { typeId: 'opening', date: '2026-01-01' });
+    const table = addCard('Стіл');
+    await post(table, { typeId: 'opening', date: '2026-01-01' });
+
+    const page = await repository.search({ query: 'стілець', serviceState: 'STORED', limit: 50, offset: 0 });
+
+    expect(page.items.map((summary) => summary.id)).toEqual([chair]);
+    expect(page.total).toBe(1);
+  });
+});
+
 describe('category reads', () => {
   it('reads the category name and filters by category', async () => {
     const { sqlite, repository, addCard } = setup();

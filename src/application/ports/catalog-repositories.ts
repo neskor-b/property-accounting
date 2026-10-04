@@ -1,6 +1,6 @@
 import type { CalendarDuration } from '../../domain/calendar-date';
 import type { InventoryDetailsInput } from '../../domain/inventory';
-import type { InventoryServiceState } from '../../domain/inventory-service-term';
+import type { InventoryServiceState, ServiceStateFilter } from '../../domain/inventory-service-term';
 import type { MovementPrimitive } from '../../domain/movement';
 import type { OperationState } from '../../domain/operations';
 import type { DocumentDetails, DocumentError, DocumentInput } from '../../domain/documents';
@@ -34,6 +34,8 @@ export type InventorySearch = {
   /** undefined means any person; null means stock without a responsible person. */
   readonly personId?: string | null;
   readonly state?: InventoryStateFilter;
+  /** Derived from the journal, so it narrows the selection after the SQL filters, before paging. */
+  readonly serviceState?: ServiceStateFilter;
 };
 
 /** Which balance an export or a screen shows once a holder filter (location and/or person) is

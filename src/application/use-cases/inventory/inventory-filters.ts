@@ -35,5 +35,6 @@ export function normalizeInventoryFilters(filters: InventoryFilters): InventoryF
     locationId: normalized.locationId,
     personId: normalized.personId,
     state: normalized.state,
+    serviceState: normalized.serviceState,
   };
 }

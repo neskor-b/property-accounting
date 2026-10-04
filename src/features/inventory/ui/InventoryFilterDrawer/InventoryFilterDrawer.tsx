@@ -2,7 +2,11 @@ import { App as AntdApp, Input, Select, Space } from 'antd';
 import { useEffect, useState } from 'react';
 import { FilterDrawer } from '../../../../renderer/lib/components';
 import { useReferenceOptions } from '../../../references';
-import type { InventoryFilterValues } from '../../model/inventory-list-filters';
+import {
+  serviceStateLabels,
+  type InventoryFilterValues,
+  type InventoryServiceStateFilter,
+} from '../../model/inventory-list-filters';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 
 const fieldWidth = { width: '100%' };
@@ -12,6 +16,9 @@ const stateOptions: Array<{ value: InventoryFilterValues['state']; label: string
   { value: 'ARCHIVED', label: 'Архівні' },
   { value: 'ALL', label: 'Усі' },
 ];
+
+const serviceStateOptions = (['STORED', 'IN_SERVICE', 'WITHDRAWN'] as const satisfies readonly InventoryServiceStateFilter[])
+  .map((value) => ({ value, label: serviceStateLabels[value] }));
 
 // The applied filters are the list screen's route-backed state, owned by `useInventorySearch`.
 // This drawer does not own them: it edits a local draft and reports a finished draft upward via
@@ -160,6 +167,16 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
           // never cleared to an empty selection (decision 32): no `allowClear` here.
           options={stateOptions}
           onChange={(value) => setDraft({ ...draft, state: value })}
+        />
+        <Select
+          aria-label="Експлуатація"
+          allowClear
+          placeholder="Експлуатація"
+          style={fieldWidth}
+          value={draft.serviceState}
+          virtual={false}
+          options={serviceStateOptions}
+          onChange={(value) => setDraft({ ...draft, serviceState: value ?? null })}
         />
       </Space>
     </FilterDrawer>
