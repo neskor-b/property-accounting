@@ -89,7 +89,7 @@ export function InventoryOperationHistoryTab({
       </Typography.Text>
 
       <Collapse
-        defaultActiveKey={[groupedOperations[0].key]}
+        defaultActiveKey={groupedOperations.length === 1 ? [groupedOperations[0].key] : []}
         items={groupedOperations.map((group) => ({
           key: group.key,
           label: group.label,
