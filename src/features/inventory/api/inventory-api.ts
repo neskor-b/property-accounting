@@ -233,18 +233,33 @@ export function useInventoryArchiveMutation(inventoryId: string) {
   });
 }
 
-/** One card goes through the single-pair channel; several cards are attached in one transaction. */
+/** Each IPC request respects the 1000-card limit; retries skip existing links. */
 export function useInventoryAttachDocumentMutation(inventoryItemIds: readonly string[]) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (documentId: string) => invokeAccountingApi(
-      () => inventoryItemIds.length === 1
-        ? window.accountingApi.inventory.attachDocument({ inventoryItemId: inventoryItemIds[0], documentId })
-        : window.accountingApi.inventory.attachDocumentToMany({ documentId, inventoryItemIds: [...inventoryItemIds] }),
-      'Не вдалося прикріпити документ',
-    ),
-    // One pass for many cards: a per-card invalidation would refetch the list once per card.
-    onSuccess: () => inventoryItemIds.length === 1
+    mutationFn: async (documentId: string) => {
+      if (inventoryItemIds.length === 1) {
+        await invokeAccountingApi(
+          () => window.accountingApi.inventory.attachDocument({ inventoryItemId: inventoryItemIds[0], documentId }),
+          'Не вдалося прикріпити документ',
+        );
+        return;
+      }
+      // FILTER starts may exceed the explicit-list IPC limit. Each batch is atomic;
+      // if a later batch fails, retrying all batches is safe because links are idempotent.
+      const attachmentBatchSize = 1000;
+      for (let offset = 0; offset < inventoryItemIds.length; offset += attachmentBatchSize) {
+        await invokeAccountingApi(
+          () => window.accountingApi.inventory.attachDocumentToMany({
+            documentId,
+            inventoryItemIds: inventoryItemIds.slice(offset, offset + attachmentBatchSize),
+          }),
+          'Не вдалося прикріпити документ до всіх карток. Повторіть прикріплення: наявні зв’язки збережено',
+        );
+      }
+    },
+    // Refresh partial successes too, without one invalidation per card.
+    onSettled: () => inventoryItemIds.length === 1
       ? invalidateInventory(queryClient, inventoryItemIds[0])
       : invalidateAllInventory(queryClient),
     retry: false,
