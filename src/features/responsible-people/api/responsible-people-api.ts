@@ -99,6 +99,19 @@ export function useDeactivatePersonAttribute() {
   });
 }
 
+export function useDeletePersonAttribute() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string): Promise<void> => invokeAccountingApi(
+      () => window.accountingApi.responsiblePeople.deleteAttribute(id),
+      'Не вдалося видалити реквізит',
+    ),
+    // Deletion also removes person values, so both attribute and person queries change.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: responsiblePeopleKeys.all }),
+    retry: false,
+  });
+}
+
 // Особа читається в двох кешах: власному (з реквізитами) і довідниковому, з якого живляться
 // `ReferenceSelect` та підказки форм, тож зміна оновлює обидва. Відмова через реквізит, що встиг
 // деактивуватись, перезапитує перелік реквізитів: форма покаже актуальні поля.

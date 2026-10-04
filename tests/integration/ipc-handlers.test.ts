@@ -567,7 +567,7 @@ describe('preload accounting API', () => {
     ]);
     expect(Object.keys(api.home)).toEqual(['getDashboard']);
     expect(Object.keys(api.documentTemplates)).toEqual(['list', 'get', 'import', 'rename', 'delete', 'openOriginal', 'setFieldKind', 'setFieldCase', 'inflect', 'createRole', 'renameRole', 'deleteRole']);
-    expect(Object.keys(api.responsiblePeople)).toEqual(['listAttributes', 'createAttribute', 'renameAttribute', 'setAttributeShownInTable', 'activateAttribute', 'deactivateAttribute', 'list', 'create', 'update']);
+    expect(Object.keys(api.responsiblePeople)).toEqual(['listAttributes', 'createAttribute', 'renameAttribute', 'setAttributeShownInTable', 'activateAttribute', 'deactivateAttribute', 'deleteAttribute', 'list', 'create', 'update']);
     expect(Object.keys(api.generatedDocuments)).toEqual(['generate', 'list', 'getValues', 'rename', 'link', 'unlink', 'delete', 'open', 'saveAs']);
     expect(Object.isFrozen(api.home)).toBe(true);
     expect('ipcRenderer' in api).toBe(false);
@@ -1043,6 +1043,7 @@ describe('preload accounting API', () => {
       { invoke: () => api.responsiblePeople.setAttributeShownInTable({ id: 'a1', shown: false }), channel: ipcChannels.responsiblePersonAttributeSetShownInTable, request: { id: 'a1', shown: false } },
       { invoke: () => api.responsiblePeople.activateAttribute('a1'), channel: ipcChannels.responsiblePersonAttributeActivate, request: { id: 'a1' } },
       { invoke: () => api.responsiblePeople.deactivateAttribute('a1'), channel: ipcChannels.responsiblePersonAttributeDeactivate, request: { id: 'a1' } },
+      { invoke: () => api.responsiblePeople.deleteAttribute('a1'), channel: ipcChannels.responsiblePersonAttributeDelete, request: { id: 'a1' } },
       { invoke: () => api.responsiblePeople.list({ includeInactive: true }), channel: ipcChannels.responsiblePersonList, request: { includeInactive: true } },
       { invoke: () => api.responsiblePeople.create({ name: 'Іваненко', gender: null, attributeValues: { a1: 'солдат' } }), channel: ipcChannels.responsiblePersonCreate, request: { name: 'Іваненко', gender: null, attributeValues: { a1: 'солдат' } } },
       { invoke: () => api.responsiblePeople.update({ id: 'p1', name: 'Іваненко', gender: 'FEMININE', attributeValues: {} }), channel: ipcChannels.responsiblePersonUpdate, request: { id: 'p1', name: 'Іваненко', gender: 'FEMININE', attributeValues: {} } },
@@ -1107,7 +1108,7 @@ function createStubIpcServices(): IpcServices {
     generateDocument: { generate: missingTemplate },
     responsiblePersonAttributes: {
       list: async () => ({ ok: true as const, value: [] }), create: async () => ({ ok: true as const, value: { id: 'a1', name: 'Звання', sortOrder: 1, isActive: true, showInTable: true } }),
-      rename: successfulVoid, deactivate: successfulVoid, activate: successfulVoid, setShownInTable: successfulVoid,
+      rename: successfulVoid, deactivate: successfulVoid, delete: successfulVoid, activate: successfulVoid, setShownInTable: successfulVoid,
     },
     responsiblePeople: {
       list: async () => ({ ok: true as const, value: [] }), create: async () => ({ ok: true as const, value: { id: 'p1' } }), update: successfulVoid,
@@ -2941,5 +2942,28 @@ describe('document unlink IPC', () => {
     expect(unlink).not.toHaveBeenCalled();
     expect(await trusted.handlers.get(channel)?.({} as never, request)).toEqual({ ok: true, value: undefined });
     expect(unlink).toHaveBeenCalledExactlyOnceWith(request);
+  });
+});
+
+
+describe('person attribute deletion IPC', () => {
+  it('validates input and sender before forwarding the attribute id', async () => {
+    const services = createStubIpcServices();
+    const remove = vi.spyOn(services.responsiblePersonAttributes, 'delete');
+    const trusted = registerForTest(services);
+    const untrusted = registerForTest(services, false);
+    const channel = ipcChannels.responsiblePersonAttributeDelete;
+    const request = { id: 'attr-a' };
+    expect(await untrusted.handlers.get(channel)?.({} as never, request)).toMatchObject({
+      ok: false, error: { code: 'UNAUTHORIZED_IPC_SENDER' },
+    });
+    for (const invalid of [{}, { id: '' }, { id: null }, { ...request, extra: true }]) {
+      expect(await trusted.handlers.get(channel)?.({} as never, invalid)).toMatchObject({
+        ok: false, error: { code: 'INVALID_REQUEST' },
+      });
+    }
+    expect(remove).not.toHaveBeenCalled();
+    expect(await trusted.handlers.get(channel)?.({} as never, request)).toEqual({ ok: true, value: undefined });
+    expect(remove).toHaveBeenCalledExactlyOnceWith('attr-a');
   });
 });

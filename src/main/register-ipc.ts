@@ -93,7 +93,7 @@ export type IpcServices = {
   documentTemplates: Pick<ManageDocumentTemplates, 'list' | 'get' | 'import' | 'rename' | 'delete' | 'readOriginal' | 'setFieldKind' | 'setFieldCase'>;
   templateRoles: Pick<ManageTemplateRoles, 'create' | 'rename' | 'delete'>;
   inflectTemplateValues: Pick<InflectTemplateValues, 'inflect'>;
-  responsiblePersonAttributes: Pick<ManageResponsiblePersonAttributes, 'list' | 'create' | 'rename' | 'setShownInTable' | 'activate' | 'deactivate'>;
+  responsiblePersonAttributes: Pick<ManageResponsiblePersonAttributes, 'list' | 'create' | 'rename' | 'setShownInTable' | 'activate' | 'deactivate' | 'delete'>;
   responsiblePeople: Pick<ManageResponsiblePeople, 'list' | 'create' | 'update'>;
   generateDocument: Pick<GenerateDocument, 'generate'>;
   generatedDocuments: Pick<ManageGeneratedDocuments, 'list' | 'getValues' | 'rename' | 'link' | 'unlink' | 'delete' | 'readFile'>;

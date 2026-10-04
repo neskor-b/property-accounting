@@ -143,6 +143,7 @@ export const responsiblePersonAttributeRenameRequestSchema = z.strictObject({ id
 export const responsiblePersonAttributeSetShownInTableRequestSchema = z.strictObject({ id: identifierSchema, shown: z.boolean() });
 export const responsiblePersonAttributeActivateRequestSchema = z.strictObject({ id: identifierSchema });
 export const responsiblePersonAttributeDeactivateRequestSchema = z.strictObject({ id: identifierSchema });
+export const responsiblePersonAttributeDeleteRequestSchema = z.strictObject({ id: identifierSchema });
 export const responsiblePersonListRequestSchema = z.strictObject({ includeInactive: z.boolean().optional() });
 const personGenderSchema = z.enum(['MASCULINE', 'FEMININE']).nullable();
 const attributeValuesSchema = z.record(identifierSchema, z.string());

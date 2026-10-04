@@ -11,6 +11,9 @@ export interface ResponsiblePersonRepository<Transaction> {
   renameAttribute(input: { transaction: Transaction; id: string; name: string; folded: string }): void;
   /** Values stay in the database: deactivation hides an attribute, it does not delete data. */
   deactivateAttribute(input: { transaction: Transaction; id: string }): void;
+  attributeUsedByTemplate(input: { transaction: Transaction; id: string }): boolean;
+  /** Deletes the definition, all person values and table visibility settings. */
+  deleteAttribute(input: { transaction: Transaction; id: string }): void;
   setAttributeShownInTable(input: { transaction: Transaction; id: string; shown: boolean }): void;
   /** Brings a deactivated attribute back; its stored values were never touched. */
   activateAttribute(input: { transaction: Transaction; id: string }): void;

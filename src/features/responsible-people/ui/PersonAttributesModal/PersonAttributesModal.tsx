@@ -13,6 +13,7 @@ import {
   useActivatePersonAttribute,
   useCreatePersonAttribute,
   useDeactivatePersonAttribute,
+  useDeletePersonAttribute,
   usePersonAttributesQuery,
   useRenamePersonAttribute,
   useSetAttributeShownInTable,
@@ -33,8 +34,10 @@ export function PersonAttributesModal({ open, onClose }: Props) {
   const create = useCreatePersonAttribute();
   const rename = useRenamePersonAttribute();
   const deactivate = useDeactivatePersonAttribute();
+  const remove = useDeletePersonAttribute();
   const activate = useActivatePersonAttribute();
   const setShown = useSetAttributeShownInTable();
+  const busy = create.isPending || rename.isPending || deactivate.isPending || activate.isPending || setShown.isPending || remove.isPending;
   const [renaming, setRenaming] = useState<PersonAttributeDto | null>(null);
   // ReferenceNameModal не скидає введене між відкриттями; новий key монтує його наново (див. його коментар).
   const [renameSession, setRenameSession] = useState(0);
@@ -94,7 +97,7 @@ export function PersonAttributesModal({ open, onClose }: Props) {
       render: (_, attribute) => (
         <Checkbox
           checked={attribute.showInTable}
-          disabled={!attribute.isActive}
+          disabled={busy || !attribute.isActive}
           aria-label={`Показувати «${attribute.name}» у таблиці осіб`}
           onChange={(event) => void run(() => setShown.mutateAsync({ id: attribute.id, shown: event.target.checked }), 'Не вдалося змінити показ реквізиту в таблиці')}
         />
@@ -103,11 +106,11 @@ export function PersonAttributesModal({ open, onClose }: Props) {
     {
       title: 'Дії',
       align: 'right',
-      width: 220,
+      width: 320,
       render: (_, attribute) => (
         <Space size={4}>
           <Tooltip title="Перейменувати">
-            <Button type="text" size="small" icon={<EditOutlined aria-hidden="true" />} aria-label={`Перейменувати «${attribute.name}»`} onClick={() => openRename(attribute)} />
+            <Button type="text" size="small" disabled={busy} icon={<EditOutlined aria-hidden="true" />} aria-label={`Перейменувати «${attribute.name}»`} onClick={() => openRename(attribute)} />
           </Tooltip>
           {attribute.isActive ? (
             <Popconfirm
@@ -115,14 +118,16 @@ export function PersonAttributesModal({ open, onClose }: Props) {
               description="Значення в осіб збережуться, реквізит можна буде активувати знову."
               okText="Деактивувати"
               cancelText="Скасувати"
+              disabled={busy}
               onConfirm={() => void run(() => deactivate.mutateAsync(attribute.id), 'Не вдалося деактивувати реквізит')}
             >
-              <Button size="small" danger>Деактивувати</Button>
+              <Button size="small" danger disabled={busy} loading={deactivate.isPending && deactivate.variables === attribute.id}>Деактивувати</Button>
             </Popconfirm>
           ) : (
             <Button
               size="small"
               type="primary"
+              disabled={busy}
               ghost
               loading={activate.isPending && activate.variables === attribute.id}
               onClick={() => void run(() => activate.mutateAsync(attribute.id), 'Не вдалося активувати реквізит')}
@@ -130,6 +135,25 @@ export function PersonAttributesModal({ open, onClose }: Props) {
               Активувати
             </Button>
           )}
+          <Popconfirm
+            title={`Видалити «${attribute.name}»?`}
+            description="Реквізит і його значення в усіх осіб буде видалено назавжди."
+            okText="Видалити"
+            cancelText="Скасувати"
+            okButtonProps={{ danger: true }}
+            disabled={busy}
+            onConfirm={() => run(() => remove.mutateAsync(attribute.id), 'Не вдалося видалити реквізит')}
+          >
+            <Button
+              size="small"
+              danger
+              disabled={busy}
+              loading={remove.isPending && remove.variables === attribute.id}
+              aria-label={`Видалити «${attribute.name}»`}
+            >
+              Видалити
+            </Button>
+          </Popconfirm>
         </Space>
       ),
     },
@@ -137,15 +161,25 @@ export function PersonAttributesModal({ open, onClose }: Props) {
 
   return (
     <>
-      <Modal open={open} title="Реквізити осіб" width={760} footer={<Button onClick={onClose}>Закрити</Button>} onCancel={onClose} destroyOnHidden>
+      <Modal
+        open={open}
+        title="Реквізити осіб"
+        width={860}
+        footer={<Button disabled={busy} onClick={onClose}>Закрити</Button>}
+        onCancel={() => { if (!busy) onClose(); }}
+        closable={!busy}
+        keyboard={!busy}
+        maskClosable={!busy}
+        destroyOnHidden
+      >
         <Typography.Paragraph type="secondary">
           Додаткові дані особи. Їх можна показувати в таблиці осіб і підставляти в документи з шаблонів.
         </Typography.Paragraph>
         <Form layout="vertical" onFinish={() => void handleSubmit(submitNew)()}>
           <Form.Item label="Новий реквізит" htmlFor={inputId} validateStatus={errors.name ? 'error' : undefined} help={errors.name?.message}>
             <Flex gap="small">
-              <Controller name="name" control={control} render={({ field }) => <Input id={inputId} placeholder="Назва реквізиту" {...field} />} />
-              <Button type="primary" htmlType="submit" loading={create.isPending}>Додати</Button>
+              <Controller name="name" control={control} render={({ field }) => <Input id={inputId} disabled={busy} placeholder="Назва реквізиту" {...field} />} />
+              <Button type="primary" htmlType="submit" disabled={busy} loading={create.isPending}>Додати</Button>
             </Flex>
           </Form.Item>
         </Form>

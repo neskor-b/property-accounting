@@ -1,7 +1,7 @@
 import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
 import {
   responsiblePersonAttributeActivateRequestSchema, responsiblePersonAttributeSetShownInTableRequestSchema, responsiblePersonAttributeCreateRequestSchema, responsiblePersonAttributeDeactivateRequestSchema,
-  responsiblePersonAttributeListRequestSchema,
+  responsiblePersonAttributeListRequestSchema, responsiblePersonAttributeDeleteRequestSchema,
   responsiblePersonAttributeRenameRequestSchema, responsiblePersonCreateRequestSchema,
   responsiblePersonListRequestSchema, responsiblePersonUpdateRequestSchema,
 } from '../shared/schemas';
@@ -23,6 +23,7 @@ export function registerResponsiblePeopleIpc(input: RegisterIpcHandlersInput): v
   register(input, { channel: ipcChannels.responsiblePersonAttributeSetShownInTable, schema: responsiblePersonAttributeSetShownInTableRequestSchema, invoke: (request) => attributes.setShownInTable(request), mapValue: command(ipcChannels.responsiblePersonAttributeSetShownInTable) });
   register(input, { channel: ipcChannels.responsiblePersonAttributeActivate, schema: responsiblePersonAttributeActivateRequestSchema, invoke: ({ id }) => attributes.activate(id), mapValue: command(ipcChannels.responsiblePersonAttributeActivate) });
   register(input, { channel: ipcChannels.responsiblePersonAttributeDeactivate, schema: responsiblePersonAttributeDeactivateRequestSchema, invoke: ({ id }) => attributes.deactivate(id), mapValue: command(ipcChannels.responsiblePersonAttributeDeactivate) });
+  register(input, { channel: ipcChannels.responsiblePersonAttributeDelete, schema: responsiblePersonAttributeDeleteRequestSchema, invoke: ({ id }) => attributes.delete(id), mapValue: command(ipcChannels.responsiblePersonAttributeDelete) });
   register(input, { channel: ipcChannels.responsiblePersonList, schema: responsiblePersonListRequestSchema, invoke: ({ includeInactive }) => people.list({ includeInactive: includeInactive ?? false }), mapValue: command(ipcChannels.responsiblePersonList) });
   register(input, { channel: ipcChannels.responsiblePersonCreate, schema: responsiblePersonCreateRequestSchema, invoke: ({ attributeValues, ...person }) => people.create({ ...person, attributeValues: attributeValueList(attributeValues) }), mapValue: command(ipcChannels.responsiblePersonCreate) });
   register(input, { channel: ipcChannels.responsiblePersonUpdate, schema: responsiblePersonUpdateRequestSchema, invoke: ({ attributeValues, ...person }) => people.update({ ...person, attributeValues: attributeValueList(attributeValues) }), mapValue: command(ipcChannels.responsiblePersonUpdate) });

@@ -128,6 +128,7 @@ export type PublicErrorCode =
   | 'PERSON_ATTRIBUTE_NAME_REQUIRED'
   | 'PERSON_ATTRIBUTE_NAME_TAKEN'
   | 'PERSON_ATTRIBUTE_NOT_FOUND'
+  | 'PERSON_ATTRIBUTE_IN_USE'
   | 'PERSON_ATTRIBUTE_INACTIVE'
   | 'PERSON_ATTRIBUTE_VALUE_TOO_LONG'
   | 'TEMPLATE_MARKUP_INVALID'
@@ -677,6 +678,7 @@ export type AccountingApi = Readonly<{
     setAttributeShownInTable(request: { readonly id: string; readonly shown: boolean }): Promise<Result<void>>;
     activateAttribute(id: string): Promise<Result<void>>;
     deactivateAttribute(id: string): Promise<Result<void>>;
+    deleteAttribute(id: string): Promise<Result<void>>;
     list(request: { readonly includeInactive?: boolean }): Promise<Result<readonly ResponsiblePersonDto[]>>;
     create(request: ResponsiblePersonCreateRequest): Promise<Result<{ readonly id: string }>>;
     update(request: ResponsiblePersonUpdateRequest): Promise<Result<void>>;

@@ -4,7 +4,7 @@ import type { PersonAttributeDto } from '../../ports/responsible-people-queries'
 import type { ResponsiblePersonRepository, StoredPersonAttribute } from '../../ports/responsible-person-repository';
 import type { TransactionRunner } from '../../ports/transaction-runner';
 
-export type PersonAttributesFailure = PersonAttributeFailure | { code: 'STORAGE_FAILURE'; message: string };
+export type PersonAttributesFailure = PersonAttributeFailure | { code: 'STORAGE_FAILURE' | 'PERSON_ATTRIBUTE_IN_USE'; message: string };
 
 const storageFailure: PersonAttributesFailure = { code: 'STORAGE_FAILURE', message: 'Не вдалося зберегти реквізити осіб' };
 const notFound: PersonAttributesFailure = { code: 'PERSON_ATTRIBUTE_NOT_FOUND', message: 'Реквізит не знайдено' };
@@ -87,4 +87,21 @@ export class ManageResponsiblePersonAttributes<Transaction = unknown> {
       },
     });
   }
+  public delete(id: string): Promise<Result<void, PersonAttributesFailure>> {
+    return this.transactions.run({
+      persistenceFailure: storageFailure,
+      work: (transaction) => {
+        if (!this.repository.listAttributes({ transaction }).some((attribute) => attribute.id === id)) return err(notFound);
+        if (this.repository.attributeUsedByTemplate({ transaction, id })) {
+          return err({
+            code: 'PERSON_ATTRIBUTE_IN_USE',
+            message: 'Реквізит використовується в шаблоні документа. Спочатку змініть прив’язку поля в шаблоні або деактивуйте реквізит.',
+          });
+        }
+        this.repository.deleteAttribute({ transaction, id });
+        return ok(undefined);
+      },
+    });
+  }
+
 }

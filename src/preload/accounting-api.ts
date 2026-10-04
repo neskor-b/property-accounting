@@ -144,6 +144,7 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     setAttributeShownInTable: (request) => call(ipcChannels.responsiblePersonAttributeSetShownInTable, request),
     activateAttribute: (id) => call(ipcChannels.responsiblePersonAttributeActivate, { id }),
     deactivateAttribute: (id) => call(ipcChannels.responsiblePersonAttributeDeactivate, { id }),
+    deleteAttribute: (id) => call(ipcChannels.responsiblePersonAttributeDelete, { id }),
     list: (request) => call(ipcChannels.responsiblePersonList, request),
     create: (request) => call(ipcChannels.responsiblePersonCreate, request),
     update: (request) => call(ipcChannels.responsiblePersonUpdate, request),

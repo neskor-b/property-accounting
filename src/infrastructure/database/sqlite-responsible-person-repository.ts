@@ -43,6 +43,18 @@ export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepos
       .run(this.system.now(), input.id);
   }
 
+  public attributeUsedByTemplate(input: { transaction: Database; id: string }): boolean {
+    return input.transaction.prepare('SELECT 1 FROM document_template_person_attribute_fields WHERE attribute_id = ? LIMIT 1')
+      .get(input.id) !== undefined;
+  }
+
+  public deleteAttribute(input: { transaction: Database; id: string }): void {
+    const { transaction, id } = input;
+    transaction.prepare('DELETE FROM responsible_person_attribute_values WHERE attribute_id = ?').run(id);
+    transaction.prepare('DELETE FROM responsible_person_attributes_hidden_in_table WHERE attribute_id = ?').run(id);
+    transaction.prepare('DELETE FROM responsible_person_attributes WHERE id = ?').run(id);
+  }
+
   public setAttributeShownInTable(input: { transaction: Database; id: string; shown: boolean }): void {
     input.transaction.prepare(input.shown
       ? 'DELETE FROM responsible_person_attributes_hidden_in_table WHERE attribute_id = ?'
