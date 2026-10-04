@@ -26,34 +26,6 @@ export function DocumentCreateModal({
   allowedDocumentTypeIds,
   initialDocumentDate,
 }: DocumentCreateModalProps) {
-  // A React portal (Ant Design renders `Modal` outside this component's own DOM position), so
-  // `DocumentCreateForm`'s own `<form>` never nests inside the form that hosts the caller
-  // (e.g. the inventory wizard) even though the caller is itself typically used inside one.
-  return (
-    <Modal
-      open={open}
-      title="Створити документ"
-      width={720}
-      footer={null}
-      onCancel={onClose}
-      destroyOnHidden
-    >
-      <DocumentCreateModalBody
-        onCreated={onCreated}
-        allowedDocumentTypeIds={allowedDocumentTypeIds}
-        initialDocumentDate={initialDocumentDate}
-      />
-    </Modal>
-  );
-}
-
-// Mounted only while the modal is open (`destroyOnHidden`), so every opening starts with a fresh
-// mutation state rather than the previous attempt's.
-function DocumentCreateModalBody({
-  onCreated,
-  allowedDocumentTypeIds,
-  initialDocumentDate,
-}: Pick<DocumentCreateModalProps, 'onCreated' | 'allowedDocumentTypeIds' | 'initialDocumentDate'>) {
   const { notification } = AntdApp.useApp();
   const creation = useDocumentCreateMutation();
 
@@ -68,13 +40,27 @@ function DocumentCreateModalBody({
     onCreated(result.document);
   }
 
+  // The portal keeps the document form outside the caller's form. Mutation state
+  // belongs here so every dismissal path can be blocked while creation is pending.
   return (
-    <DocumentCreateForm
-      allowedDocumentTypeIds={allowedDocumentTypeIds}
-      initialDocumentDate={initialDocumentDate}
-      submitLabel="Створити документ"
-      isSaving={creation.isPending}
-      saveDocument={saveDocument}
-    />
+    <Modal
+      open={open}
+      title="Створити документ"
+      width={720}
+      footer={null}
+      closable={!creation.isPending}
+      keyboard={!creation.isPending}
+      maskClosable={!creation.isPending}
+      onCancel={() => { if (!creation.isPending) onClose(); }}
+      destroyOnHidden
+    >
+      <DocumentCreateForm
+        allowedDocumentTypeIds={allowedDocumentTypeIds}
+        initialDocumentDate={initialDocumentDate}
+        submitLabel="Створити документ"
+        isSaving={creation.isPending}
+        saveDocument={saveDocument}
+      />
+    </Modal>
   );
 }
