@@ -74,7 +74,6 @@ const serviceTermPartsSchema = z.strictObject({
 
 export const inventoryCreateRequestSchema = inventoryDetailsRequestSchema.extend({
   categoryId: identifierSchema.nullable(),
-  initialServiceTerm: z.strictObject({ parts: serviceTermPartsSchema, periodStart: z.string() }).nullable(),
 });
 
 const inventoryUpdateDetailsRequestSchema = inventoryDetailsRequestSchema.extend({
@@ -82,7 +81,6 @@ const inventoryUpdateDetailsRequestSchema = inventoryDetailsRequestSchema.extend
   serviceTermChange: z.discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('KEEP') }),
     z.strictObject({ kind: z.literal('SET'), parts: serviceTermPartsSchema }),
-    z.strictObject({ kind: z.literal('RESET') }),
   ]),
 });
 

@@ -6,7 +6,6 @@ import { useOperationTypes } from '../../../operation-types';
 import dayjs from 'dayjs';
 import { ReferenceSelect } from '../../../references';
 import { incomingOperationTypes } from '../../model/initial-balance-policy';
-import { ServiceTermFields } from '../ServiceTermFields';
 import type { InventoryCreateFormInput } from '../../model/inventory-create-schema';
 
 type InitialBalanceFieldsProps = {
@@ -125,7 +124,6 @@ export function InitialBalanceFields({
           </Form.Item>
         </Col>
       </Row>
-      <ServiceTermFields control={control} errors={errors} disabledReason={null} />
       {selectedOperationType !== null ? (
         <Form.Item
           label="Документ-підстава"

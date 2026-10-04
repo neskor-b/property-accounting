@@ -1,13 +1,11 @@
 import type { Result } from '../../../domain/result';
 import { err, ok } from '../../../domain/result';
-import { isValidCalendarDate } from '../../../domain/calendar-date';
 import { validateInventoryDetails } from '../../../domain/inventory';
 import {
-  currentServicePeriod,
+  describeServiceState,
   servedSinceDate,
-  serviceTermInvalid,
   validateServiceTermParts,
-  type ServiceOverride,
+  type ServiceStart,
 } from '../../../domain/inventory-service-term';
 import type {
   CreateInventoryInput,
@@ -105,7 +103,7 @@ function inventoryNumberTaken(): InventoryError {
 function inventoryNotInService(): InventoryError {
   return {
     code: 'INVENTORY_NOT_IN_SERVICE',
-    message: 'Майно не в експлуатації: строк можна змінити, лише коли залишок більший за нуль',
+    message: 'Строк можна змінити, лише коли майно в експлуатації',
   };
 }
 
@@ -149,10 +147,6 @@ export class ManageInventory<Transaction = unknown> {
     if (!validation.ok) {
       return validation;
     }
-    const initialOverride = this.initialOverride(input.initialServiceTerm);
-    if (!initialOverride.ok) {
-      return initialOverride;
-    }
     const selectable = await this.assertSelectable({ card: input, stored: null });
     if (!selectable.ok) {
       return selectable;
@@ -166,9 +160,6 @@ export class ManageInventory<Transaction = unknown> {
           return err(inventoryNumberTaken());
         }
         this.writer.insert(transaction, { id, card, timestamp: this.clock.now() });
-        if (initialOverride.value) {
-          this.writer.saveServiceOverride(transaction, { id, override: initialOverride.value });
-        }
         return ok(undefined);
       },
     });
@@ -210,15 +201,15 @@ export class ManageInventory<Transaction = unknown> {
         }
         // The term is checked against the journal before anything is written: a returned
         // failure still commits the transaction, so a refusal must precede the first write.
-        const override = this.overrideFor(transaction, id, termChange);
-        if (!override.ok) {
-          return override;
+        const start = this.startFor(transaction, id, termChange);
+        if (!start.ok) {
+          return start;
         }
         if (!this.writer.update(transaction, { id, card, timestamp: this.clock.now() })) {
           return err(inventoryCardNotFound(id));
         }
-        if (override.value !== 'KEEP') {
-          this.writer.saveServiceOverride(transaction, { id, override: override.value });
+        if (start.value !== 'KEEP') {
+          this.writer.saveServiceStart(transaction, { id, start: start.value });
         }
         return ok(undefined);
       },
@@ -237,45 +228,22 @@ export class ManageInventory<Transaction = unknown> {
     return this.repository.archive(id);
   }
 
-  private initialOverride(
-    initial: CreateInventoryInput['initialServiceTerm'],
-  ): Result<ServiceOverride | null, InventoryError> {
-    if (initial === null) {
-      return ok(null);
-    }
-    const parts = validateServiceTermParts(initial.parts);
-    if (!parts.ok) {
-      return err(parts.error);
-    }
-    if (!isValidCalendarDate(initial.periodStart)) {
-      return err(serviceTermInvalid);
-    }
-    return ok({
-      periodStart: initial.periodStart,
-      servedSince: servedSinceDate(this.clock.today(), parts.value),
-    });
-  }
-
-  /** `'KEEP'` leaves the stored override alone; `null` removes it. */
-  private overrideFor(
+  /** `'KEEP'` leaves the stored start alone; a set term rewrites only its «в експлуатації з» date. */
+  private startFor(
     transaction: Transaction,
     id: string,
     change: UpdateInventoryInput['serviceTermChange'],
-  ): Result<ServiceOverride | null | 'KEEP', InventoryError> {
+  ): Result<ServiceStart | 'KEEP', InventoryError> {
     if (change.kind === 'KEEP') {
       return ok('KEEP');
     }
-    if (change.kind === 'RESET') {
-      return ok(null);
-    }
-    const period = currentServicePeriod(this.writer.readServiceMovements(transaction, id));
-    if (!period || period.end !== null) {
+    const today = this.clock.today();
+    const start = this.writer.readServiceStart(transaction, id);
+    const state = describeServiceState({ movements: this.writer.readServiceMovements(transaction, id), start, today });
+    if (state.kind !== 'IN_SERVICE' || !start) {
       return err(inventoryNotInService());
     }
-    return ok({
-      periodStart: period.start,
-      servedSince: servedSinceDate(this.clock.today(), change.parts),
-    });
+    return ok({ periodStart: start.periodStart, servedSince: servedSinceDate(today, change.parts) });
   }
 
   private async readSummary(id: string): Promise<Result<InventorySummaryDto, InventoryError>> {

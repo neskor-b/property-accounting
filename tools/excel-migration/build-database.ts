@@ -615,7 +615,6 @@ async function applyBuild(
           : requiredId(references.books, card.bookName, 'Книгу обліку'),
         sheet: card.sheet,
         categoryId: null,
-        initialServiceTerm: null,
       }),
       `Не вдалося створити картку «${card.name}» (${card.inventoryNumber})`,
     );
@@ -653,7 +652,6 @@ async function applyBuild(
         bookId: reportBookId,
         sheet: entry.sheet,
         categoryId: null,
-        initialServiceTerm: null,
       }),
       `Не вдалося створити картку рапорту «${entry.line.name}»`,
     );

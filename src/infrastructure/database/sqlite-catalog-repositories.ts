@@ -35,10 +35,10 @@ import {
   holderMatchesFilter,
   type HolderFilter,
 } from '../../domain/inventory';
-import { describeServiceTerm, formatServiceTerm } from '../../domain/inventory-service-term';
+import { describeServiceState, formatServiceState } from '../../domain/inventory-service-term';
 import { err, ok, type Result } from '../../domain/result';
 import { localCalendarDate } from '../local-calendar-date';
-import { readServiceMovements, readServiceOverrides } from './sqlite-inventory-service-inputs';
+import { readServiceMovements, readServiceStarts } from './sqlite-inventory-service-inputs';
 import { readTagsByRecord } from './sqlite-record-tag-queries';
 
 type CatalogSystem = {
@@ -50,7 +50,7 @@ type CatalogSystem = {
 
 type InventoryRow = Omit<
   InventorySummaryDto,
-  'isActive' | 'totalValueMinor' | 'holderQuantityMilli' | 'holderValueMinor' | 'serviceTerm' | 'serviceTermText'
+  'isActive' | 'totalValueMinor' | 'holderQuantityMilli' | 'holderValueMinor' | 'serviceState' | 'serviceStateText'
 > & {
   readonly isActive: number;
 };
@@ -121,7 +121,7 @@ function addCatalogQuantity(total: number, next: number | null): number {
 
 function inventorySummary(
   row: InventoryRow,
-  serviceTerm: InventorySummaryDto['serviceTerm'],
+  serviceState: InventorySummaryDto['serviceState'],
 ): InventorySummaryDto {
   if (!Number.isSafeInteger(row.totalQuantityMilli)) {
     throw new Error('Catalog total exceeds the safe integer range');
@@ -138,8 +138,8 @@ function inventorySummary(
   return {
     ...row,
     isActive: row.isActive === 1,
-    serviceTerm,
-    serviceTermText: formatServiceTerm(serviceTerm),
+    serviceState,
+    serviceStateText: formatServiceState(serviceState),
     totalValueMinor: totalValue === 0 ? 0 : totalValue.value,
     holderQuantityMilli: null,
     holderValueMinor: null,
@@ -304,18 +304,18 @@ export class SqliteInventoryRepository implements InventoryRepository {
     }
   }
 
-  /** Service terms are derived from the journal for the whole batch of rows at once, never stored. */
+  /** Service states are derived from the journal for the whole batch of rows at once, never stored. */
   private summaries(rows: readonly InventoryRow[]): InventorySummaryDto[] {
     const ids = rows.map((row) => row.id);
     const movements = readServiceMovements(this.sqlite, ids);
-    const overrides = readServiceOverrides(this.sqlite, ids);
+    const starts = readServiceStarts(this.sqlite, ids);
     const today = this.system.today();
     return rows.map((row) =>
       inventorySummary(
         row,
-        describeServiceTerm({
+        describeServiceState({
           movements: movements.get(row.id) ?? [],
-          override: overrides.get(row.id) ?? null,
+          start: starts.get(row.id) ?? null,
           today,
         }),
       ),

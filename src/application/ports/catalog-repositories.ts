@@ -1,6 +1,6 @@
 import type { CalendarDuration } from '../../domain/calendar-date';
 import type { InventoryDetailsInput } from '../../domain/inventory';
-import type { InventoryServiceTerm } from '../../domain/inventory-service-term';
+import type { InventoryServiceState } from '../../domain/inventory-service-term';
 import type { MovementPrimitive } from '../../domain/movement';
 import type { OperationState } from '../../domain/operations';
 import type { DocumentDetails, DocumentError, DocumentInput } from '../../domain/documents';
@@ -44,7 +44,7 @@ export type InventoryHolderScope = 'HOLDER' | 'TOTAL';
  * whole filtered selection, never a page or a specific set of cards. */
 export type InventoryFilters = Omit<InventorySearch, 'limit' | 'offset' | 'ids'>;
 
-export type InventoryServiceTermDto = InventoryServiceTerm;
+export type InventoryServiceStateDto = InventoryServiceState;
 
 export type InventorySummaryDto = {
   readonly id: string;
@@ -58,9 +58,8 @@ export type InventorySummaryDto = {
   readonly categoryName: string | null;
   readonly sheet: string | null;
   readonly isActive: boolean;
-  /** `null` — картка не в експлуатації (жодного разу не мала додатного залишку). */
-  readonly serviceTerm: InventoryServiceTermDto | null;
-  readonly serviceTermText: string;
+  readonly serviceState: InventoryServiceStateDto;
+  readonly serviceStateText: string;
   readonly totalQuantityMilli: number;
   readonly totalValueMinor: number;
   /** Залишок у межах застосованого фільтра тримача (місце і/або особа); `null`, коли жодного не
@@ -121,16 +120,10 @@ export type InventoryCardDto = InventorySummaryDto & {
 
 export type ServiceTermChange =
   | { readonly kind: 'KEEP' }
-  | { readonly kind: 'SET'; readonly parts: CalendarDuration }
-  | { readonly kind: 'RESET' };
+  | { readonly kind: 'SET'; readonly parts: CalendarDuration };
 
 export type CreateInventoryInput = InventoryDetailsInput & {
   readonly categoryId: string | null;
-  /** A manual term entered together with the opening balance, bound to that operation's date. */
-  readonly initialServiceTerm: {
-    readonly parts: CalendarDuration;
-    readonly periodStart: string;
-  } | null;
 };
 
 export type UpdateInventoryInput = InventoryDetailsInput & {

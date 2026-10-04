@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { serviceTermFieldDefaults, serviceTermFieldsShape, type ServiceTermParts } from './service-term-fields';
+import type { InventoryServiceStateDto } from '../../../shared/contracts';
+import { serviceTermFieldDefaults, serviceTermFieldsShape } from './service-term-fields';
 
 const minorUnitsPerHryvnia = 100n;
 const maximumSafeMinorUnits = BigInt(Number.MAX_SAFE_INTEGER);
@@ -45,7 +46,8 @@ function minorUnitsToHryvniaText(minorUnits: number): string {
   return `${value.slice(0, -2)}.${value.slice(-2)}`;
 }
 
-export const inventoryFormSchema = z.strictObject({
+/** The seven requisites both the creation form and the card's edit form show. */
+export const inventoryDetailsFormSchema = z.strictObject({
   inventoryNumber: z.string().trim().min(1, 'Вкажіть інвентарний номер'),
   name: z.string().trim().min(1, 'Вкажіть найменування'),
   unit: z.string().trim().min(1, 'Вкажіть одиницю виміру'),
@@ -53,8 +55,14 @@ export const inventoryFormSchema = z.strictObject({
   bookId: z.string().transform(blankTextToNull),
   categoryId: z.string().transform(blankTextToNull),
   sheet: z.string().transform(blankTextToNull),
-  ...serviceTermFieldsShape,
 });
+
+export type InventoryDetailsFormValues = z.infer<typeof inventoryDetailsFormSchema>;
+
+export type InventoryDetailsFormInput = z.input<typeof inventoryDetailsFormSchema>;
+
+/** The card's edit form: the requisites plus the service term, which only a card in service has. */
+export const inventoryFormSchema = inventoryDetailsFormSchema.extend(serviceTermFieldsShape);
 
 export type InventoryFormValues = z.infer<typeof inventoryFormSchema>;
 
@@ -68,7 +76,7 @@ export function inventoryFormDefaults(inventory: {
   readonly bookId: string | null;
   readonly categoryId: string | null;
   readonly sheet: string | null;
-  readonly serviceTerm: ServiceTermParts | null;
+  readonly serviceState: InventoryServiceStateDto;
 }): InventoryFormInput {
   return {
     inventoryNumber: inventory.inventoryNumber,
@@ -78,6 +86,6 @@ export function inventoryFormDefaults(inventory: {
     bookId: inventory.bookId ?? '',
     categoryId: inventory.categoryId ?? '',
     sheet: inventory.sheet ?? '',
-    ...serviceTermFieldDefaults(inventory.serviceTerm),
+    ...serviceTermFieldDefaults(inventory.serviceState.kind === 'IN_SERVICE' ? inventory.serviceState.term : null),
   };
 }

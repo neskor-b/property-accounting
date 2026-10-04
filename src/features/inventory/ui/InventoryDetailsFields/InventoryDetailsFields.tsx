@@ -2,20 +2,20 @@ import { Button, Col, Form, Input, Row, Space } from 'antd';
 import { FormSection } from '../../../../renderer/lib/components';
 import { Controller, type Control, type FieldValues, type Path } from 'react-hook-form';
 import { ReferenceSelect } from '../../../references';
-import type { InventoryFormInput } from '../../model/inventory-form-schema';
+import type { InventoryDetailsFormInput } from '../../model/inventory-form-schema';
 
 // The card's edit form and the creation form render exactly these seven requisites (§4.1), so they
 // live in one place, already split into the two sections both forms show. The generic parameter is what lets the creation form add its own fields on
 // top: React Hook Form's `Control<T>` is invariant, so `Control<InventoryCreateFormInput>` is not
-// assignable to `Control<InventoryFormInput>`; this one cast helper is the price of not
+// assignable to `Control<InventoryDetailsFormInput>`; this one cast helper is the price of not
 // duplicating six fields and their refusal wiring.
-function detailsFieldName<TValues extends InventoryFormInput>(
-  name: keyof InventoryFormInput,
+function detailsFieldName<TValues extends InventoryDetailsFormInput>(
+  name: keyof InventoryDetailsFormInput,
 ): Path<TValues> {
   return name as Path<TValues>;
 }
 
-type InventoryDetailsFieldsProps<TValues extends InventoryFormInput> = {
+type InventoryDetailsFieldsProps<TValues extends InventoryDetailsFormInput> = {
   // `Control`'s second type parameter, TContext, is the resolver's validation context; this
   // component never reads it, so it stays at the library's own default of `any` (an explicit
   // argument is required here only because TypeScript has no way to skip a middle type parameter
@@ -26,11 +26,11 @@ type InventoryDetailsFieldsProps<TValues extends InventoryFormInput> = {
   // `FieldValues`, its idiom for "unconstrained shape", rather than widened to `any`.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   readonly control: Control<TValues, any, FieldValues>;
-  readonly errors: Partial<Record<keyof InventoryFormInput, { readonly message?: string }>>;
+  readonly errors: Partial<Record<keyof InventoryDetailsFormInput, { readonly message?: string }>>;
   readonly onGenerateInventoryNumber?: () => void;
 };
 
-export function InventoryDetailsFields<TValues extends InventoryFormInput>({
+export function InventoryDetailsFields<TValues extends InventoryDetailsFormInput>({
   control,
   errors,
   onGenerateInventoryNumber,

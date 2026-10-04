@@ -8,7 +8,7 @@ import {
 import { Page, LoadingState, AlertState, EmptyState } from '../../../../renderer/lib/components';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { InventorySummary } from '../../ui/InventorySummary';
-import { inventoryUpdateRequestFrom, type ServiceTermAction } from '../../model/inventory-form-request';
+import { inventoryUpdateRequestFrom } from '../../model/inventory-form-request';
 import type { InventoryFormValues } from '../../model/inventory-form-schema';
 import { InventoryCardTabs } from '../../ui/InventoryCardTabs';
 
@@ -23,9 +23,9 @@ export function InventoryCardPage() {
   const update = useInventoryUpdateMutation(inventoryId);
   const archive = useInventoryArchiveMutation(inventoryId);
 
-  async function saveInventoryDetails(values: InventoryFormValues, termAction: ServiceTermAction): Promise<void> {
+  async function saveInventoryDetails(values: InventoryFormValues): Promise<void> {
     if (!card.data) return;
-    await update.mutateAsync(inventoryUpdateRequestFrom({ values, inventory: card.data, termAction }));
+    await update.mutateAsync(inventoryUpdateRequestFrom({ values, inventory: card.data }));
   }
 
   // A rejected archive (e.g. a nonzero balance) stays on the card and is surfaced as a toast.

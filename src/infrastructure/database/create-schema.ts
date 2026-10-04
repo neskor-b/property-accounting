@@ -18,9 +18,9 @@ const inventoryDocumentLinkTables = `
 `;
 
 /**
- * Зворотно сумісний доважок: категорія майна і ручний строк експлуатації живуть
+ * Зворотно сумісний доважок: категорія майна і запуск експлуатації живуть
  * в окремих таблицях, тож `inventory_items` не змінюється, а штамп лишається `2`.
- * Відсутність рядка означає «без категорії» і «рахувати від початку періоду».
+ * Відсутність рядка означає «без категорії» і «на зберіганні».
  */
 const inventoryAttributeTables = `
   CREATE TABLE IF NOT EXISTS inventory_categories (
@@ -39,7 +39,7 @@ const inventoryAttributeTables = `
   CREATE INDEX IF NOT EXISTS inventory_item_categories_category_idx
     ON inventory_item_categories(category_id);
 
-  CREATE TABLE IF NOT EXISTS inventory_item_service_overrides (
+  CREATE TABLE IF NOT EXISTS inventory_item_service_starts (
     inventory_item_id TEXT PRIMARY KEY NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
     period_start_date TEXT NOT NULL,
     served_since_date TEXT NOT NULL
@@ -430,6 +430,29 @@ const baseline = `
   ${documentTemplateTables}
 `;
 
+/**
+ * A manual term stored by an earlier build means the same pair — "this period, since this date" —
+ * so it becomes a service start unchanged. Once the old table is gone, reopening does nothing.
+ */
+function moveManualTermsToServiceStarts(sqlite: BetterSqlite3.Database): void {
+  const hasOverrides = sqlite
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'inventory_item_service_overrides'")
+    .get();
+  if (!hasOverrides) {
+    return;
+  }
+  sqlite.transaction(() => {
+    sqlite.exec(`
+      INSERT INTO inventory_item_service_starts (inventory_item_id, period_start_date, served_since_date)
+        SELECT inventory_item_id, period_start_date, served_since_date
+        FROM inventory_item_service_overrides
+        WHERE true
+        ON CONFLICT (inventory_item_id) DO NOTHING;
+      DROP TABLE IF EXISTS inventory_item_service_overrides;
+    `);
+  })();
+}
+
 function readStamp(sqlite: BetterSqlite3.Database): number | null {
   const row = sqlite
     .prepare('SELECT value FROM app_metadata WHERE key = ?')
@@ -460,6 +483,7 @@ export function createSchema(sqlite: BetterSqlite3.Database): void {
     // Backward-compatible additions only: indexes and empty tables. An older build
     // ignores them, so the stamp stays a compatibility marker rather than a version.
     sqlite.exec(`${operationHistoryIndexes}${inventoryDocumentLinkTables}${inventoryAttributeTables}${recordTagTables}${responsiblePersonAttributeTables}${documentTemplateTables}`);
+    moveManualTermsToServiceStarts(sqlite);
     backfillTemplateRoles({ sqlite, createId: randomUUID, now: () => new Date().toISOString() });
     return;
   }

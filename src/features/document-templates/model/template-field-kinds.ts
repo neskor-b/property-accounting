@@ -133,6 +133,6 @@ export function inventoryValue(item: InventorySummaryDto, kind: InventoryFieldKi
     case 'INVENTORY_CATEGORY':
       return item.categoryName ?? '';
     case 'INVENTORY_SERVICE_TERM':
-      return item.serviceTermText;
+      return item.serviceStateText;
   }
 }

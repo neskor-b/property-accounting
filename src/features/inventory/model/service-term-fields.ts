@@ -57,10 +57,6 @@ export function serviceTermPartsOf(values: {
   return { years: values.serviceYears, months: values.serviceMonths, days: values.serviceDays };
 }
 
-export function isZeroServiceTerm(parts: ServiceTermParts): boolean {
-  return parts.years === 0 && parts.months === 0 && parts.days === 0;
-}
-
 export function sameServiceTerm(left: ServiceTermParts, right: ServiceTermParts): boolean {
   return left.years === right.years && left.months === right.months && left.days === right.days;
 }

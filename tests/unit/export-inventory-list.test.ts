@@ -60,8 +60,8 @@ function buildRow(overrides: Partial<InventoryExportRow> = {}): InventoryExportR
     categoryName: null,
     sheet: null,
     isActive: true,
-    serviceTerm: null,
-    serviceTermText: 'не в експлуатації',
+    serviceState: { kind: 'NONE' },
+    serviceStateText: '—',
     totalQuantityMilli: 5000,
     totalValueMinor: 5000,
     holderQuantityMilli: null,
@@ -403,7 +403,7 @@ describe('ExportInventoryList.execute', () => {
     const row = buildRow({
       categoryId: 'category-1',
       categoryName: 'Меблі',
-      serviceTermText: '1 рік 4 місяці 3 дні',
+      serviceStateText: '1 рік 4 місяці 3 дні',
       holders: twoHolders,
     });
     const plain = buildRow({ id: 'inventory-2', inventoryNumber: '100002' });
@@ -425,7 +425,7 @@ describe('ExportInventoryList.execute', () => {
       expect(holderRow?.cells[5]).toEqual({ kind: 'TEXT', value: '' });
     }
     expect(single?.cells[4]).toEqual({ kind: 'TEXT', value: '—' });
-    expect(single?.cells[5]).toEqual({ kind: 'TEXT', value: 'не в експлуатації' });
+    expect(single?.cells[5]).toEqual({ kind: 'TEXT', value: '—' });
   });
 
   it('names the category filter in the heading', async () => {

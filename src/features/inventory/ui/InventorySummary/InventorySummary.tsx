@@ -7,20 +7,18 @@ type InventorySummaryProps = {
   inventory: InventorySummaryDto;
 };
 
-function ServiceTermText({ inventory }: InventorySummaryProps) {
-  const { serviceTerm, serviceTermText } = inventory;
-  if (serviceTerm === null) {
-    return serviceTermText;
+function ServiceStateText({ inventory }: InventorySummaryProps) {
+  const { serviceState, serviceStateText } = inventory;
+  if (serviceState.kind !== 'IN_SERVICE' && serviceState.kind !== 'WITHDRAWN') {
+    return serviceStateText;
   }
-  const period = [
-    `в експлуатації з ${dayjs(serviceTerm.since).format('DD.MM.YYYY')}`,
-    serviceTerm.until === null ? null : `по ${dayjs(serviceTerm.until).format('DD.MM.YYYY')}`,
-    serviceTerm.isManual ? 'вказано вручну' : null,
-  ].filter((part) => part !== null);
   return (
     <>
-      {serviceTermText}
-      <Typography.Text type="secondary"> ({period.join(', ')})</Typography.Text>
+      {serviceStateText}
+      <Typography.Text type="secondary">
+        {' '}
+        (в експлуатації з {dayjs(serviceState.since).format('DD.MM.YYYY')})
+      </Typography.Text>
     </>
   );
 }
@@ -76,9 +74,9 @@ export function InventorySummary({ inventory }: InventorySummaryProps) {
             children: accountingBook,
           },
           {
-            key: 'serviceTerm',
+            key: 'serviceState',
             label: 'Строк експлуатації',
-            children: <ServiceTermText inventory={inventory} />,
+            children: <ServiceStateText inventory={inventory} />,
           },
           {
             key: 'category',

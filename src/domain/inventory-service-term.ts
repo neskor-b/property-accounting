@@ -16,18 +16,9 @@ export type ServiceMovement = {
 
 export type ServicePeriod = { readonly start: string; readonly end: string | null };
 
-export type ServiceOverride = { readonly periodStart: string; readonly servedSince: string };
-
-export type InventoryServiceTerm = CalendarDuration & {
-  readonly since: string;
-  readonly until: string | null;
-  readonly isManual: boolean;
-};
-
 const maximumYears = 100;
 const maximumMonths = 11;
 const maximumDays = 30;
-const notInServiceText = 'не в експлуатації';
 const invalidServedSinceMessage = 'Дата початку експлуатації має бути коректною і не пізніше сьогодні';
 const invalidTermMessage = 'Строк має бути цілим: років 0–100, місяців 0–11, днів 0–30';
 
@@ -68,21 +59,6 @@ export function currentServicePeriod(movements: readonly ServiceMovement[]): Ser
   return period;
 }
 
-export function describeServiceTerm(input: {
-  readonly movements: readonly ServiceMovement[];
-  readonly override: ServiceOverride | null;
-  readonly today: string;
-}): InventoryServiceTerm | null {
-  const period = currentServicePeriod(input.movements);
-  if (!period) {
-    return null;
-  }
-  const isManual = input.override?.periodStart === period.start;
-  const since = isManual && input.override ? input.override.servedSince : period.start;
-  const until = period.end;
-  return { ...calendarDifference(since, until ?? input.today), since, until, isManual };
-}
-
 export type ServiceTermInvalid = {
   readonly code: 'INVENTORY_SERVICE_TERM_INVALID';
   readonly message: string;
@@ -121,10 +97,6 @@ function formatDuration(term: CalendarDuration): string {
       return `${term[unit]} ${unitForms[unit][form] ?? unitForms[unit].many}`;
     });
   return texts.length > 0 ? texts.join(' ') : '0 днів';
-}
-
-export function formatServiceTerm(term: InventoryServiceTerm | null): string {
-  return term ? formatDuration(term) : notInServiceText;
 }
 
 export type ServiceStart = { readonly periodStart: string; readonly servedSince: string };

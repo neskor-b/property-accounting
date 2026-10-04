@@ -29,6 +29,7 @@ import {
 } from '../../src/main/register-ipc';
 import {
   inventorySearchRequestSchema,
+  inventoryCreateRequestSchema,
   inventoryUpdateRequestSchema,
   operationPostRequestSchema,
   type OperationPostRequest,
@@ -60,6 +61,21 @@ describe('typed IPC request schemas', () => {
     expect(result.success).toBe(false);
   });
 
+  it('rejects a service term on card creation', () => {
+    const result = inventoryCreateRequestSchema.safeParse({
+      inventoryNumber: 'INV-1',
+      name: 'Printer',
+      unit: 'шт.',
+      unitPriceMinor: 100,
+      bookId: null,
+      sheet: null,
+      categoryId: null,
+      serviceTermChange: { kind: 'KEEP' },
+    });
+
+    expect(result.success).toBe(false);
+  });
+
   it('accepts every editable inventory field as exact serializable values', () => {
     const request = {
       id: 'inventory-1',
@@ -85,6 +101,7 @@ describe('typed IPC request schemas', () => {
     { kind: 'SET', parts: { years: 0, months: 0, days: 1.5 } },
     { kind: 'KEEP', parts: { years: 0, months: 0, days: 0 } },
     { kind: 'CLEAR' },
+    { kind: 'RESET' },
   ])('rejects the service term change %o', (serviceTermChange) => {
     const result = inventoryUpdateRequestSchema.safeParse({
       id: 'inventory-1',
@@ -579,7 +596,6 @@ describe('preload accounting API', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
-      initialServiceTerm: null,
     } as const;
     const inventoryUpdateRequest = {
       inventoryNumber: '0000000000000000000000000000042',
@@ -1845,7 +1861,6 @@ describe('main-process IPC handlers', () => {
         bookId: null,
         sheet: null,
         categoryId: null,
-        initialServiceTerm: null,
       },
     );
 
@@ -1896,7 +1911,6 @@ describe('main-process IPC handlers', () => {
           bookId: null,
           sheet: null,
           categoryId: null,
-          initialServiceTerm: null,
         },
       ),
     ).resolves.toEqual({

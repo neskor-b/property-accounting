@@ -821,7 +821,6 @@ describe('inventory catalog service', () => {
       bookId: null,
       sheet: '2',
       categoryId: null,
-      initialServiceTerm: null,
     });
     if (!created.ok) {
       throw new Error(`Inventory fixture failed: ${created.error.code}`);
@@ -845,7 +844,6 @@ describe('inventory catalog service', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
-      initialServiceTerm: null,
     });
     const archived = await inventory.archive(created.value.id);
     const reused = await inventory.create({
@@ -856,7 +854,6 @@ describe('inventory catalog service', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
-      initialServiceTerm: null,
     });
     const page = await inventory.search({ query: '', limit: 500 });
     const nonFinitePage = await inventory.search({
@@ -943,7 +940,6 @@ describe('inventory catalog service', () => {
       bookId: book.value.id,
       sheet: '3',
       categoryId: null,
-      initialServiceTerm: null,
     });
     if (!created.ok) {
       throw new Error(`Inventory creation failed: ${created.error.code}`);
@@ -972,7 +968,6 @@ describe('inventory catalog service', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
-      initialServiceTerm: null,
     });
 
     expect(created).toMatchObject({
@@ -993,7 +988,6 @@ describe('inventory catalog service', () => {
       bookId: 'no-such-book',
       sheet: null,
       categoryId: null,
-      initialServiceTerm: null,
     });
 
     expect(result).toMatchObject({
@@ -1027,7 +1021,6 @@ describe('inventory catalog service', () => {
       bookId: book.value.id,
       sheet: null,
       categoryId: null,
-      initialServiceTerm: null,
     });
 
     expect(result).toMatchObject({
@@ -1055,7 +1048,6 @@ describe('inventory catalog service', () => {
       bookId: book.value.id,
       sheet: null,
       categoryId: null,
-      initialServiceTerm: null,
     });
     if (!created.ok) {
       throw new Error(`Inventory creation failed: ${created.error.code}`);
@@ -1102,7 +1094,6 @@ describe('inventory catalog service', () => {
       bookId: originalBook.value.id,
       sheet: null,
       categoryId: null,
-      initialServiceTerm: null,
     });
     if (!created.ok) {
       throw new Error(`Inventory creation failed: ${created.error.code}`);
@@ -1218,7 +1209,6 @@ describe('reference catalog service', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
-      initialServiceTerm: null,
     });
     if (!location.ok || !firstPerson.ok || !secondPerson.ok || !inventoryItem.ok) {
       throw new Error('Reference fixture could not be created');
@@ -1322,7 +1312,6 @@ describe('reference catalog service', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
-      initialServiceTerm: null,
     });
     if (
       !location.ok || !person.ok || !documentType.ok || !status.ok ||
@@ -1921,7 +1910,6 @@ describe('document catalog service', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
-      initialServiceTerm: null,
     });
     if (
       !documentType.ok || !status.ok || !location.ok || !inventoryItem.ok
@@ -2736,7 +2724,6 @@ describe('catalog failure boundaries', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
-      initialServiceTerm: null,
     });
     const documentFailure = await documents.create(documentInput({
       documentTypeId: 'missing-type',

@@ -85,7 +85,7 @@ function buildColumns(scopeLabel: string | null, holderScope: InventoryHolderSco
     },
     {
       title: 'Строк експлуатації',
-      render: (inventory) => inventory.serviceTermText,
+      render: (inventory) => inventory.serviceStateText,
     },
     {
       title: `Кількість${suffix}`,

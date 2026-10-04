@@ -1,9 +1,9 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import type { ServiceMovement, ServiceOverride } from '../../domain/inventory-service-term';
+import type { ServiceMovement, ServiceStart } from '../../domain/inventory-service-term';
 
 type MovementRow = ServiceMovement & { readonly inventoryId: string };
 
-type OverrideRow = ServiceOverride & { readonly inventoryId: string };
+type StartRow = ServiceStart & { readonly inventoryId: string };
 
 /**
  * Posted changes of each card's total balance, one row per operation. A transfer nets to zero
@@ -40,20 +40,20 @@ export function readServiceMovements(
   return movementsByInventory;
 }
 
-export function readServiceOverrides(
+export function readServiceStarts(
   database: BetterSqlite3.Database,
   inventoryIds: readonly string[],
-): Map<string, ServiceOverride> {
+): Map<string, ServiceStart> {
   const rows = database
     .prepare(
       `SELECT
          inventory_item_id AS inventoryId,
          period_start_date AS periodStart,
          served_since_date AS servedSince
-       FROM inventory_item_service_overrides
+       FROM inventory_item_service_starts
        WHERE inventory_item_id IN (SELECT value FROM json_each(?))`,
     )
-    .all(JSON.stringify(inventoryIds)) as OverrideRow[];
+    .all(JSON.stringify(inventoryIds)) as StartRow[];
   return new Map(
     rows.map(({ inventoryId, periodStart, servedSince }) => [inventoryId, { periodStart, servedSince }]),
   );

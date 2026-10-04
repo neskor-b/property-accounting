@@ -273,7 +273,7 @@ describe('database schema', () => {
       'inventory_categories',
       'inventory_document_links',
       'inventory_item_categories',
-      'inventory_item_service_overrides',
+      'inventory_item_service_starts',
       'inventory_items',
       'locations',
       'operation_lines',
@@ -389,13 +389,44 @@ describe('database schema', () => {
   it('adds the inventory attribute tables to an existing stamp-2 database', () => {
     const databasePath = createTestDatabasePath();
     const original = openTrackedDatabase(databasePath);
-    original.sqlite.exec('DROP TABLE inventory_item_service_overrides; DROP TABLE inventory_item_categories; DROP TABLE inventory_categories;');
+    original.sqlite.exec('DROP TABLE inventory_item_service_starts; DROP TABLE inventory_item_categories; DROP TABLE inventory_categories;');
     original.close();
 
     const reopened = openTrackedDatabase(databasePath);
-    const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('inventory_categories', 'inventory_item_categories', 'inventory_item_service_overrides') ORDER BY name").all();
-    expect(tables).toEqual([{ name: 'inventory_categories' }, { name: 'inventory_item_categories' }, { name: 'inventory_item_service_overrides' }]);
+    const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('inventory_categories', 'inventory_item_categories', 'inventory_item_service_starts') ORDER BY name").all();
+    expect(tables).toEqual([{ name: 'inventory_categories' }, { name: 'inventory_item_categories' }, { name: 'inventory_item_service_starts' }]);
     expect(reopened.sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get()).toEqual({ value: '2' });
+  });
+
+  it('moves manual terms into service starts once', () => {
+    const databasePath = createTestDatabasePath();
+    const original = openTrackedDatabase(databasePath);
+    original.sqlite.exec(`
+      DROP TABLE inventory_item_service_starts;
+      CREATE TABLE inventory_item_service_overrides (
+        inventory_item_id TEXT PRIMARY KEY NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
+        period_start_date TEXT NOT NULL,
+        served_since_date TEXT NOT NULL
+      );
+      INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+        VALUES ('item-1', 'INV-1', 'Стіл', 'шт', 100);
+      INSERT INTO inventory_item_service_overrides (inventory_item_id, period_start_date, served_since_date)
+        VALUES ('item-1', '2026-01-01', '2024-10-04');
+    `);
+    original.close();
+
+    const starts = "SELECT inventory_item_id, period_start_date, served_since_date FROM inventory_item_service_starts";
+    const oldTable = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'inventory_item_service_overrides'";
+    const expectedStarts = [{ inventory_item_id: 'item-1', period_start_date: '2026-01-01', served_since_date: '2024-10-04' }];
+    const reopened = openTrackedDatabase(databasePath);
+    expect(reopened.sqlite.prepare(starts).all()).toEqual(expectedStarts);
+    expect(reopened.sqlite.prepare(oldTable).all()).toEqual([]);
+    reopened.close();
+
+    const again = openTrackedDatabase(databasePath);
+    expect(again.sqlite.prepare(starts).all()).toEqual(expectedStarts);
+    expect(again.sqlite.prepare(oldTable).all()).toEqual([]);
+    expect(again.sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get()).toEqual({ value: '2' });
   });
 
   it('requires posting timestamps to match operation lifecycle state', () => {

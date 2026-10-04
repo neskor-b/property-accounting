@@ -172,16 +172,24 @@ export type PageDto<Value> = {
   readonly offset: number;
 };
 
-export type InventoryServiceTermDto = {
+type ServiceTermPartsDto = {
   readonly years: number;
   readonly months: number;
   readonly days: number;
-  /** Дата «в експлуатації з» (YYYY-MM-DD). */
-  readonly since: string;
-  /** Кінець періоду, коли залишок нульовий; `null`, поки майно в експлуатації. */
-  readonly until: string | null;
-  readonly isManual: boolean;
 };
+
+/** Стан експлуатації картки: `NONE` — без стану, `STORED` — на зберіганні, `IN_SERVICE` — в
+ * експлуатації, `WITHDRAWN` — знято з експлуатації. Дати — YYYY-MM-DD. */
+export type InventoryServiceStateDto =
+  | { readonly kind: 'NONE' }
+  | { readonly kind: 'STORED' }
+  | { readonly kind: 'IN_SERVICE'; readonly term: ServiceTermPartsDto; readonly since: string }
+  | {
+      readonly kind: 'WITHDRAWN';
+      readonly term: ServiceTermPartsDto;
+      readonly since: string;
+      readonly withdrawnOn: string;
+    };
 
 export type InventorySummaryDto = {
   readonly id: string;
@@ -195,9 +203,8 @@ export type InventorySummaryDto = {
   readonly categoryName: string | null;
   readonly sheet: string | null;
   readonly isActive: boolean;
-  /** `null` — картка не в експлуатації (жодного разу не мала додатного залишку). */
-  readonly serviceTerm: InventoryServiceTermDto | null;
-  readonly serviceTermText: string;
+  readonly serviceState: InventoryServiceStateDto;
+  readonly serviceStateText: string;
   readonly totalQuantityMilli: number;
   readonly totalValueMinor: number;
   /** Залишок у межах застосованого фільтра тримача (місце і/або особа); `null`, коли жодного не
