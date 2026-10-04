@@ -1,5 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { App as AntdApp, Alert, Button, Card, Collapse, DatePicker, Flex, Form, Modal, Steps, Typography } from 'antd';
+import {
+  App as AntdApp,
+  Alert,
+  Button,
+  Card,
+  Collapse,
+  DatePicker,
+  Flex,
+  Form,
+  Modal,
+  Steps,
+  Typography,
+} from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -28,15 +40,22 @@ type ServiceStartOutcome = {
   readonly report: InventoryServiceStartReportDto;
 };
 
-const skipReasonText: Record<InventoryServiceStartReportDto['skipped'][number]['reason'], string> = {
-  ZERO_BALANCE: 'залишок нульовий',
-  ALREADY_IN_SERVICE: 'уже в експлуатації',
-};
+const skipReasonText: Record<InventoryServiceStartReportDto['skipped'][number]['reason'], string> =
+  {
+    ZERO_BALANCE: 'залишок нульовий',
+    ALREADY_IN_SERVICE: 'уже в експлуатації',
+  };
 
 const cardForms = { one: 'картка', few: 'картки', many: 'карток', other: 'картки' } as const;
 
 /** Design §3.4 and §3.6: the start date first, then the report and an offer to attach a document. */
-export function StartServiceModal({ target, cardCount, open, onClose, onStarted }: StartServiceModalProps) {
+export function StartServiceModal({
+  target,
+  cardCount,
+  open,
+  onClose,
+  onStarted,
+}: StartServiceModalProps) {
   const [isStarting, setIsStarting] = useState(false);
   return (
     <Modal
@@ -48,10 +67,18 @@ export function StartServiceModal({ target, cardCount, open, onClose, onStarted 
       keyboard={!isStarting}
       closable={!isStarting}
       footer={null}
-      onCancel={() => { if (!isStarting) onClose(); }}
+      onCancel={() => {
+        if (!isStarting) onClose();
+      }}
       destroyOnHidden
     >
-      <StartServiceModalBody target={target} cardCount={cardCount} onClose={onClose} onStarted={onStarted} onStartingChange={setIsStarting} />
+      <StartServiceModalBody
+        target={target}
+        cardCount={cardCount}
+        onClose={onClose}
+        onStarted={onStarted}
+        onStartingChange={setIsStarting}
+      />
     </Modal>
   );
 }
@@ -63,7 +90,9 @@ function StartServiceModalBody({
   onClose,
   onStarted,
   onStartingChange,
-}: Omit<StartServiceModalProps, 'open'> & { readonly onStartingChange: (pending: boolean) => void }) {
+}: Omit<StartServiceModalProps, 'open'> & {
+  readonly onStartingChange: (pending: boolean) => void;
+}) {
   const [outcome, setOutcome] = useState<ServiceStartOutcome | null>(null);
 
   return (
@@ -71,7 +100,7 @@ function StartServiceModalBody({
       <Steps
         size="small"
         current={outcome === null ? 0 : 1}
-        items={[{ title: 'Дата початку' }, { title: 'Документ', description: 'Необов’язково' }]}
+        items={[{ title: 'Дата початку' }, { title: 'Документ' }]}
       />
       {outcome === null ? (
         <ServiceStartDateStep
@@ -84,7 +113,13 @@ function StartServiceModalBody({
             onStarted?.();
           }}
         />
-      ) : <ServiceStartReportStep outcome={outcome} onClose={onClose} onBusyChange={onStartingChange} />}
+      ) : (
+        <ServiceStartReportStep
+          outcome={outcome}
+          onClose={onClose}
+          onBusyChange={onStartingChange}
+        />
+      )}
     </Flex>
   );
 }
@@ -118,7 +153,11 @@ function ServiceStartDateStep({
     } catch (error) {
       const failure = publicErrorOf(error, 'Не вдалося почати експлуатацію');
       if (failure?.code === 'INVENTORY_SERVICE_DATE_INVALID') {
-        setError('servedSince', { type: 'server', message: failure.message }, { shouldFocus: true });
+        setError(
+          'servedSince',
+          { type: 'server', message: failure.message },
+          { shouldFocus: true },
+        );
         return;
       }
       notification.error(failureNotification(error, 'Не вдалося почати експлуатацію'));
@@ -131,7 +170,9 @@ function ServiceStartDateStep({
     <Form layout="vertical" onFinish={() => void handleSubmit(submit)()}>
       <Typography.Paragraph type="secondary">
         Від цієї дати рахуватиметься строк експлуатації.
-        {cardCount > 1 ? ` Вибрано ${formatUkrainianCount(cardCount, cardForms)}. Запуститься лише майно на зберіганні; решту покажемо у звіті.` : ''}
+        {cardCount > 1
+          ? ` Вибрано ${formatUkrainianCount(cardCount, cardForms)}. Запуститься лише майно на зберіганні; решту покажемо у звіті.`
+          : ''}
       </Typography.Paragraph>
       <Form.Item
         label="В експлуатації з"
@@ -192,32 +233,45 @@ function ServiceStartReportStep({
       <Alert
         type={hasStarted ? 'success' : 'warning'}
         showIcon
-        title={hasStarted
-          ? `Експлуатацію розпочато: ${formatUkrainianCount(report.startedIds.length, cardForms)}`
-          : 'Жодну картку не запущено'}
-        description={hasStarted ? `В експлуатації з ${dayjs(servedSince).format('DD.MM.YYYY')}. Запуск уже збережено.` : 'Перевірте причини пропуску нижче.'}
+        title={
+          hasStarted
+            ? `Експлуатацію розпочато: ${formatUkrainianCount(report.startedIds.length, cardForms)}`
+            : 'Жодну картку не запущено'
+        }
+        description={
+          hasStarted
+            ? `В експлуатації з ${dayjs(servedSince).format('DD.MM.YYYY')}. Запуск уже збережено.`
+            : 'Перевірте причини пропуску нижче.'
+        }
       />
       {report.skipped.length > 0 ? (
         <Collapse
           size="small"
-          items={[{
-            key: 'skipped',
-            label: `Пропущено: ${formatUkrainianCount(report.skipped.length, cardForms)}`,
-            children: (
-              <ul className={styles.skippedList}>
-                {report.skipped.map((skipped) => (
-                  <li key={skipped.inventoryItemId}>
-                    № {skipped.inventoryNumber} — {skipReasonText[skipped.reason]}
-                  </li>
-                ))}
-              </ul>
-            ),
-          }]}
+          items={[
+            {
+              key: 'skipped',
+              label: `Пропущено: ${formatUkrainianCount(report.skipped.length, cardForms)}`,
+              children: (
+                <ul className={styles.skippedList}>
+                  {report.skipped.map((skipped) => (
+                    <li key={skipped.inventoryItemId}>
+                      № {skipped.inventoryNumber} — {skipReasonText[skipped.reason]}
+                    </li>
+                  ))}
+                </ul>
+              ),
+            },
+          ]}
         />
       ) : null}
       {hasStarted ? (
         hasAttached ? (
-          <Alert type="success" showIcon title="Документ прикріплено" description="Його можна переглянути на вкладці «Документи» картки майна." />
+          <Alert
+            type="success"
+            showIcon
+            title="Документ прикріплено"
+            description="Його можна переглянути на вкладці «Документи» картки майна."
+          />
         ) : (
           <Card size="small" title="Прикріпити документ">
             <Typography.Paragraph type="secondary">
@@ -228,14 +282,19 @@ function ServiceStartReportStep({
               inventoryItemIds={report.startedIds}
               initialDocumentDate={servedSince}
               onAttached={() => setHasAttached(true)}
-              onBusyChange={(busy) => { setIsAttaching(busy); onBusyChange(busy); }}
+              onBusyChange={(busy) => {
+                setIsAttaching(busy);
+                onBusyChange(busy);
+              }}
             />
           </Card>
         )
       ) : null}
       <Flex justify="flex-end" className={styles.footer}>
         {hasStarted && !hasAttached ? (
-          <Button onClick={onClose} disabled={isAttaching}>Завершити без документа</Button>
+          <Button onClick={onClose} disabled={isAttaching}>
+            Завершити без документа
+          </Button>
         ) : (
           <Button type="primary" onClick={onClose}>
             Готово
