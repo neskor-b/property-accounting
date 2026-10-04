@@ -344,7 +344,7 @@ describe('inventory catalog service', () => {
     `);
     const inventory = createInventoryService(context);
 
-    // Search with sheet='10' but no bookId: the normalizeSearch should drop the sheet filter
+    // Search with sheet='10' but no bookId: normalizeInventorySearch should drop the sheet filter
     // and we should get all items that match the query (which is empty)
     const sheetWithoutBook = await inventory.search({ query: '', sheet: '10' });
     const bookAndSheet = await inventory.search({ query: '', bookId: 'book-ignore-1', sheet: '10' });

@@ -67,12 +67,16 @@ export class StartInventoryService<Transaction = unknown> {
           const movements = this.writer.readServiceMovements(transaction, id);
           const start = this.writer.readServiceStart(transaction, id);
           const refusal = serviceStartRefusal(describeServiceState({ movements, start, today }));
-          const period = currentServicePeriod(movements);
-          if (refusal === null && period) {
-            planned.push({ id, periodStart: period.start });
-          } else {
-            skipped.push({ inventoryItemId: id, inventoryNumber, reason: refusal ?? 'ZERO_BALANCE' });
+          if (refusal !== null) {
+            skipped.push({ inventoryItemId: id, inventoryNumber, reason: refusal });
+            continue;
           }
+          // A stored card always has an open period; without one the state would not be STORED.
+          const period = currentServicePeriod(movements);
+          if (!period) {
+            throw new Error('A stored inventory card has no service period');
+          }
+          planned.push({ id, periodStart: period.start });
         }
         for (const { id, periodStart } of planned) {
           this.writer.saveServiceStart(transaction, { id, start: { periodStart, servedSince: servedSince.value } });

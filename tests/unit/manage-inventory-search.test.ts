@@ -15,7 +15,7 @@ import type { Result } from '../../src/domain/result';
 
 /**
  * Captures whatever `ManageInventory.search` passes downstream, so the tests below
- * observe `normalizeSearch`'s output without touching SQLite or the renderer.
+ * observe `normalizeInventorySearch`'s output without touching SQLite or the renderer.
  */
 function createRecordingRepository(): InventoryRepository & {
   lastSearch: InventorySearch | null;
@@ -60,7 +60,7 @@ function createReferences(): ReferenceQuery {
   };
 }
 
-describe('ManageInventory.search — normalizeSearch', () => {
+describe('ManageInventory.search — normalizeInventorySearch', () => {
   it('defaults the state filter to ACTIVE when omitted', async () => {
     const repository = createRecordingRepository();
     const service = new ManageInventory(unusedTransactions, unusedWriter, repository, createReferences(), unusedClock);
