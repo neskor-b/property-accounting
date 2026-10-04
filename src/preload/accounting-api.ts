@@ -72,6 +72,7 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     delete: (request) => call(ipcChannels.documentDelete, request),
     setTags: (request) => call(ipcChannels.documentSetTags, request),
     link: (request) => call(ipcChannels.documentLink, request),
+    unlink: (request) => call(ipcChannels.documentUnlink, request),
   });
 
   const documentTypes: AccountingApi['documentTypes'] = Object.freeze({

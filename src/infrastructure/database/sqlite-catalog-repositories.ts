@@ -1087,6 +1087,30 @@ export class SqliteDocumentRepository implements DocumentRepository {
     }
   }
 
+  public async unlinkDocuments(
+    input: LinkDocumentsInput,
+  ): Promise<Result<void, DocumentCatalogError>> {
+    try {
+      if (!this.readDocument(input.sourceDocumentId)) {
+        return err(this.notFound('DOCUMENT', input.sourceDocumentId));
+      }
+      if (!this.readDocument(input.targetDocumentId)) {
+        return err(this.notFound('DOCUMENT', input.targetDocumentId));
+      }
+      this.sqlite.prepare(
+        `DELETE FROM document_links
+         WHERE (source_document_id = ? AND target_document_id = ?)
+            OR (source_document_id = ? AND target_document_id = ?)`,
+      ).run(
+        input.sourceDocumentId, input.targetDocumentId,
+        input.targetDocumentId, input.sourceDocumentId,
+      );
+      return ok(undefined);
+    } catch {
+      return err(storageFailure());
+    }
+  }
+
   private readDocument(id: string): DocumentDto | undefined {
     const row = this.sqlite
       .prepare(`${this.documentSelect()} WHERE documents.id = ?`)

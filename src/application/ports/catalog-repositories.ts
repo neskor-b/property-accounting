@@ -316,6 +316,9 @@ export interface DocumentRepository {
   linkDocuments(
     input: LinkDocumentsInput,
   ): Promise<Result<void, DocumentCatalogError>>;
+  unlinkDocuments(
+    input: LinkDocumentsInput,
+  ): Promise<Result<void, DocumentCatalogError>>;
 }
 
 /** A card's summary plus its full holder distribution (the same shape `getCard` returns as

@@ -226,6 +226,24 @@ export function useDocumentLinkMutation(documentId: string) {
   });
 }
 
+export function useDocumentUnlinkMutation(documentId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (targetDocumentId: string): Promise<void> =>
+      invokeAccountingApi(
+        () => window.accountingApi.documents.unlink({ sourceDocumentId: documentId, targetDocumentId }),
+        'Не вдалося відкріпити документ',
+      ),
+    onSuccess: async (_value, targetDocumentId) => {
+      await Promise.all([
+        invalidateDocument(queryClient, documentId),
+        invalidateDocument(queryClient, targetDocumentId),
+      ]);
+    },
+    retry: false,
+  });
+}
+
 export function useDocumentDeleteMutation(documentId: string) {
   const queryClient = useQueryClient();
   return useMutation({

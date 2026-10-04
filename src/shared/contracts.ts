@@ -740,6 +740,7 @@ export type AccountingApi = Readonly<{
     delete(request: DocumentDeleteRequest): Promise<Result<void>>;
     setTags(request: RecordTagsRequest): Promise<Result<readonly string[]>>;
     link(request: DocumentLinkRequest): Promise<Result<void>>;
+    unlink(request: DocumentLinkRequest): Promise<Result<void>>;
   }>;
   documentTypes: Readonly<{
     list(includeInactive?: boolean): Promise<Result<readonly DocumentTypeDto[]>>;

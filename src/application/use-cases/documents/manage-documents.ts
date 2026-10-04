@@ -246,4 +246,9 @@ export class ManageDocuments {
     return this.repository.linkDocuments(input);
   }
 
+  public unlinkDocuments(
+    input: LinkDocumentsInput,
+  ): Promise<Result<void, DocumentCatalogError>> {
+    return this.repository.unlinkDocuments(input);
+  }
 }

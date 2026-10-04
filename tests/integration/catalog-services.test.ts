@@ -2005,6 +2005,29 @@ describe('document catalog service', () => {
     expect(context.sqlite.prepare(
       `SELECT COUNT(*) AS count FROM operation_lines WHERE operation_id = ?`,
     ).get('linked-operation')).toEqual({ count: 1 });
+    // The link is visible from either card; unlinking from the target must
+    // remove both directions without deleting documents or their operations.
+    expect(await documents.linkDocuments({
+      sourceDocumentId: target.value.document.id,
+      targetDocumentId: source.value.document.id,
+    })).toEqual({ ok: true, value: undefined });
+    const unlinkInput = {
+      sourceDocumentId: target.value.document.id,
+      targetDocumentId: source.value.document.id,
+    };
+    expect(await documents.unlinkDocuments(unlinkInput)).toEqual({ ok: true, value: undefined });
+    expect(await documents.unlinkDocuments(unlinkInput)).toEqual({ ok: true, value: undefined });
+    const sourceAfter = await documents.getCard(source.value.document.id);
+    const targetAfter = await documents.getCard(target.value.document.id);
+    expect(sourceAfter?.linkedDocuments).toEqual([]);
+    expect(targetAfter?.linkedDocuments).toEqual([]);
+    expect(sourceAfter?.linkedOperations).toEqual(card?.linkedOperations);
+    expect(sourceAfter?.number).toBe('R-1');
+    expect(targetAfter?.number).toBe('R-2');
+    expect(await documents.unlinkDocuments({
+      sourceDocumentId: source.value.document.id,
+      targetDocumentId: 'missing-document',
+    })).toMatchObject({ ok: false, error: { code: 'CATALOG_RECORD_NOT_FOUND' } });
   });
 
   it('lists documents with bounded pagination', async () => {

@@ -120,7 +120,7 @@ export type IpcServices = {
   >;
   documents: Pick<
     ManageDocuments,
-    'list' | 'getCard' | 'create' | 'update' | 'setStatus' | 'setSigned' | 'delete' | 'linkDocuments'
+    'list' | 'getCard' | 'create' | 'update' | 'setStatus' | 'setSigned' | 'delete' | 'linkDocuments' | 'unlinkDocuments'
   >;
   documentTypes: Pick<
     ManageDocumentTypes,
@@ -414,6 +414,7 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   register(input, { channel: ipcChannels.documentSetSigned, schema: documentSignedRequestSchema, invoke: ({ id, isSigned }) => documents.setSigned(id, isSigned), mapValue: command(ipcChannels.documentSetSigned) });
   register(input, { channel: ipcChannels.documentSetTags, schema: recordTagsRequestSchema, invoke: ({ id, labels }) => recordTags.setDocumentTags(id, labels), mapValue: command(ipcChannels.documentSetTags) });
   register(input, { channel: ipcChannels.documentLink, schema: documentLinkRequestSchema, invoke: (request) => documents.linkDocuments(request), mapValue: command(ipcChannels.documentLink) });
+  register(input, { channel: ipcChannels.documentUnlink, schema: documentLinkRequestSchema, invoke: (request) => documents.unlinkDocuments(request), mapValue: command(ipcChannels.documentUnlink) });
 
   register(input, { channel: ipcChannels.documentTypeList, schema: documentTypeListRequestSchema, invoke: ({ includeInactive }) => Promise.resolve(documentTypes.list(includeInactive ?? false)), mapValue: command(ipcChannels.documentTypeList) });
   register(input, { channel: ipcChannels.documentTypeCreate, schema: documentTypeCreateRequestSchema, invoke: (request) => Promise.resolve(documentTypes.create(request)), mapValue: command(ipcChannels.documentTypeCreate) });

@@ -536,6 +536,7 @@ describe('preload accounting API', () => {
       'delete',
       'setTags',
       'link',
+      'unlink',
     ]);
     expect(Object.keys(api.documentTypes)).toEqual([
       'list',
@@ -834,6 +835,18 @@ describe('preload accounting API', () => {
             targetDocumentId: 'document-2',
           }),
         channel: ipcChannels.documentLink,
+        request: {
+          sourceDocumentId: 'document-1',
+          targetDocumentId: 'document-2',
+        },
+      },
+      {
+        invoke: () =>
+          api.documents.unlink({
+            sourceDocumentId: 'document-1',
+            targetDocumentId: 'document-2',
+          }),
+        channel: ipcChannels.documentUnlink,
         request: {
           sourceDocumentId: 'document-1',
           targetDocumentId: 'document-2',
@@ -1185,6 +1198,7 @@ function createStubIpcServices(): IpcServices {
       }),
       delete: successfulVoid,
       linkDocuments: successfulVoid,
+      unlinkDocuments: successfulVoid,
     },
     documentTypes: {
       list: () => ({ ok: true, value: [] }),
@@ -2904,5 +2918,28 @@ describe('inventory document link IPC', () => {
     expect(attachMany).not.toHaveBeenCalled();
     expect(await trusted.handlers.get(channel)?.({} as never, request)).toEqual({ ok: true, value: undefined });
     expect(attachMany).toHaveBeenCalledExactlyOnceWith(request);
+  });
+});
+
+
+describe('document unlink IPC', () => {
+  it('validates input and sender before forwarding the exact pair', async () => {
+    const services = createStubIpcServices();
+    const unlink = vi.spyOn(services.documents, 'unlinkDocuments');
+    const trusted = registerForTest(services);
+    const untrusted = registerForTest(services, false);
+    const channel = ipcChannels.documentUnlink;
+    const request = { sourceDocumentId: 'doc-a', targetDocumentId: 'doc-b' };
+    expect(await untrusted.handlers.get(channel)?.({} as never, request)).toMatchObject({
+      ok: false, error: { code: 'UNAUTHORIZED_IPC_SENDER' },
+    });
+    for (const invalid of [{}, { ...request, targetDocumentId: '' }, { ...request, sourceDocumentId: null }, { ...request, extra: true }]) {
+      expect(await trusted.handlers.get(channel)?.({} as never, invalid)).toMatchObject({
+        ok: false, error: { code: 'INVALID_REQUEST' },
+      });
+    }
+    expect(unlink).not.toHaveBeenCalled();
+    expect(await trusted.handlers.get(channel)?.({} as never, request)).toEqual({ ok: true, value: undefined });
+    expect(unlink).toHaveBeenCalledExactlyOnceWith(request);
   });
 });
