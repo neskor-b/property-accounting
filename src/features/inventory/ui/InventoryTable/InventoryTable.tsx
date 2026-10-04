@@ -80,6 +80,14 @@ function buildColumns(scopeLabel: string | null, holderScope: InventoryHolderSco
       render: (inventory) => `${inventory.bookName || '—'} / ${inventory.sheet || '—'}`,
     },
     {
+      title: 'Категорія',
+      render: (inventory) => inventory.categoryName ?? '—',
+    },
+    {
+      title: 'Строк експлуатації',
+      render: (inventory) => inventory.serviceTermText,
+    },
+    {
       title: `Кількість${suffix}`,
       render: (_, inventory) =>
         formatQuantity(displayedQuantityMilli(inventory, holderScope), inventory.unit),
