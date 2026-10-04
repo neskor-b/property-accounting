@@ -160,6 +160,17 @@ const documentTemplateTables = `
     PRIMARY KEY (template_id, list_name, field_name)
   );
 
+  -- A field bound to an inventory card attribute that has no place in the field-kind CHECK above:
+  -- changing a CHECK is not a compatible addition, so these kinds live in a table of their own.
+  -- Mutually exclusive with document_template_field_kinds and the person attribute table.
+  CREATE TABLE IF NOT EXISTS document_template_inventory_attribute_fields (
+    template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
+    list_name TEXT NOT NULL,
+    field_name TEXT NOT NULL,
+    attribute TEXT NOT NULL CHECK (attribute IN ('CATEGORY', 'SERVICE_TERM')),
+    PRIMARY KEY (template_id, list_name, field_name)
+  );
+
   -- list_name = '' addresses a field outside any list. NOMINATIVE is the absence of a row.
   CREATE TABLE IF NOT EXISTS document_template_field_cases (
     template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,

@@ -30,13 +30,17 @@ export function kindOfFieldType(type: FieldTypeChoice): TemplateFieldKind {
   return type === 'INVENTORY' ? 'INVENTORY_NAME' : type;
 }
 
-export const inventorySubstituteKinds = ['INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE'] as const;
+export const inventorySubstituteKinds = [
+  'INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE', 'INVENTORY_CATEGORY', 'INVENTORY_SERVICE_TERM',
+] as const;
 
 export const inventorySubstituteLabels: Record<(typeof inventorySubstituteKinds)[number], string> = {
   INVENTORY_NAME: 'Назва',
   INVENTORY_NUMBER: 'Інвентарний номер',
   INVENTORY_UNIT: 'Одиниця виміру',
   INVENTORY_PRICE: 'Ціна',
+  INVENTORY_CATEGORY: 'Категорія',
+  INVENTORY_SERVICE_TERM: 'Строк експлуатації',
 };
 
 const attributeKeyPrefix = 'attribute:';

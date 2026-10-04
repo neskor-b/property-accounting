@@ -12,6 +12,8 @@ export const templateFieldKinds = [
   'INVENTORY_NUMBER',
   'INVENTORY_UNIT',
   'INVENTORY_PRICE',
+  'INVENTORY_CATEGORY',
+  'INVENTORY_SERVICE_TERM',
   'PERSON_ATTRIBUTE',
 ] as const;
 

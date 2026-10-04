@@ -14,6 +14,8 @@ export const fieldKindLabels: Record<TemplateFieldKind, string> = {
   INVENTORY_NUMBER: 'Майно: інвентарний номер',
   INVENTORY_UNIT: 'Майно: одиниця виміру',
   INVENTORY_PRICE: 'Майно: ціна',
+  INVENTORY_CATEGORY: 'Майно: категорія',
+  INVENTORY_SERVICE_TERM: 'Майно: строк експлуатації',
   PERSON_ATTRIBUTE: 'Особа: реквізит',
 };
 
@@ -22,7 +24,7 @@ export const fieldKindLabels: Record<TemplateFieldKind, string> = {
 export const fieldKindGroups: readonly (readonly TemplateFieldKind[])[] = [
   ['TEXT', 'DATE'],
   ['LOCATION', 'ACCOUNTING_BOOK', 'DOCUMENT_REGISTER'],
-  ['INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE'],
+  ['INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE', 'INVENTORY_CATEGORY', 'INVENTORY_SERVICE_TERM'],
 ];
 
 export const grammaticalCaseLabels: Record<GrammaticalCase, string> = {
@@ -128,5 +130,9 @@ export function inventoryValue(item: InventorySummaryDto, kind: InventoryFieldKi
       return item.unit;
     case 'INVENTORY_PRICE':
       return formatPrintPrice(item.unitPriceMinor);
+    case 'INVENTORY_CATEGORY':
+      return item.categoryName ?? '';
+    case 'INVENTORY_SERVICE_TERM':
+      return item.serviceTermText;
   }
 }

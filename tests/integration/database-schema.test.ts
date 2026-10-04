@@ -262,6 +262,7 @@ describe('database schema', () => {
       'document_template_field_cases',
       'document_template_field_kinds',
       'document_template_field_roles',
+      'document_template_inventory_attribute_fields',
       'document_template_person_attribute_fields',
       'document_template_roles',
       'document_templates',
