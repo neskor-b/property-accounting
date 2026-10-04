@@ -224,20 +224,6 @@ describe('document template repositories', () => {
     expect(repository.listFieldKinds({ transaction: sqlite, templateId })).toEqual([{ ...address, kind: 'INVENTORY_NAME' }]);
   });
 
-  it('accepts the new kinds in a database with the old field-kind CHECK', () => {
-    const sqlite = database();
-    sqlite.exec('DROP TABLE document_template_inventory_attribute_fields');
-    createSchema(sqlite);
-    const repository = new SqliteDocumentTemplateRepository(system);
-    const templateId = addTemplate(sqlite);
-
-    repository.saveFieldKind({ transaction: sqlite, templateId, address: { list: null, name: 'Строк' }, kind: 'INVENTORY_SERVICE_TERM', attributeId: null });
-
-    expect(repository.listFieldKinds({ transaction: sqlite, templateId })).toEqual([
-      { list: null, name: 'Строк', kind: 'INVENTORY_SERVICE_TERM' },
-    ]);
-  });
-
   it('keeps an attribute field and a regular kind mutually exclusive', () => {
     const sqlite = database();
     const repository = new SqliteDocumentTemplateRepository(system);

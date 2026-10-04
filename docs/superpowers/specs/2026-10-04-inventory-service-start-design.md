@@ -92,8 +92,7 @@
 
 ### 4.1. Схема
 
-- Нова таблиця `inventory_item_service_starts(inventory_item_id PK → inventory_items ON DELETE CASCADE, period_start_date TEXT NOT NULL, served_since_date TEXT NOT NULL)` через `CREATE TABLE IF NOT EXISTS`; `SCHEMA_STAMP` лишається `2` (рішення 106).
-- У сумісній гілці `createSchema` наявні рядки `inventory_item_service_overrides` переносяться в нову таблицю (`INSERT … ON CONFLICT DO NOTHING`), після чого стара таблиця видаляється (`DROP TABLE IF EXISTS`). Колонки збігаються, і зміст пари той самий — «цей період, з цієї дати»; змінюється лише те, що відсутність рядка тепер означає «на зберіганні». Повторне відкриття нічого не робить; старіша збірка на такій базі створить порожню стару таблицю й не побачить запусків — це прийнятна деградація для однокористувацького застосунку без зворотного оновлення.
+Поточне рішення користувача після реалізації: міграційні скрипти й автоматичні доповнення видалені. `inventory_item_service_starts(inventory_item_id PK → inventory_items ON DELETE CASCADE, period_start_date TEXT NOT NULL, served_since_date TEXT NOT NULL)` входить до базової схеми нової бази. `SCHEMA_STAMP` = `3`; старі бази й копії відхиляються без перенесення даних. Під час повторного відкриття таблиці, індекси й дані не доповнюються.
 
 ### 4.2. Зони
 

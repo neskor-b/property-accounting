@@ -119,10 +119,8 @@ describe('manual inventory document links', () => {
     expect(sqlite.pragma('foreign_key_check')).toEqual([]);
   });
 
-  it('adds the link table to an existing database and preserves links on reopening the schema', async () => {
+  it('preserves links on reopening the schema', async () => {
     const { links, inventory, sqlite } = fixture();
-    sqlite.exec('DROP TABLE inventory_document_links');
-    createSchema(sqlite);
     await links.attach(pair);
     createSchema(sqlite);
     expect((await inventory.getCard('item-a'))?.documents).toMatchObject([{ id: 'doc-a', isManuallyLinked: true }]);

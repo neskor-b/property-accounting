@@ -1,8 +1,6 @@
-import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
-import { backfillTemplateRoles } from './backfill-template-roles';
 
-export const SCHEMA_STAMP = 2;
+export const SCHEMA_STAMP = 3;
 
 const STAMP_KEY = 'schema_stamp';
 
@@ -18,8 +16,7 @@ const inventoryDocumentLinkTables = `
 `;
 
 /**
- * Зворотно сумісний доважок: категорія майна і запуск експлуатації живуть
- * в окремих таблицях, тож `inventory_items` не змінюється, а штамп лишається `2`.
+ * Категорія майна і запуск експлуатації — окремі реквізити картки.
  * Відсутність рядка означає «без категорії» і «на зберіганні».
  */
 const inventoryAttributeTables = `
@@ -58,11 +55,6 @@ const operationHistoryIndexes = `
     ON operation_lines(inventory_item_id, operation_id, quantity_milli);
 `;
 
-/**
- * Зворотно сумісний доважок, як і `operationHistoryIndexes`: порожня таблиця
- * не змінює жодного наявного запиту, тому штамп схеми лишається `2`, а наявна
- * робоча база й раніше зроблені копії доганяють схему на відкритті.
- */
 const recordTagTables = `
   CREATE TABLE IF NOT EXISTS document_tags (
     document_id TEXT NOT NULL REFERENCES documents(id) ON DELETE CASCADE,
@@ -430,29 +422,6 @@ const baseline = `
   ${documentTemplateTables}
 `;
 
-/**
- * A manual term stored by an earlier build means the same pair — "this period, since this date" —
- * so it becomes a service start unchanged. Once the old table is gone, reopening does nothing.
- */
-function moveManualTermsToServiceStarts(sqlite: BetterSqlite3.Database): void {
-  const hasOverrides = sqlite
-    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'inventory_item_service_overrides'")
-    .get();
-  if (!hasOverrides) {
-    return;
-  }
-  sqlite.transaction(() => {
-    sqlite.exec(`
-      INSERT INTO inventory_item_service_starts (inventory_item_id, period_start_date, served_since_date)
-        SELECT inventory_item_id, period_start_date, served_since_date
-        FROM inventory_item_service_overrides
-        WHERE true
-        ON CONFLICT (inventory_item_id) DO NOTHING;
-      DROP TABLE IF EXISTS inventory_item_service_overrides;
-    `);
-  })();
-}
-
 function readStamp(sqlite: BetterSqlite3.Database): number | null {
   const row = sqlite
     .prepare('SELECT value FROM app_metadata WHERE key = ?')
@@ -480,11 +449,6 @@ export function createSchema(sqlite: BetterSqlite3.Database): void {
     );
   }
   if (stamp === SCHEMA_STAMP) {
-    // Backward-compatible additions only: indexes and empty tables. An older build
-    // ignores them, so the stamp stays a compatibility marker rather than a version.
-    sqlite.exec(`${operationHistoryIndexes}${inventoryDocumentLinkTables}${inventoryAttributeTables}${recordTagTables}${responsiblePersonAttributeTables}${documentTemplateTables}`);
-    moveManualTermsToServiceStarts(sqlite);
-    backfillTemplateRoles({ sqlite, createId: randomUUID, now: () => new Date().toISOString() });
     return;
   }
 

@@ -23,7 +23,7 @@
 - Гейт після кожної задачі: `pnpm typecheck && pnpm lint && pnpm test`, усі три чисті.
 - Тести — `tests/unit/*.test.ts`, `tests/integration/*.test.ts`; допоміжне — `tests/support/create-manage-inventory.ts`.
 - **Відмова — до першого запису.** `TransactionRunner.run` фіксує транзакцію й тоді, коли `work` повертає `err` (так уже прокоментовано в `ManageInventory.update`), тож кожен use case спершу перевіряє все, потім пише.
-- `SCHEMA_STAMP` = 2; нова таблиця — `CREATE TABLE IF NOT EXISTS` в обох гілках `createSchema`.
+- Поточне рішення користувача: `SCHEMA_STAMP` = 3; міграції й сумісна гілка видалені. Нова база отримує одну базову схему.
 - Кожен новий канал: ім'я в `src/shared/ipc/channels.ts`, контракт у `shared`, `z.strictObject`, перевірка відправника через наявний `register`, метод у preload.
 - Тексти — дослівно з Д§3.3, Д§3.4, Д§4.3; формат дати в текстах — `ДД.ММ.РРРР`.
 - Масовий запуск за переліком — до 1000 ідентифікаторів; більше — режим «за фільтром». Прикріплення до переліку — до 1000.
@@ -113,7 +113,7 @@ it('formats every state', () => {
 - Modify: `src/infrastructure/database/create-schema.ts`, `sqlite-inventory-service-inputs.ts` (`readServiceOverrides` → `readServiceStarts`), `sqlite-catalog-repositories.ts` (`summaries`, `inventorySummary`), `sqlite-inventory-card-writer.ts`
 - Modify: `src/domain/inventory-service-term.ts` (видалити старе з Задачі 1)
 - Modify: `src/application/ports/inventory-card-writer.ts`, `src/application/ports/catalog-repositories.ts`, `src/application/use-cases/inventory/manage-inventory.ts`, `src/application/use-cases/export/export-inventory-list.ts`
-- Modify: `src/shared/contracts.ts`, `src/shared/schemas.ts`, `tools/excel-migration/build-database.ts`
+- Modify: `src/shared/contracts.ts`, `src/shared/schemas.ts`
 - Modify (renderer): `src/features/inventory/model/inventory-form-request.ts`, `inventory-create-schema.ts`, `inventory-form-schema.ts`, `useInventoryCreation.ts`, `ui/InitialBalanceFields/InitialBalanceFields.tsx`, `ui/InventoryForm/InventoryForm.tsx`, `ui/InventorySummary/InventorySummary.tsx`, `ui/InventoryTable/InventoryTable.tsx`, `src/features/document-templates/model/template-field-kinds.ts`
 - Test: `tests/integration/database-schema.test.ts`, `tests/integration/inventory-category-and-service-term.test.ts`, `tests/integration/catalog-services.test.ts`, `tests/integration/ipc-handlers.test.ts`, `tests/integration/operation-queries.test.ts`, `tests/unit/export-inventory-list.test.ts`, `tests/unit/format-inventory-item-label.test.ts`
 

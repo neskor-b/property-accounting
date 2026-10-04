@@ -13,7 +13,7 @@ import { seedConfiguration } from '../support/seed-configuration';
 const openContexts: DatabaseContext[] = [];
 const openDirectories = new Set<string>();
 
-function createMigratedDatabase(): DatabaseContext {
+function createConfiguredDatabase(): DatabaseContext {
   const directory = mkdtempSync(join(tmpdir(), 'property-accounting-optypes-'));
   openDirectories.add(directory);
   const context = openDatabase(join(directory, 'accounting.sqlite'));
@@ -24,7 +24,7 @@ function createMigratedDatabase(): DatabaseContext {
 
 function createService(): ManageOperationTypes {
   return new ManageOperationTypes(
-    new SqliteOperationTypeRepository(createMigratedDatabase().sqlite),
+    new SqliteOperationTypeRepository(createConfiguredDatabase().sqlite),
   );
 }
 

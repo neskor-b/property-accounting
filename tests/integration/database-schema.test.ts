@@ -374,61 +374,6 @@ describe('database schema', () => {
     expect(insert.run('DATIVE').changes).toBe(1);
   });
 
-  it('adds document template tables to an existing stamped database', () => {
-    const databasePath = createTestDatabasePath();
-    const original = openTrackedDatabase(databasePath);
-    original.sqlite.exec('DROP TABLE responsible_person_attributes_hidden_in_table; DROP TABLE responsible_person_attribute_values; DROP TABLE responsible_person_genders; DROP TABLE responsible_person_attributes; DROP TABLE document_template_field_roles; DROP TABLE document_template_roles; DROP TABLE document_template_person_attribute_fields; DROP TABLE document_template_field_cases; DROP TABLE document_template_field_kinds; DROP TABLE generated_documents; DROP TABLE document_templates;');
-    original.close();
-
-    const reopened = openTrackedDatabase(databasePath);
-    const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('document_template_field_cases', 'document_template_field_kinds', 'document_template_field_roles', 'document_template_person_attribute_fields', 'document_template_roles', 'document_templates', 'generated_documents', 'responsible_person_attribute_values', 'responsible_person_attributes', 'responsible_person_attributes_hidden_in_table', 'responsible_person_genders') ORDER BY name").all();
-    expect(tables).toEqual([{ name: 'document_template_field_cases' }, { name: 'document_template_field_kinds' }, { name: 'document_template_field_roles' }, { name: 'document_template_person_attribute_fields' }, { name: 'document_template_roles' }, { name: 'document_templates' }, { name: 'generated_documents' }, { name: 'responsible_person_attribute_values' }, { name: 'responsible_person_attributes' }, { name: 'responsible_person_attributes_hidden_in_table' }, { name: 'responsible_person_genders' }]);
-    expect(reopened.sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get()).toEqual({ value: String(SCHEMA_STAMP) });
-  });
-
-  it('adds the inventory attribute tables to an existing stamp-2 database', () => {
-    const databasePath = createTestDatabasePath();
-    const original = openTrackedDatabase(databasePath);
-    original.sqlite.exec('DROP TABLE inventory_item_service_starts; DROP TABLE inventory_item_categories; DROP TABLE inventory_categories;');
-    original.close();
-
-    const reopened = openTrackedDatabase(databasePath);
-    const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('inventory_categories', 'inventory_item_categories', 'inventory_item_service_starts') ORDER BY name").all();
-    expect(tables).toEqual([{ name: 'inventory_categories' }, { name: 'inventory_item_categories' }, { name: 'inventory_item_service_starts' }]);
-    expect(reopened.sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get()).toEqual({ value: '2' });
-  });
-
-  it('moves manual terms into service starts once', () => {
-    const databasePath = createTestDatabasePath();
-    const original = openTrackedDatabase(databasePath);
-    original.sqlite.exec(`
-      DROP TABLE inventory_item_service_starts;
-      CREATE TABLE inventory_item_service_overrides (
-        inventory_item_id TEXT PRIMARY KEY NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
-        period_start_date TEXT NOT NULL,
-        served_since_date TEXT NOT NULL
-      );
-      INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
-        VALUES ('item-1', 'INV-1', 'Стіл', 'шт', 100);
-      INSERT INTO inventory_item_service_overrides (inventory_item_id, period_start_date, served_since_date)
-        VALUES ('item-1', '2026-01-01', '2024-10-04');
-    `);
-    original.close();
-
-    const starts = "SELECT inventory_item_id, period_start_date, served_since_date FROM inventory_item_service_starts";
-    const oldTable = "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'inventory_item_service_overrides'";
-    const expectedStarts = [{ inventory_item_id: 'item-1', period_start_date: '2026-01-01', served_since_date: '2024-10-04' }];
-    const reopened = openTrackedDatabase(databasePath);
-    expect(reopened.sqlite.prepare(starts).all()).toEqual(expectedStarts);
-    expect(reopened.sqlite.prepare(oldTable).all()).toEqual([]);
-    reopened.close();
-
-    const again = openTrackedDatabase(databasePath);
-    expect(again.sqlite.prepare(starts).all()).toEqual(expectedStarts);
-    expect(again.sqlite.prepare(oldTable).all()).toEqual([]);
-    expect(again.sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get()).toEqual({ value: '2' });
-  });
-
   it('requires posting timestamps to match operation lifecycle state', () => {
     const context = openTestDatabase();
 
@@ -709,6 +654,31 @@ describe('baseline schema', () => {
       .get() as { value: string } | undefined;
 
     expect(stamp?.value).toBe(String(SCHEMA_STAMP));
+    sqlite.close();
+  });
+
+  it('refuses legacy stamp-2 databases without changing their schema or data', () => {
+    const sqlite = new BetterSqlite3(':memory:');
+    sqlite.exec(`
+      CREATE TABLE app_metadata (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+      INSERT INTO app_metadata VALUES ('schema_stamp', '2');
+      CREATE TABLE legacy_records (id TEXT PRIMARY KEY, value TEXT);
+      INSERT INTO legacy_records VALUES ('retained', 'original');
+    `);
+    const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
+    expect(() => createSchema(sqlite)).toThrow(/несумісн/);
+    expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(schema);
+    expect(sqlite.prepare('SELECT * FROM legacy_records').all()).toEqual([{ id: 'retained', value: 'original' }]);
+    sqlite.close();
+  });
+
+  it('does not repair or extend the schema on reopen', () => {
+    const sqlite = new BetterSqlite3(':memory:');
+    createSchema(sqlite);
+    sqlite.exec('DROP INDEX operations_posted_order_idx');
+    const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
+    createSchema(sqlite);
+    expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(schema);
     sqlite.close();
   });
 
