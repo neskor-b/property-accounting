@@ -2733,4 +2733,19 @@ describe('catalog failure boundaries', () => {
       CatalogQueryError,
     );
   });
+
+  it('manages inventory categories like any reference', async () => {
+    const context = openTestDatabase();
+    const references = createReferenceService(context);
+
+    const created = await references.create('INVENTORY_CATEGORY', '  Меблі  ');
+    expect(created).toMatchObject({ ok: true, value: { name: 'Меблі', isActive: true } });
+    if (!created.ok) throw new Error('Cannot deactivate: creation failed');
+
+    expect(await references.deactivate('INVENTORY_CATEGORY', created.value.id)).toEqual({ ok: true, value: undefined });
+    expect(await references.list('INVENTORY_CATEGORY', false)).toEqual([]);
+    expect(await references.list('INVENTORY_CATEGORY', true)).toEqual([
+      expect.objectContaining({ name: 'Меблі', isActive: false }),
+    ]);
+  });
 });

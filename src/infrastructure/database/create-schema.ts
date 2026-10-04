@@ -17,6 +17,35 @@ const inventoryDocumentLinkTables = `
     ON inventory_document_links(document_id);
 `;
 
+/**
+ * Зворотно сумісний доважок: категорія майна і ручний строк експлуатації живуть
+ * в окремих таблицях, тож `inventory_items` не змінюється, а штамп лишається `2`.
+ * Відсутність рядка означає «без категорії» і «рахувати від початку періоду».
+ */
+const inventoryAttributeTables = `
+  CREATE TABLE IF NOT EXISTS inventory_categories (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS inventory_item_categories (
+    inventory_item_id TEXT PRIMARY KEY NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
+    category_id TEXT NOT NULL REFERENCES inventory_categories(id)
+  );
+
+  CREATE INDEX IF NOT EXISTS inventory_item_categories_category_idx
+    ON inventory_item_categories(category_id);
+
+  CREATE TABLE IF NOT EXISTS inventory_item_service_overrides (
+    inventory_item_id TEXT PRIMARY KEY NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
+    period_start_date TEXT NOT NULL,
+    served_since_date TEXT NOT NULL
+  );
+`;
+
 const operationHistoryIndexes = `
   CREATE INDEX IF NOT EXISTS operations_posted_order_idx
     ON operations(posted_at, id)
@@ -384,6 +413,7 @@ const baseline = `
     WHERE responsible_person_id IS NULL;
 
   ${inventoryDocumentLinkTables}
+  ${inventoryAttributeTables}
   ${recordTagTables}
   ${responsiblePersonAttributeTables}
   ${documentTemplateTables}
@@ -418,7 +448,7 @@ export function createSchema(sqlite: BetterSqlite3.Database): void {
   if (stamp === SCHEMA_STAMP) {
     // Backward-compatible additions only: indexes and empty tables. An older build
     // ignores them, so the stamp stays a compatibility marker rather than a version.
-    sqlite.exec(`${operationHistoryIndexes}${inventoryDocumentLinkTables}${recordTagTables}${responsiblePersonAttributeTables}${documentTemplateTables}`);
+    sqlite.exec(`${operationHistoryIndexes}${inventoryDocumentLinkTables}${inventoryAttributeTables}${recordTagTables}${responsiblePersonAttributeTables}${documentTemplateTables}`);
     backfillTemplateRoles({ sqlite, createId: randomUUID, now: () => new Date().toISOString() });
     return;
   }

@@ -70,6 +70,8 @@ function seedInactiveActiveFlagRows(context: DatabaseContext): void {
       VALUES ('book-active-flag', 'Книга', 0);
     INSERT INTO document_registers (id, name, is_active)
       VALUES ('register-active-flag', 'Журнал', 0);
+    INSERT INTO inventory_categories (id, name, is_active)
+      VALUES ('category-active-flag', 'Меблі', 0);
     INSERT INTO responsible_person_attributes (id, name, name_folded, sort_order, is_active, created_at, updated_at)
       VALUES ('attribute-active-flag', 'Звання', 'звання', 1, 0, 'now', 'now');
   `);
@@ -267,7 +269,10 @@ describe('database schema', () => {
       'document_types',
       'documents',
       'generated_documents',
+      'inventory_categories',
       'inventory_document_links',
+      'inventory_item_categories',
+      'inventory_item_service_overrides',
       'inventory_items',
       'locations',
       'operation_lines',
@@ -378,6 +383,18 @@ describe('database schema', () => {
     const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('document_template_field_cases', 'document_template_field_kinds', 'document_template_field_roles', 'document_template_person_attribute_fields', 'document_template_roles', 'document_templates', 'generated_documents', 'responsible_person_attribute_values', 'responsible_person_attributes', 'responsible_person_attributes_hidden_in_table', 'responsible_person_genders') ORDER BY name").all();
     expect(tables).toEqual([{ name: 'document_template_field_cases' }, { name: 'document_template_field_kinds' }, { name: 'document_template_field_roles' }, { name: 'document_template_person_attribute_fields' }, { name: 'document_template_roles' }, { name: 'document_templates' }, { name: 'generated_documents' }, { name: 'responsible_person_attribute_values' }, { name: 'responsible_person_attributes' }, { name: 'responsible_person_attributes_hidden_in_table' }, { name: 'responsible_person_genders' }]);
     expect(reopened.sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get()).toEqual({ value: String(SCHEMA_STAMP) });
+  });
+
+  it('adds the inventory attribute tables to an existing stamp-2 database', () => {
+    const databasePath = createTestDatabasePath();
+    const original = openTrackedDatabase(databasePath);
+    original.sqlite.exec('DROP TABLE inventory_item_service_overrides; DROP TABLE inventory_item_categories; DROP TABLE inventory_categories;');
+    original.close();
+
+    const reopened = openTrackedDatabase(databasePath);
+    const tables = reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('inventory_categories', 'inventory_item_categories', 'inventory_item_service_overrides') ORDER BY name").all();
+    expect(tables).toEqual([{ name: 'inventory_categories' }, { name: 'inventory_item_categories' }, { name: 'inventory_item_service_overrides' }]);
+    expect(reopened.sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get()).toEqual({ value: '2' });
   });
 
   it('requires posting timestamps to match operation lifecycle state', () => {

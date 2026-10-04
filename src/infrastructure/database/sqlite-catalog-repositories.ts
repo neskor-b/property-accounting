@@ -73,6 +73,7 @@ const referenceTables: Record<ReferenceKind, string> = {
   STATUS: 'statuses',
   ACCOUNTING_BOOK: 'accounting_books',
   DOCUMENT_REGISTER: 'document_registers',
+  INVENTORY_CATEGORY: 'inventory_categories',
 };
 
 const defaultSystem: CatalogSystem = {

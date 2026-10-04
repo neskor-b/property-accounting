@@ -143,7 +143,8 @@ export type ReferenceKind =
   | 'RESPONSIBLE_PERSON'
   | 'STATUS'
   | 'ACCOUNTING_BOOK'
-  | 'DOCUMENT_REGISTER';
+  | 'DOCUMENT_REGISTER'
+  | 'INVENTORY_CATEGORY';
 
 export type ReferenceInactiveError = {
   readonly code: 'REFERENCE_INACTIVE';

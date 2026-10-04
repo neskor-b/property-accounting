@@ -10,6 +10,7 @@ export const settingsTabSchema = z.enum([
   'persons',
   'statuses',
   'books',
+  'categories',
   'registers',
 ]);
 
