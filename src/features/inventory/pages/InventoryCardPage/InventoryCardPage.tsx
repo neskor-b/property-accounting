@@ -1,5 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { App as AntdApp, Button, Flex, Popconfirm } from 'antd';
+import { DownOutlined } from '@ant-design/icons';
+import { App as AntdApp, Button, Dropdown, Flex } from 'antd';
+import type { MenuProps } from 'antd';
 import { useState } from 'react';
 import {
   useInventoryArchiveMutation,
@@ -18,7 +20,7 @@ import { StartServiceModal } from '../../ui/StartServiceModal';
 const inventoryCardRoute = getRouteApi('/inventory/$inventoryId');
 
 export function InventoryCardPage() {
-  const { notification } = AntdApp.useApp();
+  const { notification, modal } = AntdApp.useApp();
   const { inventoryId } = inventoryCardRoute.useParams();
   const { tab } = inventoryCardRoute.useSearch();
   const navigate = inventoryCardRoute.useNavigate();
@@ -70,48 +72,53 @@ export function InventoryCardPage() {
   const serviceStateKind = inventory.serviceState.kind;
   const canStartService = serviceStateKind === 'STORED';
   const canCancelService = serviceStateKind === 'IN_SERVICE' || serviceStateKind === 'WITHDRAWN';
-  const hasActions = canStartService || canCancelService || inventory.isActive;
+  const actionItems: MenuProps['items'] = [
+    ...(canStartService ? [{ key: 'start-service', label: 'Почати експлуатацію' }] : []),
+    ...(canCancelService ? [{ key: 'cancel-service', label: 'Скасувати експлуатацію' }] : []),
+    ...(inventory.isActive ? [{ key: 'archive', label: 'Архівувати', danger: true }] : []),
+  ];
+
+  function selectAction(key: string): void {
+    if (key === 'start-service') {
+      setIsStartingService(true);
+    } else if (key === 'cancel-service') {
+      modal.confirm({
+        title: 'Скасувати експлуатацію?',
+        content: 'Картка повернеться на зберігання, ніби експлуатацію не починали',
+        okText: 'Скасувати експлуатацію',
+        cancelText: 'Не скасовувати',
+        onOk: cancelInventoryService,
+      });
+    } else if (key === 'archive') {
+      modal.confirm({
+        title: 'Архівувати картку майна?',
+        content: 'Архівна картка не пропонується у формах створення операцій.',
+        okText: 'Архівувати',
+        okButtonProps: { danger: true },
+        cancelText: 'Скасувати',
+        onOk: archiveInventory,
+      });
+    }
+  }
+
   return (
     <Page
       title={inventory.name}
       subtitle="Картка майна, історія руху, архівний стан і пов’язані операції"
-      actions={hasActions ? (
-        <Flex gap="small">
-          {canStartService ? (
-            <Button type="primary" onClick={() => setIsStartingService(true)}>
-              Почати експлуатацію
-            </Button>
-          ) : null}
-          {canCancelService ? (
-            <Popconfirm
-              title="Скасувати експлуатацію?"
-              description="Картка повернеться на зберігання, ніби експлуатацію не починали"
-              okText="Скасувати експлуатацію"
-              cancelText="Не скасовувати"
-              onConfirm={() => {
-                void cancelInventoryService();
-              }}
-            >
-              <Button loading={cancelService.isPending}>Скасувати експлуатацію</Button>
-            </Popconfirm>
-          ) : null}
-          {inventory.isActive ? (
-            <Popconfirm
-              title="Архівувати картку майна?"
-              description="Архівна картка не пропонується у формах створення операцій."
-              okText="Архівувати"
-              cancelText="Скасувати"
-              onConfirm={() => {
-                void archiveInventory();
-              }}
-            >
-              <Button danger loading={archive.isPending}>
-                Архівувати
-              </Button>
-            </Popconfirm>
-          ) : null}
-        </Flex>
-      ) : undefined}
+      titleActions={(
+        <Dropdown
+          trigger={['click']}
+          menu={{
+            items: actionItems.length > 0 ? actionItems : [{ key: 'empty', label: 'Немає доступних дій', disabled: true }],
+            onClick: ({ key }) => selectAction(key),
+          }}
+          disabled={archive.isPending || cancelService.isPending}
+        >
+          <Button loading={archive.isPending || cancelService.isPending}>
+            Дії <DownOutlined aria-hidden="true" />
+          </Button>
+        </Dropdown>
+      )}
     >
       <Flex vertical gap="large">
         <InventorySummary inventory={inventory} />

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { App as AntdApp, Button, DatePicker, Flex, Form, Modal, Typography } from 'antd';
+import { App as AntdApp, Alert, Button, Card, Collapse, DatePicker, Flex, Form, Modal, Steps, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -37,16 +37,21 @@ const cardForms = { one: 'картка', few: 'картки', many: 'карто�
 
 /** Design §3.4 and §3.6: the start date first, then the report and an offer to attach a document. */
 export function StartServiceModal({ target, cardCount, open, onClose, onStarted }: StartServiceModalProps) {
+  const [isStarting, setIsStarting] = useState(false);
   return (
     <Modal
       open={open}
       title="Почати експлуатацію"
-      width={720}
+      width={600}
+      centered
+      maskClosable={false}
+      keyboard={!isStarting}
+      closable={!isStarting}
       footer={null}
-      onCancel={onClose}
+      onCancel={() => { if (!isStarting) onClose(); }}
       destroyOnHidden
     >
-      <StartServiceModalBody target={target} cardCount={cardCount} onClose={onClose} onStarted={onStarted} />
+      <StartServiceModalBody target={target} cardCount={cardCount} onClose={onClose} onStarted={onStarted} onStartingChange={setIsStarting} />
     </Modal>
   );
 }
@@ -57,23 +62,31 @@ function StartServiceModalBody({
   cardCount,
   onClose,
   onStarted,
-}: Omit<StartServiceModalProps, 'open'>) {
+  onStartingChange,
+}: Omit<StartServiceModalProps, 'open'> & { readonly onStartingChange: (pending: boolean) => void }) {
   const [outcome, setOutcome] = useState<ServiceStartOutcome | null>(null);
 
-  if (outcome === null) {
-    return (
-      <ServiceStartDateStep
-        target={target}
-        cardCount={cardCount}
-        onClose={onClose}
-        onStarted={(started) => {
-          setOutcome(started);
-          onStarted?.();
-        }}
+  return (
+    <Flex vertical gap="large">
+      <Steps
+        size="small"
+        current={outcome === null ? 0 : 1}
+        items={[{ title: 'Дата початку' }, { title: 'Документ', description: 'Необов’язково' }]}
       />
-    );
-  }
-  return <ServiceStartReportStep outcome={outcome} onClose={onClose} />;
+      {outcome === null ? (
+        <ServiceStartDateStep
+          target={target}
+          cardCount={cardCount}
+          onClose={onClose}
+          onStartingChange={onStartingChange}
+          onStarted={(started) => {
+            setOutcome(started);
+            onStarted?.();
+          }}
+        />
+      ) : <ServiceStartReportStep outcome={outcome} onClose={onClose} onBusyChange={onStartingChange} />}
+    </Flex>
+  );
 }
 
 function ServiceStartDateStep({
@@ -81,11 +94,13 @@ function ServiceStartDateStep({
   cardCount,
   onClose,
   onStarted,
+  onStartingChange,
 }: {
   readonly target: InventoryStartServiceRequest['target'];
   readonly cardCount: number;
   readonly onClose: () => void;
   readonly onStarted: (outcome: ServiceStartOutcome) => void;
+  readonly onStartingChange: (pending: boolean) => void;
 }) {
   const { notification } = AntdApp.useApp();
   const start = useInventoryStartServiceMutation();
@@ -96,6 +111,7 @@ function ServiceStartDateStep({
   });
 
   async function submit({ servedSince }: ServiceStartValues): Promise<void> {
+    onStartingChange(true);
     try {
       const report = await start.mutateAsync({ target, servedSince });
       onStarted({ servedSince, report });
@@ -106,21 +122,22 @@ function ServiceStartDateStep({
         return;
       }
       notification.error(failureNotification(error, 'Не вдалося почати експлуатацію'));
+    } finally {
+      onStartingChange(false);
     }
   }
 
   return (
     <Form layout="vertical" onFinish={() => void handleSubmit(submit)()}>
-      {cardCount > 1 ? (
-        <Typography.Paragraph>
-          Вибрано {formatUkrainianCount(cardCount, cardForms)}. Запуститься лише майно на зберіганні,
-          решту буде пропущено з причиною.
-        </Typography.Paragraph>
-      ) : null}
+      <Typography.Paragraph type="secondary">
+        Від цієї дати рахуватиметься строк експлуатації.
+        {cardCount > 1 ? ` Вибрано ${formatUkrainianCount(cardCount, cardForms)}. Запуститься лише майно на зберіганні; решту покажемо у звіті.` : ''}
+      </Typography.Paragraph>
       <Form.Item
         label="В експлуатації з"
         htmlFor="inventory-served-since"
         required
+        extra="Для вживаного майна можна обрати дату до надходження. Майбутні дати недоступні."
         validateStatus={formState.errors.servedSince ? 'error' : undefined}
         help={formState.errors.servedSince?.message}
       >
@@ -131,6 +148,8 @@ function ServiceStartDateStep({
             <DatePicker
               id="inventory-served-since"
               autoFocus
+              disabled={start.isPending}
+              style={{ width: '100%' }}
               value={field.value ? dayjs(field.value, 'YYYY-MM-DD') : null}
               onChange={(date) => field.onChange(date ? date.format('YYYY-MM-DD') : '')}
               onBlur={field.onBlur}
@@ -142,12 +161,12 @@ function ServiceStartDateStep({
           )}
         />
       </Form.Item>
-      <Flex justify="flex-end" gap="small">
+      <Flex justify="flex-end" gap="small" className={styles.footer}>
         <Button onClick={onClose} disabled={start.isPending}>
           Скасувати
         </Button>
         <Button type="primary" htmlType="submit" loading={start.isPending}>
-          Почати
+          Почати експлуатацію
         </Button>
       </Flex>
     </Form>
@@ -157,53 +176,66 @@ function ServiceStartDateStep({
 function ServiceStartReportStep({
   outcome,
   onClose,
+  onBusyChange,
 }: {
   readonly outcome: ServiceStartOutcome;
   readonly onClose: () => void;
+  readonly onBusyChange: (busy: boolean) => void;
 }) {
   const [hasAttached, setHasAttached] = useState(false);
+  const [isAttaching, setIsAttaching] = useState(false);
   const { report, servedSince } = outcome;
   const hasStarted = report.startedIds.length > 0;
 
   return (
     <Flex vertical gap="middle">
-      <Typography.Text>
-        {hasStarted
-          ? `Розпочато експлуатацію: ${formatUkrainianCount(report.startedIds.length, cardForms)}.`
-          : 'Жодну картку не запущено.'}
-      </Typography.Text>
+      <Alert
+        type={hasStarted ? 'success' : 'warning'}
+        showIcon
+        title={hasStarted
+          ? `Експлуатацію розпочато: ${formatUkrainianCount(report.startedIds.length, cardForms)}`
+          : 'Жодну картку не запущено'}
+        description={hasStarted ? `В експлуатації з ${dayjs(servedSince).format('DD.MM.YYYY')}. Запуск уже збережено.` : 'Перевірте причини пропуску нижче.'}
+      />
       {report.skipped.length > 0 ? (
-        <div>
-          <Typography.Text>Пропущено: {formatUkrainianCount(report.skipped.length, cardForms)}</Typography.Text>
-          <ul className={styles.skippedList}>
-            {report.skipped.map((skipped) => (
-              <li key={skipped.inventoryItemId}>
-                <Typography.Text>
-                  № {skipped.inventoryNumber} — {skipReasonText[skipped.reason]}
-                </Typography.Text>
-              </li>
-            ))}
-          </ul>
-        </div>
+        <Collapse
+          size="small"
+          items={[{
+            key: 'skipped',
+            label: `Пропущено: ${formatUkrainianCount(report.skipped.length, cardForms)}`,
+            children: (
+              <ul className={styles.skippedList}>
+                {report.skipped.map((skipped) => (
+                  <li key={skipped.inventoryItemId}>
+                    № {skipped.inventoryNumber} — {skipReasonText[skipped.reason]}
+                  </li>
+                ))}
+              </ul>
+            ),
+          }]}
+        />
       ) : null}
       {hasStarted ? (
-        <Flex vertical gap="small">
-          <Typography.Title level={5} style={{ margin: 0 }}>
-            Прикріпити документ
-          </Typography.Title>
-          <Typography.Text type="secondary">
-            Наприклад, акт введення в експлуатацію. Документ прикріпиться до всіх запущених карток.
-          </Typography.Text>
-          <DocumentAttachPanel
-            inventoryItemIds={report.startedIds}
-            initialDocumentDate={servedSince}
-            onAttached={() => setHasAttached(true)}
-          />
-        </Flex>
+        hasAttached ? (
+          <Alert type="success" showIcon title="Документ прикріплено" description="Його можна переглянути на вкладці «Документи» картки майна." />
+        ) : (
+          <Card size="small" title="Прикріпити документ">
+            <Typography.Paragraph type="secondary">
+              Оберіть наявний документ або створіть новий, наприклад акт введення в експлуатацію.
+              {report.startedIds.length > 1 ? ' Він прикріпиться до всіх запущених карток.' : ''}
+            </Typography.Paragraph>
+            <DocumentAttachPanel
+              inventoryItemIds={report.startedIds}
+              initialDocumentDate={servedSince}
+              onAttached={() => setHasAttached(true)}
+              onBusyChange={(busy) => { setIsAttaching(busy); onBusyChange(busy); }}
+            />
+          </Card>
+        )
       ) : null}
-      <Flex justify="flex-end">
+      <Flex justify="flex-end" className={styles.footer}>
         {hasStarted && !hasAttached ? (
-          <Button onClick={onClose}>Пропустити</Button>
+          <Button onClick={onClose} disabled={isAttaching}>Завершити без документа</Button>
         ) : (
           <Button type="primary" onClick={onClose}>
             Готово

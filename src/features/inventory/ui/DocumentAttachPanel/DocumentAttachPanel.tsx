@@ -18,6 +18,7 @@ type DocumentAttachPanelProps = {
   // Pre-fills the date of a document created here; the user can still change it.
   readonly initialDocumentDate?: string;
   readonly onAttached?: () => void;
+  readonly onBusyChange?: (busy: boolean) => void;
 };
 
 /**
@@ -30,6 +31,7 @@ export function DocumentAttachPanel({
   attachedDocumentIds = [],
   initialDocumentDate,
   onAttached,
+  onBusyChange,
 }: DocumentAttachPanelProps) {
   const { notification } = AntdApp.useApp();
   const attach = useInventoryAttachDocumentMutation(inventoryItemIds);
@@ -51,6 +53,7 @@ export function DocumentAttachPanel({
 
   const attachChosen = handleSubmit(async ({ documentId }) => {
     if (alreadyAttached) return;
+    onBusyChange?.(true);
     try {
       await attach.mutateAsync(documentId);
       reset();
@@ -58,11 +61,14 @@ export function DocumentAttachPanel({
       onAttached?.();
     } catch (error) {
       notification.error(failureNotification(error, 'Не вдалося прикріпити документ'));
+    } finally {
+      onBusyChange?.(false);
     }
   });
 
   async function attachCreated(document: DocumentDto): Promise<void> {
     const key = `inventory-attach-created-document-${document.id}`;
+    onBusyChange?.(true);
     try {
       await attach.mutateAsync(document.id);
       notification.success({ key, message: 'Документ створено і прикріплено до майна' });
@@ -85,6 +91,8 @@ export function DocumentAttachPanel({
           </Button>
         ),
       });
+    } finally {
+      onBusyChange?.(false);
     }
   }
 
@@ -122,13 +130,13 @@ export function DocumentAttachPanel({
       <Button
         icon={<PlusOutlined aria-hidden="true" />}
         disabled={attach.isPending}
-        onClick={() => setIsCreating(true)}
+        onClick={() => { setIsCreating(true); onBusyChange?.(true); }}
       >
         Створити документ
       </Button>
       <DocumentCreateModal
         open={isCreating}
-        onClose={() => setIsCreating(false)}
+        onClose={() => { setIsCreating(false); onBusyChange?.(false); }}
         onCreated={chooseCreated}
         initialDocumentDate={initialDocumentDate}
       />
