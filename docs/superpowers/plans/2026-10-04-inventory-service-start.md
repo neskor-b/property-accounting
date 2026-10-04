@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Строк експлуатації починається дією «Почати експлуатацію» (на картці або масово зі списку) замість надходження; картка має стани на зберіганні / в експлуатації / знято; після запуску пропонується прикріпити акт; на картці з'являється «Створити й прикріпити» документ.
+**Goal:** Строк експлуатації починається дією «Почати експлуатацію» (на картці або масово зі списку) замість надходження; картка має стани на зберіганні / в експлуатації / знято; після запуску пропонується прикріпити документ (наявний або новий); на вкладці «Документи» картки поряд із «Прикріпити» з'являється «Створити документ».
 
 **Architecture:** Зміна поверх злитої реалізації категорії й строку. Доменне правило `describeServiceTerm` замінюється на `describeServiceState` над тим самим періодом залишку і записом запуску; таблиця ручних значень переноситься в `inventory_item_service_starts`. Запуск, скасування й прикріплення до переліку карток — use cases рівня 1 на наявних `TransactionRunner` і `InventoryCardWriter`.
 
@@ -186,7 +186,7 @@ it('formats every state', () => {
 
 ---
 
-### Task 5: Створити й прикріпити документ
+### Task 5: «Створити документ» поряд із «Прикріпити»
 
 **Files:**
 - Create: `src/features/documents/ui/DocumentCreateModal/DocumentCreateModal.tsx` + `index.ts`
@@ -201,14 +201,14 @@ it('formats every state', () => {
   - `ManageInventoryDocuments.attachMany(input: { readonly documentId: string; readonly inventoryItemIds: readonly string[] }): Promise<Result<void, InventoryDocumentLinkError>>` — усі перевірки до запису; наявна пара пропускається (адаптер уже має `ON CONFLICT DO NOTHING`).
   - Канал `accounting:inventory:attach-document-many` — `z.strictObject({ documentId: identifierSchema, inventoryItemIds: z.array(identifierSchema).min(1).max(1000) })`; preload `inventory.attachDocumentToMany(request)`.
   - `DocumentCreateModal` (публічний з `documents/index.ts`) — props `open`, `onClose`, `onCreated(document: DocumentDto): void`, `allowedDocumentTypeIds?`, `initialDocumentDate?: string`; переносить із `BasisDocumentSelect` форму, мутацію й сповіщення про дублікат без зміни поведінки.
-  - `DocumentAttachPanel` — props `inventoryItemIds: readonly string[]`, `initialDocumentDate?: string`, `onAttached?(): void`; пошуковий вибір наявного документа + «Прикріпити» і «Створити й прикріпити…». Одна картка — наявний канал, кілька — `attachDocumentToMany`.
+  - `DocumentAttachPanel` — props `inventoryItemIds: readonly string[]`, `initialDocumentDate?: string`, `onAttached?(): void`; наявний рядок вкладки (пошуковий вибір документа + «Прикріпити») і поряд кнопка «Створити документ», що відкриває `DocumentCreateModal` і прикріплює створений документ. Одна картка — наявний канал, кілька — `attachDocumentToMany`.
 
 - [ ] **Step 1: Write the failing tests** — `attaches one document to many cards`; `skips an already attached pair`; `refuses an unknown card without attaching the others`; `refuses an unknown document`; IPC — строга схема й відправник.
 - [ ] **Step 2: Run** — Expected: FAIL.
 - [ ] **Step 3: Implement** `attachMany` і канал.
-- [ ] **Step 4: Renderer.** Винести `DocumentCreateModal`; `BasisDocumentSelect` працює як раніше. `DocumentAttachPanel` замість `InventoryDocumentAttachForm`. Після створення — прикріплення; невдача → сповіщення «Документ створено, але не прикріплено» з дією «Повторити прикріплення», що повторює лише прикріплення (Д§3.7).
-- [ ] **Step 5: Run** the gate — Expected: PASS. Вручну: «Створити й прикріпити…» на картці; дублікат; поле документа-підстави в майстрі створення майна.
-- [ ] **Step 6: Commit** — `feat(inventory): create and attach a document from the card`
+- [ ] **Step 4: Renderer.** Винести `DocumentCreateModal`, щоб поле документа-підстави і вкладка «Документи» відкривали одну форму; `BasisDocumentSelect` працює як раніше. `DocumentAttachPanel` замінює `InventoryDocumentAttachForm`: той самий вибір і «Прикріпити», плюс кнопка «Створити документ» поряд. Після створення — прикріплення; невдача → сповіщення «Документ створено, але не прикріплено» з дією «Повторити прикріплення», що повторює лише прикріплення (Д§3.7).
+- [ ] **Step 5: Run** the gate — Expected: PASS. Вручну: «Створити документ» на вкладці «Документи» → документ з'являється в переліку картки; дублікат; поле документа-підстави в майстрі створення майна.
+- [ ] **Step 6: Commit** — `feat(inventory): create a document from the card documents tab`
 
 ---
 
@@ -220,12 +220,12 @@ it('formats every state', () => {
 
 **Interfaces:**
 - Consumes: Task 3 (канали, `ServiceStartReport`), Task 5 (`DocumentAttachPanel`).
-- Produces: `StartServiceModal` — props `target: InventoryStartServiceRequest['target']`, `cardCount: number`, `open: boolean`, `onClose(): void`, `onStarted?(): void`. Крок 1: дата (`DatePicker`, за замовчуванням `todayIsoDate()`, майбутні дати вимкнені) і «Почати». Крок 2 (Д§3.6): звіт і «Прикріпити акт введення в експлуатацію» з `DocumentAttachPanel` для `startedIds`, `initialDocumentDate` = обрана дата; кнопки «Пропустити» / «Готово». Порожній `startedIds` — лише звіт.
+- Produces: `StartServiceModal` — props `target: InventoryStartServiceRequest['target']`, `cardCount: number`, `open: boolean`, `onClose(): void`, `onStarted?(): void`. Крок 1: дата (`DatePicker`, за замовчуванням `todayIsoDate()`, майбутні дати вимкнені) і «Почати». Крок 2 (Д§3.6): звіт і заголовок «Прикріпити документ» з `DocumentAttachPanel` для `startedIds` (вибір наявного + «Прикріпити» або «Створити документ»), `initialDocumentDate` = обрана дата; кнопки «Пропустити» / «Готово». Порожній `startedIds` — лише звіт.
 
 - [ ] **Step 1: Implement** модалку.
 - [ ] **Step 2: Implement** дії картки: «Почати експлуатацію» (лише `STORED`, `target = { kind: 'IDS', ids: [id] }`); «Скасувати експлуатацію» (лише `IN_SERVICE`/`WITHDRAWN`, `Popconfirm` «Картка повернеться на зберігання, ніби експлуатацію не починали»).
-- [ ] **Step 3: Run** the gate — Expected: PASS. Вручну за Д§3: запуск сьогодні й заднім числом; майбутня дата недоступна; акт — вибрати наявний і створити новий; «Пропустити»; редагування строку; повне списання → «знято»; нове надходження → «на зберіганні»; скасування.
-- [ ] **Step 4: Commit** — `feat(inventory): start service from the card with the commissioning act`
+- [ ] **Step 3: Run** the gate — Expected: PASS. Вручну за Д§3: запуск сьогодні й заднім числом; майбутня дата недоступна; документ після запуску — вибрати наявний і створити новий; «Пропустити»; редагування строку; повне списання → «знято»; нове надходження → «на зберіганні»; скасування.
+- [ ] **Step 4: Commit** — `feat(inventory): start service from the card and offer a document`
 
 ---
 
@@ -244,7 +244,7 @@ it('formats every state', () => {
 - [ ] **Step 1: Implement** чекбокси (`rowSelection`, `preserveSelectedRowKeys`) і `useInventorySelection`.
 - [ ] **Step 2: Implement** рядок «Вибрано N на сторінці. Вибрати всі M за фільтром» → `allMatching`, тоді «Дії з вибраними (M)» і «Скасувати вибір».
 - [ ] **Step 3: Implement** «Почати експлуатацію…» → `StartServiceModal` з `{ kind: 'IDS', ids }` або `{ kind: 'FILTER', filters }` (ті самі фільтри, що йдуть у пошук); після дії — `clear()`.
-- [ ] **Step 4: Run** the gate — Expected: PASS. Вручну: фільтр «на зберіганні» → «Вибрати всі за фільтром» → запуск → звіт → акт до всіх запущених (видно на вкладці «Документи» кожної, не пропущених); вибір на різних сторінках; зміна фільтра знімає вибір.
+- [ ] **Step 4: Run** the gate — Expected: PASS. Вручну: фільтр «на зберіганні» → «Вибрати всі за фільтром» → запуск → звіт → документ до всіх запущених (видно на вкладці «Документи» кожної, не пропущених); вибір на різних сторінках; зміна фільтра знімає вибір.
 - [ ] **Step 5: Commit** — `feat(inventory): bulk actions with start service`
 
 ---
