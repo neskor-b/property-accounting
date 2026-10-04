@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { EditOutlined } from '@ant-design/icons';
-import { App as AntdApp, Button, Checkbox, Flex, Form, Input, Modal, Popconfirm, Space, Table, Tag, Tooltip, Typography } from 'antd';
+import { EditOutlined, MoreOutlined } from '@ant-design/icons';
+import { App as AntdApp, Button, Checkbox, Flex, Form, Input, Modal, Dropdown, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useId, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -28,7 +28,7 @@ const newAttributeSchema = z.object({ name: z.string().trim().min(1, 'Назва
 type NewAttributeValues = z.infer<typeof newAttributeSchema>;
 
 export function PersonAttributesModal({ open, onClose }: Props) {
-  const { notification } = AntdApp.useApp();
+  const { notification, modal } = AntdApp.useApp();
   const inputId = useId();
   const attributes = usePersonAttributesQuery();
   const create = useCreatePersonAttribute();
@@ -106,55 +106,85 @@ export function PersonAttributesModal({ open, onClose }: Props) {
     {
       title: 'Дії',
       align: 'right',
-      width: 320,
+      width: 72,
       render: (_, attribute) => (
-        <Space size={4}>
-          <Tooltip title="Перейменувати">
-            <Button type="text" size="small" disabled={busy} icon={<EditOutlined aria-hidden="true" />} aria-label={`Перейменувати «${attribute.name}»`} onClick={() => openRename(attribute)} />
-          </Tooltip>
-          {attribute.isActive ? (
-            <Popconfirm
-              title={`Деактивувати «${attribute.name}»?`}
-              description="Значення в осіб збережуться, реквізит можна буде активувати знову."
-              okText="Деактивувати"
-              cancelText="Скасувати"
-              disabled={busy}
-              onConfirm={() => void run(() => deactivate.mutateAsync(attribute.id), 'Не вдалося деактивувати реквізит')}
-            >
-              <Button size="small" danger disabled={busy} loading={deactivate.isPending && deactivate.variables === attribute.id}>Деактивувати</Button>
-            </Popconfirm>
-          ) : (
-            <Button
-              size="small"
-              type="primary"
-              disabled={busy}
-              ghost
-              loading={activate.isPending && activate.variables === attribute.id}
-              onClick={() => void run(() => activate.mutateAsync(attribute.id), 'Не вдалося активувати реквізит')}
-            >
-              Активувати
-            </Button>
-          )}
-          <Popconfirm
-            title={`Видалити «${attribute.name}»?`}
-            description="Реквізит і його значення в усіх осіб буде видалено назавжди."
-            okText="Видалити"
-            cancelText="Скасувати"
-            okButtonProps={{ danger: true }}
+        <Dropdown
+          trigger={['click']}
+          disabled={busy}
+          menu={{
+            items: [
+              { key: 'rename', label: 'Перейменувати', icon: <EditOutlined /> },
+              attribute.isActive
+                ? { key: 'deactivate', label: 'Деактивувати', className: 'person-attribute-deactivate-action' }
+                : { key: 'activate', label: 'Активувати' },
+              { type: 'divider' },
+              { key: 'delete', label: 'Видалити', danger: true },
+            ],
+            onClick: ({ key }) => {
+              if (key === 'rename') openRename(attribute);
+              if (key === 'activate') void run(() => activate.mutateAsync(attribute.id), 'Не вдалося активувати реквізит');
+              if (key === 'deactivate') {
+                modal.confirm({
+                  title: `Деактивувати «${attribute.name}»?`,
+                  content: (
+                    <>
+                      <Typography.Paragraph>
+                        Реквізит буде приховано з форм додавання й редагування осіб та з таблиці осіб.
+                        Раніше введені значення збережуться й залишаться доступними в картках осіб із позначкою «неактивний».
+                      </Typography.Paragraph>
+                      <Typography.Paragraph style={{ marginBottom: 0 }}>
+                        Деактивацію можна скасувати дією «Активувати» — збережені значення знову будуть доступні для редагування.
+                        На відміну від видалення, деактивація не стирає реквізит і дані осіб.
+                      </Typography.Paragraph>
+                    </>
+                  ),
+                  okText: 'Деактивувати',
+                  cancelText: 'Скасувати',
+                  okButtonProps: { className: 'person-attribute-deactivate-confirm' },
+                  onOk: () => deactivate.mutateAsync(attribute.id).catch((error: unknown) => {
+                    notification.error(failureNotification(error, 'Не вдалося деактивувати реквізит'));
+                    throw error;
+                  }),
+                });
+              }
+              if (key === 'delete') {
+                modal.confirm({
+                  title: `Видалити «${attribute.name}»?`,
+                  content: (
+                    <>
+                      <Typography.Paragraph>
+                        Реквізит і всі введені для нього значення в усіх осіб буде видалено назавжди.
+                        Відновити їх дією «Активувати» неможливо; створення реквізиту з такою самою назвою не поверне старі значення.
+                      </Typography.Paragraph>
+                      <Typography.Paragraph style={{ marginBottom: 0 }}>
+                        Якщо реквізит потрібно лише тимчасово прибрати, оберіть «Деактивувати» — дані збережуться.
+                        Реквізит, прив’язаний до поля шаблону документа, можна видалити лише після зміни цієї прив’язки.
+                      </Typography.Paragraph>
+                    </>
+                  ),
+                  okText: 'Видалити',
+                  cancelText: 'Скасувати',
+                  okButtonProps: { danger: true },
+                  onOk: () => remove.mutateAsync(attribute.id).catch((error: unknown) => {
+                    notification.error(failureNotification(error, 'Не вдалося видалити реквізит'));
+                    throw error;
+                  }),
+                });
+              }
+            },
+          }}
+        >
+          <Button
+            type="text"
+            size="small"
+            icon={<MoreOutlined />}
             disabled={busy}
-            onConfirm={() => run(() => remove.mutateAsync(attribute.id), 'Не вдалося видалити реквізит')}
-          >
-            <Button
-              size="small"
-              danger
-              disabled={busy}
-              loading={remove.isPending && remove.variables === attribute.id}
-              aria-label={`Видалити «${attribute.name}»`}
-            >
-              Видалити
-            </Button>
-          </Popconfirm>
-        </Space>
+            loading={(deactivate.isPending && deactivate.variables === attribute.id)
+              || (activate.isPending && activate.variables === attribute.id)
+              || (remove.isPending && remove.variables === attribute.id)}
+            aria-label={`Дії для реквізиту «${attribute.name}»`}
+          />
+        </Dropdown>
       ),
     },
   ];
