@@ -15,6 +15,7 @@ const inventoryPageSize = 20;
  */
 export type InventoryFilterValues = {
   readonly bookId: string | null;
+  readonly categoryId: string | null;
   readonly sheet: string;
   readonly locationId: string | null;
   readonly personId: string | null;
@@ -24,7 +25,7 @@ export type InventoryFilterValues = {
 /** The subset of `InventorySearchParams` that `inventoryFilterPatch` writes back to the route. */
 export type InventoryFilterPatch = Pick<
   InventorySearchParams,
-  'bookId' | 'sheet' | 'locationId' | 'personId' | 'state'
+  'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'state'
 >;
 
 export type InventoryFilterChip = {
@@ -42,6 +43,7 @@ export type InventoryHolderScope = 'HOLDER' | 'TOTAL';
  * then omitted rather than showing a raw id. */
 export type InventoryFilterChipNames = {
   readonly bookName: (bookId: string) => string | undefined;
+  readonly categoryName: (categoryId: string) => string | undefined;
   readonly locationName: (locationId: string) => string | undefined;
   readonly personName: (personId: string) => string | undefined;
 };
@@ -55,6 +57,7 @@ const stateLabels = {
 export function inventoryFiltersFromParams(params: InventorySearchParams): InventoryFilterValues {
   return {
     bookId: params.bookId ?? null,
+    categoryId: params.categoryId ?? null,
     sheet: params.sheet ?? '',
     locationId: params.locationId ?? null,
     personId: params.personId ?? null,
@@ -74,6 +77,7 @@ export function inventorySearchRequestFrom(
   return {
     query: params.query,
     ...(params.bookId ? { bookId: params.bookId } : {}),
+    ...(params.categoryId ? { categoryId: params.categoryId } : {}),
     ...(params.sheet ? { sheet: params.sheet } : {}),
     ...(params.locationId ? { locationId: params.locationId } : {}),
     ...(params.personId ? { personId: params.personId } : {}),
@@ -95,6 +99,7 @@ export function inventoryExportListRequestFrom(
   return {
     query,
     ...(filters.bookId ? { bookId: filters.bookId } : {}),
+    ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
     ...(filters.sheet ? { sheet: filters.sheet } : {}),
     ...(filters.locationId ? { locationId: filters.locationId } : {}),
     ...(filters.personId ? { personId: filters.personId } : {}),
@@ -129,6 +134,7 @@ export function inventoryFilterPatch(draft: InventoryFilterValues): InventoryFil
 
   return {
     bookId,
+    categoryId: normalizedFilterValue(draft.categoryId),
     sheet: bookId === undefined ? undefined : normalizedFilterValue(draft.sheet),
     locationId: normalizedFilterValue(draft.locationId),
     personId: normalizedFilterValue(draft.personId),
@@ -149,6 +155,13 @@ export function inventoryFilterChips(
     const name = names.bookName(filters.bookId);
     if (name !== undefined) {
       chips.push({ key: 'bookId', label: `Книга: ${name}` });
+    }
+  }
+
+  if (filters.categoryId !== null) {
+    const name = names.categoryName(filters.categoryId);
+    if (name !== undefined) {
+      chips.push({ key: 'categoryId', label: `Категорія: ${name}` });
     }
   }
 

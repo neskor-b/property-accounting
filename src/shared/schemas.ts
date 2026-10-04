@@ -35,6 +35,7 @@ export const inventorySearchRequestSchema = z.strictObject({
   limit: pageLimitSchema,
   offset: pageOffsetSchema,
   bookId: identifierSchema.optional(),
+  categoryId: identifierSchema.optional(),
   sheet: z.string().optional(),
   locationId: identifierSchema.optional(),
   personId: identifierSchema.nullable().optional(),
@@ -44,6 +45,7 @@ export const inventorySearchRequestSchema = z.strictObject({
 export const inventoryExportListRequestSchema = z.strictObject({
   query: z.string(),
   bookId: identifierSchema.optional(),
+  categoryId: identifierSchema.optional(),
   sheet: z.string().optional(),
   locationId: identifierSchema.optional(),
   personId: identifierSchema.optional(),
@@ -64,11 +66,29 @@ const inventoryDetailsRequestSchema = z.strictObject({
   sheet: optionalTextSchema,
 });
 
-export const inventoryCreateRequestSchema = inventoryDetailsRequestSchema;
+const serviceTermPartsSchema = z.strictObject({
+  years: z.int().min(0).max(100),
+  months: z.int().min(0).max(11),
+  days: z.int().min(0).max(30),
+});
+
+export const inventoryCreateRequestSchema = inventoryDetailsRequestSchema.extend({
+  categoryId: identifierSchema.nullable(),
+  initialServiceTerm: z.strictObject({ parts: serviceTermPartsSchema, periodStart: z.string() }).nullable(),
+});
+
+const inventoryUpdateDetailsRequestSchema = inventoryDetailsRequestSchema.extend({
+  categoryId: identifierSchema.nullable(),
+  serviceTermChange: z.discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('KEEP') }),
+    z.strictObject({ kind: z.literal('SET'), parts: serviceTermPartsSchema }),
+    z.strictObject({ kind: z.literal('RESET') }),
+  ]),
+});
 
 export const inventoryUpdateRequestSchema = z.strictObject({
   id: identifierSchema,
-  request: inventoryDetailsRequestSchema,
+  request: inventoryUpdateDetailsRequestSchema,
 });
 
 export const identifierRequestSchema = z.strictObject({ id: identifierSchema });
@@ -81,7 +101,7 @@ export const documentTemplateDeleteRequestSchema = z.strictObject({ id: identifi
 export const documentTemplateOpenOriginalRequestSchema = z.strictObject({ id: identifierSchema });
 export const templateFieldKindSchema = z.enum([
   'TEXT', 'DATE', 'RESPONSIBLE_PERSON', 'LOCATION', 'ACCOUNTING_BOOK', 'DOCUMENT_REGISTER',
-  'INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE', 'PERSON_ATTRIBUTE',
+  'INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE', 'INVENTORY_CATEGORY', 'INVENTORY_SERVICE_TERM', 'PERSON_ATTRIBUTE',
 ]);
 export type TemplateFieldKind = z.infer<typeof templateFieldKindSchema>;
 export const grammaticalCaseSchema = z.enum(['NOMINATIVE', 'GENITIVE', 'DATIVE', 'ACCUSATIVE', 'ABLATIVE', 'LOCATIVE', 'VOCATIVE']);
@@ -291,6 +311,7 @@ export const referenceKindSchema = z.enum([
   'STATUS',
   'ACCOUNTING_BOOK',
   'DOCUMENT_REGISTER',
+  'INVENTORY_CATEGORY',
 ]);
 
 export const referenceListRequestSchema = z.strictObject({

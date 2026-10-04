@@ -67,6 +67,7 @@ export function InventoryCreateForm({
   const {
     control,
     formState: { errors },
+    getValues,
     handleSubmit,
     setError,
     setValue,
@@ -88,7 +89,13 @@ export function InventoryCreateForm({
   useEffect(() => {
     if (!cardError) return;
     const failure = publicErrorOf(cardError, 'Не вдалося створити картку майна');
-    const failedField = failure ? inventorySaveFailureField(failure.code) : null;
+    const chosen = getValues();
+    const failedField = failure
+      ? inventorySaveFailureField(failure.code, {
+          bookId: chosen.bookId !== '',
+          categoryId: chosen.categoryId !== '',
+        })
+      : null;
     if (failure && failedField) {
       setError(failedField, { type: 'server', message: failure.message }, { shouldFocus: true });
       return;
@@ -97,7 +104,7 @@ export function InventoryCreateForm({
       key: 'inventory-create-card-error',
       ...failureNotification(cardError, 'Не вдалося створити картку майна'),
     });
-  }, [cardError, notification, setError]);
+  }, [cardError, getValues, notification, setError]);
 
   useEffect(() => {
     if (!postingError) return;

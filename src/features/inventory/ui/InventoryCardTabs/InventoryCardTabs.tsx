@@ -1,6 +1,7 @@
 import { Card, Tabs } from 'antd';
 import type { InventoryCardDto } from '../../../../shared/contracts';
 import { toInventoryCardTab, type InventoryCardTab } from '../../model/inventory-card-search-params';
+import type { ServiceTermAction } from '../../model/inventory-form-request';
 import type { InventoryFormValues } from '../../model/inventory-form-schema';
 import { InventoryForm } from '../InventoryForm';
 import styles from './InventoryCardTabs.module.css';
@@ -12,7 +13,7 @@ type InventoryCardTabsProps = {
   readonly inventory: InventoryCardDto;
   readonly tab: InventoryCardTab;
   readonly onTabChange: (tab: InventoryCardTab) => void;
-  readonly saveInventoryDetails: (values: InventoryFormValues) => Promise<void>;
+  readonly saveInventoryDetails: (values: InventoryFormValues, termAction: ServiceTermAction) => Promise<void>;
   readonly isSaving: boolean;
 };
 

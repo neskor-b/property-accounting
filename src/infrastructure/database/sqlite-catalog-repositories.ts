@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
 import type {
-  CreateInventoryInput,
   InventoryCardDto,
   InventoryDocumentDto,
   InventoryExportRow,
@@ -27,7 +26,6 @@ import type {
   LinkedOperationDto,
   LinkedOperationLineDto,
   LinkDocumentsInput,
-  UpdateInventoryInput,
 } from '../../application/ports/catalog-repositories';
 import { CatalogQueryError } from '../../application/ports/catalog-repositories';
 import type { DocumentDetails, DocumentInput } from '../../domain/documents';
@@ -37,17 +35,22 @@ import {
   holderMatchesFilter,
   type HolderFilter,
 } from '../../domain/inventory';
+import { describeServiceTerm, formatServiceTerm } from '../../domain/inventory-service-term';
 import { err, ok, type Result } from '../../domain/result';
+import { localCalendarDate } from '../local-calendar-date';
+import { readServiceMovements, readServiceOverrides } from './sqlite-inventory-service-inputs';
 import { readTagsByRecord } from './sqlite-record-tag-queries';
 
 type CatalogSystem = {
   readonly createId: () => string;
   readonly now: () => string;
+  /** Local calendar date `YYYY-MM-DD` the service term is counted up to. */
+  readonly today: () => string;
 };
 
 type InventoryRow = Omit<
   InventorySummaryDto,
-  'isActive' | 'totalValueMinor' | 'holderQuantityMilli' | 'holderValueMinor'
+  'isActive' | 'totalValueMinor' | 'holderQuantityMilli' | 'holderValueMinor' | 'serviceTerm' | 'serviceTermText'
 > & {
   readonly isActive: number;
 };
@@ -73,11 +76,13 @@ const referenceTables: Record<ReferenceKind, string> = {
   STATUS: 'statuses',
   ACCOUNTING_BOOK: 'accounting_books',
   DOCUMENT_REGISTER: 'document_registers',
+  INVENTORY_CATEGORY: 'inventory_categories',
 };
 
 const defaultSystem: CatalogSystem = {
   createId: randomUUID,
   now: () => new Date().toISOString(),
+  today: localCalendarDate,
 };
 
 function storageFailure(): {
@@ -99,20 +104,6 @@ function inventoryNotFound(inventoryId: string): InventoryError {
   };
 }
 
-function activeInventoryNumberExists(): InventoryError {
-  return {
-    code: 'ACTIVE_INVENTORY_NUMBER_EXISTS',
-    message: 'Активна картка з таким інвентарним номером уже існує',
-  };
-}
-
-function isInventoryNumberConflict(error: unknown): boolean {
-  return error instanceof Error &&
-    error.message.includes(
-      'UNIQUE constraint failed: inventory_items.inventory_number',
-    );
-}
-
 function addCatalogQuantity(total: number, next: number | null): number {
   if (next === null) {
     return total;
@@ -128,7 +119,10 @@ function addCatalogQuantity(total: number, next: number | null): number {
   return sum;
 }
 
-function inventorySummary(row: InventoryRow): InventorySummaryDto {
+function inventorySummary(
+  row: InventoryRow,
+  serviceTerm: InventorySummaryDto['serviceTerm'],
+): InventorySummaryDto {
   if (!Number.isSafeInteger(row.totalQuantityMilli)) {
     throw new Error('Catalog total exceeds the safe integer range');
   }
@@ -144,6 +138,8 @@ function inventorySummary(row: InventoryRow): InventorySummaryDto {
   return {
     ...row,
     isActive: row.isActive === 1,
+    serviceTerm,
+    serviceTermText: formatServiceTerm(serviceTerm),
     totalValueMinor: totalValue === 0 ? 0 : totalValue.value,
     holderQuantityMilli: null,
     holderValueMinor: null,
@@ -178,6 +174,8 @@ export class SqliteInventoryRepository implements InventoryRepository {
       inventory_items.unit_price_minor AS unitPriceMinor,
       inventory_items.book_id AS bookId,
       accounting_books.name AS bookName,
+      inventory_item_categories.category_id AS categoryId,
+      inventory_categories.name AS categoryName,
       inventory_items.sheet,
       inventory_items.is_active AS isActive,
       inventory_items.created_at AS createdAt,
@@ -188,6 +186,10 @@ export class SqliteInventoryRepository implements InventoryRepository {
       ON balances.inventory_item_id = inventory_items.id
     LEFT JOIN accounting_books
       ON accounting_books.id = inventory_items.book_id
+    LEFT JOIN inventory_item_categories
+      ON inventory_item_categories.inventory_item_id = inventory_items.id
+    LEFT JOIN inventory_categories
+      ON inventory_categories.id = inventory_item_categories.category_id
   `;
 
   public async search(
@@ -207,7 +209,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
            LIMIT ? OFFSET ?`,
         )
         .all(...parameters, query.limit, query.offset) as InventoryRow[];
-      const items = rows.map(inventorySummary);
+      const items = this.summaries(rows);
       return {
         items: this.applyHolderTotals(items, {
           locationId: query.locationId,
@@ -233,7 +235,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
            ORDER BY inventory_items.inventory_number, inventory_items.id`,
         )
         .all(...parameters) as InventoryRow[];
-      const items = this.applyHolderTotals(rows.map(inventorySummary), {
+      const items = this.applyHolderTotals(this.summaries(rows), {
         locationId: filters.locationId,
         personId: filters.personId,
       });
@@ -261,7 +263,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
       if (!row) {
         return null;
       }
-      const summary = inventorySummary(row);
+      const [summary] = this.summaries([row]);
       return {
         ...summary,
         holderDistribution: this.readHolders(id, summary.unitPriceMinor),
@@ -285,88 +287,6 @@ export class SqliteInventoryRepository implements InventoryRepository {
     }
   }
 
-  public async create(
-    input: CreateInventoryInput,
-  ): Promise<Result<InventorySummaryDto, InventoryError>> {
-    try {
-      const activeIdentity = this.sqlite
-        .prepare(
-          `SELECT id
-           FROM inventory_items
-           WHERE inventory_number = ? AND is_active = 1`,
-        )
-        .get(input.inventoryNumber);
-      if (activeIdentity) {
-        return err(activeInventoryNumberExists());
-      }
-      const id = this.system.createId();
-      const timestamp = this.system.now();
-      this.sqlite
-        .prepare(
-          `INSERT INTO inventory_items (
-             id, inventory_number, name, unit, unit_price_minor,
-             book_id, sheet, is_active, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-        )
-        .run(
-          id,
-          input.inventoryNumber,
-          input.name,
-          input.unit,
-          input.unitPriceMinor,
-          input.bookId,
-          input.sheet,
-          timestamp,
-          timestamp,
-        );
-      const created = this.readInventoryRow(id);
-      return created ? ok(inventorySummary(created)) : err(storageFailure());
-    } catch (error) {
-      return err(
-        isInventoryNumberConflict(error)
-          ? activeInventoryNumberExists()
-          : storageFailure(),
-      );
-    }
-  }
-
-  public async update(
-    id: string,
-    input: UpdateInventoryInput,
-  ): Promise<Result<InventorySummaryDto, InventoryError>> {
-    try {
-      const result = this.sqlite
-        .prepare(
-          `UPDATE inventory_items
-           SET
-             inventory_number = ?, name = ?, unit = ?, unit_price_minor = ?,
-             book_id = ?, sheet = ?, updated_at = ?
-           WHERE id = ?`,
-        )
-        .run(
-          input.inventoryNumber,
-          input.name,
-          input.unit,
-          input.unitPriceMinor,
-          input.bookId,
-          input.sheet,
-          this.system.now(),
-          id,
-        );
-      if (result.changes === 0) {
-        return err(inventoryNotFound(id));
-      }
-      const updated = this.readInventoryRow(id);
-      return updated ? ok(inventorySummary(updated)) : err(storageFailure());
-    } catch (error) {
-      return err(
-        isInventoryNumberConflict(error)
-          ? activeInventoryNumberExists()
-          : storageFailure(),
-      );
-    }
-  }
-
   public async archive(id: string): Promise<Result<void, InventoryError>> {
     try {
       const result = this.sqlite
@@ -384,6 +304,24 @@ export class SqliteInventoryRepository implements InventoryRepository {
     }
   }
 
+  /** Service terms are derived from the journal for the whole batch of rows at once, never stored. */
+  private summaries(rows: readonly InventoryRow[]): InventorySummaryDto[] {
+    const ids = rows.map((row) => row.id);
+    const movements = readServiceMovements(this.sqlite, ids);
+    const overrides = readServiceOverrides(this.sqlite, ids);
+    const today = this.system.today();
+    return rows.map((row) =>
+      inventorySummary(
+        row,
+        describeServiceTerm({
+          movements: movements.get(row.id) ?? [],
+          override: overrides.get(row.id) ?? null,
+          today,
+        }),
+      ),
+    );
+  }
+
   private readInventoryRow(id: string): InventoryRow | undefined {
     return this.sqlite
       .prepare(
@@ -395,6 +333,8 @@ export class SqliteInventoryRepository implements InventoryRepository {
            inventory_items.unit_price_minor AS unitPriceMinor,
            inventory_items.book_id AS bookId,
            accounting_books.name AS bookName,
+           inventory_item_categories.category_id AS categoryId,
+           inventory_categories.name AS categoryName,
            inventory_items.sheet,
            inventory_items.is_active AS isActive,
            inventory_items.created_at AS createdAt,
@@ -403,6 +343,10 @@ export class SqliteInventoryRepository implements InventoryRepository {
          FROM inventory_items
          LEFT JOIN balances ON balances.inventory_item_id = inventory_items.id
          LEFT JOIN accounting_books ON accounting_books.id = inventory_items.book_id
+         LEFT JOIN inventory_item_categories
+           ON inventory_item_categories.inventory_item_id = inventory_items.id
+         LEFT JOIN inventory_categories
+           ON inventory_categories.id = inventory_item_categories.category_id
          WHERE inventory_items.id = ?
          GROUP BY inventory_items.id`,
       )
@@ -414,7 +358,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
    * owner of inventory filter semantics, so the list and any export built on it never diverge.
    */
   private buildInventoryFilter(
-    query: Pick<InventorySearch, 'query' | 'ids' | 'bookId' | 'sheet' | 'locationId' | 'personId' | 'state'>,
+    query: Pick<InventorySearch, 'query' | 'ids' | 'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'state'>,
   ): { readonly where: string; readonly parameters: unknown[] } {
     const parameters: unknown[] = [];
     const clauses: string[] = [];
@@ -442,6 +386,12 @@ export class SqliteInventoryRepository implements InventoryRepository {
     if (query.bookId) {
       clauses.push('inventory_items.book_id = ?');
       parameters.push(query.bookId);
+    }
+    if (query.categoryId) {
+      clauses.push(
+        'inventory_items.id IN (SELECT inventory_item_id FROM inventory_item_categories WHERE category_id = ?)',
+      );
+      parameters.push(query.categoryId);
     }
     if (query.sheet) {
       clauses.push('catalog_casefold(inventory_items.sheet) = catalog_casefold(?)');

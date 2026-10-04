@@ -4,7 +4,7 @@ import { Controller, type Control, type FieldValues, type Path } from 'react-hoo
 import { ReferenceSelect } from '../../../references';
 import type { InventoryFormInput } from '../../model/inventory-form-schema';
 
-// The card's edit form and the creation form render exactly these six requisites (§4.1), so they
+// The card's edit form and the creation form render exactly these seven requisites (§4.1), so they
 // live in one place, already split into the two sections both forms show. The generic parameter is what lets the creation form add its own fields on
 // top: React Hook Form's `Control<T>` is invariant, so `Control<InventoryCreateFormInput>` is not
 // assignable to `Control<InventoryFormInput>`; this one cast helper is the price of not
@@ -179,6 +179,33 @@ export function InventoryDetailsFields<TValues extends InventoryFormInput>({
                 name={detailsFieldName<TValues>('sheet')}
                 render={({ field }) => (
                   <Input id="inventory-sheet" {...field} value={String(field.value ?? '')} />
+                )}
+              />
+            </Form.Item>
+          </Col>
+        </Row>
+        <Row gutter={16}>
+          <Col span={16}>
+            <Form.Item
+              label="Категорія"
+              htmlFor="inventory-category-id"
+              validateStatus={errors.categoryId ? 'error' : ''}
+              help={errors.categoryId?.message}
+            >
+              <Controller
+                control={control}
+                name={detailsFieldName<TValues>('categoryId')}
+                render={({ field }) => (
+                  <ReferenceSelect
+                    kind="INVENTORY_CATEGORY"
+                    id="inventory-category-id"
+                    label="Категорія"
+                    createLabel="Створити категорію"
+                    emptyMessage="Категорій майна ще немає"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                  />
                 )}
               />
             </Form.Item>

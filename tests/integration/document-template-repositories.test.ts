@@ -188,6 +188,56 @@ describe('document template repositories', () => {
     ]);
   });
 
+  it('round-trips the inventory category and service term kinds', () => {
+    const sqlite = database();
+    const repository = new SqliteDocumentTemplateRepository(system);
+    const templateId = addTemplate(sqlite);
+    repository.saveFieldKind({ transaction: sqlite, templateId, address: { list: null, name: 'Категорія' }, kind: 'INVENTORY_CATEGORY', attributeId: null });
+    repository.saveFieldKind({ transaction: sqlite, templateId, address: { list: null, name: 'Строк' }, kind: 'INVENTORY_SERVICE_TERM', attributeId: null });
+    repository.saveFieldKind({ transaction: sqlite, templateId, address: { list: 'Позиції', name: 'Категорія' }, kind: 'INVENTORY_CATEGORY', attributeId: null });
+    repository.saveFieldKind({ transaction: sqlite, templateId, address: { list: 'Позиції', name: 'Строк' }, kind: 'INVENTORY_SERVICE_TERM', attributeId: null });
+
+    expect(repository.listFieldKinds({ transaction: sqlite, templateId })).toEqual([
+      { list: null, name: 'Категорія', kind: 'INVENTORY_CATEGORY' },
+      { list: null, name: 'Строк', kind: 'INVENTORY_SERVICE_TERM' },
+      { list: 'Позиції', name: 'Категорія', kind: 'INVENTORY_CATEGORY' },
+      { list: 'Позиції', name: 'Строк', kind: 'INVENTORY_SERVICE_TERM' },
+    ]);
+  });
+
+  it('switching a field away from an inventory attribute kind removes its row', () => {
+    const sqlite = database();
+    const repository = new SqliteDocumentTemplateRepository(system);
+    const templateId = addTemplate(sqlite);
+    const address = { list: null, name: 'Категорія' };
+    const attributeRows = () => (sqlite.prepare('SELECT COUNT(*) AS total FROM document_template_inventory_attribute_fields').get() as { total: number }).total;
+
+    repository.saveFieldKind({ transaction: sqlite, templateId, address, kind: 'INVENTORY_CATEGORY', attributeId: null });
+    expect(attributeRows()).toBe(1);
+
+    repository.saveFieldKind({ transaction: sqlite, templateId, address, kind: 'TEXT', attributeId: null });
+    expect(attributeRows()).toBe(0);
+
+    repository.saveFieldKind({ transaction: sqlite, templateId, address, kind: 'INVENTORY_SERVICE_TERM', attributeId: null });
+    repository.saveFieldKind({ transaction: sqlite, templateId, address, kind: 'INVENTORY_NAME', attributeId: null });
+    expect(attributeRows()).toBe(0);
+    expect(repository.listFieldKinds({ transaction: sqlite, templateId })).toEqual([{ ...address, kind: 'INVENTORY_NAME' }]);
+  });
+
+  it('accepts the new kinds in a database with the old field-kind CHECK', () => {
+    const sqlite = database();
+    sqlite.exec('DROP TABLE document_template_inventory_attribute_fields');
+    createSchema(sqlite);
+    const repository = new SqliteDocumentTemplateRepository(system);
+    const templateId = addTemplate(sqlite);
+
+    repository.saveFieldKind({ transaction: sqlite, templateId, address: { list: null, name: 'Строк' }, kind: 'INVENTORY_SERVICE_TERM', attributeId: null });
+
+    expect(repository.listFieldKinds({ transaction: sqlite, templateId })).toEqual([
+      { list: null, name: 'Строк', kind: 'INVENTORY_SERVICE_TERM' },
+    ]);
+  });
+
   it('keeps an attribute field and a regular kind mutually exclusive', () => {
     const sqlite = database();
     const repository = new SqliteDocumentTemplateRepository(system);

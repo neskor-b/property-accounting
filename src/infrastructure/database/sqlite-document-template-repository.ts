@@ -61,8 +61,12 @@ export class SqliteDocumentTemplateRepository implements DocumentTemplateReposit
       UNION ALL
       SELECT list_name, field_name, 'PERSON_ATTRIBUTE', attribute_id
         FROM document_template_person_attribute_fields WHERE template_id = ?
+      UNION ALL
+      SELECT list_name, field_name,
+        CASE attribute WHEN 'CATEGORY' THEN 'INVENTORY_CATEGORY' ELSE 'INVENTORY_SERVICE_TERM' END, NULL
+        FROM document_template_inventory_attribute_fields WHERE template_id = ?
       ORDER BY listName, name`)
-      .all(input.templateId, input.templateId) as { listName: string; name: string; kind: TemplateFieldKind; attributeId: string | null }[];
+      .all(input.templateId, input.templateId, input.templateId) as { listName: string; name: string; kind: TemplateFieldKind; attributeId: string | null }[];
     return rows.map((row): TemplateFieldKindSetting => {
       const address = { list: row.listName === '' ? null : row.listName, name: row.name };
       return row.attributeId === null
@@ -78,7 +82,14 @@ export class SqliteDocumentTemplateRepository implements DocumentTemplateReposit
       .run(templateId, listName, address.name);
     transaction.prepare('DELETE FROM document_template_person_attribute_fields WHERE template_id = ? AND list_name = ? AND field_name = ?')
       .run(templateId, listName, address.name);
+    transaction.prepare('DELETE FROM document_template_inventory_attribute_fields WHERE template_id = ? AND list_name = ? AND field_name = ?')
+      .run(templateId, listName, address.name);
     if (kind === 'TEXT') return;
+    if (kind === 'INVENTORY_CATEGORY' || kind === 'INVENTORY_SERVICE_TERM') {
+      transaction.prepare('INSERT INTO document_template_inventory_attribute_fields (template_id, list_name, field_name, attribute) VALUES (?, ?, ?, ?)')
+        .run(templateId, listName, address.name, kind === 'INVENTORY_CATEGORY' ? 'CATEGORY' : 'SERVICE_TERM');
+      return;
+    }
     if (kind === 'PERSON_ATTRIBUTE') {
       transaction.prepare('INSERT INTO document_template_person_attribute_fields (template_id, list_name, field_name, attribute_id) VALUES (?, ?, ?, ?)')
         .run(templateId, listName, address.name, attributeId);

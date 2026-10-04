@@ -73,4 +73,13 @@ export const referenceCopy: Readonly<Record<ReferenceKind, ReferenceCopy>> = {
     deactivateConfirm,
     hint: 'Реквізит документа: назва паперового журналу, у якому документ зареєстровано.',
   },
+  INVENTORY_CATEGORY: {
+    tabLabel: 'Категорії майна',
+    sectionTitle: 'Категорії майна',
+    createLabel: 'Додати категорію',
+    renameLabel: 'Перейменувати категорію',
+    emptyMessage: 'Категорій майна ще немає',
+    deactivateConfirm,
+    hint: 'Категорія групує картки майна: за нею фільтрують список і експорт.',
+  },
 };

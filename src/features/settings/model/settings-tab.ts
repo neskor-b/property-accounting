@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// Сім розділів §8.5 у порядку спеки: два конструктори типів, потім пʼять довідників. Типова
+// Вісім розділів §8.5 у порядку спеки: два конструктори типів, потім шість довідників. Типова
 // вкладка — `operation-types`, перший розділ переліку §8.5. Екран уже має обидві вкладки-
 // конструктори, `operation-types` і `document-types`, кожну з власною панеллю.
 export const settingsTabSchema = z.enum([
@@ -10,6 +10,7 @@ export const settingsTabSchema = z.enum([
   'persons',
   'statuses',
   'books',
+  'categories',
   'registers',
 ]);
 

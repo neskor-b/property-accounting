@@ -33,11 +33,13 @@ export function InventoryFilterChips({
   onHolderScopeChange,
 }: InventoryFilterChipsProps) {
   const books = useReferenceOptions('ACCOUNTING_BOOK');
+  const categories = useReferenceOptions('INVENTORY_CATEGORY');
   const locations = useReferenceOptions('LOCATION');
   const persons = useReferenceOptions('RESPONSIBLE_PERSON');
 
   const chips = inventoryFilterChips(filters, {
     bookName: (bookId) => books.data?.find((book) => book.id === bookId)?.name,
+    categoryName: (categoryId) => categories.data?.find((category) => category.id === categoryId)?.name,
     locationName: (locationId) =>
       locations.data?.find((location) => location.id === locationId)?.name,
     personName: (personId) => persons.data?.find((person) => person.id === personId)?.name,
@@ -54,7 +56,7 @@ export function InventoryFilterChips({
         chips={chips.map((chip) => ({
           ...chip,
           // `inventoryFilterChips` keys its chips exactly the way `clearFilter` expects
-          // ('bookId' | 'sheet' | 'locationId' | 'personId' | 'state'); the cast just recovers that
+          // ('bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'state'); the cast just recovers that
           // narrower type from the chip's own, deliberately plain `string` key.
           onRemove: () => clearFilter(chip.key as keyof InventoryFilterValues),
         }))}

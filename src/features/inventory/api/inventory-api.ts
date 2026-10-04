@@ -14,6 +14,7 @@ import type {
 } from '../../../shared/contracts';
 import type {
   InventoryCreateRequest,
+  InventoryUpdateRequest,
   InventoryExportListRequest,
   InventoryOpenExportRequest,
   InventorySearchRequest,
@@ -189,7 +190,7 @@ export async function invalidateAllInventory(queryClient: QueryClient): Promise<
 export function useInventoryUpdateMutation(inventoryId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (request: InventoryCreateRequest) =>
+    mutationFn: (request: InventoryUpdateRequest['request']) =>
       invokeAccountingApi(() => window.accountingApi.inventory.update(inventoryId, request), 'Не вдалося зберегти зміни'),
     onSuccess: async () => Promise.all([invalidateInventory(queryClient, inventoryId), invalidateHome(queryClient)]).then(() => undefined),
     retry: false,

@@ -14,6 +14,7 @@ import type {
   DocumentTypeStatusRouteRequest,
   DocumentTypeStatusesRequest,
   InventoryCreateRequest,
+  InventoryUpdateRequest,
   InventoryDocumentLinkRequest,
   InventoryExportListRequest,
   InventoryOpenExportRequest,
@@ -73,6 +74,8 @@ export type PublicErrorCode =
   | 'INVENTORY_PRICE_INVALID'
   | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
   | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
+  | 'INVENTORY_NOT_IN_SERVICE'
+  | 'INVENTORY_SERVICE_TERM_INVALID'
   | 'CATALOG_RECORD_NOT_FOUND'
   | 'REFERENCE_NAME_REQUIRED'
   | 'DUPLICATE_STATUS_CONFIGURATION'
@@ -169,6 +172,17 @@ export type PageDto<Value> = {
   readonly offset: number;
 };
 
+export type InventoryServiceTermDto = {
+  readonly years: number;
+  readonly months: number;
+  readonly days: number;
+  /** Дата «в експлуатації з» (YYYY-MM-DD). */
+  readonly since: string;
+  /** Кінець періоду, коли залишок нульовий; `null`, поки майно в експлуатації. */
+  readonly until: string | null;
+  readonly isManual: boolean;
+};
+
 export type InventorySummaryDto = {
   readonly id: string;
   readonly inventoryNumber: string;
@@ -177,8 +191,13 @@ export type InventorySummaryDto = {
   readonly unitPriceMinor: number;
   readonly bookId: string | null;
   readonly bookName: string | null;
+  readonly categoryId: string | null;
+  readonly categoryName: string | null;
   readonly sheet: string | null;
   readonly isActive: boolean;
+  /** `null` — картка не в експлуатації (жодного разу не мала додатного залишку). */
+  readonly serviceTerm: InventoryServiceTermDto | null;
+  readonly serviceTermText: string;
   readonly totalQuantityMilli: number;
   readonly totalValueMinor: number;
   /** Залишок у межах застосованого фільтра тримача (місце і/або особа); `null`, коли жодного не
@@ -658,7 +677,7 @@ export type AccountingApi = Readonly<{
     search(request: InventorySearchRequest): Promise<Result<PageDto<InventorySummaryDto>>>;
     getCard(id: string): Promise<Result<InventoryCardDto | null>>;
     create(request: InventoryCreateRequest): Promise<Result<InventorySummaryDto>>;
-    update(id: string, request: InventoryCreateRequest): Promise<Result<InventorySummaryDto>>;
+    update(id: string, request: InventoryUpdateRequest['request']): Promise<Result<InventorySummaryDto>>;
     archive(id: string): Promise<Result<void>>;
     exportList(request: InventoryExportListRequest): Promise<Result<InventoryExportOutcomeDto>>;
     openExport(request: InventoryOpenExportRequest): Promise<Result<InventoryExportOpenOutcomeDto>>;

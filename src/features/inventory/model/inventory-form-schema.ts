@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { serviceTermFieldDefaults, serviceTermFieldsShape, type ServiceTermParts } from './service-term-fields';
 
 const minorUnitsPerHryvnia = 100n;
 const maximumSafeMinorUnits = BigInt(Number.MAX_SAFE_INTEGER);
@@ -50,7 +51,9 @@ export const inventoryFormSchema = z.strictObject({
   unit: z.string().trim().min(1, 'Вкажіть одиницю виміру'),
   unitPrice: z.string().transform(validateHryvniaText),
   bookId: z.string().transform(blankTextToNull),
+  categoryId: z.string().transform(blankTextToNull),
   sheet: z.string().transform(blankTextToNull),
+  ...serviceTermFieldsShape,
 });
 
 export type InventoryFormValues = z.infer<typeof inventoryFormSchema>;
@@ -63,7 +66,9 @@ export function inventoryFormDefaults(inventory: {
   readonly unit: string;
   readonly unitPriceMinor: number;
   readonly bookId: string | null;
+  readonly categoryId: string | null;
   readonly sheet: string | null;
+  readonly serviceTerm: ServiceTermParts | null;
 }): InventoryFormInput {
   return {
     inventoryNumber: inventory.inventoryNumber,
@@ -71,6 +76,8 @@ export function inventoryFormDefaults(inventory: {
     unit: inventory.unit,
     unitPrice: minorUnitsToHryvniaText(inventory.unitPriceMinor),
     bookId: inventory.bookId ?? '',
+    categoryId: inventory.categoryId ?? '',
     sheet: inventory.sheet ?? '',
+    ...serviceTermFieldDefaults(inventory.serviceTerm),
   };
 }

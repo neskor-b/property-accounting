@@ -30,6 +30,8 @@ const columns: SpreadsheetTable['columns'] = [
   { title: 'Найменування', width: 32 },
   { title: 'Інвентарний номер', width: 18 },
   { title: 'Книга / Аркуш', width: 16 },
+  { title: 'Категорія', width: 20 },
+  { title: 'Строк експлуатації', width: 22 },
   { title: 'Одиниця', width: 10 },
   { title: 'Кількість', width: 12 },
   { title: 'Ціна за одиницю', width: 14 },
@@ -191,6 +193,8 @@ export class ExportInventoryList {
         text(''),
         text(''),
         text(''),
+        text(''),
+        text(''),
         money(totalValueMinor),
         text(''),
         text(''),
@@ -214,6 +218,12 @@ export class ExportInventoryList {
     }
     if (filters.sheet) {
       lines.push(`Аркуш: ${filters.sheet}`);
+    }
+    if (filters.categoryId) {
+      const category = await this.references.get('INVENTORY_CATEGORY', filters.categoryId);
+      if (category) {
+        lines.push(`Категорія: ${category.name}`);
+      }
     }
     if (filters.locationId) {
       const location = await this.references.get('LOCATION', filters.locationId);
@@ -309,6 +319,8 @@ export class ExportInventoryList {
       text(row.name),
       text(row.inventoryNumber),
       text(`${row.bookName ?? '—'} / ${row.sheet ?? '—'}`),
+      text(row.categoryName ?? '—'),
+      text(row.serviceTermText),
       text(row.unit),
       quantity(quantityMilli),
       money(row.unitPriceMinor),
@@ -321,6 +333,8 @@ export class ExportInventoryList {
   /** A balance under its position row: only what differs between the balances is filled in. */
   private buildHolderRow(line: ExportLine): readonly SpreadsheetCell[] {
     return [
+      text(''),
+      text(''),
       text(''),
       text(''),
       text(''),
@@ -345,6 +359,8 @@ export class ExportInventoryList {
       text(row.name),
       text(row.inventoryNumber),
       text(`${row.bookName ?? '—'} / ${row.sheet ?? '—'}`),
+      text(row.categoryName ?? '—'),
+      text(row.serviceTermText),
       text(row.unit),
       quantity(line.quantityMilli),
       money(row.unitPriceMinor),

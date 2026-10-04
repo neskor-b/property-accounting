@@ -25,6 +25,7 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
   const { notification } = AntdApp.useApp();
   const [draft, setDraft] = useState<InventoryFilterValues>(filters);
   const books = useReferenceOptions('ACCOUNTING_BOOK');
+  const categories = useReferenceOptions('INVENTORY_CATEGORY');
   const locations = useReferenceOptions('LOCATION');
   const persons = useReferenceOptions('RESPONSIBLE_PERSON');
 
@@ -34,6 +35,11 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
         key: 'inventory-filter-books-error',
         error: books.error,
         message: 'Не вдалося завантажити книги обліку',
+      },
+      {
+        key: 'inventory-filter-categories-error',
+        error: categories.error,
+        message: 'Не вдалося завантажити категорії майна',
       },
       {
         key: 'inventory-filter-locations-error',
@@ -54,7 +60,7 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
         });
       }
     }
-  }, [books.error, locations.error, notification, persons.error]);
+  }, [books.error, categories.error, locations.error, notification, persons.error]);
 
   function handleOpen(): void {
     // The draft's whole reason for existing (docs/rules/renderer.md §6b): re-seed from the
@@ -75,7 +81,7 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
   return (
     <FilterDrawer title="Фільтри" onOpen={handleOpen} onApply={handleApply} onCancel={handleCancel}>
       <Space orientation="vertical" size="middle" style={fieldWidth}>
-        {/* The catalogs behind these three fields arrive in full — `references.list` has no
+        {/* The catalogs behind these four fields arrive in full — `references.list` has no
             server-side search, and InventoryFilterChips resolves id → name from that same full
             list — so narrowing a field is a local filter over already-loaded options, not a
             request. «Стан» below keeps none: three fixed options need no search. */}
@@ -104,6 +110,19 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
             onChange={(event) => setDraft({ ...draft, sheet: event.target.value })}
           />
         )}
+        <Select
+          aria-label="Категорія"
+          showSearch={{ optionFilterProp: 'label' }}
+          allowClear
+          placeholder="Категорія"
+          style={fieldWidth}
+          loading={categories.isLoading}
+          disabled={categories.isError}
+          value={draft.categoryId}
+          // Deactivated categories stay selectable for the same reason as the book field above.
+          options={(categories.data ?? []).map((category) => ({ value: category.id, label: category.name }))}
+          onChange={(value) => setDraft({ ...draft, categoryId: value ?? null })}
+        />
         <Select
           aria-label="Місце зберігання"
           showSearch={{ optionFilterProp: 'label' }}

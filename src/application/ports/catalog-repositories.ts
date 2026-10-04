@@ -1,3 +1,6 @@
+import type { CalendarDuration } from '../../domain/calendar-date';
+import type { InventoryDetailsInput } from '../../domain/inventory';
+import type { InventoryServiceTerm } from '../../domain/inventory-service-term';
 import type { MovementPrimitive } from '../../domain/movement';
 import type { OperationState } from '../../domain/operations';
 import type { DocumentDetails, DocumentError, DocumentInput } from '../../domain/documents';
@@ -25,6 +28,7 @@ export type InventorySearch = {
   readonly limit?: number;
   readonly offset?: number;
   readonly bookId?: string;
+  readonly categoryId?: string;
   readonly sheet?: string;
   readonly locationId?: string;
   /** undefined means any person; null means stock without a responsible person. */
@@ -40,6 +44,8 @@ export type InventoryHolderScope = 'HOLDER' | 'TOTAL';
  * whole filtered selection, never a page or a specific set of cards. */
 export type InventoryFilters = Omit<InventorySearch, 'limit' | 'offset' | 'ids'>;
 
+export type InventoryServiceTermDto = InventoryServiceTerm;
+
 export type InventorySummaryDto = {
   readonly id: string;
   readonly inventoryNumber: string;
@@ -48,8 +54,13 @@ export type InventorySummaryDto = {
   readonly unitPriceMinor: number;
   readonly bookId: string | null;
   readonly bookName: string | null;
+  readonly categoryId: string | null;
+  readonly categoryName: string | null;
   readonly sheet: string | null;
   readonly isActive: boolean;
+  /** `null` — картка не в експлуатації (жодного разу не мала додатного залишку). */
+  readonly serviceTerm: InventoryServiceTermDto | null;
+  readonly serviceTermText: string;
   readonly totalQuantityMilli: number;
   readonly totalValueMinor: number;
   /** Залишок у межах застосованого фільтра тримача (місце і/або особа); `null`, коли жодного не
@@ -108,22 +119,23 @@ export type InventoryCardDto = InventorySummaryDto & {
   readonly documents: readonly InventoryDocumentDto[];
 };
 
-export type CreateInventoryInput = {
-  readonly inventoryNumber: string;
-  readonly name: string;
-  readonly unit: string;
-  readonly unitPriceMinor: number;
-  readonly bookId: string | null;
-  readonly sheet: string | null;
+export type ServiceTermChange =
+  | { readonly kind: 'KEEP' }
+  | { readonly kind: 'SET'; readonly parts: CalendarDuration }
+  | { readonly kind: 'RESET' };
+
+export type CreateInventoryInput = InventoryDetailsInput & {
+  readonly categoryId: string | null;
+  /** A manual term entered together with the opening balance, bound to that operation's date. */
+  readonly initialServiceTerm: {
+    readonly parts: CalendarDuration;
+    readonly periodStart: string;
+  } | null;
 };
 
-export type UpdateInventoryInput = {
-  readonly inventoryNumber: string;
-  readonly name: string;
-  readonly unit: string;
-  readonly unitPriceMinor: number;
-  readonly bookId: string | null;
-  readonly sheet: string | null;
+export type UpdateInventoryInput = InventoryDetailsInput & {
+  readonly categoryId: string | null;
+  readonly serviceTermChange: ServiceTermChange;
 };
 
 type StorageError = {
@@ -143,7 +155,8 @@ export type ReferenceKind =
   | 'RESPONSIBLE_PERSON'
   | 'STATUS'
   | 'ACCOUNTING_BOOK'
-  | 'DOCUMENT_REGISTER';
+  | 'DOCUMENT_REGISTER'
+  | 'INVENTORY_CATEGORY';
 
 export type ReferenceInactiveError = {
   readonly code: 'REFERENCE_INACTIVE';
@@ -160,11 +173,14 @@ export type InventoryError = StorageError
         | 'INVENTORY_UNIT_REQUIRED'
         | 'INVENTORY_PRICE_INVALID'
         | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
-        | 'INVENTORY_ARCHIVE_NONZERO_BALANCE';
+        | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
+        | 'INVENTORY_NOT_IN_SERVICE'
+        | 'INVENTORY_SERVICE_TERM_INVALID';
       readonly message: string;
     }
   | RecordNotFoundError<'INVENTORY_ITEM'>
   | RecordNotFoundError<'ACCOUNTING_BOOK'>
+  | RecordNotFoundError<'INVENTORY_CATEGORY'>
   | ReferenceInactiveError;
 
 export type ReferenceError = StorageError
@@ -319,13 +335,6 @@ export interface InventoryRepository {
    * holder-total semantics exactly, so the file and the list never disagree on what "under this
    * filter" means. */
   listForExport(filters: InventoryFilters): Promise<readonly InventoryExportRow[]>;
-  create(
-    input: CreateInventoryInput,
-  ): Promise<Result<InventorySummaryDto, InventoryError>>;
-  update(
-    id: string,
-    input: UpdateInventoryInput,
-  ): Promise<Result<InventorySummaryDto, InventoryError>>;
   archive(id: string): Promise<Result<void, InventoryError>>;
 }
 

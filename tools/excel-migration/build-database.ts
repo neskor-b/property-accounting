@@ -614,6 +614,8 @@ async function applyBuild(
           ? null
           : requiredId(references.books, card.bookName, 'Книгу обліку'),
         sheet: card.sheet,
+        categoryId: null,
+        initialServiceTerm: null,
       }),
       `Не вдалося створити картку «${card.name}» (${card.inventoryNumber})`,
     );
@@ -633,6 +635,8 @@ async function applyBuild(
         unitPriceMinor: correctedCard.priceMinor,
         bookId: reportBookId,
         sheet: entry.sheet,
+        categoryId: null,
+        serviceTermChange: { kind: 'KEEP' },
       }),
       `Не вдалося виправити картку «${correctedCard.name}» за рапортом`,
     );
@@ -648,6 +652,8 @@ async function applyBuild(
         unitPriceMinor: entry.line.priceMinor,
         bookId: reportBookId,
         sheet: entry.sheet,
+        categoryId: null,
+        initialServiceTerm: null,
       }),
       `Не вдалося створити картку рапорту «${entry.line.name}»`,
     );
