@@ -43,7 +43,7 @@ export function DocumentLinksTab({ document }: DocumentLinksTabProps) {
 
   return (
     <Flex vertical gap="middle">
-      <Flex gap="small" align="flex-start" wrap>
+      <Flex gap="small" align="flex-start">
         <SearchSelect
           id="document-link-target"
           className={styles.documentSelect}
