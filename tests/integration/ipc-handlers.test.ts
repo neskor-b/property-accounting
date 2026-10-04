@@ -495,6 +495,7 @@ describe('preload accounting API', () => {
     ]);
     expect(Object.keys(api.inventory)).toEqual([
       'attachDocument',
+      'attachDocumentToMany',
       'detachDocument',
       'search',
       'getCard',
@@ -648,6 +649,11 @@ describe('preload accounting API', () => {
         invoke: () => api.inventory.attachDocument({ inventoryItemId: 'inventory-1', documentId: 'document-1' }),
         channel: ipcChannels.inventoryAttachDocument,
         request: { inventoryItemId: 'inventory-1', documentId: 'document-1' },
+      },
+      {
+        invoke: () => api.inventory.attachDocumentToMany({ documentId: 'document-1', inventoryItemIds: ['inventory-1', 'inventory-2'] }),
+        channel: ipcChannels.inventoryAttachDocumentToMany,
+        request: { documentId: 'document-1', inventoryItemIds: ['inventory-1', 'inventory-2'] },
       },
       {
         invoke: () => api.inventory.detachDocument({ inventoryItemId: 'inventory-1', documentId: 'document-1' }),
@@ -1099,7 +1105,7 @@ function createStubIpcServices(): IpcServices {
       rename: missingGenerated, link: missingGenerated, unlink: missingGenerated,
       delete: missingGenerated, readFile: missingGenerated, getValues: missingGenerated,
     },
-    inventoryDocuments: { attach: successfulVoid, detach: successfulVoid },
+    inventoryDocuments: { attach: successfulVoid, attachMany: successfulVoid, detach: successfulVoid },
     inventory: {
       search: emptyPage,
       getCard: async () => null,
@@ -2875,5 +2881,28 @@ describe('inventory document link IPC', () => {
     expect(change).not.toHaveBeenCalled();
     expect(await trusted.handlers.get(channel)?.({} as never, request)).toEqual({ ok: true, value: undefined });
     expect(change).toHaveBeenCalledExactlyOnceWith(request);
+  });
+  it('validates the attach-to-many input and sender before forwarding the exact request', async () => {
+    const services = createStubIpcServices();
+    const attachMany = vi.spyOn(services.inventoryDocuments, 'attachMany');
+    const trusted = registerForTest(services);
+    const untrusted = registerForTest(services, false);
+    const channel = ipcChannels.inventoryAttachDocumentToMany;
+    const request = { documentId: 'doc-a', inventoryItemIds: ['item-a', 'item-b'] };
+    expect(channel).toBe('accounting:inventory:attach-document-many');
+    expect(await untrusted.handlers.get(channel)?.({} as never, request)).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED_IPC_SENDER' } });
+    for (const invalid of [
+      {},
+      { ...request, documentId: '' },
+      { ...request, inventoryItemIds: [] },
+      { ...request, inventoryItemIds: [''] },
+      { ...request, inventoryItemIds: Array.from({ length: 1001 }, (_, index) => `item-${index}`) },
+      { ...request, inventoryItemId: 'item-a' },
+    ]) {
+      expect(await trusted.handlers.get(channel)?.({} as never, invalid)).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    }
+    expect(attachMany).not.toHaveBeenCalled();
+    expect(await trusted.handlers.get(channel)?.({} as never, request)).toEqual({ ok: true, value: undefined });
+    expect(attachMany).toHaveBeenCalledExactlyOnceWith(request);
   });
 });

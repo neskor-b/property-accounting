@@ -231,14 +231,17 @@ export function useInventoryArchiveMutation(inventoryId: string) {
   });
 }
 
-export function useInventoryAttachDocumentMutation(inventoryItemId: string) {
+/** One card goes through the single-pair channel; several cards are attached in one transaction. */
+export function useInventoryAttachDocumentMutation(inventoryItemIds: readonly string[]) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (documentId: string) => invokeAccountingApi(
-      () => window.accountingApi.inventory.attachDocument({ inventoryItemId, documentId }),
+      () => inventoryItemIds.length === 1
+        ? window.accountingApi.inventory.attachDocument({ inventoryItemId: inventoryItemIds[0], documentId })
+        : window.accountingApi.inventory.attachDocumentToMany({ documentId, inventoryItemIds: [...inventoryItemIds] }),
       'Не вдалося прикріпити документ',
     ),
-    onSuccess: () => invalidateInventory(queryClient, inventoryItemId),
+    onSuccess: () => Promise.all(inventoryItemIds.map((id) => invalidateInventory(queryClient, id))).then(() => undefined),
     retry: false,
   });
 }

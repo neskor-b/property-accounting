@@ -81,6 +81,36 @@ describe('manual inventory document links', () => {
     expect((await inventory.getCard('item-a'))?.documents).toHaveLength(1);
   });
 
+  it('attaches one document to many cards', async () => {
+    const { links, inventory, sqlite } = fixture();
+    expect(await links.attachMany({ documentId: 'doc-a', inventoryItemIds: ['item-a', 'item-b'] })).toEqual({ ok: true, value: undefined });
+    expect((await inventory.getCard('item-a'))?.documents).toMatchObject([{ id: 'doc-a', isManuallyLinked: true }]);
+    expect((await inventory.getCard('item-b'))?.documents).toMatchObject([{ id: 'doc-a', isManuallyLinked: true }]);
+    expect(sqlite.prepare('SELECT count(*) AS n FROM operations').get()).toEqual({ n: 0 });
+  });
+
+  it('skips an already attached pair', async () => {
+    const { links, inventory } = fixture();
+    await links.attach(pair);
+    expect(await links.attachMany({ documentId: 'doc-a', inventoryItemIds: ['item-a', 'item-b', 'item-a'] })).toEqual({ ok: true, value: undefined });
+    expect((await inventory.getCard('item-a'))?.documents.map((doc) => doc.id)).toEqual(['doc-a']);
+    expect((await inventory.getCard('item-b'))?.documents.map((doc) => doc.id)).toEqual(['doc-a']);
+  });
+
+  it('refuses an unknown card without attaching the others', async () => {
+    const { links, sqlite } = fixture();
+    expect(await links.attachMany({ documentId: 'doc-a', inventoryItemIds: ['item-a', 'missing', 'item-b'] }))
+      .toMatchObject({ ok: false, error: { code: 'CATALOG_RECORD_NOT_FOUND' } });
+    expect(sqlite.prepare('SELECT count(*) AS n FROM inventory_document_links').get()).toEqual({ n: 0 });
+  });
+
+  it('refuses an unknown document', async () => {
+    const { links, sqlite } = fixture();
+    expect(await links.attachMany({ documentId: 'missing', inventoryItemIds: ['item-a', 'item-b'] }))
+      .toMatchObject({ ok: false, error: { code: 'DOCUMENT_NOT_FOUND' } });
+    expect(sqlite.prepare('SELECT count(*) AS n FROM inventory_document_links').get()).toEqual({ n: 0 });
+  });
+
   it('removes manual links when their document is deleted', async () => {
     const { links, inventory, sqlite } = fixture();
     await links.attach(pair);

@@ -1,4 +1,4 @@
-import { InventoryDocumentAttachForm } from './InventoryDocumentAttachForm';
+import { DocumentAttachPanel } from '../DocumentAttachPanel';
 import { useInventoryDetachDocumentMutation } from '../../api/inventory-api';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { CheckCircleOutlined, FileTextOutlined, PaperClipOutlined } from '@ant-design/icons';
@@ -109,7 +109,10 @@ export function InventoryDocumentsTab({
 
   return (
     <div className={styles.tabPanel}>
-      <InventoryDocumentAttachForm inventoryItemId={inventoryItemId} documents={documents} />
+      <DocumentAttachPanel
+        inventoryItemIds={[inventoryItemId]}
+        attachedDocumentIds={documents.filter(({ isManuallyLinked }) => isManuallyLinked).map(({ id }) => id)}
+      />
       <Typography.Text type="secondary" className={styles.tabSummary}>
         {formatUkrainianCount(documents.length, {
           one: 'документ',

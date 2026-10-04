@@ -27,6 +27,12 @@ export const inventoryDocumentLinkRequestSchema = z.strictObject({
 });
 export type InventoryDocumentLinkRequest = z.infer<typeof inventoryDocumentLinkRequestSchema>;
 
+export const inventoryDocumentAttachManyRequestSchema = z.strictObject({
+  documentId: identifierSchema,
+  inventoryItemIds: z.array(identifierSchema).min(1).max(1000),
+});
+export type InventoryDocumentAttachManyRequest = z.infer<typeof inventoryDocumentAttachManyRequestSchema>;
+
 const serviceStateFilterSchema = z.enum(['STORED', 'IN_SERVICE', 'WITHDRAWN']);
 
 export const inventorySearchRequestSchema = z.strictObject({

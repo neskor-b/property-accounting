@@ -12,6 +12,7 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
 
   const inventory: AccountingApi['inventory'] = Object.freeze({
     attachDocument: (request) => call(ipcChannels.inventoryAttachDocument, request),
+    attachDocumentToMany: (request) => call(ipcChannels.inventoryAttachDocumentToMany, request),
     detachDocument: (request) => call(ipcChannels.inventoryDetachDocument, request),
     search: (request) => call(ipcChannels.inventorySearch, request),
     getCard: (id) => call(ipcChannels.inventoryGetCard, { id }),

@@ -1,11 +1,10 @@
-import { App as AntdApp, Button, Modal, Typography } from 'antd';
+import { Button, Typography } from 'antd';
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import type { DocumentDto } from '../../../../shared/contracts';
-import type { DocumentCreateRequest } from '../../../../shared/schemas';
 import { SearchSelect } from '../../../../renderer/lib/components';
-import { useDocumentCreateMutation, useDocumentOptionSource } from '../../api/document-api';
-import { DocumentCreateForm } from '../DocumentCreateForm';
+import { useDocumentOptionSource } from '../../api/document-api';
+import { DocumentCreateModal } from '../DocumentCreateModal';
 import styles from './BasisDocumentSelect.module.css';
 
 function basisDocumentLabel(document: DocumentDto): string {
@@ -34,13 +33,11 @@ export function BasisDocumentSelect({
   onBlur,
   disabled,
 }: BasisDocumentSelectProps) {
-  const { notification } = AntdApp.useApp();
   const documents = useDocumentOptionSource({
     selectedValue: value,
     documentTypeIds: allowedDocumentTypeIds,
     toOption: (document) => ({ value: document.id, label: basisDocumentLabel(document) }),
   });
-  const creation = useDocumentCreateMutation();
   const [isCreating, setIsCreating] = useState(false);
   const hasNoAllowedTypes = allowedDocumentTypeIds.length === 0;
 
@@ -52,24 +49,12 @@ export function BasisDocumentSelect({
     if (disabled) {
       return;
     }
-    creation.reset();
     setIsCreating(true);
   }
 
   function chooseCreated(document: DocumentDto): void {
     onChange(document.id);
     setIsCreating(false);
-  }
-
-  async function saveDocument(request: DocumentCreateRequest): Promise<void> {
-    const result = await creation.mutateAsync(request);
-    if (result.warnings.length > 0) {
-      notification.warning({
-        message: 'Документ створено з попередженням',
-        description: result.warnings.map((warning) => warning.message).join(' • '),
-      });
-    }
-    chooseCreated(result.document);
   }
 
   // Gated on `disabled` too: this is a brand-new interactive affordance a parent's lock must be
@@ -112,24 +97,12 @@ export function BasisDocumentSelect({
           </Link>
         </Typography.Text>
       ) : null}
-      {/* A React portal (Ant Design renders `Modal` outside this component's own DOM position), so
-          `DocumentCreateForm`'s own `<form>` never nests inside the form that hosts this field
-          (e.g. the inventory wizard) even though this field is itself typically used inside one. */}
-      <Modal
+      <DocumentCreateModal
         open={isCreating}
-        title="Створити документ"
-        width={720}
-        footer={null}
-        onCancel={() => setIsCreating(false)}
-        destroyOnHidden
-      >
-        <DocumentCreateForm
-          allowedDocumentTypeIds={allowedDocumentTypeIds}
-          submitLabel="Створити документ"
-          isSaving={creation.isPending}
-          saveDocument={saveDocument}
-        />
-      </Modal>
+        onClose={() => setIsCreating(false)}
+        onCreated={chooseCreated}
+        allowedDocumentTypeIds={allowedDocumentTypeIds}
+      />
     </>
   );
 }

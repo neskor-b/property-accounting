@@ -60,6 +60,7 @@ import {
   identifierRequestSchema,
   inventoryCreateRequestSchema,
   inventoryDocumentLinkRequestSchema,
+  inventoryDocumentAttachManyRequestSchema,
   inventoryExportListRequestSchema,
   inventoryOpenExportRequestSchema,
   inventorySearchRequestSchema,
@@ -88,7 +89,7 @@ type ApplicationFailure = PublicError;
 type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
 export type IpcServices = {
-  inventoryDocuments: Pick<ManageInventoryDocuments, 'attach' | 'detach'>;
+  inventoryDocuments: Pick<ManageInventoryDocuments, 'attach' | 'attachMany' | 'detach'>;
   documentTemplates: Pick<ManageDocumentTemplates, 'list' | 'get' | 'import' | 'rename' | 'delete' | 'readOriginal' | 'setFieldKind' | 'setFieldCase'>;
   templateRoles: Pick<ManageTemplateRoles, 'create' | 'rename' | 'delete'>;
   inflectTemplateValues: Pick<InflectTemplateValues, 'inflect'>;
@@ -336,6 +337,7 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   registerResponsiblePeopleIpc(input);
 
   register(input, { channel: ipcChannels.inventoryAttachDocument, schema: inventoryDocumentLinkRequestSchema, invoke: (request) => input.services.inventoryDocuments.attach(request), mapValue: command(ipcChannels.inventoryAttachDocument) });
+  register(input, { channel: ipcChannels.inventoryAttachDocumentToMany, schema: inventoryDocumentAttachManyRequestSchema, invoke: (request) => input.services.inventoryDocuments.attachMany(request), mapValue: command(ipcChannels.inventoryAttachDocumentToMany) });
   register(input, { channel: ipcChannels.inventoryDetachDocument, schema: inventoryDocumentLinkRequestSchema, invoke: (request) => input.services.inventoryDocuments.detach(request), mapValue: command(ipcChannels.inventoryDetachDocument) });
   register(input, { channel: ipcChannels.inventorySearch, schema: inventorySearchRequestSchema, invoke: (request) => inventory.search(request) });
   register(input, { channel: ipcChannels.inventoryGetCard, schema: identifierRequestSchema, invoke: ({ id }) => inventory.getCard(id) });

@@ -16,6 +16,7 @@ import type {
   InventoryCreateRequest,
   InventoryUpdateRequest,
   InventoryDocumentLinkRequest,
+  InventoryDocumentAttachManyRequest,
   InventoryExportListRequest,
   InventoryOpenExportRequest,
   InventorySearchRequest,
@@ -693,6 +694,7 @@ export type AccountingApi = Readonly<{
   }>;
   inventory: Readonly<{
     attachDocument(request: InventoryDocumentLinkRequest): Promise<Result<void>>;
+    attachDocumentToMany(request: InventoryDocumentAttachManyRequest): Promise<Result<void>>;
     detachDocument(request: InventoryDocumentLinkRequest): Promise<Result<void>>;
     search(request: InventorySearchRequest): Promise<Result<PageDto<InventorySummaryDto>>>;
     getCard(id: string): Promise<Result<InventoryCardDto | null>>;
