@@ -9,6 +9,7 @@ import type {
   InventoryCardDto,
   InventoryExportOpenOutcomeDto,
   InventoryExportOutcomeDto,
+  InventoryServiceStartReportDto,
   InventorySummaryDto,
   PageDto,
 } from '../../../shared/contracts';
@@ -18,6 +19,7 @@ import type {
   InventoryExportListRequest,
   InventoryOpenExportRequest,
   InventorySearchRequest,
+  InventoryStartServiceRequest,
 } from '../../../shared/schemas';
 import {
   type SearchSelectOption,
@@ -241,7 +243,37 @@ export function useInventoryAttachDocumentMutation(inventoryItemIds: readonly st
         : window.accountingApi.inventory.attachDocumentToMany({ documentId, inventoryItemIds: [...inventoryItemIds] }),
       'Не вдалося прикріпити документ',
     ),
-    onSuccess: () => Promise.all(inventoryItemIds.map((id) => invalidateInventory(queryClient, id))).then(() => undefined),
+    // One pass for many cards: a per-card invalidation would refetch the list once per card.
+    onSuccess: () => inventoryItemIds.length === 1
+      ? invalidateInventory(queryClient, inventoryItemIds[0])
+      : invalidateAllInventory(queryClient),
+    retry: false,
+  });
+}
+
+/** A filter target names no cards up front, so every cached card and list is refreshed at once. */
+export function useInventoryStartServiceMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (request: InventoryStartServiceRequest): Promise<InventoryServiceStartReportDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.startService(request),
+        'Не вдалося почати експлуатацію',
+      ),
+    onSuccess: async () => Promise.all([invalidateAllInventory(queryClient), invalidateHome(queryClient)]).then(() => undefined),
+    retry: false,
+  });
+}
+
+export function useInventoryCancelServiceMutation(inventoryId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.cancelService(inventoryId),
+        'Не вдалося скасувати експлуатацію',
+      ),
+    onSuccess: async () => Promise.all([invalidateInventory(queryClient, inventoryId), invalidateHome(queryClient)]).then(() => undefined),
     retry: false,
   });
 }

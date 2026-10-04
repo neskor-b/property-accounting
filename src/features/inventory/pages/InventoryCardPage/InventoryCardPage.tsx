@@ -1,7 +1,9 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { App as AntdApp, Button, Flex, Popconfirm } from 'antd';
+import { useState } from 'react';
 import {
   useInventoryArchiveMutation,
+  useInventoryCancelServiceMutation,
   useInventoryCardQuery,
   useInventoryUpdateMutation,
 } from '../../api/inventory-api';
@@ -11,6 +13,7 @@ import { InventorySummary } from '../../ui/InventorySummary';
 import { inventoryUpdateRequestFrom } from '../../model/inventory-form-request';
 import type { InventoryFormValues } from '../../model/inventory-form-schema';
 import { InventoryCardTabs } from '../../ui/InventoryCardTabs';
+import { StartServiceModal } from '../../ui/StartServiceModal';
 
 const inventoryCardRoute = getRouteApi('/inventory/$inventoryId');
 
@@ -22,6 +25,8 @@ export function InventoryCardPage() {
   const card = useInventoryCardQuery(inventoryId);
   const update = useInventoryUpdateMutation(inventoryId);
   const archive = useInventoryArchiveMutation(inventoryId);
+  const cancelService = useInventoryCancelServiceMutation(inventoryId);
+  const [isStartingService, setIsStartingService] = useState(false);
 
   async function saveInventoryDetails(values: InventoryFormValues): Promise<void> {
     if (!card.data) return;
@@ -34,6 +39,15 @@ export function InventoryCardPage() {
       await archive.mutateAsync();
     } catch (error) {
       notification.error(failureNotification(error, 'Не вдалося архівувати картку'));
+    }
+  }
+
+  async function cancelInventoryService(): Promise<void> {
+    try {
+      await cancelService.mutateAsync();
+      notification.success({ message: 'Експлуатацію скасовано' });
+    } catch (error) {
+      notification.error(failureNotification(error, 'Не вдалося скасувати експлуатацію'));
     }
   }
 
@@ -53,27 +67,51 @@ export function InventoryCardPage() {
   }
 
   const inventory = card.data;
+  const serviceStateKind = inventory.serviceState.kind;
+  const canStartService = serviceStateKind === 'STORED';
+  const canCancelService = serviceStateKind === 'IN_SERVICE' || serviceStateKind === 'WITHDRAWN';
+  const hasActions = canStartService || canCancelService || inventory.isActive;
   return (
     <Page
       title={inventory.name}
       subtitle="Картка майна, історія руху, архівний стан і пов’язані операції"
-      actions={
-        inventory.isActive ? (
-          <Popconfirm
-            title="Архівувати картку майна?"
-            description="Архівна картка не пропонується у формах створення операцій."
-            okText="Архівувати"
-            cancelText="Скасувати"
-            onConfirm={() => {
-              void archiveInventory();
-            }}
-          >
-            <Button danger loading={archive.isPending}>
-              Архівувати
+      actions={hasActions ? (
+        <Flex gap="small">
+          {canStartService ? (
+            <Button type="primary" onClick={() => setIsStartingService(true)}>
+              Почати експлуатацію
             </Button>
-          </Popconfirm>
-        ) : undefined
-      }
+          ) : null}
+          {canCancelService ? (
+            <Popconfirm
+              title="Скасувати експлуатацію?"
+              description="Картка повернеться на зберігання, ніби експлуатацію не починали"
+              okText="Скасувати експлуатацію"
+              cancelText="Не скасовувати"
+              onConfirm={() => {
+                void cancelInventoryService();
+              }}
+            >
+              <Button loading={cancelService.isPending}>Скасувати експлуатацію</Button>
+            </Popconfirm>
+          ) : null}
+          {inventory.isActive ? (
+            <Popconfirm
+              title="Архівувати картку майна?"
+              description="Архівна картка не пропонується у формах створення операцій."
+              okText="Архівувати"
+              cancelText="Скасувати"
+              onConfirm={() => {
+                void archiveInventory();
+              }}
+            >
+              <Button danger loading={archive.isPending}>
+                Архівувати
+              </Button>
+            </Popconfirm>
+          ) : null}
+        </Flex>
+      ) : undefined}
     >
       <Flex vertical gap="large">
         <InventorySummary inventory={inventory} />
@@ -87,6 +125,12 @@ export function InventoryCardPage() {
           isSaving={update.isPending}
         />
       </Flex>
+      <StartServiceModal
+        target={{ kind: 'IDS', ids: [inventory.id] }}
+        cardCount={1}
+        open={isStartingService}
+        onClose={() => setIsStartingService(false)}
+      />
     </Page>
   );
 }

@@ -1,0 +1,6 @@
+.skippedList {
+  max-height: 240px;
+  margin: 0;
+  padding-left: 20px;
+  overflow-y: auto;
+}
