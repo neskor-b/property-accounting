@@ -107,6 +107,20 @@ const responsiblePersonAttributeTables = `
   );
 `;
 
+/**
+ * Закріплення особи за місцем — підказка вибору, не частина ключа залишку (рішення 56).
+ * Таблиця порожня й сумісна, тому додається й до баз із поточним штампом.
+ */
+const locationPersonAssignmentTables = `
+  CREATE TABLE IF NOT EXISTS location_person_assignments (
+    location_id TEXT NOT NULL REFERENCES locations(id),
+    person_id TEXT NOT NULL REFERENCES responsible_people(id),
+    PRIMARY KEY (location_id, person_id)
+  );
+  CREATE INDEX IF NOT EXISTS location_person_assignments_person_idx
+    ON location_person_assignments(person_id);
+`;
+
 const documentTemplateTables = `
   CREATE TABLE IF NOT EXISTS document_templates (
     id TEXT PRIMARY KEY NOT NULL,
@@ -420,6 +434,7 @@ const baseline = `
   ${recordTagTables}
   ${responsiblePersonAttributeTables}
   ${documentTemplateTables}
+  ${locationPersonAssignmentTables}
 `;
 
 function readStamp(sqlite: BetterSqlite3.Database): number | null {
@@ -449,6 +464,9 @@ export function createSchema(sqlite: BetterSqlite3.Database): void {
     );
   }
   if (stamp === SCHEMA_STAMP) {
+    // The only addition allowed for a database with the current stamp; see the schema
+    // exception in docs/architecture.md (decision 56).
+    sqlite.exec(locationPersonAssignmentTables);
     return;
   }
 
