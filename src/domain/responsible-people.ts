@@ -78,3 +78,23 @@ export function planLocationAssignments(input: {
   }
   return ok(planned);
 }
+
+export type LocationAssignmentFailure =
+  | PersonLocationFailure
+  | { code: 'PERSON_INACTIVE'; message: 'Особу деактивовано' }
+  | { code: 'CATALOG_RECORD_NOT_FOUND'; message: 'Відповідальну особу не знайдено'; recordType: 'RESPONSIBLE_PERSON'; recordId: string };
+
+/** A new assignment needs an active location and an active person; removing one needs neither. */
+export function planLocationAssignment(input: {
+  location: { id: string; isActive: boolean } | null;
+  person: { id: string; isActive: boolean } | null;
+  personId: string;
+}): Result<void, LocationAssignmentFailure> {
+  if (!input.location) return err({ code: 'PERSON_LOCATION_NOT_FOUND', message: 'Місце зберігання не знайдено' });
+  if (!input.location.isActive) return err({ code: 'PERSON_LOCATION_INACTIVE', message: 'Місце зберігання деактивовано' });
+  if (!input.person) {
+    return err({ code: 'CATALOG_RECORD_NOT_FOUND', message: 'Відповідальну особу не знайдено', recordType: 'RESPONSIBLE_PERSON', recordId: input.personId });
+  }
+  if (!input.person.isActive) return err({ code: 'PERSON_INACTIVE', message: 'Особу деактивовано' });
+  return ok(undefined);
+}

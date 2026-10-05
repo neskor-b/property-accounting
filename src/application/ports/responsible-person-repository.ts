@@ -26,6 +26,11 @@ export interface ResponsiblePersonRepository<Transaction> {
   listLocationAssignments(input: { transaction: Transaction; personId: string }): readonly string[];
   /** Makes the person's assignments exactly `locationIds`. */
   replaceLocationAssignments(input: { transaction: Transaction; personId: string; locationIds: readonly string[] }): void;
+  findPersonState(input: { transaction: Transaction; id: string }): { id: string; isActive: boolean } | null;
+  /** Idempotent: an existing pair is left as it is. */
+  addLocationAssignment(input: { transaction: Transaction; locationId: string; personId: string }): void;
+  /** Idempotent: a missing pair is not an error. */
+  removeLocationAssignment(input: { transaction: Transaction; locationId: string; personId: string }): void;
   saveAttributeValues(input: {
     transaction: Transaction;
     personId: string;

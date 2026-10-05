@@ -109,6 +109,22 @@ export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepos
     for (const locationId of input.locationIds) insert.run(locationId, personId);
   }
 
+  public findPersonState(input: { transaction: Database; id: string }): { id: string; isActive: boolean } | null {
+    const row = input.transaction.prepare('SELECT id, is_active AS isActive FROM responsible_people WHERE id = ?')
+      .get(input.id) as { id: string; isActive: number } | undefined;
+    return row ? { id: row.id, isActive: row.isActive === 1 } : null;
+  }
+
+  public addLocationAssignment(input: { transaction: Database; locationId: string; personId: string }): void {
+    input.transaction.prepare('INSERT OR IGNORE INTO location_person_assignments (location_id, person_id) VALUES (?, ?)')
+      .run(input.locationId, input.personId);
+  }
+
+  public removeLocationAssignment(input: { transaction: Database; locationId: string; personId: string }): void {
+    input.transaction.prepare('DELETE FROM location_person_assignments WHERE location_id = ? AND person_id = ?')
+      .run(input.locationId, input.personId);
+  }
+
   public saveAttributeValues(input: {
     transaction: Database; personId: string;
     upserts: readonly { attributeId: string; value: string }[]; removals: readonly string[];
