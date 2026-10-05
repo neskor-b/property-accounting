@@ -1,7 +1,7 @@
 import { Button, Form, Typography } from 'antd';
 import { useState } from 'react';
 import { Controller, useWatch, type Control, type FieldValues } from 'react-hook-form';
-import { InfoHint, SearchSelect } from '../../../../renderer/lib/components';
+import { SearchSelect } from '../../../../renderer/lib/components';
 import {
   DocumentCreateModal,
   formatDocumentLabel,

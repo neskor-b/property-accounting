@@ -157,7 +157,14 @@ export function OperationHeaderFields({
         <Controller
           control={control}
           name="note"
-          render={({ field }) => <Input id="operation-note" aria-label="Примітка" {...field} />}
+          render={({ field }) => (
+            <Input.TextArea
+              id="operation-note"
+              aria-label="Примітка"
+              autoSize={{ minRows: 2, maxRows: 6 }}
+              {...field}
+            />
+          )}
         />
       </Form.Item>
     </Space>
