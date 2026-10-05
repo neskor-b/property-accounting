@@ -127,6 +127,7 @@ export function OperationCardPage() {
   if (card.isLoading || card.isError || !card.data) {
     return (
       <Page
+        backTo="/operations"
         title="Картка операції"
         subtitle="Опис операції, документи, майно, рух і стан проведення"
       >
@@ -144,6 +145,7 @@ export function OperationCardPage() {
 
   return (
     <Page
+      backTo="/operations"
       title={operation.operationTypeName}
       subtitle={
         <>

@@ -113,6 +113,7 @@ export function DocumentTemplatesPage() {
 
   return (
     <Page
+      backTo="/tools"
       title="Документи з шаблонів"
       subtitle="Створюйте документи з власних файлів Word"
       actions={tab === 'templates' ? (

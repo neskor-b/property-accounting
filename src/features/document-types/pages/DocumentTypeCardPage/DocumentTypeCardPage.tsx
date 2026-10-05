@@ -18,7 +18,7 @@ export function DocumentTypeCardPage() {
   const documentType = catalog.data?.find((type) => type.id === documentTypeId) ?? null;
   if (catalog.isLoading || catalog.isError || !documentType) {
     return (
-      <Page title="Тип документа" subtitle="Картка типу документа, його рух і обов’язкові поля">
+      <Page backTo="/settings" backSearch={{ tab: 'document-types' }} title="Тип документа" subtitle="Картка типу документа, його рух і обов’язкові поля">
         {catalog.isLoading ? <LoadingState description="Завантаження типу документа…" /> : null}
         {catalog.isError ? <AlertState description="Не вдалося завантажити тип документа" /> : null}
         {!catalog.isLoading && !catalog.isError && !documentType ? (
@@ -29,7 +29,7 @@ export function DocumentTypeCardPage() {
   }
 
   return (
-    <Page title={documentType.name} subtitle="Картка типу документа, його рух і обов’язкові поля">
+    <Page backTo="/settings" backSearch={{ tab: 'document-types' }} title={documentType.name} subtitle="Картка типу документа, його рух і обов’язкові поля">
       {/* Налаштування читаються рядками, а не на всю ширину вікна. */}
       <Flex vertical gap="large" style={{ maxWidth: 960 }}>
         <DocumentTypeNameForm documentType={documentType} />

@@ -7,6 +7,7 @@ export function InventoryCreatePage() {
   const creation = useInventoryCreation();
   return (
     <Page
+      backTo="/inventory"
       title="Створення майна"
       subtitle="Створення нової картки майна й початок облікового запису"
     >

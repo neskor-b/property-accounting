@@ -7,6 +7,7 @@ export function DocumentCreatePage() {
   const creation = useDocumentCreation();
   return (
     <Page
+      backTo="/documents"
       title="Створення документа"
       subtitle="Створення нового документа й прив’язка до облікового запису"
     >

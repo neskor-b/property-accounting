@@ -50,6 +50,7 @@ export function OperationCreatePage() {
 
   return (
     <Page
+      backTo="/operations"
       title="Створення операції"
       subtitle="Створення нової операції, вибір типу, руху та запису в журнал"
     >

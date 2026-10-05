@@ -29,6 +29,7 @@ export function DocumentCardPage() {
   if (card.isLoading || card.isError || !card.data) {
     return (
       <Page
+        backTo="/documents"
         title="Картка документа"
         subtitle="Опис документа, прив’язані операції, місце в обліку і стан"
       >
@@ -56,7 +57,7 @@ export function DocumentCardPage() {
   }
 
   return (
-    <Page title={`${document.documentTypeName} ${document.number ?? ''}`.trim()}>
+    <Page backTo="/documents" title={`${document.documentTypeName} ${document.number ?? ''}`.trim()}>
       <Flex vertical gap="large">
         <TagEditor
           value={document.tags}

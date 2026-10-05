@@ -56,6 +56,7 @@ export function InventoryCardPage() {
   if (card.isLoading || card.isError || !card.data) {
     return (
       <Page
+        backTo="/inventory"
         title="Картка майна"
         subtitle="Картка майна, історія руху, архівний стан і пов’язані операції"
       >
@@ -103,6 +104,7 @@ export function InventoryCardPage() {
 
   return (
     <Page
+      backTo="/inventory"
       title={inventory.name}
       subtitle="Картка майна, історія руху, архівний стан і пов’язані операції"
       titleActions={(

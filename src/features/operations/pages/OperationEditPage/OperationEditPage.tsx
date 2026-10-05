@@ -22,6 +22,7 @@ export function OperationEditPage() {
   if (card.isLoading) {
     return (
       <Page
+        backTo="/operations/$operationId" backParams={{ operationId }}
         title="Редагування операції"
         subtitle="Редагування існуючої операції, її полів, типу й руху"
       >
@@ -32,6 +33,7 @@ export function OperationEditPage() {
   if (card.isError) {
     return (
       <Page
+        backTo="/operations/$operationId" backParams={{ operationId }}
         title="Редагування операції"
         subtitle="Редагування існуючої операції, її полів, типу й руху"
       >
@@ -42,6 +44,7 @@ export function OperationEditPage() {
   if (!card.data) {
     return (
       <Page
+        backTo="/operations/$operationId" backParams={{ operationId }}
         title="Редагування операції"
         subtitle="Редагування існуючої операції, її полів, типу й руху"
       >
@@ -58,6 +61,7 @@ export function OperationEditPage() {
   if (operation.state === 'POSTED') {
     return (
       <Page
+        backTo="/operations/$operationId" backParams={{ operationId }}
         title="Редагування операції"
         subtitle="Редагування існуючої операції, її полів, типу й руху"
       >
@@ -108,6 +112,7 @@ export function OperationEditPage() {
 
   return (
     <Page
+      backTo="/operations/$operationId" backParams={{ operationId }}
       title="Редагування операції"
       subtitle="Редагування існуючої операції, її полів, типу й руху"
     >
