@@ -22,6 +22,7 @@ import type {
   InventorySearchRequest,
   InventoryStartServiceRequest,
   OperationAvailableBalancesRequest,
+  OperationSourcePeopleRequest,
   OperationJournalRequest,
   OperationTypeAllowedDocumentTypesRequest,
   ReferenceCreateRequest,
@@ -723,6 +724,7 @@ export type AccountingApi = Readonly<{
     list(request: OperationJournalRequest): Promise<Result<PageDto<OperationJournalRowDto>>>;
     getCard(id: string): Promise<Result<OperationCardDto | null>>;
     availableBalances(request: OperationAvailableBalancesRequest): Promise<Result<readonly AvailableBalanceDto[]>>;
+    sourcePeople(request: OperationSourcePeopleRequest): Promise<Result<readonly string[]>>;
   }>;
   operationTypes: Readonly<{
     list(includeInactive?: boolean): Promise<Result<readonly OperationTypeDto[]>>;

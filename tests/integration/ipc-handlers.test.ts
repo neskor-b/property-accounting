@@ -536,6 +536,7 @@ describe('preload accounting API', () => {
       'list',
       'getCard',
       'availableBalances',
+      'sourcePeople',
     ]);
     expect(Object.keys(api.operationTypes)).toEqual([
       'list',
@@ -761,6 +762,11 @@ describe('preload accounting API', () => {
           locationId: 'location-1',
           personId: null,
         },
+      },
+      {
+        invoke: () => api.operations.sourcePeople({ locationId: 'location-1' }),
+        channel: ipcChannels.operationSourcePeople,
+        request: { locationId: 'location-1' },
       },
       {
         invoke: () => api.operationTypes.list(true),
@@ -1296,6 +1302,7 @@ function createStubIpcServices(): IpcServices {
       list: async () => ({ items: [], total: 0, limit: 20, offset: 0 }),
       getCard: async () => null,
       availableBalances: async () => [],
+      sourcePeople: async () => [],
     },
   };
 }
@@ -2987,5 +2994,39 @@ describe('person attribute deletion IPC', () => {
     expect(remove).not.toHaveBeenCalled();
     expect(await trusted.handlers.get(channel)?.({} as never, request)).toEqual({ ok: true, value: undefined });
     expect(remove).toHaveBeenCalledExactlyOnceWith('attr-a');
+  });
+
+  it('особи джерела операції відхиляють недовіреного відправника', async () => {
+    const { handlers } = registerForTest(createStubIpcServices(), false);
+
+    const result = await handlers.get(ipcChannels.operationSourcePeople)?.({} as never, { locationId: 'location-1' });
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'UNAUTHORIZED_IPC_SENDER', message: 'Запит надійшов із недозволеного контексту' },
+    });
+  });
+
+  it('особи джерела операції відхиляють невідоме поле та порожній ідентифікатор', async () => {
+    const services = createStubIpcServices();
+    const sourcePeople = vi.spyOn(services.operationQueries, 'sourcePeople');
+    const { handlers } = registerForTest(services);
+
+    for (const request of [{ locationId: 'location-1', extra: true }, { locationId: '' }, {}]) {
+      expect(await handlers.get(ipcChannels.operationSourcePeople)?.({} as never, request)).toEqual({
+        ok: false,
+        error: { code: 'INVALID_REQUEST', message: 'Некоректні дані запиту' },
+      });
+    }
+    expect(sourcePeople).not.toHaveBeenCalled();
+  });
+
+  it('особи джерела операції повертають масив ідентифікаторів', async () => {
+    const services = createStubIpcServices();
+    vi.spyOn(services.operationQueries, 'sourcePeople').mockResolvedValue(['p-1']);
+    const { handlers } = registerForTest(services);
+
+    expect(await handlers.get(ipcChannels.operationSourcePeople)?.({} as never, { locationId: 'location-1' }))
+      .toEqual({ ok: true, value: ['p-1'] });
   });
 });

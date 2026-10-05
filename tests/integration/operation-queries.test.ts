@@ -456,3 +456,42 @@ describe('SqliteOperationQueries.availableBalances', () => {
     expect(balances).toEqual([]);
   });
 });
+
+describe('SqliteOperationQueries.sourcePeople', () => {
+  it('віддає лише осіб із додатним залишком у вибраному місці', async () => {
+    const context = openTestDatabase();
+    const { queries, operations, itemId, outgoingTypeId, source, destination } = await seed(context);
+    context.sqlite
+      .prepare("INSERT INTO responsible_people (id, name, created_at, updated_at) VALUES ('p-3', 'Сидоренко С. С.', '2026-08-01', '2026-08-01')")
+      .run();
+
+    // Надходження без особи в те саме місце та особі в інше місце не мають потрапити до відповіді.
+    const withoutPerson = await operations.execute({
+      operationTypeId: 'opening', state: 'POSTED', operationDate: '2026-08-11',
+      note: null, documentId: null, source: null, destination: { locationId: source.locationId, personId: null },
+      lines: [{ inventoryItemId: itemId, quantityMilli: 3_000 }],
+    });
+    const elsewhere = await operations.execute({
+      operationTypeId: 'opening', state: 'POSTED', operationDate: '2026-08-11',
+      note: null, documentId: null, source: null, destination,
+      lines: [{ inventoryItemId: itemId, quantityMilli: 2_000 }],
+    });
+    // Особа, що отримала майно й віддала все, має нульовий залишок.
+    const received = await operations.execute({
+      operationTypeId: 'opening', state: 'POSTED', operationDate: '2026-08-11',
+      note: null, documentId: null, source: null, destination: { locationId: source.locationId, personId: 'p-3' },
+      lines: [{ inventoryItemId: itemId, quantityMilli: 1_000 }],
+    });
+    const dispatched = await operations.execute({
+      operationTypeId: outgoingTypeId, state: 'POSTED', operationDate: '2026-08-12',
+      note: null, documentId: null, source: { locationId: source.locationId, personId: 'p-3' }, destination: null,
+      lines: [{ inventoryItemId: itemId, quantityMilli: 1_000 }],
+    });
+    for (const result of [withoutPerson, elsewhere, received, dispatched]) {
+      if (!result.ok) throw new Error(`seed: ${result.error.code}`);
+    }
+
+    expect(await queries.sourcePeople({ locationId: source.locationId })).toEqual([source.personId]);
+  });
+});
+

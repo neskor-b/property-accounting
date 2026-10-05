@@ -2,6 +2,7 @@ import type { Page } from '../../ports/catalog-repositories';
 import type {
   AvailableBalanceDto,
   AvailableBalanceQuery,
+  SourcePeopleQuery,
   OperationCardDto,
   OperationJournalQuery,
   OperationJournalRowDto,
@@ -57,5 +58,9 @@ export class ViewOperations {
       return Promise.resolve([]);
     }
     return this.repository.availableBalances({ ...query, inventoryItemIds });
+  }
+
+  public sourcePeople(query: SourcePeopleQuery): Promise<readonly string[]> {
+    return this.repository.sourcePeople(query);
   }
 }

@@ -9,6 +9,7 @@ import type {
   OperationJournalQuery,
   OperationJournalRowDto,
   OperationQueryRepository,
+  SourcePeopleQuery,
 } from '../../application/ports/operation-queries';
 import { readTagsByRecord, readTagsForRecord } from './sqlite-record-tag-queries';
 
@@ -365,6 +366,28 @@ export class SqliteOperationQueries implements OperationQueryRepository {
               destinationHistoricalBeforeMilli,
             ),
     }));
+  }
+
+  public async sourcePeople(query: SourcePeopleQuery): Promise<readonly string[]> {
+    try {
+      const rows = this.sqlite
+        .prepare(
+          `SELECT responsible_person_id AS personId
+           FROM balances
+           WHERE location_id = ?
+             AND responsible_person_id IS NOT NULL
+           GROUP BY responsible_person_id
+           HAVING SUM(quantity_milli) > 0
+           ORDER BY responsible_person_id`,
+        )
+        .all(query.locationId) as { personId: string }[];
+      return rows.map((row) => row.personId);
+    } catch {
+      throw new CatalogQueryError(
+        'STORAGE_FAILURE',
+        'Не вдалося прочитати осіб із залишком',
+      );
+    }
   }
 
   public async availableBalances(

@@ -20,6 +20,7 @@ export const ipcChannels = Object.freeze({
   operationList: 'accounting:operations:list',
   operationGetCard: 'accounting:operations:get-card',
   operationAvailableBalances: 'accounting:operations:available-balances',
+  operationSourcePeople: 'accounting:operations:source-people',
   operationTypeList: 'accounting:operation-types:list',
   operationTypeCreate: 'accounting:operation-types:create',
   operationTypeRename: 'accounting:operation-types:rename',

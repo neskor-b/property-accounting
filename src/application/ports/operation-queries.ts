@@ -114,9 +114,14 @@ export type AvailableBalanceDto = {
   readonly quantityMilli: number;
 };
 
+/** Місце, з якого звужується вибір особи сторони вибуття. */
+export type SourcePeopleQuery = { readonly locationId: string };
+
 /** Лише читання. Записувальний бік — `OperationRepository`, і вони не змішуються. */
 export interface OperationQueryRepository {
   list(query: OperationJournalQuery): Promise<Page<OperationJournalRowDto>>;
   getCard(operationId: string): Promise<OperationCardDto | null>;
   availableBalances(query: AvailableBalanceQuery): Promise<readonly AvailableBalanceDto[]>;
+  /** Особи з додатним залишком у місці, за зростанням ідентифікатора; залишки без особи не рахуються. */
+  sourcePeople(query: SourcePeopleQuery): Promise<readonly string[]>;
 }
