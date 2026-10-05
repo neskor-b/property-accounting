@@ -1,6 +1,8 @@
-import { Card, Descriptions, Typography } from 'antd';
+import { Link } from '@tanstack/react-router';
+import { Card, Descriptions, Space, Typography } from 'antd';
 import { FormSection } from '../../../../renderer/lib/components';
 import type { PersonAttributeDto, ResponsiblePersonDto } from '../../../../shared/contracts';
+import { useReferenceOptions } from '../../../references';
 import { genderLabel } from '../../model/person-copy';
 
 type Props = {
@@ -14,6 +16,9 @@ const notSpecified = <Typography.Text type="secondary">Не вказано</Typo
 // Той самий поділ на секції, що й у формі: перегляд і редагування мають виглядати як одна сторінка.
 export function ResponsiblePersonDetails({ person, attributes }: Props) {
   const valueOf = (attributeId: string) => person.attributeValues.find((entry) => entry.attributeId === attributeId)?.value;
+  // Перелік місць — спільна конфігурація, тож приходить хуком, а не пропсом (renderer.md §3a).
+  const locations = useReferenceOptions('LOCATION');
+  const assignedLocations = (locations.data ?? []).filter((location) => person.locationIds.includes(location.id));
   const shown = attributes.filter((attribute) => attribute.isActive || valueOf(attribute.id) !== undefined);
 
   return (
@@ -22,6 +27,19 @@ export function ResponsiblePersonDetails({ person, attributes }: Props) {
         <Descriptions column={1} size="small" colon={false} styles={{ label: { width: 220 } }} style={{ paddingBottom: 24 }}>
           <Descriptions.Item label="ПІБ"><Typography.Text strong>{person.name}</Typography.Text></Descriptions.Item>
           <Descriptions.Item label="Стать (для відмінювання)">{genderLabel(person.gender)}</Descriptions.Item>
+          <Descriptions.Item label="Місця зберігання">
+            {assignedLocations.length === 0 ? (
+              <Typography.Text type="secondary">Не закріплено</Typography.Text>
+            ) : (
+              <Space size={[12, 4]} wrap>
+                {assignedLocations.map((location) => (
+                  <Link key={location.id} to="/settings/locations/$locationId" params={{ locationId: location.id }}>
+                    {location.isActive ? location.name : `${location.name} (неактивне)`}
+                  </Link>
+                ))}
+              </Space>
+            )}
+          </Descriptions.Item>
         </Descriptions>
       </FormSection>
       <FormSection title="Реквізити" description="Додаткові дані особи: їх можна показувати в таблиці осіб і підставляти в документи з шаблонів.">

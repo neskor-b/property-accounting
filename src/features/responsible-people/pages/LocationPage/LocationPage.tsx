@@ -1,21 +1,22 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Button, Card, Space, Tag, Typography } from 'antd';
-import { useState } from 'react';
+import { Button, Space, Tag } from 'antd';
+import dayjs from 'dayjs';
 import { AlertState, EmptyState, LoadingState, Page } from '../../../../renderer/lib/components';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useReferenceOptions } from '../../../references';
 import { useResponsiblePeopleQuery } from '../../api/responsible-people-api';
-import { AssignPersonModal } from '../../ui/AssignPersonModal';
-import { LocationAssignedPeople } from '../../ui/LocationAssignedPeople';
+import { LocationDetails } from '../../ui/LocationDetails';
+import { LocationForm } from '../../ui/LocationForm';
 
 const locationRoute = getRouteApi('/settings/locations/$locationId');
 
 export function LocationPage() {
   const { locationId } = locationRoute.useParams();
+  const { mode } = locationRoute.useSearch();
+  const navigate = locationRoute.useNavigate();
   const locations = useReferenceOptions('LOCATION');
   // Той самий кешований перелік, що читають картка особи й таблиця осіб: закріплення — це `locationIds` особи.
   const people = useResponsiblePeopleQuery({ includeInactive: true });
-  const [isAssigning, setIsAssigning] = useState(false);
 
   // Екран, до якого заходять зі списку місць: назад — у цей список (§6 renderer.md).
   const header = { backTo: '/settings', backSearch: { tab: 'locations' } } as const;
@@ -36,6 +37,7 @@ export function LocationPage() {
   const everyone = people.data ?? [];
   const assigned = everyone.filter((person) => person.locationIds.includes(locationId));
   const candidates = everyone.filter((person) => person.isActive && !person.locationIds.includes(locationId));
+  const showView = () => void navigate({ search: (current) => ({ ...current, mode: 'view' }) });
 
   return (
     <Page
@@ -43,19 +45,19 @@ export function LocationPage() {
       subtitle={
         <Space size="small" wrap>
           {location.isActive ? <Tag color="success">Активне</Tag> : <Tag>Неактивне</Tag>}
-          <span>Картка місця зберігання</span>
+          <span>{mode === 'edit' ? 'Редагування' : 'Картка місця зберігання'} · оновлено {dayjs(location.updatedAt).format('DD.MM.YYYY HH:mm')}</span>
         </Space>
       }
       {...header}
-      actions={location.isActive ? <Button type="primary" onClick={() => setIsAssigning(true)}>Закріпити особу</Button> : null}
+      actions={mode === 'view' ? (
+        <Button type="primary" onClick={() => void navigate({ search: (current) => ({ ...current, mode: 'edit' }) })}>Редагувати</Button>
+      ) : null}
     >
-      <Card>
-        <Typography.Paragraph type="secondary">
-          Закріплені особи показуються першими, коли в операції обирають особу для цього місця. На залишки й проведення закріплення не впливає.
-        </Typography.Paragraph>
-        <LocationAssignedPeople locationId={locationId} people={assigned} />
-      </Card>
-      <AssignPersonModal locationId={locationId} candidates={candidates} open={isAssigning} onClose={() => setIsAssigning(false)} />
+      {mode === 'edit' ? (
+        <LocationForm location={location} onSaved={showView} onCancel={showView} />
+      ) : (
+        <LocationDetails location={location} assigned={assigned} candidates={candidates} />
+      )}
     </Page>
   );
 }

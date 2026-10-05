@@ -1,5 +1,6 @@
 import { type AnyRoute, createRoute } from '@tanstack/react-router';
 import { responsiblePersonSearchSchema } from './model/responsible-person-search';
+import { locationSearchSchema } from './model/location-search';
 import { LocationPage } from './pages/LocationPage';
 import { ResponsiblePersonCreatePage } from './pages/ResponsiblePersonCreatePage';
 import { ResponsiblePersonPage } from './pages/ResponsiblePersonPage';
@@ -24,6 +25,7 @@ export function createResponsiblePeopleRoutes<TParent extends AnyRoute>(parentRo
   const locationRoute = createRoute({
     getParentRoute: () => parentRoute,
     path: '/settings/locations/$locationId',
+    validateSearch: locationSearchSchema,
     staticData: { screenLabel: 'Місце зберігання', sectionKey: 'settings' },
     component: LocationPage,
   });
