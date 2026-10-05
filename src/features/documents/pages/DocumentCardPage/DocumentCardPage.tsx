@@ -1,5 +1,5 @@
-import { getRouteApi } from '@tanstack/react-router';
-import { App as AntdApp, Button, Flex, Popconfirm, Typography } from 'antd';
+import { getRouteApi, Link } from '@tanstack/react-router';
+import { App as AntdApp, Button, Flex, Popconfirm, Tooltip, Typography } from 'antd';
 import {
   AlertState,
   EmptyState,
@@ -72,6 +72,17 @@ export function DocumentCardPage() {
           }
         />
         <DocumentSummary document={document} />
+        {/* `state: 'ALL'`: an archived card lists the document on its own tab too, so the count
+            on the link and the list it opens must not disagree. */}
+        {document.linkedInventoryCount > 0 ? (
+          <Link to="/inventory" search={{ query: '', documentId, state: 'ALL' }}>
+            Майно за документом ({document.linkedInventoryCount})
+          </Link>
+        ) : (
+          <Tooltip title="Документ не пов'язаний з жодним майном">
+            <Typography.Text disabled>Майно за документом (0)</Typography.Text>
+          </Tooltip>
+        )}
         <DocumentCardTabs
           document={document}
           tab={tab}
