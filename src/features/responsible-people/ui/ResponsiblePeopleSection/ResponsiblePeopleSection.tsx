@@ -3,7 +3,8 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { App as AntdApp, Button, Dropdown, Empty, Flex, Popconfirm, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
+import { matchesNameQuery } from '../../../../renderer/lib/utils';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import type { ResponsiblePersonDto } from '../../../../shared/contracts';
@@ -17,7 +18,12 @@ import { PersonAttributesModal } from '../PersonAttributesModal';
 
 const copy = referenceCopy.RESPONSIBLE_PERSON;
 
-export function ResponsiblePeopleSection() {
+type ResponsiblePeopleSectionProps = {
+  readonly query: string;
+  readonly searchField: ReactNode;
+};
+
+export function ResponsiblePeopleSection({ query, searchField }: ResponsiblePeopleSectionProps) {
   const { notification } = AntdApp.useApp();
   const people = useResponsiblePeopleQuery({ includeInactive: true });
   const attributes = usePersonAttributesQuery();
@@ -46,6 +52,11 @@ export function ResponsiblePeopleSection() {
 
   // Колонкою стає лише активний реквізит, який не сховано прапорцем «У таблиці».
   const tableAttributes = (attributes.data ?? []).filter((attribute) => attribute.isActive && attribute.showInTable);
+
+  const allRows = people.data ?? [];
+  const visibleRows = allRows.filter((row) => matchesNameQuery(row.name, query));
+  // Порожня таблиця при непорожньому довіднику означає «пошук нічого не дав», а не «записів немає».
+  const isSearchMiss = allRows.length > 0 && visibleRows.length === 0;
 
   const columns: ColumnsType<ResponsiblePersonDto> = [
     {
@@ -120,13 +131,16 @@ export function ResponsiblePeopleSection() {
           <Button type="primary" onClick={createPerson}>{copy.createLabel}</Button>
         </Flex>
       </Flex>
+      <div style={{ marginBottom: 16 }}>{searchField}</div>
       <Table
         rowKey="id"
         columns={columns}
-        dataSource={[...(people.data ?? [])]}
+        dataSource={visibleRows}
         pagination={false}
         locale={{
-          emptyText: (
+          emptyText: isSearchMiss ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`Нічого не знайдено за запитом «${query.trim()}»`} />
+          ) : (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={copy.emptyMessage}>
               <Button onClick={createPerson}>{copy.createLabel}</Button>
             </Empty>

@@ -12,8 +12,9 @@ import {
 } from 'antd';
 import { EditOutlined, MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { OperationTypeDto } from '../../../../shared/contracts';
+import { matchesNameQuery } from '../../../../renderer/lib/utils';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 import {
   failureNotification,
@@ -33,7 +34,12 @@ import { movementPrimitiveLabel } from '../../lib/primitive-label';
 import { AllowedDocumentTypesModal } from '../AllowedDocumentTypesModal';
 import { OperationTypeCreateModal } from '../OperationTypeCreateModal';
 
-export function OperationTypeSection() {
+type OperationTypeSectionProps = {
+  readonly query: string;
+  readonly searchField: ReactNode;
+};
+
+export function OperationTypeSection({ query, searchField }: OperationTypeSectionProps) {
   const { notification } = AntdApp.useApp();
   const catalog = useOperationTypes(true);
   const documentTypes = useDocumentTypes(true);
@@ -75,6 +81,11 @@ export function OperationTypeSection() {
       isActive: documentType?.isActive ?? true,
     };
   };
+
+  const allRows = catalog.data ?? [];
+  const visibleRows = allRows.filter((row) => matchesNameQuery(row.name, query));
+  // Порожня таблиця при непорожньому довіднику означає «пошук нічого не дав», а не «записів немає».
+  const isSearchMiss = allRows.length > 0 && visibleRows.length === 0;
 
   const columns: ColumnsType<OperationTypeDto> = [
     { title: 'Назва', dataIndex: 'name', align: 'left' },
@@ -229,13 +240,16 @@ export function OperationTypeSection() {
           Створити тип операції
         </Button>
       </Flex>
+      <div style={{ marginBottom: 16 }}>{searchField}</div>
       <Table
         rowKey="id"
         columns={columns}
-        dataSource={catalog.data ?? []}
+        dataSource={visibleRows}
         pagination={false}
         locale={{
-          emptyText: (
+          emptyText: isSearchMiss ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`Нічого не знайдено за запитом «${query.trim()}»`} />
+          ) : (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Типів операцій ще немає">
               <Button onClick={openCreate}>Створити тип операції</Button>
             </Empty>

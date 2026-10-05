@@ -11,7 +11,7 @@ import {
 } from 'antd';
 import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import dayjs from 'dayjs';
 import type { ReferenceDto } from '../../../../shared/contracts';
 import type { ReferenceKind } from '../../../../shared/schemas';
@@ -27,10 +27,13 @@ import {
   failureNotification,
   publicErrorOf,
 } from '../../../../renderer/lib/invoke-accounting-api';
+import { matchesNameQuery } from '../../../../renderer/lib/utils';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 
 type ReferenceSectionProps = {
   readonly kind: ReferenceKind;
+  readonly query: string;
+  readonly searchField: ReactNode;
 };
 
 // Один спільний ReferenceNameModal обслуговує і створення, і перейменування (рішення 65): режим
@@ -38,7 +41,7 @@ type ReferenceSectionProps = {
 type NameModalState =
   { readonly mode: 'create' } | { readonly mode: 'rename'; readonly record: ReferenceDto };
 
-export function ReferenceSection({ kind }: ReferenceSectionProps) {
+export function ReferenceSection({ kind, query, searchField }: ReferenceSectionProps) {
   const { notification } = AntdApp.useApp();
   const copy = referenceCopy[kind];
   const catalog = useReferenceOptions(kind);
@@ -97,7 +100,10 @@ export function ReferenceSection({ kind }: ReferenceSectionProps) {
     );
   }
 
-  const entries = catalog.data ?? [];
+  const allRows = catalog.data ?? [];
+  const visibleRows = allRows.filter((row) => matchesNameQuery(row.name, query));
+  // Порожня таблиця при непорожньому довіднику означає «пошук нічого не дав», а не «записів немає».
+  const isSearchMiss = allRows.length > 0 && visibleRows.length === 0;
 
   const columns: ColumnsType<ReferenceDto> = [
     {
@@ -170,13 +176,16 @@ export function ReferenceSection({ kind }: ReferenceSectionProps) {
           {copy.createLabel}
         </Button>
       </Flex>
+      <div style={{ marginBottom: 16 }}>{searchField}</div>
       <Table
         rowKey="id"
         columns={columns}
-        dataSource={entries}
+        dataSource={visibleRows}
         pagination={false}
         locale={{
-          emptyText: (
+          emptyText: isSearchMiss ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`Нічого не знайдено за запитом «${query.trim()}»`} />
+          ) : (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={copy.emptyMessage}>
               <Button onClick={openCreate}>{copy.createLabel}</Button>
             </Empty>

@@ -12,8 +12,9 @@ import {
 } from 'antd';
 import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import type { DocumentTypeDto } from '../../../../shared/contracts';
+import { matchesNameQuery } from '../../../../renderer/lib/utils';
 import { AlertState, LoadingState } from '../../../../renderer/lib/components';
 import {
   failureNotification,
@@ -27,7 +28,12 @@ import {
 import { requirementsSummary } from '../../lib/requirements-summary';
 import { DocumentTypeCreateModal } from '../DocumentTypeCreateModal';
 
-export function DocumentTypeSection() {
+type DocumentTypeSectionProps = {
+  readonly query: string;
+  readonly searchField: ReactNode;
+};
+
+export function DocumentTypeSection({ query, searchField }: DocumentTypeSectionProps) {
   const { notification } = AntdApp.useApp();
   const catalog = useDocumentTypes(true);
   const creation = useCreateDocumentType();
@@ -55,6 +61,11 @@ export function DocumentTypeSection() {
       />
     );
   }
+
+  const allRows = catalog.data ?? [];
+  const visibleRows = allRows.filter((row) => matchesNameQuery(row.name, query));
+  // Порожня таблиця при непорожньому довіднику означає «пошук нічого не дав», а не «записів немає».
+  const isSearchMiss = allRows.length > 0 && visibleRows.length === 0;
 
   const columns: ColumnsType<DocumentTypeDto> = [
     {
@@ -140,13 +151,16 @@ export function DocumentTypeSection() {
           Створити тип документа
         </Button>
       </Flex>
+      <div style={{ marginBottom: 16 }}>{searchField}</div>
       <Table
         rowKey="id"
         columns={columns}
-        dataSource={catalog.data ?? []}
+        dataSource={visibleRows}
         pagination={false}
         locale={{
-          emptyText: (
+          emptyText: isSearchMiss ? (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`Нічого не знайдено за запитом «${query.trim()}»`} />
+          ) : (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Типів документів ще немає">
               <Button onClick={openCreate}>Створити тип документа</Button>
             </Empty>
