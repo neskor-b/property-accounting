@@ -4,7 +4,7 @@
 // consume, and the `ReferenceSelect` field itself, which lets a form create a catalog entry
 // without leaving it (§8.7). `useCreateReference` stays internal: only `ReferenceSelect` calls it,
 // via a same-feature import.
-export { useReferenceOptions, useDeactivateReference, useRenameReference, invalidateReferenceOptions } from './api/reference-api';
+export { useReferenceOptions, useDeactivateReference, invalidateReferenceOptions } from './api/reference-api';
 export { ReferenceSelect } from './ui/ReferenceSelect';
 
 // Рішення 60: settings-фіча (Задача 4) — цей екран того самого роду, що ReferenceSelect вище:

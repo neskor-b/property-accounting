@@ -1,43 +1,56 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { App as AntdApp, Button, Card, Form, Input } from 'antd';
+import { App as AntdApp, Button, Card, Form, Input, Select } from 'antd';
 import { useId } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { FormActions, FormSection } from '../../../../renderer/lib/components';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
-import type { ReferenceDto } from '../../../../shared/contracts';
-import { useRenameReference } from '../../../references';
+import type { ReferenceDto, ResponsiblePersonDto } from '../../../../shared/contracts';
+import { useUpdateLocation } from '../../api/responsible-people-api';
 
 type Props = {
   readonly location: ReferenceDto;
+  // Усі особи, і неактивні: закріплену за місцем неактивну особу видно й можна відкріпити.
+  readonly people: readonly ResponsiblePersonDto[];
   readonly onSaved: () => void;
   readonly onCancel: () => void;
 };
 
 const locationFormSchema = z.object({
   name: z.string().trim().min(1, 'Назва є обовʼязковою'),
+  personIds: z.array(z.string()),
 });
 
 type LocationFormValues = z.infer<typeof locationFormSchema>;
 
-// Поки в місця один реквізит — назва; форма вже розбита на секції, щоб нові поля додавалися поруч, як у картки особи.
-export function LocationForm({ location, onSaved, onCancel }: Props) {
+// Форма розбита на секції, щоб нові поля місця додавалися поруч, як у картки особи.
+export function LocationForm({ location, people, onSaved, onCancel }: Props) {
   const { notification } = AntdApp.useApp();
   const formId = useId();
-  const rename = useRenameReference('LOCATION');
+  const update = useUpdateLocation();
+  const assignedIds = people.filter((person) => person.locationIds.includes(location.id)).map((person) => person.id);
   const { control, handleSubmit, reset, setError, formState: { errors, isDirty } } = useForm<LocationFormValues>({
     resolver: zodResolver(locationFormSchema),
-    defaultValues: { name: location.name },
+    defaultValues: { name: location.name, personIds: assignedIds },
   });
+
+  // Нове закріплення — лише активна особа й лише за активним місцем; наявне (навіть неактивної особи) лишається в переліку.
+  const personOptions = people
+    .filter((person) => assignedIds.includes(person.id) || (location.isActive && person.isActive))
+    .map((person) => ({ value: person.id, label: person.isActive ? person.name : `${person.name} (неактивна)` }));
 
   async function submit(values: LocationFormValues): Promise<void> {
     try {
-      await rename.mutateAsync({ id: location.id, name: values.name });
+      await update.mutateAsync({ id: location.id, name: values.name, personIds: values.personIds });
       onSaved();
     } catch (error) {
       const failure = publicErrorOf(error, 'Не вдалося зберегти місце зберігання');
       if (failure?.code === 'REFERENCE_NAME_REQUIRED') {
         setError('name', { type: 'server', message: failure.message }, { shouldFocus: true });
+        return;
+      }
+      if (failure?.code === 'PERSON_LOCATION_INACTIVE' || failure?.code === 'PERSON_INACTIVE' || failure?.code === 'CATALOG_RECORD_NOT_FOUND') {
+        setError('personIds', { type: 'server', message: failure.message });
         return;
       }
       notification.error(failureNotification(error, 'Не вдалося зберегти місце зберігання'));
@@ -58,10 +71,39 @@ export function LocationForm({ location, onSaved, onCancel }: Props) {
             <Controller name="name" control={control} render={({ field }) => <Input id={`${formId}-name`} autoFocus {...field} />} />
           </Form.Item>
         </FormSection>
+        <FormSection
+          title="Відповідальні особи"
+          description="Закріплені особи показуються першими, коли в операції обирають особу для цього місця. На залишки й проведення закріплення не впливає."
+        >
+          <Form.Item
+            label="Відповідальні особи"
+            htmlFor={`${formId}-people`}
+            validateStatus={errors.personIds ? 'error' : undefined}
+            help={errors.personIds?.message}
+          >
+            <Controller
+              name="personIds"
+              control={control}
+              render={({ field }) => (
+                <Select
+                  id={`${formId}-people`}
+                  mode="multiple"
+                  allowClear
+                  placeholder="Не закріплено"
+                  showSearch={{ optionFilterProp: 'label' }}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  options={personOptions}
+                />
+              )}
+            />
+          </Form.Item>
+        </FormSection>
         <FormActions status={isDirty ? 'Є незбережені зміни' : null}>
           {isDirty ? <Button onClick={() => reset()}>Скасувати зміни</Button> : null}
           <Button onClick={onCancel}>Закрити</Button>
-          <Button type="primary" htmlType="submit" loading={rename.isPending}>Зберегти</Button>
+          <Button type="primary" htmlType="submit" loading={update.isPending}>Зберегти</Button>
         </FormActions>
       </Card>
     </Form>

@@ -22,15 +22,6 @@ export interface ResponsiblePersonRepository<Transaction> {
   renamePerson(input: { transaction: Transaction; id: string; name: string }): boolean;
   /** `null` is "detect automatically" and removes the stored gender. */
   savePersonGender(input: { transaction: Transaction; personId: string; gender: GrammaticalGender | null }): void;
-  listLocationStates(input: { transaction: Transaction; ids: readonly string[] }): readonly { id: string; isActive: boolean }[];
-  listLocationAssignments(input: { transaction: Transaction; personId: string }): readonly string[];
-  /** Makes the person's assignments exactly `locationIds`. */
-  replaceLocationAssignments(input: { transaction: Transaction; personId: string; locationIds: readonly string[] }): void;
-  findPersonState(input: { transaction: Transaction; id: string }): { id: string; isActive: boolean } | null;
-  /** Idempotent: an existing pair is left as it is. */
-  addLocationAssignment(input: { transaction: Transaction; locationId: string; personId: string }): void;
-  /** Idempotent: a missing pair is not an error. */
-  removeLocationAssignment(input: { transaction: Transaction; locationId: string; personId: string }): void;
   saveAttributeValues(input: {
     transaction: Transaction;
     personId: string;

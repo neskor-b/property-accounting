@@ -1,1 +1,0 @@
-export { AssignPersonModal } from './AssignPersonModal';

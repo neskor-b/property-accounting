@@ -1,7 +1,9 @@
 import type { GrammaticalGender } from '../../../domain/inflection';
 import { normalizeReferenceName, type ReferenceNameFailure } from '../../../domain/reference-name';
-import { planAttributeValues, planLocationAssignments, type PersonAttributeFailure, type PersonLocationFailure } from '../../../domain/responsible-people';
+import { planPersonLocations, type PersonLocationFailure } from '../../../domain/location-assignments';
+import { planAttributeValues, type PersonAttributeFailure } from '../../../domain/responsible-people';
 import { err, ok, type Result } from '../../../domain/result';
+import type { LocationAssignmentRepository } from '../../ports/location-assignment-repository';
 import type { ResponsiblePeopleQueries, ResponsiblePersonDto } from '../../ports/responsible-people-queries';
 import type { ResponsiblePersonRepository } from '../../ports/responsible-person-repository';
 import type { TransactionRunner } from '../../ports/transaction-runner';
@@ -26,6 +28,7 @@ export class ManageResponsiblePeople<Transaction = unknown> {
   public constructor(
     private readonly transactions: TransactionRunner<Transaction>,
     private readonly repository: ResponsiblePersonRepository<Transaction>,
+    private readonly assignments: LocationAssignmentRepository<Transaction>,
     private readonly queries: ResponsiblePeopleQueries,
     private readonly createId: () => string,
   ) {}
@@ -52,7 +55,7 @@ export class ManageResponsiblePeople<Transaction = unknown> {
         this.repository.insertPerson({ transaction, person: { id, name: name.value } });
         this.repository.savePersonGender({ transaction, personId: id, gender: input.gender });
         this.repository.saveAttributeValues({ transaction, personId: id, ...plan.value });
-        this.repository.replaceLocationAssignments({ transaction, personId: id, locationIds: locations.value });
+        this.assignments.replaceLocationsOfPerson({ transaction, personId: id, locationIds: locations.value });
         return ok({ id });
       },
     });
@@ -77,7 +80,7 @@ export class ManageResponsiblePeople<Transaction = unknown> {
         }
         this.repository.savePersonGender({ transaction, personId: input.id, gender: input.gender });
         this.repository.saveAttributeValues({ transaction, personId: input.id, ...plan.value });
-        this.repository.replaceLocationAssignments({ transaction, personId: input.id, locationIds: locations.value });
+        this.assignments.replaceLocationsOfPerson({ transaction, personId: input.id, locationIds: locations.value });
         return ok(undefined);
       },
     });
@@ -85,10 +88,10 @@ export class ManageResponsiblePeople<Transaction = unknown> {
 
   private planLocations(input: { transaction: Transaction; personId: string | null; requested: readonly string[] }) {
     const { transaction, personId, requested } = input;
-    return planLocationAssignments({
+    return planPersonLocations({
       requested,
-      current: personId === null ? [] : this.repository.listLocationAssignments({ transaction, personId }),
-      locations: this.repository.listLocationStates({ transaction, ids: requested }),
+      current: personId === null ? [] : this.assignments.listLocationIdsOfPerson({ transaction, personId }),
+      locations: this.assignments.listLocationStates({ transaction, ids: requested }),
     });
   }
 }

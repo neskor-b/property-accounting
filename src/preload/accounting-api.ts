@@ -149,10 +149,11 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     list: (request) => call(ipcChannels.responsiblePersonList, request),
     create: (request) => call(ipcChannels.responsiblePersonCreate, request),
     update: (request) => call(ipcChannels.responsiblePersonUpdate, request),
-    assignToLocation: (request) => call(ipcChannels.responsiblePersonAssignToLocation, request),
-    unassignFromLocation: (request) => call(ipcChannels.responsiblePersonUnassignFromLocation, request),
   } satisfies AccountingApi['responsiblePeople'];
   const responsiblePeople: AccountingApi['responsiblePeople'] = Object.freeze(responsiblePeopleCapabilities);
+  const locations: AccountingApi['locations'] = Object.freeze({
+    update: (request) => call(ipcChannels.locationUpdate, request),
+  });
   const generatedDocuments: AccountingApi['generatedDocuments'] = Object.freeze({
     generate: (request) => call(ipcChannels.generatedDocumentGenerate, request),
     list: (request) => call(ipcChannels.generatedDocumentList, request),
@@ -177,5 +178,6 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     documentTemplates,
     generatedDocuments,
     responsiblePeople,
+    locations,
   });
 }
