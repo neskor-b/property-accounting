@@ -4,6 +4,7 @@ import {
   responsiblePersonAttributeListRequestSchema, responsiblePersonAttributeDeleteRequestSchema,
   responsiblePersonAttributeRenameRequestSchema, responsiblePersonCreateRequestSchema,
   responsiblePersonListRequestSchema, responsiblePersonUpdateRequestSchema,
+  responsiblePersonAssignToLocationRequestSchema, responsiblePersonUnassignFromLocationRequestSchema,
 } from '../shared/schemas';
 import type { Result } from '../shared/contracts';
 import { publicResult, register, type RegisterIpcHandlersInput } from './register-ipc';
@@ -13,7 +14,7 @@ const attributeValueList = (values: Record<string, string>) =>
   Object.entries(values).map(([attributeId, value]) => ({ attributeId, value }));
 
 export function registerResponsiblePeopleIpc(input: RegisterIpcHandlersInput): void {
-  const { responsiblePersonAttributes: attributes, responsiblePeople: people } = input.services;
+  const { responsiblePersonAttributes: attributes, responsiblePeople: people, locationAssignments } = input.services;
   const command = (channel: IpcChannel) => (result: Result<unknown>) =>
     publicResult({ result, diagnostics: input.diagnostics, channel });
 
@@ -27,4 +28,6 @@ export function registerResponsiblePeopleIpc(input: RegisterIpcHandlersInput): v
   register(input, { channel: ipcChannels.responsiblePersonList, schema: responsiblePersonListRequestSchema, invoke: ({ includeInactive }) => people.list({ includeInactive: includeInactive ?? false }), mapValue: command(ipcChannels.responsiblePersonList) });
   register(input, { channel: ipcChannels.responsiblePersonCreate, schema: responsiblePersonCreateRequestSchema, invoke: ({ attributeValues, ...person }) => people.create({ ...person, attributeValues: attributeValueList(attributeValues) }), mapValue: command(ipcChannels.responsiblePersonCreate) });
   register(input, { channel: ipcChannels.responsiblePersonUpdate, schema: responsiblePersonUpdateRequestSchema, invoke: ({ attributeValues, ...person }) => people.update({ ...person, attributeValues: attributeValueList(attributeValues) }), mapValue: command(ipcChannels.responsiblePersonUpdate) });
+  register(input, { channel: ipcChannels.responsiblePersonAssignToLocation, schema: responsiblePersonAssignToLocationRequestSchema, invoke: (request) => locationAssignments.assign(request), mapValue: command(ipcChannels.responsiblePersonAssignToLocation) });
+  register(input, { channel: ipcChannels.responsiblePersonUnassignFromLocation, schema: responsiblePersonUnassignFromLocationRequestSchema, invoke: (request) => locationAssignments.unassign(request), mapValue: command(ipcChannels.responsiblePersonUnassignFromLocation) });
 }

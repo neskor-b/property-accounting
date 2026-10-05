@@ -149,6 +149,8 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     list: (request) => call(ipcChannels.responsiblePersonList, request),
     create: (request) => call(ipcChannels.responsiblePersonCreate, request),
     update: (request) => call(ipcChannels.responsiblePersonUpdate, request),
+    assignToLocation: (request) => call(ipcChannels.responsiblePersonAssignToLocation, request),
+    unassignFromLocation: (request) => call(ipcChannels.responsiblePersonUnassignFromLocation, request),
   } satisfies AccountingApi['responsiblePeople'];
   const responsiblePeople: AccountingApi['responsiblePeople'] = Object.freeze(responsiblePeopleCapabilities);
   const generatedDocuments: AccountingApi['generatedDocuments'] = Object.freeze({

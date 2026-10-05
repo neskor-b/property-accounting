@@ -83,6 +83,8 @@ export const ipcChannels = Object.freeze({
   responsiblePersonList: 'accounting:responsible-people:list',
   responsiblePersonCreate: 'accounting:responsible-people:create',
   responsiblePersonUpdate: 'accounting:responsible-people:update',
+  responsiblePersonAssignToLocation: 'accounting:responsible-people:assign-to-location',
+  responsiblePersonUnassignFromLocation: 'accounting:responsible-people:unassign-from-location',
   generatedDocumentGenerate: 'accounting:generated-documents:generate',
   generatedDocumentList: 'accounting:generated-documents:list',
   generatedDocumentGetValues: 'accounting:generated-documents:get-values',
