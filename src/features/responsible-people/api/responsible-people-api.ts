@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PersonAttributeDto, ResponsiblePersonDto } from '../../../shared/contracts';
-import type { LocationAssignRequest, LocationUnassignRequest, ResponsiblePersonCreateRequest, ResponsiblePersonUpdateRequest } from '../../../shared/schemas';
+import type { LocationUpdateRequest, ResponsiblePersonCreateRequest, ResponsiblePersonUpdateRequest } from '../../../shared/schemas';
 import { invokeAccountingApi, publicErrorOf } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateHome } from '../../home';
 import { invalidateReferenceOptions, useDeactivateReference } from '../../references';
@@ -154,32 +154,22 @@ export function useUpdateResponsiblePerson() {
   });
 }
 
-// Закріплення з боку місця змінює лише пари «місце — особа»: ПІБ, реквізити й довідник осіб не зачіпає.
-function useInvalidatePeople() {
+// Картка місця зберігання зберігає назву й закріплених осіб однією дією (рішення 56): оновлюються і довідник
+// місць, і кеш осіб, бо закріплення читається з `locationIds` особи.
+export function useUpdateLocation() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: responsiblePeopleKeys.people() });
-}
-
-export function useAssignPersonToLocation() {
-  const invalidate = useInvalidatePeople();
   return useMutation({
-    mutationFn: (request: LocationAssignRequest): Promise<void> => invokeAccountingApi(
-      () => window.accountingApi.responsiblePeople.assignToLocation(request),
-      'Не вдалося закріпити особу',
+    mutationFn: (request: LocationUpdateRequest): Promise<void> => invokeAccountingApi(
+      () => window.accountingApi.locations.update(request),
+      'Не вдалося зберегти місце зберігання',
     ),
-    onSuccess: invalidate,
-    retry: false,
-  });
-}
-
-export function useUnassignPersonFromLocation() {
-  const invalidate = useInvalidatePeople();
-  return useMutation({
-    mutationFn: (request: LocationUnassignRequest): Promise<void> => invokeAccountingApi(
-      () => window.accountingApi.responsiblePeople.unassignFromLocation(request),
-      'Не вдалося відкріпити особу',
-    ),
-    onSuccess: invalidate,
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: responsiblePeopleKeys.people() }),
+        invalidateReferenceOptions(queryClient, 'LOCATION'),
+        invalidateHome(queryClient),
+      ]);
+    },
     retry: false,
   });
 }

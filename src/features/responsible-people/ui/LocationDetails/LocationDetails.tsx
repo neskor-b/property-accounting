@@ -1,16 +1,15 @@
 import { Card, Descriptions, Tag, Typography } from 'antd';
 import { FormSection } from '../../../../renderer/lib/components';
 import type { ReferenceDto, ResponsiblePersonDto } from '../../../../shared/contracts';
-import { LocationPeopleSection } from '../LocationPeopleSection';
+import { LocationAssignedPeople } from '../LocationAssignedPeople';
 
 type Props = {
   readonly location: ReferenceDto;
   readonly assigned: readonly ResponsiblePersonDto[];
-  readonly candidates: readonly ResponsiblePersonDto[];
 };
 
 // Той самий поділ на секції, що й у формі: перегляд і редагування мають виглядати як одна сторінка.
-export function LocationDetails({ location, assigned, candidates }: Props) {
+export function LocationDetails({ location, assigned }: Props) {
   return (
     <Card>
       <FormSection title="Місце" description="За цією назвою місце обирають в операціях, документах і фільтрах.">
@@ -21,9 +20,9 @@ export function LocationDetails({ location, assigned, candidates }: Props) {
       </FormSection>
       <FormSection
         title="Відповідальні особи"
-        description="Закріплені особи показуються першими, коли в операції обирають особу для цього місця. На залишки й проведення закріплення не впливає."
+        description="Закріплені особи показуються першими, коли в операції обирають особу для цього місця. На залишки й проведення закріплення не впливає. Змінюються в режимі редагування."
       >
-        <LocationPeopleSection location={location} assigned={assigned} candidates={candidates} />
+        <LocationAssignedPeople people={assigned} />
       </FormSection>
     </Card>
   );

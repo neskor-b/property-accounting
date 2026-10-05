@@ -38,8 +38,7 @@ import type {
   GrammaticalCase,
   ResponsiblePersonCreateRequest,
   ResponsiblePersonUpdateRequest,
-  LocationAssignRequest,
-  LocationUnassignRequest,
+  LocationUpdateRequest,
 } from './schemas';
 
 export type PublicErrorCode =
@@ -680,6 +679,9 @@ export type AccountingApi = Readonly<{
     renameRole(request: { readonly id: string; readonly roleId: string; readonly name: string }): Promise<Result<void>>;
     deleteRole(request: { readonly id: string; readonly roleId: string }): Promise<Result<void>>;
   }>;
+  locations: Readonly<{
+    update(request: LocationUpdateRequest): Promise<Result<void>>;
+  }>;
   responsiblePeople: Readonly<{
     listAttributes(): Promise<Result<readonly PersonAttributeDto[]>>;
     createAttribute(name: string): Promise<Result<PersonAttributeDto>>;
@@ -691,8 +693,6 @@ export type AccountingApi = Readonly<{
     list(request: { readonly includeInactive?: boolean }): Promise<Result<readonly ResponsiblePersonDto[]>>;
     create(request: ResponsiblePersonCreateRequest): Promise<Result<{ readonly id: string }>>;
     update(request: ResponsiblePersonUpdateRequest): Promise<Result<void>>;
-    assignToLocation(request: LocationAssignRequest): Promise<Result<void>>;
-    unassignFromLocation(request: LocationUnassignRequest): Promise<Result<void>>;
   }>;
   generatedDocuments: Readonly<{
     generate(request: { readonly templateId: string; readonly values: GenerationValuesRequest; readonly title: string; readonly documentId: string | null }): Promise<Result<{ readonly id: string; readonly fileName: string }>>;

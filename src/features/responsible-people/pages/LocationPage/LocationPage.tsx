@@ -36,7 +36,6 @@ export function LocationPage() {
 
   const everyone = people.data ?? [];
   const assigned = everyone.filter((person) => person.locationIds.includes(locationId));
-  const candidates = everyone.filter((person) => person.isActive && !person.locationIds.includes(locationId));
   const showView = () => void navigate({ search: (current) => ({ ...current, mode: 'view' }) });
 
   return (
@@ -54,9 +53,9 @@ export function LocationPage() {
       ) : null}
     >
       {mode === 'edit' ? (
-        <LocationForm location={location} onSaved={showView} onCancel={showView} />
+        <LocationForm location={location} people={everyone} onSaved={showView} onCancel={showView} />
       ) : (
-        <LocationDetails location={location} assigned={assigned} candidates={candidates} />
+        <LocationDetails location={location} assigned={assigned} />
       )}
     </Page>
   );

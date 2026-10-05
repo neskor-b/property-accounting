@@ -158,10 +158,10 @@ export const responsiblePersonUpdateRequestSchema = z.strictObject({
   id: identifierSchema, name: z.string(), gender: personGenderSchema, attributeValues: attributeValuesSchema,
   locationIds: z.array(identifierSchema).max(500),
 });
-export const responsiblePersonAssignToLocationRequestSchema = z.strictObject({ locationId: identifierSchema, personIds: z.array(identifierSchema).min(1).max(500) });
-export const responsiblePersonUnassignFromLocationRequestSchema = z.strictObject({ locationId: identifierSchema, personId: identifierSchema });
-export type LocationAssignRequest = z.infer<typeof responsiblePersonAssignToLocationRequestSchema>;
-export type LocationUnassignRequest = z.infer<typeof responsiblePersonUnassignFromLocationRequestSchema>;
+export const locationUpdateRequestSchema = z.strictObject({
+  id: identifierSchema, name: z.string(), personIds: z.array(identifierSchema).max(500),
+});
+export type LocationUpdateRequest = z.infer<typeof locationUpdateRequestSchema>;
 export type ResponsiblePersonCreateRequest = z.infer<typeof responsiblePersonCreateRequestSchema>;
 export type ResponsiblePersonUpdateRequest = z.infer<typeof responsiblePersonUpdateRequestSchema>;
 export const documentTemplateSetFieldKindRequestSchema = z.strictObject({
