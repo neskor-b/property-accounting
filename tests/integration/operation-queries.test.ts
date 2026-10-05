@@ -75,6 +75,7 @@ async function seed(context: DatabaseContext) {
     inventoryNumber: '10-000-001', name: 'Ноутбук', unit: 'шт',
     unitPriceMinor: 2_500_00, bookId: null, sheet: null,
     categoryId: null,
+    attachedDocumentId: null,
   });
   if (!item.ok) throw new Error('seed: inventory');
 

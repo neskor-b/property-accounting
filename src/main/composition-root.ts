@@ -186,6 +186,7 @@ export function createIpcServices(input: {
       inventoryRepository,
       referenceRepository,
       { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
+      new SqliteInventoryDocumentRepository(),
     ),
     startInventoryService: new StartInventoryService(
       new SqliteTransactionRunner(input.sqlite),

@@ -18,7 +18,7 @@ function inventoryDetailsRequest(values: InventoryDetailsFormValues) {
 
 /** A new card starts on storage: the term begins only with «Почати експлуатацію». */
 export function inventoryCreateRequestFrom(values: InventoryCreateFormValues): InventoryCreateRequest {
-  return inventoryDetailsRequest(values);
+  return { ...inventoryDetailsRequest(values), attachedDocumentId: null };
 }
 
 /** Unchanged term fields write nothing, and a card outside service never sends a term: the

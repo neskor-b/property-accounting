@@ -95,6 +95,7 @@ const serviceTermPartsSchema = z.strictObject({
 
 export const inventoryCreateRequestSchema = inventoryDetailsRequestSchema.extend({
   categoryId: identifierSchema.nullable(),
+  attachedDocumentId: identifierSchema.nullable(),
 });
 
 const inventoryUpdateDetailsRequestSchema = inventoryDetailsRequestSchema.extend({

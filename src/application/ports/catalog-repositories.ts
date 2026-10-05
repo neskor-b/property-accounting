@@ -128,6 +128,7 @@ export type ServiceTermChange =
 
 export type CreateInventoryInput = InventoryDetailsInput & {
   readonly categoryId: string | null;
+  readonly attachedDocumentId: string | null;
 };
 
 export type UpdateInventoryInput = InventoryDetailsInput & {
@@ -174,7 +175,8 @@ export type InventoryError = StorageError
         | 'INVENTORY_NOT_IN_SERVICE'
         | 'INVENTORY_SERVICE_TERM_INVALID'
         | 'INVENTORY_SERVICE_DATE_INVALID'
-        | 'INVENTORY_SERVICE_NOT_STARTED';
+        | 'INVENTORY_SERVICE_NOT_STARTED'
+        | 'DOCUMENT_NOT_FOUND';
       readonly message: string;
     }
   | RecordNotFoundError<'INVENTORY_ITEM'>

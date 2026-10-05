@@ -22,6 +22,7 @@ import type {
   UpdateInventoryInput,
 } from '../../ports/catalog-repositories';
 import type { InventoryCardRecord, InventoryCardWriter } from '../../ports/inventory-card-writer';
+import type { InventoryDocumentRepository } from '../../ports/inventory-document-repository';
 import type { TransactionRunner } from '../../ports/transaction-runner';
 import { inventoryCardNotFound, inventoryStorageFailure } from './inventory-failures';
 import { normalizeInventoryFilters, normalizeInventorySearch } from './inventory-filters';
@@ -65,6 +66,10 @@ function inventoryNumberTaken(): InventoryError {
   };
 }
 
+function attachedDocumentNotFound(): InventoryError {
+  return { code: 'DOCUMENT_NOT_FOUND', message: 'Документ не знайдено' };
+}
+
 function inventoryNotInService(): InventoryError {
   return {
     code: 'INVENTORY_NOT_IN_SERVICE',
@@ -79,6 +84,7 @@ export class ManageInventory<Transaction = unknown> {
     private readonly repository: InventoryRepository,
     private readonly references: ReferenceQuery,
     private readonly clock: InventoryClock,
+    private readonly documentLinks: InventoryDocumentRepository<Transaction>,
   ) {}
 
   public search(query: InventorySearch): Promise<Page<InventorySummaryDto>> {
@@ -115,7 +121,14 @@ export class ManageInventory<Transaction = unknown> {
         if (this.writer.inventoryNumberTaken(transaction, { inventoryNumber: card.inventoryNumber, exceptId: null })) {
           return err(inventoryNumberTaken());
         }
+        const documentId = input.attachedDocumentId;
+        if (documentId !== null && !this.documentLinks.documentExists(transaction, documentId)) {
+          return err(attachedDocumentNotFound());
+        }
         this.writer.insert(transaction, { id, card, timestamp: this.clock.now() });
+        if (documentId !== null) {
+          this.documentLinks.attach(transaction, { inventoryItemId: id, documentId });
+        }
         return ok(undefined);
       },
     });

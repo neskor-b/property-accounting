@@ -61,6 +61,21 @@ describe('typed IPC request schemas', () => {
     expect(result.success).toBe(false);
   });
 
+  it('requires attachedDocumentId on card creation, accepting null', () => {
+    const request = {
+      inventoryNumber: 'INV-1',
+      name: 'Printer',
+      unit: 'шт.',
+      unitPriceMinor: 100,
+      bookId: null,
+      sheet: null,
+      categoryId: null,
+    };
+
+    expect(inventoryCreateRequestSchema.safeParse(request).success).toBe(false);
+    expect(inventoryCreateRequestSchema.safeParse({ ...request, attachedDocumentId: null }).success).toBe(true);
+  });
+
   it('rejects a service term on card creation', () => {
     const result = inventoryCreateRequestSchema.safeParse({
       inventoryNumber: 'INV-1',
@@ -70,6 +85,7 @@ describe('typed IPC request schemas', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
+      attachedDocumentId: null,
       serviceTermChange: { kind: 'KEEP' },
     });
 
@@ -600,6 +616,7 @@ describe('preload accounting API', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
+      attachedDocumentId: null,
     } as const;
     const inventoryUpdateRequest = {
       inventoryNumber: '0000000000000000000000000000042',
@@ -1940,6 +1957,7 @@ describe('main-process IPC handlers', () => {
         bookId: null,
         sheet: null,
         categoryId: null,
+        attachedDocumentId: null,
       },
     );
 
@@ -1990,6 +2008,7 @@ describe('main-process IPC handlers', () => {
           bookId: null,
           sheet: null,
           categoryId: null,
+          attachedDocumentId: null,
         },
       ),
     ).resolves.toEqual({

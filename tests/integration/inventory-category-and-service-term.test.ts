@@ -11,6 +11,7 @@ import type { OperationDraft } from '../../src/domain/operations';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteInventoryRepository, SqliteReferenceRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteInventoryCardWriter } from '../../src/infrastructure/database/sqlite-inventory-card-writer';
+import { SqliteInventoryDocumentRepository } from '../../src/infrastructure/database/sqlite-inventory-document-repository';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
@@ -249,6 +250,7 @@ function createWriteServices() {
     base.repository,
     new SqliteReferenceRepository(base.sqlite),
     system,
+    new SqliteInventoryDocumentRepository(),
   );
   base.sqlite.exec(`
     INSERT INTO inventory_categories (id, name) VALUES ('cat-1', 'Меблі'), ('cat-2', 'Техніка');
@@ -268,6 +270,7 @@ const details = {
 const create = (overrides: Partial<CreateInventoryInput> = {}): CreateInventoryInput => ({
   ...details,
   categoryId: null,
+  attachedDocumentId: null,
   ...overrides,
 });
 const update = (overrides: Partial<UpdateInventoryInput> = {}): UpdateInventoryInput => ({
