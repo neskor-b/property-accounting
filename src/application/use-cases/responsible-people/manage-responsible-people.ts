@@ -1,6 +1,6 @@
 import type { GrammaticalGender } from '../../../domain/inflection';
 import { normalizeReferenceName, type ReferenceNameFailure } from '../../../domain/reference-name';
-import { planAttributeValues, type PersonAttributeFailure } from '../../../domain/responsible-people';
+import { planAttributeValues, planLocationAssignments, type PersonAttributeFailure, type PersonLocationFailure } from '../../../domain/responsible-people';
 import { err, ok, type Result } from '../../../domain/result';
 import type { ResponsiblePeopleQueries, ResponsiblePersonDto } from '../../ports/responsible-people-queries';
 import type { ResponsiblePersonRepository } from '../../ports/responsible-person-repository';
@@ -8,6 +8,7 @@ import type { TransactionRunner } from '../../ports/transaction-runner';
 
 export type ResponsiblePeopleFailure =
   | PersonAttributeFailure
+  | PersonLocationFailure
   | ReferenceNameFailure
   | { code: 'STORAGE_FAILURE'; message: string }
   | { code: 'CATALOG_RECORD_NOT_FOUND'; message: string; recordType: 'RESPONSIBLE_PERSON'; recordId: string };
@@ -16,6 +17,7 @@ type PersonInput = {
   name: string;
   gender: GrammaticalGender | null;
   attributeValues: readonly { attributeId: string; value: string }[];
+  locationIds: readonly string[];
 };
 
 const storageFailure: ResponsiblePeopleFailure = { code: 'STORAGE_FAILURE', message: 'Не вдалося зберегти відповідальну особу' };
@@ -44,10 +46,13 @@ export class ManageResponsiblePeople<Transaction = unknown> {
       work: (transaction) => {
         const plan = planAttributeValues({ requested: input.attributeValues, attributes: this.repository.listAttributes({ transaction }) });
         if (!plan.ok) return plan;
+        const locations = this.planLocations({ transaction, personId: null, requested: input.locationIds });
+        if (!locations.ok) return locations;
         const id = this.createId();
         this.repository.insertPerson({ transaction, person: { id, name: name.value } });
         this.repository.savePersonGender({ transaction, personId: id, gender: input.gender });
         this.repository.saveAttributeValues({ transaction, personId: id, ...plan.value });
+        this.repository.replaceLocationAssignments({ transaction, personId: id, locationIds: locations.value });
         return ok({ id });
       },
     });
@@ -65,13 +70,25 @@ export class ManageResponsiblePeople<Transaction = unknown> {
       work: (transaction) => {
         const plan = planAttributeValues({ requested: input.attributeValues, attributes: this.repository.listAttributes({ transaction }) });
         if (!plan.ok) return plan;
+        const locations = this.planLocations({ transaction, personId: input.id, requested: input.locationIds });
+        if (!locations.ok) return locations;
         if (!this.repository.renamePerson({ transaction, id: input.id, name: name.value })) {
           return err({ code: 'CATALOG_RECORD_NOT_FOUND', message: 'Відповідальну особу не знайдено', recordType: 'RESPONSIBLE_PERSON', recordId: input.id });
         }
         this.repository.savePersonGender({ transaction, personId: input.id, gender: input.gender });
         this.repository.saveAttributeValues({ transaction, personId: input.id, ...plan.value });
+        this.repository.replaceLocationAssignments({ transaction, personId: input.id, locationIds: locations.value });
         return ok(undefined);
       },
+    });
+  }
+
+  private planLocations(input: { transaction: Transaction; personId: string | null; requested: readonly string[] }) {
+    const { transaction, personId, requested } = input;
+    return planLocationAssignments({
+      requested,
+      current: personId === null ? [] : this.repository.listLocationAssignments({ transaction, personId }),
+      locations: this.repository.listLocationStates({ transaction, ids: requested }),
     });
   }
 }

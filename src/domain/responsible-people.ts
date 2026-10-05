@@ -52,3 +52,29 @@ export function planAttributeValues(input: {
   }
   return ok({ upserts, removals });
 }
+
+export type PersonLocationFailure =
+  | { code: 'PERSON_LOCATION_NOT_FOUND'; message: 'Місце зберігання не знайдено' }
+  | { code: 'PERSON_LOCATION_INACTIVE'; message: 'Місце зберігання деактивовано' };
+
+/**
+ * The request is the desired set of assignments. An assignment to a location that has been
+ * deactivated since stays valid, so it never blocks other edits; a new one is refused.
+ */
+export function planLocationAssignments(input: {
+  requested: readonly string[];
+  current: readonly string[];
+  locations: readonly { id: string; isActive: boolean }[];
+}): Result<readonly string[], PersonLocationFailure> {
+  const known = new Map(input.locations.map((location) => [location.id, location]));
+  const alreadyAssigned = new Set(input.current);
+  const planned = [...new Set(input.requested)];
+  for (const id of planned) {
+    const location = known.get(id);
+    if (!location) return err({ code: 'PERSON_LOCATION_NOT_FOUND', message: 'Місце зберігання не знайдено' });
+    if (!location.isActive && !alreadyAssigned.has(id)) {
+      return err({ code: 'PERSON_LOCATION_INACTIVE', message: 'Місце зберігання деактивовано' });
+    }
+  }
+  return ok(planned);
+}

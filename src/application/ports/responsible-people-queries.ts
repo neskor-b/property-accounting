@@ -14,6 +14,8 @@ export type ResponsiblePersonDto = {
   readonly isActive: boolean;
   readonly updatedAt: string;
   readonly gender: GrammaticalGender | null;
+  /** Every assignment, including those to deactivated locations, ordered by location id. */
+  readonly locationIds: readonly string[];
   readonly attributeValues: readonly { readonly attributeId: string; readonly value: string }[];
 };
 

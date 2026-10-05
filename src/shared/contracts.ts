@@ -131,6 +131,8 @@ export type PublicErrorCode =
   | 'PERSON_ATTRIBUTE_IN_USE'
   | 'PERSON_ATTRIBUTE_INACTIVE'
   | 'PERSON_ATTRIBUTE_VALUE_TOO_LONG'
+  | 'PERSON_LOCATION_NOT_FOUND'
+  | 'PERSON_LOCATION_INACTIVE'
   | 'TEMPLATE_MARKUP_INVALID'
   | 'TEMPLATE_NOT_FOUND'
   | 'TEMPLATE_FIELD_NOT_FOUND'
@@ -643,6 +645,7 @@ export type ResponsiblePersonDto = {
   readonly id: string; readonly name: string; readonly isActive: boolean; readonly updatedAt: string;
   readonly gender: 'MASCULINE' | 'FEMININE' | null;
   readonly attributeValues: readonly { readonly attributeId: string; readonly value: string }[];
+  readonly locationIds: readonly string[];
 };
 export type InflectedValueDto = { readonly text: string; readonly warning: 'GENDER_UNKNOWN' | 'NAME_NOT_RECOGNIZED' | null };
 export type InflectionRequestDto = {

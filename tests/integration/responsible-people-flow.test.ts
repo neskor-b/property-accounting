@@ -40,7 +40,7 @@ describe('responsible people flow', () => {
 
     const created = await f.people.create({
       name: ' Іваненко Олена Петрівна ', gender: 'FEMININE',
-      attributeValues: [{ attributeId: rank, value: ' солдат ' }, { attributeId: post, value: '' }],
+      attributeValues: [{ attributeId: rank, value: ' солдат ' }, { attributeId: post, value: '' }], locationIds: [],
     });
     expect(created).toMatchObject({ ok: true });
     expect(await f.people.list({ includeInactive: false })).toMatchObject({
@@ -51,41 +51,41 @@ describe('responsible people flow', () => {
 
   it('rejects an empty name and stores nothing', async () => {
     const f = flow();
-    expect(await f.people.create({ name: '  ', gender: null, attributeValues: [] }))
+    expect(await f.people.create({ name: '  ', gender: null, attributeValues: [], locationIds: [] }))
       .toMatchObject({ ok: false, error: { code: 'REFERENCE_NAME_REQUIRED' } });
     expect(f.sqlite.prepare('SELECT COUNT(*) AS total FROM responsible_people').get()).toEqual({ total: 0 });
   });
 
   it('update sets and clears gender', async () => {
     const f = flow();
-    const created = await f.people.create({ name: 'Іваненко', gender: null, attributeValues: [] });
+    const created = await f.people.create({ name: 'Іваненко', gender: null, attributeValues: [], locationIds: [] });
     if (!created.ok) throw new Error('create failed');
     const read = async () => {
       const list = await f.people.list({ includeInactive: false });
       return list.ok ? list.value[0].gender : 'failed';
     };
 
-    await f.people.update({ id: created.value.id, name: 'Іваненко', gender: 'FEMININE', attributeValues: [] });
+    await f.people.update({ id: created.value.id, name: 'Іваненко', gender: 'FEMININE', attributeValues: [], locationIds: [] });
     expect(await read()).toBe('FEMININE');
-    await f.people.update({ id: created.value.id, name: 'Іваненко', gender: null, attributeValues: [] });
+    await f.people.update({ id: created.value.id, name: 'Іваненко', gender: null, attributeValues: [], locationIds: [] });
     expect(await read()).toBeNull();
   });
 
   it('update fails for a missing person', async () => {
     const f = flow();
-    expect(await f.people.update({ id: 'missing', name: 'Хтось', gender: null, attributeValues: [] }))
+    expect(await f.people.update({ id: 'missing', name: 'Хтось', gender: null, attributeValues: [], locationIds: [] }))
       .toMatchObject({ ok: false, error: { code: 'CATALOG_RECORD_NOT_FOUND', recordType: 'RESPONSIBLE_PERSON', recordId: 'missing' } });
   });
 
   it('rejects the whole save when an attribute became inactive', async () => {
     const f = flow();
     const { rank } = await twoAttributes(f);
-    const created = await f.people.create({ name: 'Стара назва', gender: null, attributeValues: [{ attributeId: rank, value: 'солдат' }] });
+    const created = await f.people.create({ name: 'Стара назва', gender: null, attributeValues: [{ attributeId: rank, value: 'солдат' }], locationIds: [] });
     if (!created.ok) throw new Error('create failed');
     await f.attributes.deactivate(rank);
 
     const result = await f.people.update({
-      id: created.value.id, name: 'Нова назва', gender: 'MASCULINE', attributeValues: [{ attributeId: rank, value: 'сержант' }],
+      id: created.value.id, name: 'Нова назва', gender: 'MASCULINE', attributeValues: [{ attributeId: rank, value: 'сержант' }], locationIds: [],
     });
 
     expect(result).toMatchObject({ ok: false, error: { code: 'PERSON_ATTRIBUTE_INACTIVE' } });
@@ -99,12 +99,12 @@ describe('responsible people flow', () => {
     const { rank, post } = await twoAttributes(f);
     const created = await f.people.create({
       name: 'Особа', gender: null,
-      attributeValues: [{ attributeId: rank, value: 'солдат' }, { attributeId: post, value: 'водій' }],
+      attributeValues: [{ attributeId: rank, value: 'солдат' }, { attributeId: post, value: 'водій' }], locationIds: [],
     });
     if (!created.ok) throw new Error('create failed');
     await f.attributes.deactivate(rank);
 
-    await f.people.update({ id: created.value.id, name: 'Особа', gender: null, attributeValues: [{ attributeId: post, value: 'механік' }] });
+    await f.people.update({ id: created.value.id, name: 'Особа', gender: null, attributeValues: [{ attributeId: post, value: 'механік' }], locationIds: [] });
 
     expect(f.sqlite.prepare('SELECT attribute_id AS attributeId, value FROM responsible_person_attribute_values ORDER BY attribute_id').all())
       .toEqual([{ attributeId: rank, value: 'солдат' }, { attributeId: post, value: 'механік' }].sort((a, b) => a.attributeId.localeCompare(b.attributeId)));
@@ -113,10 +113,10 @@ describe('responsible people flow', () => {
   it('removes a value when it is blank', async () => {
     const f = flow();
     const { rank } = await twoAttributes(f);
-    const created = await f.people.create({ name: 'Особа', gender: null, attributeValues: [{ attributeId: rank, value: 'солдат' }] });
+    const created = await f.people.create({ name: 'Особа', gender: null, attributeValues: [{ attributeId: rank, value: 'солдат' }], locationIds: [] });
     if (!created.ok) throw new Error('create failed');
 
-    await f.people.update({ id: created.value.id, name: 'Особа', gender: null, attributeValues: [{ attributeId: rank, value: '  ' }] });
+    await f.people.update({ id: created.value.id, name: 'Особа', gender: null, attributeValues: [{ attributeId: rank, value: '  ' }], locationIds: [] });
 
     expect(f.sqlite.prepare('SELECT COUNT(*) AS total FROM responsible_person_attribute_values').get()).toEqual({ total: 0 });
   });
@@ -124,7 +124,7 @@ describe('responsible people flow', () => {
   it('lists inactive people only on request, with their values', async () => {
     const f = flow();
     const { rank } = await twoAttributes(f);
-    await f.people.create({ name: 'Активна', gender: null, attributeValues: [{ attributeId: rank, value: 'солдат' }] });
+    await f.people.create({ name: 'Активна', gender: null, attributeValues: [{ attributeId: rank, value: 'солдат' }], locationIds: [] });
     f.sqlite.prepare("INSERT INTO responsible_people (id, name, is_active) VALUES ('old', 'Стара', 0)").run();
 
     const active = await f.people.list({ includeInactive: false });
@@ -158,7 +158,7 @@ describe('responsible people flow', () => {
   it('activates a deactivated attribute and keeps its values', async () => {
     const f = flow();
     const { rank } = await twoAttributes(f);
-    const created = await f.people.create({ name: 'Особа', gender: null, attributeValues: [{ attributeId: rank, value: 'солдат' }] });
+    const created = await f.people.create({ name: 'Особа', gender: null, attributeValues: [{ attributeId: rank, value: 'солдат' }], locationIds: [] });
     if (!created.ok) throw new Error('create failed');
     await f.attributes.deactivate(rank);
 
@@ -174,5 +174,69 @@ describe('responsible people flow', () => {
     expect(await f.attributes.deactivate(rank)).toEqual({ ok: true, value: undefined });
     expect(await f.attributes.list()).toMatchObject({ ok: true, value: [{ id: rank, isActive: false }, { isActive: true }] });
     expect(await f.attributes.deactivate('missing')).toMatchObject({ ok: false, error: { code: 'PERSON_ATTRIBUTE_NOT_FOUND' } });
+  });
+
+  describe('location assignments', () => {
+    function addLocations(f: ReturnType<typeof flow>, ids: readonly string[]) {
+      for (const id of ids) f.sqlite.prepare('INSERT INTO locations (id, name) VALUES (?, ?)').run(id, `Місце ${id}`);
+    }
+    const assignmentRows = (f: ReturnType<typeof flow>) =>
+      f.sqlite.prepare('SELECT location_id AS locationId FROM location_person_assignments ORDER BY location_id').all();
+
+    it('creates a person with locations and lists them ordered by location id', async () => {
+      const f = flow();
+      addLocations(f, ['loc-a', 'loc-b']);
+      const created = await f.people.create({ name: 'Іваненко', gender: null, attributeValues: [], locationIds: ['loc-b', 'loc-a'] });
+      expect(created).toMatchObject({ ok: true });
+      expect(await f.people.list({ includeInactive: false })).toMatchObject({ ok: true, value: [{ locationIds: ['loc-a', 'loc-b'] }] });
+    });
+
+    it('rejects an unknown location and stores no person', async () => {
+      const f = flow();
+      expect(await f.people.create({ name: 'Іваненко', gender: null, attributeValues: [], locationIds: ['missing'] }))
+        .toMatchObject({ ok: false, error: { code: 'PERSON_LOCATION_NOT_FOUND' } });
+      expect(f.sqlite.prepare('SELECT COUNT(*) AS total FROM responsible_people').get()).toEqual({ total: 0 });
+    });
+
+    it('keeps an assignment to a deactivated location when the person is edited', async () => {
+      const f = flow();
+      addLocations(f, ['loc-a']);
+      const created = await f.people.create({ name: 'Іваненко', gender: null, attributeValues: [], locationIds: ['loc-a'] });
+      if (!created.ok) throw new Error('create failed');
+      f.sqlite.prepare('UPDATE locations SET is_active = 0 WHERE id = ?').run('loc-a');
+
+      const updated = await f.people.update({ id: created.value.id, name: 'Іваненко Олена', gender: null, attributeValues: [], locationIds: ['loc-a'] });
+      expect(updated).toEqual({ ok: true, value: undefined });
+      expect(await f.people.list({ includeInactive: false })).toMatchObject({ ok: true, value: [{ name: 'Іваненко Олена', locationIds: ['loc-a'] }] });
+    });
+
+    it('rejects a new assignment to a deactivated location and keeps the person unchanged', async () => {
+      const f = flow();
+      addLocations(f, ['loc-c']);
+      f.sqlite.prepare('UPDATE locations SET is_active = 0 WHERE id = ?').run('loc-c');
+      const created = await f.people.create({ name: 'Іваненко', gender: null, attributeValues: [], locationIds: [] });
+      if (!created.ok) throw new Error('create failed');
+
+      expect(await f.people.update({ id: created.value.id, name: 'Інше імʼя', gender: null, attributeValues: [], locationIds: ['loc-c'] }))
+        .toMatchObject({ ok: false, error: { code: 'PERSON_LOCATION_INACTIVE' } });
+      expect(await f.people.list({ includeInactive: false })).toMatchObject({ ok: true, value: [{ name: 'Іваненко', locationIds: [] }] });
+    });
+
+    it('stores one row for a location repeated in the request', async () => {
+      const f = flow();
+      addLocations(f, ['loc-a']);
+      expect(await f.people.create({ name: 'Іваненко', gender: null, attributeValues: [], locationIds: ['loc-a', 'loc-a'] }))
+        .toMatchObject({ ok: true });
+      expect(assignmentRows(f)).toEqual([{ locationId: 'loc-a' }]);
+    });
+
+    it('removes every assignment when update sends an empty list', async () => {
+      const f = flow();
+      addLocations(f, ['loc-a', 'loc-b']);
+      const created = await f.people.create({ name: 'Іваненко', gender: null, attributeValues: [], locationIds: ['loc-a', 'loc-b'] });
+      if (!created.ok) throw new Error('create failed');
+      await f.people.update({ id: created.value.id, name: 'Іваненко', gender: null, attributeValues: [], locationIds: [] });
+      expect(assignmentRows(f)).toEqual([]);
+    });
   });
 });

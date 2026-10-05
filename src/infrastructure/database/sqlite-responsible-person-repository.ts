@@ -87,6 +87,28 @@ export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepos
       ON CONFLICT(person_id) DO UPDATE SET gender = excluded.gender`).run(personId, gender);
   }
 
+  public listLocationStates(input: { transaction: Database; ids: readonly string[] }): readonly { id: string; isActive: boolean }[] {
+    const find = input.transaction.prepare('SELECT id, is_active AS isActive FROM locations WHERE id = ?');
+    const states: { id: string; isActive: boolean }[] = [];
+    for (const id of new Set(input.ids)) {
+      const row = find.get(id) as { id: string; isActive: number } | undefined;
+      if (row) states.push({ id: row.id, isActive: row.isActive === 1 });
+    }
+    return states;
+  }
+
+  public listLocationAssignments(input: { transaction: Database; personId: string }): readonly string[] {
+    return (input.transaction.prepare('SELECT location_id AS locationId FROM location_person_assignments WHERE person_id = ?')
+      .all(input.personId) as { locationId: string }[]).map((row) => row.locationId);
+  }
+
+  public replaceLocationAssignments(input: { transaction: Database; personId: string; locationIds: readonly string[] }): void {
+    const { transaction, personId } = input;
+    transaction.prepare('DELETE FROM location_person_assignments WHERE person_id = ?').run(personId);
+    const insert = transaction.prepare('INSERT INTO location_person_assignments (location_id, person_id) VALUES (?, ?)');
+    for (const locationId of input.locationIds) insert.run(locationId, personId);
+  }
+
   public saveAttributeValues(input: {
     transaction: Database; personId: string;
     upserts: readonly { attributeId: string; value: string }[]; removals: readonly string[];

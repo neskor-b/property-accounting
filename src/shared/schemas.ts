@@ -152,9 +152,11 @@ const personGenderSchema = z.enum(['MASCULINE', 'FEMININE']).nullable();
 const attributeValuesSchema = z.record(identifierSchema, z.string());
 export const responsiblePersonCreateRequestSchema = z.strictObject({
   name: z.string(), gender: personGenderSchema, attributeValues: attributeValuesSchema,
+  locationIds: z.array(identifierSchema).max(500),
 });
 export const responsiblePersonUpdateRequestSchema = z.strictObject({
   id: identifierSchema, name: z.string(), gender: personGenderSchema, attributeValues: attributeValuesSchema,
+  locationIds: z.array(identifierSchema).max(500),
 });
 export type ResponsiblePersonCreateRequest = z.infer<typeof responsiblePersonCreateRequestSchema>;
 export type ResponsiblePersonUpdateRequest = z.infer<typeof responsiblePersonUpdateRequestSchema>;

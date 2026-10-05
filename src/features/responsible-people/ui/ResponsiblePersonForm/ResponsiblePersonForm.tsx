@@ -55,7 +55,7 @@ export function ResponsiblePersonForm({ person, attributes, onSaved, onCancel }:
   });
 
   async function submit(values: PersonFormValues): Promise<void> {
-    const request = { name: values.name, gender: values.gender === 'AUTO' ? null : values.gender, attributeValues: values.attributeValues };
+    const request = { name: values.name, gender: values.gender === 'AUTO' ? null : values.gender, attributeValues: values.attributeValues, locationIds: [...(person?.locationIds ?? [])] };
     try {
       if (person) {
         await update.mutateAsync({ id: person.id, ...request });
