@@ -47,6 +47,10 @@ export function ReferenceSelect({
   // the subtree it destroys. Bumping this on every open forces a fresh mount, so a new session
   // starts from a blank field rather than the previous attempt's typed name.
   const [creationSession, setCreationSession] = useState(0);
+  // Група «інших» записів (`preferred`) за замовчуванням згорнута: показати всіх — окрема дія, а пошук
+  // розгортає її сам, щоб не ховати збігів. Обидва стани живуть лише поки відкритий випадний список.
+  const [isOthersExpanded, setIsOthersExpanded] = useState(false);
+  const [searchText, setSearchText] = useState('');
 
   // useCreateReference invalidates normally now, so a mounted field sees the new entry through the
   // same refetch as every other consumer of this kind (§8.7) — no local mirror to keep in sync.
@@ -56,12 +60,24 @@ export function ReferenceSelect({
     .filter((entry) => allowedIds === undefined || allowedIds.has(entry.id) || entry.id === value)
     .map((entry) => ({ value: entry.id, label: entry.name, disabled: !entry.isActive }));
   const preferredOptions = preferred ? visibleOptions.filter((option) => !option.disabled && preferred.ids.has(option.value)) : [];
-  const options: SelectProps['options'] = preferred && preferredOptions.length > 0
+  const otherOptions = visibleOptions.filter((option) => !preferredOptions.includes(option));
+  const isGrouped = preferred !== undefined && preferredOptions.length > 0;
+  // Вибраний запис із «інших» лишає групу розгорнутою: інакше поле показало б сирий ідентифікатор.
+  const isOthersShown = isOthersExpanded || searchText.trim() !== '' || otherOptions.some((option) => option.value === value);
+  const options: SelectProps['options'] = isGrouped
     ? [
         { label: preferred.label, options: preferredOptions },
-        { label: preferred.othersLabel, options: visibleOptions.filter((option) => !preferredOptions.includes(option)) },
+        ...(isOthersShown ? [{ label: preferred.othersLabel, options: otherOptions }] : []),
       ]
     : visibleOptions;
+  const collapsedOthersCount = isGrouped && !isOthersShown ? otherOptions.length : 0;
+
+  function handleOpenChange(open: boolean): void {
+    if (!open) {
+      setIsOthersExpanded(false);
+      setSearchText('');
+    }
+  }
 
   function openCreation(): void {
     setCreationSession((session) => session + 1);
@@ -88,6 +104,13 @@ export function ReferenceSelect({
     return (
       <>
         {menu}
+        {collapsedOthersCount > 0 && preferred ? (
+          <div className={styles.createAction}>
+            <Button type="link" size="small" onClick={() => setIsOthersExpanded(true)}>
+              {`Показати: ${preferred.othersLabel} (${collapsedOthersCount})`}
+            </Button>
+          </div>
+        ) : null}
         <Divider style={{ margin: '4px 0' }} />
         {createAction}
       </>
@@ -126,7 +149,9 @@ export function ReferenceSelect({
         disabled={catalog.isError || disabled || undefined}
         showSearch={{
           optionFilterProp: 'label',
+          onSearch: setSearchText,
         }}
+        onOpenChange={handleOpenChange}
         // Ant Design's Select shows its placeholder only for a null/undefined value; a bound ''
         // renders as a real, empty-label selection instead. The form's own '' sentinel is
         // untouched — this mapping is local to the Select's props.
