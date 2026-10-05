@@ -1,6 +1,7 @@
 import { App as AntdApp, Input, Select, Space, Typography } from 'antd';
 import { useEffect, useState } from 'react';
 import { FilterDrawer, SearchSelect } from '../../../../renderer/lib/components';
+import { DocumentTypeTabs } from '../DocumentTypeTabs/DocumentTypeTabs';
 import { formatDocumentLabel, useDocumentOptionSource } from '../../../documents';
 import { useReferenceOptions } from '../../../references';
 import {
@@ -36,8 +37,12 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
   const categories = useReferenceOptions('INVENTORY_CATEGORY');
   const locations = useReferenceOptions('LOCATION');
   const persons = useReferenceOptions('RESPONSIBLE_PERSON');
+  // Ephemeral, like the draft: it only narrows the document field's own options and is never
+  // applied to the route.
+  const [documentTypeId, setDocumentTypeId] = useState<string | null>(null);
   const documents = useDocumentOptionSource({
     selectedValue: draft.documentId ?? '',
+    documentTypeIds: documentTypeId === null ? undefined : [documentTypeId],
     toOption: (document) => ({ value: document.id, label: formatDocumentLabel(document) }),
     linkedToInventory: true,
   });
@@ -80,6 +85,7 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
     // currently-applied filters synchronously, before the drawer's content renders, instead of an
     // effect that would make this a second owner of the applied filters.
     setDraft(filters);
+    setDocumentTypeId(null);
   }
 
   function handleApply(): void {
@@ -193,8 +199,12 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
           onChange={(value) => setDraft({ ...draft, documentId: value === '' ? null : value })}
           onBlur={() => undefined}
           disabled={false}
-          emptyNotice={<Typography.Text type="secondary">Немає документів, пов'язаних з майном</Typography.Text>}
+          // A type tab with no documents is not an empty catalog: the notice names the catalog.
+          emptyNotice={documentTypeId === null
+            ? <Typography.Text type="secondary">Немає документів, пов'язаних з майном</Typography.Text>
+            : null}
           popupAction={null}
+          popupHeader={<DocumentTypeTabs value={documentTypeId} onChange={setDocumentTypeId} />}
         />
       </Space>
     </FilterDrawer>

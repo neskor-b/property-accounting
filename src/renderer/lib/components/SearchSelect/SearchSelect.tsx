@@ -18,6 +18,9 @@ type SearchSelectProps = {
   readonly emptyNotice: ReactNode;
   // An action at the dropdown's end (for example, “Create document”); null when unavailable.
   readonly popupAction: ReactNode;
+  // Controls above the options (for example, type tabs). Shown even when the narrowed list is
+  // empty, so a tab with no results can still be left.
+  readonly popupHeader?: ReactNode;
 };
 
 export function SearchSelect({
@@ -33,6 +36,7 @@ export function SearchSelect({
   disabled,
   emptyNotice,
   popupAction,
+  popupHeader,
 }: SearchSelectProps) {
   return (
     <>
@@ -67,10 +71,16 @@ export function SearchSelect({
           if (source.isEmptyCatalog) {
             // The empty catalog is already named under the field; do not duplicate that copy in
             // the open dropdown.
-            return popupAction ? <div className={styles.popupAction}>{popupAction}</div> : menu;
+            return (
+              <>
+                {popupHeader}
+                {popupAction ? <div className={styles.popupAction}>{popupAction}</div> : menu}
+              </>
+            );
           }
           return (
             <>
+              {popupHeader}
               {menu}
               {source.hasNextPage || popupAction ? (
                 <>
