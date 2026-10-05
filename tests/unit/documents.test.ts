@@ -136,7 +136,7 @@ describe('ManageDocuments.delete', () => {
     const card: DocumentCardDto = {
       ...input(), id: 'document', documentTypeName: 'Накладна', statusName: 'Оформлено',
       registerName: 'Журнал', createdAt: '2026-09-28',
-      updatedAt: '2026-09-28', tags: [], linkedDocuments: [], linkedOperations: [],
+      updatedAt: '2026-09-28', tags: [], linkedInventoryCount: 0, linkedDocuments: [], linkedOperations: [],
     };
     const repository = {
       getCard: vi.fn(async () => exists ? card : null),

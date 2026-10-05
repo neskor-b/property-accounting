@@ -280,6 +280,7 @@ export const documentSearchRequestSchema = z.strictObject({
   documentTypeIds: z.array(identifierSchema).optional(),
   statusId: identifierSchema.optional(),
   registerId: identifierSchema.optional(),
+  linkedToInventory: z.literal(true).optional(),
   dateFrom: z.string().optional(),
   dateTo: z.string().optional(),
   completion: z.enum(['UNFINISHED', 'FINAL']).optional(),

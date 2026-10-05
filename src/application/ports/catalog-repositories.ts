@@ -258,6 +258,8 @@ export type LinkedOperationLineDto = {
 };
 
 export type DocumentCardDto = DocumentDto & {
+  /** Distinct inventory cards that list this document on their «Документи» tab. */
+  readonly linkedInventoryCount: number;
   readonly linkedDocuments: readonly DocumentDto[];
   readonly linkedOperations: readonly LinkedOperationDto[];
 };
@@ -273,6 +275,8 @@ export type DocumentSearch = {
   readonly documentTypeIds?: readonly string[];
   readonly statusId?: string;
   readonly registerId?: string;
+  /** Only documents listed on some inventory card's «Документи» tab. */
+  readonly linkedToInventory?: true;
   readonly dateFrom?: string;
   readonly dateTo?: string;
   readonly completion?: 'UNFINISHED' | 'FINAL';

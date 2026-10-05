@@ -397,6 +397,8 @@ export type DocumentDto = {
 };
 
 export type DocumentCardDto = DocumentDto & {
+  /** Distinct inventory cards that list this document on their «Документи» tab. */
+  readonly linkedInventoryCount: number;
   readonly linkedDocuments: readonly DocumentDto[];
   readonly linkedOperations: readonly LinkedOperationDto[];
 };

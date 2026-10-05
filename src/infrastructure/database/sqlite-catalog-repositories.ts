@@ -813,6 +813,9 @@ export class SqliteDocumentRepository implements DocumentRepository {
         clauses.push('documents.register_id = ?');
         parameters.push(query.registerId);
       }
+      if (query.linkedToInventory) {
+        clauses.push(`documents.id IN (SELECT document_id FROM (${inventoryDocumentLinkPairs}))`);
+      }
       if (query.dateFrom) {
         clauses.push('documents.document_date >= ?');
         parameters.push(query.dateFrom);
@@ -902,6 +905,15 @@ export class SqliteDocumentRepository implements DocumentRepository {
     }
   }
 
+  private countLinkedInventory(documentId: string): number {
+    return this.sqlite
+      .prepare(
+        `SELECT COUNT(DISTINCT inventory_item_id) FROM (${inventoryDocumentLinkPairs}) WHERE document_id = ?`,
+      )
+      .pluck()
+      .get(documentId) as number;
+  }
+
   public async getCard(id: string): Promise<DocumentCardDto | null> {
     try {
       const document = this.readDocument(id);
@@ -910,6 +922,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
       }
       return {
         ...document,
+        linkedInventoryCount: this.countLinkedInventory(id),
         linkedDocuments: this.readLinkedDocuments(id),
         linkedOperations: this.readLinkedOperations(id),
       };

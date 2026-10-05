@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { StartInventoryService } from '../../src/application/use-cases/inventory/start-inventory-service';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { SqliteDocumentRepository, SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteInventoryCardWriter } from '../../src/infrastructure/database/sqlite-inventory-card-writer';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
@@ -65,7 +65,8 @@ function fixture() {
   function manualLink(documentId: string, cardId: string): void {
     sqlite.prepare('INSERT INTO inventory_document_links (inventory_item_id, document_id) VALUES (?, ?)').run(cardId, documentId);
   }
-  return { sqlite, inventory, clock, stock, operationLine, manualLink };
+  const documents = new SqliteDocumentRepository(sqlite, clock);
+  return { sqlite, inventory, documents, clock, stock, operationLine, manualLink };
 }
 
 const ids = (page: { readonly items: readonly { readonly id: string }[] }) => page.items.map((summary) => summary.id).sort();
@@ -131,5 +132,37 @@ describe('inventory document filter', () => {
       { id: 'B' },
       { id: 'C' },
     ]);
+  });
+});
+
+describe('documents linked to inventory', () => {
+  function linkedFixture() {
+    const set = fixture();
+    set.operationLine('POSTED', 'D1', 'A');
+    set.operationLine('DRAFT', 'D1', 'B');
+    set.manualLink('D1', 'C');
+    set.operationLine('POSTED', 'D2', 'A');
+    set.manualLink('D2', 'A');
+    set.sqlite.exec(`UPDATE documents SET number = '12' WHERE id = 'D1'; UPDATE documents SET number = '34' WHERE id = 'D2'`);
+    return set;
+  }
+  const documentIds = (page: { readonly items: readonly { readonly id: string }[] }) => page.items.map((document) => document.id).sort();
+
+  it('lists only documents linked to some inventory', async () => {
+    const { documents } = linkedFixture();
+
+    const all = await documents.list({ query: '', linkedToInventory: true, limit: 50, offset: 0 });
+    const byNumber = await documents.list({ query: '34', linkedToInventory: true, limit: 50, offset: 0 });
+
+    expect(documentIds(all)).toEqual(['D1', 'D2']);
+    expect(documentIds(byNumber)).toEqual(['D2']);
+  });
+
+  it('counts distinct linked cards on the document card', async () => {
+    const { documents } = linkedFixture();
+
+    expect((await documents.getCard('D1'))?.linkedInventoryCount).toBe(3);
+    expect((await documents.getCard('D2'))?.linkedInventoryCount).toBe(1);
+    expect((await documents.getCard('D3'))?.linkedInventoryCount).toBe(0);
   });
 });
