@@ -26,6 +26,7 @@ import {
   useSearchSelectSource,
 } from '../../../renderer/lib/components';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
+import { invalidateDocument } from '../../documents';
 import { invalidateHome } from '../../home';
 
 type InventorySearchParameters = InventorySearchRequest;
@@ -166,7 +167,13 @@ export function useInventoryCreateMutation() {
         () => window.accountingApi.inventory.create(request),
         'Не вдалося створити картку майна',
       ),
-    onSuccess: async (card) => Promise.all([invalidateInventory(queryClient, card.id), invalidateHome(queryClient)]).then(() => undefined),
+    onSuccess: async (card, request) =>
+      Promise.all([
+        invalidateInventory(queryClient, card.id),
+        invalidateHome(queryClient),
+        // The attached document's «Майно за документом» count and the document list change too.
+        request.attachedDocumentId === null ? undefined : invalidateDocument(queryClient, request.attachedDocumentId),
+      ]).then(() => undefined),
     retry: false,
   });
 }

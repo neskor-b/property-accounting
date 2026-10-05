@@ -18,7 +18,13 @@ function inventoryDetailsRequest(values: InventoryDetailsFormValues) {
 
 /** A new card starts on storage: the term begins only with «Почати експлуатацію». */
 export function inventoryCreateRequestFrom(values: InventoryCreateFormValues): InventoryCreateRequest {
-  return { ...inventoryDetailsRequest(values), attachedDocumentId: null };
+  return {
+    ...inventoryDetailsRequest(values),
+    // The attachment belongs to the balance branch; a document picked before switching back to
+    // «Поки лише картка» must not travel with a card-only request.
+    attachedDocumentId:
+      values.entry === 'WITH_BALANCE' && values.attachedDocumentId !== '' ? values.attachedDocumentId : null,
+  };
 }
 
 /** Unchanged term fields write nothing, and a card outside service never sends a term: the

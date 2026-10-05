@@ -1,3 +1,4 @@
+import type { InventoryCreateFormInput } from './inventory-create-schema';
 import type { InventoryDetailsFormInput, InventoryFormInput } from './inventory-form-schema';
 
 // Which field fixes which refusal (§9). The card has two catalog fields — the accounting book and
@@ -47,4 +48,13 @@ export function inventorySaveFailureField(
   newlyChosen: NewlyChosenReferences,
 ): keyof InventoryFormInput | null {
   return serviceTermFieldByFailureCode[code] ?? inventoryDetailsFailureField(code, newlyChosen);
+}
+
+// In card creation a document is only ever the attached one, so DOCUMENT_NOT_FOUND is
+// unambiguous here (the basis document is refused later, by the posting).
+export function inventoryCreateFailureField(
+  code: string,
+  newlyChosen: NewlyChosenReferences,
+): keyof InventoryCreateFormInput | null {
+  return code === 'DOCUMENT_NOT_FOUND' ? 'attachedDocumentId' : inventoryDetailsFailureField(code, newlyChosen);
 }

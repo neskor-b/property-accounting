@@ -16,8 +16,9 @@ import {
   type InventoryCreateFormInput,
   type InventoryCreateFormValues,
 } from '../../model/inventory-create-schema';
-import { inventoryDetailsFailureField } from '../../model/inventory-save-failure';
+import { inventoryCreateFailureField } from '../../model/inventory-save-failure';
 import { operationSaveFailureField } from '../../model/operation-save-failure';
+import { AttachedDocumentField } from '../AttachedDocumentField';
 import { InitialBalanceFields } from '../InitialBalanceFields';
 import { InventoryDetailsFields } from '../InventoryDetailsFields';
 import styles from './InventoryCreateForm.module.css';
@@ -91,7 +92,7 @@ export function InventoryCreateForm({
     const failure = publicErrorOf(cardError, 'Не вдалося створити картку майна');
     const chosen = getValues();
     const failedField = failure
-      ? inventoryDetailsFailureField(failure.code, {
+      ? inventoryCreateFailureField(failure.code, {
           bookId: chosen.bookId !== '',
           categoryId: chosen.categoryId !== '',
         })
@@ -198,6 +199,9 @@ export function InventoryCreateForm({
             errors={errors}
             setValue={(name, value) => setValue(name, value)}
           />
+          {createdInventory === null ? (
+            <AttachedDocumentField control={control} error={errors.attachedDocumentId?.message} />
+          ) : null}
         </FormSection>
       ) : null}
       <FormActions
