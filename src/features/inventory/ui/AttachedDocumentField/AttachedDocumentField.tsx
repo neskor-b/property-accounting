@@ -1,8 +1,12 @@
 import { Button, Form, Typography } from 'antd';
 import { useState } from 'react';
 import { Controller, useWatch, type Control, type FieldValues } from 'react-hook-form';
-import { SearchSelect } from '../../../../renderer/lib/components';
-import { DocumentCreateModal, formatDocumentLabel, useDocumentOptionSource } from '../../../documents';
+import { InfoHint, SearchSelect } from '../../../../renderer/lib/components';
+import {
+  DocumentCreateModal,
+  formatDocumentLabel,
+  useDocumentOptionSource,
+} from '../../../documents';
 import type { InventoryCreateFormInput } from '../../model/inventory-create-schema';
 
 type AttachedDocumentFieldProps = {
@@ -34,8 +38,8 @@ export function AttachedDocumentField({ control, error }: AttachedDocumentFieldP
   return (
     <Form.Item
       label="Прикріплений документ"
+      tooltip="Документ, який просто додається до картки майна й видно на її вкладці «Документи». Він не впливає на облік. Документ-підстава, навпаки, обирається для операції надходження вище: він обґрунтовує саму операцію, а для деяких типів операцій без нього не можна провести."
       htmlFor="inventory-attached-document"
-      extra="Прикріплюється до картки вручну й не є підставою операції"
       validateStatus={error ? 'error' : ''}
       help={error}
     >
