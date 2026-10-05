@@ -2,6 +2,10 @@ import { Button, Drawer } from 'antd';
 import { useState } from 'react';
 import styles from './FilterDrawer.module.css';
 
+// Wide enough for a document label («Тип · номер · дата») and the type tabs without truncation,
+// narrow enough to leave the table visible in the 1024 px minimum window (§6b).
+const drawerWidth = 520;
+
 type FilterDrawerProps = {
   readonly title: string;
   readonly onOpen: () => void;
@@ -40,6 +44,7 @@ export function FilterDrawer({
       <Drawer
         rootClassName={styles.drawer}
         title={title}
+        size={drawerWidth}
         onClose={handleCancel}
         open={open}
         closable={{ 'aria-label': 'Закрити' }}
