@@ -1,7 +1,9 @@
 import { Col, Form, Row, Typography } from 'antd';
-import { Controller, type Control, type FieldErrors } from 'react-hook-form';
+import { Controller, useWatch, type Control, type FieldErrors } from 'react-hook-form';
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import { ReferenceSelect } from '../../../references';
+import { usePeopleAssignedToLocation } from '../../../responsible-people';
+import { useSourcePeopleQuery } from '../../api/operation-api';
 import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
 
 type OperationHolderFieldsProps = {
@@ -21,6 +23,16 @@ export function OperationHolderFields({ control, errors, primitive }: OperationH
   const hasDestination = primitive === 'INCOMING' || primitive === 'TRANSFER';
   const sourceHeading = primitive === 'TRANSFER' ? 'Звідки' : 'Вибуває з';
   const destinationHeading = primitive === 'TRANSFER' ? 'Куди' : 'Надходить до';
+
+  const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
+  const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
+  const destinationLocationId = useWatch({ control, name: 'destinationLocationId' });
+  const sourcePeople = useSourcePeopleQuery(sourceLocationId);
+  const sourcePeopleWithBalance = sourcePeople.data ? new Set(sourcePeople.data) : undefined;
+  // Стара чернетка може тримати особу без залишку в місці: вибір лишається, а причину видно під полем.
+  const sourcePersonHasNoBalance =
+    sourcePersonId !== '' && sourcePeopleWithBalance !== undefined && !sourcePeopleWithBalance.has(sourcePersonId);
+  const destinationAssignedPeople = usePeopleAssignedToLocation(destinationLocationId);
 
   function helpFor(field: Exclude<keyof OperationFormInput, 'lines'>): string | undefined {
     return errors[field]?.message;
@@ -60,6 +72,8 @@ export function OperationHolderFields({ control, errors, primitive }: OperationH
       <Form.Item
         label="Відповідальна особа"
         htmlFor="operation-source-person"
+        help={sourcePersonHasNoBalance ? 'У цьому місці в особи немає залишку' : undefined}
+        validateStatus={sourcePersonHasNoBalance ? 'warning' : undefined}
         style={{ marginBottom: 0 }}
       >
         <Controller
@@ -75,6 +89,9 @@ export function OperationHolderFields({ control, errors, primitive }: OperationH
               value={field.value}
               onChange={field.onChange}
               onBlur={field.onBlur}
+              disabled={sourceLocationId === ''}
+              placeholder={sourceLocationId === '' ? 'Спершу оберіть місце зберігання' : undefined}
+              allowedIds={sourcePeopleWithBalance}
             />
           )}
         />
@@ -129,6 +146,7 @@ export function OperationHolderFields({ control, errors, primitive }: OperationH
               value={field.value}
               onChange={field.onChange}
               onBlur={field.onBlur}
+              preferred={{ ids: destinationAssignedPeople, label: 'Закріплені за місцем', othersLabel: 'Інші особи' }}
             />
           )}
         />
