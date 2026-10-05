@@ -28,6 +28,20 @@ import type {
   LinkDocumentsInput,
 } from '../../application/ports/catalog-repositories';
 import { CatalogQueryError } from '../../application/ports/catalog-repositories';
+
+/**
+ * A document is linked to a card exactly when the card's «Документи» tab lists it: the basis of
+ * any operation — draft or posted — with a line of the card, or a manual attachment. One
+ * definition behind the inventory filter, the document list filter and the document card count.
+ */
+const inventoryDocumentLinkPairs = `
+  SELECT operation_lines.inventory_item_id AS inventory_item_id, operations.document_id AS document_id
+  FROM operation_lines
+  JOIN operations ON operations.id = operation_lines.operation_id
+  WHERE operations.document_id IS NOT NULL
+  UNION
+  SELECT inventory_item_id, document_id FROM inventory_document_links
+`;
 import type { DocumentDetails, DocumentInput } from '../../domain/documents';
 import {
   allocateLineValue,
@@ -335,7 +349,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
    * run over it exactly as without the filter.
    */
   private selectInventory(
-    query: Pick<InventorySearch, 'query' | 'ids' | 'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'state' | 'serviceState'>,
+    query: Pick<InventorySearch, 'query' | 'ids' | 'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'documentId' | 'state' | 'serviceState'>,
   ): { readonly where: string; readonly parameters: unknown[] } {
     const filter = this.buildInventoryFilter(query);
     if (!query.serviceState) {
@@ -392,7 +406,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
    * owner of inventory filter semantics, so the list and any export built on it never diverge.
    */
   private buildInventoryFilter(
-    query: Pick<InventorySearch, 'query' | 'ids' | 'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'state'>,
+    query: Pick<InventorySearch, 'query' | 'ids' | 'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'documentId' | 'state'>,
   ): { readonly where: string; readonly parameters: unknown[] } {
     const parameters: unknown[] = [];
     const clauses: string[] = [];
@@ -449,6 +463,12 @@ export class SqliteInventoryRepository implements InventoryRepository {
       }
       clauses.push(`EXISTS (SELECT 1 FROM balances WHERE ${holderConditions.join(' AND ')})`);
       parameters.push(...holderParameters);
+    }
+    if (query.documentId) {
+      clauses.push(
+        `inventory_items.id IN (SELECT inventory_item_id FROM (${inventoryDocumentLinkPairs}) WHERE document_id = ?)`,
+      );
+      parameters.push(query.documentId);
     }
     return {
       where: clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '',

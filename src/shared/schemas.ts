@@ -47,6 +47,7 @@ export const inventorySearchRequestSchema = z.strictObject({
   sheet: z.string().optional(),
   locationId: identifierSchema.optional(),
   personId: identifierSchema.nullable().optional(),
+  documentId: identifierSchema.optional(),
   state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
   serviceState: serviceStateFilterSchema.optional(),
 });
@@ -58,6 +59,7 @@ export const inventoryExportListRequestSchema = z.strictObject({
   sheet: z.string().optional(),
   locationId: identifierSchema.optional(),
   personId: identifierSchema.optional(),
+  documentId: identifierSchema.optional(),
   state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
   serviceState: serviceStateFilterSchema.optional(),
   holderScope: z.enum(['HOLDER', 'TOTAL']),

@@ -34,6 +34,7 @@ export function normalizeInventoryFilters(filters: InventoryFilters): InventoryF
     sheet: normalized.sheet,
     locationId: normalized.locationId,
     personId: normalized.personId,
+    documentId: normalized.documentId,
     state: normalized.state,
     serviceState: normalized.serviceState,
   };

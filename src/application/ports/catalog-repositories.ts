@@ -33,6 +33,8 @@ export type InventorySearch = {
   readonly locationId?: string;
   /** undefined means any person; null means stock without a responsible person. */
   readonly personId?: string | null;
+  /** Cards listed on the document's «Документи» tab: operation basis of any state, or attached by hand. */
+  readonly documentId?: string;
   readonly state?: InventoryStateFilter;
   /** Derived from the journal, so it narrows the selection after the SQL filters, before paging. */
   readonly serviceState?: ServiceStateFilter;
