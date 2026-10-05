@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PersonAttributeDto, ResponsiblePersonDto } from '../../../shared/contracts';
-import type { LocationAssignmentRequest, ResponsiblePersonCreateRequest, ResponsiblePersonUpdateRequest } from '../../../shared/schemas';
+import type { LocationAssignRequest, LocationUnassignRequest, ResponsiblePersonCreateRequest, ResponsiblePersonUpdateRequest } from '../../../shared/schemas';
 import { invokeAccountingApi, publicErrorOf } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateHome } from '../../home';
 import { invalidateReferenceOptions, useDeactivateReference } from '../../references';
@@ -163,7 +163,7 @@ function useInvalidatePeople() {
 export function useAssignPersonToLocation() {
   const invalidate = useInvalidatePeople();
   return useMutation({
-    mutationFn: (request: LocationAssignmentRequest): Promise<void> => invokeAccountingApi(
+    mutationFn: (request: LocationAssignRequest): Promise<void> => invokeAccountingApi(
       () => window.accountingApi.responsiblePeople.assignToLocation(request),
       'Не вдалося закріпити особу',
     ),
@@ -175,7 +175,7 @@ export function useAssignPersonToLocation() {
 export function useUnassignPersonFromLocation() {
   const invalidate = useInvalidatePeople();
   return useMutation({
-    mutationFn: (request: LocationAssignmentRequest): Promise<void> => invokeAccountingApi(
+    mutationFn: (request: LocationUnassignRequest): Promise<void> => invokeAccountingApi(
       () => window.accountingApi.responsiblePeople.unassignFromLocation(request),
       'Не вдалося відкріпити особу',
     ),

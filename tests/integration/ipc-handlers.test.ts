@@ -280,14 +280,11 @@ describe('document template IPC boundary', () => {
     expect(list).toHaveBeenCalledWith({ includeInactive: false });
   });
 
-  it.each([
-    ['assign', 'responsiblePersonAssignToLocation'],
-    ['unassign', 'responsiblePersonUnassignFromLocation'],
-  ] as const)('location assignment %s validates its request and calls the use case', async (method, channelName) => {
+  it('location unassignment validates its request and calls the use case', async () => {
     const services = createStubIpcServices();
-    const useCase = vi.spyOn(services.locationAssignments, method);
+    const useCase = vi.spyOn(services.locationAssignments, 'unassign');
     const { handlers } = registerForTest(services);
-    const channel = ipcChannels[channelName];
+    const channel = ipcChannels.responsiblePersonUnassignFromLocation;
 
     for (const request of [{ locationId: 'l1', personId: 'p1', extra: true }, { locationId: '', personId: 'p1' }, { locationId: 'l1' }]) {
       expect(await handlers.get(channel)?.({} as never, request), JSON.stringify(request)).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
@@ -296,6 +293,29 @@ describe('document template IPC boundary', () => {
 
     await handlers.get(channel)?.({} as never, { locationId: 'l1', personId: 'p1' });
     expect(useCase).toHaveBeenCalledWith({ locationId: 'l1', personId: 'p1' });
+  });
+
+  it('location assignment validates its request and calls the use case', async () => {
+    const services = createStubIpcServices();
+    const useCase = vi.spyOn(services.locationAssignments, 'assign');
+    const { handlers } = registerForTest(services);
+    const channel = ipcChannels.responsiblePersonAssignToLocation;
+
+    for (const request of [
+      { locationId: 'l1', personIds: ['p1'], extra: true },
+      { locationId: '', personIds: ['p1'] },
+      { locationId: 'l1' },
+      { locationId: 'l1', personIds: [] },
+      { locationId: 'l1', personIds: [''] },
+      { locationId: 'l1', personId: 'p1' },
+      { locationId: 'l1', personIds: Array.from({ length: 501 }, (_, index) => `p${index}`) },
+    ]) {
+      expect(await handlers.get(channel)?.({} as never, request), JSON.stringify(request).slice(0, 80)).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    }
+    expect(useCase).not.toHaveBeenCalled();
+
+    await handlers.get(channel)?.({} as never, { locationId: 'l1', personIds: ['p1', 'p2'] });
+    expect(useCase).toHaveBeenCalledWith({ locationId: 'l1', personIds: ['p1', 'p2'] });
   });
 
   it.each(['responsiblePersonAssignToLocation', 'responsiblePersonUnassignFromLocation'] as const)(
@@ -1100,7 +1120,7 @@ describe('preload accounting API', () => {
       { invoke: () => api.responsiblePeople.list({ includeInactive: true }), channel: ipcChannels.responsiblePersonList, request: { includeInactive: true } },
       { invoke: () => api.responsiblePeople.create({ name: 'Іваненко', gender: null, attributeValues: { a1: 'солдат' }, locationIds: ['l1'] }), channel: ipcChannels.responsiblePersonCreate, request: { name: 'Іваненко', gender: null, attributeValues: { a1: 'солдат' }, locationIds: ['l1'] } },
       { invoke: () => api.responsiblePeople.update({ id: 'p1', name: 'Іваненко', gender: 'FEMININE', attributeValues: {}, locationIds: [] }), channel: ipcChannels.responsiblePersonUpdate, request: { id: 'p1', name: 'Іваненко', gender: 'FEMININE', attributeValues: {}, locationIds: [] } },
-      { invoke: () => api.responsiblePeople.assignToLocation({ locationId: 'l1', personId: 'p1' }), channel: ipcChannels.responsiblePersonAssignToLocation, request: { locationId: 'l1', personId: 'p1' } },
+      { invoke: () => api.responsiblePeople.assignToLocation({ locationId: 'l1', personIds: ['p1', 'p2'] }), channel: ipcChannels.responsiblePersonAssignToLocation, request: { locationId: 'l1', personIds: ['p1', 'p2'] } },
       { invoke: () => api.responsiblePeople.unassignFromLocation({ locationId: 'l1', personId: 'p1' }), channel: ipcChannels.responsiblePersonUnassignFromLocation, request: { locationId: 'l1', personId: 'p1' } },
       { invoke: () => api.documentTemplates.setFieldCase({ id: 'template-1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' }), channel: ipcChannels.documentTemplateSetFieldCase, request: { id: 'template-1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' } },
       { invoke: () => api.documentTemplates.inflect([{ text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null }]), channel: ipcChannels.documentTemplateInflect, request: { items: [{ text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null }] } },

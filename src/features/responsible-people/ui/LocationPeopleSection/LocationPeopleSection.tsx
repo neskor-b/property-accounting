@@ -19,7 +19,7 @@ export function LocationPeopleSection({ location, assigned, candidates }: Props)
     <>
       {location.isActive ? (
         <Flex justify="flex-end" style={{ marginBottom: 12 }}>
-          <Button onClick={() => setIsAssigning(true)}>Закріпити особу</Button>
+          <Button onClick={() => setIsAssigning(true)}>Закріпити осіб</Button>
         </Flex>
       ) : null}
       <LocationAssignedPeople locationId={location.id} people={assigned} />

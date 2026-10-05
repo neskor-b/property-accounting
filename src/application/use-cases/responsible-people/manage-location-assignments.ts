@@ -7,6 +7,7 @@ export type LocationAssignmentsFailure = LocationAssignmentFailure | { code: 'ST
 
 type Assignment = { locationId: string; personId: string };
 
+
 const storageFailure: LocationAssignmentsFailure = { code: 'STORAGE_FAILURE', message: 'Не вдалося змінити закріплення особи' };
 
 /** Edits one «місце — особа» pair from the location's side; the person card edits the same pairs (decision 56). */
@@ -16,17 +17,27 @@ export class ManageLocationAssignments<Transaction = unknown> {
     private readonly repository: ResponsiblePersonRepository<Transaction>,
   ) {}
 
-  public assign(input: Assignment): Promise<Result<void, LocationAssignmentsFailure>> {
+  /**
+   * All or nothing: every person is checked before the first write, because a returned failure
+   * does not roll the transaction back.
+   */
+  public assign(input: { locationId: string; personIds: readonly string[] }): Promise<Result<void, LocationAssignmentsFailure>> {
+    const personIds = [...new Set(input.personIds)];
     return this.transactions.run({
       persistenceFailure: storageFailure,
       work: (transaction) => {
-        const plan = planLocationAssignment({
-          location: this.repository.listLocationStates({ transaction, ids: [input.locationId] })[0] ?? null,
-          person: this.repository.findPersonState({ transaction, id: input.personId }),
-          personId: input.personId,
-        });
-        if (!plan.ok) return plan;
-        this.repository.addLocationAssignment({ transaction, ...input });
+        const location = this.repository.listLocationStates({ transaction, ids: [input.locationId] })[0] ?? null;
+        for (const personId of personIds) {
+          const plan = planLocationAssignment({
+            location,
+            person: this.repository.findPersonState({ transaction, id: personId }),
+            personId,
+          });
+          if (!plan.ok) return plan;
+        }
+        for (const personId of personIds) {
+          this.repository.addLocationAssignment({ transaction, locationId: input.locationId, personId });
+        }
         return ok(undefined);
       },
     });
