@@ -1,6 +1,8 @@
 import { holderMatchesFilter } from '../../../domain/inventory';
 import { err, ok, type Result } from '../../../domain/result';
 import type {
+  DocumentDto,
+  DocumentRepository,
   InventoryExportRow,
   InventoryFilters,
   InventoryHolderDto,
@@ -87,6 +89,12 @@ type ExportLine = {
   readonly valueMinor: number;
 };
 
+/** The same label the document field and the filter chip show (§8.2). */
+function documentHeadingLabel(document: Pick<DocumentDto, 'documentTypeName' | 'number' | 'documentDate'>): string {
+  const label = `${document.documentTypeName} · ${document.number ?? 'Без номера'}`;
+  return document.documentDate ? `${label} · ${document.documentDate}` : label;
+}
+
 function sanitizeFileNameFragment(value: string): string {
   return value.replace(/[\\/:*?"<>|]/g, ' ').trim();
 }
@@ -103,6 +111,7 @@ export class ExportInventoryList {
     private readonly repository: Pick<InventoryRepository, 'listForExport'>,
     private readonly references: ReferenceQuery,
     private readonly writer: SpreadsheetWriter,
+    private readonly documents: Pick<DocumentRepository, 'list'>,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -241,6 +250,13 @@ export class ExportInventoryList {
       const person = await this.references.get('RESPONSIBLE_PERSON', filters.personId);
       if (person) {
         lines.push(`Відповідальна особа: ${person.name}`);
+      }
+    }
+    if (filters.documentId) {
+      const page = await this.documents.list({ query: '', ids: [filters.documentId], limit: 1, offset: 0 });
+      const document = page.items[0];
+      if (document) {
+        lines.push(`Документ: ${documentHeadingLabel(document)}`);
       }
     }
     lines.push(`Стан: ${stateHeadingLabels[filters.state ?? 'ACTIVE']}`);

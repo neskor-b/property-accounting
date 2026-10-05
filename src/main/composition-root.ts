@@ -133,6 +133,7 @@ export function createIpcServices(input: {
     documentTypeRepository,
   );
   const referenceRepository = new SqliteReferenceRepository(input.sqlite);
+  const documentRepository = new SqliteDocumentRepository(input.sqlite);
   const rebuildBalances = new RebuildBalances(operationRepository);
   const recordTags = new ManageRecordTags(
     new SqliteTransactionRunner(input.sqlite),
@@ -161,6 +162,7 @@ export function createIpcServices(input: {
     inventoryRepository,
     referenceRepository,
     new XlsxSpreadsheetWriter(),
+    documentRepository,
   );
   const templateTransactions = new SqliteTransactionRunner(input.sqlite);
   const templateRepository = new SqliteDocumentTemplateRepository();
@@ -219,7 +221,7 @@ export function createIpcServices(input: {
       deactivate: operationTypes.deactivate.bind(operationTypes),
     },
     documents: new ManageDocuments(
-      new SqliteDocumentRepository(input.sqlite),
+      documentRepository,
       documentTypeRepository,
       referenceRepository,
     ),

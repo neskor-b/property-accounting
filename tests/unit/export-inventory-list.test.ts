@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { err, ok, type Result } from '../../src/domain/result';
 import type {
+  DocumentDto,
+  DocumentRepository,
   InventoryExportRow,
+  Page,
   ReferenceDto,
   ReferenceKind,
   ReferenceQuery,
@@ -22,6 +25,15 @@ class FakeReferenceQuery implements ReferenceQuery {
 
   public async get(kind: ReferenceKind, id: string): Promise<ReferenceDto | null> {
     return this.entries[`${kind}:${id}`] ?? null;
+  }
+}
+
+class FakeDocumentQuery implements Pick<DocumentRepository, 'list'> {
+  public constructor(private readonly documents: readonly Partial<DocumentDto>[] = []) {}
+
+  public async list(): Promise<Page<DocumentDto>> {
+    const items = this.documents as readonly DocumentDto[];
+    return { items, total: items.length, limit: 1, offset: 0 };
   }
 }
 
@@ -88,6 +100,7 @@ describe('ExportInventoryList.describe', () => {
       { listForExport: async () => [buildRow()] },
       new FakeReferenceQuery(),
       new FakeSpreadsheetWriter(),
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -104,6 +117,7 @@ describe('ExportInventoryList.describe', () => {
       { listForExport: async () => [buildRow()] },
       new FakeReferenceQuery({ 'RESPONSIBLE_PERSON:person-1': reference('Бачурний А.М.') }),
       new FakeSpreadsheetWriter(),
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -119,6 +133,7 @@ describe('ExportInventoryList.describe', () => {
       { listForExport: async () => [] },
       new FakeReferenceQuery(),
       new FakeSpreadsheetWriter(),
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -154,6 +169,7 @@ describe('ExportInventoryList.execute', () => {
       { listForExport: async () => [] },
       new FakeReferenceQuery(),
       writer,
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -177,6 +193,7 @@ describe('ExportInventoryList.execute', () => {
       { listForExport: async () => [row] },
       new FakeReferenceQuery({ 'LOCATION:location-a': reference('Склад А') }),
       writer,
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -206,6 +223,7 @@ describe('ExportInventoryList.execute', () => {
       { listForExport: async () => [row] },
       new FakeReferenceQuery(),
       writer,
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -269,6 +287,7 @@ describe('ExportInventoryList.execute', () => {
       { listForExport: async () => [row] },
       new FakeReferenceQuery(),
       writer,
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -297,6 +316,7 @@ describe('ExportInventoryList.execute', () => {
       { listForExport: async () => [row] },
       new FakeReferenceQuery(),
       writer,
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -325,6 +345,7 @@ describe('ExportInventoryList.execute', () => {
       },
       new FakeReferenceQuery(),
       writer,
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -346,6 +367,7 @@ describe('ExportInventoryList.execute', () => {
       { listForExport: async () => [buildRow()] },
       new FakeReferenceQuery(),
       writer,
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -371,6 +393,7 @@ describe('ExportInventoryList.execute', () => {
       { listForExport: async () => [buildRow()] },
       new FakeReferenceQuery(),
       new FakeSpreadsheetWriter(failure),
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -389,6 +412,7 @@ describe('ExportInventoryList.execute', () => {
       { listForExport: async () => [buildRow()] },
       new FakeReferenceQuery(),
       writer,
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -412,6 +436,7 @@ describe('ExportInventoryList.execute', () => {
       { listForExport: async () => [row, plain] },
       new FakeReferenceQuery(),
       writer,
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -434,6 +459,7 @@ describe('ExportInventoryList.execute', () => {
       { listForExport: async () => [buildRow()] },
       new FakeReferenceQuery({ 'INVENTORY_CATEGORY:category-1': reference('Меблі') }),
       writer,
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -452,6 +478,7 @@ describe('ExportInventoryList.execute', () => {
       { listForExport: async () => [buildRow()] },
       new FakeReferenceQuery(),
       writer,
+      new FakeDocumentQuery(),
       () => fixedNow,
     );
 
@@ -467,5 +494,47 @@ describe('ExportInventoryList.execute', () => {
       'Експлуатація: на зберіганні',
       'Станом на 22.09.2026 14:32',
     ]);
+  });
+
+  describe('document filter heading', () => {
+    async function headingFor(documents: readonly Partial<DocumentDto>[]) {
+      const writer = new FakeSpreadsheetWriter();
+      const useCase = new ExportInventoryList(
+        { listForExport: async () => [buildRow()] },
+        new FakeReferenceQuery(),
+        writer,
+        new FakeDocumentQuery(documents),
+        () => fixedNow,
+      );
+      await useCase.execute({
+        filters: { query: '', documentId: 'document-1' },
+        holderScope: 'HOLDER',
+        destinationPath: '/tmp/list.xlsx',
+      });
+      return writer.lastTable?.heading;
+    }
+
+    it('names the filtered document in the heading', async () => {
+      const heading = await headingFor([{ documentTypeName: 'Накладна', number: '12', documentDate: '2026-10-01' }]);
+
+      expect(heading).toEqual([
+        'Перелік майна',
+        'Документ: Накладна · 12 · 2026-10-01',
+        'Стан: активні',
+        'Станом на 22.09.2026 14:32',
+      ]);
+    });
+
+    it('names a document without number or date', async () => {
+      const heading = await headingFor([{ documentTypeName: 'Накладна', number: null, documentDate: null }]);
+
+      expect(heading).toContain('Документ: Накладна · Без номера');
+    });
+
+    it('omits the line for a missing document', async () => {
+      const heading = await headingFor([]);
+
+      expect(heading?.some((line) => line.startsWith('Документ:'))).toBe(false);
+    });
   });
 });
