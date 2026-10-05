@@ -13,3 +13,7 @@ export { useDocumentOptionSource } from './api/document-api';
 // Ключами документів володіє ця фіча, тож інвалідатор експортує саме вона
 // (docs/rules/renderer.md §3a) — перший міжфічевий викликач з'явився в пункті 7a.
 export { invalidateDocument } from './api/document-api';
+// The inventory list filters by one document: its field offers only documents linked to inventory,
+// and its chip names the applied document with the same label the field shows.
+export { useDocumentLabel } from './api/document-api';
+export { formatDocumentLabel } from './lib/format-document-label';

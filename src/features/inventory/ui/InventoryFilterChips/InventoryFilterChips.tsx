@@ -1,5 +1,6 @@
 import { Flex, Segmented } from 'antd';
 import { FilterChips } from '../../../../renderer/lib/components';
+import { useDocumentLabel } from '../../../documents';
 import { useReferenceOptions } from '../../../references';
 import {
   hasAppliedHolderFilter,
@@ -36,6 +37,7 @@ export function InventoryFilterChips({
   const categories = useReferenceOptions('INVENTORY_CATEGORY');
   const locations = useReferenceOptions('LOCATION');
   const persons = useReferenceOptions('RESPONSIBLE_PERSON');
+  const document = useDocumentLabel(filters.documentId);
 
   const chips = inventoryFilterChips(filters, {
     bookName: (bookId) => books.data?.find((book) => book.id === bookId)?.name,
@@ -43,6 +45,7 @@ export function InventoryFilterChips({
     locationName: (locationId) =>
       locations.data?.find((location) => location.id === locationId)?.name,
     personName: (personId) => persons.data?.find((person) => person.id === personId)?.name,
+    documentName: () => (document.isMissing ? 'не знайдено' : document.label),
   });
   const holderFilterApplied = hasAppliedHolderFilter(filters);
 
@@ -56,7 +59,7 @@ export function InventoryFilterChips({
         chips={chips.map((chip) => ({
           ...chip,
           // `inventoryFilterChips` keys its chips exactly the way `clearFilter` expects
-          // ('bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'state' | 'serviceState'); the cast just recovers that
+          // ('bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'documentId' | 'state' | 'serviceState'); the cast just recovers that
           // narrower type from the chip's own, deliberately plain `string` key.
           onRemove: () => clearFilter(chip.key as keyof InventoryFilterValues),
         }))}

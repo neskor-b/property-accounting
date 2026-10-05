@@ -6,7 +6,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { DocumentDto } from '../../../../shared/contracts';
 import { SearchSelect } from '../../../../renderer/lib/components';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import { DocumentCreateModal, useDocumentOptionSource } from '../../../documents';
+import { DocumentCreateModal, formatDocumentLabel, useDocumentOptionSource } from '../../../documents';
 import { useInventoryAttachDocumentMutation } from '../../api/inventory-api';
 import { inventoryDocumentLinkSchema } from '../../model/inventory-document-link-schema';
 import styles from './DocumentAttachPanel.module.css';
@@ -46,7 +46,7 @@ export function DocumentAttachPanel({
     selectedValue: documentId,
     toOption: (document) => ({
       value: document.id,
-      label: `${document.documentTypeName} · ${document.number ?? 'Без номера'}${document.documentDate ? ` · ${document.documentDate}` : ''}`,
+      label: formatDocumentLabel(document),
       disabled: attachedDocumentIds.includes(document.id),
     }),
   });

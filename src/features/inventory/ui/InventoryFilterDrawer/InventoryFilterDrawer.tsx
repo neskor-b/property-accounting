@@ -1,6 +1,7 @@
-import { App as AntdApp, Input, Select, Space } from 'antd';
+import { App as AntdApp, Input, Select, Space, Typography } from 'antd';
 import { useEffect, useState } from 'react';
-import { FilterDrawer } from '../../../../renderer/lib/components';
+import { FilterDrawer, SearchSelect } from '../../../../renderer/lib/components';
+import { formatDocumentLabel, useDocumentOptionSource } from '../../../documents';
 import { useReferenceOptions } from '../../../references';
 import {
   serviceStateLabels,
@@ -35,6 +36,11 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
   const categories = useReferenceOptions('INVENTORY_CATEGORY');
   const locations = useReferenceOptions('LOCATION');
   const persons = useReferenceOptions('RESPONSIBLE_PERSON');
+  const documents = useDocumentOptionSource({
+    selectedValue: draft.documentId ?? '',
+    toOption: (document) => ({ value: document.id, label: formatDocumentLabel(document) }),
+    linkedToInventory: true,
+  });
 
   useEffect(() => {
     const failures = [
@@ -177,6 +183,18 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
           virtual={false}
           options={serviceStateOptions}
           onChange={(value) => setDraft({ ...draft, serviceState: value ?? null })}
+        />
+        <SearchSelect
+          id="inventory-filter-document"
+          label="Документ"
+          placeholder="Документ"
+          source={documents}
+          value={draft.documentId ?? ''}
+          onChange={(value) => setDraft({ ...draft, documentId: value === '' ? null : value })}
+          onBlur={() => undefined}
+          disabled={false}
+          emptyNotice={<Typography.Text type="secondary">Немає документів, пов'язаних з майном</Typography.Text>}
+          popupAction={null}
         />
       </Space>
     </FilterDrawer>

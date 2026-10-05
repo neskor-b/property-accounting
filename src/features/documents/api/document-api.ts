@@ -21,6 +21,7 @@ import {
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateDataIntegrity } from '../../data';
 import { invalidateHome } from '../../home';
+import { formatDocumentLabel } from '../lib/format-document-label';
 
 export type DocumentSearchParameters = DocumentSearchRequest;
 
@@ -69,6 +70,24 @@ async function fetchDocumentSummary(documentId: string): Promise<DocumentDto | n
   return page.items[0] ?? null;
 }
 
+/** Names an applied document choice that is not on any loaded page. A document deleted since the
+ * choice was made reads as missing, so the choice can still be shown and removed. */
+export function useDocumentLabel(documentId: string | null): {
+  readonly label: string | undefined;
+  readonly isMissing: boolean;
+} {
+  const { data: document, isSuccess } = useQuery(queryOptions({
+    queryKey: documentKeys.summary(documentId ?? ''),
+    queryFn: () => fetchDocumentSummary(documentId ?? ''),
+    enabled: documentId !== null,
+    retry: false,
+  }));
+  return {
+    label: document ? formatDocumentLabel(document) : undefined,
+    isMissing: documentId !== null && isSuccess && document === null,
+  };
+}
+
 export function excludeDocumentOptionPage(
   page: PageDto<DocumentDto>,
   excludedId: string,
@@ -90,6 +109,8 @@ export function useDocumentOptionSource(parameters: {
   readonly toOption: (document: DocumentDto) => SearchSelectOption;
   readonly documentTypeIds?: readonly string[];
   readonly excludedId?: string;
+  /** Offer only documents listed on some inventory card's «Документи» tab. */
+  readonly linkedToInventory?: true;
 }) {
   return useSearchSelectSource<DocumentDto>({
     optionsQueryKey: [
@@ -97,6 +118,7 @@ export function useDocumentOptionSource(parameters: {
       {
         documentTypeIds: parameters.documentTypeIds ?? null,
         excludedId: parameters.excludedId ?? null,
+        linkedToInventory: parameters.linkedToInventory ?? null,
       },
     ],
     selection: {
@@ -105,12 +127,13 @@ export function useDocumentOptionSource(parameters: {
       fetchSelected: fetchDocumentSummary,
     },
     fetchPage: async ({ query, limit, offset }) => {
-      const documentTypeFilter = parameters.documentTypeIds === undefined
-        ? {}
-        : { documentTypeIds: [...parameters.documentTypeIds] };
+      const listFilter = {
+        ...(parameters.documentTypeIds === undefined ? {} : { documentTypeIds: [...parameters.documentTypeIds] }),
+        ...(parameters.linkedToInventory ? { linkedToInventory: true as const } : {}),
+      };
       const fetchPage = () =>
         invokeAccountingApi(
-          () => window.accountingApi.documents.list({ query, limit, offset, ...documentTypeFilter }),
+          () => window.accountingApi.documents.list({ query, limit, offset, ...listFilter }),
           'Не вдалося завантажити документи',
         );
       const excludedId = parameters.excludedId;
@@ -128,7 +151,7 @@ export function useDocumentOptionSource(parameters: {
             query,
             ids: [excludedId],
             limit: 1,
-            ...documentTypeFilter,
+            ...listFilter,
           }),
           'Не вдалося завантажити документи',
         ),

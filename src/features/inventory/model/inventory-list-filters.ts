@@ -28,6 +28,7 @@ export type InventoryFilterValues = {
   readonly sheet: string;
   readonly locationId: string | null;
   readonly personId: string | null;
+  readonly documentId: string | null;
   readonly state: 'ACTIVE' | 'ARCHIVED' | 'ALL';
   readonly serviceState: InventoryServiceStateFilter | null;
 };
@@ -35,7 +36,7 @@ export type InventoryFilterValues = {
 /** The subset of `InventorySearchParams` that `inventoryFilterPatch` writes back to the route. */
 export type InventoryFilterPatch = Pick<
   InventorySearchParams,
-  'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'state' | 'serviceState'
+  'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'documentId' | 'state' | 'serviceState'
 >;
 
 export type InventoryFilterChip = {
@@ -56,6 +57,8 @@ export type InventoryFilterChipNames = {
   readonly categoryName: (categoryId: string) => string | undefined;
   readonly locationName: (locationId: string) => string | undefined;
   readonly personName: (personId: string) => string | undefined;
+  /** A document that no longer exists still gets a chip, so the filter can be removed (§8.7). */
+  readonly documentName: (documentId: string) => string | undefined;
 };
 
 const stateLabels = {
@@ -71,6 +74,7 @@ export function inventoryFiltersFromParams(params: InventorySearchParams): Inven
     sheet: params.sheet ?? '',
     locationId: params.locationId ?? null,
     personId: params.personId ?? null,
+    documentId: params.documentId ?? null,
     state: params.state,
     serviceState: params.serviceState ?? null,
   };
@@ -92,6 +96,7 @@ export function inventorySearchRequestFrom(
     ...(params.sheet ? { sheet: params.sheet } : {}),
     ...(params.locationId ? { locationId: params.locationId } : {}),
     ...(params.personId ? { personId: params.personId } : {}),
+    ...(params.documentId ? { documentId: params.documentId } : {}),
     ...(params.state !== 'ACTIVE' ? { state: params.state } : {}),
     ...(params.serviceState ? { serviceState: params.serviceState } : {}),
     limit: inventoryPageSize,
@@ -117,6 +122,7 @@ export function inventoryListFilterRequestFrom(
     ...(filters.sheet ? { sheet: filters.sheet } : {}),
     ...(filters.locationId ? { locationId: filters.locationId } : {}),
     ...(filters.personId ? { personId: filters.personId } : {}),
+    ...(filters.documentId ? { documentId: filters.documentId } : {}),
     ...(filters.state !== 'ACTIVE' ? { state: filters.state } : {}),
     ...(filters.serviceState ? { serviceState: filters.serviceState } : {}),
   };
@@ -161,6 +167,7 @@ export function inventoryFilterPatch(draft: InventoryFilterValues): InventoryFil
     sheet: bookId === undefined ? undefined : normalizedFilterValue(draft.sheet),
     locationId: normalizedFilterValue(draft.locationId),
     personId: normalizedFilterValue(draft.personId),
+    documentId: normalizedFilterValue(draft.documentId),
     state: draft.state,
     serviceState: draft.serviceState ?? undefined,
   };
@@ -213,6 +220,13 @@ export function inventoryFilterChips(
 
   if (filters.serviceState !== null) {
     chips.push({ key: 'serviceState', label: `Експлуатація: ${serviceStateLabels[filters.serviceState]}` });
+  }
+
+  if (filters.documentId !== null) {
+    const name = names.documentName(filters.documentId);
+    if (name !== undefined) {
+      chips.push({ key: 'documentId', label: `Документ: ${name}` });
+    }
   }
 
   return chips;

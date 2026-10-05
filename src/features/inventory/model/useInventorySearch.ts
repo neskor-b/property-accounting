@@ -22,12 +22,13 @@ const unsetFilterValues: InventoryFilterValues = {
   sheet: '',
   locationId: null,
   personId: null,
+  documentId: null,
   state: 'ACTIVE',
   serviceState: null,
 };
 
 export function useInventorySearch() {
-  const { query, page, bookId, categoryId, sheet, locationId, personId, state, serviceState, holderScope } =
+  const { query, page, bookId, categoryId, sheet, locationId, personId, documentId, state, serviceState, holderScope } =
     inventoryListRoute.useSearch();
   const navigate = inventoryListRoute.useNavigate();
   const [enteredQuery, setEnteredQuery] = useState(query);
@@ -58,6 +59,7 @@ export function useInventorySearch() {
     sheet,
     locationId,
     personId,
+    documentId,
     state,
     serviceState,
     holderScope,
@@ -108,7 +110,7 @@ export function useInventorySearch() {
     clearFilter,
     clearFilters,
     hasAppliedFilters: Boolean(
-      bookId || categoryId || sheet || locationId || personId || serviceState || state !== 'ACTIVE',
+      bookId || categoryId || sheet || locationId || personId || documentId || serviceState || state !== 'ACTIVE',
     ),
     holderScope,
     setHolderScope,
