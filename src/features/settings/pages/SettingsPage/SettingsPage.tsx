@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { Input, Tabs } from 'antd';
 import { DocumentTypeSection } from '../../../document-types';
 import { OperationTypeSection } from '../../../operation-types';
@@ -56,7 +57,16 @@ export function SettingsPage() {
             // Особи мають реквізити, тож вкладка не ReferenceSection, а власна секція (рішення 47).
             children: section.kind === 'RESPONSIBLE_PERSON'
               ? <ResponsiblePeopleSection query={query} searchField={searchField} />
-              : <ReferenceSection kind={section.kind} query={query} searchField={searchField} />,
+              : (
+                <ReferenceSection
+                  kind={section.kind}
+                  query={query}
+                  searchField={searchField}
+                  renderName={section.kind === 'LOCATION'
+                    ? (record) => <Link to="/settings/locations/$locationId" params={{ locationId: record.id }}>{record.name}</Link>
+                    : undefined}
+                />
+              ),
           })),
         ]}
       />

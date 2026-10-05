@@ -34,6 +34,8 @@ type ReferenceSectionProps = {
   readonly kind: ReferenceKind;
   readonly query: string;
   readonly searchField: ReactNode;
+  // Вміст клітинки «Назва», коли запис має власну картку: адресу картки знає споживач, не ця секція.
+  readonly renderName?: (record: ReferenceDto) => ReactNode;
 };
 
 // Один спільний ReferenceNameModal обслуговує і створення, і перейменування (рішення 65): режим
@@ -41,7 +43,7 @@ type ReferenceSectionProps = {
 type NameModalState =
   { readonly mode: 'create' } | { readonly mode: 'rename'; readonly record: ReferenceDto };
 
-export function ReferenceSection({ kind, query, searchField }: ReferenceSectionProps) {
+export function ReferenceSection({ kind, query, searchField, renderName }: ReferenceSectionProps) {
   const { notification } = AntdApp.useApp();
   const copy = referenceCopy[kind];
   const catalog = useReferenceOptions(kind);
@@ -108,8 +110,8 @@ export function ReferenceSection({ kind, query, searchField }: ReferenceSectionP
   const columns: ColumnsType<ReferenceDto> = [
     {
       title: 'Назва',
-      dataIndex: 'name',
       align: 'left',
+      render: (_, record) => (renderName ? renderName(record) : record.name),
     },
     {
       title: 'Стан',
