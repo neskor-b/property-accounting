@@ -152,10 +152,15 @@ const personGenderSchema = z.enum(['MASCULINE', 'FEMININE']).nullable();
 const attributeValuesSchema = z.record(identifierSchema, z.string());
 export const responsiblePersonCreateRequestSchema = z.strictObject({
   name: z.string(), gender: personGenderSchema, attributeValues: attributeValuesSchema,
+  locationIds: z.array(identifierSchema).max(500),
 });
 export const responsiblePersonUpdateRequestSchema = z.strictObject({
   id: identifierSchema, name: z.string(), gender: personGenderSchema, attributeValues: attributeValuesSchema,
+  locationIds: z.array(identifierSchema).max(500),
 });
+export const responsiblePersonAssignToLocationRequestSchema = z.strictObject({ locationId: identifierSchema, personId: identifierSchema });
+export const responsiblePersonUnassignFromLocationRequestSchema = z.strictObject({ locationId: identifierSchema, personId: identifierSchema });
+export type LocationAssignmentRequest = z.infer<typeof responsiblePersonAssignToLocationRequestSchema>;
 export type ResponsiblePersonCreateRequest = z.infer<typeof responsiblePersonCreateRequestSchema>;
 export type ResponsiblePersonUpdateRequest = z.infer<typeof responsiblePersonUpdateRequestSchema>;
 export const documentTemplateSetFieldKindRequestSchema = z.strictObject({
@@ -246,6 +251,8 @@ export const operationAvailableBalancesRequestSchema = z.strictObject({
   locationId: identifierSchema,
   personId: identifierSchema.nullable(),
 });
+
+export const operationSourcePeopleRequestSchema = z.strictObject({ locationId: identifierSchema });
 
 export const operationTypeCreateRequestSchema = z.strictObject({
   name: z.string().trim().min(1),
@@ -446,6 +453,7 @@ export type OperationUpdateRequest = z.infer<typeof operationUpdateRequestSchema
 export type OperationBasisDocumentRequest = z.infer<typeof operationBasisDocumentRequestSchema>;
 export type OperationJournalRequest = z.infer<typeof operationJournalRequestSchema>;
 export type OperationAvailableBalancesRequest = z.infer<typeof operationAvailableBalancesRequestSchema>;
+export type OperationSourcePeopleRequest = z.infer<typeof operationSourcePeopleRequestSchema>;
 export type MovementPrimitive = z.infer<typeof movementPrimitiveSchema>;
 export type OperationTypeCreateRequest = z.infer<typeof operationTypeCreateRequestSchema>;
 export type OperationTypeRenameRequest = z.infer<typeof operationTypeRenameRequestSchema>;

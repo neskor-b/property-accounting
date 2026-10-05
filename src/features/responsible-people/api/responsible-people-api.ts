@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PersonAttributeDto, ResponsiblePersonDto } from '../../../shared/contracts';
-import type { ResponsiblePersonCreateRequest, ResponsiblePersonUpdateRequest } from '../../../shared/schemas';
+import type { LocationAssignmentRequest, ResponsiblePersonCreateRequest, ResponsiblePersonUpdateRequest } from '../../../shared/schemas';
 import { invokeAccountingApi, publicErrorOf } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateHome } from '../../home';
 import { invalidateReferenceOptions, useDeactivateReference } from '../../references';
@@ -150,6 +150,36 @@ export function useUpdateResponsiblePerson() {
       'Не вдалося зберегти відповідальну особу',
     ),
     ...usePersonSaveEffects(),
+    retry: false,
+  });
+}
+
+// Закріплення з боку місця змінює лише пари «місце — особа»: ПІБ, реквізити й довідник осіб не зачіпає.
+function useInvalidatePeople() {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: responsiblePeopleKeys.people() });
+}
+
+export function useAssignPersonToLocation() {
+  const invalidate = useInvalidatePeople();
+  return useMutation({
+    mutationFn: (request: LocationAssignmentRequest): Promise<void> => invokeAccountingApi(
+      () => window.accountingApi.responsiblePeople.assignToLocation(request),
+      'Не вдалося закріпити особу',
+    ),
+    onSuccess: invalidate,
+    retry: false,
+  });
+}
+
+export function useUnassignPersonFromLocation() {
+  const invalidate = useInvalidatePeople();
+  return useMutation({
+    mutationFn: (request: LocationAssignmentRequest): Promise<void> => invokeAccountingApi(
+      () => window.accountingApi.responsiblePeople.unassignFromLocation(request),
+      'Не вдалося відкріпити особу',
+    ),
+    onSuccess: invalidate,
     retry: false,
   });
 }

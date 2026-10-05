@@ -26,6 +26,7 @@ const operationKeys = {
   details: () => [...operationKeys.all, 'detail'] as const,
   detail: (operationId: string) => [...operationKeys.details(), operationId] as const,
   availableBalances: (request: OperationAvailableBalancesRequest | null) => [...operationKeys.all, 'available-balances', request] as const,
+  sourcePeople: (locationId: string) => [...operationKeys.all, 'source-people', locationId] as const,
 };
 
 export function useOperationJournalQuery(parameters: OperationJournalRequest) {
@@ -72,6 +73,22 @@ export function useAvailableBalancesQuery(request: OperationAvailableBalancesReq
   }));
 }
 
+/** Особи з додатним залишком у місці; `''` — місце ще не обране, запит не виконується. */
+export function useSourcePeopleQuery(locationId: string) {
+  return useQuery(queryOptions({
+    queryKey: operationKeys.sourcePeople(locationId),
+    queryFn: locationId === ''
+      ? skipToken
+      : (): Promise<readonly string[]> =>
+          invokeAccountingApi(
+            () => window.accountingApi.operations.sourcePeople({ locationId }),
+            'Не вдалося прочитати осіб із залишком',
+          ),
+    enabled: locationId !== '',
+    retry: false,
+  }));
+}
+
 export async function invalidateOperations(
   queryClient: QueryClient,
   operationId?: string,
@@ -86,7 +103,11 @@ export async function invalidateOperations(
 }
 
 export async function invalidateAvailableBalances(queryClient: QueryClient): Promise<void> {
-  await queryClient.invalidateQueries({ queryKey: [...operationKeys.all, 'available-balances'] });
+  // Особи джерела виводяться з тих самих залишків, тож оновлюються разом із ними.
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: [...operationKeys.all, 'available-balances'] }),
+    queryClient.invalidateQueries({ queryKey: [...operationKeys.all, 'source-people'] }),
+  ]);
 }
 
 // Мутація проведення володіє інвалідацією журналу. Екран-споживач окремо

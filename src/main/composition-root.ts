@@ -30,6 +30,7 @@ import { CreateBackup } from '../application/use-cases/data/create-backup';
 import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
+import { ManageLocationAssignments } from '../application/use-cases/responsible-people/manage-location-assignments';
 import { ManageResponsiblePeople } from '../application/use-cases/responsible-people/manage-responsible-people';
 import { ManageResponsiblePersonAttributes } from '../application/use-cases/responsible-people/manage-responsible-person-attributes';
 import { SqliteResponsiblePeopleQueries } from '../infrastructure/database/sqlite-responsible-people-queries';
@@ -178,6 +179,7 @@ export function createIpcServices(input: {
     inflectTemplateValues: new InflectTemplateValues(new ShevchenkoInflector()),
     responsiblePersonAttributes: new ManageResponsiblePersonAttributes(templateTransactions, responsiblePersonRepository, randomUUID),
     responsiblePeople: new ManageResponsiblePeople(templateTransactions, responsiblePersonRepository, new SqliteResponsiblePeopleQueries(input.sqlite), randomUUID),
+    locationAssignments: new ManageLocationAssignments(templateTransactions, responsiblePersonRepository),
     generateDocument: new GenerateDocument(templateTransactions, templateRepository, generatedRepository, templateEngine),
     generatedDocuments: new ManageGeneratedDocuments(templateTransactions, templateRepository, generatedRepository, templateEngine),
     inventory: new ManageInventory(

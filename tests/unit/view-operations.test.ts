@@ -21,6 +21,7 @@ function recordingRepository() {
       return { items: [], total: 0, limit: query.limit ?? 0, offset: query.offset ?? 0 };
     },
     getCard: async (): Promise<OperationCardDto | null> => null,
+    sourcePeople: async () => [],
     availableBalances: async (query): Promise<readonly {
       inventoryItemId: string;
       quantityMilli: number;

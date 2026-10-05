@@ -19,6 +19,7 @@ import type { CheckDataIntegrity } from '../application/use-cases/data/check-dat
 import type { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import type { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
 import type { OpenExportedFileOutcome } from './exported-files';
+import type { ManageLocationAssignments } from '../application/use-cases/responsible-people/manage-location-assignments';
 import type { ManageResponsiblePeople } from '../application/use-cases/responsible-people/manage-responsible-people';
 import type { ManageResponsiblePersonAttributes } from '../application/use-cases/responsible-people/manage-responsible-person-attributes';
 import type { InflectTemplateValues } from '../application/use-cases/document-templates/inflect-template-values';
@@ -67,6 +68,7 @@ import {
   inventoryStartServiceRequestSchema,
   inventoryUpdateRequestSchema,
   operationAvailableBalancesRequestSchema,
+  operationSourcePeopleRequestSchema,
   operationBasisDocumentRequestSchema,
   operationJournalRequestSchema,
   operationPostRequestSchema,
@@ -95,6 +97,7 @@ export type IpcServices = {
   inflectTemplateValues: Pick<InflectTemplateValues, 'inflect'>;
   responsiblePersonAttributes: Pick<ManageResponsiblePersonAttributes, 'list' | 'create' | 'rename' | 'setShownInTable' | 'activate' | 'deactivate' | 'delete'>;
   responsiblePeople: Pick<ManageResponsiblePeople, 'list' | 'create' | 'update'>;
+  locationAssignments: Pick<ManageLocationAssignments, 'assign' | 'unassign'>;
   generateDocument: Pick<GenerateDocument, 'generate'>;
   generatedDocuments: Pick<ManageGeneratedDocuments, 'list' | 'getValues' | 'rename' | 'link' | 'unlink' | 'delete' | 'readFile'>;
   inventory: Pick<
@@ -108,7 +111,7 @@ export type IpcServices = {
     PostOperation,
     'execute' | 'update' | 'deleteDraft' | 'deletePosted' | 'setBasisDocument'
   >;
-  operationQueries: Pick<ViewOperations, 'list' | 'getCard' | 'availableBalances'>;
+  operationQueries: Pick<ViewOperations, 'list' | 'getCard' | 'availableBalances' | 'sourcePeople'>;
   operationTypes: Pick<
     ManageOperationTypes,
     | 'list'
@@ -398,6 +401,7 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   register(input, { channel: ipcChannels.operationList, schema: operationJournalRequestSchema, invoke: (request) => operationQueries.list(request) });
   register(input, { channel: ipcChannels.operationGetCard, schema: identifierRequestSchema, invoke: ({ id }) => operationQueries.getCard(id) });
   register(input, { channel: ipcChannels.operationAvailableBalances, schema: operationAvailableBalancesRequestSchema, invoke: (request) => operationQueries.availableBalances(request) });
+  register(input, { channel: ipcChannels.operationSourcePeople, schema: operationSourcePeopleRequestSchema, invoke: (request) => operationQueries.sourcePeople(request) });
   register(input, { channel: ipcChannels.operationTypeList, schema: operationTypeListRequestSchema, invoke: ({ includeInactive }) => Promise.resolve(operationTypes.list(includeInactive ?? false)), mapValue: command(ipcChannels.operationTypeList) });
   register(input, { channel: ipcChannels.operationTypeCreate, schema: operationTypeCreateRequestSchema, invoke: (request) => Promise.resolve(operationTypes.create(request)), mapValue: command(ipcChannels.operationTypeCreate) });
   register(input, { channel: ipcChannels.operationTypeRename, schema: operationTypeRenameRequestSchema, invoke: ({ operationTypeId, name }) => Promise.resolve(operationTypes.rename(operationTypeId, name)), mapValue: command(ipcChannels.operationTypeRename) });

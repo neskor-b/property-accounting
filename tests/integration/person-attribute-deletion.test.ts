@@ -40,7 +40,7 @@ describe('person attribute deletion', () => {
     for (const name of ['Особа 1', 'Особа 2']) {
       expect(await f.people.create({ name, gender: 'FEMININE', attributeValues: [
         { attributeId: rank, value: 'солдат' }, { attributeId: post, value: 'водій' },
-      ] })).toMatchObject({ ok: true });
+      ], locationIds: [] })).toMatchObject({ ok: true });
     }
     f.sqlite.prepare('UPDATE responsible_people SET is_active = 0 WHERE name = ?').run('Особа 2');
     await f.attributes.setShownInTable({ id: rank, shown: false });
@@ -59,7 +59,7 @@ describe('person attribute deletion', () => {
   it('blocks a template-bound attribute without changing data, then permits deletion after unbinding', async () => {
     const f = flow();
     const { rank } = await twoAttributes(f);
-    await f.people.create({ name: 'Особа', gender: null, attributeValues: [{ attributeId: rank, value: 'солдат' }] });
+    await f.people.create({ name: 'Особа', gender: null, attributeValues: [{ attributeId: rank, value: 'солдат' }], locationIds: [] });
     await f.attributes.setShownInTable({ id: rank, shown: false });
     f.sqlite.prepare(`INSERT INTO document_templates
       (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
@@ -82,7 +82,7 @@ describe('person attribute deletion', () => {
   it('rolls back all changes if storage fails midway', async () => {
     const f = flow();
     const { rank } = await twoAttributes(f);
-    await f.people.create({ name: 'Особа', gender: null, attributeValues: [{ attributeId: rank, value: 'солдат' }] });
+    await f.people.create({ name: 'Особа', gender: null, attributeValues: [{ attributeId: rank, value: 'солдат' }], locationIds: [] });
     await f.attributes.setShownInTable({ id: rank, shown: false });
     f.sqlite.exec(`CREATE TRIGGER prevent_attribute_delete BEFORE DELETE ON responsible_person_attributes
       BEGIN SELECT RAISE(ABORT, 'storage failure'); END;`);

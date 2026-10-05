@@ -260,8 +260,8 @@ describe('document template IPC boundary', () => {
     const list = vi.spyOn(services.responsiblePeople, 'list');
 
     await handlers.get(ipcChannels.responsiblePersonAttributeCreate)?.({} as never, { name: 'Звання' });
-    await handlers.get(ipcChannels.responsiblePersonCreate)?.({} as never, { name: 'Іваненко', gender: 'FEMININE', attributeValues: { a1: 'солдат' } });
-    await handlers.get(ipcChannels.responsiblePersonUpdate)?.({} as never, { id: 'p1', name: 'Іваненко', gender: null, attributeValues: {} });
+    await handlers.get(ipcChannels.responsiblePersonCreate)?.({} as never, { name: 'Іваненко', gender: 'FEMININE', attributeValues: { a1: 'солдат' }, locationIds: ['l1'] });
+    await handlers.get(ipcChannels.responsiblePersonUpdate)?.({} as never, { id: 'p1', name: 'Іваненко', gender: null, attributeValues: {}, locationIds: [] });
     await handlers.get(ipcChannels.responsiblePersonList)?.({} as never, {});
     const setShown = vi.spyOn(services.responsiblePersonAttributes, 'setShownInTable');
     await handlers.get(ipcChannels.responsiblePersonAttributeSetShownInTable)?.({} as never, { id: 'a1', shown: false });
@@ -275,21 +275,51 @@ describe('document template IPC boundary', () => {
     expect(await handlers.get(ipcChannels.responsiblePersonAttributeActivate)?.({} as never, { id: 'a1', extra: true })).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
 
     expect(attributes).toHaveBeenCalledWith('Звання');
-    expect(create).toHaveBeenCalledWith({ name: 'Іваненко', gender: 'FEMININE', attributeValues: [{ attributeId: 'a1', value: 'солдат' }] });
-    expect(update).toHaveBeenCalledWith({ id: 'p1', name: 'Іваненко', gender: null, attributeValues: [] });
+    expect(create).toHaveBeenCalledWith({ name: 'Іваненко', gender: 'FEMININE', attributeValues: [{ attributeId: 'a1', value: 'солдат' }], locationIds: ['l1'] });
+    expect(update).toHaveBeenCalledWith({ id: 'p1', name: 'Іваненко', gender: null, attributeValues: [], locationIds: [] });
     expect(list).toHaveBeenCalledWith({ includeInactive: false });
   });
+
+  it.each([
+    ['assign', 'responsiblePersonAssignToLocation'],
+    ['unassign', 'responsiblePersonUnassignFromLocation'],
+  ] as const)('location assignment %s validates its request and calls the use case', async (method, channelName) => {
+    const services = createStubIpcServices();
+    const useCase = vi.spyOn(services.locationAssignments, method);
+    const { handlers } = registerForTest(services);
+    const channel = ipcChannels[channelName];
+
+    for (const request of [{ locationId: 'l1', personId: 'p1', extra: true }, { locationId: '', personId: 'p1' }, { locationId: 'l1' }]) {
+      expect(await handlers.get(channel)?.({} as never, request), JSON.stringify(request)).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    }
+    expect(useCase).not.toHaveBeenCalled();
+
+    await handlers.get(channel)?.({} as never, { locationId: 'l1', personId: 'p1' });
+    expect(useCase).toHaveBeenCalledWith({ locationId: 'l1', personId: 'p1' });
+  });
+
+  it.each(['responsiblePersonAssignToLocation', 'responsiblePersonUnassignFromLocation'] as const)(
+    'location assignment channel %s rejects an untrusted sender',
+    async (channelName) => {
+      const { handlers } = registerForTest(createStubIpcServices(), false);
+      expect(await handlers.get(ipcChannels[channelName])?.({} as never, { locationId: 'l1', personId: 'p1' }))
+        .toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED_IPC_SENDER' } });
+    },
+  );
 
   it('rejects malformed responsible people requests', async () => {
     const services = createStubIpcServices();
     const { handlers } = registerForTest(services);
     const create = vi.spyOn(services.responsiblePeople, 'create');
-    const person = { name: 'Іваненко', gender: null, attributeValues: {} };
+    const person = { name: 'Іваненко', gender: null, attributeValues: {}, locationIds: [] };
 
     for (const [channel, request] of [
       [ipcChannels.responsiblePersonCreate, { ...person, extra: true }],
       [ipcChannels.responsiblePersonCreate, { ...person, gender: 'OTHER' }],
       [ipcChannels.responsiblePersonCreate, { name: 'Іваненко', attributeValues: {} }],
+      [ipcChannels.responsiblePersonCreate, { name: 'Іваненко', gender: null, attributeValues: {} }],
+      [ipcChannels.responsiblePersonCreate, { ...person, locationIds: [''] }],
+      [ipcChannels.responsiblePersonCreate, { ...person, locationIds: Array.from({ length: 501 }, (_, index) => `l${index}`) }],
       [ipcChannels.responsiblePersonCreate, { ...person, attributeValues: { '': 'x' } }],
       [ipcChannels.responsiblePersonCreate, { ...person, attributeValues: { a1: 1 } }],
       [ipcChannels.responsiblePersonAttributeCreate, { name: 'Звання', extra: true }],
@@ -533,6 +563,7 @@ describe('preload accounting API', () => {
       'list',
       'getCard',
       'availableBalances',
+      'sourcePeople',
     ]);
     expect(Object.keys(api.operationTypes)).toEqual([
       'list',
@@ -583,7 +614,7 @@ describe('preload accounting API', () => {
     ]);
     expect(Object.keys(api.home)).toEqual(['getDashboard']);
     expect(Object.keys(api.documentTemplates)).toEqual(['list', 'get', 'import', 'rename', 'delete', 'openOriginal', 'setFieldKind', 'setFieldCase', 'inflect', 'createRole', 'renameRole', 'deleteRole']);
-    expect(Object.keys(api.responsiblePeople)).toEqual(['listAttributes', 'createAttribute', 'renameAttribute', 'setAttributeShownInTable', 'activateAttribute', 'deactivateAttribute', 'deleteAttribute', 'list', 'create', 'update']);
+    expect(Object.keys(api.responsiblePeople)).toEqual(['listAttributes', 'createAttribute', 'renameAttribute', 'setAttributeShownInTable', 'activateAttribute', 'deactivateAttribute', 'deleteAttribute', 'list', 'create', 'update', 'assignToLocation', 'unassignFromLocation']);
     expect(Object.keys(api.generatedDocuments)).toEqual(['generate', 'list', 'getValues', 'rename', 'link', 'unlink', 'delete', 'open', 'saveAs']);
     expect(Object.isFrozen(api.home)).toBe(true);
     expect('ipcRenderer' in api).toBe(false);
@@ -758,6 +789,11 @@ describe('preload accounting API', () => {
           locationId: 'location-1',
           personId: null,
         },
+      },
+      {
+        invoke: () => api.operations.sourcePeople({ locationId: 'location-1' }),
+        channel: ipcChannels.operationSourcePeople,
+        request: { locationId: 'location-1' },
       },
       {
         invoke: () => api.operationTypes.list(true),
@@ -1062,8 +1098,10 @@ describe('preload accounting API', () => {
       { invoke: () => api.responsiblePeople.deactivateAttribute('a1'), channel: ipcChannels.responsiblePersonAttributeDeactivate, request: { id: 'a1' } },
       { invoke: () => api.responsiblePeople.deleteAttribute('a1'), channel: ipcChannels.responsiblePersonAttributeDelete, request: { id: 'a1' } },
       { invoke: () => api.responsiblePeople.list({ includeInactive: true }), channel: ipcChannels.responsiblePersonList, request: { includeInactive: true } },
-      { invoke: () => api.responsiblePeople.create({ name: 'Іваненко', gender: null, attributeValues: { a1: 'солдат' } }), channel: ipcChannels.responsiblePersonCreate, request: { name: 'Іваненко', gender: null, attributeValues: { a1: 'солдат' } } },
-      { invoke: () => api.responsiblePeople.update({ id: 'p1', name: 'Іваненко', gender: 'FEMININE', attributeValues: {} }), channel: ipcChannels.responsiblePersonUpdate, request: { id: 'p1', name: 'Іваненко', gender: 'FEMININE', attributeValues: {} } },
+      { invoke: () => api.responsiblePeople.create({ name: 'Іваненко', gender: null, attributeValues: { a1: 'солдат' }, locationIds: ['l1'] }), channel: ipcChannels.responsiblePersonCreate, request: { name: 'Іваненко', gender: null, attributeValues: { a1: 'солдат' }, locationIds: ['l1'] } },
+      { invoke: () => api.responsiblePeople.update({ id: 'p1', name: 'Іваненко', gender: 'FEMININE', attributeValues: {}, locationIds: [] }), channel: ipcChannels.responsiblePersonUpdate, request: { id: 'p1', name: 'Іваненко', gender: 'FEMININE', attributeValues: {}, locationIds: [] } },
+      { invoke: () => api.responsiblePeople.assignToLocation({ locationId: 'l1', personId: 'p1' }), channel: ipcChannels.responsiblePersonAssignToLocation, request: { locationId: 'l1', personId: 'p1' } },
+      { invoke: () => api.responsiblePeople.unassignFromLocation({ locationId: 'l1', personId: 'p1' }), channel: ipcChannels.responsiblePersonUnassignFromLocation, request: { locationId: 'l1', personId: 'p1' } },
       { invoke: () => api.documentTemplates.setFieldCase({ id: 'template-1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' }), channel: ipcChannels.documentTemplateSetFieldCase, request: { id: 'template-1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' } },
       { invoke: () => api.documentTemplates.inflect([{ text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null }]), channel: ipcChannels.documentTemplateInflect, request: { items: [{ text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null }] } },
       { invoke: () => api.generatedDocuments.generate({ templateId: 'template-1', values: { fields: {}, lists: {} }, title: 'Документ', documentId: null }), channel: ipcChannels.generatedDocumentGenerate, request: { templateId: 'template-1', values: { fields: {}, lists: {} }, title: 'Документ', documentId: null } },
@@ -1127,6 +1165,7 @@ function createStubIpcServices(): IpcServices {
       list: async () => ({ ok: true as const, value: [] }), create: async () => ({ ok: true as const, value: { id: 'a1', name: 'Звання', sortOrder: 1, isActive: true, showInTable: true } }),
       rename: successfulVoid, deactivate: successfulVoid, delete: successfulVoid, activate: successfulVoid, setShownInTable: successfulVoid,
     },
+    locationAssignments: { assign: successfulVoid, unassign: successfulVoid },
     responsiblePeople: {
       list: async () => ({ ok: true as const, value: [] }), create: async () => ({ ok: true as const, value: { id: 'p1' } }), update: successfulVoid,
     },
@@ -1293,6 +1332,7 @@ function createStubIpcServices(): IpcServices {
       list: async () => ({ items: [], total: 0, limit: 20, offset: 0 }),
       getCard: async () => null,
       availableBalances: async () => [],
+      sourcePeople: async () => [],
     },
   };
 }
@@ -2984,5 +3024,39 @@ describe('person attribute deletion IPC', () => {
     expect(remove).not.toHaveBeenCalled();
     expect(await trusted.handlers.get(channel)?.({} as never, request)).toEqual({ ok: true, value: undefined });
     expect(remove).toHaveBeenCalledExactlyOnceWith('attr-a');
+  });
+
+  it('особи джерела операції відхиляють недовіреного відправника', async () => {
+    const { handlers } = registerForTest(createStubIpcServices(), false);
+
+    const result = await handlers.get(ipcChannels.operationSourcePeople)?.({} as never, { locationId: 'location-1' });
+
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'UNAUTHORIZED_IPC_SENDER', message: 'Запит надійшов із недозволеного контексту' },
+    });
+  });
+
+  it('особи джерела операції відхиляють невідоме поле та порожній ідентифікатор', async () => {
+    const services = createStubIpcServices();
+    const sourcePeople = vi.spyOn(services.operationQueries, 'sourcePeople');
+    const { handlers } = registerForTest(services);
+
+    for (const request of [{ locationId: 'location-1', extra: true }, { locationId: '' }, {}]) {
+      expect(await handlers.get(ipcChannels.operationSourcePeople)?.({} as never, request)).toEqual({
+        ok: false,
+        error: { code: 'INVALID_REQUEST', message: 'Некоректні дані запиту' },
+      });
+    }
+    expect(sourcePeople).not.toHaveBeenCalled();
+  });
+
+  it('особи джерела операції повертають масив ідентифікаторів', async () => {
+    const services = createStubIpcServices();
+    vi.spyOn(services.operationQueries, 'sourcePeople').mockResolvedValue(['p-1']);
+    const { handlers } = registerForTest(services);
+
+    expect(await handlers.get(ipcChannels.operationSourcePeople)?.({} as never, { locationId: 'location-1' }))
+      .toEqual({ ok: true, value: ['p-1'] });
   });
 });

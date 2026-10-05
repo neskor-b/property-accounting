@@ -20,12 +20,22 @@ export class SqliteResponsiblePeopleQueries implements ResponsiblePeopleQueries 
       LEFT JOIN responsible_person_genders AS genders ON genders.person_id = people.id
       ${input.includeInactive ? '' : 'WHERE people.is_active = 1'}
       ORDER BY people.name, people.id`).all() as Row[];
+    const locationIdsByPerson = new Map<string, string[]>();
+    const assignments = this.sqlite.prepare(
+      'SELECT person_id AS personId, location_id AS locationId FROM location_person_assignments ORDER BY location_id',
+    ).all() as { personId: string; locationId: string }[];
+    for (const { personId, locationId } of assignments) {
+      const ids = locationIdsByPerson.get(personId) ?? [];
+      ids.push(locationId);
+      locationIdsByPerson.set(personId, ids);
+    }
     return rows.map((row) => ({
       id: row.id,
       name: row.name,
       isActive: row.isActive === 1,
       updatedAt: row.updatedAt,
       gender: row.gender,
+      locationIds: locationIdsByPerson.get(row.id) ?? [],
       attributeValues: JSON.parse(row.valuesJson) as ResponsiblePersonDto['attributeValues'],
     }));
   }

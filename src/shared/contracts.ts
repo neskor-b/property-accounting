@@ -22,6 +22,7 @@ import type {
   InventorySearchRequest,
   InventoryStartServiceRequest,
   OperationAvailableBalancesRequest,
+  OperationSourcePeopleRequest,
   OperationJournalRequest,
   OperationTypeAllowedDocumentTypesRequest,
   ReferenceCreateRequest,
@@ -37,6 +38,7 @@ import type {
   GrammaticalCase,
   ResponsiblePersonCreateRequest,
   ResponsiblePersonUpdateRequest,
+  LocationAssignmentRequest,
 } from './schemas';
 
 export type PublicErrorCode =
@@ -131,6 +133,9 @@ export type PublicErrorCode =
   | 'PERSON_ATTRIBUTE_IN_USE'
   | 'PERSON_ATTRIBUTE_INACTIVE'
   | 'PERSON_ATTRIBUTE_VALUE_TOO_LONG'
+  | 'PERSON_LOCATION_NOT_FOUND'
+  | 'PERSON_LOCATION_INACTIVE'
+  | 'PERSON_INACTIVE'
   | 'TEMPLATE_MARKUP_INVALID'
   | 'TEMPLATE_NOT_FOUND'
   | 'TEMPLATE_FIELD_NOT_FOUND'
@@ -643,6 +648,7 @@ export type ResponsiblePersonDto = {
   readonly id: string; readonly name: string; readonly isActive: boolean; readonly updatedAt: string;
   readonly gender: 'MASCULINE' | 'FEMININE' | null;
   readonly attributeValues: readonly { readonly attributeId: string; readonly value: string }[];
+  readonly locationIds: readonly string[];
 };
 export type InflectedValueDto = { readonly text: string; readonly warning: 'GENDER_UNKNOWN' | 'NAME_NOT_RECOGNIZED' | null };
 export type InflectionRequestDto = {
@@ -684,6 +690,8 @@ export type AccountingApi = Readonly<{
     list(request: { readonly includeInactive?: boolean }): Promise<Result<readonly ResponsiblePersonDto[]>>;
     create(request: ResponsiblePersonCreateRequest): Promise<Result<{ readonly id: string }>>;
     update(request: ResponsiblePersonUpdateRequest): Promise<Result<void>>;
+    assignToLocation(request: LocationAssignmentRequest): Promise<Result<void>>;
+    unassignFromLocation(request: LocationAssignmentRequest): Promise<Result<void>>;
   }>;
   generatedDocuments: Readonly<{
     generate(request: { readonly templateId: string; readonly values: GenerationValuesRequest; readonly title: string; readonly documentId: string | null }): Promise<Result<{ readonly id: string; readonly fileName: string }>>;
@@ -720,6 +728,7 @@ export type AccountingApi = Readonly<{
     list(request: OperationJournalRequest): Promise<Result<PageDto<OperationJournalRowDto>>>;
     getCard(id: string): Promise<Result<OperationCardDto | null>>;
     availableBalances(request: OperationAvailableBalancesRequest): Promise<Result<readonly AvailableBalanceDto[]>>;
+    sourcePeople(request: OperationSourcePeopleRequest): Promise<Result<readonly string[]>>;
   }>;
   operationTypes: Readonly<{
     list(includeInactive?: boolean): Promise<Result<readonly OperationTypeDto[]>>;

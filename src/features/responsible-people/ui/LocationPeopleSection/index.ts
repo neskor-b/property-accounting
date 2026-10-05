@@ -1,0 +1,1 @@
+export { LocationPeopleSection } from './LocationPeopleSection';

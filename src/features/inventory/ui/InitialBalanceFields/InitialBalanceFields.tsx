@@ -5,6 +5,7 @@ import { BasisDocumentSelect } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
 import dayjs from 'dayjs';
 import { ReferenceSelect } from '../../../references';
+import { usePeopleAssignedToLocation } from '../../../responsible-people';
 import { incomingOperationTypes } from '../../model/initial-balance-policy';
 import type { InventoryCreateFormInput } from '../../model/inventory-create-schema';
 
@@ -35,6 +36,8 @@ export function InitialBalanceFields({
   const operationTypes = useOperationTypes();
   const selectedOperationTypeId = useWatch({ control, name: 'operationTypeId' });
   const unit = useWatch({ control, name: 'unit' });
+  const locationId = useWatch({ control, name: 'locationId' });
+  const assignedPeople = usePeopleAssignedToLocation(locationId);
   const incoming = incomingOperationTypes(operationTypes.data ?? []);
   const selectedOperationType =
     incoming.find((type) => type.id === selectedOperationTypeId) ?? null;
@@ -193,6 +196,7 @@ export function InitialBalanceFields({
                   value={field.value}
                   onChange={field.onChange}
                   onBlur={field.onBlur}
+                  preferred={{ ids: assignedPeople, label: 'Закріплені за місцем', othersLabel: 'Інші особи' }}
                 />
               )}
             />

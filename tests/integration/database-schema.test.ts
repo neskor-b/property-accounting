@@ -275,6 +275,7 @@ describe('database schema', () => {
       'inventory_item_categories',
       'inventory_item_service_starts',
       'inventory_items',
+      'location_person_assignments',
       'locations',
       'operation_lines',
       'operation_tags',
@@ -326,6 +327,17 @@ describe('database schema', () => {
         )
         .get(),
     ).toEqual({ required: 0 });
+  });
+
+  it('adds the assignment table to an existing database with the current stamp and keeps its rows', () => {
+    const path = createTestDatabasePath();
+    const first = openTrackedDatabase(path);
+    first.sqlite.prepare("INSERT INTO locations (id, name) VALUES ('loc-1', 'Склад')").run();
+    first.sqlite.exec('DROP TABLE location_person_assignments');
+    first.close();
+    const reopened = openTrackedDatabase(path);
+    expect(reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'location_person_assignments'").get()).toBeDefined();
+    expect(reopened.sqlite.prepare('SELECT count(*) AS n FROM locations').get()).toEqual({ n: 1 });
   });
 
   it('rejects TEXT and unknown values in document template field kinds', () => {
@@ -591,6 +603,7 @@ describe('baseline schema', () => {
       'document_types',
       'documents',
       'inventory_items',
+      'location_person_assignments',
       'locations',
       'operation_lines',
       'operation_type_document_types',

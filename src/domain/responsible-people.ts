@@ -52,3 +52,49 @@ export function planAttributeValues(input: {
   }
   return ok({ upserts, removals });
 }
+
+export type PersonLocationFailure =
+  | { code: 'PERSON_LOCATION_NOT_FOUND'; message: 'Місце зберігання не знайдено' }
+  | { code: 'PERSON_LOCATION_INACTIVE'; message: 'Місце зберігання деактивовано' };
+
+/**
+ * The request is the desired set of assignments. An assignment to a location that has been
+ * deactivated since stays valid, so it never blocks other edits; a new one is refused.
+ */
+export function planLocationAssignments(input: {
+  requested: readonly string[];
+  current: readonly string[];
+  locations: readonly { id: string; isActive: boolean }[];
+}): Result<readonly string[], PersonLocationFailure> {
+  const known = new Map(input.locations.map((location) => [location.id, location]));
+  const alreadyAssigned = new Set(input.current);
+  const planned = [...new Set(input.requested)];
+  for (const id of planned) {
+    const location = known.get(id);
+    if (!location) return err({ code: 'PERSON_LOCATION_NOT_FOUND', message: 'Місце зберігання не знайдено' });
+    if (!location.isActive && !alreadyAssigned.has(id)) {
+      return err({ code: 'PERSON_LOCATION_INACTIVE', message: 'Місце зберігання деактивовано' });
+    }
+  }
+  return ok(planned);
+}
+
+export type LocationAssignmentFailure =
+  | PersonLocationFailure
+  | { code: 'PERSON_INACTIVE'; message: 'Особу деактивовано' }
+  | { code: 'CATALOG_RECORD_NOT_FOUND'; message: 'Відповідальну особу не знайдено'; recordType: 'RESPONSIBLE_PERSON'; recordId: string };
+
+/** A new assignment needs an active location and an active person; removing one needs neither. */
+export function planLocationAssignment(input: {
+  location: { id: string; isActive: boolean } | null;
+  person: { id: string; isActive: boolean } | null;
+  personId: string;
+}): Result<void, LocationAssignmentFailure> {
+  if (!input.location) return err({ code: 'PERSON_LOCATION_NOT_FOUND', message: 'Місце зберігання не знайдено' });
+  if (!input.location.isActive) return err({ code: 'PERSON_LOCATION_INACTIVE', message: 'Місце зберігання деактивовано' });
+  if (!input.person) {
+    return err({ code: 'CATALOG_RECORD_NOT_FOUND', message: 'Відповідальну особу не знайдено', recordType: 'RESPONSIBLE_PERSON', recordId: input.personId });
+  }
+  if (!input.person.isActive) return err({ code: 'PERSON_INACTIVE', message: 'Особу деактивовано' });
+  return ok(undefined);
+}
