@@ -28,6 +28,7 @@ export function initialBalanceRequest(
       locationId: values.locationId,
       personId: values.personId === '' ? null : values.personId,
     },
-    lines: [{ inventoryItemId, quantityMilli }],
+    // Надходження приходить на зберігання.
+    lines: [{ inventoryItemId, serviceOperationId: null, quantityMilli }],
   };
 }

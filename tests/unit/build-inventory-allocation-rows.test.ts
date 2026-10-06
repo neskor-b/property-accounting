@@ -1,138 +1,82 @@
 import { describe, expect, it } from 'vitest';
 import type { InventoryCardDto } from '../../src/shared/contracts';
-import {
-  buildInventoryAllocationRows,
-  countAssignedPeople,
-} from '../../src/features/inventory/model/buildInventoryAllocationRows';
+import { buildInventoryAllocationRows } from '../../src/features/inventory/model/buildInventoryAllocationRows';
 
-type Holder = InventoryCardDto['holderDistribution'][number];
+type Share = InventoryCardDto['holderDistribution'][number];
+
+function share(overrides: Partial<Share>): Share {
+  return {
+    locationId: 'division-a',
+    locationName: 'Підрозділ А',
+    personId: 'petro',
+    personName: 'Петро',
+    serviceOperationId: null,
+    servedSince: null,
+    serviceText: 'на зберіганні',
+    quantityMilli: 1000,
+    valueMinor: 10000,
+    ...overrides,
+  };
+}
 
 describe('buildInventoryAllocationRows', () => {
-  it('builds a collapsed location summary with responsible people as child rows', () => {
-    const holders: readonly Holder[] = [
-      {
-        locationId: 'warehouse',
-        locationName: 'A-склад',
-        personId: 'ivan',
-        personName: 'Іван',
-        serviceOperationId: null,
-        servedSince: null,
-        serviceText: 'на зберіганні',
-        quantityMilli: 5000,
-        valueMinor: 50000,
-      },
-      {
-        locationId: 'office',
-        locationName: 'B-офіс',
-        personId: 'maria',
-        personName: 'Марія',
-        serviceOperationId: null,
-        servedSince: null,
-        serviceText: 'на зберіганні',
-        quantityMilli: 15000,
-        valueMinor: 150000,
-      },
-      {
-        locationId: 'warehouse',
-        locationName: 'A-склад',
-        personId: 'andrii',
-        personName: 'Андрій',
-        serviceOperationId: null,
-        servedSince: null,
-        serviceText: 'на зберіганні',
+  it('builds one row per share', () => {
+    const shares: readonly Share[] = [
+      share({ locationId: 'warehouse', locationName: 'Склад', personId: null, personName: null, quantityMilli: 5000 }),
+      share({
+        serviceOperationId: 'commission-late',
+        servedSince: '2026-10-12',
+        serviceText: 'з 12.10.2026 · 0 днів',
         quantityMilli: 10000,
-        valueMinor: 100000,
-      },
+      }),
+      share({
+        serviceOperationId: 'commission-early',
+        servedSince: '2026-10-05',
+        serviceText: 'з 05.10.2026 · 7 днів',
+        quantityMilli: 10000,
+      }),
     ];
 
-    const rows = buildInventoryAllocationRows(holders, 30000);
+    const { rows } = buildInventoryAllocationRows(shares);
 
-    expect(countAssignedPeople(holders)).toBe(3);
-    expect(rows).toHaveLength(2);
-    expect(rows[0]).toMatchObject({
-      key: 'location:warehouse',
-      locationId: 'warehouse',
-      locationName: 'A-склад',
-      personName: null,
-      quantityMilli: 15000,
-      valueMinor: 150000,
-      assignedPersonCount: 2,
-      hasUnassigned: false,
-      isLocationSummary: true,
-    });
-    expect(rows[0]?.sharePercent).toBe(50);
-    expect(rows[0]?.children?.map((row) => ({
+    expect(rows.map((row) => ({
+      key: row.key,
       locationName: row.locationName,
       personName: row.personName,
+      serviceText: row.serviceText,
       quantityMilli: row.quantityMilli,
-      valueMinor: row.valueMinor,
-      isLocationSummary: row.isLocationSummary,
     }))).toEqual([
       {
-        locationName: '',
-        personName: 'Андрій',
+        key: 'division-a:petro:commission-early',
+        locationName: 'Підрозділ А',
+        personName: 'Петро',
+        serviceText: 'з 05.10.2026 · 7 днів',
         quantityMilli: 10000,
-        valueMinor: 100000,
-        isLocationSummary: false,
       },
       {
-        locationName: '',
-        personName: 'Іван',
+        key: 'division-a:petro:commission-late',
+        locationName: 'Підрозділ А',
+        personName: 'Петро',
+        serviceText: 'з 12.10.2026 · 0 днів',
+        quantityMilli: 10000,
+      },
+      {
+        key: 'warehouse::',
+        locationName: 'Склад',
+        personName: null,
+        serviceText: 'на зберіганні',
         quantityMilli: 5000,
-        valueMinor: 50000,
-        isLocationSummary: false,
       },
     ]);
-    expect(rows[0]?.children?.[0]?.sharePercent).toBeCloseTo(33.333, 3);
-    expect(rows[0]?.children?.[1]?.sharePercent).toBeCloseTo(16.667, 3);
-
-    expect(rows[1]).toMatchObject({
-      key: 'holder:office:maria',
-      locationName: 'B-офіс',
-      personName: 'Марія',
-      quantityMilli: 15000,
-      valueMinor: 150000,
-      assignedPersonCount: 1,
-      hasUnassigned: false,
-      isLocationSummary: false,
-    });
-    expect(rows[1]?.sharePercent).toBe(50);
-    expect(rows[1]?.children).toBeUndefined();
   });
 
-  it('marks an unassigned part inside a location group', () => {
-    const holders: readonly Holder[] = [
-      {
-        locationId: 'warehouse',
-        locationName: 'Склад',
-        personId: null,
-        personName: null,
-        serviceOperationId: null,
-        servedSince: null,
-        serviceText: 'на зберіганні',
-        quantityMilli: 2000,
-        valueMinor: 20000,
-      },
-      {
-        locationId: 'warehouse',
-        locationName: 'Склад',
-        personId: 'ivan',
-        personName: 'Іван',
-        serviceOperationId: null,
-        servedSince: null,
-        serviceText: 'на зберіганні',
-        quantityMilli: 3000,
-        valueMinor: 30000,
-      },
+  it('summarizes the launched quantity', () => {
+    const shares: readonly Share[] = [
+      share({ serviceOperationId: 'commission-early', servedSince: '2026-10-05', quantityMilli: 10000 }),
+      share({ serviceOperationId: 'commission-late', servedSince: '2026-10-12', quantityMilli: 10000 }),
+      share({ locationId: 'warehouse', locationName: 'Склад', personId: null, personName: null, quantityMilli: 5000 }),
     ];
 
-    const rows = buildInventoryAllocationRows(holders, 5000);
-
-    expect(rows[0]).toMatchObject({
-      quantityMilli: 5000,
-      assignedPersonCount: 1,
-      hasUnassigned: true,
-      isLocationSummary: true,
-    });
+    expect(buildInventoryAllocationRows(shares).serviceSummary).toBe('в експлуатації 20 з 25');
   });
 });

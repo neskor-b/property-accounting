@@ -1,82 +1,76 @@
 import type { InventoryCardDto } from '../../../shared/contracts';
+import { formatQuantityNumber } from '../../../renderer/lib/utils';
 
-type HolderDistribution = InventoryCardDto['holderDistribution'];
-type Holder = HolderDistribution[number];
+type Share = InventoryCardDto['holderDistribution'][number];
 
-export type InventoryAllocationRow = Holder & {
+/** Рядок таблиці розподілу — одна частка: тримач і запуск (спека часток §5.1). */
+export type InventoryAllocationRow = Share & {
   readonly key: string;
-  readonly sharePercent: number;
-  readonly assignedPersonCount: number;
-  readonly hasUnassigned: boolean;
-  readonly isLocationSummary: boolean;
-  readonly children?: readonly InventoryAllocationRow[];
 };
 
-export function countAssignedPeople(holders: HolderDistribution): number {
-  return new Set(
-    holders.flatMap(({ personId }) => personId === null ? [] : [personId]),
-  ).size;
-}
+export type InventoryAllocation = {
+  readonly rows: readonly InventoryAllocationRow[];
+  /** Зведення над таблицею: «в експлуатації 20 з 25». */
+  readonly serviceSummary: string;
+};
 
-function compareHolders(left: Holder, right: Holder): number {
+/** Механізм, яким можна діяти над часткою з картки. */
+export type ShareAction = 'TRANSFER' | 'COMMISSION' | 'DECOMMISSION' | 'OUTGOING';
+
+// Тримач за місцем і особою (без особи — останнім); у тримача запуски від найдавнішого,
+// частка на зберіганні — після них. ISO-дати порівнюються як рядки.
+function compareShares(left: Share, right: Share): number {
   const locationOrder = left.locationName.localeCompare(right.locationName, 'uk-UA');
   if (locationOrder !== 0) return locationOrder;
-  if (left.personName === null) return 1;
-  if (right.personName === null) return -1;
-  return left.personName.localeCompare(right.personName, 'uk-UA');
+  if (left.personId !== right.personId) {
+    if (left.personName === null) return 1;
+    if (right.personName === null) return -1;
+    const personOrder = left.personName.localeCompare(right.personName, 'uk-UA');
+    if (personOrder !== 0) return personOrder;
+  }
+  if (left.servedSince === null) return right.servedSince === null ? 0 : 1;
+  if (right.servedSince === null) return -1;
+  if (left.servedSince !== right.servedSince) return left.servedSince < right.servedSince ? -1 : 1;
+  return (left.serviceOperationId ?? '').localeCompare(right.serviceOperationId ?? '');
 }
 
-export function buildInventoryAllocationRows(
-  holders: HolderDistribution,
-  totalQuantityMilli: number,
-): readonly InventoryAllocationRow[] {
-  const groups = new Map<string, Holder[]>();
-  for (const holder of [...holders].sort(compareHolders)) {
-    const group = groups.get(holder.locationId) ?? [];
-    group.push(holder);
-    groups.set(holder.locationId, group);
+export function buildInventoryAllocationRows(shares: readonly Share[]): InventoryAllocation {
+  let totalMilli = 0;
+  let inServiceMilli = 0;
+  for (const share of shares) {
+    totalMilli += share.quantityMilli;
+    if (share.serviceOperationId !== null) {
+      inServiceMilli += share.quantityMilli;
+    }
   }
+  return {
+    rows: [...shares].sort(compareShares).map((share) => ({
+      ...share,
+      key: `${share.locationId}:${share.personId ?? ''}:${share.serviceOperationId ?? ''}`,
+    })),
+    serviceSummary: `в експлуатації ${formatQuantityNumber(inServiceMilli)} з ${formatQuantityNumber(totalMilli)}`,
+  };
+}
 
-  return [...groups.values()].map((group) => {
-    const locationQuantityMilli = group.reduce(
-      (total, holder) => total + holder.quantityMilli,
-      0,
-    );
-    const locationValueMinor = group.reduce(
-      (total, holder) => total + holder.valueMinor,
-      0,
-    );
-    const assignedPersonCount = new Set(
-      group.flatMap(({ personId }) => personId === null ? [] : [personId]),
-    ).size;
-    const hasUnassigned = group.some(({ personId }) => personId === null);
-    const holderRows = group.map((holder) => ({
-      ...holder,
-      key: `holder:${holder.locationId}:${holder.personId ?? 'unassigned'}`,
-      sharePercent: totalQuantityMilli === 0
-        ? 0
-        : (holder.quantityMilli / totalQuantityMilli) * 100,
-      assignedPersonCount: holder.personId === null ? 0 : 1,
-      hasUnassigned: holder.personId === null,
-      isLocationSummary: false,
-    } satisfies InventoryAllocationRow));
+/** Лише можливі дії: частку на зберіганні вводять в експлуатацію, частку в експлуатації повертають. */
+export function shareActions(share: Share): readonly ShareAction[] {
+  return ['TRANSFER', share.serviceOperationId === null ? 'COMMISSION' : 'DECOMMISSION', 'OUTGOING'];
+}
 
-    if (holderRows.length === 1) return holderRows[0];
-
-    return {
-      ...group[0],
-      key: `location:${group[0].locationId}`,
-      personId: null,
-      personName: null,
-      quantityMilli: locationQuantityMilli,
-      valueMinor: locationValueMinor,
-      sharePercent: totalQuantityMilli === 0
-        ? 0
-        : (locationQuantityMilli / totalQuantityMilli) * 100,
-      assignedPersonCount,
-      hasUnassigned,
-      isLocationSummary: true,
-      children: holderRows.map((row) => ({ ...row, locationName: '' })),
-    } satisfies InventoryAllocationRow;
-  });
+/** Передзаповнення майстра операції для дії над усією часткою; після проведення — назад на картку. */
+export function shareActionSearch(input: {
+  readonly inventoryItemId: string;
+  readonly share: Share;
+  readonly action: ShareAction;
+}) {
+  const { inventoryItemId, share, action } = input;
+  return {
+    primitive: action,
+    locationId: share.locationId,
+    personId: share.personId ?? undefined,
+    inventoryItemId,
+    serviceOperationId: share.serviceOperationId ?? undefined,
+    quantityMilli: share.quantityMilli,
+    returnToInventory: true,
+  };
 }

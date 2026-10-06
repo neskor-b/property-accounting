@@ -8,19 +8,18 @@ import {
   publicErrorOf,
 } from '../../../../renderer/lib/invoke-accounting-api';
 import {
-  inventoryFormDefaults,
-  inventoryFormSchema,
-  type InventoryFormInput,
-  type InventoryFormValues,
+  inventoryDetailsFormDefaults,
+  inventoryDetailsFormSchema,
+  type InventoryDetailsFormInput,
+  type InventoryDetailsFormValues,
 } from '../../model/inventory-form-schema';
-import { FormActions, FormSection } from '../../../../renderer/lib/components';
-import { inventorySaveFailureField } from '../../model/inventory-save-failure';
-import { ServiceTermFields } from '../ServiceTermFields';
+import { FormActions } from '../../../../renderer/lib/components';
+import { inventoryDetailsFailureField } from '../../model/inventory-save-failure';
 import { InventoryDetailsFields } from '../InventoryDetailsFields';
 
 type InventoryFormProps = {
   readonly inventory: InventoryCardDto;
-  readonly saveInventoryDetails: (values: InventoryFormValues) => Promise<void>;
+  readonly saveInventoryDetails: (values: InventoryDetailsFormValues) => Promise<void>;
   readonly isSaving: boolean;
 };
 
@@ -32,9 +31,9 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
     handleSubmit,
     reset,
     setError,
-  } = useForm<InventoryFormInput, undefined, InventoryFormValues>({
-    resolver: zodResolver(inventoryFormSchema),
-    defaultValues: inventoryFormDefaults(inventory),
+  } = useForm<InventoryDetailsFormInput, undefined, InventoryDetailsFormValues>({
+    resolver: zodResolver(inventoryDetailsFormSchema),
+    defaultValues: inventoryDetailsFormDefaults(inventory),
   });
   const loadedInventoryUpdatedAt = useRef(inventory.updatedAt);
   const resetAfterSuccessfulSave = useRef(false);
@@ -42,7 +41,7 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
   const unitPrice = useWatch({ control, name: 'unitPrice' });
   const hasPriceOrNumberChange =
     inventoryNumber !== inventory.inventoryNumber ||
-    unitPrice !== inventoryFormDefaults(inventory).unitPrice;
+    unitPrice !== inventoryDetailsFormDefaults(inventory).unitPrice;
 
   useEffect(() => {
     if (hasPriceOrNumberChange) {
@@ -63,13 +62,13 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
   useEffect(() => {
     const receivedAuthoritativeInventory = loadedInventoryUpdatedAt.current !== inventory.updatedAt;
     if (receivedAuthoritativeInventory && (resetAfterSuccessfulSave.current || !isDirty)) {
-      reset(inventoryFormDefaults(inventory));
+      reset(inventoryDetailsFormDefaults(inventory));
       resetAfterSuccessfulSave.current = false;
       loadedInventoryUpdatedAt.current = inventory.updatedAt;
     }
   }, [inventory, isDirty, reset]);
 
-  async function submitInventoryDetails(values: InventoryFormValues): Promise<void> {
+  async function submitInventoryDetails(values: InventoryDetailsFormValues): Promise<void> {
     resetAfterSuccessfulSave.current = true;
     try {
       await saveInventoryDetails(values);
@@ -77,7 +76,7 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
       resetAfterSuccessfulSave.current = false;
       const failure = publicErrorOf(error, 'Не вдалося зберегти зміни');
       const failedField = failure
-        ? inventorySaveFailureField(failure.code, {
+        ? inventoryDetailsFailureField(failure.code, {
             bookId: values.bookId !== null && values.bookId !== inventory.bookId,
             categoryId: values.categoryId !== null && values.categoryId !== inventory.categoryId,
           })
@@ -97,23 +96,11 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
   return (
     <Form layout="vertical" onFinish={submitInventoryForm}>
       <InventoryDetailsFields control={control} errors={errors} />
-      <FormSection
-        title="Експлуатація"
-        description="Строк іде від дати «в експлуатації з»; змінити його можна, поки майно в експлуатації."
-      >
-        <ServiceTermFields
-          control={control}
-          errors={errors}
-          disabledReason={
-            inventory.serviceState.kind === 'IN_SERVICE' ? null : 'Строк можна змінити, лише коли майно в експлуатації'
-          }
-        />
-      </FormSection>
       <FormActions status={isDirty ? 'Є незбережені зміни' : 'Змін немає'}>
         <Button
           htmlType="button"
           disabled={!isDirty || isSaving}
-          onClick={() => reset(inventoryFormDefaults(inventory))}
+          onClick={() => reset(inventoryDetailsFormDefaults(inventory))}
         >
           Скасувати зміни
         </Button>

@@ -1,6 +1,4 @@
 import { z } from 'zod';
-import type { InventoryServiceStateDto } from '../../../shared/contracts';
-import { serviceTermFieldDefaults, serviceTermFieldsShape } from './service-term-fields';
 
 const minorUnitsPerHryvnia = 100n;
 const maximumSafeMinorUnits = BigInt(Number.MAX_SAFE_INTEGER);
@@ -61,14 +59,8 @@ export type InventoryDetailsFormValues = z.infer<typeof inventoryDetailsFormSche
 
 export type InventoryDetailsFormInput = z.input<typeof inventoryDetailsFormSchema>;
 
-/** The card's edit form: the requisites plus the service term, which only a card in service has. */
-export const inventoryFormSchema = inventoryDetailsFormSchema.extend(serviceTermFieldsShape);
-
-export type InventoryFormValues = z.infer<typeof inventoryFormSchema>;
-
-export type InventoryFormInput = z.input<typeof inventoryFormSchema>;
-
-export function inventoryFormDefaults(inventory: {
+/** The card's edit form shows the requisites as loaded. */
+export function inventoryDetailsFormDefaults(inventory: {
   readonly inventoryNumber: string;
   readonly name: string;
   readonly unit: string;
@@ -76,8 +68,7 @@ export function inventoryFormDefaults(inventory: {
   readonly bookId: string | null;
   readonly categoryId: string | null;
   readonly sheet: string | null;
-  readonly serviceState: InventoryServiceStateDto;
-}): InventoryFormInput {
+}): InventoryDetailsFormInput {
   return {
     inventoryNumber: inventory.inventoryNumber,
     name: inventory.name,
@@ -86,6 +77,5 @@ export function inventoryFormDefaults(inventory: {
     bookId: inventory.bookId ?? '',
     categoryId: inventory.categoryId ?? '',
     sheet: inventory.sheet ?? '',
-    ...serviceTermFieldDefaults(inventory.serviceState.kind === 'IN_SERVICE' ? inventory.serviceState.term : null),
   };
 }

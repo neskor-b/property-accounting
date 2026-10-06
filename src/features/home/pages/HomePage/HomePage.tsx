@@ -47,6 +47,8 @@ const primitiveLabels: Readonly<Record<HomeQuickActionDto['primitive'], string>>
   INCOMING: 'Надходження',
   TRANSFER: 'Переміщення',
   OUTGOING: 'Вибуття',
+  COMMISSION: 'Введення в експлуатацію',
+  DECOMMISSION: 'Повернення на зберігання',
 };
 
 function distributionTable(items: HomeDashboardDto['valueByLocation'], total: number) {

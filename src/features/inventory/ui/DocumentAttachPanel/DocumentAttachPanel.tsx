@@ -12,13 +12,9 @@ import { inventoryDocumentLinkSchema } from '../../model/inventory-document-link
 import styles from './DocumentAttachPanel.module.css';
 
 type DocumentAttachPanelProps = {
-  readonly inventoryItemIds: readonly string[];
-  // Documents already attached by hand to every one of these cards; they cannot be chosen again.
-  readonly attachedDocumentIds?: readonly string[];
-  // Pre-fills the date of a document created here; the user can still change it.
-  readonly initialDocumentDate?: string;
-  readonly onAttached?: () => void;
-  readonly onBusyChange?: (busy: boolean) => void;
+  readonly inventoryItemId: string;
+  // Documents already attached to this card by hand; they cannot be chosen again.
+  readonly attachedDocumentIds: readonly string[];
 };
 
 /**
@@ -26,15 +22,9 @@ type DocumentAttachPanelProps = {
  * transactions (design §3.7): when the attachment fails the document already exists, so the
  * failure says so and retries the attachment alone.
  */
-export function DocumentAttachPanel({
-  inventoryItemIds,
-  attachedDocumentIds = [],
-  initialDocumentDate,
-  onAttached,
-  onBusyChange,
-}: DocumentAttachPanelProps) {
+export function DocumentAttachPanel({ inventoryItemId, attachedDocumentIds }: DocumentAttachPanelProps) {
   const { notification } = AntdApp.useApp();
-  const attach = useInventoryAttachDocumentMutation(inventoryItemIds);
+  const attach = useInventoryAttachDocumentMutation(inventoryItemId);
   const [isCreating, setIsCreating] = useState(false);
   const { control, handleSubmit, reset } = useForm({
     resolver: zodResolver(inventoryDocumentLinkSchema),
@@ -53,26 +43,20 @@ export function DocumentAttachPanel({
 
   const attachChosen = handleSubmit(async ({ documentId }) => {
     if (alreadyAttached) return;
-    onBusyChange?.(true);
     try {
       await attach.mutateAsync(documentId);
       reset();
       notification.success({ message: 'Документ прикріплено до майна' });
-      onAttached?.();
     } catch (error) {
       notification.error(failureNotification(error, 'Не вдалося прикріпити документ'));
-    } finally {
-      onBusyChange?.(false);
     }
   });
 
   async function attachCreated(document: DocumentDto): Promise<void> {
     const key = `inventory-attach-created-document-${document.id}`;
-    onBusyChange?.(true);
     try {
       await attach.mutateAsync(document.id);
       notification.success({ key, message: 'Документ створено і прикріплено до майна' });
-      onAttached?.();
     } catch (error) {
       notification.error({
         ...failureNotification(error, 'Документ створено, але не прикріплено'),
@@ -91,8 +75,6 @@ export function DocumentAttachPanel({
           </Button>
         ),
       });
-    } finally {
-      onBusyChange?.(false);
     }
   }
 
@@ -130,15 +112,14 @@ export function DocumentAttachPanel({
       <Button
         icon={<PlusOutlined aria-hidden="true" />}
         disabled={attach.isPending}
-        onClick={() => { setIsCreating(true); onBusyChange?.(true); }}
+        onClick={() => setIsCreating(true)}
       >
         Створити документ
       </Button>
       <DocumentCreateModal
         open={isCreating}
-        onClose={() => { setIsCreating(false); onBusyChange?.(false); }}
+        onClose={() => setIsCreating(false)}
         onCreated={chooseCreated}
-        initialDocumentDate={initialDocumentDate}
       />
     </Flex>
   );

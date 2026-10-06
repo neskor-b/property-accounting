@@ -12,8 +12,8 @@ export type InventoryServiceStateFilter = NonNullable<InventorySearchRequest['se
 /** Shared by the drawer's options and the applied chip, so both name a state the same way. */
 export const serviceStateLabels = {
   STORED: 'на зберіганні',
+  PARTIAL: 'частково',
   IN_SERVICE: 'в експлуатації',
-  WITHDRAWN: 'знято з експлуатації',
 } as const satisfies Record<InventoryServiceStateFilter, string>;
 
 /**
@@ -104,17 +104,15 @@ export function inventorySearchRequestFrom(
   };
 }
 
-/** The filters a FILTER start-service target carries: the export's filters without `holderScope`. */
-export type InventoryListFilterRequest = Omit<InventoryExportListRequest, 'holderScope'>;
-
-/** Same sparse filters as `inventorySearchRequestFrom`, without pagination: the whole current
- * selection, as both the export and «Вибрати всі за фільтром» address it. Takes the typed `filters`
- * a page already has, not raw route params — a page calls this from its own `useInventorySearch()`
+/** Same sparse filters as `inventorySearchRequestFrom`, without pagination: the export reads the
+ * whole current selection, in the same scope the screen shows it. Takes the typed `filters` a page
+ * already has, not raw route params — a page calls this from its own `useInventorySearch()`
  * result, not from the route directly. */
-export function inventoryListFilterRequestFrom(
+export function inventoryExportListRequestFrom(
   query: string,
   filters: InventoryFilterValues,
-): InventoryListFilterRequest {
+  holderScope: InventoryHolderScope,
+): InventoryExportListRequest {
   return {
     query,
     ...(filters.bookId ? { bookId: filters.bookId } : {}),
@@ -125,16 +123,8 @@ export function inventoryListFilterRequestFrom(
     ...(filters.documentId ? { documentId: filters.documentId } : {}),
     ...(filters.state !== 'ACTIVE' ? { state: filters.state } : {}),
     ...(filters.serviceState ? { serviceState: filters.serviceState } : {}),
+    holderScope,
   };
-}
-
-/** The export reads the whole current selection, in the same scope the screen shows it. */
-export function inventoryExportListRequestFrom(
-  query: string,
-  filters: InventoryFilterValues,
-  holderScope: InventoryHolderScope,
-): InventoryExportListRequest {
-  return { ...inventoryListFilterRequestFrom(query, filters), holderScope };
 }
 
 /** `''` reads as "cleared" everywhere a filter value crosses back into the route: the schema

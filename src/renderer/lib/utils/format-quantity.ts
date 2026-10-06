@@ -9,12 +9,15 @@ const quantityFormat = new Intl.NumberFormat('uk-UA', {
   maximumFractionDigits: 3,
 });
 
-export function formatQuantity(quantityMilli: number, unit: string): string {
+/** The number alone, for a phrase that names the unit once or not at all («в експлуатації 20 з 25»). */
+export function formatQuantityNumber(quantityMilli: number): string {
   const whole = Math.trunc(quantityMilli / quantityScale);
   const fraction = Math.abs(quantityMilli % quantityScale);
-  const value =
-    fraction === 0
-      ? quantityFormat.format(whole)
-      : quantityFormat.format(quantityMilli / quantityScale);
-  return `${value} ${unit}`;
+  return fraction === 0
+    ? quantityFormat.format(whole)
+    : quantityFormat.format(quantityMilli / quantityScale);
+}
+
+export function formatQuantity(quantityMilli: number, unit: string): string {
+  return `${formatQuantityNumber(quantityMilli)} ${unit}`;
 }

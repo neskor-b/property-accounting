@@ -1,8 +1,6 @@
 import type { InventoryCreateRequest, InventoryUpdateRequest } from '../../../shared/schemas';
-import type { InventorySummaryDto } from '../../../shared/contracts';
 import type { InventoryCreateFormValues } from './inventory-create-schema';
-import type { InventoryDetailsFormValues, InventoryFormValues } from './inventory-form-schema';
-import { sameServiceTerm, serviceTermPartsOf } from './service-term-fields';
+import type { InventoryDetailsFormValues } from './inventory-form-schema';
 
 function inventoryDetailsRequest(values: InventoryDetailsFormValues) {
   return {
@@ -16,7 +14,7 @@ function inventoryDetailsRequest(values: InventoryDetailsFormValues) {
   };
 }
 
-/** A new card starts on storage: the term begins only with «Почати експлуатацію». */
+/** A new card starts on storage: service begins only with a commissioning operation. */
 export function inventoryCreateRequestFrom(values: InventoryCreateFormValues): InventoryCreateRequest {
   return {
     ...inventoryDetailsRequest(values),
@@ -27,18 +25,6 @@ export function inventoryCreateRequestFrom(values: InventoryCreateFormValues): I
   };
 }
 
-/** Unchanged term fields write nothing, and a card outside service never sends a term: the
- * backend refuses it there regardless. */
-export function inventoryUpdateRequestFrom(input: {
-  readonly values: InventoryFormValues;
-  readonly inventory: Pick<InventorySummaryDto, 'serviceState'>;
-}): InventoryUpdateRequest['request'] {
-  const { values, inventory } = input;
-  const parts = serviceTermPartsOf(values);
-  const { serviceState } = inventory;
-  const serviceTermChange: InventoryUpdateRequest['request']['serviceTermChange'] =
-    serviceState.kind === 'IN_SERVICE' && !sameServiceTerm(parts, serviceState.term)
-      ? { kind: 'SET', parts }
-      : { kind: 'KEEP' };
-  return { ...inventoryDetailsRequest(values), serviceTermChange };
+export function inventoryUpdateRequestFrom(values: InventoryDetailsFormValues): InventoryUpdateRequest['request'] {
+  return inventoryDetailsRequest(values);
 }

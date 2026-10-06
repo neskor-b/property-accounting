@@ -134,7 +134,7 @@ export function InventoryDocumentsTab({
   return (
     <div className={styles.tabPanel}>
       <DocumentAttachPanel
-        inventoryItemIds={[inventoryItemId]}
+        inventoryItemId={inventoryItemId}
         attachedDocumentIds={documents.filter(({ isManuallyLinked }) => isManuallyLinked).map(({ id }) => id)}
       />
       <Typography.Text type="secondary" className={styles.tabSummary}>

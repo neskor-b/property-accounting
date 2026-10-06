@@ -7,9 +7,11 @@ type InventorySummaryProps = {
   inventory: InventorySummaryDto;
 };
 
+// Дата — лише коли вся картка в експлуатації; частково введена картка показує дати по частках
+// у вкладці «Розподіл».
 function ServiceStateText({ inventory }: InventorySummaryProps) {
   const { serviceState, serviceStateText } = inventory;
-  if (serviceState.kind !== 'IN_SERVICE' && serviceState.kind !== 'WITHDRAWN') {
+  if (serviceState.kind !== 'IN_SERVICE') {
     return serviceStateText;
   }
   return (
@@ -75,7 +77,7 @@ export function InventorySummary({ inventory }: InventorySummaryProps) {
           },
           {
             key: 'serviceState',
-            label: 'Строк експлуатації',
+            label: 'Експлуатація',
             children: <ServiceStateText inventory={inventory} />,
           },
           {

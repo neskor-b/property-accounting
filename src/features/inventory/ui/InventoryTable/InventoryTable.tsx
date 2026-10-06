@@ -24,12 +24,10 @@ type InventoryTableProps = {
   readonly emptyAction?: ReactNode;
   readonly filters: InventoryFilterValues;
   readonly holderScope: InventoryHolderScope;
-  readonly selectedIds: readonly string[];
-  readonly onSelectionChange: (ids: readonly string[]) => void;
 };
 
-/** A click or key press aimed at a control inside the row (the selection checkbox, the copy
- * button) belongs to that control and must not also open the card. */
+/** A click or key press aimed at a control inside the row (the copy button) belongs to that
+ * control and must not also open the card. */
 function isAimedAtNestedControl(target: EventTarget): boolean {
   return (
     target instanceof Element &&
@@ -95,7 +93,7 @@ function buildColumns(scopeLabel: string | null, holderScope: InventoryHolderSco
       render: (inventory) => inventory.categoryName ?? '—',
     },
     {
-      title: 'Строк експлуатації',
+      title: 'Експлуатація',
       render: (inventory) => inventory.serviceStateText,
     },
     {
@@ -127,8 +125,6 @@ export function InventoryTable({
   emptyAction,
   filters,
   holderScope,
-  selectedIds,
-  onSelectionChange,
 }: InventoryTableProps) {
   const locations = useReferenceOptions('LOCATION');
   const persons = useReferenceOptions('RESPONSIBLE_PERSON');
@@ -197,13 +193,6 @@ export function InventoryTable({
         ),
       }}
       onRow={onRow}
-      rowSelection={{
-        selectedRowKeys: [...selectedIds],
-        // Keeps rows ticked on other pages in the selection (design §3.5).
-        preserveSelectedRowKeys: true,
-        onChange: (keys) => onSelectionChange(keys.map(String)),
-        getCheckboxProps: (inventory) => ({ 'aria-label': `Вибрати ${inventory.name}` }),
-      }}
       pagination={{
         current: page,
         pageSize,

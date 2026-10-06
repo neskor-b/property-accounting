@@ -19,7 +19,7 @@ const stateOptions: Array<{ value: InventoryFilterValues['state']; label: string
   { value: 'ALL', label: 'Усі' },
 ];
 
-const serviceStateOptions = (['STORED', 'IN_SERVICE', 'WITHDRAWN'] as const satisfies readonly InventoryServiceStateFilter[])
+const serviceStateOptions = (['STORED', 'PARTIAL', 'IN_SERVICE'] as const satisfies readonly InventoryServiceStateFilter[])
   .map((value) => ({ value, label: serviceStateLabels[value] }));
 
 // The applied filters are the list screen's route-backed state, owned by `useInventorySearch`.

@@ -1,12 +1,15 @@
-import { Empty, Progress, Table, Typography } from 'antd';
+import { EllipsisOutlined } from '@ant-design/icons';
+import { useNavigate } from '@tanstack/react-router';
+import { Button, Dropdown, Empty, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { InventoryCardDto } from '../../../../shared/contracts';
 import { formatHryvnia, formatQuantity } from '../../../../renderer/lib/utils';
-import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import {
   buildInventoryAllocationRows,
-  countAssignedPeople,
+  shareActions,
+  shareActionSearch,
   type InventoryAllocationRow,
+  type ShareAction,
 } from '../../model/buildInventoryAllocationRows';
 import styles from './InventoryCardTabs.module.css';
 
@@ -14,22 +17,30 @@ type InventoryAllocationTabProps = {
   readonly inventory: InventoryCardDto;
 };
 
-const percentageFormat = new Intl.NumberFormat('uk-UA', {
-  minimumFractionDigits: 0,
-  maximumFractionDigits: 1,
-});
+const shareActionLabels: Readonly<Record<ShareAction, string>> = {
+  TRANSFER: 'Перемістити…',
+  COMMISSION: 'Ввести в експлуатацію…',
+  DECOMMISSION: 'Повернути на зберігання…',
+  OUTGOING: 'Списати…',
+};
 
 export function InventoryAllocationTab({ inventory }: InventoryAllocationTabProps) {
+  // Дія над часткою — перехід на інший екран (майстер операції), тож частина виконує його сама
+  // (docs/rules/renderer.md §2).
+  const navigate = useNavigate();
+
   if (inventory.holderDistribution.length === 0) {
     return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Розподіл майна відсутній" />;
   }
 
-  const rows = buildInventoryAllocationRows(
-    inventory.holderDistribution,
-    inventory.totalQuantityMilli,
-  );
-  const locationCount = new Set(rows.map(({ locationId }) => locationId)).size;
-  const personCount = countAssignedPeople(inventory.holderDistribution);
+  const { rows, serviceSummary } = buildInventoryAllocationRows(inventory.holderDistribution);
+
+  function openShareAction(share: InventoryAllocationRow, action: ShareAction): void {
+    void navigate({
+      to: '/operations/new',
+      search: shareActionSearch({ inventoryItemId: inventory.id, share, action }),
+    });
+  }
 
   const columns: ColumnsType<InventoryAllocationRow> = [
     {
@@ -39,67 +50,52 @@ export function InventoryAllocationTab({ inventory }: InventoryAllocationTabProp
     {
       title: 'Відповідальна особа',
       dataIndex: 'personName',
-      render: (personName: string | null, row) => row.isLocationSummary ? (
-        <Typography.Text type="secondary">
-          {row.assignedPersonCount > 0 ? formatUkrainianCount(
-            row.assignedPersonCount,
-            {
-              one: 'відповідальна особа',
-              few: 'відповідальні особи',
-              many: 'відповідальних осіб',
-              other: 'відповідальної особи',
-            },
-          ) : null}
-          {row.hasUnassigned ? (
-            <>
-              {row.assignedPersonCount > 0 ? ' · ' : null}
-              є кількість без призначення
-            </>
-          ) : null}
-        </Typography.Text>
-      ) : personName ?? (
+      render: (personName: string | null) => personName ?? (
         <Typography.Text type="secondary">Не призначено</Typography.Text>
       ),
+    },
+    {
+      title: 'Експлуатація',
+      dataIndex: 'serviceText',
     },
     {
       title: 'Кількість',
       dataIndex: 'quantityMilli',
       align: 'right',
-      render: (quantityMilli: number, row) => (
-        <Typography.Text strong={row.isLocationSummary}>
+      render: (quantityMilli: number) => (
+        <Typography.Text className={styles.numericValue}>
           {formatQuantity(quantityMilli, inventory.unit)}
         </Typography.Text>
-      ),
-    },
-    {
-      title: 'Частка',
-      dataIndex: 'sharePercent',
-      align: 'right',
-      width: 170,
-      render: (sharePercent: number, row) => (
-        <div className={styles.shareCell}>
-          <Typography.Text strong={row.isLocationSummary} className={styles.numericValue}>
-            {percentageFormat.format(sharePercent)}%
-          </Typography.Text>
-          <Progress
-            percent={Math.min(sharePercent, 100)}
-            showInfo={false}
-            size="small"
-            strokeColor="var(--ant-color-primary)"
-            trailColor="var(--ant-color-fill-secondary)"
-            aria-label={`Частка ${percentageFormat.format(sharePercent)} відсотка`}
-          />
-        </div>
       ),
     },
     {
       title: 'Вартість',
       dataIndex: 'valueMinor',
       align: 'right',
-      render: (valueMinor: number, row) => (
-        <Typography.Text strong={row.isLocationSummary} className={styles.numericValue}>
+      render: (valueMinor: number) => (
+        <Typography.Text className={styles.numericValue}>
           {formatHryvnia(valueMinor)}
         </Typography.Text>
+      ),
+    },
+    {
+      key: 'actions',
+      width: 56,
+      align: 'center',
+      render: (_: unknown, share) => (
+        <Dropdown
+          trigger={['click']}
+          menu={{
+            items: shareActions(share).map((action) => ({ key: action, label: shareActionLabels[action] })),
+            onClick: ({ key }) => openShareAction(share, key as ShareAction),
+          }}
+        >
+          <Button
+            type="text"
+            icon={<EllipsisOutlined aria-hidden="true" />}
+            aria-label={`Дії з часткою: ${share.locationName}${share.personName ? `, ${share.personName}` : ''}, ${share.serviceText}`}
+          />
+        </Dropdown>
       ),
     },
   ];
@@ -107,18 +103,7 @@ export function InventoryAllocationTab({ inventory }: InventoryAllocationTabProp
   return (
     <div className={styles.tabPanel}>
       <Typography.Text type="secondary" className={styles.tabSummary}>
-        {formatQuantity(inventory.totalQuantityMilli, inventory.unit)} розподілено: {' '}
-        {formatUkrainianCount(locationCount, {
-          one: 'місце зберігання',
-          few: 'місця зберігання',
-          many: 'місць зберігання',
-          other: 'місця зберігання',
-        })} · {formatUkrainianCount(personCount, {
-          one: 'відповідальна особа',
-          few: 'відповідальні особи',
-          many: 'відповідальних осіб',
-          other: 'відповідальної особи',
-        })}
+        {serviceSummary}
       </Typography.Text>
 
       <Table
@@ -128,32 +113,23 @@ export function InventoryAllocationTab({ inventory }: InventoryAllocationTabProp
         pagination={false}
         columns={columns}
         dataSource={[...rows]}
-        rowClassName={(row) => row.isLocationSummary ? styles.locationSummaryRow : ''}
-        expandable={{
-          defaultExpandAllRows: false,
-          expandRowByClick: false,
-          indentSize: 18,
-          rowExpandable: (row) => row.isLocationSummary,
-        }}
         summary={() => (
           <Table.Summary fixed>
             <Table.Summary.Row className={styles.totalRow}>
-              <Table.Summary.Cell index={0} colSpan={2}>
+              <Table.Summary.Cell index={0} colSpan={3}>
                 <Typography.Text strong>Разом</Typography.Text>
               </Table.Summary.Cell>
-              <Table.Summary.Cell index={2} align="right">
-                <Typography.Text strong>
+              <Table.Summary.Cell index={3} align="right">
+                <Typography.Text strong className={styles.numericValue}>
                   {formatQuantity(inventory.totalQuantityMilli, inventory.unit)}
                 </Typography.Text>
               </Table.Summary.Cell>
-              <Table.Summary.Cell index={3} align="right">
-                <Typography.Text strong>100%</Typography.Text>
-              </Table.Summary.Cell>
               <Table.Summary.Cell index={4} align="right">
-                <Typography.Text strong>
+                <Typography.Text strong className={styles.numericValue}>
                   {formatHryvnia(inventory.totalValueMinor)}
                 </Typography.Text>
               </Table.Summary.Cell>
+              <Table.Summary.Cell index={5} />
             </Table.Summary.Row>
           </Table.Summary>
         )}
