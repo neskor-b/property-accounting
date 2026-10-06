@@ -46,10 +46,7 @@ import { SqliteGeneratedDocumentRepository } from '../infrastructure/database/sq
 import { DocxtemplaterTemplateEngine } from '../infrastructure/docx/docxtemplater-template-engine';
 import { createReadOnlyCopies } from './read-only-copies';
 import { createExportedFiles } from './exported-files';
-import {
-  openDatabase,
-  type DatabaseContext,
-} from '../infrastructure/database/connection';
+import type { DatabaseContext } from '../infrastructure/database/connection';
 import {
   SqliteDocumentRepository,
   SqliteInventoryRepository,
@@ -71,7 +68,7 @@ import { XlsxSpreadsheetWriter } from '../infrastructure/export/xlsx-spreadsheet
 import { createDiagnosticsLogger } from '../infrastructure/logging';
 import { getDatabasePath } from '../infrastructure/paths';
 import { ipcChannels } from '../shared/ipc/channels';
-import { databaseOpenFailureMessage } from './database-open-failure';
+import { openStartupDatabase } from './startup-database';
 import {
   createMainWindow,
   isExpectedApplicationUrl,
@@ -341,13 +338,35 @@ export function startApplication(): BrowserWindow | undefined {
   readOnlyCopies().clearOnStartup(createDiagnosticsLogger({ directory: app.getPath('logs') }).error);
   const databasePath = getDatabasePath(app.getPath('userData'));
   if (databaseContext === undefined) {
-    try {
-      databaseContext = openDatabase(databasePath);
-    } catch (error) {
-      dialog.showErrorBox(
-        'Не вдалося відкрити базу даних',
-        databaseOpenFailureMessage(error, databasePath),
-      );
+    databaseContext = openStartupDatabase(databasePath, {
+      chooseRecovery: (message) => {
+        const choice = dialog.showMessageBoxSync({
+          type: 'warning', title: 'База даних недоступна',
+          message: 'Створіть нову базу або відкрийте сумісну',
+          detail: `${message}\n\nПеред заміною старі файли буде збережено окремо.`,
+          buttons: ['Створити нову базу', 'Відкрити базу', 'Вийти'],
+          defaultId: 1, cancelId: 2, noLink: true,
+        });
+        return choice === 0 ? 'CREATE' : choice === 1 ? 'OPEN' : 'EXIT';
+      },
+      chooseDatabase: () => {
+        const paths = dialog.showOpenDialogSync({
+          title: 'Відкрити сумісну базу або резервну копію', properties: ['openFile'],
+          filters: [{ name: 'База обліку майна або резервна копія', extensions: ['sqlite', 'db', BACKUP_FILE_EXTENSION] }],
+        });
+        const path = paths?.[0];
+        return path === undefined ? undefined : {
+          kind: path.toLowerCase().endsWith(`.${BACKUP_FILE_EXTENSION}`) ? 'BACKUP_CONTAINER' : 'SQLITE_DATABASE',
+          path,
+        };
+      },
+      showPreservedDatabase: (path) => {
+        dialog.showMessageBoxSync({ type: 'info', title: 'Базу даних замінено',
+          message: 'Стару базу збережено', detail: `Файл старої бази: ${path}`, buttons: ['Продовжити'],
+        });
+      },
+    });
+    if (databaseContext === undefined) {
       app.quit();
       return undefined;
     }
