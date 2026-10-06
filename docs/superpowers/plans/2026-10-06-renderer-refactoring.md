@@ -31,7 +31,8 @@
 - Переміщення або перейменування оновлює всі імпорти в тому ж коміті й прибирає старий шлях. Жодних реекспортів-сумісників.
 - Новий файл у `renderer/lib` отримує назву за призначенням. Тек `utils`/`helpers`/`common` не створювати.
 - Наявний цикл фіч `inventory ↔ operations` (`useInventoryCreation` → `operations`; `useOperationEditor` → `inventory`) не розширюється новими напрямками. Розв'язувати його — поза цим планом.
-- **Коментарі в коді — лише англійською**, з Task 1. Кожен новий або змінений коментар пишеться англійською. Наявні українські коментарі перекладає Task 19. Рядки для користувача лишаються українськими (`CLAUDE.md`, правило 8). Назви тестів (`it('…')`) — це рядки, а не коментарі, і в цьому плані не змінюються.
+- **Кожен змінений компонент перевіряється на зайві ререндери.** Після ручної перевірки задачі записати в `pnpm start` трасу головної взаємодії зміненого екрана: Electron DevTools → Performance → Record, доріжки React (Components, Scheduler) є в dev-збірці React 19.2 без розширень. Перевірити, що перемальовується лише та частина, чий стан змінився, і жоден ефект не спрацьовує на кожен рендер. Метод і порядок виправлень — у Task 18. Нових залежностей для профілювання (`react-devtools`, `electron-devtools-installer`, `why-did-you-render`) не додавати: ліцензії й список залежностей обмежені `CLAUDE.md`.
+- **Коментарі в коді — лише англійською**, з Task 1. Кожен новий або змінений коментар пишеться англійською. Наявні українські коментарі перекладає Task 20. Рядки для користувача лишаються українськими (`CLAUDE.md`, правило 8). Назви тестів (`it('…')`) — це рядки, а не коментарі, і в цьому плані не змінюються.
 - **Коментарі за Ousterhout** (*A Philosophy of Software Design*, розд. 12–16). Повна політика наведена в розділі «Comment Policy» нижче й обов'язкова для кожної задачі.
 - `eslint-disable` можна додавати лише разом з однорядковим поясненням і лише в `renderer/lib`.
 
@@ -95,7 +96,7 @@
 | `src/features/operation-types/ui/OperationTypeSection/{BasisRequiredSwitch,AllowedDocumentTypesCell,OperationTypeActions}.tsx`, `operation-type-columns.tsx` | клітинки й колонки таблиці типів операцій | 14 |
 | `src/features/inventory/model/allocation-share-actions.ts` | які дії доступні рядку розподілу | 15 |
 | `src/features/home/ui/{DistributionTable,AttentionPanel,KpiStrip,CreateOperationMenu}/` | частини головної | 16 |
-| `tests/unit/comment-language.test.ts` | жоден коментар у коді не українською, крім цитат | 19 |
+| `tests/unit/comment-language.test.ts` | жоден коментар у коді не українською, крім цитат | 20 |
 
 ---
 
@@ -103,7 +104,7 @@
 
 **Files:**
 - Delete: `docs/superpowers/plans/2026-10-05-location-card.md`, `docs/superpowers/plans/2026-10-05-location-person-assignments.md`, `docs/superpowers/plans/2026-10-06-inventory-service-shares.md`. Усі три виконані: гілки `feat/location-person-assignments` і `feat/bulk-location-assignment` змерджені, у плані часток немає відкритих пунктів.
-- Add: `docs/superpowers/plans/2026-10-06-renderer-refactoring.md` (цей план), `refactoring-report-renderer.md`. Звіт видаляється в Task 19.
+- Add: `docs/superpowers/plans/2026-10-06-renderer-refactoring.md` (цей план), `refactoring-report-renderer.md`. Звіт видаляється в Task 20.
 - Modify: усі `src/features/**/api/*.ts`, де є `retry: false`; кожен файл з `disabled={false}`
 
 - [ ] **Step 1:** Видалити три виконані плани (`git rm`). У `docs/superpowers/plans/` лишається лише цей план.
@@ -115,7 +116,7 @@
 
 ### Task 2: Принципи рефакторингу — у загальні правила проєкту
 
-Правила, за якими робиться цей рефакторинг, мають стати правилами проєкту, а не лишитися в звіті й плані, які видаляються в Task 19. Задача йде одразу після прибирання. Так виконавці й рецензенти Task 3–19 перевіряють код уже за записаними правилами, а наступний код після плану пишеться за ними ж. Тексти правил — англійською, як решта `CLAUDE.md` і `renderer.md`. Тут лише принципи. Опис конкретних спільних модулів (`FormField`, `QueryState` тощо) додає Task 18, коли ці модулі вже існують.
+Правила, за якими робиться цей рефакторинг, мають стати правилами проєкту, а не лишитися в звіті й плані, які видаляються в Task 20. Задача йде одразу після прибирання. Так виконавці й рецензенти Task 3–20 перевіряють код уже за записаними правилами, а наступний код після плану пишеться за ними ж. Тексти правил — англійською, як решта `CLAUDE.md` і `renderer.md`. Тут лише принципи. Опис конкретних спільних модулів (`FormField`, `QueryState` тощо) додає Task 19, коли ці модулі вже існують.
 
 **Files:**
 - Modify: `CLAUDE.md` — новий розділ «Design principles» перед «Clean code — the points that actually get violated here»; пункт про коментарі в «Clean code» замінюється; два нові пункти в «Before marking a step complete».
@@ -132,7 +133,7 @@
   - **One decision, one place.** A closed set (movement mechanisms, statuses) maps to copy and behaviour through one exhaustive `Record`, never through conditionals repeated across files. A key format, a failure-code-to-field mapping, a delay lives in one module that every consumer imports.
   - **Pull complexity downward.** The module takes the difficulty so its callers stay simple: failure handling lives in a shared hook, the cache consequences of a mutation live in the mutation, not in each screen.
   - **Make impossible states unrepresentable.** One state is one discriminated union (`{ status: 'loading' } | { status: 'ready'; … }`), never parallel booleans the reader must keep consistent.
-  - **Narrow interfaces.** Functions take zero to two arguments; a component takes at most seven props. A prop that only passes a value through to a child is a design defect: the child reads it from the context or hook that owns it.
+  - **Narrow interfaces.** Functions follow the argument rule in Clean code; a component takes at most seven props. A prop that only passes a value through to a child is a design defect: the child reads it from the context or hook that owns it.
   - **No hidden state.** No module-level mutable variables. State that must outlive a component belongs to its owner: the route, the query cache or the form.
   ```
 - [ ] **Step 2:** У «Clean code» замінити пункт «Comments explain intent, constraints or trade-offs…» на:
@@ -149,13 +150,14 @@
   - §5 Forms: «Parts of a form read state through `FormProvider` and `useFormContext`; `control`, `errors` and `setValue` are never props.»
   - §6 Components: «A function that returns JSX is a component. Table cells with behaviour are components that own their mutation; column definitions are a function of handlers, not of mutations.»
   - §4 Data: «A mutation owns every cache consequence of its change, including another feature's cards through that feature's `invalidateX`; a screen never holds `useQueryClient`.»
+  - §7 React 19: «Render cost is designed, not patched. A component subscribes to the narrowest state it reads: `useWatch` with an exact path, not a whole array; state lives in the lowest component that needs it. A value that changes on every keystroke never sits above a list of rows. Only after that, and only with a recorded profile (Electron DevTools → Performance, React tracks), `memo`, `useMemo` or `useCallback` may be added, with a comment naming the interaction it fixes.»
 - [ ] **Step 5:** У `.claude/skills/renderer-ui/SKILL.md` після дев'ятого пункту додати три й змінити «The nine» на «The twelve»:
   ```markdown
   10. React to a save in the handler after `await`, not in an effect on mutation state; never push derived data up through an effect and a callback.
   11. Form parts use `useFormContext`; `control`, `errors`, `setValue` are never props.
   12. One state is one union, not parallel booleans; at most seven props, none that only passes a value through.
   ```
-- [ ] **Step 6:** Перевірити, що нові тексти не суперечать наявним: «Prefer zero to two arguments» у «Clean code» лишається один раз, а не дублюється розділом «Design principles». Якщо дублюється, лишити в «Design principles» і прибрати з «Clean code».
+- [ ] **Step 6:** Перечитати `CLAUDE.md` і `renderer.md` цілком: нові пункти не дублюють і не суперечать наявним («Prefer zero to two arguments…» лишається єдиним правилом про аргументи; §8 не суперечить переліку законних ефектів).
 - [ ] **Step 7:** Гейт `pnpm typecheck && pnpm lint && pnpm test` зелений: зміна лише в документах, гейт підтверджує, що нічого не зачеплено. Commit `docs: design principles behind the renderer refactoring`.
 
 ### Task 3: Форматери дат і розформування `renderer/lib/utils`
@@ -193,7 +195,7 @@
 
 **Files:**
 - Create: `src/features/operations/model/mechanism-copy.ts`, `tests/unit/mechanism-copy.test.ts`
-- Modify: `operations/ui/OperationForm/OperationForm.tsx`, `operations/ui/OperationLinesFields/OperationLinesFields.tsx` (`balanceSidesOf` і тернарники видаляються), `operations/ui/OperationHeaderFields/OperationHeaderFields.tsx:109-115`, `operations/ui/OperationHolderFields/OperationHolderFields.tsx` (`sourceHeading`, `destinationHeading`), `operations/ui/OperationLineShareSelect/OperationLineShareSelect.tsx` (`unavailableMessage`, `noEligibleShareMessage`), `operations/ui/OperationLineShareSelect/share-options.ts` (`noEligibleShareLabel`), `operations/ui/OperationMovementTable/OperationMovementTable.tsx:157-180`, `operations/pages/OperationCardPage/OperationCardPage.tsx:177,213`, `home/pages/HomePage/HomePage.tsx:47-53,201-218`
+- Modify: `operations/ui/OperationForm/OperationForm.tsx`, `operations/ui/OperationLinesFields/OperationLinesFields.tsx` (`balanceSidesOf` і тернарники видаляються), `operations/ui/OperationHeaderFields/OperationHeaderFields.tsx:109-115`, `operations/ui/OperationHolderFields/OperationHolderFields.tsx` (`sourceHeading`, `destinationHeading`), `operations/ui/OperationLineShareSelect/OperationLineShareSelect.tsx` (`unavailableMessage`, `noEligibleShareMessage`, `emptyHolderMessage`), `operations/ui/OperationMovementTable/OperationMovementTable.tsx:157-180`, `operations/pages/OperationCardPage/OperationCardPage.tsx:177,213`, `home/pages/HomePage/HomePage.tsx:47-53,201-218`
 
 **Interfaces:**
 - Produces:
@@ -209,7 +211,7 @@
     readonly sourceSideLabel: string; readonly destinationSideLabel: string;
     readonly holderLacksItem: string;                 // the holder has no balance of the line's item
     readonly noEligibleShareMessage: string | null;   // null: every share is eligible (movement)
-    readonly noEligibleShareLabel: string;            // the disabled option of an item with no eligible share
+    readonly emptyHolderMessage: string;              // the line field's notice when the holder has nothing this mechanism can take
   };
   export function mechanismCopy(primitive: MovementPrimitive | null): MechanismCopy;
   ```
@@ -229,8 +231,8 @@
     expect(mechanismCopy(null).balanceSides).toEqual([]);
   });
   it('explains a missing eligible share only for state mechanisms', () => {
-    expect(mechanismCopy('COMMISSION').noEligibleShareLabel).toBe('немає на зберіганні');
-    expect(mechanismCopy('TRANSFER').noEligibleShareLabel).toBe('немає залишку');
+    expect(mechanismCopy('COMMISSION').emptyHolderMessage).toBe('У вибраного тримача немає майна на зберіганні.');
+    expect(mechanismCopy('TRANSFER').emptyHolderMessage).toBe('У вибраного джерела немає доступного майна.');
     expect(mechanismCopy('TRANSFER').noEligibleShareMessage).toBeNull();
   });
   it('labels the date field of state mechanisms', () => {
@@ -246,7 +248,7 @@
   - `cardMovementTitle` — з заголовка картки руху (`'Зміна стану майна' | 'Рух майна'`);
   - `sourceSideLabel`/`destinationSideLabel` — з `OperationMovementTable`;
   - `sourceHeading`/`destinationHeading` — з `OperationHolderFields`;
-  - `holderLacksItem`, `noEligibleShareMessage`, `noEligibleShareLabel` — з `OperationLineShareSelect.tsx` і `share-options.ts`. Для механізмів руху `noEligibleShareLabel` дорівнює нинішньому запасному `'немає залишку'`.
+  - `holderLacksItem`, `noEligibleShareMessage`, `emptyHolderMessage` — з `OperationLineShareSelect.tsx` (`unavailableMessage`, `noEligibleShareMessage`, `emptyHolderMessage`; функції й `Partial<Record>` там видаляються). Причина «немає придатної частки» в `share-options.tsx` від механізму не залежить і лишається там.
 - [ ] **Step 4:** Тест зелений.
 - [ ] **Step 5:** Замінити тернарники й `primitive === 'COMMISSION' || primitive === 'DECOMMISSION'` у файлах із **Files** на `mechanismCopy(primitive).<поле>`. `grep -rn "=== 'COMMISSION'" src/features/operations/ui src/features/operations/pages` нічого не знаходить.
 - [ ] **Step 6:** У `HomePage` видалити `primitiveLabels`. Порядок груп брати з `movementPrimitiveSchema.options` (`shared/schemas`), підпис — з `primitiveLabel` (`../../../operation-types`).
@@ -450,8 +452,8 @@
 
 **Files:**
 - Create: `src/features/operations/model/balance-preview.ts`, `src/features/operations/model/useBalancePreview.ts`, `tests/unit/balance-preview.test.ts`
-- Create: `src/features/operations/model/share-key.ts`, `tests/unit/share-key.test.ts`. Чисті правила частки переїжджають з `ui/OperationLineShareSelect/share-options.ts`; там лишаються лише презентаційні `shareEntry` і `selectedShareLabel`.
-- Modify: `operations/model/operation-form-schema.ts:97`, який сьогодні сам складає той самий ключ частки рядком `` `${id}:${launch}` ``, `operations/ui/OperationLineShareSelect/{OperationLineShareSelect.tsx,share-options.ts,index.ts}`
+- Create: `src/features/operations/model/share-key.ts`, `tests/unit/share-key.test.ts`. Чисті правила частки переїжджають з `ui/OperationLineShareSelect/share-options.tsx` і з тіла `OperationLineShareSelect.tsx` (предикат `offer`). У `share-options.tsx` лишається лише презентація: `shareEntry`, `selectedShareLabel`, `selectedShareContent`, `sameDateOrdinal`; разом із `ShareOptionContent.tsx` це частина `ui`.
+- Modify: `operations/model/operation-form-schema.ts:97`, який сьогодні сам складає той самий ключ частки рядком `` `${id}:${launch}` ``, `operations/ui/OperationLineShareSelect/{OperationLineShareSelect.tsx,share-options.tsx,index.ts}`. `index.ts` більше не реекспортує `shareValue` і `lineShareLaunch`: `OperationLinesFields` бере їх з `model/share-key.ts`.
 - Modify: `operations/model/operation-type-scope.ts` (+ `tests/unit/operation-type-scope.test.ts`), `operations/ui/OperationForm/OperationForm.tsx`, `operations/ui/OperationLinesFields/OperationLinesFields.tsx`, `operations/pages/OperationCreatePage/OperationCreatePage.tsx`, `operations/pages/OperationEditPage/OperationEditPage.tsx`
 
 **Interfaces:**
@@ -482,10 +484,16 @@
    *  The form schema rejects a repeated key; the line select marks it «уже в операції». */
   export function shareValue(inventoryItemId: string, launch: string): string;
   export function parseShareValue(value: string): { readonly inventoryItemId: string; readonly serviceOperationId: string };
-  /** Keys already chosen by the other non-empty lines; the line at `exceptIndex` is excluded. */
+  /** The launch the line field shows. Unlike `lineLaunch`, a not-yet-chosen share stays
+   *  `UNSELECTED_SHARE` for every mechanism, so a prefilled line never looks chosen. */
+  export function lineShareLaunch(primitive: MovementPrimitive | null, serviceOperationId: string): string;
+  /** Keys already chosen by the other non-empty lines (built with `lineShareLaunch`); the line at `exceptIndex` is excluded. */
   export function takenShareValues(lines: readonly OperationLineInput[], primitive: MovementPrimitive | null, exceptIndex: number): ReadonlySet<string>;
   /** Eligible shares for the mechanism, storage first, then launches from the oldest. */
   export function sortedEligibleShares(primitive: MovementPrimitive | null, shares: readonly AvailableBalanceDto[]): readonly AvailableBalanceDto[];
+  /** Which holder cards the line field offers: those the mechanism can take something from.
+   *  `key` names the rule in the options cache key, because the offer differs by mechanism. */
+  export function holderShareOffer(primitive: MovementPrimitive | null): { readonly key: string; readonly includes: (group: HolderShareGroup) => boolean };
 
   // operation-type-scope.ts
   export function resolveOperationPrimitive(input: {
@@ -529,13 +537,24 @@
   });
   it('collects keys of the other lines only', () =>
     expect([...takenShareValues([line('a', ''), line('b', 'op-1'), line('', '')], 'TRANSFER', 0)]).toEqual([shareValue('b', 'op-1')]));
+  it('keeps an unchosen share unchosen for every mechanism', () => {
+    expect(lineShareLaunch('COMMISSION', UNSELECTED_SHARE)).toBe(UNSELECTED_SHARE);
+    expect(lineShareLaunch('COMMISSION', 'op-1')).toBe('');
+    expect(lineShareLaunch('TRANSFER', 'op-1')).toBe('op-1');
+  });
+  it('offers for commission only cards with a share in storage', () => {
+    const offer = holderShareOffer('COMMISSION');
+    expect(offer.includes(group([served('2026-01-01')]))).toBe(false);
+    expect(offer.includes(group([stored(), served('2026-01-01')]))).toBe(true);
+    expect(holderShareOffer('TRANSFER').key).not.toBe(offer.key);
+  });
   it('orders storage first, then launches from the oldest', () =>
     expect(sortedEligibleShares('TRANSFER', [served('2026-05-01'), stored(), served('2026-01-01')]).map((s) => s.servedSince))
       .toEqual([null, '2026-01-01', '2026-05-01']));
   ```
-  Фікстури `line`, `stored`, `served` описати в тестовому файлі.
+  Фікстури `line`, `stored`, `served`, `group` (`HolderShareGroup` з однією карткою) описати в тестовому файлі.
 - [ ] **Step 2:** Тести падають.
-- [ ] **Step 3:** Реалізувати `previewSide`, `lineShares`, `resolveOperationPrimitive`. Перенести `shareValue`, `parseShareValue`, `sortedEligibleShares` у `share-key.ts` без зміни логіки й додати `takenShareValues` (нині це вираз у `OperationLinesFields`). `operation-form-schema.ts` будує ключ дубля через `shareValue`, щоб схема й поле не могли розійтися. `previewSide` повертає `failed`, якщо `isError`, навіть коли `data` уже є (як нинішнє `!isError` у `sourcePreviewReady`).
+- [ ] **Step 3:** Реалізувати `previewSide`, `lineShares`, `resolveOperationPrimitive`. Перенести `shareValue`, `parseShareValue`, `lineShareLaunch`, `sortedEligibleShares` у `share-key.ts` без зміни логіки. Додати `takenShareValues` (нині це вираз у `OperationLinesFields`) і `holderShareOffer` (нині інлайновий об'єкт `offer` в `OperationLineShareSelect`, ключ `primitive ?? 'ANY'` без змін). `operation-form-schema.ts` будує ключ дубля через `shareValue`, але зі своїм `lineLaunch(...) ?? ''`: змінюється лише формат ключа, а не те, яку частку схема вважає обраною. Так схема й поле не можуть розійтися у форматі. `previewSide` повертає `failed`, якщо `isError`, навіть коли `data` уже є (як нинішнє `!isError` у `sourcePreviewReady`).
 - [ ] **Step 4:** Тести зелені.
 - [ ] **Step 5:** Реалізувати `useBalancePreview`:
   - читає `sourceLocationId`, `sourcePersonId`, `destinationLocationId`, `destinationPersonId` і `lines` через `useWatch` з контексту;
@@ -565,7 +584,10 @@
   - відкрита для редагування чернетка DECOMMISSION з обраною часткою її зберігає;
   - чернетку, тип якої з тих пір деактивовано, можна зберегти;
   - вимкнений бекенд залишків (розірвати місце в чернетці) показує toast відмови прев'ю один раз;
-  - поле «Майно» рядка руху до вибору місця показує «Спершу оберіть місце зберігання», після вибору — групи «картка → частки»; частка, обрана іншим рядком, позначена «уже в операції» й не обирається;
+  - поле «Майно» рядка руху до вибору місця показує «Спершу оберіть місце зберігання», після вибору — групи «картка → частки» з номером, зведенням «N частки · M шт.» праворуч і позначками стану; заголовок групи підсвічується, поки вказівник на її частці; обрана частка в закритому полі — назва картки й кольорова мітка стану;
+  - частка, обрана іншим рядком, позначена «уже в операції» й не обирається;
+  - для введення картки, де все вже в експлуатації, у полі немає; тримач без майна на зберіганні дає «У вибраного тримача немає майна на зберіганні.»;
+  - тримач, у якого карток більше за одну сторінку поля: прокрутка дочитує наступні сторінки й не повторює карток;
   - надходження (INCOMING) обирає лише номер, без частки.
 - [ ] **Step 11:** Commit `refactor(operations): one balance preview hook, narrow line rows`.
 
@@ -769,11 +791,53 @@
 - [ ] **Step 5:** Гейт зелений. Вручну: модалка атрибутів особи (пункт і підтвердження деактивації помітні як небезпечна дія), таблиця розподілу (заголовки, відступи, фон рядків місць і введень), бічна панель (меню на всю висоту, прокрутка).
 - [ ] **Step 6:** Commit `fix(styles): no Ant Design internals or literal colours`.
 
-### Task 18: Коментарі за Ousterhout і документація renderer
+### Task 18: Аудит зайвих ререндерів
+
+Кожен React-компонент перевіряється на зайві ререндери, і цей аудит іде після структурних змін Task 3–17. Мірило — правило §7 з Task 2: спершу вузька підписка й правильний власник стану, `memo`/`useMemo`/`useCallback` — лише за записаним профілем і з коментарем. Це узгоджено з чинним правилом «no memoisation without a measured reason»: аудит і дає ту саму вимірювану причину. React Compiler у проєкті не ввімкнено, і ця задача його не вмикає: це рішення окремого плану.
+
+**Files:**
+- Modify: компоненти, у яких аудит знайде зайвий ререндер. Очікувані за читанням коду:
+  - `operations/ui/OperationLinesFields/OperationLinesFields.tsx` і `operations/model/useBalancePreview.ts` — `useWatch({ name: 'lines' })` підписує список рядків і корінь форми на кожну літеру кількості в будь-якому рядку;
+  - `operations/ui/OperationLineShareSelect/OperationLineShareSelect.tsx` — ефект автопідстановки залежить від інлайнового `onChange`, тож перевіряється на кожен рендер рядка;
+  - `renderer/lib/components/SearchSelect/SearchSelect.tsx` — стан `activeValue` і обчислення `selectedContents`/`listedEntries` на кожен рендер кожного рядка.
+- Create: жодних нових файлів, якщо аудит не знайде потреби винести частину в окремий компонент.
+
+**Метод.** `pnpm start` → `View → Toggle Developer Tools` (або `Cmd+Option+I`) → Performance → Record → сценарій → Stop. Доріжка React Components показує кожен рендер компонента і його причину (зміна пропсів, стану чи контексту). Для точкових вимірів можна тимчасово обгорнути частину в `<Profiler id onRender>` з `react`, але в коміт він не потрапляє. Кожна знахідка записується рядком у повідомлення коміту: сценарій → хто перемальовувався зайво → причина → виправлення → результат після виправлення.
+
+**Порядок виправлень** (перший, що допомагає, і є відповіддю):
+1. Звузити підписку: `useWatch` з точним шляхом (`lines.${index}.quantity`), `useFormState({ name })` замість `formState` цілком; запит TanStack з `select`, коли компоненту потрібна частина відповіді.
+2. Опустити стан до найнижчого власника. Наприклад, наслідок «було → стане» рядка рахує сам рядок зі своєї кількості й спільних залишків: частки між рядками не перетинаються, бо ту саму частку двічі взяти не можна.
+3. Розділити компонент, щоб часто змінюваний стан жив нижче за важке дерево.
+4. Лише після 1–3 і з профілем: `memo` для рядка списку, `useCallback`/`useMemo` для значення, від якого залежить `memo` чи ефект, з коментарем, що називає виміряну взаємодію.
+
+- [ ] **Step 1:** Пройти сценарії й записати трасу кожного. Очікувана поведінка — праворуч:
+
+  | Сценарій | Перемальовується лише |
+  |---|---|
+  | Майстер операції, 5 рядків: набір кількості в рядку 3 | рядок 3 і його комірки балансу; не інші рядки, не картки «Основні дані» й «Рух майна» |
+  | Майстер: відкрити поле «Майно» в рядку 2 й гортати | поле рядка 2; не інші рядки |
+  | Майстер: зміна місця джерела | картка «Рух майна», рядки (бо змінився тримач), прев'ю; не «Основні дані» |
+  | Список майна / документів / операцій: набір у пошуку | поле пошуку; таблиця — один раз після дебаунсу, коли змінився маршрут |
+  | Дровер фільтрів: зміна поля в чернетці фільтра | дровер; не таблиця й не чипи |
+  | Картка майна / документа: правка одного поля форми | це поле й `FormActions` (статус «Є незбережені зміни»); не інші секції форми |
+  | Налаштування → Типи операцій: перемикач «Підстава обовʼязкова» в одному рядку | цей перемикач; таблиця — один раз після інвалідації |
+  | Будь-яка взаємодія в тілі сторінки | не `ApplicationShell`, не `WindowChrome`, не меню навігації |
+
+- [ ] **Step 2:** Перевірити ефекти: у жодній трасі ефект не виконується на кожен рендер. Окремо — ефект автопідстановки частки в `OperationLineShareSelect`, ефект `useQueryFailureNotice` і ефект `useFollowSavedRecord`. Нестабільна залежність ефекту виправляється стабільним джерелом (наприклад, `field.onChange` з `useController`, а не інлайнова стрілка), а не вимкненням правила лінтера.
+- [ ] **Step 3:** Виправити кожну знахідку за порядком вище. Для майстра операції очікуване виправлення таке: `useBalancePreview` підписується лише на тримачів і на `inventoryItemId`/`serviceOperationId` рядків (без `quantity`); рядок сам підписується на свою кількість і сам рахує свій наслідок через `postingConsequences` для одного рядка. Інтерфейс `BalancePreview` з Task 11 при цьому змінюється: замість `consequences` він віддає залишки сторін, а рядок отримує свій наслідок функцією `lineConsequences(preview, line, primitive)` у `balance-preview.ts` з тестом у `tests/unit/balance-preview.test.ts`:
+  ```ts
+  it('computes one line against shared balances', () =>
+    expect(lineConsequences(readyPreview([stored('a', 5000)]), { lineIndex: 0, inventoryItemId: 'a', launch: null, label: 'a', quantityMilli: 2000 }, 'OUTGOING')
+      .map((c) => c.afterMilli)).toEqual([3000]));
+  ```
+- [ ] **Step 4:** Повторити траси Step 1 і переконатися, що таблиця виконується. Сценарій, який не вдалося довести до таблиці без `memo`, має `memo` з коментарем, а в повідомленні коміту — числа до й після.
+- [ ] **Step 5:** Гейт зелений. Вручну: майстер операції, списки, картки й налаштування поводяться так само, як до задачі (Review Focus 1–4). Commit `perf(renderer): narrow subscriptions found by render audit` з таблицею знахідок у тілі повідомлення.
+
+### Task 19: Коментарі за Ousterhout і документація renderer
 
 **Files:**
 - Modify: файли з `grep -rln "docs/rules\|CLAUDE.md\|decision [0-9]\|[Рр]ішення [0-9]" src/features src/renderer`
-- Modify: `docs/rules/renderer.md`: нові спільні модулі в §5 (форми: `FormField`, `FormProvider`, `useSaveFailure`, `useFollowSavedRecord`), §4 (`QueryState`), §6b (`useRouteSearchText`), §6 (`useModalTarget`, `DangerZone`). Розв'язати конфлікт «теки `components`/`hooks` у `renderer/lib` проти заборони в `CLAUDE.md`» одним реченням у `renderer.md` §3a: це іменовані ролі зони `renderer/lib`, а не грабові теки.
+- Modify: `docs/rules/renderer.md`: нові спільні модулі в §5 (форми: `FormField`, `FormProvider`, `useSaveFailure`, `useFollowSavedRecord`), §4 (`QueryState`), §6b (`useRouteSearchText`; опис `SearchSelect` доповнити тим, що він уміє з комітів `c4bef56`–`757c42b`: групи записів, `content`/`selectedContent` варіанта й `content` групи, `nextOffset: null` як кінець сторінок для джерела, що відкидає записи, `retainedOption`, і те, що закриття списку інвалідує, а не видаляє запити), §6 (`useModalTarget`, `DangerZone`). Розв'язати конфлікт «теки `components`/`hooks` у `renderer/lib` проти заборони в `CLAUDE.md`» одним реченням у `renderer.md` §3a: це іменовані ролі зони `renderer/lib`, а не грабові теки.
 - Modify: `docs/status.md` — один рядок про рефакторинг renderer у розділі renderer.
 
 - [ ] **Step 1:** Кожен знайдений коментар віднести до одного з класів «Comment Policy»:
@@ -790,9 +854,9 @@
   - `wc -l src/features/operations/ui/OperationForm/OperationForm.tsx` ≤ 150.
 - [ ] **Step 6:** Гейт зелений. Commit `docs: renderer rules for the new shared modules; comments describe what code cannot`.
 
-### Task 19: Усі коментарі в коді — англійською
+### Task 20: Усі коментарі в коді — англійською
 
-Зараз 421 із 1143 коментарів у `src` і `tests` українські, у 144 файлах (перераховано після коміту `c4bef56`). Розподіл: `src/features` 292, `src/application` 42, `src/renderer` 38, `src/shared` 24, `src/infrastructure` 12, `src/main` 7, `src/domain` 3, `tests` 3. Задача йде після Task 18, щоб не перекладати коментарі, які там видаляються.
+Зараз 499 із 1380 коментарів у `src` і `tests` українські, у 155 файлах (перераховано після коміту `757c42b` повним розбором файлів). Розподіл: `src/features` 345, `src/application` 43, `src/renderer` 38, `src/shared` 24, `src/infrastructure` 17, `src/main` 7, `src/domain` 3, `tests` 22. Попередні числа (421) дав голий сканер, який пропускав коментарі, — див. Interfaces нижче. Задача йде після Task 19, щоб не перекладати коментарі, які там видаляються.
 
 **Files:**
 - Create: `tests/unit/comment-language.test.ts`
@@ -800,7 +864,7 @@
 - Delete: `refactoring-report-renderer.md`, цей план
 
 **Interfaces:**
-- Produces: тест `'writes every code comment in English'`. Коментарі шукаються сканером TypeScript (`ts.createScanner`, `SingleLineCommentTrivia` / `MultiLineCommentTrivia`), а не регулярним виразом по тексту, бо `//` трапляється в рядках і URL. Перед перевіркою з коментаря вирізаються цитати `«…»`, `'…'`, `"…"` і `` `…` ``: коментар може дослівно цитувати український текст інтерфейсу чи код відмови. Решта тексту не може містити кирилицю (`/[\u0400-\u04FF]/`). Повідомлення про провал перелічує `файл:рядок`.
+- Produces: тест `'writes every code comment in English'`. Коментарі шукаються повним розбором файлу: `ts.createSourceFile` (TSX для `.tsx`), обхід усіх вузлів і токенів через `getChildren`, на кожному — `ts.getLeadingCommentRanges` і `ts.getTrailingCommentRanges`, з дедуплікацією за позицією. Регулярний вираз по тексту не годиться, бо `//` трапляється в рядках і URL. Голий `ts.createScanner` теж не годиться: без парсера він не відрізняє `/` ділення від регулярного виразу й на цьому репозиторії пропускав ~70 коментарів. Перед перевіркою з коментаря вирізаються цитати `«…»`, `'…'`, `"…"` і `` `…` ``: коментар може дослівно цитувати український текст інтерфейсу чи код відмови. Решта тексту не може містити кирилицю (`/[\u0400-\u04FF]/`). Повідомлення про провал перелічує `файл:рядок`.
 
 - [ ] **Step 1: Написати тест, що падає**
   ```ts
@@ -809,7 +873,7 @@
   });
   ```
   `nonEnglishComments(roots): string[]` — локальна функція тесту, що повертає `'<path>:<line>'`.
-- [ ] **Step 2:** Тест падає й перелічує ~421 місце.
+- [ ] **Step 2:** Тест падає й перелічує ~499 місць.
 - [ ] **Step 3:** Перекласти коментарі по зонах, по одному коміту на зону: `shared` + `domain`, `application`, `infrastructure` + `main` + `preload`, `renderer`, `features`, `tests`.
   - Переклад зберігає зміст.
   - Цитати інтерфейсних рядків лишаються українськими в лапках «…».

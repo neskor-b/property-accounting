@@ -42,9 +42,11 @@ export function SearchSelect({
   popupAction,
   popupHeader,
 }: SearchSelectProps) {
-  // The option under the keyboard or pointer; its group heading lights up, so a share is read
-  // together with the card it belongs to. Ephemeral list state, gone when the list closes.
-  const [activeValue, setActiveValue] = useState<string | null>(null);
+  // The group of the option under the keyboard or pointer; its heading lights up, so a share is
+  // read together with the card it belongs to. Ephemeral list state, gone when the list closes.
+  // The group, not the option: moving between options of one group (or between records with no
+  // group) sets the same key, and React skips that render.
+  const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null);
   const selectedContents = new Map(
     selectableSearchSelectOptions(source.options).map(
       (option) => [option.value, option.selectedContent ?? option.selectedLabel ?? option.label] as const,
@@ -54,6 +56,10 @@ export function SearchSelect({
   // Once records carry groups, every record starts with a divider: otherwise a single-option
   // record after a group would read as one more child of that group.
   const hasGroups = listedEntries.some(isSearchSelectOptionGroup);
+  const groupKeyOf = (value: string | null): string | null =>
+    listedEntries
+      .filter(isSearchSelectOptionGroup)
+      .find((group) => group.options.some((option) => option.value === value))?.key ?? null;
 
   return (
     <>
@@ -95,11 +101,11 @@ export function SearchSelect({
         onBlur={onBlur}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
-            setActiveValue(null);
+            setActiveGroupKey(null);
             source.reset();
           }
         }}
-        onActive={(next: string | null) => setActiveValue(next)}
+        onActive={(next: string | null) => setActiveGroupKey(groupKeyOf(next))}
         labelRender={(selected) => selectedContents.get(String(selected.value)) ?? selected.label}
         options={listedEntries.map((entry, index) => {
           const separated = hasGroups && index > 0;
@@ -110,7 +116,7 @@ export function SearchSelect({
           if (!isSearchSelectOptionGroup(entry)) {
             return { ...entry, className };
           }
-          const isActive = entry.options.some((option) => option.value === activeValue);
+          const isActive = entry.key === activeGroupKey;
           return {
             key: entry.key,
             className,
