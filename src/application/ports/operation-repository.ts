@@ -14,19 +14,14 @@ export type AppError =
       readonly code: 'REFERENCE_NOT_FOUND';
       readonly message: string;
       readonly referenceType:
-        | 'INVENTORY_ITEM'
-        | 'LOCATION'
-        | 'RESPONSIBLE_PERSON'
-        | 'DOCUMENT';
+        'INVENTORY_ITEM' | 'LOCATION' | 'RESPONSIBLE_PERSON' | 'DOCUMENT';
       readonly referenceId: string;
     }
   | {
       readonly code: 'REFERENCE_INACTIVE';
       readonly message: string;
       readonly referenceType:
-        | 'INVENTORY_ITEM'
-        | 'LOCATION'
-        | 'RESPONSIBLE_PERSON';
+        'INVENTORY_ITEM' | 'LOCATION' | 'RESPONSIBLE_PERSON';
       readonly referenceId: string;
     }
   | {
@@ -54,6 +49,7 @@ export type AppError =
       readonly message: string;
       readonly inventoryItemId: string;
       readonly holder: Holder;
+      readonly serviceOperationId: string | null;
       readonly available: number;
       readonly requested: number;
     }
@@ -62,6 +58,12 @@ export type AppError =
       readonly message: string;
       readonly inventoryItemId: string;
       readonly holder: Holder;
+      readonly serviceOperationId: string | null;
+    }
+  | {
+      readonly code: 'SERVICE_DATE_IN_FUTURE';
+      readonly message: string;
+      readonly operationTypeId: string;
     }
   | {
       readonly code: 'STORAGE_FAILURE';
@@ -123,8 +125,11 @@ export type AppError =
       readonly documentId: string;
     }
   | {
-      readonly code: 'DUPLICATE_STATUS_CONFIGURATION' | 'STATUS_ROUTE_REQUIRED'
-        | 'STATUS_CONFIGURATION_NOT_FOUND' | 'STATUS_CONFIGURATION_IN_USE';
+      readonly code:
+        | 'DUPLICATE_STATUS_CONFIGURATION'
+        | 'STATUS_ROUTE_REQUIRED'
+        | 'STATUS_CONFIGURATION_NOT_FOUND'
+        | 'STATUS_CONFIGURATION_IN_USE';
       readonly message: string;
     };
 
@@ -151,13 +156,12 @@ export type OperationDto = {
 };
 
 export type PersistOperationInput = {
+  readonly operationId: string;
   readonly draft: OperationDraft;
   readonly deltas: readonly BalanceDelta[];
 };
 
-export type ReplaceOperationInput = PersistOperationInput & {
-  readonly operationId: string;
-};
+export type ReplaceOperationInput = PersistOperationInput;
 
 export type BalanceCheckDto = {
   readonly wasConsistent: boolean;
@@ -168,6 +172,8 @@ export type BalanceCheckDto = {
 export type BalanceKey = {
   readonly inventoryItemId: string;
   readonly holder: Holder;
+  /** The launch of the share; `null` — the share is in storage. */
+  readonly serviceOperationId: string | null;
 };
 
 export type BalanceSnapshot = BalanceKey & {
@@ -175,12 +181,8 @@ export type BalanceSnapshot = BalanceKey & {
 };
 
 export interface OperationRepository {
-  post(
-    input: PersistOperationInput,
-  ): Promise<Result<OperationDto, AppError>>;
-  update(
-    input: ReplaceOperationInput,
-  ): Promise<Result<OperationDto, AppError>>;
+  post(input: PersistOperationInput): Promise<Result<OperationDto, AppError>>;
+  update(input: ReplaceOperationInput): Promise<Result<OperationDto, AppError>>;
   deletePosted(operationId: string): Promise<Result<void, AppError>>;
   deleteDraft(operationId: string): Promise<Result<void, AppError>>;
   setBasisDocument(

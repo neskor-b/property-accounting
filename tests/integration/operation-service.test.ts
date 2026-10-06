@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -14,6 +15,7 @@ import { SqliteOperationRepository } from '../../src/infrastructure/database/sql
 import { SqliteOperationJournal } from '../../src/infrastructure/database/sqlite-operation-journal';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { seedConfiguration } from '../support/seed-configuration';
+import { operationClock } from '../support/operation-clock';
 
 const databaseContexts: DatabaseContext[] = [];
 const databaseDirectories = new Set<string>();
@@ -112,11 +114,15 @@ function readAllBalances(context: DatabaseContext): unknown[] {
     .all();
 }
 
-function createOperationService(context: DatabaseContext): PostOperation {
+function createOperationService(
+  context: DatabaseContext,
+  clock: typeof operationClock = operationClock,
+): PostOperation {
   return new PostOperation(
     new SqliteOperationRepository(context.sqlite),
     new SqliteOperationTypeRepository(context.sqlite),
     new SqliteDocumentTypeRepository(context.sqlite),
+    clock,
   );
 }
 
@@ -130,7 +136,7 @@ async function postReceiptAndTransfer(
       documentId: 'receipt-document',
       source: null,
       destination: { locationId: 'warehouse', personId: null },
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000 }],
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
     }),
   );
   const transfer = await service.execute(
@@ -139,7 +145,7 @@ async function postReceiptAndTransfer(
       documentId: 'transfer-document',
       source: { locationId: 'warehouse', personId: null },
       destination: { locationId: 'unit-a', personId: 'person-a' },
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000 }],
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, serviceOperationId: null }],
     }),
   );
 
@@ -173,7 +179,7 @@ describe('transactional operation service', () => {
       documentId: null,
       source: null,
       destination: { locationId: 'warehouse', personId: null },
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
     });
 
     expect(result.ok).toBe(true);
@@ -193,7 +199,7 @@ describe('transactional operation service', () => {
       documentId: null,
       source: null,
       destination: { locationId: 'warehouse', personId: null },
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
     });
 
     expect(result.ok === false && result.error.code).toBe(
@@ -214,7 +220,7 @@ describe('transactional operation service', () => {
       documentId: null,
       source: null,
       destination: { locationId: 'warehouse', personId: null },
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
     });
 
     expect(result.ok === false && result.error.code).toBe(
@@ -233,7 +239,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null }],
       }),
     );
     expect(draft).toMatchObject({ ok: true, value: { state: 'DRAFT' } });
@@ -248,7 +254,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null }],
       }),
     );
     expect(rejectedPost).toMatchObject({
@@ -277,7 +283,7 @@ describe('transactional operation service', () => {
           documentId: null,
           source: null,
           destination: { locationId: 'warehouse', personId: null },
-          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000 }],
+          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null }],
         }),
       ),
     ).toMatchObject({ ok: true, value: { state: 'POSTED', documentId: null } });
@@ -300,7 +306,7 @@ describe('transactional operation service', () => {
         documentId: 'expense-invoice-doc',
         source: { locationId: 'warehouse', personId: null },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     );
 
@@ -337,7 +343,7 @@ describe('transactional operation service', () => {
         documentId: 'request-doc',
         source: { locationId: 'warehouse', personId: null },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     );
 
@@ -363,7 +369,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 5000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 5000, serviceOperationId: null }],
       }),
     );
     expect(receipt).toMatchObject({ ok: true });
@@ -374,7 +380,7 @@ describe('transactional operation service', () => {
         documentId: 'write-off-act-doc',
         source: { locationId: 'warehouse', personId: null },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     );
 
@@ -398,7 +404,7 @@ describe('transactional operation service', () => {
         documentId: 'expense-invoice-doc',
         source: { locationId: 'warehouse', personId: null },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     );
 
@@ -423,7 +429,7 @@ describe('transactional operation service', () => {
           documentId: null,
           source: null,
           destination: { locationId: 'warehouse', personId: null },
-          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000 }],
+          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null }],
         }),
       ),
     ).toMatchObject({ ok: true });
@@ -453,7 +459,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
       }),
     );
     const transfer = await service.execute(
@@ -462,7 +468,7 @@ describe('transactional operation service', () => {
         documentId: 'transfer-document',
         source: { locationId: 'warehouse', personId: null },
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, serviceOperationId: null }],
       }),
     );
     const writeoff = await service.execute(
@@ -471,7 +477,7 @@ describe('transactional operation service', () => {
         documentId: 'writeoff-document',
         source: { locationId: 'unit-a', personId: 'person-a' },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     );
 
@@ -538,8 +544,8 @@ describe('transactional operation service', () => {
         source: { locationId: 'warehouse', personId: null },
         destination: { locationId: 'unit-a', personId: 'person-a' },
         lines: [
-          { inventoryItemId: 'inventory-a', quantityMilli: 2000 },
-          { inventoryItemId: 'inventory-b', quantityMilli: 999000 },
+          { inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null },
+          { inventoryItemId: 'inventory-b', quantityMilli: 999000, serviceOperationId: null },
         ],
       }),
     );
@@ -577,7 +583,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     );
 
@@ -611,7 +617,7 @@ describe('transactional operation service', () => {
         documentId: 'transfer-document',
         source: { locationId: 'warehouse', personId: null },
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, serviceOperationId: null }],
       }),
     );
 
@@ -620,7 +626,7 @@ describe('transactional operation service', () => {
       value: {
         id: transferId,
         createdAt: '2099-01-01T00:00:00.000Z',
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, serviceOperationId: null }],
       },
     });
     if (result.ok) {
@@ -661,7 +667,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 5000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 5000, serviceOperationId: null }],
       }),
     );
     if (!created.ok) {
@@ -677,7 +683,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, serviceOperationId: null }],
       }),
     );
     expect(edited).toMatchObject({
@@ -686,7 +692,7 @@ describe('transactional operation service', () => {
         id: created.value.id,
         state: 'DRAFT',
         note: 'Уточнена чернетка',
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, serviceOperationId: null }],
       },
     });
     expect(readAllBalances(context)).toEqual([]);
@@ -698,7 +704,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, serviceOperationId: null }],
       }),
     );
     expect(posted).toMatchObject({ ok: true, value: { state: 'POSTED' } });
@@ -718,7 +724,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, serviceOperationId: null }],
       }),
     );
     expect(returnedToDraft).toMatchObject({
@@ -741,7 +747,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, serviceOperationId: null }],
       }),
     );
     expect(reposted).toMatchObject({ ok: true, value: { state: 'POSTED' } });
@@ -770,7 +776,7 @@ describe('transactional operation service', () => {
         documentId: 'writeoff-document',
         source: { locationId: 'warehouse', personId: null },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     );
     await service.execute(
@@ -779,7 +785,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
       }),
     );
     if (!earlierDraft.ok) {
@@ -792,7 +798,7 @@ describe('transactional operation service', () => {
         documentId: 'writeoff-document',
         source: { locationId: 'warehouse', personId: null },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     );
 
@@ -829,13 +835,14 @@ describe('transactional operation service', () => {
       repository,
       new SqliteOperationTypeRepository(context.sqlite),
       new SqliteDocumentTypeRepository(context.sqlite),
+      operationClock,
     );
     const receiptDraft = postedDraft({
       operationTypeId: 'receipt-external',
       documentId: 'receipt-document',
       source: null,
       destination: { locationId: 'warehouse', personId: null },
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000 }],
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null }],
     });
     const receipt = await service.execute(receiptDraft);
     if (!receipt.ok) {
@@ -857,7 +864,7 @@ describe('transactional operation service', () => {
           documentId: 'writeoff-document',
           source: { locationId: 'warehouse', personId: null },
           destination: null,
-          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
         }),
       ),
     ).toMatchObject({ ok: true });
@@ -878,7 +885,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, serviceOperationId: null }],
       }),
     );
     const posted = await service.execute(
@@ -887,7 +894,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 5000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 5000, serviceOperationId: null }],
       }),
     );
     if (!draft.ok || !posted.ok) {
@@ -938,6 +945,7 @@ describe('transactional operation service', () => {
       repository,
       new SqliteOperationTypeRepository(context.sqlite),
       new SqliteDocumentTypeRepository(context.sqlite),
+      operationClock,
     );
     const posted = await service.execute(
       postedDraft({
@@ -945,7 +953,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
       }),
     );
     if (!posted.ok) {
@@ -959,7 +967,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 8000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 8000, serviceOperationId: null }],
       }),
     );
 
@@ -995,6 +1003,7 @@ describe('transactional operation service', () => {
       repository,
       new SqliteOperationTypeRepository(context.sqlite),
       new SqliteDocumentTypeRepository(context.sqlite),
+      operationClock,
     );
     const posted = await service.execute(
       postedDraft({
@@ -1002,7 +1011,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
       }),
     );
     if (!posted.ok) {
@@ -1017,7 +1026,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 8000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 8000, serviceOperationId: null }],
       }),
     );
 
@@ -1055,7 +1064,7 @@ describe('transactional operation service', () => {
         documentId: 'writeoff-document',
         source: { locationId: 'warehouse', personId: null },
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 11000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 11000, serviceOperationId: null }],
       }),
     );
 
@@ -1093,7 +1102,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
       }),
     );
     await service.execute(
@@ -1102,7 +1111,7 @@ describe('transactional operation service', () => {
         documentId: 'transfer-document',
         source: { locationId: 'warehouse', personId: null },
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
       }),
     );
     await service.execute(
@@ -1111,7 +1120,7 @@ describe('transactional operation service', () => {
         documentId: 'transfer-document',
         source: { locationId: 'unit-a', personId: 'person-a' },
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
       }),
     );
     if (!receipt.ok) {
@@ -1135,7 +1144,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     );
 
@@ -1213,7 +1222,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
       }),
     );
     await service.execute(
@@ -1222,7 +1231,7 @@ describe('transactional operation service', () => {
         documentId: 'transfer-document',
         source: { locationId: 'warehouse', personId: null },
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
       }),
     );
     await service.execute(
@@ -1231,7 +1240,7 @@ describe('transactional operation service', () => {
         documentId: 'transfer-document',
         source: { locationId: 'unit-a', personId: 'person-a' },
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
       }),
     );
     if (!receipt.ok) {
@@ -1262,6 +1271,7 @@ describe('transactional operation service', () => {
       }),
       new SqliteOperationTypeRepository(context.sqlite),
       new SqliteDocumentTypeRepository(context.sqlite),
+      operationClock,
     );
     await service.execute(
       postedDraft({
@@ -1269,7 +1279,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
       }),
     );
     const transfer = await service.execute(
@@ -1278,7 +1288,7 @@ describe('transactional operation service', () => {
         documentId: 'transfer-document',
         source: { locationId: 'warehouse', personId: null },
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, serviceOperationId: null }],
       }),
     );
     if (!transfer.ok) {
@@ -1321,7 +1331,7 @@ describe('transactional operation service', () => {
         documentId: 'writeoff-document',
         source: { locationId: 'unit-a', personId: 'person-a' },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     );
     context.sqlite.exec(`
@@ -1377,7 +1387,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
       }),
     );
     context.sqlite.exec(`
@@ -1468,7 +1478,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'missing-inventory', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'missing-inventory', quantityMilli: 1000, serviceOperationId: null }],
       }),
     );
 
@@ -1496,7 +1506,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     },
     {
@@ -1508,7 +1518,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     },
     {
@@ -1520,7 +1530,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     },
   ])('rejects a newly selected inactive $referenceType', async ({
@@ -1558,7 +1568,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null }],
       }),
     );
     if (!draft.ok) {
@@ -1578,7 +1588,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, serviceOperationId: null }],
       }),
     );
     expect(retained).toMatchObject({ ok: true, value: { state: 'DRAFT' } });
@@ -1590,7 +1600,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'warehouse', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, serviceOperationId: null }],
       }),
     );
     expect(changedLocationWithRetainedPerson).toMatchObject({
@@ -1607,7 +1617,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, serviceOperationId: null }],
       }),
     );
     expect(changedPersonWithRetainedLocation).toMatchObject({
@@ -1627,7 +1637,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'unit-a', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, serviceOperationId: null }],
       }),
     );
     expect(changed).toMatchObject({
@@ -1652,7 +1662,7 @@ describe('transactional operation service', () => {
           documentId: 'receipt-document',
           source: null,
           destination: { locationId: 'warehouse', personId: null },
-          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000 }],
+          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, serviceOperationId: null }],
         }),
       ),
     ).toMatchObject({ ok: true, value: { state: 'POSTED' } });
@@ -1676,7 +1686,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null }],
       }),
     );
     if (!posted.ok) {
@@ -1714,7 +1724,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     );
 
@@ -1735,6 +1745,7 @@ describe('transactional operation service', () => {
       repository,
       new SqliteOperationTypeRepository(context.sqlite),
       new SqliteDocumentTypeRepository(context.sqlite),
+      operationClock,
     );
 
     const posted = await service.execute(
@@ -1745,7 +1756,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
       }),
     );
 
@@ -1774,7 +1785,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 8000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 8000, serviceOperationId: null }],
       }),
     );
 
@@ -1817,7 +1828,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
       }),
     );
 
@@ -1832,5 +1843,125 @@ describe('transactional operation service', () => {
     expect(
       context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
     ).toEqual({ count: 0 });
+  });
+});
+
+describe('service shares', () => {
+  const holder = { locationId: 'warehouse', personId: 'person-a' };
+
+  function seedServiceTypes(context: DatabaseContext): void {
+    context.sqlite.exec(`
+      INSERT INTO operation_types (id, name, primitive)
+      VALUES
+        ('commission', 'Введення в експлуатацію', 'COMMISSION'),
+        ('decommission', 'Повернення на зберігання', 'DECOMMISSION');
+    `);
+  }
+
+  function commissionDraft(
+    operationDate: string,
+    state: OperationDraft['state'] = 'POSTED',
+  ): OperationDraft {
+    return {
+      operationTypeId: 'commission',
+      state,
+      operationDate,
+      note: null,
+      documentId: null,
+      source: holder,
+      destination: holder,
+      lines: [
+        {
+          inventoryItemId: 'inventory-a',
+          quantityMilli: 10000,
+          serviceOperationId: null,
+        },
+      ],
+    };
+  }
+
+  async function storeShare(service: PostOperation): Promise<void> {
+    const receipt = await service.execute(
+      postedDraft({
+        operationTypeId: 'receipt-external',
+        documentId: 'receipt-document',
+        source: null,
+        destination: holder,
+        lines: [
+          {
+            inventoryItemId: 'inventory-a',
+            quantityMilli: 20000,
+            serviceOperationId: null,
+          },
+        ],
+      }),
+    );
+    expect(receipt.ok).toBe(true);
+  }
+
+  it('refuses posting a commission dated after today', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    seedServiceTypes(context);
+    const service = createOperationService(context, {
+      createId: randomUUID,
+      today: () => '2026-08-13',
+    });
+    await storeShare(service);
+
+    const refused = await service.execute(commissionDraft('2026-08-14'));
+    const draft = await service.execute(
+      commissionDraft('2026-08-14', 'DRAFT'),
+    );
+    const accepted = await service.execute(commissionDraft('2026-08-13'));
+
+    expect(refused).toMatchObject({
+      ok: false,
+      error: {
+        code: 'SERVICE_DATE_IN_FUTURE',
+        message: 'Дата введення в експлуатацію не може бути пізніше сьогодні',
+        operationTypeId: 'commission',
+      },
+    });
+    expect(draft.ok).toBe(true);
+    expect(accepted.ok).toBe(true);
+    expect(
+      context.sqlite
+        .prepare(
+          `SELECT state, operation_date AS operationDate
+           FROM operations
+           WHERE operation_type_id = 'commission'
+           ORDER BY operation_date`,
+        )
+        .all(),
+    ).toEqual([
+      { state: 'POSTED', operationDate: '2026-08-13' },
+      { state: 'DRAFT', operationDate: '2026-08-14' },
+    ]);
+  });
+
+  it('posts a commission under the id it was given', async () => {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    seedServiceTypes(context);
+    const ids = ['receipt-id', 'commission-id'];
+    const service = createOperationService(context, {
+      createId: () => ids.shift() ?? randomUUID(),
+      today: () => '2026-08-13',
+    });
+    await storeShare(service);
+
+    const commission = await service.execute(commissionDraft('2026-08-13'));
+
+    expect(commission).toMatchObject({ ok: true, value: { id: 'commission-id' } });
+    expect(
+      context.sqlite
+        .prepare(
+          `SELECT quantity_milli AS quantity
+           FROM balances
+           WHERE service_operation_id = 'commission-id'`,
+        )
+        .all(),
+    ).toEqual([{ quantity: 10000 }]);
   });
 });

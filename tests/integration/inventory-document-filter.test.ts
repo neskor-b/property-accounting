@@ -10,6 +10,7 @@ import { SqliteOperationRepository } from '../../src/infrastructure/database/sql
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { seedConfiguration } from '../support/seed-configuration';
+import { operationClock } from '../support/operation-clock';
 
 const contexts: DatabaseContext[] = [];
 afterEach(() => contexts.splice(0).forEach((context) => context.close()));
@@ -33,6 +34,7 @@ function fixture() {
     new SqliteOperationRepository(sqlite),
     new SqliteOperationTypeRepository(sqlite),
     new SqliteDocumentTypeRepository(sqlite),
+    operationClock,
   );
   async function stock(cardId: string): Promise<void> {
     const holder = { locationId: 'loc-1', personId: null };
@@ -44,7 +46,7 @@ function fixture() {
       documentId: null,
       source: null,
       destination: holder,
-      lines: [{ inventoryItemId: cardId, quantityMilli: 1000 }],
+      lines: [{ inventoryItemId: cardId, quantityMilli: 1000, serviceOperationId: null }],
     });
     if (!result.ok) {
       throw new Error(`stock: ${result.error.code}`);

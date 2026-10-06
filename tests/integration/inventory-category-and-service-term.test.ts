@@ -17,6 +17,7 @@ import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { seedConfiguration } from '../support/seed-configuration';
+import { operationClock } from '../support/operation-clock';
 
 const today = '2026-10-04';
 const contexts: DatabaseContext[] = [];
@@ -53,6 +54,7 @@ function setup() {
     new SqliteOperationRepository(sqlite),
     new SqliteOperationTypeRepository(sqlite),
     new SqliteDocumentTypeRepository(sqlite),
+    operationClock,
   );
   let sequence = 0;
   function addCard(name = 'Стіл'): string {
@@ -77,7 +79,7 @@ function setup() {
       documentId: null,
       source: isIncoming ? null : holder,
       destination: isIncoming ? holder : null,
-      lines: [{ inventoryItemId: cardId, quantityMilli: 1000 }],
+      lines: [{ inventoryItemId: cardId, quantityMilli: 1000, serviceOperationId: null }],
     });
     if (!result.ok) {
       throw new Error(`post: ${result.error.code}`);
@@ -455,6 +457,7 @@ describe('card writes with category and term', () => {
       new SqliteOperationRepository(sqlite),
       new SqliteOperationTypeRepository(sqlite),
       new SqliteDocumentTypeRepository(sqlite),
+      operationClock,
     );
     const holder = { locationId: 'loc-1', personId: null };
     const edited = await operations.update(operationId, {
@@ -465,7 +468,7 @@ describe('card writes with category and term', () => {
       documentId: null,
       source: null,
       destination: holder,
-      lines: [{ inventoryItemId: created.value.id, quantityMilli: 1000 }],
+      lines: [{ inventoryItemId: created.value.id, quantityMilli: 1000, serviceOperationId: null }],
     });
     expect(edited.ok).toBe(true);
 

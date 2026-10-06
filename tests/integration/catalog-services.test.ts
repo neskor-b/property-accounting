@@ -24,6 +24,7 @@ import { SqliteOperationRepository } from '../../src/infrastructure/database/sql
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { createManageInventory } from '../support/create-manage-inventory';
 import { seedConfiguration } from '../support/seed-configuration';
+import { operationClock } from '../support/operation-clock';
 
 const databaseContexts: DatabaseContext[] = [];
 const databaseDirectories = new Set<string>();
@@ -1984,6 +1985,7 @@ describe('document catalog service', () => {
       new SqliteOperationRepository(context.sqlite),
       new SqliteOperationTypeRepository(context.sqlite),
       new SqliteDocumentTypeRepository(context.sqlite),
+      operationClock,
     ).setBasisDocument('linked-operation', source.value.document.id);
     const card = await documents.getCard(source.value.document.id);
 

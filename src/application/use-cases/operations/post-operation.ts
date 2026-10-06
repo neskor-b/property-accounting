@@ -10,6 +10,12 @@ import type {
   OperationRepository,
 } from '../../ports/operation-repository';
 
+type OperationClock = {
+  readonly createId: () => string;
+  /** Today's calendar date `YYYY-MM-DD`. */
+  readonly today: () => string;
+};
+
 /**
  * Tier 1. Resolves the configurable operation type to a movement primitive,
  * decides whether the draft produces any balance effect at all, and delegates
@@ -20,24 +26,30 @@ export class PostOperation {
     private readonly repository: OperationRepository,
     private readonly operationTypes: OperationTypeQuery,
     private readonly documentTypes: DocumentTypeQuery,
+    private readonly clock: OperationClock,
   ) {}
 
   public execute(
     draft: OperationDraft,
   ): Promise<Result<OperationDto, AppError>> {
-    const prepared = this.prepare(draft);
+    const operationId = this.clock.createId();
+    const prepared = this.prepare(operationId, draft);
     if (!prepared.ok) {
       return Promise.resolve(prepared);
     }
 
-    return this.repository.post({ draft, deltas: prepared.value });
+    return this.repository.post({
+      operationId,
+      draft,
+      deltas: prepared.value,
+    });
   }
 
   public update(
     operationId: string,
     draft: OperationDraft,
   ): Promise<Result<OperationDto, AppError>> {
-    const prepared = this.prepare(draft);
+    const prepared = this.prepare(operationId, draft);
     if (!prepared.ok) {
       return Promise.resolve(prepared);
     }
@@ -69,6 +81,7 @@ export class PostOperation {
    * handed to the domain for a balance effect.
    */
   private prepare(
+    operationId: string,
     draft: OperationDraft,
   ): Result<readonly BalanceDelta[], AppError> {
     const operationType = this.operationTypes.find(draft.operationTypeId);
@@ -105,18 +118,35 @@ export class PostOperation {
         });
       }
       if (
-        !operationType.value.allowedDocumentTypeIds.includes(documentType.value.id)
+        !operationType.value.allowedDocumentTypeIds.includes(
+          documentType.value.id,
+        )
       ) {
         return err({
           code: 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED',
-          message: 'Цей тип документа не є допустимою підставою для цього типу операції',
+          message:
+            'Цей тип документа не є допустимою підставою для цього типу операції',
           operationTypeId: draft.operationTypeId,
           documentTypeId: documentType.value.id,
         });
       }
     }
 
+    // The date is checked here, not in `calculateDeltas`, so that rebuilding
+    // the journal never depends on what «today» is.
+    if (
+      operationType.value.primitive === 'COMMISSION' &&
+      draft.operationDate > this.clock.today()
+    ) {
+      return err({
+        code: 'SERVICE_DATE_IN_FUTURE',
+        message: 'Дата введення в експлуатацію не може бути пізніше сьогодні',
+        operationTypeId: draft.operationTypeId,
+      });
+    }
+
     return calculateDeltas({
+      operationId,
       primitive: operationType.value.primitive,
       operationDate: draft.operationDate,
       source: draft.source,

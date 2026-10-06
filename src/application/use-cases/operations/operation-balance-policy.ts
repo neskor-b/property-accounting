@@ -28,7 +28,11 @@ function compareBalanceKeys(left: BalanceKey, right: BalanceKey): number {
   return (
     left.inventoryItemId.localeCompare(right.inventoryItemId) ||
     left.holder.locationId.localeCompare(right.holder.locationId) ||
-    (left.holder.personId ?? '').localeCompare(right.holder.personId ?? '')
+    (left.holder.personId ?? '').localeCompare(right.holder.personId ?? '') ||
+    // A share in storage (no launch) goes first.
+    (left.serviceOperationId ?? '').localeCompare(
+      right.serviceOperationId ?? '',
+    )
   );
 }
 
@@ -37,6 +41,7 @@ function balanceIdentity(key: BalanceKey): string {
     key.inventoryItemId,
     key.holder.locationId,
     key.holder.personId,
+    key.serviceOperationId,
   ]);
 }
 
@@ -44,6 +49,7 @@ function keyOf(delta: BalanceDelta): BalanceKey {
   return {
     inventoryItemId: delta.inventoryItemId,
     holder: delta.holder,
+    serviceOperationId: delta.serviceOperationId,
   };
 }
 
@@ -55,6 +61,7 @@ function balanceQuantityOutOfRange(
     message: 'Кількість залишку перевищує безпечний числовий діапазон',
     inventoryItemId: delta.inventoryItemId,
     holder: delta.holder,
+    serviceOperationId: delta.serviceOperationId,
   };
 }
 
@@ -92,6 +99,7 @@ function groupDeltas(
     grouped.set(identity, {
       inventoryItemId: delta.inventoryItemId,
       holder: delta.holder,
+      serviceOperationId: delta.serviceOperationId,
       quantityDeltaMilli: groupedQuantity.value,
     });
   }
@@ -104,6 +112,7 @@ function groupDeltas(
 
 function movementOf(operation: OperationDto): PostedMovement {
   return {
+    operationId: operation.id,
     primitive: operation.primitive,
     operationDate: operation.operationDate,
     source: operation.source,
@@ -121,6 +130,7 @@ function insufficientBalance(
     message: 'Недостатньо майна у джерелі',
     inventoryItemId: delta.inventoryItemId,
     holder: delta.holder,
+    serviceOperationId: delta.serviceOperationId,
     available,
     requested: -delta.quantityDeltaMilli,
   };
@@ -147,9 +157,7 @@ export function affectedBalanceKeys(
   return [...affected.values()].sort(compareBalanceKeys);
 }
 
-export function invertDeltas(
-  deltas: readonly BalanceDelta[],
-): BalanceDelta[] {
+export function invertDeltas(deltas: readonly BalanceDelta[]): BalanceDelta[] {
   return deltas.map((delta) => ({
     ...delta,
     quantityDeltaMilli: -delta.quantityDeltaMilli,

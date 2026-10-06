@@ -134,6 +134,7 @@ export function createIpcServices(input: {
     operationRepository,
     operationTypeRepository,
     documentTypeRepository,
+    { createId: randomUUID, today: localCalendarDate },
   );
   const referenceRepository = new SqliteReferenceRepository(input.sqlite);
   const documentRepository = new SqliteDocumentRepository(input.sqlite);
