@@ -78,7 +78,7 @@ export function DocumentTypeSection({ query, searchField }: DocumentTypeSectionP
       ),
     },
     {
-      title: 'Спричиняє рух',
+      title: 'Підстава операції',
       align: 'center',
       render: (_, record) => (record.causesMovement ? 'Так' : 'Ні'),
     },

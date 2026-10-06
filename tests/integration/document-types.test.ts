@@ -120,7 +120,7 @@ describe('document type configuration', () => {
       error: {
         code: 'DOCUMENT_TYPE_CAUSES_MOVEMENT_LOCKED',
         message:
-          'Тип документа вже є підставою проведеної операції, тому не може перестати спричиняти рух',
+          'Документ цього типу вже є підставою проведеної операції, тому вимкнути цю можливість не можна',
         documentTypeId: 'write-off-act',
       },
     });

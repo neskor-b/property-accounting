@@ -113,7 +113,7 @@ export class PostOperation {
         return err({
           code: 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT',
           message:
-            'Тип документа не спричиняє руху майна і не може бути підставою операції',
+            'Для цього типу документа вимкнено можливість бути підставою операції',
           documentTypeId: documentType.value.id,
         });
       }

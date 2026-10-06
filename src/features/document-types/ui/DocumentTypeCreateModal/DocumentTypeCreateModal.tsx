@@ -1,6 +1,8 @@
 import { App as AntdApp, Checkbox, Col, Flex, Form, Input, Modal, Row, Switch, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { InfoHint } from '../../../../renderer/lib/components';
+import { documentTypeBasisHint } from '../../model/document-type-basis';
 import {
   documentTypeCreateSchema,
   type DocumentTypeCreateValues,
@@ -93,7 +95,8 @@ export function DocumentTypeCreateModal({
         <Form.Item>
           <Flex justify="space-between" align="flex-start" gap={16}>
             <label htmlFor="document-type-causes-movement">
-              <Typography.Text strong>Спричиняє рух майна</Typography.Text>
+              <Typography.Text strong>Може бути підставою операції</Typography.Text>{' '}
+              <InfoHint text={documentTypeBasisHint} />
               <br />
               <Typography.Text type="secondary">
                 Лише такий тип можна обрати підставою операції.

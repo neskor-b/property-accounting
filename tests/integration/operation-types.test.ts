@@ -115,7 +115,7 @@ describe('ManageOperationTypes', () => {
       ok: false,
       error: {
         code: 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT',
-        message: 'Тип документа не спричиняє руху майна і не може бути підставою операції',
+        message: 'Для цього типу документа вимкнено можливість бути підставою операції',
         documentTypeId: 'request',
       },
     });

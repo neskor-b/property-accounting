@@ -46,7 +46,7 @@ export function AllowedDocumentTypesModal({
     >
       {movementTypes.length === 0 ? (
         <Typography.Text type="secondary">
-          Активних типів документів, що спричиняють рух майна, ще немає. Створіть такий тип на
+          Активних типів документів, які можуть бути підставою операції, ще немає. Створіть такий тип на
           вкладці «Типи документів».
         </Typography.Text>
       ) : (

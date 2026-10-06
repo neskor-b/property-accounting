@@ -96,7 +96,7 @@ export function useSetDocumentTypeCausesMovement() {
     mutationFn: (request: DocumentTypeCausesMovementRequest): Promise<DocumentTypeDto> =>
       invokeAccountingApi(
         () => window.accountingApi.documentTypes.setCausesMovement(request),
-        'Не вдалося змінити ознаку руху',
+        'Не вдалося змінити можливість використання як підстави операції',
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.lists() });
