@@ -78,6 +78,9 @@ describe('formatShareService', () => {
     expect(formatShareService('2026-10-05', '2026-10-12')).toBe(
       'з 05.10.2026 · 7 днів',
     );
+    expect(formatShareService('2025-03-01', '2026-10-12')).toBe(
+      'з 01.03.2025 · 1 рік 7 місяців 11 днів',
+    );
   });
 });
 
@@ -122,5 +125,42 @@ describe('formatServiceState', () => {
         formatQuantity,
       ),
     ).toBe(`в експлуатації · ${text}`),
+  );
+});
+
+describe('formatShareService term text', () => {
+  it.each([
+    ['2024-05-01', '2026-10-01', '2 роки 5 місяців'],
+    ['2015-10-01', '2026-10-22', '11 років 21 день'],
+    ['2004-09-01', '2026-10-01', '22 роки 1 місяць'],
+    ['2026-10-12', '2026-10-12', '0 днів'],
+  ])('formats %s to %s as %s', (since, today, text) =>
+    expect(formatShareService(since, today)).toBe(
+      `з ${since.split('-').reverse().join('.')} · ${text}`,
+    ),
+  );
+});
+
+describe('compact day plural forms', () => {
+  it.each([
+    [1, 'день'],
+    [2, 'дні'],
+    [5, 'днів'],
+    [11, 'днів'],
+    [12, 'днів'],
+    [14, 'днів'],
+    [21, 'день'],
+    [22, 'дні'],
+  ])('%i -> %s', (days, word) =>
+    expect(
+      formatServiceState(
+        {
+          kind: 'IN_SERVICE',
+          since: '2026-01-01',
+          term: { years: 0, months: 0, days },
+        },
+        formatQuantity,
+      ),
+    ).toBe(`в експлуатації · ${days} ${word}`),
   );
 });

@@ -25,21 +25,47 @@ export type InventoryServiceState =
 export type ServiceStateFilter = 'STORED' | 'PARTIAL' | 'IN_SERVICE';
 
 const pluralRules = new Intl.PluralRules('uk-UA');
-const dayForms = { one: 'день', few: 'дні', many: 'днів' } as const;
+const unitForms = {
+  years: { one: 'рік', few: 'роки', many: 'років' },
+  months: { one: 'місяць', few: 'місяці', many: 'місяців' },
+  days: { one: 'день', few: 'дні', many: 'днів' },
+} as const;
+
+type PluralForms = {
+  readonly one: string;
+  readonly few: string;
+  readonly many: string;
+};
+
+// Integer counts only reach one, few or many in Ukrainian; anything else reads as many.
+function pluralize(count: number, forms: PluralForms): string {
+  const category = pluralRules.select(count);
+  if (category === 'one') {
+    return forms.one;
+  }
+  return category === 'few' ? forms.few : forms.many;
+}
 
 function formatDuration(term: CalendarDuration): string {
-  const parts: string[] = [];
+  const texts = (['years', 'months', 'days'] as const)
+    .filter((unit) => term[unit] > 0)
+    .map((unit) => `${term[unit]} ${pluralize(term[unit], unitForms[unit])}`);
+  return texts.length > 0 ? texts.join(' ') : '0 днів';
+}
+
+// Card summary: years and months abbreviated, days keep their plural word.
+function formatCompactDuration(term: CalendarDuration): string {
+  const texts: string[] = [];
   if (term.years > 0) {
-    parts.push(`${term.years} р.`);
+    texts.push(`${term.years} р.`);
   }
   if (term.months > 0) {
-    parts.push(`${term.months} міс.`);
+    texts.push(`${term.months} міс.`);
   }
   if (term.days > 0) {
-    const form = pluralRules.select(term.days) as keyof typeof dayForms;
-    parts.push(`${term.days} ${dayForms[form] ?? dayForms.many}`);
+    texts.push(`${term.days} ${pluralize(term.days, unitForms.days)}`);
   }
-  return parts.length > 0 ? parts.join(' ') : '0 днів';
+  return texts.length > 0 ? texts.join(' ') : '0 днів';
 }
 
 function formatDate(calendarDate: string): string {
@@ -100,8 +126,8 @@ export function formatServiceState(
     case 'STORED':
       return 'на зберіганні';
     case 'IN_SERVICE':
-      return `в експлуатації · ${formatDuration(state.term)}`;
+      return `в експлуатації · ${formatCompactDuration(state.term)}`;
     case 'PARTIAL':
-      return `${formatQuantity(state.inServiceMilli)} з ${formatQuantity(state.totalMilli)} · від ${formatDuration(state.term)}`;
+      return `${formatQuantity(state.inServiceMilli)} з ${formatQuantity(state.totalMilli)} · від ${formatCompactDuration(state.term)}`;
   }
 }
