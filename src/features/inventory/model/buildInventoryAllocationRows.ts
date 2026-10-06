@@ -26,7 +26,7 @@ export type InventoryAllocationLocation = {
 };
 
 /** Механізм, яким можна діяти над часткою з картки. */
-export type ShareAction = 'COMMISSION' | 'DECOMMISSION';
+export type ShareAction = 'COMMISSION' | 'DECOMMISSION' | 'TRANSFER' | 'OUTGOING';
 
 // Тримач за місцем і особою (без особи — останнім); у тримача запуски від найдавнішого,
 // частка на зберіганні — після них. ISO-дати порівнюються як рядки.
@@ -107,6 +107,22 @@ export function shareActionSearch(input: {
     inventoryItemId,
     serviceOperationId: share.serviceOperationId ?? undefined,
     quantityMilli: share.quantityMilli,
+    returnToInventory: true,
+  };
+}
+
+/** Person action leaves the exact share and quantity for the operator to choose. */
+export function personActionSearch(input: {
+  readonly inventoryItemId: string;
+  readonly holder: Pick<Share, 'locationId' | 'personId'>;
+  readonly action: ShareAction;
+}) {
+  return {
+    primitive: input.action,
+    locationId: input.holder.locationId,
+    personId: input.holder.personId ?? undefined,
+    inventoryItemId: input.inventoryItemId,
+    chooseShare: true,
     returnToInventory: true,
   };
 }

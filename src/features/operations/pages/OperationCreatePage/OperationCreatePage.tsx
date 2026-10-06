@@ -63,6 +63,7 @@ export function OperationCreatePage() {
         <OperationForm
           key={prefill.formKey}
           mode="create"
+          primitiveScope={prefill.primitiveScope}
           defaultValues={prefill.defaultValues}
           isSaving={editor.isSaving}
           onSaveDraft={handleSaveDraft}

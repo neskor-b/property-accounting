@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import type { AvailableBalanceDto } from '../../../../shared/contracts';
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import { formatShareOption } from '../../lib/format-share';
-import { eligibleShares, lineLaunch } from '../../model/mechanism-sides';
+import { eligibleShares, lineLaunch, UNSELECTED_SHARE } from '../../model/mechanism-sides';
 
 type OperationShareFieldProps = {
   readonly id: string;
@@ -36,7 +36,8 @@ export function OperationShareField({
   error,
 }: OperationShareFieldProps) {
   const shares = itemShares === null ? null : eligibleShares(primitive, itemShares);
-  const selectedLaunch = lineLaunch(primitive, value) ?? '';
+  const needsSelection = value === UNSELECTED_SHARE;
+  const selectedLaunch = needsSelection ? UNSELECTED_SHARE : (lineLaunch(primitive, value) ?? '');
   const soleLaunch = shares?.length === 1 ? (shares[0]?.serviceOperationId ?? null) : null;
 
   // Частки тримача приходять запитом уже після вибору номера (docs/rules/renderer.md §8):
@@ -95,10 +96,10 @@ export function OperationShareField({
   const selectionMessage =
     selectedShare !== undefined
       ? undefined
-      : selectedLaunch !== ''
+      : selectedLaunch !== '' && !needsSelection
         ? 'Майна з цим введенням більше немає у вибраному місці та особи'
         : 'Оберіть стан і дату введення';
-  const message = error ?? selectionMessage;
+  const message = error ?? (needsSelection ? undefined : selectionMessage);
 
   return (
     <Form.Item

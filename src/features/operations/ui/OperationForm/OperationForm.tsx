@@ -1,9 +1,11 @@
+import type { MovementPrimitive } from '../../../../shared/schemas';
+import { operationTypesForPrimitive } from '../../model/operation-type-scope';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { App as AntdApp, Button, Card, Flex, Form, Space } from 'antd';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { GuidanceAlert, InfoHint } from '../../../../renderer/lib/components';
+import { InfoHint } from '../../../../renderer/lib/components';
 import { parseQuantityMilli } from '../../../../renderer/lib/utils';
 import { useOperationTypes } from '../../../operation-types';
 import {
@@ -16,6 +18,7 @@ import {
   hasDestinationFields,
   lineLaunch,
   takesFromSource,
+  UNSELECTED_SHARE,
 } from '../../model/mechanism-sides';
 import { operationSaveFailureField } from '../../model/operation-save-failure';
 import { postingConsequences } from '../../model/posting-consequences';
@@ -28,6 +31,7 @@ import { failureNotification, publicErrorOf } from '../../../../renderer/lib/inv
 
 type OperationFormProps = {
   readonly mode: 'create' | 'edit';
+  readonly primitiveScope?: MovementPrimitive | null;
   readonly defaultValues: OperationFormInput;
   readonly isSaving: boolean;
   readonly onSaveDraft: (values: OperationFormValues) => Promise<void>;
@@ -43,6 +47,7 @@ function quantityMilliForPreview(quantity: string): number {
 
 export function OperationForm({
   mode,
+  primitiveScope = null,
   defaultValues,
   isSaving,
   onSaveDraft,
@@ -50,6 +55,8 @@ export function OperationForm({
 }: OperationFormProps) {
   const { notification } = AntdApp.useApp();
   const operationTypes = useOperationTypes();
+  const scope = mode === 'create' ? primitiveScope : null;
+  const availableTypes = operationTypesForPrimitive(operationTypes.data ?? [], scope);
   // React Hook Form itself is created once and never `reset` (docs/rules/renderer.md §5 — a failed
   // save keeps entered values), so a plain `useWatch` on this same `control`, further down, is
   // enough to read the currently selected primitive on every render.
@@ -70,7 +77,19 @@ export function OperationForm({
     // are required, and it can change after mount).
     resolver: (values, context, options) => {
       const primitive =
-        operationTypes.data?.find((type) => type.id === values.operationTypeId)?.primitive ?? null;
+        availableTypes.find((type) => type.id === values.operationTypeId)?.primitive ?? scope;
+      if (
+        scope !== null &&
+        values.operationTypeId !== '' &&
+        !availableTypes.some((type) => type.id === values.operationTypeId)
+      ) {
+        return {
+          values: {},
+          errors: {
+            operationTypeId: { type: 'validate', message: 'Виберіть тип операції для цієї дії' },
+          },
+        };
+      }
       return zodResolver(buildOperationFormSchema({ primitive }))(values, context, options);
     },
     defaultValues,
@@ -79,7 +98,7 @@ export function OperationForm({
   const navigate = useNavigate();
   const operationTypeId = useWatch({ control, name: 'operationTypeId' });
   const selectedPrimitive =
-    operationTypes.data?.find((type) => type.id === operationTypeId)?.primitive ?? null;
+    availableTypes.find((type) => type.id === operationTypeId)?.primitive ?? scope;
 
   const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
   const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
@@ -164,7 +183,11 @@ export function OperationForm({
               label: resolvedLabels[line.inventoryItemId] ?? line.inventoryItemId,
               quantityMilli: quantityMilliForPreview(line.quantity),
             }))
-            .filter((line) => line.inventoryItemId !== ''),
+            .filter(
+              (line) =>
+                line.inventoryItemId !== '' &&
+                lines[line.lineIndex].serviceOperationId !== UNSELECTED_SHARE,
+            ),
           sourceBalances: sourceBalances.data ?? [],
           destinationBalances: destinationBalances.data ?? [],
         });
@@ -197,7 +220,12 @@ export function OperationForm({
     >
       <Space direction="vertical" size="large" className={styles.stack}>
         <Card title="Основні дані" size="small" className={styles.card}>
-          <OperationHeaderFields control={control} errors={errors} setValue={setValue} />
+          <OperationHeaderFields
+            primitiveScope={scope}
+            control={control}
+            errors={errors}
+            setValue={setValue}
+          />
         </Card>
 
         <Card

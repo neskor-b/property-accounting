@@ -1,7 +1,13 @@
 import { parseQuantityMilli } from '../../../renderer/lib/utils';
 import type { MovementPrimitive, OperationPostRequest } from '../../../shared/schemas';
 import type { OperationFormValues } from './operation-form-schema';
-import { changesServiceState, hasDestinationFields, lineLaunch, takesFromSource } from './mechanism-sides';
+import {
+  changesServiceState,
+  hasDestinationFields,
+  lineLaunch,
+  takesFromSource,
+  UNSELECTED_SHARE,
+} from './mechanism-sides';
 
 /**
  * Єдина точка перетворення форми в контракт. Бік, якого механізм не має, їде `null`: shape
@@ -35,9 +41,14 @@ export function operationPostRequest(
     source,
     destination: changesServiceState(primitive) ? source : destination,
     lines: values.lines.map((line) => {
+      if (takesFromSource(primitive) && line.serviceOperationId === UNSELECTED_SHARE) {
+        throw new Error('Оберіть частку майна');
+      }
       const quantityMilli = parseQuantityMilli(line.quantity);
       if (quantityMilli === null) {
-        throw new Error('operationPostRequest called with a quantity the schema should have refused');
+        throw new Error(
+          'operationPostRequest called with a quantity the schema should have refused',
+        );
       }
       return {
         inventoryItemId: line.inventoryItemId,

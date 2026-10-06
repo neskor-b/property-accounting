@@ -1,7 +1,7 @@
 import type { OperationCardDto } from '../../../shared/contracts';
 import { emptyOperationForm, type OperationFormInput } from './operation-form-schema';
 import type { OperationCreateSearchParams } from './operation-create-search-params';
-import { hasDestinationFields, takesFromSource } from './mechanism-sides';
+import { hasDestinationFields, takesFromSource, UNSELECTED_SHARE } from './mechanism-sides';
 
 /**
  * The inverse of `parseQuantityMilli`, deliberately without `Intl.NumberFormat`'s grouping
@@ -74,7 +74,10 @@ export function operationFormValuesFromSearch(
           : [
               {
                 inventoryItemId: search.inventoryItemId,
-                serviceOperationId: search.serviceOperationId ?? '',
+                serviceOperationId:
+                  search.chooseShare && holderIsSource
+                    ? UNSELECTED_SHARE
+                    : (search.serviceOperationId ?? ''),
                 quantity:
                   search.quantityMilli === undefined ? '' : quantityText(search.quantityMilli),
               },

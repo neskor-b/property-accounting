@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { parseQuantityMilli } from '../../../renderer/lib/utils';
 import type { MovementPrimitive } from '../../../shared/schemas';
-import { changesServiceState, hasDestinationFields, lineLaunch, takesFromSource } from './mechanism-sides';
+import {
+  changesServiceState,
+  hasDestinationFields,
+  lineLaunch,
+  takesFromSource,
+  UNSELECTED_SHARE,
+} from './mechanism-sides';
 
 // The calendar itself is the backend's business (OPERATION_DATE_INVALID); the renderer only keeps
 // obvious nonsense out of the request, exactly as the document and inventory forms do.
@@ -36,7 +42,9 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
       sourcePersonId: z.string(),
       destinationLocationId: z.string(),
       destinationPersonId: z.string(),
-      lines: z.array(operationLineSchema).min(1, 'Операція має містити щонайменше один рядок майна'),
+      lines: z
+        .array(operationLineSchema)
+        .min(1, 'Операція має містити щонайменше один рядок майна'),
     })
     .superRefine((values, context) => {
       // Поля, яких механізм не має, схема не читає взагалі: жодна з цих гілок не торкається
@@ -79,6 +87,13 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
       // але ту саму частку двічі відхиляє й бекенд (`DUPLICATE_SHARE`).
       const seenShares = new Set<string>();
       values.lines.forEach((line, index) => {
+        if (takesFromSource(shape.primitive) && line.serviceOperationId === UNSELECTED_SHARE) {
+          context.addIssue({
+            code: 'custom',
+            path: ['lines', index, 'serviceOperationId'],
+            message: 'Оберіть частку майна',
+          });
+        }
         const shareKey = `${line.inventoryItemId}:${lineLaunch(shape.primitive, line.serviceOperationId) ?? ''}`;
         if (line.inventoryItemId === '') {
           context.addIssue({

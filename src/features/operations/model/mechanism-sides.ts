@@ -50,3 +50,6 @@ export function eligibleShares(
   }
   return shares;
 }
+
+/** UI-only unselected state, distinct from the empty string representing storage. */
+export const UNSELECTED_SHARE = '__unselected_share__';

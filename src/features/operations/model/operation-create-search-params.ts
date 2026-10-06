@@ -5,6 +5,7 @@ import { movementPrimitiveSchema } from '../../../shared/schemas';
 // Передзаповнення майстра з дії над часткою (спека часток §5.1). Кожне поле необов'язкове й
 // падає в `undefined` на зіпсованому URL: майстер тоді просто відкривається порожнім.
 export const operationCreateSearchParamsSchema = z.object({
+  chooseShare: z.boolean().optional().catch(undefined),
   operationTypeId: z.string().min(1).optional().catch(undefined),
   primitive: movementPrimitiveSchema.optional().catch(undefined),
   receivedLines: z

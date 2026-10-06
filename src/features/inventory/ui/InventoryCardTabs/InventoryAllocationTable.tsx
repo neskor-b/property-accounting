@@ -1,6 +1,7 @@
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Button, Dropdown, Table } from 'antd';
+import { Button, Dropdown, Table, Tooltip } from 'antd';
+import { useOperationTypes } from '../../../operation-types';
 import type { ColumnsType } from 'antd/es/table';
 import { useMemo, useState, type Key } from 'react';
 import dayjs from 'dayjs';
@@ -8,6 +9,7 @@ import { formatServicePeriod } from '../../../../domain/inventory-service-term';
 import { formatQuantityNumber } from '../../../../renderer/lib/utils';
 import {
   shareActionSearch,
+  personActionSearch,
   type InventoryAllocationLocation,
   type InventoryAllocationRow,
   type ShareAction,
@@ -30,6 +32,7 @@ export function InventoryAllocationTable({
   unit,
 }: InventoryAllocationTableProps) {
   const navigate = useNavigate();
+  const operationTypes = useOperationTypes();
   const today = dayjs().format('YYYY-MM-DD');
   const rows = useMemo(() => buildAllocationTree(locations), [locations]);
   const [expandedKeys, setExpandedKeys] = useState<Key[]>(
@@ -153,44 +156,77 @@ export function InventoryAllocationTable({
       align: 'right',
       render: (_, row) => {
         if (row.kind === 'location') return null;
-        if (row.kind === 'service' && row.share)
-          return (
-            <Button
-              type="link"
-              className={styles.returnButton}
-              onClick={() => {
-                if (row.share) openOperation(row.share, 'DECOMMISSION');
-              }}
-              aria-label={`Повернути на зберігання: введення ${row.ordinal}, ${row.personName}, ${row.locationName}`}
-            >
-              Повернути на зберігання
-            </Button>
-          );
-        const person = row.person;
-        if (!person) return null;
-        if (!person.storedShare && person.serviceShares.length !== 1) return null;
+        const shares =
+          row.kind === 'service'
+            ? row.share
+              ? [row.share]
+              : []
+            : [row.person?.storedShare, ...(row.person?.serviceShares ?? [])].filter(
+                (share): share is InventoryAllocationRow => share != null,
+              );
+        if (shares.length === 0) return null;
+        const actions: {
+          action: ShareAction;
+          label: string;
+          shares: readonly InventoryAllocationRow[];
+        }[] = [
+          { action: 'TRANSFER', label: 'Перемістити…', shares },
+          { action: 'OUTGOING', label: 'Вибуття…', shares },
+          {
+            action: 'COMMISSION',
+            label: 'Ввести в експлуатацію…',
+            shares: shares.filter((share) => share.serviceOperationId === null),
+          },
+          {
+            action: 'DECOMMISSION',
+            label: 'Повернути на зберігання…',
+            shares: shares.filter((share) => share.serviceOperationId !== null),
+          },
+        ];
+        const targets = new Map<string, { share: InventoryAllocationRow; action: ShareAction }>();
+        const items = actions
+          .filter((entry) => entry.shares.length > 0)
+          .map((entry) => {
+            const enabled =
+              operationTypes.data?.some((type) => type.primitive === entry.action) ?? false;
+            const label = enabled ? (
+              entry.label
+            ) : (
+              <Tooltip
+                title={
+                  operationTypes.isLoading
+                    ? 'Завантаження типів операцій…'
+                    : operationTypes.isError
+                      ? 'Не вдалося завантажити типи операцій'
+                      : 'Немає активного типу операції'
+                }
+              >
+                <span>{entry.label}</span>
+              </Tooltip>
+            );
+            targets.set(entry.action, { share: entry.shares[0], action: entry.action });
+            return { key: entry.action, label, disabled: !enabled };
+          });
         return (
           <Dropdown
             trigger={['click']}
             menu={{
-              items: [
-                ...(person.storedShare
-                  ? [{ key: 'COMMISSION', label: 'Ввести в експлуатацію…' }]
-                  : []),
-                ...(person.serviceShares.length === 1
-                  ? [
-                      {
-                        key: 'DECOMMISSION',
-                        label: 'Повернути на зберігання…',
-                      },
-                    ]
-                  : []),
-              ],
+              items,
               onClick: ({ key }) => {
-                if (key === 'COMMISSION' && person.storedShare)
-                  openOperation(person.storedShare, 'COMMISSION');
-                else if (key === 'DECOMMISSION' && person.serviceShares.length === 1)
-                  openOperation(person.serviceShares[0], 'DECOMMISSION');
+                const target = targets.get(key);
+                if (!target) return;
+                if (row.kind === 'person') {
+                  void navigate({
+                    to: '/operations/new',
+                    search: personActionSearch({
+                      inventoryItemId,
+                      holder: target.share,
+                      action: target.action,
+                    }),
+                  });
+                } else {
+                  openOperation(target.share, target.action);
+                }
               },
             }}
           >

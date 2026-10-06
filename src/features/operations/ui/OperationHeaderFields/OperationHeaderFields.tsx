@@ -1,3 +1,5 @@
+import type { MovementPrimitive } from '../../../../shared/schemas';
+import { operationTypesForPrimitive } from '../../model/operation-type-scope';
 import { Col, DatePicker, Form, Input, Row, Select, Space, Typography } from 'antd';
 import {
   Controller,
@@ -13,6 +15,7 @@ import { hasDestinationFields, takesFromSource } from '../../model/mechanism-sid
 import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
 
 type OperationHeaderFieldsProps = {
+  readonly primitiveScope?: MovementPrimitive | null;
   // TContext stays `any` (this component never reads it) to match InitialBalanceFields's own
   // rationale; TTransformedValues is pinned to the resolver's real output, `OperationFormValues`.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -25,15 +28,19 @@ type OperationHeaderFieldsProps = {
   readonly setValue: UseFormSetValue<OperationFormInput>;
 };
 
-export function OperationHeaderFields({ control, errors, setValue }: OperationHeaderFieldsProps) {
+export function OperationHeaderFields({
+  control,
+  errors,
+  setValue,
+  primitiveScope = null,
+}: OperationHeaderFieldsProps) {
   // Configuration shared by the whole application arrives through a hook, not through a prop the
   // page would have to thread (docs/rules/renderer.md §3a).
   const operationTypes = useOperationTypes();
   const selectedOperationTypeId = useWatch({ control, name: 'operationTypeId' });
-  // Unlike InitialBalanceFields, which narrows to incoming types for its own narrower screen, the
-  // The wizard spans all five mechanisms (§3.2): every active type is offered here.
+  const availableTypes = operationTypesForPrimitive(operationTypes.data ?? [], primitiveScope);
   const selectedOperationType =
-    operationTypes.data?.find((type) => type.id === selectedOperationTypeId) ?? null;
+    availableTypes.find((type) => type.id === selectedOperationTypeId) ?? null;
   function helpFor(field: Exclude<keyof OperationFormInput, 'lines'>): string | undefined {
     return errors[field]?.message;
   }
@@ -70,7 +77,7 @@ export function OperationHeaderFields({ control, errors, setValue }: OperationHe
                     // а не лишаються значенням від механізму, що вже не діє. Тримач механізму
                     // стану живе в полях джерела, тож він переходить і з руху, і в рух.
                     const nextPrimitive =
-                      operationTypes.data?.find((type) => type.id === next)?.primitive ?? null;
+                      availableTypes.find((type) => type.id === next)?.primitive ?? null;
                     if (nextPrimitive !== null && !takesFromSource(nextPrimitive)) {
                       setValue('sourceLocationId', '');
                       setValue('sourcePersonId', '');
@@ -81,7 +88,7 @@ export function OperationHeaderFields({ control, errors, setValue }: OperationHe
                     }
                   }}
                   onBlur={field.onBlur}
-                  options={(operationTypes.data ?? []).map((type) => ({
+                  options={availableTypes.map((type) => ({
                     value: type.id,
                     label: type.name,
                   }))}
@@ -100,9 +107,9 @@ export function OperationHeaderFields({ control, errors, setValue }: OperationHe
               видиме й дефолтне на сьогодні (з emptyOperationForm), а не мовчазний штамп. */}
           <Form.Item
             label={
-              selectedOperationType?.primitive === 'COMMISSION'
+              (selectedOperationType?.primitive ?? primitiveScope) === 'COMMISSION'
                 ? 'Дата введення в експлуатацію'
-                : selectedOperationType?.primitive === 'DECOMMISSION'
+                : (selectedOperationType?.primitive ?? primitiveScope) === 'DECOMMISSION'
                   ? 'Дата повернення на зберігання'
                   : 'Дата операції'
             }

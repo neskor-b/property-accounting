@@ -1,5 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
+import { initialOperationTypeId } from './operation-type-scope';
 import type { MovementPrimitive } from '../../../shared/schemas';
 import { useOperationTypes } from '../../operation-types';
 import type { OperationFormInput } from './operation-form-schema';
@@ -18,6 +19,7 @@ function todayIsoDate(): string {
 type OperationCreatePrefill = {
   /** Механізм названо, але активні типи ще не прочитано — форму зарано наповнювати. */
   readonly isResolvingType: boolean;
+  readonly primitiveScope: MovementPrimitive | null;
   /** Механізм названо, а жодного активного типу з ним немає. */
   readonly missingMechanism: MovementPrimitive | null;
   readonly defaultValues: OperationFormInput;
@@ -44,20 +46,23 @@ export function useOperationCreatePrefill(): OperationCreatePrefill {
     search.primitive === undefined || operationTypes.data === undefined
       ? null
       : operationTypes.data.filter((type) => type.primitive === search.primitive);
-  const soleMechanismTypeId = mechanismTypes?.length === 1 ? mechanismTypes[0]?.id ?? '' : '';
 
   return {
-    isResolvingType:
-      search.primitive !== undefined && search.operationTypeId === undefined && operationTypes.isLoading,
+    primitiveScope: search.primitive ?? null,
+    isResolvingType: search.primitive !== undefined && operationTypes.isLoading,
     missingMechanism:
       search.primitive !== undefined && mechanismTypes?.length === 0 ? search.primitive : null,
     defaultValues: operationFormValuesFromSearch(
       search,
       today,
-      search.operationTypeId ?? soleMechanismTypeId,
+      initialOperationTypeId(
+        operationTypes.data ?? [],
+        search.primitive ?? null,
+        search.operationTypeId,
+      ),
     ),
     inventoryIdAfterPosting:
-      search.returnToInventory === true ? search.inventoryItemId ?? null : null,
+      search.returnToInventory === true ? (search.inventoryItemId ?? null) : null,
     formKey: JSON.stringify(search),
   };
 }
