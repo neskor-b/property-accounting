@@ -113,7 +113,7 @@
 
 ## 6. Відмови
 
-Нові стабільні коди: `SHARE_NOT_IN_STORAGE` (введення частки, що вже в експлуатації), `SHARE_NOT_IN_SERVICE` (повернення частки на зберіганні), `HOLDER_MISMATCH` (механізм стану з різними тримачами), `COMMISSION_DATE_IN_FUTURE`, `DUPLICATE_SHARE` (та сама частка двічі; замінює `DUPLICATE_INVENTORY_ITEM`). Наявні `INSUFFICIENT_BALANCE` і некалендарна дата використовуються повторно; `INSUFFICIENT_BALANCE` несе запуск частки. Перелік §9 спеки доповнюється.
+Нові стабільні коди: `SHARE_NOT_IN_STORAGE` (введення частки, що вже в експлуатації), `SHARE_NOT_IN_SERVICE` (повернення частки на зберіганні), `HOLDER_MISMATCH` (механізм стану з різними тримачами), `SERVICE_DATE_IN_FUTURE` (дата введення пізніше сьогодні), `DUPLICATE_SHARE` (та сама частка двічі; замінює `DUPLICATE_INVENTORY_ITEM`). Наявні `INSUFFICIENT_BALANCE` і некалендарна дата використовуються повторно; `INSUFFICIENT_BALANCE` несе запуск частки. Перелік §9 спеки доповнюється.
 
 ## 7. Дані
 
