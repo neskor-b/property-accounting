@@ -209,8 +209,7 @@ Rules:
 - `ref` is a normal prop. `forwardRef` is not used.
 - Deliberately **not** used, so nobody adds them by reflex: `useActionState`, `useFormStatus`, `useOptimistic` and `use()` for data. They serve server actions and Suspense-based fetching; here IPC plus TanStack Query fills that role, and optimistic accounting updates are forbidden.
 - Follow the Rules of React strictly, whether or not the compiler is enabled: render is pure, props and state are never mutated, hooks are called unconditionally at the top level, refs are not read or written during render.
-- Render cost is designed first, patched last. A component subscribes to the narrowest state it reads: `useWatch` with an exact path, not a whole array; state lives in the lowest component that needs it. A value that changes on every keystroke never sits above a list of rows.
-- Do not hand-write `useMemo`, `useCallback` or `React.memo` as a habit. Only after the design above, add memoisation only for a measured problem (a recorded profile: Electron DevTools → Performance, React tracks) or to keep a referentially stable value that another hook depends on, and name the interaction it fixes in a comment.
+- Render cost is designed, not patched. A component subscribes to the narrowest state it reads: `useWatch` with an exact path, not a whole array; state lives in the lowest component that needs it. A value that changes on every keystroke never sits above a list of rows. Only after that, and only with a recorded profile (Electron DevTools → Performance, React tracks), may `memo`, `useMemo` or `useCallback` be added, with a comment naming the interaction it fixes. The one exception is a referentially stable value that another hook depends on; a comment says why it is needed.
 - `eslint-plugin-react-hooks` (recommended preset) is the machine check for this section. A lint error here is a real defect, not a style opinion.
 
 ## 8. Effects
