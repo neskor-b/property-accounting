@@ -77,13 +77,24 @@ Business invariants live in `domain` or `application` — never in JSX, event ha
 - Moving or renaming updates all imports and docs in the same change and removes the old path. No dead code, duplicate implementations or compatibility wrappers without a documented removal task.
 - Colocate backend tests and fixtures with their module. Cross-module backend checks live in `tests/integration`. Renderer receives TypeScript, ESLint and manual validation but no automated tests.
 
+## Design principles
+
+These hold in every zone. They come from John Ousterhout, *A Philosophy of Software Design*, and Robert C. Martin, *Clean Code*; where the two disagree (comments), Ousterhout wins.
+
+- **Deep modules.** A module's interface is much simpler than what it hides. A pattern written by hand for the third time becomes one module with a narrow interface; shallow layers that only pass values through are merged.
+- **One decision, one place.** A closed set (movement mechanisms, statuses) maps to copy and behaviour through one exhaustive `Record`, never through conditionals repeated across files. A key format, a failure-code-to-field mapping, a delay lives in one module that every consumer imports.
+- **Pull complexity downward.** The module takes the difficulty so its callers stay simple: failure handling lives in a shared hook, the cache consequences of a mutation live in the mutation, not in each screen.
+- **Make impossible states unrepresentable.** One state is one discriminated union (`{ status: 'loading' } | { status: 'ready'; … }`), never parallel booleans the reader must keep consistent.
+- **Narrow interfaces.** Functions follow the argument rule in Clean code; a component takes at most seven props. A prop that only passes a value through to a child is a design defect: the child reads it from the context or hook that owns it.
+- **No hidden state.** No module-level mutable variables. State that must outlive a component belongs to its owner: the route, the query cache or the form.
+
 ## Clean code — the points that actually get violated here
 
 - Names carry business intent in one consistent Ukrainian-domain terminology. Avoid `data`, `info`, `item`, `manager`, `helper`, `process` where a domain name exists.
 - Prefer zero to two arguments. Values forming one concept go in a typed parameter object. A boolean never switches between unrelated behaviours.
 - Commands change state, queries return data. If something must do both, its name, return type and tests say so.
 - Literal ownership follows semantics: editable business data belongs in tables; stable protocol identifiers (IPC channels, route ids, error codes) belong in a typed registry; thresholds and units belong next to the policy that owns them. One-use values and feature copy stay local.
-- Comments explain intent, constraints or trade-offs. They never narrate code or compensate for unclear names.
+- Comments are written in English; user-facing copy they quote stays in «…». An exported module carries an interface comment written before its body: what it does and what a caller must know (meaning of `null`, side effects, failures), not how. Implementation comments state only what the code cannot: a constraint, an ordering, a trade-off. A decision spanning modules lives in `docs/architecture.md`; a comment may point there in one line. Never narrate code or justify compliance with these rules. A comment changes in the same commit as its code.
 
 ## Commands
 
@@ -111,6 +122,8 @@ Architectural linters and boundary tests are out of scope for the MVP, so this r
 12. Any prop that only forwards what a hook already provides? Any god component or vague shared folder?
 13. Are new files and abstractions justified by the current task, not a hypothetical one?
 14. Any duplicated, dead or temporary code left behind?
+15. Is any pattern now written by hand a third time, any state kept as parallel booleans, any prop only passed through, any module-level mutable variable?
+16. Does every new exported module have an English interface comment, and does every changed comment still match its code?
 
 Fix violations within the area you changed. Refactor adjacent code only when it directly blocks a correct implementation.
 

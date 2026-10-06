@@ -78,6 +78,7 @@ const inventoryKeys = {
 - No optimistic updates for accounting mutations: balances, links and admissibility are decided by the transactional use case.
 - The feature's `api` adapter is the only place that touches `window.accountingApi`. It converts `Result` into a value or a typed renderer error. Components never inspect a transport response.
 - Do not copy a query DTO into component state. Use it to `reset` a form on load or after a successful save.
+- A mutation owns every cache consequence of its change, including another feature's cards through that feature's `invalidateX`; a screen never holds `useQueryClient`.
 
 ## 5. Forms
 
@@ -87,6 +88,7 @@ const inventoryKeys = {
 - Where required fields come from configuration (document types), build the schema from that configuration in a pure `model` module. Validate the renderer path with TypeScript and ESLint, then verify the configured required fields manually.
 - A failed save keeps the entered values. Never `reset` on error.
 - Empty optional text becomes `null` before it crosses IPC, never `''`.
+- Parts of a form read state through `FormProvider` and `useFormContext`; `control`, `errors` and `setValue` are never props.
 
 ## 6. Components
 
@@ -96,6 +98,7 @@ const inventoryKeys = {
 - No wrapper that only renames an Ant Design component without adding semantics or repeated composition.
 - User-facing Ukrainian text lives next to the feature that owns it. Never a global strings file.
 - Ant Design is presentation. Business rules never live in JSX, event handlers or column renderers.
+- A function that returns JSX is a component. Table cells with behaviour are components that own their mutation; column definitions are a function of handlers, not of mutations.
 - A screen reached by drilling into a list — a card, a creation form — passes `backTo` to `Page`, naming **that list's own route** (specification §8). A list or landing screen never passes it: there is nothing to return to. The destination is fixed and declared, never `history.back()`: one control, one predictable outcome. The same arrow on the inventory card used to land on the inventory list, an operation card or the home screen depending on how the user arrived, and nothing on screen said which. Returning to exactly where you were — with the list's filters, page and search intact — is a different intent and has its own control, the history arrows in the window chrome (§6e). The one screen that also passes `backSearch` is the document type card, whose parent route needs a named tab; that is naming a place, not restoring a state.
 
 ## 6a. Styling
@@ -206,7 +209,8 @@ Rules:
 - `ref` is a normal prop. `forwardRef` is not used.
 - Deliberately **not** used, so nobody adds them by reflex: `useActionState`, `useFormStatus`, `useOptimistic` and `use()` for data. They serve server actions and Suspense-based fetching; here IPC plus TanStack Query fills that role, and optimistic accounting updates are forbidden.
 - Follow the Rules of React strictly, whether or not the compiler is enabled: render is pure, props and state are never mutated, hooks are called unconditionally at the top level, refs are not read or written during render.
-- Do not hand-write `useMemo`, `useCallback` or `React.memo` as a habit. Add memoisation only for a measured problem or to keep a referentially stable value that another hook depends on, and say why in a comment.
+- Render cost is designed first, patched last. A component subscribes to the narrowest state it reads: `useWatch` with an exact path, not a whole array; state lives in the lowest component that needs it. A value that changes on every keystroke never sits above a list of rows.
+- Do not hand-write `useMemo`, `useCallback` or `React.memo` as a habit. Only after the design above, add memoisation only for a measured problem (a recorded profile: Electron DevTools → Performance, React tracks) or to keep a referentially stable value that another hook depends on, and name the interaction it fixes in a comment.
 - `eslint-plugin-react-hooks` (recommended preset) is the machine check for this section. A lint error here is a real defect, not a style opinion.
 
 ## 8. Effects
@@ -214,6 +218,8 @@ Rules:
 An effect is for synchronising with something outside React. It is not for deriving values, transforming data for rendering, or reacting to a user event — that logic belongs in the event handler.
 
 Legitimate effects in this codebase: subscribing to something external, and following an authoritative value that arrives later (a route change updating an input that mirrors it). Everything else is a smell.
+
+Reacting to a mutation's result — a toast, `setError`, a callback to the parent — happens in the handler after `await`, never in an effect on `mutation.data` or `mutation.error`. A child never reports derived data upward through an effect and a callback: the parent derives it from the same query, and TanStack Query shares the cache entry.
 
 ## 9. Renderer validation
 
