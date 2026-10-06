@@ -30,8 +30,7 @@ export function DocumentTypeCardPage() {
 
   return (
     <Page backTo="/settings" backSearch={{ tab: 'document-types' }} title={documentType.name} subtitle="Картка типу документа, його рух і обов’язкові поля">
-      {/* Налаштування читаються рядками, а не на всю ширину вікна. */}
-      <Flex vertical gap="large" style={{ maxWidth: 960 }}>
+      <Flex vertical gap="large" style={{ width: '100%' }}>
         <DocumentTypeNameForm documentType={documentType} />
         <DocumentTypeMovementSwitch documentType={documentType} />
         <DocumentTypeRequirementsForm documentType={documentType} />
