@@ -3,7 +3,10 @@ import { Link } from '@tanstack/react-router';
 import { Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { OperationCardLineDto } from '../../../../shared/contracts';
+import type { MovementPrimitive } from '../../../../shared/schemas';
 import { formatQuantity } from '../../../../renderer/lib/utils';
+import { formatShareState } from '../../lib/format-share';
+import { changesServiceState } from '../../model/mechanism-sides';
 import styles from './OperationMovementTable.module.css';
 
 /** Сторона руху так, як її показує картка: місце й відповідальна особа. */
@@ -13,6 +16,7 @@ export type OperationMovementSide = {
 };
 
 type OperationMovementTableProps = {
+  readonly primitive: MovementPrimitive;
   readonly lines: readonly OperationCardLineDto[];
   readonly source: OperationMovementSide;
   readonly destination: OperationMovementSide;
@@ -52,16 +56,43 @@ function balanceCell(quantityMilli: number | undefined, unit: string) {
 }
 
 /**
+ * Механізм стану показує зміну стану частки в її тримача — «Петро · на зберіганні → в
+ * експлуатації з 05.10.2026»; рух показує стан частки, яку він переносить (спека часток §5.2).
+ */
+function shareStateText(
+  primitive: MovementPrimitive,
+  line: OperationCardLineDto,
+  holder: OperationMovementSide,
+): string {
+  if (changesServiceState(primitive)) {
+    const holderName = holder.personName ?? holder.locationName ?? '—';
+    return `${holderName} · ${formatShareState(line.sourceServedSince)} → ${formatShareState(line.destinationServedSince)}`;
+  }
+  return formatShareState(
+    primitive === 'INCOMING' ? line.destinationServedSince : line.sourceServedSince,
+  );
+}
+
+/**
  * Сторона руху живе в заголовку своєї групи колонок: вона однакова для всіх
  * рядків, тож окремою колонкою повторювала б те саме значення N разів, а
  * окремим блоком над таблицею — відривала б назву місця від чисел, які їй
  * належать. Колонки «Зміна» немає свідомо: вона дорівнює кількості в операції
  * зі знаком, який уже задає заголовок сторони.
  */
-function operationLineColumns(
-  source: OperationMovementSide | null,
-  destination: OperationMovementSide | null,
-): ColumnsType<OperationCardLineDto> {
+function operationLineColumns({
+  primitive,
+  holder,
+  source,
+  destination,
+}: {
+  readonly primitive: MovementPrimitive;
+  /** Тримач механізму стану; для руху не читається. */
+  readonly holder: OperationMovementSide;
+  readonly source: OperationMovementSide | null;
+  readonly destination: OperationMovementSide | null;
+}): ColumnsType<OperationCardLineDto> {
+  const isStateChange = changesServiceState(primitive);
   function balanceGroup(
     impact: 'sourceQuantityImpact' | 'destinationQuantityImpact',
     heading: ReactNode,
@@ -113,11 +144,19 @@ function operationLineColumns(
         </Typography.Text>
       ),
     },
+    {
+      title: 'Експлуатація',
+      key: 'service',
+      render: (_: unknown, line) => shareStateText(primitive, line, holder),
+    },
     ...(source
       ? [
           balanceGroup(
             'sourceQuantityImpact',
-            <SideHeading label="Сторона вибуття" side={source} />,
+            <SideHeading
+              label={isStateChange ? 'Частка до зміни стану' : 'Сторона вибуття'}
+              side={source}
+            />,
           ),
         ]
       : []),
@@ -125,7 +164,10 @@ function operationLineColumns(
       ? [
           balanceGroup(
             'destinationQuantityImpact',
-            <SideHeading label="Сторона надходження" side={destination} />,
+            <SideHeading
+              label={isStateChange ? 'Частка після зміни стану' : 'Сторона надходження'}
+              side={destination}
+            />,
           ),
         ]
       : []),
@@ -133,6 +175,7 @@ function operationLineColumns(
 }
 
 export function OperationMovementTable({
+  primitive,
   lines,
   source,
   destination,
@@ -145,11 +188,17 @@ export function OperationMovementTable({
   return (
     <div className={styles.content}>
       <Table
-        rowKey="inventoryItemId"
+        // Одна операція може брати кілька часток одного номера: рядок — це частка.
+        rowKey={(line) => `${line.inventoryItemId}:${line.serviceOperationId ?? ''}`}
         size="small"
         bordered
         pagination={false}
-        columns={operationLineColumns(hasSource ? source : null, hasDestination ? destination : null)}
+        columns={operationLineColumns({
+          primitive,
+          holder: source,
+          source: hasSource ? source : null,
+          destination: hasDestination ? destination : null,
+        })}
         dataSource={[...lines]}
         scroll={lines.length > SCROLLING_FROM_LINE_COUNT ? { y: SCROLLING_BODY_HEIGHT } : undefined}
       />

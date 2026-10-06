@@ -39,8 +39,17 @@ async function invalidateAffectedCards(
  * `operationId === null` is create; a string is edit. Both mutations reject with the shared
  * `RendererError`, and only one of the two is ever active per hook instance, so `failure` and
  * `isSaving` read whichever mode this instance is in — no combining logic needed.
+ *
+ * `inventoryIdAfterPosting` — майстер, відкритий дією над часткою з картки майна, після
+ * проведення повертає на цю картку (спека часток §5.1); чернетка відкриває свою картку операції.
  */
-export function useOperationEditor({ operationId }: { operationId: string | null }) {
+export function useOperationEditor({
+  operationId,
+  inventoryIdAfterPosting = null,
+}: {
+  readonly operationId: string | null;
+  readonly inventoryIdAfterPosting?: string | null;
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const postOperation = usePostOperationMutation();
@@ -50,14 +59,22 @@ export function useOperationEditor({ operationId }: { operationId: string | null
   const updateOperation = useUpdateOperationMutation(operationId ?? '');
   const mutation = operationId === null ? postOperation : updateOperation;
 
-  function openCard(savedOperationId: string): void {
-    navigate({ to: '/operations/$operationId', params: { operationId: savedOperationId } });
+  function openSavedResult(result: PostedOperationDto): void {
+    if (result.state === 'POSTED' && inventoryIdAfterPosting !== null) {
+      void navigate({ to: '/inventory/$inventoryId', params: { inventoryId: inventoryIdAfterPosting } });
+      return;
+    }
+    void navigate({ to: '/operations/$operationId', params: { operationId: operationId ?? result.id } });
   }
 
-  async function save(request: OperationPostRequest, previous: OperationCardDto | null): Promise<void> {
+  async function save(
+    request: OperationPostRequest,
+    previous: OperationCardDto | null,
+  ): Promise<PostedOperationDto> {
     const result = await mutation.mutateAsync(request);
     await invalidateAffectedCards(queryClient, result, previous);
-    openCard(operationId ?? result.id);
+    openSavedResult(result);
+    return result;
   }
 
   // Each entry point, not the caller, owns which state its save produces — `state` is
@@ -70,11 +87,12 @@ export function useOperationEditor({ operationId }: { operationId: string | null
     await save({ ...values, state: 'DRAFT' }, previous);
   }
 
+  /** Повертає проведену операцію: екран після переміщення пропонує ввести отримане. */
   async function saveAndPost(
     values: OperationPostRequest,
     previous: OperationCardDto | null = null,
-  ): Promise<void> {
-    await save({ ...values, state: 'POSTED' }, previous);
+  ): Promise<PostedOperationDto> {
+    return save({ ...values, state: 'POSTED' }, previous);
   }
 
   return {

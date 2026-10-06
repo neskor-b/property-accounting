@@ -4,6 +4,7 @@ import type { MovementPrimitive } from '../../../../shared/schemas';
 import { ReferenceSelect } from '../../../references';
 import { usePeopleAssignedToLocation } from '../../../responsible-people';
 import { useSourcePeopleQuery } from '../../api/operation-api';
+import { changesServiceState, hasDestinationFields, takesFromSource } from '../../model/mechanism-sides';
 import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
 
 type OperationHolderFieldsProps = {
@@ -14,14 +15,19 @@ type OperationHolderFieldsProps = {
 };
 
 /**
- * §3.2: малює рівно ті боки, які має примітив — INCOMING лише отримувача, OUTGOING лише
- * джерело, TRANSFER обидва. Доки тип операції не обрано (`primitive === null`), жодного боку
- * ще не видно: показувати «джерело» чи «отримувач» без відомого примітиву нічим обґрунтувати.
+ * §3.2: малює рівно ті боки, які має механізм — INCOMING лише отримувача, OUTGOING лише
+ * джерело, TRANSFER обидва, механізм стану одну групу «Тримач» (спека часток §5.2): він бере
+ * частку тримача й повертає її тому самому тримачу. Доки тип операції не обрано
+ * (`primitive === null`), жодного боку ще не видно.
  */
 export function OperationHolderFields({ control, errors, primitive }: OperationHolderFieldsProps) {
-  const hasSource = primitive === 'TRANSFER' || primitive === 'OUTGOING';
-  const hasDestination = primitive === 'INCOMING' || primitive === 'TRANSFER';
-  const sourceHeading = primitive === 'TRANSFER' ? 'Звідки' : 'Вибуває з';
+  const hasSource = takesFromSource(primitive);
+  const hasDestination = hasDestinationFields(primitive);
+  const sourceHeading = changesServiceState(primitive)
+    ? 'Тримач'
+    : primitive === 'TRANSFER'
+      ? 'Звідки'
+      : 'Вибуває з';
   const destinationHeading = primitive === 'TRANSFER' ? 'Куди' : 'Надходить до';
 
   const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
@@ -171,7 +177,7 @@ export function OperationHolderFields({ control, errors, primitive }: OperationH
     return <>{destinationFields}</>;
   }
 
-  if (primitive === 'OUTGOING') {
+  if (primitive === 'OUTGOING' || changesServiceState(primitive)) {
     return <>{sourceFields}</>;
   }
 

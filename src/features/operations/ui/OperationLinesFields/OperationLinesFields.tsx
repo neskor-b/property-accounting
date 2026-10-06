@@ -1,14 +1,15 @@
 import { ArrowRightOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Button, Form, Input, Typography } from 'antd';
-import { useEffect } from 'react';
+import { App as AntdApp, Button, Form, Input, Typography } from 'antd';
+import { useEffect, useState } from 'react';
 import {
   Controller,
+  useController,
   useFieldArray,
   useWatch,
   type Control,
   type FieldErrors,
 } from 'react-hook-form';
-import type { InventorySummaryDto } from '../../../../shared/contracts';
+import type { AvailableBalanceDto, InventorySummaryDto } from '../../../../shared/contracts';
 import type { InventorySearchRequest, MovementPrimitive } from '../../../../shared/schemas';
 import { formatQuantity } from '../../../../renderer/lib/utils';
 import {
@@ -16,8 +17,16 @@ import {
   InventoryItemSelect,
   useInventorySummariesQuery,
 } from '../../../inventory';
-import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
+import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { changesServiceState, takesFromSource } from '../../model/mechanism-sides';
+import {
+  emptyOperationLine,
+  type OperationFormInput,
+  type OperationFormValues,
+} from '../../model/operation-form-schema';
 import type { PostingConsequence } from '../../model/posting-consequences';
+import { useStoredShareLines } from '../../model/useStoredShareLines';
+import { OperationShareField } from '../OperationShareField';
 import styles from './OperationLinesFields.module.css';
 
 type OperationLinesFieldsProps = {
@@ -26,6 +35,8 @@ type OperationLinesFieldsProps = {
   readonly errors: FieldErrors<OperationFormInput>;
   readonly primitive: MovementPrimitive | null;
   readonly consequences: readonly PostingConsequence[];
+  /** Частки тримача джерела для всіх обраних номерів — з них рядок вибирає свою частку. */
+  readonly sourceShares: readonly AvailableBalanceDto[];
   readonly sourcePreviewReady: boolean;
   readonly destinationPreviewReady: boolean;
   readonly sourcePreviewLoading: boolean;
@@ -44,17 +55,22 @@ export function OperationLinesFields({
   errors,
   primitive,
   consequences,
+  sourceShares,
   sourcePreviewReady,
   destinationPreviewReady,
   sourcePreviewLoading,
   destinationPreviewLoading,
   onResolveLabel,
 }: OperationLinesFieldsProps) {
-  const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
+  const { notification } = AntdApp.useApp();
+  const { fields, append, remove, replace } = useFieldArray({ control, name: 'lines' });
   const lines = useWatch({ control, name: 'lines' });
   const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
   const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
-  const needsSource = primitive === 'OUTGOING' || primitive === 'TRANSFER';
+  const needsSource = takesFromSource(primitive);
+  const isStateChange = changesServiceState(primitive);
+  const withStoredShareLines = useStoredShareLines();
+  const [isAddingStoredShares, setIsAddingStoredShares] = useState(false);
   const inventoryFilters = needsSource
     ? sourceLocationId === ''
       ? { ids: [] }
@@ -69,6 +85,26 @@ export function OperationLinesFields({
   );
 
   const balanceSides = balanceSidesOf(primitive);
+  const sharesReady = sourcePreviewReady && !sourcePreviewLoading;
+
+  async function addAllStoredShares(): Promise<void> {
+    setIsAddingStoredShares(true);
+    try {
+      const { lines: nextLines, addedCount } = await withStoredShareLines(
+        { locationId: sourceLocationId, personId: sourcePersonId === '' ? null : sourcePersonId },
+        lines,
+      );
+      if (addedCount === 0) {
+        notification.info({ title: 'У тримача немає інших часток на зберіганні' });
+        return;
+      }
+      replace(nextLines);
+    } catch (error) {
+      notification.error(failureNotification(error, 'Не вдалося прочитати частки тримача'));
+    } finally {
+      setIsAddingStoredShares(false);
+    }
+  }
   const gridClassName = `${styles.grid} ${balanceSides.length > 0 ? styles.withBalances : ''}`;
 
   return (
@@ -97,6 +133,14 @@ export function OperationLinesFields({
           inventorySelectionDisabled={needsSource && sourceLocationId === ''}
           balanceSides={balanceSides}
           consequences={consequences.filter((consequence) => consequence.lineIndex === index)}
+          primitive={primitive}
+          itemShares={
+            sharesReady && needsSource
+              ? sourceShares.filter(
+                  (share) => share.inventoryItemId === (lines[index]?.inventoryItemId ?? ''),
+                )
+              : null
+          }
           sourcePreviewReady={sourcePreviewReady}
           destinationPreviewReady={destinationPreviewReady}
           sourcePreviewLoading={sourcePreviewLoading}
@@ -112,18 +156,32 @@ export function OperationLinesFields({
         {needsSource ? (
           <Typography.Text type="secondary">
             {sourceLocationId === ''
-              ? 'Спочатку виберіть місце зберігання сторони вибуття.'
-              : 'Доступне майно вибраного місця зберігання та відповідальної особи сторони вибуття.'}
+              ? isStateChange
+                ? 'Спочатку виберіть тримача.'
+                : 'Спочатку виберіть місце зберігання сторони вибуття.'
+              : isStateChange
+                ? 'Доступне майно вибраного тримача.'
+                : 'Доступне майно вибраного місця зберігання та відповідальної особи сторони вибуття.'}
           </Typography.Text>
         ) : null}
         <Button
           type="dashed"
           block
           icon={<PlusOutlined aria-hidden="true" />}
-          onClick={() => append({ inventoryItemId: '', quantity: '' })}
+          onClick={() => append(emptyOperationLine)}
         >
           Додати майно
         </Button>
+        {primitive === 'COMMISSION' ? (
+          <Button
+            block
+            disabled={sourceLocationId === ''}
+            loading={isAddingStoredShares}
+            onClick={() => void addAllStoredShares()}
+          >
+            Додати всі частки на зберіганні
+          </Button>
+        ) : null}
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
           {primitive === null
             ? 'Зміну залишку буде показано після вибору типу операції.'
@@ -155,6 +213,10 @@ function balanceSidesOf(primitive: MovementPrimitive | null): readonly BalanceSi
       return [
         { holder: 'DESTINATION', columnTitle: 'Залишок: було → стане', cellLabel: 'Залишок:' },
       ];
+    // Механізм стану не змінює кількість тримача; змінюється лише частка, з якої він бере.
+    case 'COMMISSION':
+    case 'DECOMMISSION':
+      return [{ holder: 'SOURCE', columnTitle: 'Частка: було → стане', cellLabel: 'Частка:' }];
     case null:
       return [];
   }
@@ -170,6 +232,9 @@ type OperationLineRowProps = {
   readonly errors: FieldErrors<OperationFormInput>;
   readonly balanceSides: readonly BalanceSide[];
   readonly consequences: readonly PostingConsequence[];
+  readonly primitive: MovementPrimitive | null;
+  /** Частки номера цього рядка в тримача джерела; `null` — ще не прочитано або джерела немає. */
+  readonly itemShares: readonly AvailableBalanceDto[] | null;
   readonly sourcePreviewReady: boolean;
   readonly destinationPreviewReady: boolean;
   readonly sourcePreviewLoading: boolean;
@@ -191,6 +256,8 @@ function OperationLineRow({
   errors,
   balanceSides,
   consequences,
+  primitive,
+  itemShares,
   sourcePreviewReady,
   destinationPreviewReady,
   sourcePreviewLoading,
@@ -202,6 +269,7 @@ function OperationLineRow({
   onResolveLabel,
 }: OperationLineRowProps) {
   const inventoryItemId = useWatch({ control, name: `lines.${index}.inventoryItemId` });
+  const { field: shareField } = useController({ control, name: `lines.${index}.serviceOperationId` });
   const summaryData = inventorySummary;
 
   // Following an authoritative value that arrives later (docs/rules/renderer.md §8): the summary
@@ -215,42 +283,60 @@ function OperationLineRow({
 
   const lineErrors = errors.lines?.[index];
   const lineNumber = index + 1;
-  const unavailableAtSource = sourcePreviewReady && !sourcePreviewLoading
-    && consequences.some((row) => row.holder === 'SOURCE' && row.availableMilli <= 0);
+  const unavailableAtSource = inventoryItemId !== '' && itemShares !== null && itemShares.length === 0;
+  const unavailableMessage = changesServiceState(primitive)
+    ? 'Цього майна немає в тримача. Виберіть інше майно або змініть тримача.'
+    : 'Цього майна немає у вибраного джерела. Виберіть інше майно або змініть джерело.';
   const inventoryError = lineErrors?.inventoryItemId?.message
-    ?? (unavailableAtSource ? 'Цього майна немає у вибраного джерела. Виберіть інше майно або змініть джерело.' : undefined);
+    ?? (unavailableAtSource ? unavailableMessage : undefined);
 
   return (
     <div className={className} role="group" aria-label={`Рядок майна ${lineNumber}`}>
       <span className={styles.index} aria-hidden="true">
         {lineNumber}
       </span>
-      <Form.Item
-        className={styles.item}
-        validateStatus={inventoryError ? 'error' : ''}
-        help={inventoryError}
-        style={{ marginBottom: 0 }}
-      >
-        <Controller
-          control={control}
-          name={`lines.${index}.inventoryItemId`}
-          render={({ field }) => (
-            <InventoryItemSelect
-              filters={inventoryFilters}
-              id={`operation-line-${index}-inventory`}
-              label="Майно"
-              value={field.value}
-              selectedItem={summaryData}
-              // The parent owns one summary query for all rows. Forward its Ukrainian failure
-              // through the provided-selection source instead of quietly showing a bare id.
-              selectedItemError={inventoryItemId === '' ? null : inventorySummaryError}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              disabled={inventorySelectionDisabled}
-            />
-          )}
-        />
-      </Form.Item>
+      <div className={styles.item}>
+        <Form.Item
+          validateStatus={inventoryError ? 'error' : ''}
+          help={inventoryError}
+          style={{ marginBottom: 0 }}
+        >
+          <Controller
+            control={control}
+            name={`lines.${index}.inventoryItemId`}
+            render={({ field }) => (
+              <InventoryItemSelect
+                filters={inventoryFilters}
+                id={`operation-line-${index}-inventory`}
+                label="Майно"
+                value={field.value}
+                selectedItem={summaryData}
+                // The parent owns one summary query for all rows. Forward its Ukrainian failure
+                // through the provided-selection source instead of quietly showing a bare id.
+                selectedItemError={inventoryItemId === '' ? null : inventorySummaryError}
+                onChange={(next) => {
+                  field.onChange(next);
+                  // Частка належить номеру: інший номер починає з частки на зберіганні.
+                  shareField.onChange('');
+                }}
+                onBlur={field.onBlur}
+                disabled={inventorySelectionDisabled}
+              />
+            )}
+          />
+        </Form.Item>
+        {inventoryItemId === '' || unavailableAtSource ? null : (
+          <OperationShareField
+            id={`operation-line-${index}-share`}
+            primitive={primitive}
+            itemShares={itemShares}
+            unit={summaryData?.unit ?? ''}
+            value={shareField.value}
+            onChange={shareField.onChange}
+            error={lineErrors?.serviceOperationId?.message}
+          />
+        )}
+      </div>
       <Form.Item
         className={styles.quantity}
         validateStatus={lineErrors?.quantity ? 'error' : ''}

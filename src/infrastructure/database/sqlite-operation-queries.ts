@@ -308,6 +308,7 @@ export class SqliteOperationQueries implements OperationQueryRepository {
                 target_lines.inventoryName,
                 target_lines.unit,
                 target_lines.quantityMilli,
+                target_lines.sourceLaunchId AS serviceOperationId,
                 CASE
                   WHEN target_operation.sourceLocationId IS NULL THEN NULL
                   ELSE source_launch.operation_date
@@ -366,6 +367,7 @@ export class SqliteOperationQueries implements OperationQueryRepository {
         readonly inventoryName: string;
         readonly unit: string;
         readonly quantityMilli: number;
+        readonly serviceOperationId: string | null;
         readonly sourceServedSince: string | null;
         readonly destinationServedSince: string | null;
         readonly sourceBalanceMilli: number | null;

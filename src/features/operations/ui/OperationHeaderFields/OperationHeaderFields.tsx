@@ -9,6 +9,7 @@ import {
 import dayjs from 'dayjs';
 import { BasisDocumentSelect } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
+import { hasDestinationFields, takesFromSource } from '../../model/mechanism-sides';
 import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
 
 type OperationHeaderFieldsProps = {
@@ -69,19 +70,19 @@ export function OperationHeaderFields({
                     // The chosen document may belong to a type the new operation type does not allow
                     // — the same protection InitialBalanceFields already applies.
                     setValue('documentId', '');
-                    // Рішення 48: поля, яких новий примітив не має, очищаються в момент зміни типу,
-                    // а не лишаються значенням від примітиву, що вже не діє.
+                    // Рішення 48: поля, яких новий механізм не має, очищаються в момент зміни типу,
+                    // а не лишаються значенням від механізму, що вже не діє. Тримач механізму
+                    // стану живе в полях джерела, тож він переходить і з руху, і в рух.
                     const nextPrimitive =
                       operationTypes.data?.find((type) => type.id === next)?.primitive ?? null;
-                    if (nextPrimitive === 'INCOMING') {
+                    if (nextPrimitive !== null && !takesFromSource(nextPrimitive)) {
                       setValue('sourceLocationId', '');
                       setValue('sourcePersonId', '');
                     }
-                    if (nextPrimitive === 'OUTGOING') {
+                    if (nextPrimitive !== null && !hasDestinationFields(nextPrimitive)) {
                       setValue('destinationLocationId', '');
                       setValue('destinationPersonId', '');
                     }
-                    // TRANSFER keeps both sides — nothing to clear.
                   }}
                   onBlur={field.onBlur}
                   options={(operationTypes.data ?? []).map((type) => ({
@@ -107,6 +108,11 @@ export function OperationHeaderFields({
             required
             validateStatus={errors.operationDate ? 'error' : ''}
             help={helpFor('operationDate')}
+            extra={
+              selectedOperationType?.primitive === 'COMMISSION'
+                ? 'Дата операції стане датою „в експлуатації з“'
+                : undefined
+            }
             style={{ marginBottom: 0 }}
           >
             <Controller

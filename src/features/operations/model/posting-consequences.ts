@@ -1,5 +1,6 @@
 import type { AvailableBalanceDto } from '../../../shared/contracts';
 import type { MovementPrimitive } from '../../../shared/schemas';
+import { hasDestinationFields, takesFromSource } from './mechanism-sides';
 
 export type PostingConsequence = {
   readonly key: string;
@@ -13,24 +14,28 @@ export type PostingConsequence = {
   readonly isNegative: boolean;
 };
 
-function hasSource(primitive: MovementPrimitive): boolean {
-  return primitive === 'TRANSFER' || primitive === 'OUTGOING';
-}
-
-function hasDestination(primitive: MovementPrimitive): boolean {
-  return primitive === 'INCOMING' || primitive === 'TRANSFER';
-}
-
-function availableFor(balances: readonly AvailableBalanceDto[], inventoryItemId: string): number {
-  return balances.find((balance) => balance.inventoryItemId === inventoryItemId)?.quantityMilli ?? 0;
+/** Доступність ключується часткою — парою (номер, запуск), а не самим номером. */
+function shareQuantity(
+  balances: readonly AvailableBalanceDto[],
+  inventoryItemId: string,
+  launch: string | null,
+): number {
+  return (
+    balances.find(
+      (balance) =>
+        balance.inventoryItemId === inventoryItemId && balance.serviceOperationId === launch,
+    )?.quantityMilli ?? 0
+  );
 }
 
 /**
- * «Після» рахується цілими: поточний залишок мінус кількість у початкової сторони, плюс
- * кількість у кінцевої. Це єдиний випадок, який трапляється: маршрут редагування відмовляє
- * проведеній операції ще до рендеру форми (`/operations/$operationId/edit`), а чернетка
- * ніколи не впливала на залишки (§6.2) — тому створення й редагування чернетки рахуються
- * однаково, без «зняття старого впливу».
+ * «Після» рахується цілими: поточний залишок частки мінус кількість у джерела, плюс кількість
+ * в отримувача. Це єдиний випадок, який трапляється: маршрут редагування відмовляє проведеній
+ * операції ще до рендеру форми (`/operations/$operationId/edit`), а чернетка ніколи не впливала
+ * на залишки (§6.2) — тому створення й редагування чернетки рахуються однаково.
+ *
+ * Механізм стану показує лише частку, з якої бере тримач: кількість тримача не змінюється, а
+ * нова частка введення до проведення не існує.
  *
  * Це швидкий зворотний зв'язок, а не правило: авторитетну відмову дає бекенд.
  */
@@ -39,6 +44,8 @@ export function postingConsequences(input: {
   readonly lines: readonly {
     lineIndex: number;
     inventoryItemId: string;
+    /** Запуск частки джерела, як його поїде в запиті (`lineLaunch`). */
+    launch: string | null;
     label: string;
     quantityMilli: number;
   }[];
@@ -46,17 +53,18 @@ export function postingConsequences(input: {
   readonly destinationBalances: readonly AvailableBalanceDto[];
 }): readonly PostingConsequence[] {
   const { primitive, lines, sourceBalances, destinationBalances } = input;
-  const includeSource = hasSource(primitive);
-  const includeDestination = hasDestination(primitive);
+  const includeSource = takesFromSource(primitive);
+  const includeDestination = hasDestinationFields(primitive);
 
   return lines.flatMap((line) => {
     const consequences: PostingConsequence[] = [];
+    const shareKey = `${line.lineIndex}:${line.inventoryItemId}:${line.launch ?? ''}`;
 
     if (includeSource) {
-      const availableMilli = availableFor(sourceBalances, line.inventoryItemId);
+      const availableMilli = shareQuantity(sourceBalances, line.inventoryItemId, line.launch);
       const afterMilli = availableMilli - line.quantityMilli;
       consequences.push({
-        key: `${line.lineIndex}:${line.inventoryItemId}:source`,
+        key: `${shareKey}:source`,
         lineIndex: line.lineIndex,
         inventoryItemId: line.inventoryItemId,
         label: line.label,
@@ -69,10 +77,12 @@ export function postingConsequences(input: {
     }
 
     if (includeDestination) {
-      const availableMilli = availableFor(destinationBalances, line.inventoryItemId);
+      // Переміщення переносить запуск; надходження кладе на зберігання.
+      const destinationLaunch = primitive === 'TRANSFER' ? line.launch : null;
+      const availableMilli = shareQuantity(destinationBalances, line.inventoryItemId, destinationLaunch);
       const afterMilli = availableMilli + line.quantityMilli;
       consequences.push({
-        key: `${line.lineIndex}:${line.inventoryItemId}:destination`,
+        key: `${shareKey}:destination`,
         lineIndex: line.lineIndex,
         inventoryItemId: line.inventoryItemId,
         label: line.label,

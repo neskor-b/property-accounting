@@ -11,4 +11,6 @@ export { invalidateAllInventory, invalidateInventory, invalidateInventoryCards }
 // зведенням, яким користується поле вибору майна — не повною карткою (див. architecture.md
 // §5.1, «Доступний залишок — один запит на тримача»).
 export { useInventorySummariesLoader, useInventorySummariesQuery } from './api/inventory-api';
+// Дія майстра «Додати всі частки на зберіганні» бере всі картки тримача (спека часток §5.2).
+export { useHolderInventoryLoader } from './api/inventory-api';
 export { formatInventoryItemLabel } from './lib/formatInventoryItemLabel';

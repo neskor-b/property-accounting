@@ -31,6 +31,7 @@ import {
 } from '../../api/operation-api';
 import { operationFormValuesFromCard } from '../../model/operation-form-values';
 import { operationPostRequest } from '../../model/operation-post-request';
+import { useCommissionOffer } from '../../ui/CommissionOffer';
 import { OperationMovementTable } from '../../ui/OperationMovementTable';
 import styles from './OperationCardPage.module.css';
 
@@ -69,6 +70,7 @@ export function OperationCardPage() {
   const deleteDraft = useDeleteDraftOperationMutation(operationId);
   const postDraft = useUpdateOperationMutation(operationId);
   const setTags = useOperationTagsMutation(operationId);
+  const offerCommission = useCommissionOffer();
 
   /** Обидва стани операції видимі в історії майна й зв'язках документа. */
   async function invalidateAffectedCards(operation: OperationCardDto): Promise<void> {
@@ -98,8 +100,9 @@ export function OperationCardPage() {
       operation.primitive,
       'POSTED',
     );
-    await postDraft.mutateAsync(request);
+    const posted = await postDraft.mutateAsync(request);
     await invalidateAffectedCards(operation);
+    offerCommission(posted);
   }
 
   function runMutation(
@@ -209,6 +212,7 @@ export function OperationCardPage() {
 
         <Card title={`Рух майна · ${positionCountLabel(operation.lines.length)}`}>
           <OperationMovementTable
+            primitive={operation.primitive}
             lines={operation.lines}
             source={{
               locationName: operation.sourceLocationName,

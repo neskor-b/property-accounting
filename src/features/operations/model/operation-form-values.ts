@@ -1,12 +1,14 @@
 import type { OperationCardDto } from '../../../shared/contracts';
-import type { OperationFormInput } from './operation-form-schema';
+import { emptyOperationForm, type OperationFormInput } from './operation-form-schema';
+import type { OperationCreateSearchParams } from './operation-create-search-params';
+import { hasDestinationFields, takesFromSource } from './mechanism-sides';
 
 /**
  * The inverse of `parseQuantityMilli`, deliberately without `Intl.NumberFormat`'s grouping
  * separators: the value must re-parse through the same function the schema uses, and a
  * thousands separator would not.
  */
-function quantityText(quantityMilli: number): string {
+export function quantityText(quantityMilli: number): string {
   const whole = Math.trunc(quantityMilli / 1000);
   const fraction = quantityMilli % 1000;
   if (fraction === 0) {
@@ -32,7 +34,43 @@ export function operationFormValuesFromCard(card: OperationCardDto): OperationFo
     destinationPersonId: card.destinationPersonId ?? '',
     lines: card.lines.map((line) => ({
       inventoryItemId: line.inventoryItemId,
+      serviceOperationId: line.serviceOperationId ?? '',
       quantity: quantityText(line.quantityMilli),
     })),
+  };
+}
+
+/**
+ * Передзаповнення майстра з маршруту (спека часток §5.1): дія над часткою називає механізм,
+ * тримача, номер, частку й кількість. Тримач стає джерелом, якщо механізм бере з джерела, і
+ * отримувачем — для надходження; без механізму він нікуди не потрапляє.
+ */
+export function operationFormValuesFromSearch(
+  search: OperationCreateSearchParams,
+  today: string,
+  operationTypeId: string,
+): OperationFormInput {
+  const empty = emptyOperationForm(today, operationTypeId);
+  const holderLocationId = search.locationId ?? '';
+  const holderPersonId = search.personId ?? '';
+  const holderIsSource = takesFromSource(search.primitive ?? null);
+  const holderIsDestination = !holderIsSource && hasDestinationFields(search.primitive ?? null);
+
+  return {
+    ...empty,
+    sourceLocationId: holderIsSource ? holderLocationId : '',
+    sourcePersonId: holderIsSource ? holderPersonId : '',
+    destinationLocationId: holderIsDestination ? holderLocationId : '',
+    destinationPersonId: holderIsDestination ? holderPersonId : '',
+    lines:
+      search.inventoryItemId === undefined
+        ? empty.lines
+        : [
+            {
+              inventoryItemId: search.inventoryItemId,
+              serviceOperationId: search.serviceOperationId ?? '',
+              quantity: search.quantityMilli === undefined ? '' : quantityText(search.quantityMilli),
+            },
+          ],
   };
 }

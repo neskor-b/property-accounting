@@ -534,6 +534,7 @@ describe('частки в експлуатації', () => {
     const card = await queries.getCard(transfer.value.id);
 
     expect(card?.lines[0]).toMatchObject({
+      serviceOperationId: first.value.id,
       sourceServedSince: '2026-10-05',
       destinationServedSince: '2026-10-05',
       sourceBalanceMilli: 1_500,

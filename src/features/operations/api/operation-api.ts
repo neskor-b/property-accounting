@@ -53,6 +53,15 @@ export function useOperationCardQuery(operationId: string) {
   }));
 }
 
+function fetchAvailableBalances(
+  request: OperationAvailableBalancesRequest,
+): Promise<readonly AvailableBalanceDto[]> {
+  return invokeAccountingApi(
+    () => window.accountingApi.operations.availableBalances(request),
+    'Не вдалося прочитати доступні залишки',
+  );
+}
+
 /**
  * `null` означає «джерело ще не обране» — примітив надходження не має джерела
  * взагалі, і запит тоді не виконується замість того, щоб їхати з порожнім місцем.
@@ -63,14 +72,21 @@ export function useAvailableBalancesQuery(request: OperationAvailableBalancesReq
     queryFn:
       request === null
         ? skipToken
-        : (): Promise<readonly AvailableBalanceDto[]> =>
-            invokeAccountingApi(
-              () => window.accountingApi.operations.availableBalances(request),
-              'Не вдалося прочитати доступні залишки',
-            ),
+        : () => fetchAvailableBalances(request),
     enabled: request !== null,
     retry: false,
   }));
+}
+
+/** Ті самі частки тримача за вимогою — для дії, якій вони потрібні одразу, а не в рендері. */
+export function useAvailableBalancesLoader() {
+  const queryClient = useQueryClient();
+  return (request: OperationAvailableBalancesRequest) =>
+    queryClient.fetchQuery(queryOptions({
+      queryKey: operationKeys.availableBalances(request),
+      queryFn: () => fetchAvailableBalances(request),
+      retry: false,
+    }));
 }
 
 /** Особи з додатним залишком у місці; `''` — місце ще не обране, запит не виконується. */
@@ -120,7 +136,10 @@ export function usePostOperationMutation() {
         () => window.accountingApi.operations.post(request),
         'Не вдалося зберегти операцію',
       ),
-    onSuccess: async () => invalidateOperations(queryClient),
+    // Проведення змінює частки тримачів, тож доступні залишки майстра теж застарівають.
+    onSuccess: async () => {
+      await Promise.all([invalidateOperations(queryClient), invalidateAvailableBalances(queryClient)]);
+    },
     retry: false,
   });
 }
@@ -133,7 +152,12 @@ export function useUpdateOperationMutation(operationId: string) {
         () => window.accountingApi.operations.update(operationId, request),
         'Не вдалося зберегти операцію',
       ),
-    onSuccess: async () => invalidateOperations(queryClient, operationId),
+    onSuccess: async () => {
+      await Promise.all([
+        invalidateOperations(queryClient, operationId),
+        invalidateAvailableBalances(queryClient),
+      ]);
+    },
     retry: false,
   });
 }

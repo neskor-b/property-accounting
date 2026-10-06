@@ -1,32 +1,24 @@
-import { useState } from 'react';
-import { getRouteApi } from '@tanstack/react-router';
-import { Page } from '../../../../renderer/lib/components';
-import { useOperationTypes } from '../../../operation-types';
-import { emptyOperationForm, type OperationFormValues } from '../../model/operation-form-schema';
+import { Link } from '@tanstack/react-router';
+import { GuidanceAlert, LoadingState, Page } from '../../../../renderer/lib/components';
+import { primitiveLabel, useOperationTypes } from '../../../operation-types';
+import type { OperationFormValues } from '../../model/operation-form-schema';
 import { operationPostRequest } from '../../model/operation-post-request';
+import { useOperationCreatePrefill } from '../../model/useOperationCreatePrefill';
 import { useOperationEditor } from '../../model/useOperationEditor';
+import { useCommissionOffer } from '../../ui/CommissionOffer';
 import { OperationForm } from '../../ui/OperationForm';
 
-const operationCreateRoute = getRouteApi('/operations/new');
-
-/**
- * The local calendar date, not the UTC one: `toISOString` in Kyiv names yesterday for three hours
- * every night. `sv-SE` is the locale whose short date format already is `YYYY-MM-DD`.
- */
-function todayIsoDate(): string {
-  return new Intl.DateTimeFormat('sv-SE').format(new Date());
-}
-
 export function OperationCreatePage() {
-  // Read once per mount, same reasoning as `InventoryCreateForm`: a form that quietly changed its
-  // own date at midnight would be a second owner of the value the user is looking at.
-  const { operationTypeId } = operationCreateRoute.useSearch();
-  const [defaultValues] = useState(() => emptyOperationForm(todayIsoDate(), operationTypeId ?? ''));
+  const prefill = useOperationCreatePrefill();
   // Same cached query `OperationForm` itself calls for `useOperationTypes()` — one IPC round trip,
   // not two — needed here only to resolve the primitive `operationPostRequest` requires but that
   // `OperationForm`'s own callbacks do not expose back to the caller.
   const operationTypes = useOperationTypes();
-  const editor = useOperationEditor({ operationId: null });
+  const editor = useOperationEditor({
+    operationId: null,
+    inventoryIdAfterPosting: prefill.inventoryIdAfterPosting,
+  });
+  const offerCommission = useCommissionOffer();
 
   function primitiveFor(values: OperationFormValues) {
     return (
@@ -45,7 +37,7 @@ export function OperationCreatePage() {
   async function handleSaveAndPost(values: OperationFormValues): Promise<void> {
     const primitive = primitiveFor(values);
     if (primitive === null) throw new Error('Не вдалося визначити тип операції');
-    await editor.saveAndPost(operationPostRequest(values, primitive, 'POSTED'));
+    offerCommission(await editor.saveAndPost(operationPostRequest(values, primitive, 'POSTED')));
   }
 
   return (
@@ -54,13 +46,28 @@ export function OperationCreatePage() {
       title="Створення операції"
       subtitle="Створення нової операції, вибір типу, руху та запису в журнал"
     >
-      <OperationForm
-        mode="create"
-        defaultValues={defaultValues}
-        isSaving={editor.isSaving}
-        onSaveDraft={handleSaveDraft}
-        onSaveAndPost={handleSaveAndPost}
-      />
+      {prefill.missingMechanism === null ? null : (
+        <GuidanceAlert
+          title={`Немає активного типу операції з механізмом «${primitiveLabel(prefill.missingMechanism)}»`}
+          action={
+            <Link to="/settings" search={{ tab: 'operation-types' }}>
+              Налаштувати типи операцій
+            </Link>
+          }
+        />
+      )}
+      {/* Форма читає значення за замовчуванням один раз, тож чекає на типи, коли тип обирає механізм. */}
+      {prefill.isResolvingType ? (
+        <LoadingState description="Завантаження типів операцій…" />
+      ) : (
+        <OperationForm
+          mode="create"
+          defaultValues={prefill.defaultValues}
+          isSaving={editor.isSaving}
+          onSaveDraft={handleSaveDraft}
+          onSaveAndPost={handleSaveAndPost}
+        />
+      )}
     </Page>
   );
 }

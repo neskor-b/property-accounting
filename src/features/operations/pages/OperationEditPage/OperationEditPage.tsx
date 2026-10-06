@@ -7,6 +7,7 @@ import { type OperationFormValues } from '../../model/operation-form-schema';
 import { operationPostRequest } from '../../model/operation-post-request';
 import { useOperationEditor } from '../../model/useOperationEditor';
 import { useOperationCardQuery } from '../../api/operation-api';
+import { useCommissionOffer } from '../../ui/CommissionOffer';
 import { OperationForm } from '../../ui/OperationForm';
 
 const operationEditRoute = getRouteApi('/operations/$operationId/edit');
@@ -18,6 +19,7 @@ export function OperationEditPage() {
   // to resolve the primitive `operationPostRequest` requires, same reasoning as `OperationCreatePage`.
   const operationTypes = useOperationTypes();
   const editor = useOperationEditor({ operationId });
+  const offerCommission = useCommissionOffer();
 
   if (card.isLoading) {
     return (
@@ -107,7 +109,9 @@ export function OperationEditPage() {
   async function handleSaveAndPost(values: OperationFormValues): Promise<void> {
     const primitive = primitiveFor(values);
     if (primitive === null) throw new Error('Не вдалося визначити тип операції');
-    await editor.saveAndPost(operationPostRequest(values, primitive, 'POSTED'), operation);
+    offerCommission(
+      await editor.saveAndPost(operationPostRequest(values, primitive, 'POSTED'), operation),
+    );
   }
 
   return (

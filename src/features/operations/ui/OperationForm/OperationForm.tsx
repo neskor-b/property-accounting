@@ -11,6 +11,7 @@ import {
   type OperationFormInput,
   type OperationFormValues,
 } from '../../model/operation-form-schema';
+import { changesServiceState, hasDestinationFields, lineLaunch, takesFromSource } from '../../model/mechanism-sides';
 import { operationSaveFailureField } from '../../model/operation-save-failure';
 import { postingConsequences } from '../../model/posting-consequences';
 import { useAvailableBalancesQuery } from '../../api/operation-api';
@@ -87,9 +88,10 @@ export function OperationForm({
 
   // The inline preview needs both sides. Each side is one batched request for all selected items,
   // never one request per editable row.
+  // Механізм стану читає частки свого тримача тим самим запитом джерела: з них рядок обирає
+  // частку, і вони ж дають «було → стане».
   const sourceBalances = useAvailableBalancesQuery(
-    selectedPrimitive !== null &&
-      selectedPrimitive !== 'INCOMING' &&
+    takesFromSource(selectedPrimitive) &&
       sourceLocationId !== '' &&
       inventoryItemIds.length > 0
       ? {
@@ -100,8 +102,7 @@ export function OperationForm({
       : null,
   );
   const destinationBalances = useAvailableBalancesQuery(
-    selectedPrimitive !== null &&
-      selectedPrimitive !== 'OUTGOING' &&
+    hasDestinationFields(selectedPrimitive) &&
       destinationLocationId !== '' &&
       inventoryItemIds.length > 0
       ? {
@@ -159,6 +160,7 @@ export function OperationForm({
             .map((line, lineIndex) => ({
               lineIndex,
               inventoryItemId: line.inventoryItemId,
+              launch: lineLaunch(selectedPrimitive, line.serviceOperationId),
               label: resolvedLabels[line.inventoryItemId] ?? line.inventoryItemId,
               quantityMilli: quantityMilliForPreview(line.quantity),
             }))
@@ -205,8 +207,8 @@ export function OperationForm({
         <Card
           title={
             <Flex align="center" gap={6}>
-              Рух майна
-              <InfoHint text="Які сторони руху потрібні, визначає примітив обраного типу: надходження має лише сторону призначення, вибуття — лише сторону вибуття, переміщення — обидві." />
+              {changesServiceState(selectedPrimitive) ? 'Стан майна' : 'Рух майна'}
+              <InfoHint text="Які сторони потрібні, визначає механізм обраного типу: надходження має лише сторону призначення, вибуття — лише сторону вибуття, переміщення — обидві, а введення в експлуатацію й повернення на зберігання — одного тримача." />
             </Flex>
           }
           size="small"
@@ -225,6 +227,7 @@ export function OperationForm({
             errors={errors}
             primitive={selectedPrimitive}
             consequences={consequences}
+            sourceShares={sourceBalances.data ?? []}
             sourcePreviewReady={
               sourceLocationId !== ''
               && sourceBalances.data !== undefined

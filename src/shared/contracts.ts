@@ -311,6 +311,9 @@ export type OperationCardLineDto = {
   readonly inventoryName: string;
   readonly unit: string;
   readonly quantityMilli: number;
+  /** Запуск частки джерела, як його несе рядок операції; `null` — на зберіганні. Форма
+   * редагування чернетки відкривається з тією самою часткою. */
+  readonly serviceOperationId: string | null;
   /** Дата запуску частки джерела й отримувача; `null` — на зберіганні або сторони немає. */
   readonly sourceServedSince: string | null;
   readonly destinationServedSince: string | null;
