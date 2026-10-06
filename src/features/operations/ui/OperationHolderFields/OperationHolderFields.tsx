@@ -1,5 +1,5 @@
-import { Col, Flex, Row, Typography } from 'antd';
-import { useFormContext, useWatch } from 'react-hook-form';
+import { Col, Flex, Form, Row, Typography } from 'antd';
+import { useController, useFormContext, useWatch } from 'react-hook-form';
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import { formFieldFor } from '../../../../renderer/lib/components';
 import { ReferenceSelect } from '../../../references';
@@ -71,41 +71,12 @@ export function OperationHolderFields({ primitive }: OperationHolderFieldsProps)
         </Field>
         {/* §4.4: місце без персонально відповідальної особи лишається з порожнім полем, а не
             вигаданим користувачем. */}
-        <Field
-          name="sourcePersonId"
-          id="operation-source-person"
-          label="Відповідальна особа"
-          spacing="none"
-        >
-          {(field) => (
-            <>
-              <ReferenceSelect
-                kind="RESPONSIBLE_PERSON"
-                id="operation-source-person"
-                label={`${sourceHeading}: відповідальна особа`}
-                createLabel="Створити відповідальну особу"
-                emptyMessage="Відповідальних осіб ще немає"
-                value={field.value}
-                onChange={field.onChange}
-                onBlur={field.onBlur}
-                disabled={sourceLocationId === ''}
-                placeholder={
-                  sourceLocationId === ''
-                    ? 'Спершу оберіть місце зберігання'
-                    : 'Без відповідальної особи'
-                }
-                allowedIds={sourcePeopleWithBalance}
-              />
-              {/* A warning, not an error: `FormField` shows only errors, so the notice sits under
-                  the control instead of in the item's help line. */}
-              {sourcePersonHasNoBalance ? (
-                <Typography.Text type="warning">
-                  У цьому місці в особи немає майна на залишку
-                </Typography.Text>
-              ) : null}
-            </>
-          )}
-        </Field>
+        <SourcePersonField
+          sourceHeading={sourceHeading}
+          sourceLocationId={sourceLocationId}
+          sourcePeopleWithBalance={sourcePeopleWithBalance}
+          hasNoBalance={sourcePersonHasNoBalance}
+        />
       </Flex>
     </div>
   ) : null;
@@ -188,5 +159,53 @@ export function OperationHolderFields({ primitive }: OperationHolderFieldsProps)
     <Typography.Text type="secondary">
       Виберіть тип операції, щоб вказати місце та відповідальну особу.
     </Typography.Text>
+  );
+}
+
+type SourcePersonFieldProps = {
+  readonly sourceHeading: string;
+  readonly sourceLocationId: string;
+  readonly sourcePeopleWithBalance: ReadonlySet<string> | undefined;
+  readonly hasNoBalance: boolean;
+};
+
+/**
+ * The source's responsible person. A deliberate exception to `FormField`, which renders schema
+ * errors only: this field shows a warning status instead (a person without stock in the place), so
+ * it keeps its own `Form.Item` and binds the value with `useController` from the form context.
+ */
+function SourcePersonField({
+  sourceHeading,
+  sourceLocationId,
+  sourcePeopleWithBalance,
+  hasNoBalance,
+}: SourcePersonFieldProps) {
+  const { control } = useFormContext<OperationFormInput>();
+  const { field } = useController({ control, name: 'sourcePersonId' });
+
+  return (
+    <Form.Item
+      label="Відповідальна особа"
+      htmlFor="operation-source-person"
+      help={hasNoBalance && 'У цьому місці в особи немає майна на залишку'}
+      validateStatus={hasNoBalance ? 'warning' : undefined}
+      style={{ marginBottom: 0 }}
+    >
+      <ReferenceSelect
+        kind="RESPONSIBLE_PERSON"
+        id="operation-source-person"
+        label={`${sourceHeading}: відповідальна особа`}
+        createLabel="Створити відповідальну особу"
+        emptyMessage="Відповідальних осіб ще немає"
+        value={field.value}
+        onChange={field.onChange}
+        onBlur={field.onBlur}
+        disabled={sourceLocationId === ''}
+        placeholder={
+          sourceLocationId === '' ? 'Спершу оберіть місце зберігання' : 'Без відповідальної особи'
+        }
+        allowedIds={sourcePeopleWithBalance}
+      />
+    </Form.Item>
   );
 }

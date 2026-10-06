@@ -1,5 +1,5 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Button, Input, Tooltip, Typography } from 'antd';
+import { Button, Form, Input, Tooltip, Typography } from 'antd';
 import { useEffect } from 'react';
 import { useController, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import type { AvailableBalanceDto, InventorySummaryDto } from '../../../../shared/contracts';
@@ -184,8 +184,8 @@ function OperationLineRow({
   onRemove,
   onResolveLabel,
 }: OperationLineRowProps) {
-  // Both fields of the line: the share select writes them together, and the plain item select
-  // resets the share when the item changes.
+  // The only controllers of the line's item and share: the share select writes both together, and
+  // the plain item select resets the share when the item changes.
   const { control } = useFormContext<OperationFormInput>();
   const { field: itemField, fieldState: itemState } = useController({
     control,
@@ -238,29 +238,29 @@ function OperationLineRow({
             onBlur={itemField.onBlur}
           />
         ) : (
-          <Field
-            name={`lines.${index}.inventoryItemId`}
-            id={`operation-line-${index}-inventory`}
-            spacing="none"
+          // A plain `Form.Item`, not `FormField`: the row's own `itemField` already binds this
+          // name, and a second controller on the same field would unregister it on unmount.
+          <Form.Item
+            validateStatus={itemState.error ? 'error' : ''}
+            help={itemState.error?.message}
+            style={{ marginBottom: 0 }}
           >
-            {(field) => (
-              <InventoryItemSelect
-                id={`operation-line-${index}-inventory`}
-                label="Майно"
-                value={field.value}
-                selectedItem={summaryData}
-                // The parent owns one summary query for all rows. Forward its Ukrainian failure
-                // through the provided-selection source instead of quietly showing a bare id.
-                selectedItemError={inventoryItemId === '' ? null : inventorySummaryError}
-                onChange={(next) => {
-                  field.onChange(next);
-                  // Надходження частки не бере: рядок починає з частки на зберіганні.
-                  shareField.onChange('');
-                }}
-                onBlur={field.onBlur}
-              />
-            )}
-          </Field>
+            <InventoryItemSelect
+              id={`operation-line-${index}-inventory`}
+              label="Майно"
+              value={itemField.value}
+              selectedItem={summaryData}
+              // The parent owns one summary query for all rows. Forward its Ukrainian failure
+              // through the provided-selection source instead of quietly showing a bare id.
+              selectedItemError={inventoryItemId === '' ? null : inventorySummaryError}
+              onChange={(next) => {
+                itemField.onChange(next);
+                // Надходження частки не бере: рядок починає з частки на зберіганні.
+                shareField.onChange('');
+              }}
+              onBlur={itemField.onBlur}
+            />
+          </Form.Item>
         )}
       </div>
       <Field
