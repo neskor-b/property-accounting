@@ -24,12 +24,32 @@
 }
 
 /* In a group the record's name leads and its options read as details under it. */
-.groupLabel {
+.groupHeading {
   color: var(--ant-color-text);
   font-size: var(--ant-font-size);
   font-weight: 500;
+  transition: color 0.15s;
+}
+
+.groupHeadingActive {
+  color: var(--ant-color-primary);
 }
 
 .groupedOption {
   font-size: var(--ant-font-size-sm);
+}
+
+.separatedItem {
+  position: relative;
+  margin-top: 9px;
+}
+
+.separatedItem::before {
+  position: absolute;
+  top: -5px;
+  right: 0;
+  left: 0;
+  border-top: 1px solid var(--ant-color-split);
+  content: '';
+  pointer-events: none;
 }

@@ -98,6 +98,14 @@ describe('document self-exclusion pagination', () => {
     expect(nextSearchSelectPageOffset(secondPage, [firstPage, secondPage])).toBeUndefined();
   });
 
+  it('ends paging when a source that drops records reports no server page after this one', () => {
+    // Сторінка відкинула записи, тож видима кількість менша за `total`: без явного кінця поле
+    // попросило б «наступну» сторінку з видимого зсуву й прочитало б ті самі картки вдруге.
+    const lastPage = { items: ['card-1'], total: 3, nextOffset: null };
+
+    expect(nextSearchSelectPageOffset(lastPage, [lastPage])).toBeUndefined();
+  });
+
   it('does not lower the total when the self document misses the current search', () => {
     const serverPage: PageDto<DocumentDto> = {
       items: [document('document-1')],

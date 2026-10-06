@@ -1,5 +1,5 @@
 import { Button, Divider, Select, Typography } from 'antd';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   isSearchSelectOptionGroup,
   selectableSearchSelectOptions,
@@ -42,11 +42,18 @@ export function SearchSelect({
   popupAction,
   popupHeader,
 }: SearchSelectProps) {
-  const selectedLabels = new Map(
-    selectableSearchSelectOptions(source.options).flatMap((option) =>
-      option.selectedLabel === undefined ? [] : [[option.value, option.selectedLabel] as const],
+  // The option under the keyboard or pointer; its group heading lights up, so a share is read
+  // together with the card it belongs to. Ephemeral list state, gone when the list closes.
+  const [activeValue, setActiveValue] = useState<string | null>(null);
+  const selectedContents = new Map(
+    selectableSearchSelectOptions(source.options).map(
+      (option) => [option.value, option.selectedContent ?? option.selectedLabel ?? option.label] as const,
     ),
   );
+  const listedEntries = source.options.filter((entry) => entry !== source.retainedOption);
+  // Once records carry groups, every record starts with a divider: otherwise a single-option
+  // record after a group would read as one more child of that group.
+  const hasGroups = listedEntries.some(isSearchSelectOptionGroup);
 
   return (
     <>
@@ -61,9 +68,14 @@ export function SearchSelect({
             className={'grouped' in option.data ? styles.groupedOption : undefined}
             style={popupWidth ? { whiteSpace: 'normal', overflowWrap: 'anywhere' } : undefined}
           >
-            {option.label}
+            {'content' in option.data && option.data.content !== undefined
+              ? option.data.content
+              : option.label}
           </div>
         )}
+        // Dividers sit in the gap between items, and the virtual list measures items without their
+        // margins; a grouped list is a page or two of records, so it renders in full instead.
+        virtual={!hasGroups}
         aria-label={label}
         allowClear
         showSearch={{
@@ -80,21 +92,40 @@ export function SearchSelect({
         onBlur={onBlur}
         onOpenChange={(nextOpen) => {
           if (!nextOpen) {
+            setActiveValue(null);
             source.reset();
           }
         }}
-        labelRender={(selected) => selectedLabels.get(String(selected.value)) ?? selected.label}
-        options={source.options.map((entry) =>
-          isSearchSelectOptionGroup(entry)
-            ? {
-                key: entry.key,
-                // The record a group stands for is the main text; its options only qualify it.
-                label: <span className={styles.groupLabel}>{entry.label}</span>,
-                title: entry.label,
-                options: entry.options.map((option) => ({ ...option, grouped: true })),
-              }
-            : entry,
-        )}
+        onActive={(next: string | null) => setActiveValue(next)}
+        labelRender={(selected) => selectedContents.get(String(selected.value)) ?? selected.label}
+        options={listedEntries.map((entry, index) => {
+          const separated = hasGroups && index > 0;
+          // The divider belongs to the list item itself, outside its box: drawn inside the option it
+          // would sit under the hover fill and vanish exactly when the option is pointed at.
+          const className = separated ? styles.separatedItem : undefined;
+          if (!isSearchSelectOptionGroup(entry)) {
+            return { ...entry, className };
+          }
+          const isActive = entry.options.some((option) => option.value === activeValue);
+          return {
+            key: entry.key,
+            className,
+            // The record a group stands for is the main text; its options only qualify it.
+            label: (
+              <div
+                className={
+                  isActive
+                    ? `${styles.groupHeading} ${styles.groupHeadingActive}`
+                    : styles.groupHeading
+                }
+              >
+                {entry.content ?? entry.label}
+              </div>
+            ),
+            title: entry.label,
+            options: entry.options.map((option) => ({ ...option, grouped: true })),
+          };
+        })}
         popupRender={(menu) => {
           if (source.isEmptyCatalog) {
             // The empty catalog is already named under the field; do not duplicate that copy in

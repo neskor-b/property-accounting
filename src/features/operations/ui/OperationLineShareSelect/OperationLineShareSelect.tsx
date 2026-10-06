@@ -5,10 +5,15 @@ import type { MovementPrimitive } from '../../../../shared/schemas';
 import { SearchSelect, type SearchSelectOption } from '../../../../renderer/lib/components';
 import { formatInventoryItemLabel } from '../../../inventory';
 import { useHolderShareOptionSource } from '../../api/operation-api';
-import { changesServiceState, UNSELECTED_SHARE } from '../../model/mechanism-sides';
+import {
+  changesServiceState,
+  eligibleShares,
+  UNSELECTED_SHARE,
+} from '../../model/mechanism-sides';
 import {
   lineShareLaunch,
   parseShareValue,
+  selectedShareContent,
   selectedShareLabel,
   shareEntry,
   shareValue,
@@ -60,6 +65,12 @@ const unavailableMessage = (primitive: MovementPrimitive | null) =>
     ? 'Цього майна немає у вибраному місці та особи. Виберіть інше майно або змініть місце чи особу.'
     : 'Цього майна немає у вибраного джерела. Виберіть інше майно або змініть джерело.';
 
+function emptyHolderMessage(primitive: MovementPrimitive | null): string {
+  if (primitive === 'COMMISSION') return 'У вибраного тримача немає майна на зберіганні.';
+  if (primitive === 'DECOMMISSION') return 'У вибраного тримача немає майна в експлуатації.';
+  return 'У вибраного джерела немає доступного майна.';
+}
+
 const noEligibleShareMessage: Partial<Record<MovementPrimitive, string>> = {
   COMMISSION: 'У вибраному місці та відповідальної особи немає цього майна на зберіганні',
   DECOMMISSION: 'У вибраному місці та відповідальної особи немає цього майна в експлуатації',
@@ -108,6 +119,12 @@ function HolderShareSelect({
 
   const source = useHolderShareOptionSource({
     holder,
+    // Картка, з якої механізм нічого не візьме (усе вже введено — при введенні), у полі не
+    // з'являється: недоступні варіанти лише заважали б шукати потрібну.
+    offer: {
+      key: primitive ?? 'ANY',
+      includes: (group) => eligibleShares(primitive, group.shares).length > 0,
+    },
     selectedValue: value,
     selectedOption: selectedOptionOf({ value, summary, selectedShare, shares }),
     selectedError: inventoryItemId === '' ? null : summaryError,
@@ -146,7 +163,7 @@ function HolderShareSelect({
         disabled={false}
         emptyNotice={
           <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4 }}>
-            У вибраного джерела немає доступного майна.
+            {emptyHolderMessage(primitive)}
           </Typography.Text>
         }
         popupAction={null}
@@ -178,14 +195,21 @@ function selectedOptionOf({
     // Зведення картки приходить спільним запитом рядків трохи пізніше за значення.
     return { value, label: 'Завантаження…', disabled: true };
   }
+  const cardLabel = formatInventoryItemLabel(summary);
   // Поки частки не прочитано, стан невідомий: лише картка, без хибного «оберіть стан».
-  const label =
-    shares === null
-      ? formatInventoryItemLabel(summary)
-      : selectedShare === undefined
-      ? `${formatInventoryItemLabel(summary)} · оберіть стан`
-      : shares.length === 1 && selectedShare.serviceOperationId === null
-        ? formatInventoryItemLabel(summary)
-        : selectedShareLabel(summary, selectedShare, shares);
-  return { value, label, disabled: true };
+  if (shares === null) {
+    return { value, label: cardLabel, disabled: true };
+  }
+  if (selectedShare === undefined) {
+    return { value, label: `${cardLabel} · оберіть стан`, disabled: true };
+  }
+  if (shares.length === 1 && selectedShare.serviceOperationId === null) {
+    return { value, label: cardLabel, disabled: true };
+  }
+  return {
+    value,
+    label: selectedShareLabel(summary, selectedShare, shares),
+    selectedContent: selectedShareContent(summary, selectedShare, shares),
+    disabled: true,
+  };
 }

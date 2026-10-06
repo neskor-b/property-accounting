@@ -3,8 +3,15 @@ import type { MovementPrimitive } from '../../../../shared/schemas';
 import type { SearchSelectEntry } from '../../../../renderer/lib/components';
 import { formatInventoryItemLabel } from '../../../inventory';
 import type { HolderShareGroup } from '../../api/operation-api';
+import { formatQuantity } from '../../../../renderer/lib/utils';
+import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import { formatShareOption, formatShareState } from '../../lib/format-share';
 import { eligibleShares, lineLaunch, UNSELECTED_SHARE } from '../../model/mechanism-sides';
+import {
+  CardOptionContent,
+  SelectedShareContent,
+  ShareOptionContent,
+} from './ShareOptionContent';
 
 // Значення поля — частка цілком: номер і запуск (`''` — на зберіганні). Те саме поєднання,
 // яким схема форми ловить двічі додану частку.
@@ -36,12 +43,8 @@ export function lineShareLaunch(
     : (lineLaunch(primitive, serviceOperationId) ?? '');
 }
 
-const noEligibleShareLabel: Partial<Record<MovementPrimitive, string>> = {
-  COMMISSION: 'немає на зберіганні',
-  DECOMMISSION: 'немає в експлуатації',
-};
-
-const takenSuffix = ' · уже в операції';
+const takenNote = 'уже в операції';
+const takenSuffix = ` · ${takenNote}`;
 
 /** На зберіганні першою, далі введення від найдавнішого — порядок, у якому їх шукають очима. */
 function byState(left: AvailableBalanceDto, right: AvailableBalanceDto): number {
@@ -73,7 +76,26 @@ export function selectedShareLabel(
   share: AvailableBalanceDto,
   shares: readonly AvailableBalanceDto[],
 ): string {
-  return `${formatInventoryItemLabel(summary)} · ${formatShareState(share.servedSince)}${sameDateOrdinal(share, shares)}`;
+  return `${formatInventoryItemLabel(summary)} · ${shareStateText(share, shares)}`;
+}
+
+/** Те саме для закритого поля: картка текстом, стан — міткою праворуч. */
+export function selectedShareContent(
+  summary: InventorySummaryDto,
+  share: AvailableBalanceDto,
+  shares: readonly AvailableBalanceDto[],
+) {
+  return (
+    <SelectedShareContent
+      cardLabel={formatInventoryItemLabel(summary)}
+      state={share.servedSince === null ? 'storage' : 'service'}
+      text={shareStateText(share, shares)}
+    />
+  );
+}
+
+function shareStateText(share: AvailableBalanceDto, shares: readonly AvailableBalanceDto[]): string {
+  return `${formatShareState(share.servedSince)}${sameDateOrdinal(share, shares)}`;
 }
 
 export function sortedEligibleShares(
@@ -86,7 +108,8 @@ export function sortedEligibleShares(
 /**
  * Один запис поля: картка з єдиною часткою на зберіганні — звичайний варіант, як для майна без
  * експлуатації; інакше — група з карткою в заголовку й варіантом на кожну придатну частку.
- * Картка без придатної частки лишається видимою з поясненням, а не зникає зі сторінки.
+ * Картки без придатної частки сторінка не приносить (`holderShareState`); якщо залишок змінився
+ * між читаннями, картка лишається недоступним варіантом із поясненням.
  */
 export function shareEntry(
   group: HolderShareGroup,
@@ -98,20 +121,15 @@ export function shareEntry(
   const { summary } = group;
   const cardLabel = formatInventoryItemLabel(summary);
   const shares = sortedEligibleShares(context.primitive, group.shares);
+  const quantityOf = (quantityMilli: number) => formatQuantity(quantityMilli, summary.unit);
 
   if (shares.length === 0) {
+    const reason = 'немає придатної частки';
     return {
-      key: summary.id,
-      label: cardLabel,
-      options: [
-        {
-          value: shareValue(summary.id, 'none'),
-          label:
-            (context.primitive === null ? undefined : noEligibleShareLabel[context.primitive]) ??
-            'немає залишку',
-          disabled: true,
-        },
-      ],
+      value: shareValue(summary.id, 'none'),
+      label: `${cardLabel} · ${reason}`,
+      content: <CardOptionContent summary={summary} aside={null} note={reason} />,
+      disabled: true,
     };
   }
 
@@ -119,12 +137,32 @@ export function shareEntry(
   if (soleShare !== undefined && soleShare.serviceOperationId === null) {
     const value = shareValue(summary.id, '');
     const taken = context.takenValues.has(value);
-    return { value, label: taken ? `${cardLabel}${takenSuffix}` : cardLabel, disabled: taken };
+    return {
+      value,
+      label: taken ? `${cardLabel}${takenSuffix}` : cardLabel,
+      selectedLabel: cardLabel,
+      content: (
+        <CardOptionContent
+          summary={summary}
+          aside={quantityOf(soleShare.quantityMilli)}
+          note={taken ? takenNote : null}
+        />
+      ),
+      disabled: taken,
+    };
   }
+
+  const totalMilli = shares.reduce((sum, share) => sum + share.quantityMilli, 0);
+  const groupAside = `${formatUkrainianCount(shares.length, {
+    one: 'частка',
+    few: 'частки',
+    other: 'часток',
+  })} · ${quantityOf(totalMilli)}`;
 
   return {
     key: summary.id,
     label: cardLabel,
+    content: <CardOptionContent summary={summary} aside={groupAside} note={null} />,
     options: shares.map((share) => {
       const value = shareValue(summary.id, share.serviceOperationId ?? '');
       const taken = context.takenValues.has(value);
@@ -132,7 +170,16 @@ export function shareEntry(
       return {
         value,
         label: taken ? `${label}${takenSuffix}` : label,
+        content: (
+          <ShareOptionContent
+            state={share.servedSince === null ? 'storage' : 'service'}
+            text={shareStateText(share, shares)}
+            quantity={quantityOf(share.quantityMilli)}
+            note={taken ? takenNote : null}
+          />
+        ),
         selectedLabel: selectedShareLabel(summary, share, shares),
+        selectedContent: selectedShareContent(summary, share, shares),
         disabled: taken,
       };
     }),

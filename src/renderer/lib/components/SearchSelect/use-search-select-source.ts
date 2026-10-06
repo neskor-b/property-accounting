@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useDebouncedCallback } from '../../hooks';
 
 // The user expects results for the completed word, not a request on every keystroke.
@@ -15,12 +15,20 @@ export type SearchSelectOption = {
   // The closed field shows this instead of `label` when an option reads only within its group
   // ("на зберіганні — 5 шт." under a card) and would be ambiguous on its own.
   readonly selectedLabel?: string;
+  // The closed field draws this instead of the text, when the owning feature needs more than
+  // text there (a state mark next to the record's name).
+  readonly selectedContent?: ReactNode;
+  // What the open list draws instead of `label`, when the owning feature needs more than one line
+  // of text. `label` stays the option's name for search, the closed field and assistive tech.
+  readonly content?: ReactNode;
 };
 
 // One record that offers several choices: its label heads the group and is not selectable itself.
 export type SearchSelectOptionGroup = {
   readonly key: string;
   readonly label: string;
+  // The group heading drawn by the owning feature; `label` stays its accessible name.
+  readonly content?: ReactNode;
   readonly options: readonly SearchSelectOption[];
 };
 
@@ -44,8 +52,8 @@ export type SearchSelectPage<Item> = {
   readonly total: number;
   // Most sources advance by the number of visible items. A source that removes a locally
   // excluded record may retain its server cursor here so the next request neither repeats a row
-  // nor gets stuck on an empty page.
-  readonly nextOffset?: number;
+  // nor gets stuck on an empty page; `null` then says the server has nothing after this page.
+  readonly nextOffset?: number | null;
 };
 
 export type SearchSelectPageRequest = {
@@ -87,6 +95,9 @@ export type SearchSelectSource = {
   // Count only records loaded from result pages — a group is one record. `options` may
   // additionally retain one selected record that lies outside the current result set.
   readonly loadedResultCount: number;
+  // The selected record kept in `options` only so the closed field can name it: it lies outside
+  // the loaded result set, and the open list does not offer it as a result.
+  readonly retainedOption: SearchSelectOption | null;
   readonly total: number;
   readonly hasNextPage: boolean;
   readonly isLoading: boolean;
@@ -146,7 +157,7 @@ export function nextSearchSelectPageOffset<Item>(
   loadedPages: SearchSelectPage<Item>[],
 ): number | undefined {
   if (lastPage.nextOffset !== undefined) {
-    return lastPage.nextOffset;
+    return lastPage.nextOffset ?? undefined;
   }
   const loadedCount = loadedPages.reduce((count, page) => count + page.items.length, 0);
   return loadedCount < lastPage.total ? loadedCount : undefined;
@@ -214,6 +225,8 @@ export function useSearchSelectSource<Item>(
 
   return {
     ...optionState,
+    retainedOption:
+      optionState.options.length > loadedOptions.length ? resolvedSelection.option : null,
     total,
     hasNextPage: pages.hasNextPage ?? false,
     isLoading: pages.isLoading,

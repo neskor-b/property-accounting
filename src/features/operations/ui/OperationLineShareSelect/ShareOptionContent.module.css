@@ -1,0 +1,94 @@
+/* The list reads as a tree: a card names the record, its shares hang under it on a guide line.
+   Colour comes from the list's own heading or option, so the active heading and disabled
+   options keep the look the list gives them. */
+.card {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.number {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.share {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 2px;
+  padding-left: 12px;
+  border-left: 2px solid var(--ant-color-border);
+}
+
+.marker {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ant-color-text-quaternary);
+}
+
+.marker[data-state='service'] {
+  background: var(--ant-color-success);
+}
+
+.state {
+  min-width: 0;
+}
+
+.note {
+  flex: none;
+  color: var(--ant-color-text-tertiary);
+  font-size: var(--ant-font-size-sm);
+  font-weight: normal;
+}
+
+.aside {
+  flex: none;
+  margin-left: auto;
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  font-weight: normal;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.selected {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.selectedCard {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pill {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 10px;
+  background: var(--ant-color-fill-tertiary);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  line-height: 20px;
+}
+
+.pill[data-state='service'] {
+  background: var(--ant-color-success-bg);
+  color: var(--ant-color-success-text);
+}

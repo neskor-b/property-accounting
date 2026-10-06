@@ -34,7 +34,9 @@ const operationKeys = {
   detail: (operationId: string) => [...operationKeys.details(), operationId] as const,
   availableBalances: (request: OperationAvailableBalancesRequest | null) => [...operationKeys.all, 'available-balances', request] as const,
   sourcePeople: (locationId: string) => [...operationKeys.all, 'source-people', locationId] as const,
-  shareOptions: (holder: ShareHolder) => [...operationKeys.all, 'share-options', holder] as const,
+  // `offer` names which cards the field offers (it differs by mechanism), so it is part of the key.
+  shareOptions: (holder: ShareHolder, offer: string) =>
+    [...operationKeys.all, 'share-options', holder, offer] as const,
 };
 
 type ShareHolder = { readonly locationId: string; readonly personId: string | null };
@@ -224,6 +226,11 @@ export type HolderShareGroup = {
  */
 export function useHolderShareOptionSource(parameters: {
   readonly holder: ShareHolder;
+  /**
+   * Які картки поле пропонує: ті, де механізм має що взяти. Решту сторінка відкидає, а `offer`
+   * — стабільна назва цього правила для ключа кешу.
+   */
+  readonly offer: { readonly key: string; readonly includes: (group: HolderShareGroup) => boolean };
   readonly selectedValue: string;
   readonly selectedOption: SearchSelectOption | null;
   readonly selectedError: Error | null;
@@ -231,10 +238,10 @@ export function useHolderShareOptionSource(parameters: {
 }) {
   const loadHolderInventory = useHolderInventoryLoader();
   const loadAvailableBalances = useAvailableBalancesLoader();
-  const { holder } = parameters;
+  const { holder, offer } = parameters;
 
   return useSearchSelectSource<HolderShareGroup>({
-    optionsQueryKey: operationKeys.shareOptions(holder),
+    optionsQueryKey: operationKeys.shareOptions(holder, offer.key),
     selection: {
       kind: 'provided',
       option: parameters.selectedOption,
@@ -247,12 +254,20 @@ export function useHolderShareOptionSource(parameters: {
         inventoryItemIds.length === 0
           ? []
           : await loadAvailableBalances({ inventoryItemIds, ...holder });
+      const groups = inventory.items.map((summary) => ({
+        summary,
+        shares: shares.filter((share) => share.inventoryItemId === summary.id),
+      }));
+      const offered = groups.filter(offer.includes);
+      const nextOffset = page.offset + inventory.items.length;
       return {
-        total: inventory.total,
-        items: inventory.items.map((summary) => ({
-          summary,
-          shares: shares.filter((share) => share.inventoryItemId === summary.id),
-        })),
+        items: offered,
+        // The search counts every card of the holder; the cards this page dropped are known not
+        // to be offered. Exact whenever the holder fits one page — the usual case — and an upper
+        // bound otherwise, until the later pages are read.
+        total: inventory.total - (groups.length - offered.length),
+        // The server cursor, not the visible count: a dropped card must not be requested again.
+        nextOffset: nextOffset < inventory.total ? nextOffset : null,
       };
     },
     toOption: parameters.toOption,
