@@ -157,7 +157,6 @@ export function OperationHeaderFields({
                 value={field.value}
                 onChange={field.onChange}
                 onBlur={field.onBlur}
-                disabled={false}
               />
             )}
           />

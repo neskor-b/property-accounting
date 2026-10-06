@@ -198,7 +198,6 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
           value={draft.documentId ?? ''}
           onChange={(value) => setDraft({ ...draft, documentId: value === '' ? null : value })}
           onBlur={() => undefined}
-          disabled={false}
           // A type tab with no documents is not an empty catalog: the notice names the catalog.
           emptyNotice={documentTypeId === null
             ? <Typography.Text type="secondary">Немає документів, пов'язаних з майном</Typography.Text>

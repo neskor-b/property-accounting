@@ -21,7 +21,7 @@ type BasisDocumentSelectProps = {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly onBlur: () => void;
-  readonly disabled: boolean;
+  readonly disabled?: boolean;
 };
 
 export function BasisDocumentSelect({

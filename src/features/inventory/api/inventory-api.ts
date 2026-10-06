@@ -48,7 +48,6 @@ function inventorySearchOptions(parameters: InventorySearchParameters) {
     queryKey: inventoryKeys.list(parameters),
     queryFn: (): Promise<PageDto<InventorySummaryDto>> =>
       invokeAccountingApi(() => window.accountingApi.inventory.search(parameters), 'Не вдалося завантажити майно'),
-    retry: false,
   });
 }
 
@@ -62,7 +61,6 @@ function inventoryCardOptions(inventoryId: string) {
     // `identifierSchema.min(1)` as a spurious error. Every other caller already always passes a
     // real route-param id, so this changes nothing for them.
     enabled: inventoryId !== '',
-    retry: false,
   });
 }
 
@@ -105,7 +103,6 @@ function inventorySummariesOptions(inventoryItemIds: readonly string[]) {
     queryKey: inventoryKeys.summaryList(uniqueIds),
     queryFn: () => fetchInventorySummaries(uniqueIds),
     enabled: uniqueIds.length > 0,
-    retry: false,
   });
 }
 
@@ -198,7 +195,6 @@ export function useInventoryCreateMutation() {
         // The attached document's «Майно за документом» count and the document list change too.
         request.attachedDocumentId === null ? undefined : invalidateDocument(queryClient, request.attachedDocumentId),
       ]).then(() => undefined),
-    retry: false,
   });
 }
 
@@ -226,7 +222,6 @@ export function useInventoryUpdateMutation(inventoryId: string) {
     mutationFn: (request: InventoryUpdateRequest['request']) =>
       invokeAccountingApi(() => window.accountingApi.inventory.update(inventoryId, request), 'Не вдалося зберегти зміни'),
     onSuccess: async () => Promise.all([invalidateInventory(queryClient, inventoryId), invalidateHome(queryClient)]).then(() => undefined),
-    retry: false,
   });
 }
 
@@ -237,7 +232,6 @@ export function useExportInventoryListMutation() {
         () => window.accountingApi.inventory.exportList(request),
         'Не вдалося експортувати перелік майна',
       ),
-    retry: false,
   });
 }
 
@@ -250,7 +244,6 @@ export function useOpenInventoryExportMutation() {
         () => window.accountingApi.inventory.openExport(request),
         'Не вдалося відкрити файл',
       ),
-    retry: false,
   });
 }
 
@@ -260,7 +253,6 @@ export function useInventoryArchiveMutation(inventoryId: string) {
     mutationFn: () =>
       invokeAccountingApi(() => window.accountingApi.inventory.archive(inventoryId), 'Не вдалося архівувати картку'),
     onSuccess: async () => Promise.all([invalidateInventory(queryClient, inventoryId), invalidateHome(queryClient)]).then(() => undefined),
-    retry: false,
   });
 }
 
@@ -272,7 +264,6 @@ export function useInventoryAttachDocumentMutation(inventoryItemId: string) {
       'Не вдалося прикріпити документ',
     ),
     onSuccess: () => invalidateInventory(queryClient, inventoryItemId),
-    retry: false,
   });
 }
 
@@ -284,7 +275,6 @@ export function useInventoryDetachDocumentMutation(inventoryItemId: string) {
       'Не вдалося відкріпити документ',
     ),
     onSuccess: () => invalidateInventory(queryClient, inventoryItemId),
-    retry: false,
   });
 }
 

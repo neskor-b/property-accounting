@@ -45,7 +45,6 @@ export function useDocumentSearchQuery(parameters: DocumentSearchParameters) {
     queryKey: documentKeys.list(parameters),
     queryFn: (): Promise<PageDto<DocumentDto>> =>
       invokeAccountingApi(() => window.accountingApi.documents.list(parameters), 'Не вдалося завантажити документи'),
-    retry: false,
   }));
 }
 
@@ -54,7 +53,6 @@ export function useDocumentCardQuery(documentId: string) {
     queryKey: documentKeys.detail(documentId),
     queryFn: (): Promise<DocumentCardDto | null> =>
       invokeAccountingApi(() => window.accountingApi.documents.getCard(documentId), 'Не вдалося завантажити картку документа'),
-    retry: false,
   }));
 }
 
@@ -80,7 +78,6 @@ export function useDocumentLabel(documentId: string | null): {
     queryKey: documentKeys.summary(documentId ?? ''),
     queryFn: () => fetchDocumentSummary(documentId ?? ''),
     enabled: documentId !== null,
-    retry: false,
   }));
   return {
     label: document ? formatDocumentLabel(document) : undefined,
@@ -181,7 +178,6 @@ export function useDocumentCreateMutation() {
     mutationFn: (request: DocumentCreateRequest): Promise<DocumentSaveDto> =>
       invokeAccountingApi(() => window.accountingApi.documents.create(request), 'Не вдалося створити документ'),
     onSuccess: async (saved) => invalidateDocumentAndHome(queryClient, saved.document.id),
-    retry: false,
   });
 }
 
@@ -191,7 +187,6 @@ export function useDocumentUpdateMutation(documentId: string) {
     mutationFn: (request: DocumentDetailsRequest): Promise<DocumentSaveDto> =>
       invokeAccountingApi(() => window.accountingApi.documents.update(documentId, request), 'Не вдалося зберегти документ'),
     onSuccess: async () => invalidateDocumentAndHome(queryClient, documentId),
-    retry: false,
   });
 }
 
@@ -201,7 +196,6 @@ export function useDocumentStatusMutation(documentId: string) {
     mutationFn: (statusId: string): Promise<DocumentDto> =>
       invokeAccountingApi(() => window.accountingApi.documents.setStatus(documentId, statusId), 'Не вдалося змінити статус документа'),
     onSuccess: async () => invalidateDocumentAndHome(queryClient, documentId),
-    retry: false,
   });
 }
 
@@ -214,7 +208,6 @@ export function useDocumentSignedMutation(documentId: string) {
         'Не вдалося змінити ознаку «підписано»',
       ),
     onSuccess: async () => invalidateDocumentAndHome(queryClient, documentId),
-    retry: false,
   });
 }
 
@@ -227,7 +220,6 @@ export function useDocumentTagsMutation(documentId: string) {
         'Не вдалося зберегти позначки',
       ),
     onSuccess: async () => invalidateDocumentAndHome(queryClient, documentId),
-    retry: false,
   });
 }
 
@@ -245,7 +237,6 @@ export function useDocumentLinkMutation(documentId: string) {
         invalidateDocument(queryClient, targetDocumentId),
       ]);
     },
-    retry: false,
   });
 }
 
@@ -263,7 +254,6 @@ export function useDocumentUnlinkMutation(documentId: string) {
         invalidateDocument(queryClient, targetDocumentId),
       ]);
     },
-    retry: false,
   });
 }
 
@@ -290,6 +280,5 @@ export function useDocumentDeleteMutation(documentId: string) {
         invalidateInventoryCards(queryClient),
       ]);
     },
-    retry: false,
   });
 }

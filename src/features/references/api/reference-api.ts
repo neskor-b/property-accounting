@@ -27,7 +27,6 @@ export function useReferenceOptions(kind: ReferenceKind) {
         () => window.accountingApi.references.list({ kind, includeInactive: true }),
         'Не вдалося завантажити довідник',
       ),
-    retry: false,
   }));
 }
 
@@ -49,7 +48,6 @@ export function useCreateReference(kind: ReferenceKind) {
       // the rest of the screen in sync.
       void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
     },
-    retry: false,
   });
 }
 
@@ -70,7 +68,6 @@ export function useRenameReference(kind: ReferenceKind) {
       // не входить, але потрібна там для розподілу вартості за відповідальними особами.
       if (kind === 'LOCATION' || kind === 'RESPONSIBLE_PERSON' || kind === 'STATUS') void invalidateHome(queryClient);
     },
-    retry: false,
   });
 }
 
@@ -94,6 +91,5 @@ export function useDeactivateReference(kind: ReferenceKind) {
         void invalidateHome(queryClient);
       }
     },
-    retry: false,
   });
 }

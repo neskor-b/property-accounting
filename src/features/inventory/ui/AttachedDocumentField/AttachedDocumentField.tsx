@@ -56,7 +56,6 @@ export function AttachedDocumentField({ control, error }: AttachedDocumentFieldP
               value={field.value}
               onChange={field.onChange}
               onBlur={field.onBlur}
-              disabled={false}
               emptyNotice={
                 <>
                   <Typography.Text type="secondary">Документів ще немає</Typography.Text>

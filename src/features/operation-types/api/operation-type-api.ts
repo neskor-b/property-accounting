@@ -26,7 +26,6 @@ export function useOperationTypes(includeInactive = false) {
         () => window.accountingApi.operationTypes.list(includeInactive),
         'Не вдалося завантажити типи операцій',
       ),
-    retry: false,
   }));
 }
 
@@ -42,7 +41,6 @@ export function useCreateOperationType() {
       void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
       void invalidateHome(queryClient);
     },
-    retry: false,
   });
 }
 
@@ -64,7 +62,6 @@ export function useRenameOperationType() {
       void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
       void invalidateHome(queryClient);
     },
-    retry: false,
   });
 }
 
@@ -86,7 +83,6 @@ export function useSetBasisDocumentRequired() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
     },
-    retry: false,
   });
 }
 
@@ -101,7 +97,6 @@ export function useSetAllowedDocumentTypes() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
     },
-    retry: false,
   });
 }
 
@@ -117,6 +112,5 @@ export function useDeactivateOperationType() {
       void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
       void invalidateHome(queryClient);
     },
-    retry: false,
   });
 }

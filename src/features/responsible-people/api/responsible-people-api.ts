@@ -19,7 +19,6 @@ export function usePersonAttributesQuery() {
       () => window.accountingApi.responsiblePeople.listAttributes(),
       'Не вдалося завантажити реквізити осіб',
     ),
-    retry: false,
   }));
 }
 
@@ -30,7 +29,6 @@ export function useResponsiblePeopleQuery(input: { readonly includeInactive: boo
       () => window.accountingApi.responsiblePeople.list({ includeInactive: input.includeInactive }),
       'Не вдалося завантажити відповідальних осіб',
     ),
-    retry: false,
   }));
 }
 
@@ -47,7 +45,6 @@ export function useCreatePersonAttribute() {
       'Не вдалося створити реквізит',
     ),
     onSuccess: invalidate,
-    retry: false,
   });
 }
 
@@ -59,7 +56,6 @@ export function useRenamePersonAttribute() {
       'Не вдалося перейменувати реквізит',
     ),
     onSuccess: invalidate,
-    retry: false,
   });
 }
 
@@ -71,7 +67,6 @@ export function useSetAttributeShownInTable() {
       'Не вдалося змінити показ реквізиту в таблиці',
     ),
     onSuccess: invalidate,
-    retry: false,
   });
 }
 
@@ -83,7 +78,6 @@ export function useActivatePersonAttribute() {
       'Не вдалося активувати реквізит',
     ),
     onSuccess: invalidate,
-    retry: false,
   });
 }
 
@@ -95,7 +89,6 @@ export function useDeactivatePersonAttribute() {
       'Не вдалося деактивувати реквізит',
     ),
     onSuccess: invalidate,
-    retry: false,
   });
 }
 
@@ -108,7 +101,6 @@ export function useDeletePersonAttribute() {
     ),
     // Deletion also removes person values, so both attribute and person queries change.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: responsiblePeopleKeys.all }),
-    retry: false,
   });
 }
 
@@ -139,7 +131,6 @@ export function useCreateResponsiblePerson() {
       'Не вдалося створити відповідальну особу',
     ),
     ...usePersonSaveEffects(),
-    retry: false,
   });
 }
 
@@ -150,7 +141,6 @@ export function useUpdateResponsiblePerson() {
       'Не вдалося зберегти відповідальну особу',
     ),
     ...usePersonSaveEffects(),
-    retry: false,
   });
 }
 
@@ -170,7 +160,6 @@ export function useUpdateLocation() {
         invalidateHome(queryClient),
       ]);
     },
-    retry: false,
   });
 }
 
@@ -181,6 +170,5 @@ export function useDeactivateResponsiblePerson() {
   return useMutation({
     mutationFn: (id: string): Promise<void> => deactivate.mutateAsync(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: responsiblePeopleKeys.people() }),
-    retry: false,
   });
 }

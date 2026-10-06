@@ -7,6 +7,5 @@ export function useRebuildBalancesMutation() {
       () => window.accountingApi.data.rebuildBalances(),
       'Не вдалося відновити залишки',
     ),
-    retry: false,
   });
 }

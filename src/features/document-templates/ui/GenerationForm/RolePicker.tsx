@@ -63,7 +63,6 @@ function InventoryPicker({ id, ariaLabel, value, onPick, onClear }: Pick<Props, 
       selectedItemError={value === null ? null : summaries.error}
       onChange={(inventoryItemId) => void pick(inventoryItemId)}
       onBlur={() => undefined}
-      disabled={false}
     />
   );
 }

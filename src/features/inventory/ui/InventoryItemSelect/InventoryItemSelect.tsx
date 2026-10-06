@@ -18,7 +18,7 @@ type InventoryItemSelectProps = {
   readonly selectedItemError: Error | null;
   readonly onChange: (value: string) => void;
   readonly onBlur: () => void;
-  readonly disabled: boolean;
+  readonly disabled?: boolean;
 };
 
 export function InventoryItemSelect({

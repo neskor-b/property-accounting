@@ -49,7 +49,6 @@ export function useOperationJournalQuery(parameters: OperationJournalRequest) {
         () => window.accountingApi.operations.list(parameters),
         'Не вдалося завантажити журнал операцій',
       ),
-    retry: false,
   }));
 }
 
@@ -61,7 +60,6 @@ export function useOperationCardQuery(operationId: string) {
         () => window.accountingApi.operations.getCard(operationId),
         'Не вдалося завантажити картку операції',
       ),
-    retry: false,
   }));
 }
 
@@ -92,7 +90,6 @@ export function useAvailableBalancesQuery(request: OperationAvailableBalancesReq
         ? skipToken
         : () => fetchAvailableBalances(request),
     enabled: request !== null,
-    retry: false,
   }));
 }
 
@@ -103,7 +100,6 @@ export function useAvailableBalancesLoader() {
     queryClient.fetchQuery(queryOptions({
       queryKey: operationKeys.availableBalances(request),
       queryFn: () => fetchAvailableBalances(request),
-      retry: false,
     }));
 }
 
@@ -119,7 +115,6 @@ export function useSourcePeopleQuery(locationId: string) {
             'Не вдалося прочитати осіб із залишком',
           ),
     enabled: locationId !== '',
-    retry: false,
   }));
 }
 
@@ -163,7 +158,6 @@ export function usePostOperationMutation() {
     onSuccess: async () => {
       await Promise.all([invalidateOperations(queryClient), invalidateAvailableBalances(queryClient, 'none')]);
     },
-    retry: false,
   });
 }
 
@@ -183,7 +177,6 @@ export function useUpdateOperationMutation(operationId: string) {
         invalidateAvailableBalances(queryClient, 'none'),
       ]);
     },
-    retry: false,
   });
 }
 
@@ -196,7 +189,6 @@ export function useOperationTagsMutation(operationId: string) {
         'Не вдалося зберегти позначки',
       ),
     onSuccess: async () => invalidateOperations(queryClient, operationId),
-    retry: false,
   });
 }
 
@@ -209,7 +201,6 @@ export function useDeleteDraftOperationMutation(operationId: string) {
         'Не вдалося видалити чернетку операції',
       ),
     onSuccess: async () => invalidateOperations(queryClient, operationId),
-    retry: false,
   });
 }
 

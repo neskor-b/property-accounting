@@ -17,7 +17,7 @@ type SearchSelectProps = {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly onBlur: () => void;
-  readonly disabled: boolean;
+  readonly disabled?: boolean;
   // §8.7: an empty catalog is named when the field appears, not only when its dropdown opens.
   readonly emptyNotice: ReactNode;
   // An action at the dropdown's end (for example, “Create document”); null when unavailable.

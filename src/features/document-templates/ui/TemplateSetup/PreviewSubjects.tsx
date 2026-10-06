@@ -35,7 +35,6 @@ export function PreviewSubjects({ source, person, onPersonChange, itemId, item, 
             selectedItemError={itemId === '' ? null : itemError}
             onChange={onItemChange}
             onBlur={() => undefined}
-            disabled={false}
           />
         </Form.Item> : null}
       </Flex>

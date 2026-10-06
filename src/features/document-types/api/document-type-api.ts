@@ -34,7 +34,6 @@ export function useDocumentTypes(includeInactive = false) {
         () => window.accountingApi.documentTypes.list(includeInactive),
         'Не вдалося завантажити типи документів',
       ),
-    retry: false,
   }));
 }
 
@@ -54,7 +53,6 @@ export function useDocumentTypeStatuses(documentTypeId: string | null, includeIn
         'Не вдалося завантажити статуси типу документа',
       ),
     enabled: documentTypeId !== null,
-    retry: false,
   }));
 }
 
@@ -70,7 +68,6 @@ export function useCreateDocumentType() {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.lists() });
       void invalidateHome(queryClient);
     },
-    retry: false,
   });
 }
 
@@ -86,7 +83,6 @@ export function useRenameDocumentType() {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.lists() });
       void invalidateHome(queryClient);
     },
-    retry: false,
   });
 }
 
@@ -102,7 +98,6 @@ export function useSetDocumentTypeCausesMovement() {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.lists() });
       void invalidateHome(queryClient);
     },
-    retry: false,
   });
 }
 
@@ -117,7 +112,6 @@ export function useSetDocumentTypeRequiredFields() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.lists() });
     },
-    retry: false,
   });
 }
 
@@ -134,7 +128,6 @@ export function useSetDocumentTypeStatusRoute() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.statusRoutes() });
     },
-    retry: false,
   });
 }
 
@@ -150,7 +143,6 @@ export function useSetDocumentTypeStatusFinality() {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.statusRoutes() });
       void invalidateHome(queryClient);
     },
-    retry: false,
   });
 }
 
@@ -166,6 +158,5 @@ export function useDeactivateDocumentType() {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.lists() });
       void invalidateHome(queryClient);
     },
-    retry: false,
   });
 }

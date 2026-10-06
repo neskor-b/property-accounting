@@ -329,7 +329,6 @@ function OperationLineRow({
                     shareField.onChange('');
                   }}
                   onBlur={field.onBlur}
-                  disabled={false}
                 />
               )}
             />

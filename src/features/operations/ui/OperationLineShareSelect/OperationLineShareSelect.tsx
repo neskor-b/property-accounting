@@ -160,7 +160,6 @@ function HolderShareSelect({
         value={value}
         onChange={(next) => onChange(parseShareValue(next))}
         onBlur={onBlur}
-        disabled={false}
         emptyNotice={
           <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4 }}>
             {emptyHolderMessage(primitive)}

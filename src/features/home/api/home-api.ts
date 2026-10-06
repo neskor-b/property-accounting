@@ -14,7 +14,6 @@ export function useHomeDashboardQuery() {
       () => window.accountingApi.home.getDashboard(),
       'Не вдалося завантажити головну сторінку',
     ),
-    retry: false,
   }));
 }
 

@@ -24,7 +24,6 @@ export function useTemplateListQuery() {
       () => window.accountingApi.documentTemplates.list(),
       'Не вдалося завантажити шаблони',
     ),
-    retry: false,
   }));
 }
 
@@ -35,7 +34,6 @@ export function useTemplateQuery(id: string) {
       () => window.accountingApi.documentTemplates.get(id),
       'Не вдалося завантажити шаблон',
     ),
-    retry: false,
   }));
 }
 
@@ -51,7 +49,6 @@ export function useTemplateImportMutation() {
         await queryClient.invalidateQueries({ queryKey: templateKeys.list() });
       }
     },
-    retry: false,
   });
 }
 
@@ -69,7 +66,6 @@ export function useTemplateRenameMutation() {
         invalidateGeneratedDocuments(queryClient),
       ]);
     },
-    retry: false,
   });
 }
 
@@ -87,7 +83,6 @@ export function useTemplateDeleteMutation() {
         invalidateGeneratedDocuments(queryClient),
       ]);
     },
-    retry: false,
   });
 }
 
@@ -97,7 +92,6 @@ export function useTemplateOpenOriginalMutation() {
       () => window.accountingApi.documentTemplates.openOriginal(id),
       'Не вдалося відкрити оригінал шаблону',
     ),
-    retry: false,
   });
 }
 
@@ -111,7 +105,6 @@ export function useTemplateFieldKindMutation(templateId: string) {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: templateKeys.detail(templateId) });
     },
-    retry: false,
   });
 }
 
@@ -125,7 +118,6 @@ function useTemplateRoleMutation<Request, Value>(input: {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: templateKeys.detail(input.templateId) });
     },
-    retry: false,
   });
 }
 
@@ -169,7 +161,6 @@ export function useTemplateFieldCaseMutation(templateId: string) {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: templateKeys.detail(templateId) });
     },
-    retry: false,
   });
 }
 
@@ -180,7 +171,6 @@ export function useInflectMutation() {
       () => window.accountingApi.documentTemplates.inflect(items),
       'Не вдалося відмінити значення',
     ),
-    retry: false,
   });
 }
 
@@ -193,7 +183,6 @@ export function useInflectionPreviewQuery(items: readonly InflectionRequestDto[]
       'Не вдалося відмінити значення',
     ),
     enabled: items.length > 0,
-    retry: false,
   }));
 }
 
@@ -204,7 +193,6 @@ export function useGeneratedDocumentListQuery(request: GeneratedDocumentSearchRe
       () => window.accountingApi.generatedDocuments.list(request),
       'Не вдалося завантажити сформовані документи',
     ),
-    retry: false,
   }));
 }
 
@@ -219,7 +207,6 @@ export function useGeneratedDocumentValuesQuery(id: string | undefined) {
       );
     },
     enabled: id !== undefined,
-    retry: false,
   }));
 }
 
@@ -240,7 +227,6 @@ export function useGenerateDocumentMutation() {
         queryClient.invalidateQueries({ queryKey: templateKeys.list() }),
       ]);
     },
-    retry: false,
   });
 }
 
@@ -252,7 +238,6 @@ export function useGeneratedDocumentRenameMutation() {
       'Не вдалося перейменувати документ',
     ),
     onSuccess: async () => invalidateGeneratedDocuments(queryClient),
-    retry: false,
   });
 }
 
@@ -264,7 +249,6 @@ export function useGeneratedDocumentLinkMutation() {
       'Не вдалося прив’язати файл до документа',
     ),
     onSuccess: async () => invalidateGeneratedDocuments(queryClient),
-    retry: false,
   });
 }
 
@@ -276,7 +260,6 @@ export function useGeneratedDocumentUnlinkMutation() {
       'Не вдалося відв’язати файл від документа',
     ),
     onSuccess: async () => invalidateGeneratedDocuments(queryClient),
-    retry: false,
   });
 }
 
@@ -294,7 +277,6 @@ export function useGeneratedDocumentDeleteMutation() {
         queryClient.invalidateQueries({ queryKey: templateKeys.list() }),
       ]);
     },
-    retry: false,
   });
 }
 
@@ -304,7 +286,6 @@ export function useGeneratedDocumentOpenMutation() {
       () => window.accountingApi.generatedDocuments.open(id),
       'Не вдалося відкрити сформований документ',
     ),
-    retry: false,
   });
 }
 
@@ -314,6 +295,5 @@ export function useGeneratedDocumentSaveAsMutation() {
       () => window.accountingApi.generatedDocuments.saveAs(id),
       'Не вдалося зберегти сформований документ',
     ),
-    retry: false,
   });
 }

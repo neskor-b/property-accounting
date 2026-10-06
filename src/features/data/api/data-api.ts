@@ -23,7 +23,6 @@ export function useDatabaseLocationQuery() {
           'Не вдалося визначити розташування бази даних',
         ),
       staleTime: Number.POSITIVE_INFINITY,
-      retry: false,
     }),
   );
 }
@@ -35,7 +34,6 @@ export function useRevealDatabaseMutation() {
         () => window.accountingApi.data.revealDatabase(),
         'Не вдалося показати файл бази в теці',
       ),
-    retry: false,
   });
 }
 
@@ -46,7 +44,6 @@ export function useCreateBackupMutation() {
         () => window.accountingApi.data.createBackup(),
         'Не вдалося створити резервну копію',
       ),
-    retry: false,
   });
 }
 
@@ -57,7 +54,6 @@ export function useRestoreBackupMutation() {
         () => window.accountingApi.data.restoreBackup(),
         'Не вдалося відновити резервну копію',
       ),
-    retry: false,
   });
 }
 
@@ -68,7 +64,6 @@ export function useCreateDatabaseMutation() {
         () => window.accountingApi.data.createDatabase(createBackup),
         'Не вдалося створити нову базу',
       ),
-    retry: false,
   });
 }
 
@@ -79,7 +74,6 @@ export function useRelaunchMutation() {
         () => window.accountingApi.data.relaunch(),
         'Не вдалося перезапустити застосунок',
       ),
-    retry: false,
   });
 }
 
@@ -99,7 +93,6 @@ export function useDataIntegrityQuery(options: { readonly enabled: boolean }) {
           'Не вдалося перевірити цілісність даних',
         ),
       enabled: options.enabled,
-      retry: false,
     }),
   );
 }
