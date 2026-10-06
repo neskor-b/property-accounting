@@ -1,5 +1,4 @@
 import {
-  App as AntdApp,
   Button,
   Dropdown,
   Empty,
@@ -17,9 +16,9 @@ import type { OperationTypeDto } from '../../../../shared/contracts';
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 import {
-  failureNotification,
   publicErrorOf,
 } from '../../../../renderer/lib/invoke-accounting-api';
+import { useFailureToast } from '../../../../renderer/lib/notifications';
 import { useDocumentTypes } from '../../../document-types';
 import { ReferenceNameModal } from '../../../references';
 import {
@@ -40,7 +39,7 @@ type OperationTypeSectionProps = {
 };
 
 export function OperationTypeSection({ query, searchField }: OperationTypeSectionProps) {
-  const { notification } = AntdApp.useApp();
+  const toastFailure = useFailureToast();
   const catalog = useOperationTypes(true);
   const documentTypes = useDocumentTypes(true);
   const creation = useCreateOperationType();
@@ -108,11 +107,7 @@ export function OperationTypeSection({ query, searchField }: OperationTypeSectio
           onChange={(required) =>
             void basisRequired
               .mutateAsync({ operationTypeId: record.id, required })
-              .catch((error: unknown) =>
-                notification.error(
-                  failureNotification(error, 'Не вдалося змінити обовʼязковість підстави'),
-                ),
-              )
+              .catch(toastFailure('Не вдалося змінити обовʼязковість підстави'))
           }
         />
       ),
@@ -188,11 +183,7 @@ export function OperationTypeSection({ query, searchField }: OperationTypeSectio
             void deactivation
               .mutateAsync(record.id)
               .then(() => setDeactivationTarget(null))
-              .catch((error: unknown) =>
-                notification.error(
-                  failureNotification(error, 'Не вдалося деактивувати тип операції'),
-                ),
-              )
+              .catch(toastFailure('Не вдалося деактивувати тип операції'))
           }
           onCancel={() => setDeactivationTarget(null)}
         >

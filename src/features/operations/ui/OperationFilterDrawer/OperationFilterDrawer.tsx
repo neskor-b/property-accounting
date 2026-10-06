@@ -1,10 +1,10 @@
-import { App as AntdApp, DatePicker, Select, Space } from 'antd';
+import { DatePicker, Select, Space } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FilterDrawer } from '../../../../renderer/lib/components';
 import { useOperationTypes } from '../../../operation-types';
 import type { OperationFilterValues } from '../../model/operation-list-filters';
-import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { useQueryFailureNotice } from '../../../../renderer/lib/notifications';
 
 const filterDateFormat = 'YYYY-MM-DD';
 const fieldWidth = { width: '100%' };
@@ -26,22 +26,15 @@ type OperationFilterDrawerProps = {
 };
 
 export function OperationFilterDrawer({ filters, onApply }: OperationFilterDrawerProps) {
-  const { notification } = AntdApp.useApp();
   const [draft, setDraft] = useState<OperationFilterValues>(filters);
   // `true`: a deactivated operation type stops being offered by the creation wizard (§8.2.1), but
   // its past operations must stay findable, so the filter — unlike the wizard — includes it.
   const operationTypes = useOperationTypes(true);
 
-  useEffect(() => {
-    if (operationTypes.error) {
-      notification.error(
-        {
-          key: 'operation-filter-types-error',
-          ...failureNotification(operationTypes.error, 'Не вдалося завантажити типи операцій'),
-        },
-      );
-    }
-  }, [notification, operationTypes.error]);
+  useQueryFailureNotice(operationTypes.error, {
+    key: 'operation-filter-types-error',
+    message: 'Не вдалося завантажити типи операцій',
+  });
 
   function handleOpen(): void {
     // The draft's whole reason for existing (docs/rules/renderer.md §6b): re-seed from the

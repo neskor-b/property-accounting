@@ -12,10 +12,11 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { useFailureToast, useQueryFailureNotice } from '../../../../renderer/lib/notifications';
 import { useReferenceOptions } from '../../../references';
 import {
   useDocumentTypeStatuses,
@@ -37,6 +38,7 @@ type RouteFormValues = {
 };
 
 export function DocumentTypeStatusRoute({ documentTypeId }: DocumentTypeStatusRouteProps) {
+  const toastFailure = useFailureToast();
   const { notification } = AntdApp.useApp();
   const savedRoute = useDocumentTypeStatuses(documentTypeId, true);
   const statuses = useReferenceOptions('STATUS');
@@ -44,14 +46,10 @@ export function DocumentTypeStatusRoute({ documentTypeId }: DocumentTypeStatusRo
   const finality = useSetDocumentTypeStatusFinality();
   const [statusToAdd, setStatusToAdd] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (statuses.error) {
-      notification.error({
-        key: 'document-type-status-options-error',
-        ...failureNotification(statuses.error, 'Не вдалося завантажити довідник статусів'),
-      });
-    }
-  }, [notification, statuses.error]);
+  useQueryFailureNotice(statuses.error, {
+    key: 'document-type-status-options-error',
+    message: 'Не вдалося завантажити довідник статусів',
+  });
 
   const saved = savedRoute.data ?? [];
   const { control, handleSubmit } = useForm<RouteFormValues>({
@@ -101,11 +99,7 @@ export function DocumentTypeStatusRoute({ documentTypeId }: DocumentTypeStatusRo
           onChange={(isFinal) =>
             void finality
               .mutateAsync({ documentTypeId, statusId: record.statusId, isFinal })
-              .catch((error: unknown) =>
-                notification.error(
-                  failureNotification(error, 'Не вдалося змінити завершальність статусу'),
-                ),
-              )
+              .catch(toastFailure('Не вдалося змінити завершальність статусу'))
           }
         />
       ),

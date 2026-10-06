@@ -1,5 +1,4 @@
 import {
-  App as AntdApp,
   Card,
   Descriptions,
   Flex,
@@ -13,7 +12,7 @@ import {
 import type { useDocumentCardQuery } from '../../api/document-api';
 import { useDocumentSignedMutation, useDocumentStatusMutation } from '../../api/document-api';
 import { useDocumentTypeStatuses } from '../../../document-types';
-import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { useFailureToast } from '../../../../renderer/lib/notifications';
 import { sortedStatusRoute } from '../../model/document-status-route';
 
 type DocumentCardData = NonNullable<ReturnType<typeof useDocumentCardQuery>['data']>;
@@ -23,7 +22,7 @@ interface DocumentSummaryProps {
 }
 
 export function DocumentSummary({ document }: DocumentSummaryProps) {
-  const { notification } = AntdApp.useApp();
+  const toastFailure = useFailureToast();
   const { token } = theme.useToken();
   const statuses = useDocumentTypeStatuses(document.documentTypeId);
   const setStatus = useDocumentStatusMutation(document.id);
@@ -95,11 +94,7 @@ export function DocumentSummary({ document }: DocumentSummaryProps) {
               onChange={(statusId: string) =>
                 void setStatus
                   .mutateAsync(statusId)
-                  .catch((error: unknown) =>
-                    notification.error(
-                      failureNotification(error, 'Не вдалося змінити статус документа'),
-                    ),
-                  )
+                  .catch(toastFailure('Не вдалося змінити статус документа'))
               }
               options={routeStatuses.map((status) => ({
                 value: status.statusId,
@@ -143,11 +138,7 @@ export function DocumentSummary({ document }: DocumentSummaryProps) {
               onChange={(checked: boolean) =>
                 void setSigned
                   .mutateAsync(checked)
-                  .catch((error: unknown) =>
-                    notification.error(
-                      failureNotification(error, 'Не вдалося змінити ознаку «підписано»'),
-                    ),
-                  )
+                  .catch(toastFailure('Не вдалося змінити ознаку «підписано»'))
               }
             />
 

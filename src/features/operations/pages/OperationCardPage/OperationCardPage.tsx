@@ -19,6 +19,7 @@ import {
   TagEditor,
 } from '../../../../renderer/lib/components';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { useFailureToast } from '../../../../renderer/lib/notifications';
 import type { OperationCardDto } from '../../../../shared/contracts';
 import { invalidateDocument } from '../../../documents';
 import { invalidateInventory } from '../../../inventory';
@@ -46,6 +47,7 @@ function timestampLabel(timestamp: string | null): string {
 const positionForms = { one: 'позиція', few: 'позиції', many: 'позицій', other: 'позиції' };
 
 export function OperationCardPage() {
+  const toastFailure = useFailureToast();
   const { notification } = AntdApp.useApp();
   const { operationId } = operationCardRoute.useParams();
   const editLinkProps = useLinkProps({
@@ -191,11 +193,7 @@ export function OperationCardPage() {
           onChange={(next) =>
             void setTags
               .mutateAsync(next)
-              .catch((error: unknown) =>
-                notification.error(
-                  failureNotification(error, 'Не вдалося зберегти позначки'),
-                ),
-              )
+              .catch(toastFailure('Не вдалося зберегти позначки'))
           }
         />
 

@@ -1,6 +1,6 @@
-import { App as AntdApp, Card, Flex, Space, Switch, Typography } from 'antd';
+import { Card, Flex, Space, Switch, Typography } from 'antd';
 import type { DocumentTypeDto } from '../../../../shared/contracts';
-import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { useFailureToast } from '../../../../renderer/lib/notifications';
 import { InfoHint } from '../../../../renderer/lib/components';
 import { documentTypeBasisHint } from '../../model/document-type-basis';
 import { useSetDocumentTypeCausesMovement } from '../../api/document-type-api';
@@ -10,7 +10,7 @@ type DocumentTypeMovementSwitchProps = {
 };
 
 export function DocumentTypeMovementSwitch({ documentType }: DocumentTypeMovementSwitchProps) {
-  const { notification } = AntdApp.useApp();
+  const toastFailure = useFailureToast();
   const movement = useSetDocumentTypeCausesMovement();
 
   return (
@@ -31,11 +31,7 @@ export function DocumentTypeMovementSwitch({ documentType }: DocumentTypeMovemen
             onChange={(causesMovement) =>
               void movement
                 .mutateAsync({ documentTypeId: documentType.id, causesMovement })
-                .catch((error: unknown) =>
-                  notification.error(
-                    failureNotification(error, 'Не вдалося змінити можливість використання як підстави операції'),
-                  ),
-                )
+                .catch(toastFailure('Не вдалося змінити можливість використання як підстави операції'))
             }
           />
           <Typography.Text>Може бути підставою операції</Typography.Text>

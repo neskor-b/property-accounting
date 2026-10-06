@@ -10,6 +10,7 @@ import {
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import styles from './DocumentCardPage.module.css';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { useFailureToast } from '../../../../renderer/lib/notifications';
 import { useDocumentCardQuery, useDocumentDeleteMutation, useDocumentTagsMutation } from '../../api/document-api';
 import { DocumentCardTabs } from '../../ui/DocumentCardTabs';
 import { DocumentSummary } from '../../ui/DocumentSummary';
@@ -17,6 +18,7 @@ import { DocumentSummary } from '../../ui/DocumentSummary';
 const documentCardRoute = getRouteApi('/documents/$documentId');
 
 export function DocumentCardPage() {
+  const toastFailure = useFailureToast();
   const { notification } = AntdApp.useApp();
   const { documentId } = documentCardRoute.useParams();
   const { GeneratedFilesSection } = documentCardRoute.useRouteContext();
@@ -65,11 +67,7 @@ export function DocumentCardPage() {
           onChange={(next) =>
             void setTags
               .mutateAsync(next)
-              .catch((error: unknown) =>
-                notification.error(
-                  failureNotification(error, 'Не вдалося зберегти позначки'),
-                ),
-              )
+              .catch(toastFailure('Не вдалося зберегти позначки'))
           }
         />
         <DocumentSummary document={document} />

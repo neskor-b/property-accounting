@@ -6,8 +6,10 @@ import {
   useRevealDatabaseMutation,
 } from '../../api/data-api';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { useFailureToast } from '../../../../renderer/lib/notifications';
 
 export function DatabaseLocationSection() {
+  const toastFailure = useFailureToast();
   const { notification } = AntdApp.useApp();
   const location = useDatabaseLocationQuery();
   const reveal = useRevealDatabaseMutation();
@@ -44,11 +46,7 @@ export function DatabaseLocationSection() {
             onClick={() =>
               void reveal
                 .mutateAsync()
-                .catch((error: unknown) =>
-                  notification.error(
-                    failureNotification(error, 'Не вдалося показати файл бази в теці'),
-                  ),
-                )
+                .catch(toastFailure('Не вдалося показати файл бази в теці'))
             }
           >
             Показати в теці

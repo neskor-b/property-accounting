@@ -1,5 +1,5 @@
-import { App as AntdApp, Input, Select, Space, Typography } from 'antd';
-import { useEffect, useState } from 'react';
+import { Input, Select, Space, Typography } from 'antd';
+import { useState } from 'react';
 import { FilterDrawer, SearchSelect } from '../../../../renderer/lib/components';
 import { DocumentTypeTabs } from '../DocumentTypeTabs/DocumentTypeTabs';
 import { formatDocumentLabel, useDocumentOptionSource } from '../../../documents';
@@ -9,7 +9,7 @@ import {
   type InventoryFilterValues,
   type InventoryServiceStateFilter,
 } from '../../model/inventory-list-filters';
-import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { useQueryFailureNotice } from '../../../../renderer/lib/notifications';
 
 const fieldWidth = { width: '100%' };
 
@@ -31,7 +31,6 @@ type InventoryFilterDrawerProps = {
 };
 
 export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawerProps) {
-  const { notification } = AntdApp.useApp();
   const [draft, setDraft] = useState<InventoryFilterValues>(filters);
   const books = useReferenceOptions('ACCOUNTING_BOOK');
   const categories = useReferenceOptions('INVENTORY_CATEGORY');
@@ -47,38 +46,22 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
     linkedToInventory: true,
   });
 
-  useEffect(() => {
-    const failures = [
-      {
-        key: 'inventory-filter-books-error',
-        error: books.error,
-        message: 'Не вдалося завантажити книги обліку',
-      },
-      {
-        key: 'inventory-filter-categories-error',
-        error: categories.error,
-        message: 'Не вдалося завантажити категорії майна',
-      },
-      {
-        key: 'inventory-filter-locations-error',
-        error: locations.error,
-        message: 'Не вдалося завантажити місця зберігання',
-      },
-      {
-        key: 'inventory-filter-persons-error',
-        error: persons.error,
-        message: 'Не вдалося завантажити відповідальних осіб',
-      },
-    ];
-    for (const failure of failures) {
-      if (failure.error) {
-        notification.error({
-          key: failure.key,
-          ...failureNotification(failure.error, failure.message),
-        });
-      }
-    }
-  }, [books.error, categories.error, locations.error, notification, persons.error]);
+  useQueryFailureNotice(books.error, {
+    key: 'inventory-filter-books-error',
+    message: 'Не вдалося завантажити книги обліку',
+  });
+  useQueryFailureNotice(categories.error, {
+    key: 'inventory-filter-categories-error',
+    message: 'Не вдалося завантажити категорії майна',
+  });
+  useQueryFailureNotice(locations.error, {
+    key: 'inventory-filter-locations-error',
+    message: 'Не вдалося завантажити місця зберігання',
+  });
+  useQueryFailureNotice(persons.error, {
+    key: 'inventory-filter-persons-error',
+    message: 'Не вдалося завантажити відповідальних осіб',
+  });
 
   function handleOpen(): void {
     // The draft's whole reason for existing (docs/rules/renderer.md §6b): re-seed from the

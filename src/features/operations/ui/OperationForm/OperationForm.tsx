@@ -1,9 +1,9 @@
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import { operationTypesForPrimitive } from '../../model/operation-type-scope';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { App as AntdApp, Button, Card, Flex, Form, Space } from 'antd';
+import { Button, Card, Flex, Form, Space } from 'antd';
 import { useNavigate } from '@tanstack/react-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { InfoHint } from '../../../../renderer/lib/components';
 import { parseQuantityMilli } from '../../../../renderer/lib/parse-quantity';
@@ -27,7 +27,7 @@ import { OperationHeaderFields } from '../OperationHeaderFields';
 import { OperationHolderFields } from '../OperationHolderFields';
 import { OperationLinesFields } from '../OperationLinesFields';
 import styles from './OperationForm.module.css';
-import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import { useQueryFailureNotice, useSaveFailure } from '../../../../renderer/lib/notifications';
 
 type OperationFormProps = {
   readonly mode: 'create' | 'edit';
@@ -53,7 +53,6 @@ export function OperationForm({
   onSaveDraft,
   onSaveAndPost,
 }: OperationFormProps) {
-  const { notification } = AntdApp.useApp();
   const operationTypes = useOperationTypes();
   const scope = mode === 'create' ? primitiveScope : null;
   const availableTypes = operationTypesForPrimitive(operationTypes.data ?? [], scope);
@@ -94,6 +93,7 @@ export function OperationForm({
     },
     defaultValues,
   });
+  const applySaveFailure = useSaveFailure({ setError, message: 'Не вдалося зберегти операцію' });
 
   const navigate = useNavigate();
   const operationTypeId = useWatch({ control, name: 'operationTypeId' });
@@ -133,29 +133,14 @@ export function OperationForm({
       : null,
   );
 
-  useEffect(() => {
-    if (sourceBalances.error) {
-      notification.error({
-        key: 'operation-source-balance-preview-error',
-        ...failureNotification(
-          sourceBalances.error,
-          'Не вдалося розрахувати залишки сторони вибуття',
-        ),
-      });
-    }
-  }, [notification, sourceBalances.error]);
-
-  useEffect(() => {
-    if (destinationBalances.error) {
-      notification.error({
-        key: 'operation-destination-balance-preview-error',
-        ...failureNotification(
-          destinationBalances.error,
-          'Не вдалося розрахувати залишки сторони призначення',
-        ),
-      });
-    }
-  }, [destinationBalances.error, notification]);
+  useQueryFailureNotice(sourceBalances.error, {
+    key: 'operation-source-balance-preview-error',
+    message: 'Не вдалося розрахувати залишки сторони вибуття',
+  });
+  useQueryFailureNotice(destinationBalances.error, {
+    key: 'operation-destination-balance-preview-error',
+    message: 'Не вдалося розрахувати залишки сторони призначення',
+  });
 
   // No component outside `InventoryItemSelect` exposes a chosen item's friendly label; the line
   // list resolves all selected rows in one summary batch and reports each result through this callback.
@@ -200,13 +185,7 @@ export function OperationForm({
     try {
       await save(values);
     } catch (error) {
-      const failure = publicErrorOf(error, 'Не вдалося зберегти операцію');
-      const failedField = failure ? operationSaveFailureField(failure.code) : null;
-      if (failure && failedField) {
-        setError(failedField, { type: 'server', message: failure.message }, { shouldFocus: true });
-        return;
-      }
-      notification.error(failureNotification(error, 'Не вдалося зберегти операцію'));
+      applySaveFailure(error, operationSaveFailureField);
     }
   }
 

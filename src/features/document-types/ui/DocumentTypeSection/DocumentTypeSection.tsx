@@ -1,6 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
-  App as AntdApp,
   Button,
   Dropdown,
   Empty,
@@ -17,9 +16,9 @@ import type { DocumentTypeDto } from '../../../../shared/contracts';
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, LoadingState } from '../../../../renderer/lib/components';
 import {
-  failureNotification,
   publicErrorOf,
 } from '../../../../renderer/lib/invoke-accounting-api';
+import { useFailureToast } from '../../../../renderer/lib/notifications';
 import {
   useCreateDocumentType,
   useDeactivateDocumentType,
@@ -34,7 +33,7 @@ type DocumentTypeSectionProps = {
 };
 
 export function DocumentTypeSection({ query, searchField }: DocumentTypeSectionProps) {
-  const { notification } = AntdApp.useApp();
+  const toastFailure = useFailureToast();
   const catalog = useDocumentTypes(true);
   const creation = useCreateDocumentType();
   const deactivation = useDeactivateDocumentType();
@@ -112,11 +111,7 @@ export function DocumentTypeSection({ query, searchField }: DocumentTypeSectionP
               void deactivation
                 .mutateAsync({ documentTypeId: record.id })
                 .then(() => setDeactivationTarget(null))
-                .catch((error: unknown) =>
-                  notification.error(
-                    failureNotification(error, 'Не вдалося деактивувати тип документа'),
-                  ),
-                )
+                .catch(toastFailure('Не вдалося деактивувати тип документа'))
             }
             onCancel={() => setDeactivationTarget(null)}
           >

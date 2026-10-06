@@ -7,6 +7,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { AlertState, LoadingState } from '../../../../renderer/lib/components';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import { useFailureToast } from '../../../../renderer/lib/notifications';
 import type { PersonAttributeDto } from '../../../../shared/contracts';
 import { ReferenceNameModal } from '../../../references';
 import {
@@ -28,6 +29,7 @@ const newAttributeSchema = z.object({ name: z.string().trim().min(1, 'Назва
 type NewAttributeValues = z.infer<typeof newAttributeSchema>;
 
 export function PersonAttributesModal({ open, onClose }: Props) {
+  const toastFailure = useFailureToast();
   const { notification, modal } = AntdApp.useApp();
   const inputId = useId();
   const attributes = usePersonAttributesQuery();
@@ -142,7 +144,7 @@ export function PersonAttributesModal({ open, onClose }: Props) {
                   cancelText: 'Скасувати',
                   okButtonProps: { className: 'person-attribute-deactivate-confirm' },
                   onOk: () => deactivate.mutateAsync(attribute.id).catch((error: unknown) => {
-                    notification.error(failureNotification(error, 'Не вдалося деактивувати реквізит'));
+                    toastFailure('Не вдалося деактивувати реквізит')(error);
                     throw error;
                   }),
                 });
@@ -166,7 +168,7 @@ export function PersonAttributesModal({ open, onClose }: Props) {
                   cancelText: 'Скасувати',
                   okButtonProps: { danger: true },
                   onOk: () => remove.mutateAsync(attribute.id).catch((error: unknown) => {
-                    notification.error(failureNotification(error, 'Не вдалося видалити реквізит'));
+                    toastFailure('Не вдалося видалити реквізит')(error);
                     throw error;
                   }),
                 });

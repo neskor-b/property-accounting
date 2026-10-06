@@ -1,10 +1,10 @@
 import { App as AntdApp, Alert, Button, Card, Descriptions, Flex, Tag, Typography } from 'antd';
-import { useEffect } from 'react';
 import type { DataIntegrityReportDto } from '../../../../shared/contracts';
 import { InfoHint } from '../../../../renderer/lib/components';
 import { useBalanceRebuild } from '../../../../renderer/lib/balance-rebuild';
 import { useDataIntegrityQuery } from '../../api/data-api';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { useQueryFailureNotice } from '../../../../renderer/lib/notifications';
 
 type IntegrityReportSectionProps = {
   readonly checkRequested: boolean;
@@ -54,16 +54,10 @@ export function IntegrityReportSection({
   const report = useDataIntegrityQuery({ enabled: checkRequested });
   const rebuild = useBalanceRebuild();
 
-  useEffect(() => {
-    if (report.error) {
-      notification.error(
-        {
-          key: 'data-integrity-query-error',
-          ...failureNotification(report.error, 'Не вдалося перевірити цілісність даних'),
-        },
-      );
-    }
-  }, [notification, report.error]);
+  useQueryFailureNotice(report.error, {
+    key: 'data-integrity-query-error',
+    message: 'Не вдалося перевірити цілісність даних',
+  });
 
   async function rebuildBalances(): Promise<void> {
     try {

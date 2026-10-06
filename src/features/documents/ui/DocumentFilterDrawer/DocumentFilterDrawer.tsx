@@ -1,11 +1,11 @@
-import { App as AntdApp, DatePicker, Select, Space } from 'antd';
+import { DatePicker, Select, Space } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FilterDrawer } from '../../../../renderer/lib/components';
 import { useDocumentTypeStatuses, useDocumentTypes } from '../../../document-types';
 import { useReferenceOptions } from '../../../references';
 import type { DocumentFilterValues } from '../../model/useDocumentSearch';
-import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { useQueryFailureNotice } from '../../../../renderer/lib/notifications';
 
 const filterDateFormat = 'YYYY-MM-DD';
 const fieldWidth = { width: '100%' };
@@ -27,39 +27,23 @@ type DocumentFilterDrawerProps = {
 };
 
 export function DocumentFilterDrawer({ filters, onApply }: DocumentFilterDrawerProps) {
-  const { notification } = AntdApp.useApp();
   const [draft, setDraft] = useState<DocumentFilterValues>(filters);
   const documentTypes = useDocumentTypes(true);
   const statuses = useDocumentTypeStatuses(draft.documentTypeId);
   const registers = useReferenceOptions('DOCUMENT_REGISTER');
 
-  useEffect(() => {
-    const failures = [
-      {
-        key: 'document-filter-types-error',
-        error: documentTypes.error,
-        message: 'Не вдалося завантажити типи документів',
-      },
-      {
-        key: 'document-filter-statuses-error',
-        error: statuses.error,
-        message: 'Не вдалося завантажити статуси документів',
-      },
-      {
-        key: 'document-filter-registers-error',
-        error: registers.error,
-        message: 'Не вдалося завантажити журнали реєстрації',
-      },
-    ];
-    for (const failure of failures) {
-      if (failure.error) {
-        notification.error({
-          key: failure.key,
-          ...failureNotification(failure.error, failure.message),
-        });
-      }
-    }
-  }, [documentTypes.error, notification, registers.error, statuses.error]);
+  useQueryFailureNotice(documentTypes.error, {
+    key: 'document-filter-types-error',
+    message: 'Не вдалося завантажити типи документів',
+  });
+  useQueryFailureNotice(statuses.error, {
+    key: 'document-filter-statuses-error',
+    message: 'Не вдалося завантажити статуси документів',
+  });
+  useQueryFailureNotice(registers.error, {
+    key: 'document-filter-registers-error',
+    message: 'Не вдалося завантажити журнали реєстрації',
+  });
 
   function handleOpen(): void {
     // The draft's whole reason for existing (docs/rules/renderer.md §6b): re-seed from the
