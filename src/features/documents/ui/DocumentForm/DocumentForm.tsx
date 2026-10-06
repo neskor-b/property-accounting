@@ -1,14 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { App as AntdApp, Alert, Button, Col, Form, Row, Select, Typography } from 'antd';
-import { useEffect, useRef } from 'react';
+import { Alert, Button, Col, Form, Row, Select, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import type { DocumentDto } from '../../../../shared/contracts';
 import { FormActions } from '../../../../renderer/lib/components';
 import { useDocumentTypes } from '../../../document-types';
-import {
-  failureNotification,
-  publicErrorOf,
-} from '../../../../renderer/lib/invoke-accounting-api';
+import { useSaveFailure } from '../../../../renderer/lib/notifications';
+import { useFollowSavedRecord } from '../../../../renderer/lib/use-follow-saved-record';
 import {
   buildDocumentFormSchema,
   documentFormDefaults,
@@ -29,7 +26,6 @@ export function DocumentForm({
   saveDocumentDetails,
   isSaving,
 }: DocumentFormProps) {
-  const { notification } = AntdApp.useApp();
   const documentTypes = useDocumentTypes();
   const documentType =
     documentTypes.data?.find((type) => type.id === document.documentTypeId) ?? null;
@@ -47,34 +43,19 @@ export function DocumentForm({
     resolver: schema ? zodResolver(schema) : undefined,
     defaultValues: documentFormDefaults(document, document.documentTypeId),
   });
-  const loadedDocumentUpdatedAt = useRef(document.updatedAt);
-  const resetAfterSuccessfulSave = useRef(false);
-
-  // A sanctioned §8 effect, the same shape `InventoryForm` uses: the saved document is an
-  // authoritative value that arrives later and the form must follow it, while a dirty form is left
-  // alone unless the user's own save produced the new version.
-  useEffect(() => {
-    const receivedAuthoritativeDocument = loadedDocumentUpdatedAt.current !== document.updatedAt;
-    if (receivedAuthoritativeDocument && (resetAfterSuccessfulSave.current || !isDirty)) {
-      reset(documentFormDefaults(document, document.documentTypeId));
-      resetAfterSuccessfulSave.current = false;
-      loadedDocumentUpdatedAt.current = document.updatedAt;
-    }
-  }, [document, isDirty, reset]);
+  const followSave = useFollowSavedRecord({
+    version: document.updatedAt,
+    defaults: documentFormDefaults(document, document.documentTypeId),
+    isDirty,
+    reset,
+  });
+  const applySaveFailure = useSaveFailure({ setError, message: 'Не вдалося зберегти документ' });
 
   async function submitDocumentDetails(values: DocumentFormValues): Promise<void> {
-    resetAfterSuccessfulSave.current = true;
     try {
-      await saveDocumentDetails(values);
+      await followSave(() => saveDocumentDetails(values));
     } catch (error) {
-      resetAfterSuccessfulSave.current = false;
-      const failure = publicErrorOf(error, 'Не вдалося зберегти документ');
-      const failedField = failure ? documentSaveFailureField(failure.code) : null;
-      if (failure && failedField) {
-        setError(failedField, { type: 'server', message: failure.message }, { shouldFocus: true });
-        return;
-      }
-      notification.error(failureNotification(error, 'Не вдалося зберегти документ'));
+      applySaveFailure(error, documentSaveFailureField);
     }
   }
 
@@ -87,14 +68,6 @@ export function DocumentForm({
   ) : !documentType ? (
     <Typography.Text type="secondary">Завантаження типу документа…</Typography.Text>
   ) : (
-    // `submitDocumentDetails` reads/writes `resetAfterSuccessfulSave.current` in an event
-    // handler, not during render — the same pattern `InventoryForm` uses successfully. Verified
-    // empirically (temporary bisection, not committed): this specific component trips
-    // `react-hooks/refs` as a false positive only when it has no watched field anywhere;
-    // `InventoryForm` happens to call `useWatch()` for its own dirty-state warning and never hits
-    // this, but nothing here needs a derived watched value. Reported to keep in mind if this
-    // project ever adopts the React Compiler transform, not just the ESLint rule.
-    // eslint-disable-next-line react-hooks/refs
     <Form layout="vertical" onFinish={handleSubmit(submitDocumentDetails)}>
       <DocumentRequisiteFields
         control={control}
