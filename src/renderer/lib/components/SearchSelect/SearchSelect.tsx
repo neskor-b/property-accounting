@@ -55,7 +55,10 @@ export function SearchSelect({
   const listedEntries = source.options.filter((entry) => entry !== source.retainedOption);
   // Once records carry groups, every record starts with a divider: otherwise a single-option
   // record after a group would read as one more child of that group.
-  const hasGroups = listedEntries.some(isSearchSelectOptionGroup);
+  // A record drawn by its feature can take more than one line, so such lists divide them too.
+  const dividesRecords = listedEntries.some(
+    (entry) => isSearchSelectOptionGroup(entry) || entry.content !== undefined,
+  );
   const groupKeyOf = (value: string | null): string | null =>
     listedEntries
       .filter(isSearchSelectOptionGroup)
@@ -84,7 +87,7 @@ export function SearchSelect({
         )}
         // Dividers sit in the gap between items, and the virtual list measures items without their
         // margins; a grouped list is a page or two of records, so it renders in full instead.
-        virtual={!hasGroups}
+        virtual={!dividesRecords}
         aria-label={label}
         allowClear
         showSearch={{
@@ -108,7 +111,7 @@ export function SearchSelect({
         onActive={(next: string | null) => setActiveGroupKey(groupKeyOf(next))}
         labelRender={(selected) => selectedContents.get(String(selected.value)) ?? selected.label}
         options={listedEntries.map((entry, index) => {
-          const separated = hasGroups && index > 0;
+          const separated = dividesRecords && index > 0;
           // The divider belongs to the list item itself, outside its box: drawn inside the option it
           // would sit under the hover fill and vanish exactly when the option is pointed at. The
           // rule lives under `.popup`, so the same class on the closed field draws nothing.

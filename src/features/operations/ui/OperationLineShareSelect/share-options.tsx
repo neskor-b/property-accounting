@@ -128,22 +128,28 @@ export function shareEntry(
     return {
       value: shareValue(summary.id, 'none'),
       label: `${cardLabel} · ${reason}`,
-      content: <CardOptionContent summary={summary} aside={null} note={reason} />,
+      content: <CardOptionContent summary={summary} state={null} aside={null} note={reason} />,
       disabled: true,
     };
   }
 
+  // Група з однієї частки лише подвоює запис: картка й її єдина частка — один рядок. Частка на
+  // зберіганні мітки не має (так виглядає звичайне майно); введена — мітку стану праворуч.
   const soleShare = shares.length === 1 ? shares[0] : undefined;
-  if (soleShare !== undefined && soleShare.serviceOperationId === null) {
-    const value = shareValue(summary.id, '');
+  if (soleShare !== undefined) {
+    const value = shareValue(summary.id, soleShare.serviceOperationId ?? '');
     const taken = context.takenValues.has(value);
+    const isStored = soleShare.serviceOperationId === null;
+    const label = isStored ? cardLabel : selectedShareLabel(summary, soleShare, shares);
     return {
       value,
-      label: taken ? `${cardLabel}${takenSuffix}` : cardLabel,
-      selectedLabel: cardLabel,
+      label: taken ? `${label}${takenSuffix}` : label,
+      selectedLabel: label,
+      ...(isStored ? {} : { selectedContent: selectedShareContent(summary, soleShare, shares) }),
       content: (
         <CardOptionContent
           summary={summary}
+          state={isStored ? null : shareStateText(soleShare, shares)}
           aside={quantityOf(soleShare.quantityMilli)}
           note={taken ? takenNote : null}
         />
@@ -162,7 +168,7 @@ export function shareEntry(
   return {
     key: summary.id,
     label: cardLabel,
-    content: <CardOptionContent summary={summary} aside={groupAside} note={null} />,
+    content: <CardOptionContent summary={summary} state={null} aside={groupAside} note={null} />,
     options: shares.map((share) => {
       const value = shareValue(summary.id, share.serviceOperationId ?? '');
       const taken = context.takenValues.has(value);

@@ -3,23 +3,39 @@ import styles from './ShareOptionContent.module.css';
 
 /**
  * Картка у списку: номер виділено, бо саме за ним шукають. Праворуч — кількість, коли картка
- * сама є варіантом, або зведення часток, коли вона заголовок групи.
+ * сама є варіантом, або зведення часток, коли вона заголовок групи. `state` — стан єдиної
+ * введеної частки, згорнутої в запис картки: другим рядком під назвою, щоб довга назва не
+ * ділила ширину з ним; частка на зберіганні мітки не має.
  */
 export function CardOptionContent({
   summary,
+  state,
   aside,
   note,
 }: {
   readonly summary: InventorySummaryDto;
+  readonly state: string | null;
   readonly aside: string | null;
   readonly note: string | null;
 }) {
-  return (
+  const line = (
     <div className={styles.card}>
       <span className={styles.number}>{summary.inventoryNumber}</span>
       <span className={styles.name}>{summary.name}</span>
       {note === null ? null : <span className={styles.note}>{note}</span>}
       {aside === null ? null : <span className={styles.aside}>{aside}</span>}
+    </div>
+  );
+  if (state === null) {
+    return line;
+  }
+  return (
+    <div>
+      {line}
+      <div className={styles.meta}>
+        <span className={styles.marker} data-state="service" aria-hidden="true" />
+        {state}
+      </div>
     </div>
   );
 }
