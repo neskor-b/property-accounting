@@ -17,14 +17,14 @@ import {
   InventoryItemSelect,
   useInventorySummariesQuery,
 } from '../../../inventory';
-import { changesServiceState, lineLaunch, takesFromSource } from '../../model/mechanism-sides';
+import { changesServiceState, takesFromSource } from '../../model/mechanism-sides';
 import {
   emptyOperationLine,
   type OperationFormInput,
   type OperationFormValues,
 } from '../../model/operation-form-schema';
 import type { PostingConsequence } from '../../model/posting-consequences';
-import { OperationLineShareSelect, shareValue } from '../OperationLineShareSelect';
+import { lineShareLaunch, OperationLineShareSelect, shareValue } from '../OperationLineShareSelect';
 import styles from './OperationLinesFields.module.css';
 
 type OperationLinesFieldsProps = {
@@ -73,7 +73,7 @@ export function OperationLinesFields({
   const lineShareValues = lines.map((line) =>
     line.inventoryItemId === ''
       ? ''
-      : shareValue(line.inventoryItemId, lineLaunch(primitive, line.serviceOperationId) ?? ''),
+      : shareValue(line.inventoryItemId, lineShareLaunch(primitive, line.serviceOperationId)),
   );
   const inventoryItemIds = lines.map((line) => line.inventoryItemId).filter((id) => id !== '');
   // A summary carries the label and unit that every line needs. This reuses the existing inventory

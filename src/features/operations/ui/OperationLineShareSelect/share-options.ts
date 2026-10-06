@@ -4,7 +4,7 @@ import type { SearchSelectEntry } from '../../../../renderer/lib/components';
 import { formatInventoryItemLabel } from '../../../inventory';
 import type { HolderShareGroup } from '../../api/operation-api';
 import { formatShareOption, formatShareState } from '../../lib/format-share';
-import { eligibleShares } from '../../model/mechanism-sides';
+import { eligibleShares, lineLaunch, UNSELECTED_SHARE } from '../../model/mechanism-sides';
 
 // Значення поля — частка цілком: номер і запуск (`''` — на зберіганні). Те саме поєднання,
 // яким схема форми ловить двічі додану частку.
@@ -20,6 +20,20 @@ export function parseShareValue(value: string): {
   return separator === -1
     ? { inventoryItemId: value, serviceOperationId: '' }
     : { inventoryItemId: value.slice(0, separator), serviceOperationId: value.slice(separator + 1) };
+}
+
+/**
+ * Запуск, який показує поле. «Частку ще не обрано» лишається собою для будь-якого механізму:
+ * `lineLaunch` зводить введення до частки на зберіганні, і без цього рядок із дії над особою
+ * виглядав би обраним, а схема відхиляла б його як необраний.
+ */
+export function lineShareLaunch(
+  primitive: MovementPrimitive | null,
+  serviceOperationId: string,
+): string {
+  return serviceOperationId === UNSELECTED_SHARE
+    ? UNSELECTED_SHARE
+    : (lineLaunch(primitive, serviceOperationId) ?? '');
 }
 
 const noEligibleShareLabel: Partial<Record<MovementPrimitive, string>> = {

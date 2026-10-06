@@ -5,8 +5,9 @@ import type { MovementPrimitive } from '../../../../shared/schemas';
 import { SearchSelect, type SearchSelectOption } from '../../../../renderer/lib/components';
 import { formatInventoryItemLabel } from '../../../inventory';
 import { useHolderShareOptionSource } from '../../api/operation-api';
-import { changesServiceState, lineLaunch, UNSELECTED_SHARE } from '../../model/mechanism-sides';
+import { changesServiceState, UNSELECTED_SHARE } from '../../model/mechanism-sides';
 import {
+  lineShareLaunch,
   parseShareValue,
   selectedShareLabel,
   shareEntry,
@@ -80,7 +81,7 @@ function HolderShareSelect({
   readonly holder: NonNullable<OperationLineShareSelectProps['holder']>;
 }) {
   const { inventoryItemId, serviceOperationId } = line;
-  const launch = lineLaunch(primitive, serviceOperationId) ?? '';
+  const launch = lineShareLaunch(primitive, serviceOperationId);
   const value = inventoryItemId === '' ? '' : shareValue(inventoryItemId, launch);
   const shares = itemShares === null ? null : sortedEligibleShares(primitive, itemShares);
   const selectedShare =
@@ -108,7 +109,7 @@ function HolderShareSelect({
   const source = useHolderShareOptionSource({
     holder,
     selectedValue: value,
-    selectedOption: selectedOptionOf({ value, summary, selectedShare, shares: shares ?? [] }),
+    selectedOption: selectedOptionOf({ value, summary, selectedShare, shares }),
     selectedError: inventoryItemId === '' ? null : summaryError,
     toOption: (group) => shareEntry(group, { primitive, takenValues }),
   });
@@ -167,7 +168,8 @@ function selectedOptionOf({
   readonly value: string;
   readonly summary: InventorySummaryDto | null;
   readonly selectedShare: AvailableBalanceDto | undefined;
-  readonly shares: readonly AvailableBalanceDto[];
+  /** `null` — частки ще читаються (передзаповнення, чернетка, щойно змінений набір рядків). */
+  readonly shares: readonly AvailableBalanceDto[] | null;
 }): SearchSelectOption | null {
   if (value === '') {
     return null;
@@ -176,8 +178,11 @@ function selectedOptionOf({
     // Зведення картки приходить спільним запитом рядків трохи пізніше за значення.
     return { value, label: 'Завантаження…', disabled: true };
   }
+  // Поки частки не прочитано, стан невідомий: лише картка, без хибного «оберіть стан».
   const label =
-    selectedShare === undefined
+    shares === null
+      ? formatInventoryItemLabel(summary)
+      : selectedShare === undefined
       ? `${formatInventoryItemLabel(summary)} · оберіть стан`
       : shares.length === 1 && selectedShare.serviceOperationId === null
         ? formatInventoryItemLabel(summary)

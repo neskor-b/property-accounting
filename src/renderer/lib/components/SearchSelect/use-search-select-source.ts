@@ -167,7 +167,11 @@ export function useSearchSelectSource<Item>(
   const reset = () => {
     setEnteredQuery('');
     setAppliedQuery('');
-    queryClient.removeQueries({ queryKey: [...config.optionsQueryKey], exact: false });
+    // Invalidate, never remove: the field's own observer (and every other row's field reading the
+    // same key) stays subscribed. `removeQueries` destroys a query mid-fetch with a silent cancel,
+    // and an observer still holding it then waits forever — an endless spinner and an empty list.
+    // Invalidation refetches what is still observed while the loaded options stay on screen.
+    void queryClient.invalidateQueries({ queryKey: [...config.optionsQueryKey], exact: false });
   };
 
   const pages = useInfiniteQuery({
