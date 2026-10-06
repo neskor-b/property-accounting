@@ -5,11 +5,8 @@ import type { MovementPrimitive } from '../../../../shared/schemas';
 import { SearchSelect, type SearchSelectOption } from '../../../../renderer/lib/components';
 import { formatInventoryItemLabel } from '../../../inventory';
 import { useHolderShareOptionSource } from '../../api/operation-api';
-import {
-  changesServiceState,
-  eligibleShares,
-  UNSELECTED_SHARE,
-} from '../../model/mechanism-sides';
+import { mechanismCopy } from '../../model/mechanism-copy';
+import { eligibleShares, UNSELECTED_SHARE } from '../../model/mechanism-sides';
 import {
   lineShareLaunch,
   parseShareValue,
@@ -60,22 +57,6 @@ export function OperationLineShareSelect({ holder, ...props }: OperationLineShar
   return <HolderShareSelect holder={holder} {...props} />;
 }
 
-const unavailableMessage = (primitive: MovementPrimitive | null) =>
-  changesServiceState(primitive)
-    ? 'Цього майна немає у вибраному місці та особи. Виберіть інше майно або змініть місце чи особу.'
-    : 'Цього майна немає у вибраного джерела. Виберіть інше майно або змініть джерело.';
-
-function emptyHolderMessage(primitive: MovementPrimitive | null): string {
-  if (primitive === 'COMMISSION') return 'У вибраного тримача немає майна на зберіганні.';
-  if (primitive === 'DECOMMISSION') return 'У вибраного тримача немає майна в експлуатації.';
-  return 'У вибраного джерела немає доступного майна.';
-}
-
-const noEligibleShareMessage: Partial<Record<MovementPrimitive, string>> = {
-  COMMISSION: 'У вибраному місці та відповідальної особи немає цього майна на зберіганні',
-  DECOMMISSION: 'У вибраному місці та відповідальної особи немає цього майна в експлуатації',
-};
-
 function HolderShareSelect({
   id,
   primitive,
@@ -92,6 +73,7 @@ function HolderShareSelect({
   readonly holder: NonNullable<OperationLineShareSelectProps['holder']>;
 }) {
   const { inventoryItemId, serviceOperationId } = line;
+  const copy = mechanismCopy(primitive);
   const launch = lineShareLaunch(primitive, serviceOperationId);
   const value = inventoryItemId === '' ? '' : shareValue(inventoryItemId, launch);
   const shares = itemShares === null ? null : sortedEligibleShares(primitive, itemShares);
@@ -135,9 +117,9 @@ function HolderShareSelect({
     inventoryItemId === '' || shares === null || itemShares === null
       ? undefined
       : itemShares.length === 0
-        ? unavailableMessage(primitive)
+        ? copy.holderLacksItem
         : shares.length === 0
-          ? (primitive === null ? undefined : noEligibleShareMessage[primitive])
+          ? (copy.noEligibleShareMessage ?? undefined)
           : selectedShare !== undefined || launch === UNSELECTED_SHARE
             ? undefined
             : launch === ''
@@ -162,7 +144,7 @@ function HolderShareSelect({
         onBlur={onBlur}
         emptyNotice={
           <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4 }}>
-            {emptyHolderMessage(primitive)}
+            {copy.emptyHolderMessage}
           </Typography.Text>
         }
         popupAction={null}

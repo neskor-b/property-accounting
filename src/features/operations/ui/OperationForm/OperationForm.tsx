@@ -13,8 +13,8 @@ import {
   type OperationFormInput,
   type OperationFormValues,
 } from '../../model/operation-form-schema';
+import { mechanismCopy } from '../../model/mechanism-copy';
 import {
-  changesServiceState,
   hasDestinationFields,
   lineLaunch,
   takesFromSource,
@@ -99,6 +99,7 @@ export function OperationForm({
   const operationTypeId = useWatch({ control, name: 'operationTypeId' });
   const selectedPrimitive =
     availableTypes.find((type) => type.id === operationTypeId)?.primitive ?? scope;
+  const copy = mechanismCopy(selectedPrimitive);
 
   const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
   const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
@@ -231,14 +232,8 @@ export function OperationForm({
         <Card
           title={
             <Flex align="center" gap={6}>
-              {changesServiceState(selectedPrimitive) ? 'Стан майна' : 'Рух майна'}
-              <InfoHint
-                text={
-                  changesServiceState(selectedPrimitive)
-                    ? 'Змінюється стан майна. Місце, відповідальна особа та загальна кількість залишаються тими самими.'
-                    : 'Вкажіть місце та відповідальну особу, звідки майно вибуває або куди надходить.'
-                }
-              />
+              {copy.holderCardTitle}
+              <InfoHint text={copy.holderHint} />
             </Flex>
           }
           size="small"
@@ -248,13 +243,7 @@ export function OperationForm({
         </Card>
 
         <Card
-          title={
-            selectedPrimitive === 'COMMISSION'
-              ? 'Майно до введення в експлуатацію'
-              : selectedPrimitive === 'DECOMMISSION'
-                ? 'Майно до повернення на зберігання'
-                : 'Майно в операції'
-          }
+          title={copy.linesTitle}
           size="small"
           className={styles.card}
         >
@@ -291,19 +280,9 @@ export function OperationForm({
           loading={isSaving}
           onClick={handleSubmit((values) => submit(values, onSaveAndPost))}
         >
-          {selectedPrimitive === 'COMMISSION'
-            ? 'Провести введення в експлуатацію'
-            : selectedPrimitive === 'DECOMMISSION'
-              ? 'Провести повернення на зберігання'
-              : 'Провести операцію'}
+          {copy.postAction}
         </Button>
-        <InfoHint
-          text={
-            changesServiceState(selectedPrimitive)
-              ? 'Чернетка не змінює стан майна. Проведення одразу змінить стан зазначеної кількості; проведену операцію редагувати не можна.'
-              : 'Чернетку можна редагувати й видаляти, залишків вона не змінює. Проведена операція змінює залишки й далі незмінна.'
-          }
-        />
+        <InfoHint text={copy.draftHint} />
       </Space>
     </Form>
   );

@@ -28,6 +28,7 @@ import {
   useOperationTagsMutation,
   useUpdateOperationMutation,
 } from '../../api/operation-api';
+import { mechanismCopy } from '../../model/mechanism-copy';
 import { operationFormValuesFromCard } from '../../model/operation-form-values';
 import { operationPostRequest } from '../../model/operation-post-request';
 import { useCommissionOffer } from '../../ui/CommissionOffer';
@@ -132,6 +133,7 @@ export function OperationCardPage() {
 
   const operation = card.data;
   const isPosted = operation.state === 'POSTED';
+  const copy = mechanismCopy(operation.primitive);
 
   return (
     <Page
@@ -161,7 +163,7 @@ export function OperationCardPage() {
             </Button>
             <Popconfirm
               title="Провести операцію?"
-              description={operation.primitive === 'COMMISSION' || operation.primitive === 'DECOMMISSION' ? 'Стан зазначеної кількості майна зміниться одразу. Місце та відповідальна особа залишаться тими самими.' : 'Операція вплине на залишки одразу після проведення.'}
+              description={copy.postConfirm}
               okText="Провести"
               cancelText="Скасувати"
               onConfirm={() =>
@@ -197,7 +199,7 @@ export function OperationCardPage() {
           }
         />
 
-        <Card title={`${operation.primitive === 'COMMISSION' || operation.primitive === 'DECOMMISSION' ? 'Зміна стану майна' : 'Рух майна'} · ${formatUkrainianCount(operation.lines.length, positionForms)}`}>
+        <Card title={`${copy.cardMovementTitle} · ${formatUkrainianCount(operation.lines.length, positionForms)}`}>
           <OperationMovementTable
             primitive={operation.primitive}
             lines={operation.lines}

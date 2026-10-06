@@ -9,6 +9,7 @@ import {
   hasDestinationFields,
   takesFromSource,
 } from '../../model/mechanism-sides';
+import { mechanismCopy } from '../../model/mechanism-copy';
 import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
 
 type OperationHolderFieldsProps = {
@@ -27,12 +28,7 @@ type OperationHolderFieldsProps = {
 export function OperationHolderFields({ control, errors, primitive }: OperationHolderFieldsProps) {
   const hasSource = takesFromSource(primitive);
   const hasDestination = hasDestinationFields(primitive);
-  const sourceHeading = changesServiceState(primitive)
-    ? 'Місце та відповідальна особа'
-    : primitive === 'TRANSFER'
-      ? 'Звідки'
-      : 'Вибуває з';
-  const destinationHeading = primitive === 'TRANSFER' ? 'Куди' : 'Надходить до';
+  const { sourceHeading, destinationHeading } = mechanismCopy(primitive);
 
   const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
   const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });

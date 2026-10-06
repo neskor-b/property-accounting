@@ -17,6 +17,7 @@ import {
   InventoryItemSelect,
   useInventorySummariesQuery,
 } from '../../../inventory';
+import { mechanismCopy, type BalanceSide } from '../../model/mechanism-copy';
 import { changesServiceState, takesFromSource } from '../../model/mechanism-sides';
 import {
   emptyOperationLine,
@@ -83,7 +84,7 @@ export function OperationLinesFields({
     (inventorySummaries.data ?? []).map((summary) => [summary.id, summary]),
   );
 
-  const balanceSides = balanceSidesOf(primitive);
+  const { balanceSides, quantityColumn } = mechanismCopy(primitive);
   const sharesReady = sourcePreviewReady && !sourcePreviewLoading;
 
   const gridClassName = `${styles.grid} ${balanceSides.length > 0 ? styles.withBalances : ''}`;
@@ -95,11 +96,7 @@ export function OperationLinesFields({
         <span className={styles.index}>№</span>
         <span className={styles.item}>Майно</span>
         <span className={styles.quantity}>
-          {primitive === 'COMMISSION'
-            ? 'Кількість до введення'
-            : primitive === 'DECOMMISSION'
-              ? 'Кількість до повернення'
-              : 'Кількість'}
+          {quantityColumn}
         </span>
         {balanceSides.length > 0 ? (
           <span className={styles.balances}>
@@ -156,49 +153,6 @@ export function OperationLinesFields({
       </div>
     </div>
   );
-}
-
-type BalanceSide = {
-  readonly holder: PostingConsequence['holder'];
-  readonly columnTitle: string;
-  readonly cellLabel: string;
-};
-
-// Which balance columns a line shows is the same §3.2 rule that decides which holder sides the
-// form draws: a transfer has both, incoming only the destination, outgoing only the source.
-function balanceSidesOf(primitive: MovementPrimitive | null): readonly BalanceSide[] {
-  switch (primitive) {
-    case 'TRANSFER':
-      return [
-        { holder: 'SOURCE', columnTitle: 'У джерела', cellLabel: 'У джерела:' },
-        { holder: 'DESTINATION', columnTitle: 'В отримувача', cellLabel: 'В отримувача:' },
-      ];
-    case 'OUTGOING':
-      return [{ holder: 'SOURCE', columnTitle: 'Залишок', cellLabel: 'Залишок:' }];
-    case 'INCOMING':
-      return [{ holder: 'DESTINATION', columnTitle: 'Залишок', cellLabel: 'Залишок:' }];
-    // Механізм стану не змінює кількість тримача; змінюється лише частка, з якої він бере.
-    case 'COMMISSION':
-      return [
-        {
-          holder: 'SOURCE',
-          columnTitle: 'На зберіганні',
-          cellLabel: 'На зберіганні:',
-        },
-        { holder: 'DESTINATION', columnTitle: 'Нове введення', cellLabel: 'Нове введення:' },
-      ];
-    case 'DECOMMISSION':
-      return [
-        {
-          holder: 'SOURCE',
-          columnTitle: 'У введенні',
-          cellLabel: 'У введенні:',
-        },
-        { holder: 'DESTINATION', columnTitle: 'На зберіганні', cellLabel: 'На зберіганні:' },
-      ];
-    case null:
-      return [];
-  }
 }
 
 type OperationLineRowProps = {
@@ -347,13 +301,7 @@ function OperationLineRow({
           render={({ field }) => (
             <Input
               id={`operation-line-${index}-quantity`}
-              aria-label={
-                primitive === 'COMMISSION'
-                  ? 'Кількість до введення'
-                  : primitive === 'DECOMMISSION'
-                    ? 'Кількість до повернення'
-                    : 'Кількість в операції'
-              }
+              aria-label={mechanismCopy(primitive).quantityAriaLabel}
               inputMode="decimal"
               placeholder="0"
               suffix={summaryData?.unit}

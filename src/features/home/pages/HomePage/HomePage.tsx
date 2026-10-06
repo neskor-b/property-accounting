@@ -22,6 +22,8 @@ import type {
   HomeOperationReminderDto,
   HomeQuickActionDto,
 } from '../../../../shared/contracts';
+import { movementPrimitiveSchema } from '../../../../shared/schemas';
+import { primitiveLabel } from '../../../operation-types';
 import { useHomeDashboardQuery } from '../../api/home-api';
 import { HomeDashboardSkeleton } from '../../ui/HomeDashboardSkeleton';
 import { SetupChecklist } from '../../ui/SetupChecklist';
@@ -42,14 +44,6 @@ type DistributionRow = HomeDashboardDto['valueByLocation'][number]['children'][n
 type ReminderGroup = {
   readonly totalCount: number;
   readonly items: readonly (HomeDocumentReminderDto | HomeOperationReminderDto)[];
-};
-
-const primitiveLabels: Readonly<Record<HomeQuickActionDto['primitive'], string>> = {
-  INCOMING: 'Надходження',
-  TRANSFER: 'Переміщення',
-  OUTGOING: 'Вибуття',
-  COMMISSION: 'Введення в експлуатацію',
-  DECOMMISSION: 'Повернення на зберігання',
 };
 
 function distributionTable(items: HomeDashboardDto['valueByLocation'], total: number) {
@@ -199,14 +193,14 @@ function attentionPanel(reminders: HomeDashboardDto['reminders']) {
 }
 
 function quickActionMenu(actions: readonly HomeQuickActionDto[]): MenuProps['items'] {
-  return (Object.keys(primitiveLabels) as HomeQuickActionDto['primitive'][]).flatMap(
+  return movementPrimitiveSchema.options.flatMap(
     (primitive) => {
       const primitiveActions = actions.filter((action) => action.primitive === primitive);
       if (primitiveActions.length === 0) return [];
       return [
         {
           type: 'group' as const,
-          label: primitiveLabels[primitive],
+          label: primitiveLabel(primitive),
           children: primitiveActions.map((action) => ({
             key: action.operationTypeId,
             label: action.name,

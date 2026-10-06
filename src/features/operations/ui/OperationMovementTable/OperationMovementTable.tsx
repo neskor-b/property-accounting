@@ -6,6 +6,7 @@ import type { OperationCardLineDto } from '../../../../shared/contracts';
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { formatShareState } from '../../lib/format-share';
+import { mechanismCopy } from '../../model/mechanism-copy';
 import { changesServiceState } from '../../model/mechanism-sides';
 import styles from './OperationMovementTable.module.css';
 
@@ -92,7 +93,7 @@ function operationLineColumns({
   readonly source: OperationMovementSide | null;
   readonly destination: OperationMovementSide | null;
 }): ColumnsType<OperationCardLineDto> {
-  const isStateChange = changesServiceState(primitive);
+  const copy = mechanismCopy(primitive);
   function balanceGroup(
     impact: 'sourceQuantityImpact' | 'destinationQuantityImpact',
     heading: ReactNode,
@@ -154,13 +155,7 @@ function operationLineColumns({
           balanceGroup(
             'sourceQuantityImpact',
             <SideHeading
-              label={
-                isStateChange
-                  ? primitive === 'COMMISSION'
-                    ? 'На зберіганні'
-                    : 'В експлуатації — вибране введення'
-                  : 'Сторона вибуття'
-              }
+              label={copy.sourceSideLabel}
               side={source}
             />,
           ),
@@ -171,13 +166,7 @@ function operationLineColumns({
           balanceGroup(
             'destinationQuantityImpact',
             <SideHeading
-              label={
-                isStateChange
-                  ? primitive === 'COMMISSION'
-                    ? 'В експлуатації'
-                    : 'На зберіганні'
-                  : 'Сторона надходження'
-              }
+              label={copy.destinationSideLabel}
               side={destination}
             />,
           ),

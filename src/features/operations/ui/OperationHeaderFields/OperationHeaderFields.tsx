@@ -11,6 +11,7 @@ import {
 import dayjs from 'dayjs';
 import { BasisDocumentSelect } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
+import { mechanismCopy } from '../../model/mechanism-copy';
 import { hasDestinationFields, takesFromSource } from '../../model/mechanism-sides';
 import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
 
@@ -106,13 +107,7 @@ export function OperationHeaderFields({
           {/* §6.2 має на увазі дату операції завжди; §4.6 очікує внесення заднім числом — тож поле
               видиме й дефолтне на сьогодні (з emptyOperationForm), а не мовчазний штамп. */}
           <Form.Item
-            label={
-              (selectedOperationType?.primitive ?? primitiveScope) === 'COMMISSION'
-                ? 'Дата введення в експлуатацію'
-                : (selectedOperationType?.primitive ?? primitiveScope) === 'DECOMMISSION'
-                  ? 'Дата повернення на зберігання'
-                  : 'Дата операції'
-            }
+            label={mechanismCopy(selectedOperationType?.primitive ?? primitiveScope).dateLabel}
             htmlFor="operation-date"
             required
             validateStatus={errors.operationDate ? 'error' : ''}
