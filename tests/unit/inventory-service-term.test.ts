@@ -1,19 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import {
   formatServiceState,
+  formatServicePeriod,
   formatShareService,
   summarizeService,
   type ServiceShare,
 } from '../../src/domain/inventory-service-term';
 
-const share = (
-  quantityMilli: number,
-  servedSince: string | null,
-): ServiceShare => ({
+const share = (quantityMilli: number, servedSince: string | null): ServiceShare => ({
   quantityMilli,
   servedSince,
 });
 const formatQuantity = (milli: number) => String(milli / 1000);
+
+describe('formatServicePeriod', () => {
+  it.each([
+    ['2025-08-04', '2026-10-06', '1 рік, 2 місяці, 2 дні'],
+    ['2024-05-01', '2026-10-06', '2 роки, 5 місяців, 5 днів'],
+    ['2026-09-28', '2026-10-06', '8 днів'],
+    ['2026-10-05', '2026-10-06', '1 день'],
+    ['2026-10-06', '2026-10-06', '0 днів'],
+    ['2026-10-07', '2026-10-06', '0 днів'],
+  ])('formats %s through %s', (since, today, expected) => {
+    expect(formatServicePeriod(since, today)).toBe(expected);
+  });
+});
 
 describe('summarizeService', () => {
   it('summarizes stored shares', () =>
@@ -39,11 +50,7 @@ describe('summarizeService', () => {
   it('summarizes a partial card', () =>
     expect(
       summarizeService({
-        shares: [
-          share(10000, '2026-10-05'),
-          share(10000, '2026-10-12'),
-          share(5000, null),
-        ],
+        shares: [share(10000, '2026-10-05'), share(10000, '2026-10-12'), share(5000, null)],
         today: '2026-10-12',
       }),
     ).toEqual({
@@ -66,9 +73,9 @@ describe('summarizeService', () => {
     expect(summarizeService({ shares: [], today: '2026-10-12' })).toEqual({
       kind: 'NONE',
     });
-    expect(
-      summarizeService({ shares: [share(0, null)], today: '2026-10-12' }),
-    ).toEqual({ kind: 'NONE' });
+    expect(summarizeService({ shares: [share(0, null)], today: '2026-10-12' })).toEqual({
+      kind: 'NONE',
+    });
   });
 });
 
@@ -87,9 +94,7 @@ describe('formatShareService', () => {
 describe('formatServiceState', () => {
   it('formats each state', () => {
     expect(formatServiceState({ kind: 'NONE' }, formatQuantity)).toBe('—');
-    expect(formatServiceState({ kind: 'STORED' }, formatQuantity)).toBe(
-      'на зберіганні',
-    );
+    expect(formatServiceState({ kind: 'STORED' }, formatQuantity)).toBe('на зберіганні');
     expect(
       formatServiceState(
         {
@@ -120,10 +125,7 @@ describe('formatServiceState', () => {
     [{ years: 0, months: 0, days: 0 }, '0 днів'],
   ])('formats the term %o as %s', (term, text) =>
     expect(
-      formatServiceState(
-        { kind: 'IN_SERVICE', term, since: '2020-01-01' },
-        formatQuantity,
-      ),
+      formatServiceState({ kind: 'IN_SERVICE', term, since: '2020-01-01' }, formatQuantity),
     ).toBe(`в експлуатації · найдовше: ${text}`),
   );
 });

@@ -4,6 +4,7 @@ import { Button, Dropdown, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useMemo, useState, type Key } from 'react';
 import dayjs from 'dayjs';
+import { formatServicePeriod } from '../../../../domain/inventory-service-term';
 import { formatQuantityNumber } from '../../../../renderer/lib/utils';
 import {
   shareActionSearch,
@@ -29,6 +30,7 @@ export function InventoryAllocationTable({
   unit,
 }: InventoryAllocationTableProps) {
   const navigate = useNavigate();
+  const today = dayjs().format('YYYY-MM-DD');
   const rows = useMemo(() => buildAllocationTree(locations), [locations]);
   const [expandedKeys, setExpandedKeys] = useState<Key[]>(
     () =>
@@ -90,6 +92,9 @@ export function InventoryAllocationTable({
               ) : (
                 'без дати'
               )}
+              {row.label ? (
+                <span className={styles.meta}> ({formatServicePeriod(row.label, today)})</span>
+              ) : null}
               <span className={styles.meta}> · № {row.ordinal}</span>
             </span>
           </span>

@@ -46,11 +46,15 @@ function pluralize(count: number, forms: PluralForms): string {
   return category === 'few' ? forms.few : forms.many;
 }
 
-function formatDuration(term: CalendarDuration): string {
+function formatDuration(term: CalendarDuration, separator = ' '): string {
   const texts = (['years', 'months', 'days'] as const)
     .filter((unit) => term[unit] > 0)
     .map((unit) => `${term[unit]} ${pluralize(term[unit], unitForms[unit])}`);
-  return texts.length > 0 ? texts.join(' ') : '0 днів';
+  return texts.length > 0 ? texts.join(separator) : '0 днів';
+}
+
+export function formatServicePeriod(servedSince: string, today: string): string {
+  return formatDuration(calendarDifference(servedSince, today), ', ');
 }
 
 // Card summary: years and months abbreviated, days keep their plural word.
@@ -106,10 +110,7 @@ export function summarizeService(input: {
     : { kind: 'PARTIAL', inServiceMilli, totalMilli, since, term };
 }
 
-export function formatShareService(
-  servedSince: string | null,
-  today: string,
-): string {
+export function formatShareService(servedSince: string | null, today: string): string {
   return servedSince === null
     ? 'на зберіганні'
     : `в експлуатації з ${formatDate(servedSince)} · ${formatDuration(calendarDifference(servedSince, today))}`;
