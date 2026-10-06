@@ -388,7 +388,7 @@ export class SqliteOperationRepository
       ),
       editedAt,
     });
-    this.balanceStore.write(appliedBalances.value, timestamp);
+    this.balanceStore.writeReplayed(balanceKeys, replayedJournal.value, timestamp);
     return ok(replacement);
   }
 

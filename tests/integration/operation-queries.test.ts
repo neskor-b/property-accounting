@@ -127,6 +127,44 @@ async function seed(context: DatabaseContext) {
 }
 
 describe('SqliteOperationQueries.list', () => {
+  it('carries the launch dates of every source share in the journal', async () => {
+    const { queries, operations, source, destination, itemId, commissionTypeId, transferTypeId } =
+      await seed(openTestDatabase());
+    const commission = await operations.execute({
+      operationTypeId: commissionTypeId,
+      state: 'POSTED',
+      operationDate: '2026-08-11',
+      note: null,
+      documentId: null,
+      source,
+      destination: source,
+      lines: [{ inventoryItemId: itemId, quantityMilli: 2000, serviceOperationId: null }],
+    });
+    if (!commission.ok) throw new Error(commission.error.code);
+    const transfer = await operations.execute({
+      operationTypeId: transferTypeId,
+      state: 'POSTED',
+      operationDate: '2026-08-13',
+      note: null,
+      documentId: null,
+      source,
+      destination,
+      lines: [
+        { inventoryItemId: itemId, quantityMilli: 1000, serviceOperationId: null },
+        { inventoryItemId: itemId, quantityMilli: 1000, serviceOperationId: commission.value.id },
+      ],
+    });
+    if (!transfer.ok) throw new Error(transfer.error.code);
+    const page = await queries.list({ state: 'POSTED', limit: 50, offset: 0 });
+    expect(page.items.find((row) => row.id === transfer.value.id)).toMatchObject({
+      sourceServedSinceDates: [null, '2026-08-11'],
+    });
+    expect(page.items.find((row) => row.id === commission.value.id)).toMatchObject({
+      sourceServedSinceDates: [null],
+    });
+  });
+
+
   it('віддає обидві операції, найновіша дата першою', async () => {
     const { queries } = await seed(openTestDatabase());
     const page = await queries.list({ state: 'ALL', limit: 50, offset: 0 });

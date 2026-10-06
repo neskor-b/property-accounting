@@ -9,4 +9,5 @@ it('writes the demo database', async () => {
   if (!databasePath) throw new Error('Вкажіть SEED_DATABASE_PATH');
   if (existsSync(databasePath)) throw new Error('Файл уже існує');
   await seedDemoDatabase({ databasePath, today: localCalendarDate() });
+  console.log(`Для відновлення в застосунку: ${databasePath}.pabak`);
 });

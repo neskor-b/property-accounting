@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type BetterSqlite3 from 'better-sqlite3';
 import { ManageDocumentTypes } from '../../src/application/use-cases/documents/manage-document-types';
 import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
@@ -11,6 +12,8 @@ import type { Holder } from '../../src/domain/inventory';
 import type { MovementPrimitive } from '../../src/domain/movement';
 import type { Result } from '../../src/domain/result';
 import { openDatabase } from '../../src/infrastructure/database/connection';
+import { SCHEMA_STAMP } from '../../src/infrastructure/database/create-schema';
+import { encodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteLocationAssignmentRepository } from '../../src/infrastructure/database/sqlite-location-assignment-repository';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
@@ -35,12 +38,21 @@ const HUNDRED_HRYVNIAS_MINOR = 10_000;
  * enforces holds. Needs a path to a file that does not exist yet.
  */
 export async function seedDemoDatabase(input: { databasePath: string; today: string }): Promise<void> {
+  const backupPath = `${input.databasePath}.pabak`;
+  if (existsSync(input.databasePath) || existsSync(backupPath)) {
+    throw new Error('Файл уже існує');
+  }
   const context = openDatabase(input.databasePath);
   try {
     await fill({ sqlite: context.sqlite, today: input.today });
   } finally {
     context.close();
   }
+  writeFileSync(backupPath, encodeBackupContainer({
+    schemaStamp: SCHEMA_STAMP,
+    createdAt: new Date().toISOString(),
+    body: readFileSync(input.databasePath),
+  }), { flag: 'wx' });
 }
 
 async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): Promise<void> {

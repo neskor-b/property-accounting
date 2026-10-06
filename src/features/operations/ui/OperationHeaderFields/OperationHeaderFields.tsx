@@ -35,7 +35,7 @@ export function OperationHeaderFields({
   const operationTypes = useOperationTypes();
   const selectedOperationTypeId = useWatch({ control, name: 'operationTypeId' });
   // Unlike InitialBalanceFields, which narrows to incoming types for its own narrower screen, the
-  // wizard spans all three primitives (§3.2): every active type is offered here.
+  // The wizard spans all five mechanisms (§3.2): every active type is offered here.
   const selectedOperationType =
     operationTypes.data?.find((type) => type.id === selectedOperationTypeId) ?? null;
   function helpFor(field: Exclude<keyof OperationFormInput, 'lines'>): string | undefined {

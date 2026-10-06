@@ -1,6 +1,6 @@
 # Експлуатація по частках — план реалізації
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Експлуатація належить частці — рядку залишку (номер, місце, особа, запуск); її змінюють операції механізмів «Введення в експлуатацію» і «Повернення на зберігання», а картка, майстер, список, експорт і шаблони показують стан і строк по частках.
 
@@ -50,7 +50,7 @@
   - `type BalanceDelta = { inventoryItemId: string; holder: Holder; serviceOperationId: string | null; quantityDeltaMilli: number }`.
   - `DomainError` codes додатково: `'SHARE_NOT_IN_STORAGE' | 'SHARE_NOT_IN_SERVICE' | 'HOLDER_MISMATCH' | 'DUPLICATE_SHARE'`; `'DUPLICATE_INVENTORY_ITEM'` видаляється.
 
-- [ ] **Step 1: Failing tests** (`accounting.test.ts`):
+- [x] **Step 1: Failing tests** (`accounting.test.ts`):
 
 ```ts
 it('commissions a stored share under its own operation id', () => {
@@ -75,10 +75,10 @@ it('refuses the same share twice', /* два рядки vest/'op-1' → DUPLICAT
 
 `movement.test.ts`: `isMovementPrimitive('COMMISSION')` і `('DECOMMISSION')` — `true`; п'ять значень.
 
-- [ ] **Step 2:** `pnpm vitest run tests/unit/accounting.test.ts tests/unit/movement.test.ts` — FAIL.
-- [ ] **Step 3:** `accounting.ts`: унікальність пари `(inventoryItemId, serviceOperationId)`; `destinationLaunch(primitive, line, operationId)` за таблицею Global Constraints; `INCOMING` і `COMMISSION` з непорожнім запуском — `SHARE_NOT_IN_STORAGE`; `DECOMMISSION` з порожнім — `SHARE_NOT_IN_SERVICE`; механізми стану вимагають обох тримачів і їх рівності (`HOLDER_MISMATCH`); дебет — `(source, line.serviceOperationId)`, кредит — `(destination, destinationLaunch)`.
-- [ ] **Step 4:** PASS; механічно оновити решту unit-тестів.
-- [ ] **Step 5: Commit** `feat(domain): commission and decommission mechanisms with launch in balance deltas`
+- [x] **Step 2:** `pnpm vitest run tests/unit/accounting.test.ts tests/unit/movement.test.ts` — FAIL.
+- [x] **Step 3:** `accounting.ts`: унікальність пари `(inventoryItemId, serviceOperationId)`; `destinationLaunch(primitive, line, operationId)` за таблицею Global Constraints; `INCOMING` і `COMMISSION` з непорожнім запуском — `SHARE_NOT_IN_STORAGE`; `DECOMMISSION` з порожнім — `SHARE_NOT_IN_SERVICE`; механізми стану вимагають обох тримачів і їх рівності (`HOLDER_MISMATCH`); дебет — `(source, line.serviceOperationId)`, кредит — `(destination, destinationLaunch)`.
+- [x] **Step 4:** PASS; механічно оновити решту unit-тестів.
+- [x] **Step 5: Commit** `feat(domain): commission and decommission mechanisms with launch in balance deltas`
 
 ### Task 2: Domain — стан і строк із часток
 
@@ -96,9 +96,9 @@ it('refuses the same share twice', /* два рядки vest/'op-1' → DUPLICAT
   - `formatServiceState(state: InventoryServiceState, formatQuantity: (milli: number) => string): string`: `'—'`, `'на зберіганні'`, `'в експлуатації · 1 р. 7 міс.'`, `'20 з 25 · від 7 днів'`. У `domain` немає форматера кількості, тому його передає викликач (у бекенді — той, яким уже форматує кількість експорт; у тестах — `(m) => String(m / 1000)`).
   - Видаляються: `ServiceMovement`, `ServicePeriod`, `currentServicePeriod`, `ServiceTermInvalid`, `serviceTermInvalid`, `validateServiceTermParts`, `servedSinceDate`, `ServiceStart`, `describeServiceState`, `serviceStartRefusal`, `ServiceDateInvalid`, `validateServedSince`, стан `WITHDRAWN`. `calendarDifference` і `formatDuration` лишаються.
 
-- [ ] **Step 1: Failing tests:** `summarizes stored shares` (усі `null` → `STORED`); `summarizes a fully launched card with the oldest date`; `summarizes a partial card` (10 з 05.10 + 10 з 12.10 + 5 null, today 12.10 → `PARTIAL`, 20000/25000, since 05.10, term 7 днів); `ignores zero shares`; `returns NONE for no positive share`; `formats a share`; `formats each state`. Тести календарної різниці лишаються; тести видалених функцій видаляються.
-- [ ] **Step 2–4:** FAIL → реалізація → PASS.
-- [ ] **Step 5: Commit** `feat(domain): service state summarized from shares`
+- [x] **Step 1: Failing tests:** `summarizes stored shares` (усі `null` → `STORED`); `summarizes a fully launched card with the oldest date`; `summarizes a partial card` (10 з 05.10 + 10 з 12.10 + 5 null, today 12.10 → `PARTIAL`, 20000/25000, since 05.10, term 7 днів); `ignores zero shares`; `returns NONE for no positive share`; `formats a share`; `formats each state`. Тести календарної різниці лишаються; тести видалених функцій видаляються.
+- [x] **Step 2–4:** FAIL → реалізація → PASS.
+- [x] **Step 5: Commit** `feat(domain): service state summarized from shares`
 
 ### Task 3: Application — ключ залишку з запуском; проведення
 
@@ -114,11 +114,11 @@ it('refuses the same share twice', /* два рядки vest/'op-1' → DUPLICAT
   - `PersistOperationInput` отримує `readonly operationId: string`; `ReplaceOperationInput` використовує вже наявний `operationId`.
   - `new PostOperation(repository, operationTypes, documentTypes, clock: { createId: () => string; today: () => string })`.
 
-- [ ] **Step 1: Failing tests:** політика — `keeps shares with different launches apart`, `reports the launch of an insufficient share`; інтеграційні — `refuses posting a commission dated after today` (чернетка з тією ж датою зберігається), `posts a commission under the id it was given`.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** `balanceIdentity`/`compareBalanceKeys`/`keyOf`/`groupDeltas` включають `serviceOperationId` (`null` першим). `PostOperation.execute` створює `operationId`, `update` бере наданий; `prepare` для `COMMISSION` у стані `POSTED` порівнює `operationDate > clock.today()` → `SERVICE_DATE_IN_FUTURE`; `movementOf` у політиці бере `operation.id`. Композиційний корінь передає `{ createId: randomUUID, today: localCalendarDate }`.
-- [ ] **Step 4:** PASS (разом із Task 4, якщо typecheck вимагає).
-- [ ] **Step 5: Commit** `feat(operations): balance key carries the share launch`
+- [x] **Step 1: Failing tests:** політика — `keeps shares with different launches apart`, `reports the launch of an insufficient share`; інтеграційні — `refuses posting a commission dated after today` (чернетка з тією ж датою зберігається), `posts a commission under the id it was given`.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** `balanceIdentity`/`compareBalanceKeys`/`keyOf`/`groupDeltas` включають `serviceOperationId` (`null` першим). `PostOperation.execute` створює `operationId`, `update` бере наданий; `prepare` для `COMMISSION` у стані `POSTED` порівнює `operationDate > clock.today()` → `SERVICE_DATE_IN_FUTURE`; `movementOf` у політиці бере `operation.id`. Композиційний корінь передає `{ createId: randomUUID, today: localCalendarDate }`.
+- [x] **Step 4:** PASS (разом із Task 4, якщо typecheck вимагає).
+- [x] **Step 5: Commit** `feat(operations): balance key carries the share launch`
 
 ### Task 4: Infrastructure — схема 4, журнал, залишки
 
@@ -134,7 +134,7 @@ it('refuses the same share twice', /* два рядки vest/'op-1' → DUPLICAT
   - `inventory_item_service_starts` видаляється з DDL; `SCHEMA_STAMP = 4`; гілка `stamp === SCHEMA_STAMP` — лише `return`.
 - Produces (репозиторій): `post` вставляє операцію з `input.operationId`.
 
-- [ ] **Step 1: Failing tests:**
+- [x] **Step 1: Failing tests:**
   - `database-schema.test.ts`: нові колонки й індекси; немає `inventory_item_service_starts`; база зі штампом 3 відхиляється; повторне відкриття бази зі штампом 4 нічого не змінює.
   - `operation-service.test.ts`, `describe('service shares')` (фікстура: типи `commission` — `COMMISSION`, `decommission` — `DECOMMISSION`):
     - `commissions part of a stored share` — 20 у Петра, введення 10 → рядки (null, 10000), (op, 10000).
@@ -144,10 +144,10 @@ it('refuses the same share twice', /* два рядки vest/'op-1' → DUPLICAT
     - `refuses commissioning more than stored` — `INSUFFICIENT_BALANCE` з `serviceOperationId: null`.
     - `rebuild restores launched shares` — після всіх кроків `RebuildBalances` → `wasConsistent: true`, ті самі рядки.
     - `refuses deleting a commission that later lines rely on` — `deletePosted` введення після переміщення його частки → типова помилка (`INSUFFICIENT_BALANCE` з перевірки або `INCONSISTENT_JOURNAL`), не `STORAGE_FAILURE`; база без змін.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Журнал пише/читає `service_operation_id` у рядках і для `COMMISSION`/`DECOMMISSION` зберігає тримача в обох сторонах; `SqliteBalanceStore` додає `AND service_operation_id IS ?` у кожен `WHERE`, колонку — в `INSERT`, тимчасову таблицю й `EXCEPT`; `validateReferences` — без змін для запуску (існування частки гарантує перевірка достатності). `deleteInTransaction`: перед видаленням перевіряє, що на операцію не посилаються інші рядки (`SELECT 1 FROM operation_lines WHERE service_operation_id = ?` або `balances`), і повертає `INCONSISTENT_JOURNAL`, а не ловить порушення ключа.
-- [ ] **Step 4:** PASS; механічно оновити інші інтеграційні тести; гейт.
-- [ ] **Step 5: Commit** `feat(database): schema 4 with launched shares in lines and balances`
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Журнал пише/читає `service_operation_id` у рядках і для `COMMISSION`/`DECOMMISSION` зберігає тримача в обох сторонах; `SqliteBalanceStore` додає `AND service_operation_id IS ?` у кожен `WHERE`, колонку — в `INSERT`, тимчасову таблицю й `EXCEPT`; `validateReferences` — без змін для запуску (існування частки гарантує перевірка достатності). `deleteInTransaction`: перед видаленням перевіряє, що на операцію не посилаються інші рядки (`SELECT 1 FROM operation_lines WHERE service_operation_id = ?` або `balances`), і повертає `INCONSISTENT_JOURNAL`, а не ловить порушення ключа.
+- [x] **Step 4:** PASS; механічно оновити інші інтеграційні тести; гейт.
+- [x] **Step 5: Commit** `feat(database): schema 4 with launched shares in lines and balances`
 
 ### Task 5: Читання операцій і контракти IPC
 
@@ -162,11 +162,11 @@ it('refuses the same share twice', /* два рядки vest/'op-1' → DUPLICAT
   - Рядки операції в картці, журналі й історії картки: `sourceServedSince: string | null`, `destinationServedSince: string | null`.
   - Вплив «До → Зміна → Після» рахується по частці джерела й частці отримувача.
 
-- [ ] **Step 1: Failing tests:** `lists available shares per launch at a holder`; `shows the service route of a commission line` (`sourceServedSince: null`, `destinationServedSince: '2026-10-05'`, баланси саме цих часток); `ipc-handlers`: рядок без `serviceOperationId` відхиляється; тип з `COMMISSION` створюється.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** `availableBalances` групує за `balances.service_operation_id` з `LEFT JOIN operations AS launch` (дата — `launch.operation_date`); CTE історичного впливу (`sqlite-operation-queries.ts` ~225–330) з'єднує частки за запуском сторони.
-- [ ] **Step 4:** PASS; гейт.
-- [ ] **Step 5: Commit** `feat(operations): read models and contracts per share`
+- [x] **Step 1: Failing tests:** `lists available shares per launch at a holder`; `shows the service route of a commission line` (`sourceServedSince: null`, `destinationServedSince: '2026-10-05'`, баланси саме цих часток); `ipc-handlers`: рядок без `serviceOperationId` відхиляється; тип з `COMMISSION` створюється.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** `availableBalances` групує за `balances.service_operation_id` з `LEFT JOIN operations AS launch` (дата — `launch.operation_date`); CTE історичного впливу (`sqlite-operation-queries.ts` ~225–330) з'єднує частки за запуском сторони.
+- [x] **Step 4:** PASS; гейт.
+- [x] **Step 5: Commit** `feat(operations): read models and contracts per share`
 
 ### Task 6: Картка, список, експорт, шаблони — бекенд; видалення шару §4.1.1
 
@@ -184,11 +184,11 @@ it('refuses the same share twice', /* два рядки vest/'op-1' → DUPLICAT
   - Експорт: рядки часток з колонкою «Експлуатація» (`serviceText`); рядок позиції — `serviceStateText`.
   - `inventoryUpdateDetailsRequestSchema` без `serviceTermChange`; немає каналів запуску, скасування й масового прикріплення.
 
-- [ ] **Step 1: Failing tests:** `summarizes service from shares` (картка з прикладу спеки → `PARTIAL`, `'20 з 25 · від 7 днів'`); `filters partially launched cards`; `distributes the card by share`; експорт — рядки часток зі своїм текстом; `home-queries` — вартість Петра = сума його часток; `ipc-handlers` — `serviceTermChange` відхиляється.
-- [ ] **Step 2:** FAIL.
-- [ ] **Step 3:** Стан картки рахується одним пакетним запитом по сторінці (`balances` + `LEFT JOIN operations` за `service_operation_id`, `json_each` з ідентифікаторами) і `summarizeService`; фільтр — та сама функція над кандидатами, як нинішній `idsInServiceState`. Видалити use cases, канали, преload-методи, схеми запиту запуску, сервісну частину card writer.
-- [ ] **Step 4:** PASS; `grep -rn "start-service\|cancel-service\|attach-document-to-many\|inventory_item_service_starts\|currentServicePeriod" src tests` — порожньо; гейт.
-- [ ] **Step 5: Commit** `feat(inventory): service state derived from shares; remove card-level service`
+- [x] **Step 1: Failing tests:** `summarizes service from shares` (картка з прикладу спеки → `PARTIAL`, `'20 з 25 · від 7 днів'`); `filters partially launched cards`; `distributes the card by share`; експорт — рядки часток зі своїм текстом; `home-queries` — вартість Петра = сума його часток; `ipc-handlers` — `serviceTermChange` відхиляється.
+- [x] **Step 2:** FAIL.
+- [x] **Step 3:** Стан картки рахується одним пакетним запитом по сторінці (`balances` + `LEFT JOIN operations` за `service_operation_id`, `json_each` з ідентифікаторами) і `summarizeService`; фільтр — та сама функція над кандидатами, як нинішній `idsInServiceState`. Видалити use cases, канали, преload-методи, схеми запиту запуску, сервісну частину card writer.
+- [x] **Step 4:** PASS; `grep -rn "start-service\|cancel-service\|attach-document-to-many\|inventory_item_service_starts\|currentServicePeriod" src tests` — порожньо; гейт.
+- [x] **Step 5: Commit** `feat(inventory): service state derived from shares; remove card-level service`
 
 ### Task 7: Renderer — механізм у конструкторі типів
 
@@ -198,9 +198,9 @@ it('refuses the same share twice', /* два рядки vest/'op-1' → DUPLICAT
 **Interfaces:**
 - Produces: `primitiveLabel` для двох нових значень; `primitiveGroups: readonly { label: 'Рух майна' | 'Стан майна'; primitives: readonly MovementPrimitive[] }[]`; `primitiveHint(primitive): string`.
 
-- [ ] **Step 1:** Поле й колонка — «Механізм»; `Select` з двома групами й підказкою обраного механізму.
-- [ ] **Step 2:** Ручна перевірка: тип «Введення в експлуатацію (акт)» з механізмом «Введення в експлуатацію»; механізм заблокований після першої проведеної операції.
-- [ ] **Step 3:** Гейт; **Commit** `feat(operation-types): mechanism field with property state group`
+- [x] **Step 1:** Поле й колонка — «Механізм»; `Select` з двома групами й підказкою обраного механізму.
+- [x] **Step 2:** Ручна перевірка: тип «Введення в експлуатацію (акт)» з механізмом «Введення в експлуатацію»; механізм заблокований після першої проведеної операції.
+- [x] **Step 3:** Гейт; **Commit** `feat(operation-types): mechanism field with property state group`
 
 ### Task 8: Renderer — майстер операції по частках
 
@@ -214,14 +214,14 @@ it('refuses the same share twice', /* два рядки vest/'op-1' → DUPLICAT
   - `operationPostRequest` для механізмів стану пише одного тримача в `source` і `destination`.
   - `operationCreateSearchParamsSchema` додатково: `primitive`, `locationId`, `personId`, `inventoryItemId`, `serviceOperationId`, `quantityMilli` — необов'язкові, `.catch(undefined)`.
 
-- [ ] **Step 1:** Схема форми: механізми стану вимагають `sourceLocationId`; унікальність рядка — пара `(inventoryItemId, serviceOperationId)`.
-- [ ] **Step 2:** `OperationHolderFields`: для механізмів стану одна група «Тримач».
-- [ ] **Step 3:** `OperationLinesFields`: поле «Частка» з `AvailableBalanceDto` номера (`'з 05.10.2026 — 10 шт.'`, `'на зберіганні — 5 шт.'`); для `COMMISSION` — лише частки на зберіганні, для `DECOMMISSION` — лише в експлуатації; одна придатна частка — підставляється й показується текстом. Для `COMMISSION` — дія «Додати всі частки на зберіганні» (усі номери тримача з частками `null`) і підказка біля дати. `posting-consequences` ключує доступність парою (номер, запуск).
-- [ ] **Step 4:** Передзаповнення в `OperationCreatePage`: якщо задано `primitive` і активний тип цього механізму один — він обраний; жодного — підказка з посиланням на налаштування типів. Після проведення з `inventoryItemId` — перехід на `/inventory/$inventoryId`.
-- [ ] **Step 5:** Після проведення `TRANSFER` — повідомлення з дією «Ввести отримане в експлуатацію?», що відкриває `/operations/new` з `primitive: 'COMMISSION'`, тримачем-отримувачем і першим отриманим номером; решту частин отримувача додає «Додати всі частки на зберіганні».
-- [ ] **Step 6:** Картка операції й `OperationMovementTable`: «Петро · на зберіганні → в експлуатації з 05.10.2026»; для інших механізмів — стан частки.
-- [ ] **Step 7:** Ручна перевірка на сід-базі (Task 10): введення частини; друге введення іншою датою; переміщення частки в експлуатації; повернення; майбутня дата — відмова з текстом; чернетка відкривається з тими самими частками.
-- [ ] **Step 8:** Гейт; **Commit** `feat(operations): wizard selects shares and changes service state`
+- [x] **Step 1:** Схема форми: механізми стану вимагають `sourceLocationId`; унікальність рядка — пара `(inventoryItemId, serviceOperationId)`.
+- [x] **Step 2:** `OperationHolderFields`: для механізмів стану одна група «Тримач».
+- [x] **Step 3:** `OperationLinesFields`: поле «Частка» з `AvailableBalanceDto` номера (`'з 05.10.2026 — 10 шт.'`, `'на зберіганні — 5 шт.'`); для `COMMISSION` — лише частки на зберіганні, для `DECOMMISSION` — лише в експлуатації; одна придатна частка — підставляється й показується текстом. Для `COMMISSION` — дія «Додати всі частки на зберіганні» (усі номери тримача з частками `null`) і підказка біля дати. `posting-consequences` ключує доступність парою (номер, запуск).
+- [x] **Step 4:** Передзаповнення в `OperationCreatePage`: якщо задано `primitive` і активний тип цього механізму один — він обраний; жодного — підказка з посиланням на налаштування типів. Після проведення з `inventoryItemId` — перехід на `/inventory/$inventoryId`.
+- [x] **Step 5:** Після проведення `TRANSFER` — повідомлення з дією «Ввести отримане в експлуатацію?», що відкриває `/operations/new` з `primitive: 'COMMISSION'`, тримачем-отримувачем і першим отриманим номером; решту частин отримувача додає «Додати всі частки на зберіганні».
+- [x] **Step 6:** Картка операції й `OperationMovementTable`: «Петро · на зберіганні → в експлуатації з 05.10.2026»; для інших механізмів — стан частки.
+- [x] **Step 7:** Ручна перевірка на сід-базі (Task 10): введення частини; друге введення іншою датою; переміщення частки в експлуатації; повернення; майбутня дата — відмова з текстом; чернетка відкривається з тими самими частками.
+- [x] **Step 8:** Гейт; **Commit** `feat(operations): wizard selects shares and changes service state`
 
 ### Task 9: Renderer — картка й список майна
 
@@ -234,12 +234,12 @@ it('refuses the same share twice', /* два рядки vest/'op-1' → DUPLICAT
 - Consumes: `holderDistribution` по частках, `serviceState`/`serviceStateText` (Task 6).
 - Produces: `buildInventoryAllocationRows` — рядок на частку з `serviceText`; `serviceSummary: string` (`'в експлуатації 20 з 25'`).
 
-- [ ] **Step 1: Failing tests:** `builds one row per share`, `summarizes the launched quantity`.
-- [ ] **Step 2:** FAIL; реалізувати; PASS.
-- [ ] **Step 3:** `InventoryAllocationTab`: колонка «Експлуатація», зведення над таблицею, меню «⋯» — «Перемістити…» (`TRANSFER`), «Ввести в експлуатацію…» (`COMMISSION`, частка на зберіганні) або «Повернути на зберігання…» (`DECOMMISSION`, частка в експлуатації), «Списати…» (`OUTGOING`); кожен пункт — перехід на `/operations/new` з параметрами Task 8 (`quantityMilli` — уся частка).
-- [ ] **Step 4:** Меню «Дії» картки без запуску/скасування; форма редагування без полів строку; список без чекбоксів і масових дій; фільтр «Експлуатація» — на зберіганні / частково / в експлуатації; шаблонне поле строку — `serviceStateText`.
-- [ ] **Step 5:** Ручна перевірка на сід-базі: картка бронежилета показує частки Петра; дії відкривають заповнений майстер і повертають на картку; фільтр «частково» знаходить картку.
-- [ ] **Step 6:** Гейт; **Commit** `feat(inventory): card shows service shares`
+- [x] **Step 1: Failing tests:** `builds one row per share`, `summarizes the launched quantity`.
+- [x] **Step 2:** FAIL; реалізувати; PASS.
+- [x] **Step 3:** `InventoryAllocationTab`: колонка «Експлуатація», зведення над таблицею, меню «⋯» — «Перемістити…» (`TRANSFER`), «Ввести в експлуатацію…» (`COMMISSION`, частка на зберіганні) або «Повернути на зберігання…» (`DECOMMISSION`, частка в експлуатації), «Списати…» (`OUTGOING`); кожен пункт — перехід на `/operations/new` з параметрами Task 8 (`quantityMilli` — уся частка).
+- [x] **Step 4:** Меню «Дії» картки без запуску/скасування; форма редагування без полів строку; список без чекбоксів і масових дій; фільтр «Експлуатація» — на зберіганні / частково / в експлуатації; шаблонне поле строку — `serviceStateText`.
+- [x] **Step 5:** Ручна перевірка на сід-базі: картка бронежилета показує частки Петра; дії відкривають заповнений майстер і повертають на картку; фільтр «частково» знаходить картку.
+- [x] **Step 6:** Гейт; **Commit** `feat(inventory): card shows service shares`
 
 ### Task 10: Тестова база для розробника
 
@@ -253,16 +253,22 @@ it('refuses the same share twice', /* два рядки vest/'op-1' → DUPLICAT
 - Consumes: `openDatabase` і use cases, як їх збирає `composition-root.ts`. Жодного сирого `INSERT` у дані.
 - Produces: база з: місця «Склад», «Підрозділ А»; особи «Петро», «Іван», закріплені за підрозділом; категорії I, II, III; тип документа «Акт» (спричиняє рух); типи «Надходження», «Видача», «Списання», «Введення в експлуатацію», «Повернення на склад» — по одному на механізм, підстава необов'язкова; картки «Бронежилет» (кат. II, 1001), «Шолом» (кат. I, 1002), «Аптечка» (без категорії, 1003); операції: бронежилети — Петру 20, на склад 5; введення 10 Петра датою `today − 7 днів` і ще 10 датою `today`; шоломи — на склад 20; аптечки — Івану 12, введення 12.
 
-- [ ] **Step 1: Failing test:** у тимчасовий шлях; `checkBalances().wasConsistent`; у Петра дві частки бронежилета в експлуатації по 10000 з різними датами; картка бронежилета — `PARTIAL` 20 з 25; штамп 4.
-- [ ] **Step 2:** FAIL; реалізувати; PASS. Звичайний `pnpm test` не запускає `tests/seed`.
-- [ ] **Step 3:** `SEED_DATABASE_PATH=/tmp/demo.sqlite pnpm seed`; ручна перевірка: «Дані й резервні копії» → відновити з файла → дані видно.
-- [ ] **Step 4:** Гейт; **Commit** `chore(dev): demo database seed`
+- [x] **Step 1: Failing test:** у тимчасовий шлях; `checkBalances().wasConsistent`; у Петра дві частки бронежилета в експлуатації по 10000 з різними датами; картка бронежилета — `PARTIAL` 20 з 25; штамп 4.
+- [x] **Step 2:** FAIL; реалізувати; PASS. Звичайний `pnpm test` не запускає `tests/seed`.
+- [x] **Step 3:** `SEED_DATABASE_PATH=/tmp/demo.sqlite pnpm seed`; ручна перевірка: «Дані й резервні копії» → відновити з файла → дані видно.
+- [x] **Step 4:** Гейт; **Commit** `chore(dev): demo database seed`
 
 ### Task 11: Документи
 
 **Files:**
 - Modify: `docs/spec.md` (§3, §3.1, §3.2, §4.1, §4.1.1 — замінюється описом часток, §4.4, §4.5, §5.1, §6.2, §8.2, §8.3, §8.5, §8.8, §9, §11, §12), `docs/architecture.md` (механізм як правило побудови ключів; запуск як ідентифікатор операції; одна колонка `service_operation_id`; заміна рішень 140 і 141; штамп 4 і видалення винятку `location_person_assignments`), `CLAUDE.md` (п. 7 Non-negotiable і перелік код-рев'ю: «five mechanisms, one arithmetic; never a sixth»), `docs/status.md`.
 
-- [ ] **Step 1:** Оновити документи в теперішньому часі.
-- [ ] **Step 2:** Ручний чек-лист «Before marking a step complete» з `CLAUDE.md`, особливо пункти 1, 2, 4, 5, 6.
-- [ ] **Step 3:** Гейт; **Commit** `docs: service per share`; після злиття видалити цей план (`docs/superpowers/plans/README.md`).
+- [x] **Step 1:** Оновити документи в теперішньому часі.
+- [x] **Step 2:** Ручний чек-лист «Before marking a step complete» з `CLAUDE.md`, особливо пункти 1, 2, 4, 5, 6.
+- [x] **Step 3:** Гейт; **Commit** `docs: service per share`; після злиття видалити цей план (`docs/superpowers/plans/README.md`).
+
+## Завершення
+
+Усі 11 завдань реалізовано й перевірено. Фінальний гейт: TypeScript, ESLint, 889 тестів у 66 файлах. Незалежне фінальне рев’ю виконано; важливі зауваження виправлено з регресійними тестами. Ручне приймання — `docs/status.md`, пункт 19.
+
+Уточнення за результатами приймання: `pnpm seed` поряд із SQLite-файлом створює `<SEED_DATABASE_PATH>.pabak`; саме цей контейнер обирають у відновленні. Vite використовує єдиний React для залежностей worktree. План видаляється після злиття.

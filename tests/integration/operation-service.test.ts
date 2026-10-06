@@ -731,14 +731,7 @@ describe('transactional operation service', () => {
       ok: true,
       value: { state: 'DRAFT' },
     });
-    expect(readAllBalances(context)).toEqual([
-      {
-        inventoryItemId: 'inventory-a',
-        locationId: 'warehouse',
-        personId: null,
-        quantity: 0,
-      },
-    ]);
+    expect(readAllBalances(context)).toEqual([]);
 
     const reposted = await service.update(
       created.value.id,
@@ -2133,6 +2126,21 @@ describe('service shares', () => {
       },
     });
     expect(readShares(context)).toEqual(before);
+  });
+
+  it('keeps the projection consistent when a commission returns to draft', async () => {
+    const { context, service } = await openStoredShare();
+    const launch = await postCommission(service, '2026-08-01');
+    expect(await service.update(launch, commissionDraft('2026-08-01', 'DRAFT'))).toMatchObject({
+      ok: true,
+    });
+    expect(await new SqliteOperationRepository(context.sqlite).checkBalances()).toMatchObject({
+      ok: true,
+      value: { wasConsistent: true },
+    });
+    expect(readShares(context)).toEqual([
+      { personId: 'person-a', serviceOperationId: null, quantity: 20000 },
+    ]);
   });
 
   it('rebuild restores launched shares', async () => {

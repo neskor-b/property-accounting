@@ -193,6 +193,56 @@ export function allocateLineValue(input: {
     return totalResult;
   }
 
+  // Service changes split shares, not holders: round between holders first.
+  const groups = new Map<string, { holder: LineValueHolder; indices: number[] }>();
+  input.holders.forEach((holder, index) => {
+    const identity = JSON.stringify([holder.locationId, holder.personId]);
+    const group = groups.get(identity);
+    if (group) {
+      group.holder = {
+        ...group.holder,
+        quantityMilli: group.holder.quantityMilli + holder.quantityMilli,
+      };
+      group.indices.push(index);
+    } else {
+      groups.set(identity, { holder: { ...holder }, indices: [index] });
+    }
+  });
+  if (groups.size < input.holders.length) {
+    const grouped = [...groups.values()];
+    const holderValues = allocateLineValue({
+      unitPriceMinor: input.unitPriceMinor,
+      holders: grouped.map((group) => group.holder),
+    });
+    if (!holderValues.ok) return holderValues;
+    const shares = input.holders.map((holder) => ({ ...holder, valueMinor: 0 }));
+    grouped.forEach((group, groupIndex) => {
+      const value = BigInt(holderValues.value[groupIndex].valueMinor);
+      const quantity = BigInt(group.holder.quantityMilli);
+      const ranked = group.indices
+        .map((index) => {
+          const numerator = value * BigInt(shares[index].quantityMilli);
+          shares[index].valueMinor = Number(numerator / quantity);
+          return { index, remainder: numerator % quantity };
+        })
+        .sort((left, right) =>
+          left.remainder === right.remainder
+            ? left.index - right.index
+            : left.remainder > right.remainder
+              ? -1
+              : 1,
+        );
+      let residual =
+        value - group.indices.reduce((sum, index) => sum + BigInt(shares[index].valueMinor), 0n);
+      for (const share of ranked) {
+        if (residual === 0n) break;
+        shares[share.index].valueMinor += 1;
+        residual -= 1n;
+      }
+    });
+    return ok(shares);
+  }
+
   const denominator = BigInt(quantityScale);
   const allocations = input.holders.map((holder, index) => {
     const exactNumerator = BigInt(input.unitPriceMinor) * BigInt(holder.quantityMilli);

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -6,6 +6,7 @@ import { SqliteOperationRepository } from '../../src/infrastructure/database/sql
 import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { seedDemoDatabase } from '../support/seed-demo-database';
+import { decodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
 
 const directories: string[] = [];
 const contexts: DatabaseContext[] = [];
@@ -16,6 +17,25 @@ afterEach(() => {
 });
 
 describe('seedDemoDatabase', () => {
+  it('also creates a backup container that can be restored by the application', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'property-accounting-seed-'));
+    directories.push(directory);
+    const databasePath = join(directory, 'demo.sqlite');
+    await seedDemoDatabase({ databasePath, today: '2026-10-06' });
+    const decoded = decodeBackupContainer(readFileSync(`${databasePath}.pabak`), { schemaStamp: 4 });
+    expect(decoded.ok).toBe(true);
+    if (!decoded.ok) throw new Error(decoded.error.reason);
+    const restoredPath = join(directory, 'restored.sqlite');
+    writeFileSync(restoredPath, decoded.value.body);
+    const restored = openDatabase(restoredPath);
+    contexts.push(restored);
+    expect(await new SqliteOperationRepository(restored.sqlite).checkBalances())
+      .toMatchObject({ ok: true, value: { wasConsistent: true } });
+    expect(restored.sqlite.prepare('SELECT COUNT(*) AS count FROM inventory_items').get())
+      .toEqual({ count: 3 });
+    await expect(seedDemoDatabase({ databasePath, today: '2026-10-06' }))
+      .rejects.toThrow('Файл уже існує');
+  });
   it('builds a consistent database with shares in storage and in service', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'property-accounting-seed-'));
     directories.push(directory);

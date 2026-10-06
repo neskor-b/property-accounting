@@ -6,11 +6,11 @@ Read this before writing or changing anything in `src/domain/**`, `src/applicati
 
 The business specification splits the system in two, and the code preserves that split.
 
-**Core — in code, never configurable:** the balance formula `(inventory number, location, responsible person) → quantity`; the three movement primitives (`INCOMING`, `TRANSFER`, `OUTGOING`); no-negative-balance; operation atomicity; inventory number uniqueness; the operations journal as source of truth.
+**Core — in code, never configurable:** the balance formula `(inventory number, location, responsible person, service launch) → quantity`; the five movement mechanisms (`INCOMING`, `TRANSFER`, `OUTGOING`, `COMMISSION`, `DECOMMISSION`); no-negative-balance; operation atomicity; inventory number uniqueness; the operations journal as source of truth.
 
 **Configurable — rows in tables, edited by the user:** operation types (name plus one primitive), document types with their required requisites, statuses and their routes, reference books.
 
-- A user-created operation type picks one of the three primitives. It never defines new movement behaviour. A fourth primitive is a specification change, not a feature.
+- A user-created operation type picks one of the five mechanisms. It never defines new movement behaviour. Five mechanisms share one arithmetic; never add a sixth.
 - A type's primitive is immutable once an operation has been posted with it, otherwise historical balances stop reconciling.
 - Never generate DDL at runtime. Never create tables or columns from user input.
 - Configuration is referenced, never copied: renaming a type or a status shows everywhere, including on documents created earlier. No configuration snapshot in the first iteration.

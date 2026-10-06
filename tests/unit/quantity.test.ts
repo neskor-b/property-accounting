@@ -125,6 +125,26 @@ describe('calculateLineTotal', () => {
 });
 
 describe('allocateLineValue', () => {
+  it('keeps holder values unchanged when a holder is split into service shares', () => {
+    expect(
+      allocateLineValue({
+        unitPriceMinor: 1,
+        holders: [
+          { locationId: 'a', personId: null, quantityMilli: 250 },
+          { locationId: 'a', personId: null, quantityMilli: 250 },
+          { locationId: 'b', personId: null, quantityMilli: 500 },
+        ],
+      }),
+    ).toEqual({
+      ok: true,
+      value: [
+        { locationId: 'a', personId: null, quantityMilli: 250, valueMinor: 1 },
+        { locationId: 'a', personId: null, quantityMilli: 250, valueMinor: 0 },
+        { locationId: 'b', personId: null, quantityMilli: 500, valueMinor: 0 },
+      ],
+    });
+  });
+
   it('allocates the rounded line total by largest remainder and stable holder id', () => {
     expect(allocateLineValue({
       unitPriceMinor: 1,

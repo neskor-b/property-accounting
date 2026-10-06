@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import { TagChips } from '../../../../renderer/lib/components';
 import type { OperationJournalRowDto } from '../../../../shared/contracts';
+import { formatShareState } from '../../lib/format-share';
 
 type OperationTableProps = {
   readonly operations: readonly OperationJournalRowDto[];
@@ -39,15 +40,22 @@ function documentLabel(operation: OperationJournalRowDto): string {
 }
 
 function movementLabel(operation: OperationJournalRowDto): string {
-  const source = operation.sourceLocationName ?? '—';
-  const destination = operation.destinationLocationName ?? '—';
+  const source = operation.sourcePersonName ?? operation.sourceLocationName ?? '—';
+  const destination = operation.destinationPersonName ?? operation.destinationLocationName ?? '—';
+  const shareStates = operation.sourceServedSinceDates.map(formatShareState).join('; ');
+  if (operation.primitive === 'COMMISSION') {
+    return `${source} · на зберіганні → ${formatShareState(operation.operationDate)}`;
+  }
+  if (operation.primitive === 'DECOMMISSION') {
+    return `${source} · ${shareStates} → на зберіганні`;
+  }
   if (operation.primitive === 'INCOMING') {
-    return `→ ${destination}`;
+    return `→ ${destination} · на зберіганні`;
   }
   if (operation.primitive === 'OUTGOING') {
-    return `${source} →`;
+    return `${source} · ${shareStates} →`;
   }
-  return `${source} → ${destination}`;
+  return `${source} → ${destination} · ${shareStates}`;
 }
 
 const columns: ColumnsType<OperationJournalRowDto> = [
@@ -57,9 +65,15 @@ const columns: ColumnsType<OperationJournalRowDto> = [
     title: 'Стан',
     width: 112,
     render: (_: unknown, operation) =>
-      operation.state === 'POSTED'
-        ? <Tag color="green" aria-label="Операцію проведено">Проведено</Tag>
-        : <Tag color="orange" aria-label="Чернетка операції">Чернетка</Tag>,
+      operation.state === 'POSTED' ? (
+        <Tag color="green" aria-label="Операцію проведено">
+          Проведено
+        </Tag>
+      ) : (
+        <Tag color="orange" aria-label="Чернетка операції">
+          Чернетка
+        </Tag>
+      ),
   },
   {
     title: 'Позначки',
@@ -108,8 +122,8 @@ export function OperationTable({
       onClick: () => openOperationCard(operation.id),
       onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
         if (
-          event.target instanceof Element
-          && event.target.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
+          event.target instanceof Element &&
+          event.target.closest('button, a, input, select, textarea, [role="button"], [role="link"]')
         ) {
           return;
         }
@@ -138,7 +152,9 @@ export function OperationTable({
           <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyDescription}>
             {hasAppliedFilters ? (
               <Button onClick={onClearFilters}>Скинути фільтри</Button>
-            ) : (emptyAction ?? null)}
+            ) : (
+              (emptyAction ?? null)
+            )}
           </Empty>
         ),
       }}

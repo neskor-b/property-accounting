@@ -107,6 +107,37 @@ export class SqliteBalanceStore {
       .run(serviceOperationId);
   }
 
+  /** Replace only affected keys with their journal projection, including absent keys. */
+  public writeReplayed(
+    keys: readonly BalanceKey[],
+    balances: readonly BalanceSnapshot[],
+    timestamp: string,
+  ): void {
+    const remove = this.sqlite.prepare(`DELETE FROM balances
+      WHERE inventory_item_id = ? AND location_id = ?
+        AND responsible_person_id IS ? AND service_operation_id IS ?`);
+    for (const key of keys) {
+      remove.run(
+        key.inventoryItemId,
+        key.holder.locationId,
+        key.holder.personId,
+        key.serviceOperationId,
+      );
+    }
+    this.write(
+      balances.filter((balance) =>
+        keys.some(
+          (key) =>
+            key.inventoryItemId === balance.inventoryItemId &&
+            key.holder.locationId === balance.holder.locationId &&
+            key.holder.personId === balance.holder.personId &&
+            key.serviceOperationId === balance.serviceOperationId,
+        ),
+      ),
+      timestamp,
+    );
+  }
+
   public replaceFromRebuild(
     balances: readonly BalanceSnapshot[],
     timestamp: string,

@@ -281,6 +281,7 @@ export type PostedOperationDto = {
 export type OperationStateFilterDto = 'DRAFT' | 'POSTED' | 'ALL';
 
 export type OperationJournalRowDto = {
+  readonly sourceServedSinceDates: readonly (string | null)[];
   readonly id: string;
   readonly operationTypeId: string;
   readonly operationTypeName: string;

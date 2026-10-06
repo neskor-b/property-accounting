@@ -106,17 +106,39 @@ export class SqliteOperationQueries implements OperationQueryRepository {
         )
         .all(...parameters, query.limit, query.offset) as Omit<
           OperationJournalRowDto,
-          'tags'
+          'tags' | 'sourceServedSinceDates'
         >[];
       const tagsByOperation = readTagsByRecord(
         this.sqlite,
         'OPERATION',
         rows.map((row) => row.id),
       );
+      const sourceDates = this.sqlite
+        .prepare(
+          `
+        SELECT DISTINCT operation_lines.operation_id AS operationId,
+          launch.operation_date AS servedSince
+        FROM operation_lines
+        LEFT JOIN operations AS launch ON launch.id = operation_lines.service_operation_id
+        WHERE operation_lines.operation_id IN (SELECT value FROM json_each(?))
+        ORDER BY operationId, servedSince
+      `,
+        )
+        .all(JSON.stringify(rows.map((row) => row.id))) as {
+        operationId: string;
+        servedSince: string | null;
+      }[];
+      const datesByOperation = new Map<string, (string | null)[]>();
+      for (const share of sourceDates) {
+        const dates = datesByOperation.get(share.operationId) ?? [];
+        dates.push(share.servedSince);
+        datesByOperation.set(share.operationId, dates);
+      }
       return {
         items: rows.map((row) => ({
           ...row,
           tags: tagsByOperation.get(row.id) ?? [],
+          sourceServedSinceDates: datesByOperation.get(row.id) ?? [],
         })),
         total: total.count,
         limit: query.limit ?? 50,
