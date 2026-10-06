@@ -13,7 +13,6 @@ import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { SqliteOperationQueries } from '../../src/infrastructure/database/sqlite-operation-queries';
-import { createManageInventory } from '../support/create-manage-inventory';
 import { seedConfiguration } from '../support/seed-configuration';
 import { operationClock } from '../support/operation-clock';
 
@@ -41,7 +40,6 @@ afterEach(() => {
 
 async function seed(context: DatabaseContext) {
   const sqlite = context.sqlite;
-  const inventory = createManageInventory(sqlite);
   const references = new ManageReferences(new SqliteReferenceRepository(sqlite));
   const operations = new PostOperation(
     new SqliteOperationRepository(sqlite),
@@ -71,15 +69,25 @@ async function seed(context: DatabaseContext) {
     primitive: 'OUTGOING',
     basisDocumentRequired: false,
   });
-  if (!transferType.ok || !outgoingType.ok) throw new Error('seed: operation type');
-
-  const item = await inventory.create({
-    inventoryNumber: '10-000-001', name: 'Ноутбук', unit: 'шт',
-    unitPriceMinor: 2_500_00, bookId: null, sheet: null,
-    categoryId: null,
-    attachedDocumentId: null,
+  const commissionType = operationTypes.create({
+    name: 'Введення в експлуатацію',
+    primitive: 'COMMISSION',
+    basisDocumentRequired: false,
   });
-  if (!item.ok) throw new Error('seed: inventory');
+  if (!transferType.ok || !outgoingType.ok || !commissionType.ok) {
+    throw new Error('seed: operation type');
+  }
+
+  // Картку заводить прямий запис, а не `ManageInventory`: запити операцій
+  // перевіряються окремо від каталогу майна.
+  const itemId = 'item-laptop';
+  sqlite
+    .prepare(
+      `INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+       VALUES (?, '10-000-001', 'Ноутбук', 'шт', 250000)`,
+    )
+    .run(itemId);
+  const item = { ok: true as const, value: { id: itemId } };
 
   const incomingTypeId = 'opening';
   const destination = { locationId: location.value.id, personId: person.value.id };
@@ -108,6 +116,7 @@ async function seed(context: DatabaseContext) {
     incomingTypeId,
     transferTypeId: transferType.value.id,
     outgoingTypeId: outgoingType.value.id,
+    commissionTypeId: commissionType.value.id,
     operations,
     source: destination,
     destination: {
@@ -421,7 +430,7 @@ describe('SqliteOperationQueries.availableBalances', () => {
       personId: source.personId,
     });
     expect(balances).toEqual([
-      { inventoryItemId: itemId, quantityMilli: 5_000, serviceOperationId: null },
+      { inventoryItemId: itemId, serviceOperationId: null, servedSince: null, quantityMilli: 5_000 },
     ]);
   });
 
@@ -444,7 +453,7 @@ describe('SqliteOperationQueries.availableBalances', () => {
       personId: null,
     });
     expect(balances).toEqual([
-      { inventoryItemId: itemId, quantityMilli: 3_000, serviceOperationId: null },
+      { inventoryItemId: itemId, serviceOperationId: null, servedSince: null, quantityMilli: 3_000 },
     ]);
   });
 
@@ -456,6 +465,58 @@ describe('SqliteOperationQueries.availableBalances', () => {
       personId: source.personId,
     });
     expect(balances).toEqual([]);
+  });
+});
+
+describe('частки в експлуатації', () => {
+  async function commissionTwo(context: DatabaseContext) {
+    const seeded = await seed(context);
+    const commission = await seeded.operations.execute({
+      operationTypeId: seeded.commissionTypeId, state: 'POSTED',
+      operationDate: '2026-10-05', note: null, documentId: null,
+      source: seeded.source, destination: seeded.source,
+      lines: [{ inventoryItemId: seeded.itemId, quantityMilli: 2_000, serviceOperationId: null }],
+    });
+    if (!commission.ok) throw new Error(`commission: ${commission.error.code}`);
+    return { ...seeded, commissionId: commission.value.id };
+  }
+
+  it('lists available shares per launch at a holder', async () => {
+    const { queries, itemId, source, commissionId } = await commissionTwo(openTestDatabase());
+    const balances = await queries.availableBalances({
+      inventoryItemIds: [itemId],
+      locationId: source.locationId,
+      personId: source.personId,
+    });
+    expect(balances).toEqual([
+      { inventoryItemId: itemId, serviceOperationId: null, servedSince: null, quantityMilli: 3_000 },
+      { inventoryItemId: itemId, serviceOperationId: commissionId, servedSince: '2026-10-05', quantityMilli: 2_000 },
+    ]);
+  });
+
+  it('shows the service route of a commission line', async () => {
+    const { queries, commissionId } = await commissionTwo(openTestDatabase());
+    const card = await queries.getCard(commissionId);
+    expect(card?.lines).toEqual([
+      expect.objectContaining({
+        quantityMilli: 2_000,
+        sourceServedSince: null,
+        destinationServedSince: '2026-10-05',
+        sourceBalanceMilli: 3_000,
+        destinationBalanceMilli: 2_000,
+        sourceQuantityImpact: { beforeMilli: 5_000, changeMilli: -2_000, afterMilli: 3_000 },
+        destinationQuantityImpact: { beforeMilli: 0, changeMilli: 2_000, afterMilli: 2_000 },
+      }),
+    ]);
+  });
+
+  it('keeps incoming lines without a service route', async () => {
+    const { queries, postedId } = await commissionTwo(openTestDatabase());
+    const card = await queries.getCard(postedId);
+    expect(card?.lines[0]).toMatchObject({
+      sourceServedSince: null,
+      destinationServedSince: null,
+    });
   });
 });
 

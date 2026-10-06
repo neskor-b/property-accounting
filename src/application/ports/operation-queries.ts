@@ -59,6 +59,9 @@ export type OperationCardLineDto = {
   readonly inventoryName: string;
   readonly unit: string;
   readonly quantityMilli: number;
+  /** Дата запуску частки сторони; `null` — частка на зберіганні або сторони немає. */
+  readonly sourceServedSince: string | null;
+  readonly destinationServedSince: string | null;
   readonly sourceBalanceMilli: number | null;
   readonly destinationBalanceMilli: number | null;
   readonly sourceQuantityImpact: OperationQuantityImpactDto | null;
@@ -106,11 +109,14 @@ export type AvailableBalanceQuery = {
 };
 
 /**
- * Рядка немає там, де залишок нульовий: «немає рядка» і нуль — той самий стан
- * обліку, і споживач читає відсутній номер як нуль.
+ * По рядку на додатну частку тримача. Рядка немає там, де залишок частки
+ * нульовий: «немає рядка» і нуль — той самий стан обліку. Порядок: номер,
+ * `servedSince` (`null` — на зберіганні — першим).
  */
 export type AvailableBalanceDto = {
   readonly inventoryItemId: string;
+  readonly serviceOperationId: string | null;
+  readonly servedSince: string | null;
   readonly quantityMilli: number;
 };
 

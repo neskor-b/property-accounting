@@ -13,12 +13,15 @@ const holderSchema = z.strictObject({
 const operationLineSchema = z.strictObject({
   inventoryItemId: identifierSchema,
   quantityMilli: z.int().positive().max(1_000_000_000_000),
+  serviceOperationId: identifierSchema.nullable(),
 });
 
 export const movementPrimitiveSchema = z.enum([
   'INCOMING',
   'TRANSFER',
   'OUTGOING',
+  'COMMISSION',
+  'DECOMMISSION',
 ]);
 
 export const inventoryDocumentLinkRequestSchema = z.strictObject({

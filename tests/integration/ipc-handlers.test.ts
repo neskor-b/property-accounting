@@ -45,7 +45,7 @@ describe('typed IPC request schemas', () => {
       documentId: null,
       source: null,
       destination: { locationId: 'location-1', personId: null },
-      lines: [{ inventoryItemId: 'inventory-1', quantityMilli: -1 }],
+      lines: [{ inventoryItemId: 'inventory-1', quantityMilli: -1, serviceOperationId: null }],
     });
 
     expect(result.success).toBe(false);
@@ -641,7 +641,7 @@ describe('preload accounting API', () => {
       documentId: null,
       source: null,
       destination: { locationId: 'location-1', personId: null },
-      lines: [{ inventoryItemId: 'inventory-1', quantityMilli: 1000 }],
+      lines: [{ inventoryItemId: 'inventory-1', quantityMilli: 1000, serviceOperationId: null }],
     };
     const inventoryCreateRequest = {
       inventoryNumber: 'INV-1',
@@ -1639,7 +1639,7 @@ describe('main-process IPC handlers', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'location-1', personId: null },
-        lines: [{ inventoryItemId: 'inventory-1', quantityMilli: -1 }],
+        lines: [{ inventoryItemId: 'inventory-1', quantityMilli: -1, serviceOperationId: null }],
       },
     );
 
@@ -1689,12 +1689,56 @@ describe('main-process IPC handlers', () => {
         documentId: 'document-a',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1.5 }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1.5, serviceOperationId: null }],
       },
     );
 
     expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
     expect(services.operations.execute).not.toHaveBeenCalled();
+  });
+
+  it('rejects an operation line without serviceOperationId', async () => {
+    const services = createStubIpcServices();
+    services.operations.execute = vi.fn(services.operations.execute);
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(ipcChannels.operationPost)?.(
+      {} as never,
+      {
+        operationTypeId: 'receipt-external',
+        state: 'POSTED',
+        operationDate: '2026-08-13',
+        note: null,
+        documentId: null,
+        source: null,
+        destination: { locationId: 'warehouse', personId: null },
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1_000 }],
+      },
+    );
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    expect(services.operations.execute).not.toHaveBeenCalled();
+  });
+
+  it('creates an operation type with the COMMISSION mechanism', async () => {
+    const services = createStubIpcServices();
+    services.operationTypes.create = vi.fn(services.operationTypes.create);
+    const { handlers } = registerForTest(services);
+
+    await handlers.get(ipcChannels.operationTypeCreate)?.(
+      {} as never,
+      {
+        name: 'Введення в експлуатацію',
+        primitive: 'COMMISSION',
+        basisDocumentRequired: false,
+      },
+    );
+
+    expect(services.operationTypes.create).toHaveBeenCalledWith({
+      name: 'Введення в експлуатацію',
+      primitive: 'COMMISSION',
+      basisDocumentRequired: false,
+    });
   });
 
   it('rejects an unknown field in an operation-type request', async () => {

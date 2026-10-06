@@ -1209,9 +1209,18 @@ export class SqliteDocumentRepository implements DocumentRepository {
               inventory_items.inventory_number AS inventoryNumber,
               inventory_items.name AS inventoryName,
               inventory_items.unit,
-              operation_lines.quantity_milli AS quantityMilli
+              operation_lines.quantity_milli AS quantityMilli,
+              source_launch.operation_date AS sourceServedSince,
+              CASE operation_types.primitive
+                WHEN 'TRANSFER' THEN source_launch.operation_date
+                WHEN 'COMMISSION' THEN operations.operation_date
+              END AS destinationServedSince
        FROM operation_lines
+       JOIN operations ON operations.id = operation_lines.operation_id
+       JOIN operation_types ON operation_types.id = operations.operation_type_id
        JOIN inventory_items ON inventory_items.id = operation_lines.inventory_item_id
+       LEFT JOIN operations AS source_launch
+         ON source_launch.id = operation_lines.service_operation_id
        WHERE operation_lines.operation_id = ?
        ORDER BY operation_lines.created_at, operation_lines.id`,
     ).all(operationId) as LinkedOperationLineDto[];

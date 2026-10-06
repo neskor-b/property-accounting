@@ -257,6 +257,9 @@ export type LinkedOperationLineDto = {
   readonly inventoryName: string;
   readonly unit: string;
   readonly quantityMilli: number;
+  /** Дата запуску частки сторони; `null` — на зберіганні. */
+  readonly sourceServedSince: string | null;
+  readonly destinationServedSince: string | null;
 };
 
 export type DocumentCardDto = DocumentDto & {

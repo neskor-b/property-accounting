@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type {
+  AvailableBalanceDto,
   OperationCardDto,
   OperationJournalQuery,
   OperationJournalRowDto,
@@ -22,10 +23,7 @@ function recordingRepository() {
     },
     getCard: async (): Promise<OperationCardDto | null> => null,
     sourcePeople: async () => [],
-    availableBalances: async (query): Promise<readonly {
-      inventoryItemId: string;
-      quantityMilli: number;
-    }[]> => {
+    availableBalances: async (query): Promise<readonly AvailableBalanceDto[]> => {
       receivedBalances.push(query);
       return [];
     },

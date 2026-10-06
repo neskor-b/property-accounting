@@ -52,7 +52,11 @@ export type PublicErrorCode =
   | 'OPERATION_LINES_REQUIRED'
   | 'OPERATION_DATE_INVALID'
   | 'INVENTORY_ITEM_ID_REQUIRED'
-  | 'DUPLICATE_INVENTORY_ITEM'
+  | 'DUPLICATE_SHARE'
+  | 'SHARE_NOT_IN_STORAGE'
+  | 'SHARE_NOT_IN_SERVICE'
+  | 'HOLDER_MISMATCH'
+  | 'SERVICE_DATE_IN_FUTURE'
   | 'SOURCE_REQUIRED'
   | 'SOURCE_NOT_ALLOWED'
   | 'DESTINATION_REQUIRED'
@@ -247,6 +251,8 @@ export type HolderDto = {
 
 export type OperationLineDto = {
   readonly inventoryItemId: string;
+  /** Запуск частки джерела; `null` — частка на зберіганні. */
+  readonly serviceOperationId: string | null;
   readonly quantityMilli: number;
 };
 
@@ -304,6 +310,9 @@ export type OperationCardLineDto = {
   readonly inventoryName: string;
   readonly unit: string;
   readonly quantityMilli: number;
+  /** Дата запуску частки джерела й отримувача; `null` — на зберіганні або сторони немає. */
+  readonly sourceServedSince: string | null;
+  readonly destinationServedSince: string | null;
   readonly sourceBalanceMilli: number | null;
   readonly destinationBalanceMilli: number | null;
   readonly sourceQuantityImpact: OperationQuantityImpactDto | null;
@@ -312,6 +321,8 @@ export type OperationCardLineDto = {
 
 export type AvailableBalanceDto = {
   readonly inventoryItemId: string;
+  readonly serviceOperationId: string | null;
+  readonly servedSince: string | null;
   readonly quantityMilli: number;
 };
 
@@ -424,6 +435,9 @@ export type LinkedOperationLineDto = {
   readonly inventoryName: string;
   readonly unit: string;
   readonly quantityMilli: number;
+  /** Дата запуску частки сторони; `null` — на зберіганні. */
+  readonly sourceServedSince: string | null;
+  readonly destinationServedSince: string | null;
 };
 
 export type DocumentSaveDto = {
