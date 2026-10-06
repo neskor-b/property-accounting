@@ -154,7 +154,13 @@ function operationLineColumns({
           balanceGroup(
             'sourceQuantityImpact',
             <SideHeading
-              label={isStateChange ? 'Частка до зміни стану' : 'Сторона вибуття'}
+              label={
+                isStateChange
+                  ? primitive === 'COMMISSION'
+                    ? 'На зберіганні'
+                    : 'В експлуатації — вибране введення'
+                  : 'Сторона вибуття'
+              }
               side={source}
             />,
           ),
@@ -165,7 +171,13 @@ function operationLineColumns({
           balanceGroup(
             'destinationQuantityImpact',
             <SideHeading
-              label={isStateChange ? 'Частка після зміни стану' : 'Сторона надходження'}
+              label={
+                isStateChange
+                  ? primitive === 'COMMISSION'
+                    ? 'В експлуатації'
+                    : 'На зберіганні'
+                  : 'Сторона надходження'
+              }
               side={destination}
             />,
           ),
@@ -204,8 +216,8 @@ export function OperationMovementTable({
       />
 
       <Typography.Text type="secondary" className={styles.explanation}>
-        Для проведеної операції показано залишок у фактичному порядку проведення;
-        для чернетки — прогноз від поточного залишку.
+        Для проведеної операції показано залишок у фактичному порядку проведення; для чернетки —
+        прогноз від поточного залишку.
       </Typography.Text>
     </div>
   );

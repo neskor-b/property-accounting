@@ -63,14 +63,21 @@ export function operationFormValuesFromSearch(
     destinationLocationId: holderIsDestination ? holderLocationId : '',
     destinationPersonId: holderIsDestination ? holderPersonId : '',
     lines:
-      search.inventoryItemId === undefined
-        ? empty.lines
-        : [
-            {
-              inventoryItemId: search.inventoryItemId,
-              serviceOperationId: search.serviceOperationId ?? '',
-              quantity: search.quantityMilli === undefined ? '' : quantityText(search.quantityMilli),
-            },
-          ],
+      search.primitive === 'COMMISSION' && search.receivedLines?.length
+        ? search.receivedLines.map((line) => ({
+            inventoryItemId: line.inventoryItemId,
+            serviceOperationId: '',
+            quantity: quantityText(line.quantityMilli),
+          }))
+        : search.inventoryItemId === undefined
+          ? empty.lines
+          : [
+              {
+                inventoryItemId: search.inventoryItemId,
+                serviceOperationId: search.serviceOperationId ?? '',
+                quantity:
+                  search.quantityMilli === undefined ? '' : quantityText(search.quantityMilli),
+              },
+            ],
   };
 }

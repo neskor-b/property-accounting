@@ -53,13 +53,19 @@ export function useOperationCardQuery(operationId: string) {
   }));
 }
 
-function fetchAvailableBalances(
+async function fetchAvailableBalances(
   request: OperationAvailableBalancesRequest,
 ): Promise<readonly AvailableBalanceDto[]> {
-  return invokeAccountingApi(
-    () => window.accountingApi.operations.availableBalances(request),
-    'Не вдалося прочитати доступні залишки',
-  );
+  const ids = [...new Set(request.inventoryItemIds)];
+  const balances: AvailableBalanceDto[] = [];
+  // The IPC read has a 200-card limit; an operation can contain more lines.
+  for (let offset = 0; offset < ids.length; offset += 200) {
+    balances.push(...await invokeAccountingApi(
+      () => window.accountingApi.operations.availableBalances({ ...request, inventoryItemIds: ids.slice(offset, offset + 200) }),
+      'Не вдалося прочитати доступні залишки',
+    ));
+  }
+  return balances;
 }
 
 /**

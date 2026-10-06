@@ -174,7 +174,7 @@ export function OperationCardPage() {
             </Button>
             <Popconfirm
               title="Провести операцію?"
-              description="Операція вплине на залишки одразу після проведення."
+              description={operation.primitive === 'COMMISSION' || operation.primitive === 'DECOMMISSION' ? 'Стан зазначеної кількості майна зміниться одразу. Місце та відповідальна особа залишаться тими самими.' : 'Операція вплине на залишки одразу після проведення.'}
               okText="Провести"
               cancelText="Скасувати"
               onConfirm={() =>
@@ -210,7 +210,7 @@ export function OperationCardPage() {
           }
         />
 
-        <Card title={`Рух майна · ${positionCountLabel(operation.lines.length)}`}>
+        <Card title={`${operation.primitive === 'COMMISSION' || operation.primitive === 'DECOMMISSION' ? 'Зміна стану майна' : 'Рух майна'} · ${positionCountLabel(operation.lines.length)}`}>
           <OperationMovementTable
             primitive={operation.primitive}
             lines={operation.lines}

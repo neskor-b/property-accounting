@@ -46,7 +46,7 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
           code: 'custom',
           path: ['sourceLocationId'],
           message: changesServiceState(shape.primitive)
-            ? 'Вкажіть тримача'
+            ? 'Виберіть місце зберігання'
             : 'Вкажіть, звідки вибуває майно',
         });
       }
@@ -90,7 +90,7 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
           context.addIssue({
             code: 'custom',
             path: ['lines', index, 'inventoryItemId'],
-            message: 'Ця частка вже є в операції',
+            message: 'Майно з цим станом і датою введення вже є в операції',
           });
         } else {
           seenShares.add(shareKey);
@@ -104,7 +104,7 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
           context.addIssue({
             code: 'custom',
             path: ['lines', index, 'serviceOperationId'],
-            message: 'Оберіть частку в експлуатації',
+            message: 'Оберіть дату введення майна, яке повертаєте на зберігання',
           });
         }
 

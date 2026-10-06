@@ -12,7 +12,7 @@ export type InventoryServiceStateFilter = NonNullable<InventorySearchRequest['se
 /** Shared by the drawer's options and the applied chip, so both name a state the same way. */
 export const serviceStateLabels = {
   STORED: 'на зберіганні',
-  PARTIAL: 'частково',
+  PARTIAL: 'частково в експлуатації',
   IN_SERVICE: 'в експлуатації',
 } as const satisfies Record<InventoryServiceStateFilter, string>;
 

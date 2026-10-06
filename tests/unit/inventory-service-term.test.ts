@@ -76,10 +76,10 @@ describe('formatShareService', () => {
   it('formats a share', () => {
     expect(formatShareService(null, '2026-10-12')).toBe('на зберіганні');
     expect(formatShareService('2026-10-05', '2026-10-12')).toBe(
-      'з 05.10.2026 · 7 днів',
+      'в експлуатації з 05.10.2026 · 7 днів',
     );
     expect(formatShareService('2025-03-01', '2026-10-12')).toBe(
-      'з 01.03.2025 · 1 рік 7 місяців 11 днів',
+      'в експлуатації з 01.03.2025 · 1 рік 7 місяців 11 днів',
     );
   });
 });
@@ -99,7 +99,7 @@ describe('formatServiceState', () => {
         },
         formatQuantity,
       ),
-    ).toBe('в експлуатації · 1 р. 7 міс.');
+    ).toBe('в експлуатації · найдовше: 1 р. 7 міс.');
     expect(
       formatServiceState(
         {
@@ -111,7 +111,7 @@ describe('formatServiceState', () => {
         },
         formatQuantity,
       ),
-    ).toBe('20 з 25 · від 7 днів');
+    ).toBe('в експлуатації: 20 з 25 · найдовше: 7 днів');
   });
 
   it.each([
@@ -124,7 +124,7 @@ describe('formatServiceState', () => {
         { kind: 'IN_SERVICE', term, since: '2020-01-01' },
         formatQuantity,
       ),
-    ).toBe(`в експлуатації · ${text}`),
+    ).toBe(`в експлуатації · найдовше: ${text}`),
   );
 });
 
@@ -136,7 +136,7 @@ describe('formatShareService term text', () => {
     ['2026-10-12', '2026-10-12', '0 днів'],
   ])('formats %s to %s as %s', (since, today, text) =>
     expect(formatShareService(since, today)).toBe(
-      `з ${since.split('-').reverse().join('.')} · ${text}`,
+      `в експлуатації з ${since.split('-').reverse().join('.')} · ${text}`,
     ),
   );
 });
@@ -161,6 +161,6 @@ describe('compact day plural forms', () => {
         },
         formatQuantity,
       ),
-    ).toBe(`в експлуатації · ${days} ${word}`),
+    ).toBe(`в експлуатації · найдовше: ${days} ${word}`),
   );
 });

@@ -81,19 +81,17 @@ function uniqueInventoryItemIds(inventoryItemIds: readonly string[]): string[] {
 async function fetchInventorySummaries(
   inventoryItemIds: string[],
 ): Promise<readonly InventorySummaryDto[]> {
-  const page = await invokeAccountingApi(
-    () =>
-      window.accountingApi.inventory.search({
-        query: '',
-        ids: inventoryItemIds,
-        // Operation rows must retain labels and units for archived cards already present in an
-        // existing operation; catalog pages still request ACTIVE cards below.
-        state: 'ALL',
-        limit: inventoryItemIds.length,
-      }),
-    'Не вдалося завантажити майно',
-  );
-  return page.items;
+  const summaries: InventorySummaryDto[] = [];
+  // Keep labels and units for every operation line within the IPC page limit.
+  for (let offset = 0; offset < inventoryItemIds.length; offset += 200) {
+    const ids = inventoryItemIds.slice(offset, offset + 200);
+    const page = await invokeAccountingApi(
+      () => window.accountingApi.inventory.search({ query: '', ids, state: 'ALL', limit: ids.length }),
+      'Не вдалося завантажити майно',
+    );
+    summaries.push(...page.items);
+  }
+  return summaries;
 }
 
 /**

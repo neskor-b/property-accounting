@@ -3,7 +3,7 @@ import { App as AntdApp, Button, Card, Flex, Form, Space } from 'antd';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { InfoHint } from '../../../../renderer/lib/components';
+import { GuidanceAlert, InfoHint } from '../../../../renderer/lib/components';
 import { parseQuantityMilli } from '../../../../renderer/lib/utils';
 import { useOperationTypes } from '../../../operation-types';
 import {
@@ -208,7 +208,7 @@ export function OperationForm({
           title={
             <Flex align="center" gap={6}>
               {changesServiceState(selectedPrimitive) ? 'Стан майна' : 'Рух майна'}
-              <InfoHint text="Які сторони потрібні, визначає механізм обраного типу: надходження має лише сторону призначення, вибуття — лише сторону вибуття, переміщення — обидві, а введення в експлуатацію й повернення на зберігання — одного тримача." />
+              <InfoHint text={changesServiceState(selectedPrimitive) ? 'Змінюється стан майна. Місце, відповідальна особа та загальна кількість залишаються тими самими.' : 'Вкажіть місце та відповідальну особу, звідки майно вибуває або куди надходить.'} />
             </Flex>
           }
           size="small"
@@ -221,7 +221,9 @@ export function OperationForm({
           />
         </Card>
 
-        <Card title="Майно в операції" size="small" className={styles.card}>
+        {changesServiceState(selectedPrimitive) ? <GuidanceAlert title={selectedPrimitive === 'COMMISSION' ? 'Оберіть майно на зберіганні та кількість, яку потрібно ввести в експлуатацію. Частину кількості можна залишити на зберіганні.' : 'Оберіть дату попереднього введення та кількість, яку потрібно повернути на зберігання.'} /> : null}
+
+        <Card title={selectedPrimitive === 'COMMISSION' ? 'Майно до введення в експлуатацію' : selectedPrimitive === 'DECOMMISSION' ? 'Майно до повернення на зберігання' : 'Майно в операції'} size="small" className={styles.card}>
           <OperationLinesFields
             control={control}
             errors={errors}
@@ -256,9 +258,9 @@ export function OperationForm({
           loading={isSaving}
           onClick={handleSubmit((values) => submit(values, onSaveAndPost))}
         >
-          Провести операцію
+          {selectedPrimitive === 'COMMISSION' ? 'Провести введення в експлуатацію' : selectedPrimitive === 'DECOMMISSION' ? 'Провести повернення на зберігання' : 'Провести операцію'}
         </Button>
-        <InfoHint text="Чернетку можна редагувати й видаляти, залишків вона не змінює. Проведена операція змінює залишки й далі незмінна." />
+        <InfoHint text={changesServiceState(selectedPrimitive) ? 'Чернетка не змінює стан майна. Проведення одразу змінить стан зазначеної кількості; проведену операцію редагувати не можна.' : 'Чернетку можна редагувати й видаляти, залишків вона не змінює. Проведена операція змінює залишки й далі незмінна.'} />
       </Space>
     </Form>
   );

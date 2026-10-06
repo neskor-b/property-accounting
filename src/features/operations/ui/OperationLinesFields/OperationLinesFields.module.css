@@ -124,3 +124,8 @@
     color: var(--ant-color-text-secondary);
   }
 }
+
+.stateBalances {
+  grid-auto-flow: row;
+  gap: 4px;
+}

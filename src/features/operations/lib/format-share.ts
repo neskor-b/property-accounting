@@ -15,7 +15,7 @@ export function formatShareOption(
   share: { readonly servedSince: string | null; readonly quantityMilli: number },
   unit: string,
 ): string {
-  const state = share.servedSince === null ? 'на зберіганні' : `з ${servedSinceDate(share.servedSince)}`;
+  const state = formatShareState(share.servedSince);
   // Одиниця приходить зведенням картки пізніше за частки; до того число стоїть без неї.
   return `${state} — ${formatQuantity(share.quantityMilli, unit).trimEnd()}`;
 }

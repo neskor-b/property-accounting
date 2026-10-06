@@ -96,3 +96,55 @@
   }
 }
 
+.allocationTotal > td {
+  border-top: 1px solid var(--ant-color-border);
+  background: var(--ant-color-fill-alter);
+}
+
+.allocationLocationCell {
+  vertical-align: top;
+  color: var(--ant-color-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.allocationPerson {
+  overflow-wrap: anywhere;
+}
+
+.allocationGroupStart > td {
+  border-top: 1px solid var(--ant-color-border);
+}
+
+.allocationQuantityButton {
+  padding: 0;
+  min-width: 44px;
+  min-height: 32px;
+  justify-content: flex-end;
+  border: 0;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 4px;
+}
+
+.serviceDrawerContent {
+  display: grid;
+  gap: 24px;
+}
+
+.serviceDrawerContext,
+.serviceEntryDate {
+  display: grid;
+  gap: 4px;
+}
+
+.serviceDrawerTotal {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.serviceEntryOrdinal {
+  font-size: var(--ant-font-size-sm);
+}

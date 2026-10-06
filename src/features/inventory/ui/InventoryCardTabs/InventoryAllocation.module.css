@@ -1,0 +1,106 @@
+.tableContainer {
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--ant-color-bg-container);
+}
+.tableContainer :global(.ant-table-thead > tr > th) {
+  padding: 12px 16px;
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+.tableContainer :global(.ant-table-tbody > tr > td),
+.tableContainer :global(.ant-table-tbody-virtual .ant-table-cell) {
+  padding: 8px 16px;
+  vertical-align: middle;
+}
+.locationRow > :global(.ant-table-cell) {
+  background: var(--ant-color-fill-alter);
+  font-weight: 600;
+  border-top: 1px solid var(--ant-color-border-secondary);
+}
+.locationRow:first-child > :global(.ant-table-cell) {
+  border-top: 0;
+}
+.serviceRow > :global(.ant-table-cell) {
+  background: var(--ant-color-fill-alter);
+}
+.identity {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+  max-width: calc(100% - 60px);
+  vertical-align: middle;
+}
+.name {
+  overflow-wrap: anywhere;
+}
+.meta {
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.quantity,
+.mutedQuantity {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mutedQuantity {
+  color: var(--ant-color-text-tertiary);
+}
+.expandButton,
+.expandSpacer {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+.expandButton {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ant-color-text-secondary);
+  cursor: pointer;
+  font-size: 10px;
+  margin-right: 4px;
+}
+.expandSpacer {
+  margin-right: 4px;
+}
+.expandButton:hover {
+  background: var(--ant-color-fill-secondary);
+  color: var(--ant-color-primary);
+}
+.expandButton:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: 2px;
+}
+.serviceIdentity {
+  display: inline-flex;
+  align-items: center;
+  position: relative;
+  max-width: calc(100% - 90px);
+  color: var(--ant-color-text-secondary);
+  font-size: 13px;
+  vertical-align: middle;
+}
+.branch {
+  position: absolute;
+  left: -18px;
+  top: -15px;
+  width: 12px;
+  height: 25px;
+  border-left: 1px solid var(--ant-color-border);
+  border-bottom: 1px solid var(--ant-color-border);
+  border-bottom-left-radius: 3px;
+}
+.returnButton {
+  padding-inline: 0;
+  font-size: 13px;
+}

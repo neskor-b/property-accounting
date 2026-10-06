@@ -1,5 +1,4 @@
 import type { InventoryCardDto } from '../../../shared/contracts';
-import { formatQuantityNumber } from '../../../renderer/lib/utils';
 
 type Share = InventoryCardDto['holderDistribution'][number];
 
@@ -8,14 +7,26 @@ export type InventoryAllocationRow = Share & {
   readonly key: string;
 };
 
-export type InventoryAllocation = {
-  readonly rows: readonly InventoryAllocationRow[];
-  /** Зведення над таблицею: «в експлуатації 20 з 25». */
-  readonly serviceSummary: string;
+export type InventoryAllocationPerson = {
+  readonly key: string;
+  readonly kind: 'person';
+  readonly label: string;
+  quantityMilli: number;
+  inServiceMilli: number;
+  storedShare: InventoryAllocationRow | null;
+  serviceShares: InventoryAllocationRow[];
+};
+
+export type InventoryAllocationLocation = {
+  readonly key: string;
+  readonly label: string;
+  quantityMilli: number;
+  inServiceMilli: number;
+  children: InventoryAllocationPerson[];
 };
 
 /** Механізм, яким можна діяти над часткою з картки. */
-export type ShareAction = 'TRANSFER' | 'COMMISSION' | 'DECOMMISSION' | 'OUTGOING';
+export type ShareAction = 'COMMISSION' | 'DECOMMISSION';
 
 // Тримач за місцем і особою (без особи — останнім); у тримача запуски від найдавнішого,
 // частка на зберіганні — після них. ISO-дати порівнюються як рядки.
@@ -34,27 +45,52 @@ function compareShares(left: Share, right: Share): number {
   return (left.serviceOperationId ?? '').localeCompare(right.serviceOperationId ?? '');
 }
 
-export function buildInventoryAllocationRows(shares: readonly Share[]): InventoryAllocation {
-  let totalMilli = 0;
-  let inServiceMilli = 0;
-  for (const share of shares) {
-    totalMilli += share.quantityMilli;
-    if (share.serviceOperationId !== null) {
-      inServiceMilli += share.quantityMilli;
+/** Групує лише для відображення: різні операції введення ніколи не зливаються. */
+export function buildInventoryAllocationRows(
+  shares: readonly Share[],
+): InventoryAllocationLocation[] {
+  const locations = new Map<string, InventoryAllocationLocation>();
+  const people = new Map<string, InventoryAllocationPerson>();
+  for (const share of [...shares].sort(compareShares)) {
+    const locationKey = JSON.stringify(['location', share.locationId]);
+    const personKey = JSON.stringify(['person', share.locationId, share.personId]);
+    let location = locations.get(locationKey);
+    if (!location) {
+      location = {
+        key: locationKey,
+        label: share.locationName,
+        quantityMilli: 0,
+        inServiceMilli: 0,
+        children: [],
+      };
+      locations.set(locationKey, location);
+    }
+    let person = people.get(personKey);
+    if (!person) {
+      person = {
+        key: personKey,
+        kind: 'person',
+        label: share.personName ?? 'Без відповідальної особи',
+        quantityMilli: 0,
+        inServiceMilli: 0,
+        storedShare: null,
+        serviceShares: [],
+      };
+      people.set(personKey, person);
+      location.children.push(person);
+    }
+    const row = {
+      ...share,
+      key: JSON.stringify(['share', share.locationId, share.personId, share.serviceOperationId]),
+    };
+    if (share.serviceOperationId === null) person.storedShare = row;
+    else person.serviceShares.push(row);
+    for (const group of [location, person]) {
+      group.quantityMilli += share.quantityMilli;
+      if (share.serviceOperationId !== null) group.inServiceMilli += share.quantityMilli;
     }
   }
-  return {
-    rows: [...shares].sort(compareShares).map((share) => ({
-      ...share,
-      key: `${share.locationId}:${share.personId ?? ''}:${share.serviceOperationId ?? ''}`,
-    })),
-    serviceSummary: `в експлуатації ${formatQuantityNumber(inServiceMilli)} з ${formatQuantityNumber(totalMilli)}`,
-  };
-}
-
-/** Лише можливі дії: частку на зберіганні вводять в експлуатацію, частку в експлуатації повертають. */
-export function shareActions(share: Share): readonly ShareAction[] {
-  return ['TRANSFER', share.serviceOperationId === null ? 'COMMISSION' : 'DECOMMISSION', 'OUTGOING'];
+  return [...locations.values()];
 }
 
 /** Передзаповнення майстра операції для дії над усією часткою; після проведення — назад на картку. */

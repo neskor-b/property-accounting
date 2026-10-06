@@ -31,13 +31,17 @@ type InventoryTableProps = {
 function isAimedAtNestedControl(target: EventTarget): boolean {
   return (
     target instanceof Element &&
-    target.closest('button, a, input, label, select, textarea, [role="button"], [role="link"]') !== null
+    target.closest('button, a, input, label, select, textarea, [role="button"], [role="link"]') !==
+      null
   );
 }
 
 /** The quantity a "Кількість" cell shows: the holder's own share while `HOLDER` is selected and
  * resolved for this card, the card's full total otherwise (decision 124/125). */
-function displayedQuantityMilli(inventory: InventorySummaryDto, scope: InventoryHolderScope): number {
+function displayedQuantityMilli(
+  inventory: InventorySummaryDto,
+  scope: InventoryHolderScope,
+): number {
   return scope === 'HOLDER' && inventory.holderQuantityMilli !== null
     ? inventory.holderQuantityMilli
     : inventory.totalQuantityMilli;
@@ -49,7 +53,10 @@ function displayedValueMinor(inventory: InventorySummaryDto, scope: InventoryHol
     : inventory.totalValueMinor;
 }
 
-function buildColumns(scopeLabel: string | null, holderScope: InventoryHolderScope): ColumnsType<InventorySummaryDto> {
+function buildColumns(
+  scopeLabel: string | null,
+  holderScope: InventoryHolderScope,
+): ColumnsType<InventorySummaryDto> {
   const suffix = scopeLabel ? ` (${scopeLabel})` : '';
   return [
     {
@@ -89,14 +96,6 @@ function buildColumns(scopeLabel: string | null, holderScope: InventoryHolderSco
       render: (inventory) => `${inventory.bookName || '—'} / ${inventory.sheet || '—'}`,
     },
     {
-      title: 'Категорія',
-      render: (inventory) => inventory.categoryName ?? '—',
-    },
-    {
-      title: 'Експлуатація',
-      render: (inventory) => inventory.serviceStateText,
-    },
-    {
       title: `Кількість${suffix}`,
       render: (_, inventory) =>
         formatQuantity(displayedQuantityMilli(inventory, holderScope), inventory.unit),
@@ -129,7 +128,8 @@ export function InventoryTable({
   const locations = useReferenceOptions('LOCATION');
   const persons = useReferenceOptions('RESPONSIBLE_PERSON');
   const scopeLabel = describeHolderScope(filters, holderScope, {
-    locationName: (locationId) => locations.data?.find((location) => location.id === locationId)?.name,
+    locationName: (locationId) =>
+      locations.data?.find((location) => location.id === locationId)?.name,
     personName: (personId) => persons.data?.find((person) => person.id === personId)?.name,
   });
   const columns = buildColumns(scopeLabel, holderScope);

@@ -19,7 +19,7 @@ function ServiceStateText({ inventory }: InventorySummaryProps) {
       {serviceStateText}
       <Typography.Text type="secondary">
         {' '}
-        (в експлуатації з {dayjs(serviceState.since).format('DD.MM.YYYY')})
+        (найраніше введення — {dayjs(serviceState.since).format('DD.MM.YYYY')}; дати за кількістю — у «Розподілі»)
       </Typography.Text>
     </>
   );

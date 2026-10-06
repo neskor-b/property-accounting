@@ -14,8 +14,8 @@ const hints: Readonly<Record<MovementPrimitive, string>> = {
   INCOMING: 'Майно з’являється в отримувача',
   TRANSFER: 'Переносить майно від джерела до отримувача',
   OUTGOING: 'Майно зникає з джерела',
-  COMMISSION: 'Переводить частку зі зберігання в експлуатацію з дати операції',
-  DECOMMISSION: 'Повертає частку з експлуатації на зберігання',
+  COMMISSION: 'Вводить зазначену кількість майна в експлуатацію з дати операції',
+  DECOMMISSION: 'Повертає зазначену кількість майна з експлуатації на зберігання',
 };
 
 export const primitiveGroups: readonly {

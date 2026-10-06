@@ -167,7 +167,7 @@ describe('service state reads', () => {
         since: '2026-09-27',
         term: { years: 0, months: 0, days: 7 },
       },
-      serviceStateText: '20 з 25 · від 7 днів',
+      serviceStateText: 'в експлуатації: 20 з 25 · найдовше: 7 днів',
     };
     expect(await summaryOf(base.repository, id)).toMatchObject(expected);
     expect(await base.repository.getCard(id)).toMatchObject(expected);
@@ -181,7 +181,7 @@ describe('service state reads', () => {
 
     expect(await summaryOf(base.repository, id)).toMatchObject({
       serviceState: { kind: 'IN_SERVICE', since: '2026-09-27' },
-      serviceStateText: 'в експлуатації · 7 днів',
+      serviceStateText: 'в експлуатації · найдовше: 7 днів',
     });
   });
 
@@ -241,7 +241,7 @@ describe('card distribution by share', () => {
         personName: 'Петро',
         serviceOperationId: first,
         servedSince: '2026-09-27',
-        serviceText: 'з 27.09.2026 · 7 днів',
+        serviceText: 'в експлуатації з 27.09.2026 · 7 днів',
         quantityMilli: 10_000,
         valueMinor: 10_000,
       },
@@ -252,7 +252,7 @@ describe('card distribution by share', () => {
         personName: 'Петро',
         serviceOperationId: second,
         servedSince: '2026-10-01',
-        serviceText: 'з 01.10.2026 · 3 дні',
+        serviceText: 'в експлуатації з 01.10.2026 · 3 дні',
         quantityMilli: 10_000,
         valueMinor: 10_000,
       },
@@ -268,10 +268,10 @@ describe('card distribution by share', () => {
 
     expect(row?.holders.map((holder) => [holder.serviceOperationId, holder.serviceText])).toEqual([
       [null, 'на зберіганні'],
-      [first, 'з 27.09.2026 · 7 днів'],
-      [expect.any(String), 'з 01.10.2026 · 3 дні'],
+      [first, 'в експлуатації з 27.09.2026 · 7 днів'],
+      [expect.any(String), 'в експлуатації з 01.10.2026 · 3 дні'],
     ]);
-    expect(row?.serviceStateText).toBe('20 з 25 · від 7 днів');
+    expect(row?.serviceStateText).toBe('в експлуатації: 20 з 25 · найдовше: 7 днів');
   });
 
   it('dates the history lines by the launch of each side', async () => {

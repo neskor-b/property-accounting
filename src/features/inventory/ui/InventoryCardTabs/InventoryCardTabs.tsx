@@ -39,8 +39,8 @@ export function InventoryCardTabs({
       items={[
         {
           key: 'holders' satisfies InventoryCardTab,
-          label: tabLabel('Розподіл', inventory.holderDistribution.length),
-          children: <InventoryAllocationTab inventory={inventory} />,
+          label: 'Розподіл',
+          children: <InventoryAllocationTab key={inventory.id} inventory={inventory} />,
         },
         {
           key: 'history' satisfies InventoryCardTab,

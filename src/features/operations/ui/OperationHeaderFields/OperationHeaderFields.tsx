@@ -103,14 +103,14 @@ export function OperationHeaderFields({
           {/* §6.2 має на увазі дату операції завжди; §4.6 очікує внесення заднім числом — тож поле
               видиме й дефолтне на сьогодні (з emptyOperationForm), а не мовчазний штамп. */}
           <Form.Item
-            label="Дата операції"
+            label={selectedOperationType?.primitive === 'COMMISSION' ? 'Дата введення в експлуатацію' : selectedOperationType?.primitive === 'DECOMMISSION' ? 'Дата повернення на зберігання' : 'Дата операції'}
             htmlFor="operation-date"
             required
             validateStatus={errors.operationDate ? 'error' : ''}
             help={helpFor('operationDate')}
             extra={
               selectedOperationType?.primitive === 'COMMISSION'
-                ? 'Дата операції стане датою „в експлуатації з“'
+                ? 'Із цієї дати обчислюватиметься строк експлуатації. Майбутню дату можна зберегти лише в чернетці.'
                 : undefined
             }
             style={{ marginBottom: 0 }}

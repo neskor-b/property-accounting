@@ -44,7 +44,7 @@ export function OperationCreatePage() {
     <Page
       backTo="/operations"
       title="Створення операції"
-      subtitle="Створення нової операції, вибір типу, руху та запису в журнал"
+      subtitle="Виберіть тип операції, дату, місце та майно. Чернетка не змінює облік."
     >
       {prefill.missingMechanism === null ? null : (
         <GuidanceAlert

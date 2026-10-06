@@ -31,6 +31,8 @@ function movementLabel(operation: InventoryOperationDto): string {
     operation.destinationLocationName,
     operation.destinationPersonName,
   );
+  if (operation.primitive === 'COMMISSION') return `${source} · На зберіганні → в експлуатації з ${dayjs(operation.operationDate).format('DD.MM.YYYY')}`;
+  if (operation.primitive === 'DECOMMISSION') return `${source} · В експлуатації${operation.sourceServedSince ? ` з ${dayjs(operation.sourceServedSince).format('DD.MM.YYYY')}` : ''} → на зберіганні`;
   if (operation.primitive === 'INCOMING') return `Надходження до ${destination}`;
   if (operation.primitive === 'OUTGOING') return `Вибуття з ${source}`;
   return `${source} → ${destination}`;

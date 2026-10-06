@@ -155,7 +155,7 @@ describe('ExportInventoryList.execute', () => {
       personName: null,
       serviceOperationId: 'launch-1',
       servedSince: '2026-09-15',
-      serviceText: 'з 15.09.2026 · 7 днів',
+      serviceText: 'в експлуатації з 15.09.2026 · 7 днів',
       quantityMilli: 2000,
       valueMinor: 2000,
     },
@@ -442,7 +442,7 @@ describe('ExportInventoryList.execute', () => {
     const row = buildRow({
       categoryId: 'category-1',
       categoryName: 'Меблі',
-      serviceStateText: '20 з 25 · від 7 днів',
+      serviceStateText: 'в експлуатації: 20 з 25 · найдовше: 7 днів',
       holders: twoHolders,
     });
     const plain = buildRow({ id: 'inventory-2', inventoryNumber: '100002' });
@@ -459,8 +459,8 @@ describe('ExportInventoryList.execute', () => {
 
     const [position, first, second, single, summary] = writer.lastTable?.rows ?? [];
     expect(position?.cells[4]).toEqual({ kind: 'TEXT', value: 'Меблі' });
-    expect(position?.cells[5]).toEqual({ kind: 'TEXT', value: '20 з 25 · від 7 днів' });
-    expect(first?.cells[5]).toEqual({ kind: 'TEXT', value: 'з 15.09.2026 · 7 днів' });
+    expect(position?.cells[5]).toEqual({ kind: 'TEXT', value: 'в експлуатації: 20 з 25 · найдовше: 7 днів' });
+    expect(first?.cells[5]).toEqual({ kind: 'TEXT', value: 'в експлуатації з 15.09.2026 · 7 днів' });
     expect(second?.cells[5]).toEqual({ kind: 'TEXT', value: 'на зберіганні' });
     for (const holderRow of [first, second, summary]) {
       expect(holderRow?.cells[4]).toEqual({ kind: 'TEXT', value: '' });

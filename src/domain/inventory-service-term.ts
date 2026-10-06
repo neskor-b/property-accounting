@@ -112,7 +112,7 @@ export function formatShareService(
 ): string {
   return servedSince === null
     ? 'на зберіганні'
-    : `з ${formatDate(servedSince)} · ${formatDuration(calendarDifference(servedSince, today))}`;
+    : `в експлуатації з ${formatDate(servedSince)} · ${formatDuration(calendarDifference(servedSince, today))}`;
 }
 
 // The domain has no quantity formatter; the caller supplies the one it already uses.
@@ -126,8 +126,8 @@ export function formatServiceState(
     case 'STORED':
       return 'на зберіганні';
     case 'IN_SERVICE':
-      return `в експлуатації · ${formatCompactDuration(state.term)}`;
+      return `в експлуатації · найдовше: ${formatCompactDuration(state.term)}`;
     case 'PARTIAL':
-      return `${formatQuantity(state.inServiceMilli)} з ${formatQuantity(state.totalMilli)} · від ${formatCompactDuration(state.term)}`;
+      return `в експлуатації: ${formatQuantity(state.inServiceMilli)} з ${formatQuantity(state.totalMilli)} · найдовше: ${formatCompactDuration(state.term)}`;
   }
 }

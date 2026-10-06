@@ -21,7 +21,7 @@ export function useCommissionOffer() {
     notification.info({
       key,
       title: 'Ввести отримане в експлуатацію?',
-      description: 'Майстер введення відкриється з отримувачем як тримачем.',
+      description: 'Відкриється форма з усіма отриманими на зберігання позиціями та їхніми кількостями. Перевірте дату й проведіть введення.',
       duration: false,
       actions: (
         <Button
@@ -32,7 +32,7 @@ export function useCommissionOffer() {
             void navigate({ to: '/operations/new', search });
           }}
         >
-          Ввести в експлуатацію
+          Підготувати введення
         </Button>
       ),
     });

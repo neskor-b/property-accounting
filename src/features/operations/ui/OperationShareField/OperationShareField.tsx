@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { Form, Select, Typography } from 'antd';
 import { useEffect } from 'react';
 import type { AvailableBalanceDto } from '../../../../shared/contracts';
@@ -17,8 +18,8 @@ type OperationShareFieldProps = {
 };
 
 const noEligibleShareMessage: Partial<Record<MovementPrimitive, string>> = {
-  COMMISSION: 'У тримача немає цього майна на зберіганні',
-  DECOMMISSION: 'У тримача немає цього майна в експлуатації',
+  COMMISSION: 'У вибраному місці та відповідальної особи немає цього майна на зберіганні',
+  DECOMMISSION: 'У вибраному місці та відповідальної особи немає цього майна в експлуатації',
 };
 
 /**
@@ -36,7 +37,7 @@ export function OperationShareField({
 }: OperationShareFieldProps) {
   const shares = itemShares === null ? null : eligibleShares(primitive, itemShares);
   const selectedLaunch = lineLaunch(primitive, value) ?? '';
-  const soleLaunch = shares?.length === 1 ? shares[0]?.serviceOperationId ?? null : null;
+  const soleLaunch = shares?.length === 1 ? (shares[0]?.serviceOperationId ?? null) : null;
 
   // Частки тримача приходять запитом уже після вибору номера (docs/rules/renderer.md §8):
   // єдина придатна частка в експлуатації підставляється, щойно стає відомою. Порожнє поле
@@ -60,6 +61,18 @@ export function OperationShareField({
     return message ? <Typography.Text type="danger">{message}</Typography.Text> : null;
   }
 
+  function optionLabel(share: AvailableBalanceDto): string {
+    const sameDate = (shares ?? [])
+      .filter((candidate) => candidate.servedSince === share.servedSince)
+      .sort((left, right) =>
+        (left.serviceOperationId ?? '').localeCompare(right.serviceOperationId ?? ''),
+      );
+    const index = sameDate.findIndex(
+      (candidate) => candidate.serviceOperationId === share.serviceOperationId,
+    );
+    return `${formatShareOption(share, unit)}${sameDate.length > 1 ? ` · запис ${index + 1} з ${sameDate.length} за цю дату` : ''}`;
+  }
+
   const selectedShare = shares.find((share) => (share.serviceOperationId ?? '') === selectedLaunch);
   if (shares.length === 1 && selectedShare !== undefined) {
     if (selectedShare.serviceOperationId === null && !changesServiceState(primitive)) {
@@ -67,7 +80,7 @@ export function OperationShareField({
     }
     return (
       <>
-        <Typography.Text type="secondary">{`Частка: ${formatShareOption(selectedShare, unit)}`}</Typography.Text>
+        <Typography.Text type="secondary">{`Доступно: ${optionLabel(selectedShare)}`}</Typography.Text>
         {errorText}
       </>
     );
@@ -79,8 +92,8 @@ export function OperationShareField({
     selectedShare !== undefined
       ? undefined
       : selectedLaunch !== ''
-        ? 'Цієї частки вже немає в тримача'
-        : 'Оберіть частку';
+        ? 'Майна з цим введенням більше немає у вибраному місці та особи'
+        : 'Оберіть стан і дату введення';
   const message = error ?? selectionMessage;
 
   return (
@@ -91,14 +104,14 @@ export function OperationShareField({
     >
       <Select
         id={id}
-        aria-label="Частка"
-        prefix="Частка"
-        placeholder="Оберіть частку"
+        aria-label="Стан і дата введення"
+        prefix="Стан"
+        placeholder="Оберіть стан і дату введення"
         value={selectedShare === undefined ? undefined : selectedLaunch}
         onChange={(next: string) => onChange(next)}
         options={shares.map((share) => ({
           value: share.serviceOperationId ?? '',
-          label: formatShareOption(share, unit),
+          label: optionLabel(share),
         }))}
       />
     </Form.Item>

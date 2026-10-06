@@ -7,6 +7,15 @@ import { movementPrimitiveSchema } from '../../../shared/schemas';
 export const operationCreateSearchParamsSchema = z.object({
   operationTypeId: z.string().min(1).optional().catch(undefined),
   primitive: movementPrimitiveSchema.optional().catch(undefined),
+  receivedLines: z
+    .array(
+      z.object({
+        inventoryItemId: z.string().min(1),
+        quantityMilli: z.number().int().positive(),
+      }),
+    )
+    .optional()
+    .catch(undefined),
   locationId: z.string().min(1).optional().catch(undefined),
   personId: z.string().min(1).optional().catch(undefined),
   inventoryItemId: z.string().min(1).optional().catch(undefined),
@@ -19,25 +28,24 @@ export const operationCreateSearchParamsSchema = z.object({
 
 export type OperationCreateSearchParams = z.infer<typeof operationCreateSearchParamsSchema>;
 
-/**
- * Пропозиція після переміщення (спека часток §5.2): введення з отримувачем як тримачем і
- * першим отриманим номером на зберіганні; решту часток додає «Додати всі частки на
- * зберіганні». Частка, що приїхала вже в експлуатації, вводити нічого не потребує, тож без
- * жодної отриманої частки на зберіганні пропозиції немає.
- */
-export function commissionOfferSearch(posted: PostedOperationDto): OperationCreateSearchParams | null {
+/** Пропозиція після переміщення передає лише отримане на зберігання, з точними кількостями. */
+export function commissionOfferSearch(
+  posted: PostedOperationDto,
+): OperationCreateSearchParams | null {
   if (posted.primitive !== 'TRANSFER' || posted.state !== 'POSTED' || posted.destination === null) {
     return null;
   }
-  const receivedInStorage = posted.lines.find((line) => line.serviceOperationId === null);
-  if (receivedInStorage === undefined) {
+  const receivedInStorage = posted.lines.filter((line) => line.serviceOperationId === null);
+  if (receivedInStorage.length === 0) {
     return null;
   }
   return {
     primitive: 'COMMISSION',
     locationId: posted.destination.locationId,
     personId: posted.destination.personId ?? undefined,
-    inventoryItemId: receivedInStorage.inventoryItemId,
-    quantityMilli: receivedInStorage.quantityMilli,
+    receivedLines: receivedInStorage.map(({ inventoryItemId, quantityMilli }) => ({
+      inventoryItemId,
+      quantityMilli,
+    })),
   };
 }

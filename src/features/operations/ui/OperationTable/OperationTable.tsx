@@ -1,4 +1,5 @@
 import type { KeyboardEvent, ReactNode } from 'react';
+import dayjs from 'dayjs';
 import { Button, Empty, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
@@ -40,8 +41,8 @@ function documentLabel(operation: OperationJournalRowDto): string {
 }
 
 function movementLabel(operation: OperationJournalRowDto): string {
-  const source = operation.sourcePersonName ?? operation.sourceLocationName ?? '—';
-  const destination = operation.destinationPersonName ?? operation.destinationLocationName ?? '—';
+  const source = [operation.sourceLocationName, operation.sourcePersonName ?? 'Без відповідальної особи'].filter(Boolean).join(' · ');
+  const destination = [operation.destinationLocationName, operation.destinationPersonName ?? 'Без відповідальної особи'].filter(Boolean).join(' · ');
   const shareStates = operation.sourceServedSinceDates.map(formatShareState).join('; ');
   if (operation.primitive === 'COMMISSION') {
     return `${source} · на зберіганні → ${formatShareState(operation.operationDate)}`;
@@ -59,7 +60,7 @@ function movementLabel(operation: OperationJournalRowDto): string {
 }
 
 const columns: ColumnsType<OperationJournalRowDto> = [
-  { title: 'Дата', dataIndex: 'operationDate', width: 112 },
+  { title: 'Дата', dataIndex: 'operationDate', width: 112, render: (date: string) => dayjs(date).format('DD.MM.YYYY') },
   { title: 'Тип операції', dataIndex: 'operationTypeName', width: 170 },
   {
     title: 'Стан',
@@ -85,7 +86,7 @@ const columns: ColumnsType<OperationJournalRowDto> = [
     render: (_: unknown, operation) => documentLabel(operation),
   },
   {
-    title: 'Рух',
+    title: 'Рух / зміна стану',
     width: 288,
     render: (_: unknown, operation) => movementLabel(operation),
   },

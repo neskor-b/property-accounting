@@ -24,7 +24,7 @@ export function OperationHolderFields({ control, errors, primitive }: OperationH
   const hasSource = takesFromSource(primitive);
   const hasDestination = hasDestinationFields(primitive);
   const sourceHeading = changesServiceState(primitive)
-    ? 'Тримач'
+    ? 'Місце та відповідальна особа'
     : primitive === 'TRANSFER'
       ? 'Звідки'
       : 'Вибуває з';
@@ -78,7 +78,7 @@ export function OperationHolderFields({ control, errors, primitive }: OperationH
       <Form.Item
         label="Відповідальна особа"
         htmlFor="operation-source-person"
-        help={sourcePersonHasNoBalance ? 'У цьому місці в особи немає залишку' : undefined}
+        help={sourcePersonHasNoBalance ? 'У цьому місці в особи немає майна на залишку' : 'Порожнє поле — лише майно без відповідальної особи.'}
         validateStatus={sourcePersonHasNoBalance ? 'warning' : undefined}
         style={{ marginBottom: 0 }}
       >
@@ -96,7 +96,7 @@ export function OperationHolderFields({ control, errors, primitive }: OperationH
               onChange={field.onChange}
               onBlur={field.onBlur}
               disabled={sourceLocationId === ''}
-              placeholder={sourceLocationId === '' ? 'Спершу оберіть місце зберігання' : undefined}
+              placeholder={sourceLocationId === '' ? 'Спершу оберіть місце зберігання' : 'Без відповідальної особи'}
               allowedIds={sourcePeopleWithBalance}
             />
           )}

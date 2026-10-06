@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import type { CollapseProps, MenuProps } from 'antd';
 import {
   App as AntdApp,
@@ -127,7 +128,7 @@ function reminderRow(item: HomeDocumentReminderDto | HomeOperationReminderDto) {
         params={operation ? { operationId: item.operationId } : { documentId: item.documentId }}
       >
         {operation
-          ? `${item.operationTypeName} · ${item.operationDate}`
+          ? `${item.operationTypeName} · ${dayjs(item.operationDate).format('DD.MM.YYYY')}`
           : `${item.documentTypeName} · ${item.number ?? 'Без номера'}`}
       </Link>
       <Typography.Text type="secondary">
