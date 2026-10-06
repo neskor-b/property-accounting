@@ -1,122 +1,126 @@
 import { describe, expect, it } from 'vitest';
 import {
-  currentServicePeriod,
-  describeServiceState,
   formatServiceState,
-  serviceStartRefusal,
-  servedSinceDate,
-  validateServedSince,
-  validateServiceTermParts,
-  type ServiceMovement,
+  formatShareService,
+  summarizeService,
+  type ServiceShare,
 } from '../../src/domain/inventory-service-term';
 
-let sequence = 0;
-function m(operationDate: string, deltaMilli: number, postedAt = 'T0'): ServiceMovement {
-  sequence += 1;
-  return { operationId: `op-${String(sequence).padStart(3, '0')}`, operationDate, postedAt, deltaMilli };
-}
+const share = (
+  quantityMilli: number,
+  servedSince: string | null,
+): ServiceShare => ({
+  quantityMilli,
+  servedSince,
+});
+const formatQuantity = (milli: number) => String(milli / 1000);
 
-describe('service period', () => {
-  it('has no period without posted movements', () => expect(currentServicePeriod([])).toBeNull());
-
-  it('starts the period at the first receipt and keeps it open', () =>
-    expect(currentServicePeriod([m('2024-01-01', 5000)])).toEqual({ start: '2024-01-01', end: null }));
-
-  it('freezes the period when the balance returns to zero', () =>
-    expect(currentServicePeriod([m('2024-01-01', 5000), m('2025-01-01', -5000)])).toEqual({
-      start: '2024-01-01',
-      end: '2025-01-01',
-    }));
-
-  it('restarts after a new receipt', () =>
-    expect(currentServicePeriod([m('2024-01-01', 1000), m('2025-01-01', -1000), m('2025-06-01', 1000)])).toEqual({
-      start: '2025-06-01',
-      end: null,
-    }));
-
-  it('ignores a transfer (zero delta)', () =>
-    expect(currentServicePeriod([m('2024-01-01', 1000), m('2024-05-01', 0)])).toEqual({
-      start: '2024-01-01',
-      end: null,
-    }));
-
-  it('orders by date, then postedAt, then id; zero and receipt on one day start a new period that day', () =>
+describe('summarizeService', () => {
+  it('summarizes stored shares', () =>
     expect(
-      currentServicePeriod([m('2025-01-01', 1000, 'T2'), m('2024-01-01', 1000, 'T0'), m('2025-01-01', -1000, 'T1')]),
-    ).toEqual({ start: '2025-01-01', end: null }));
+      summarizeService({
+        shares: [share(10000, null), share(5000, null)],
+        today: '2026-10-12',
+      }),
+    ).toEqual({ kind: 'STORED' }));
 
-  it('treats a balance below zero as zero', () =>
-    expect(currentServicePeriod([m('2024-01-01', -1000), m('2024-02-01', 2000)])).toEqual({
-      start: '2024-02-01',
-      end: null,
+  it('summarizes a fully launched card with the oldest date', () =>
+    expect(
+      summarizeService({
+        shares: [share(10000, '2026-10-12'), share(5000, '2026-10-05')],
+        today: '2026-10-12',
+      }),
+    ).toEqual({
+      kind: 'IN_SERVICE',
+      since: '2026-10-05',
+      term: { years: 0, months: 0, days: 7 },
     }));
-});
 
-describe('served-since date', () => {
-  it('computes the served-since date from entered parts', () =>
-    expect(servedSinceDate('2026-10-04', { years: 2, months: 1, days: 3 })).toBe('2024-09-01'));
-});
+  it('summarizes a partial card', () =>
+    expect(
+      summarizeService({
+        shares: [
+          share(10000, '2026-10-05'),
+          share(10000, '2026-10-12'),
+          share(5000, null),
+        ],
+        today: '2026-10-12',
+      }),
+    ).toEqual({
+      kind: 'PARTIAL',
+      inServiceMilli: 20000,
+      totalMilli: 25000,
+      since: '2026-10-05',
+      term: { years: 0, months: 0, days: 7 },
+    }));
 
-describe('service term parts', () => {
-  it('validates the bounds', () => {
-    expect(validateServiceTermParts({ years: 101, months: 0, days: 0 }).ok).toBe(false);
-    expect(validateServiceTermParts({ years: 0, months: 12, days: 0 }).ok).toBe(false);
-    expect(validateServiceTermParts({ years: 0, months: 0, days: 31 }).ok).toBe(false);
-    expect(validateServiceTermParts({ years: 0, months: 0, days: 1.5 }).ok).toBe(false);
-    expect(validateServiceTermParts({ years: 100, months: 11, days: 30 }).ok).toBe(true);
+  it('ignores zero shares', () =>
+    expect(
+      summarizeService({
+        shares: [share(0, '2026-01-01'), share(0, null), share(3000, null)],
+        today: '2026-10-12',
+      }),
+    ).toEqual({ kind: 'STORED' }));
+
+  it('returns NONE for no positive share', () => {
+    expect(summarizeService({ shares: [], today: '2026-10-12' })).toEqual({
+      kind: 'NONE',
+    });
+    expect(
+      summarizeService({ shares: [share(0, null)], today: '2026-10-12' }),
+    ).toEqual({ kind: 'NONE' });
   });
 });
 
-describe('service term text', () => {
+describe('formatShareService', () => {
+  it('formats a share', () => {
+    expect(formatShareService(null, '2026-10-12')).toBe('на зберіганні');
+    expect(formatShareService('2026-10-05', '2026-10-12')).toBe(
+      'з 05.10.2026 · 7 днів',
+    );
+  });
+});
+
+describe('formatServiceState', () => {
+  it('formats each state', () => {
+    expect(formatServiceState({ kind: 'NONE' }, formatQuantity)).toBe('—');
+    expect(formatServiceState({ kind: 'STORED' }, formatQuantity)).toBe(
+      'на зберіганні',
+    );
+    expect(
+      formatServiceState(
+        {
+          kind: 'IN_SERVICE',
+          since: '2025-03-01',
+          term: { years: 1, months: 7, days: 0 },
+        },
+        formatQuantity,
+      ),
+    ).toBe('в експлуатації · 1 р. 7 міс.');
+    expect(
+      formatServiceState(
+        {
+          kind: 'PARTIAL',
+          inServiceMilli: 20000,
+          totalMilli: 25000,
+          since: '2026-10-05',
+          term: { years: 0, months: 0, days: 7 },
+        },
+        formatQuantity,
+      ),
+    ).toBe('20 з 25 · від 7 днів');
+  });
+
   it.each([
-    [{ years: 1, months: 5, days: 23 }, '1 рік 5 місяців 23 дні'],
-    [{ years: 2, months: 2, days: 2 }, '2 роки 2 місяці 2 дні'],
-    [{ years: 11, months: 0, days: 21 }, '11 років 21 день'],
-    [{ years: 22, months: 1, days: 0 }, '22 роки 1 місяць'],
+    [{ years: 1, months: 5, days: 23 }, '1 р. 5 міс. 23 дні'],
+    [{ years: 11, months: 0, days: 21 }, '11 р. 21 день'],
     [{ years: 0, months: 0, days: 0 }, '0 днів'],
-  ])('formats %o as %s', (term, text) =>
-    expect(formatServiceState({ kind: 'IN_SERVICE', term, since: '2020-01-01' })).toBe(text),
+  ])('formats the term %o as %s', (term, text) =>
+    expect(
+      formatServiceState(
+        { kind: 'IN_SERVICE', term, since: '2020-01-01' },
+        formatQuantity,
+      ),
+    ).toBe(`в експлуатації · ${text}`),
   );
-});
-
-describe('service state', () => {
-  const open = [m('2025-06-01', 1000)];
-  const closed = [m('2024-01-01', 1), m('2025-01-01', -1)];
-  it('is NONE without a period', () =>
-    expect(describeServiceState({ movements: [], start: null, today: '2026-10-04' })).toEqual({ kind: 'NONE' }));
-  it('is STORED in an open period without a start', () =>
-    expect(describeServiceState({ movements: open, start: null, today: '2026-10-04' })).toEqual({ kind: 'STORED' }));
-  it('is IN_SERVICE from servedSince (spec example)', () =>
-    expect(describeServiceState({ movements: open, start: { periodStart: '2025-06-01', servedSince: '2025-06-01' }, today: '2026-10-04' }))
-      .toEqual({ kind: 'IN_SERVICE', term: { years: 1, months: 4, days: 3 }, since: '2025-06-01' }));
-  it('counts a servedSince before the period (used property)', () =>
-    expect(describeServiceState({ movements: open, start: { periodStart: '2025-06-01', servedSince: '2024-10-04' }, today: '2026-10-04' }))
-      .toMatchObject({ kind: 'IN_SERVICE', term: { years: 2, months: 0, days: 0 } }));
-  it('is WITHDRAWN with the term frozen at the period end', () =>
-    expect(describeServiceState({ movements: closed, start: { periodStart: '2024-01-01', servedSince: '2024-01-01' }, today: '2026-10-04' }))
-      .toEqual({ kind: 'WITHDRAWN', term: { years: 1, months: 0, days: 0 }, since: '2024-01-01', withdrawnOn: '2025-01-01' }));
-  it('is NONE in a closed period without a start', () =>
-    expect(describeServiceState({ movements: closed, start: null, today: '2026-10-04' })).toEqual({ kind: 'NONE' }));
-  it('a start of another period does not apply', () =>
-    expect(describeServiceState({ movements: [...closed, m('2025-06-01', 1)], start: { periodStart: '2024-01-01', servedSince: '2024-01-01' }, today: '2026-10-04' }))
-      .toEqual({ kind: 'STORED' }));
-  it('refuses to start anything but STORED', () => {
-    expect(serviceStartRefusal({ kind: 'STORED' })).toBeNull();
-    expect(serviceStartRefusal({ kind: 'NONE' })).toBe('ZERO_BALANCE');
-    expect(serviceStartRefusal({ kind: 'WITHDRAWN', term: { years: 0, months: 0, days: 1 }, since: '2026-01-01', withdrawnOn: '2026-01-02' })).toBe('ZERO_BALANCE');
-    expect(serviceStartRefusal({ kind: 'IN_SERVICE', term: { years: 0, months: 0, days: 0 }, since: '2026-10-04' })).toBe('ALREADY_IN_SERVICE');
-  });
-  it('validates the start date', () => {
-    expect(validateServedSince({ servedSince: '2026-10-05', today: '2026-10-04' }).ok).toBe(false);
-    expect(validateServedSince({ servedSince: '2026-02-30', today: '2026-10-04' }).ok).toBe(false);
-    expect(validateServedSince({ servedSince: '2026-10-04', today: '2026-10-04' }).ok).toBe(true);
-  });
-  it('formats every state', () => {
-    expect(formatServiceState({ kind: 'NONE' })).toBe('—');
-    expect(formatServiceState({ kind: 'STORED' })).toBe('на зберіганні');
-    expect(formatServiceState({ kind: 'IN_SERVICE', term: { years: 1, months: 5, days: 23 }, since: '2020-01-01' })).toBe('1 рік 5 місяців 23 дні');
-    expect(formatServiceState({ kind: 'IN_SERVICE', term: { years: 0, months: 0, days: 0 }, since: '2026-10-04' })).toBe('0 днів');
-    expect(formatServiceState({ kind: 'WITHDRAWN', term: { years: 1, months: 0, days: 0 }, since: '2024-01-01', withdrawnOn: '2025-03-01' }))
-      .toBe('1 рік, знято 01.03.2025');
-  });
 });
