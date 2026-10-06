@@ -1,13 +1,35 @@
 import type { MovementPrimitive } from '../../../shared/schemas';
 
-// Три примітиви руху — ядро §3, і їх ніколи не стане більше. Мапа належить фічі, що показує
+// Механізм типу операції — закрита множина в коді (ядро §3). Мапи належать фічі, що показує
 // конфігурацію типів; журнал операцій називає рух реченням, а не цим ярликом.
 const labels: Readonly<Record<MovementPrimitive, string>> = {
   INCOMING: 'Надходження',
   TRANSFER: 'Переміщення',
   OUTGOING: 'Вибуття',
+  COMMISSION: 'Введення в експлуатацію',
+  DECOMMISSION: 'Повернення на зберігання',
 };
 
-export function movementPrimitiveLabel(primitive: MovementPrimitive): string {
+const hints: Readonly<Record<MovementPrimitive, string>> = {
+  INCOMING: 'Майно з’являється в отримувача',
+  TRANSFER: 'Переносить майно від джерела до отримувача',
+  OUTGOING: 'Майно зникає з джерела',
+  COMMISSION: 'Переводить частку зі зберігання в експлуатацію з дати операції',
+  DECOMMISSION: 'Повертає частку з експлуатації на зберігання',
+};
+
+export const primitiveGroups: readonly {
+  readonly label: 'Рух майна' | 'Стан майна';
+  readonly primitives: readonly MovementPrimitive[];
+}[] = [
+  { label: 'Рух майна', primitives: ['INCOMING', 'TRANSFER', 'OUTGOING'] },
+  { label: 'Стан майна', primitives: ['COMMISSION', 'DECOMMISSION'] },
+];
+
+export function primitiveLabel(primitive: MovementPrimitive): string {
   return labels[primitive];
+}
+
+export function primitiveHint(primitive: MovementPrimitive): string {
+  return hints[primitive];
 }

@@ -30,7 +30,7 @@ import {
   useSetAllowedDocumentTypes,
   useSetBasisDocumentRequired,
 } from '../../api/operation-type-api';
-import { movementPrimitiveLabel } from '../../lib/primitive-label';
+import { primitiveLabel } from '../../lib/primitive-label';
 import { AllowedDocumentTypesModal } from '../AllowedDocumentTypesModal';
 import { OperationTypeCreateModal } from '../OperationTypeCreateModal';
 
@@ -90,9 +90,9 @@ export function OperationTypeSection({ query, searchField }: OperationTypeSectio
   const columns: ColumnsType<OperationTypeDto> = [
     { title: 'Назва', dataIndex: 'name', align: 'left' },
     {
-      title: 'Примітив руху',
+      title: 'Механізм',
       align: 'center',
-      render: (_, record) => movementPrimitiveLabel(record.primitive),
+      render: (_, record) => primitiveLabel(record.primitive),
     },
     {
       title: 'Підстава обовʼязкова',
@@ -234,7 +234,7 @@ export function OperationTypeSection({ query, searchField }: OperationTypeSectio
           <Typography.Title id="operation-types-title" level={4} style={{ margin: 0 }}>
             Типи операцій
           </Typography.Title>
-          <InfoHint text="Примітив руху — надходження, переміщення чи вибуття — обирається при створенні типу й далі незмінний: саме від нього залежить, як операція вплине на залишок." />
+          <InfoHint text="Механізм — рух майна або зміна його стану — обирається при створенні типу й далі незмінний: саме від нього залежить, як операція вплине на залишок." />
         </Flex>
         <Button type="primary" onClick={openCreate}>
           Створити тип операції

@@ -1,17 +1,13 @@
-import { App as AntdApp, Flex, Form, Input, Modal, Radio, Switch, Typography } from 'antd';
+import { App as AntdApp, Flex, Form, Input, Modal, Select, Switch, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import type { MovementPrimitive } from '../../../../shared/schemas';
-import { movementPrimitiveLabel } from '../../lib/primitive-label';
-import {
-  failureNotification,
-  publicErrorOf,
-} from '../../../../renderer/lib/invoke-accounting-api';
+import { primitiveGroups, primitiveHint, primitiveLabel } from '../../lib/primitive-label';
+import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Назва обовʼязкова'),
-  primitive: z.enum(['INCOMING', 'TRANSFER', 'OUTGOING']),
+  primitive: z.enum(['INCOMING', 'TRANSFER', 'OUTGOING', 'COMMISSION', 'DECOMMISSION']),
   basisDocumentRequired: z.boolean(),
 });
 
@@ -24,7 +20,13 @@ type OperationTypeCreateModalProps = {
   readonly onCancel: () => void;
 };
 
-const primitives: readonly MovementPrimitive[] = ['INCOMING', 'TRANSFER', 'OUTGOING'];
+const primitiveOptions = primitiveGroups.map((group) => ({
+  label: group.label,
+  options: group.primitives.map((primitive) => ({
+    value: primitive,
+    label: primitiveLabel(primitive),
+  })),
+}));
 
 export function OperationTypeCreateModal({
   open,
@@ -76,30 +78,27 @@ export function OperationTypeCreateModal({
             render={({ field }) => <Input id="operation-type-name" autoFocus {...field} />}
           />
         </Form.Item>
-        {/* Три варіанти видно одразу — перемикач, а не випадний список: вибір незворотний, і
-            порівнювати варіанти треба до нього, а не після відкриття меню. */}
-        <Form.Item label="Примітив руху" required>
+        <Form.Item label="Механізм" htmlFor="operation-type-primitive" required>
           <Controller
             name="primitive"
             control={control}
             render={({ field }) => (
-              <Radio.Group
-                aria-label="Примітив руху"
-                optionType="button"
-                buttonStyle="solid"
-                block
-                value={field.value}
-                onChange={(event) => field.onChange(event.target.value)}
-                options={primitives.map((primitive) => ({
-                  value: primitive,
-                  label: movementPrimitiveLabel(primitive),
-                }))}
-              />
+              <>
+                <Select
+                  id="operation-type-primitive"
+                  value={field.value}
+                  onChange={field.onChange}
+                  options={primitiveOptions}
+                />
+                <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
+                  {primitiveHint(field.value)}
+                </Typography.Text>
+              </>
             )}
           />
           <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
-            Примітив не змінюється після створення: історичні залишки мають відтворюватися
-            однаково завжди. Потрібен інший механізм — створіть новий тип.
+            Механізм не змінюється після створення: історичні залишки мають відтворюватися однаково
+            завжди. Потрібен інший механізм — створіть новий тип.
           </Typography.Text>
         </Form.Item>
         <Form.Item>
