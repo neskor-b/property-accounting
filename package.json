@@ -12,7 +12,8 @@
     "publish": "electron-forge publish",
     "lint": "eslint --ext .ts,.tsx .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --dir tests unit integration --passWithNoTests"
+    "test": "vitest run --dir tests unit integration --passWithNoTests",
+    "seed": "vitest run --config vitest.seed.config.ts"
   },
   "keywords": [],
   "author": {

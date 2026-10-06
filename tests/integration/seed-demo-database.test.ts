@@ -1,0 +1,55 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
+import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
+import { seedDemoDatabase } from '../support/seed-demo-database';
+
+const directories: string[] = [];
+const contexts: DatabaseContext[] = [];
+
+afterEach(() => {
+  for (const context of contexts.splice(0)) context.close();
+  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+});
+
+describe('seedDemoDatabase', () => {
+  it('builds a consistent database with shares in storage and in service', async () => {
+    const directory = mkdtempSync(join(tmpdir(), 'property-accounting-seed-'));
+    directories.push(directory);
+    const databasePath = join(directory, 'demo.sqlite');
+
+    await seedDemoDatabase({ databasePath, today: '2026-10-06' });
+
+    const context = openDatabase(databasePath);
+    contexts.push(context);
+    const { sqlite } = context;
+
+    const check = await new SqliteOperationRepository(sqlite).checkBalances();
+    expect(check.ok && check.value.wasConsistent).toBe(true);
+
+    const petroShares = sqlite
+      .prepare(
+        `SELECT launches.operation_date AS since, balances.quantity_milli AS quantityMilli
+         FROM balances
+         JOIN inventory_items ON inventory_items.id = balances.inventory_item_id
+         JOIN responsible_people ON responsible_people.id = balances.responsible_person_id
+         JOIN operations AS launches ON launches.id = balances.service_operation_id
+         WHERE inventory_items.inventory_number = '1001' AND responsible_people.name = 'Петро'
+         ORDER BY launches.operation_date`,
+      )
+      .all();
+    expect(petroShares).toEqual([
+      { since: '2026-09-29', quantityMilli: 10_000 },
+      { since: '2026-10-06', quantityMilli: 10_000 },
+    ]);
+
+    const vest = await new SqliteInventoryRepository(sqlite).search({ query: '1001', state: 'ALL', limit: 1, offset: 0 });
+    expect(vest.items[0]?.serviceState).toMatchObject({ kind: 'PARTIAL', inServiceMilli: 20_000, totalMilli: 25_000 });
+
+    const stamp = sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get();
+    expect(stamp).toEqual({ value: '4' });
+  });
+});
