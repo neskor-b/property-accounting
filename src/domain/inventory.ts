@@ -89,6 +89,7 @@ export function holderMatchesFilter(holder: Holder, filter: HolderFilter): boole
 export type BalanceDelta = {
   inventoryItemId: string;
   holder: Holder;
+  serviceOperationId: string | null;
   quantityDeltaMilli: number;
 };
 

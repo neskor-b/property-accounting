@@ -3,9 +3,11 @@ import type { MovementPrimitive } from './movement';
 
 export type OperationState = 'DRAFT' | 'POSTED';
 
+/** `serviceOperationId` is the launch of the source share; `null` — in storage. */
 export type OperationLine = {
   inventoryItemId: string;
   quantityMilli: number;
+  serviceOperationId: string | null;
 };
 
 /**
@@ -13,6 +15,7 @@ export type OperationLine = {
  * an operation type id: the domain must not know that types are configurable.
  */
 export type PostedMovement = {
+  operationId: string;
   primitive: MovementPrimitive;
   operationDate: string;
   source: Holder | null;

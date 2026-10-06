@@ -5,11 +5,17 @@ import {
 } from '../../src/domain/movement';
 
 describe('movementPrimitives', () => {
-  it('contains exactly three primitives', () => {
-    expect(movementPrimitives).toEqual(['INCOMING', 'TRANSFER', 'OUTGOING']);
+  it('contains exactly five primitives', () => {
+    expect(movementPrimitives).toEqual([
+      'INCOMING',
+      'TRANSFER',
+      'OUTGOING',
+      'COMMISSION',
+      'DECOMMISSION',
+    ]);
   });
 
-  it.each(['INCOMING', 'TRANSFER', 'OUTGOING'])(
+  it.each(['INCOMING', 'TRANSFER', 'OUTGOING', 'COMMISSION', 'DECOMMISSION'])(
     'recognises %s as a primitive',
     (value) => {
       expect(isMovementPrimitive(value)).toBe(true);

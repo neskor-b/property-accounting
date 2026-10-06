@@ -17,11 +17,16 @@ type MovementFixture = {
 function movement(fixture: MovementFixture): PostedMovement {
   return {
     primitive: fixture.primitive,
+    operationId: 'op-1',
     operationDate: '2026-08-13',
     source: fixture.source,
     destination: fixture.destination,
     lines: [
-      { inventoryItemId: 'inventory-a', quantityMilli: fixture.quantityMilli },
+      {
+        inventoryItemId: 'inventory-a',
+        quantityMilli: fixture.quantityMilli,
+        serviceOperationId: null,
+      },
     ],
   };
 }
@@ -51,6 +56,7 @@ describe('calculateDeltas', () => {
         {
           inventoryItemId: 'inventory-a',
           holder: warehouse,
+          serviceOperationId: null,
           quantityDeltaMilli: 2500,
         },
       ],
@@ -73,6 +79,7 @@ describe('calculateDeltas', () => {
         {
           inventoryItemId: 'inventory-a',
           holder: warehouse,
+          serviceOperationId: null,
           quantityDeltaMilli: -1000,
         },
       ],
@@ -158,6 +165,7 @@ describe('calculateDeltas', () => {
 
   it('rejects an operation without lines', () => {
     const result = calculateDeltas({
+      operationId: 'op-1',
       primitive: 'INCOMING',
       operationDate: '2026-08-13',
       source: null,
@@ -170,21 +178,28 @@ describe('calculateDeltas', () => {
     );
   });
 
-  it('rejects a duplicated inventory item', () => {
+  it('rejects a duplicated share', () => {
     const result = calculateDeltas({
+      operationId: 'op-1',
       primitive: 'INCOMING',
       operationDate: '2026-08-13',
       source: null,
       destination: warehouse,
       lines: [
-        { inventoryItemId: 'inventory-a', quantityMilli: 1000 },
-        { inventoryItemId: 'inventory-a', quantityMilli: 2000 },
+        {
+          inventoryItemId: 'inventory-a',
+          quantityMilli: 1000,
+          serviceOperationId: null,
+        },
+        {
+          inventoryItemId: 'inventory-a',
+          quantityMilli: 2000,
+          serviceOperationId: null,
+        },
       ],
     });
 
-    expect(result.ok === false && result.error.code).toBe(
-      'DUPLICATE_INVENTORY_ITEM',
-    );
+    expect(result.ok === false && result.error.code).toBe('DUPLICATE_SHARE');
   });
 
   it('rejects a non-positive quantity', () => {
@@ -200,5 +215,265 @@ describe('calculateDeltas', () => {
     expect(result.ok === false && result.error.code).toBe(
       'QUANTITY_NOT_POSITIVE',
     );
+  });
+});
+
+const petro: Holder = { locationId: 'unit-a', personId: 'petro' };
+const ivan: Holder = { locationId: 'unit-a', personId: 'ivan' };
+
+function shareMovement(
+  overrides: Pick<PostedMovement, 'primitive' | 'source' | 'destination'> & {
+    operationId?: string;
+    lines: PostedMovement['lines'];
+  },
+): PostedMovement {
+  return { operationId: 'op-7', operationDate: '2026-08-13', ...overrides };
+}
+
+const stored = (quantityMilli = 10000) => ({
+  inventoryItemId: 'vest',
+  quantityMilli,
+  serviceOperationId: null,
+});
+const launched = (quantityMilli = 10000) => ({
+  inventoryItemId: 'vest',
+  quantityMilli,
+  serviceOperationId: 'op-1',
+});
+
+function errorCode(result: ReturnType<typeof calculateDeltas>) {
+  return result.ok === false ? result.error.code : undefined;
+}
+
+describe('calculateDeltas with launched shares', () => {
+  it('commissions a stored share under its own operation id', () => {
+    const result = calculateDeltas(
+      shareMovement({
+        primitive: 'COMMISSION',
+        source: petro,
+        destination: petro,
+        lines: [stored()],
+      }),
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      value: [
+        {
+          inventoryItemId: 'vest',
+          holder: petro,
+          serviceOperationId: null,
+          quantityDeltaMilli: -10000,
+        },
+        {
+          inventoryItemId: 'vest',
+          holder: petro,
+          serviceOperationId: 'op-7',
+          quantityDeltaMilli: 10000,
+        },
+      ],
+    });
+  });
+
+  it('refuses commissioning a share already in service', () => {
+    const result = calculateDeltas(
+      shareMovement({
+        primitive: 'COMMISSION',
+        source: petro,
+        destination: petro,
+        lines: [launched()],
+      }),
+    );
+    expect(errorCode(result)).toBe('SHARE_NOT_IN_STORAGE');
+  });
+
+  it('decommissions a share back to storage', () => {
+    const result = calculateDeltas(
+      shareMovement({
+        primitive: 'DECOMMISSION',
+        source: petro,
+        destination: petro,
+        lines: [launched()],
+      }),
+    );
+    expect(result).toEqual({
+      ok: true,
+      value: [
+        {
+          inventoryItemId: 'vest',
+          holder: petro,
+          serviceOperationId: 'op-1',
+          quantityDeltaMilli: -10000,
+        },
+        {
+          inventoryItemId: 'vest',
+          holder: petro,
+          serviceOperationId: null,
+          quantityDeltaMilli: 10000,
+        },
+      ],
+    });
+  });
+
+  it('refuses decommissioning a stored share', () => {
+    const result = calculateDeltas(
+      shareMovement({
+        primitive: 'DECOMMISSION',
+        source: petro,
+        destination: petro,
+        lines: [stored()],
+      }),
+    );
+    expect(errorCode(result)).toBe('SHARE_NOT_IN_SERVICE');
+  });
+
+  it.each(['COMMISSION', 'DECOMMISSION'] as const)(
+    'refuses a %s state change across holders',
+    (primitive) => {
+      const result = calculateDeltas(
+        shareMovement({
+          primitive,
+          source: petro,
+          destination: ivan,
+          lines: [primitive === 'COMMISSION' ? stored() : launched()],
+        }),
+      );
+      expect(errorCode(result)).toBe('HOLDER_MISMATCH');
+    },
+  );
+
+  it('requires both holders for a state change', () => {
+    expect(
+      errorCode(
+        calculateDeltas(
+          shareMovement({
+            primitive: 'COMMISSION',
+            source: null,
+            destination: petro,
+            lines: [stored()],
+          }),
+        ),
+      ),
+    ).toBe('SOURCE_REQUIRED');
+    expect(
+      errorCode(
+        calculateDeltas(
+          shareMovement({
+            primitive: 'COMMISSION',
+            source: petro,
+            destination: null,
+            lines: [stored()],
+          }),
+        ),
+      ),
+    ).toBe('DESTINATION_REQUIRED');
+  });
+
+  it('carries the launch through a transfer', () => {
+    const result = calculateDeltas(
+      shareMovement({
+        primitive: 'TRANSFER',
+        source: petro,
+        destination: ivan,
+        lines: [launched()],
+      }),
+    );
+    expect(result).toEqual({
+      ok: true,
+      value: [
+        {
+          inventoryItemId: 'vest',
+          holder: petro,
+          serviceOperationId: 'op-1',
+          quantityDeltaMilli: -10000,
+        },
+        {
+          inventoryItemId: 'vest',
+          holder: ivan,
+          serviceOperationId: 'op-1',
+          quantityDeltaMilli: 10000,
+        },
+      ],
+    });
+  });
+
+  it('receives into storage', () => {
+    const result = calculateDeltas(
+      shareMovement({
+        primitive: 'INCOMING',
+        source: null,
+        destination: ivan,
+        lines: [stored()],
+      }),
+    );
+    expect(result).toEqual({
+      ok: true,
+      value: [
+        {
+          inventoryItemId: 'vest',
+          holder: ivan,
+          serviceOperationId: null,
+          quantityDeltaMilli: 10000,
+        },
+      ],
+    });
+  });
+
+  it('refuses a launch on an incoming line', () => {
+    const result = calculateDeltas(
+      shareMovement({
+        primitive: 'INCOMING',
+        source: null,
+        destination: ivan,
+        lines: [launched()],
+      }),
+    );
+    expect(errorCode(result)).toBe('SHARE_NOT_IN_STORAGE');
+  });
+
+  it('writes off from a launched share', () => {
+    const result = calculateDeltas(
+      shareMovement({
+        primitive: 'OUTGOING',
+        source: petro,
+        destination: null,
+        lines: [launched()],
+      }),
+    );
+    expect(result).toEqual({
+      ok: true,
+      value: [
+        {
+          inventoryItemId: 'vest',
+          holder: petro,
+          serviceOperationId: 'op-1',
+          quantityDeltaMilli: -10000,
+        },
+      ],
+    });
+  });
+
+  it('accepts two shares of one item in one operation', () => {
+    const result = calculateDeltas(
+      shareMovement({
+        primitive: 'OUTGOING',
+        source: petro,
+        destination: null,
+        lines: [stored(2000), launched(1000)],
+      }),
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it('refuses the same share twice', () => {
+    const result = calculateDeltas(
+      shareMovement({
+        primitive: 'OUTGOING',
+        source: petro,
+        destination: null,
+        lines: [launched(1000), launched(2000)],
+      }),
+    );
+    expect(errorCode(result)).toBe('DUPLICATE_SHARE');
   });
 });

@@ -1,4 +1,5 @@
 import type { BalanceDelta, Holder } from './inventory';
+import type { MovementPrimitive } from './movement';
 import type { OperationLine, PostedMovement } from './operations';
 import { validateQuantityMilli, type QuantityError } from './quantity';
 import { err, ok, type Result } from './result';
@@ -11,7 +12,10 @@ export type DomainError =
         | 'OPERATION_LINES_REQUIRED'
         | 'OPERATION_DATE_INVALID'
         | 'INVENTORY_ITEM_ID_REQUIRED'
-        | 'DUPLICATE_INVENTORY_ITEM'
+        | 'DUPLICATE_SHARE'
+        | 'SHARE_NOT_IN_STORAGE'
+        | 'SHARE_NOT_IN_SERVICE'
+        | 'HOLDER_MISMATCH'
         | 'SOURCE_REQUIRED'
         | 'DESTINATION_REQUIRED'
         | 'SAME_ENDPOINT';
@@ -31,9 +35,21 @@ const accountingErrors = {
     code: 'INVENTORY_ITEM_ID_REQUIRED',
     message: 'Інвентарний номер є обов’язковим',
   }),
-  duplicateInventoryItem: (): DomainError => ({
-    code: 'DUPLICATE_INVENTORY_ITEM',
-    message: 'Інвентарний номер не можна дублювати в операції',
+  duplicateShare: (): DomainError => ({
+    code: 'DUPLICATE_SHARE',
+    message: 'Ця частка вже є в операції',
+  }),
+  shareNotInStorage: (): DomainError => ({
+    code: 'SHARE_NOT_IN_STORAGE',
+    message: 'Частка вже в експлуатації',
+  }),
+  shareNotInService: (): DomainError => ({
+    code: 'SHARE_NOT_IN_SERVICE',
+    message: 'Частка не в експлуатації',
+  }),
+  holderMismatch: (): DomainError => ({
+    code: 'HOLDER_MISMATCH',
+    message: 'Зміна стану майна відбувається в того самого тримача',
   }),
   sourceRequired: (): DomainError => ({
     code: 'SOURCE_REQUIRED',
@@ -54,21 +70,25 @@ function validateLines(lines: OperationLine[]): Result<void, DomainError> {
     return err(accountingErrors.operationLinesRequired());
   }
 
-  const encounteredInventoryItemIds = new Set<string>();
+  const encounteredShares = new Set<string>();
 
   for (const line of lines) {
     if (line.inventoryItemId.trim().length === 0) {
       return err(accountingErrors.inventoryItemIdRequired());
     }
-    if (encounteredInventoryItemIds.has(line.inventoryItemId)) {
-      return err(accountingErrors.duplicateInventoryItem());
+    const shareKey = JSON.stringify([
+      line.inventoryItemId,
+      line.serviceOperationId,
+    ]);
+    if (encounteredShares.has(shareKey)) {
+      return err(accountingErrors.duplicateShare());
     }
     const quantityValidation = validateQuantityMilli(line.quantityMilli);
     if (!quantityValidation.ok) {
       return quantityValidation;
     }
 
-    encounteredInventoryItemIds.add(line.inventoryItemId);
+    encounteredShares.add(shareKey);
   }
 
   return ok(undefined);
@@ -81,13 +101,36 @@ function holdersAreEqual(source: Holder, destination: Holder): boolean {
   );
 }
 
+/** The launch the receiving share carries, derived from the mechanism. */
+function destinationLaunch(
+  primitive: Exclude<MovementPrimitive, 'OUTGOING'>,
+  line: OperationLine,
+  operationId: string,
+): string | null {
+  switch (primitive) {
+    case 'INCOMING':
+    case 'DECOMMISSION':
+      return null;
+    case 'TRANSFER':
+      return line.serviceOperationId;
+    case 'COMMISSION':
+      return operationId;
+  }
+}
+
 function creditDeltas(
-  lines: OperationLine[],
+  movement: PostedMovement,
+  primitive: Exclude<MovementPrimitive, 'OUTGOING'>,
   destination: Holder,
 ): BalanceDelta[] {
-  return lines.map((line) => ({
+  return movement.lines.map((line) => ({
     inventoryItemId: line.inventoryItemId,
     holder: destination,
+    serviceOperationId: destinationLaunch(
+      primitive,
+      line,
+      movement.operationId,
+    ),
     quantityDeltaMilli: line.quantityMilli,
   }));
 }
@@ -96,6 +139,7 @@ function debitDeltas(lines: OperationLine[], source: Holder): BalanceDelta[] {
   return lines.map((line) => ({
     inventoryItemId: line.inventoryItemId,
     holder: source,
+    serviceOperationId: line.serviceOperationId,
     quantityDeltaMilli: -line.quantityMilli,
   }));
 }
@@ -121,7 +165,10 @@ export function calculateDeltas(
       if (!movement.destination) {
         return err(accountingErrors.destinationRequired());
       }
-      return ok(creditDeltas(movement.lines, movement.destination));
+      if (movement.lines.some((line) => line.serviceOperationId !== null)) {
+        return err(accountingErrors.shareNotInStorage());
+      }
+      return ok(creditDeltas(movement, 'INCOMING', movement.destination));
 
     case 'OUTGOING':
       if (!movement.source) {
@@ -141,7 +188,33 @@ export function calculateDeltas(
       }
       return ok([
         ...debitDeltas(movement.lines, movement.source),
-        ...creditDeltas(movement.lines, movement.destination),
+        ...creditDeltas(movement, 'TRANSFER', movement.destination),
       ]);
+
+    case 'COMMISSION':
+    case 'DECOMMISSION': {
+      if (!movement.source) {
+        return err(accountingErrors.sourceRequired());
+      }
+      if (!movement.destination) {
+        return err(accountingErrors.destinationRequired());
+      }
+      if (!holdersAreEqual(movement.source, movement.destination)) {
+        return err(accountingErrors.holderMismatch());
+      }
+      const inService = movement.primitive === 'DECOMMISSION';
+      for (const line of movement.lines) {
+        if (inService && line.serviceOperationId === null) {
+          return err(accountingErrors.shareNotInService());
+        }
+        if (!inService && line.serviceOperationId !== null) {
+          return err(accountingErrors.shareNotInStorage());
+        }
+      }
+      return ok([
+        ...debitDeltas(movement.lines, movement.source),
+        ...creditDeltas(movement, movement.primitive, movement.destination),
+      ]);
+    }
   }
 }
