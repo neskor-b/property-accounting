@@ -110,7 +110,7 @@ export function InventoryAllocationTable({
       title: `На зберіганні, ${unit}`,
       key: 'stored',
       width: 160,
-      align: 'right',
+      align: 'center',
       render: (_, row) => (
         <span className={row.storedMilli ? styles.quantity : styles.mutedQuantity}>
           {row.storedMilli === null ? '—' : formatQuantityNumber(row.storedMilli)}
@@ -121,10 +121,23 @@ export function InventoryAllocationTable({
       title: `В експлуатації, ${unit}`,
       key: 'service',
       width: 165,
-      align: 'right',
+      align: 'center',
       render: (_, row) => (
         <span className={row.serviceMilli ? styles.quantity : styles.mutedQuantity}>
           {formatQuantityNumber(row.serviceMilli)}
+        </span>
+      ),
+    },
+    {
+      title: `Усього, ${unit}`,
+      key: 'total',
+      width: 120,
+      align: 'center',
+      render: (_, row) => (
+        <span className={row.kind === 'service' ? styles.mutedQuantity : styles.quantity}>
+          {row.kind === 'service'
+            ? '—'
+            : formatQuantityNumber((row.storedMilli ?? 0) + row.serviceMilli)}
         </span>
       ),
     },
@@ -150,6 +163,7 @@ export function InventoryAllocationTable({
           );
         const person = row.person;
         if (!person) return null;
+        if (!person.storedShare && person.serviceShares.length !== 1) return null;
         return (
           <Dropdown
             trigger={['click']}
@@ -158,14 +172,11 @@ export function InventoryAllocationTable({
                 ...(person.storedShare
                   ? [{ key: 'COMMISSION', label: 'Ввести в експлуатацію…' }]
                   : []),
-                ...(person.serviceShares.length
+                ...(person.serviceShares.length === 1
                   ? [
                       {
                         key: 'DECOMMISSION',
-                        label:
-                          person.serviceShares.length > 1
-                            ? 'Обрати введення для повернення…'
-                            : 'Повернути на зберігання…',
+                        label: 'Повернути на зберігання…',
                       },
                     ]
                   : []),
@@ -175,7 +186,6 @@ export function InventoryAllocationTable({
                   openOperation(person.storedShare, 'COMMISSION');
                 else if (key === 'DECOMMISSION' && person.serviceShares.length === 1)
                   openOperation(person.serviceShares[0], 'DECOMMISSION');
-                else if (key === 'DECOMMISSION') expand(row, true);
               },
             }}
           >
@@ -198,7 +208,7 @@ export function InventoryAllocationTable({
         size="small"
         tableLayout="fixed"
         virtual={visibleCount > 100}
-        scroll={{ x: 880, ...(visibleCount > 12 ? { y: 560 } : {}) }}
+        scroll={{ x: 1000, ...(visibleCount > 12 ? { y: 560 } : {}) }}
         rowClassName={(row) =>
           row.kind === 'location'
             ? styles.locationRow

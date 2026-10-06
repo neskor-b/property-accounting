@@ -124,11 +124,14 @@ export async function invalidateOperations(
   ]);
 }
 
-export async function invalidateAvailableBalances(queryClient: QueryClient): Promise<void> {
+export async function invalidateAvailableBalances(
+  queryClient: QueryClient,
+  refetchType: 'active' | 'none' = 'active',
+): Promise<void> {
   // Особи джерела виводяться з тих самих залишків, тож оновлюються разом із ними.
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: [...operationKeys.all, 'available-balances'] }),
-    queryClient.invalidateQueries({ queryKey: [...operationKeys.all, 'source-people'] }),
+    queryClient.invalidateQueries({ queryKey: [...operationKeys.all, 'available-balances'], refetchType }),
+    queryClient.invalidateQueries({ queryKey: [...operationKeys.all, 'source-people'], refetchType }),
   ]);
 }
 
@@ -142,9 +145,11 @@ export function usePostOperationMutation() {
         () => window.accountingApi.operations.post(request),
         'Не вдалося зберегти операцію',
       ),
-    // Проведення змінює частки тримачів, тож доступні залишки майстра теж застарівають.
+    // Mark previews stale, but do not refetch into the form that just submitted:
+    // its own posted operation may have consumed the selected share. The next
+    // mounted form (or an explicit balance loader) fetches the updated balances.
     onSuccess: async () => {
-      await Promise.all([invalidateOperations(queryClient), invalidateAvailableBalances(queryClient)]);
+      await Promise.all([invalidateOperations(queryClient), invalidateAvailableBalances(queryClient, 'none')]);
     },
     retry: false,
   });
@@ -158,10 +163,12 @@ export function useUpdateOperationMutation(operationId: string) {
         () => window.accountingApi.operations.update(operationId, request),
         'Не вдалося зберегти операцію',
       ),
+    // Like creation, saving exits this form; refreshing it before navigation
+    // would validate the submitted quantities against their own changed balances.
     onSuccess: async () => {
       await Promise.all([
         invalidateOperations(queryClient, operationId),
-        invalidateAvailableBalances(queryClient),
+        invalidateAvailableBalances(queryClient, 'none'),
       ]);
     },
     retry: false,
