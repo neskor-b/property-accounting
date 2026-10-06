@@ -33,7 +33,6 @@ type JournalReplacement = {
 };
 
 type JournalInsertion = {
-  readonly operationId: string;
   readonly input: PersistOperationInput;
   readonly createdAt: string;
   readonly postedAt: string | null;
@@ -46,7 +45,8 @@ export class SqliteOperationJournal {
   ) {}
 
   public insert(insertion: JournalInsertion): OperationDto {
-    const { operationId, input, createdAt, postedAt } = insertion;
+    const { input, createdAt, postedAt } = insertion;
+    const { operationId } = input;
     this.sqlite
       .prepare(
         `INSERT INTO operations (
@@ -142,6 +142,20 @@ export class SqliteOperationJournal {
     );
   }
 
+  /** Whether another operation's lines take a share launched by this one. */
+  public isLaunchReferenced(operationId: string): boolean {
+    return (
+      this.sqlite
+        .prepare(
+          `SELECT 1
+           FROM operation_lines
+           WHERE service_operation_id = ? AND operation_id <> ?
+           LIMIT 1`,
+        )
+        .get(operationId, operationId) !== undefined
+    );
+  }
+
   public delete(operationId: string): void {
     this.sqlite.prepare('DELETE FROM operations WHERE id = ?').run(operationId);
   }
@@ -188,7 +202,8 @@ export class SqliteOperationJournal {
       .prepare(
         `SELECT
           inventory_item_id AS inventoryItemId,
-          quantity_milli AS quantityMilli
+          quantity_milli AS quantityMilli,
+          service_operation_id AS serviceOperationId
         FROM operation_lines
         WHERE operation_id = ?
         ORDER BY created_at, id`,
@@ -285,14 +300,20 @@ export class SqliteOperationJournal {
   ): void {
     const insertLine = this.sqlite.prepare(
       `INSERT INTO operation_lines (
-        id, operation_id, inventory_item_id, quantity_milli, created_at
-      ) VALUES (?, ?, ?, ?, ?)`,
+        id,
+        operation_id,
+        inventory_item_id,
+        service_operation_id,
+        quantity_milli,
+        created_at
+      ) VALUES (?, ?, ?, ?, ?, ?)`,
     );
     for (const line of draft.lines) {
       insertLine.run(
         this.createId(),
         operationId,
         line.inventoryItemId,
+        line.serviceOperationId,
         line.quantityMilli,
         timestamp,
       );

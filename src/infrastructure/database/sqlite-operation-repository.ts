@@ -29,10 +29,7 @@ type RepositorySystem = {
 };
 
 type ReferenceTable =
-  | 'inventory_items'
-  | 'locations'
-  | 'responsible_people'
-  | 'documents';
+  'inventory_items' | 'locations' | 'responsible_people' | 'documents';
 
 const defaultSystem: RepositorySystem = {
   createId: randomUUID,
@@ -41,6 +38,7 @@ const defaultSystem: RepositorySystem = {
 
 function movementOf(operation: OperationDto): PostedMovement {
   return {
+    operationId: operation.id,
     primitive: operation.primitive,
     operationDate: operation.operationDate,
     source: operation.source,
@@ -100,7 +98,10 @@ function replacementPreview(
 }
 
 function referenceNotFound(
-  referenceType: Extract<AppError, { code: 'REFERENCE_NOT_FOUND' }>['referenceType'],
+  referenceType: Extract<
+    AppError,
+    { code: 'REFERENCE_NOT_FOUND' }
+  >['referenceType'],
   referenceId: string,
 ): AppError {
   return {
@@ -250,7 +251,11 @@ export class SqliteOperationRepository
         const draft = { ...draftOf(previous), documentId };
         const deltas = movementDeltas(previous);
         if (!deltas.ok) return deltas;
-        return this.updateInTransaction({ operationId, draft, deltas: deltas.value });
+        return this.updateInTransaction({
+          operationId,
+          draft,
+          deltas: deltas.value,
+        });
       });
       return updateImmediately.immediate();
     } catch {
@@ -303,12 +308,12 @@ export class SqliteOperationRepository
 
     const createdAt = this.journal.nextCreatedAt(this.system.now());
     const operation = this.journal.insert({
-      operationId: this.system.createId(),
       input,
       createdAt,
-      postedAt: input.draft.state === 'POSTED'
-        ? this.journal.nextPostedAt(createdAt)
-        : null,
+      postedAt:
+        input.draft.state === 'POSTED'
+          ? this.journal.nextPostedAt(createdAt)
+          : null,
     });
     this.balanceStore.write(appliedBalances.value, createdAt);
     return ok(operation);
@@ -419,9 +424,7 @@ export class SqliteOperationRepository
     return this.journal.nextPostedAt(updatedAt);
   }
 
-  private deleteInTransaction(
-    operationId: string,
-  ): Result<void, AppError> {
+  private deleteInTransaction(operationId: string): Result<void, AppError> {
     const operation = this.journal.find(operationId);
     if (!operation) {
       return err(operationNotFound(operationId));
@@ -430,6 +433,12 @@ export class SqliteOperationRepository
       return err(operationNotPosted(operationId));
     }
 
+    // Lines of other operations take shares launched by this one; the journal
+    // would no longer replay without it, so say so instead of failing on the
+    // foreign key.
+    if (this.journal.isLaunchReferenced(operationId)) {
+      return err(inconsistentJournal(operationId));
+    }
     const currentDeltas = movementDeltas(operation);
     if (!currentDeltas.ok) {
       return err(inconsistentJournal(operationId));
@@ -437,7 +446,8 @@ export class SqliteOperationRepository
     const reversal = invertDeltas(currentDeltas.value);
     const balanceKeys = affectedBalanceKeys([reversal]);
     const currentBalances = this.balanceStore.read(balanceKeys);
-    const latestBalanceUpdatedAt = this.balanceStore.latestUpdatedAt(balanceKeys);
+    const latestBalanceUpdatedAt =
+      this.balanceStore.latestUpdatedAt(balanceKeys);
     const reversedBalances = applyBalanceStages(currentBalances, [reversal]);
     if (!reversedBalances.ok) {
       return reversedBalances;
@@ -450,16 +460,25 @@ export class SqliteOperationRepository
       return remainingJournal;
     }
 
+    // The reversal empties the share this operation launched; the emptied row
+    // is dropped because it would reference the operation being deleted.
+    this.balanceStore.removeLaunchedShares(operationId);
     this.journal.delete(operationId);
-    const previousMutationAt = latestBalanceUpdatedAt === null
-      || operation.updatedAt > latestBalanceUpdatedAt
-      ? operation.updatedAt
-      : latestBalanceUpdatedAt;
+    const previousMutationAt =
+      latestBalanceUpdatedAt === null ||
+      operation.updatedAt > latestBalanceUpdatedAt
+        ? operation.updatedAt
+        : latestBalanceUpdatedAt;
     const deletionTimestamp = this.journal.nextUpdatedAt(
       this.system.now(),
       previousMutationAt,
     );
-    this.balanceStore.write(reversedBalances.value, deletionTimestamp);
+    this.balanceStore.write(
+      reversedBalances.value.filter(
+        (balance) => balance.serviceOperationId !== operationId,
+      ),
+      deletionTimestamp,
+    );
     return ok(undefined);
   }
 
@@ -484,16 +503,17 @@ export class SqliteOperationRepository
     draft: OperationDraft,
     previous: OperationDto | null,
   ): Result<void, AppError> {
-    const inventoryItemIds = [...new Set(
-      draft.lines.map((line) => line.inventoryItemId),
-    )].sort();
+    const inventoryItemIds = [
+      ...new Set(draft.lines.map((line) => line.inventoryItemId)),
+    ].sort();
     for (const inventoryItemId of inventoryItemIds) {
       if (!this.referenceExists('inventory_items', inventoryItemId)) {
         return err(referenceNotFound('INVENTORY_ITEM', inventoryItemId));
       }
-      const retainedInventoryItem = previous?.lines.some(
-        (line) => line.inventoryItemId === inventoryItemId,
-      ) ?? false;
+      const retainedInventoryItem =
+        previous?.lines.some(
+          (line) => line.inventoryItemId === inventoryItemId,
+        ) ?? false;
       if (
         !retainedInventoryItem &&
         !this.activeReferenceExists('inventory_items', inventoryItemId)

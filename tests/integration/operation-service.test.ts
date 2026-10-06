@@ -1855,7 +1855,88 @@ describe('service shares', () => {
       VALUES
         ('commission', 'Введення в експлуатацію', 'COMMISSION'),
         ('decommission', 'Повернення на зберігання', 'DECOMMISSION');
+
+      INSERT INTO responsible_people (id, name)
+      VALUES ('person-b', 'Іван Мороз');
     `);
+  }
+
+  const otherHolder = { locationId: 'warehouse', personId: 'person-b' };
+
+  type ShareRow = {
+    personId: string | null;
+    serviceOperationId: string | null;
+    quantity: number;
+  };
+
+  function readShares(context: DatabaseContext): ShareRow[] {
+    return context.sqlite
+      .prepare(
+        `SELECT
+           responsible_person_id AS personId,
+           service_operation_id AS serviceOperationId,
+           quantity_milli AS quantity
+         FROM balances
+         ORDER BY responsible_person_id, service_operation_id`,
+      )
+      .all() as ShareRow[];
+  }
+
+  async function postCommission(
+    service: PostOperation,
+    operationDate: string,
+    quantityMilli = 10000,
+  ): Promise<string> {
+    const draft = commissionDraft(operationDate);
+    const posted = await service.execute({
+      ...draft,
+      lines: [{ ...draft.lines[0], quantityMilli }],
+    });
+    if (!posted.ok) {
+      throw new Error(`Commission fixture refused: ${posted.error.code}`);
+    }
+    return posted.value.id;
+  }
+
+  async function postLaunchedMovement(
+    service: PostOperation,
+    movement: {
+      operationTypeId: string;
+      launch: string;
+      quantityMilli: number;
+      destination?: typeof holder;
+    },
+  ) {
+    return service.execute(
+      postedDraft({
+        operationTypeId: movement.operationTypeId,
+        documentId:
+          movement.operationTypeId === 'issue-to-unit'
+            ? 'transfer-document'
+            : null,
+        source: holder,
+        destination: movement.destination ?? holder,
+        lines: [
+          {
+            inventoryItemId: 'inventory-a',
+            quantityMilli: movement.quantityMilli,
+            serviceOperationId: movement.launch,
+          },
+        ],
+      }),
+    );
+  }
+
+  async function openStoredShare(): Promise<{
+    context: DatabaseContext;
+    service: PostOperation;
+  }> {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    seedServiceTypes(context);
+    const service = createOperationService(context);
+    await storeShare(service);
+    return { context, service };
   }
 
   function commissionDraft(
@@ -1963,5 +2044,182 @@ describe('service shares', () => {
         )
         .all(),
     ).toEqual([{ quantity: 10000 }]);
+  });
+
+  it('commissions part of a stored share', async () => {
+    const { context, service } = await openStoredShare();
+
+    const launch = await postCommission(service, '2026-08-01');
+
+    expect(readShares(context)).toEqual([
+      { personId: 'person-a', serviceOperationId: null, quantity: 10000 },
+      { personId: 'person-a', serviceOperationId: launch, quantity: 10000 },
+    ]);
+  });
+
+  it('keeps two commissions apart', async () => {
+    const { context, service } = await openStoredShare();
+
+    const first = await postCommission(service, '2026-08-01');
+    const second = await postCommission(service, '2026-08-05');
+
+    expect(first).not.toBe(second);
+    expect(
+      readShares(context).filter((share) => share.serviceOperationId !== null),
+    ).toEqual(
+      [
+        { personId: 'person-a', serviceOperationId: first, quantity: 10000 },
+        { personId: 'person-a', serviceOperationId: second, quantity: 10000 },
+      ].sort((left, right) =>
+        left.serviceOperationId.localeCompare(right.serviceOperationId),
+      ),
+    );
+  });
+
+  it('transfers a launched share with its launch', async () => {
+    const { context, service } = await openStoredShare();
+    const launch = await postCommission(service, '2026-08-01');
+
+    const transfer = await postLaunchedMovement(service, {
+      operationTypeId: 'issue-to-unit',
+      launch,
+      quantityMilli: 3000,
+      destination: otherHolder,
+    });
+
+    expect(transfer.ok).toBe(true);
+    expect(readShares(context)).toEqual([
+      { personId: 'person-a', serviceOperationId: null, quantity: 10000 },
+      { personId: 'person-a', serviceOperationId: launch, quantity: 7000 },
+      { personId: 'person-b', serviceOperationId: launch, quantity: 3000 },
+    ]);
+  });
+
+  it('decommissions a launched share', async () => {
+    const { context, service } = await openStoredShare();
+    const launch = await postCommission(service, '2026-08-01');
+
+    const decommission = await postLaunchedMovement(service, {
+      operationTypeId: 'decommission',
+      launch,
+      quantityMilli: 7000,
+    });
+
+    expect(decommission.ok).toBe(true);
+    expect(readShares(context)).toEqual([
+      { personId: 'person-a', serviceOperationId: null, quantity: 17000 },
+      { personId: 'person-a', serviceOperationId: launch, quantity: 3000 },
+    ]);
+  });
+
+  it('refuses commissioning more than stored', async () => {
+    const { context, service } = await openStoredShare();
+    const before = readShares(context);
+    const draft = commissionDraft('2026-08-01');
+
+    const refused = await service.execute({
+      ...draft,
+      lines: [{ ...draft.lines[0], quantityMilli: 30000 }],
+    });
+
+    expect(refused).toMatchObject({
+      ok: false,
+      error: {
+        code: 'INSUFFICIENT_BALANCE',
+        inventoryItemId: 'inventory-a',
+        serviceOperationId: null,
+        available: 20000,
+        requested: 30000,
+      },
+    });
+    expect(readShares(context)).toEqual(before);
+  });
+
+  it('rebuild restores launched shares', async () => {
+    const { context, service } = await openStoredShare();
+    const launch = await postCommission(service, '2026-08-01');
+    await postCommission(service, '2026-08-05', 4000);
+    await postLaunchedMovement(service, {
+      operationTypeId: 'issue-to-unit',
+      launch,
+      quantityMilli: 3000,
+      destination: otherHolder,
+    });
+    await postLaunchedMovement(service, {
+      operationTypeId: 'decommission',
+      launch,
+      quantityMilli: 2000,
+    });
+    const before = readShares(context);
+
+    const rebuilt = await new RebuildBalances(
+      new SqliteOperationRepository(context.sqlite),
+    ).execute();
+
+    expect(rebuilt).toMatchObject({
+      ok: true,
+      value: { wasConsistent: true, operationCount: 5 },
+    });
+    expect(readShares(context)).toEqual(before);
+  });
+
+  it('refuses deleting a commission that later lines rely on', async () => {
+    const { context, service } = await openStoredShare();
+    const launch = await postCommission(service, '2026-08-01');
+    await postLaunchedMovement(service, {
+      operationTypeId: 'issue-to-unit',
+      launch,
+      quantityMilli: 3000,
+      destination: otherHolder,
+    });
+    const sharesBefore = readShares(context);
+    const operationsBefore = context.sqlite
+      .prepare('SELECT COUNT(*) AS total FROM operations')
+      .get();
+
+    const refused = await service.deletePosted(launch);
+
+    expect(refused.ok).toBe(false);
+    expect(refused).toMatchObject({
+      error: { code: expect.stringMatching(/^(INSUFFICIENT_BALANCE|INCONSISTENT_JOURNAL)$/) },
+    });
+    expect(readShares(context)).toEqual(sharesBefore);
+    expect(
+      context.sqlite.prepare('SELECT COUNT(*) AS total FROM operations').get(),
+    ).toEqual(operationsBefore);
+  });
+
+  it('refuses deleting a commission whose share was returned in full', async () => {
+    const { context, service } = await openStoredShare();
+    const launch = await postCommission(service, '2026-08-01');
+    await postLaunchedMovement(service, {
+      operationTypeId: 'decommission',
+      launch,
+      quantityMilli: 10000,
+    });
+    const sharesBefore = readShares(context);
+
+    const refused = await service.deletePosted(launch);
+
+    expect(refused).toMatchObject({
+      ok: false,
+      error: { code: 'INCONSISTENT_JOURNAL', operationId: launch },
+    });
+    expect(readShares(context)).toEqual(sharesBefore);
+  });
+
+  it('deletes a commission nobody relies on together with its share', async () => {
+    const { context, service } = await openStoredShare();
+    const launch = await postCommission(service, '2026-08-01');
+
+    const deleted = await service.deletePosted(launch);
+
+    expect(deleted.ok).toBe(true);
+    expect(readShares(context)).toEqual([
+      { personId: 'person-a', serviceOperationId: null, quantity: 20000 },
+    ]);
+    expect(
+      await new SqliteOperationRepository(context.sqlite).checkBalances(),
+    ).toMatchObject({ ok: true, value: { wasConsistent: true } });
   });
 });

@@ -13,7 +13,8 @@ export class SqliteBalanceStore {
        FROM balances
        WHERE inventory_item_id = ?
          AND location_id = ?
-         AND responsible_person_id IS ?`,
+         AND responsible_person_id IS ?
+         AND service_operation_id IS ?`,
     );
 
     return keys.map((key) => {
@@ -21,6 +22,7 @@ export class SqliteBalanceStore {
         key.inventoryItemId,
         key.holder.locationId,
         key.holder.personId,
+        key.serviceOperationId,
       ) as { quantityMilli: number } | undefined;
       return { ...key, quantityMilli: row?.quantityMilli ?? 0 };
     });
@@ -32,7 +34,8 @@ export class SqliteBalanceStore {
        FROM balances
        WHERE inventory_item_id = ?
          AND location_id = ?
-         AND responsible_person_id IS ?`,
+         AND responsible_person_id IS ?
+         AND service_operation_id IS ?`,
     );
     let latest: string | null = null;
 
@@ -41,6 +44,7 @@ export class SqliteBalanceStore {
         key.inventoryItemId,
         key.holder.locationId,
         key.holder.personId,
+        key.serviceOperationId,
       ) as { updatedAt: string } | undefined;
       if (row && (latest === null || row.updatedAt > latest)) {
         latest = row.updatedAt;
@@ -50,25 +54,24 @@ export class SqliteBalanceStore {
     return latest;
   }
 
-  public write(
-    balances: readonly BalanceSnapshot[],
-    timestamp: string,
-  ): void {
+  public write(balances: readonly BalanceSnapshot[], timestamp: string): void {
     const updateBalance = this.sqlite.prepare(
       `UPDATE balances
        SET quantity_milli = ?, updated_at = ?
        WHERE inventory_item_id = ?
          AND location_id = ?
-         AND responsible_person_id IS ?`,
+         AND responsible_person_id IS ?
+         AND service_operation_id IS ?`,
     );
     const insertBalance = this.sqlite.prepare(
       `INSERT INTO balances (
         inventory_item_id,
         location_id,
         responsible_person_id,
+        service_operation_id,
         quantity_milli,
         updated_at
-      ) VALUES (?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?)`,
     );
 
     for (const balance of balances) {
@@ -78,17 +81,30 @@ export class SqliteBalanceStore {
         balance.inventoryItemId,
         balance.holder.locationId,
         balance.holder.personId,
+        balance.serviceOperationId,
       );
       if (updated.changes === 0) {
         insertBalance.run(
           balance.inventoryItemId,
           balance.holder.locationId,
           balance.holder.personId,
+          balance.serviceOperationId,
           balance.quantityMilli,
           timestamp,
         );
       }
     }
+  }
+
+  /**
+   * A launched share cannot outlive the operation that launched it: the
+   * reference from `balances` would forbid deleting that operation. Called
+   * only once the share has been emptied by reversing the launch.
+   */
+  public removeLaunchedShares(serviceOperationId: string): void {
+    this.sqlite
+      .prepare('DELETE FROM balances WHERE service_operation_id = ?')
+      .run(serviceOperationId);
   }
 
   public replaceFromRebuild(
@@ -106,6 +122,7 @@ export class SqliteBalanceStore {
             inventory_item_id,
             location_id,
             responsible_person_id,
+            service_operation_id,
             quantity_milli,
             updated_at
           )
@@ -113,10 +130,15 @@ export class SqliteBalanceStore {
             inventory_item_id,
             location_id,
             responsible_person_id,
+            service_operation_id,
             quantity_milli,
             ?
           FROM temp.rebuilt_balances
-          ORDER BY inventory_item_id, location_id, responsible_person_id`,
+          ORDER BY
+            inventory_item_id,
+            location_id,
+            responsible_person_id,
+            service_operation_id`,
         )
         .run(timestamp);
       return wasConsistent;
@@ -142,27 +164,28 @@ export class SqliteBalanceStore {
         inventory_item_id TEXT NOT NULL,
         location_id TEXT NOT NULL,
         responsible_person_id TEXT,
+        service_operation_id TEXT,
         quantity_milli INTEGER NOT NULL
       );
     `);
   }
 
-  private insertTemporaryBalances(
-    balances: readonly BalanceSnapshot[],
-  ): void {
+  private insertTemporaryBalances(balances: readonly BalanceSnapshot[]): void {
     const insertBalance = this.sqlite.prepare(
       `INSERT INTO temp.rebuilt_balances (
         inventory_item_id,
         location_id,
         responsible_person_id,
+        service_operation_id,
         quantity_milli
-      ) VALUES (?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?)`,
     );
     for (const balance of balances) {
       insertBalance.run(
         balance.inventoryItemId,
         balance.holder.locationId,
         balance.holder.personId,
+        balance.serviceOperationId,
         balance.quantityMilli,
       );
     }
@@ -177,6 +200,7 @@ export class SqliteBalanceStore {
              inventory_item_id,
              location_id,
              responsible_person_id,
+             service_operation_id,
              quantity_milli
            FROM balances
            EXCEPT
@@ -184,6 +208,7 @@ export class SqliteBalanceStore {
              inventory_item_id,
              location_id,
              responsible_person_id,
+             service_operation_id,
              quantity_milli
            FROM temp.rebuilt_balances
          )
@@ -194,6 +219,7 @@ export class SqliteBalanceStore {
              inventory_item_id,
              location_id,
              responsible_person_id,
+             service_operation_id,
              quantity_milli
            FROM temp.rebuilt_balances
            EXCEPT
@@ -201,6 +227,7 @@ export class SqliteBalanceStore {
              inventory_item_id,
              location_id,
              responsible_person_id,
+             service_operation_id,
              quantity_milli
            FROM balances
          )

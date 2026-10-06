@@ -273,7 +273,6 @@ describe('database schema', () => {
       'inventory_categories',
       'inventory_document_links',
       'inventory_item_categories',
-      'inventory_item_service_starts',
       'inventory_items',
       'location_person_assignments',
       'locations',
@@ -329,14 +328,14 @@ describe('database schema', () => {
     ).toEqual({ required: 0 });
   });
 
-  it('adds the assignment table to an existing database with the current stamp and keeps its rows', () => {
+  it('leaves a database with the current stamp untouched on reopen', () => {
     const path = createTestDatabasePath();
     const first = openTrackedDatabase(path);
     first.sqlite.prepare("INSERT INTO locations (id, name) VALUES ('loc-1', 'Склад')").run();
     first.sqlite.exec('DROP TABLE location_person_assignments');
     first.close();
     const reopened = openTrackedDatabase(path);
-    expect(reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'location_person_assignments'").get()).toBeDefined();
+    expect(reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'location_person_assignments'").get()).toBeUndefined();
     expect(reopened.sqlite.prepare('SELECT count(*) AS n FROM locations').get()).toEqual({ n: 1 });
   });
 
@@ -547,7 +546,22 @@ describe('database schema', () => {
       });
     });
 
-    it('rejects a fourth primitive', () => {
+    it('accepts the five mechanisms and rejects a sixth', () => {
+      const context = openTestDatabase();
+      const insertType = (id: string, primitive: string) =>
+        context.sqlite
+          .prepare(
+            `INSERT INTO operation_types (id, name, primitive, basis_document_required)
+             VALUES (?, ?, ?, 0)`,
+          )
+          .run(id, id, primitive);
+
+      insertType('commission-type', 'COMMISSION');
+      insertType('decommission-type', 'DECOMMISSION');
+      expect(() => insertType('sixth-type', 'REVALUATION')).toThrow();
+    });
+
+    it('rejects an unknown primitive', () => {
       const context = openTestDatabase();
 
       expect(() =>
@@ -611,8 +625,8 @@ describe('baseline schema', () => {
       'operations',
       'responsible_people',
       'statuses',
-      'balance_named_holder_unique',
-      'balance_unassigned_holder_unique',
+      'balance_share_unique',
+      'operation_lines_service_operation_idx',
       'inventory_number_unique',
       'operation_type_name_unique',
       'operation_posted_at_insert_valid',
@@ -682,6 +696,62 @@ describe('baseline schema', () => {
     expect(() => createSchema(sqlite)).toThrow(/несумісн/);
     expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(schema);
     expect(sqlite.prepare('SELECT * FROM legacy_records').all()).toEqual([{ id: 'retained', value: 'original' }]);
+    sqlite.close();
+  });
+
+  it('refuses legacy stamp-3 databases without changing their schema or data', () => {
+    const sqlite = new BetterSqlite3(':memory:');
+    sqlite.exec(`
+      CREATE TABLE app_metadata (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+      INSERT INTO app_metadata VALUES ('schema_stamp', '3');
+      CREATE TABLE legacy_records (id TEXT PRIMARY KEY, value TEXT);
+      INSERT INTO legacy_records VALUES ('retained', 'original');
+    `);
+    const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
+    expect(SCHEMA_STAMP).toBe(4);
+    expect(() => createSchema(sqlite)).toThrow(/несумісн/);
+    expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(schema);
+    sqlite.close();
+  });
+
+  it('keeps the launch of a share in lines and balances', () => {
+    const sqlite = new BetterSqlite3(':memory:');
+    createSchema(sqlite);
+    const columns = (table: string) =>
+      (sqlite.prepare(`PRAGMA table_info(${table})`).all() as {
+        name: string;
+        type: string;
+        notnull: number;
+      }[]).filter((column) => column.name === 'service_operation_id');
+    const foreignKeys = (table: string) =>
+      (sqlite.prepare(`PRAGMA foreign_key_list(${table})`).all() as {
+        from: string;
+        table: string;
+      }[]).filter((key) => key.from === 'service_operation_id');
+    const indexSql = (name: string) =>
+      (sqlite.prepare('SELECT sql FROM sqlite_master WHERE name = ?').get(name) as
+        | { sql: string }
+        | undefined)?.sql;
+
+    expect(columns('operation_lines')).toEqual([
+      { cid: expect.any(Number), name: 'service_operation_id', type: 'TEXT', notnull: 0, dflt_value: null, pk: 0 },
+    ]);
+    expect(columns('balances')).toHaveLength(1);
+    expect(foreignKeys('operation_lines')).toMatchObject([{ table: 'operations' }]);
+    expect(foreignKeys('balances')).toMatchObject([{ table: 'operations' }]);
+    expect(indexSql('operation_lines_service_operation_idx')).toContain(
+      'WHERE service_operation_id IS NOT NULL',
+    );
+    expect(indexSql('balance_share_unique')).toContain(
+      "COALESCE(service_operation_id, '')",
+    );
+    expect(indexSql('balance_named_holder_unique')).toBeUndefined();
+    expect(indexSql('balance_unassigned_holder_unique')).toBeUndefined();
+    expect(
+      sqlite
+        .prepare("SELECT 1 FROM sqlite_master WHERE name = 'inventory_item_service_starts'")
+        .get(),
+    ).toBeUndefined();
     sqlite.close();
   });
 

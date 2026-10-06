@@ -1,6 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3';
 
-export const SCHEMA_STAMP = 3;
+export const SCHEMA_STAMP = 4;
 
 const STAMP_KEY = 'schema_stamp';
 
@@ -15,10 +15,7 @@ const inventoryDocumentLinkTables = `
     ON inventory_document_links(document_id);
 `;
 
-/**
- * Категорія майна і запуск експлуатації — окремі реквізити картки.
- * Відсутність рядка означає «без категорії» і «на зберіганні».
- */
+/** Категорія майна — окремий реквізит картки; відсутність рядка означає «без категорії». */
 const inventoryAttributeTables = `
   CREATE TABLE IF NOT EXISTS inventory_categories (
     id TEXT PRIMARY KEY NOT NULL,
@@ -35,12 +32,6 @@ const inventoryAttributeTables = `
 
   CREATE INDEX IF NOT EXISTS inventory_item_categories_category_idx
     ON inventory_item_categories(category_id);
-
-  CREATE TABLE IF NOT EXISTS inventory_item_service_starts (
-    inventory_item_id TEXT PRIMARY KEY NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
-    period_start_date TEXT NOT NULL,
-    served_since_date TEXT NOT NULL
-  );
 `;
 
 const operationHistoryIndexes = `
@@ -109,7 +100,6 @@ const responsiblePersonAttributeTables = `
 
 /**
  * Закріплення особи за місцем — підказка вибору, не частина ключа залишку (рішення 56).
- * Таблиця порожня й сумісна, тому додається й до баз із поточним штампом.
  */
 const locationPersonAssignmentTables = `
   CREATE TABLE IF NOT EXISTS location_person_assignments (
@@ -344,7 +334,7 @@ const baseline = `
     name TEXT NOT NULL,
     primitive TEXT NOT NULL
       CONSTRAINT operation_type_primitive_valid
-        CHECK (primitive IN ('INCOMING', 'TRANSFER', 'OUTGOING')),
+        CHECK (primitive IN ('INCOMING', 'TRANSFER', 'OUTGOING', 'COMMISSION', 'DECOMMISSION')),
     basis_document_required INTEGER NOT NULL DEFAULT 0
       CONSTRAINT operation_type_basis_document_required_boolean
         CHECK (basis_document_required IN (0, 1)),
@@ -401,6 +391,9 @@ const baseline = `
     id TEXT PRIMARY KEY NOT NULL,
     operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE,
     inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
+    -- The launch of the source share: the commissioning operation that put it
+    -- into service. NULL — the share is in storage.
+    service_operation_id TEXT REFERENCES operations(id),
     quantity_milli INTEGER NOT NULL
       CONSTRAINT operation_line_quantity_integer
         CHECK (typeof(quantity_milli) = 'integer')
@@ -410,10 +403,15 @@ const baseline = `
 
   ${operationHistoryIndexes}
 
+  CREATE INDEX operation_lines_service_operation_idx
+    ON operation_lines(service_operation_id)
+    WHERE service_operation_id IS NOT NULL;
+
   CREATE TABLE balances (
     inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
     location_id TEXT NOT NULL REFERENCES locations(id),
     responsible_person_id TEXT REFERENCES responsible_people(id),
+    service_operation_id TEXT REFERENCES operations(id),
     quantity_milli INTEGER NOT NULL
       CONSTRAINT balance_quantity_integer
         CHECK (typeof(quantity_milli) = 'integer')
@@ -421,13 +419,12 @@ const baseline = `
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
   );
 
-  CREATE UNIQUE INDEX balance_named_holder_unique
-    ON balances(inventory_item_id, location_id, responsible_person_id)
-    WHERE responsible_person_id IS NOT NULL;
-
-  CREATE UNIQUE INDEX balance_unassigned_holder_unique
-    ON balances(inventory_item_id, location_id)
-    WHERE responsible_person_id IS NULL;
+  CREATE UNIQUE INDEX balance_share_unique ON balances(
+    inventory_item_id,
+    location_id,
+    COALESCE(responsible_person_id, ''),
+    COALESCE(service_operation_id, '')
+  );
 
   ${inventoryDocumentLinkTables}
   ${inventoryAttributeTables}
@@ -464,9 +461,6 @@ export function createSchema(sqlite: BetterSqlite3.Database): void {
     );
   }
   if (stamp === SCHEMA_STAMP) {
-    // The only addition allowed for a database with the current stamp; see the schema
-    // exception in docs/architecture.md (decision 56).
-    sqlite.exec(locationPersonAssignmentTables);
     return;
   }
 
