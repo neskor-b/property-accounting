@@ -17,7 +17,12 @@ export function useStoredShareLines() {
   return async function withStoredShareLines(
     holder: Holder,
     currentLines: readonly OperationLineInput[],
-  ): Promise<{ readonly lines: OperationLineInput[]; readonly addedCount: number }> {
+  ): Promise<{
+    readonly lines: OperationLineInput[];
+    readonly addedCount: number;
+    /** У тримача більше карток, ніж одна сторінка пошуку: решту не перевірено. */
+    readonly isTruncated: boolean;
+  }> {
     const holderInventory = await loadHolderInventory(holder);
     const inventoryItemIds = holderInventory.items.map((inventory) => inventory.id);
     const shares =
@@ -37,6 +42,10 @@ export function useStoredShareLines() {
         serviceOperationId: '',
         quantity: quantityText(share.quantityMilli),
       }));
-    return { lines: [...keptLines, ...addedLines], addedCount: addedLines.length };
+    return {
+      lines: [...keptLines, ...addedLines],
+      addedCount: addedLines.length,
+      isTruncated: holderInventory.total > holderInventory.items.length,
+    };
   };
 }

@@ -90,10 +90,16 @@ export function OperationLinesFields({
   async function addAllStoredShares(): Promise<void> {
     setIsAddingStoredShares(true);
     try {
-      const { lines: nextLines, addedCount } = await withStoredShareLines(
+      const { lines: nextLines, addedCount, isTruncated } = await withStoredShareLines(
         { locationId: sourceLocationId, personId: sourcePersonId === '' ? null : sourcePersonId },
         lines,
       );
+      if (isTruncated) {
+        notification.warning({
+          title: 'Перевірено лише перші 200 карток тримача',
+          description: 'Частки решти карток додайте рядками вручну.',
+        });
+      }
       if (addedCount === 0) {
         notification.info({ title: 'У тримача немає інших часток на зберіганні' });
         return;

@@ -22,6 +22,11 @@ type OperationCreatePrefill = {
   readonly missingMechanism: MovementPrimitive | null;
   readonly defaultValues: OperationFormInput;
   readonly inventoryIdAfterPosting: string | null;
+  /**
+   * Форма читає значення за замовчуванням один раз; інше передзаповнення того самого маршруту
+   * (пропозиція введення, відкрита з майстра) монтує її наново.
+   */
+  readonly formKey: string;
 };
 
 /**
@@ -51,6 +56,8 @@ export function useOperationCreatePrefill(): OperationCreatePrefill {
       today,
       search.operationTypeId ?? soleMechanismTypeId,
     ),
-    inventoryIdAfterPosting: search.inventoryItemId ?? null,
+    inventoryIdAfterPosting:
+      search.returnToInventory === true ? search.inventoryItemId ?? null : null,
+    formKey: JSON.stringify(search),
   };
 }

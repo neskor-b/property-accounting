@@ -48,28 +48,40 @@ export function OperationShareField({
     }
   }, [onChange, soleLaunch, value]);
 
+  // Помилка схеми (повернення без частки) видна в кожній гілці, не лише поруч із полем вибору.
+  const errorText = error ? <Typography.Text type="danger">{error}</Typography.Text> : null;
+
   if (shares === null) {
-    return null;
+    return errorText;
   }
 
   if (shares.length === 0) {
-    const message = primitive === null ? undefined : noEligibleShareMessage[primitive];
+    const message = error ?? (primitive === null ? undefined : noEligibleShareMessage[primitive]);
     return message ? <Typography.Text type="danger">{message}</Typography.Text> : null;
   }
 
   const selectedShare = shares.find((share) => (share.serviceOperationId ?? '') === selectedLaunch);
   if (shares.length === 1 && selectedShare !== undefined) {
     if (selectedShare.serviceOperationId === null && !changesServiceState(primitive)) {
-      return null;
+      return errorText;
     }
     return (
-      <Typography.Text type="secondary">{`Частка: ${formatShareOption(selectedShare, unit)}`}</Typography.Text>
+      <>
+        <Typography.Text type="secondary">{`Частка: ${formatShareOption(selectedShare, unit)}`}</Typography.Text>
+        {errorText}
+      </>
     );
   }
 
-  const staleShareMessage =
-    selectedShare === undefined && selectedLaunch !== '' ? 'Цієї частки вже немає в тримача' : undefined;
-  const message = error ?? staleShareMessage;
+  // Сюди доходить лише рядок, що потребує вибору: кілька придатних часток або збережена
+  // частка, якої вже немає.
+  const selectionMessage =
+    selectedShare !== undefined
+      ? undefined
+      : selectedLaunch !== ''
+        ? 'Цієї частки вже немає в тримача'
+        : 'Оберіть частку';
+  const message = error ?? selectionMessage;
 
   return (
     <Form.Item

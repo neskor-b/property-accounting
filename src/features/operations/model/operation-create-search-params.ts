@@ -12,6 +12,9 @@ export const operationCreateSearchParamsSchema = z.object({
   inventoryItemId: z.string().min(1).optional().catch(undefined),
   serviceOperationId: z.string().min(1).optional().catch(undefined),
   quantityMilli: z.number().int().positive().optional().catch(undefined),
+  // Дію почато з картки майна — після проведення майстер повертає на картку `inventoryItemId`
+  // (спека часток §5.1). Сам номер лише передзаповнює рядок.
+  returnToInventory: z.boolean().optional().catch(undefined),
 });
 
 export type OperationCreateSearchParams = z.infer<typeof operationCreateSearchParamsSchema>;

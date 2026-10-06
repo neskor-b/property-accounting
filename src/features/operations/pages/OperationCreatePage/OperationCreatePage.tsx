@@ -61,6 +61,7 @@ export function OperationCreatePage() {
         <LoadingState description="Завантаження типів операцій…" />
       ) : (
         <OperationForm
+          key={prefill.formKey}
           mode="create"
           defaultValues={prefill.defaultValues}
           isSaving={editor.isSaving}
