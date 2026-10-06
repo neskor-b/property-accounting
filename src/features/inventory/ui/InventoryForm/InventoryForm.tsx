@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Form } from 'antd';
-import { useForm, useWatch } from 'react-hook-form';
+import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import type { InventoryCardDto } from '../../../../shared/contracts';
 import { useSaveFailure } from '../../../../renderer/lib/notifications';
 import { useFollowSavedRecord } from '../../../../renderer/lib/use-follow-saved-record';
@@ -21,16 +21,17 @@ type InventoryFormProps = {
 };
 
 export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: InventoryFormProps) {
-  const {
-    control,
-    formState: { errors, isDirty },
-    handleSubmit,
-    reset,
-    setError,
-  } = useForm<InventoryDetailsFormInput, undefined, InventoryDetailsFormValues>({
+  const form = useForm<InventoryDetailsFormInput, undefined, InventoryDetailsFormValues>({
     resolver: zodResolver(inventoryDetailsFormSchema),
     defaultValues: inventoryDetailsFormDefaults(inventory),
   });
+  const {
+    control,
+    formState: { isDirty },
+    handleSubmit,
+    reset,
+    setError,
+  } = form;
   const followSave = useFollowSavedRecord({
     version: inventory.updatedAt,
     defaults: inventoryDetailsFormDefaults(inventory),
@@ -62,28 +63,30 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
   }
 
   return (
-    <Form layout="vertical" onFinish={submitInventoryForm}>
-      <InventoryDetailsFields control={control} errors={errors} />
-      {hasPriceOrNumberChange ? (
-        <Alert
-          type="warning"
-          showIcon
-          title="Історичні зв’язки та кількість не зміняться"
-          description="Зміна номера оновить реквізит картки; зміна ціни перераховує її поточну вартість."
-        />
-      ) : null}
-      <FormActions status={isDirty ? 'Є незбережені зміни' : 'Змін немає'}>
-        <Button
-          htmlType="button"
-          disabled={!isDirty || isSaving}
-          onClick={() => reset(inventoryDetailsFormDefaults(inventory))}
-        >
-          Скасувати зміни
-        </Button>
-        <Button htmlType="submit" type="primary" loading={isSaving}>
-          Зберегти зміни
-        </Button>
-      </FormActions>
-    </Form>
+    <FormProvider {...form}>
+      <Form layout="vertical" onFinish={submitInventoryForm}>
+        <InventoryDetailsFields />
+        {hasPriceOrNumberChange ? (
+          <Alert
+            type="warning"
+            showIcon
+            title="Історичні зв’язки та кількість не зміняться"
+            description="Зміна номера оновить реквізит картки; зміна ціни перераховує її поточну вартість."
+          />
+        ) : null}
+        <FormActions status={isDirty ? 'Є незбережені зміни' : 'Змін немає'}>
+          <Button
+            htmlType="button"
+            disabled={!isDirty || isSaving}
+            onClick={() => reset(inventoryDetailsFormDefaults(inventory))}
+          >
+            Скасувати зміни
+          </Button>
+          <Button htmlType="submit" type="primary" loading={isSaving}>
+            Зберегти зміни
+          </Button>
+        </FormActions>
+      </Form>
+    </FormProvider>
   );
 }

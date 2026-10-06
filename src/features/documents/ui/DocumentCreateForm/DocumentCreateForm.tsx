@@ -1,9 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { App as AntdApp, Alert, Button, Col, Form, Row, Select, Spin, Tag, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import type { DocumentCreateRequest } from '../../../../shared/schemas';
-import { FormActions } from '../../../../renderer/lib/components';
+import { FormActions, formFieldFor } from '../../../../renderer/lib/components';
 import { generateAccountingNumber } from '../../../../renderer/lib/generate-accounting-number';
 import { useDocumentTypeStatuses, useDocumentTypes } from '../../../document-types';
 import {
@@ -16,10 +16,9 @@ import {
 import { documentCreateSaveFailureField } from '../../model/document-save-failure';
 import { effectiveStatusId, selectableStatuses } from '../../model/document-status-route';
 import { DocumentRequisiteFields } from '../DocumentRequisiteFields';
-import {
-  failureNotification,
-  publicErrorOf,
-} from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+
+const Field = formFieldFor<DocumentCreateFormInput>();
 
 type DocumentCreateFormProps = {
   // undefined means "every active type"; a narrowed list is what the basis-document modal passes
@@ -45,13 +44,7 @@ export function DocumentCreateForm({
     (type) => allowedDocumentTypeIds === undefined || allowedDocumentTypeIds.includes(type.id),
   );
 
-  const {
-    control,
-    formState: { errors },
-    handleSubmit,
-    setError,
-    setValue,
-  } = useForm<DocumentCreateFormInput, undefined, DocumentCreateFormValues>({
+  const form = useForm<DocumentCreateFormInput, undefined, DocumentCreateFormValues>({
     // The schema depends on a field of the form it validates (the type decides which requisites are
     // required, §5.2). Reading the type out of the values being validated is what keeps that from
     // becoming a circular declaration — and the resolver is read at validation time, so rebuilding
@@ -64,6 +57,7 @@ export function DocumentCreateForm({
       )(values, context, options),
     defaultValues: documentCreateDefaults(initialDocumentDate),
   });
+  const { control, handleSubmit, setError, setValue } = form;
 
   const documentTypeId = useWatch({ control, name: 'documentTypeId' });
   const chosenType = availableTypes.find((type) => type.id === documentTypeId) ?? null;
@@ -133,30 +127,20 @@ export function DocumentCreateForm({
   const typeFields = (
     <Row gutter={16}>
       <Col span={14}>
-        <Form.Item
-          label="Тип документа"
-          htmlFor="document-type-id"
-          required
-          validateStatus={errors.documentTypeId ? 'error' : ''}
-          help={errors.documentTypeId?.message}
-        >
-          <Controller
-            control={control}
-            name="documentTypeId"
-            render={({ field }) => (
-              <Select
-                id="document-type-id"
-                aria-label="Тип документа"
-                placeholder="Оберіть тип"
-                showSearch={{ optionFilterProp: 'label' }}
-                value={field.value === '' ? null : field.value}
-                onChange={field.onChange}
-                onBlur={field.onBlur}
-                options={availableTypes.map((type) => ({ value: type.id, label: type.name }))}
-              />
-            )}
-          />
-        </Form.Item>
+        <Field name="documentTypeId" id="document-type-id" label="Тип документа" required>
+          {(field) => (
+            <Select
+              id="document-type-id"
+              aria-label="Тип документа"
+              placeholder="Оберіть тип"
+              showSearch={{ optionFilterProp: 'label' }}
+              value={field.value === '' ? null : field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+              options={availableTypes.map((type) => ({ value: type.id, label: type.name }))}
+            />
+          )}
+        </Field>
       </Col>
       <Col span={10}>
         {documentTypeId === '' ? null : statuses.isLoading ? (
@@ -168,72 +152,63 @@ export function DocumentCreateForm({
             title={statuses.error?.message ?? 'Не вдалося завантажити статуси типу документа'}
           />
         ) : (
-          <Form.Item
-            label="Статус документа"
-            htmlFor="document-status-id"
-            validateStatus={errors.statusId ? 'error' : ''}
-            help={errors.statusId?.message}
-          >
-            {routeHasNoActiveStatus ? (
-              <Typography.Text type="secondary">
-                Для цього типу не налаштовано жодного активного статусу
-              </Typography.Text>
-            ) : (
-              <Controller
-                control={control}
-                name="statusId"
-                render={({ field }) => (
-                  <Select
-                    id="document-status-id"
-                    aria-label="Статус документа"
-                    value={statusId}
-                    onChange={field.onChange}
-                    onBlur={field.onBlur}
-                    options={statusOptions.map((status) => ({
-                      value: status.statusId,
-                      label: (
-                        <span>
-                          {status.statusName}
-                          {status.isFinal ? (
-                            <Tag aria-label="Завершальний статус">Завершальний</Tag>
-                          ) : null}
-                        </span>
-                      ),
-                    }))}
-                  />
-                )}
-              />
-            )}
-          </Form.Item>
+          <Field name="statusId" id="document-status-id" label="Статус документа">
+            {(field) =>
+              routeHasNoActiveStatus ? (
+                <Typography.Text type="secondary">
+                  Для цього типу не налаштовано жодного активного статусу
+                </Typography.Text>
+              ) : (
+                <Select
+                  id="document-status-id"
+                  aria-label="Статус документа"
+                  value={statusId}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                  options={statusOptions.map((status) => ({
+                    value: status.statusId,
+                    label: (
+                      <span>
+                        {status.statusName}
+                        {status.isFinal ? (
+                          <Tag aria-label="Завершальний статус">Завершальний</Tag>
+                        ) : null}
+                      </span>
+                    ),
+                  }))}
+                />
+              )
+            }
+          </Field>
         )}
       </Col>
     </Row>
   );
 
   return (
-    <Form layout="vertical" onFinish={handleSubmit(submitDocument)}>
-      <DocumentRequisiteFields
-        control={control}
-        errors={errors}
-        requirements={chosenType}
-        typeFields={typeFields}
-        onGenerateDocumentNumber={() =>
-          setValue('number', generateAccountingNumber('DOCUMENT'), {
-            shouldDirty: true,
-            shouldValidate: true,
-          })
-        }
-      />
-      <FormActions>
-        <Button
-          htmlType="submit"
-          type="primary"
-          loading={isSaving}
-          disabled={routeHasNoActiveStatus}
-        >
-          {submitLabel}
-        </Button>
-      </FormActions>
-    </Form>
+    <FormProvider {...form}>
+      <Form layout="vertical" onFinish={handleSubmit(submitDocument)}>
+        <DocumentRequisiteFields
+          requirements={chosenType}
+          typeFields={typeFields}
+          onGenerateDocumentNumber={() =>
+            setValue('number', generateAccountingNumber('DOCUMENT'), {
+              shouldDirty: true,
+              shouldValidate: true,
+            })
+          }
+        />
+        <FormActions>
+          <Button
+            htmlType="submit"
+            type="primary"
+            loading={isSaving}
+            disabled={routeHasNoActiveStatus}
+          >
+            {submitLabel}
+          </Button>
+        </FormActions>
+      </Form>
+    </FormProvider>
   );
 }

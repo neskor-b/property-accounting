@@ -2,10 +2,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from '@tanstack/react-router';
 import { Button, Form, Radio } from 'antd';
 import { useState } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
 import type { OperationPostRequest } from '../../../../shared/schemas';
-import { FormActions, FormSection } from '../../../../renderer/lib/components';
+import { FormActions, FormSection, formFieldFor } from '../../../../renderer/lib/components';
 import { generateAccountingNumber } from '../../../../renderer/lib/generate-accounting-number';
 import { useSaveFailure } from '../../../../renderer/lib/notifications';
 import { useOperationTypes } from '../../../operation-types';
@@ -39,6 +39,8 @@ const entryOptions = [
   },
 ] as const;
 
+const Field = formFieldFor<InventoryCreateFormInput>();
+
 type InventoryCreateFormProps = {
   readonly createdInventory: InventorySummaryDto | null;
   readonly isSaving: boolean;
@@ -58,17 +60,15 @@ export function InventoryCreateForm({
   // The default date is read once per mount: a form that quietly changed its own date at midnight
   // would be a second owner of the value the user is looking at.
   const [defaultValues] = useState(() => inventoryCreateDefaults(todayIsoDate()));
-  const {
-    control,
-    formState: { errors },
-    handleSubmit,
-    setError,
-    setValue,
-  } = useForm<InventoryCreateFormInput, undefined, InventoryCreateFormValues>({
+  const form = useForm<InventoryCreateFormInput, undefined, InventoryCreateFormValues>({
     resolver: zodResolver(inventoryCreateSchema),
     defaultValues,
   });
-  const applyCardFailure = useSaveFailure({ setError, message: 'Не вдалося створити картку майна' });
+  const { control, handleSubmit, setError, setValue } = form;
+  const applyCardFailure = useSaveFailure({
+    setError,
+    message: 'Не вдалося створити картку майна',
+  });
   const applyPostingFailure = useSaveFailure({ setError, message: 'Не вдалося зберегти операцію' });
 
   const entry = useWatch({ control, name: 'entry' });
@@ -76,7 +76,8 @@ export function InventoryCreateForm({
   const documentId = useWatch({ control, name: 'documentId' });
   const operationTypes = useOperationTypes();
   const selectedOperationType =
-    incomingOperationTypes(operationTypes.data ?? []).find((type) => type.id === operationTypeId) ?? null;
+    incomingOperationTypes(operationTypes.data ?? []).find((type) => type.id === operationTypeId) ??
+    null;
   const canPost = canPostInitialBalance({ operationType: selectedOperationType, documentId });
 
   async function save(values: InventoryCreateFormValues, saving: Promise<void>): Promise<void> {
@@ -101,30 +102,27 @@ export function InventoryCreateForm({
   // carries its own intent instead of one `onFinish` — the intent is the operation's state, a
   // domain value, not a boolean switch.
   return (
-    <Form layout="vertical">
-      {createdInventory ? null : (
-        <InventoryDetailsFields
-          control={control}
-          errors={errors}
-          onGenerateInventoryNumber={() =>
-            setValue('inventoryNumber', generateAccountingNumber('INVENTORY'), {
-              shouldDirty: true,
-              shouldValidate: true,
-            })
-          }
-        />
-      )}
-      {createdInventory === null ? (
-        <FormSection
-          title="Як майно потрапляє в облік"
-          description="Картку можна завести без залишку або одразу провести надходження."
-        >
-          <Form.Item>
-            <Controller
-              control={control}
-              name="entry"
-              render={({ field }) => (
+    <FormProvider {...form}>
+      <Form layout="vertical">
+        {createdInventory ? null : (
+          <InventoryDetailsFields
+            onGenerateInventoryNumber={() =>
+              setValue('inventoryNumber', generateAccountingNumber('INVENTORY'), {
+                shouldDirty: true,
+                shouldValidate: true,
+              })
+            }
+          />
+        )}
+        {createdInventory === null ? (
+          <FormSection
+            title="Як майно потрапляє в облік"
+            description="Картку можна завести без залишку або одразу провести надходження."
+          >
+            <Field name="entry" id="inventory-entry">
+              {(field) => (
                 <Radio.Group
+                  id="inventory-entry"
                   aria-label="Як майно потрапляє в облік"
                   value={field.value}
                   onChange={(event) => field.onChange(event.target.value)}
@@ -147,64 +145,66 @@ export function InventoryCreateForm({
                   ))}
                 </Radio.Group>
               )}
-            />
-          </Form.Item>
-        </FormSection>
-      ) : null}
-      {createdInventory !== null || entry === 'WITH_BALANCE' ? (
-        <FormSection
-          title="Операція надходження"
-          description={
-            createdInventory
-              ? `Картку ${createdInventory.inventoryNumber} уже створено — лишилося провести залишок.`
-              : 'Без документа-підстави операцію можна зберегти чернеткою й провести пізніше.'
+            </Field>
+          </FormSection>
+        ) : null}
+        {createdInventory !== null || entry === 'WITH_BALANCE' ? (
+          <FormSection
+            title="Операція надходження"
+            description={
+              createdInventory
+                ? `Картку ${createdInventory.inventoryNumber} уже створено — лишилося провести залишок.`
+                : 'Без документа-підстави операцію можна зберегти чернеткою й провести пізніше.'
+            }
+          >
+            <InitialBalanceFields />
+            {createdInventory === null ? <AttachedDocumentField /> : null}
+          </FormSection>
+        ) : null}
+        <FormActions
+          status={
+            createdInventory ? (
+              <Link to="/inventory/$inventoryId" params={{ inventoryId: createdInventory.id }}>
+                Перейти до картки
+              </Link>
+            ) : null
           }
         >
-          <InitialBalanceFields
-            control={control}
-            errors={errors}
-            setValue={(name, value) => setValue(name, value)}
-          />
-          {createdInventory === null ? (
-            <AttachedDocumentField control={control} error={errors.attachedDocumentId?.message} />
-          ) : null}
-        </FormSection>
-      ) : null}
-      <FormActions
-        status={
-          createdInventory ? (
-            <Link to="/inventory/$inventoryId" params={{ inventoryId: createdInventory.id }}>
-              Перейти до картки
-            </Link>
-          ) : null
-        }
-      >
-        {createdInventory === null && entry === 'CARD_ONLY' ? (
-          <Button type="primary" loading={isSaving} onClick={handleSubmit((values) => save(values, saveCardOnly(values)))}>
-            Зберегти картку
-          </Button>
-        ) : (
-          <>
-            {/* Decision 22: a draft is validated for neither basis nor balance, so this action is
-                never disabled by `canPost` — it is the way out §8.7 promises when the paper the
-                posting needs does not exist yet. */}
-            <Button
-              loading={isSaving}
-              onClick={handleSubmit((values) => save(values, saveWithInitialBalance(values, 'DRAFT')))}
-            >
-              Зберегти чернетку
-            </Button>
+          {createdInventory === null && entry === 'CARD_ONLY' ? (
             <Button
               type="primary"
-              disabled={!canPost}
               loading={isSaving}
-              onClick={handleSubmit((values) => save(values, saveWithInitialBalance(values, 'POSTED')))}
+              onClick={handleSubmit((values) => save(values, saveCardOnly(values)))}
             >
-              {createdInventory ? 'Повторити проведення' : 'Зберегти й провести'}
+              Зберегти картку
             </Button>
-          </>
-        )}
-      </FormActions>
-    </Form>
+          ) : (
+            <>
+              {/* Decision 22: a draft is validated for neither basis nor balance, so this action is
+                never disabled by `canPost` — it is the way out §8.7 promises when the paper the
+                posting needs does not exist yet. */}
+              <Button
+                loading={isSaving}
+                onClick={handleSubmit((values) =>
+                  save(values, saveWithInitialBalance(values, 'DRAFT')),
+                )}
+              >
+                Зберегти чернетку
+              </Button>
+              <Button
+                type="primary"
+                disabled={!canPost}
+                loading={isSaving}
+                onClick={handleSubmit((values) =>
+                  save(values, saveWithInitialBalance(values, 'POSTED')),
+                )}
+              >
+                {createdInventory ? 'Повторити проведення' : 'Зберегти й провести'}
+              </Button>
+            </>
+          )}
+        </FormActions>
+      </Form>
+    </FormProvider>
   );
 }

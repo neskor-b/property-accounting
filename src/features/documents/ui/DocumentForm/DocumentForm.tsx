@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Col, Form, Row, Select, Typography } from 'antd';
-import { Controller, useForm } from 'react-hook-form';
+import { FormProvider, useForm } from 'react-hook-form';
 import type { DocumentDto } from '../../../../shared/contracts';
-import { FormActions } from '../../../../renderer/lib/components';
+import { FormActions, formFieldFor } from '../../../../renderer/lib/components';
 import { useDocumentTypes } from '../../../document-types';
 import { useSaveFailure } from '../../../../renderer/lib/notifications';
 import { useFollowSavedRecord } from '../../../../renderer/lib/use-follow-saved-record';
@@ -15,17 +15,15 @@ import {
 import { documentSaveFailureField } from '../../model/document-save-failure';
 import { DocumentRequisiteFields } from '../DocumentRequisiteFields';
 
+const Field = formFieldFor<DocumentFormInput>();
+
 type DocumentFormProps = {
   readonly document: DocumentDto;
   readonly saveDocumentDetails: (values: DocumentFormValues) => Promise<void>;
   readonly isSaving: boolean;
 };
 
-export function DocumentForm({
-  document,
-  saveDocumentDetails,
-  isSaving,
-}: DocumentFormProps) {
+export function DocumentForm({ document, saveDocumentDetails, isSaving }: DocumentFormProps) {
   const documentTypes = useDocumentTypes();
   const documentType =
     documentTypes.data?.find((type) => type.id === document.documentTypeId) ?? null;
@@ -33,16 +31,16 @@ export function DocumentForm({
   // its identity is never a dependency, and §7 forbids memoisation without one of its two reasons.
   const schema = documentType ? buildDocumentFormSchema(documentType) : null;
 
-  const {
-    control,
-    formState: { errors, isDirty },
-    handleSubmit,
-    reset,
-    setError,
-  } = useForm<DocumentFormInput, undefined, DocumentFormValues>({
+  const form = useForm<DocumentFormInput, undefined, DocumentFormValues>({
     resolver: schema ? zodResolver(schema) : undefined,
     defaultValues: documentFormDefaults(document, document.documentTypeId),
   });
+  const {
+    formState: { isDirty },
+    handleSubmit,
+    reset,
+    setError,
+  } = form;
   const followSave = useFollowSavedRecord({
     version: document.updatedAt,
     defaults: documentFormDefaults(document, document.documentTypeId),
@@ -68,21 +66,17 @@ export function DocumentForm({
   ) : !documentType ? (
     <Typography.Text type="secondary">Завантаження типу документа…</Typography.Text>
   ) : (
-    <Form layout="vertical" onFinish={handleSubmit(submitDocumentDetails)}>
-      <DocumentRequisiteFields
-        control={control}
-        errors={errors}
-        requirements={documentType}
-        typeFields={
-          <Row gutter={16}>
-            <Col span={14}>
-              {/* Тип задає маршрут статусів і обов’язкові реквізити вже створеного документа, тож
+    <FormProvider {...form}>
+      <Form layout="vertical" onFinish={handleSubmit(submitDocumentDetails)}>
+        <DocumentRequisiteFields
+          requirements={documentType}
+          typeFields={
+            <Row gutter={16}>
+              <Col span={14}>
+                {/* Тип задає маршрут статусів і обов’язкові реквізити вже створеного документа, тож
                   тут його лише видно. */}
-              <Form.Item label="Тип документа" htmlFor="document-type-id">
-                <Controller
-                  control={control}
-                  name="documentTypeId"
-                  render={({ field }) => (
+                <Field name="documentTypeId" id="document-type-id" label="Тип документа">
+                  {(field) => (
                     <Select
                       id="document-type-id"
                       aria-label="Тип документа"
@@ -96,24 +90,24 @@ export function DocumentForm({
                       }))}
                     />
                   )}
-                />
-              </Form.Item>
-            </Col>
-          </Row>
-        }
-      />
-      <FormActions status={isDirty ? 'Є незбережені зміни' : 'Змін немає'}>
-        <Button
-          htmlType="button"
-          disabled={!isDirty || isSaving}
-          onClick={() => reset(documentFormDefaults(document, document.documentTypeId))}
-        >
-          Скасувати зміни
-        </Button>
-        <Button htmlType="submit" type="primary" loading={isSaving}>
-          Зберегти зміни
-        </Button>
-      </FormActions>
-    </Form>
+                </Field>
+              </Col>
+            </Row>
+          }
+        />
+        <FormActions status={isDirty ? 'Є незбережені зміни' : 'Змін немає'}>
+          <Button
+            htmlType="button"
+            disabled={!isDirty || isSaving}
+            onClick={() => reset(documentFormDefaults(document, document.documentTypeId))}
+          >
+            Скасувати зміни
+          </Button>
+          <Button htmlType="submit" type="primary" loading={isSaving}>
+            Зберегти зміни
+          </Button>
+        </FormActions>
+      </Form>
+    </FormProvider>
   );
 }
