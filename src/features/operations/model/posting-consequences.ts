@@ -1,6 +1,6 @@
 import type { AvailableBalanceDto } from '../../../shared/contracts';
 import type { MovementPrimitive } from '../../../shared/schemas';
-import { hasDestinationFields, takesFromSource } from './mechanism-sides';
+import { changesServiceState, hasDestinationFields, takesFromSource } from './mechanism-sides';
 
 export type PostingConsequence = {
   readonly key: string;
@@ -34,8 +34,8 @@ function shareQuantity(
  * операції ще до рендеру форми (`/operations/$operationId/edit`), а чернетка ніколи не впливала
  * на залишки (§6.2) — тому створення й редагування чернетки рахуються однаково.
  *
- * Механізм стану показує лише частку, з якої бере тримач: кількість тримача не змінюється, а
- * нова частка введення до проведення не існує.
+ * Механізм стану показує обидві частки того самого тримача. Нове введення починається
+ * з нуля; повернення додає кількість до наявної частки на зберіганні.
  *
  * Це швидкий зворотний зв'язок, а не правило: авторитетну відмову дає бекенд.
  */
@@ -54,7 +54,7 @@ export function postingConsequences(input: {
 }): readonly PostingConsequence[] {
   const { primitive, lines, sourceBalances, destinationBalances } = input;
   const includeSource = takesFromSource(primitive);
-  const includeDestination = hasDestinationFields(primitive);
+  const includeDestination = hasDestinationFields(primitive) || changesServiceState(primitive);
 
   return lines.flatMap((line) => {
     const consequences: PostingConsequence[] = [];
@@ -79,7 +79,14 @@ export function postingConsequences(input: {
     if (includeDestination) {
       // Переміщення переносить запуск; надходження кладе на зберігання.
       const destinationLaunch = primitive === 'TRANSFER' ? line.launch : null;
-      const availableMilli = shareQuantity(destinationBalances, line.inventoryItemId, destinationLaunch);
+      const availableMilli =
+        primitive === 'COMMISSION'
+          ? 0
+          : shareQuantity(
+              primitive === 'DECOMMISSION' ? sourceBalances : destinationBalances,
+              line.inventoryItemId,
+              destinationLaunch,
+            );
       const afterMilli = availableMilli + line.quantityMilli;
       consequences.push({
         key: `${shareKey}:destination`,

@@ -25,11 +25,7 @@ type OperationHeaderFieldsProps = {
   readonly setValue: UseFormSetValue<OperationFormInput>;
 };
 
-export function OperationHeaderFields({
-  control,
-  errors,
-  setValue,
-}: OperationHeaderFieldsProps) {
+export function OperationHeaderFields({ control, errors, setValue }: OperationHeaderFieldsProps) {
   // Configuration shared by the whole application arrives through a hook, not through a prop the
   // page would have to thread (docs/rules/renderer.md §3a).
   const operationTypes = useOperationTypes();
@@ -103,16 +99,17 @@ export function OperationHeaderFields({
           {/* §6.2 має на увазі дату операції завжди; §4.6 очікує внесення заднім числом — тож поле
               видиме й дефолтне на сьогодні (з emptyOperationForm), а не мовчазний штамп. */}
           <Form.Item
-            label={selectedOperationType?.primitive === 'COMMISSION' ? 'Дата введення в експлуатацію' : selectedOperationType?.primitive === 'DECOMMISSION' ? 'Дата повернення на зберігання' : 'Дата операції'}
+            label={
+              selectedOperationType?.primitive === 'COMMISSION'
+                ? 'Дата введення в експлуатацію'
+                : selectedOperationType?.primitive === 'DECOMMISSION'
+                  ? 'Дата повернення на зберігання'
+                  : 'Дата операції'
+            }
             htmlFor="operation-date"
             required
             validateStatus={errors.operationDate ? 'error' : ''}
             help={helpFor('operationDate')}
-            extra={
-              selectedOperationType?.primitive === 'COMMISSION'
-                ? 'Із цієї дати обчислюватиметься строк експлуатації. Майбутню дату можна зберегти лише в чернетці.'
-                : undefined
-            }
             style={{ marginBottom: 0 }}
           >
             <Controller

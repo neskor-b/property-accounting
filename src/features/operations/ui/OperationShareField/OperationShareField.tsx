@@ -1,10 +1,10 @@
-import { Link } from '@tanstack/react-router';
+import dayjs from 'dayjs';
 import { Form, Select, Typography } from 'antd';
 import { useEffect } from 'react';
 import type { AvailableBalanceDto } from '../../../../shared/contracts';
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import { formatShareOption } from '../../lib/format-share';
-import { changesServiceState, eligibleShares, lineLaunch } from '../../model/mechanism-sides';
+import { eligibleShares, lineLaunch } from '../../model/mechanism-sides';
 
 type OperationShareFieldProps = {
   readonly id: string;
@@ -75,12 +75,16 @@ export function OperationShareField({
 
   const selectedShare = shares.find((share) => (share.serviceOperationId ?? '') === selectedLaunch);
   if (shares.length === 1 && selectedShare !== undefined) {
-    if (selectedShare.serviceOperationId === null && !changesServiceState(primitive)) {
+    if (selectedShare.serviceOperationId === null) {
       return errorText;
     }
     return (
       <>
-        <Typography.Text type="secondary">{`Доступно: ${optionLabel(selectedShare)}`}</Typography.Text>
+        <Typography.Text type="secondary">
+          {selectedShare.servedSince
+            ? `Введено ${dayjs(selectedShare.servedSince).format('DD.MM.YYYY')}`
+            : 'Введення без дати'}
+        </Typography.Text>
         {errorText}
       </>
     );

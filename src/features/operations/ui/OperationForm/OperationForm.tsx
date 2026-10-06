@@ -11,7 +11,12 @@ import {
   type OperationFormInput,
   type OperationFormValues,
 } from '../../model/operation-form-schema';
-import { changesServiceState, hasDestinationFields, lineLaunch, takesFromSource } from '../../model/mechanism-sides';
+import {
+  changesServiceState,
+  hasDestinationFields,
+  lineLaunch,
+  takesFromSource,
+} from '../../model/mechanism-sides';
 import { operationSaveFailureField } from '../../model/operation-save-failure';
 import { postingConsequences } from '../../model/posting-consequences';
 import { useAvailableBalancesQuery } from '../../api/operation-api';
@@ -19,10 +24,7 @@ import { OperationHeaderFields } from '../OperationHeaderFields';
 import { OperationHolderFields } from '../OperationHolderFields';
 import { OperationLinesFields } from '../OperationLinesFields';
 import styles from './OperationForm.module.css';
-import {
-  failureNotification,
-  publicErrorOf,
-} from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 
 type OperationFormProps = {
   readonly mode: 'create' | 'edit';
@@ -91,9 +93,7 @@ export function OperationForm({
   // Механізм стану читає частки свого тримача тим самим запитом джерела: з них рядок обирає
   // частку, і вони ж дають «було → стане».
   const sourceBalances = useAvailableBalancesQuery(
-    takesFromSource(selectedPrimitive) &&
-      sourceLocationId !== '' &&
-      inventoryItemIds.length > 0
+    takesFromSource(selectedPrimitive) && sourceLocationId !== '' && inventoryItemIds.length > 0
       ? {
           inventoryItemIds,
           locationId: sourceLocationId,
@@ -197,33 +197,39 @@ export function OperationForm({
     >
       <Space direction="vertical" size="large" className={styles.stack}>
         <Card title="Основні дані" size="small" className={styles.card}>
-          <OperationHeaderFields
-            control={control}
-            errors={errors}
-            setValue={setValue}
-          />
+          <OperationHeaderFields control={control} errors={errors} setValue={setValue} />
         </Card>
 
         <Card
           title={
             <Flex align="center" gap={6}>
               {changesServiceState(selectedPrimitive) ? 'Стан майна' : 'Рух майна'}
-              <InfoHint text={changesServiceState(selectedPrimitive) ? 'Змінюється стан майна. Місце, відповідальна особа та загальна кількість залишаються тими самими.' : 'Вкажіть місце та відповідальну особу, звідки майно вибуває або куди надходить.'} />
+              <InfoHint
+                text={
+                  changesServiceState(selectedPrimitive)
+                    ? 'Змінюється стан майна. Місце, відповідальна особа та загальна кількість залишаються тими самими.'
+                    : 'Вкажіть місце та відповідальну особу, звідки майно вибуває або куди надходить.'
+                }
+              />
             </Flex>
           }
           size="small"
           className={styles.card}
         >
-          <OperationHolderFields
-            control={control}
-            errors={errors}
-            primitive={selectedPrimitive}
-          />
+          <OperationHolderFields control={control} errors={errors} primitive={selectedPrimitive} />
         </Card>
 
-        {changesServiceState(selectedPrimitive) ? <GuidanceAlert title={selectedPrimitive === 'COMMISSION' ? 'Оберіть майно на зберіганні та кількість, яку потрібно ввести в експлуатацію. Частину кількості можна залишити на зберіганні.' : 'Оберіть дату попереднього введення та кількість, яку потрібно повернути на зберігання.'} /> : null}
-
-        <Card title={selectedPrimitive === 'COMMISSION' ? 'Майно до введення в експлуатацію' : selectedPrimitive === 'DECOMMISSION' ? 'Майно до повернення на зберігання' : 'Майно в операції'} size="small" className={styles.card}>
+        <Card
+          title={
+            selectedPrimitive === 'COMMISSION'
+              ? 'Майно до введення в експлуатацію'
+              : selectedPrimitive === 'DECOMMISSION'
+                ? 'Майно до повернення на зберігання'
+                : 'Майно в операції'
+          }
+          size="small"
+          className={styles.card}
+        >
           <OperationLinesFields
             control={control}
             errors={errors}
@@ -231,21 +237,20 @@ export function OperationForm({
             consequences={consequences}
             sourceShares={sourceBalances.data ?? []}
             sourcePreviewReady={
-              sourceLocationId !== ''
-              && sourceBalances.data !== undefined
-              && !sourceBalances.isError
+              sourceLocationId !== '' &&
+              sourceBalances.data !== undefined &&
+              !sourceBalances.isError
             }
             destinationPreviewReady={
-              destinationLocationId !== ''
-              && destinationBalances.data !== undefined
-              && !destinationBalances.isError
+              destinationLocationId !== '' &&
+              destinationBalances.data !== undefined &&
+              !destinationBalances.isError
             }
             sourcePreviewLoading={sourceBalances.isLoading}
             destinationPreviewLoading={destinationBalances.isLoading}
             onResolveLabel={handleResolveLabel}
           />
         </Card>
-
       </Space>
 
       <Space className={styles.actions} size="middle">
@@ -258,9 +263,19 @@ export function OperationForm({
           loading={isSaving}
           onClick={handleSubmit((values) => submit(values, onSaveAndPost))}
         >
-          {selectedPrimitive === 'COMMISSION' ? 'Провести введення в експлуатацію' : selectedPrimitive === 'DECOMMISSION' ? 'Провести повернення на зберігання' : 'Провести операцію'}
+          {selectedPrimitive === 'COMMISSION'
+            ? 'Провести введення в експлуатацію'
+            : selectedPrimitive === 'DECOMMISSION'
+              ? 'Провести повернення на зберігання'
+              : 'Провести операцію'}
         </Button>
-        <InfoHint text={changesServiceState(selectedPrimitive) ? 'Чернетка не змінює стан майна. Проведення одразу змінить стан зазначеної кількості; проведену операцію редагувати не можна.' : 'Чернетку можна редагувати й видаляти, залишків вона не змінює. Проведена операція змінює залишки й далі незмінна.'} />
+        <InfoHint
+          text={
+            changesServiceState(selectedPrimitive)
+              ? 'Чернетка не змінює стан майна. Проведення одразу змінить стан зазначеної кількості; проведену операцію редагувати не можна.'
+              : 'Чернетку можна редагувати й видаляти, залишків вона не змінює. Проведена операція змінює залишки й далі незмінна.'
+          }
+        />
       </Space>
     </Form>
   );

@@ -1,7 +1,6 @@
-import dayjs from 'dayjs';
-import { ArrowRightOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { App as AntdApp, Button, Form, Input, Typography } from 'antd';
-import { useEffect, useRef, useState } from 'react';
+import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import { Button, Form, Input, Tooltip, Typography } from 'antd';
+import { useEffect } from 'react';
 import {
   Controller,
   useController,
@@ -12,13 +11,12 @@ import {
 } from 'react-hook-form';
 import type { AvailableBalanceDto, InventorySummaryDto } from '../../../../shared/contracts';
 import type { InventorySearchRequest, MovementPrimitive } from '../../../../shared/schemas';
-import { formatQuantity } from '../../../../renderer/lib/utils';
+import { formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/utils';
 import {
   formatInventoryItemLabel,
   InventoryItemSelect,
   useInventorySummariesQuery,
 } from '../../../inventory';
-import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { changesServiceState, takesFromSource } from '../../model/mechanism-sides';
 import {
   emptyOperationLine,
@@ -26,7 +24,6 @@ import {
   type OperationFormValues,
 } from '../../model/operation-form-schema';
 import type { PostingConsequence } from '../../model/posting-consequences';
-import { useStoredShareLines } from '../../model/useStoredShareLines';
 import { OperationShareField } from '../OperationShareField';
 import styles from './OperationLinesFields.module.css';
 
@@ -63,17 +60,11 @@ export function OperationLinesFields({
   destinationPreviewLoading,
   onResolveLabel,
 }: OperationLinesFieldsProps) {
-  const { notification } = AntdApp.useApp();
-  const { fields, append, remove, replace } = useFieldArray({ control, name: 'lines' });
+  const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
   const lines = useWatch({ control, name: 'lines' });
   const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
   const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
-  const currentSelection = useRef({ lines, sourceLocationId, sourcePersonId, primitive });
-  useEffect(() => { currentSelection.current = { lines, sourceLocationId, sourcePersonId, primitive }; }, [lines, sourceLocationId, sourcePersonId, primitive]);
   const needsSource = takesFromSource(primitive);
-  const isStateChange = changesServiceState(primitive);
-  const withStoredShareLines = useStoredShareLines();
-  const [isAddingStoredShares, setIsAddingStoredShares] = useState(false);
   const inventoryFilters = needsSource
     ? sourceLocationId === ''
       ? { ids: [] }
@@ -90,36 +81,6 @@ export function OperationLinesFields({
   const balanceSides = balanceSidesOf(primitive);
   const sharesReady = sourcePreviewReady && !sourcePreviewLoading;
 
-  async function addAllStoredShares(): Promise<void> {
-    const selection = JSON.stringify(currentSelection.current);
-    setIsAddingStoredShares(true);
-    try {
-      const { lines: nextLines, addedCount, isTruncated } = await withStoredShareLines(
-        { locationId: sourceLocationId, personId: sourcePersonId === '' ? null : sourcePersonId },
-        lines,
-      );
-      if (selection !== JSON.stringify(currentSelection.current)) {
-        notification.info({ title: 'Форму змінено під час завантаження', description: 'Повторіть додавання для поточного вибору. Ваші зміни збережено.' });
-        return;
-      }
-      if (isTruncated) {
-        notification.warning({
-          title: 'Перевірено лише перші 200 карток вибраного місця та особи',
-          description: 'Решту майна можна додати окремими рядками.',
-        });
-      }
-      if (addedCount === 0) {
-        notification.info({ title: 'Іншого майна на зберіганні для цього місця та особи не знайдено' });
-        return;
-      }
-      replace(nextLines);
-      notification.success({ title: `Додано позицій: ${addedCount}`, description: 'Перевірте кількості. Стан майна зміниться лише після проведення.' });
-    } catch (error) {
-      notification.error(failureNotification(error, 'Не вдалося завантажити майно на зберіганні'));
-    } finally {
-      setIsAddingStoredShares(false);
-    }
-  }
   const gridClassName = `${styles.grid} ${balanceSides.length > 0 ? styles.withBalances : ''}`;
 
   return (
@@ -128,11 +89,19 @@ export function OperationLinesFields({
       <div className={`${gridClassName} ${styles.header}`} aria-hidden="true">
         <span className={styles.index}>№</span>
         <span className={styles.item}>Майно</span>
-        <span className={styles.quantity}>{primitive === 'COMMISSION' ? 'Кількість до введення' : primitive === 'DECOMMISSION' ? 'Кількість до повернення' : 'Кількість'}</span>
+        <span className={styles.quantity}>
+          {primitive === 'COMMISSION'
+            ? 'Кількість до введення'
+            : primitive === 'DECOMMISSION'
+              ? 'Кількість до повернення'
+              : 'Кількість'}
+        </span>
         {balanceSides.length > 0 ? (
           <span className={styles.balances}>
             {balanceSides.map((side) => (
-              <span key={side.holder}>{side.columnTitle}</span>
+              <Tooltip key={side.holder} title="Поточна кількість → після проведення операції">
+                <span>{side.columnTitle}</span>
+              </Tooltip>
             ))}
           </span>
         ) : null}
@@ -168,17 +137,6 @@ export function OperationLinesFields({
         />
       ))}
       <div className={styles.footer}>
-        {needsSource ? (
-          <Typography.Text type="secondary">
-            {sourceLocationId === ''
-              ? isStateChange
-                ? 'Спочатку виберіть місце та, за потреби, відповідальну особу.'
-                : 'Спочатку виберіть місце зберігання сторони вибуття.'
-              : isStateChange
-                ? 'Майно вибраного місця та відповідальної особи.'
-                : 'Доступне майно вибраного місця зберігання та відповідальної особи сторони вибуття.'}
-          </Typography.Text>
-        ) : null}
         <Button
           type="dashed"
           block
@@ -187,24 +145,6 @@ export function OperationLinesFields({
         >
           Додати майно
         </Button>
-        {primitive === 'COMMISSION' ? (
-          <>
-          <Typography.Text type="secondary">Додасть у форму все майно на зберіганні вибраного місця та особи на всю доступну кількість. Уже додані позиції залишаться без змін.</Typography.Text>
-          <Button
-            block
-            disabled={sourceLocationId === ''}
-            loading={isAddingStoredShares}
-            onClick={() => void addAllStoredShares()}
-          >
-            Додати все майно на зберіганні
-          </Button>
-          </>
-        ) : null}
-        <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-          {primitive === null
-            ? 'Зміну залишку буде показано після вибору типу операції.'
-            : 'Розрахунок використовує поточні залишки, а не стан на дату операції.'}
-        </Typography.Text>
       </div>
     </div>
   );
@@ -222,27 +162,40 @@ function balanceSidesOf(primitive: MovementPrimitive | null): readonly BalanceSi
   switch (primitive) {
     case 'TRANSFER':
       return [
-        { holder: 'SOURCE', columnTitle: 'Звідки: було → стане', cellLabel: 'Звідки:' },
-        { holder: 'DESTINATION', columnTitle: 'Куди: було → стане', cellLabel: 'Куди:' },
+        { holder: 'SOURCE', columnTitle: 'У джерела', cellLabel: 'У джерела:' },
+        { holder: 'DESTINATION', columnTitle: 'В отримувача', cellLabel: 'В отримувача:' },
       ];
     case 'OUTGOING':
-      return [{ holder: 'SOURCE', columnTitle: 'Залишок: було → стане', cellLabel: 'Залишок:' }];
+      return [{ holder: 'SOURCE', columnTitle: 'Залишок', cellLabel: 'Залишок:' }];
     case 'INCOMING':
-      return [
-        { holder: 'DESTINATION', columnTitle: 'Залишок: було → стане', cellLabel: 'Залишок:' },
-      ];
+      return [{ holder: 'DESTINATION', columnTitle: 'Залишок', cellLabel: 'Залишок:' }];
     // Механізм стану не змінює кількість тримача; змінюється лише частка, з якої він бере.
     case 'COMMISSION':
-      return [{ holder: 'SOURCE', columnTitle: 'На зберіганні: зараз → після', cellLabel: 'На зберіганні:' }];
+      return [
+        {
+          holder: 'SOURCE',
+          columnTitle: 'На зберіганні',
+          cellLabel: 'На зберіганні:',
+        },
+        { holder: 'DESTINATION', columnTitle: 'Нове введення', cellLabel: 'Нове введення:' },
+      ];
     case 'DECOMMISSION':
-      return [{ holder: 'SOURCE', columnTitle: 'У вибраному введенні: зараз → після', cellLabel: 'В експлуатації:' }];
+      return [
+        {
+          holder: 'SOURCE',
+          columnTitle: 'У введенні',
+          cellLabel: 'У введенні:',
+        },
+        { holder: 'DESTINATION', columnTitle: 'На зберіганні', cellLabel: 'На зберіганні:' },
+      ];
     case null:
       return [];
   }
 }
 
 type OperationLineRowProps = {
-  readonly inventoryFilters: Pick<InventorySearchRequest, 'locationId' | 'personId' | 'ids'> | undefined;
+  readonly inventoryFilters:
+    Pick<InventorySearchRequest, 'locationId' | 'personId' | 'ids'> | undefined;
   readonly inventorySelectionDisabled: boolean;
   readonly index: number;
   readonly className: string;
@@ -288,9 +241,11 @@ function OperationLineRow({
   onResolveLabel,
 }: OperationLineRowProps) {
   const inventoryItemId = useWatch({ control, name: `lines.${index}.inventoryItemId` });
-  const { field: shareField } = useController({ control, name: `lines.${index}.serviceOperationId` });
+  const { field: shareField } = useController({
+    control,
+    name: `lines.${index}.serviceOperationId`,
+  });
   const summaryData = inventorySummary;
-  const operationDate = useWatch({ control, name: 'operationDate' });
   const sourceConsequence = consequences.find((row) => row.holder === 'SOURCE');
 
   // Following an authoritative value that arrives later (docs/rules/renderer.md §8): the summary
@@ -304,12 +259,18 @@ function OperationLineRow({
 
   const lineErrors = errors.lines?.[index];
   const lineNumber = index + 1;
-  const unavailableAtSource = inventoryItemId !== '' && itemShares !== null && itemShares.length === 0;
+  const quantityError =
+    lineErrors?.quantity?.message ??
+    (sourcePreviewReady && !sourcePreviewLoading && sourceConsequence?.isNegative
+      ? 'Недостатньо доступного майна'
+      : undefined);
+  const unavailableAtSource =
+    inventoryItemId !== '' && itemShares !== null && itemShares.length === 0;
   const unavailableMessage = changesServiceState(primitive)
     ? 'Цього майна немає у вибраному місці та особи. Виберіть інше майно або змініть місце чи особу.'
     : 'Цього майна немає у вибраного джерела. Виберіть інше майно або змініть джерело.';
-  const inventoryError = lineErrors?.inventoryItemId?.message
-    ?? (unavailableAtSource ? unavailableMessage : undefined);
+  const inventoryError =
+    lineErrors?.inventoryItemId?.message ?? (unavailableAtSource ? unavailableMessage : undefined);
 
   return (
     <div className={className} role="group" aria-label={`Рядок майна ${lineNumber}`}>
@@ -360,8 +321,8 @@ function OperationLineRow({
       </div>
       <Form.Item
         className={styles.quantity}
-        validateStatus={lineErrors?.quantity ? 'error' : ''}
-        help={lineErrors?.quantity?.message}
+        validateStatus={quantityError ? 'error' : ''}
+        help={quantityError}
         style={{ marginBottom: 0 }}
       >
         <Controller
@@ -370,7 +331,13 @@ function OperationLineRow({
           render={({ field }) => (
             <Input
               id={`operation-line-${index}-quantity`}
-              aria-label={primitive === 'COMMISSION' ? 'Кількість до введення' : primitive === 'DECOMMISSION' ? 'Кількість до повернення' : 'Кількість в операції'}
+              aria-label={
+                primitive === 'COMMISSION'
+                  ? 'Кількість до введення'
+                  : primitive === 'DECOMMISSION'
+                    ? 'Кількість до повернення'
+                    : 'Кількість в операції'
+              }
               inputMode="decimal"
               placeholder="0"
               suffix={summaryData?.unit}
@@ -380,11 +347,11 @@ function OperationLineRow({
         />
       </Form.Item>
       {balanceSides.length > 0 ? (
-        <div className={`${styles.balances} ${changesServiceState(primitive) ? styles.stateBalances : ''}`}>
+        <div className={styles.balances}>
           {balanceSides.map((side) => {
-            const isSource = side.holder === 'SOURCE';
+            const isSource = side.holder === 'SOURCE' || changesServiceState(primitive);
             return (
-              <BalanceChange
+              <BalancePreview
                 key={side.holder}
                 label={side.cellLabel}
                 consequence={consequences.find((row) => row.holder === side.holder) ?? null}
@@ -394,13 +361,6 @@ function OperationLineRow({
               />
             );
           })}
-          {changesServiceState(primitive) && sourcePreviewReady && !sourcePreviewLoading && sourceConsequence && sourceConsequence.requestedMilli > 0 ? (
-            <Typography.Text type={sourceConsequence.isNegative ? 'danger' : undefined}>
-              {sourceConsequence.isNegative
-                ? 'Недостатньо доступного майна. Зменште кількість.'
-                : `${primitive === 'COMMISSION' ? 'Буде введено' : 'Буде повернуто на зберігання'}: ${formatQuantity(sourceConsequence.requestedMilli, summaryData?.unit ?? '')}${operationDate ? ` · ${primitive === 'COMMISSION' ? 'з ' : ''}${dayjs(operationDate).format('DD.MM.YYYY')}` : ''}`}
-            </Typography.Text>
-          ) : null}
         </div>
       ) : null}
       <div className={styles.remove}>
@@ -417,7 +377,7 @@ function OperationLineRow({
   );
 }
 
-function BalanceChange({
+function BalancePreview({
   label,
   consequence,
   unit,
@@ -432,19 +392,31 @@ function BalanceChange({
 }) {
   let value = <Typography.Text type="secondary">—</Typography.Text>;
   if (loading) {
-    value = <Typography.Text type="secondary">Розрахунок…</Typography.Text>;
-  } else if (ready && consequence !== null && consequence.requestedMilli > 0) {
-    value = (
-      <>
-        <Typography.Text type="secondary">
+    value = <Typography.Text type="secondary">…</Typography.Text>;
+  } else if (ready && consequence !== null) {
+    value =
+      consequence.requestedMilli > 0 ? (
+        <Tooltip title="Поточна кількість → після проведення операції">
+          <span className={styles.balancePreview}>
+            <Typography.Text type="secondary">
+              {formatQuantityNumber(consequence.availableMilli)}
+            </Typography.Text>
+            <Typography.Text type="secondary" aria-label="після проведення">
+              →
+            </Typography.Text>
+            <Typography.Text
+              className={styles.balanceValue}
+              type={consequence.isNegative ? 'danger' : undefined}
+            >
+              {formatQuantity(consequence.afterMilli, unit)}
+            </Typography.Text>
+          </span>
+        </Tooltip>
+      ) : (
+        <Typography.Text className={styles.balanceValue}>
           {formatQuantity(consequence.availableMilli, unit)}
         </Typography.Text>
-        <ArrowRightOutlined aria-label="стане" style={{ fontSize: 11 }} />
-        <Typography.Text strong type={consequence.isNegative ? 'danger' : undefined}>
-          {formatQuantity(consequence.afterMilli, unit)}
-        </Typography.Text>
-      </>
-    );
+      );
   }
 
   return (

@@ -10,14 +10,14 @@
 
 .grid {
   display: grid;
-  grid-template-columns: 24px minmax(0, 2fr) minmax(130px, 1fr) 32px;
+  grid-template-columns: 24px minmax(0, 2fr) minmax(130px, 180px) 32px;
   grid-template-areas: 'index item quantity remove';
   column-gap: 12px;
   align-items: start;
 }
 
 .withBalances {
-  grid-template-columns: 24px minmax(0, 2fr) minmax(130px, 1fr) minmax(0, 2fr) 32px;
+  grid-template-columns: 24px minmax(0, 2fr) minmax(130px, 180px) minmax(150px, 1fr) 32px;
   grid-template-areas: 'index item quantity balances remove';
 }
 
@@ -64,6 +64,7 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   column-gap: 12px;
+  text-align: center;
 }
 
 .balance {
@@ -71,6 +72,7 @@
   flex-wrap: wrap;
   align-items: center;
   column-gap: 6px;
+  justify-content: center;
   min-height: 32px;
   font-variant-numeric: tabular-nums;
 }
@@ -112,6 +114,7 @@
   }
 
   .balance {
+    justify-content: flex-start;
     min-height: auto;
   }
 
@@ -125,7 +128,14 @@
   }
 }
 
-.stateBalances {
-  grid-auto-flow: row;
-  gap: 4px;
+.balanceValue {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.balancePreview {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
 }

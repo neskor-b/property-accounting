@@ -1,28 +1,24 @@
 import { Card, Col, Descriptions, Divider, Row, Statistic, Typography } from 'antd';
 import dayjs from 'dayjs';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
-import { formatHryvnia, formatQuantity } from '../../../../renderer/lib/utils';
+import { formatHryvnia, formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/utils';
 
 type InventorySummaryProps = {
   inventory: InventorySummaryDto;
 };
 
-// Дата — лише коли вся картка в експлуатації; частково введена картка показує дати по частках
-// у вкладці «Розподіл».
 function ServiceStateText({ inventory }: InventorySummaryProps) {
-  const { serviceState, serviceStateText } = inventory;
-  if (serviceState.kind !== 'IN_SERVICE') {
-    return serviceStateText;
+  const { serviceState, unit } = inventory;
+  switch (serviceState.kind) {
+    case 'NONE':
+      return 'Немає залишку';
+    case 'STORED':
+      return 'На зберіганні';
+    case 'IN_SERVICE':
+      return 'В експлуатації';
+    case 'PARTIAL':
+      return `В експлуатації ${formatQuantityNumber(serviceState.inServiceMilli)} із ${formatQuantity(serviceState.totalMilli, unit)}`;
   }
-  return (
-    <>
-      {serviceStateText}
-      <Typography.Text type="secondary">
-        {' '}
-        (найраніше введення — {dayjs(serviceState.since).format('DD.MM.YYYY')}; дати за кількістю — у «Розподілі»)
-      </Typography.Text>
-    </>
-  );
 }
 
 export function InventorySummary({ inventory }: InventorySummaryProps) {
