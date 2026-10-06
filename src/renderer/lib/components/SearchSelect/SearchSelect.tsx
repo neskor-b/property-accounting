@@ -63,6 +63,9 @@ export function SearchSelect({
         style={{ width: '100%' }}
         popupMatchSelectWidth={popupWidth}
         styles={{ popup: { root: { maxWidth: 'calc(100vw - 32px)' } } }}
+        // Ant Design copies an option's class onto the closed field's value as well; the divider
+        // rule is scoped to the open list, so the chosen value shows only itself.
+        classNames={{ popup: { root: styles.popup } }}
         optionRender={(option) => (
           <div
             className={'grouped' in option.data ? styles.groupedOption : undefined}
@@ -101,7 +104,8 @@ export function SearchSelect({
         options={listedEntries.map((entry, index) => {
           const separated = hasGroups && index > 0;
           // The divider belongs to the list item itself, outside its box: drawn inside the option it
-          // would sit under the hover fill and vanish exactly when the option is pointed at.
+          // would sit under the hover fill and vanish exactly when the option is pointed at. The
+          // rule lives under `.popup`, so the same class on the closed field draws nothing.
           const className = separated ? styles.separatedItem : undefined;
           if (!isSearchSelectOptionGroup(entry)) {
             return { ...entry, className };

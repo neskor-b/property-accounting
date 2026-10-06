@@ -39,12 +39,12 @@
   font-size: var(--ant-font-size-sm);
 }
 
-.separatedItem {
+.popup .separatedItem {
   position: relative;
   margin-top: 9px;
 }
 
-.separatedItem::before {
+.popup .separatedItem::before {
   position: absolute;
   top: -5px;
   right: 0;
