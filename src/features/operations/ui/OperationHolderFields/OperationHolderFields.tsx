@@ -19,10 +19,10 @@ type OperationHolderFieldsProps = {
 };
 
 /**
- * §3.2: малює рівно ті боки, які має механізм — INCOMING лише отримувача, OUTGOING лише
- * джерело, TRANSFER обидва, механізм стану одну групу «Тримач» (спека часток §5.2): він бере
- * частку тримача й повертає її тому самому тримачу. Доки тип операції не обрано
- * (`primitive === null`), жодного боку ще не видно.
+ * §3.2: draws exactly the holder sides the mechanism has — INCOMING only the destination,
+ * OUTGOING only the source, TRANSFER both, a state mechanism one holder group (shares spec §5.2):
+ * it takes a holder's share and returns it to the same holder. Until an operation type is chosen
+ * (`primitive === null`) no side exists yet, so the card shows a hint instead of staying empty.
  */
 export function OperationHolderFields({ control, errors, primitive }: OperationHolderFieldsProps) {
   const hasSource = takesFromSource(primitive);
@@ -195,5 +195,9 @@ export function OperationHolderFields({ control, errors, primitive }: OperationH
     return <>{sourceFields}</>;
   }
 
-  return null;
+  return (
+    <Typography.Text type="secondary">
+      Виберіть тип операції, щоб вказати місце та відповідальну особу.
+    </Typography.Text>
+  );
 }
