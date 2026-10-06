@@ -8,14 +8,21 @@ import {
 } from '@tanstack/react-query';
 import type {
   AvailableBalanceDto,
+  InventorySummaryDto,
   OperationCardDto,
   OperationJournalRowDto,
   PageDto,
   PostedOperationDto,
 } from '../../../shared/contracts';
 import type { OperationAvailableBalancesRequest, OperationJournalRequest, OperationPostRequest } from '../../../shared/schemas';
+import {
+  type SearchSelectEntry,
+  type SearchSelectOption,
+  useSearchSelectSource,
+} from '../../../renderer/lib/components';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateHome } from '../../home';
+import { useHolderInventoryLoader } from '../../inventory';
 
 // Ієрархічні ключі, щоб інвалідація била в рівень: усі списки незалежно від
 // фільтрів, або одна картка.
@@ -27,7 +34,10 @@ const operationKeys = {
   detail: (operationId: string) => [...operationKeys.details(), operationId] as const,
   availableBalances: (request: OperationAvailableBalancesRequest | null) => [...operationKeys.all, 'available-balances', request] as const,
   sourcePeople: (locationId: string) => [...operationKeys.all, 'source-people', locationId] as const,
+  shareOptions: (holder: ShareHolder) => [...operationKeys.all, 'share-options', holder] as const,
 };
+
+type ShareHolder = { readonly locationId: string; readonly personId: string | null };
 
 export function useOperationJournalQuery(parameters: OperationJournalRequest) {
   return useQuery(queryOptions({
@@ -198,5 +208,54 @@ export function useDeleteDraftOperationMutation(operationId: string) {
       ),
     onSuccess: async () => invalidateOperations(queryClient, operationId),
     retry: false,
+  });
+}
+
+/** Картка тримача разом з усіма її частками в цього тримача — один запис поля вибору частки. */
+export type HolderShareGroup = {
+  readonly summary: InventorySummaryDto;
+  readonly shares: readonly AvailableBalanceDto[];
+};
+
+/**
+ * Сторінки поля «Майно» для рядка, що бере майно в тримача (спека §8.3, «Частка в рядку»):
+ * картки з додатним залишком у тримача, кожна з частками. Два наявні читання на сторінку —
+ * пошук карток і доступні залишки саме цих карток — замість окремого каналу.
+ */
+export function useHolderShareOptionSource(parameters: {
+  readonly holder: ShareHolder;
+  readonly selectedValue: string;
+  readonly selectedOption: SearchSelectOption | null;
+  readonly selectedError: Error | null;
+  readonly toOption: (group: HolderShareGroup) => SearchSelectEntry;
+}) {
+  const loadHolderInventory = useHolderInventoryLoader();
+  const loadAvailableBalances = useAvailableBalancesLoader();
+  const { holder } = parameters;
+
+  return useSearchSelectSource<HolderShareGroup>({
+    optionsQueryKey: operationKeys.shareOptions(holder),
+    selection: {
+      kind: 'provided',
+      option: parameters.selectedOption,
+      error: parameters.selectedError,
+    },
+    fetchPage: async (page) => {
+      const inventory = await loadHolderInventory(holder, page);
+      const inventoryItemIds = inventory.items.map((summary) => summary.id);
+      const shares =
+        inventoryItemIds.length === 0
+          ? []
+          : await loadAvailableBalances({ inventoryItemIds, ...holder });
+      return {
+        total: inventory.total,
+        items: inventory.items.map((summary) => ({
+          summary,
+          shares: shares.filter((share) => share.inventoryItemId === summary.id),
+        })),
+      };
+    },
+    toOption: parameters.toOption,
+    selectedValue: parameters.selectedValue,
   });
 }

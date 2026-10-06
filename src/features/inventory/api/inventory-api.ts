@@ -113,21 +113,30 @@ export function useInventorySummariesQuery(inventoryItemIds: readonly string[]) 
   return useQuery(inventorySummariesOptions(inventoryItemIds));
 }
 
+type HolderInventoryPage = {
+  readonly query: string;
+  readonly limit: number;
+  readonly offset: number;
+};
+
 /**
- * Активні картки з додатним залишком у тримача — за вимогою, для дії майстра операції «Додати
- * всі частки на зберіганні». Межа — одна сторінка в 200 карток, та сама, що в запиті доступних
- * залишків, якому ці ідентифікатори йдуть далі.
+ * Активні картки з додатним залишком у тримача — за вимогою, для майстра операції: дія «Додати
+ * всі частки на зберіганні» бере першу сторінку в 200 карток (ту саму межу, що в запиті
+ * доступних залишків, якому ці ідентифікатори йдуть далі), а поле вибору частки — сторінки
+ * пошуку.
  */
 export function useHolderInventoryLoader() {
   const queryClient = useQueryClient();
-  return (holder: { readonly locationId: string; readonly personId: string | null }) =>
+  return (
+    holder: { readonly locationId: string; readonly personId: string | null },
+    page: HolderInventoryPage = { query: '', limit: 200, offset: 0 },
+  ) =>
     queryClient.fetchQuery(
       inventorySearchOptions({
-        query: '',
+        ...page,
         state: 'ACTIVE',
         locationId: holder.locationId,
         personId: holder.personId,
-        limit: 200,
       }),
     );
 }

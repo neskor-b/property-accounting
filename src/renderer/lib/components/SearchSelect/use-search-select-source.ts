@@ -12,7 +12,32 @@ export type SearchSelectOption = {
   readonly value: string;
   readonly label: string;
   readonly disabled?: boolean;
+  // The closed field shows this instead of `label` when an option reads only within its group
+  // ("на зберіганні — 5 шт." under a card) and would be ambiguous on its own.
+  readonly selectedLabel?: string;
 };
+
+// One record that offers several choices: its label heads the group and is not selectable itself.
+export type SearchSelectOptionGroup = {
+  readonly key: string;
+  readonly label: string;
+  readonly options: readonly SearchSelectOption[];
+};
+
+// A record of a page becomes either one option or one group of them.
+export type SearchSelectEntry = SearchSelectOption | SearchSelectOptionGroup;
+
+export function isSearchSelectOptionGroup(
+  entry: SearchSelectEntry,
+): entry is SearchSelectOptionGroup {
+  return 'options' in entry;
+}
+
+export function selectableSearchSelectOptions(
+  entries: readonly SearchSelectEntry[],
+): readonly SearchSelectOption[] {
+  return entries.flatMap((entry) => (isSearchSelectOptionGroup(entry) ? entry.options : [entry]));
+}
 
 export type SearchSelectPage<Item> = {
   readonly items: readonly Item[];
@@ -51,16 +76,16 @@ export type SearchSelectSourceConfig<Item> = {
   readonly optionsQueryKey: readonly unknown[];
   readonly selection: SearchSelectSelection<Item>;
   readonly fetchPage: (request: SearchSelectPageRequest) => Promise<SearchSelectPage<Item>>;
-  readonly toOption: (item: Item) => SearchSelectOption;
+  readonly toOption: (item: Item) => SearchSelectEntry;
   // '' means nothing is selected — the sentinel already used by every form in the project.
   readonly selectedValue: string;
   readonly pageSize?: number;
 };
 
 export type SearchSelectSource = {
-  readonly options: readonly SearchSelectOption[];
-  // Count only records loaded from result pages. `options` may additionally retain one selected
-  // record that lies outside the current result set.
+  readonly options: readonly SearchSelectEntry[];
+  // Count only records loaded from result pages — a group is one record. `options` may
+  // additionally retain one selected record that lies outside the current result set.
   readonly loadedResultCount: number;
   readonly total: number;
   readonly hasNextPage: boolean;
@@ -87,24 +112,28 @@ export function resolveSearchSelectSelection<Item>(
   selection: SearchSelectSelection<Item>,
   queriedItem: Item | null,
   queriedError: Error | null,
-  toOption: (item: Item) => SearchSelectOption,
+  toOption: (item: Item) => SearchSelectEntry,
 ): { readonly option: SearchSelectOption | null; readonly error: Error | null } {
   if (selection.kind === 'provided') {
     return { option: selection.option, error: selection.error };
   }
+  const queriedEntry = queriedItem ? toOption(queriedItem) : null;
   return {
-    option: queriedItem ? toOption(queriedItem) : null,
+    // A grouped record is retained only through `provided`: a single fetched item cannot say
+    // which of its group's options is the selected one.
+    option: queriedEntry !== null && !isSearchSelectOptionGroup(queriedEntry) ? queriedEntry : null,
     error: queriedError,
   };
 }
 
 export function searchSelectOptionState(
-  loadedOptions: readonly SearchSelectOption[],
+  loadedOptions: readonly SearchSelectEntry[],
   selectedValue: string,
   resolvedSelectedOption: SearchSelectOption | null,
 ): Pick<SearchSelectSource, 'options' | 'loadedResultCount'> {
   const isSelectedLoaded =
-    selectedValue === '' || loadedOptions.some((option) => option.value === selectedValue);
+    selectedValue === '' ||
+    selectableSearchSelectOptions(loadedOptions).some((option) => option.value === selectedValue);
   const selectedOption = isSelectedLoaded ? null : resolvedSelectedOption;
   return {
     options: selectedOption ? [selectedOption, ...loadedOptions] : loadedOptions,

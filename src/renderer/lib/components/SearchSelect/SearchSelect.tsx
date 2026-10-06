@@ -1,6 +1,10 @@
 import { Button, Divider, Select, Typography } from 'antd';
 import type { ReactNode } from 'react';
-import type { SearchSelectSource } from './use-search-select-source';
+import {
+  isSearchSelectOptionGroup,
+  selectableSearchSelectOptions,
+  type SearchSelectSource,
+} from './use-search-select-source';
 import styles from './SearchSelect.module.css';
 
 type SearchSelectProps = {
@@ -38,6 +42,12 @@ export function SearchSelect({
   popupAction,
   popupHeader,
 }: SearchSelectProps) {
+  const selectedLabels = new Map(
+    selectableSearchSelectOptions(source.options).flatMap((option) =>
+      option.selectedLabel === undefined ? [] : [[option.value, option.selectedLabel] as const],
+    ),
+  );
+
   return (
     <>
       <Select
@@ -46,7 +56,14 @@ export function SearchSelect({
         style={{ width: '100%' }}
         popupMatchSelectWidth={popupWidth}
         styles={{ popup: { root: { maxWidth: 'calc(100vw - 32px)' } } }}
-        optionRender={popupWidth ? (option) => <div style={{ whiteSpace: 'normal', overflowWrap: 'anywhere' }}>{option.label}</div> : undefined}
+        optionRender={(option) => (
+          <div
+            className={'grouped' in option.data ? styles.groupedOption : undefined}
+            style={popupWidth ? { whiteSpace: 'normal', overflowWrap: 'anywhere' } : undefined}
+          >
+            {option.label}
+          </div>
+        )}
         aria-label={label}
         allowClear
         showSearch={{
@@ -66,7 +83,18 @@ export function SearchSelect({
             source.reset();
           }
         }}
-        options={[...source.options]}
+        labelRender={(selected) => selectedLabels.get(String(selected.value)) ?? selected.label}
+        options={source.options.map((entry) =>
+          isSearchSelectOptionGroup(entry)
+            ? {
+                key: entry.key,
+                // The record a group stands for is the main text; its options only qualify it.
+                label: <span className={styles.groupLabel}>{entry.label}</span>,
+                title: entry.label,
+                options: entry.options.map((option) => ({ ...option, grouped: true })),
+              }
+            : entry,
+        )}
         popupRender={(menu) => {
           if (source.isEmptyCatalog) {
             // The empty catalog is already named under the field; do not duplicate that copy in

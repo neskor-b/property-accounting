@@ -22,3 +22,14 @@
   display: block;
   margin-top: 4px;
 }
+
+/* In a group the record's name leads and its options read as details under it. */
+.groupLabel {
+  color: var(--ant-color-text);
+  font-size: var(--ant-font-size);
+  font-weight: 500;
+}
+
+.groupedOption {
+  font-size: var(--ant-font-size-sm);
+}

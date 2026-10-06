@@ -10,21 +10,21 @@ import {
   type FieldErrors,
 } from 'react-hook-form';
 import type { AvailableBalanceDto, InventorySummaryDto } from '../../../../shared/contracts';
-import type { InventorySearchRequest, MovementPrimitive } from '../../../../shared/schemas';
+import type { MovementPrimitive } from '../../../../shared/schemas';
 import { formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/utils';
 import {
   formatInventoryItemLabel,
   InventoryItemSelect,
   useInventorySummariesQuery,
 } from '../../../inventory';
-import { changesServiceState, takesFromSource } from '../../model/mechanism-sides';
+import { changesServiceState, lineLaunch, takesFromSource } from '../../model/mechanism-sides';
 import {
   emptyOperationLine,
   type OperationFormInput,
   type OperationFormValues,
 } from '../../model/operation-form-schema';
 import type { PostingConsequence } from '../../model/posting-consequences';
-import { OperationShareField } from '../OperationShareField';
+import { OperationLineShareSelect, shareValue } from '../OperationLineShareSelect';
 import styles from './OperationLinesFields.module.css';
 
 type OperationLinesFieldsProps = {
@@ -65,11 +65,16 @@ export function OperationLinesFields({
   const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
   const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
   const needsSource = takesFromSource(primitive);
-  const inventoryFilters = needsSource
-    ? sourceLocationId === ''
-      ? { ids: [] }
-      : { locationId: sourceLocationId, personId: sourcePersonId || null }
-    : undefined;
+  // Рядок, що бере майно в тримача, обирає частку разом із номером; до вибору місця — нічого.
+  const sourceHolder =
+    needsSource && sourceLocationId !== ''
+      ? { locationId: sourceLocationId, personId: sourcePersonId || null }
+      : null;
+  const lineShareValues = lines.map((line) =>
+    line.inventoryItemId === ''
+      ? ''
+      : shareValue(line.inventoryItemId, lineLaunch(primitive, line.serviceOperationId) ?? ''),
+  );
   const inventoryItemIds = lines.map((line) => line.inventoryItemId).filter((id) => id !== '');
   // A summary carries the label and unit that every line needs. This reuses the existing inventory
   // search `ids` filter, so one operation still means one IPC request instead of one per row.
@@ -113,8 +118,11 @@ export function OperationLinesFields({
           className={`${gridClassName} ${styles.row}`}
           control={control}
           errors={errors}
-          inventoryFilters={inventoryFilters}
-          inventorySelectionDisabled={needsSource && sourceLocationId === ''}
+          needsSource={needsSource}
+          sourceHolder={sourceHolder}
+          takenShareValues={
+            new Set(lineShareValues.filter((value, other) => other !== index && value !== ''))
+          }
           balanceSides={balanceSides}
           consequences={consequences.filter((consequence) => consequence.lineIndex === index)}
           primitive={primitive}
@@ -194,9 +202,10 @@ function balanceSidesOf(primitive: MovementPrimitive | null): readonly BalanceSi
 }
 
 type OperationLineRowProps = {
-  readonly inventoryFilters:
-    Pick<InventorySearchRequest, 'locationId' | 'personId' | 'ids'> | undefined;
-  readonly inventorySelectionDisabled: boolean;
+  readonly needsSource: boolean;
+  readonly sourceHolder: { readonly locationId: string; readonly personId: string | null } | null;
+  /** Частки, які вже обрали інші рядки: їх не можна взяти вдруге. */
+  readonly takenShareValues: ReadonlySet<string>;
   readonly index: number;
   readonly className: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -220,8 +229,9 @@ type OperationLineRowProps = {
 
 // Not exported: tightly coupled to `useFieldArray` above and not reusable outside it.
 function OperationLineRow({
-  inventoryFilters,
-  inventorySelectionDisabled,
+  needsSource,
+  sourceHolder,
+  takenShareValues,
   index,
   className,
   control,
@@ -264,13 +274,7 @@ function OperationLineRow({
     (sourcePreviewReady && !sourcePreviewLoading && sourceConsequence?.isNegative
       ? 'Недостатньо доступного майна'
       : undefined);
-  const unavailableAtSource =
-    inventoryItemId !== '' && itemShares !== null && itemShares.length === 0;
-  const unavailableMessage = changesServiceState(primitive)
-    ? 'Цього майна немає у вибраному місці та особи. Виберіть інше майно або змініть місце чи особу.'
-    : 'Цього майна немає у вибраного джерела. Виберіть інше майно або змініть джерело.';
-  const inventoryError =
-    lineErrors?.inventoryItemId?.message ?? (unavailableAtSource ? unavailableMessage : undefined);
+  const inventoryError = lineErrors?.inventoryItemId?.message;
 
   return (
     <div className={className} role="group" aria-label={`Рядок майна ${lineNumber}`}>
@@ -278,45 +282,58 @@ function OperationLineRow({
         {lineNumber}
       </span>
       <div className={styles.item}>
-        <Form.Item
-          validateStatus={inventoryError ? 'error' : ''}
-          help={inventoryError}
-          style={{ marginBottom: 0 }}
-        >
+        {needsSource ? (
           <Controller
             control={control}
             name={`lines.${index}.inventoryItemId`}
             render={({ field }) => (
-              <InventoryItemSelect
-                filters={inventoryFilters}
+              <OperationLineShareSelect
                 id={`operation-line-${index}-inventory`}
-                label="Майно"
-                value={field.value}
-                selectedItem={summaryData}
-                // The parent owns one summary query for all rows. Forward its Ukrainian failure
-                // through the provided-selection source instead of quietly showing a bare id.
-                selectedItemError={inventoryItemId === '' ? null : inventorySummaryError}
+                primitive={primitive}
+                holder={sourceHolder}
+                line={{ inventoryItemId: field.value, serviceOperationId: shareField.value }}
+                itemShares={itemShares}
+                summary={summaryData}
+                summaryError={inventorySummaryError}
+                takenValues={takenShareValues}
+                error={inventoryError ?? lineErrors?.serviceOperationId?.message}
                 onChange={(next) => {
-                  field.onChange(next);
-                  // Частка належить номеру: інший номер починає з частки на зберіганні.
-                  shareField.onChange('');
+                  field.onChange(next.inventoryItemId);
+                  shareField.onChange(next.serviceOperationId);
                 }}
                 onBlur={field.onBlur}
-                disabled={inventorySelectionDisabled}
               />
             )}
           />
-        </Form.Item>
-        {inventoryItemId === '' || unavailableAtSource ? null : (
-          <OperationShareField
-            id={`operation-line-${index}-share`}
-            primitive={primitive}
-            itemShares={itemShares}
-            unit={summaryData?.unit ?? ''}
-            value={shareField.value}
-            onChange={shareField.onChange}
-            error={lineErrors?.serviceOperationId?.message}
-          />
+        ) : (
+          <Form.Item
+            validateStatus={inventoryError ? 'error' : ''}
+            help={inventoryError}
+            style={{ marginBottom: 0 }}
+          >
+            <Controller
+              control={control}
+              name={`lines.${index}.inventoryItemId`}
+              render={({ field }) => (
+                <InventoryItemSelect
+                  id={`operation-line-${index}-inventory`}
+                  label="Майно"
+                  value={field.value}
+                  selectedItem={summaryData}
+                  // The parent owns one summary query for all rows. Forward its Ukrainian failure
+                  // through the provided-selection source instead of quietly showing a bare id.
+                  selectedItemError={inventoryItemId === '' ? null : inventorySummaryError}
+                  onChange={(next) => {
+                    field.onChange(next);
+                    // Надходження частки не бере: рядок починає з частки на зберіганні.
+                    shareField.onChange('');
+                  }}
+                  onBlur={field.onBlur}
+                  disabled={false}
+                />
+              )}
+            />
+          </Form.Item>
         )}
       </div>
       <Form.Item
