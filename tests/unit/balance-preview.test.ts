@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { lineShares, previewSide } from '../../src/features/operations/model/balance-preview';
+import type { AvailableBalanceDto } from '../../src/shared/contracts';
+
+function share(inventoryItemId: string): AvailableBalanceDto {
+  return { inventoryItemId, serviceOperationId: null, servedSince: null, quantityMilli: 1000 };
+}
+
+describe('balance preview side', () => {
+  it('is off while the side is not asked for', () =>
+    expect(previewSide({ enabled: false, data: undefined, isError: false })).toEqual({
+      status: 'off',
+    }));
+  it('is loading until balances arrive', () =>
+    expect(previewSide({ enabled: true, data: undefined, isError: false })).toEqual({
+      status: 'loading',
+    }));
+  it('fails without data on error', () =>
+    expect(previewSide({ enabled: true, data: undefined, isError: true })).toEqual({
+      status: 'failed',
+    }));
+  it('fails on error even when earlier data is still there', () =>
+    expect(previewSide({ enabled: true, data: [share('a')], isError: true })).toEqual({
+      status: 'failed',
+    }));
+  it('gives the shares of one item when ready', () => {
+    const side = previewSide({ enabled: true, data: [share('a'), share('b')], isError: false });
+    expect(lineShares(side, 'a')).toEqual([share('a')]);
+    expect(lineShares({ status: 'loading' }, 'a')).toBeNull();
+  });
+});

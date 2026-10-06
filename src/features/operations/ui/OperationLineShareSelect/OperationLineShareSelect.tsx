@@ -6,16 +6,15 @@ import { SearchSelect, type SearchSelectOption } from '../../../../renderer/lib/
 import { formatInventoryItemLabel } from '../../../inventory';
 import { useHolderShareOptionSource } from '../../api/operation-api';
 import { mechanismCopy } from '../../model/mechanism-copy';
-import { eligibleShares, UNSELECTED_SHARE } from '../../model/mechanism-sides';
+import { UNSELECTED_SHARE } from '../../model/mechanism-sides';
 import {
+  holderShareOffer,
   lineShareLaunch,
   parseShareValue,
-  selectedShareContent,
-  selectedShareLabel,
-  shareEntry,
   shareValue,
   sortedEligibleShares,
-} from './share-options';
+} from '../../model/share-key';
+import { selectedShareContent, selectedShareLabel, shareEntry } from './share-options';
 
 type ShareLine = { readonly inventoryItemId: string; readonly serviceOperationId: string };
 
@@ -89,10 +88,10 @@ function HolderShareSelect({
   const soleShare = shares?.length === 1 ? shares[0] : undefined;
   const soleLaunch = soleShare === undefined ? null : (soleShare.serviceOperationId ?? '');
 
-  // Частки тримача приходять запитом уже після того, як рядок отримав номер із передзаповнення
-  // чи чернетки (docs/rules/renderer.md §8): єдина придатна частка підставляється, щойно стає
-  // відомою. Обрану користувачем частку ефект не перезаписує — лише незаповнену або частку на
-  // зберіганні, якої для цього механізму немає.
+  // The holder's shares arrive by query after the line already got its item from a prefill or a
+  // draft, and the chosen share must be in form state to submit, so the sole eligible share is
+  // filled in once known; `needsSoleShare` only admits an unchosen or storage launch, which also
+  // keeps the inline `onChange` dependency from refiring it (docs/rules/renderer.md §8).
   const needsSoleShare =
     inventoryItemId !== '' &&
     soleLaunch !== null &&
@@ -106,12 +105,7 @@ function HolderShareSelect({
 
   const source = useHolderShareOptionSource({
     holder,
-    // Картка, з якої механізм нічого не візьме (усе вже введено — при введенні), у полі не
-    // з'являється: недоступні варіанти лише заважали б шукати потрібну.
-    offer: {
-      key: primitive ?? 'ANY',
-      includes: (group) => eligibleShares(primitive, group.shares).length > 0,
-    },
+    offer: holderShareOffer(primitive),
     selectedValue: value,
     selectedOption: selectedOptionOf({ value, summary, selectedShare, shares }),
     selectedError: inventoryItemId === '' ? null : summaryError,

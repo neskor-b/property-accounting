@@ -8,6 +8,7 @@ import {
   takesFromSource,
   UNSELECTED_SHARE,
 } from './mechanism-sides';
+import { shareValue } from './share-key';
 
 // The calendar itself is the backend's business (OPERATION_DATE_INVALID); the renderer only keeps
 // obvious nonsense out of the request, exactly as the document and inventory forms do.
@@ -94,7 +95,10 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
             message: 'Оберіть частку майна',
           });
         }
-        const shareKey = `${line.inventoryItemId}:${lineLaunch(shape.primitive, line.serviceOperationId) ?? ''}`;
+        const shareKey = shareValue(
+          line.inventoryItemId,
+          lineLaunch(shape.primitive, line.serviceOperationId) ?? '',
+        );
         if (line.inventoryItemId === '') {
           context.addIssue({
             code: 'custom',

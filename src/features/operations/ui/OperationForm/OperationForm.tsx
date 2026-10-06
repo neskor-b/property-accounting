@@ -1,12 +1,13 @@
 import type { MovementPrimitive } from '../../../../shared/schemas';
-import { operationTypesForPrimitive } from '../../model/operation-type-scope';
+import {
+  operationTypesForPrimitive,
+  resolveOperationPrimitive,
+} from '../../model/operation-type-scope';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, Card, Flex, Form, Space } from 'antd';
 import { useNavigate } from '@tanstack/react-router';
-import { useCallback, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { InfoHint } from '../../../../renderer/lib/components';
-import { parseQuantityMilli } from '../../../../renderer/lib/parse-quantity';
 import { useOperationTypes } from '../../../operation-types';
 import {
   buildOperationFormSchema,
@@ -14,48 +15,41 @@ import {
   type OperationFormValues,
 } from '../../model/operation-form-schema';
 import { mechanismCopy } from '../../model/mechanism-copy';
-import {
-  hasDestinationFields,
-  lineLaunch,
-  takesFromSource,
-  UNSELECTED_SHARE,
-} from '../../model/mechanism-sides';
 import { operationSaveFailureField } from '../../model/operation-save-failure';
-import { postingConsequences } from '../../model/posting-consequences';
-import { useAvailableBalancesQuery } from '../../api/operation-api';
+import { useBalancePreview } from '../../model/useBalancePreview';
 import { OperationHeaderFields } from '../OperationHeaderFields';
 import { OperationHolderFields } from '../OperationHolderFields';
 import { OperationLinesFields } from '../OperationLinesFields';
 import styles from './OperationForm.module.css';
-import { useQueryFailureNotice, useSaveFailure } from '../../../../renderer/lib/notifications';
+import { useSaveFailure } from '../../../../renderer/lib/notifications';
+
+type SaveOperation = (values: OperationFormValues, primitive: MovementPrimitive) => Promise<void>;
 
 type OperationFormProps = {
   readonly mode: 'create' | 'edit';
   readonly primitiveScope?: MovementPrimitive | null;
+  /** The operation's own type when editing; it still resolves after being deactivated. */
+  readonly currentType?: { readonly id: string; readonly primitive: MovementPrimitive } | null;
   readonly defaultValues: OperationFormInput;
   readonly isSaving: boolean;
-  readonly onSaveDraft: (values: OperationFormValues) => Promise<void>;
-  readonly onSaveAndPost: (values: OperationFormValues) => Promise<void>;
+  /** Receives the validated values and the mechanism they were validated under. */
+  readonly onSaveDraft: SaveOperation;
+  readonly onSaveAndPost: SaveOperation;
 };
-
-function quantityMilliForPreview(quantity: string): number {
-  // §9 / decision 51: цей прев'ю — швидкий відгук, не правило. Некоректна чи невказана кількість
-  // рахується нулем замість падіння — саму помилку показує валідація схеми поруч із полем.
-  const parsed = parseQuantityMilli(quantity);
-  return parsed !== null && parsed > 0 ? parsed : 0;
-}
 
 export function OperationForm({
   mode,
   primitiveScope = null,
+  currentType = null,
   defaultValues,
   isSaving,
   onSaveDraft,
   onSaveAndPost,
 }: OperationFormProps) {
   const operationTypes = useOperationTypes();
+  const types = operationTypes.data ?? [];
   const scope = mode === 'create' ? primitiveScope : null;
-  const availableTypes = operationTypesForPrimitive(operationTypes.data ?? [], scope);
+  const availableTypes = operationTypesForPrimitive(types, scope);
   // React Hook Form itself is created once and never `reset` (docs/rules/renderer.md §5 — a failed
   // save keeps entered values), so a plain `useWatch` on this same `control`, further down, is
   // enough to read the currently selected primitive on every render.
@@ -69,8 +63,12 @@ export function OperationForm({
     // validation call, which is the actual requirement (§3.2: the primitive decides which fields
     // are required, and it can change after mount).
     resolver: (values, context, options) => {
-      const primitive =
-        availableTypes.find((type) => type.id === values.operationTypeId)?.primitive ?? scope;
+      const primitive = resolveOperationPrimitive({
+        types,
+        operationTypeId: values.operationTypeId,
+        scope,
+        currentType,
+      });
       if (
         scope !== null &&
         values.operationTypeId !== '' &&
@@ -92,93 +90,20 @@ export function OperationForm({
 
   const navigate = useNavigate();
   const operationTypeId = useWatch({ control, name: 'operationTypeId' });
-  const selectedPrimitive =
-    availableTypes.find((type) => type.id === operationTypeId)?.primitive ?? scope;
+  const selectedPrimitive = resolveOperationPrimitive({
+    types,
+    operationTypeId,
+    scope,
+    currentType,
+  });
   const copy = mechanismCopy(selectedPrimitive);
 
-  const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
-  const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
-  const destinationLocationId = useWatch({ control, name: 'destinationLocationId' });
-  const destinationPersonId = useWatch({ control, name: 'destinationPersonId' });
-  const lines = useWatch({ control, name: 'lines' });
-  const inventoryItemIds = lines.map((line) => line.inventoryItemId).filter((id) => id !== '');
-
-  // The inline preview needs both sides. Each side is one batched request for all selected items,
-  // never one request per editable row.
-  // Механізм стану читає частки свого тримача тим самим запитом джерела: з них рядок обирає
-  // частку, і вони ж дають «було → стане».
-  const sourceBalances = useAvailableBalancesQuery(
-    takesFromSource(selectedPrimitive) && sourceLocationId !== '' && inventoryItemIds.length > 0
-      ? {
-          inventoryItemIds,
-          locationId: sourceLocationId,
-          personId: sourcePersonId === '' ? null : sourcePersonId,
-        }
-      : null,
-  );
-  const destinationBalances = useAvailableBalancesQuery(
-    hasDestinationFields(selectedPrimitive) &&
-      destinationLocationId !== '' &&
-      inventoryItemIds.length > 0
-      ? {
-          inventoryItemIds,
-          locationId: destinationLocationId,
-          personId: destinationPersonId === '' ? null : destinationPersonId,
-        }
-      : null,
-  );
-
-  useQueryFailureNotice(sourceBalances.error, {
-    key: 'operation-source-balance-preview-error',
-    message: 'Не вдалося розрахувати залишки сторони вибуття',
-  });
-  useQueryFailureNotice(destinationBalances.error, {
-    key: 'operation-destination-balance-preview-error',
-    message: 'Не вдалося розрахувати залишки сторони призначення',
-  });
-
-  // No component outside `InventoryItemSelect` exposes a chosen item's friendly label; the line
-  // list resolves all selected rows in one summary batch and reports each result through this callback.
-  // This form is the one place that both composes the line rows and calls `postingConsequences`,
-  // so it is the natural, single owner of the resulting map (§1 — nothing duplicated across
-  // owners). A stable identity matters: each row depends on this in a `useEffect` array, and a
-  // fresh function every render (e.g. typing in the note field) would refire that effect for every
-  // row on every keystroke.
-  const [resolvedLabels, setResolvedLabels] = useState<Record<string, string>>({});
-  const handleResolveLabel = useCallback((inventoryItemId: string, label: string) => {
-    setResolvedLabels((current) =>
-      current[inventoryItemId] === label ? current : { ...current, [inventoryItemId]: label },
-    );
-  }, []);
-
-  const consequences =
-    selectedPrimitive === null
-      ? []
-      : postingConsequences({
-          primitive: selectedPrimitive,
-          lines: lines
-            .map((line, lineIndex) => ({
-              lineIndex,
-              inventoryItemId: line.inventoryItemId,
-              launch: lineLaunch(selectedPrimitive, line.serviceOperationId),
-              label: resolvedLabels[line.inventoryItemId] ?? line.inventoryItemId,
-              quantityMilli: quantityMilliForPreview(line.quantity),
-            }))
-            .filter(
-              (line) =>
-                line.inventoryItemId !== '' &&
-                lines[line.lineIndex].serviceOperationId !== UNSELECTED_SHARE,
-            ),
-          sourceBalances: sourceBalances.data ?? [],
-          destinationBalances: destinationBalances.data ?? [],
-        });
-
-  async function submit(
-    values: OperationFormValues,
-    save: (values: OperationFormValues) => Promise<void>,
-  ): Promise<void> {
+  async function submit(values: OperationFormValues, save: SaveOperation): Promise<void> {
     try {
-      await save(values);
+      // The schema requires a type, so this only fails for a type deactivated mid-session that is
+      // not the operation's own; it then becomes the generic save notification.
+      if (selectedPrimitive === null) throw new Error('Не вдалося визначити тип операції');
+      await save(values, selectedPrimitive);
     } catch (error) {
       applySaveFailure(error, operationSaveFailureField);
     }
@@ -212,26 +137,7 @@ export function OperationForm({
             <OperationHolderFields primitive={selectedPrimitive} />
           </Card>
 
-          <Card title={copy.linesTitle} size="small" className={styles.card}>
-            <OperationLinesFields
-              primitive={selectedPrimitive}
-              consequences={consequences}
-              sourceShares={sourceBalances.data ?? []}
-              sourcePreviewReady={
-                sourceLocationId !== '' &&
-                sourceBalances.data !== undefined &&
-                !sourceBalances.isError
-              }
-              destinationPreviewReady={
-                destinationLocationId !== '' &&
-                destinationBalances.data !== undefined &&
-                !destinationBalances.isError
-              }
-              sourcePreviewLoading={sourceBalances.isLoading}
-              destinationPreviewLoading={destinationBalances.isLoading}
-              onResolveLabel={handleResolveLabel}
-            />
-          </Card>
+          <OperationLinesCard primitive={selectedPrimitive} />
         </Space>
 
         <Space className={styles.actions} size="middle">
@@ -253,5 +159,16 @@ export function OperationForm({
         </Space>
       </Form>
     </FormProvider>
+  );
+}
+
+// Below `FormProvider`, so the preview reads the form through its context and the per-keystroke
+// line state stays out of the form's own render.
+function OperationLinesCard({ primitive }: { readonly primitive: MovementPrimitive | null }) {
+  const preview = useBalancePreview(primitive);
+  return (
+    <Card title={mechanismCopy(primitive).linesTitle} size="small" className={styles.card}>
+      <OperationLinesFields primitive={primitive} preview={preview} />
+    </Card>
   );
 }

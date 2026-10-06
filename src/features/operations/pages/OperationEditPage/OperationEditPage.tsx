@@ -1,7 +1,7 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { Alert, Empty, Spin } from 'antd';
 import { Page } from '../../../../renderer/lib/components';
-import { useOperationTypes } from '../../../operation-types';
+import type { MovementPrimitive } from '../../../../shared/schemas';
 import { operationFormValuesFromCard } from '../../model/operation-form-values';
 import { type OperationFormValues } from '../../model/operation-form-schema';
 import { operationPostRequest } from '../../model/operation-post-request';
@@ -15,9 +15,6 @@ const operationEditRoute = getRouteApi('/operations/$operationId/edit');
 export function OperationEditPage() {
   const { operationId } = operationEditRoute.useParams();
   const card = useOperationCardQuery(operationId);
-  // Same cached query `OperationForm` itself calls for `useOperationTypes()` — needed here only
-  // to resolve the primitive `operationPostRequest` requires, same reasoning as `OperationCreatePage`.
-  const operationTypes = useOperationTypes();
   const editor = useOperationEditor({ operationId });
   const offerCommission = useCommissionOffer();
 
@@ -85,30 +82,17 @@ export function OperationEditPage() {
     );
   }
 
-  function primitiveFor(values: OperationFormValues) {
-    // `useOperationTypes()` here defaults to active types only, so an operation whose own type was
-    // deactivated since it was posted would not resolve. Fall back to the card's own known
-    // primitive when the form still has the operation's original, unchanged type selected — that
-    // id is authoritative for this operation regardless of whether it is still active/loaded.
-    return (
-      operationTypes.data?.find((type) => type.id === values.operationTypeId)?.primitive ??
-      (values.operationTypeId === operation.operationTypeId ? operation.primitive : null)
-    );
-  }
-
-  async function handleSaveDraft(values: OperationFormValues): Promise<void> {
-    const primitive = primitiveFor(values);
-    // The fallback above covers the common case (operation's own type deactivated since posting),
-    // but a genuinely different, no-longer-active type id the user picked before it was
-    // deactivated mid-session could still resolve to `null` here. That residual case becomes a
-    // generic save toast through OperationForm.
-    if (primitive === null) throw new Error('Не вдалося визначити тип операції');
+  async function handleSaveDraft(
+    values: OperationFormValues,
+    primitive: MovementPrimitive,
+  ): Promise<void> {
     await editor.saveDraft(operationPostRequest(values, primitive, 'DRAFT'), operation);
   }
 
-  async function handleSaveAndPost(values: OperationFormValues): Promise<void> {
-    const primitive = primitiveFor(values);
-    if (primitive === null) throw new Error('Не вдалося визначити тип операції');
+  async function handleSaveAndPost(
+    values: OperationFormValues,
+    primitive: MovementPrimitive,
+  ): Promise<void> {
     offerCommission(
       await editor.saveAndPost(operationPostRequest(values, primitive, 'POSTED'), operation),
     );
@@ -122,6 +106,7 @@ export function OperationEditPage() {
     >
       <OperationForm
         mode="edit"
+        currentType={{ id: operation.operationTypeId, primitive: operation.primitive }}
         defaultValues={operationFormValuesFromCard(operation)}
         isSaving={editor.isSaving}
         onSaveDraft={handleSaveDraft}

@@ -6,55 +6,15 @@ import type { HolderShareGroup } from '../../api/operation-api';
 import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import { formatShareOption, formatShareState } from '../../lib/format-share';
-import { eligibleShares, lineLaunch, UNSELECTED_SHARE } from '../../model/mechanism-sides';
+import { shareValue, sortedEligibleShares } from '../../model/share-key';
 import {
   CardOptionContent,
   SelectedShareContent,
   ShareOptionContent,
 } from './ShareOptionContent';
 
-// Значення поля — частка цілком: номер і запуск (`''` — на зберіганні). Те саме поєднання,
-// яким схема форми ловить двічі додану частку.
-export function shareValue(inventoryItemId: string, serviceOperationId: string): string {
-  return `${inventoryItemId}:${serviceOperationId}`;
-}
-
-export function parseShareValue(value: string): {
-  readonly inventoryItemId: string;
-  readonly serviceOperationId: string;
-} {
-  const separator = value.indexOf(':');
-  return separator === -1
-    ? { inventoryItemId: value, serviceOperationId: '' }
-    : { inventoryItemId: value.slice(0, separator), serviceOperationId: value.slice(separator + 1) };
-}
-
-/**
- * Запуск, який показує поле. «Частку ще не обрано» лишається собою для будь-якого механізму:
- * `lineLaunch` зводить введення до частки на зберіганні, і без цього рядок із дії над особою
- * виглядав би обраним, а схема відхиляла б його як необраний.
- */
-export function lineShareLaunch(
-  primitive: MovementPrimitive | null,
-  serviceOperationId: string,
-): string {
-  return serviceOperationId === UNSELECTED_SHARE
-    ? UNSELECTED_SHARE
-    : (lineLaunch(primitive, serviceOperationId) ?? '');
-}
-
 const takenNote = 'уже в операції';
 const takenSuffix = ` · ${takenNote}`;
-
-/** На зберіганні першою, далі введення від найдавнішого — порядок, у якому їх шукають очима. */
-function byState(left: AvailableBalanceDto, right: AvailableBalanceDto): number {
-  if (left.servedSince === right.servedSince) {
-    return (left.serviceOperationId ?? '').localeCompare(right.serviceOperationId ?? '');
-  }
-  if (left.servedSince === null) return -1;
-  if (right.servedSince === null) return 1;
-  return left.servedSince.localeCompare(right.servedSince);
-}
 
 /** Кілька введень за одну дату відрізняються порядковим записом серед введень цієї дати. */
 function sameDateOrdinal(
@@ -96,13 +56,6 @@ export function selectedShareContent(
 
 function shareStateText(share: AvailableBalanceDto, shares: readonly AvailableBalanceDto[]): string {
   return `${formatShareState(share.servedSince)}${sameDateOrdinal(share, shares)}`;
-}
-
-export function sortedEligibleShares(
-  primitive: MovementPrimitive | null,
-  shares: readonly AvailableBalanceDto[],
-): readonly AvailableBalanceDto[] {
-  return [...eligibleShares(primitive, shares)].sort(byState);
 }
 
 /**

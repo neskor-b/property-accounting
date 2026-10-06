@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   initialOperationTypeId,
   operationTypesForPrimitive,
+  resolveOperationPrimitive,
 } from '../../src/features/operations/model/operation-type-scope';
 import { operationFormValuesFromSearch } from '../../src/features/operations/model/operation-form-values';
 import {
@@ -41,6 +42,27 @@ describe('contextual operation type selection', () => {
     expect(initialOperationTypeId(types, 'COMMISSION', 'outgoing')).toBe('');
     expect(operationTypesForPrimitive(types, 'COMMISSION')).toEqual([]);
   });
+});
+
+describe('operation primitive resolution', () => {
+  it('falls back to the operation’s own deactivated type', () =>
+    expect(
+      resolveOperationPrimitive({
+        types: [],
+        operationTypeId: 't1',
+        scope: null,
+        currentType: { id: 't1', primitive: 'OUTGOING' },
+      }),
+    ).toBe('OUTGOING'));
+  it('uses the scope when no type is chosen', () =>
+    expect(
+      resolveOperationPrimitive({
+        types: [],
+        operationTypeId: '',
+        scope: 'COMMISSION',
+        currentType: null,
+      }),
+    ).toBe('COMMISSION'));
 });
 
 const share: InventoryAllocationRow = {
