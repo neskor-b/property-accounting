@@ -9,9 +9,10 @@ import { Collapse, Empty, Flex, Space, Tag, Timeline, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
 import type { InventoryCardDto, InventoryOperationDto } from '../../../../shared/contracts';
-import { formatQuantity } from '../../../../renderer/lib/utils';
+import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import styles from './InventoryCardTabs.module.css';
+import { formatDate, formatDateTime } from '../../../../renderer/lib/format-date';
 
 type InventoryOperationHistoryTabProps = {
   readonly operations: InventoryCardDto['operationHistory'];
@@ -31,8 +32,8 @@ function movementLabel(operation: InventoryOperationDto): string {
     operation.destinationLocationName,
     operation.destinationPersonName,
   );
-  if (operation.primitive === 'COMMISSION') return `${source} · На зберіганні → в експлуатації з ${dayjs(operation.operationDate).format('DD.MM.YYYY')}`;
-  if (operation.primitive === 'DECOMMISSION') return `${source} · В експлуатації${operation.sourceServedSince ? ` з ${dayjs(operation.sourceServedSince).format('DD.MM.YYYY')}` : ''} → на зберіганні`;
+  if (operation.primitive === 'COMMISSION') return `${source} · На зберіганні → в експлуатації з ${formatDate(operation.operationDate)}`;
+  if (operation.primitive === 'DECOMMISSION') return `${source} · В експлуатації${operation.sourceServedSince ? ` з ${formatDate(operation.sourceServedSince)}` : ''} → на зберіганні`;
   if (operation.primitive === 'INCOMING') return `Надходження до ${destination}`;
   if (operation.primitive === 'OUTGOING') return `Вибуття з ${source}`;
   return `${source} → ${destination}`;
@@ -119,7 +120,7 @@ export function InventoryOperationHistoryTab({
                           {operation.operationTypeName}
                         </Link>
                         <Typography.Text type="secondary" className={styles.operationDate}>
-                          {dayjs(operation.operationDate).format('DD.MM.YYYY')}
+                          {formatDate(operation.operationDate)}
                         </Typography.Text>
                       </div>
                       <Space size="small" wrap>
@@ -160,7 +161,7 @@ export function InventoryOperationHistoryTab({
                       {operation.editedAt ? (
                         <Typography.Text type="secondary">
                           <EditOutlined aria-hidden="true" /> Редаговано{' '}
-                          {dayjs(operation.editedAt).format('DD.MM.YYYY HH:mm')}
+                          {formatDateTime(operation.editedAt)}
                         </Typography.Text>
                       ) : null}
                     </Space>

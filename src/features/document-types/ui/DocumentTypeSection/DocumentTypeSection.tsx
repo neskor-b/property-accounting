@@ -14,7 +14,7 @@ import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { type ReactNode, useState } from 'react';
 import type { DocumentTypeDto } from '../../../../shared/contracts';
-import { matchesNameQuery } from '../../../../renderer/lib/utils';
+import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, LoadingState } from '../../../../renderer/lib/components';
 import {
   failureNotification,

@@ -1,12 +1,12 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Button, Space, Tag } from 'antd';
-import dayjs from 'dayjs';
 import { AlertState, EmptyState, LoadingState, Page } from '../../../../renderer/lib/components';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useReferenceOptions } from '../../../references';
 import { useResponsiblePeopleQuery } from '../../api/responsible-people-api';
 import { LocationDetails } from '../../ui/LocationDetails';
 import { LocationForm } from '../../ui/LocationForm';
+import { formatDateTime } from '../../../../renderer/lib/format-date';
 
 const locationRoute = getRouteApi('/settings/locations/$locationId');
 
@@ -44,7 +44,7 @@ export function LocationPage() {
       subtitle={
         <Space size="small" wrap>
           {location.isActive ? <Tag color="success">Активне</Tag> : <Tag>Неактивне</Tag>}
-          <span>{mode === 'edit' ? 'Редагування' : 'Картка місця зберігання'} · оновлено {dayjs(location.updatedAt).format('DD.MM.YYYY HH:mm')}</span>
+          <span>{mode === 'edit' ? 'Редагування' : 'Картка місця зберігання'} · оновлено {formatDateTime(location.updatedAt)}</span>
         </Space>
       }
       {...header}

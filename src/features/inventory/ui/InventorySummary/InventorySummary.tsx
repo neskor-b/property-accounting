@@ -1,7 +1,8 @@
 import { Card, Col, Descriptions, Divider, Row, Statistic, Typography } from 'antd';
-import dayjs from 'dayjs';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
-import { formatHryvnia, formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/utils';
+import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
+import { formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/format-quantity';
+import { formatDateTime } from '../../../../renderer/lib/format-date';
 
 type InventorySummaryProps = {
   inventory: InventorySummaryDto;
@@ -84,12 +85,12 @@ export function InventorySummary({ inventory }: InventorySummaryProps) {
           {
             key: 'createdAt',
             label: 'Створено',
-            children: dayjs(inventory.createdAt).format('DD.MM.YYYY HH:mm'),
+            children: formatDateTime(inventory.createdAt),
           },
           {
             key: 'updatedAt',
             label: 'Оновлено',
-            children: dayjs(inventory.updatedAt).format('DD.MM.YYYY HH:mm'),
+            children: formatDateTime(inventory.updatedAt),
           },
         ]}
       />

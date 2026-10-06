@@ -1,4 +1,4 @@
-import { parseQuantityMilli } from '../../../renderer/lib/utils';
+import { parseQuantityMilli } from '../../../renderer/lib/parse-quantity';
 import type { MovementPrimitive, OperationPostRequest } from '../../../shared/schemas';
 import type { OperationFormValues } from './operation-form-schema';
 import {

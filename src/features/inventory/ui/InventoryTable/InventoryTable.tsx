@@ -3,7 +3,8 @@ import { Button, Empty, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
-import { formatHryvnia, formatQuantity } from '../../../../renderer/lib/utils';
+import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
+import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { useReferenceOptions } from '../../../references';
 import {
   describeHolderScope,

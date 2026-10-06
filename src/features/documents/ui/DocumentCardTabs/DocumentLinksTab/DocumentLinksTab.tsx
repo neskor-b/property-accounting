@@ -11,7 +11,6 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
 import type { DocumentDto } from '../../../../../shared/contracts';
 import { SearchSelect } from '../../../../../renderer/lib/components';
 import { failureNotification } from '../../../../../renderer/lib/invoke-accounting-api';
@@ -22,6 +21,7 @@ import {
   useDocumentOptionSource,
 } from '../../../api/document-api';
 import styles from './DocumentLinksTab.module.css';
+import { formatDate } from '../../../../../renderer/lib/format-date';
 
 type DocumentCardData = NonNullable<ReturnType<typeof useDocumentCardQuery>['data']>;
 
@@ -90,7 +90,7 @@ export function DocumentLinksTab({ document }: DocumentLinksTabProps) {
     {
       title: 'Дата документа',
       dataIndex: 'documentDate',
-      render: (value: string | null) => (value ? dayjs(value).format('DD.MM.YYYY') : '—'),
+      render: (value: string | null) => (value ? formatDate(value) : '—'),
     },
     {
       title: 'Дії',

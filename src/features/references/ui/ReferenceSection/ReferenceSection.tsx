@@ -12,7 +12,6 @@ import {
 import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { type ReactNode, useState } from 'react';
-import dayjs from 'dayjs';
 import type { ReferenceDto } from '../../../../shared/contracts';
 import type { ReferenceKind } from '../../../../shared/schemas';
 import {
@@ -27,8 +26,9 @@ import {
   failureNotification,
   publicErrorOf,
 } from '../../../../renderer/lib/invoke-accounting-api';
-import { matchesNameQuery } from '../../../../renderer/lib/utils';
+import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
+import { formatDateTime } from '../../../../renderer/lib/format-date';
 
 type ReferenceSectionProps = {
   readonly kind: ReferenceKind;
@@ -122,7 +122,7 @@ export function ReferenceSection({ kind, query, searchField, renderName }: Refer
     {
       title: 'Оновлено',
       align: 'center',
-      render: (_, record) => dayjs(record.updatedAt).format('DD.MM.YYYY HH:mm'),
+      render: (_, record) => formatDateTime(record.updatedAt),
     },
     {
       title: 'Дії',

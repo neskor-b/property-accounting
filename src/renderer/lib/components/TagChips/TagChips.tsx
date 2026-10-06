@@ -1,5 +1,5 @@
 import { Popover, Tag } from 'antd';
-import { tagColor } from '../../utils/tag-color';
+import { tagColor } from '../../tag-color';
 import styles from './TagChips.module.css';
 
 type TagChipsProps = {

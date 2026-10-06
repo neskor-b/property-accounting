@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { parseQuantityMilli } from '../../../renderer/lib/utils';
+import { parseQuantityMilli } from '../../../renderer/lib/parse-quantity';
 import type { MovementPrimitive } from '../../../shared/schemas';
 import {
   changesServiceState,

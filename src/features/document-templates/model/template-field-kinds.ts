@@ -114,7 +114,7 @@ export function formatPrintDate(date: Date): string {
 
 const printWholeFormat = new Intl.NumberFormat('uk-UA');
 
-// Integer split of kopiykas, as in renderer/lib/utils/format-hryvnia.ts; no currency sign.
+// Integer split of kopiykas, as in renderer/lib/format-hryvnia.ts; no currency sign.
 export function formatPrintPrice(minorUnits: number): string {
   const padded = String(minorUnits).padStart(3, '0');
   return `${printWholeFormat.format(Number(padded.slice(0, -2)))},${padded.slice(-2)}`;

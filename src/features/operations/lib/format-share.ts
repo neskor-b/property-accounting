@@ -1,8 +1,8 @@
-import dayjs from 'dayjs';
-import { formatQuantity } from '../../../renderer/lib/utils';
+import { formatQuantity } from '../../../renderer/lib/format-quantity';
+import { formatDate } from '../../../renderer/lib/format-date';
 
 function servedSinceDate(servedSince: string): string {
-  return dayjs(servedSince).format('DD.MM.YYYY');
+  return formatDate(servedSince);
 }
 
 /** Стан частки в рядку операції: «на зберіганні» або «в експлуатації з 05.10.2026». */

@@ -6,7 +6,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { useMemo, useState, type Key } from 'react';
 import dayjs from 'dayjs';
 import { formatServicePeriod } from '../../../../domain/inventory-service-term';
-import { formatQuantityNumber } from '../../../../renderer/lib/utils';
+import { formatQuantityNumber } from '../../../../renderer/lib/format-quantity';
 import {
   shareActionSearch,
   personActionSearch,
@@ -16,6 +16,7 @@ import {
 } from '../../model/buildInventoryAllocationRows';
 import { buildAllocationTree, type AllocationTreeRow } from '../../model/buildAllocationTree';
 import styles from './InventoryAllocation.module.css';
+import { formatDate } from '../../../../renderer/lib/format-date';
 
 type InventoryAllocationTableProps = {
   readonly inventoryItemId: string;
@@ -90,7 +91,7 @@ export function InventoryAllocationTable({
                   params={{ operationId: row.share.serviceOperationId }}
                   aria-label={`Операція введення ${row.ordinal}: ${row.personName}, ${row.locationName}`}
                 >
-                  {row.label ? dayjs(row.label).format('DD.MM.YYYY') : 'без дати'}
+                  {row.label ? formatDate(row.label) : 'без дати'}
                 </Link>
               ) : (
                 'без дати'

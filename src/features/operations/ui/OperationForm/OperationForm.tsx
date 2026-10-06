@@ -6,7 +6,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { InfoHint } from '../../../../renderer/lib/components';
-import { parseQuantityMilli } from '../../../../renderer/lib/utils';
+import { parseQuantityMilli } from '../../../../renderer/lib/parse-quantity';
 import { useOperationTypes } from '../../../operation-types';
 import {
   buildOperationFormSchema,

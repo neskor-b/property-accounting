@@ -6,7 +6,7 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
 import type { OperationPostRequest } from '../../../../shared/schemas';
 import { FormActions, FormSection } from '../../../../renderer/lib/components';
-import { generateAccountingNumber } from '../../../../renderer/lib/utils';
+import { generateAccountingNumber } from '../../../../renderer/lib/generate-accounting-number';
 import { useOperationTypes } from '../../../operation-types';
 import { canPostInitialBalance, incomingOperationTypes } from '../../model/initial-balance-policy';
 import {

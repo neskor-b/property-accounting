@@ -4,7 +4,7 @@ import { Button, Form, Input, Tag } from 'antd';
 import { useState, type KeyboardEvent } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { tagColor } from '../../utils/tag-color';
+import { tagColor } from '../../tag-color';
 import styles from './TagEditor.module.css';
 
 /**

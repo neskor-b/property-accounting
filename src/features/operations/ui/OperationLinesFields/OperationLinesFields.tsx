@@ -11,7 +11,7 @@ import {
 } from 'react-hook-form';
 import type { AvailableBalanceDto, InventorySummaryDto } from '../../../../shared/contracts';
 import type { MovementPrimitive } from '../../../../shared/schemas';
-import { formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/utils';
+import { formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/format-quantity';
 import {
   formatInventoryItemLabel,
   InventoryItemSelect,

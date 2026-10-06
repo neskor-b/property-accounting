@@ -1,12 +1,12 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { App as AntdApp, Button, Popconfirm, Space, Tag } from 'antd';
-import dayjs from 'dayjs';
 import { AlertState, EmptyState, LoadingState, Page } from '../../../../renderer/lib/components';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { referenceCopy } from '../../../references';
 import { useDeactivateResponsiblePerson, usePersonAttributesQuery, useResponsiblePeopleQuery } from '../../api/responsible-people-api';
 import { ResponsiblePersonDetails } from '../../ui/ResponsiblePersonDetails';
 import { ResponsiblePersonForm } from '../../ui/ResponsiblePersonForm';
+import { formatDateTime } from '../../../../renderer/lib/format-date';
 
 const personRoute = getRouteApi('/settings/people/$personId');
 
@@ -53,7 +53,7 @@ export function ResponsiblePersonPage() {
       subtitle={
         <Space size="small" wrap>
           {person.isActive ? <Tag color="success">Активна</Tag> : <Tag>Неактивна</Tag>}
-          <span>{mode === 'edit' ? 'Редагування' : 'Картка відповідальної особи'} · оновлено {dayjs(person.updatedAt).format('DD.MM.YYYY HH:mm')}</span>
+          <span>{mode === 'edit' ? 'Редагування' : 'Картка відповідальної особи'} · оновлено {formatDateTime(person.updatedAt)}</span>
         </Space>
       }
       {...header}

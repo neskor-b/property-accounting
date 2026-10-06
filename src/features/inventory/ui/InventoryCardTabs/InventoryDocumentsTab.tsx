@@ -11,9 +11,10 @@ import type {
   InventoryDocumentDto,
   InventoryOperationDto,
 } from '../../../../shared/contracts';
-import { formatQuantity } from '../../../../renderer/lib/utils';
+import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import styles from './InventoryCardTabs.module.css';
+import { formatDate } from '../../../../renderer/lib/format-date';
 
 type InventoryDocumentsTabProps = {
   readonly inventoryItemId: string;
@@ -96,7 +97,7 @@ export function InventoryDocumentsTab({
       title: 'Дата',
       dataIndex: 'documentDate',
       sorter: (left, right) => (left.documentDate ?? '').localeCompare(right.documentDate ?? ''),
-      render: (documentDate: string | null) => documentDate ? dayjs(documentDate).format('DD.MM.YYYY') : '—',
+      render: (documentDate: string | null) => documentDate ? formatDate(documentDate) : '—',
     },
     {
       title: 'Статус',
@@ -207,7 +208,7 @@ export function InventoryDocumentsTab({
                                       {operation.operationTypeName}
                                     </Link>
                                     <Typography.Text type="secondary">
-                                      {dayjs(operation.operationDate).format('DD.MM.YYYY')}
+                                      {formatDate(operation.operationDate)}
                                     </Typography.Text>
                                   </Space>
                                   <Typography.Text strong>

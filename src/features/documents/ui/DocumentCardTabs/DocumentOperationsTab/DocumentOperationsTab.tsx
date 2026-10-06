@@ -1,11 +1,11 @@
 import { Link } from '@tanstack/react-router';
 import { Empty, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
-import { formatQuantity } from '../../../../../renderer/lib/utils';
+import { formatQuantity } from '../../../../../renderer/lib/format-quantity';
 import type { LinkedOperationDto, LinkedOperationLineDto } from '../../../../../shared/contracts';
 import type { useDocumentCardQuery } from '../../../api/document-api';
 import styles from './DocumentOperationsTab.module.css';
+import { formatDate } from '../../../../../renderer/lib/format-date';
 
 type DocumentCardData = NonNullable<ReturnType<typeof useDocumentCardQuery>['data']>;
 
@@ -54,7 +54,7 @@ const operationColumns: ColumnsType<LinkedOperationDto> = [
     title: 'Дата',
     dataIndex: 'operationDate',
     width: 116,
-    render: (operationDate: string) => dayjs(operationDate).format('DD.MM.YYYY'),
+    render: (operationDate: string) => formatDate(operationDate),
   },
   {
     title: 'Тип операції',

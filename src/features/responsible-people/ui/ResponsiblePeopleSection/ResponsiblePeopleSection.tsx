@@ -2,9 +2,8 @@ import { MoreOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { App as AntdApp, Button, Dropdown, Empty, Flex, Popconfirm, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
 import { type ReactNode, useState } from 'react';
-import { matchesNameQuery } from '../../../../renderer/lib/utils';
+import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import type { ResponsiblePersonDto } from '../../../../shared/contracts';
@@ -15,6 +14,7 @@ import {
   useResponsiblePeopleQuery,
 } from '../../api/responsible-people-api';
 import { PersonAttributesModal } from '../PersonAttributesModal';
+import { formatDateTime } from '../../../../renderer/lib/format-date';
 
 const copy = referenceCopy.RESPONSIBLE_PERSON;
 
@@ -75,7 +75,7 @@ export function ResponsiblePeopleSection({ query, searchField }: ResponsiblePeop
       align: 'center',
       render: (_, person) => (person.isActive ? 'Активний' : <Tag aria-label="Неактивний запис">Неактивний</Tag>),
     },
-    { title: 'Оновлено', align: 'center', render: (_, person) => dayjs(person.updatedAt).format('DD.MM.YYYY HH:mm') },
+    { title: 'Оновлено', align: 'center', render: (_, person) => formatDateTime(person.updatedAt) },
     {
       title: 'Дії',
       align: 'center',

@@ -1,4 +1,3 @@
-import dayjs from 'dayjs';
 import type { CollapseProps, MenuProps } from 'antd';
 import {
   App as AntdApp,
@@ -16,7 +15,7 @@ import {
 import { DownOutlined, PlusOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { AlertState, Page } from '../../../../renderer/lib/components';
-import { formatHryvnia } from '../../../../renderer/lib/utils';
+import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
 import type {
   HomeDashboardDto,
   HomeDocumentReminderDto,
@@ -34,6 +33,7 @@ import {
 } from '../../model/distribution-row';
 import styles from './HomePage.module.css';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
+import { formatDate } from '../../../../renderer/lib/format-date';
 
 type DistributionRow = HomeDashboardDto['valueByLocation'][number]['children'][number] & {
   readonly children?: readonly DistributionRow[];
@@ -128,7 +128,7 @@ function reminderRow(item: HomeDocumentReminderDto | HomeOperationReminderDto) {
         params={operation ? { operationId: item.operationId } : { documentId: item.documentId }}
       >
         {operation
-          ? `${item.operationTypeName} · ${dayjs(item.operationDate).format('DD.MM.YYYY')}`
+          ? `${item.operationTypeName} · ${formatDate(item.operationDate)}`
           : `${item.documentTypeName} · ${item.number ?? 'Без номера'}`}
       </Link>
       <Typography.Text type="secondary">

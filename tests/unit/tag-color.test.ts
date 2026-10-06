@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { tagColor } from '../../src/renderer/lib/utils/tag-color';
+import { tagColor } from '../../src/renderer/lib/tag-color';
 
 const semanticColours = ['green', 'orange', 'red', 'volcano', 'lime'];
 

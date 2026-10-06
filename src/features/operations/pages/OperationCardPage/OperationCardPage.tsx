@@ -10,7 +10,6 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import dayjs from 'dayjs';
 import type { ReactNode } from 'react';
 import {
   AlertState,
@@ -34,28 +33,16 @@ import { operationPostRequest } from '../../model/operation-post-request';
 import { useCommissionOffer } from '../../ui/CommissionOffer';
 import { OperationMovementTable } from '../../ui/OperationMovementTable';
 import styles from './OperationCardPage.module.css';
+import { formatDate, formatDateTime } from '../../../../renderer/lib/format-date';
+import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 
 const operationCardRoute = getRouteApi('/operations/$operationId');
 
-function operationDateLabel(date: string): string {
-  return dayjs(date).format('DD.MM.YYYY');
-}
-
 function timestampLabel(timestamp: string | null): string {
-  return timestamp === null ? '—' : dayjs(timestamp).format('DD.MM.YYYY HH:mm');
+  return timestamp === null ? '—' : formatDateTime(timestamp);
 }
 
-const positionPluralRules = new Intl.PluralRules('uk-UA');
-const positionLabels: Record<string, string> = {
-  one: 'позиція',
-  few: 'позиції',
-  many: 'позицій',
-  other: 'позиції',
-};
-
-function positionCountLabel(count: number): string {
-  return `${count} ${positionLabels[positionPluralRules.select(count)] ?? 'позицій'}`;
-}
+const positionForms = { one: 'позиція', few: 'позиції', many: 'позицій', other: 'позиції' };
 
 export function OperationCardPage() {
   const { notification } = AntdApp.useApp();
@@ -153,7 +140,7 @@ export function OperationCardPage() {
       subtitle={
         <>
           <Typography.Text type="secondary">
-            {operationDateLabel(operation.operationDate)}
+            {formatDate(operation.operationDate)}
           </Typography.Text>
           {isPosted ? (
             <Tag color="green" aria-label="Операцію проведено">
@@ -210,7 +197,7 @@ export function OperationCardPage() {
           }
         />
 
-        <Card title={`${operation.primitive === 'COMMISSION' || operation.primitive === 'DECOMMISSION' ? 'Зміна стану майна' : 'Рух майна'} · ${positionCountLabel(operation.lines.length)}`}>
+        <Card title={`${operation.primitive === 'COMMISSION' || operation.primitive === 'DECOMMISSION' ? 'Зміна стану майна' : 'Рух майна'} · ${formatUkrainianCount(operation.lines.length, positionForms)}`}>
           <OperationMovementTable
             primitive={operation.primitive}
             lines={operation.lines}

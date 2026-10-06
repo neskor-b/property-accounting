@@ -3,7 +3,7 @@ import type { MovementPrimitive } from '../../../../shared/schemas';
 import type { SearchSelectEntry } from '../../../../renderer/lib/components';
 import { formatInventoryItemLabel } from '../../../inventory';
 import type { HolderShareGroup } from '../../api/operation-api';
-import { formatQuantity } from '../../../../renderer/lib/utils';
+import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import { formatShareOption, formatShareState } from '../../lib/format-share';
 import { eligibleShares, lineLaunch, UNSELECTED_SHARE } from '../../model/mechanism-sides';

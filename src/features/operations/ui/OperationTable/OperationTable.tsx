@@ -1,11 +1,12 @@
 import type { KeyboardEvent, ReactNode } from 'react';
-import dayjs from 'dayjs';
 import { Button, Empty, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import { TagChips } from '../../../../renderer/lib/components';
 import type { OperationJournalRowDto } from '../../../../shared/contracts';
 import { formatShareState } from '../../lib/format-share';
+import { formatDate } from '../../../../renderer/lib/format-date';
+import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 
 type OperationTableProps = {
   readonly operations: readonly OperationJournalRowDto[];
@@ -21,17 +22,7 @@ type OperationTableProps = {
 
 // «2 позиції», не перелік номерів: §8 забороняє посилання всередині рядка,
 // який сам відкриває свою сутність (рішення 43).
-const positionForms = new Intl.PluralRules('uk-UA');
-const positionLabels: Record<string, string> = {
-  one: 'позиція',
-  few: 'позиції',
-  many: 'позицій',
-  other: 'позиції',
-};
-
-function positionCount(lineCount: number): string {
-  return `${lineCount} ${positionLabels[positionForms.select(lineCount)] ?? 'позицій'}`;
-}
+const positionForms = { one: 'позиція', few: 'позиції', many: 'позицій', other: 'позиції' };
 
 function documentLabel(operation: OperationJournalRowDto): string {
   if (operation.documentId === null) {
@@ -60,7 +51,7 @@ function movementLabel(operation: OperationJournalRowDto): string {
 }
 
 const columns: ColumnsType<OperationJournalRowDto> = [
-  { title: 'Дата', dataIndex: 'operationDate', width: 112, render: (date: string) => dayjs(date).format('DD.MM.YYYY') },
+  { title: 'Дата', dataIndex: 'operationDate', width: 112, render: (date: string) => formatDate(date) },
   { title: 'Тип операції', dataIndex: 'operationTypeName', width: 170 },
   {
     title: 'Стан',
@@ -93,7 +84,7 @@ const columns: ColumnsType<OperationJournalRowDto> = [
   {
     title: 'Позиції',
     width: 112,
-    render: (_: unknown, operation) => positionCount(operation.lineCount),
+    render: (_: unknown, operation) => formatUkrainianCount(operation.lineCount, positionForms),
   },
 ];
 

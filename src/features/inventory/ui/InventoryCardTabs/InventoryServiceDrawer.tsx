@@ -2,14 +2,14 @@ import { EllipsisOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Button, Drawer, Dropdown, Table, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import dayjs from 'dayjs';
-import { formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/utils';
+import { formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/format-quantity';
 import {
   shareActionSearch,
   type InventoryAllocationPerson,
   type InventoryAllocationRow,
 } from '../../model/buildInventoryAllocationRows';
 import styles from './InventoryCardTabs.module.css';
+import { formatDate } from '../../../../renderer/lib/format-date';
 
 type InventoryServiceDrawerProps = {
   readonly inventoryItemId: string;
@@ -42,9 +42,9 @@ export function InventoryServiceDrawer({
               <Link
                 to="/operations/$operationId"
                 params={{ operationId: share.serviceOperationId }}
-                aria-label={`Відкрити введення ${index + 1} від ${dayjs(share.servedSince).format('DD.MM.YYYY')}`}
+                aria-label={`Відкрити введення ${index + 1} від ${formatDate(share.servedSince)}`}
               >
-                {dayjs(share.servedSince).format('DD.MM.YYYY')}
+                {formatDate(share.servedSince)}
               </Link>
             </Tooltip>
           ) : (

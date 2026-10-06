@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { DocumentCreateRequest } from '../../../../shared/schemas';
 import { FormActions } from '../../../../renderer/lib/components';
-import { generateAccountingNumber } from '../../../../renderer/lib/utils';
+import { generateAccountingNumber } from '../../../../renderer/lib/generate-accounting-number';
 import { useDocumentTypeStatuses, useDocumentTypes } from '../../../document-types';
 import {
   buildDocumentCreateSchema,
