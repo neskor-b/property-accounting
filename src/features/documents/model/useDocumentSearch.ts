@@ -1,6 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { useEffect, useState } from 'react';
-import { useDebouncedCallback } from '../../../renderer/lib/hooks';
+import { useRouteSearchText } from '../../../renderer/lib/use-route-search-text';
 import { useDocumentSearchQuery } from '../api/document-api';
 import {
   documentFilterPatch,
@@ -17,7 +16,6 @@ const documentsRoute = getRouteApi('/documents');
 // for offset math and for the `pageSize` it hands to the table, so it keeps its own copy rather
 // than reaching into that module's internals.
 const documentsPageSize = 20;
-const documentSearchDelayMilliseconds = 300;
 
 const unsetFilterValues: DocumentFilterValues = {
   documentTypeId: null,
@@ -40,25 +38,12 @@ export function useDocumentSearch() {
   const { query, page, documentTypeId, statusId, registerId, dateFrom, dateTo, completion } =
     documentsRoute.useSearch();
   const navigate = documentsRoute.useNavigate();
-  const [enteredQuery, setEnteredQuery] = useState(query);
-
-  useEffect(() => {
-    // The route is the authority: returning to a filtered list must refill the input.
-    // This is the sanctioned "follow an authoritative value that arrives later" effect
-    // (docs/rules/renderer.md §8), not a derived value that belongs in render.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setEnteredQuery(query);
-  }, [query]);
-
-  useDebouncedCallback(
-    () => {
-      if (enteredQuery !== query) {
-        navigate({ search: (current) => ({ ...current, query: enteredQuery, page: 1 }) });
-      }
+  const { text: enteredQuery, setText: setEnteredQuery } = useRouteSearchText({
+    routeText: query,
+    commit: (text) => {
+      navigate({ search: (current) => ({ ...current, query: text, page: 1 }) });
     },
-    documentSearchDelayMilliseconds,
-    [enteredQuery],
-  );
+  });
 
   const params = {
     query,
