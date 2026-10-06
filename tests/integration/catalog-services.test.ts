@@ -541,6 +541,9 @@ describe('inventory catalog service', () => {
         locationName: 'Підрозділ А',
         personId: 'person-b',
         personName: 'Іван Петренко',
+        serviceOperationId: null,
+        servedSince: null,
+        serviceText: 'на зберіганні',
         quantityMilli: 3000,
         valueMinor: 37035,
       },
@@ -549,6 +552,9 @@ describe('inventory catalog service', () => {
         locationName: 'Підрозділ А',
         personId: 'person-a',
         personName: 'Олена Коваль',
+        serviceOperationId: null,
+        servedSince: null,
+        serviceText: 'на зберіганні',
         quantityMilli: 2000,
         valueMinor: 24690,
       },
@@ -682,7 +688,6 @@ describe('inventory catalog service', () => {
       bookId: 'book-12',
       sheet: '34',
       categoryId: null,
-      serviceTermChange: { kind: 'KEEP' },
     });
     const after = await inventory.getCard('inventory-main');
 
@@ -750,7 +755,6 @@ describe('inventory catalog service', () => {
       sheet: 'changed-sheet',
       ...override,
       categoryId: null,
-      serviceTermChange: { kind: 'KEEP' },
     });
 
     expect(result).toMatchObject({ ok: false, error: { code: errorCode } });
@@ -771,7 +775,6 @@ describe('inventory catalog service', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
-      serviceTermChange: { kind: 'KEEP' },
     });
     expect(conflict).toMatchObject({
       ok: false,
@@ -786,7 +789,6 @@ describe('inventory catalog service', () => {
       bookId: 'book-7',
       sheet: '19',
       categoryId: null,
-      serviceTermChange: { kind: 'KEEP' },
     });
     expect(retained).toMatchObject({
       ok: true,
@@ -836,7 +838,6 @@ describe('inventory catalog service', () => {
       bookId: null,
       sheet: '25',
       categoryId: null,
-      serviceTermChange: { kind: 'KEEP' },
     });
     const duplicate = await inventory.create({
       inventoryNumber: '00000000000000123',
@@ -1071,7 +1072,6 @@ describe('inventory catalog service', () => {
       bookId: book.value.id,
       sheet: '5',
       categoryId: null,
-      serviceTermChange: { kind: 'KEEP' },
     });
 
     expect(updated).toMatchObject({
@@ -1117,7 +1117,6 @@ describe('inventory catalog service', () => {
       bookId: otherBook.value.id,
       sheet: null,
       categoryId: null,
-      serviceTermChange: { kind: 'KEEP' },
     });
 
     expect(result).toMatchObject({
@@ -1249,6 +1248,9 @@ describe('reference catalog service', () => {
         locationName: 'Підрозділ А',
         personId: secondPerson.value.id,
         personName: 'Іван Петренко',
+        serviceOperationId: null,
+        servedSince: null,
+        serviceText: 'на зберіганні',
         quantityMilli: 3000,
         valueMinor: 30000,
       },
@@ -1257,6 +1259,9 @@ describe('reference catalog service', () => {
         locationName: 'Підрозділ А',
         personId: firstPerson.value.id,
         personName: 'Олена Коваль',
+        serviceOperationId: null,
+        servedSince: null,
+        serviceText: 'на зберіганні',
         quantityMilli: 2000,
         valueMinor: 20000,
       },

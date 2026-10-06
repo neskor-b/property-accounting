@@ -749,7 +749,7 @@ describe('baseline schema', () => {
     expect(indexSql('balance_unassigned_holder_unique')).toBeUndefined();
     expect(
       sqlite
-        .prepare("SELECT 1 FROM sqlite_master WHERE name = 'inventory_item_service_starts'")
+        .prepare("SELECT 1 FROM sqlite_master WHERE name LIKE 'inventory_item_service%'")
         .get(),
     ).toBeUndefined();
     sqlite.close();

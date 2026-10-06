@@ -42,8 +42,12 @@ function setup() {
   seedConfiguration(sqlite);
   sqlite.exec(`
     INSERT INTO operation_types (id, name, primitive, basis_document_required)
-      VALUES ('free-outgoing', 'Вибуття без підстави', 'OUTGOING', 0);
-    INSERT INTO locations (id, name) VALUES ('loc-1', 'Склад');
+      VALUES ('free-outgoing', 'Вибуття без підстави', 'OUTGOING', 0),
+             ('commissioning', 'Введення в експлуатацію', 'COMMISSION', 0),
+             ('decommissioning', 'Повернення на зберігання', 'DECOMMISSION', 0),
+             ('free-transfer', 'Передача без підстави', 'TRANSFER', 0);
+    INSERT INTO locations (id, name) VALUES ('loc-1', 'Склад'), ('loc-2', 'Підрозділ А');
+    INSERT INTO responsible_people (id, name) VALUES ('person-petro', 'Петро');
   `);
   const repository = new SqliteInventoryRepository(sqlite, {
     createId: randomUUID,
@@ -65,12 +69,25 @@ function setup() {
       .run(id, `N-${sequence}`, name);
     return id;
   }
+  type Holder = { readonly locationId: string; readonly personId: string | null };
+  const storage: Holder = { locationId: 'loc-1', personId: null };
+  const petro: Holder = { locationId: 'loc-2', personId: 'person-petro' };
+
   async function post(
     cardId: string,
-    input: { readonly typeId: string; readonly date: string; readonly state?: OperationDraft['state'] },
-  ): Promise<void> {
-    const holder = { locationId: 'loc-1', personId: null };
+    input: {
+      readonly typeId: string;
+      readonly date: string;
+      readonly state?: OperationDraft['state'];
+      readonly quantityMilli?: number;
+      readonly holder?: Holder;
+      readonly destination?: Holder;
+      readonly serviceOperationId?: string | null;
+    },
+  ): Promise<string> {
+    const holder = input.holder ?? storage;
     const isIncoming = input.typeId === 'opening';
+    const isOutgoing = input.typeId === 'free-outgoing';
     const result = await operations.execute({
       operationTypeId: input.typeId,
       state: input.state ?? 'POSTED',
@@ -78,14 +95,21 @@ function setup() {
       note: null,
       documentId: null,
       source: isIncoming ? null : holder,
-      destination: isIncoming ? holder : null,
-      lines: [{ inventoryItemId: cardId, quantityMilli: 1000, serviceOperationId: null }],
+      destination: isOutgoing ? null : (input.destination ?? holder),
+      lines: [
+        {
+          inventoryItemId: cardId,
+          quantityMilli: input.quantityMilli ?? 1000,
+          serviceOperationId: input.serviceOperationId ?? null,
+        },
+      ],
     });
     if (!result.ok) {
       throw new Error(`post: ${result.error.code}`);
     }
+    return result.value.id;
   }
-  return { sqlite, repository, addCard, post };
+  return { sqlite, repository, addCard, post, storage, petro };
 }
 
 async function summaryOf(repository: SqliteInventoryRepository, id: string) {
@@ -93,13 +117,24 @@ async function summaryOf(repository: SqliteInventoryRepository, id: string) {
   return page.items[0];
 }
 
-function startService(
-  sqlite: BetterSqlite3.Database,
-  input: { readonly id: string; readonly periodStart: string; readonly servedSince: string },
-): void {
-  sqlite
-    .prepare('INSERT INTO inventory_item_service_starts (inventory_item_id, period_start_date, served_since_date) VALUES (?, ?, ?)')
-    .run(input.id, input.periodStart, input.servedSince);
+const stockQuantity = 25_000;
+
+/** The worked example of the spec: 25 on hand, 10 launched on 27.09 and 10 more on 01.10. */
+async function launchTwenty(base: ReturnType<typeof setup>, cardId: string) {
+  await base.post(cardId, { typeId: 'opening', date: '2026-09-01', quantityMilli: stockQuantity, holder: base.petro });
+  const first = await base.post(cardId, {
+    typeId: 'commissioning',
+    date: '2026-09-27',
+    quantityMilli: 10_000,
+    holder: base.petro,
+  });
+  const second = await base.post(cardId, {
+    typeId: 'commissioning',
+    date: '2026-10-01',
+    quantityMilli: 10_000,
+    holder: base.petro,
+  });
+  return { first, second };
 }
 
 describe('service state reads', () => {
@@ -119,40 +154,55 @@ describe('service state reads', () => {
     expect(await repository.getCard(id)).toMatchObject({ serviceState: { kind: 'STORED' }, serviceStateText: 'на зберіганні' });
   });
 
-  it('a started card counts from servedSince', async () => {
-    const { sqlite, repository, addCard, post } = setup();
-    const id = addCard();
-    await post(id, { typeId: 'opening', date: '2026-01-01' });
-    startService(sqlite, { id, periodStart: '2026-01-01', servedSince: '2025-06-01' });
+  it('summarizes service from shares', async () => {
+    const base = setup();
+    const id = base.addCard();
+    await launchTwenty(base, id);
 
-    expect(await repository.getCard(id)).toMatchObject({
-      serviceStateText: '1 рік 4 місяці 3 дні',
-      serviceState: { kind: 'IN_SERVICE', term: { years: 1, months: 4, days: 3 }, since: '2025-06-01' },
+    const expected = {
+      serviceState: {
+        kind: 'PARTIAL',
+        inServiceMilli: 20_000,
+        totalMilli: 25_000,
+        since: '2026-09-27',
+        term: { years: 0, months: 0, days: 7 },
+      },
+      serviceStateText: '20 з 25 · від 7 днів',
+    };
+    expect(await summaryOf(base.repository, id)).toMatchObject(expected);
+    expect(await base.repository.getCard(id)).toMatchObject(expected);
+  });
+
+  it('a card whose every share is launched is in service from the oldest launch', async () => {
+    const base = setup();
+    const id = base.addCard();
+    await base.post(id, { typeId: 'opening', date: '2026-09-01', quantityMilli: 2000 });
+    await base.post(id, { typeId: 'commissioning', date: '2026-09-27', quantityMilli: 2000 });
+
+    expect(await summaryOf(base.repository, id)).toMatchObject({
+      serviceState: { kind: 'IN_SERVICE', since: '2026-09-27' },
+      serviceStateText: 'в експлуатації · 7 днів',
     });
   });
 
-  it('freezes on full write-off as withdrawn', async () => {
-    const { sqlite, repository, addCard, post } = setup();
-    const id = addCard();
-    await post(id, { typeId: 'opening', date: '2024-01-01' });
-    startService(sqlite, { id, periodStart: '2024-01-01', servedSince: '2024-01-01' });
-    await post(id, { typeId: 'free-outgoing', date: '2025-01-01' });
+  it('a share returned to storage leaves the state as stored', async () => {
+    const base = setup();
+    const id = base.addCard();
+    await base.post(id, { typeId: 'opening', date: '2026-09-01' });
+    const launch = await base.post(id, { typeId: 'commissioning', date: '2026-09-27' });
+    await base.post(id, { typeId: 'decommissioning', date: '2026-09-30', serviceOperationId: launch });
 
-    expect(await summaryOf(repository, id)).toMatchObject({
-      serviceStateText: '1 рік, знято 01.01.2025',
-      serviceState: { kind: 'WITHDRAWN', since: '2024-01-01', withdrawnOn: '2025-01-01' },
-    });
+    expect(await summaryOf(base.repository, id)).toMatchObject({ serviceState: { kind: 'STORED' } });
   });
 
-  it('returns to storage after a new receipt', async () => {
-    const { sqlite, repository, addCard, post } = setup();
-    const id = addCard();
-    await post(id, { typeId: 'opening', date: '2024-01-01' });
-    startService(sqlite, { id, periodStart: '2024-01-01', servedSince: '2024-01-01' });
-    await post(id, { typeId: 'free-outgoing', date: '2025-01-01' });
-    await post(id, { typeId: 'opening', date: '2025-06-01' });
+  it('a written-off launched share disappears from the state', async () => {
+    const base = setup();
+    const id = base.addCard();
+    await base.post(id, { typeId: 'opening', date: '2026-09-01' });
+    const launch = await base.post(id, { typeId: 'commissioning', date: '2026-09-27' });
+    await base.post(id, { typeId: 'free-outgoing', date: '2026-09-30', serviceOperationId: launch });
 
-    expect(await summaryOf(repository, id)).toMatchObject({ serviceState: { kind: 'STORED' }, serviceStateText: 'на зберіганні' });
+    expect(await summaryOf(base.repository, id)).toMatchObject({ serviceState: { kind: 'NONE' }, serviceStateText: '—' });
   });
 
   it('ignores draft operations', async () => {
@@ -164,23 +214,121 @@ describe('service state reads', () => {
   });
 });
 
-describe('service state filter', () => {
-  it('filters by service state', async () => {
-    const { sqlite, repository, addCard, post } = setup();
-    addCard();
-    const stored = addCard();
-    await post(stored, { typeId: 'opening', date: '2026-01-01' });
-    const inService = addCard();
-    await post(inService, { typeId: 'opening', date: '2026-01-01' });
-    startService(sqlite, { id: inService, periodStart: '2026-01-01', servedSince: '2026-02-01' });
-    const withdrawn = addCard();
-    await post(withdrawn, { typeId: 'opening', date: '2026-01-01' });
-    startService(sqlite, { id: withdrawn, periodStart: '2026-01-01', servedSince: '2026-01-01' });
-    await post(withdrawn, { typeId: 'free-outgoing', date: '2026-03-01' });
+describe('card distribution by share', () => {
+  it('distributes the card by share', async () => {
+    const base = setup();
+    const id = base.addCard();
+    const { first, second } = await launchTwenty(base, id);
 
-    for (const [serviceState, id] of [['STORED', stored], ['IN_SERVICE', inService], ['WITHDRAWN', withdrawn]] as const) {
-      const page = await repository.search({ query: '', serviceState, limit: 50, offset: 0 });
-      const exported = await repository.listForExport({ query: '', serviceState });
+    const card = await base.repository.getCard(id);
+
+    expect(card?.holderDistribution).toEqual([
+      {
+        locationId: 'loc-2',
+        locationName: 'Підрозділ А',
+        personId: 'person-petro',
+        personName: 'Петро',
+        serviceOperationId: null,
+        servedSince: null,
+        serviceText: 'на зберіганні',
+        quantityMilli: 5000,
+        valueMinor: 5000,
+      },
+      {
+        locationId: 'loc-2',
+        locationName: 'Підрозділ А',
+        personId: 'person-petro',
+        personName: 'Петро',
+        serviceOperationId: first,
+        servedSince: '2026-09-27',
+        serviceText: 'з 27.09.2026 · 7 днів',
+        quantityMilli: 10_000,
+        valueMinor: 10_000,
+      },
+      {
+        locationId: 'loc-2',
+        locationName: 'Підрозділ А',
+        personId: 'person-petro',
+        personName: 'Петро',
+        serviceOperationId: second,
+        servedSince: '2026-10-01',
+        serviceText: 'з 01.10.2026 · 3 дні',
+        quantityMilli: 10_000,
+        valueMinor: 10_000,
+      },
+    ]);
+  });
+
+  it('lists each share of an export row with its own text', async () => {
+    const base = setup();
+    const id = base.addCard();
+    const { first } = await launchTwenty(base, id);
+
+    const [row] = await base.repository.listForExport({ query: '' });
+
+    expect(row?.holders.map((holder) => [holder.serviceOperationId, holder.serviceText])).toEqual([
+      [null, 'на зберіганні'],
+      [first, 'з 27.09.2026 · 7 днів'],
+      [expect.any(String), 'з 01.10.2026 · 3 дні'],
+    ]);
+    expect(row?.serviceStateText).toBe('20 з 25 · від 7 днів');
+  });
+
+  it('dates the history lines by the launch of each side', async () => {
+    const base = setup();
+    const id = base.addCard();
+    const received = await base.post(id, { typeId: 'opening', date: '2026-09-01', quantityMilli: 4000 });
+    const commissioned = await base.post(id, {
+      typeId: 'commissioning',
+      date: '2026-09-27',
+      quantityMilli: 3000,
+    });
+    const moved = await base.post(id, {
+      typeId: 'free-transfer',
+      date: '2026-10-01',
+      quantityMilli: 1000,
+      serviceOperationId: commissioned,
+      destination: base.petro,
+    });
+
+    const card = await base.repository.getCard(id);
+    const byId = new Map(card?.operationHistory.map((entry) => [entry.id, entry]));
+
+    expect(byId.get(received)).toMatchObject({ sourceServedSince: null, destinationServedSince: null });
+    expect(byId.get(commissioned)).toMatchObject({ sourceServedSince: null, destinationServedSince: '2026-09-27' });
+    expect(byId.get(moved)).toMatchObject({
+      quantityMilli: 1000,
+      sourceServedSince: '2026-09-27',
+      destinationServedSince: '2026-09-27',
+    });
+  });
+});
+
+describe('service state filter', () => {
+  async function seedStates(base: ReturnType<typeof setup>) {
+    const none = base.addCard();
+    const stored = base.addCard();
+    await base.post(stored, { typeId: 'opening', date: '2026-01-01' });
+    const partial = base.addCard();
+    await base.post(partial, { typeId: 'opening', date: '2026-01-01', quantityMilli: 2000 });
+    await base.post(partial, { typeId: 'commissioning', date: '2026-02-01', quantityMilli: 1000 });
+    const inService = base.addCard();
+    await base.post(inService, { typeId: 'opening', date: '2026-01-01' });
+    await base.post(inService, { typeId: 'commissioning', date: '2026-02-01' });
+    return { none, stored, partial, inService };
+  }
+
+  it('filters partially launched cards', async () => {
+    const base = setup();
+    const cards = await seedStates(base);
+
+    for (const [serviceState, id] of [
+      ['STORED', cards.stored],
+      ['PARTIAL', cards.partial],
+      ['IN_SERVICE', cards.inService],
+    ] as const) {
+      const page = await base.repository.search({ query: '', serviceState, limit: 50, offset: 0 });
+      const exported = await base.repository.listForExport({ query: '', serviceState });
 
       expect(page.items.map((summary) => summary.id)).toEqual([id]);
       expect(page.total).toBe(1);
@@ -189,17 +337,17 @@ describe('service state filter', () => {
   });
 
   it('paginates after the service state filter', async () => {
-    const { sqlite, repository, addCard, post } = setup();
-    const ids = [addCard(), addCard(), addCard(), addCard(), addCard()];
+    const base = setup();
+    const ids = [base.addCard(), base.addCard(), base.addCard(), base.addCard(), base.addCard()];
     for (const id of ids) {
-      await post(id, { typeId: 'opening', date: '2026-01-01' });
+      await base.post(id, { typeId: 'opening', date: '2026-01-01' });
     }
-    for (const id of [ids[0], ids[2]]) {
-      startService(sqlite, { id, periodStart: '2026-01-01', servedSince: '2026-01-01' });
+    for (const id of ids.filter((_, index) => index === 0 || index === 2)) {
+      await base.post(id, { typeId: 'commissioning', date: '2026-01-02' });
     }
 
-    const first = await repository.search({ query: '', serviceState: 'STORED', limit: 2, offset: 0 });
-    const second = await repository.search({ query: '', serviceState: 'STORED', limit: 2, offset: 2 });
+    const first = await base.repository.search({ query: '', serviceState: 'STORED', limit: 2, offset: 0 });
+    const second = await base.repository.search({ query: '', serviceState: 'STORED', limit: 2, offset: 2 });
 
     expect(first).toMatchObject({ total: 3, limit: 2, offset: 0 });
     expect(first.items.map((summary) => summary.id)).toEqual([ids[1], ids[3]]);
@@ -245,7 +393,7 @@ describe('category reads', () => {
 
 function createWriteServices() {
   const base = setup();
-  const system = { createId: randomUUID, now: () => new Date().toISOString(), today: () => today };
+  const system = { createId: randomUUID, now: () => new Date().toISOString() };
   const inventory = new ManageInventory(
     new SqliteTransactionRunner(base.sqlite),
     new SqliteInventoryCardWriter(),
@@ -278,7 +426,6 @@ const create = (overrides: Partial<CreateInventoryInput> = {}): CreateInventoryI
 const update = (overrides: Partial<UpdateInventoryInput> = {}): UpdateInventoryInput => ({
   ...details,
   categoryId: null,
-  serviceTermChange: { kind: 'KEEP' },
   ...overrides,
 });
 
@@ -286,7 +433,7 @@ function cardCount(sqlite: BetterSqlite3.Database): number {
   return (sqlite.prepare('SELECT COUNT(*) AS total FROM inventory_items').get() as { total: number }).total;
 }
 
-describe('card writes with category and term', () => {
+describe('card writes with category', () => {
   it('creates a card with a category in one transaction', async () => {
     const { inventory } = createWriteServices();
 
@@ -349,129 +496,5 @@ describe('card writes with category and term', () => {
       error: { code: 'ACTIVE_INVENTORY_NUMBER_EXISTS' },
     });
     expect(cardCount(sqlite)).toBe(1);
-  });
-
-  it('creates a card without a start', async () => {
-    const { inventory, repository, sqlite, post } = createWriteServices();
-    const created = await inventory.create(create());
-    if (!created.ok) throw new Error('fixture');
-    await post(created.value.id, { typeId: 'opening', date: '2026-10-01' });
-
-    expect(await summaryOf(repository, created.value.id)).toMatchObject({ serviceState: { kind: 'STORED' } });
-    expect(sqlite.prepare('SELECT COUNT(*) AS total FROM inventory_item_service_starts').get()).toEqual({ total: 0 });
-  });
-
-  it('sets the term while in service and keeps the period start', async () => {
-    const { inventory, repository, sqlite, post } = createWriteServices();
-    const created = await inventory.create(create());
-    if (!created.ok) throw new Error('fixture');
-    await post(created.value.id, { typeId: 'opening', date: '2026-01-01' });
-    startService(sqlite, { id: created.value.id, periodStart: '2026-01-01', servedSince: '2026-01-01' });
-
-    const changed = await inventory.update(
-      created.value.id,
-      update({ serviceTermChange: { kind: 'SET', parts: { years: 1, months: 2, days: 3 } } }),
-    );
-
-    expect(changed).toMatchObject({ ok: true, value: { serviceStateText: '1 рік 2 місяці 3 дні' } });
-    expect(await summaryOf(repository, created.value.id)).toMatchObject({
-      serviceState: { kind: 'IN_SERVICE', since: '2025-08-01' },
-    });
-    expect(
-      sqlite.prepare('SELECT period_start_date, served_since_date FROM inventory_item_service_starts').all(),
-    ).toEqual([{ period_start_date: '2026-01-01', served_since_date: '2025-08-01' }]);
-  });
-
-  it('sets the term only in service', async () => {
-    const { inventory, repository, sqlite, post } = createWriteServices();
-    const created = await inventory.create(create());
-    if (!created.ok) throw new Error('fixture');
-    await post(created.value.id, { typeId: 'opening', date: '2026-01-01' });
-
-    const refused = await inventory.update(
-      created.value.id,
-      update({ name: 'Інша назва', serviceTermChange: { kind: 'SET', parts: { years: 1, months: 0, days: 0 } } }),
-    );
-
-    expect(refused).toMatchObject({
-      ok: false,
-      error: { code: 'INVENTORY_NOT_IN_SERVICE', message: 'Строк можна змінити, лише коли майно в експлуатації' },
-    });
-    expect((await summaryOf(repository, created.value.id))?.name).toBe('Шафа');
-    expect(sqlite.prepare('SELECT COUNT(*) AS total FROM inventory_item_service_starts').get()).toEqual({ total: 0 });
-  });
-
-  it('refuses a term at zero balance and saves nothing else', async () => {
-    const { inventory, repository } = createWriteServices();
-    const created = await inventory.create(create());
-    if (!created.ok) throw new Error('fixture');
-
-    const refused = await inventory.update(
-      created.value.id,
-      update({ name: 'Інша назва', serviceTermChange: { kind: 'SET', parts: { years: 1, months: 0, days: 0 } } }),
-    );
-
-    expect(refused).toMatchObject({ ok: false, error: { code: 'INVENTORY_NOT_IN_SERVICE' } });
-    expect((await summaryOf(repository, created.value.id))?.name).toBe('Шафа');
-  });
-
-  it('keeps the start on KEEP', async () => {
-    const { inventory, repository, sqlite, post } = createWriteServices();
-    const created = await inventory.create(create());
-    if (!created.ok) throw new Error('fixture');
-    await post(created.value.id, { typeId: 'opening', date: '2026-01-01' });
-    startService(sqlite, { id: created.value.id, periodStart: '2026-01-01', servedSince: '2025-10-04' });
-
-    await inventory.update(created.value.id, update({ name: 'Нова' }));
-
-    expect(await summaryOf(repository, created.value.id)).toMatchObject({
-      name: 'Нова',
-      serviceState: { kind: 'IN_SERVICE', since: '2025-10-04' },
-    });
-  });
-
-  it('refuses parts out of range', async () => {
-    const { inventory, sqlite, post } = createWriteServices();
-    const created = await inventory.create(create());
-    if (!created.ok) throw new Error('fixture');
-    await post(created.value.id, { typeId: 'opening', date: '2026-01-01' });
-    startService(sqlite, { id: created.value.id, periodStart: '2026-01-01', servedSince: '2026-01-01' });
-
-    expect(
-      await inventory.update(
-        created.value.id,
-        update({ serviceTermChange: { kind: 'SET', parts: { years: 0, months: 12, days: 0 } } }),
-      ),
-    ).toMatchObject({ ok: false, error: { code: 'INVENTORY_SERVICE_TERM_INVALID' } });
-  });
-
-  it('returns to storage once the receipt date moves the period start', async () => {
-    const { inventory, repository, sqlite, post } = createWriteServices();
-    const created = await inventory.create(create());
-    if (!created.ok) throw new Error('fixture');
-    await post(created.value.id, { typeId: 'opening', date: '2026-01-01' });
-    startService(sqlite, { id: created.value.id, periodStart: '2026-01-01', servedSince: '2026-01-01' });
-
-    const operationId = (sqlite.prepare('SELECT id FROM operations').get() as { id: string }).id;
-    const operations = new PostOperation(
-      new SqliteOperationRepository(sqlite),
-      new SqliteOperationTypeRepository(sqlite),
-      new SqliteDocumentTypeRepository(sqlite),
-      operationClock,
-    );
-    const holder = { locationId: 'loc-1', personId: null };
-    const edited = await operations.update(operationId, {
-      operationTypeId: 'opening',
-      state: 'POSTED',
-      operationDate: '2026-02-01',
-      note: null,
-      documentId: null,
-      source: null,
-      destination: holder,
-      lines: [{ inventoryItemId: created.value.id, quantityMilli: 1000, serviceOperationId: null }],
-    });
-    expect(edited.ok).toBe(true);
-
-    expect(await summaryOf(repository, created.value.id)).toMatchObject({ serviceState: { kind: 'STORED' } });
   });
 });

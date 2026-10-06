@@ -5,8 +5,6 @@ import { CatalogQueryError } from '../application/ports/catalog-repositories';
 import type { ManageDocuments } from '../application/use-cases/documents/manage-documents';
 import type { ManageDocumentTypes } from '../application/use-cases/documents/manage-document-types';
 import type { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
-import type { StartInventoryService } from '../application/use-cases/inventory/start-inventory-service';
-import type { CancelInventoryService } from '../application/use-cases/inventory/cancel-inventory-service';
 import type { PostOperation } from '../application/use-cases/operations/post-operation';
 import type { ManageOperationTypes } from '../application/use-cases/operations/manage-operation-types';
 import type { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
@@ -62,11 +60,9 @@ import {
   identifierRequestSchema,
   inventoryCreateRequestSchema,
   inventoryDocumentLinkRequestSchema,
-  inventoryDocumentAttachManyRequestSchema,
   inventoryExportListRequestSchema,
   inventoryOpenExportRequestSchema,
   inventorySearchRequestSchema,
-  inventoryStartServiceRequestSchema,
   inventoryUpdateRequestSchema,
   operationAvailableBalancesRequestSchema,
   operationSourcePeopleRequestSchema,
@@ -92,7 +88,7 @@ type ApplicationFailure = PublicError;
 type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
 export type IpcServices = {
-  inventoryDocuments: Pick<ManageInventoryDocuments, 'attach' | 'attachMany' | 'detach'>;
+  inventoryDocuments: Pick<ManageInventoryDocuments, 'attach' | 'detach'>;
   documentTemplates: Pick<ManageDocumentTemplates, 'list' | 'get' | 'import' | 'rename' | 'delete' | 'readOriginal' | 'setFieldKind' | 'setFieldCase'>;
   templateRoles: Pick<ManageTemplateRoles, 'create' | 'rename' | 'delete'>;
   inflectTemplateValues: Pick<InflectTemplateValues, 'inflect'>;
@@ -105,8 +101,6 @@ export type IpcServices = {
     ManageInventory,
     'search' | 'getCard' | 'create' | 'update' | 'archive'
   >;
-  startInventoryService: Pick<StartInventoryService, 'execute'>;
-  cancelInventoryService: Pick<CancelInventoryService, 'execute'>;
   inventoryExport: Pick<ExportInventoryList, 'describe' | 'execute'>;
   operations: Pick<
     PostOperation,
@@ -342,15 +336,12 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   registerLocationsIpc(input);
 
   register(input, { channel: ipcChannels.inventoryAttachDocument, schema: inventoryDocumentLinkRequestSchema, invoke: (request) => input.services.inventoryDocuments.attach(request), mapValue: command(ipcChannels.inventoryAttachDocument) });
-  register(input, { channel: ipcChannels.inventoryAttachDocumentToMany, schema: inventoryDocumentAttachManyRequestSchema, invoke: (request) => input.services.inventoryDocuments.attachMany(request), mapValue: command(ipcChannels.inventoryAttachDocumentToMany) });
   register(input, { channel: ipcChannels.inventoryDetachDocument, schema: inventoryDocumentLinkRequestSchema, invoke: (request) => input.services.inventoryDocuments.detach(request), mapValue: command(ipcChannels.inventoryDetachDocument) });
   register(input, { channel: ipcChannels.inventorySearch, schema: inventorySearchRequestSchema, invoke: (request) => inventory.search(request) });
   register(input, { channel: ipcChannels.inventoryGetCard, schema: identifierRequestSchema, invoke: ({ id }) => inventory.getCard(id) });
   register(input, { channel: ipcChannels.inventoryCreate, schema: inventoryCreateRequestSchema, invoke: (request) => inventory.create(request), mapValue: command(ipcChannels.inventoryCreate) });
   register(input, { channel: ipcChannels.inventoryUpdate, schema: inventoryUpdateRequestSchema, invoke: ({ id, request }) => inventory.update(id, request), mapValue: command(ipcChannels.inventoryUpdate) });
   register(input, { channel: ipcChannels.inventoryArchive, schema: identifierRequestSchema, invoke: ({ id }) => inventory.archive(id), mapValue: command(ipcChannels.inventoryArchive) });
-  register(input, { channel: ipcChannels.inventoryStartService, schema: inventoryStartServiceRequestSchema, invoke: (request) => input.services.startInventoryService.execute(request), mapValue: command(ipcChannels.inventoryStartService) });
-  register(input, { channel: ipcChannels.inventoryCancelService, schema: identifierRequestSchema, invoke: ({ id }) => input.services.cancelInventoryService.execute(id), mapValue: command(ipcChannels.inventoryCancelService) });
   register(input, {
     channel: ipcChannels.inventoryExportList,
     schema: inventoryExportListRequestSchema,

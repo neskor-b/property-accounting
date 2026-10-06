@@ -33,7 +33,7 @@ const columns: SpreadsheetTable['columns'] = [
   { title: 'Інвентарний номер', width: 18 },
   { title: 'Книга / Аркуш', width: 16 },
   { title: 'Категорія', width: 20 },
-  { title: 'Строк експлуатації', width: 22 },
+  { title: 'Експлуатація', width: 24 },
   { title: 'Одиниця', width: 10 },
   { title: 'Кількість', width: 12 },
   { title: 'Ціна за одиницю', width: 14 },
@@ -50,8 +50,8 @@ const stateHeadingLabels = {
 
 const serviceStateHeadingLabels = {
   STORED: 'на зберіганні',
+  PARTIAL: 'частково в експлуатації',
   IN_SERVICE: 'в експлуатації',
-  WITHDRAWN: 'знято з експлуатації',
 } as const;
 
 function text(value: string): SpreadsheetCell {
@@ -81,10 +81,11 @@ const unassignedPersonLabel = 'Не закріплено';
 /** A card with no balance at all: the row exists, but there is no holder to name. */
 const unknownHolderLabel = '—';
 
-/** One written row: a card's details plus the numbers of exactly one balance (decision 137). */
+/** One written row: a card's details plus the numbers of exactly one share (decision 137). */
 type ExportLine = {
   readonly locationName: string;
   readonly personName: string;
+  readonly serviceText: string;
   readonly quantityMilli: number;
   readonly valueMinor: number;
 };
@@ -310,6 +311,7 @@ export class ExportInventoryList {
         {
           locationName: unknownHolderLabel,
           personName: unknownHolderLabel,
+          serviceText: '',
           quantityMilli: this.displayedQuantityMilli(row, holderScope),
           valueMinor: this.displayedValueMinor(row, holderScope),
         },
@@ -318,6 +320,7 @@ export class ExportInventoryList {
     return holders.map((holder) => ({
       locationName: holder.locationName,
       personName: holder.personName ?? unassignedPersonLabel,
+      serviceText: holder.serviceText,
       quantityMilli: holder.quantityMilli,
       valueMinor: holder.valueMinor,
     }));
@@ -355,7 +358,7 @@ export class ExportInventoryList {
     ];
   }
 
-  /** A balance under its position row: only what differs between the balances is filled in. */
+  /** A share under its position row: only what differs between the shares is filled in. */
   private buildHolderRow(line: ExportLine): readonly SpreadsheetCell[] {
     return [
       text(''),
@@ -363,7 +366,7 @@ export class ExportInventoryList {
       text(''),
       text(''),
       text(''),
-      text(''),
+      text(line.serviceText),
       text(''),
       quantity(line.quantityMilli),
       text(''),

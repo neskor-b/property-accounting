@@ -1,12 +1,6 @@
 import type { Result } from '../../../domain/result';
 import { err, ok } from '../../../domain/result';
 import { validateInventoryDetails } from '../../../domain/inventory';
-import {
-  describeServiceState,
-  servedSinceDate,
-  validateServiceTermParts,
-  type ServiceStart,
-} from '../../../domain/inventory-service-term';
 import type {
   CreateInventoryInput,
   InventoryCardDto,
@@ -48,8 +42,6 @@ const inventoryCategory: SelectableReference = {
 export type InventoryClock = {
   readonly createId: () => string;
   readonly now: () => string;
-  /** Local calendar date `YYYY-MM-DD`. */
-  readonly today: () => string;
 };
 
 function inventoryArchiveNonzeroBalance(): InventoryError {
@@ -68,13 +60,6 @@ function inventoryNumberTaken(): InventoryError {
 
 function attachedDocumentNotFound(): InventoryError {
   return { code: 'DOCUMENT_NOT_FOUND', message: 'Документ не знайдено' };
-}
-
-function inventoryNotInService(): InventoryError {
-  return {
-    code: 'INVENTORY_NOT_IN_SERVICE',
-    message: 'Строк можна змінити, лише коли майно в експлуатації',
-  };
 }
 
 export class ManageInventory<Transaction = unknown> {
@@ -143,13 +128,6 @@ export class ManageInventory<Transaction = unknown> {
     if (!validation.ok) {
       return validation;
     }
-    const termChange = input.serviceTermChange;
-    if (termChange.kind === 'SET') {
-      const parts = validateServiceTermParts(termChange.parts);
-      if (!parts.ok) {
-        return parts;
-      }
-    }
     const current = await this.repository.getCard(id);
     if (!current) {
       return err(inventoryCardNotFound(id));
@@ -168,17 +146,8 @@ export class ManageInventory<Transaction = unknown> {
         if (this.writer.inventoryNumberTaken(transaction, { inventoryNumber: card.inventoryNumber, exceptId: id })) {
           return err(inventoryNumberTaken());
         }
-        // The term is checked against the journal before anything is written: a returned
-        // failure still commits the transaction, so a refusal must precede the first write.
-        const start = this.startFor(transaction, id, termChange);
-        if (!start.ok) {
-          return start;
-        }
         if (!this.writer.update(transaction, { id, card, timestamp: this.clock.now() })) {
           return err(inventoryCardNotFound(id));
-        }
-        if (start.value !== 'KEEP') {
-          this.writer.saveServiceStart(transaction, { id, start: start.value });
         }
         return ok(undefined);
       },
@@ -195,24 +164,6 @@ export class ManageInventory<Transaction = unknown> {
       return err(inventoryArchiveNonzeroBalance());
     }
     return this.repository.archive(id);
-  }
-
-  /** `'KEEP'` leaves the stored start alone; a set term rewrites only its «в експлуатації з» date. */
-  private startFor(
-    transaction: Transaction,
-    id: string,
-    change: UpdateInventoryInput['serviceTermChange'],
-  ): Result<ServiceStart | 'KEEP', InventoryError> {
-    if (change.kind === 'KEEP') {
-      return ok('KEEP');
-    }
-    const today = this.clock.today();
-    const start = this.writer.readServiceStart(transaction, id);
-    const state = describeServiceState({ movements: this.writer.readServiceMovements(transaction, id), start, today });
-    if (state.kind !== 'IN_SERVICE' || !start) {
-      return err(inventoryNotInService());
-    }
-    return ok({ periodStart: start.periodStart, servedSince: servedSinceDate(today, change.parts) });
   }
 
   private async readSummary(id: string): Promise<Result<InventorySummaryDto, InventoryError>> {

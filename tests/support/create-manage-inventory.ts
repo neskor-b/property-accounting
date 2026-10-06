@@ -13,7 +13,7 @@ export function createManageInventory(sqlite: BetterSqlite3.Database): ManageInv
     new SqliteInventoryCardWriter(),
     new SqliteInventoryRepository(sqlite),
     new SqliteReferenceRepository(sqlite),
-    { createId: randomUUID, now: () => new Date().toISOString(), today: () => new Intl.DateTimeFormat('sv-SE').format(new Date()) },
+    { createId: randomUUID, now: () => new Date().toISOString() },
     new SqliteInventoryDocumentRepository(),
   );
 }

@@ -16,11 +16,9 @@ import type {
   InventoryCreateRequest,
   InventoryUpdateRequest,
   InventoryDocumentLinkRequest,
-  InventoryDocumentAttachManyRequest,
   InventoryExportListRequest,
   InventoryOpenExportRequest,
   InventorySearchRequest,
-  InventoryStartServiceRequest,
   OperationAvailableBalancesRequest,
   OperationSourcePeopleRequest,
   OperationJournalRequest,
@@ -82,10 +80,6 @@ export type PublicErrorCode =
   | 'INVENTORY_PRICE_INVALID'
   | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
   | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
-  | 'INVENTORY_NOT_IN_SERVICE'
-  | 'INVENTORY_SERVICE_TERM_INVALID'
-  | 'INVENTORY_SERVICE_DATE_INVALID'
-  | 'INVENTORY_SERVICE_NOT_STARTED'
   | 'CATALOG_RECORD_NOT_FOUND'
   | 'REFERENCE_NAME_REQUIRED'
   | 'DUPLICATE_STATUS_CONFIGURATION'
@@ -192,17 +186,19 @@ type ServiceTermPartsDto = {
   readonly days: number;
 };
 
-/** Стан експлуатації картки: `NONE` — без стану, `STORED` — на зберіганні, `IN_SERVICE` — в
- * експлуатації, `WITHDRAWN` — знято з експлуатації. Дати — YYYY-MM-DD. */
+/** Стан експлуатації картки за додатними частками: `NONE` — без стану, `STORED` — усе на
+ * зберіганні, `IN_SERVICE` — усе в експлуатації, `PARTIAL` — частина (кількість у тисячних).
+ * `since` і `term` — найдавніший запуск. Дати — YYYY-MM-DD. */
 export type InventoryServiceStateDto =
   | { readonly kind: 'NONE' }
   | { readonly kind: 'STORED' }
   | { readonly kind: 'IN_SERVICE'; readonly term: ServiceTermPartsDto; readonly since: string }
   | {
-      readonly kind: 'WITHDRAWN';
+      readonly kind: 'PARTIAL';
+      readonly inServiceMilli: number;
+      readonly totalMilli: number;
       readonly term: ServiceTermPartsDto;
       readonly since: string;
-      readonly withdrawnOn: string;
     };
 
 export type InventorySummaryDto = {
@@ -230,11 +226,16 @@ export type InventorySummaryDto = {
 };
 
 export type InventoryCardDto = InventorySummaryDto & {
+  /** По рядку на частку: місце, особа, запуск. */
   readonly holderDistribution: readonly {
     readonly locationId: string;
     readonly locationName: string;
     readonly personId: string | null;
     readonly personName: string | null;
+    /** Операція введення, що запустила частку; `null` — на зберіганні. */
+    readonly serviceOperationId: string | null;
+    readonly servedSince: string | null;
+    readonly serviceText: string;
     readonly quantityMilli: number;
     readonly valueMinor: number;
   }[];
@@ -374,6 +375,9 @@ export type InventoryOperationDto = {
   readonly sourcePersonName: string | null;
   readonly destinationLocationName: string | null;
   readonly destinationPersonName: string | null;
+  /** Дата запуску частки на кожному боці рядка; `null` — на зберіганні або сторони немає. */
+  readonly sourceServedSince: string | null;
+  readonly destinationServedSince: string | null;
   readonly note: string | null;
   readonly editedAt: string | null;
 };
@@ -563,16 +567,6 @@ export type InventoryExportOutcomeDto =
   | { readonly status: 'CANCELLED' }
   | { readonly status: 'CREATED'; readonly filePath: string; readonly rowCount: number };
 
-/** Пропущена картка називається інвентарним номером: звіт показує її без окремого запиту. */
-export type InventoryServiceStartReportDto = {
-  readonly startedIds: readonly string[];
-  readonly skipped: readonly {
-    readonly inventoryItemId: string;
-    readonly inventoryNumber: string;
-    readonly reason: 'ZERO_BALANCE' | 'ALREADY_IN_SERVICE';
-  }[];
-};
-
 /** `REVEALED` — систему не вдалося попросити відкрити файл, тому показано його в теці. */
 export type InventoryExportOpenOutcomeDto = {
   readonly status: 'OPENED' | 'REVEALED';
@@ -721,7 +715,6 @@ export type AccountingApi = Readonly<{
   }>;
   inventory: Readonly<{
     attachDocument(request: InventoryDocumentLinkRequest): Promise<Result<void>>;
-    attachDocumentToMany(request: InventoryDocumentAttachManyRequest): Promise<Result<void>>;
     detachDocument(request: InventoryDocumentLinkRequest): Promise<Result<void>>;
     search(request: InventorySearchRequest): Promise<Result<PageDto<InventorySummaryDto>>>;
     getCard(id: string): Promise<Result<InventoryCardDto | null>>;
@@ -730,8 +723,6 @@ export type AccountingApi = Readonly<{
     archive(id: string): Promise<Result<void>>;
     exportList(request: InventoryExportListRequest): Promise<Result<InventoryExportOutcomeDto>>;
     openExport(request: InventoryOpenExportRequest): Promise<Result<InventoryExportOpenOutcomeDto>>;
-    startService(request: InventoryStartServiceRequest): Promise<Result<InventoryServiceStartReportDto>>;
-    cancelService(id: string): Promise<Result<void>>;
   }>;
   operations: Readonly<{
     post(request: OperationPostRequest): Promise<Result<PostedOperationDto>>;

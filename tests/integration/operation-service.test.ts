@@ -2027,7 +2027,7 @@ describe('service shares', () => {
     seedServiceTypes(context);
     const ids = ['receipt-id', 'commission-id'];
     const service = createOperationService(context, {
-      createId: () => ids.shift() ?? randomUUID(),
+      createId: () => (ids.shift() ?? randomUUID()) as ReturnType<typeof randomUUID>,
       today: () => '2026-08-13',
     });
     await storeShare(service);

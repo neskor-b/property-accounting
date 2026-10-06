@@ -1,14 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { StartInventoryService } from '../../src/application/use-cases/inventory/start-inventory-service';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteDocumentRepository, SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
-import { SqliteInventoryCardWriter } from '../../src/infrastructure/database/sqlite-inventory-card-writer';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
-import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { seedConfiguration } from '../support/seed-configuration';
 import { operationClock } from '../support/operation-clock';
 
@@ -111,29 +108,6 @@ describe('inventory document filter', () => {
     manualLink('D1', 'C');
 
     expect(ids(await inventory.search({ query: '', documentId: 'D1', locationId: 'loc-1', state: 'ALL', limit: 200, offset: 0 }))).toEqual(['A']);
-  });
-
-  it('starts service only for cards of the filtered document', async () => {
-    const { sqlite, inventory, clock, stock, manualLink } = fixture();
-    for (const card of ['A', 'B', 'C', 'X']) {
-      await stock(card);
-    }
-    for (const card of ['A', 'B', 'C']) {
-      manualLink('D1', card);
-    }
-    const start = new StartInventoryService(new SqliteTransactionRunner(sqlite), new SqliteInventoryCardWriter(), inventory, clock);
-
-    const result = await start.execute({
-      target: { kind: 'FILTER', filters: { query: '', documentId: 'D1' } },
-      servedSince: '2026-06-01',
-    });
-
-    expect(result).toEqual({ ok: true, value: { startedIds: ['A', 'B', 'C'], skipped: [] } });
-    expect(sqlite.prepare('SELECT inventory_item_id AS id FROM inventory_item_service_starts ORDER BY 1').all()).toEqual([
-      { id: 'A' },
-      { id: 'B' },
-      { id: 'C' },
-    ]);
   });
 });
 

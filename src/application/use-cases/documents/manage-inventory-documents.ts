@@ -3,7 +3,6 @@ import type {
   InventoryDocumentLink,
   InventoryDocumentLinkError,
   InventoryDocumentRepository,
-  InventoryDocumentMultiLink,
 } from '../../ports/inventory-document-repository';
 import type { TransactionRunner } from '../../ports/transaction-runner';
 
@@ -20,28 +19,6 @@ export class ManageInventoryDocuments<Transaction = unknown> {
 
   public attach(link: InventoryDocumentLink): Promise<Result<void, InventoryDocumentLinkError>> {
     return this.changeLink(link, (transaction) => this.repository.attach(transaction, link));
-  }
-
-  /**
-   * Every endpoint is checked before the first write: the transaction runner commits even when
-   * the work returns a refusal, so a late refusal would leave the earlier links in place.
-   */
-  public attachMany(input: InventoryDocumentMultiLink): Promise<Result<void, InventoryDocumentLinkError>> {
-    return this.transactions.run<void, InventoryDocumentLinkError>({
-      persistenceFailure: LINK_PERSISTENCE_FAILURE,
-      work: (transaction) => {
-        if (input.inventoryItemIds.some((id) => !this.repository.inventoryExists(transaction, id))) {
-          return err(INVENTORY_NOT_FOUND);
-        }
-        if (!this.repository.documentExists(transaction, input.documentId)) {
-          return err(DOCUMENT_NOT_FOUND);
-        }
-        for (const inventoryItemId of new Set(input.inventoryItemIds)) {
-          this.repository.attach(transaction, { inventoryItemId, documentId: input.documentId });
-        }
-        return ok(undefined);
-      },
-    });
   }
 
   public detach(link: InventoryDocumentLink): Promise<Result<void, InventoryDocumentLinkError>> {

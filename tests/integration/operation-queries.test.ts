@@ -510,6 +510,38 @@ describe('частки в експлуатації', () => {
     ]);
   });
 
+  it('reports the historical impact per share when a holder has two launches', async () => {
+    const seeded = await seed(openTestDatabase());
+    const { operations, queries, itemId, source, destination } = seeded;
+    const commission = (date: string, quantityMilli: number) =>
+      operations.execute({
+        operationTypeId: seeded.commissionTypeId, state: 'POSTED',
+        operationDate: date, note: null, documentId: null,
+        source, destination: source,
+        lines: [{ inventoryItemId: itemId, quantityMilli, serviceOperationId: null }],
+      });
+    const first = await commission('2026-10-05', 2_000);
+    const second = await commission('2026-10-06', 1_000);
+    if (!first.ok || !second.ok) throw new Error('commission');
+    const transfer = await operations.execute({
+      operationTypeId: seeded.transferTypeId, state: 'POSTED',
+      operationDate: '2026-10-06', note: null, documentId: null,
+      source, destination,
+      lines: [{ inventoryItemId: itemId, quantityMilli: 500, serviceOperationId: first.value.id }],
+    });
+    if (!transfer.ok) throw new Error(`transfer: ${transfer.error.code}`);
+
+    const card = await queries.getCard(transfer.value.id);
+
+    expect(card?.lines[0]).toMatchObject({
+      sourceServedSince: '2026-10-05',
+      destinationServedSince: '2026-10-05',
+      sourceBalanceMilli: 1_500,
+      sourceQuantityImpact: { beforeMilli: 2_000, changeMilli: -500, afterMilli: 1_500 },
+      destinationQuantityImpact: { beforeMilli: 0, changeMilli: 500, afterMilli: 500 },
+    });
+  });
+
   it('keeps incoming lines without a service route', async () => {
     const { queries, postedId } = await commissionTwo(openTestDatabase());
     const card = await queries.getCard(postedId);

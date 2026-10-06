@@ -86,6 +86,9 @@ function buildRow(overrides: Partial<InventoryExportRow> = {}): InventoryExportR
         locationName: 'Склад А',
         personId: null,
         personName: null,
+        serviceOperationId: null,
+        servedSince: null,
+        serviceText: 'на зберіганні',
         quantityMilli: 5000,
         valueMinor: 5000,
       },
@@ -150,6 +153,9 @@ describe('ExportInventoryList.execute', () => {
       locationName: 'Склад А',
       personId: null,
       personName: null,
+      serviceOperationId: 'launch-1',
+      servedSince: '2026-09-15',
+      serviceText: 'з 15.09.2026 · 7 днів',
       quantityMilli: 2000,
       valueMinor: 2000,
     },
@@ -158,6 +164,9 @@ describe('ExportInventoryList.execute', () => {
       locationName: 'Склад Б',
       personId: null,
       personName: null,
+      serviceOperationId: null,
+      servedSince: null,
+      serviceText: 'на зберіганні',
       quantityMilli: 3000,
       valueMinor: 3000,
     },
@@ -269,6 +278,9 @@ describe('ExportInventoryList.execute', () => {
           locationName: 'Склад А',
           personId: 'person-1',
           personName: 'Бачурний А.М.',
+          serviceOperationId: null,
+          servedSince: null,
+          serviceText: 'на зберіганні',
           quantityMilli: 2000,
           valueMinor: 2000,
         },
@@ -277,6 +289,9 @@ describe('ExportInventoryList.execute', () => {
           locationName: 'Склад А',
           personId: 'person-2',
           personName: 'Мартинюк І.І.',
+          serviceOperationId: null,
+          servedSince: null,
+          serviceText: 'на зберіганні',
           quantityMilli: 3000,
           valueMinor: 3000,
         },
@@ -420,14 +435,14 @@ describe('ExportInventoryList.execute', () => {
 
     expect(writer.lastTable?.columns[3]?.title).toBe('Книга / Аркуш');
     expect(writer.lastTable?.columns[4]?.title).toBe('Категорія');
-    expect(writer.lastTable?.columns[5]?.title).toBe('Строк експлуатації');
+    expect(writer.lastTable?.columns[5]?.title).toBe('Експлуатація');
   });
 
-  it('writes category and term on the position row only', async () => {
+  it('writes the card state on the position row and each share text on its own row', async () => {
     const row = buildRow({
       categoryId: 'category-1',
       categoryName: 'Меблі',
-      serviceStateText: '1 рік 4 місяці 3 дні',
+      serviceStateText: '20 з 25 · від 7 днів',
       holders: twoHolders,
     });
     const plain = buildRow({ id: 'inventory-2', inventoryNumber: '100002' });
@@ -444,11 +459,13 @@ describe('ExportInventoryList.execute', () => {
 
     const [position, first, second, single, summary] = writer.lastTable?.rows ?? [];
     expect(position?.cells[4]).toEqual({ kind: 'TEXT', value: 'Меблі' });
-    expect(position?.cells[5]).toEqual({ kind: 'TEXT', value: '1 рік 4 місяці 3 дні' });
+    expect(position?.cells[5]).toEqual({ kind: 'TEXT', value: '20 з 25 · від 7 днів' });
+    expect(first?.cells[5]).toEqual({ kind: 'TEXT', value: 'з 15.09.2026 · 7 днів' });
+    expect(second?.cells[5]).toEqual({ kind: 'TEXT', value: 'на зберіганні' });
     for (const holderRow of [first, second, summary]) {
       expect(holderRow?.cells[4]).toEqual({ kind: 'TEXT', value: '' });
-      expect(holderRow?.cells[5]).toEqual({ kind: 'TEXT', value: '' });
     }
+    expect(summary?.cells[5]).toEqual({ kind: 'TEXT', value: '' });
     expect(single?.cells[4]).toEqual({ kind: 'TEXT', value: '—' });
     expect(single?.cells[5]).toEqual({ kind: 'TEXT', value: '—' });
   });
@@ -483,7 +500,7 @@ describe('ExportInventoryList.execute', () => {
     );
 
     await useCase.execute({
-      filters: { query: '', serviceState: 'STORED' },
+      filters: { query: '', serviceState: 'PARTIAL' },
       holderScope: 'HOLDER',
       destinationPath: '/tmp/list.xlsx',
     });
@@ -491,7 +508,7 @@ describe('ExportInventoryList.execute', () => {
     expect(writer.lastTable?.heading).toEqual([
       'Перелік майна',
       'Стан: активні',
-      'Експлуатація: на зберіганні',
+      'Експлуатація: частково в експлуатації',
       'Станом на 22.09.2026 14:32',
     ]);
   });

@@ -1,4 +1,3 @@
-import type { CalendarDuration } from '../../domain/calendar-date';
 import type { InventoryDetailsInput } from '../../domain/inventory';
 import type { InventoryServiceState, ServiceStateFilter } from '../../domain/inventory-service-term';
 import type { MovementPrimitive } from '../../domain/movement';
@@ -74,11 +73,16 @@ export type InventorySummaryDto = {
   readonly updatedAt: string;
 };
 
+/** One share of a card: a holder's balance of one launch. */
 export type InventoryHolderDto = {
   readonly locationId: string;
   readonly locationName: string;
   readonly personId: string | null;
   readonly personName: string | null;
+  /** The commission operation that launched the share; `null` — on storage. */
+  readonly serviceOperationId: string | null;
+  readonly servedSince: string | null;
+  readonly serviceText: string;
   readonly quantityMilli: number;
   readonly valueMinor: number;
 };
@@ -98,6 +102,9 @@ export type InventoryOperationDto = {
   readonly sourcePersonName: string | null;
   readonly destinationLocationName: string | null;
   readonly destinationPersonName: string | null;
+  /** Launch date of the share on each side of the line; `null` — on storage or no such side. */
+  readonly sourceServedSince: string | null;
+  readonly destinationServedSince: string | null;
   readonly note: string | null;
   readonly editedAt: string | null;
 };
@@ -122,10 +129,6 @@ export type InventoryCardDto = InventorySummaryDto & {
   readonly documents: readonly InventoryDocumentDto[];
 };
 
-export type ServiceTermChange =
-  | { readonly kind: 'KEEP' }
-  | { readonly kind: 'SET'; readonly parts: CalendarDuration };
-
 export type CreateInventoryInput = InventoryDetailsInput & {
   readonly categoryId: string | null;
   readonly attachedDocumentId: string | null;
@@ -133,7 +136,6 @@ export type CreateInventoryInput = InventoryDetailsInput & {
 
 export type UpdateInventoryInput = InventoryDetailsInput & {
   readonly categoryId: string | null;
-  readonly serviceTermChange: ServiceTermChange;
 };
 
 type StorageError = {
@@ -172,10 +174,6 @@ export type InventoryError = StorageError
         | 'INVENTORY_PRICE_INVALID'
         | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
         | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
-        | 'INVENTORY_NOT_IN_SERVICE'
-        | 'INVENTORY_SERVICE_TERM_INVALID'
-        | 'INVENTORY_SERVICE_DATE_INVALID'
-        | 'INVENTORY_SERVICE_NOT_STARTED'
         | 'DOCUMENT_NOT_FOUND';
       readonly message: string;
     }

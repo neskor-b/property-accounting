@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allocateLineValue, calculateLineTotal, holderMatchesFilter } from '../../src/domain/inventory';
 import {
+  formatQuantityMilli,
   maximumQuantityMilli,
   quantityScale,
   validateQuantityMilli,
@@ -161,5 +162,18 @@ describe('allocateLineValue', () => {
       holders: [{ locationId: 'warehouse', personId: null, quantityMilli: 2000 }],
     });
     expect(result.ok === false && result.error.code).toBe('LINE_TOTAL_OVERFLOW');
+  });
+});
+
+describe('formatQuantityMilli', () => {
+  it.each([
+    [0, '0'],
+    [20_000, '20'],
+    [1_500, '1,5'],
+    [1_005, '1,005'],
+    [250, '0,25'],
+    [-1_500, '-1,5'],
+  ])('writes %i thousandths as %s', (milli, text) => {
+    expect(formatQuantityMilli(milli)).toBe(text);
   });
 });

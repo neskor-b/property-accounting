@@ -50,14 +50,16 @@ import {
   type HolderFilter,
 } from '../../domain/inventory';
 import {
-  describeServiceState,
   formatServiceState,
+  formatShareService,
+  summarizeService,
   type InventoryServiceState,
+  type ServiceShare,
   type ServiceStateFilter,
 } from '../../domain/inventory-service-term';
+import { formatQuantityMilli } from '../../domain/quantity';
 import { err, ok, type Result } from '../../domain/result';
 import { localCalendarDate } from '../local-calendar-date';
-import { readServiceMovements, readServiceStarts } from './sqlite-inventory-service-inputs';
 import { readTagsByRecord } from './sqlite-record-tag-queries';
 
 type CatalogSystem = {
@@ -74,7 +76,7 @@ type InventoryRow = Omit<
   readonly isActive: number;
 };
 
-type InventoryHolderRow = Omit<InventoryHolderDto, 'valueMinor'>;
+type InventoryHolderRow = Omit<InventoryHolderDto, 'valueMinor' | 'serviceText'>;
 
 type InventoryDocumentRow = Omit<InventoryDocumentDto, 'isSigned' | 'isManuallyLinked'> & {
   readonly isSigned: number;
@@ -158,7 +160,7 @@ function inventorySummary(
     ...row,
     isActive: row.isActive === 1,
     serviceState,
-    serviceStateText: formatServiceState(serviceState),
+    serviceStateText: formatServiceState(serviceState, formatQuantityMilli),
     totalValueMinor: totalValue === 0 ? 0 : totalValue.value,
     holderQuantityMilli: null,
     holderValueMinor: null,
@@ -323,17 +325,29 @@ export class SqliteInventoryRepository implements InventoryRepository {
     }
   }
 
-  /** Service states are derived from the journal for the whole batch of cards at once, never stored. */
+  /** A card's service state is summarized from its positive shares — for the whole batch of
+   * cards in one query, never stored. A share's launch date is the date of the operation its
+   * balance row points at. */
   private serviceStates(ids: readonly string[]): Map<string, InventoryServiceState> {
-    const movements = readServiceMovements(this.sqlite, ids);
-    const starts = readServiceStarts(this.sqlite, ids);
+    const sharesByCard = new Map<string, ServiceShare[]>();
+    if (ids.length > 0) {
+      const rows = this.sqlite
+        .prepare(
+          `SELECT balances.inventory_item_id AS inventoryItemId,
+                  balances.quantity_milli AS quantityMilli,
+                  launch.operation_date AS servedSince
+           FROM balances
+           LEFT JOIN operations AS launch ON launch.id = balances.service_operation_id
+           WHERE balances.inventory_item_id IN (SELECT value FROM json_each(?))
+             AND balances.quantity_milli > 0`,
+        )
+        .all(JSON.stringify(ids)) as (ServiceShare & { readonly inventoryItemId: string })[];
+      for (const { inventoryItemId, ...share } of rows) {
+        sharesByCard.set(inventoryItemId, [...(sharesByCard.get(inventoryItemId) ?? []), share]);
+      }
+    }
     const today = this.system.today();
-    return new Map(
-      ids.map((id) => [
-        id,
-        describeServiceState({ movements: movements.get(id) ?? [], start: starts.get(id) ?? null, today }),
-      ]),
-    );
+    return new Map(ids.map((id) => [id, summarizeService({ shares: sharesByCard.get(id) ?? [], today })]));
   }
 
   private summaries(rows: readonly InventoryRow[]): InventorySummaryDto[] {
@@ -493,14 +507,18 @@ export class SqliteInventoryRepository implements InventoryRepository {
            locations.name AS locationName,
            balances.responsible_person_id AS personId,
            responsible_people.name AS personName,
+           balances.service_operation_id AS serviceOperationId,
+           launch.operation_date AS servedSince,
            balances.quantity_milli AS quantityMilli
          FROM balances
          JOIN locations ON locations.id = balances.location_id
          LEFT JOIN responsible_people
            ON responsible_people.id = balances.responsible_person_id
+         LEFT JOIN operations AS launch ON launch.id = balances.service_operation_id
          WHERE balances.inventory_item_id IN (${inventoryIds.map(() => '?').join(', ')})
            AND balances.quantity_milli > 0
-         ORDER BY locations.name, responsible_people.name, balances.location_id`,
+         ORDER BY locations.name, responsible_people.name, balances.location_id,
+                  launch.operation_date, balances.service_operation_id`,
       )
       .all(...inventoryIds) as (InventoryHolderRow & { readonly inventoryItemId: string })[];
     for (const { inventoryItemId, ...holder } of rows) {
@@ -529,8 +547,10 @@ export class SqliteInventoryRepository implements InventoryRepository {
         'Облікове значення перевищує безпечний числовий діапазон',
       );
     }
+    const today = this.system.today();
     return holders.map((holder, index) => ({
       ...holder,
+      serviceText: formatShareService(holder.servedSince, today),
       valueMinor: allocations.value[index]?.valueMinor ?? 0,
     }));
   }
@@ -585,6 +605,11 @@ export class SqliteInventoryRepository implements InventoryRepository {
            source_people.name AS sourcePersonName,
            destination_locations.name AS destinationLocationName,
            destination_people.name AS destinationPersonName,
+           source_launch.operation_date AS sourceServedSince,
+           CASE operation_types.primitive
+             WHEN 'TRANSFER' THEN source_launch.operation_date
+             WHEN 'COMMISSION' THEN operations.operation_date
+           END AS destinationServedSince,
            operations.note,
            operations.edited_at AS editedAt
          FROM operation_lines
@@ -600,6 +625,8 @@ export class SqliteInventoryRepository implements InventoryRepository {
            ON destination_locations.id = operations.destination_location_id
          LEFT JOIN responsible_people AS destination_people
            ON destination_people.id = operations.destination_person_id
+         LEFT JOIN operations AS source_launch
+           ON source_launch.id = operation_lines.service_operation_id
          WHERE operation_lines.inventory_item_id = ?
          ORDER BY operations.created_at DESC, operations.id DESC`,
       )

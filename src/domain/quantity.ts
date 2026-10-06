@@ -6,6 +6,22 @@ export const quantityScale = 1000;
 /** One billion units. Bounds the product with price before the overflow check. */
 export const maximumQuantityMilli = 1_000_000_000_000;
 
+/**
+ * Plain text for a count in a sentence: whole units, a decimal comma only when thousandths
+ * remain. Integer arithmetic only, so no rounding can creep into accounting text.
+ */
+export function formatQuantityMilli(quantityMilli: number): string {
+  const sign = quantityMilli < 0 ? '-' : '';
+  const absolute = Math.abs(quantityMilli);
+  const whole = Math.trunc(absolute / quantityScale);
+  const thousandths = absolute % quantityScale;
+  if (thousandths === 0) {
+    return `${sign}${whole}`;
+  }
+  const fraction = String(thousandths).padStart(3, '0').replace(/0+$/, '');
+  return `${sign}${whole},${fraction}`;
+}
+
 export type QuantityError = {
   readonly code:
     | 'QUANTITY_NOT_INTEGER'
