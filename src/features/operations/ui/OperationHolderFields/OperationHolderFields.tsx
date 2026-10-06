@@ -1,6 +1,7 @@
-import { Col, Form, Row, Typography } from 'antd';
-import { Controller, useWatch, type Control, type FieldErrors } from 'react-hook-form';
+import { Col, Flex, Row, Typography } from 'antd';
+import { useFormContext, useWatch } from 'react-hook-form';
 import type { MovementPrimitive } from '../../../../shared/schemas';
+import { formFieldFor } from '../../../../renderer/lib/components';
 import { ReferenceSelect } from '../../../references';
 import { usePeopleAssignedToLocation } from '../../../responsible-people';
 import { useSourcePeopleQuery } from '../../api/operation-api';
@@ -10,12 +11,11 @@ import {
   takesFromSource,
 } from '../../model/mechanism-sides';
 import { mechanismCopy } from '../../model/mechanism-copy';
-import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
+import type { OperationFormInput } from '../../model/operation-form-schema';
+
+const Field = formFieldFor<OperationFormInput>();
 
 type OperationHolderFieldsProps = {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  readonly control: Control<OperationFormInput, any, OperationFormValues>;
-  readonly errors: FieldErrors<OperationFormInput>;
   readonly primitive: MovementPrimitive | null;
 };
 
@@ -24,8 +24,10 @@ type OperationHolderFieldsProps = {
  * OUTGOING only the source, TRANSFER both, a state mechanism one holder group (shares spec §5.2):
  * it takes a holder's share and returns it to the same holder. Until an operation type is chosen
  * (`primitive === null`) no side exists yet, so the card shows a hint instead of staying empty.
+ * Reads the surrounding `FormProvider`.
  */
-export function OperationHolderFields({ control, errors, primitive }: OperationHolderFieldsProps) {
+export function OperationHolderFields({ primitive }: OperationHolderFieldsProps) {
+  const { control } = useFormContext<OperationFormInput>();
   const hasSource = takesFromSource(primitive);
   const hasDestination = hasDestinationFields(primitive);
   const { sourceHeading, destinationHeading } = mechanismCopy(primitive);
@@ -42,26 +44,19 @@ export function OperationHolderFields({ control, errors, primitive }: OperationH
     !sourcePeopleWithBalance.has(sourcePersonId);
   const destinationAssignedPeople = usePeopleAssignedToLocation(destinationLocationId);
 
-  function helpFor(field: Exclude<keyof OperationFormInput, 'lines'>): string | undefined {
-    return errors[field]?.message;
-  }
-
   const sourceFields = hasSource ? (
     <div>
       <Typography.Title level={5} style={{ marginTop: 0 }}>
         {sourceHeading}
       </Typography.Title>
-      <Form.Item
-        label="Місце зберігання"
-        htmlFor="operation-source-location"
-        validateStatus={errors.sourceLocationId ? 'error' : ''}
-        help={helpFor('sourceLocationId')}
-        style={{ marginBottom: 12 }}
-      >
-        <Controller
-          control={control}
+      <Flex vertical gap={12}>
+        <Field
           name="sourceLocationId"
-          render={({ field }) => (
+          id="operation-source-location"
+          label="Місце зберігання"
+          spacing="none"
+        >
+          {(field) => (
             <ReferenceSelect
               kind="LOCATION"
               id="operation-source-location"
@@ -73,41 +68,45 @@ export function OperationHolderFields({ control, errors, primitive }: OperationH
               onBlur={field.onBlur}
             />
           )}
-        />
-      </Form.Item>
-      {/* §4.4: місце без персонально відповідальної особи лишається з порожнім полем, а не
-          вигаданим користувачем. */}
-      <Form.Item
-        label="Відповідальна особа"
-        htmlFor="operation-source-person"
-        help={sourcePersonHasNoBalance && 'У цьому місці в особи немає майна на залишку'}
-        validateStatus={sourcePersonHasNoBalance ? 'warning' : undefined}
-        style={{ marginBottom: 0 }}
-      >
-        <Controller
-          control={control}
+        </Field>
+        {/* §4.4: місце без персонально відповідальної особи лишається з порожнім полем, а не
+            вигаданим користувачем. */}
+        <Field
           name="sourcePersonId"
-          render={({ field }) => (
-            <ReferenceSelect
-              kind="RESPONSIBLE_PERSON"
-              id="operation-source-person"
-              label={`${sourceHeading}: відповідальна особа`}
-              createLabel="Створити відповідальну особу"
-              emptyMessage="Відповідальних осіб ще немає"
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              disabled={sourceLocationId === ''}
-              placeholder={
-                sourceLocationId === ''
-                  ? 'Спершу оберіть місце зберігання'
-                  : 'Без відповідальної особи'
-              }
-              allowedIds={sourcePeopleWithBalance}
-            />
+          id="operation-source-person"
+          label="Відповідальна особа"
+          spacing="none"
+        >
+          {(field) => (
+            <>
+              <ReferenceSelect
+                kind="RESPONSIBLE_PERSON"
+                id="operation-source-person"
+                label={`${sourceHeading}: відповідальна особа`}
+                createLabel="Створити відповідальну особу"
+                emptyMessage="Відповідальних осіб ще немає"
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                disabled={sourceLocationId === ''}
+                placeholder={
+                  sourceLocationId === ''
+                    ? 'Спершу оберіть місце зберігання'
+                    : 'Без відповідальної особи'
+                }
+                allowedIds={sourcePeopleWithBalance}
+              />
+              {/* A warning, not an error: `FormField` shows only errors, so the notice sits under
+                  the control instead of in the item's help line. */}
+              {sourcePersonHasNoBalance ? (
+                <Typography.Text type="warning">
+                  У цьому місці в особи немає майна на залишку
+                </Typography.Text>
+              ) : null}
+            </>
           )}
-        />
-      </Form.Item>
+        </Field>
+      </Flex>
     </div>
   ) : null;
 
@@ -116,17 +115,14 @@ export function OperationHolderFields({ control, errors, primitive }: OperationH
       <Typography.Title level={5} style={{ marginTop: 0 }}>
         {destinationHeading}
       </Typography.Title>
-      <Form.Item
-        label="Місце зберігання"
-        htmlFor="operation-destination-location"
-        validateStatus={errors.destinationLocationId ? 'error' : ''}
-        help={helpFor('destinationLocationId')}
-        style={{ marginBottom: 12 }}
-      >
-        <Controller
-          control={control}
+      <Flex vertical gap={12}>
+        <Field
           name="destinationLocationId"
-          render={({ field }) => (
+          id="operation-destination-location"
+          label="Місце зберігання"
+          spacing="none"
+        >
+          {(field) => (
             <ReferenceSelect
               kind="LOCATION"
               id="operation-destination-location"
@@ -138,17 +134,14 @@ export function OperationHolderFields({ control, errors, primitive }: OperationH
               onBlur={field.onBlur}
             />
           )}
-        />
-      </Form.Item>
-      <Form.Item
-        label="Відповідальна особа"
-        htmlFor="operation-destination-person"
-        style={{ marginBottom: 0 }}
-      >
-        <Controller
-          control={control}
+        </Field>
+        <Field
           name="destinationPersonId"
-          render={({ field }) => (
+          id="operation-destination-person"
+          label="Відповідальна особа"
+          spacing="none"
+        >
+          {(field) => (
             <ReferenceSelect
               kind="RESPONSIBLE_PERSON"
               id="operation-destination-person"
@@ -165,8 +158,8 @@ export function OperationHolderFields({ control, errors, primitive }: OperationH
               }}
             />
           )}
-        />
-      </Form.Item>
+        </Field>
+      </Flex>
     </div>
   ) : null;
 

@@ -1,40 +1,27 @@
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import { operationTypesForPrimitive } from '../../model/operation-type-scope';
-import { Col, DatePicker, Form, Input, Row, Select, Space, Typography } from 'antd';
-import {
-  Controller,
-  useWatch,
-  type Control,
-  type FieldErrors,
-  type UseFormSetValue,
-} from 'react-hook-form';
+import { Col, DatePicker, Input, Row, Select, Space, Typography } from 'antd';
+import { useFormContext, useWatch } from 'react-hook-form';
 import dayjs from 'dayjs';
+import { formFieldFor } from '../../../../renderer/lib/components';
 import { BasisDocumentSelect } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
 import { mechanismCopy } from '../../model/mechanism-copy';
 import { hasDestinationFields, takesFromSource } from '../../model/mechanism-sides';
-import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
+import type { OperationFormInput } from '../../model/operation-form-schema';
+
+const Field = formFieldFor<OperationFormInput>();
 
 type OperationHeaderFieldsProps = {
   readonly primitiveScope?: MovementPrimitive | null;
-  // TContext stays `any` (this component never reads it) to match InitialBalanceFields's own
-  // rationale; TTransformedValues is pinned to the resolver's real output, `OperationFormValues`.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  readonly control: Control<OperationFormInput, any, OperationFormValues>;
-  readonly errors: FieldErrors<OperationFormInput>;
-  // The full React Hook Form setter, not a single-field narrowing like InitialBalanceFields's
-  // `setValue`: decision 48 clears the basis document plus up to four holder fields depending on
-  // the newly chosen type's primitive, so this component genuinely needs to set five different
-  // field names rather than one.
-  readonly setValue: UseFormSetValue<OperationFormInput>;
 };
 
-export function OperationHeaderFields({
-  control,
-  errors,
-  setValue,
-  primitiveScope = null,
-}: OperationHeaderFieldsProps) {
+/**
+ * The operation's header: type, date, basis document and note. Changing the type clears the
+ * fields the new mechanism does not have (decision 48). Reads the surrounding `FormProvider`.
+ */
+export function OperationHeaderFields({ primitiveScope = null }: OperationHeaderFieldsProps) {
+  const { control, setValue } = useFormContext<OperationFormInput>();
   // Configuration shared by the whole application arrives through a hook, not through a prop the
   // page would have to thread (docs/rules/renderer.md §3a).
   const operationTypes = useOperationTypes();
@@ -42,26 +29,20 @@ export function OperationHeaderFields({
   const availableTypes = operationTypesForPrimitive(operationTypes.data ?? [], primitiveScope);
   const selectedOperationType =
     availableTypes.find((type) => type.id === selectedOperationTypeId) ?? null;
-  function helpFor(field: Exclude<keyof OperationFormInput, 'lines'>): string | undefined {
-    return errors[field]?.message;
-  }
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
       <Row gutter={16}>
         <Col xs={24} md={12}>
-          <Form.Item
+          <Field
+            name="operationTypeId"
+            id="operation-type"
             label="Тип операції"
-            htmlFor="operation-type"
             required
-            validateStatus={errors.operationTypeId ? 'error' : ''}
-            help={helpFor('operationTypeId')}
-            style={{ marginBottom: 0 }}
+            spacing="none"
           >
-            <Controller
-              control={control}
-              name="operationTypeId"
-              render={({ field }) => (
+            {(field) => (
+              <>
                 <Select
                   id="operation-type"
                   aria-label="Тип операції"
@@ -94,83 +75,69 @@ export function OperationHeaderFields({
                     label: type.name,
                   }))}
                 />
-              )}
-            />
-            {operationTypes.isError ? (
-              <Typography.Text type="danger">
-                {operationTypes.error?.message ?? 'Не вдалося завантажити типи операцій'}
-              </Typography.Text>
-            ) : null}
-          </Form.Item>
+                {operationTypes.isError ? (
+                  <Typography.Text type="danger">
+                    {operationTypes.error?.message ?? 'Не вдалося завантажити типи операцій'}
+                  </Typography.Text>
+                ) : null}
+              </>
+            )}
+          </Field>
         </Col>
         <Col xs={24} md={12}>
           {/* §6.2 має на увазі дату операції завжди; §4.6 очікує внесення заднім числом — тож поле
               видиме й дефолтне на сьогодні (з emptyOperationForm), а не мовчазний штамп. */}
-          <Form.Item
+          <Field
+            name="operationDate"
+            id="operation-date"
             label={mechanismCopy(selectedOperationType?.primitive ?? primitiveScope).dateLabel}
-            htmlFor="operation-date"
             required
-            validateStatus={errors.operationDate ? 'error' : ''}
-            help={helpFor('operationDate')}
-            style={{ marginBottom: 0 }}
+            spacing="none"
           >
-            <Controller
-              control={control}
-              name="operationDate"
-              render={({ field }) => (
-                <DatePicker
-                  id="operation-date"
-                  value={field.value ? dayjs(field.value, 'YYYY-MM-DD') : null}
-                  onChange={(date) => field.onChange(date ? date.format('YYYY-MM-DD') : '')}
-                  onBlur={field.onBlur}
-                  format="DD.MM.YYYY"
-                  placeholder="Оберіть дату"
-                  style={{ width: '100%' }}
-                />
-              )}
-            />
-          </Form.Item>
+            {(field) => (
+              <DatePicker
+                id="operation-date"
+                value={field.value ? dayjs(field.value, 'YYYY-MM-DD') : null}
+                onChange={(date) => field.onChange(date ? date.format('YYYY-MM-DD') : '')}
+                onBlur={field.onBlur}
+                format="DD.MM.YYYY"
+                placeholder="Оберіть дату"
+                style={{ width: '100%' }}
+              />
+            )}
+          </Field>
         </Col>
       </Row>
       {selectedOperationType !== null ? (
-        <Form.Item
+        <Field
+          name="documentId"
+          id="operation-basis-document"
           label="Документ-підстава"
-          htmlFor="operation-basis-document"
           required={selectedOperationType.basisDocumentRequired}
-          validateStatus={errors.documentId ? 'error' : ''}
-          help={helpFor('documentId')}
-          style={{ marginBottom: 0 }}
+          spacing="none"
         >
-          <Controller
-            control={control}
-            name="documentId"
-            render={({ field }) => (
-              <BasisDocumentSelect
-                id="operation-basis-document"
-                label="Документ-підстава"
-                allowedDocumentTypeIds={selectedOperationType.allowedDocumentTypeIds}
-                value={field.value}
-                onChange={field.onChange}
-                onBlur={field.onBlur}
-              />
-            )}
-          />
-        </Form.Item>
-      ) : null}
-      <Form.Item label="Примітка" htmlFor="operation-note" style={{ marginBottom: 0 }}>
-        <Controller
-          control={control}
-          name="note"
-          render={({ field }) => (
-            <Input.TextArea
-              id="operation-note"
-              aria-label="Примітка"
-              autoSize={{ minRows: 2, maxRows: 6 }}
-              {...field}
+          {(field) => (
+            <BasisDocumentSelect
+              id="operation-basis-document"
+              label="Документ-підстава"
+              allowedDocumentTypeIds={selectedOperationType.allowedDocumentTypeIds}
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
             />
           )}
-        />
-      </Form.Item>
+        </Field>
+      ) : null}
+      <Field name="note" id="operation-note" label="Примітка" spacing="none">
+        {(field) => (
+          <Input.TextArea
+            id="operation-note"
+            aria-label="Примітка"
+            autoSize={{ minRows: 2, maxRows: 6 }}
+            {...field}
+          />
+        )}
+      </Field>
     </Space>
   );
 }

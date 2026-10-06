@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, Card, Flex, Form, Space } from 'antd';
 import { useNavigate } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { InfoHint } from '../../../../renderer/lib/components';
 import { parseQuantityMilli } from '../../../../renderer/lib/parse-quantity';
 import { useOperationTypes } from '../../../operation-types';
@@ -59,13 +59,7 @@ export function OperationForm({
   // React Hook Form itself is created once and never `reset` (docs/rules/renderer.md §5 — a failed
   // save keeps entered values), so a plain `useWatch` on this same `control`, further down, is
   // enough to read the currently selected primitive on every render.
-  const {
-    control,
-    formState: { errors },
-    handleSubmit,
-    setError,
-    setValue,
-  } = useForm<OperationFormInput, undefined, OperationFormValues>({
+  const form = useForm<OperationFormInput, undefined, OperationFormValues>({
     // A custom resolver, not `zodResolver(buildOperationFormSchema({ primitive }))` directly:
     // `primitive` needs the *currently validated* `operationTypeId`, which only exists once this
     // very `useForm()` call returns a `control` — so it cannot be read via `useWatch(control, …)`
@@ -93,6 +87,7 @@ export function OperationForm({
     },
     defaultValues,
   });
+  const { control, handleSubmit, setError } = form;
   const applySaveFailure = useSaveFailure({ setError, message: 'Не вдалося зберегти операцію' });
 
   const navigate = useNavigate();
@@ -193,76 +188,70 @@ export function OperationForm({
   // state, and two finishing actions (§8.3, крок 7) each carry their own intent instead of one
   // shared `onFinish`.
   return (
-    <Form
-      layout="vertical"
-      aria-label={mode === 'create' ? 'Форма створення операції' : 'Форма редагування операції'}
-      className={styles.form}
-    >
-      <Space direction="vertical" size="large" className={styles.stack}>
-        <Card title="Основні дані" size="small" className={styles.card}>
-          <OperationHeaderFields
-            primitiveScope={scope}
-            control={control}
-            errors={errors}
-            setValue={setValue}
-          />
-        </Card>
+    <FormProvider {...form}>
+      <Form
+        layout="vertical"
+        aria-label={mode === 'create' ? 'Форма створення операції' : 'Форма редагування операції'}
+        className={styles.form}
+      >
+        <Space direction="vertical" size="large" className={styles.stack}>
+          <Card title="Основні дані" size="small" className={styles.card}>
+            <OperationHeaderFields primitiveScope={scope} />
+          </Card>
 
-        <Card
-          title={
-            <Flex align="center" gap={6}>
-              {copy.holderCardTitle}
-              <InfoHint text={copy.holderHint} />
-            </Flex>
-          }
-          size="small"
-          className={styles.card}
-        >
-          <OperationHolderFields control={control} errors={errors} primitive={selectedPrimitive} />
-        </Card>
-
-        <Card
-          title={copy.linesTitle}
-          size="small"
-          className={styles.card}
-        >
-          <OperationLinesFields
-            control={control}
-            errors={errors}
-            primitive={selectedPrimitive}
-            consequences={consequences}
-            sourceShares={sourceBalances.data ?? []}
-            sourcePreviewReady={
-              sourceLocationId !== '' &&
-              sourceBalances.data !== undefined &&
-              !sourceBalances.isError
+          <Card
+            title={
+              <Flex align="center" gap={6}>
+                {copy.holderCardTitle}
+                <InfoHint text={copy.holderHint} />
+              </Flex>
             }
-            destinationPreviewReady={
-              destinationLocationId !== '' &&
-              destinationBalances.data !== undefined &&
-              !destinationBalances.isError
-            }
-            sourcePreviewLoading={sourceBalances.isLoading}
-            destinationPreviewLoading={destinationBalances.isLoading}
-            onResolveLabel={handleResolveLabel}
-          />
-        </Card>
-      </Space>
+            size="small"
+            className={styles.card}
+          >
+            <OperationHolderFields primitive={selectedPrimitive} />
+          </Card>
 
-      <Space className={styles.actions} size="middle">
-        <Button onClick={() => navigate({ to: '/operations' })}>Скасувати</Button>
-        <Button loading={isSaving} onClick={handleSubmit((values) => submit(values, onSaveDraft))}>
-          Зберегти чернетку
-        </Button>
-        <Button
-          type="primary"
-          loading={isSaving}
-          onClick={handleSubmit((values) => submit(values, onSaveAndPost))}
-        >
-          {copy.postAction}
-        </Button>
-        <InfoHint text={copy.draftHint} />
-      </Space>
-    </Form>
+          <Card title={copy.linesTitle} size="small" className={styles.card}>
+            <OperationLinesFields
+              primitive={selectedPrimitive}
+              consequences={consequences}
+              sourceShares={sourceBalances.data ?? []}
+              sourcePreviewReady={
+                sourceLocationId !== '' &&
+                sourceBalances.data !== undefined &&
+                !sourceBalances.isError
+              }
+              destinationPreviewReady={
+                destinationLocationId !== '' &&
+                destinationBalances.data !== undefined &&
+                !destinationBalances.isError
+              }
+              sourcePreviewLoading={sourceBalances.isLoading}
+              destinationPreviewLoading={destinationBalances.isLoading}
+              onResolveLabel={handleResolveLabel}
+            />
+          </Card>
+        </Space>
+
+        <Space className={styles.actions} size="middle">
+          <Button onClick={() => navigate({ to: '/operations' })}>Скасувати</Button>
+          <Button
+            loading={isSaving}
+            onClick={handleSubmit((values) => submit(values, onSaveDraft))}
+          >
+            Зберегти чернетку
+          </Button>
+          <Button
+            type="primary"
+            loading={isSaving}
+            onClick={handleSubmit((values) => submit(values, onSaveAndPost))}
+          >
+            {copy.postAction}
+          </Button>
+          <InfoHint text={copy.draftHint} />
+        </Space>
+      </Form>
+    </FormProvider>
   );
 }

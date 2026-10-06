@@ -1,16 +1,10 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Button, Form, Input, Tooltip, Typography } from 'antd';
+import { Button, Input, Tooltip, Typography } from 'antd';
 import { useEffect } from 'react';
-import {
-  Controller,
-  useController,
-  useFieldArray,
-  useWatch,
-  type Control,
-  type FieldErrors,
-} from 'react-hook-form';
+import { useController, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import type { AvailableBalanceDto, InventorySummaryDto } from '../../../../shared/contracts';
 import type { MovementPrimitive } from '../../../../shared/schemas';
+import { formFieldFor } from '../../../../renderer/lib/components';
 import { formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/format-quantity';
 import {
   formatInventoryItemLabel,
@@ -19,19 +13,14 @@ import {
 } from '../../../inventory';
 import { mechanismCopy, type BalanceSide } from '../../model/mechanism-copy';
 import { changesServiceState, takesFromSource } from '../../model/mechanism-sides';
-import {
-  emptyOperationLine,
-  type OperationFormInput,
-  type OperationFormValues,
-} from '../../model/operation-form-schema';
+import { emptyOperationLine, type OperationFormInput } from '../../model/operation-form-schema';
 import type { PostingConsequence } from '../../model/posting-consequences';
 import { lineShareLaunch, OperationLineShareSelect, shareValue } from '../OperationLineShareSelect';
 import styles from './OperationLinesFields.module.css';
 
+const Field = formFieldFor<OperationFormInput>();
+
 type OperationLinesFieldsProps = {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  readonly control: Control<OperationFormInput, any, OperationFormValues>;
-  readonly errors: FieldErrors<OperationFormInput>;
   readonly primitive: MovementPrimitive | null;
   readonly consequences: readonly PostingConsequence[];
   /** Частки тримача джерела для всіх обраних номерів — з них рядок вибирає свою частку. */
@@ -48,10 +37,9 @@ type OperationLinesFieldsProps = {
 /**
  * React Hook Form's `useFieldArray` is the only correct mechanism here — Ant Design's `Form.List`
  * would make its own validation/state a second owner of the same array, which CLAUDE.md forbids.
+ * Reads the surrounding `FormProvider`.
  */
 export function OperationLinesFields({
-  control,
-  errors,
   primitive,
   consequences,
   sourceShares,
@@ -61,6 +49,7 @@ export function OperationLinesFields({
   destinationPreviewLoading,
   onResolveLabel,
 }: OperationLinesFieldsProps) {
+  const { control } = useFormContext<OperationFormInput>();
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
   const lines = useWatch({ control, name: 'lines' });
   const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
@@ -95,9 +84,7 @@ export function OperationLinesFields({
       <div className={`${gridClassName} ${styles.header}`} aria-hidden="true">
         <span className={styles.index}>№</span>
         <span className={styles.item}>Майно</span>
-        <span className={styles.quantity}>
-          {quantityColumn}
-        </span>
+        <span className={styles.quantity}>{quantityColumn}</span>
         {balanceSides.length > 0 ? (
           <span className={styles.balances}>
             {balanceSides.map((side) => (
@@ -113,8 +100,6 @@ export function OperationLinesFields({
           key={field.id}
           index={index}
           className={`${gridClassName} ${styles.row}`}
-          control={control}
-          errors={errors}
           needsSource={needsSource}
           sourceHolder={sourceHolder}
           takenShareValues={
@@ -162,9 +147,6 @@ type OperationLineRowProps = {
   readonly takenShareValues: ReadonlySet<string>;
   readonly index: number;
   readonly className: string;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  readonly control: Control<OperationFormInput, any, OperationFormValues>;
-  readonly errors: FieldErrors<OperationFormInput>;
   readonly balanceSides: readonly BalanceSide[];
   readonly consequences: readonly PostingConsequence[];
   readonly primitive: MovementPrimitive | null;
@@ -188,8 +170,6 @@ function OperationLineRow({
   takenShareValues,
   index,
   className,
-  control,
-  errors,
   balanceSides,
   consequences,
   primitive,
@@ -204,11 +184,18 @@ function OperationLineRow({
   onRemove,
   onResolveLabel,
 }: OperationLineRowProps) {
-  const inventoryItemId = useWatch({ control, name: `lines.${index}.inventoryItemId` });
-  const { field: shareField } = useController({
+  // Both fields of the line: the share select writes them together, and the plain item select
+  // resets the share when the item changes.
+  const { control } = useFormContext<OperationFormInput>();
+  const { field: itemField, fieldState: itemState } = useController({
+    control,
+    name: `lines.${index}.inventoryItemId`,
+  });
+  const { field: shareField, fieldState: shareState } = useController({
     control,
     name: `lines.${index}.serviceOperationId`,
   });
+  const inventoryItemId = itemField.value;
   const summaryData = inventorySummary;
   const sourceConsequence = consequences.find((row) => row.holder === 'SOURCE');
 
@@ -221,14 +208,11 @@ function OperationLineRow({
     }
   }, [summaryData, inventoryItemId, onResolveLabel]);
 
-  const lineErrors = errors.lines?.[index];
   const lineNumber = index + 1;
-  const quantityError =
-    lineErrors?.quantity?.message ??
-    (sourcePreviewReady && !sourcePreviewLoading && sourceConsequence?.isNegative
+  const shortageError =
+    sourcePreviewReady && !sourcePreviewLoading && sourceConsequence?.isNegative
       ? 'Недостатньо доступного майна'
-      : undefined);
-  const inventoryError = lineErrors?.inventoryItemId?.message;
+      : undefined;
 
   return (
     <div className={className} role="group" aria-label={`Рядок майна ${lineNumber}`}>
@@ -237,79 +221,66 @@ function OperationLineRow({
       </span>
       <div className={styles.item}>
         {needsSource ? (
-          <Controller
-            control={control}
+          <OperationLineShareSelect
+            id={`operation-line-${index}-inventory`}
+            primitive={primitive}
+            holder={sourceHolder}
+            line={{ inventoryItemId, serviceOperationId: shareField.value }}
+            itemShares={itemShares}
+            summary={summaryData}
+            summaryError={inventorySummaryError}
+            takenValues={takenShareValues}
+            error={itemState.error?.message ?? shareState.error?.message}
+            onChange={(next) => {
+              itemField.onChange(next.inventoryItemId);
+              shareField.onChange(next.serviceOperationId);
+            }}
+            onBlur={itemField.onBlur}
+          />
+        ) : (
+          <Field
             name={`lines.${index}.inventoryItemId`}
-            render={({ field }) => (
-              <OperationLineShareSelect
+            id={`operation-line-${index}-inventory`}
+            spacing="none"
+          >
+            {(field) => (
+              <InventoryItemSelect
                 id={`operation-line-${index}-inventory`}
-                primitive={primitive}
-                holder={sourceHolder}
-                line={{ inventoryItemId: field.value, serviceOperationId: shareField.value }}
-                itemShares={itemShares}
-                summary={summaryData}
-                summaryError={inventorySummaryError}
-                takenValues={takenShareValues}
-                error={inventoryError ?? lineErrors?.serviceOperationId?.message}
+                label="Майно"
+                value={field.value}
+                selectedItem={summaryData}
+                // The parent owns one summary query for all rows. Forward its Ukrainian failure
+                // through the provided-selection source instead of quietly showing a bare id.
+                selectedItemError={inventoryItemId === '' ? null : inventorySummaryError}
                 onChange={(next) => {
-                  field.onChange(next.inventoryItemId);
-                  shareField.onChange(next.serviceOperationId);
+                  field.onChange(next);
+                  // Надходження частки не бере: рядок починає з частки на зберіганні.
+                  shareField.onChange('');
                 }}
                 onBlur={field.onBlur}
               />
             )}
-          />
-        ) : (
-          <Form.Item
-            validateStatus={inventoryError ? 'error' : ''}
-            help={inventoryError}
-            style={{ marginBottom: 0 }}
-          >
-            <Controller
-              control={control}
-              name={`lines.${index}.inventoryItemId`}
-              render={({ field }) => (
-                <InventoryItemSelect
-                  id={`operation-line-${index}-inventory`}
-                  label="Майно"
-                  value={field.value}
-                  selectedItem={summaryData}
-                  // The parent owns one summary query for all rows. Forward its Ukrainian failure
-                  // through the provided-selection source instead of quietly showing a bare id.
-                  selectedItemError={inventoryItemId === '' ? null : inventorySummaryError}
-                  onChange={(next) => {
-                    field.onChange(next);
-                    // Надходження частки не бере: рядок починає з частки на зберіганні.
-                    shareField.onChange('');
-                  }}
-                  onBlur={field.onBlur}
-                />
-              )}
-            />
-          </Form.Item>
+          </Field>
         )}
       </div>
-      <Form.Item
+      <Field
+        name={`lines.${index}.quantity`}
+        id={`operation-line-${index}-quantity`}
+        extraError={shortageError}
+        spacing="none"
         className={styles.quantity}
-        validateStatus={quantityError ? 'error' : ''}
-        help={quantityError}
-        style={{ marginBottom: 0 }}
       >
-        <Controller
-          control={control}
-          name={`lines.${index}.quantity`}
-          render={({ field }) => (
-            <Input
-              id={`operation-line-${index}-quantity`}
-              aria-label={mechanismCopy(primitive).quantityAriaLabel}
-              inputMode="decimal"
-              placeholder="0"
-              suffix={summaryData?.unit}
-              {...field}
-            />
-          )}
-        />
-      </Form.Item>
+        {(field) => (
+          <Input
+            id={`operation-line-${index}-quantity`}
+            aria-label={mechanismCopy(primitive).quantityAriaLabel}
+            inputMode="decimal"
+            placeholder="0"
+            suffix={summaryData?.unit}
+            {...field}
+          />
+        )}
+      </Field>
       {balanceSides.length > 0 ? (
         <div className={styles.balances}>
           {balanceSides.map((side) => {

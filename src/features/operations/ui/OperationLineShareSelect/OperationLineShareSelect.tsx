@@ -38,9 +38,14 @@ type OperationLineShareSelectProps = {
 };
 
 /**
- * Одне поле «Майно» для рядка, що бере майно в тримача (спека §8.3, «Частка в рядку»): вибір
- * варіанта задає і номер, і частку. Рядок надходження частки не має і лишається з
- * `InventoryItemSelect`.
+ * The single «Майно» field of a line that takes property from a holder (spec §8.3, «Частка в
+ * рядку»): choosing an option sets both the item and its share. An incoming line has no share and
+ * keeps `InventoryItemSelect`.
+ *
+ * A deliberate exception to `FormField`: one control writes two form fields (`inventoryItemId` and
+ * `serviceOperationId`), while `FormField` binds exactly one `name`. So this component keeps its
+ * own `Form.Item`, takes both values as `line` and reports a choice through `onChange(line)`; the
+ * line row binds both fields with `useController`.
  */
 export function OperationLineShareSelect({ holder, ...props }: OperationLineShareSelectProps) {
   if (holder === null) {
@@ -128,11 +133,7 @@ function HolderShareSelect({
   const message = error ?? stateMessage;
 
   return (
-    <Form.Item
-      validateStatus={message ? 'error' : ''}
-      help={message}
-      style={{ marginBottom: 0 }}
-    >
+    <Form.Item validateStatus={message ? 'error' : ''} help={message} style={{ marginBottom: 0 }}>
       <SearchSelect
         id={id}
         label="Майно"
