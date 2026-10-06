@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { App as AntdApp, Button, Form } from 'antd';
+import { Alert, App as AntdApp, Button, Form } from 'antd';
 import { useEffect, useRef } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import type { InventoryCardDto } from '../../../../shared/contracts';
@@ -43,17 +43,6 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
     inventoryNumber !== inventory.inventoryNumber ||
     unitPrice !== inventoryDetailsFormDefaults(inventory).unitPrice;
 
-  useEffect(() => {
-    if (hasPriceOrNumberChange) {
-      notification.warning({
-        key: 'inventory-price-number-change',
-        message: 'Історичні зв’язки та кількість не зміняться',
-        description:
-          'Зміна номера оновить реквізит картки; зміна ціни перераховує її поточну вартість.',
-      });
-    }
-  }, [hasPriceOrNumberChange, notification]);
-
   // A sanctioned §8 effect: the saved inventory is an authoritative value that arrives later, and
   // the form must follow it. `updatedAt` is the marker that a genuinely newer version arrived; a
   // dirty form is left alone unless the user's own save is what produced that version, so a
@@ -96,6 +85,14 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
   return (
     <Form layout="vertical" onFinish={submitInventoryForm}>
       <InventoryDetailsFields control={control} errors={errors} />
+      {hasPriceOrNumberChange ? (
+        <Alert
+          type="warning"
+          showIcon
+          title="Історичні зв’язки та кількість не зміняться"
+          description="Зміна номера оновить реквізит картки; зміна ціни перераховує її поточну вартість."
+        />
+      ) : null}
       <FormActions status={isDirty ? 'Є незбережені зміни' : 'Змін немає'}>
         <Button
           htmlType="button"

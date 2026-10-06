@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { App as AntdApp, Button, Card, Flex, Modal, Typography } from 'antd';
 import { InfoHint } from '../../../../renderer/lib/components';
 import {
@@ -16,32 +16,20 @@ export function FreshDatabaseSection({ onReplacementFinished }: FreshDatabaseSec
   const { notification } = AntdApp.useApp();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const createDatabase = useCreateDatabaseMutation();
-  /**
-   * `createDatabase.data`/`.error` are the only values TanStack Query keeps
-   * referentially stable between renders; `replacementOutcomeOf` always
-   * returns a new object, so building `outcome` straight from it on every
-   * render would retrigger the effect below forever.
-   */
-  const outcome = useMemo(
-    () =>
-      replacementOutcomeOf({
-        value: createDatabase.data,
-        error: publicErrorOf(createDatabase.error, 'Не вдалося створити нову базу'),
-      }),
-    [createDatabase.data, createDatabase.error],
-  );
 
-  useEffect(() => {
-    if (outcome) {
-      onReplacementFinished(outcome);
-    }
-  }, [outcome, onReplacementFinished]);
+  function finishReplacement(outcome: ReplacementOutcome | null): void {
+    if (!outcome) return;
+    setConfirmOpen(false);
+    onReplacementFinished(outcome);
+  }
 
   async function createFreshDatabase(createBackup: boolean): Promise<void> {
     try {
-      await createDatabase.mutateAsync(createBackup);
+      const result = await createDatabase.mutateAsync(createBackup);
+      finishReplacement(replacementOutcomeOf({ value: result, error: null }));
     } catch (error) {
       const failure = publicErrorOf(error, 'Не вдалося створити нову базу');
+      finishReplacement(replacementOutcomeOf({ value: undefined, error: failure }));
       if (failure?.code !== 'REPLACEMENT_INTERRUPTED') {
         notification.error(failureNotification(error, 'Не вдалося створити нову базу'));
       }
@@ -68,7 +56,7 @@ export function FreshDatabaseSection({ onReplacementFinished }: FreshDatabaseSec
         </Button>
       </Flex>
       <Modal
-        open={confirmOpen && !outcome}
+        open={confirmOpen}
         title="Створити резервну копію перед новою базою?"
         onCancel={() => setConfirmOpen(false)}
         footer={

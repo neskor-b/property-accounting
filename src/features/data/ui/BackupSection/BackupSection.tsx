@@ -1,4 +1,3 @@
-import { useEffect, useMemo } from 'react';
 import { App as AntdApp, Button, Card, Flex, Popconfirm, Typography } from 'antd';
 import {
   failureNotification,
@@ -19,26 +18,6 @@ export function BackupSection({ onReplacementFinished }: BackupSectionProps) {
   const { notification } = AntdApp.useApp();
   const backup = useCreateBackupMutation();
   const restore = useRestoreBackupMutation();
-  /**
-   * `restore.data`/`restore.error` are the only values TanStack Query keeps
-   * referentially stable between renders; `replacementOutcomeOf` always
-   * returns a new object, so building `restoreOutcome` straight from it on
-   * every render would retrigger the effect below forever.
-   */
-  const restoreOutcome = useMemo(
-    () =>
-      replacementOutcomeOf({
-        value: restore.data,
-        error: publicErrorOf(restore.error, 'Не вдалося відновити резервну копію'),
-      }),
-    [restore.data, restore.error],
-  );
-
-  useEffect(() => {
-    if (restoreOutcome) {
-      onReplacementFinished(restoreOutcome);
-    }
-  }, [restoreOutcome, onReplacementFinished]);
 
   async function createBackup(): Promise<void> {
     try {
@@ -63,9 +42,13 @@ export function BackupSection({ onReplacementFinished }: BackupSectionProps) {
 
   async function restoreBackup(): Promise<void> {
     try {
-      await restore.mutateAsync();
+      const result = await restore.mutateAsync();
+      const outcome = replacementOutcomeOf({ value: result, error: null });
+      if (outcome) onReplacementFinished(outcome);
     } catch (error) {
       const failure = publicErrorOf(error, 'Не вдалося відновити резервну копію');
+      const outcome = replacementOutcomeOf({ value: undefined, error: failure });
+      if (outcome) onReplacementFinished(outcome);
       if (failure?.code === 'REPLACEMENT_INTERRUPTED') return;
       notification.error({
         ...failureNotification(error, 'Не вдалося відновити резервну копію'),

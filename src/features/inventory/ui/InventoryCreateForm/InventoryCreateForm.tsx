@@ -1,12 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link } from '@tanstack/react-router';
-import { App as AntdApp, Button, Form, Radio } from 'antd';
-import { useEffect, useState } from 'react';
+import { Button, Form, Radio } from 'antd';
+import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
 import type { OperationPostRequest } from '../../../../shared/schemas';
 import { FormActions, FormSection } from '../../../../renderer/lib/components';
 import { generateAccountingNumber } from '../../../../renderer/lib/generate-accounting-number';
+import { useSaveFailure } from '../../../../renderer/lib/notifications';
 import { useOperationTypes } from '../../../operation-types';
 import { canPostInitialBalance, incomingOperationTypes } from '../../model/initial-balance-policy';
 import {
@@ -18,14 +19,11 @@ import {
 } from '../../model/inventory-create-schema';
 import { inventoryCreateFailureField } from '../../model/inventory-save-failure';
 import { operationSaveFailureField } from '../../model/operation-save-failure';
+import { InventoryCreationError } from '../../model/useInventoryCreation';
 import { AttachedDocumentField } from '../AttachedDocumentField';
 import { InitialBalanceFields } from '../InitialBalanceFields';
 import { InventoryDetailsFields } from '../InventoryDetailsFields';
 import styles from './InventoryCreateForm.module.css';
-import {
-  failureNotification,
-  publicErrorOf,
-} from '../../../../renderer/lib/invoke-accounting-api';
 
 // Два способи з §8.2.1. Наслідки кожного видно до вибору — тому текст, а не підказка.
 const entryOptions = [
@@ -43,8 +41,6 @@ const entryOptions = [
 
 type InventoryCreateFormProps = {
   readonly createdInventory: InventorySummaryDto | null;
-  readonly cardError: Error | null;
-  readonly postingError: Error | null;
   readonly isSaving: boolean;
   readonly saveCardOnly: (values: InventoryCreateFormValues) => Promise<void>;
   readonly saveWithInitialBalance: (
@@ -55,20 +51,16 @@ type InventoryCreateFormProps = {
 
 export function InventoryCreateForm({
   createdInventory,
-  cardError,
-  postingError,
   isSaving,
   saveCardOnly,
   saveWithInitialBalance,
 }: InventoryCreateFormProps) {
-  const { notification } = AntdApp.useApp();
   // The default date is read once per mount: a form that quietly changed its own date at midnight
   // would be a second owner of the value the user is looking at.
   const [defaultValues] = useState(() => inventoryCreateDefaults(todayIsoDate()));
   const {
     control,
     formState: { errors },
-    getValues,
     handleSubmit,
     setError,
     setValue,
@@ -76,60 +68,34 @@ export function InventoryCreateForm({
     resolver: zodResolver(inventoryCreateSchema),
     defaultValues,
   });
+  const applyCardFailure = useSaveFailure({ setError, message: 'Не вдалося створити картку майна' });
+  const applyPostingFailure = useSaveFailure({ setError, message: 'Не вдалося зберегти операцію' });
 
   const entry = useWatch({ control, name: 'entry' });
   const operationTypeId = useWatch({ control, name: 'operationTypeId' });
   const documentId = useWatch({ control, name: 'documentId' });
-  // The same cached query the fields below use: configuration comes from a hook, never from a
-  // prop that forwards what a hook already provides (docs/rules/renderer.md §2).
   const operationTypes = useOperationTypes();
   const selectedOperationType =
     incomingOperationTypes(operationTypes.data ?? []).find((type) => type.id === operationTypeId) ?? null;
   const canPost = canPostInitialBalance({ operationType: selectedOperationType, documentId });
 
-  useEffect(() => {
-    if (!cardError) return;
-    const failure = publicErrorOf(cardError, 'Не вдалося створити картку майна');
-    const chosen = getValues();
-    const failedField = failure
-      ? inventoryCreateFailureField(failure.code, {
-          bookId: chosen.bookId !== '',
-          categoryId: chosen.categoryId !== '',
-        })
-      : null;
-    if (failure && failedField) {
-      setError(failedField, { type: 'server', message: failure.message }, { shouldFocus: true });
-      return;
+  async function save(values: InventoryCreateFormValues, saving: Promise<void>): Promise<void> {
+    try {
+      await saving;
+    } catch (error) {
+      if (!(error instanceof InventoryCreationError)) throw error;
+      if (error.step === 'CARD') {
+        applyCardFailure(error.failure, (code) =>
+          inventoryCreateFailureField(code, {
+            bookId: values.bookId !== '',
+            categoryId: values.categoryId !== '',
+          }),
+        );
+        return;
+      }
+      applyPostingFailure(error.failure, operationSaveFailureField);
     }
-    notification.error({
-      key: 'inventory-create-card-error',
-      ...failureNotification(cardError, 'Не вдалося створити картку майна'),
-    });
-  }, [cardError, getValues, notification, setError]);
-
-  useEffect(() => {
-    if (!postingError) return;
-    const failure = publicErrorOf(postingError, 'Не вдалося зберегти операцію');
-    const failedField = failure ? operationSaveFailureField(failure.code) : null;
-    if (failure && failedField) {
-      setError(failedField, { type: 'server', message: failure.message }, { shouldFocus: true });
-      return;
-    }
-    notification.error({
-      key: 'inventory-create-posting-error',
-      ...failureNotification(postingError, 'Не вдалося зберегти операцію'),
-    });
-  }, [notification, postingError, setError]);
-
-  useEffect(() => {
-    if (createdInventory) {
-      notification.success({
-        key: 'inventory-card-created',
-        message: 'Картку створено',
-        description: `${createdInventory.inventoryNumber} · ${createdInventory.name}`,
-      });
-    }
-  }, [createdInventory, notification]);
+  }
 
   // Ant Design's Form supplies layout only. Three finishing actions (§8.2.1) mean each button
   // carries its own intent instead of one `onFinish` — the intent is the operation's state, a
@@ -214,7 +180,7 @@ export function InventoryCreateForm({
         }
       >
         {createdInventory === null && entry === 'CARD_ONLY' ? (
-          <Button type="primary" loading={isSaving} onClick={handleSubmit((values) => saveCardOnly(values))}>
+          <Button type="primary" loading={isSaving} onClick={handleSubmit((values) => save(values, saveCardOnly(values)))}>
             Зберегти картку
           </Button>
         ) : (
@@ -224,7 +190,7 @@ export function InventoryCreateForm({
                 posting needs does not exist yet. */}
             <Button
               loading={isSaving}
-              onClick={handleSubmit((values) => saveWithInitialBalance(values, 'DRAFT'))}
+              onClick={handleSubmit((values) => save(values, saveWithInitialBalance(values, 'DRAFT')))}
             >
               Зберегти чернетку
             </Button>
@@ -232,7 +198,7 @@ export function InventoryCreateForm({
               type="primary"
               disabled={!canPost}
               loading={isSaving}
-              onClick={handleSubmit((values) => saveWithInitialBalance(values, 'POSTED'))}
+              onClick={handleSubmit((values) => save(values, saveWithInitialBalance(values, 'POSTED')))}
             >
               {createdInventory ? 'Повторити проведення' : 'Зберегти й провести'}
             </Button>
