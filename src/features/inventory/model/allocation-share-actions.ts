@@ -1,6 +1,7 @@
 import type { AllocationTreeRow } from './buildAllocationTree';
 import type { InventoryAllocationRow, ShareAction } from './buildInventoryAllocationRows';
 
+/** One entry of a row's «Операції» menu: the action, its label and the share it acts on. */
 export type ShareActionEntry = {
   readonly action: ShareAction;
   readonly label: string;

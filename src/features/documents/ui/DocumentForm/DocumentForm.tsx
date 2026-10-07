@@ -27,8 +27,8 @@ export function DocumentForm({ document, saveDocumentDetails, isSaving }: Docume
   const documentTypes = useDocumentTypes();
   const documentType =
     documentTypes.data?.find((type) => type.id === document.documentTypeId) ?? null;
-  // Rebuilt on every render on purpose: React Hook Form reads the resolver at validation time, so
-  // its identity is never a dependency, and §7 forbids memoisation without one of its two reasons.
+  // Rebuilt on every render: React Hook Form reads the resolver at validation time, so its
+  // identity is never a dependency.
   const schema = documentType ? buildDocumentFormSchema(documentType) : null;
 
   const form = useForm<DocumentFormInput, undefined, DocumentFormValues>({

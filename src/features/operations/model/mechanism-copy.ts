@@ -1,11 +1,13 @@
 import type { MovementPrimitive } from '../../../shared/schemas';
 
+/** One balance column of the lines table: which holder it shows, its title and its cell label. */
 export type BalanceSide = {
   readonly holder: 'SOURCE' | 'DESTINATION';
   readonly columnTitle: string;
   readonly cellLabel: string;
 };
 
+/** Every user-facing text of the operation wizard that depends on the mechanism. */
 export type MechanismCopy = {
   readonly dateLabel: string;
   readonly holderCardTitle: string;
