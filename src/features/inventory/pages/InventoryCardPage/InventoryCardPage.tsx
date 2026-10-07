@@ -11,6 +11,8 @@ import { Page, QueryState } from '../../../../renderer/lib/components';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { InventorySummary } from '../../ui/InventorySummary';
 import { inventoryUpdateRequestFrom } from '../../model/inventory-form-request';
+import { buildInventoryAllocationRows } from '../../model/buildInventoryAllocationRows';
+import { initialExpandedKeys } from '../../model/buildAllocationTree';
 import type { InventoryDetailsFormValues } from '../../model/inventory-form-schema';
 import { InventoryCardTabs } from '../../ui/InventoryCardTabs';
 
@@ -19,7 +21,7 @@ const inventoryCardRoute = getRouteApi('/inventory/$inventoryId');
 export function InventoryCardPage() {
   const { notification, modal } = AntdApp.useApp();
   const { inventoryId } = inventoryCardRoute.useParams();
-  const { tab } = inventoryCardRoute.useSearch();
+  const { tab, holdersExpanded } = inventoryCardRoute.useSearch();
   const navigate = inventoryCardRoute.useNavigate();
   const card = useInventoryCardQuery(inventoryId);
   const update = useInventoryUpdateMutation(inventoryId);
@@ -92,6 +94,18 @@ export function InventoryCardPage() {
               onTabChange={(nextTab) =>
                 navigate({ search: (current) => ({ ...current, tab: nextTab }) })
               }
+              allocationView={{
+                expandedKeys: initialExpandedKeys(
+                  buildInventoryAllocationRows(loaded.holderDistribution),
+                  holdersExpanded,
+                ),
+                // Expanding a row refines this screen, not a step the history arrows should replay.
+                onExpandedKeysChange: (keys) =>
+                  navigate({
+                    search: (current) => ({ ...current, holdersExpanded: [...keys] }),
+                    replace: true,
+                  }),
+              }}
               saveInventoryDetails={saveInventoryDetails}
               isSaving={update.isPending}
             />

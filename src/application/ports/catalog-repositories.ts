@@ -83,6 +83,8 @@ export type InventoryHolderDto = {
   readonly serviceOperationId: string | null;
   readonly servedSince: string | null;
   readonly serviceText: string;
+  /** How long the share has been in service; `null` for a stored share. */
+  readonly servicePeriodText: string | null;
   readonly quantityMilli: number;
   readonly valueMinor: number;
 };

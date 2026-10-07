@@ -74,6 +74,7 @@ const share: InventoryAllocationRow = {
   serviceOperationId: 'launch',
   servedSince: '2026-10-01',
   serviceText: '',
+  servicePeriodText: null,
   quantityMilli: 2500,
   valueMinor: 1000,
 };

@@ -10,6 +10,7 @@ it('keeps location/person totals and exposes only individual service shares as l
     personName: 'Іван',
     valueMinor: 0,
     serviceText: '',
+    servicePeriodText: null,
   };
   const locations = buildInventoryAllocationRows([
     { ...base, quantityMilli: 2500, serviceOperationId: null, servedSince: null },
@@ -49,6 +50,7 @@ it('preserves every holder and share across a large distribution without mixing 
         quantityMilli: 1000,
         valueMinor: 0,
         serviceText: '',
+        servicePeriodText: null,
         serviceOperationId: entry ? `operation-${location}-${person}-${entry}` : null,
         servedSince: entry ? '2026-10-01' : null,
       })),

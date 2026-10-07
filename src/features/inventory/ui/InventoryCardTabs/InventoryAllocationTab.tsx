@@ -1,11 +1,14 @@
 import { Empty } from 'antd';
 import type { InventoryCardDto } from '../../../../shared/contracts';
 import { buildInventoryAllocationRows } from '../../model/buildInventoryAllocationRows';
-import { InventoryAllocationTable } from './InventoryAllocationTable';
+import { InventoryAllocationTable, type AllocationView } from './InventoryAllocationTable';
 
-type InventoryAllocationTabProps = { readonly inventory: InventoryCardDto };
+type InventoryAllocationTabProps = {
+  readonly inventory: InventoryCardDto;
+  readonly allocationView: AllocationView;
+};
 
-export function InventoryAllocationTab({ inventory }: InventoryAllocationTabProps) {
+export function InventoryAllocationTab({ inventory, allocationView }: InventoryAllocationTabProps) {
   const locations = buildInventoryAllocationRows(inventory.holderDistribution);
   if (!locations.length)
     return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Майна на залишку немає" />;
@@ -14,6 +17,7 @@ export function InventoryAllocationTab({ inventory }: InventoryAllocationTabProp
       inventoryItemId={inventory.id}
       locations={locations}
       unit={inventory.unit}
+      allocationView={allocationView}
     />
   );
 }

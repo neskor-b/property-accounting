@@ -50,6 +50,7 @@ import {
   type HolderFilter,
 } from '../../domain/inventory';
 import {
+  formatServicePeriod,
   formatServiceState,
   formatShareService,
   summarizeService,
@@ -76,7 +77,7 @@ type InventoryRow = Omit<
   readonly isActive: number;
 };
 
-type InventoryHolderRow = Omit<InventoryHolderDto, 'valueMinor' | 'serviceText'>;
+type InventoryHolderRow = Omit<InventoryHolderDto, 'valueMinor' | 'serviceText' | 'servicePeriodText'>;
 
 type InventoryDocumentRow = Omit<InventoryDocumentDto, 'isSigned' | 'isManuallyLinked'> & {
   readonly isSigned: number;
@@ -551,6 +552,8 @@ export class SqliteInventoryRepository implements InventoryRepository {
     return holders.map((holder, index) => ({
       ...holder,
       serviceText: formatShareService(holder.servedSince, today),
+      servicePeriodText:
+        holder.servedSince === null ? null : formatServicePeriod(holder.servedSince, today),
       valueMinor: allocations.value[index]?.valueMinor ?? 0,
     }));
   }

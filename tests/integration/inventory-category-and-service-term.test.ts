@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { CreateInventoryInput, UpdateInventoryInput } from '../../src/application/ports/catalog-repositories';
 import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
+import { formatServicePeriod } from '../../src/domain/inventory-service-term';
 import type { OperationDraft } from '../../src/domain/operations';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteInventoryRepository, SqliteReferenceRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
@@ -33,7 +34,7 @@ afterEach(() => {
   directories.clear();
 });
 
-function setup() {
+function setup(cardDay = today) {
   const directory = mkdtempSync(join(tmpdir(), 'property-accounting-term-'));
   directories.add(directory);
   const context = openDatabase(join(directory, 'accounting.sqlite'));
@@ -52,7 +53,7 @@ function setup() {
   const repository = new SqliteInventoryRepository(sqlite, {
     createId: randomUUID,
     now: () => new Date().toISOString(),
-    today: () => today,
+    today: () => cardDay,
   });
   const operations = new PostOperation(
     new SqliteOperationRepository(sqlite),
@@ -231,6 +232,7 @@ describe('card distribution by share', () => {
         serviceOperationId: null,
         servedSince: null,
         serviceText: 'на зберіганні',
+        servicePeriodText: null,
         quantityMilli: 5000,
         valueMinor: 5000,
       },
@@ -242,6 +244,7 @@ describe('card distribution by share', () => {
         serviceOperationId: first,
         servedSince: '2026-09-27',
         serviceText: 'в експлуатації з 27.09.2026 · 7 днів',
+        servicePeriodText: '7 днів',
         quantityMilli: 10_000,
         valueMinor: 10_000,
       },
@@ -253,9 +256,24 @@ describe('card distribution by share', () => {
         serviceOperationId: second,
         servedSince: '2026-10-01',
         serviceText: 'в експлуатації з 01.10.2026 · 3 дні',
+        servicePeriodText: '3 дні',
         quantityMilli: 10_000,
         valueMinor: 10_000,
       },
+    ]);
+  });
+
+  it('card share carries its service period text', async () => {
+    const base = setup('2026-10-06');
+    const id = base.addCard();
+    await base.post(id, { typeId: 'opening', date: '2026-01-01', quantityMilli: 2000 });
+    const launch = await base.post(id, { typeId: 'commissioning', date: '2026-01-06', quantityMilli: 1000 });
+
+    const card = await base.repository.getCard(id);
+
+    expect(card?.holderDistribution.map((share) => [share.serviceOperationId, share.servicePeriodText])).toEqual([
+      [null, null],
+      [launch, formatServicePeriod('2026-01-06', '2026-10-06')],
     ]);
   });
 

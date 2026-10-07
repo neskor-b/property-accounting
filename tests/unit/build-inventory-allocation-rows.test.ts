@@ -13,6 +13,7 @@ function share(overrides: Partial<Share>): Share {
     serviceOperationId: null,
     servedSince: null,
     serviceText: 'на зберіганні',
+    servicePeriodText: null,
     quantityMilli: 1000,
     valueMinor: 10000,
     ...overrides,

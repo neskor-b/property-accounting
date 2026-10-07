@@ -5,6 +5,7 @@ import type { InventoryDetailsFormValues } from '../../model/inventory-form-sche
 import { InventoryForm } from '../InventoryForm';
 import styles from './InventoryCardTabs.module.css';
 import { InventoryAllocationTab } from './InventoryAllocationTab';
+import type { AllocationView } from './InventoryAllocationTable';
 import { InventoryDocumentsTab } from './InventoryDocumentsTab';
 import { InventoryOperationHistoryTab } from './InventoryOperationHistoryTab';
 
@@ -12,6 +13,7 @@ type InventoryCardTabsProps = {
   readonly inventory: InventoryCardDto;
   readonly tab: InventoryCardTab;
   readonly onTabChange: (tab: InventoryCardTab) => void;
+  readonly allocationView: AllocationView;
   readonly saveInventoryDetails: (values: InventoryDetailsFormValues) => Promise<void>;
   readonly isSaving: boolean;
 };
@@ -20,6 +22,7 @@ export function InventoryCardTabs({
   inventory,
   tab,
   onTabChange,
+  allocationView,
   saveInventoryDetails,
   isSaving,
 }: InventoryCardTabsProps) {
@@ -40,7 +43,7 @@ export function InventoryCardTabs({
         {
           key: 'holders' satisfies InventoryCardTab,
           label: 'Розподіл',
-          children: <InventoryAllocationTab key={inventory.id} inventory={inventory} />,
+          children: <InventoryAllocationTab inventory={inventory} allocationView={allocationView} />,
         },
         {
           key: 'history' satisfies InventoryCardTab,

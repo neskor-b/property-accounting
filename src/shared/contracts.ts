@@ -236,6 +236,8 @@ export type InventoryCardDto = InventorySummaryDto & {
     readonly serviceOperationId: string | null;
     readonly servedSince: string | null;
     readonly serviceText: string;
+    /** How long the share has been in service, e.g. «9 місяців»; `null` for a stored share. */
+    readonly servicePeriodText: string | null;
     readonly quantityMilli: number;
     readonly valueMinor: number;
   }[];

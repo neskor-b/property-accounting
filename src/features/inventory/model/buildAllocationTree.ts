@@ -53,3 +53,42 @@ export function buildAllocationTree(
     })),
   }));
 }
+
+/** Rows the table renders: every location, plus the children of each expanded branch. */
+export function visibleRowCount(
+  rows: readonly AllocationTreeRow[],
+  expandedKeys: readonly string[],
+): number {
+  return rows.reduce(
+    (count, location) =>
+      count +
+      1 +
+      (expandedKeys.includes(location.key)
+        ? (location.children ?? []).reduce(
+            (sum, person) =>
+              sum + 1 + (expandedKeys.includes(person.key) ? (person.children?.length ?? 0) : 0),
+            0,
+          )
+        : 0),
+    0,
+  );
+}
+
+/** People of a location row who are named, leaving out the share held without a person. */
+export function responsibleCount(location: AllocationTreeRow): number {
+  return (
+    location.children?.filter(
+      (child) => (child.person?.storedShare ?? child.person?.serviceShares[0])?.personId != null,
+    ).length ?? 0
+  );
+}
+
+/** Keys expanded when the table opens: the user's choice once made (`stored`), otherwise the only
+ * location of a card that stands in one place. */
+export function initialExpandedKeys(
+  locations: readonly InventoryAllocationLocation[],
+  stored: readonly string[] | null,
+): readonly string[] {
+  if (stored !== null) return stored;
+  return locations.length === 1 ? [locations[0].key] : [];
+}
