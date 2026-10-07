@@ -2428,7 +2428,7 @@ describe('document catalog service', () => {
   });
 
   it('finds a document by its register_entry_number with partial match', async () => {
-    // Task 5: Пошук документів — номер документа й номер запису в журналі
+    // Task 5: Document search — document number and journal entry number
     // Confirms that register_entry_number is now in the search clause and matches partially
     const context = openTestDatabase();
     const references = createReferenceService(context);
@@ -2525,7 +2525,7 @@ describe('document catalog service', () => {
   });
 
   it('does not find documents when searching by document type name or status name', async () => {
-    // Task 5: Пошук документів — decision 26 removes type/status names from search
+    // Task 5: Document search — decision 26 removes type/status names from search
     // Confirms that typing a document type name or status name in the search query string finds nothing
     const context = openTestDatabase();
     const documentTypes = createDocumentTypeService(context);

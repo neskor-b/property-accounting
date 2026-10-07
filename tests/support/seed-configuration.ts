@@ -1,10 +1,10 @@
 import type BetterSqlite3 from 'better-sqlite3';
 
 /**
- * Конфігурація обліку, яку схема заводила до пункту 12a. Продакшн-база стартує
- * порожньою (рішення 93): назви типів і статусів — паперові артефакти
- * користувача, а не універсальні значення. Тести, яким набір потрібен як тло,
- * заводять його самі через цю фікстуру.
+ * The accounting configuration the schema seeded before item 12a. The production database starts
+ * empty (decision 93): type and status names are the user's paper artifacts,
+ * not universal values. Tests that need the set as a backdrop
+ * create it themselves through this fixture.
  */
 const configurationSql = `
   INSERT INTO operation_types (id, name, primitive, basis_document_required)

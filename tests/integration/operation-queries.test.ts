@@ -78,8 +78,8 @@ async function seed(context: DatabaseContext) {
     throw new Error('seed: operation type');
   }
 
-  // Картку заводить прямий запис, а не `ManageInventory`: запити операцій
-  // перевіряються окремо від каталогу майна.
+  // The card is created by a direct write, not by `ManageInventory`: operation queries
+  // are verified separately from the inventory catalog.
   const itemId = 'item-laptop';
   sqlite
     .prepare(
@@ -400,51 +400,51 @@ describe('SqliteOperationQueries.getCard', () => {
     const context = openTestDatabase();
     const { queries, postedId, operations, itemId, source, destination } = await seed(context);
 
-    // Перевірити, що операція без документа несе null для обидва значення
+    // Verify that an operation without a document carries null for both values
     const cardWithoutDoc = await queries.getCard(postedId);
     expect(cardWithoutDoc?.documentId).toBeNull();
     expect(cardWithoutDoc?.documentTypeId).toBeNull();
 
-    // Створити операцію з документом: вставити operation_type, document_type, статус та документ
+    // Create an operation with a document: insert operation_type, document_type, status and document
     const docTypeId = 'test-doc-type-id';
     const docId = 'test-doc-id';
     const opTypeIdWithDoc = 'test-op-type-with-doc';
 
-    // Отримати статус з бази (є стандартні статуси в schema)
+    // Get a status from the database (the schema has standard statuses)
     const status = context.sqlite.prepare(`SELECT id FROM statuses LIMIT 1`).get() as { id: string } | undefined;
     if (!status) throw new Error('No statuses found in database');
 
-    // Вставити тип документа
+    // Insert a document type
     context.sqlite.prepare(
       `INSERT INTO document_types (id, name, causes_movement, requires_number, requires_document_date, requires_register, requires_register_entry_number, is_active)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(docTypeId, 'Тестовий тип документа', 1, 0, 0, 0, 0, 1);
 
-    // Пов'язати тип документа зі статусом
+    // Link the document type to the status
     context.sqlite.prepare(
       `INSERT INTO document_type_statuses (document_type_id, status_id, sort_order, is_final)
        VALUES (?, ?, ?, ?)`,
     ).run(docTypeId, status.id, 0, 0);
 
-    // Вставити документ
+    // Insert a document
     context.sqlite.prepare(
       `INSERT INTO documents (id, document_type_id, status_id, note)
        VALUES (?, ?, ?, ?)`,
     ).run(docId, docTypeId, status.id, 'тестовий документ');
 
-    // Вставити тип операції, який дозволяє цей документ
+    // Insert an operation type that allows this document
     context.sqlite.prepare(
       `INSERT INTO operation_types (id, name, primitive, basis_document_required, is_active)
        VALUES (?, ?, ?, ?, ?)`,
     ).run(opTypeIdWithDoc, 'Тип з документом', 'TRANSFER', 0, 1);
 
-    // Дозволити документ для цього типу операції
+    // Allow the document for this operation type
     context.sqlite.prepare(
       `INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
        VALUES (?, ?)`,
     ).run(opTypeIdWithDoc, docTypeId);
 
-    // Створити операцію з документом
+    // Create an operation with a document
     const operationWithDoc = await operations.execute({
       operationTypeId: opTypeIdWithDoc, state: 'POSTED', operationDate: '2026-08-14',
       note: null, documentId: docId, source, destination,
@@ -452,7 +452,7 @@ describe('SqliteOperationQueries.getCard', () => {
     });
     if (!operationWithDoc.ok) throw new Error(`operation with doc: ${operationWithDoc.error.code}`);
 
-    // Перевірити, що операція з документом несе обидва значення
+    // Verify that an operation with a document carries both values
     const cardWithDoc = await queries.getCard(operationWithDoc.value.id);
     expect(cardWithDoc?.documentId).toBe(docId);
     expect(cardWithDoc?.documentTypeId).toBe(docTypeId);
@@ -476,7 +476,7 @@ describe('SqliteOperationQueries.availableBalances', () => {
     const context = openTestDatabase();
     const { queries, operations, itemId, source } = await seed(context);
 
-    // Записати іще одну операцію в місце джерела без особи
+    // Record one more operation into the source place without a person
     const noPersonDest = { locationId: source.locationId, personId: null };
     const withoutPerson = await operations.execute({
       operationTypeId: 'opening', state: 'POSTED', operationDate: '2026-08-11',
@@ -599,7 +599,7 @@ describe('SqliteOperationQueries.sourcePeople', () => {
       .prepare("INSERT INTO responsible_people (id, name, created_at, updated_at) VALUES ('p-3', 'Сидоренко С. С.', '2026-08-01', '2026-08-01')")
       .run();
 
-    // Надходження без особи в те саме місце та особі в інше місце не мають потрапити до відповіді.
+    // An intake without a person into the same place and one with a person into another place must not appear in the response.
     const withoutPerson = await operations.execute({
       operationTypeId: 'opening', state: 'POSTED', operationDate: '2026-08-11',
       note: null, documentId: null, source: null, destination: { locationId: source.locationId, personId: null },
@@ -610,7 +610,7 @@ describe('SqliteOperationQueries.sourcePeople', () => {
       note: null, documentId: null, source: null, destination,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, serviceOperationId: null }],
     });
-    // Особа, що отримала майно й віддала все, має нульовий залишок.
+    // A person who received the inventory and gave it all away has a zero balance.
     const received = await operations.execute({
       operationTypeId: 'opening', state: 'POSTED', operationDate: '2026-08-11',
       note: null, documentId: null, source: null, destination: { locationId: source.locationId, personId: 'p-3' },

@@ -346,7 +346,7 @@ describe('ExportInventoryList.execute', () => {
       destinationPath: '/tmp/list.xlsx',
     });
 
-    // Дропнути її означало б, що перелік «усі картки» перестав бути переліком усіх карток.
+    // Dropping it would mean the "all cards" list stopped being a list of all cards.
     expect(writer.lastTable?.rows).toHaveLength(2);
     const dataRow = writer.lastTable?.rows[0];
     expect(dataRow?.cells[7]).toEqual({ kind: 'QUANTITY', milli: 0 });

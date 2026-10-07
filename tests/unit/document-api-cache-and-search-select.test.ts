@@ -99,8 +99,8 @@ describe('document self-exclusion pagination', () => {
   });
 
   it('ends paging when a source that drops records reports no server page after this one', () => {
-    // Сторінка відкинула записи, тож видима кількість менша за `total`: без явного кінця поле
-    // попросило б «наступну» сторінку з видимого зсуву й прочитало б ті самі картки вдруге.
+    // The page dropped records, so the visible count is less than `total`: without an explicit end the field
+    // would ask for the "next" page from the visible offset and read the same cards a second time.
     const lastPage = { items: ['card-1'], total: 3, nextOffset: null };
 
     expect(nextSearchSelectPageOffset(lastPage, [lastPage])).toBeUndefined();
