@@ -1,7 +1,7 @@
 import { App as AntdApp, Button, Flex, Typography } from 'antd';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
-import { AlertState, LoadingState, Page } from '../../../../renderer/lib/components';
+import { Page, QueryState } from '../../../../renderer/lib/components';
 import { useTemplateQuery } from '../../api/document-template-api';
 import { templateScopes } from '../../model/template-setup';
 import type { TemplateFieldAddressDto } from '../../model/template-field-kinds';
@@ -34,19 +34,26 @@ export function TemplateSetupPage() {
   return (
     <Page title={template.data?.template.name ?? 'Налаштування шаблону'} subtitle="Налаштуйте заповнення" backTo="/tools/document-templates"
       actions={<Button type="primary" disabled={!template.data || template.isError || editing !== null} onClick={finish}>Завершити налаштування</Button>}>
-      {template.isLoading ? <LoadingState description="Завантаження шаблону…" /> : null}
-      {template.isError ? <AlertState description="Не вдалося завантажити шаблон" /> : null}
-      {template.data ? <Flex vertical gap="middle">
-        <Typography.Paragraph style={{ marginBottom: 0 }}>
-          Вкажіть, які поля заповнювати з довідників. Решту ви вводитимете вручну під час створення документа.
-          {' '}Натисніть на спосіб заповнення, щоб змінити його.
-        </Typography.Paragraph>
-        {saved ? <Typography.Text type="success" role="status">Зміни збережено</Typography.Text> : null}
-        {templateScopes(template.data.form).map((scope) => <ScopeSetupCard key={scope.list ?? ''} scope={scope} details={template.data}
-          onEdit={(address) => { setEditing(address); setSaved(false); }} />)}
-        {editing ? <FieldSetupEditor key={JSON.stringify(editing)} templateId={templateId} address={editing} details={template.data}
-          onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setSaved(true); }} /> : null}
-      </Flex> : null}
+      <QueryState
+        query={template}
+        loading="Завантаження шаблону…"
+        failed="Не вдалося завантажити шаблон"
+        missing="Шаблон не знайдено"
+      >
+        {(details) => (
+          <Flex vertical gap="middle">
+            <Typography.Paragraph style={{ marginBottom: 0 }}>
+              Вкажіть, які поля заповнювати з довідників. Решту ви вводитимете вручну під час створення документа.
+              {' '}Натисніть на спосіб заповнення, щоб змінити його.
+            </Typography.Paragraph>
+            {saved ? <Typography.Text type="success" role="status">Зміни збережено</Typography.Text> : null}
+            {templateScopes(details.form).map((scope) => <ScopeSetupCard key={scope.list ?? ''} scope={scope} details={details}
+              onEdit={(address) => { setEditing(address); setSaved(false); }} />)}
+            {editing ? <FieldSetupEditor key={JSON.stringify(editing)} templateId={templateId} address={editing} details={details}
+              onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setSaved(true); }} /> : null}
+          </Flex>
+        )}
+      </QueryState>
     </Page>
   );
 }

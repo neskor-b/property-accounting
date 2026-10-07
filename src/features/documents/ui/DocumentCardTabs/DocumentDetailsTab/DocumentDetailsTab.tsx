@@ -1,16 +1,15 @@
 import { App as AntdApp } from 'antd';
-import type { useDocumentCardQuery } from '../../../api/document-api';
 import { useDocumentUpdateMutation } from '../../../api/document-api';
 import {
   documentFormValuesToRequest,
   type DocumentFormValues,
 } from '../../../model/document-form-schema';
 import { DocumentForm } from '../../DocumentForm';
+import type { DocumentCardDto } from '../../../../../shared/contracts';
 
-type DocumentCardData = NonNullable<ReturnType<typeof useDocumentCardQuery>['data']>;
 
 interface DocumentDetailsTabProps {
-  document: DocumentCardData;
+  document: DocumentCardDto;
 }
 
 export function DocumentDetailsTab({ document }: DocumentDetailsTabProps) {

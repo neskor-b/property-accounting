@@ -1,6 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Flex } from 'antd';
-import { AlertState, EmptyState, LoadingState, Page } from '../../../../renderer/lib/components';
+import { Page, QueryState } from '../../../../renderer/lib/components';
 import { useDocumentTypes } from '../../api/document-type-api';
 import { DocumentTypeMovementSwitch } from '../../ui/DocumentTypeMovementSwitch';
 import { DocumentTypeNameForm } from '../../ui/DocumentTypeNameForm';
@@ -16,26 +16,29 @@ export function DocumentTypeCardPage() {
   const catalog = useDocumentTypes(true);
 
   const documentType = catalog.data?.find((type) => type.id === documentTypeId) ?? null;
-  if (catalog.isLoading || catalog.isError || !documentType) {
-    return (
-      <Page backTo="/settings" backSearch={{ tab: 'document-types' }} title="Тип документа" subtitle="Картка типу документа, його рух і обов’язкові поля">
-        {catalog.isLoading ? <LoadingState description="Завантаження типу документа…" /> : null}
-        {catalog.isError ? <AlertState description="Не вдалося завантажити тип документа" /> : null}
-        {!catalog.isLoading && !catalog.isError && !documentType ? (
-          <EmptyState description="Тип документа не знайдено" />
-        ) : null}
-      </Page>
-    );
-  }
 
   return (
-    <Page backTo="/settings" backSearch={{ tab: 'document-types' }} title={documentType.name} subtitle="Картка типу документа, його рух і обов’язкові поля">
-      <Flex vertical gap="large" style={{ width: '100%' }}>
-        <DocumentTypeNameForm documentType={documentType} />
-        <DocumentTypeMovementSwitch documentType={documentType} />
-        <DocumentTypeRequirementsForm documentType={documentType} />
-        <DocumentTypeStatusRoute documentTypeId={documentType.id} />
-      </Flex>
+    <Page
+      backTo="/settings"
+      backSearch={{ tab: 'document-types' }}
+      title={documentType ? documentType.name : 'Тип документа'}
+      subtitle="Картка типу документа, його рух і обов’язкові поля"
+    >
+      <QueryState
+        query={{ data: documentType, isLoading: catalog.isLoading, isError: catalog.isError }}
+        loading="Завантаження типу документа…"
+        failed="Не вдалося завантажити тип документа"
+        missing="Тип документа не знайдено"
+      >
+        {(type) => (
+          <Flex vertical gap="large" style={{ width: '100%' }}>
+            <DocumentTypeNameForm documentType={type} />
+            <DocumentTypeMovementSwitch documentType={type} />
+            <DocumentTypeRequirementsForm documentType={type} />
+            <DocumentTypeStatusRoute documentTypeId={type.id} />
+          </Flex>
+        )}
+      </QueryState>
     </Page>
   );
 }

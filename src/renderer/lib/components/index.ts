@@ -2,6 +2,7 @@ export * from './Page';
 export * from './LoadingState';
 export * from './AlertState';
 export * from './EmptyState';
+export * from './QueryState';
 export * from './InfoHint';
 export * from './GuidanceAlert';
 export * from './FilterDrawer';

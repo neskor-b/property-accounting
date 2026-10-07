@@ -1,14 +1,13 @@
 import { Card, Tabs, theme } from 'antd';
-import type { useDocumentCardQuery } from '../../api/document-api';
 import { toDocumentCardTab, type DocumentCardTab } from '../../model/document-card-search-params';
 import { DocumentDetailsTab } from './DocumentDetailsTab';
 import { DocumentLinksTab } from './DocumentLinksTab';
 import { DocumentOperationsTab } from './DocumentOperationsTab';
+import type { DocumentCardDto } from '../../../../shared/contracts';
 
-type DocumentCardData = NonNullable<ReturnType<typeof useDocumentCardQuery>['data']>;
 
 interface DocumentCardTabsProps {
-  document: DocumentCardData;
+  document: DocumentCardDto;
   tab: DocumentCardTab;
   onTabChange: (tab: DocumentCardTab) => void;
 }

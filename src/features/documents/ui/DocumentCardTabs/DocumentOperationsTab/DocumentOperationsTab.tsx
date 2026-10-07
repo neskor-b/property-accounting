@@ -2,15 +2,13 @@ import { Link } from '@tanstack/react-router';
 import { Empty, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { formatQuantity } from '../../../../../renderer/lib/format-quantity';
-import type { LinkedOperationDto, LinkedOperationLineDto } from '../../../../../shared/contracts';
-import type { useDocumentCardQuery } from '../../../api/document-api';
+import type { DocumentCardDto, LinkedOperationDto, LinkedOperationLineDto } from '../../../../../shared/contracts';
 import styles from './DocumentOperationsTab.module.css';
 import { formatDate } from '../../../../../renderer/lib/format-date';
 
-type DocumentCardData = NonNullable<ReturnType<typeof useDocumentCardQuery>['data']>;
 
 interface DocumentOperationsTabProps {
-  document: DocumentCardData;
+  document: DocumentCardDto;
 }
 
 /**

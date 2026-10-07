@@ -7,7 +7,7 @@ import {
   useInventoryCardQuery,
   useInventoryUpdateMutation,
 } from '../../api/inventory-api';
-import { Page, LoadingState, AlertState, EmptyState } from '../../../../renderer/lib/components';
+import { Page, QueryState } from '../../../../renderer/lib/components';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { InventorySummary } from '../../ui/InventorySummary';
 import { inventoryUpdateRequestFrom } from '../../model/inventory-form-request';
@@ -38,26 +38,10 @@ export function InventoryCardPage() {
     }
   }
 
-  if (card.isLoading || card.isError || !card.data) {
-    return (
-      <Page
-        backTo="/inventory"
-        title="Картка майна"
-        subtitle="Картка майна, історія руху, архівний стан і пов’язані операції"
-      >
-        {card.isLoading ? <LoadingState description="Завантаження картки майна…" /> : null}
-        {card.isError ? <AlertState description="Не вдалося завантажити картку майна" /> : null}
-        {!card.isLoading && !card.isError && !card.data ? (
-          <EmptyState description="Картку майна не знайдено" />
-        ) : null}
-      </Page>
-    );
-  }
-
   const inventory = card.data;
   // Експлуатацію змінюють операції над частками з вкладки «Розподіл» (спека часток §5.1).
   const actionItems: MenuProps['items'] = [
-    ...(inventory.isActive ? [{ key: 'archive', label: 'Архівувати', danger: true }] : []),
+    ...(inventory?.isActive ? [{ key: 'archive', label: 'Архівувати', danger: true }] : []),
   ];
 
   function selectAction(key: string): void {
@@ -76,9 +60,9 @@ export function InventoryCardPage() {
   return (
     <Page
       backTo="/inventory"
-      title={inventory.name}
+      title={inventory ? inventory.name : 'Картка майна'}
       subtitle="Картка майна, історія руху, архівний стан і пов’язані операції"
-      titleActions={(
+      titleActions={inventory ? (
         <Dropdown
           trigger={['click']}
           menu={{
@@ -91,20 +75,29 @@ export function InventoryCardPage() {
             Дії <DownOutlined aria-hidden="true" />
           </Button>
         </Dropdown>
-      )}
+      ) : undefined}
     >
-      <Flex vertical gap="large">
-        <InventorySummary inventory={inventory} />
-        <InventoryCardTabs
-          inventory={inventory}
-          tab={tab}
-          onTabChange={(nextTab) =>
-            navigate({ search: (current) => ({ ...current, tab: nextTab }) })
-          }
-          saveInventoryDetails={saveInventoryDetails}
-          isSaving={update.isPending}
-        />
-      </Flex>
+      <QueryState
+        query={card}
+        loading="Завантаження картки майна…"
+        failed="Не вдалося завантажити картку майна"
+        missing="Картку майна не знайдено"
+      >
+        {(loaded) => (
+          <Flex vertical gap="large">
+            <InventorySummary inventory={loaded} />
+            <InventoryCardTabs
+              inventory={loaded}
+              tab={tab}
+              onTabChange={(nextTab) =>
+                navigate({ search: (current) => ({ ...current, tab: nextTab }) })
+              }
+              saveInventoryDetails={saveInventoryDetails}
+              isSaving={update.isPending}
+            />
+          </Flex>
+        )}
+      </QueryState>
     </Page>
   );
 }

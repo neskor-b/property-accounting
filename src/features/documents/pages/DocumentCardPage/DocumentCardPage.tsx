@@ -1,10 +1,8 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { App as AntdApp, Button, Flex, Popconfirm, Tooltip, Typography } from 'antd';
 import {
-  AlertState,
-  EmptyState,
-  LoadingState,
   Page,
+  QueryState,
   TagEditor,
 } from '../../../../renderer/lib/components';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
@@ -28,25 +26,7 @@ export function DocumentCardPage() {
   const deleteDocument = useDocumentDeleteMutation(documentId);
   const setTags = useDocumentTagsMutation(documentId);
 
-  if (card.isLoading || card.isError || !card.data) {
-    return (
-      <Page
-        backTo="/documents"
-        title="Картка документа"
-        subtitle="Опис документа, прив’язані операції, місце в обліку і стан"
-      >
-        {card.isLoading ? <LoadingState description="Завантаження картки документа…" /> : null}
-        {card.isError ? <AlertState description="Не вдалося завантажити картку документа" /> : null}
-        {!card.isLoading && !card.isError && !card.data ? (
-          <EmptyState description="Документ не знайдено" />
-        ) : null}
-      </Page>
-    );
-  }
-
-  const document = card.data;
-  const operationCount = document.linkedOperations.length;
-  const linkCount = document.linkedDocuments.length;
+  const cardDocument = card.data;
 
   async function confirmDelete() {
     try {
@@ -59,65 +39,82 @@ export function DocumentCardPage() {
   }
 
   return (
-    <Page backTo="/documents" title={`${document.documentTypeName} ${document.number ?? ''}`.trim()}>
-      <Flex vertical gap="large">
-        <TagEditor
-          value={document.tags}
-          disabled={setTags.isPending}
-          onChange={(next) =>
-            void setTags
-              .mutateAsync(next)
-              .catch(toastFailure('Не вдалося зберегти позначки'))
-          }
-        />
-        <DocumentSummary document={document} />
-        {/* `state: 'ALL'`: an archived card lists the document on its own tab too, so the count
-            on the link and the list it opens must not disagree. */}
-        {document.linkedInventoryCount > 0 ? (
-          <Link to="/inventory" search={{ query: '', documentId, state: 'ALL' }}>
-            Майно за документом ({document.linkedInventoryCount})
-          </Link>
-        ) : (
-          <Tooltip title="Документ не пов'язаний з жодним майном">
-            <Typography.Text disabled>Майно за документом (0)</Typography.Text>
-          </Tooltip>
-        )}
-        <DocumentCardTabs
-          document={document}
-          tab={tab}
-          onTabChange={(nextTab) =>
-            navigate({ search: (current) => ({ ...current, tab: nextTab }) })
-          }
-        />
-        <GeneratedFilesSection key={documentId} documentId={documentId} />
-        <div className={styles.dangerZone}>
-          <div className={styles.dangerCopy}>
-            <Typography.Text strong>Видалення документа</Typography.Text>
-            <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
-              {operationCount > 0
-                ? `Документ є підставою ${formatUkrainianCount(operationCount, {
-                    one: 'операції', few: 'операцій', many: 'операцій', other: 'операції',
-                  })}. Щоб видалити його, спершу видаліть ці операції або змініть у них підставу.`
-                : 'Документ без операцій можна видалити разом із його зв’язками й позначками.'}
-            </Typography.Paragraph>
-          </div>
-          {operationCount > 0 ? (
-            <Button danger disabled>Видалити документ</Button>
-          ) : (
-            <Popconfirm
-              title="Видалити документ?"
-              description={`Документ зникне з реєстру й головної.${linkCount > 0
-                ? ` Буде знято зв’язки з іншими документами: ${linkCount}.` : ''}`}
-              okText="Видалити"
-              cancelText="Скасувати"
-              okButtonProps={{ danger: true }}
-              onConfirm={confirmDelete}
-            >
-              <Button danger loading={deleteDocument.isPending}>Видалити документ</Button>
-            </Popconfirm>
-          )}
-        </div>
-      </Flex>
+    <Page
+      backTo="/documents"
+      title={cardDocument ? `${cardDocument.documentTypeName} ${cardDocument.number ?? ''}`.trim() : 'Картка документа'}
+      subtitle={cardDocument ? undefined : 'Опис документа, прив’язані операції, місце в обліку і стан'}
+    >
+      <QueryState
+        query={card}
+        loading="Завантаження картки документа…"
+        failed="Не вдалося завантажити картку документа"
+        missing="Документ не знайдено"
+      >
+        {(document) => {
+          const operationCount = document.linkedOperations.length;
+          const linkCount = document.linkedDocuments.length;
+          return (
+            <Flex vertical gap="large">
+              <TagEditor
+                value={document.tags}
+                disabled={setTags.isPending}
+                onChange={(next) =>
+                  void setTags
+                    .mutateAsync(next)
+                    .catch(toastFailure('Не вдалося зберегти позначки'))
+                }
+              />
+              <DocumentSummary document={document} />
+              {/* `state: 'ALL'`: an archived card lists the document on its own tab too, so the count
+                  on the link and the list it opens must not disagree. */}
+              {document.linkedInventoryCount > 0 ? (
+                <Link to="/inventory" search={{ query: '', documentId, state: 'ALL' }}>
+                  Майно за документом ({document.linkedInventoryCount})
+                </Link>
+              ) : (
+                <Tooltip title="Документ не пов'язаний з жодним майном">
+                  <Typography.Text disabled>Майно за документом (0)</Typography.Text>
+                </Tooltip>
+              )}
+              <DocumentCardTabs
+                document={document}
+                tab={tab}
+                onTabChange={(nextTab) =>
+                  navigate({ search: (current) => ({ ...current, tab: nextTab }) })
+                }
+              />
+              <GeneratedFilesSection key={documentId} documentId={documentId} />
+              <div className={styles.dangerZone}>
+                <div className={styles.dangerCopy}>
+                  <Typography.Text strong>Видалення документа</Typography.Text>
+                  <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
+                    {operationCount > 0
+                      ? `Документ є підставою ${formatUkrainianCount(operationCount, {
+                          one: 'операції', few: 'операцій', many: 'операцій', other: 'операції',
+                        })}. Щоб видалити його, спершу видаліть ці операції або змініть у них підставу.`
+                      : 'Документ без операцій можна видалити разом із його зв’язками й позначками.'}
+                  </Typography.Paragraph>
+                </div>
+                {operationCount > 0 ? (
+                  <Button danger disabled>Видалити документ</Button>
+                ) : (
+                  <Popconfirm
+                    title="Видалити документ?"
+                    description={`Документ зникне з реєстру й головної.${linkCount > 0
+                      ? ` Буде знято зв’язки з іншими документами: ${linkCount}.` : ''}`}
+                    okText="Видалити"
+                    cancelText="Скасувати"
+                    okButtonProps={{ danger: true }}
+                    onConfirm={confirmDelete}
+                  >
+                    <Button danger loading={deleteDocument.isPending}>Видалити документ</Button>
+                  </Popconfirm>
+                )}
+              </div>
+            </Flex>
+          );
+        }}
+      </QueryState>
     </Page>
   );
 }

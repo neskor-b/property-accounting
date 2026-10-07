@@ -9,16 +9,14 @@ import {
   Typography,
   theme,
 } from 'antd';
-import type { useDocumentCardQuery } from '../../api/document-api';
 import { useDocumentSignedMutation, useDocumentStatusMutation } from '../../api/document-api';
 import { useDocumentTypeStatuses } from '../../../document-types';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
 import { sortedStatusRoute } from '../../model/document-status-route';
-
-type DocumentCardData = NonNullable<ReturnType<typeof useDocumentCardQuery>['data']>;
+import type { DocumentCardDto } from '../../../../shared/contracts';
 
 interface DocumentSummaryProps {
-  document: DocumentCardData;
+  document: DocumentCardDto;
 }
 
 export function DocumentSummary({ document }: DocumentSummaryProps) {

@@ -12,10 +12,8 @@ import {
 } from 'antd';
 import type { ReactNode } from 'react';
 import {
-  AlertState,
-  EmptyState,
-  LoadingState,
   Page,
+  QueryState,
   TagEditor,
 } from '../../../../renderer/lib/components';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
@@ -117,55 +115,42 @@ export function OperationCardPage() {
     });
   }
 
-  if (card.isLoading || card.isError || !card.data) {
-    return (
-      <Page
-        backTo="/operations"
-        title="Картка операції"
-        subtitle="Опис операції, документи, майно, рух і стан проведення"
-      >
-        {card.isLoading ? <LoadingState description="Завантаження картки операції…" /> : null}
-        {card.isError ? <AlertState description="Не вдалося завантажити картку операції" /> : null}
-        {!card.isLoading && !card.isError && !card.data ? (
-          <EmptyState description="Операцію не знайдено" />
-        ) : null}
-      </Page>
-    );
-  }
-
-  const operation = card.data;
-  const isPosted = operation.state === 'POSTED';
-  const copy = mechanismCopy(operation.primitive);
+  const cardOperation = card.data;
+  const isPosted = cardOperation?.state === 'POSTED';
 
   return (
     <Page
       backTo="/operations"
-      title={operation.operationTypeName}
+      title={cardOperation ? cardOperation.operationTypeName : 'Картка операції'}
       subtitle={
-        <>
-          <Typography.Text type="secondary">
-            {formatDate(operation.operationDate)}
-          </Typography.Text>
-          {isPosted ? (
-            <Tag color="green" aria-label="Операцію проведено">
-              Проведено
-            </Tag>
-          ) : (
-            <Tag color="orange" aria-label="Чернетка операції">
-              Чернетка
-            </Tag>
-          )}
-        </>
+        cardOperation ? (
+          <>
+            <Typography.Text type="secondary">
+              {formatDate(cardOperation.operationDate)}
+            </Typography.Text>
+            {isPosted ? (
+              <Tag color="green" aria-label="Операцію проведено">
+                Проведено
+              </Tag>
+            ) : (
+              <Tag color="orange" aria-label="Чернетка операції">
+                Чернетка
+              </Tag>
+            )}
+          </>
+        ) : (
+          'Опис операції, документи, майно, рух і стан проведення'
+        )
       }
       actions={
-        isPosted ? undefined : (
+        cardOperation && !isPosted ? (
           <>
             <Button href={editLinkProps.href} onClick={editLinkProps.onClick}>
               Редагувати
             </Button>
             <Popconfirm
               title="Провести операцію?"
-              description={copy.postConfirm}
+              description={mechanismCopy(cardOperation.primitive).postConfirm}
               okText="Провести"
               cancelText="Скасувати"
               onConfirm={() =>
@@ -183,101 +168,110 @@ export function OperationCardPage() {
               </Button>
             </Popconfirm>
           </>
-        )
+        ) : undefined
       }
     >
-      <Space direction="vertical" size="large" style={{ width: '100%' }}>
-        <TagEditor
-          value={operation.tags}
-          disabled={setTags.isPending}
-          onChange={(next) =>
-            void setTags
-              .mutateAsync(next)
-              .catch(toastFailure('Не вдалося зберегти позначки'))
-          }
-        />
-
-        <Card title={`${copy.cardMovementTitle} · ${formatUkrainianCount(operation.lines.length, positionForms)}`}>
-          <OperationMovementTable
-            primitive={operation.primitive}
-            lines={operation.lines}
-            source={{
-              locationName: operation.sourceLocationName,
-              personName: operation.sourcePersonName,
-            }}
-            destination={{
-              locationName: operation.destinationLocationName,
-              personName: operation.destinationPersonName,
-            }}
-          />
-        </Card>
-
-        <Card title="Реквізити">
-          <Descriptions
-            column={{ xs: 1, lg: 2 }}
-            colon={false}
-            items={[
-              {
-                key: 'document',
-                label: 'Документ-підстава',
-                children:
-                  operation.documentId === null ? (
-                    '—'
-                  ) : (
-                    <Link to="/documents/$documentId" params={{ documentId: operation.documentId }}>
-                      {`${operation.documentTypeName ?? 'Документ'} ${operation.documentNumber ?? 'без номера'}`}
-                    </Link>
-                  ),
-              },
-              {
-                key: 'editedAt',
-                label: 'Редаговано',
-                children: timestampLabel(operation.editedAt),
-              },
-              {
-                key: 'note',
-                label: 'Примітка',
-                span: 'filled',
-                children: operation.note ?? '—',
-              },
-              {
-                key: 'createdAt',
-                label: 'Створено',
-                children: timestampLabel(operation.createdAt),
-              },
-              {
-                key: 'updatedAt',
-                label: 'Оновлено',
-                children: timestampLabel(operation.updatedAt),
-              },
-            ]}
-          />
-        </Card>
-
-        {!isPosted ? (
-          <div className={styles.dangerZone}>
-            <div className={styles.dangerCopy}>
-              <Typography.Text strong>Видалення чернетки</Typography.Text>
-              <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
-                Чернетка ще не впливає на залишки.
-              </Typography.Paragraph>
-            </div>
-            <Popconfirm
-              title="Видалити чернетку операції?"
-              description="Чернетка не впливає на залишки, тож видалення нічого не змінить в обліку."
-              okText="Видалити"
-              cancelText="Скасувати"
-              onConfirm={() =>
-                runMutation(confirmDeleteDraft, 'Не вдалося видалити чернетку операції')
+      <QueryState
+        query={card}
+        loading="Завантаження картки операції…"
+        failed="Не вдалося завантажити картку операції"
+        missing="Операцію не знайдено"
+      >
+        {(operation) => (
+          <Space direction="vertical" size="large" style={{ width: '100%' }}>
+            <TagEditor
+              value={operation.tags}
+              disabled={setTags.isPending}
+              onChange={(next) =>
+                void setTags
+                  .mutateAsync(next)
+                  .catch(toastFailure('Не вдалося зберегти позначки'))
               }
-            >
-              <Button danger loading={deleteDraft.isPending}>
-                Видалити чернетку
-              </Button>
-            </Popconfirm>
-          </div>
-        ) : null}
-      </Space>
+            />
+
+            <Card title={`${mechanismCopy(operation.primitive).cardMovementTitle} · ${formatUkrainianCount(operation.lines.length, positionForms)}`}>
+              <OperationMovementTable
+                primitive={operation.primitive}
+                lines={operation.lines}
+                source={{
+                  locationName: operation.sourceLocationName,
+                  personName: operation.sourcePersonName,
+                }}
+                destination={{
+                  locationName: operation.destinationLocationName,
+                  personName: operation.destinationPersonName,
+                }}
+              />
+            </Card>
+
+            <Card title="Реквізити">
+              <Descriptions
+                column={{ xs: 1, lg: 2 }}
+                colon={false}
+                items={[
+                  {
+                    key: 'document',
+                    label: 'Документ-підстава',
+                    children:
+                      operation.documentId === null ? (
+                        '—'
+                      ) : (
+                        <Link to="/documents/$documentId" params={{ documentId: operation.documentId }}>
+                          {`${operation.documentTypeName ?? 'Документ'} ${operation.documentNumber ?? 'без номера'}`}
+                        </Link>
+                      ),
+                  },
+                  {
+                    key: 'editedAt',
+                    label: 'Редаговано',
+                    children: timestampLabel(operation.editedAt),
+                  },
+                  {
+                    key: 'note',
+                    label: 'Примітка',
+                    span: 'filled',
+                    children: operation.note ?? '—',
+                  },
+                  {
+                    key: 'createdAt',
+                    label: 'Створено',
+                    children: timestampLabel(operation.createdAt),
+                  },
+                  {
+                    key: 'updatedAt',
+                    label: 'Оновлено',
+                    children: timestampLabel(operation.updatedAt),
+                  },
+                ]}
+              />
+            </Card>
+
+            {!isPosted ? (
+              <div className={styles.dangerZone}>
+                <div className={styles.dangerCopy}>
+                  <Typography.Text strong>Видалення чернетки</Typography.Text>
+                  <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
+                    Чернетка ще не впливає на залишки.
+                  </Typography.Paragraph>
+                </div>
+                <Popconfirm
+                  title="Видалити чернетку операції?"
+                  description="Чернетка не впливає на залишки, тож видалення нічого не змінить в обліку."
+                  okText="Видалити"
+                  cancelText="Скасувати"
+                  onConfirm={() =>
+                    runMutation(confirmDeleteDraft, 'Не вдалося видалити чернетку операції')
+                  }
+                >
+                  <Button danger loading={deleteDraft.isPending}>
+                    Видалити чернетку
+                  </Button>
+                </Popconfirm>
+              </div>
+            ) : null}
+          </Space>
+        )}
+      </QueryState>
     </Page>
   );
 }

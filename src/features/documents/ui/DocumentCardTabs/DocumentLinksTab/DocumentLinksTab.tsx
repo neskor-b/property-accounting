@@ -11,10 +11,9 @@ import {
   Typography,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import type { DocumentDto } from '../../../../../shared/contracts';
+import type { DocumentCardDto, DocumentDto } from '../../../../../shared/contracts';
 import { SearchSelect } from '../../../../../renderer/lib/components';
 import { failureNotification } from '../../../../../renderer/lib/invoke-accounting-api';
-import type { useDocumentCardQuery } from '../../../api/document-api';
 import {
   useDocumentLinkMutation,
   useDocumentUnlinkMutation,
@@ -23,10 +22,9 @@ import {
 import styles from './DocumentLinksTab.module.css';
 import { formatDate } from '../../../../../renderer/lib/format-date';
 
-type DocumentCardData = NonNullable<ReturnType<typeof useDocumentCardQuery>['data']>;
 
 interface DocumentLinksTabProps {
-  document: DocumentCardData;
+  document: DocumentCardDto;
 }
 
 export function DocumentLinksTab({ document }: DocumentLinksTabProps) {
