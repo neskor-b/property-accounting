@@ -161,7 +161,7 @@ export function OperationCardPage() {
         missing="Операцію не знайдено"
       >
         {(operation) => (
-          <Space direction="vertical" size="large" style={{ width: '100%' }}>
+          <Space orientation="vertical" size="large" style={{ width: '100%' }}>
             <TagEditor
               value={operation.tags}
               disabled={setTags.isPending}

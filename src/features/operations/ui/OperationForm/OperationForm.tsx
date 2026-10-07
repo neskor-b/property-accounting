@@ -77,7 +77,7 @@ export function OperationForm({
         aria-label={mode === 'create' ? 'Форма створення операції' : 'Форма редагування операції'}
         className={styles.form}
       >
-        <Space direction="vertical" size="large" className={styles.stack}>
+        <Space orientation="vertical" size="large" className={styles.stack}>
           <Card title="Основні дані" size="small" className={styles.card}>
             <OperationHeaderFields primitiveScope={scope} />
           </Card>

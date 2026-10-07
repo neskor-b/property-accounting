@@ -30,7 +30,7 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
     availableTypes.find((type) => type.id === selectedOperationTypeId) ?? null;
 
   return (
-    <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
       <Row gutter={16}>
         <Col xs={24} md={12}>
           <Field

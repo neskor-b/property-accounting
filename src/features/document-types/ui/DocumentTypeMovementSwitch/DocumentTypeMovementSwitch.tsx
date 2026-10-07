@@ -22,7 +22,7 @@ export function DocumentTypeMovementSwitch({ documentType }: DocumentTypeMovemen
         </Flex>
       }
     >
-      <Space direction="vertical" size="small">
+      <Space orientation="vertical" size="small">
         <Space>
           <Switch
             aria-label="Може бути підставою операції"
