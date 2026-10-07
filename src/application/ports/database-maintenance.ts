@@ -9,8 +9,8 @@ export type ForeignKeyProblemDto = {
 };
 
 /**
- * Структурний стан бази: сторінки й зовнішні ключі. Одна форма на дві
- * перевірки — знімка перед запечатуванням і робочої бази у звіті §8.6.
+ * Structural state of the database: pages and foreign keys. One shape for two
+ * checks — the snapshot before sealing and the working database in the §8.6 report.
  */
 export type StructureCheckDto = {
   readonly pages:
@@ -25,7 +25,7 @@ export type StructureCheckDto = {
       };
 };
 
-/** Тимчасова копія робочої бази. Знімок володіє власною текою. */
+/** A temporary copy of the working database. The snapshot owns its own folder. */
 export type DatabaseSnapshot = {
   readonly path: string;
   readonly directory: string;
@@ -50,26 +50,26 @@ export type BackupFailure =
       readonly message: string;
     };
 
-/** Готовий до підміни файл бази. Живе поруч із робочою базою (рішення 88). */
+/** A database file ready to be swapped in. Lives next to the working database (decision 88). */
 export type DatabaseCandidate = { readonly path: string };
 
 /**
- * Відновлення з контейнера завжди отримує аварійну копію за автоматичним
- * шляхом (`emergencyCopyPath()`) — це страховка від чужого файла. Нова
- * порожня база — вибір користувача: `null`, коли він відмовився від копії,
- * інакше шлях, обраний ним самим для збереження копії поточної бази.
+ * A restore from a container always gets an emergency copy at the automatic
+ * path (`emergencyCopyPath()`) — a safeguard against a foreign file. A new
+ * empty database is the user's choice: `null` when they declined the copy,
+ * otherwise the path they chose themselves for saving a copy of the current database.
  */
 export type ReplacementSource =
   | { readonly kind: 'BACKUP_CONTAINER'; readonly containerPath: string }
   | { readonly kind: 'EMPTY_DATABASE'; readonly emergencyCopyDestinationPath: string | null };
 
-/** Аварійна копія фіксує стан «до дії», тому її структура лише називається (рішення 83). */
+/** An emergency copy records the state "before the action", so only its structure is reported (decision 83). */
 export type EmergencyCopyDto = {
   readonly path: string;
   readonly structure: 'VERIFIED' | 'CORRUPT';
 };
 
-/** `null`, коли користувач відмовився від копії перед новою базою. */
+/** `null` when the user declined a copy before the new database. */
 export type ReplacementReceipt = {
   readonly emergencyCopy: EmergencyCopyDto | null;
 };
@@ -94,7 +94,7 @@ export interface WorkingDatabaseReplacement {
   verifyCandidate(
     candidate: DatabaseCandidate,
   ): Promise<Result<StructureCheckDto, MaintenanceError>>;
-  /** Шлях аварійної копії знає адаптер: це знання про розташування робочої бази. */
+  /** The adapter knows the emergency copy path: this is knowledge about where the working database lives. */
   emergencyCopyPath(): string;
   swapWorkingDatabase(
     candidate: DatabaseCandidate,

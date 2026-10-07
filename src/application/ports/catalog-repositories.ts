@@ -18,10 +18,10 @@ export type InventoryStateFilter = 'ACTIVE' | 'ARCHIVED' | 'ALL';
 export type InventorySearch = {
   readonly query: string;
   /**
-   * Точний збіг за ідентифікаторами — фільтр, а не пошук: рішення 26 спеки лишається чинним,
-   * бо пошуковий рядок і далі приймає лише інвентарний номер і найменування. Поле вибору так
-   * дістає підпис уже обраної картки, якої може не бути на завантаженій сторінці. Порожній
-   * набір за контрактом не повертає нічого — та сама семантика, що вже має `documentTypeIds`.
+   * Exact match by identifiers — a filter, not a search: decision 26 of the spec stays in force,
+   * because the search string still accepts only the inventory number and the name. This way a select field
+   * gets the label of an already chosen card that may be absent from the loaded page. An empty
+   * set returns nothing by contract — the same semantics `documentTypeIds` already has.
    */
   readonly ids?: readonly string[];
   readonly limit?: number;
@@ -65,8 +65,8 @@ export type InventorySummaryDto = {
   readonly serviceStateText: string;
   readonly totalQuantityMilli: number;
   readonly totalValueMinor: number;
-  /** Залишок у межах застосованого фільтра тримача (місце і/або особа); `null`, коли жодного не
-   * застосовано. Не залежить від форми запиту — лише його наповнення (рішення 124 спеки). */
+  /** Balance within the applied holder filter (place and/or person); `null` when neither is
+   * applied. Does not depend on the shape of the request — only on how it is filled (decision 124 of the spec). */
   readonly holderQuantityMilli: number | null;
   readonly holderValueMinor: number | null;
   readonly createdAt: string;
@@ -237,7 +237,7 @@ export type DocumentDto = {
   readonly note: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
-  /** Короткі робочі позначки діловода; порядок — порядок введення. */
+  /** Short working labels of the clerk; the order is the order of entry. */
   readonly tags: readonly string[];
 };
 
@@ -257,7 +257,7 @@ export type LinkedOperationLineDto = {
   readonly inventoryName: string;
   readonly unit: string;
   readonly quantityMilli: number;
-  /** Дата запуску частки сторони; `null` — на зберіганні. */
+  /** Start date of the party share; `null` — in storage. */
   readonly sourceServedSince: string | null;
   readonly destinationServedSince: string | null;
 };
@@ -272,9 +272,9 @@ export type DocumentCardDto = DocumentDto & {
 export type DocumentSearch = {
   readonly query: string;
   /**
-   * Точний збіг за ідентифікаторами — той самий фільтр, що й у `InventorySearch`: поле вибору
-   * дістає підпис уже обраного документа, якого може не бути на завантаженій сторінці (список
-   * упорядкований за датою документа спадно). Порожній набір не повертає нічого.
+   * Exact match by identifiers — the same filter as in `InventorySearch`: a select field
+   * gets the label of an already chosen document that may be absent from the loaded page (the list
+   * is ordered by document date, descending). An empty set returns nothing.
    */
   readonly ids?: readonly string[];
   readonly documentTypeIds?: readonly string[];

@@ -1,9 +1,9 @@
 import type { ConfigurationCountsDto } from '../../ports/home-query-repository';
 
 /**
- * Стан налаштування обліку — похідний, без власного стану (рішення 95): крок
- * виконано, якщо у відповідній таблиці є хоч один активний запис. Тому після
- * заміни робочої бази прогрес повертається сам, без окремого коду.
+ * The accounting setup state is derived, with no state of its own (decision 95): a step
+ * is done if the corresponding table has at least one active record. So after
+ * the working database is replaced the progress returns by itself, with no separate code.
  */
 export type SetupStepId =
   | 'statuses'
@@ -22,10 +22,10 @@ export type SetupProgressDto = {
 };
 
 /**
- * Порядок кроків диктує не подання, а зовнішні ключі: маршрут типу документа
- * потребує статусів, перелік допустимих підстав типу операції потребує типів
- * документів, а `balances.location_id NOT NULL` не дає залишку існувати без
- * місця. Саме цей невидимий ланцюг чек-ліст і показує.
+ * The order of the steps is dictated not by presentation but by foreign keys: a document type route
+ * needs statuses, the list of allowed bases of an operation type needs document
+ * types, and `balances.location_id NOT NULL` does not let a balance exist without a
+ * place. This invisible chain is what the checklist shows.
  */
 export function resolveSetupProgress(counts: ConfigurationCountsDto): SetupProgressDto {
   const steps: readonly SetupStepDto[] = [

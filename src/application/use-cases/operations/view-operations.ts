@@ -27,8 +27,8 @@ function normalizeQuery(query: OperationJournalQuery): OperationJournalQuery {
     operationTypeId: optionalText(query.operationTypeId),
     dateFrom: optionalText(query.dateFrom),
     dateTo: optionalText(query.dateTo),
-    // Дефолт «усі», не «проведені»: §15.11 вимагає знайти чернетку, і
-    // журнал — єдине місце, де вона видима взагалі (§8.3).
+    // Default is "all", not "posted": §15.11 requires finding a draft, and
+    // the journal is the only place where it is visible at all (§8.3).
     state: query.state ?? 'ALL',
     editedOnly: query.editedOnly === true ? true : undefined,
     limit: Math.min(Math.max(Math.trunc(requestedLimit), 1), MAXIMUM_PAGE_LIMIT),
@@ -36,7 +36,7 @@ function normalizeQuery(query: OperationJournalQuery): OperationJournalQuery {
   };
 }
 
-/** Tier 3: екранні читання журналу й картки операції. Нічого не пише. */
+/** Tier 3: screen reads of the journal and the operation card. Writes nothing. */
 export class ViewOperations {
   public constructor(private readonly repository: OperationQueryRepository) {}
 

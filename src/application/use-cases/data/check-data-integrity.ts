@@ -18,9 +18,9 @@ export type DataIntegrityReportDto = {
 };
 
 /**
- * Три рівні одного питання «чи цілі дані»: файл і сторінки, звʼязки між
- * рядками, і головний інваріант системи — журнал проти проєкції залишків.
- * Третій рівень бере наявний порт звірки, а не другу реалізацію формули.
+ * Three levels of one question, "is the data intact": the file and pages, the links between
+ * rows, and the main invariant of the system — the journal against the balance projection.
+ * The third level takes the existing reconciliation port, not a second implementation of the formula.
  */
 export class CheckDataIntegrity {
   public constructor(

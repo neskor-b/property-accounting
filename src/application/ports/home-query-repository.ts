@@ -59,10 +59,10 @@ export type HomeDashboardContentDto = {
 };
 
 /**
- * Лічильники таблиць, без яких облік не запрацює. Читаються тим самим
- * фасадом головної, бо єдиний екран, що їх показує, — головна (рішення 97).
- * Назви навмисно не збігаються з `HomeSummaryDto.locationCount`: там ідеться
- * про місця, що тримають залишок, тут — про активні записи довідника.
+ * Counts of the tables without which accounting cannot start. Read by the same
+ * home facade, because the only screen that shows them is the home screen (decision 97).
+ * The names deliberately differ from `HomeSummaryDto.locationCount`: that one counts
+ * places holding a balance, these count active catalog records.
  */
 export type ConfigurationCountsDto = {
   readonly activeStatusCount: number;

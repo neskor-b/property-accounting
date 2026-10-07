@@ -15,11 +15,11 @@ const EMERGENCY_COPY_FAILED_MESSAGE =
   'Заміну скасовано: не вдалося створити аварійну копію поточної бази. Робоча база лишилась без змін';
 
 /**
- * Порядок кроків і є правилом §10: кандидат → перевірка кандидата → аварійна
- * копія → підміна. Робоча база не змінюється, доки перші три кроки не пройшли,
- * а кандидат прибирається в кожній гілці. Аварійна копія відновлення завжди
- * обовʼязкова — страховка від чужого файла; копія перед новою порожньою базою
- * ставиться, лише якщо користувач сам обрав для неї місце (§10, рішення 92).
+ * The order of the steps is the §10 rule: candidate → check the candidate → emergency
+ * copy → swap. The working database does not change until the first three steps have passed,
+ * and the candidate is removed in every branch. The emergency copy of a restore is always
+ * mandatory — a safeguard against a foreign file; a copy before a new empty database
+ * is made only if the user chose a place for it themselves (§10, decision 92).
  */
 export class ReplaceWorkingDatabase {
   public constructor(
@@ -75,9 +75,9 @@ export class ReplaceWorkingDatabase {
   }
 
   /**
-   * Аварійна копія запечатується навіть із пошкодженого знімка (рішення 83):
-   * вона фіксує стан «до дії», а не претендує на здорову базу. Інакше саме той
-   * випадок, заради якого існує відновлення, лишився б без відновлення.
+   * The emergency copy is sealed even from a corrupt snapshot (decision 83):
+   * it records the state "before the action" and does not claim to be a healthy database. Otherwise the very
+   * case for which restoring exists would be left without restoring.
    */
   private async captureEmergencyCopy(
     destinationPath: string,

@@ -181,7 +181,7 @@ export class ManageDocuments {
     return this.repository.setStatus(id, statusId.trim());
   }
 
-  /** Чернетка теж блокує видалення: втрата документа-підстави змінила б її зміст. */
+  /** A draft also blocks deletion: losing the basis document would change its content. */
   public async delete(id: string): Promise<Result<void, DocumentCatalogError>> {
     if (!await this.repository.getCard(id)) {
       return err(documentNotFound(id));

@@ -10,9 +10,9 @@ const SNAPSHOT_CORRUPT_MESSAGE =
   'Копію не створено: перевірка знімка бази виявила пошкодження даних';
 
 /**
- * Порядок кроків і є правилом: знімок → перевірка знімка → запечатування,
- * і тимчасовий знімок прибирається в кожній гілці. Завідомо пошкоджена копія
- * гірша за відсутню, бо створює хибну впевненість (§10, рішення 82).
+ * The order of the steps is the rule: snapshot → check the snapshot → seal,
+ * and the temporary snapshot is removed in every branch. A known-corrupt copy is
+ * worse than none, because it creates false confidence (§10, decision 82).
  */
 export class CreateBackup {
   public constructor(private readonly gateway: DatabaseSnapshotGateway) {}

@@ -2,7 +2,7 @@ import type { MovementPrimitive } from '../../domain/movement';
 import type { OperationState } from '../../domain/operations';
 import type { Page } from './catalog-repositories';
 
-/** Тризначний стан: журнал є єдиним місцем, де видно чернетку (§8.3). */
+/** Three-valued state: the journal is the only place where a draft is visible (§8.3). */
 export type OperationStateFilter = 'DRAFT' | 'POSTED' | 'ALL';
 
 export type OperationJournalQuery = {
@@ -16,8 +16,8 @@ export type OperationJournalQuery = {
 };
 
 /**
- * Рядок журналу. Рядків майна не несе навмисно (рішення 43): §8 забороняє
- * посилання всередині рядка, який сам є посиланням на картку операції.
+ * A journal row. It deliberately carries no inventory rows (decision 43): §8 forbids
+ * a link inside a row that is itself a link to the operation card.
  */
 export type OperationJournalRowDto = {
   readonly id: string;
@@ -39,13 +39,13 @@ export type OperationJournalRowDto = {
 };
 
 /**
- * Рядок картки. Ідентифікатор поруч із назвою — вимога §8: кожна згадка майна
- * є посиланням. Залишки — поточні, за комбінацією «номер + місце + особа»;
- * `null` там, де примітив цього боку не має (docs/rules/backend.md §5).
- * Для проведеної операції вплив є історичним знімком у фактичному порядку
- * `posted_at`: «до» — fold попередніх проведених рухів, «після» — він разом із
- * цією операцією. Для чернетки «до» — поточна проєкція, а «після» — прогноз
- * проведення (§4.6).
+ * A card row. The identifier next to the name is a §8 requirement: every mention of inventory
+ * is a link. Balances are current, by the combination "number + place + person";
+ * `null` where this side has no such primitive (docs/rules/backend.md §5).
+ * For a posted operation the impact is a historical snapshot in the actual order of
+ * `posted_at`: "before" is a fold of the preceding posted movements, "after" is that fold together with
+ * this operation. For a draft, "before" is the current projection and "after" is the
+ * posting forecast (§4.6).
  */
 export type OperationQuantityImpactDto = {
   readonly beforeMilli: number;
@@ -59,10 +59,10 @@ export type OperationCardLineDto = {
   readonly inventoryName: string;
   readonly unit: string;
   readonly quantityMilli: number;
-  /** Запуск частки джерела, як його несе рядок операції; `null` — на зберіганні. Форма
-   * редагування чернетки відкривається з тією самою часткою. */
+  /** Start of the source share as the operation row carries it; `null` — in storage. The draft
+   * edit form opens with the same share. */
   readonly serviceOperationId: string | null;
-  /** Дата запуску частки сторони; `null` — частка на зберіганні або сторони немає. */
+  /** Start date of the party share; `null` — the share is in storage or there is no party. */
   readonly sourceServedSince: string | null;
   readonly destinationServedSince: string | null;
   readonly sourceBalanceMilli: number | null;
@@ -83,10 +83,10 @@ export type OperationCardDto = {
   readonly documentNumber: string | null;
   readonly documentTypeName: string | null;
   /**
-   * Ідентифікатори поруч із назвами — те саме правило, що дало `inventoryItemId`
-   * рядкам картки (docs/rules/backend.md §5). Тут вони потрібні не для посилання:
-   * форма редагування §7.2 наповнюється з цієї картки, а назва місця не обирає
-   * значення поля.
+   * Identifiers next to the names — the same rule that gave `inventoryItemId` to the
+   * card rows (docs/rules/backend.md §5). They are not needed here for linking:
+   * the §7.2 edit form is populated from this card, and a place name does not choose
+   * a field value.
    */
   readonly sourceLocationId: string | null;
   readonly sourcePersonId: string | null;
@@ -104,7 +104,7 @@ export type OperationCardDto = {
   readonly tags: readonly string[];
 };
 
-/** Тримач, для якого рахується доступність: та сама трійка, що й у проєкції. */
+/** The holder for whom availability is computed: the same triple as in the projection. */
 export type AvailableBalanceQuery = {
   readonly inventoryItemIds: readonly string[];
   readonly locationId: string;
@@ -112,9 +112,9 @@ export type AvailableBalanceQuery = {
 };
 
 /**
- * По рядку на додатну частку тримача. Рядка немає там, де залишок частки
- * нульовий: «немає рядка» і нуль — той самий стан обліку. Порядок: номер,
- * `servedSince` (`null` — на зберіганні — першим).
+ * One row per positive holder share. There is no row where the share balance is
+ * zero: "no row" and zero are the same accounting state. Order: number,
+ * `servedSince` (`null` — in storage — first).
  */
 export type AvailableBalanceDto = {
   readonly inventoryItemId: string;
@@ -123,14 +123,14 @@ export type AvailableBalanceDto = {
   readonly quantityMilli: number;
 };
 
-/** Місце, з якого звужується вибір особи сторони вибуття. */
+/** The place that narrows the choice of the person on the disposal side. */
 export type SourcePeopleQuery = { readonly locationId: string };
 
-/** Лише читання. Записувальний бік — `OperationRepository`, і вони не змішуються. */
+/** Read-only. The writing side is `OperationRepository`, and the two are not mixed. */
 export interface OperationQueryRepository {
   list(query: OperationJournalQuery): Promise<Page<OperationJournalRowDto>>;
   getCard(operationId: string): Promise<OperationCardDto | null>;
   availableBalances(query: AvailableBalanceQuery): Promise<readonly AvailableBalanceDto[]>;
-  /** Особи з додатним залишком у місці, за зростанням ідентифікатора; залишки без особи не рахуються. */
+  /** Persons with a positive balance in the place, by ascending identifier; balances without a person are not counted. */
   sourcePeople(query: SourcePeopleQuery): Promise<readonly string[]>;
 }

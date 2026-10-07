@@ -10,9 +10,9 @@ import type { TransactionRunner } from '../../ports/transaction-runner';
 export type RecordTagFailure = RecordTagError | TagLabelError;
 
 /**
- * Tier 2. Позначка не є реквізитом господарського факту: стан операції тут не
- * перевіряється свідомо — проведену операцію можна позначити, і це не проходить
- * через `PostOperation`, тому не вмикає позначку «редаговано».
+ * Tier 2. A label is not an attribute of the business fact: the operation state is deliberately not
+ * checked here — a posted operation can be labelled, and this does not go
+ * through `PostOperation`, so it does not set the "edited" mark.
  */
 export class ManageRecordTags<Transaction = unknown> {
   public constructor(
