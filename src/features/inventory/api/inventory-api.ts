@@ -56,10 +56,8 @@ function inventoryCardOptions(inventoryId: string) {
     queryKey: inventoryKeys.detail(inventoryId),
     queryFn: (): Promise<InventoryCardDto | null> =>
       invokeAccountingApi(() => window.accountingApi.inventory.getCard(inventoryId), 'Не вдалося завантажити картку майна'),
-    // A not-yet-chosen row in the operation wizard's line list carries `inventoryItemId === ''`
-    // (Task 8); firing a real IPC call for it would be wasteful and would hit the backend's
-    // `identifierSchema.min(1)` as a spurious error. Every other caller already always passes a
-    // real route-param id, so this changes nothing for them.
+    // A not-yet-chosen operation line carries `inventoryItemId === ''`, which the backend would
+    // refuse through `identifierSchema.min(1)`.
     enabled: inventoryId !== '',
   });
 }

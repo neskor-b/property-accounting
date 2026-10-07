@@ -49,9 +49,7 @@ export function useDocumentSearch() {
   };
   const filters = documentFiltersFromParams(params);
 
-  /** Applies a full filter draft in one navigation (`docs/rules/renderer.md` §6b): computes the
-   * patch from the draft alone (`documentFilterPatch` is a value rule on the draft, not a
-   * comparison against what's currently applied — see its own doc comment) and resets to page 1. */
+  /** Applies a full filter draft in one navigation and returns to page 1. */
   function applyFilters(next: DocumentFilterValues): void {
     const patch = documentFilterPatch(next);
     navigate({ search: (current) => ({ ...current, ...patch, page: 1 }) });

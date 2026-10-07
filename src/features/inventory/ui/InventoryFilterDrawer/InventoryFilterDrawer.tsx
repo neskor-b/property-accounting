@@ -22,9 +22,7 @@ const stateOptions: Array<{ value: InventoryFilterValues['state']; label: string
 const serviceStateOptions = (['STORED', 'PARTIAL', 'IN_SERVICE'] as const satisfies readonly InventoryServiceStateFilter[])
   .map((value) => ({ value, label: serviceStateLabels[value] }));
 
-// The applied filters are the list screen's route-backed state, owned by `useInventorySearch`.
-// This drawer does not own them: it edits a local draft and reports a finished draft upward via
-// `onApply` (docs/rules/renderer.md §2, §6b) instead of navigating itself field by field.
+// Edits a local draft of the list's applied filters and reports the finished draft via `onApply`.
 type InventoryFilterDrawerProps = {
   readonly filters: InventoryFilterValues;
   readonly onApply: (next: InventoryFilterValues) => void;
@@ -64,9 +62,6 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
   });
 
   function handleOpen(): void {
-    // The draft's whole reason for existing (docs/rules/renderer.md §6b): re-seed from the
-    // currently-applied filters synchronously, before the drawer's content renders, instead of an
-    // effect that would make this a second owner of the applied filters.
     setDraft(filters);
     setDocumentTypeId(null);
   }
@@ -158,8 +153,7 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
           value={draft.state}
           // Three fixed options, never more: no reason to virtualize this list.
           virtual={false}
-          // Unlike the id filters above, state always holds one of its three concrete values —
-          // never cleared to an empty selection (decision 32): no `allowClear` here.
+          // State always holds one of its three values, so it cannot be cleared.
           options={stateOptions}
           onChange={(value) => setDraft({ ...draft, state: value })}
         />

@@ -70,8 +70,10 @@ export function sortedEligibleShares(
 }
 
 /**
- * Which holder cards the line field offers: those the mechanism can take something from.
- * `key` names the rule in the options cache key, because the offer differs by mechanism.
+ * Which holder cards the line field offers: those the mechanism can take something from. A card
+ * with nothing to take (everything already in service, for commissioning) is left out, because
+ * unavailable options would only get in the way of finding the right one. `key` names the rule
+ * in the options cache key, because the offer differs by mechanism.
  */
 export function holderShareOffer(primitive: MovementPrimitive | null): {
   readonly key: string;

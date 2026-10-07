@@ -4,8 +4,7 @@
 // screen and lives in its `model`, not here.
 export { useOperationTypes } from './api/operation-type-api';
 
-// Панель вкладки екрана налаштувань: фіча, що володіє конфігурацією, володіє і єдиним екраном,
-// який її редагує (docs/rules/renderer.md §3a, прецедент ReferenceSection).
+// The settings tab that edits operation types.
 export { OperationTypeSection } from './ui/OperationTypeSection';
 
 // Майстер операції називає механізм, для якого немає активного типу (спека часток §5.1).

@@ -7,14 +7,11 @@ import styles from './SetupChecklist.module.css';
 type SetupStepCopy = {
   readonly title: string;
   readonly hint: string;
-  // Літерали збігаються з вкладками `/settings`; TanStack Router типізує `search`
-  // із самого маршруту, тому тип вкладки не імпортується з фічі `settings`
-  // (§3a: жодних глибоких імпортів між фічами).
+  // The literals match the `/settings` tabs; the router types `search` from the route itself.
   readonly tab: 'statuses' | 'document-types' | 'operation-types' | 'locations';
 };
 
-// Порядок кроків задає бекенд (`resolveSetupProgress`) — тут лише копія до
-// кожного з них. Українська копія живе поруч із фічею, що показує екран (§6).
+// The backend (`resolveSetupProgress`) orders the steps; this is only the copy for each.
 const stepCopy: Readonly<Record<SetupStepId, SetupStepCopy>> = {
   statuses: {
     title: 'Заведіть статуси документів',

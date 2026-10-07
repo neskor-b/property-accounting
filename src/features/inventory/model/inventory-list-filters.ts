@@ -136,17 +136,9 @@ function normalizedFilterValue(value: string | null): string | undefined {
 
 /**
  * Turns the filters drawer's draft into the patch `applyFilters` merges into route `search`.
- *
- * "A sheet only makes sense within the book it belongs to" (decision 36: "аркуш без книги
- * ігнорується") is a *value* rule on the draft alone, not a rule about what used to be applied:
- * this is the exact same shape of rule as documents' type→status relationship, and
- * `documentFilterPatch` originally got it wrong by comparing the draft's own field against
- * whatever was *previously applied* on the route — which silently dropped a status the user had
- * just chosen together with its type on the very first Apply (see that module's doc comment for
- * the full account). This function is single-argument and value-only from the start: it strips
- * `sheet` only when the draft's own `bookId` is falsy/absent, never by comparing `draft.bookId`
- * against anything currently on the route. A freshly chosen book and a valid sheet for it, picked
- * together in one drawer session, both survive unchanged.
+ * Drops `sheet` when the draft itself has no book, judged on the draft alone and never against
+ * what the route currently holds, so a book and its sheet chosen together both survive.
+ * See architecture.md, "Фільтр аркуша — точний збіг, перевірений у застосунковій зоні".
  */
 export function inventoryFilterPatch(draft: InventoryFilterValues): InventoryFilterPatch {
   const bookId = normalizedFilterValue(draft.bookId);
@@ -165,7 +157,7 @@ export function inventoryFilterPatch(draft: InventoryFilterValues): InventoryFil
 
 /** One chip per applied, non-default filter, in a fixed, stable order. A filter whose id-based
  * name is not yet known (`names` returns `undefined`) contributes no chip rather than showing a
- * raw id. The default `state: 'ACTIVE'` contributes no chip (decision 32). */
+ * raw id. The default `state: 'ACTIVE'` contributes no chip. */
 export function inventoryFilterChips(
   filters: InventoryFilterValues,
   names: InventoryFilterChipNames,
@@ -222,16 +214,14 @@ export function inventoryFilterChips(
   return chips;
 }
 
-/** A location and/or a person filter narrows the list to a holder's balance (decision 126: one
- * rule, both filters). The backend fills `holderQuantityMilli`/`holderValueMinor` under exactly
+/** A location and/or a person filter narrows the list to a holder's balance. The backend fills `holderQuantityMilli`/`holderValueMinor` under exactly
  * this same condition, so this is also the switch's visibility rule. */
 export function hasAppliedHolderFilter(filters: InventoryFilterValues): boolean {
   return filters.locationId !== null || filters.personId !== null;
 }
 
 /** Names the balance a "Кількість"/«Загальна вартість» column currently shows, for the column
- * header (decision 124 — the header must say whose number it is, never leave it ambiguous).
- * `null` means no holder filter is applied, so the column stays unqualified as it always was.
+ * header, so it always says whose number it is. `null` means no holder filter is applied, so the column stays unqualified as it always was.
  * Under `TOTAL` the header just says "усього"; under `HOLDER` it names the applied location
  * and/or person by their own resolved name, not a possessive phrase — a free-text name typed by
  * the user cannot be declined into Ukrainian's genitive case reliably. */

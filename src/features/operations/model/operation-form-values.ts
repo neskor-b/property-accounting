@@ -18,9 +18,9 @@ export function quantityText(quantityMilli: number): string {
 }
 
 /**
- * Картка — єдине джерело наповнення форми редагування (рішення 47). Кількість
- * повертається в текст тим самим форматером, яким її показує таблиця, щоб
- * незмінене поле не змінювало числа після збереження.
+ * The edit form's values from the operation card, its only source (see architecture.md, "Картка
+ * операції наповнює форму редагування"). Quantity becomes text through the same formatter the
+ * table uses, so an untouched field saves the same number.
  */
 export function operationFormValuesFromCard(card: OperationCardDto): OperationFormInput {
   return {

@@ -59,8 +59,6 @@ export function DocumentTable({
   onClearFilters,
   emptyAction,
 }: DocumentTableProps) {
-  // Opening a card is navigation to another screen, not this list's own route state, so the
-  // table performs it itself (docs/rules/renderer.md §2) instead of taking a callback prop.
   const navigate = useNavigate();
 
   function openDocumentCard(documentId: string): void {

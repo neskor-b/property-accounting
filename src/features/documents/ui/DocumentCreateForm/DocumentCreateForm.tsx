@@ -21,8 +21,8 @@ import { failureNotification, publicErrorOf } from '../../../../renderer/lib/inv
 const Field = formFieldFor<DocumentCreateFormInput>();
 
 type DocumentCreateFormProps = {
-  // undefined means "every active type"; a narrowed list is what the basis-document modal passes
-  // (Task 9), where only the operation type's allowed types may be created.
+  // undefined means "every active type"; the basis-document modal passes the operation type's
+  // allowed types, the only ones it may create.
   readonly allowedDocumentTypeIds?: readonly string[];
   // An ISO date the caller already knows; the user can still change it.
   readonly initialDocumentDate?: string;
@@ -45,10 +45,8 @@ export function DocumentCreateForm({
   );
 
   const form = useForm<DocumentCreateFormInput, undefined, DocumentCreateFormValues>({
-    // The schema depends on a field of the form it validates (the type decides which requisites are
-    // required, §5.2). Reading the type out of the values being validated is what keeps that from
-    // becoming a circular declaration — and the resolver is read at validation time, so rebuilding
-    // it every render costs nothing and needs no memoisation (`docs/rules/renderer.md` §7).
+    // The chosen type decides which requisites are required, so the schema is rebuilt on every
+    // validation from the values being validated.
     resolver: (values, context, options) =>
       zodResolver(
         buildDocumentCreateSchema(
@@ -103,10 +101,8 @@ export function DocumentCreateForm({
   }
 
   if (availableTypes.length === 0) {
-    // Форма непридатна цілком, а не одним полем, тому це стан екрана (§6c).
-    // Тип документа не заводиться модалкою звідси: він володіє обовʼязковими
-    // реквізитами, ознакою руху й маршрутом статусів, тому має власну картку
-    // налаштувань (рішення 74, поширене рішенням 103 на третє місце).
+    // A document type is not created from here. See architecture.md, "Глухий кут конфігурації
+    // веде на вкладку, а не в модалку".
     return (
       <Alert
         type="info"

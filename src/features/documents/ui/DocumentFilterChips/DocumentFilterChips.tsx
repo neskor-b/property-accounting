@@ -3,10 +3,7 @@ import { useDocumentTypeStatuses, useDocumentTypes } from '../../../document-typ
 import { useReferenceOptions } from '../../../references';
 import { documentFilterChips, type DocumentFilterValues } from '../../model/document-list-filters';
 
-// The applied filters and their removal handlers are the list screen's route-backed state, owned
-// by `useDocumentSearch` (docs/rules/renderer.md §2, §6b). This component never reads the route or
-// any drawer draft itself: it only turns `filters` into chip descriptors and reports removal
-// upward, the same convention `DocumentFilterDrawer` follows for its own props.
+// Turns the applied filters into chips and reports removal upward.
 type DocumentFilterChipsProps = {
   readonly filters: DocumentFilterValues;
   readonly clearFilter: (key: keyof DocumentFilterValues | 'dateRange') => void;
@@ -19,8 +16,7 @@ export function DocumentFilterChips({
   clearFilters,
 }: DocumentFilterChipsProps) {
   const documentTypes = useDocumentTypes(true);
-  // Statuses belong to the *applied* document type, never a drawer draft: chips only ever describe
-  // applied state (docs/rules/renderer.md §6b — "Chips read from the route, never from the draft").
+  // Statuses of the applied document type, not of a drawer draft.
   const statuses = useDocumentTypeStatuses(filters.documentTypeId);
   const registers = useReferenceOptions('DOCUMENT_REGISTER');
 

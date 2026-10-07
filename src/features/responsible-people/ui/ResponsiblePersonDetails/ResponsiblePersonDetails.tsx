@@ -16,7 +16,6 @@ const notSpecified = <Typography.Text type="secondary">Не вказано</Typo
 // Той самий поділ на секції, що й у формі: перегляд і редагування мають виглядати як одна сторінка.
 export function ResponsiblePersonDetails({ person, attributes }: Props) {
   const valueOf = (attributeId: string) => person.attributeValues.find((entry) => entry.attributeId === attributeId)?.value;
-  // Перелік місць — спільна конфігурація, тож приходить хуком, а не пропсом (renderer.md §3a).
   const locations = useReferenceOptions('LOCATION');
   const assignedLocations = (locations.data ?? []).filter((location) => person.locationIds.includes(location.id));
   const shown = attributes.filter((attribute) => attribute.isActive || valueOf(attribute.id) !== undefined);

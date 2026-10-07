@@ -18,7 +18,6 @@ export function LocationPage() {
   // Той самий кешований перелік, що читають картка особи й таблиця осіб: закріплення — це `locationIds` особи.
   const people = useResponsiblePeopleQuery({ includeInactive: true });
 
-  // Екран, до якого заходять зі списку місць: назад — у цей список (§6 renderer.md).
   const header = { backTo: '/settings', backSearch: { tab: 'locations' } } as const;
   if (locations.isLoading || people.isLoading) {
     return <Page title="Місце зберігання" {...header}><LoadingState description="Завантаження місця зберігання…" /></Page>;

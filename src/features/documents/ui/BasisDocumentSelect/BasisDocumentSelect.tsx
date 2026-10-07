@@ -15,7 +15,7 @@ type BasisDocumentSelectProps = {
   readonly id: string;
   readonly label: string;
   // Empty means the operation type allows no basis type at all — which is why the query still
-  // runs: `documentTypeIds: []` returns nothing by contract (Task 1), and the message below says
+  // runs: `documentTypeIds: []` returns nothing by contract, and the message below says
   // why rather than showing an unexplained empty list.
   readonly allowedDocumentTypeIds: readonly string[];
   readonly value: string;

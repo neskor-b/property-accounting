@@ -18,12 +18,11 @@ type OperationHeaderFieldsProps = {
 
 /**
  * The operation's header: type, date, basis document and note. Changing the type clears the
- * fields the new mechanism does not have (decision 48). Reads the surrounding `FormProvider`.
+ * fields the new mechanism does not have, and the basis document. Reads the surrounding
+ * `FormProvider`.
  */
 export function OperationHeaderFields({ primitiveScope = null }: OperationHeaderFieldsProps) {
   const { control, setValue } = useFormContext<OperationFormInput>();
-  // Configuration shared by the whole application arrives through a hook, not through a prop the
-  // page would have to thread (docs/rules/renderer.md §3a).
   const operationTypes = useOperationTypes();
   const selectedOperationTypeId = useWatch({ control, name: 'operationTypeId' });
   const availableTypes = operationTypesForPrimitive(operationTypes.data ?? [], primitiveScope);
@@ -55,9 +54,9 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
                     // The chosen document may belong to a type the new operation type does not allow
                     // — the same protection InitialBalanceFields already applies.
                     setValue('documentId', '');
-                    // Рішення 48: поля, яких новий механізм не має, очищаються в момент зміни типу,
-                    // а не лишаються значенням від механізму, що вже не діє. Тримач механізму
-                    // стану живе в полях джерела, тож він переходить і з руху, і в рух.
+                    // A state mechanism keeps its holder in the source fields, so the holder
+                    // survives a change between a movement and a state mechanism.
+                    // See architecture.md, "Редагування проведеної дозволяє змінити примітив".
                     const nextPrimitive =
                       availableTypes.find((type) => type.id === next)?.primitive ?? null;
                     if (nextPrimitive !== null && !takesFromSource(nextPrimitive)) {
@@ -85,8 +84,8 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
           </Field>
         </Col>
         <Col xs={24} md={12}>
-          {/* §6.2 має на увазі дату операції завжди; §4.6 очікує внесення заднім числом — тож поле
-              видиме й дефолтне на сьогодні (з emptyOperationForm), а не мовчазний штамп. */}
+          {/* Visible and defaulting to today rather than a silent stamp: specification §4.6
+              expects operations entered after the fact. */}
           <Field
             name="operationDate"
             id="operation-date"

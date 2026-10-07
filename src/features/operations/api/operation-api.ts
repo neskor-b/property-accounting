@@ -154,8 +154,8 @@ type AffectedRecords = {
  * the basis document — through their owners' public invalidators.
  *
  * On edit, `previous` and `current` can each name a different set of inventory lines and a
- * different (or absent) document — decision 48 lets editing change the whole operation,
- * basis document included. A card or document dropped from the operation still had its
+ * different (or absent) document: editing may change the whole operation, basis document
+ * included. A card or document dropped from the operation still had its
  * history change, so both sides of the union are invalidated, not just the new one.
  */
 async function invalidateAffectedRecords(

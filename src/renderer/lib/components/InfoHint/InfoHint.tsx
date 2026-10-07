@@ -6,16 +6,14 @@ type InfoHintProps = {
 };
 
 /**
- * Пояснення одного поняття поруч із міткою поля або заголовком секції. Не
- * обгортка заради перейменування (§6): фіксує один вигляд підказки на весь
- * застосунок і робить іконку доступною з клавіатури — інакше кожне місце
- * вирішувало б це саме й по-різному. Де її дозволено ставити — §6c.
+ * Explains one concept next to a field label or a section heading: one look for every hint, an
+ * icon reachable from the keyboard, `text` shown on hover or focus.
  */
 export function InfoHint({ text }: InfoHintProps) {
   return (
     <Tooltip title={text} trigger={['hover', 'focus']}>
-      {/* Іконка несе зміст, тому не aria-hidden (§10): підказка доступна і мишею,
-          і з клавіатури, і зчитувачем екрана — тим самим текстом. */}
+      {/* The icon carries meaning, so it is not aria-hidden: mouse, keyboard and screen reader
+          all reach the same text. */}
       <InfoCircleOutlined
         tabIndex={0}
         aria-label={text}

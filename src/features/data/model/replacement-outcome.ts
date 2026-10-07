@@ -1,9 +1,10 @@
 import type { DatabaseReplacementOutcomeDto, PublicError } from '../../../shared/contracts';
 
 /**
- * Два стани, після яких застосунок непрацездатний до перезапуску: базу
- * замінено, або підміна обірвалась із уже закритим зʼєднанням (рішення 85).
- * Решта відмов лишається звичайним `Alert` у своїй секції.
+ * The two states after which the application is unusable until relaunch: the database was
+ * replaced, or the swap failed after the connection was already closed (see architecture.md,
+ * "Невдала підміна відкочується, зʼєднання не відкривається знову"). Every other refusal stays
+ * an ordinary `Alert` in its own section.
  */
 export type ReplacementOutcome =
   | {

@@ -12,12 +12,12 @@ import type { InventoryCreateFormInput } from '../../model/inventory-create-sche
 /**
  * Picks or creates the one document attached to the new card by hand (§8.2.1). It is not the
  * basis of the opening operation, so any document type is offered. Reads the surrounding
- * `FormProvider`.
+ * `FormProvider`. Uses its own `Form.Item` rather than `FormField`, because the label carries a
+ * tooltip that `FormField` does not offer.
  */
 export function AttachedDocumentField() {
   const [isCreating, setIsCreating] = useState(false);
   const { control } = useFormContext<InventoryCreateFormInput>();
-  // Its own `Form.Item` rather than `FormField`: the label carries a tooltip, which `FormField` does not offer.
   const { field, fieldState } = useController({ control, name: 'attachedDocumentId' });
   const error = fieldState.error?.message;
   const operationDate = useWatch({ control, name: 'operationDate' });

@@ -144,8 +144,8 @@ export function useUpdateResponsiblePerson() {
   });
 }
 
-// Картка місця зберігання зберігає назву й закріплених осіб однією дією (рішення 56): оновлюються і довідник
-// місць, і кеш осіб, бо закріплення читається з `locationIds` особи.
+// Saves a location's name and assigned people in one action and refreshes both the locations
+// catalog and the people cache, since assignments are read from each person's `locationIds`.
 export function useUpdateLocation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -163,7 +163,7 @@ export function useUpdateLocation() {
   });
 }
 
-// Деактивація йде існуючим каналом довідників (рішення 63); власний кеш осіб оновлюється тут.
+// Deactivates through the catalogs' channel and refreshes this feature's own people cache.
 export function useDeactivateResponsiblePerson() {
   const queryClient = useQueryClient();
   const deactivate = useDeactivateReference('RESPONSIBLE_PERSON');

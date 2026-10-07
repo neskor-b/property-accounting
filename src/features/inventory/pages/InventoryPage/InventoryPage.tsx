@@ -60,7 +60,7 @@ export function InventoryPage() {
       const outcome = await exportInventoryList.mutateAsync(
         inventoryExportListRequestFrom(query, filters, holderScope),
       );
-      // Скасування діалогу збереження — не помилка (рішення 81 спеки): без повідомлення.
+      // A cancelled save dialog is not a failure, so it shows nothing.
       if (outcome.status === 'CREATED') {
         // Ключ від шляху: нотифікації накопичуються, і кожна має закриватися своєю кнопкою.
         const notificationKey = `inventory-export:${outcome.filePath}`;

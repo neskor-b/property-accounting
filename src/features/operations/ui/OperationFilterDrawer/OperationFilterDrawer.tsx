@@ -17,9 +17,7 @@ function toFilterDate(value: Dayjs | null): string {
   return value === null ? '' : value.format(filterDateFormat);
 }
 
-// The applied filters are the journal screen's route-backed state, owned by `useOperationJournal`.
-// This drawer does not own them: it edits a local draft and reports a finished draft upward via
-// `onApply` (docs/rules/renderer.md §2, §6b) instead of navigating itself field by field.
+// Edits a local draft of the journal's applied filters and reports the finished draft via `onApply`.
 type OperationFilterDrawerProps = {
   readonly filters: OperationFilterValues;
   readonly onApply: (next: OperationFilterValues) => void;
@@ -37,9 +35,6 @@ export function OperationFilterDrawer({ filters, onApply }: OperationFilterDrawe
   });
 
   function handleOpen(): void {
-    // The draft's whole reason for existing (docs/rules/renderer.md §6b): re-seed from the
-    // currently-applied filters synchronously, before the drawer's content renders, instead of an
-    // effect that would make this a second owner of the applied filters.
     setDraft(filters);
   }
 

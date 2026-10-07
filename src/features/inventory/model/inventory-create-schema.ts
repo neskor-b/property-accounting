@@ -8,8 +8,8 @@ const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/u;
 
 export const inventoryCreateSchema = inventoryDetailsFormSchema
   .extend({
-    // The fork of §8.2.1. Which operation types fill it is configuration, not code (decision 24) —
-    // that list arrives from the operation-types catalog, and only this two-way choice is fixed.
+    // The fork of specification §8.2.1. Which operation types fill it is configuration; only this
+    // two-way choice is fixed.
     entry: z.enum(['CARD_ONLY', 'WITH_BALANCE']),
     operationTypeId: z.string(),
     documentId: z.string(),

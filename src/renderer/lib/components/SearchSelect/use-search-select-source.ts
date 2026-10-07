@@ -79,8 +79,7 @@ export type SearchSelectSelection<Item> =
     };
 
 export type SearchSelectSourceConfig<Item> = {
-  // Keys belong to the feature (docs/rules/renderer.md §4): this module knows no entity and
-  // invalidates nothing.
+  // The feature's own key: this module knows no entity and invalidates nothing.
   readonly optionsQueryKey: readonly unknown[];
   readonly selection: SearchSelectSelection<Item>;
   readonly fetchPage: (request: SearchSelectPageRequest) => Promise<SearchSelectPage<Item>>;
@@ -152,6 +151,8 @@ export function searchSelectOptionState(
   };
 }
 
+/** The next page's offset, or `undefined` when there is none: the page's own `nextOffset` when it
+ * sets one (`null` ends the pages), otherwise the count of items loaded so far. */
 export function nextSearchSelectPageOffset<Item>(
   lastPage: SearchSelectPage<Item>,
   loadedPages: SearchSelectPage<Item>[],
@@ -163,6 +164,11 @@ export function nextSearchSelectPageOffset<Item>(
   return loadedCount < lastPage.total ? loadedCount : undefined;
 }
 
+/**
+ * Data for one `SearchSelect`: server search debounced by 300 ms, pages loaded on `loadMore`, and
+ * the selected record's label even when it lies outside the loaded pages. `reset` clears the
+ * search and invalidates (never removes) the feature's queries under `optionsQueryKey`.
+ */
 export function useSearchSelectSource<Item>(
   config: SearchSelectSourceConfig<Item>,
 ): SearchSelectSource {

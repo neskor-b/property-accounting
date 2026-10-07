@@ -20,8 +20,8 @@ type OperationTableProps = {
   readonly emptyAction?: ReactNode;
 };
 
-// «2 позиції», не перелік номерів: §8 забороняє посилання всередині рядка,
-// який сам відкриває свою сутність (рішення 43).
+// «2 позиції», not a list of numbers: a row that opens its own entity carries no nested links
+// (specification §8).
 const positionForms = { one: 'позиція', few: 'позиції', many: 'позицій', other: 'позиції' };
 
 function documentLabel(operation: OperationJournalRowDto): string {
@@ -99,8 +99,6 @@ export function OperationTable({
   onClearFilters,
   emptyAction,
 }: OperationTableProps) {
-  // Відкриття картки — навігація на інший екран, а не стан цього списку, тож
-  // таблиця виконує її сама (docs/rules/renderer.md §2), а не приймає колбек.
   const navigate = useNavigate();
 
   function openOperationCard(operationId: string): void {

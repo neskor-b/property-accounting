@@ -14,10 +14,7 @@ const holderScopeOptions = [
   { label: 'Усього', value: 'TOTAL' },
 ] as const;
 
-// The applied filters and their removal handlers are the list screen's route-backed state, owned
-// by `useInventorySearch` (docs/rules/renderer.md §2, §6b). This component never reads the route
-// or any drawer draft itself: it only turns `filters` into chip descriptors and reports removal
-// upward, the same convention `InventoryFilterDrawer` follows for its own props.
+// Turns the applied filters into chips and reports removal upward.
 type InventoryFilterChipsProps = {
   readonly filters: InventoryFilterValues;
   readonly clearFilter: (key: keyof InventoryFilterValues) => void;

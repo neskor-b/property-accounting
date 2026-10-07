@@ -15,8 +15,6 @@ const Field = formFieldFor<InventoryCreateFormInput>();
 /** The opening operation's fields of the creation form (§8.2.1). Reads the surrounding `FormProvider`. */
 export function InitialBalanceFields() {
   const { control, setValue } = useFormContext<InventoryCreateFormInput>();
-  // Configuration shared by the whole application arrives through a hook, not through a prop the
-  // page would have to thread (docs/rules/renderer.md §3a).
   const operationTypes = useOperationTypes();
   const selectedOperationTypeId = useWatch({ control, name: 'operationTypeId' });
   const unit = useWatch({ control, name: 'unit' });
@@ -50,8 +48,8 @@ export function InitialBalanceFields() {
                   onBlur={field.onBlur}
                   options={incoming.map((type) => ({ value: type.id, label: type.name }))}
                 />
-                {/* §8.7: перешкода видима одразу і має дію — вкладка «Типи операцій» екрана налаштувань
-                    (пункт 9b), де тип надходження створюється. */}
+                {/* Specification §8.7: the dead end is visible at once and links to the settings tab
+                    where an incoming type is created. */}
                 {operationTypes.isSuccess && incoming.length === 0 ? (
                   <Typography.Text type="secondary">
                     Активних типів надходження ще немає.{' '}

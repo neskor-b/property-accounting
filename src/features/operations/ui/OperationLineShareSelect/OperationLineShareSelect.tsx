@@ -90,9 +90,8 @@ function HolderShareSelect({
 
   // The holder's shares arrive by query after the line already got its item from a prefill or a
   // draft, and the chosen share must be in form state to submit, so the sole eligible share is
-  // filled in once known; `needsSoleShare` only admits an unchosen or storage launch
-  // (docs/rules/renderer.md §8). The row's `onChange` is an inline arrow, new on every render, so
-  // the effect reaches it through an effect event and re-runs only when what it fills changes.
+  // filled in once known. `needsSoleShare` admits only an unchosen or storage launch, so a saved
+  // share is never overwritten.
   const needsSoleShare =
     inventoryItemId !== '' &&
     soleLaunch !== null &&

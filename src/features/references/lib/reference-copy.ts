@@ -1,7 +1,7 @@
 import type { ReferenceKind } from '../../../shared/schemas';
 
 export type ReferenceCopy = {
-  // Ярлик вкладки на екрані налаштувань (Задача 4).
+  // Tab label on the settings screen.
   readonly tabLabel: string;
   // Заголовок панелі всередині вкладки — навмисно детальніший за tabLabel там, де короткий
   // ярлик вкладки був би неоднозначним поза контекстом («Статуси» → «Статуси документів»).
@@ -12,21 +12,18 @@ export type ReferenceCopy = {
   readonly renameLabel: string;
   readonly emptyMessage: string;
   readonly deactivateConfirm: string;
-  // Підказка заголовка секції (§6c). Пояснює роль довідника в обліку, а не те,
-  // як користуватись таблицею: після 12a користувач бачить ці вкладки порожніми
-  // і має зрозуміти, що саме сюди вписувати.
+  // The section heading's hint: the catalog's role in accounting, not how to use the table, since
+  // a new user meets these tabs empty.
   readonly hint: string;
 };
 
-// Рішення 63: попередження про незворотність деактивації дослівне й однакове для всіх п'яти
-// видів довідників — деактивований запис не можна повернути активним через інтерфейс.
+// Verbatim and identical for every catalog kind: deactivation has no undo.
+// See architecture.md, "Реактивації немає: деактивація — дія в один бік".
 const deactivateConfirm =
   'Деактивований запис не пропонується в нових формах. Повернути його активним не можна — ' +
   'доведеться створити запис наново.';
 
-// Рішення 61: один компонент ReferenceSection обслуговує всі п'ять довідників, обираючи копію за
-// видом. Українська копія колокована з фічею, що володіє поняттям (CLAUDE.md §8), а не в
-// глобальному файлі рядків.
+/** Copy for the one ReferenceSection that serves every catalog, selected by kind. */
 export const referenceCopy: Readonly<Record<ReferenceKind, ReferenceCopy>> = {
   LOCATION: {
     tabLabel: 'Місця зберігання',

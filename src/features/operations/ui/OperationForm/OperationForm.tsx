@@ -50,18 +50,9 @@ export function OperationForm({
   const types = operationTypes.data ?? [];
   const scope = mode === 'create' ? primitiveScope : null;
   const availableTypes = operationTypesForPrimitive(types, scope);
-  // React Hook Form itself is created once and never `reset` (docs/rules/renderer.md §5 — a failed
-  // save keeps entered values), so a plain `useWatch` on this same `control`, further down, is
-  // enough to read the currently selected primitive on every render.
   const form = useForm<OperationFormInput, undefined, OperationFormValues>({
-    // A custom resolver, not `zodResolver(buildOperationFormSchema({ primitive }))` directly:
-    // `primitive` needs the *currently validated* `operationTypeId`, which only exists once this
-    // very `useForm()` call returns a `control` — so it cannot be read via `useWatch(control, …)`
-    // before this call without a circular reference. Reading `values.operationTypeId` from the
-    // resolver's own argument sidesteps that entirely, and — unlike a `useMemo` capturing the
-    // primitive known at mount — recomputes it from `operationTypes.data` fresh on every
-    // validation call, which is the actual requirement (§3.2: the primitive decides which fields
-    // are required, and it can change after mount).
+    // The mechanism decides which fields are required and changes with the chosen type, so the
+    // schema is rebuilt on every validation from the values being validated.
     resolver: (values, context, options) => {
       const primitive = resolveOperationPrimitive({
         types,
@@ -109,9 +100,6 @@ export function OperationForm({
     }
   }
 
-  // Ant Design's Form supplies layout only (docs/rules/renderer.md §5); React Hook Form owns all
-  // state, and two finishing actions (§8.3, крок 7) each carry their own intent instead of one
-  // shared `onFinish`.
   return (
     <FormProvider {...form}>
       <Form

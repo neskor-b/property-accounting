@@ -62,9 +62,8 @@ export function OperationCardPage() {
     navigate({ to: '/operations' });
   }
 
-  // Той самий конвертер, яким користується форма (рішення 49) — картка не
-  // вчиться другого способу зібрати запит. Вміст незмінений, лише стан
-  // форсується в `POSTED`; успіх лишає нас на картці, яка вже показує новий стан.
+  // Posts through the form's own converter with the state forced to `POSTED`. See architecture.md,
+  // "Проведення чернетки повторно використовує конвертер форми".
   async function confirmPostDraft(): Promise<void> {
     const operation = card.data;
     if (!operation) return;

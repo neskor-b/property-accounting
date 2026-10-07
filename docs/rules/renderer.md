@@ -50,6 +50,8 @@ src/features/<feature>/
   index.ts        createXRoutes + xNavigationItem, plus any narrowly-scoped function another feature actually imports
 ```
 
+`renderer/lib/components` and `renderer/lib/hooks` are named roles of the `renderer/lib` zone — shared leaf components and shared local hooks — not the grab-bag `components`/`hooks` folders `CLAUDE.md` forbids.
+
 Create only the segments a feature actually needs. Dependencies run `routes → pages → { model, ui, lib }`, `routes → model` (for its search-param schemas), and `model → api`. Nothing imports backwards; `ui` never imports `pages`.
 
 A feature's public API is its route factory and its navigation item, plus any narrowly-scoped function another feature genuinely imports today — an `invalidateX(queryClient, id)` is the recurring example. Nothing wider: pages are mounted by the feature's own routes, so exporting them widens the API for no consumer, and an export with no real cross-feature caller is still "unnecessarily broad public API".
@@ -79,6 +81,8 @@ const inventoryKeys = {
 - The feature's `api` adapter is the only place that touches `window.accountingApi`. It converts `Result` into a value or a typed renderer error. Components never inspect a transport response.
 - Do not copy a query DTO into component state. Use it to `reset` a form on load or after a successful save.
 - A mutation owns every cache consequence of its change, including another feature's cards through that feature's `invalidateX`; a screen never holds `useQueryClient`.
+- A screen backed by one query renders its loading, failed and not-found states through **`QueryState`** (`renderer/lib/components/QueryState`) inside its `Page`; the content is a function of the loaded data.
+- Failure toasts come from `renderer/lib/notifications`: **`useQueryFailureNotice`** for a query whose failure has no place on screen (one toast per `key`, a repeated failure replaces it), **`useFailureToast`** for a handler's `catch`.
 
 ## 5. Forms
 
@@ -89,6 +93,9 @@ const inventoryKeys = {
 - A failed save keeps the entered values. Never `reset` on error.
 - Empty optional text becomes `null` before it crosses IPC, never `''`.
 - Parts of a form read state through `FormProvider` and `useFormContext`; `control`, `errors` and `setValue` are never props.
+- A labelled field is **`FormField`** (`renderer/lib/components/FormField`), bound to the surrounding `FormProvider` by `name` and showing that field's error; `formFieldFor<Input>()` at module level makes `name` autocomplete. A field writes its own `Form.Item` only when it needs what `FormField` does not offer, and says so in its doc comment.
+- A failed save goes through **`useSaveFailure`** (`renderer/lib/notifications`): a refusal whose code the form maps to a field lands on that field, everything else becomes a toast.
+- An edit form that follows a saved record wraps its save in **`useFollowSavedRecord`** (`renderer/lib/use-follow-saved-record.ts`): a newer record resets a clean form or the form that just saved it, and a background refetch never discards unsaved edits.
 
 ## 6. Components
 
@@ -99,6 +106,8 @@ const inventoryKeys = {
 - User-facing Ukrainian text lives next to the feature that owns it. Never a global strings file.
 - Ant Design is presentation. Business rules never live in JSX, event handlers or column renderers.
 - A function that returns JSX is a component. Table cells with behaviour are components that own their mutation; column definitions are a function of handlers, not of mutations.
+- A modal opened for a record keeps that record in **`useModalTarget`** (`renderer/lib/use-modal-target.ts`) and takes `key={session}`, so every opening mounts empty.
+- A card's one irreversible action sits in **`DangerZone`** (`renderer/lib/components/DangerZone`) at the end of the card.
 - A screen reached by drilling into a list — a card, a creation form — passes `backTo` to `Page`, naming **that list's own route** (specification §8). A list or landing screen never passes it: there is nothing to return to. The destination is fixed and declared, never `history.back()`: one control, one predictable outcome. The same arrow on the inventory card used to land on the inventory list, an operation card or the home screen depending on how the user arrived, and nothing on screen said which. Returning to exactly where you were — with the list's filters, page and search intact — is a different intent and has its own control, the history arrows in the window chrome (§6e). The one screen that also passes `backSearch` is the document type card, whose parent route needs a named tab; that is naming a place, not restoring a state.
 
 ## 6a. Styling
@@ -125,9 +134,16 @@ The window is 1024 px at its narrowest and the table is the point of the screen.
 This pattern is implemented by shared leaf components in `renderer/lib/components`:
 - **`FilterDrawer`** (`src/renderer/lib/components/FilterDrawer/FilterDrawer.tsx`) — owns only ephemeral `open` state and knows nothing about routes, reference data, or any entity. Props: `title`, `children`, `onOpen`, `onApply`, `onCancel`.
 - **`FilterChips`** (`src/renderer/lib/components/FilterChips/FilterChips.tsx`) — renders applied filters as tags with close icons, plus a "Скинути все" button. Props: `chips` (array with `key`, `label`, `onRemove` per filter), `onClearAll`.
-- **`SearchSelect`** (`src/renderer/lib/components/SearchSelect/`) — поле вибору з набору, який не влазить у пам'ять: серверний пошук з debounce, сторінка з довантаженням при гортанні, підпис уже обраного значення. Дані приходять з `useSearchSelectSource`: фіча задає ключ і читання сторінок, а обране значення або читає власним ключем, або надає з уже наявного пакетного запиту разом із його помилкою. Активні ключі лишаються приватними у `api` фічі; сам компонент не знає ні сутності, ні транспорту.
+- **`RouteSearchField`** (`src/renderer/lib/components/RouteSearchField/`) — a list screen's search box. It owns the text being typed through **`useRouteSearchText`** (`src/renderer/lib/use-route-search-text.ts`), commits it after a pause through `onCommit`, and follows the route when history changes it, so a keystroke re-renders the field alone. Props: `label`, `routeText`, `onCommit`.
+- **`SearchSelect`** (`src/renderer/lib/components/SearchSelect/`) — a select over a set that does not fit in memory: debounced server search, further pages behind «Завантажити ще», the label of the selected value. Data comes from `useSearchSelectSource`: the feature supplies the key and the page reader, and either reads the selected value under its own key or provides it from an existing batch query together with that query's error. Active keys stay private to the feature's `api`; the component knows neither entity nor transport. It also supports:
+  - **groups:** `toOption` may turn a record into a group of options; the group's `label` heads them and is not selectable;
+  - **feature-drawn content:** an option's `content` replaces its text in the open list, its `selectedContent` replaces it in the closed field, and a group's `content` replaces its heading; `label` stays the accessible and searchable name;
+  - **`nextOffset`:** a page may set its own next offset, for a source that drops records locally; `null` says there are no more pages;
+  - **`retainedOption`:** the selected record kept only so the closed field can name it, never listed as a result;
+  - closing the list resets the search and **invalidates, never removes**, the feature's queries, so every field observing the same key keeps its data.
 
 Each feature owns its own consumers that assemble these components with domain logic and route state:
+- **Inventory and documents lists:** `RouteSearchField`, written to the route by the page's `model` hook.
 - **Documents feature:** `DocumentFilterDrawer` and `DocumentFilterChips` (`src/features/documents/ui/`) — own draft shape, normalization logic in `document-list-filters.ts`.
 - **Inventory feature:** `InventoryFilterDrawer` and `InventoryFilterChips` (`src/features/inventory/ui/`) — own draft shape, normalization logic in `inventory-list-filters.ts`.
 

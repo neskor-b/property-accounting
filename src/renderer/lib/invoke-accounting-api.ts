@@ -1,10 +1,6 @@
 import type { PublicError, Result } from '../../shared/contracts';
 
-/**
- * Типізована помилка виклику `window.accountingApi`. Одна на весь рендерер:
- * шість фіч мали дослівну копію цього класу, і жодна не залежала від того,
- * чия саме копія прилетіла — вони читали лише `publicError`.
- */
+/** The typed failure of a `window.accountingApi` call; callers read only `publicError`. */
 export class RendererError extends Error {
   public constructor(readonly publicError: PublicError) {
     super(publicError.message);
@@ -13,10 +9,9 @@ export class RendererError extends Error {
 }
 
 /**
- * Перетворює `Result` межі IPC на значення або кинуту `RendererError`, щоб
- * TanStack Query бачила звичайну відмову проміса. `failureMessage` описує сам
- * виклик і показується лише тоді, коли до нас дійшов виняток без публічної
- * відмови — тобто збій самого мосту, а не відмова застосунку.
+ * Unwraps an IPC `Result` into its value, or throws `RendererError` so TanStack Query sees an
+ * ordinary rejection. `failureMessage` names the call and becomes the message only when the
+ * bridge itself failed, with no public refusal to show.
  */
 export async function invokeAccountingApi<Value>(
   operation: () => Promise<Result<Value>>,
@@ -37,9 +32,9 @@ export async function invokeAccountingApi<Value>(
 }
 
 /**
- * Дістає з помилки мутації публічну відмову, щоб екран поставив її біля поля,
- * яке її виправляє (§9). Чужа помилка отримує стабільний код і запасне
- * повідомлення виклику.
+ * The public refusal inside a query or mutation error, so a screen can place it next to the field
+ * that fixes it. `null` for no error; an error that did not come from the bridge becomes
+ * `INTERNAL_ERROR` with `failureMessage`.
  */
 export function publicErrorOf(
   error: unknown,
@@ -54,8 +49,8 @@ export function publicErrorOf(
 }
 
 /**
- * Готує зміст toast-повідомлення: дія лишається коротким заголовком, а публічна
- * причина — описом. Якщо міст уже повернув лише запасний текст, не дублюємо його.
+ * A toast's content: `failureMessage` as the title and the public reason as the description,
+ * omitted when it would only repeat the title.
  */
 export function failureNotification(error: unknown, failureMessage: string) {
   const description = publicErrorOf(error, failureMessage)?.message ?? failureMessage;

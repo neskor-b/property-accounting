@@ -21,7 +21,6 @@ export function ResponsiblePersonPage() {
   const deactivation = useDeactivateResponsiblePerson();
   const person = people.data?.find((candidate) => candidate.id === personId) ?? null;
 
-  // Екран, до якого заходять зі списку осіб: назад — у цей список (§6 renderer.md).
   const header = { backTo: '/settings', backSearch: { tab: 'persons' } } as const;
   if (people.isLoading || attributes.isLoading) {
     return <Page title="Відповідальна особа" {...header}><LoadingState description="Завантаження особи…" /></Page>;

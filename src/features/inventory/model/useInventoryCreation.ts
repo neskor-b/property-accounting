@@ -29,10 +29,11 @@ export class InventoryCreationError extends Error {
 /**
  * Creates an inventory card, optionally with its initial balance, and opens the
  * card on success. The card and the posting are two business operations in two
- * transactions (decision 23). `createdInventory` is the card this form already
- * created, read from the create mutation itself, or `null` before that. Both
- * save commands reject only with `InventoryCreationError`; «Картку створено» is
- * toasted once, at the moment the card is actually created.
+ * transactions, so a retry after a refused posting only repeats the posting (see
+ * architecture.md, "Створення майна з початковим залишком"). `createdInventory`
+ * is the card this form already created, or `null` before that. A refused business
+ * operation rejects with `InventoryCreationError`; «Картку створено» is toasted
+ * once, at the moment the card is actually created.
  */
 export function useInventoryCreation(): {
   readonly createdInventory: InventorySummaryDto | null;

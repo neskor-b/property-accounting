@@ -39,8 +39,8 @@ type ReferenceSectionProps = {
   readonly renderName?: (record: ReferenceDto) => ReactNode;
 };
 
-// Один спільний ReferenceNameModal обслуговує і створення, і перейменування (рішення 65): режим
-// визначає, яку мутацію викликати на підтвердження, і яке початкове значення показати.
+// One ReferenceNameModal serves both creation and rename: the mode decides which mutation runs
+// on confirm and which initial value the field shows.
 type NameModalState =
   { readonly mode: 'create' } | { readonly mode: 'rename'; readonly record: ReferenceDto };
 

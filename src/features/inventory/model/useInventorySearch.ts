@@ -43,19 +43,14 @@ export function useInventorySearch() {
   };
   const filters = inventoryFiltersFromParams(params);
 
-  /** Applies a full filter draft in one navigation (`docs/rules/renderer.md` §6b): computes the
-   * patch from the draft alone (`inventoryFilterPatch` is a value rule on the draft, not a
-   * comparison against what's currently applied — see its own doc comment) and resets to page 1. */
+  /** Applies a full filter draft in one navigation and returns to page 1. */
   function applyFilters(next: InventoryFilterValues): void {
     const patch = inventoryFilterPatch(next);
     navigate({ search: (current) => ({ ...current, ...patch, page: 1 }) });
   }
 
-  /** Clears exactly one applied filter. Clearing `bookId` also clears `sheet` — a sheet without a
-   * book is meaningless (decision 36), so leaving a stale `sheet` behind would create the exact
-   * inconsistency `inventoryFilterPatch` already prevents on the Apply path. Routed through
-   * `applyFilters` so the result runs through `inventoryFilterPatch` again rather than duplicating
-   * its value rule here. */
+  /** Clears exactly one applied filter. Clearing `bookId` also clears `sheet`, through the same
+   * `inventoryFilterPatch` rule the Apply path uses. */
   function clearFilter(key: keyof InventoryFilterValues): void {
     if (key === 'bookId') {
       applyFilters({ ...filters, bookId: null, sheet: '' });

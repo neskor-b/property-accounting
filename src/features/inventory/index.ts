@@ -1,7 +1,6 @@
 export { createInventoryRoutes, inventoryNavigationItem } from './routes';
-// The field that picks an inventory card is exported for the same reason `ReferenceSelect` and
-// `BasisDocumentSelect` are (docs/rules/renderer.md §3a): the feature that owns inventory cards
-// owns the one field that chooses one.
+// The one field that picks an inventory card. See architecture.md, "`InventoryItemSelect` — поле
+// майна у фічі майна".
 export { InventoryItemSelect } from './ui/InventoryItemSelect';
 // Те саме для вибору багатьох карток одразу: форма генерації документа додає з них рядки списку.
 export { InventoryItemsPicker } from './ui/InventoryItemsPicker';

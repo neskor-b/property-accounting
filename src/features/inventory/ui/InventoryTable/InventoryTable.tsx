@@ -38,7 +38,7 @@ function isAimedAtNestedControl(target: EventTarget): boolean {
 }
 
 /** The quantity a "Кількість" cell shows: the holder's own share while `HOLDER` is selected and
- * resolved for this card, the card's full total otherwise (decision 124/125). */
+ * resolved for this card, the card's full total otherwise. */
 function displayedQuantityMilli(
   inventory: InventorySummaryDto,
   scope: InventoryHolderScope,
@@ -134,8 +134,6 @@ export function InventoryTable({
     personName: (personId) => persons.data?.find((person) => person.id === personId)?.name,
   });
   const columns = buildColumns(scopeLabel, holderScope);
-  // Opening a card is navigation to another screen, not this list's own route state, so the table
-  // performs it itself (docs/rules/renderer.md §2) instead of taking a callback prop.
   const navigate = useNavigate();
 
   function openInventoryCard(inventoryId: string): void {

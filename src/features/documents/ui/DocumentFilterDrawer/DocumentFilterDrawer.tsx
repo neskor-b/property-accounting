@@ -18,9 +18,7 @@ function toFilterDate(value: Dayjs | null): string {
   return value === null ? '' : value.format(filterDateFormat);
 }
 
-// The applied filters are the list screen's route-backed state, owned by `useDocumentSearch`.
-// This drawer does not own them: it edits a local draft and reports a finished draft upward via
-// `onApply` (docs/rules/renderer.md §2, §6b) instead of navigating itself field by field.
+// Edits a local draft of the list's applied filters and reports the finished draft via `onApply`.
 type DocumentFilterDrawerProps = {
   readonly filters: DocumentFilterValues;
   readonly onApply: (next: DocumentFilterValues) => void;
@@ -46,9 +44,6 @@ export function DocumentFilterDrawer({ filters, onApply }: DocumentFilterDrawerP
   });
 
   function handleOpen(): void {
-    // The draft's whole reason for existing (docs/rules/renderer.md §6b): re-seed from the
-    // currently-applied filters synchronously, before the drawer's content renders, instead of an
-    // effect that would make this a second owner of the applied filters.
     setDraft(filters);
   }
 

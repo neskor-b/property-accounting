@@ -11,17 +11,16 @@ export const inventorySearchParamsSchema = z.object({
   personId: z.string().optional().catch(undefined),
   documentId: z.string().optional().catch(undefined),
   serviceState: z.enum(['STORED', 'PARTIAL', 'IN_SERVICE']).optional().catch(undefined),
-  // Always a concrete value, never `.optional()`: it drives both the default filter behaviour and
-  // the chip-vs-no-chip decision (decision 32 — the default "active" state shows no chip, but the
-  // schema still needs a value to compare against on every read, not just once a filter is set).
+  // Always a concrete value, never `.optional()`: the default "active" state shows no chip, yet
+  // every read compares against it.
   state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).catch('ACTIVE').default('ACTIVE'),
   // `z.coerce` widens this field's compile-time input to `unknown` (a bad literal like
   // `search: { page: 'x' }` still compiles); kept because URL search values always arrive
   // as strings before Zod runs, and `.catch(1)` keeps the runtime value safe regardless.
   page: z.coerce.number().int().positive().catch(1).default(1),
   // Which balance the quantity/value columns show once a holder filter (location and/or person)
-  // is applied — display only, never sent over IPC (decision 124/125 of the 14a design). Defaults
-  // to the holder's own share, because that is exactly what applying the filter asked to see.
+  // is applied — display only, never sent over IPC. Defaults to the holder's own share, because
+  // that is what applying the filter asked to see.
   holderScope: z.enum(['HOLDER', 'TOTAL']).catch('HOLDER').default('HOLDER'),
 });
 

@@ -7,11 +7,9 @@ export type HistoryPosition = {
 };
 
 /**
- * Стек історії живе поза React і змінюється без його відома, тому читати його
- * під час рендеру означало б нечистий рендер (§7). `useSyncExternalStore` —
- * саме той інструмент, а не ефект: підписка вже є в роутера. Знімок — рядок,
- * бо знімок мусить бути стабільним значенням: новий об'єкт щоразу дав би
- * нескінченний цикл ререндерів.
+ * The history stack lives outside React, so it is read through `useSyncExternalStore` over the
+ * router's own subscription. The snapshot is a string because it must be a stable value: a new
+ * object each time would re-render forever.
  */
 function createHistoryPositionStore(history: RouterHistory) {
   let branchEndIndex = Math.max(history.location.state.__TSR_index, history.length - 1);

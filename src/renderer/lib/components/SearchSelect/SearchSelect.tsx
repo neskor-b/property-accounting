@@ -27,6 +27,11 @@ type SearchSelectProps = {
   readonly popupHeader?: ReactNode;
 };
 
+/**
+ * A select over a set too large to load: the open list shows `source`'s pages, groups and the
+ * «Завантажити ще» footer; the closed field names the selected value. Closing the list resets
+ * the search. `value` uses `''` for nothing selected.
+ */
 export function SearchSelect({
   id,
   className,

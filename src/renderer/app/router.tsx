@@ -44,9 +44,8 @@ declare module '@tanstack/react-router' {
     router: ReturnType<typeof createAppRouter>;
   }
 
-  // Дві мітки, які маршрут оголошує про себе для смуги вікна. Маршрут — декларація
-  // (§3), тому знання «цей екран зветься "Картка" і належить розділу X» живе там,
-  // де оголошено сам маршрут, а не в таблиці відповідностей у композиційному корені.
+  // The two labels a route declares about itself for the window chrome, so no lookup table in the
+  // shell maps paths to names.
   interface StaticDataRouteOption {
     /** Мітка екрана у смузі вікна. Кореневий маршрут розділу її не має: його називає меню. */
     readonly screenLabel?: string;

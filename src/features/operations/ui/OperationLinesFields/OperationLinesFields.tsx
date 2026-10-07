@@ -27,9 +27,8 @@ function gridClassName(balanceSides: readonly BalanceSide[]): string {
 }
 
 /**
- * React Hook Form's `useFieldArray` is the only correct mechanism here — Ant Design's `Form.List`
- * would make its own validation/state a second owner of the same array, which CLAUDE.md forbids.
- * Reads the surrounding `FormProvider`; `preview` is the form's one balance preview.
+ * The operation's line rows, added and removed through `useFieldArray`. Reads the surrounding
+ * `FormProvider`; `preview` is the form's one balance preview.
  */
 export function OperationLinesFields({ primitive, preview }: OperationLinesFieldsProps) {
   const { control } = useFormContext<OperationFormInput>();

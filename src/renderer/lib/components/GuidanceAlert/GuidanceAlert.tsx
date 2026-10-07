@@ -7,11 +7,8 @@ type GuidanceAlertProps = {
 };
 
 /**
- * Пояснення стану цілого екрана або секції, з дією, якщо стан має вихід.
- * Той самий рід компонента, що вже наявний `AlertState` (помилка): фіксує
- * один вигляд пояснювального рядка, тому це повторювана композиція, а не
- * перейменування `Alert` (§6). Межа з `InfoHint`: одне речення про одне
- * поняття — підказка; більше речення або потрібна дія — цей компонент.
+ * Explains the state of a whole screen or section, with `action` when the state has a way out.
+ * One sentence about one concept is an `InfoHint` instead.
  */
 export function GuidanceAlert({ title, action }: GuidanceAlertProps) {
   return <Alert type="info" showIcon title={title} action={action} />;

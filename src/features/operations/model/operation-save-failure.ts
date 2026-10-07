@@ -1,10 +1,9 @@
 import type { OperationFormInput } from './operation-form-schema';
 
-// Яке поле форми відповідає якому коду відмови проведення (§9). Деліберативно відсутні:
-// INSUFFICIENT_BALANCE, QUANTITY_NOT_INTEGER, QUANTITY_NOT_POSITIVE, QUANTITY_TOO_LARGE,
-// DUPLICATE_SHARE, SHARE_NOT_IN_STORAGE, SHARE_NOT_IN_SERVICE і REFERENCE_NOT_FOUND / REFERENCE_INACTIVE — `PublicError` не несе
-// payload (рішення 52, 53), тож жоден із них не може вказати, який саме рядок масиву винен;
-// їх показує загальний toast, а конкретний рядок називає вбудований перегляд «було → після».
+// Which form field each posting failure code points to (specification §9). Line-level codes
+// (balance, quantity, share, reference) are absent on purpose: `PublicError` carries no payload
+// naming the line, so they become a toast and the inline preview names the line.
+// See architecture.md, "Рядок називає попередній перегляд, причину — відмова".
 const fieldByFailureCode: Readonly<Record<string, keyof OperationFormInput>> = {
   BASIS_DOCUMENT_REQUIRED: 'documentId',
   BASIS_DOCUMENT_TYPE_NOT_ALLOWED: 'documentId',

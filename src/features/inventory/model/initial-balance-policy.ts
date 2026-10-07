@@ -11,7 +11,7 @@ export function incomingOperationTypes(
 }
 
 /**
- * The authoritative rule lives in `PostOperation`; this repeats it for fast feedback (CLAUDE.md),
+ * The authoritative rule lives in `PostOperation`; this repeats it for fast feedback,
  * so the screen does not create a card and only then discover a refusal it could already see.
  */
 export function canPostInitialBalance({

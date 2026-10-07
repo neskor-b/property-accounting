@@ -5,7 +5,6 @@ import {
   type OperationFilterValues,
 } from '../../model/operation-list-filters';
 
-// Chips read from the route, never from the drawer's draft (docs/rules/renderer.md §6b).
 type OperationFilterChipsProps = {
   readonly filters: OperationFilterValues;
   readonly clearFilter: (key: keyof OperationFilterValues | 'dateRange') => void;

@@ -27,7 +27,6 @@ export function SettingsPage() {
   );
 
   return (
-    // Landing-екран цього розділу шапки (§6d renderer.md): назад повертатися нема куди.
     <Page
       title="Налаштування обліку"
       subtitle={
@@ -54,7 +53,8 @@ export function SettingsPage() {
           ...settingsReferenceSections.map((section) => ({
             key: section.tab,
             label: referenceCopy[section.kind].tabLabel,
-            // Особи мають реквізити, тож вкладка не ReferenceSection, а власна секція (рішення 47).
+            // Persons carry requisites, so their tab is their own section, not a ReferenceSection.
+            // See architecture.md, "Відповідальні особи з реквізитами — власна фіча, відмінювання — у `main`".
             children: section.kind === 'RESPONSIBLE_PERSON'
               ? <ResponsiblePeopleSection query={query} searchField={searchField} />
               : (

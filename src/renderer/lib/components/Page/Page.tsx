@@ -6,19 +6,23 @@ import styles from './Page.module.css';
 
 type PageProps = {
   readonly title: ReactNode;
-  /** Рядок під заголовком: опис екрана, дата й стан картки. Готовий вузол, не дані. */
+  /** The line under the title: a description, a date, a card's state. */
   readonly subtitle?: ReactNode;
-  /** Дії над предметом сторінки. Межа з тілом — docs/rules/renderer.md §6d. */
+  /** Actions on what the screen is about; a part's own controls go in the body. */
   readonly actions?: ReactNode;
-  /** Дії, які мають залишатися праворуч у рядку назви. */
+  /** Actions that stay on the title's own line. */
   readonly titleActions?: ReactNode;
   readonly backTo?: LinkProps['to'];
   readonly backParams?: LinkProps['params'];
-  /** Іменує місце призначення, а не відновлює стан: вкладка, на якій живе перелік. */
+  /** Names the destination (a list's tab), never restores a previous state. */
   readonly backSearch?: LinkProps['search'];
   readonly children: ReactNode;
 };
 
+/**
+ * The outermost element of every route's screen: the labelled section, the level-3 title, an
+ * optional back link to `backTo`, the actions row and the body. Knows no route, query or DTO.
+ */
 export function Page({ title, subtitle, actions, titleActions, backTo, backParams, backSearch, children }: PageProps) {
   const titleId = useId();
 
@@ -32,9 +36,8 @@ export function Page({ title, subtitle, actions, titleActions, backTo, backParam
             </Link>
           ) : null}
           <div className={styles.headingText}>
-            {/* Нульовий margin — інлайновим стилем, а не класом модуля: власне правило
-                Ant Design (`h3.ant-typography`) специфічніше за клас, і перебивати його
-                довелося б `!important` (§6a, порядок власників: проп перед CSS-модулем). */}
+            {/* Zero margin as an inline style: Ant Design's own heading rule is more specific
+                than a module class. */}
             <div className={styles.titleRow}>
               <Typography.Title id={titleId} level={3} style={{ margin: 0 }}>
                 {title}
