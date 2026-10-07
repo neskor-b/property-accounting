@@ -47,9 +47,9 @@ declare module '@tanstack/react-router' {
   // The two labels a route declares about itself for the window chrome, so no lookup table in the
   // shell maps paths to names.
   interface StaticDataRouteOption {
-    /** Мітка екрана у смузі вікна. Кореневий маршрут розділу її не має: його називає меню. */
+    /** Screen label in the window strip. A section root route has none: the menu names it. */
     readonly screenLabel?: string;
-    /** Розділ меню, якому належить маршрут, коли його шлях цього не каже. */
+    /** Menu section the route belongs to, when its path does not say so. */
     readonly sectionKey?: NavigationSectionKey;
   }
 }

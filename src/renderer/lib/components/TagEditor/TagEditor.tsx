@@ -8,10 +8,10 @@ import { tagColor } from '../../tag-color';
 import styles from './TagEditor.module.css';
 
 /**
- * Дзеркало доменних порогів `MAX_TAG_LABEL_LENGTH` і `MAX_TAGS_PER_RECORD`.
- * Фічі рендерера доменну зону не імпортують, тому число повторене свідомо — так
- * само, як `quantityScale = 1000` повторений у `format-quantity.ts`. Це швидкий
- * відгук; авторитетну перевірку однаково робить домен.
+ * Mirror of the domain thresholds `MAX_TAG_LABEL_LENGTH` and `MAX_TAGS_PER_RECORD`.
+ * Renderer features do not import the domain zone, so the number is repeated deliberately, the
+ * same way `quantityScale = 1000` is repeated in `format-quantity.ts`. This is quick feedback;
+ * the domain still performs the authoritative check.
  */
 const maxLabelLength = 24;
 const maxTags = 6;

@@ -1,8 +1,8 @@
 /**
- * `green` і `orange` уже означають «Проведено» і «Чернетка», `red` читається як
- * помилка, а `volcano` і `lime` з розгону читаються за orange і green — тому їх
- * у палітрі немає. Збіг кольору в двох різних позначок допустимий: колір
- * допомагає впізнавати, а не кодує значення.
+ * `green` and `orange` already mean «Проведено» and «Чернетка», `red` reads as an error, and
+ * `volcano` and `lime` are easily mistaken for orange and green, so they are not in the palette.
+ * Two different tags may share a colour: the colour helps recognition, it does not encode a
+ * value.
  */
 const palette = ['magenta', 'gold', 'cyan', 'blue', 'geekblue', 'purple'] as const;
 

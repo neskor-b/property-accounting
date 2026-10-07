@@ -12,11 +12,11 @@ export const appTheme: ThemeConfig = {
     // Surfaces
     // ─────────────────────────────────
 
-    // Не використовуємо colorBgBase як page background.
-    // Залишаємо базову поверхню AntD білою.
+    // Do not use colorBgBase as the page background.
+    // Keep the base AntD surface white.
     colorBgBase: '#FFFFFF',
 
-    // Background всієї робочої області
+    // Background of the whole work area
     colorBgLayout: '#EEF2F6',
 
     // Card / Table / Form surfaces
@@ -71,8 +71,8 @@ export const appTheme: ThemeConfig = {
     Card: {
       headerBg: '#F8FAFC',
 
-      // CRM краще виглядає трохи компактніше,
-      // ніж consumer-oriented cards
+      // A CRM looks better slightly more compact
+      // than consumer-oriented cards
       headerHeight: 44,
       headerPadding: 16,
       bodyPadding: 16,

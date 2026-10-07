@@ -3,15 +3,15 @@ import styles from './FormSection.module.css';
 
 type FormSectionProps = {
   readonly title: ReactNode;
-  /** Одне речення: навіщо ці поля разом і що від них залежить. Не повторює підписи полів. */
+  /** One sentence: why these fields are together and what depends on them. Does not repeat field labels. */
   readonly description?: ReactNode;
   readonly children: ReactNode;
 };
 
 /**
- * Смислова група полів довгої форми: заголовок і пояснення ліворуч, поля праворуч. Вузький
- * контейнер (модалка, згорнута панель) ставить заголовок над полями — ширину вирішує
- * контейнер, а не вікно, бо та сама форма стоїть і на сторінці, і в модалці.
+ * Semantic group of fields of a long form: title and explanation on the left, fields on the right. A narrow
+ * container (modal, collapsed panel) puts the title above the fields: the container decides the width,
+ * not the window, because the same form sits both on a page and in a modal.
  */
 export function FormSection({ title, description, children }: FormSectionProps) {
   const titleId = useId();

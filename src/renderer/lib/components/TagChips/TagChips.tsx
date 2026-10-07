@@ -4,7 +4,7 @@ import styles from './TagChips.module.css';
 
 type TagChipsProps = {
   readonly labels: readonly string[];
-  /** Скільки чіпів показати до згортання. `Infinity` — показати всі. */
+  /** How many chips to show before collapsing. `Infinity` shows all. */
   readonly maxVisible?: number;
 };
 

@@ -1,12 +1,12 @@
-// Апостроф у ПІБ і назвах набирають щонайменше чотирма символами (' ’ ʼ `), тож пошук
-// зводить їх до одного: «Мар'яна» має знаходити «Мар’яна», набрану з іншої розкладки.
+// An apostrophe in full names and titles is typed with at least four characters (' ’ ʼ `), so the search
+// reduces them to one: «Мар'яна» must find «Мар’яна» typed in another keyboard layout.
 const apostrophes = /['’ʼ`]/g;
 
 function normalizeName(value: string): string {
   return value.replace(apostrophes, "'").replace(/\s+/g, ' ').trim().toLocaleLowerCase('uk');
 }
 
-// Частковий збіг без урахування регістру (специфікація §8); порожній запит пропускає все.
+// Case-insensitive partial match (specification §8); an empty query lets everything through.
 export function matchesNameQuery(name: string, query: string): boolean {
   const normalizedQuery = normalizeName(query);
   return normalizedQuery === '' || normalizeName(name).includes(normalizedQuery);
