@@ -9,6 +9,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { useNavigate } from '@tanstack/react-router';
 import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { type ReactNode, useState } from 'react';
@@ -44,7 +45,9 @@ type ReferenceSectionProps = {
 type NameModalState =
   { readonly mode: 'create' } | { readonly mode: 'rename'; readonly record: ReferenceDto };
 
+/** Edits one catalog; creating a location opens its card to complete assignments. */
 export function ReferenceSection({ kind, query, searchField, renderName }: ReferenceSectionProps) {
+  const navigate = useNavigate();
   const { notification } = AntdApp.useApp();
   const copy = referenceCopy[kind];
   const catalog = useReferenceOptions(kind);
@@ -69,7 +72,12 @@ export function ReferenceSection({ kind, query, searchField, renderName }: Refer
     const target = nameModal.target;
     if (!target) return;
     if (target.mode === 'create') {
-      await creation.mutateAsync(name);
+      const created = await creation.mutateAsync(name);
+      nameModal.close();
+      if (kind === 'LOCATION') {
+        void navigate({ to: '/settings/locations/$locationId', params: { locationId: created.id }, search: { mode: 'edit' } });
+      }
+      return;
     } else {
       await rename.mutateAsync({ id: target.record.id, name });
     }

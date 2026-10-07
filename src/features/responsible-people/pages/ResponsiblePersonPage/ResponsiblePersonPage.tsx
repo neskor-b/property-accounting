@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { App as AntdApp, Button, Popconfirm, Space, Tag } from 'antd';
+import { App as AntdApp, Button, Card, Popconfirm, Space, Tag } from 'antd';
 import { AlertState, EmptyState, LoadingState, Page } from '../../../../renderer/lib/components';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { referenceCopy } from '../../../references';
@@ -74,12 +74,13 @@ export function ResponsiblePersonPage() {
       ) : null}
     >
       {mode === 'edit' ? (
-        <ResponsiblePersonForm
-          person={person}
-          attributes={allAttributes.filter((attribute) => attribute.isActive)}
-          onSaved={showView}
-          onCancel={showView}
-        />
+        <Card>
+          <ResponsiblePersonForm
+            person={person}
+            onSaved={showView}
+            onCancel={showView}
+          />
+        </Card>
       ) : (
         <ResponsiblePersonDetails person={person} attributes={allAttributes} />
       )}

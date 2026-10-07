@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Button, Space, Tag } from 'antd';
+import { Button, Card, Space, Tag } from 'antd';
 import { AlertState, EmptyState, LoadingState, Page } from '../../../../renderer/lib/components';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useReferenceOptions } from '../../../references';
@@ -52,7 +52,9 @@ export function LocationPage() {
       ) : null}
     >
       {mode === 'edit' ? (
-        <LocationForm location={location} people={everyone} onSaved={showView} onCancel={showView} />
+        <Card>
+          <LocationForm location={location} people={everyone} onSaved={showView} onCancel={showView} />
+        </Card>
       ) : (
         <LocationDetails location={location} assigned={assigned} />
       )}

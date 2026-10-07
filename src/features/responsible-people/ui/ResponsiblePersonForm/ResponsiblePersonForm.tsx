@@ -1,14 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { App as AntdApp, Button, Card, Col, Form, Input, Radio, Row, Select, Typography } from 'antd';
+import { Button, Col, Form, Input, Radio, Row, Select, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { useId } from 'react';
-import { Controller, useForm, useWatch } from 'react-hook-form';
+import { Controller, FormProvider, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import { FormActions, FormSection } from '../../../../renderer/lib/components';
-import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import { FormActions, FormSection, QueryState, formFieldFor } from '../../../../renderer/lib/components';
+import { useSaveFailure } from '../../../../renderer/lib/notifications';
+import { useFollowSavedRecord } from '../../../../renderer/lib/use-follow-saved-record';
 import type { PersonAttributeDto, ResponsiblePersonDto } from '../../../../shared/contracts';
 import { useReferenceOptions } from '../../../references';
-import { useCreateResponsiblePerson, useUpdateResponsiblePerson } from '../../api/responsible-people-api';
+import { useCreateResponsiblePerson, usePersonAttributesQuery, useUpdateResponsiblePerson } from '../../api/responsible-people-api';
 import { genderLabels } from '../../model/person-copy';
 
 // What each option means: how the full name is declined in documents depends on it.
@@ -21,8 +22,6 @@ const genderHints = {
 type Props = {
   // `null` means creating a new person.
   readonly person: ResponsiblePersonDto | null;
-  // Only active requisites, in the given order: each has a field.
-  readonly attributes: readonly PersonAttributeDto[];
   readonly onSaved: (personId: string) => void;
   readonly onCancel: () => void;
 };
@@ -38,24 +37,43 @@ type PersonFormValues = z.infer<typeof personFormSchema>;
 
 const genderValues = ['AUTO', 'MASCULINE', 'FEMININE'] as const;
 
-// The page mounts the form when the person and requisites are already loaded: `defaultValues` is taken from the person.
-export function ResponsiblePersonForm({ person, attributes, onSaved, onCancel }: Props) {
-  const { notification } = AntdApp.useApp();
+const Field = formFieldFor<PersonFormValues>();
+
+/**
+ * Creates (person=null) or edits a person, loading the active requisites itself.
+ * Reports the saved id after cache refresh; failures retain entered values.
+ * Supplies no card, so the caller can use the same form on a page or in a modal.
+ */
+export function ResponsiblePersonForm(props: Props) {
+  const attributes = usePersonAttributesQuery();
+  return (
+    <>
+      <QueryState query={attributes} loading="Завантаження реквізитів…" failed="Не вдалося завантажити реквізити осіб">
+        {(loadedAttributes) => <PersonFields {...props} attributes={loadedAttributes.filter((attribute) => attribute.isActive)} />}
+      </QueryState>
+      {!attributes.isSuccess ? <Button onClick={props.onCancel}>Скасувати</Button> : null}
+    </>
+  );
+}
+
+/** Name, gender and location fields use Form.Item for explanatory extra text, which FormField does not support. */
+function PersonFields({ person, attributes, onSaved, onCancel }: Props & { readonly attributes: readonly PersonAttributeDto[] }) {
   const formId = useId();
   const create = useCreateResponsiblePerson();
   const update = useUpdateResponsiblePerson();
-  const { control, handleSubmit, reset, setError, formState: { errors, isDirty } } = useForm<PersonFormValues>({
-    resolver: zodResolver(personFormSchema),
-    defaultValues: {
-      name: person?.name ?? '',
-      gender: person?.gender ?? 'AUTO',
-      attributeValues: Object.fromEntries(attributes.map((attribute) => [
-        attribute.id,
-        person?.attributeValues.find((entry) => entry.attributeId === attribute.id)?.value ?? '',
-      ])),
-      locationIds: [...(person?.locationIds ?? [])],
-    },
-  });
+  const defaults: PersonFormValues = {
+    name: person?.name ?? '',
+    gender: person?.gender ?? 'AUTO',
+    attributeValues: Object.fromEntries(attributes.map((attribute) => [
+      attribute.id,
+      person?.attributeValues.find((entry) => entry.attributeId === attribute.id)?.value ?? '',
+    ])),
+    locationIds: [...(person?.locationIds ?? [])],
+  };
+  const form = useForm<PersonFormValues>({ resolver: zodResolver(personFormSchema), defaultValues: defaults });
+  const { control, handleSubmit, reset, setError, formState: { errors, isDirty, isSubmitting } } = form;
+  const saveFailure = useSaveFailure({ setError, message: 'Не вдалося зберегти відповідальну особу' });
+  const followSavedRecord = useFollowSavedRecord({ version: person?.updatedAt ?? '', defaults, isDirty, reset });
   const locations = useReferenceOptions('LOCATION');
   // An inactive place stays in the list only if the person is already assigned to it: the backend rejects a new assignment
   // to a deactivated place, while an existing one does not prevent saving other changes.
@@ -67,31 +85,25 @@ export function ResponsiblePersonForm({ person, attributes, onSaved, onCancel }:
     const request = { name: values.name, gender: values.gender === 'AUTO' ? null : values.gender, attributeValues: values.attributeValues, locationIds: values.locationIds };
     try {
       if (person) {
-        await update.mutateAsync({ id: person.id, ...request });
+        await followSavedRecord(async () => { await update.mutateAsync({ id: person.id, ...request }); });
         onSaved(person.id);
       } else {
         onSaved((await create.mutateAsync(request)).id);
       }
     } catch (error) {
-      const failure = publicErrorOf(error, 'Не вдалося зберегти відповідальну особу');
-      if (failure?.code === 'REFERENCE_NAME_REQUIRED') {
-        setError('name', { type: 'server', message: failure.message }, { shouldFocus: true });
-        return;
-      }
-      if (failure?.code === 'PERSON_LOCATION_NOT_FOUND' || failure?.code === 'PERSON_LOCATION_INACTIVE') {
-        setError('locationIds', { type: 'server', message: failure.message });
-        return;
-      }
-      notification.error(failureNotification(error, 'Не вдалося зберегти відповідальну особу'));
+      saveFailure(error, (code) => {
+        if (code === 'REFERENCE_NAME_REQUIRED') return 'name';
+        if (code === 'PERSON_LOCATION_NOT_FOUND' || code === 'PERSON_LOCATION_INACTIVE') return 'locationIds';
+        return null;
+      });
     }
   }
 
   const gender = useWatch({ control, name: 'gender' });
 
   return (
-    // The card wrapping the form is provided by the page in another feature; here, as on the document form: the action strip inside the card.
-    <Form layout="vertical" onFinish={() => void handleSubmit(submit)()}>
-      <Card>
+    <FormProvider {...form}>
+      <Form layout="vertical" onFinish={() => void handleSubmit(submit)()}>
         <FormSection title="Особа" description="За цим ім'ям особу обирають в операціях і документах з шаблонів.">
           <Form.Item
             label="ПІБ"
@@ -155,26 +167,22 @@ export function ResponsiblePersonForm({ person, attributes, onSaved, onCancel }:
             <Row gutter={16}>
               {attributes.map((attribute) => (
                 <Col xs={24} md={12} key={attribute.id}>
-                  <Form.Item label={attribute.name} htmlFor={`${formId}-${attribute.id}`}>
-                    <Controller
-                      name={`attributeValues.${attribute.id}`}
-                      control={control}
-                      render={({ field }) => <Input id={`${formId}-${attribute.id}`} {...field} />}
-                    />
-                  </Form.Item>
+                  <Field name={`attributeValues.${attribute.id}`} label={attribute.name} id={`${formId}-${attribute.id}`}>
+                    {(field) => <Input id={`${formId}-${attribute.id}`} {...field} />}
+                  </Field>
                 </Col>
               ))}
             </Row>
           )}
         </FormSection>
         <FormActions status={isDirty ? 'Є незбережені зміни' : null}>
-          {person && isDirty ? <Button onClick={() => reset()}>Скасувати зміни</Button> : null}
-          <Button onClick={onCancel}>{person ? 'Закрити' : 'Скасувати'}</Button>
-          <Button type="primary" htmlType="submit" loading={create.isPending || update.isPending}>
+          {person && isDirty ? <Button disabled={isSubmitting} onClick={() => reset()}>Скасувати зміни</Button> : null}
+          <Button onClick={onCancel} disabled={isSubmitting}>{person ? 'Закрити' : 'Скасувати'}</Button>
+          <Button type="primary" htmlType="submit" loading={isSubmitting}>
             {person ? 'Зберегти' : 'Створити'}
           </Button>
         </FormActions>
-      </Card>
-    </Form>
+      </Form>
+    </FormProvider>
   );
 }
