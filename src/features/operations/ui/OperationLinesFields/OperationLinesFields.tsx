@@ -11,7 +11,7 @@ import { changesServiceState, takesFromSource } from '../../model/mechanism-side
 import { emptyOperationLine, type OperationFormInput } from '../../model/operation-form-schema';
 import type { PostingConsequence } from '../../model/posting-consequences';
 import { takenShareValues } from '../../model/share-key';
-import type { BalancePreview } from '../../model/useBalancePreview';
+import { useLineConsequences, type BalancePreview } from '../../model/useBalancePreview';
 import { OperationLineShareSelect } from '../OperationLineShareSelect';
 import styles from './OperationLinesFields.module.css';
 
@@ -106,22 +106,22 @@ function OperationLineRow({
   });
   const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
   const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
-  const lines = useWatch({ control, name: 'lines' });
+  // The other lines' choices, without their quantities: `compute` re-renders this row only when an
+  // item or share changes anywhere, never on a keystroke in another row's quantity.
+  const lineChoices = useWatch({
+    control,
+    name: 'lines',
+    compute: (lines) =>
+      lines.map(({ inventoryItemId, serviceOperationId }) => ({
+        inventoryItemId,
+        serviceOperationId,
+      })),
+  });
 
   const inventoryItemId = itemField.value;
-  const copy = mechanismCopy(primitive);
-  const { balanceSides } = copy;
+  const { balanceSides } = mechanismCopy(primitive);
   const summary = preview.summaries.get(inventoryItemId) ?? null;
-  const consequences = preview.consequences.filter(
-    (consequence) => consequence.lineIndex === index,
-  );
-  const sourceConsequence = consequences.find((row) => row.holder === 'SOURCE');
-
   const lineNumber = index + 1;
-  const shortageError =
-    preview.source.status === 'ready' && sourceConsequence?.isNegative
-      ? 'Недостатньо доступного майна'
-      : undefined;
 
   return (
     <div
@@ -147,7 +147,7 @@ function OperationLineRow({
             itemShares={lineShares(preview.source, inventoryItemId)}
             summary={summary}
             summaryError={preview.summariesError}
-            takenValues={takenShareValues(lines, primitive, index)}
+            takenValues={takenShareValues(lineChoices, primitive, index)}
             error={itemState.error?.message ?? shareState.error?.message}
             onChange={(next) => {
               itemField.onChange(next.inventoryItemId);
@@ -181,6 +181,47 @@ function OperationLineRow({
           </Form.Item>
         )}
       </div>
+      <LineQuantityPreview
+        index={index}
+        primitive={primitive}
+        preview={preview}
+        unit={summary?.unit}
+      />
+      <div className={styles.remove}>
+        <Button
+          type="text"
+          danger
+          aria-label={`Видалити рядок майна ${lineNumber}`}
+          icon={<DeleteOutlined aria-hidden="true" />}
+          disabled={!canRemove}
+          onClick={onRemove}
+        />
+      </div>
+    </div>
+  );
+}
+
+type LineQuantityPreviewProps = {
+  readonly index: number;
+  readonly primitive: MovementPrimitive | null;
+  readonly preview: BalancePreview;
+  readonly unit: string | undefined;
+};
+
+// The line's quantity and its «було → стане» cells: the one part of the row that changes on every
+// keystroke, kept below the row so typing does not re-render the line's item select.
+function LineQuantityPreview({ index, primitive, preview, unit }: LineQuantityPreviewProps) {
+  const consequences = useLineConsequences({ index, primitive, preview });
+  const copy = mechanismCopy(primitive);
+  const { balanceSides } = copy;
+  const sourceConsequence = consequences.find((row) => row.holder === 'SOURCE');
+  const shortageError =
+    preview.source.status === 'ready' && sourceConsequence?.isNegative
+      ? 'Недостатньо доступного майна'
+      : undefined;
+
+  return (
+    <>
       <Field
         name={`lines.${index}.quantity`}
         id={`operation-line-${index}-quantity`}
@@ -194,7 +235,7 @@ function OperationLineRow({
             aria-label={copy.quantityAriaLabel}
             inputMode="decimal"
             placeholder="0"
-            suffix={summary?.unit}
+            suffix={unit}
             {...field}
           />
         )}
@@ -209,24 +250,14 @@ function OperationLineRow({
                 key={side.holder}
                 label={side.cellLabel}
                 consequence={consequences.find((row) => row.holder === side.holder) ?? null}
-                unit={summary?.unit ?? ''}
+                unit={unit ?? ''}
                 side={isSource ? preview.source : preview.destination}
               />
             );
           })}
         </div>
       ) : null}
-      <div className={styles.remove}>
-        <Button
-          type="text"
-          danger
-          aria-label={`Видалити рядок майна ${lineNumber}`}
-          icon={<DeleteOutlined aria-hidden="true" />}
-          disabled={!canRemove}
-          onClick={onRemove}
-        />
-      </div>
-    </div>
+    </>
   );
 }
 

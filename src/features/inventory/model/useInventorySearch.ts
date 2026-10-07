@@ -1,5 +1,4 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { useRouteSearchText } from '../../../renderer/lib/use-route-search-text';
 import { useInventorySearchQuery } from '../api/inventory-api';
 import {
   inventoryFilterPatch,
@@ -29,13 +28,6 @@ export function useInventorySearch() {
   const { query, page, bookId, categoryId, sheet, locationId, personId, documentId, state, serviceState, holderScope } =
     inventoryListRoute.useSearch();
   const navigate = inventoryListRoute.useNavigate();
-  const { text: enteredQuery, setText: setEnteredQuery } = useRouteSearchText({
-    routeText: query,
-    commit: (text) => {
-      navigate({ search: (current) => ({ ...current, query: text, page: 1 }) });
-    },
-  });
-
   const params = {
     query,
     page,
@@ -87,8 +79,9 @@ export function useInventorySearch() {
 
   return {
     query,
-    enteredQuery,
-    setEnteredQuery,
+    /** Writes the search text committed by the list's search field and returns to page 1. */
+    commitQuery: (text: string) =>
+      navigate({ search: (current) => ({ ...current, query: text, page: 1 }) }),
     filters,
     applyFilters,
     clearFilter,

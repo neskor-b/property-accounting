@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { lineShares, previewSide } from '../../src/features/operations/model/balance-preview';
+import {
+  lineConsequences,
+  lineShares,
+  previewSide,
+  type PreviewSides,
+} from '../../src/features/operations/model/balance-preview';
 import type { AvailableBalanceDto } from '../../src/shared/contracts';
 
 function share(inventoryItemId: string): AvailableBalanceDto {
   return { inventoryItemId, serviceOperationId: null, servedSince: null, quantityMilli: 1000 };
+}
+
+function stored(inventoryItemId: string, quantityMilli: number): AvailableBalanceDto {
+  return { inventoryItemId, serviceOperationId: null, servedSince: null, quantityMilli };
+}
+
+function readyPreview(balances: readonly AvailableBalanceDto[]): PreviewSides {
+  return { source: { status: 'ready', balances }, destination: { status: 'off' } };
 }
 
 describe('balance preview side', () => {
@@ -28,4 +41,15 @@ describe('balance preview side', () => {
     expect(lineShares(side, 'a')).toEqual([share('a')]);
     expect(lineShares({ status: 'loading' }, 'a')).toBeNull();
   });
+});
+
+describe('line consequences', () => {
+  it('computes one line against shared balances', () =>
+    expect(
+      lineConsequences(
+        readyPreview([stored('a', 5000)]),
+        { lineIndex: 0, inventoryItemId: 'a', launch: null, label: 'a', quantityMilli: 2000 },
+        'OUTGOING',
+      ).map((c) => c.afterMilli),
+    ).toEqual([3000]));
 });

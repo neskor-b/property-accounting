@@ -1,5 +1,4 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { useRouteSearchText } from '../../../renderer/lib/use-route-search-text';
 import { useDocumentSearchQuery } from '../api/document-api';
 import {
   documentFilterPatch,
@@ -38,13 +37,6 @@ export function useDocumentSearch() {
   const { query, page, documentTypeId, statusId, registerId, dateFrom, dateTo, completion } =
     documentsRoute.useSearch();
   const navigate = documentsRoute.useNavigate();
-  const { text: enteredQuery, setText: setEnteredQuery } = useRouteSearchText({
-    routeText: query,
-    commit: (text) => {
-      navigate({ search: (current) => ({ ...current, query: text, page: 1 }) });
-    },
-  });
-
   const params = {
     query,
     page,
@@ -85,8 +77,9 @@ export function useDocumentSearch() {
 
   return {
     query,
-    enteredQuery,
-    setEnteredQuery,
+    /** Writes the search text committed by the list's search field and returns to page 1. */
+    commitQuery: (text: string) =>
+      navigate({ search: (current) => ({ ...current, query: text, page: 1 }) }),
     filters,
     applyFilters,
     clearFilter,

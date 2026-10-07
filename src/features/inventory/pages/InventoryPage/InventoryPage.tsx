@@ -1,10 +1,10 @@
-import { Alert, App as AntdApp, Button, Flex, Input, Space } from 'antd';
+import { Alert, App as AntdApp, Button, Flex, Space } from 'antd';
 import { Link, useLinkProps } from '@tanstack/react-router';
 import {
   failureNotification,
   RendererError,
 } from '../../../../renderer/lib/invoke-accounting-api';
-import { Page } from '../../../../renderer/lib/components';
+import { Page, RouteSearchField } from '../../../../renderer/lib/components';
 import {
   useExportInventoryListMutation,
   useOpenInventoryExportMutation,
@@ -30,7 +30,7 @@ export function InventoryPage() {
     applyFilters,
     clearFilter,
     clearFilters,
-    enteredQuery,
+    commitQuery,
     filters,
     hasAppliedFilters,
     holderScope,
@@ -38,7 +38,6 @@ export function InventoryPage() {
     pageSize,
     query,
     search,
-    setEnteredQuery,
     setHolderScope,
     setPage,
   } = useInventorySearch();
@@ -106,15 +105,7 @@ export function InventoryPage() {
     >
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <Flex gap="middle" align="center" justify="space-between">
-          <Input.Search
-            aria-label={searchFieldLabel}
-            type="search"
-            allowClear
-            placeholder={searchFieldLabel}
-            style={{ maxWidth: 560, flex: 1 }}
-            value={enteredQuery}
-            onChange={(event) => setEnteredQuery(event.target.value)}
-          />
+          <RouteSearchField label={searchFieldLabel} routeText={query} onCommit={commitQuery} />
           <InventoryFilterDrawer filters={filters} onApply={applyFilters} />
         </Flex>
 

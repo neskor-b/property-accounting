@@ -5,7 +5,7 @@ import { parseQuantityMilli } from '../../../renderer/lib/parse-quantity';
 import { useQueryFailureNotice } from '../../../renderer/lib/notifications';
 import { formatInventoryItemLabel, useInventorySummariesQuery } from '../../inventory';
 import { useAvailableBalancesQuery } from '../api/operation-api';
-import { previewSide, type PreviewSide } from './balance-preview';
+import { lineConsequences, previewSide, type PreviewSides } from './balance-preview';
 import {
   hasDestinationFields,
   lineLaunch,
@@ -13,12 +13,13 @@ import {
   UNSELECTED_SHARE,
 } from './mechanism-sides';
 import type { OperationFormInput } from './operation-form-schema';
-import { postingConsequences, type PostingConsequence } from './posting-consequences';
+import type { PostingConsequence } from './posting-consequences';
 
-export type BalancePreview = {
-  readonly source: PreviewSide;
-  readonly destination: PreviewSide;
-  readonly consequences: readonly PostingConsequence[];
+/**
+ * The balances of both sides, not per-line consequences: a line computes its own with
+ * `useLineConsequences`, so typing a quantity re-renders that line alone.
+ */
+export type BalancePreview = PreviewSides & {
   /** Summaries of the chosen items by id: label and unit for every line. */
   readonly summaries: ReadonlyMap<string, InventorySummaryDto>;
   readonly summariesError: Error | null;
@@ -32,10 +33,11 @@ function quantityMilliForPreview(quantity: string): number {
 }
 
 /**
- * The «було → стане» preview of the operation form under the current `FormProvider`: one batched
- * balances request per side and one summaries request for all lines, never one per row. The source
- * side also supplies the shares a line chooses from. Shows a failure notification once per side;
- * otherwise has no side effects.
+ * The balances behind the «було → стане» preview of the operation form under the current
+ * `FormProvider`: one batched balances request per side and one summaries request for all lines,
+ * never one per row. The source side also supplies the shares a line chooses from. Subscribes to
+ * the holders and the lines' item ids only, never to a quantity. Shows a failure notification once
+ * per side; otherwise has no side effects.
  */
 export function useBalancePreview(primitive: MovementPrimitive | null): BalancePreview {
   const { control } = useFormContext<OperationFormInput>();
@@ -43,8 +45,13 @@ export function useBalancePreview(primitive: MovementPrimitive | null): BalanceP
   const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
   const destinationLocationId = useWatch({ control, name: 'destinationLocationId' });
   const destinationPersonId = useWatch({ control, name: 'destinationPersonId' });
-  const lines = useWatch({ control, name: 'lines' });
-  const inventoryItemIds = lines.map((line) => line.inventoryItemId).filter((id) => id !== '');
+  // `compute` re-renders only when the ids change (React Hook Form compares them deeply), so a
+  // keystroke in a quantity never reaches the preview.
+  const inventoryItemIds = useWatch({
+    control,
+    name: 'lines',
+    compute: (lines) => lines.map((line) => line.inventoryItemId).filter((id) => id !== ''),
+  });
 
   const sourceRequest =
     takesFromSource(primitive) && sourceLocationId !== '' && inventoryItemIds.length > 0
@@ -79,31 +86,6 @@ export function useBalancePreview(primitive: MovementPrimitive | null): BalanceP
     (inventorySummaries.data ?? []).map((summary) => [summary.id, summary]),
   );
 
-  const consequences =
-    primitive === null
-      ? []
-      : postingConsequences({
-          primitive,
-          lines: lines
-            .map((line, lineIndex) => {
-              const summary = summaries.get(line.inventoryItemId);
-              return {
-                lineIndex,
-                inventoryItemId: line.inventoryItemId,
-                launch: lineLaunch(primitive, line.serviceOperationId),
-                label: summary ? formatInventoryItemLabel(summary) : line.inventoryItemId,
-                quantityMilli: quantityMilliForPreview(line.quantity),
-              };
-            })
-            .filter(
-              (line) =>
-                line.inventoryItemId !== '' &&
-                lines[line.lineIndex].serviceOperationId !== UNSELECTED_SHARE,
-            ),
-          sourceBalances: sourceBalances.data ?? [],
-          destinationBalances: destinationBalances.data ?? [],
-        });
-
   return {
     source: previewSide({
       enabled: sourceRequest !== null,
@@ -115,8 +97,47 @@ export function useBalancePreview(primitive: MovementPrimitive | null): BalanceP
       data: destinationBalances.data,
       isError: destinationBalances.isError,
     }),
-    consequences,
     summaries,
     summariesError: inventorySummaries.error,
   };
+}
+
+/**
+ * The «було → стане» of the line at `index` under the current `FormProvider`, against the shared
+ * balances of `preview`. Subscribes to that line alone, so its quantity re-renders only its owner.
+ * A line without an item or with an unchosen share has no consequences yet.
+ */
+export function useLineConsequences(line: {
+  readonly index: number;
+  readonly primitive: MovementPrimitive | null;
+  readonly preview: BalancePreview;
+}): readonly PostingConsequence[] {
+  const { index, primitive, preview } = line;
+  const { control } = useFormContext<OperationFormInput>();
+  // Exact paths: a prefix such as `lines.1` would also match `lines.10.quantity`.
+  const [inventoryItemId, serviceOperationId, quantity] = useWatch({
+    control,
+    name: [
+      `lines.${index}.inventoryItemId`,
+      `lines.${index}.serviceOperationId`,
+      `lines.${index}.quantity`,
+    ],
+    exact: true,
+  });
+
+  if (primitive === null || inventoryItemId === '' || serviceOperationId === UNSELECTED_SHARE) {
+    return [];
+  }
+  const summary = preview.summaries.get(inventoryItemId);
+  return lineConsequences(
+    preview,
+    {
+      lineIndex: index,
+      inventoryItemId,
+      launch: lineLaunch(primitive, serviceOperationId),
+      label: summary ? formatInventoryItemLabel(summary) : inventoryItemId,
+      quantityMilli: quantityMilliForPreview(quantity),
+    },
+    primitive,
+  );
 }

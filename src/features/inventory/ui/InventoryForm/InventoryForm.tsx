@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Form } from 'antd';
-import { FormProvider, useForm, useWatch } from 'react-hook-form';
+import { FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
 import type { InventoryCardDto } from '../../../../shared/contracts';
 import { useSaveFailure } from '../../../../renderer/lib/notifications';
 import { useFollowSavedRecord } from '../../../../renderer/lib/use-follow-saved-record';
@@ -26,7 +26,6 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
     defaultValues: inventoryDetailsFormDefaults(inventory),
   });
   const {
-    control,
     formState: { isDirty },
     handleSubmit,
     reset,
@@ -39,11 +38,6 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
     reset,
   });
   const applySaveFailure = useSaveFailure({ setError, message: 'Не вдалося зберегти зміни' });
-  const inventoryNumber = useWatch({ control, name: 'inventoryNumber' });
-  const unitPrice = useWatch({ control, name: 'unitPrice' });
-  const hasPriceOrNumberChange =
-    inventoryNumber !== inventory.inventoryNumber ||
-    unitPrice !== inventoryDetailsFormDefaults(inventory).unitPrice;
 
   async function submitInventoryDetails(values: InventoryDetailsFormValues): Promise<void> {
     try {
@@ -66,14 +60,7 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
     <FormProvider {...form}>
       <Form layout="vertical" onFinish={submitInventoryForm}>
         <InventoryDetailsFields />
-        {hasPriceOrNumberChange ? (
-          <Alert
-            type="warning"
-            showIcon
-            title="Історичні зв’язки та кількість не зміняться"
-            description="Зміна номера оновить реквізит картки; зміна ціни перераховує її поточну вартість."
-          />
-        ) : null}
+        <NumberOrPriceChangeWarning inventory={inventory} />
         <FormActions status={isDirty ? 'Є незбережені зміни' : 'Змін немає'}>
           <Button
             htmlType="button"
@@ -89,4 +76,24 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
       </Form>
     </FormProvider>
   );
+}
+
+// Watches the number and the price below the form root, so typing in either re-renders this
+// warning alone instead of every section of the form.
+function NumberOrPriceChangeWarning({ inventory }: { readonly inventory: InventoryCardDto }) {
+  const { control } = useFormContext<InventoryDetailsFormInput>();
+  const inventoryNumber = useWatch({ control, name: 'inventoryNumber' });
+  const unitPrice = useWatch({ control, name: 'unitPrice' });
+  const hasPriceOrNumberChange =
+    inventoryNumber !== inventory.inventoryNumber ||
+    unitPrice !== inventoryDetailsFormDefaults(inventory).unitPrice;
+
+  return hasPriceOrNumberChange ? (
+    <Alert
+      type="warning"
+      showIcon
+      title="Історичні зв’язки та кількість не зміняться"
+      description="Зміна номера оновить реквізит картки; зміна ціни перераховує її поточну вартість."
+    />
+  ) : null;
 }

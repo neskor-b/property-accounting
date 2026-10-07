@@ -209,7 +209,7 @@ Rules:
 - `ref` is a normal prop. `forwardRef` is not used.
 - Deliberately **not** used, so nobody adds them by reflex: `useActionState`, `useFormStatus`, `useOptimistic` and `use()` for data. They serve server actions and Suspense-based fetching; here IPC plus TanStack Query fills that role, and optimistic accounting updates are forbidden.
 - Follow the Rules of React strictly, whether or not the compiler is enabled: render is pure, props and state are never mutated, hooks are called unconditionally at the top level, refs are not read or written during render.
-- Render cost is designed, not patched. A component subscribes to the narrowest state it reads: `useWatch` with an exact path, not a whole array; state lives in the lowest component that needs it. A value that changes on every keystroke never sits above a list of rows. Only after that, and only with a recorded profile (Electron DevTools → Performance, React tracks), may `memo`, `useMemo` or `useCallback` be added, with a comment naming the interaction it fixes. The one exception is a referentially stable value that another hook depends on; a comment says why it is needed.
+- Render cost is designed, not patched. A component subscribes to the narrowest state it reads: `useWatch` with an exact path, not a whole array — and when it needs something from every row (the item ids for one batched request), `useWatch` with `compute` returning only that plain value, which re-renders only when the value changes; state lives in the lowest component that needs it. A value that changes on every keystroke never sits above a list of rows. Only after that, and only with a recorded profile (Electron DevTools → Performance, React tracks), may `memo`, `useMemo` or `useCallback` be added, with a comment naming the interaction it fixes. The one exception is a referentially stable value that another hook depends on; a comment says why it is needed.
 - `eslint-plugin-react-hooks` (recommended preset) is the machine check for this section. A lint error here is a real defect, not a style opinion.
 
 ## 8. Effects
@@ -217,6 +217,8 @@ Rules:
 An effect is for synchronising with something outside React. It is not for deriving values, transforming data for rendering, or reacting to a user event — that logic belongs in the event handler.
 
 Legitimate effects in this codebase: subscribing to something external, and following an authoritative value that arrives later (a route change updating an input that mirrors it). Everything else is a smell.
+
+An effect never runs on every render. When it must call something rebuilt during render — a parent's inline handler, form defaults built from a DTO, a debounced callback — it reads that value through `useEffectEvent`, and its dependencies name only what should re-run it. Never drop such a value from the dependencies by hand or disable `react-hooks/exhaustive-deps` for it.
 
 Reacting to a mutation's result — a toast, `setError`, a callback to the parent — happens in the handler after `await`, never in an effect on `mutation.data` or `mutation.error`. A child never reports derived data upward through an effect and a callback: the parent derives it from the same query, and TanStack Query shares the cache entry.
 

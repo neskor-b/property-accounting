@@ -14,6 +14,16 @@ export type PostingConsequence = {
   readonly isNegative: boolean;
 };
 
+/** One operation line as the preview reads it. */
+export type PostingLine = {
+  readonly lineIndex: number;
+  readonly inventoryItemId: string;
+  /** Запуск частки джерела, як його поїде в запиті (`lineLaunch`). */
+  readonly launch: string | null;
+  readonly label: string;
+  readonly quantityMilli: number;
+};
+
 /** Доступність ключується часткою — парою (номер, запуск), а не самим номером. */
 function shareQuantity(
   balances: readonly AvailableBalanceDto[],
@@ -41,14 +51,7 @@ function shareQuantity(
  */
 export function postingConsequences(input: {
   readonly primitive: MovementPrimitive;
-  readonly lines: readonly {
-    lineIndex: number;
-    inventoryItemId: string;
-    /** Запуск частки джерела, як його поїде в запиті (`lineLaunch`). */
-    launch: string | null;
-    label: string;
-    quantityMilli: number;
-  }[];
+  readonly lines: readonly PostingLine[];
   readonly sourceBalances: readonly AvailableBalanceDto[];
   readonly destinationBalances: readonly AvailableBalanceDto[];
 }): readonly PostingConsequence[] {

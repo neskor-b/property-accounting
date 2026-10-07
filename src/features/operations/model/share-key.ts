@@ -38,7 +38,7 @@ export function lineShareLaunch(
 
 /** Keys already chosen by the other non-empty lines (built with `lineShareLaunch`); the line at `exceptIndex` is excluded. */
 export function takenShareValues(
-  lines: readonly OperationLineInput[],
+  lines: readonly Pick<OperationLineInput, 'inventoryItemId' | 'serviceOperationId'>[],
   primitive: MovementPrimitive | null,
   exceptIndex: number,
 ): ReadonlySet<string> {

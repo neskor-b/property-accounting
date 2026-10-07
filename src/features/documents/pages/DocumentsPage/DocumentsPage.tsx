@@ -1,11 +1,11 @@
-import { Alert, Button, Flex, Input, Space } from 'antd';
+import { Alert, Button, Flex, Space } from 'antd';
 import { Link, useLinkProps } from '@tanstack/react-router';
 import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
 import { useDocumentSearch } from '../../model/useDocumentSearch';
 import { DocumentFilterChips } from '../../ui/DocumentFilterChips';
 import { DocumentFilterDrawer } from '../../ui/DocumentFilterDrawer';
 import { DocumentTable } from '../../ui/DocumentTable';
-import { Page } from '../../../../renderer/lib/components';
+import { Page, RouteSearchField } from '../../../../renderer/lib/components';
 
 const searchFieldLabel = 'Номер документа або номер запису в журналі';
 
@@ -19,14 +19,13 @@ export function DocumentsPage() {
     applyFilters,
     clearFilter,
     clearFilters,
-    enteredQuery,
+    commitQuery,
     filters,
     hasAppliedFilters,
     page,
     pageSize,
     query,
     search,
-    setEnteredQuery,
     setPage,
   } = useDocumentSearch();
 
@@ -42,15 +41,7 @@ export function DocumentsPage() {
     >
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <Flex gap="middle" align="center" justify="space-between">
-          <Input.Search
-            aria-label={searchFieldLabel}
-            type="search"
-            allowClear
-            placeholder={searchFieldLabel}
-            style={{ maxWidth: 560, flex: 1 }}
-            value={enteredQuery}
-            onChange={(event) => setEnteredQuery(event.target.value)}
-          />
+          <RouteSearchField label={searchFieldLabel} routeText={query} onCommit={commitQuery} />
           <DocumentFilterDrawer filters={filters} onApply={applyFilters} />
         </Flex>
 

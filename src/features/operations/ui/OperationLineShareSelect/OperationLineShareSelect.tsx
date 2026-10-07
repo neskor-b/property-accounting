@@ -1,5 +1,5 @@
 import { Form, Select, Typography } from 'antd';
-import { useEffect } from 'react';
+import { useEffect, useEffectEvent } from 'react';
 import type { AvailableBalanceDto, InventorySummaryDto } from '../../../../shared/contracts';
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import { SearchSelect, type SearchSelectOption } from '../../../../renderer/lib/components';
@@ -90,18 +90,22 @@ function HolderShareSelect({
 
   // The holder's shares arrive by query after the line already got its item from a prefill or a
   // draft, and the chosen share must be in form state to submit, so the sole eligible share is
-  // filled in once known; `needsSoleShare` only admits an unchosen or storage launch, which also
-  // keeps the inline `onChange` dependency from refiring it (docs/rules/renderer.md §8).
+  // filled in once known; `needsSoleShare` only admits an unchosen or storage launch
+  // (docs/rules/renderer.md §8). The row's `onChange` is an inline arrow, new on every render, so
+  // the effect reaches it through an effect event and re-runs only when what it fills changes.
   const needsSoleShare =
     inventoryItemId !== '' &&
     soleLaunch !== null &&
     soleLaunch !== launch &&
     (launch === '' || launch === UNSELECTED_SHARE);
+  const fillShare = useEffectEvent((serviceOperationId: string) =>
+    onChange({ inventoryItemId, serviceOperationId }),
+  );
   useEffect(() => {
     if (needsSoleShare && soleLaunch !== null) {
-      onChange({ inventoryItemId, serviceOperationId: soleLaunch });
+      fillShare(soleLaunch);
     }
-  }, [inventoryItemId, needsSoleShare, onChange, soleLaunch]);
+  }, [inventoryItemId, needsSoleShare, soleLaunch]);
 
   const source = useHolderShareOptionSource({
     holder,

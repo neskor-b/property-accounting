@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import type { FieldValues, UseFormReset } from 'react-hook-form';
 
 /**
@@ -17,16 +17,20 @@ export function useFollowSavedRecord<Input extends FieldValues>(record: {
   const loadedVersion = useRef(version);
   const resetAfterSuccessfulSave = useRef(false);
 
+  // Callers build `defaults` during render, a new object every time; read through an effect event,
+  // it no longer makes the effect below run on every render of the form.
+  const resetToDefaults = useEffectEvent(() => reset(defaults));
+
   // The saved record is an authoritative value that arrives later, and `reset` is an imperative
   // call into the form store, so it cannot be derived during render.
   useEffect(() => {
     const receivedNewerVersion = loadedVersion.current !== version;
     if (receivedNewerVersion && (resetAfterSuccessfulSave.current || !isDirty)) {
-      reset(defaults);
+      resetToDefaults();
       resetAfterSuccessfulSave.current = false;
       loadedVersion.current = version;
     }
-  }, [version, defaults, isDirty, reset]);
+  }, [version, isDirty]);
 
   return async (save) => {
     resetAfterSuccessfulSave.current = true;
