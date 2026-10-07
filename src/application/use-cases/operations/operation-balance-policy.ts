@@ -1,4 +1,3 @@
-import { validateQuantityMilli } from '../../../domain/quantity';
 import { calculateDeltas } from '../../../domain/accounting';
 import type { BalanceDelta } from '../../../domain/inventory';
 import type { PostedMovement } from '../../../domain/operations';
@@ -208,39 +207,24 @@ export function applyBalanceStages(
   return ok([...balances.values()].sort(compareBalanceKeys));
 }
 
-/** Coalesces historical rows only for replay; live requests still reject duplicates. */
-function replayMovement(operation: OperationDto): Result<PostedMovement,
-  InconsistentJournalError | BalanceQuantityRangeError> {
-  const holder = operation.source ?? operation.destination;
-  if (!holder) return err(inconsistentJournal(operation.id));
-  const lines = new Map<string, PostedMovement['lines'][number]>();
-  for (const line of operation.lines) {
-    if (!validateQuantityMilli(line.quantityMilli).ok) {
-      return err(inconsistentJournal(operation.id));
-    }
-    const identity = JSON.stringify([line.inventoryItemId, line.servedSince]);
-    const existing = lines.get(identity);
-    const quantity = addBalanceQuantity(existing?.quantityMilli ?? 0,
-      line.quantityMilli, { ...line, holder,
-        quantityDeltaMilli: line.quantityMilli });
-    if (!quantity.ok) return quantity;
-    lines.set(identity, { ...line, quantityMilli: quantity.value });
-  }
-  return ok({ ...movementOf(operation), lines: [...lines.values()] });
-}
-
 /**
  * Reconstructs a posted operation's historical effect for replay or reversal.
- * Coalesces legacy date duplicates without changing the journal; invalid history
+ * Validates original lines before combining their effects, without applying the
+ * editable request-line limit to synthetic totals; invalid history
  * returns INCONSISTENT_JOURNAL and unsafe sums return BALANCE_QUANTITY_OUT_OF_RANGE.
  */
 export function historicalOperationDeltas(
   operation: OperationDto,
 ): Result<BalanceDelta[], InconsistentJournalError | BalanceQuantityRangeError> {
-  const movement = replayMovement(operation);
-  if (!movement.ok) return movement;
-  const deltas = calculateDeltas(movement.value);
-  return deltas.ok ? deltas : err(inconsistentJournal(operation.id));
+  const movement = movementOf(operation);
+  if (movement.lines.length === 0) return err(inconsistentJournal(operation.id));
+  const historicalDeltas: BalanceDelta[] = [];
+  for (const line of movement.lines) {
+    const deltas = calculateDeltas({ ...movement, lines: [line] });
+    if (!deltas.ok) return err(inconsistentJournal(operation.id));
+    historicalDeltas.push(...deltas.value);
+  }
+  return groupDeltas(historicalDeltas);
 }
 
 /** Rebuilds date-keyed balances without changing historical operation rows. */

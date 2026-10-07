@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  historicalOperationDeltas,
+  invertDeltas,
   affectedBalanceKeys,
   applyBalanceStages,
   replayPostedOperations,
@@ -146,4 +148,26 @@ it('reports servedSince on safe-integer overflow', () => {
   expect(applyBalanceStages([], [[delta('2026-09-28', Number.MAX_SAFE_INTEGER),
     delta('2026-09-28', 1)]] )).toMatchObject({ ok: false,
     error: { code: 'BALANCE_QUANTITY_OUT_OF_RANGE', servedSince: '2026-09-28' } });
+});
+
+it('replays and reverses safe historical sums above the editable line maximum', () => {
+  const quantity = 600_000_000_000;
+  const originalMovement = operation('outgoing', 'OUTGOING', quantity, '2026-10-07', '2026-09-28');
+  const outgoing = { ...originalMovement, lines: [originalMovement.lines[0], { ...originalMovement.lines[0] }] };
+  const original = structuredClone(outgoing);
+  const history = [operation('receipt1', 'INCOMING', quantity),
+    operation('receipt2', 'INCOMING', quantity),
+    operation('commission1', 'COMMISSION', quantity),
+    operation('commission2', 'COMMISSION', quantity), outgoing];
+  expect(replayPostedOperations(history)).toMatchObject({ ok: true,
+    value: [expect.objectContaining({ quantityMilli: 0 }), expect.objectContaining({ quantityMilli: 0 })] });
+  const effect = historicalOperationDeltas(outgoing);
+  expect(effect).toMatchObject({ ok: true, value: [expect.objectContaining({ quantityDeltaMilli: -1_200_000_000_000 })] });
+  if (!effect.ok) throw new Error('Expected historical effect');
+  expect(applyBalanceStages([], [invertDeltas(effect.value)])).toMatchObject({ ok: true,
+    value: [expect.objectContaining({ quantityMilli: 1_200_000_000_000 })] });
+  expect(outgoing).toEqual(original);
+  expect(calculateDeltas({ ...outgoing, operationId: outgoing.id })).toMatchObject({ ok: false, error: { code: 'DUPLICATE_SHARE' } });
+  expect(calculateDeltas({ ...outgoing, operationId: outgoing.id,
+    lines: [{ ...outgoing.lines[0], quantityMilli: 1_200_000_000_000 }] })).toMatchObject({ ok: false, error: { code: 'QUANTITY_TOO_LARGE' } });
 });

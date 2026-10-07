@@ -373,3 +373,43 @@ describe('controlled service-date transition', () => {
     expect(readFileSync(output, 'utf8')).toBe('keep');
   });
 });
+
+it('converts safe posted duplicate sums above the editable line maximum', async () => {
+  const sqlite = legacy();
+  sqlite.exec(`DELETE FROM operation_lines; DELETE FROM balances;
+    INSERT INTO operation_lines(id,operation_id,inventory_item_id,service_operation_id,quantity_milli,created_at) VALUES
+    ('in-1','in','i',NULL,600000000000,'01'),('in-2','in','i',NULL,600000000000,'01'),('in-3','in','i',NULL,1,'01'),
+    ('c1-l','c1','i',NULL,600000000000,'02'),('c2-l','c2','i',NULL,600000000000,'03'),
+    ('c3-l','c3','i',NULL,1,'04'),
+    ('t1-1','t1','i','c1',600000000000,'05'),('t1-2','t1','i','c2',600000000000,'05'),
+    ('t2-1','t2','i','c1',600000000000,'06'),('t2-2','t2','i','c2',600000000000,'06');
+    INSERT INTO balances(inventory_item_id,location_id,responsible_person_id,service_operation_id,quantity_milli,updated_at) VALUES
+    ('i','a','p','c1',600000000000,'06'),('i','a','p','c2',600000000000,'06'),('i','a','p','c3',1,'06');`);
+  const original = rows(sqlite, 'operation_lines');
+  expect(await execute(sqlite)).toMatchObject({ ok: true });
+  expect(sqlite.prepare('SELECT quantity_milli FROM balances WHERE quantity_milli>0').all())
+    .toEqual([{ quantity_milli: 1_200_000_000_001 }]);
+  expect(rows(sqlite, 'operation_lines').map(row => {
+    const { served_since: ignored, ...line } = row as Record<string, unknown>;
+    void ignored;
+    return line;
+  })).toEqual(original);
+});
+
+it('refuses above-limit editable draft sums with rollback and no sealed output', async () => {
+  const directory = folder();
+  const source = join(directory, 'source.sqlite');
+  const output = join(directory, 'refused.pabak');
+  const sqlite = legacy(source);
+  draft(sqlite);
+  sqlite.exec("UPDATE operation_lines SET quantity_milli=600000000000 WHERE operation_id='draft'");
+  const candidateBefore = sqlite.serialize();
+  expect(await execute(sqlite)).toMatchObject({ ok: false, error: { code: 'TRANSITION_QUANTITY_OVERFLOW' } });
+  expect(sqlite.serialize()).toEqual(candidateBefore);
+  sqlite.close();
+  const sourceBefore = readFileSync(source);
+  expect(await transitionServiceDateSource({ sourcePath: source, outputPath: output }))
+    .toMatchObject({ ok: false, error: { code: 'TRANSITION_QUANTITY_OVERFLOW' } });
+  expect(readFileSync(source)).toEqual(sourceBefore);
+  expect(() => readFileSync(output)).toThrow();
+});

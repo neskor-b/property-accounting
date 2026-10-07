@@ -1,5 +1,6 @@
 import BetterSqlite3 from 'better-sqlite3';
 import { err, ok, type Result } from '../../domain/result';
+import { maximumQuantityMilli } from '../../domain/quantity';
 import { isValidCalendarDate } from '../../domain/calendar-date';
 import type {
   ServiceDateTransitionError,
@@ -30,7 +31,7 @@ type HolderQuantity = {
 const messages: Record<ServiceDateTransitionError['code'], string> = {
   TRANSITION_SCHEMA_UNSUPPORTED: 'Схема резервної копії не підтримує цей перехід',
   TRANSITION_SOURCE_INVALID: 'Резервна копія містить некоректні дати або історичні посилання',
-  TRANSITION_QUANTITY_OVERFLOW: 'Сума кількості перевищує безпечний числовий діапазон',
+  TRANSITION_QUANTITY_OVERFLOW: 'Сума кількості перевищує допустимий діапазон залишку або рядка чернетки',
   TRANSITION_VERIFICATION_FAILED: 'Перетворена копія не пройшла перевірку цілісності та залишків',
   TRANSITION_STORAGE_FAILURE: 'Не вдалося виконати перехід резервної копії',
 };
@@ -188,6 +189,8 @@ export class SqliteServiceDateTransitionRepository implements ServiceDateTransit
           return failure('TRANSITION_QUANTITY_OVERFLOW');
         quantity += line.quantity_milli;
       }
+      if (quantity > maximumQuantityMilli)
+        return failure('TRANSITION_QUANTITY_OVERFLOW');
       const retained = group[0];
       write(retained, quantity);
       if (group.length > 1)
