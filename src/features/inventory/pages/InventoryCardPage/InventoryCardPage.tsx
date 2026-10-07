@@ -104,6 +104,7 @@ export function InventoryCardPage() {
                   navigate({
                     search: (current) => ({ ...current, holdersExpanded: [...keys] }),
                     replace: true,
+                    resetScroll: false,
                   }),
               }}
               saveInventoryDetails={saveInventoryDetails}
