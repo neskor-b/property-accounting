@@ -186,9 +186,9 @@ type ServiceTermPartsDto = {
   readonly days: number;
 };
 
-/** Стан експлуатації картки за додатними частками: `NONE` — без стану, `STORED` — усе на
- * зберіганні, `IN_SERVICE` — усе в експлуатації, `PARTIAL` — частина (кількість у тисячних).
- * `since` і `term` — найдавніший запуск. Дати — YYYY-MM-DD. */
+/** Service state of a card by positive shares: `NONE` — no state, `STORED` — everything in
+ * storage, `IN_SERVICE` — everything in service, `PARTIAL` — part of it (quantity in thousandths).
+ * `since` and `term` — the earliest start. Dates are YYYY-MM-DD. */
 export type InventoryServiceStateDto =
   | { readonly kind: 'NONE' }
   | { readonly kind: 'STORED' }
@@ -217,8 +217,8 @@ export type InventorySummaryDto = {
   readonly serviceStateText: string;
   readonly totalQuantityMilli: number;
   readonly totalValueMinor: number;
-  /** Залишок у межах застосованого фільтра тримача (місце і/або особа); `null`, коли жодного не
-   * застосовано. */
+  /** Balance within the applied holder filter (place and/or person); `null` when neither is
+   * applied. */
   readonly holderQuantityMilli: number | null;
   readonly holderValueMinor: number | null;
   readonly createdAt: string;
@@ -226,13 +226,13 @@ export type InventorySummaryDto = {
 };
 
 export type InventoryCardDto = InventorySummaryDto & {
-  /** По рядку на частку: місце, особа, запуск. */
+  /** One row per share: place, person, start. */
   readonly holderDistribution: readonly {
     readonly locationId: string;
     readonly locationName: string;
     readonly personId: string | null;
     readonly personName: string | null;
-    /** Операція введення, що запустила частку; `null` — на зберіганні. */
+    /** The intake operation that started the share; `null` — in storage. */
     readonly serviceOperationId: string | null;
     readonly servedSince: string | null;
     readonly serviceText: string;
@@ -254,15 +254,15 @@ export type HolderDto = {
 
 export type OperationLineDto = {
   readonly inventoryItemId: string;
-  /** Запуск частки джерела; `null` — частка на зберіганні. */
+  /** Start of the source share; `null` — the share is in storage. */
   readonly serviceOperationId: string | null;
   readonly quantityMilli: number;
 };
 
 /**
- * Те, що повертає запис — post, update, setBasisDocument. Це не читальний DTO:
- * рядки несуть ідентифікатор і кількість, і більше нічого, бо саме це потрібно
- * проведенню. Екран читає `OperationCardDto` (docs/rules/backend.md §5).
+ * What a write returns — post, update, setBasisDocument. This is not a read DTO:
+ * rows carry an identifier and a quantity and nothing else, because that is all
+ * posting needs. The screen reads `OperationCardDto` (docs/rules/backend.md §5).
  */
 export type PostedOperationDto = {
   readonly id: string;
@@ -314,10 +314,10 @@ export type OperationCardLineDto = {
   readonly inventoryName: string;
   readonly unit: string;
   readonly quantityMilli: number;
-  /** Запуск частки джерела, як його несе рядок операції; `null` — на зберіганні. Форма
-   * редагування чернетки відкривається з тією самою часткою. */
+  /** Start of the source share as the operation row carries it; `null` — in storage. The draft
+   * edit form opens with the same share. */
   readonly serviceOperationId: string | null;
-  /** Дата запуску частки джерела й отримувача; `null` — на зберіганні або сторони немає. */
+  /** Start date of the source and recipient share; `null` — in storage or there is no party. */
   readonly sourceServedSince: string | null;
   readonly destinationServedSince: string | null;
   readonly sourceBalanceMilli: number | null;
@@ -345,10 +345,10 @@ export type OperationCardDto = {
   readonly documentNumber: string | null;
   readonly documentTypeName: string | null;
   /**
-   * Ідентифікатори поруч із назвами — те саме правило, що дало `inventoryItemId`
-   * рядкам картки (docs/rules/backend.md §5). Тут вони потрібні не для посилання:
-   * форма редагування §7.2 наповнюється з цієї картки, а назва місця не обирає
-   * значення поля.
+   * Identifiers next to the names — the same rule that gave `inventoryItemId` to the
+   * card rows (docs/rules/backend.md §5). They are not needed here for linking:
+   * the §7.2 edit form is populated from this card, and a place name does not choose
+   * a field value.
    */
   readonly sourceLocationId: string | null;
   readonly sourcePersonId: string | null;
@@ -381,7 +381,7 @@ export type InventoryOperationDto = {
   readonly sourcePersonName: string | null;
   readonly destinationLocationName: string | null;
   readonly destinationPersonName: string | null;
-  /** Дата запуску частки на кожному боці рядка; `null` — на зберіганні або сторони немає. */
+  /** Start date of the share on each side of the row; `null` — in storage or there is no party. */
   readonly sourceServedSince: string | null;
   readonly destinationServedSince: string | null;
   readonly note: string | null;
@@ -418,7 +418,7 @@ export type DocumentDto = {
   readonly note: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
-  /** Короткі робочі позначки діловода; порядок — порядок введення. */
+  /** Short working labels of the clerk; the order is the order of entry. */
   readonly tags: readonly string[];
 };
 
@@ -445,7 +445,7 @@ export type LinkedOperationLineDto = {
   readonly inventoryName: string;
   readonly unit: string;
   readonly quantityMilli: number;
-  /** Дата запуску частки сторони; `null` — на зберіганні. */
+  /** Start date of the party share; `null` — in storage. */
   readonly sourceServedSince: string | null;
   readonly destinationServedSince: string | null;
 };
@@ -573,12 +573,12 @@ export type InventoryExportOutcomeDto =
   | { readonly status: 'CANCELLED' }
   | { readonly status: 'CREATED'; readonly filePath: string; readonly rowCount: number };
 
-/** `REVEALED` — систему не вдалося попросити відкрити файл, тому показано його в теці. */
+/** `REVEALED` — the system could not be asked to open the file, so it is shown in its folder. */
 export type InventoryExportOpenOutcomeDto = {
   readonly status: 'OPENED' | 'REVEALED';
 };
 
-/** `emergencyCopy` — `null`, коли новій базі не передувала жодна копія (§10, рішення 92). */
+/** `emergencyCopy` — `null` when no copy preceded the new database (§10, decision 92). */
 export type DatabaseReplacementOutcomeDto =
   | { readonly status: 'CANCELLED' }
   | {

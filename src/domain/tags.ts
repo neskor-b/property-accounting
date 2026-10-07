@@ -1,9 +1,9 @@
 import { err, ok, type Result } from './result';
 
 /**
- * Позначка — коротка робоча нотатка діловода, а не реквізит господарського
- * факту. Межа довжини не косметична: позначка має вміщатись у комірку таблиці
- * поруч зі станом, а довше — це вже примітка, яка в документа й операції є.
+ * A label is a short working note of the clerk, not an attribute of the business
+ * fact. The length limit is not cosmetic: a label must fit into a table cell
+ * next to the state, and anything longer is already a note, which a document and an operation have.
  */
 export const MAX_TAG_LABEL_LENGTH = 24;
 export const MAX_TAGS_PER_RECORD = 6;

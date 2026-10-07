@@ -1,6 +1,6 @@
 /**
- * The complete set of ways a balance can change: п'ять механізмів, одна
- * арифметика, шостого немає. Adding another is a specification change, not a
+ * The complete set of ways a balance can change: five mechanisms, one
+ * arithmetic, no sixth. Adding another is a specification change, not a
  * feature: user-created operation types choose one of these, they never define
  * new movement behaviour.
  */

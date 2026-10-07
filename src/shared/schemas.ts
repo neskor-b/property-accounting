@@ -34,8 +34,8 @@ const serviceStateFilterSchema = z.enum(['STORED', 'PARTIAL', 'IN_SERVICE']);
 
 export const inventorySearchRequestSchema = z.strictObject({
   query: z.string(),
-  // Межа та сама, що в `operationAvailableBalancesRequestSchema`: майстер операцій резолвить
-  // підписи всіх своїх рядків одним пакетним пошуком за ідентифікаторами.
+  // The same limit as in `operationAvailableBalancesRequestSchema`: the operation wizard resolves
+  // the labels of all its rows with one batch lookup by identifiers.
   ids: z.array(identifierSchema).max(200).optional(),
   limit: pageLimitSchema,
   offset: pageOffsetSchema,
@@ -210,9 +210,9 @@ export const operationBasisDocumentRequestSchema = z.strictObject({
   documentId: identifierSchema,
 });
 
-// Пошукового рядка немає навмисно: операція не має власного номера чи назви,
-// за якими її шукають (§8.3). Стан тризначний — журнал є єдиним місцем, де
-// видно чернетку, тож «усі» є дефолтом, а не «проведені».
+// There is deliberately no search string: an operation has no number or name of its own
+// to be searched by (§8.3). The state is three-valued — the journal is the only place where
+// a draft is visible, so «all» is the default, not «posted».
 export const operationJournalRequestSchema = z.strictObject({
   operationTypeId: identifierSchema.optional(),
   dateFrom: z.string().optional(),
@@ -223,8 +223,8 @@ export const operationJournalRequestSchema = z.strictObject({
   offset: pageOffsetSchema,
 });
 
-// Обмеження на кількість номерів — та сама межа сторінки, що й в інших читаннях:
-// майстер показує доступність для рядків однієї операції, не для всього каталогу.
+// The limit on the number of numbers is the same page limit as in other reads:
+// the wizard shows availability for the rows of one operation, not for the whole catalog.
 export const operationAvailableBalancesRequestSchema = z.strictObject({
   inventoryItemIds: z.array(identifierSchema).max(200),
   locationId: identifierSchema,
@@ -259,7 +259,7 @@ export const operationTypeListRequestSchema = z.strictObject({
 
 export const documentSearchRequestSchema = z.strictObject({
   query: z.string(),
-  // Та сама межа й та сама причина, що в `inventorySearchRequestSchema`.
+  // The same limit and the same reason as in `inventorySearchRequestSchema`.
   ids: z.array(identifierSchema).max(200).optional(),
   // A set, never a single id: the basis-document field narrows to every type in an operation
   // type's allowed list (§8.2.1). `undefined` means "no type filter"; `[]` means "no document
@@ -403,8 +403,8 @@ export const documentSignedRequestSchema = z.strictObject({
 });
 
 /**
- * Груба огорожа проти абсурдного payload, а не бізнес-правило: авторитетні межі
- * 24 і 6 живуть у домені й повертаються типізованими кодами.
+ * A coarse fence against an absurd payload, not a business rule: the authoritative limits
+ * 24 and 6 live in the domain and are returned as typed codes.
  */
 export const recordTagsRequestSchema = z.strictObject({
   id: identifierSchema,
