@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, App as AntdApp, Button, Collapse, Drawer, Flex, Form, Select, Typography } from 'antd';
-import { useId, useState } from 'react';
+import { Alert, App as AntdApp, Button, Collapse, Drawer, Flex, Form, Radio, Select, Typography } from 'antd';
+import { BookOutlined, CalendarOutlined, DatabaseOutlined, EnvironmentOutlined, FileTextOutlined, FontSizeOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons';
+import { useId, useState, type ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 import type { DocumentTemplateDetailsDto } from '../../../../shared/contracts';
@@ -12,9 +13,20 @@ import { usePersonAttributesQuery, useResponsiblePeopleQuery } from '../../../re
 import { useInflectionPreviewQuery, useTemplateFieldCaseMutation, useTemplateFieldKindMutation } from '../../api/document-template-api';
 import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt, grammaticalCaseLabels, grammaticalCases, inventoryValue, isInventoryKind, type TemplateFieldAddressDto } from '../../model/template-field-kinds';
 import { fieldRoleIdAt, rolesInScope } from '../../model/template-roles';
-import { fieldTypeOf, fieldTypeOptions, inventorySubstituteKinds, inventorySubstituteLabels, kindOfFieldType, personPreview, personSubstituteKey, personSubstituteSetting } from '../../model/template-setup';
+import { fieldTypeOf, fieldTypeOptions, inventorySubstituteKinds, inventorySubstituteLabels, kindOfFieldType, personPreview, personSubstituteKey, personSubstituteSetting, type FieldTypeChoice } from '../../model/template-setup';
 import { RoleCreateModal } from './RoleCreateModal';
 import { RolesBar } from './RolesBar';
+import styles from './FieldSetupEditor.module.css';
+
+const sourceIcons: Record<FieldTypeChoice, ReactNode> = {
+  TEXT: <FontSizeOutlined aria-hidden="true" />,
+  DATE: <CalendarOutlined aria-hidden="true" />,
+  PERSON: <UserOutlined aria-hidden="true" />,
+  INVENTORY: <DatabaseOutlined aria-hidden="true" />,
+  LOCATION: <EnvironmentOutlined aria-hidden="true" />,
+  ACCOUNTING_BOOK: <BookOutlined aria-hidden="true" />,
+  DOCUMENT_REGISTER: <FileTextOutlined aria-hidden="true" />,
+};
 
 const schema = z.object({
   source: z.enum(['TEXT', 'DATE', 'PERSON', 'INVENTORY', 'LOCATION', 'ACCOUNTING_BOOK', 'DOCUMENT_REGISTER']),
@@ -27,6 +39,7 @@ const schema = z.object({
 });
 type Values = z.infer<typeof schema>;
 
+/** Edits one template field in a drawer; applying saves it, while closing a dirty draft asks before discarding it. */
 export function FieldSetupEditor({ templateId, address, details, onClose, onSaved }: {
   readonly templateId: string;
   readonly address: TemplateFieldAddressDto;
@@ -99,45 +112,71 @@ export function FieldSetupEditor({ templateId, address, details, onClose, onSave
   }
 
   return (
-    <Drawer open title={`Поле «${address.name}»`} size={480} onClose={close} closable={!formState.isSubmitting}
-      footer={<Flex justify="space-between" gap="small"><Button onClick={close} disabled={formState.isSubmitting}>Скасувати</Button><Button type="primary" loading={formState.isSubmitting} onClick={() => void handleSubmit(save)()}>Застосувати</Button></Flex>}>
-      <Typography.Paragraph type="secondary">{address.list === null ? 'Основні поля документа' : `Список «${address.list}»`}</Typography.Paragraph>
-      <Form layout="vertical" onFinish={handleSubmit(save)} disabled={formState.isSubmitting}>
+    <Drawer
+      open
+      size={560}
+      onClose={close}
+      closable={!formState.isSubmitting}
+      title={
+        <div className={styles.heading}>
+          <Typography.Text type="secondary" className={styles.eyebrow}>Налаштування поля</Typography.Text>
+          <span className={styles.fieldName}>{address.name}</span>
+          <Typography.Text type="secondary" className={styles.scope}>
+            {address.list === null ? 'Основні поля документа' : `Список «${address.list}»`}
+          </Typography.Text>
+        </div>
+      }
+      footer={
+        <Flex justify="flex-end" gap="small" className={styles.footer}>
+          <Button onClick={close} disabled={formState.isSubmitting}>Скасувати</Button>
+          <Button type="primary" loading={formState.isSubmitting} onClick={() => void handleSubmit(save)()}>Застосувати</Button>
+        </Flex>
+      }
+    >
+      <Form layout="vertical" className={styles.form} onFinish={handleSubmit(save)} disabled={formState.isSubmitting}>
         <Form.Item label="Звідки брати значення?" htmlFor={`${id}-source`}>
-          <Controller name="source" control={control} render={({ field }) => <Select {...field} id={`${id}-source`} options={fieldTypeOptions.map((group) => ({ label: group.label, options: group.options.map((option) => ({ ...option, label: option.value === 'TEXT' ? 'Ввести вручну' : option.label })) }))} />} />
+          <Controller name="source" control={control} render={({ field }) => (
+            <Radio.Group {...field} id={`${id}-source`} aria-label="Звідки брати значення?" className={styles.sourceGrid}>
+              {fieldTypeOptions.flatMap((group) => group.options.map((option) => (
+                <Radio key={option.value} value={option.value} className={`${styles.sourceTile} ${field.value === option.value ? styles.selectedSource : ''}`}>
+                  <span className={styles.sourceLabel}>{sourceIcons[option.value]}<span>{option.value === 'TEXT' ? 'Ввести вручну' : option.label}</span></span>
+                </Radio>
+              )))}
+            </Radio.Group>
+          )} />
         </Form.Item>
-        {values.source === 'PERSON' ? <>
-          <Form.Item label="Чиї дані?" htmlFor={`${id}-role`} validateStatus={formState.errors.roleId ? 'error' : undefined} help={formState.errors.roleId?.message ?? 'Поля одного учасника заповнюються даними однієї людини.'}>
+        {values.source === 'PERSON' ? <div className={styles.settings}>
+          <Form.Item label="Учасник документа" htmlFor={`${id}-role`} validateStatus={formState.errors.roleId ? 'error' : undefined} help={formState.errors.roleId?.message ?? 'Поля одного учасника заповнюються даними однієї людини.'}>
             <Controller name="roleId" control={control} render={({ field }) => <Select {...field} value={selectedRole?.id} id={`${id}-role`} placeholder="Оберіть учасника" options={roles.map((role) => ({ value: role.id, label: role.name }))} />} />
           </Form.Item>
-          <Button onClick={() => setCreating(true)} style={{ marginBottom: 24 }}>+ Додати учасника</Button>
+          <Button type="link" icon={<PlusOutlined aria-hidden="true" />} onClick={() => setCreating(true)} className={styles.addParticipant}>Додати учасника</Button>
           {selectedRole ? <>
-            <Form.Item label="Які дані?" htmlFor={`${id}-value`}>
+            <Form.Item label="Дані особи" htmlFor={`${id}-value`}>
               <Controller name="personValue" control={control} render={({ field }) => <Select {...field} id={`${id}-value`} loading={attributes.isLoading} options={[
                 { value: 'RESPONSIBLE_PERSON', label: 'ПІБ' },
                 ...(attributes.data ?? []).filter((attribute) => attribute.isActive || `attribute:${attribute.id}` === values.personValue).map((attribute) => ({ value: `attribute:${attribute.id}`, label: `${attribute.name}${attribute.isActive ? '' : ' (неактивний)'}` })),
               ]} />} />
             </Form.Item>
             {attributes.isError ? <Alert type="error" title="Не вдалося завантажити реквізити осіб" /> : null}
-            <Form.Item label="Форма написання" htmlFor={`${id}-case`}>
+            <Form.Item label="Відмінок" htmlFor={`${id}-case`}>
               <Controller name="grammaticalCase" control={control} render={({ field }) => <Select {...field} id={`${id}-case`} options={grammaticalCases.map((value) => ({ value, label: grammaticalCaseLabels[value] }))} />} />
             </Form.Item>
           </> : null}
-        </> : null}
-        {values.source === 'INVENTORY' ? <Form.Item label="Які дані майна?" htmlFor={`${id}-inventory`} help="Усі поля майна в цьому блоці заповнюються з однієї картки майна.">
+        </div> : null}
+        {values.source === 'INVENTORY' ? <Form.Item className={styles.settings} label="Дані майна" htmlFor={`${id}-inventory`} help="Усі поля майна в цьому блоці заповнюються з однієї картки майна.">
           <Controller name="inventoryKind" control={control} render={({ field }) => <Select {...field} id={`${id}-inventory`} options={inventorySubstituteKinds.map((value) => ({ value, label: inventorySubstituteLabels[value] }))} />} />
         </Form.Item> : null}
-        {values.source === 'TEXT' ? <Typography.Paragraph type="secondary">Значення вводиться вручну під час створення документа.</Typography.Paragraph> : null}
-        {values.source === 'DATE' ? <Typography.Paragraph type="secondary">Під час створення документа оберіть дату в календарі.</Typography.Paragraph> : null}
+        {values.source === 'TEXT' ? <Typography.Paragraph className={styles.explanation} type="secondary">Значення вводиться вручну під час створення документа.</Typography.Paragraph> : null}
+        {values.source === 'DATE' ? <Typography.Paragraph className={styles.explanation} type="secondary">Під час створення документа оберіть дату в календарі.</Typography.Paragraph> : null}
       </Form>
-      {(values.source === 'PERSON' && selectedRole) || values.source === 'INVENTORY' ? <Alert type={inflected.isError ? 'warning' : 'info'} title="Приклад значення" description={inflected.isError ? 'Не вдалося отримати приклад відмінювання.' : inflected.isFetching ? 'Оновлення прикладу…' : example || 'Оберіть дані в блоці «Перевірити на прикладі» нижче.'} style={{ marginBottom: 16 }} /> : null}
-      {values.source === 'PERSON' || values.source === 'INVENTORY' ? <Collapse style={{ marginBottom: 16 }} items={[{
+      {(values.source === 'PERSON' && selectedRole) || values.source === 'INVENTORY' ? <Alert type={inflected.isError ? 'warning' : 'info'} className={styles.example} showIcon title="Так виглядатиме значення" description={inflected.isError ? 'Не вдалося отримати приклад відмінювання.' : inflected.isFetching ? 'Оновлення прикладу…' : example || 'Оберіть дані в блоці «Перевірити на прикладі» нижче.'} style={{ marginBottom: 16 }} /> : null}
+      {values.source === 'PERSON' || values.source === 'INVENTORY' ? <Collapse ghost className={styles.disclosure} items={[{
         key: 'preview', label: 'Перевірити на прикладі', children: <PreviewSubjects
           source={values.source} person={previewPerson} onPersonChange={(person) => setPersonId(person.id)}
           itemId={itemId} item={previewItem} itemError={summaries.error} onItemChange={setItemId} />,
       }]} /> : null}
       {saveError ? <Alert type="error" title="Не всі зміни застосовано" description="Частину налаштувань могло бути збережено. Повторіть застосування, щоб завершити налаштування поля." style={{ marginBottom: 16 }} /> : null}
-      {values.source === 'PERSON' && roles.length > 0 && !formState.isSubmitting ? <Collapse items={[{ key: 'participants', label: 'Керувати учасниками', children: <RolesBar templateId={templateId} list={address.list} roles={roles} fieldRoles={details.fieldRoles} /> }]} /> : null}
+      {values.source === 'PERSON' && roles.length > 0 && !formState.isSubmitting ? <Collapse ghost className={styles.disclosure} items={[{ key: 'participants', label: 'Керувати учасниками', children: <RolesBar templateId={templateId} list={address.list} roles={roles} fieldRoles={details.fieldRoles} /> }]} /> : null}
       {creating ? <RoleCreateModal templateId={templateId} list={address.list} onClose={() => setCreating(false)} onCreated={(role) => { setValue('roleId', role.id, { shouldDirty: true, shouldValidate: true }); setCreating(false); }} /> : null}
     </Drawer>
   );
