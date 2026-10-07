@@ -14,10 +14,10 @@ export type AllocationTreeRow = {
   readonly serviceMilli: number;
   readonly person?: InventoryAllocationPerson;
   readonly share?: InventoryAllocationRow;
-  readonly ordinal?: number;
   readonly children?: AllocationTreeRow[];
 };
 
+/** Builds display branches from date-keyed shares without reconstructing journal operations. */
 export function buildAllocationTree(
   locations: readonly InventoryAllocationLocation[],
 ): AllocationTreeRow[] {
@@ -38,7 +38,7 @@ export function buildAllocationTree(
       serviceMilli: person.inServiceMilli,
       person,
       children: person.serviceShares.length
-        ? person.serviceShares.map((share, index) => ({
+        ? person.serviceShares.map((share) => ({
             key: share.key,
             kind: 'service',
             label: share.servedSince ?? '',
@@ -47,7 +47,6 @@ export function buildAllocationTree(
             storedMilli: null,
             serviceMilli: share.quantityMilli,
             share,
-            ordinal: index + 1,
           }))
         : undefined,
     })),

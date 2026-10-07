@@ -10,7 +10,6 @@ function share(overrides: Partial<Share>): Share {
     locationName: 'Підрозділ А',
     personId: 'petro',
     personName: 'Петро',
-    serviceOperationId: null,
     servedSince: null,
     serviceText: 'на зберіганні',
     servicePeriodText: null,
@@ -25,7 +24,6 @@ describe('buildInventoryAllocationRows', () => {
     const rows = buildInventoryAllocationRows([
       share({ quantityMilli: 2500, valueMinor: 25000 }),
       share({
-        serviceOperationId: 'early',
         servedSince: '2026-10-01',
         quantityMilli: 3000,
         valueMinor: 30000,
@@ -58,22 +56,22 @@ describe('buildInventoryAllocationRows', () => {
     ]);
   });
 
-  it('keeps separate commissions on the same date and stable keys when input order changes', () => {
+  it('keeps separate dates and stable keys when input order changes', () => {
     const shares = [
-      share({ serviceOperationId: 'late', servedSince: '2026-10-05' }),
-      share({ serviceOperationId: 'early-b', servedSince: '2026-10-01' }),
-      share({ serviceOperationId: 'early-a', servedSince: '2026-10-01' }),
+      share({ servedSince: '2026-10-05' }),
+      share({ servedSince: '2026-10-02' }),
+      share({ servedSince: '2026-10-01' }),
       share({}),
     ];
     const rows = buildInventoryAllocationRows(shares);
     const person = rows[0].children[0];
     expect(person.serviceShares).toMatchObject([
-      { serviceOperationId: 'early-a' },
-      { serviceOperationId: 'early-b' },
-      { serviceOperationId: 'late' },
+      { servedSince: '2026-10-01' },
+      { servedSince: '2026-10-02' },
+      { servedSince: '2026-10-05' },
     ]);
     expect(new Set(person.serviceShares.map((row) => row.key)).size).toBe(3);
-    expect(person.storedShare).toMatchObject({ serviceOperationId: null, quantityMilli: 1000 });
+    expect(person.storedShare).toMatchObject({ servedSince: null, quantityMilli: 1000 });
     expect(buildInventoryAllocationRows([...shares].reverse())).toEqual(rows);
   });
 

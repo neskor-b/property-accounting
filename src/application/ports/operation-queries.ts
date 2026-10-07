@@ -59,9 +59,9 @@ export type OperationCardLineDto = {
   readonly inventoryName: string;
   readonly unit: string;
   readonly quantityMilli: number;
-  /** Start of the source share as the operation row carries it; `null` — in storage. The draft
+  /** Calendar date of the source share as the operation row carries it; `null` — in storage. The draft
    * edit form opens with the same share. */
-  readonly serviceOperationId: string | null;
+  readonly servedSince: string | null;
   /** Start date of the party share; `null` — the share is in storage or there is no party. */
   readonly sourceServedSince: string | null;
   readonly destinationServedSince: string | null;
@@ -118,7 +118,6 @@ export type AvailableBalanceQuery = {
  */
 export type AvailableBalanceDto = {
   readonly inventoryItemId: string;
-  readonly serviceOperationId: string | null;
   readonly servedSince: string | null;
   readonly quantityMilli: number;
 };

@@ -79,8 +79,7 @@ export type InventoryHolderDto = {
   readonly locationName: string;
   readonly personId: string | null;
   readonly personName: string | null;
-  /** The commission operation that launched the share; `null` — on storage. */
-  readonly serviceOperationId: string | null;
+  /** Calendar date identifying the share; `null` — on storage. */
   readonly servedSince: string | null;
   readonly serviceText: string;
   /** How long the share has been in service; `null` for a stored share. */

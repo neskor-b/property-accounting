@@ -3,11 +3,11 @@ import type { MovementPrimitive } from './movement';
 
 export type OperationState = 'DRAFT' | 'POSTED';
 
-/** `serviceOperationId` is the launch of the source share; `null` — in storage. */
+/** `servedSince` is the calendar date of the source share; `null` — in storage. */
 export type OperationLine = {
   inventoryItemId: string;
   quantityMilli: number;
-  serviceOperationId: string | null;
+  servedSince: string | null;
 };
 
 /**

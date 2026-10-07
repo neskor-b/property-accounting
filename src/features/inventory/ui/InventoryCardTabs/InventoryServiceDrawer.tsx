@@ -1,5 +1,5 @@
 import { EllipsisOutlined } from '@ant-design/icons';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { Button, Drawer, Dropdown, Table, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/format-quantity';
@@ -28,34 +28,14 @@ export function InventoryServiceDrawer({
 }: InventoryServiceDrawerProps) {
   const navigate = useNavigate();
   const shares = person?.serviceShares ?? [];
-  const dateCounts = new Map<string | null, number>();
-  for (const share of shares)
-    dateCounts.set(share.servedSince, (dateCounts.get(share.servedSince) ?? 0) + 1);
   const columns: ColumnsType<InventoryAllocationRow> = [
     {
       title: 'Дата введення',
       key: 'date',
-      render: (_: unknown, share, index) => (
-        <div className={styles.serviceEntryDate}>
-          {share.serviceOperationId && share.servedSince ? (
-            <Tooltip title={share.serviceText} trigger={['hover', 'focus']}>
-              <Link
-                to="/operations/$operationId"
-                params={{ operationId: share.serviceOperationId }}
-                aria-label={`Відкрити введення ${index + 1} від ${formatDate(share.servedSince)}`}
-              >
-                {formatDate(share.servedSince)}
-              </Link>
-            </Tooltip>
-          ) : (
-            '—'
-          )}
-          {(dateCounts.get(share.servedSince) ?? 0) > 1 ? (
-            <Typography.Text type="secondary" className={styles.serviceEntryOrdinal}>
-              Введення {index + 1}
-            </Typography.Text>
-          ) : null}
-        </div>
+      render: (_: unknown, share) => (
+        <Tooltip title={share.serviceText} trigger={['hover', 'focus']}>
+          <span>{share.servedSince ? formatDate(share.servedSince) : '—'}</span>
+        </Tooltip>
       ),
     },
     {
@@ -72,7 +52,7 @@ export function InventoryServiceDrawer({
       key: 'actions',
       align: 'center',
       width: 56,
-      render: (_: unknown, share, index) => (
+      render: (_: unknown, share) => (
         <Dropdown
           trigger={['click']}
           menu={{
@@ -87,7 +67,7 @@ export function InventoryServiceDrawer({
           <Button
             type="text"
             icon={<EllipsisOutlined aria-hidden="true" />}
-            aria-label={`Дії з введенням ${index + 1}: ${share.serviceText}`}
+            aria-label={`Дії з часткою: ${share.serviceText}`}
           />
         </Dropdown>
       ),

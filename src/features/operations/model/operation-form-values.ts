@@ -34,7 +34,7 @@ export function operationFormValuesFromCard(card: OperationCardDto): OperationFo
     destinationPersonId: card.destinationPersonId ?? '',
     lines: card.lines.map((line) => ({
       inventoryItemId: line.inventoryItemId,
-      serviceOperationId: line.serviceOperationId ?? '',
+      servedSince: line.servedSince ?? '',
       quantity: quantityText(line.quantityMilli),
     })),
   };
@@ -66,7 +66,7 @@ export function operationFormValuesFromSearch(
       search.primitive === 'COMMISSION' && search.receivedLines?.length
         ? search.receivedLines.map((line) => ({
             inventoryItemId: line.inventoryItemId,
-            serviceOperationId: '',
+            servedSince: '',
             quantity: quantityText(line.quantityMilli),
           }))
         : search.inventoryItemId === undefined
@@ -74,10 +74,10 @@ export function operationFormValuesFromSearch(
           : [
               {
                 inventoryItemId: search.inventoryItemId,
-                serviceOperationId:
+                servedSince:
                   search.chooseShare && holderIsSource
                     ? UNSELECTED_SHARE
-                    : (search.serviceOperationId ?? ''),
+                    : (search.servedSince ?? ''),
                 quantity:
                   search.quantityMilli === undefined ? '' : quantityText(search.quantityMilli),
               },

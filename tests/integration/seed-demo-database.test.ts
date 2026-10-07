@@ -22,7 +22,7 @@ describe('seedDemoDatabase', () => {
     directories.push(directory);
     const databasePath = join(directory, 'demo.sqlite');
     await seedDemoDatabase({ databasePath, today: '2026-10-06' });
-    const decoded = decodeBackupContainer(readFileSync(`${databasePath}.pabak`), { schemaStamp: 4 });
+    const decoded = decodeBackupContainer(readFileSync(`${databasePath}.pabak`), { schemaStamp: 5 });
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) throw new Error(decoded.error.reason);
     const restoredPath = join(directory, 'restored.sqlite');
@@ -52,13 +52,13 @@ describe('seedDemoDatabase', () => {
 
     const petroShares = sqlite
       .prepare(
-        `SELECT launches.operation_date AS since, balances.quantity_milli AS quantityMilli
+        `SELECT balances.served_since AS since, balances.quantity_milli AS quantityMilli
          FROM balances
          JOIN inventory_items ON inventory_items.id = balances.inventory_item_id
          JOIN responsible_people ON responsible_people.id = balances.responsible_person_id
-         JOIN operations AS launches ON launches.id = balances.service_operation_id
          WHERE inventory_items.inventory_number = '1001' AND responsible_people.name = 'Петро'
-         ORDER BY launches.operation_date`,
+           AND balances.served_since IS NOT NULL
+         ORDER BY balances.served_since`,
       )
       .all();
     expect(petroShares).toEqual([
@@ -70,6 +70,6 @@ describe('seedDemoDatabase', () => {
     expect(vest.items[0]?.serviceState).toMatchObject({ kind: 'PARTIAL', inServiceMilli: 20_000, totalMilli: 25_000 });
 
     const stamp = sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get();
-    expect(stamp).toEqual({ value: '4' });
+    expect(stamp).toEqual({ value: '5' });
   });
 });

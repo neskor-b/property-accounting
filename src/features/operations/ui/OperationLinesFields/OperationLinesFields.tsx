@@ -101,7 +101,7 @@ function OperationLineRow({
   });
   const { field: shareField, fieldState: shareState } = useController({
     control,
-    name: `lines.${index}.serviceOperationId`,
+    name: `lines.${index}.servedSince`,
   });
   const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
   const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });
@@ -111,9 +111,9 @@ function OperationLineRow({
     control,
     name: 'lines',
     compute: (lines) =>
-      lines.map(({ inventoryItemId, serviceOperationId }) => ({
+      lines.map(({ inventoryItemId, servedSince }) => ({
         inventoryItemId,
-        serviceOperationId,
+        servedSince,
       })),
   });
 
@@ -142,7 +142,7 @@ function OperationLineRow({
                 ? null
                 : { locationId: sourceLocationId, personId: sourcePersonId || null }
             }
-            line={{ inventoryItemId, serviceOperationId: shareField.value }}
+            line={{ inventoryItemId, servedSince: shareField.value }}
             itemShares={lineShares(preview.source, inventoryItemId)}
             summary={summary}
             summaryError={preview.summariesError}
@@ -150,7 +150,7 @@ function OperationLineRow({
             error={itemState.error?.message ?? shareState.error?.message}
             onChange={(next) => {
               itemField.onChange(next.inventoryItemId);
-              shareField.onChange(next.serviceOperationId);
+              shareField.onChange(next.servedSince);
             }}
             onBlur={itemField.onBlur}
           />

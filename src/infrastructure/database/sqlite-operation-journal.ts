@@ -203,7 +203,7 @@ export class SqliteOperationJournal {
         `SELECT
           inventory_item_id AS inventoryItemId,
           quantity_milli AS quantityMilli,
-          service_operation_id AS serviceOperationId
+          served_since AS servedSince
         FROM operation_lines
         WHERE operation_id = ?
         ORDER BY created_at, id`,
@@ -304,16 +304,18 @@ export class SqliteOperationJournal {
         operation_id,
         inventory_item_id,
         service_operation_id,
+        served_since,
         quantity_milli,
         created_at
-      ) VALUES (?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const line of draft.lines) {
       insertLine.run(
         this.createId(),
         operationId,
         line.inventoryItemId,
-        line.serviceOperationId,
+        null,
+        line.servedSince,
         line.quantityMilli,
         timestamp,
       );

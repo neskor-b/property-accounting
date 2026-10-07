@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { RebuildBalances } from '../../src/application/use-cases/operations/rebuild-balances';
+import { allocateLineValue } from '../../src/domain/inventory';
 import type { OperationDraft } from '../../src/domain/operations';
 import {
   openDatabase,
@@ -136,7 +137,7 @@ async function postReceiptAndTransfer(
       documentId: 'receipt-document',
       source: null,
       destination: { locationId: 'warehouse', personId: null },
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
     }),
   );
   const transfer = await service.execute(
@@ -145,7 +146,7 @@ async function postReceiptAndTransfer(
       documentId: 'transfer-document',
       source: { locationId: 'warehouse', personId: null },
       destination: { locationId: 'unit-a', personId: 'person-a' },
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, serviceOperationId: null }],
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, servedSince: null }],
     }),
   );
 
@@ -179,7 +180,7 @@ describe('transactional operation service', () => {
       documentId: null,
       source: null,
       destination: { locationId: 'warehouse', personId: null },
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
     });
 
     expect(result.ok).toBe(true);
@@ -199,7 +200,7 @@ describe('transactional operation service', () => {
       documentId: null,
       source: null,
       destination: { locationId: 'warehouse', personId: null },
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
     });
 
     expect(result.ok === false && result.error.code).toBe(
@@ -220,7 +221,7 @@ describe('transactional operation service', () => {
       documentId: null,
       source: null,
       destination: { locationId: 'warehouse', personId: null },
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
     });
 
     expect(result.ok === false && result.error.code).toBe(
@@ -239,7 +240,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, servedSince: null }],
       }),
     );
     expect(draft).toMatchObject({ ok: true, value: { state: 'DRAFT' } });
@@ -254,7 +255,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, servedSince: null }],
       }),
     );
     expect(rejectedPost).toMatchObject({
@@ -283,7 +284,7 @@ describe('transactional operation service', () => {
           documentId: null,
           source: null,
           destination: { locationId: 'warehouse', personId: null },
-          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null }],
+          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, servedSince: null }],
         }),
       ),
     ).toMatchObject({ ok: true, value: { state: 'POSTED', documentId: null } });
@@ -306,7 +307,7 @@ describe('transactional operation service', () => {
         documentId: 'expense-invoice-doc',
         source: { locationId: 'warehouse', personId: null },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     );
 
@@ -343,7 +344,7 @@ describe('transactional operation service', () => {
         documentId: 'request-doc',
         source: { locationId: 'warehouse', personId: null },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     );
 
@@ -369,7 +370,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 5000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 5000, servedSince: null }],
       }),
     );
     expect(receipt).toMatchObject({ ok: true });
@@ -380,7 +381,7 @@ describe('transactional operation service', () => {
         documentId: 'write-off-act-doc',
         source: { locationId: 'warehouse', personId: null },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     );
 
@@ -404,7 +405,7 @@ describe('transactional operation service', () => {
         documentId: 'expense-invoice-doc',
         source: { locationId: 'warehouse', personId: null },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     );
 
@@ -429,7 +430,7 @@ describe('transactional operation service', () => {
           documentId: null,
           source: null,
           destination: { locationId: 'warehouse', personId: null },
-          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null }],
+          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, servedSince: null }],
         }),
       ),
     ).toMatchObject({ ok: true });
@@ -459,7 +460,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
     const transfer = await service.execute(
@@ -468,7 +469,7 @@ describe('transactional operation service', () => {
         documentId: 'transfer-document',
         source: { locationId: 'warehouse', personId: null },
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, servedSince: null }],
       }),
     );
     const writeoff = await service.execute(
@@ -477,7 +478,7 @@ describe('transactional operation service', () => {
         documentId: 'writeoff-document',
         source: { locationId: 'unit-a', personId: 'person-a' },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     );
 
@@ -544,8 +545,8 @@ describe('transactional operation service', () => {
         source: { locationId: 'warehouse', personId: null },
         destination: { locationId: 'unit-a', personId: 'person-a' },
         lines: [
-          { inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null },
-          { inventoryItemId: 'inventory-b', quantityMilli: 999000, serviceOperationId: null },
+          { inventoryItemId: 'inventory-a', quantityMilli: 2000, servedSince: null },
+          { inventoryItemId: 'inventory-b', quantityMilli: 999000, servedSince: null },
         ],
       }),
     );
@@ -583,7 +584,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     );
 
@@ -617,7 +618,7 @@ describe('transactional operation service', () => {
         documentId: 'transfer-document',
         source: { locationId: 'warehouse', personId: null },
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, servedSince: null }],
       }),
     );
 
@@ -626,7 +627,7 @@ describe('transactional operation service', () => {
       value: {
         id: transferId,
         createdAt: '2099-01-01T00:00:00.000Z',
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, servedSince: null }],
       },
     });
     if (result.ok) {
@@ -667,7 +668,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 5000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 5000, servedSince: null }],
       }),
     );
     if (!created.ok) {
@@ -683,7 +684,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, servedSince: null }],
       }),
     );
     expect(edited).toMatchObject({
@@ -692,7 +693,7 @@ describe('transactional operation service', () => {
         id: created.value.id,
         state: 'DRAFT',
         note: 'Уточнена чернетка',
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, servedSince: null }],
       },
     });
     expect(readAllBalances(context)).toEqual([]);
@@ -704,7 +705,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 6000, servedSince: null }],
       }),
     );
     expect(posted).toMatchObject({ ok: true, value: { state: 'POSTED' } });
@@ -724,7 +725,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, servedSince: null }],
       }),
     );
     expect(returnedToDraft).toMatchObject({
@@ -740,7 +741,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, servedSince: null }],
       }),
     );
     expect(reposted).toMatchObject({ ok: true, value: { state: 'POSTED' } });
@@ -769,7 +770,7 @@ describe('transactional operation service', () => {
         documentId: 'writeoff-document',
         source: { locationId: 'warehouse', personId: null },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     );
     await service.execute(
@@ -778,7 +779,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
     if (!earlierDraft.ok) {
@@ -791,7 +792,7 @@ describe('transactional operation service', () => {
         documentId: 'writeoff-document',
         source: { locationId: 'warehouse', personId: null },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     );
 
@@ -835,7 +836,7 @@ describe('transactional operation service', () => {
       documentId: 'receipt-document',
       source: null,
       destination: { locationId: 'warehouse', personId: null },
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null }],
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, servedSince: null }],
     });
     const receipt = await service.execute(receiptDraft);
     if (!receipt.ok) {
@@ -857,7 +858,7 @@ describe('transactional operation service', () => {
           documentId: 'writeoff-document',
           source: { locationId: 'warehouse', personId: null },
           destination: null,
-          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
         }),
       ),
     ).toMatchObject({ ok: true });
@@ -878,7 +879,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, servedSince: null }],
       }),
     );
     const posted = await service.execute(
@@ -887,7 +888,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 5000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 5000, servedSince: null }],
       }),
     );
     if (!draft.ok || !posted.ok) {
@@ -946,7 +947,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
     if (!posted.ok) {
@@ -960,7 +961,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 8000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 8000, servedSince: null }],
       }),
     );
 
@@ -1004,7 +1005,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
     if (!posted.ok) {
@@ -1019,7 +1020,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 8000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 8000, servedSince: null }],
       }),
     );
 
@@ -1057,7 +1058,7 @@ describe('transactional operation service', () => {
         documentId: 'writeoff-document',
         source: { locationId: 'warehouse', personId: null },
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 11000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 11000, servedSince: null }],
       }),
     );
 
@@ -1095,7 +1096,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
     await service.execute(
@@ -1104,7 +1105,7 @@ describe('transactional operation service', () => {
         documentId: 'transfer-document',
         source: { locationId: 'warehouse', personId: null },
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
     await service.execute(
@@ -1113,7 +1114,7 @@ describe('transactional operation service', () => {
         documentId: 'transfer-document',
         source: { locationId: 'unit-a', personId: 'person-a' },
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
     if (!receipt.ok) {
@@ -1137,7 +1138,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     );
 
@@ -1184,12 +1185,6 @@ describe('transactional operation service', () => {
     expect(readAllBalances(context)).toEqual([
       {
         inventoryItemId: 'inventory-a',
-        locationId: 'unit-a',
-        personId: 'person-a',
-        quantity: 0,
-      },
-      {
-        inventoryItemId: 'inventory-a',
         locationId: 'warehouse',
         personId: null,
         quantity: 10000,
@@ -1215,7 +1210,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
     await service.execute(
@@ -1224,7 +1219,7 @@ describe('transactional operation service', () => {
         documentId: 'transfer-document',
         source: { locationId: 'warehouse', personId: null },
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
     await service.execute(
@@ -1233,7 +1228,7 @@ describe('transactional operation service', () => {
         documentId: 'transfer-document',
         source: { locationId: 'unit-a', personId: 'person-a' },
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
     if (!receipt.ok) {
@@ -1272,7 +1267,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
     const transfer = await service.execute(
@@ -1281,7 +1276,7 @@ describe('transactional operation service', () => {
         documentId: 'transfer-document',
         source: { locationId: 'warehouse', personId: null },
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, servedSince: null }],
       }),
     );
     if (!transfer.ok) {
@@ -1324,7 +1319,7 @@ describe('transactional operation service', () => {
         documentId: 'writeoff-document',
         source: { locationId: 'unit-a', personId: 'person-a' },
         destination: null,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     );
     context.sqlite.exec(`
@@ -1380,7 +1375,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
     context.sqlite.exec(`
@@ -1471,7 +1466,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'missing-inventory', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'missing-inventory', quantityMilli: 1000, servedSince: null }],
       }),
     );
 
@@ -1499,7 +1494,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     },
     {
@@ -1511,7 +1506,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     },
     {
@@ -1523,7 +1518,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     },
   ])('rejects a newly selected inactive $referenceType', async ({
@@ -1561,7 +1556,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, servedSince: null }],
       }),
     );
     if (!draft.ok) {
@@ -1581,7 +1576,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, servedSince: null }],
       }),
     );
     expect(retained).toMatchObject({ ok: true, value: { state: 'DRAFT' } });
@@ -1593,7 +1588,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'warehouse', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, servedSince: null }],
       }),
     );
     expect(changedLocationWithRetainedPerson).toMatchObject({
@@ -1610,7 +1605,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, servedSince: null }],
       }),
     );
     expect(changedPersonWithRetainedLocation).toMatchObject({
@@ -1630,7 +1625,7 @@ describe('transactional operation service', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'unit-a', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, servedSince: null }],
       }),
     );
     expect(changed).toMatchObject({
@@ -1655,7 +1650,7 @@ describe('transactional operation service', () => {
           documentId: 'receipt-document',
           source: null,
           destination: { locationId: 'warehouse', personId: null },
-          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, serviceOperationId: null }],
+          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, servedSince: null }],
         }),
       ),
     ).toMatchObject({ ok: true, value: { state: 'POSTED' } });
@@ -1679,7 +1674,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'unit-a', personId: 'person-a' },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, servedSince: null }],
       }),
     );
     if (!posted.ok) {
@@ -1717,7 +1712,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     );
 
@@ -1749,7 +1744,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
 
@@ -1778,7 +1773,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 8000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 8000, servedSince: null }],
       }),
     );
 
@@ -1821,7 +1816,7 @@ describe('transactional operation service', () => {
         documentId: 'receipt-document',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     );
 
@@ -1858,7 +1853,7 @@ describe('service shares', () => {
 
   type ShareRow = {
     personId: string | null;
-    serviceOperationId: string | null;
+    servedSince: string | null;
     quantity: number;
   };
 
@@ -1867,10 +1862,10 @@ describe('service shares', () => {
       .prepare(
         `SELECT
            responsible_person_id AS personId,
-           service_operation_id AS serviceOperationId,
+           served_since AS servedSince,
            quantity_milli AS quantity
          FROM balances
-         ORDER BY responsible_person_id, service_operation_id`,
+         ORDER BY responsible_person_id, served_since`,
       )
       .all() as ShareRow[];
   }
@@ -1895,7 +1890,7 @@ describe('service shares', () => {
     service: PostOperation,
     movement: {
       operationTypeId: string;
-      launch: string;
+      servedSince: string;
       quantityMilli: number;
       destination?: typeof holder;
     },
@@ -1913,7 +1908,7 @@ describe('service shares', () => {
           {
             inventoryItemId: 'inventory-a',
             quantityMilli: movement.quantityMilli,
-            serviceOperationId: movement.launch,
+            servedSince: movement.servedSince,
           },
         ],
       }),
@@ -1948,7 +1943,7 @@ describe('service shares', () => {
         {
           inventoryItemId: 'inventory-a',
           quantityMilli: 10000,
-          serviceOperationId: null,
+          servedSince: null,
         },
       ],
     };
@@ -1965,7 +1960,7 @@ describe('service shares', () => {
           {
             inventoryItemId: 'inventory-a',
             quantityMilli: 20000,
-            serviceOperationId: null,
+            servedSince: null,
           },
         ],
       }),
@@ -2033,7 +2028,7 @@ describe('service shares', () => {
         .prepare(
           `SELECT quantity_milli AS quantity
            FROM balances
-           WHERE service_operation_id = 'commission-id'`,
+           WHERE served_since = '2026-08-13'`,
         )
         .all(),
     ).toEqual([{ quantity: 10000 }]);
@@ -2042,15 +2037,15 @@ describe('service shares', () => {
   it('commissions part of a stored share', async () => {
     const { context, service } = await openStoredShare();
 
-    const launch = await postCommission(service, '2026-08-01');
+    await postCommission(service, '2026-08-01');
 
     expect(readShares(context)).toEqual([
-      { personId: 'person-a', serviceOperationId: null, quantity: 10000 },
-      { personId: 'person-a', serviceOperationId: launch, quantity: 10000 },
+      { personId: 'person-a', servedSince: null, quantity: 10000 },
+      { personId: 'person-a', servedSince: '2026-08-01', quantity: 10000 },
     ]);
   });
 
-  it('keeps two commissions apart', async () => {
+  it('keeps commissions with different dates apart', async () => {
     const { context, service } = await openStoredShare();
 
     const first = await postCommission(service, '2026-08-01');
@@ -2058,50 +2053,50 @@ describe('service shares', () => {
 
     expect(first).not.toBe(second);
     expect(
-      readShares(context).filter((share) => share.serviceOperationId !== null),
+      readShares(context).filter((share) => share.servedSince !== null),
     ).toEqual(
       [
-        { personId: 'person-a', serviceOperationId: first, quantity: 10000 },
-        { personId: 'person-a', serviceOperationId: second, quantity: 10000 },
+        { personId: 'person-a', servedSince: '2026-08-01', quantity: 10000 },
+        { personId: 'person-a', servedSince: '2026-08-05', quantity: 10000 },
       ].sort((left, right) =>
-        left.serviceOperationId.localeCompare(right.serviceOperationId),
+        left.servedSince.localeCompare(right.servedSince),
       ),
     );
   });
 
-  it('transfers a launched share with its launch', async () => {
+  it('transfers a share with its service date', async () => {
     const { context, service } = await openStoredShare();
-    const launch = await postCommission(service, '2026-08-01');
+    await postCommission(service, '2026-08-01');
 
     const transfer = await postLaunchedMovement(service, {
       operationTypeId: 'issue-to-unit',
-      launch,
+      servedSince: '2026-08-01',
       quantityMilli: 3000,
       destination: otherHolder,
     });
 
     expect(transfer.ok).toBe(true);
     expect(readShares(context)).toEqual([
-      { personId: 'person-a', serviceOperationId: null, quantity: 10000 },
-      { personId: 'person-a', serviceOperationId: launch, quantity: 7000 },
-      { personId: 'person-b', serviceOperationId: launch, quantity: 3000 },
+      { personId: 'person-a', servedSince: null, quantity: 10000 },
+      { personId: 'person-a', servedSince: '2026-08-01', quantity: 7000 },
+      { personId: 'person-b', servedSince: '2026-08-01', quantity: 3000 },
     ]);
   });
 
   it('decommissions a launched share', async () => {
     const { context, service } = await openStoredShare();
-    const launch = await postCommission(service, '2026-08-01');
+    await postCommission(service, '2026-08-01');
 
     const decommission = await postLaunchedMovement(service, {
       operationTypeId: 'decommission',
-      launch,
+      servedSince: '2026-08-01',
       quantityMilli: 7000,
     });
 
     expect(decommission.ok).toBe(true);
     expect(readShares(context)).toEqual([
-      { personId: 'person-a', serviceOperationId: null, quantity: 17000 },
-      { personId: 'person-a', serviceOperationId: launch, quantity: 3000 },
+      { personId: 'person-a', servedSince: null, quantity: 17000 },
+      { personId: 'person-a', servedSince: '2026-08-01', quantity: 3000 },
     ]);
   });
 
@@ -2120,7 +2115,7 @@ describe('service shares', () => {
       error: {
         code: 'INSUFFICIENT_BALANCE',
         inventoryItemId: 'inventory-a',
-        serviceOperationId: null,
+        servedSince: null,
         available: 20000,
         requested: 30000,
       },
@@ -2139,23 +2134,23 @@ describe('service shares', () => {
       value: { wasConsistent: true },
     });
     expect(readShares(context)).toEqual([
-      { personId: 'person-a', serviceOperationId: null, quantity: 20000 },
+      { personId: 'person-a', servedSince: null, quantity: 20000 },
     ]);
   });
 
   it('rebuild restores launched shares', async () => {
     const { context, service } = await openStoredShare();
-    const launch = await postCommission(service, '2026-08-01');
+    await postCommission(service, '2026-08-01');
     await postCommission(service, '2026-08-05', 4000);
     await postLaunchedMovement(service, {
       operationTypeId: 'issue-to-unit',
-      launch,
+      servedSince: '2026-08-01',
       quantityMilli: 3000,
       destination: otherHolder,
     });
     await postLaunchedMovement(service, {
       operationTypeId: 'decommission',
-      launch,
+      servedSince: '2026-08-01',
       quantityMilli: 2000,
     });
     const before = readShares(context);
@@ -2176,7 +2171,7 @@ describe('service shares', () => {
     const launch = await postCommission(service, '2026-08-01');
     await postLaunchedMovement(service, {
       operationTypeId: 'issue-to-unit',
-      launch,
+      servedSince: '2026-08-01',
       quantityMilli: 3000,
       destination: otherHolder,
     });
@@ -2197,23 +2192,23 @@ describe('service shares', () => {
     ).toEqual(operationsBefore);
   });
 
-  it('refuses deleting a commission whose share was returned in full', async () => {
+  it('deletion that breaks later movement is atomic', async () => {
     const { context, service } = await openStoredShare();
     const launch = await postCommission(service, '2026-08-01');
     await postLaunchedMovement(service, {
       operationTypeId: 'decommission',
-      launch,
+      servedSince: '2026-08-01',
       quantityMilli: 10000,
     });
-    const sharesBefore = readShares(context);
+    const before = journalSnapshot(context);
 
     const refused = await service.deletePosted(launch);
 
     expect(refused).toMatchObject({
       ok: false,
-      error: { code: 'INCONSISTENT_JOURNAL', operationId: launch },
+      error: { code: expect.stringMatching(/^(INSUFFICIENT_BALANCE|INCONSISTENT_JOURNAL)$/) },
     });
-    expect(readShares(context)).toEqual(sharesBefore);
+    expect(journalSnapshot(context)).toEqual(before);
   });
 
   it('deletes a commission nobody relies on together with its share', async () => {
@@ -2224,10 +2219,148 @@ describe('service shares', () => {
 
     expect(deleted.ok).toBe(true);
     expect(readShares(context)).toEqual([
-      { personId: 'person-a', serviceOperationId: null, quantity: 20000 },
+      { personId: 'person-a', servedSince: null, quantity: 20000 },
     ]);
     expect(
       await new SqliteOperationRepository(context.sqlite).checkBalances(),
     ).toMatchObject({ ok: true, value: { wasConsistent: true } });
   });
+
+  async function openSameDateContributions() {
+    const context = openTestDatabase();
+    seedAccountingReferences(context);
+    seedServiceTypes(context);
+    const service = createOperationService(context, { createId: randomUUID, today: () => '2026-10-07' });
+    expect(await service.execute(postedDraft({
+      operationTypeId: 'receipt-external', documentId: 'receipt-document',
+      source: null, destination: holder,
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2_351_000, servedSince: null }],
+    }))).toMatchObject({ ok: true });
+    const ids: string[] = [];
+    for (const quantity of [1_315_000, 40_000, 996_000]) {
+      ids.push(await postCommission(service, '2026-09-28', quantity));
+    }
+    return { context, service, ids };
+  }
+
+  function journalSnapshot(context: DatabaseContext) {
+    return {
+      operations: context.sqlite.prepare('SELECT * FROM operations ORDER BY id').all(),
+      lines: context.sqlite.prepare('SELECT * FROM operation_lines ORDER BY id').all(),
+      balances: context.sqlite.prepare('SELECT * FROM balances ORDER BY inventory_item_id, location_id, responsible_person_id, served_since').all(),
+    };
+  }
+
+  it('merges same-date contributions and transfers into one positive share', async () => {
+    const { context, service } = await openSameDateContributions();
+    for (const quantity of [1_315_000, 40_000, 996_000]) {
+      expect(await service.execute(postedDraft({
+        operationTypeId: 'issue-to-unit', documentId: 'transfer-document',
+        source: holder, destination: otherHolder,
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: quantity, servedSince: '2026-09-28' }],
+      }))).toMatchObject({ ok: true });
+    }
+    const positiveShares = context.sqlite.prepare(`SELECT inventory_item_id AS inventoryItemId,
+      location_id AS locationId, responsible_person_id AS personId,
+      served_since AS servedSince, quantity_milli AS quantityMilli FROM balances WHERE quantity_milli > 0`).all() as
+      { inventoryItemId: string; locationId: string; personId: string; servedSince: string; quantityMilli: number }[];
+    expect(positiveShares).toMatchObject([{ inventoryItemId: 'inventory-a', locationId: 'warehouse', personId: 'person-b' }]);
+    expect(positiveShares.map(({ servedSince, quantityMilli }) => ({ servedSince, quantityMilli })))
+      .toEqual([{ servedSince: '2026-09-28', quantityMilli: 2_351_000 }]);
+    expect(context.sqlite.prepare('SELECT DISTINCT service_operation_id AS legacyId FROM operation_lines').all())
+      .toEqual([{ legacyId: null }]);
+  });
+
+  it.each(['issue-to-unit', 'write-off', 'decommission'])('can move more than individual contribution: %s', async (operationTypeId) => {
+    const { context, service } = await openSameDateContributions();
+    const movement = (quantityMilli: number) => postedDraft({
+      operationTypeId,
+      documentId: operationTypeId === 'issue-to-unit' ? 'transfer-document' : operationTypeId === 'write-off' ? 'writeoff-document' : null,
+      source: holder, destination: operationTypeId === 'write-off' ? null : operationTypeId === 'decommission' ? holder : otherHolder,
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli, servedSince: '2026-09-28' }],
+    });
+    const before = journalSnapshot(context);
+    expect(await service.execute(movement(2_351_001))).toMatchObject({ ok: false, error: { code: 'INSUFFICIENT_BALANCE', available: 2_351_000, requested: 2_351_001 } });
+    expect(journalSnapshot(context)).toEqual(before);
+    const beforeValue = allocateLineValue({ unitPriceMinor: 101, holders: [{ ...holder, quantityMilli: 2_351_000 }] });
+    expect(beforeValue).toMatchObject({ ok: true, value: [{ valueMinor: 237451 }] });
+    expect(await service.execute(movement(2_000_000))).toMatchObject({ ok: true });
+    expect(readShares(context)).toContainEqual({ personId: 'person-a', servedSince: '2026-09-28', quantity: 351_000 });
+    const afterValue = allocateLineValue({ unitPriceMinor: 101, holders: readShares(context).filter(({ quantity }) => quantity > 0).map(({ personId, servedSince, quantity }) => ({ locationId: 'warehouse', personId, servedSince, quantityMilli: quantity })) });
+    expect(afterValue.ok).toBe(true);
+    if (!afterValue.ok) throw new Error(afterValue.error.code);
+    expect(afterValue.value.every(({ valueMinor }) => Number.isSafeInteger(valueMinor))).toBe(true);
+    expect(afterValue.value.reduce((sum, { valueMinor }) => sum + valueMinor, 0))
+      .toBe(operationTypeId === 'write-off' ? 35451 : 237451);
+  });
+
+  it('deleting one unreferenced commission preserves another same-date contribution', async () => {
+    const { context, service, ids } = await openSameDateContributions();
+    expect(await service.deletePosted(ids[0])).toMatchObject({ ok: true });
+    expect(readShares(context)).toEqual([
+      { personId: 'person-a', servedSince: null, quantity: 1_315_000 },
+      { personId: 'person-a', servedSince: '2026-09-28', quantity: 1_036_000 },
+    ]);
+    expect(await new SqliteOperationRepository(context.sqlite).checkBalances()).toMatchObject({ ok: true, value: { wasConsistent: true } });
+  });
+
+  it('legacy referenced commission cannot be deleted even with enough same-date balance', async () => {
+    const { context, service, ids } = await openSameDateContributions();
+    const movement = await service.execute(postedDraft({
+      operationTypeId: 'issue-to-unit', documentId: 'transfer-document', source: holder, destination: otherHolder,
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1_000, servedSince: '2026-09-28' }],
+    }));
+    if (!movement.ok) throw new Error(movement.error.code);
+    context.sqlite.prepare('UPDATE operation_lines SET service_operation_id = ? WHERE operation_id = ?').run(ids[0], movement.value.id);
+    const before = journalSnapshot(context);
+    expect(await service.deletePosted(ids[0])).toMatchObject({ ok: false, error: { code: 'INCONSISTENT_JOURNAL', operationId: ids[0] } });
+    expect(journalSnapshot(context)).toEqual(before);
+  });
+
+  it('editing movement replays affected date shares and incremental balances equal full rebuild twice', async () => {
+    const { context, service } = await openSameDateContributions();
+    const draft = postedDraft({
+      operationTypeId: 'issue-to-unit', documentId: 'transfer-document', source: holder, destination: otherHolder,
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2_000_000, servedSince: '2026-09-28' }],
+    });
+    const moved = await service.execute(draft);
+    if (!moved.ok) throw new Error(moved.error.code);
+    expect(await service.update(moved.value.id, { ...draft, lines: [{ ...draft.lines[0], quantityMilli: 1_500_000 }] })).toMatchObject({ ok: true });
+    expect(readShares(context).filter(({ quantity }) => quantity > 0)).toEqual([
+      { personId: 'person-a', servedSince: '2026-09-28', quantity: 851_000 },
+      { personId: 'person-b', servedSince: '2026-09-28', quantity: 1_500_000 },
+    ]);
+    const before = readShares(context);
+    const repository = new SqliteOperationRepository(context.sqlite);
+    for (let pass = 0; pass < 2; pass += 1) {
+      expect(await repository.rebuildBalances()).toMatchObject({ ok: true, value: { wasConsistent: true } });
+      expect(readShares(context)).toEqual(before);
+    }
+  });
+
+
+  it.each(['edit', 'delete'])('can %s a converted movement with duplicate same-date historical rows', async (action) => {
+    const { context, service, ids } = await openSameDateContributions();
+    const draft = postedDraft({
+      operationTypeId: 'issue-to-unit', documentId: 'transfer-document', source: holder, destination: otherHolder,
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2_000_000, servedSince: '2026-09-28' }],
+    });
+    const moved = await service.execute(draft);
+    if (!moved.ok) throw new Error(moved.error.code);
+    context.sqlite.prepare('UPDATE operation_lines SET quantity_milli = 1_000_000, service_operation_id = ? WHERE operation_id = ?').run(ids[0], moved.value.id);
+    context.sqlite.prepare(`INSERT INTO operation_lines (id, operation_id, inventory_item_id, quantity_milli, served_since, service_operation_id)
+      VALUES (?, ?, 'inventory-a', 1_000_000, '2026-09-28', ?)`).run(randomUUID(), moved.value.id, ids[2]);
+    const repository = new SqliteOperationRepository(context.sqlite);
+    expect(await repository.checkBalances()).toMatchObject({ ok: true, value: { wasConsistent: true } });
+    const result = action === 'edit'
+      ? await service.update(moved.value.id, { ...draft, lines: [{ ...draft.lines[0], quantityMilli: 1_500_000 }] })
+      : await service.deletePosted(moved.value.id);
+    expect(result).toMatchObject({ ok: true });
+    expect(readShares(context).filter(({ quantity }) => quantity > 0)).toEqual(action === 'edit' ? [
+      { personId: 'person-a', servedSince: '2026-09-28', quantity: 851_000 },
+      { personId: 'person-b', servedSince: '2026-09-28', quantity: 1_500_000 },
+    ] : [{ personId: 'person-a', servedSince: '2026-09-28', quantity: 2_351_000 }]);
+    expect(await repository.rebuildBalances()).toMatchObject({ ok: true, value: { wasConsistent: true } });
+  });
+
 });

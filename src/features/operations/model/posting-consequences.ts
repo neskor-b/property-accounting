@@ -18,22 +18,24 @@ export type PostingConsequence = {
 export type PostingLine = {
   readonly lineIndex: number;
   readonly inventoryItemId: string;
-  /** The launch of the source share as it goes in the request (`lineLaunch`). */
-  readonly launch: string | null;
+  /** The date of the source share as it goes in the request (`lineServiceDate`). */
+  readonly servedSince: string | null;
   readonly label: string;
   readonly quantityMilli: number;
+  /** Required for commissioning: the destination service date is the operation date. */
+  readonly operationDate: string;
 };
 
-/** Availability is keyed by a share, a (number, launch) pair, not by the number alone. */
+/** Availability is keyed by a share, a (number, date) pair, not by the number alone. */
 function shareQuantity(
   balances: readonly AvailableBalanceDto[],
   inventoryItemId: string,
-  launch: string | null,
+  servedSince: string | null,
 ): number {
   return (
     balances.find(
       (balance) =>
-        balance.inventoryItemId === inventoryItemId && balance.serviceOperationId === launch,
+        balance.inventoryItemId === inventoryItemId && balance.servedSince === servedSince,
     )?.quantityMilli ?? 0
   );
 }
@@ -44,8 +46,8 @@ function shareQuantity(
  * operation before the form renders (`/operations/$operationId/edit`), and a draft never affected
  * balances (§6.2), so creating and editing a draft are computed the same way.
  *
- * A state mechanism shows both shares of the same holder. A new commissioning starts
- * from zero; a return adds the quantity to the existing share in storage.
+ * A state mechanism shows both shares of the same holder. Commissioning adds to the existing
+ * share on the operation date; a return adds to the existing share in storage.
  *
  * This is quick feedback, not a rule: the authoritative refusal comes from the backend.
  */
@@ -61,10 +63,10 @@ export function postingConsequences(input: {
 
   return lines.flatMap((line) => {
     const consequences: PostingConsequence[] = [];
-    const shareKey = `${line.lineIndex}:${line.inventoryItemId}:${line.launch ?? ''}`;
+    const shareKey = `${line.lineIndex}:${line.inventoryItemId}:${line.servedSince ?? ''}`;
 
     if (includeSource) {
-      const availableMilli = shareQuantity(sourceBalances, line.inventoryItemId, line.launch);
+      const availableMilli = shareQuantity(sourceBalances, line.inventoryItemId, line.servedSince);
       const afterMilli = availableMilli - line.quantityMilli;
       consequences.push({
         key: `${shareKey}:source`,
@@ -80,16 +82,18 @@ export function postingConsequences(input: {
     }
 
     if (includeDestination) {
-      // A movement carries the launch over; an intake puts into storage.
-      const destinationLaunch = primitive === 'TRANSFER' ? line.launch : null;
-      const availableMilli =
+      // A movement carries the date over; an intake puts into storage.
+      const destinationDate =
         primitive === 'COMMISSION'
-          ? 0
-          : shareQuantity(
-              primitive === 'DECOMMISSION' ? sourceBalances : destinationBalances,
-              line.inventoryItemId,
-              destinationLaunch,
-            );
+          ? line.operationDate
+          : primitive === 'TRANSFER'
+            ? line.servedSince
+            : null;
+      const availableMilli = shareQuantity(
+        changesServiceState(primitive) ? sourceBalances : destinationBalances,
+        line.inventoryItemId,
+        destinationDate,
+      );
       const afterMilli = availableMilli + line.quantityMilli;
       consequences.push({
         key: `${shareKey}:destination`,

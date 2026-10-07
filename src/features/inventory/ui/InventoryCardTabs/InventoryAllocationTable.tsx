@@ -1,5 +1,5 @@
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { Button, Dropdown, Table, Tooltip } from 'antd';
 import { useOperationTypes } from '../../../operation-types';
 import type { ColumnsType } from 'antd/es/table';
@@ -34,7 +34,7 @@ export type AllocationView = {
   readonly onExpandedKeysChange: (keys: readonly string[]) => void;
 };
 
-/** The card's distribution tree: locations, people and launches, with the «Операції» menu per row. */
+/** The card's distribution tree: locations, people and service dates, with the «Операції» menu per row. */
 export function InventoryAllocationTable({
   inventoryItemId,
   locations,
@@ -50,7 +50,7 @@ export function InventoryAllocationTable({
   );
   const visibleCount = visibleRowCount(rows, expandedKeys);
 
-  // Opening one person collapses the others, so one branch of launches is open at a time.
+  // Opening one person collapses the others, so one branch of service dates is open at a time.
   function expand(row: AllocationTreeRow, expanded: boolean) {
     const next = expandedKeys.filter(
       (key) => key !== row.key && !(expanded && row.kind === 'person' && personKeys.has(key)),
@@ -77,22 +77,10 @@ export function InventoryAllocationTable({
           <span className={styles.serviceIdentity}>
             <span className={styles.branch} aria-hidden="true" />
             <span>
-              Введено{' '}
-              {row.share?.serviceOperationId ? (
-                <Link
-                  to="/operations/$operationId"
-                  params={{ operationId: row.share.serviceOperationId }}
-                  aria-label={`Операція введення ${row.ordinal}: ${row.personName}, ${row.locationName}`}
-                >
-                  {row.label ? formatDate(row.label) : 'без дати'}
-                </Link>
-              ) : (
-                'без дати'
-              )}
+              Введено {row.label ? formatDate(row.label) : 'без дати'}
               {row.share?.servicePeriodText ? (
                 <span className={styles.meta}> ({row.share.servicePeriodText})</span>
               ) : null}
-              <span className={styles.meta}> · № {row.ordinal}</span>
             </span>
           </span>
         ) : (
@@ -102,7 +90,7 @@ export function InventoryAllocationTable({
               {row.kind === 'location'
                 ? `Відповідальних: ${responsibleCount(row)}`
                 : row.children?.length
-                  ? `Введень: ${row.children.length}`
+                  ? `Дат введення: ${row.children.length}`
                   : null}
             </span>
           </span>

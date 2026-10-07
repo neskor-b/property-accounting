@@ -4,7 +4,6 @@ import type { OperationFormValues } from './operation-form-schema';
 import {
   changesServiceState,
   hasDestinationFields,
-  lineLaunch,
   takesFromSource,
   UNSELECTED_SHARE,
 } from './mechanism-sides';
@@ -41,7 +40,7 @@ export function operationPostRequest(
     source,
     destination: changesServiceState(primitive) ? source : destination,
     lines: values.lines.map((line) => {
-      if (takesFromSource(primitive) && line.serviceOperationId === UNSELECTED_SHARE) {
+      if (takesFromSource(primitive) && line.servedSince === UNSELECTED_SHARE) {
         throw new Error('Оберіть частку майна');
       }
       const quantityMilli = parseQuantityMilli(line.quantity);
@@ -53,7 +52,7 @@ export function operationPostRequest(
       return {
         inventoryItemId: line.inventoryItemId,
         quantityMilli,
-        serviceOperationId: lineLaunch(primitive, line.serviceOperationId),
+        servedSince: line.servedSince === '' ? null : line.servedSince,
       };
     }),
   };

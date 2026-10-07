@@ -56,12 +56,10 @@ describe('home dashboard queries', () => {
       VALUES ('item-a', 'A', 'Бронежилет', 'шт.', 100);
       INSERT INTO locations (id, name) VALUES ('location-a', 'Підрозділ А');
       INSERT INTO responsible_people (id, name) VALUES ('person-petro', 'Петро'), ('person-ivan', 'Іван');
-      INSERT INTO operations (id, operation_type_id, state, operation_date, posted_at, created_at, updated_at)
-      VALUES ('launch-1', 'opening', 'POSTED', '2026-10-05', '2026-10-05T10:00:00.000Z', '2026-10-05T10:00:00.000Z', '2026-10-05T10:00:00.000Z');
-      INSERT INTO balances (inventory_item_id, location_id, responsible_person_id, service_operation_id, quantity_milli)
+      INSERT INTO balances (inventory_item_id, location_id, responsible_person_id, served_since, quantity_milli)
       VALUES
         ('item-a', 'location-a', 'person-petro', NULL, 1000),
-        ('item-a', 'location-a', 'person-petro', 'launch-1', 2000),
+        ('item-a', 'location-a', 'person-petro', '2026-10-05', 2000),
         ('item-a', 'location-a', 'person-ivan', NULL, 1000);
     `);
 

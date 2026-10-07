@@ -20,7 +20,11 @@ export const operationCreateSearchParamsSchema = z.object({
   locationId: z.string().min(1).optional().catch(undefined),
   personId: z.string().min(1).optional().catch(undefined),
   inventoryItemId: z.string().min(1).optional().catch(undefined),
-  serviceOperationId: z.string().min(1).optional().catch(undefined),
+  servedSince: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/u)
+    .optional()
+    .catch(undefined),
   quantityMilli: z.number().int().positive().optional().catch(undefined),
   // The action was started from a property card: after posting, the wizard returns to the card `inventoryItemId`
   // (share spec §5.1). The number itself only prefills the line.
@@ -36,7 +40,7 @@ export function commissionOfferSearch(
   if (posted.primitive !== 'TRANSFER' || posted.state !== 'POSTED' || posted.destination === null) {
     return null;
   }
-  const receivedInStorage = posted.lines.filter((line) => line.serviceOperationId === null);
+  const receivedInStorage = posted.lines.filter((line) => line.servedSince === null);
   if (receivedInStorage.length === 0) {
     return null;
   }

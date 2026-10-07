@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidCalendarDate } from '../domain/calendar-date';
 
 const identifierSchema = z.string().min(1);
 const optionalTextSchema = z.string().nullable();
@@ -13,7 +14,7 @@ const holderSchema = z.strictObject({
 const operationLineSchema = z.strictObject({
   inventoryItemId: identifierSchema,
   quantityMilli: z.int().positive().max(1_000_000_000_000),
-  serviceOperationId: identifierSchema.nullable(),
+  servedSince: z.string().refine(isValidCalendarDate).nullable(),
 });
 
 export const movementPrimitiveSchema = z.enum([

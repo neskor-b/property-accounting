@@ -71,7 +71,6 @@ const share: InventoryAllocationRow = {
   locationName: 'Склад',
   personId: 'person',
   personName: 'Особа',
-  serviceOperationId: 'launch',
   servedSince: '2026-10-01',
   serviceText: '',
   servicePeriodText: null,
@@ -83,7 +82,7 @@ describe('allocation actions preserve source and exact share', () => {
     '%s fills the existing form without inventing a destination',
     (action) => {
       const selectedShare =
-        action === 'COMMISSION' ? { ...share, serviceOperationId: null, personId: null } : share;
+        action === 'COMMISSION' ? { ...share, servedSince: null, personId: null } : share;
       const search = shareActionSearch({ inventoryItemId: 'item', share: selectedShare, action });
       const values = operationFormValuesFromSearch(search, '2026-10-06', '');
       expect(search.returnToInventory).toBe(true);
@@ -97,7 +96,7 @@ describe('allocation actions preserve source and exact share', () => {
         lines: [
           {
             inventoryItemId: 'item',
-            serviceOperationId: selectedShare.serviceOperationId ?? '',
+            servedSince: selectedShare.servedSince ?? '',
             quantity: '2.5',
           },
         ],
@@ -112,12 +111,12 @@ describe('person actions require explicit share selection', () => {
     '%s does not infer a share or quantity',
     (action) => {
       const search = personActionSearch({ inventoryItemId: 'item', holder: share, action });
-      expect(search).not.toHaveProperty('serviceOperationId');
+      expect(search).not.toHaveProperty('servedSince');
       expect(search).not.toHaveProperty('quantityMilli');
       const values = operationFormValuesFromSearch(search, '2026-10-06', 'type');
       expect(values.lines[0]).toEqual({
         inventoryItemId: 'item',
-        serviceOperationId: UNSELECTED_SHARE,
+        servedSince: UNSELECTED_SHARE,
         quantity: '',
       });
       const filled = {
@@ -130,21 +129,17 @@ describe('person actions require explicit share selection', () => {
       expect(pending.success).toBe(false);
       if (!pending.success) {
         expect(
-          pending.error.issues.some(
-            (issue) => issue.path.join('.') === 'lines.0.serviceOperationId',
-          ),
+          pending.error.issues.some((issue) => issue.path.join('.') === 'lines.0.servedSince'),
         ).toBe(true);
       }
       expect(() => operationPostRequest(filled, action, 'POSTED')).toThrow('Оберіть частку майна');
       const chosen = {
         ...filled,
-        lines: [
-          { ...filled.lines[0], serviceOperationId: action === 'DECOMMISSION' ? 'launch' : '' },
-        ],
+        lines: [{ ...filled.lines[0], servedSince: action === 'DECOMMISSION' ? '2026-10-01' : '' }],
       };
       expect(schema.safeParse(chosen).success).toBe(true);
-      expect(operationPostRequest(chosen, action, 'POSTED').lines[0].serviceOperationId).toBe(
-        action === 'DECOMMISSION' ? 'launch' : null,
+      expect(operationPostRequest(chosen, action, 'POSTED').lines[0].servedSince).toBe(
+        action === 'DECOMMISSION' ? '2026-10-01' : null,
       );
     },
   );

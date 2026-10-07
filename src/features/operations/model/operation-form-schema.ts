@@ -4,7 +4,7 @@ import type { MovementPrimitive } from '../../../shared/schemas';
 import {
   changesServiceState,
   hasDestinationFields,
-  lineLaunch,
+  lineServiceDate,
   takesFromSource,
   UNSELECTED_SHARE,
 } from './mechanism-sides';
@@ -14,10 +14,10 @@ import { shareValue } from './share-key';
 // obvious nonsense out of the request, exactly as the document and inventory forms do.
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/u;
 
-// `serviceOperationId` is the launch of the source share; `''` is a share in storage or not yet chosen.
+// `servedSince` is the source service date; `''` is storage, and UNSELECTED_SHARE is no selection.
 const operationLineSchema = z.strictObject({
   inventoryItemId: z.string(),
-  serviceOperationId: z.string(),
+  servedSince: z.string(),
   quantity: z.string(),
 });
 
@@ -84,20 +84,20 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
         });
       }
 
-      // A share is a (number, launch) pair: one operation may take several shares of one number,
+      // A share is a (number, date) pair: one operation may take several shares of one number,
       // but the backend also rejects the same share twice (`DUPLICATE_SHARE`).
       const seenShares = new Set<string>();
       values.lines.forEach((line, index) => {
-        if (takesFromSource(shape.primitive) && line.serviceOperationId === UNSELECTED_SHARE) {
+        if (takesFromSource(shape.primitive) && line.servedSince === UNSELECTED_SHARE) {
           context.addIssue({
             code: 'custom',
-            path: ['lines', index, 'serviceOperationId'],
+            path: ['lines', index, 'servedSince'],
             message: 'Оберіть частку майна',
           });
         }
         const shareKey = shareValue(
           line.inventoryItemId,
-          lineLaunch(shape.primitive, line.serviceOperationId) ?? '',
+          lineServiceDate(shape.primitive, line.servedSince) ?? '',
         );
         if (line.inventoryItemId === '') {
           context.addIssue({
@@ -118,11 +118,11 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
         if (
           shape.primitive === 'DECOMMISSION' &&
           line.inventoryItemId !== '' &&
-          line.serviceOperationId === ''
+          line.servedSince === ''
         ) {
           context.addIssue({
             code: 'custom',
-            path: ['lines', index, 'serviceOperationId'],
+            path: ['lines', index, 'servedSince'],
             message: 'Оберіть дату введення майна, яке повертаєте на зберігання',
           });
         }
@@ -157,7 +157,7 @@ export type OperationLineInput = OperationFormInput['lines'][number];
 
 export const emptyOperationLine: OperationLineInput = {
   inventoryItemId: '',
-  serviceOperationId: '',
+  servedSince: '',
   quantity: '',
 };
 

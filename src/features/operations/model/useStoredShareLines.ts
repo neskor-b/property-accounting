@@ -6,7 +6,7 @@ import { quantityText } from './operation-form-values';
 type Holder = { readonly locationId: string; readonly personId: string | null };
 
 /**
- * «Додати всі частки на зберіганні» (share spec §5.2): every share of the holder without a launch is
+ * «Додати всі частки на зберіганні» (share spec §5.2): every share of the holder without a date is
  * a line for its whole quantity. Already present lines stay as they are, empty line stubs
  * disappear, and a number that is already in the operation is not added a second time. The action belongs to commissioning only.
  */
@@ -34,12 +34,10 @@ export function useStoredShareLines() {
     // Commissioning takes only a share in storage, so a number already in the operation is already that share.
     const presentItems = new Set(keptLines.map((line) => line.inventoryItemId));
     const addedLines = shares
-      .filter(
-        (share) => share.serviceOperationId === null && !presentItems.has(share.inventoryItemId),
-      )
+      .filter((share) => share.servedSince === null && !presentItems.has(share.inventoryItemId))
       .map((share) => ({
         inventoryItemId: share.inventoryItemId,
-        serviceOperationId: '',
+        servedSince: '',
         quantity: quantityText(share.quantityMilli),
       }));
     return {

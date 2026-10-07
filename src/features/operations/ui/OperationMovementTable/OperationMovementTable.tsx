@@ -154,10 +154,7 @@ function operationLineColumns({
       ? [
           balanceGroup(
             'sourceQuantityImpact',
-            <SideHeading
-              label={texts.sourceSideLabel}
-              side={source}
-            />,
+            <SideHeading label={texts.sourceSideLabel} side={source} />,
           ),
         ]
       : []),
@@ -165,10 +162,7 @@ function operationLineColumns({
       ? [
           balanceGroup(
             'destinationQuantityImpact',
-            <SideHeading
-              label={texts.destinationSideLabel}
-              side={destination}
-            />,
+            <SideHeading label={texts.destinationSideLabel} side={destination} />,
           ),
         ]
       : []),
@@ -189,8 +183,8 @@ export function OperationMovementTable({
   return (
     <div className={styles.content}>
       <Table
-        // One operation may take several shares of one number: a row is a share.
-        rowKey={(line) => `${line.inventoryItemId}:${line.serviceOperationId ?? ''}`}
+        // Converted journal rows can share an item/date. Card order is immutable and SQL-ordered.
+        rowKey="cardRowIndex"
         size="small"
         bordered
         pagination={false}
@@ -200,7 +194,7 @@ export function OperationMovementTable({
           source: hasSource ? source : null,
           destination: hasDestination ? destination : null,
         })}
-        dataSource={[...lines]}
+        dataSource={lines.map((line, cardRowIndex) => ({ ...line, cardRowIndex }))}
         scroll={lines.length > SCROLLING_FROM_LINE_COUNT ? { y: SCROLLING_BODY_HEIGHT } : undefined}
       />
 

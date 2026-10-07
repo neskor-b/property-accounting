@@ -8,7 +8,7 @@ import { useAvailableBalancesQuery } from '../api/operation-api';
 import { lineConsequences, previewSide, type PreviewSides } from './balance-preview';
 import {
   hasDestinationFields,
-  lineLaunch,
+  lineServiceDate,
   takesFromSource,
   UNSELECTED_SHARE,
 } from './mechanism-sides';
@@ -115,17 +115,18 @@ export function useLineConsequences(line: {
   const { index, primitive, preview } = line;
   const { control } = useFormContext<OperationFormInput>();
   // Exact paths: a prefix such as `lines.1` would also match `lines.10.quantity`.
-  const [inventoryItemId, serviceOperationId, quantity] = useWatch({
+  const operationDate = useWatch({ control, name: 'operationDate', exact: true });
+  const [inventoryItemId, servedSince, quantity] = useWatch({
     control,
     name: [
       `lines.${index}.inventoryItemId`,
-      `lines.${index}.serviceOperationId`,
+      `lines.${index}.servedSince`,
       `lines.${index}.quantity`,
     ],
     exact: true,
   });
 
-  if (primitive === null || inventoryItemId === '' || serviceOperationId === UNSELECTED_SHARE) {
+  if (primitive === null || inventoryItemId === '' || servedSince === UNSELECTED_SHARE) {
     return [];
   }
   const summary = preview.summaries.get(inventoryItemId);
@@ -133,8 +134,9 @@ export function useLineConsequences(line: {
     preview,
     {
       lineIndex: index,
+      operationDate,
       inventoryItemId,
-      launch: lineLaunch(primitive, serviceOperationId),
+      servedSince: lineServiceDate(primitive, servedSince),
       label: summary ? formatInventoryItemLabel(summary) : inventoryItemId,
       quantityMilli: quantityMilliForPreview(quantity),
     },

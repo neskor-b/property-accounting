@@ -3,10 +3,9 @@ import { postingConsequences } from '../../src/features/operations/model/posting
 import type { MovementPrimitive } from '../../src/shared/schemas';
 
 const sourceBalances = [
-  { inventoryItemId: 'item', serviceOperationId: null, servedSince: null, quantityMilli: 10000 },
+  { inventoryItemId: 'item', servedSince: null, quantityMilli: 10000 },
   {
     inventoryItemId: 'item',
-    serviceOperationId: 'launch',
     servedSince: '2026-10-01',
     quantityMilli: 5000,
   },
@@ -14,18 +13,25 @@ const sourceBalances = [
 
 describe('posting consequence recipient balances', () => {
   it.each([
-    ['COMMISSION', null, 10000, 8000, 0, 2000],
-    ['DECOMMISSION', 'launch', 5000, 3000, 10000, 12000],
-    ['TRANSFER', 'launch', 5000, 3000, 3000, 5000],
+    ['COMMISSION', null, 10000, 8000, 5000, 7000],
+    ['DECOMMISSION', '2026-10-01', 5000, 3000, 10000, 12000],
+    ['TRANSFER', '2026-10-01', 5000, 3000, 3000, 5000],
     ['INCOMING', null, undefined, undefined, 7000, 9000],
     ['OUTGOING', null, 10000, 8000, undefined, undefined],
   ] as const)(
     '%s previews the correct source and recipient shares',
-    (primitive, launch, beforeSource, afterSource, beforeDestination, afterDestination) => {
+    (primitive, servedSince, beforeSource, afterSource, beforeDestination, afterDestination) => {
       const result = postingConsequences({
         primitive: primitive as MovementPrimitive,
         lines: [
-          { lineIndex: 0, inventoryItemId: 'item', launch, label: 'Майно', quantityMilli: 2000 },
+          {
+            lineIndex: 0,
+            inventoryItemId: 'item',
+            servedSince,
+            operationDate: '2026-10-01',
+            label: 'Майно',
+            quantityMilli: 2000,
+          },
         ],
         sourceBalances,
         destinationBalances: [

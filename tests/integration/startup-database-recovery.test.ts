@@ -66,7 +66,7 @@ describe('startup database recovery', () => {
     const original = readFileSync(path);
     const backupPath = join(directory, 'source.pabak');
     const container = encodeBackupContainer({
-      schemaStamp: kind === 'old' ? 3 : 4,
+      schemaStamp: kind === 'old' ? 4 : 5,
       createdAt: '2026-10-06',
       body: original,
     });
@@ -219,7 +219,7 @@ describe('startup database recovery', () => {
     writeFileSync(
       backupPath,
       encodeBackupContainer({
-        schemaStamp: 4,
+        schemaStamp: 5,
         createdAt: '2026-10-06',
         body: readFileSync(sourcePath),
       }),

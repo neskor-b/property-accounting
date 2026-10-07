@@ -326,9 +326,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
     }
   }
 
-  /** A card's service state is summarized from its positive shares — for the whole batch of
-   * cards in one query, never stored. A share's launch date is the date of the operation its
-   * balance row points at. */
+  /** Summarizes positive date shares for a batch of cards without storing derived service state. */
   private serviceStates(ids: readonly string[]): Map<string, InventoryServiceState> {
     const sharesByCard = new Map<string, ServiceShare[]>();
     if (ids.length > 0) {
@@ -336,9 +334,8 @@ export class SqliteInventoryRepository implements InventoryRepository {
         .prepare(
           `SELECT balances.inventory_item_id AS inventoryItemId,
                   balances.quantity_milli AS quantityMilli,
-                  launch.operation_date AS servedSince
+                  balances.served_since AS servedSince
            FROM balances
-           LEFT JOIN operations AS launch ON launch.id = balances.service_operation_id
            WHERE balances.inventory_item_id IN (SELECT value FROM json_each(?))
              AND balances.quantity_milli > 0`,
         )
@@ -508,18 +505,16 @@ export class SqliteInventoryRepository implements InventoryRepository {
            locations.name AS locationName,
            balances.responsible_person_id AS personId,
            responsible_people.name AS personName,
-           balances.service_operation_id AS serviceOperationId,
-           launch.operation_date AS servedSince,
+           balances.served_since AS servedSince,
            balances.quantity_milli AS quantityMilli
          FROM balances
          JOIN locations ON locations.id = balances.location_id
          LEFT JOIN responsible_people
            ON responsible_people.id = balances.responsible_person_id
-         LEFT JOIN operations AS launch ON launch.id = balances.service_operation_id
          WHERE balances.inventory_item_id IN (${inventoryIds.map(() => '?').join(', ')})
            AND balances.quantity_milli > 0
          ORDER BY locations.name, responsible_people.name, balances.location_id,
-                  launch.operation_date, balances.service_operation_id`,
+                  balances.served_since`,
       )
       .all(...inventoryIds) as (InventoryHolderRow & { readonly inventoryItemId: string })[];
     for (const { inventoryItemId, ...holder } of rows) {
@@ -608,9 +603,9 @@ export class SqliteInventoryRepository implements InventoryRepository {
            source_people.name AS sourcePersonName,
            destination_locations.name AS destinationLocationName,
            destination_people.name AS destinationPersonName,
-           source_launch.operation_date AS sourceServedSince,
+           operation_lines.served_since AS sourceServedSince,
            CASE operation_types.primitive
-             WHEN 'TRANSFER' THEN source_launch.operation_date
+             WHEN 'TRANSFER' THEN operation_lines.served_since
              WHEN 'COMMISSION' THEN operations.operation_date
            END AS destinationServedSince,
            operations.note,
@@ -628,8 +623,6 @@ export class SqliteInventoryRepository implements InventoryRepository {
            ON destination_locations.id = operations.destination_location_id
          LEFT JOIN responsible_people AS destination_people
            ON destination_people.id = operations.destination_person_id
-         LEFT JOIN operations AS source_launch
-           ON source_launch.id = operation_lines.service_operation_id
          WHERE operation_lines.inventory_item_id = ?
          ORDER BY operations.created_at DESC, operations.id DESC`,
       )
@@ -1240,17 +1233,15 @@ export class SqliteDocumentRepository implements DocumentRepository {
               inventory_items.name AS inventoryName,
               inventory_items.unit,
               operation_lines.quantity_milli AS quantityMilli,
-              source_launch.operation_date AS sourceServedSince,
+              operation_lines.served_since AS sourceServedSince,
               CASE operation_types.primitive
-                WHEN 'TRANSFER' THEN source_launch.operation_date
+                WHEN 'TRANSFER' THEN operation_lines.served_since
                 WHEN 'COMMISSION' THEN operations.operation_date
               END AS destinationServedSince
        FROM operation_lines
        JOIN operations ON operations.id = operation_lines.operation_id
        JOIN operation_types ON operation_types.id = operations.operation_type_id
        JOIN inventory_items ON inventory_items.id = operation_lines.inventory_item_id
-       LEFT JOIN operations AS source_launch
-         ON source_launch.id = operation_lines.service_operation_id
        WHERE operation_lines.operation_id = ?
        ORDER BY operation_lines.created_at, operation_lines.id`,
     ).all(operationId) as LinkedOperationLineDto[];

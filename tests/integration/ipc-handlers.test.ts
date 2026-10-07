@@ -46,7 +46,7 @@ describe('typed IPC request schemas', () => {
       documentId: null,
       source: null,
       destination: { locationId: 'location-1', personId: null },
-      lines: [{ inventoryItemId: 'inventory-1', quantityMilli: -1, serviceOperationId: null }],
+      lines: [{ inventoryItemId: 'inventory-1', quantityMilli: -1, servedSince: null }],
     });
 
     expect(result.success).toBe(false);
@@ -643,7 +643,7 @@ describe('preload accounting API', () => {
       documentId: null,
       source: null,
       destination: { locationId: 'location-1', personId: null },
-      lines: [{ inventoryItemId: 'inventory-1', quantityMilli: 1000, serviceOperationId: null }],
+      lines: [{ inventoryItemId: 'inventory-1', quantityMilli: 1000, servedSince: null }],
     };
     const inventoryCreateRequest = {
       inventoryNumber: 'INV-1',
@@ -1586,7 +1586,7 @@ describe('main-process IPC handlers', () => {
         documentId: null,
         source: null,
         destination: { locationId: 'location-1', personId: null },
-        lines: [{ inventoryItemId: 'inventory-1', quantityMilli: -1, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-1', quantityMilli: -1, servedSince: null }],
       },
     );
 
@@ -1636,7 +1636,7 @@ describe('main-process IPC handlers', () => {
         documentId: 'document-a',
         source: null,
         destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1.5, serviceOperationId: null }],
+        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1.5, servedSince: null }],
       },
     );
 
@@ -1644,7 +1644,7 @@ describe('main-process IPC handlers', () => {
     expect(services.operations.execute).not.toHaveBeenCalled();
   });
 
-  it('rejects an operation line without serviceOperationId', async () => {
+  it('rejects an operation line without servedSince', async () => {
     const services = createStubIpcServices();
     services.operations.execute = vi.fn(services.operations.execute);
     const { handlers } = registerForTest(services);
@@ -3028,4 +3028,22 @@ describe('person attribute deletion IPC', () => {
     expect(await handlers.get(ipcChannels.operationSourcePeople)?.({} as never, { locationId: 'location-1' }))
       .toEqual({ ok: true, value: ['p-1'] });
   });
+});
+
+// IPC must reject malformed share keys before dispatching a business operation.
+it.each(['2026-02-30', '123e4567-e89b-12d3-a456-426614174000', undefined])(
+  'refuses invalid servedSince %j at IPC', (servedSince) => {
+    expect(operationPostRequestSchema.safeParse({ operationTypeId: 'outgoing', state: 'POSTED',
+      operationDate: '2026-10-07', note: null, documentId: null,
+      source: { locationId: 'warehouse', personId: null }, destination: null,
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince }],
+    }).success).toBe(false);
+  },
+);
+it('accepts an explicit null servedSince at IPC', () => {
+  expect(operationPostRequestSchema.safeParse({ operationTypeId: 'incoming', state: 'POSTED',
+    operationDate: '2026-10-07', note: null, documentId: null, source: null,
+    destination: { locationId: 'warehouse', personId: null },
+    lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
+  }).success).toBe(true);
 });

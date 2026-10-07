@@ -18,12 +18,12 @@ const actionOrder: readonly {
   {
     action: 'COMMISSION',
     label: 'Ввести в експлуатацію…',
-    accepts: (share) => share.serviceOperationId === null,
+    accepts: (share) => share.servedSince === null,
   },
   {
     action: 'DECOMMISSION',
     label: 'Повернути на зберігання…',
-    accepts: (share) => share.serviceOperationId !== null,
+    accepts: (share) => share.servedSince !== null,
   },
 ];
 

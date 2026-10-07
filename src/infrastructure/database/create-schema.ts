@@ -1,6 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3';
 
-export const SCHEMA_STAMP = 4;
+export const SCHEMA_STAMP = 5;
 
 const STAMP_KEY = 'schema_stamp';
 
@@ -391,9 +391,9 @@ const baseline = `
     id TEXT PRIMARY KEY NOT NULL,
     operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE,
     inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
-    -- The launch of the source share: the commissioning operation that put it
-    -- into service. NULL — the share is in storage.
+    -- Historical provenance retained only for converted journal lines.
     service_operation_id TEXT REFERENCES operations(id),
+    served_since TEXT,
     quantity_milli INTEGER NOT NULL
       CONSTRAINT operation_line_quantity_integer
         CHECK (typeof(quantity_milli) = 'integer')
@@ -411,7 +411,7 @@ const baseline = `
     inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
     location_id TEXT NOT NULL REFERENCES locations(id),
     responsible_person_id TEXT REFERENCES responsible_people(id),
-    service_operation_id TEXT REFERENCES operations(id),
+    served_since TEXT,
     quantity_milli INTEGER NOT NULL
       CONSTRAINT balance_quantity_integer
         CHECK (typeof(quantity_milli) = 'integer')
@@ -423,7 +423,7 @@ const baseline = `
     inventory_item_id,
     location_id,
     COALESCE(responsible_person_id, ''),
-    COALESCE(service_operation_id, '')
+    COALESCE(served_since, '')
   );
 
   ${inventoryDocumentLinkTables}
