@@ -14,6 +14,26 @@ function sourceFiles(directory: string): string[] {
   });
 }
 
+function cssFilesMatching(pattern: RegExp): string[] {
+  const sourceRoot = path.resolve('src');
+
+  return cssFiles(sourceRoot)
+    .filter((filePath) => pattern.test(readFileSync(filePath, 'utf8')))
+    .map((filePath) => path.relative(sourceRoot, filePath));
+}
+
+function cssFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const entryPath = path.join(directory, entry.name);
+
+    if (entry.isDirectory()) {
+      return cssFiles(entryPath);
+    }
+
+    return entry.name.endsWith('.css') ? [entryPath] : [];
+  });
+}
+
 describe('component style organization', () => {
   it('keeps every imported CSS module beside the component that imports it', () => {
     const sourceRoot = path.resolve('src');
@@ -27,5 +47,13 @@ describe('component style organization', () => {
     });
 
     expect(misplacedImports).toEqual([]);
+  });
+
+  it('never selects Ant Design internal classes', () => {
+    expect(cssFilesMatching(/\.ant-[a-z]/)).toEqual([]);
+  });
+
+  it('keeps colours in the theme', () => {
+    expect(cssFilesMatching(/#[0-9a-fA-F]{3,8}\b/)).toEqual([]);
   });
 });

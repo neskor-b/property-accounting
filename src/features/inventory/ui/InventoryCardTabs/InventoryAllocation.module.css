@@ -4,26 +4,15 @@
   overflow: hidden;
   background: var(--ant-color-bg-container);
 }
-.tableContainer :global(.ant-table-thead > tr > th) {
-  padding: 12px 16px;
-  color: var(--ant-color-text-secondary);
-  font-size: 12px;
-  font-weight: 500;
-}
-.tableContainer :global(.ant-table-tbody > tr > td),
-.tableContainer :global(.ant-table-tbody-virtual .ant-table-cell) {
-  padding: 8px 16px;
-  vertical-align: middle;
-}
-.locationRow > :global(.ant-table-cell) {
+.locationRow > * {
   background: var(--ant-color-fill-alter);
   font-weight: 600;
   border-top: 1px solid var(--ant-color-border-secondary);
 }
-.locationRow:first-child > :global(.ant-table-cell) {
+.locationRow:first-child > * {
   border-top: 0;
 }
-.serviceRow > :global(.ant-table-cell) {
+.serviceRow > * {
   background: var(--ant-color-fill-alter);
 }
 .identity {

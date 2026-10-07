@@ -200,6 +200,17 @@ export function InventoryAllocationTable({
         pagination={false}
         size="small"
         tableLayout="fixed"
+        styles={{
+          header: {
+            cell: {
+              padding: '12px 16px',
+              color: 'var(--ant-color-text-secondary)',
+              fontSize: 12,
+              fontWeight: 500,
+            },
+          },
+          body: { cell: { padding: '8px 16px', verticalAlign: 'middle' } },
+        }}
         virtual={visibleCount > 100}
         scroll={{ x: 1000, ...(visibleCount > 12 ? { y: 560 } : {}) }}
         rowClassName={(row) =>

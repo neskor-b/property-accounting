@@ -115,7 +115,7 @@ export function PersonAttributesModal({ open, onClose }: Props) {
             items: [
               { key: 'rename', label: 'Перейменувати', icon: <EditOutlined /> },
               attribute.isActive
-                ? { key: 'deactivate', label: 'Деактивувати', className: 'person-attribute-deactivate-action' }
+                ? { key: 'deactivate', label: 'Деактивувати', danger: true }
                 : { key: 'activate', label: 'Активувати' },
               { type: 'divider' },
               { key: 'delete', label: 'Видалити', danger: true },
@@ -140,7 +140,7 @@ export function PersonAttributesModal({ open, onClose }: Props) {
                   ),
                   okText: 'Деактивувати',
                   cancelText: 'Скасувати',
-                  okButtonProps: { className: 'person-attribute-deactivate-confirm' },
+                  okButtonProps: { danger: true },
                   onOk: () => deactivate.mutateAsync(attribute.id).catch((error: unknown) => {
                     toastFailure('Не вдалося деактивувати реквізит')(error);
                     throw error;

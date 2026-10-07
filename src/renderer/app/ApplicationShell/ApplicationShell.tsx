@@ -80,45 +80,47 @@ export function ApplicationShell() {
   return (
     <Layout className={styles.shell}>
       <Sider width={240} collapsible collapsed={collapsed} trigger={null} className={styles.sidebar}>
-        <div className={styles.sidebarChrome} aria-hidden="true" />
-        <div id={SIDEBAR_NAVIGATION_ID} className={styles.navigation}>
-          <nav aria-label="Основна навігація">
-            {!collapsed && <div className={styles.navigationLabel}>Облік</div>}
-            <Menu
-              theme="dark"
-              mode="inline"
-              selectedKeys={[selectedKey]}
-              items={menuItems(primaryNavigationItems)}
-              onClick={handleNavigationClick}
-            />
-          </nav>
-          <nav className={styles.utilityNavigation} aria-label="Службова навігація">
-            {!collapsed && <div className={styles.navigationLabel}>Система</div>}
-            <Menu
-              theme="dark"
-              mode="inline"
-              selectedKeys={[selectedKey]}
-              items={menuItems(utilityNavigationItems)}
-              onClick={handleNavigationClick}
-            />
-          </nav>
+        <div className={styles.sidebarContent}>
+          <div className={styles.sidebarChrome} aria-hidden="true" />
+          <div id={SIDEBAR_NAVIGATION_ID} className={styles.navigation}>
+            <nav aria-label="Основна навігація">
+              {!collapsed && <div className={styles.navigationLabel}>Облік</div>}
+              <Menu
+                theme="dark"
+                mode="inline"
+                selectedKeys={[selectedKey]}
+                items={menuItems(primaryNavigationItems)}
+                onClick={handleNavigationClick}
+              />
+            </nav>
+            <nav className={styles.utilityNavigation} aria-label="Службова навігація">
+              {!collapsed && <div className={styles.navigationLabel}>Система</div>}
+              <Menu
+                theme="dark"
+                mode="inline"
+                selectedKeys={[selectedKey]}
+                items={menuItems(utilityNavigationItems)}
+                onClick={handleNavigationClick}
+              />
+            </nav>
+          </div>
+          <Button
+            type="text"
+            block
+            className={styles.collapseTrigger}
+            aria-label={collapsed ? 'Розгорнути меню' : 'Згорнути меню'}
+            aria-expanded={!collapsed}
+            aria-controls={SIDEBAR_NAVIGATION_ID}
+            icon={
+              collapsed ? (
+                <MenuUnfoldOutlined aria-hidden="true" />
+              ) : (
+                <MenuFoldOutlined aria-hidden="true" />
+              )
+            }
+            onClick={toggleSidebarCollapsed}
+          />
         </div>
-        <Button
-          type="text"
-          block
-          className={styles.collapseTrigger}
-          aria-label={collapsed ? 'Розгорнути меню' : 'Згорнути меню'}
-          aria-expanded={!collapsed}
-          aria-controls={SIDEBAR_NAVIGATION_ID}
-          icon={
-            collapsed ? (
-              <MenuUnfoldOutlined aria-hidden="true" />
-            ) : (
-              <MenuFoldOutlined aria-hidden="true" />
-            )
-          }
-          onClick={toggleSidebarCollapsed}
-        />
       </Sider>
       <Layout className={styles.workspace}>
         <WindowChrome />

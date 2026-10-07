@@ -22,24 +22,3 @@ body,
   outline: 3px solid var(--ant-color-primary);
   outline-offset: 2px;
 }
-
-.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item.person-attribute-deactivate-action {
-  color: #ad6800;
-  background-color: #fffbe6;
-}
-
-.ant-dropdown .ant-dropdown-menu .ant-dropdown-menu-item.person-attribute-deactivate-action:hover {
-  background-color: #fff1b8;
-}
-
-.ant-btn.ant-btn-primary.person-attribute-deactivate-confirm {
-  color: #613400;
-  background-color: #fadb14;
-  border-color: #fadb14;
-}
-
-.ant-btn.ant-btn-primary.person-attribute-deactivate-confirm:not(:disabled):hover {
-  color: #613400;
-  background-color: #ffe58f;
-  border-color: #ffe58f;
-}

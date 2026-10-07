@@ -10,7 +10,7 @@
   box-shadow: 2px 0 12px rgb(30 49 68 / 12%);
 }
 
-.sidebar :global(.ant-layout-sider-children) {
+.sidebarContent {
   height: 100%;
   display: flex;
   flex-direction: column;
