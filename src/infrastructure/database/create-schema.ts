@@ -199,7 +199,62 @@ const documentTemplateTables = `
   );
 `;
 
-const baseline = `
+/** Canonical accounting tables for fresh databases and the controlled schema-4 candidate transition. */
+export const serviceDateAccountingSchema = `
+  CREATE TABLE operation_lines (
+    id TEXT PRIMARY KEY NOT NULL,
+    operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE,
+    inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
+    -- Historical provenance retained only for converted journal lines.
+    service_operation_id TEXT REFERENCES operations(id),
+    served_since TEXT,
+    quantity_milli INTEGER NOT NULL
+      CONSTRAINT operation_line_quantity_integer
+        CHECK (typeof(quantity_milli) = 'integer')
+      CONSTRAINT operation_line_quantity_positive CHECK (quantity_milli > 0),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  ${operationHistoryIndexes}
+
+  CREATE INDEX operation_lines_service_operation_idx
+    ON operation_lines(service_operation_id)
+    WHERE service_operation_id IS NOT NULL;
+
+  CREATE TABLE operation_line_service_origins (
+    original_line_id TEXT PRIMARY KEY NOT NULL,
+    operation_line_id TEXT NOT NULL REFERENCES operation_lines(id) ON DELETE CASCADE,
+    service_operation_id TEXT REFERENCES operations(id),
+    quantity_milli INTEGER NOT NULL
+      CHECK (typeof(quantity_milli) = 'integer' AND quantity_milli > 0),
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX operation_line_service_origins_service_idx
+    ON operation_line_service_origins(service_operation_id);
+
+  CREATE TABLE balances (
+    inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
+    location_id TEXT NOT NULL REFERENCES locations(id),
+    responsible_person_id TEXT REFERENCES responsible_people(id),
+    served_since TEXT,
+    quantity_milli INTEGER NOT NULL
+      CONSTRAINT balance_quantity_integer
+        CHECK (typeof(quantity_milli) = 'integer')
+      CONSTRAINT balance_quantity_nonnegative CHECK (quantity_milli >= 0),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE UNIQUE INDEX balance_share_unique ON balances(
+    inventory_item_id,
+    location_id,
+    COALESCE(responsible_person_id, ''),
+    COALESCE(served_since, '')
+  );
+
+`;
+
+/** Complete canonical schema, also used to validate isolated transition candidates without opening a transaction. */
+export const baselineSchema = `
   CREATE TABLE IF NOT EXISTS app_metadata (
     key TEXT PRIMARY KEY NOT NULL,
     value TEXT NOT NULL
@@ -387,44 +442,7 @@ const baseline = `
     SELECT RAISE(ABORT, 'operation posted_at must match state');
   END;
 
-  CREATE TABLE operation_lines (
-    id TEXT PRIMARY KEY NOT NULL,
-    operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE,
-    inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
-    -- Historical provenance retained only for converted journal lines.
-    service_operation_id TEXT REFERENCES operations(id),
-    served_since TEXT,
-    quantity_milli INTEGER NOT NULL
-      CONSTRAINT operation_line_quantity_integer
-        CHECK (typeof(quantity_milli) = 'integer')
-      CONSTRAINT operation_line_quantity_positive CHECK (quantity_milli > 0),
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-  );
-
-  ${operationHistoryIndexes}
-
-  CREATE INDEX operation_lines_service_operation_idx
-    ON operation_lines(service_operation_id)
-    WHERE service_operation_id IS NOT NULL;
-
-  CREATE TABLE balances (
-    inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
-    location_id TEXT NOT NULL REFERENCES locations(id),
-    responsible_person_id TEXT REFERENCES responsible_people(id),
-    served_since TEXT,
-    quantity_milli INTEGER NOT NULL
-      CONSTRAINT balance_quantity_integer
-        CHECK (typeof(quantity_milli) = 'integer')
-      CONSTRAINT balance_quantity_nonnegative CHECK (quantity_milli >= 0),
-    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-  );
-
-  CREATE UNIQUE INDEX balance_share_unique ON balances(
-    inventory_item_id,
-    location_id,
-    COALESCE(responsible_person_id, ''),
-    COALESCE(served_since, '')
-  );
+  ${serviceDateAccountingSchema}
 
   ${inventoryDocumentLinkTables}
   ${inventoryAttributeTables}
@@ -435,9 +453,8 @@ const baseline = `
 `;
 
 function readStamp(sqlite: BetterSqlite3.Database): number | null {
-  const row = sqlite
-    .prepare('SELECT value FROM app_metadata WHERE key = ?')
-    .get(STAMP_KEY) as { value: string } | undefined;
+  const row = sqlite.prepare('SELECT value FROM app_metadata WHERE key = ?').get(STAMP_KEY) as
+    { value: string } | undefined;
   return row ? Number(row.value) : null;
 }
 
@@ -456,16 +473,14 @@ export function createSchema(sqlite: BetterSqlite3.Database): void {
 
   const stamp = readStamp(sqlite);
   if (stamp !== null && stamp !== SCHEMA_STAMP) {
-    throw new Error(
-      'База даних несумісна з цією версією застосунку. Створіть нову базу.',
-    );
+    throw new Error('База даних несумісна з цією версією застосунку. Створіть нову базу.');
   }
   if (stamp === SCHEMA_STAMP) {
     return;
   }
 
   sqlite.transaction(() => {
-    sqlite.exec(baseline);
+    sqlite.exec(baselineSchema);
     sqlite
       .prepare('INSERT INTO app_metadata (key, value) VALUES (?, ?)')
       .run(STAMP_KEY, String(SCHEMA_STAMP));
