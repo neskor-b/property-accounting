@@ -2,7 +2,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { EditOutlined, MoreOutlined } from '@ant-design/icons';
 import { App as AntdApp, Button, Checkbox, Flex, Form, Input, Modal, Dropdown, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { useId, useState } from 'react';
+import { useId } from 'react';
+import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { AlertState, LoadingState } from '../../../../renderer/lib/components';
@@ -40,9 +41,7 @@ export function PersonAttributesModal({ open, onClose }: Props) {
   const activate = useActivatePersonAttribute();
   const setShown = useSetAttributeShownInTable();
   const busy = create.isPending || rename.isPending || deactivate.isPending || activate.isPending || setShown.isPending || remove.isPending;
-  const [renaming, setRenaming] = useState<PersonAttributeDto | null>(null);
-  // ReferenceNameModal не скидає введене між відкриттями; новий key монтує його наново (див. його коментар).
-  const [renameSession, setRenameSession] = useState(0);
+  const renaming = useModalTarget<PersonAttributeDto>();
   const { control, handleSubmit, reset, setError, formState: { errors } } = useForm<NewAttributeValues>({
     resolver: zodResolver(newAttributeSchema),
     defaultValues: { name: '' },
@@ -78,8 +77,7 @@ export function PersonAttributesModal({ open, onClose }: Props) {
 
   function openRename(attribute: PersonAttributeDto): void {
     rename.reset();
-    setRenameSession((session) => session + 1);
-    setRenaming(attribute);
+    renaming.open(attribute);
   }
 
   const columns: ColumnsType<PersonAttributeDto> = [
@@ -222,18 +220,18 @@ export function PersonAttributesModal({ open, onClose }: Props) {
         ) : null}
       </Modal>
       <ReferenceNameModal
-        key={renameSession}
-        open={renaming !== null}
+        key={renaming.session}
+        open={renaming.target !== null}
         title="Перейменувати реквізит"
         okText="Перейменувати"
-        initialValue={renaming?.name ?? ''}
+        initialValue={renaming.target?.name ?? ''}
         confirmLoading={rename.isPending}
         onSubmit={async (name) => {
-          if (!renaming) return;
-          await rename.mutateAsync({ id: renaming.id, name });
-          setRenaming(null);
+          if (!renaming.target) return;
+          await rename.mutateAsync({ id: renaming.target.id, name });
+          renaming.close();
         }}
-        onCancel={() => setRenaming(null)}
+        onCancel={renaming.close}
       />
     </>
   );

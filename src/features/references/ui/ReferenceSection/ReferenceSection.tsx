@@ -12,6 +12,7 @@ import {
 import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { type ReactNode, useState } from 'react';
+import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
 import type { ReferenceDto } from '../../../../shared/contracts';
 import type { ReferenceKind } from '../../../../shared/schemas';
 import {
@@ -51,33 +52,28 @@ export function ReferenceSection({ kind, query, searchField, renderName }: Refer
   const rename = useRenameReference(kind);
   const deactivation = useDeactivateReference(kind);
 
-  const [nameModal, setNameModal] = useState<NameModalState | null>(null);
+  const nameModal = useModalTarget<NameModalState>();
   const [deactivationTarget, setDeactivationTarget] = useState<ReferenceDto | null>(null);
-  // ReferenceNameModal keeps rendering across separate opens (only `open` toggles) — see the
-  // comment in ReferenceNameModal.tsx. Bumping this on every open (create, or renaming a
-  // different row) forces a fresh mount so stale typed text never leaks between targets.
-  const [nameModalSession, setNameModalSession] = useState(0);
 
   function openCreate(): void {
     creation.reset();
-    setNameModalSession((session) => session + 1);
-    setNameModal({ mode: 'create' });
+    nameModal.open({ mode: 'create' });
   }
 
   function openRename(record: ReferenceDto): void {
     rename.reset();
-    setNameModalSession((session) => session + 1);
-    setNameModal({ mode: 'rename', record });
+    nameModal.open({ mode: 'rename', record });
   }
 
   async function submitNameModal(name: string): Promise<void> {
-    if (!nameModal) return;
-    if (nameModal.mode === 'create') {
+    const target = nameModal.target;
+    if (!target) return;
+    if (target.mode === 'create') {
       await creation.mutateAsync(name);
     } else {
-      await rename.mutateAsync({ id: nameModal.record.id, name });
+      await rename.mutateAsync({ id: target.record.id, name });
     }
-    setNameModal(null);
+    nameModal.close();
   }
 
   async function deactivateRecord(record: ReferenceDto): Promise<void> {
@@ -165,6 +161,8 @@ export function ReferenceSection({ kind, query, searchField, renderName }: Refer
     },
   ];
 
+  const target = nameModal.target;
+
   return (
     <section aria-labelledby={`reference-section-${kind}-title`}>
       <Flex justify="space-between" align="center" style={{ marginBottom: 16 }}>
@@ -195,14 +193,14 @@ export function ReferenceSection({ kind, query, searchField, renderName }: Refer
         }}
       />
       <ReferenceNameModal
-        key={nameModalSession}
-        open={nameModal !== null}
-        title={nameModal?.mode === 'rename' ? copy.renameLabel : copy.createLabel}
-        okText={nameModal?.mode === 'rename' ? 'Перейменувати' : 'Створити'}
-        initialValue={nameModal?.mode === 'rename' ? nameModal.record.name : ''}
-        confirmLoading={nameModal?.mode === 'rename' ? rename.isPending : creation.isPending}
+        key={nameModal.session}
+        open={target !== null}
+        title={target?.mode === 'rename' ? copy.renameLabel : copy.createLabel}
+        okText={target?.mode === 'rename' ? 'Перейменувати' : 'Створити'}
+        initialValue={target?.mode === 'rename' ? target.record.name : ''}
+        confirmLoading={target?.mode === 'rename' ? rename.isPending : creation.isPending}
         onSubmit={submitNameModal}
-        onCancel={() => setNameModal(null)}
+        onCancel={nameModal.close}
       />
     </section>
   );

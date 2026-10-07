@@ -12,6 +12,7 @@ import {
 import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { type ReactNode, useState } from 'react';
+import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
 import type { DocumentTypeDto } from '../../../../shared/contracts';
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, LoadingState } from '../../../../renderer/lib/components';
@@ -38,14 +39,12 @@ export function DocumentTypeSection({ query, searchField }: DocumentTypeSectionP
   const creation = useCreateDocumentType();
   const deactivation = useDeactivateDocumentType();
   const navigate = useNavigate();
-  const [isCreating, setIsCreating] = useState(false);
+  const creationModal = useModalTarget<true>();
   const [deactivationTarget, setDeactivationTarget] = useState<DocumentTypeDto | null>(null);
-  const [modalSession, setModalSession] = useState(0);
 
   function openCreate(): void {
     creation.reset();
-    setModalSession((session) => session + 1);
-    setIsCreating(true);
+    creationModal.open(true);
   }
 
   if (catalog.isLoading) {
@@ -167,8 +166,8 @@ export function DocumentTypeSection({ query, searchField }: DocumentTypeSectionP
         відкрийте її назвою в переліку.
       </Typography.Text>
       <DocumentTypeCreateModal
-        key={modalSession}
-        open={isCreating}
+        key={creationModal.session}
+        open={creationModal.target !== null}
         confirmLoading={creation.isPending}
         onSubmit={async (values) => {
           const created = await creation.mutateAsync({
@@ -178,13 +177,13 @@ export function DocumentTypeSection({ query, searchField }: DocumentTypeSectionP
           });
           // Друга фаза: `create` статусів не приймає, а тип без статусів §5.2 забороняє — тож
           // екран веде на картку, де стан «маршрут не налаштовано» видно одразу.
-          setIsCreating(false);
+          creationModal.close();
           await navigate({
             to: '/document-types/$documentTypeId',
             params: { documentTypeId: created.id },
           });
         }}
-        onCancel={() => setIsCreating(false)}
+        onCancel={creationModal.close}
       />
     </section>
   );

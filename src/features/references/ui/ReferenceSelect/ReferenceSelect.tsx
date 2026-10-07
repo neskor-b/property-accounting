@@ -1,5 +1,6 @@
 import { Button, Divider, Select, Typography, type SelectProps } from 'antd';
 import { useState, type ReactElement } from 'react';
+import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
 import type { ReferenceKind } from '../../../../shared/schemas';
 import { useCreateReference, useReferenceOptions } from '../../api/reference-api';
 import { ReferenceNameModal } from '../ReferenceNameModal';
@@ -41,12 +42,7 @@ export function ReferenceSelect({
 }: ReferenceSelectProps) {
   const catalog = useReferenceOptions(kind);
   const creation = useCreateReference(kind);
-  const [isCreating, setIsCreating] = useState(false);
-  // ReferenceNameModal keeps rendering (only its `open` prop toggles) so a refusal's typed value
-  // survives while it is on screen — `destroyOnHidden` alone cannot reset state that lives above
-  // the subtree it destroys. Bumping this on every open forces a fresh mount, so a new session
-  // starts from a blank field rather than the previous attempt's typed name.
-  const [creationSession, setCreationSession] = useState(0);
+  const creationModal = useModalTarget<true>();
   // Група «інших» записів (`preferred`) за замовчуванням згорнута: показати всіх — окрема дія, а пошук
   // розгортає її сам, щоб не ховати збігів. Обидва стани живуть лише поки відкритий випадний список.
   const [isOthersExpanded, setIsOthersExpanded] = useState(false);
@@ -80,8 +76,7 @@ export function ReferenceSelect({
   }
 
   function openCreation(): void {
-    setCreationSession((session) => session + 1);
-    setIsCreating(true);
+    creationModal.open(true);
   }
 
   async function submitCreation(name: string): Promise<void> {
@@ -89,7 +84,7 @@ export function ReferenceSelect({
     // The just-created entry is selected straight from the mutation's result, independent of the
     // refetch race (§8.7): the field does not wait for the invalidated query to resolve.
     onChange(created.id);
-    setIsCreating(false);
+    creationModal.close();
   }
 
   // Звужений перелік (`allowedIds`) не пропонує створення: запис, якого в наборі немає, нічого б не дав.
@@ -170,13 +165,13 @@ export function ReferenceSelect({
         </Typography.Text>
       ) : null}
       <ReferenceNameModal
-        key={creationSession}
-        open={isCreating}
+        key={creationModal.session}
+        open={creationModal.target !== null}
         title={createLabel}
         okText="Створити"
         confirmLoading={creation.isPending}
         onSubmit={submitCreation}
-        onCancel={() => setIsCreating(false)}
+        onCancel={creationModal.close}
       />
     </>
   );

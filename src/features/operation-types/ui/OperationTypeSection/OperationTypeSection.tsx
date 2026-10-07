@@ -1,37 +1,20 @@
-import {
-  Button,
-  Dropdown,
-  Empty,
-  Flex,
-  Popconfirm,
-  Switch,
-  Table,
-  Tag,
-  Typography,
-} from 'antd';
-import { EditOutlined, MoreOutlined } from '@ant-design/icons';
-import type { ColumnsType } from 'antd/es/table';
-import { type ReactNode, useState } from 'react';
+import { Button, Empty, Flex, Table, Typography } from 'antd';
+import type { ReactNode } from 'react';
 import type { OperationTypeDto } from '../../../../shared/contracts';
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
-import {
-  publicErrorOf,
-} from '../../../../renderer/lib/invoke-accounting-api';
-import { useFailureToast } from '../../../../renderer/lib/notifications';
-import { useDocumentTypes } from '../../../document-types';
+import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
 import { ReferenceNameModal } from '../../../references';
 import {
   useCreateOperationType,
-  useDeactivateOperationType,
   useOperationTypes,
   useRenameOperationType,
   useSetAllowedDocumentTypes,
-  useSetBasisDocumentRequired,
 } from '../../api/operation-type-api';
-import { primitiveLabel } from '../../lib/primitive-label';
 import { AllowedDocumentTypesModal } from '../AllowedDocumentTypesModal';
 import { OperationTypeCreateModal } from '../OperationTypeCreateModal';
+import { operationTypeColumns } from './operation-type-columns';
 
 type OperationTypeSectionProps = {
   readonly query: string;
@@ -39,27 +22,18 @@ type OperationTypeSectionProps = {
 };
 
 export function OperationTypeSection({ query, searchField }: OperationTypeSectionProps) {
-  const toastFailure = useFailureToast();
   const catalog = useOperationTypes(true);
-  const documentTypes = useDocumentTypes(true);
   const creation = useCreateOperationType();
   const rename = useRenameOperationType();
-  const basisRequired = useSetBasisDocumentRequired();
   const allowedTypes = useSetAllowedDocumentTypes();
-  const deactivation = useDeactivateOperationType();
 
-  const [isCreating, setIsCreating] = useState(false);
-  const [renaming, setRenaming] = useState<OperationTypeDto | null>(null);
-  const [editingAllowed, setEditingAllowed] = useState<OperationTypeDto | null>(null);
-  const [deactivationTarget, setDeactivationTarget] = useState<OperationTypeDto | null>(null);
-  // Модалки перемонтовуються на кожне відкриття, щоб набране в попередній цілі не протікало
-  // в наступну — той самий засіб, що ReferenceSection застосовує до ReferenceNameModal.
-  const [modalSession, setModalSession] = useState(0);
+  const creationModal = useModalTarget<true>();
+  const renameModal = useModalTarget<OperationTypeDto>();
+  const allowedModal = useModalTarget<OperationTypeDto>();
 
   function openCreate(): void {
     creation.reset();
-    setModalSession((session) => session + 1);
-    setIsCreating(true);
+    creationModal.open(true);
   }
 
   if (catalog.isLoading) {
@@ -73,150 +47,21 @@ export function OperationTypeSection({ query, searchField }: OperationTypeSectio
     );
   }
 
-  const documentTypeById = (id: string): { name: string; isActive: boolean } => {
-    const documentType = documentTypes.data?.find((type) => type.id === id);
-    return {
-      name: documentType?.name ?? 'Невідомий тип',
-      isActive: documentType?.isActive ?? true,
-    };
-  };
-
   const allRows = catalog.data ?? [];
   const visibleRows = allRows.filter((row) => matchesNameQuery(row.name, query));
   // Порожня таблиця при непорожньому довіднику означає «пошук нічого не дав», а не «записів немає».
   const isSearchMiss = allRows.length > 0 && visibleRows.length === 0;
 
-  const columns: ColumnsType<OperationTypeDto> = [
-    { title: 'Назва', dataIndex: 'name', align: 'left' },
-    {
-      title: 'Механізм',
-      align: 'center',
-      render: (_, record) => primitiveLabel(record.primitive),
+  const columns = operationTypeColumns({
+    onEditAllowed: (type) => {
+      allowedTypes.reset();
+      allowedModal.open(type);
     },
-    {
-      title: 'Підстава обовʼязкова',
-      align: 'center',
-      render: (_, record) => (
-        <Switch
-          size="small"
-          checked={record.basisDocumentRequired}
-          disabled={!record.isActive}
-          loading={
-            basisRequired.isPending && basisRequired.variables?.operationTypeId === record.id
-          }
-          onChange={(required) =>
-            void basisRequired
-              .mutateAsync({ operationTypeId: record.id, required })
-              .catch(toastFailure('Не вдалося змінити обовʼязковість підстави'))
-          }
-        />
-      ),
+    onRename: (type) => {
+      rename.reset();
+      renameModal.open(type);
     },
-    {
-      title: 'Допустимі підстави',
-      align: 'center',
-      width: 280,
-      render: (_, record) => (
-        <Flex vertical align="center" gap={4} style={{ width: '100%', maxWidth: 280 }}>
-          {record.allowedDocumentTypeIds.length === 0 ? (
-            <Typography.Text type="secondary">Не налаштовано</Typography.Text>
-          ) : (
-            <Flex wrap gap={4} justify="center">
-              {record.allowedDocumentTypeIds.map((documentTypeId) => {
-                const documentType = documentTypeById(documentTypeId);
-                return (
-                  <Tag
-                    key={documentTypeId}
-                    color={documentType.isActive ? undefined : 'warning'}
-                    aria-label={
-                      documentType.isActive
-                        ? documentType.name
-                        : `${documentType.name}, неактивний тип документа`
-                    }
-                  >
-                    {documentType.name}
-                    {documentType.isActive ? null : ' · неактивний'}
-                  </Tag>
-                );
-              })}
-            </Flex>
-          )}
-          {record.isActive ? (
-            <Button
-              type="link"
-              icon={<EditOutlined />}
-              aria-label={`Змінити допустимі підстави для ${record.name}`}
-              onClick={() => {
-                allowedTypes.reset();
-                setModalSession((session) => session + 1);
-                setEditingAllowed(record);
-              }}
-              size="small"
-            >
-              Змінити
-            </Button>
-          ) : null}
-        </Flex>
-      ),
-    },
-    {
-      title: 'Стан',
-      align: 'center',
-      render: (_, record) =>
-        record.isActive ? 'Активний' : <Tag aria-label="Неактивний тип">Неактивний</Tag>,
-    },
-    {
-      title: 'Дії',
-      align: 'center',
-      width: 72,
-      render: (_, record) => (
-        <Popconfirm
-          open={deactivationTarget?.id === record.id}
-          title={`Деактивувати «${record.name}»?`}
-          description={
-            'Деактивований тип не пропонується в майстрі операції. Повернути його активним ' +
-            'не можна — доведеться створити тип наново.'
-          }
-          okText="Деактивувати"
-          cancelText="Скасувати"
-          onConfirm={() =>
-            void deactivation
-              .mutateAsync(record.id)
-              .then(() => setDeactivationTarget(null))
-              .catch(toastFailure('Не вдалося деактивувати тип операції'))
-          }
-          onCancel={() => setDeactivationTarget(null)}
-        >
-          <Dropdown
-            trigger={['click']}
-            menu={{
-              items: [
-                { key: 'rename', label: 'Перейменувати' },
-                ...(record.isActive
-                  ? [{ key: 'deactivate', label: 'Деактивувати', danger: true }]
-                  : []),
-              ],
-              onClick: ({ key }) => {
-                if (key === 'rename') {
-                  rename.reset();
-                  setModalSession((session) => session + 1);
-                  setRenaming(record);
-                }
-                if (key === 'deactivate') setDeactivationTarget(record);
-              },
-            }}
-          >
-            <Button
-              type="text"
-              icon={<MoreOutlined />}
-              aria-label={`Дії для ${record.name}`}
-              loading={deactivation.isPending && deactivation.variables === record.id}
-            />
-          </Dropdown>
-        </Popconfirm>
-      ),
-    },
-  ];
+  });
 
   return (
     <section aria-labelledby="operation-types-title">
@@ -248,44 +93,45 @@ export function OperationTypeSection({ query, searchField }: OperationTypeSectio
         }}
       />
       <OperationTypeCreateModal
-        key={`create-${modalSession}`}
-        open={isCreating}
+        key={`create-${creationModal.session}`}
+        open={creationModal.target !== null}
         confirmLoading={creation.isPending}
         onSubmit={async (values) => {
           await creation.mutateAsync(values);
-          setIsCreating(false);
+          creationModal.close();
         }}
-        onCancel={() => setIsCreating(false)}
+        onCancel={creationModal.close}
       />
       <ReferenceNameModal
-        key={`rename-${modalSession}`}
-        open={renaming !== null}
+        key={`rename-${renameModal.session}`}
+        open={renameModal.target !== null}
         title="Перейменувати тип операції"
         okText="Перейменувати"
-        initialValue={renaming?.name ?? ''}
+        initialValue={renameModal.target?.name ?? ''}
         confirmLoading={rename.isPending}
         onSubmit={async (name) => {
-          if (!renaming) return;
-          await rename.mutateAsync({ operationTypeId: renaming.id, name });
-          setRenaming(null);
+          if (!renameModal.target) return;
+          await rename.mutateAsync({ operationTypeId: renameModal.target.id, name });
+          renameModal.close();
         }}
-        onCancel={() => setRenaming(null)}
+        onCancel={renameModal.close}
       />
-      {editingAllowed ? (
+      {allowedModal.target ? (
         <AllowedDocumentTypesModal
-          key={`allowed-${modalSession}`}
+          key={`allowed-${allowedModal.session}`}
           open
-          operationTypeName={editingAllowed.name}
-          selectedIds={editingAllowed.allowedDocumentTypeIds}
+          operationTypeName={allowedModal.target.name}
+          selectedIds={allowedModal.target.allowedDocumentTypeIds}
           confirmLoading={allowedTypes.isPending}
           onSubmit={async (documentTypeIds) => {
+            if (!allowedModal.target) return;
             await allowedTypes.mutateAsync({
-              operationTypeId: editingAllowed.id,
+              operationTypeId: allowedModal.target.id,
               documentTypeIds: [...documentTypeIds],
             });
-            setEditingAllowed(null);
+            allowedModal.close();
           }}
-          onCancel={() => setEditingAllowed(null)}
+          onCancel={allowedModal.close}
         />
       ) : null}
     </section>
