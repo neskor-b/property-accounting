@@ -132,8 +132,7 @@
   gap: 24px;
 }
 
-.serviceDrawerContext,
-.serviceEntryDate {
+.serviceDrawerContext {
   display: grid;
   gap: 4px;
 }
@@ -143,8 +142,4 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-}
-
-.serviceEntryOrdinal {
-  font-size: var(--ant-font-size-sm);
 }

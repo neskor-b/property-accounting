@@ -158,7 +158,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
         source: movement.source,
         destination: movement.destination,
         lines: [
-          { inventoryItemId: movement.cardId, quantityMilli: movement.quantity * QUANTITY_UNIT, serviceOperationId: null },
+          { inventoryItemId: movement.cardId, quantityMilli: movement.quantity * QUANTITY_UNIT, servedSince: null },
         ],
       }),
       `${movement.mechanism} ${movement.cardId}`,

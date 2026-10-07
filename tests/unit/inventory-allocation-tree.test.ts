@@ -13,15 +13,14 @@ it('keeps location/person totals and exposes only individual service shares as l
     servicePeriodText: null,
   };
   const locations = buildInventoryAllocationRows([
-    { ...base, quantityMilli: 2500, serviceOperationId: null, servedSince: null },
-    { ...base, quantityMilli: 1000, serviceOperationId: 'a', servedSince: '2026-10-01' },
-    { ...base, quantityMilli: 3000, serviceOperationId: 'b', servedSince: '2026-10-01' },
+    { ...base, quantityMilli: 2500, servedSince: null },
+    { ...base, quantityMilli: 1000, servedSince: '2026-10-01' },
+    { ...base, quantityMilli: 3000, servedSince: '2026-10-02' },
     {
       ...base,
       personId: null,
       personName: null,
       quantityMilli: 500,
-      serviceOperationId: null,
       servedSince: null,
     },
   ]);
@@ -30,9 +29,9 @@ it('keeps location/person totals and exposes only individual service shares as l
   const person = (tree[0].children ?? [])[0];
   expect(person).toMatchObject({ kind: 'person', storedMilli: 2500, serviceMilli: 4000 });
   expect(person.children).toHaveLength(2);
-  expect(person.children?.map((row) => [row.serviceMilli, row.share?.serviceOperationId])).toEqual([
-    [1000, 'a'],
-    [3000, 'b'],
+  expect(person.children?.map((row) => [row.serviceMilli, row.share?.servedSince])).toEqual([
+    [1000, '2026-10-01'],
+    [3000, '2026-10-02'],
   ]);
   expect((tree[0].children ?? [])[1].children).toBeUndefined();
   expect(new Set(person.children?.map((row) => row.key)).size).toBe(2);
@@ -51,8 +50,7 @@ it('preserves every holder and share across a large distribution without mixing 
         valueMinor: 0,
         serviceText: '',
         servicePeriodText: null,
-        serviceOperationId: entry ? `operation-${location}-${person}-${entry}` : null,
-        servedSince: entry ? '2026-10-01' : null,
+        servedSince: entry ? `2026-10-0${entry}` : null,
       })),
     ).flat(),
   ).flat();

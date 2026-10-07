@@ -276,6 +276,7 @@ describe('database schema', () => {
       'inventory_items',
       'location_person_assignments',
       'locations',
+      'operation_line_service_origins',
       'operation_lines',
       'operation_tags',
       'operation_type_document_types',
@@ -619,6 +620,7 @@ describe('baseline schema', () => {
       'inventory_items',
       'location_person_assignments',
       'locations',
+      'operation_line_service_origins',
       'operation_lines',
       'operation_type_document_types',
       'operation_types',
@@ -708,13 +710,13 @@ describe('baseline schema', () => {
       INSERT INTO legacy_records VALUES ('retained', 'original');
     `);
     const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
-    expect(SCHEMA_STAMP).toBe(4);
+    expect(SCHEMA_STAMP).toBe(5);
     expect(() => createSchema(sqlite)).toThrow(/несумісн/);
     expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(schema);
     sqlite.close();
   });
 
-  it('keeps the launch of a share in lines and balances', () => {
+  it('keeps service dates in lines and balances and legacy provenance only in lines', () => {
     const sqlite = new BetterSqlite3(':memory:');
     createSchema(sqlite);
     const columns = (table: string) =>
@@ -736,14 +738,19 @@ describe('baseline schema', () => {
     expect(columns('operation_lines')).toEqual([
       { cid: expect.any(Number), name: 'service_operation_id', type: 'TEXT', notnull: 0, dflt_value: null, pk: 0 },
     ]);
-    expect(columns('balances')).toHaveLength(1);
+    expect(columns('balances')).toHaveLength(0);
+    for (const table of ['operation_lines', 'balances']) {
+      expect(sqlite.prepare(`PRAGMA table_info(${table})`).all()).toContainEqual(
+        expect.objectContaining({ name: 'served_since', type: 'TEXT', notnull: 0 }),
+      );
+    }
     expect(foreignKeys('operation_lines')).toMatchObject([{ table: 'operations' }]);
-    expect(foreignKeys('balances')).toMatchObject([{ table: 'operations' }]);
+    expect(foreignKeys('balances')).toEqual([]);
     expect(indexSql('operation_lines_service_operation_idx')).toContain(
       'WHERE service_operation_id IS NOT NULL',
     );
     expect(indexSql('balance_share_unique')).toContain(
-      "COALESCE(service_operation_id, '')",
+      "COALESCE(served_since, '')",
     );
     expect(indexSql('balance_named_holder_unique')).toBeUndefined();
     expect(indexSql('balance_unassigned_holder_unique')).toBeUndefined();

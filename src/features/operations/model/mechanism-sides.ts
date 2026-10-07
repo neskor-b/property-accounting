@@ -24,17 +24,17 @@ export function hasDestinationFields(primitive: MovementPrimitive | null): boole
 }
 
 /**
- * The launch of the share the line takes. An intake has no source, and commissioning takes only a share in
+ * The date of the share the line takes. An intake has no source, and commissioning takes only a share in
  * storage, so the field value is not read for them, even if left over from another type.
  */
-export function lineLaunch(
+export function lineServiceDate(
   primitive: MovementPrimitive | null,
-  serviceOperationId: string,
+  servedSince: string,
 ): string | null {
-  if (primitive === 'INCOMING' || primitive === 'COMMISSION' || serviceOperationId === '') {
+  if (primitive === 'INCOMING' || primitive === 'COMMISSION' || servedSince === '') {
     return null;
   }
-  return serviceOperationId;
+  return servedSince;
 }
 
 /** Commissioning takes only shares in storage, returning only those in service, movement any. */
@@ -43,10 +43,10 @@ export function eligibleShares(
   shares: readonly AvailableBalanceDto[],
 ): readonly AvailableBalanceDto[] {
   if (primitive === 'COMMISSION') {
-    return shares.filter((share) => share.serviceOperationId === null);
+    return shares.filter((share) => share.servedSince === null);
   }
   if (primitive === 'DECOMMISSION') {
-    return shares.filter((share) => share.serviceOperationId !== null);
+    return shares.filter((share) => share.servedSince !== null);
   }
   return shares;
 }

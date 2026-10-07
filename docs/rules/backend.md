@@ -6,7 +6,7 @@ Read this before writing or changing anything in `src/domain/**`, `src/applicati
 
 The business specification splits the system in two, and the code preserves that split.
 
-**Core — in code, never configurable:** the balance formula `(inventory number, location, responsible person, service launch) → quantity`; the five movement mechanisms (`INCOMING`, `TRANSFER`, `OUTGOING`, `COMMISSION`, `DECOMMISSION`); no-negative-balance; operation atomicity; inventory number uniqueness; the operations journal as source of truth.
+**Core — in code, never configurable:** the balance formula `(inventory number, location, responsible person, service calendar date or storage) → quantity`; the five movement mechanisms (`INCOMING`, `TRANSFER`, `OUTGOING`, `COMMISSION`, `DECOMMISSION`); no-negative-balance; operation atomicity; inventory number uniqueness; the operations journal as source of truth.
 
 **Configurable — rows in tables, edited by the user:** operation types (name plus one primitive), document types with their required requisites, statuses and their routes, reference books.
 

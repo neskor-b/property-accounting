@@ -13,12 +13,12 @@ import {
   affectedBalanceKeys,
   applyBalanceStages,
   invertDeltas,
+  historicalOperationDeltas,
   replayPostedOperations,
 } from '../../application/use-cases/operations/operation-balance-policy';
-import { calculateDeltas, type DomainError } from '../../domain/accounting';
 import type { BalanceDelta } from '../../domain/inventory';
 import type { MovementPrimitive } from '../../domain/movement';
-import type { OperationDraft, PostedMovement } from '../../domain/operations';
+import type { OperationDraft } from '../../domain/operations';
 import { err, ok, type Result } from '../../domain/result';
 import { SqliteBalanceStore } from './sqlite-balance-store';
 import { SqliteOperationJournal } from './sqlite-operation-journal';
@@ -36,17 +36,6 @@ const defaultSystem: RepositorySystem = {
   now: () => new Date().toISOString(),
 };
 
-function movementOf(operation: OperationDto): PostedMovement {
-  return {
-    operationId: operation.id,
-    primitive: operation.primitive,
-    operationDate: operation.operationDate,
-    source: operation.source,
-    destination: operation.destination,
-    lines: [...operation.lines],
-  };
-}
-
 /**
  * A stored draft never produced a balance effect, so its deltas are empty. Only
  * a posted operation is handed to the domain for recomputation. This mirrors the
@@ -54,10 +43,10 @@ function movementOf(operation: OperationDto): PostedMovement {
  */
 function movementDeltas(
   operation: OperationDto,
-): Result<BalanceDelta[], DomainError> {
+): Result<BalanceDelta[], AppError> {
   return operation.state === 'DRAFT'
     ? ok([])
-    : calculateDeltas(movementOf(operation));
+    : historicalOperationDeltas(operation);
 }
 
 function draftOf(operation: OperationDto): OperationDraft {
@@ -460,9 +449,6 @@ export class SqliteOperationRepository
       return remainingJournal;
     }
 
-    // The reversal empties the share this operation launched; the emptied row
-    // is dropped because it would reference the operation being deleted.
-    this.balanceStore.removeLaunchedShares(operationId);
     this.journal.delete(operationId);
     const previousMutationAt =
       latestBalanceUpdatedAt === null ||
@@ -473,10 +459,9 @@ export class SqliteOperationRepository
       this.system.now(),
       previousMutationAt,
     );
-    this.balanceStore.write(
-      reversedBalances.value.filter(
-        (balance) => balance.serviceOperationId !== operationId,
-      ),
+    this.balanceStore.writeReplayed(
+      balanceKeys,
+      remainingJournal.value,
       deletionTimestamp,
     );
     return ok(undefined);

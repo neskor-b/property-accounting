@@ -83,7 +83,7 @@ function setup(cardDay = today) {
       readonly quantityMilli?: number;
       readonly holder?: Holder;
       readonly destination?: Holder;
-      readonly serviceOperationId?: string | null;
+      readonly servedSince?: string | null;
     },
   ): Promise<string> {
     const holder = input.holder ?? storage;
@@ -101,7 +101,7 @@ function setup(cardDay = today) {
         {
           inventoryItemId: cardId,
           quantityMilli: input.quantityMilli ?? 1000,
-          serviceOperationId: input.serviceOperationId ?? null,
+          servedSince: input.servedSince ?? null,
         },
       ],
     });
@@ -190,8 +190,8 @@ describe('service state reads', () => {
     const base = setup();
     const id = base.addCard();
     await base.post(id, { typeId: 'opening', date: '2026-09-01' });
-    const launch = await base.post(id, { typeId: 'commissioning', date: '2026-09-27' });
-    await base.post(id, { typeId: 'decommissioning', date: '2026-09-30', serviceOperationId: launch });
+    await base.post(id, { typeId: 'commissioning', date: '2026-09-27' });
+    await base.post(id, { typeId: 'decommissioning', date: '2026-09-30', servedSince: '2026-09-27' });
 
     expect(await summaryOf(base.repository, id)).toMatchObject({ serviceState: { kind: 'STORED' } });
   });
@@ -200,8 +200,8 @@ describe('service state reads', () => {
     const base = setup();
     const id = base.addCard();
     await base.post(id, { typeId: 'opening', date: '2026-09-01' });
-    const launch = await base.post(id, { typeId: 'commissioning', date: '2026-09-27' });
-    await base.post(id, { typeId: 'free-outgoing', date: '2026-09-30', serviceOperationId: launch });
+    await base.post(id, { typeId: 'commissioning', date: '2026-09-27' });
+    await base.post(id, { typeId: 'free-outgoing', date: '2026-09-30', servedSince: '2026-09-27' });
 
     expect(await summaryOf(base.repository, id)).toMatchObject({ serviceState: { kind: 'NONE' }, serviceStateText: '—' });
   });
@@ -219,7 +219,7 @@ describe('card distribution by share', () => {
   it('distributes the card by share', async () => {
     const base = setup();
     const id = base.addCard();
-    const { first, second } = await launchTwenty(base, id);
+    await launchTwenty(base, id);
 
     const card = await base.repository.getCard(id);
 
@@ -229,7 +229,6 @@ describe('card distribution by share', () => {
         locationName: 'Підрозділ А',
         personId: 'person-petro',
         personName: 'Петро',
-        serviceOperationId: null,
         servedSince: null,
         serviceText: 'на зберіганні',
         servicePeriodText: null,
@@ -241,7 +240,6 @@ describe('card distribution by share', () => {
         locationName: 'Підрозділ А',
         personId: 'person-petro',
         personName: 'Петро',
-        serviceOperationId: first,
         servedSince: '2026-09-27',
         serviceText: 'в експлуатації з 27.09.2026 · 7 днів',
         servicePeriodText: '7 днів',
@@ -253,7 +251,6 @@ describe('card distribution by share', () => {
         locationName: 'Підрозділ А',
         personId: 'person-petro',
         personName: 'Петро',
-        serviceOperationId: second,
         servedSince: '2026-10-01',
         serviceText: 'в експлуатації з 01.10.2026 · 3 дні',
         servicePeriodText: '3 дні',
@@ -267,27 +264,27 @@ describe('card distribution by share', () => {
     const base = setup('2026-10-06');
     const id = base.addCard();
     await base.post(id, { typeId: 'opening', date: '2026-01-01', quantityMilli: 2000 });
-    const launch = await base.post(id, { typeId: 'commissioning', date: '2026-01-06', quantityMilli: 1000 });
+    await base.post(id, { typeId: 'commissioning', date: '2026-01-06', quantityMilli: 1000 });
 
     const card = await base.repository.getCard(id);
 
-    expect(card?.holderDistribution.map((share) => [share.serviceOperationId, share.servicePeriodText])).toEqual([
+    expect(card?.holderDistribution.map((share) => [share.servedSince, share.servicePeriodText])).toEqual([
       [null, null],
-      [launch, formatServicePeriod('2026-01-06', '2026-10-06')],
+      ['2026-01-06', formatServicePeriod('2026-01-06', '2026-10-06')],
     ]);
   });
 
   it('lists each share of an export row with its own text', async () => {
     const base = setup();
     const id = base.addCard();
-    const { first } = await launchTwenty(base, id);
+    await launchTwenty(base, id);
 
     const [row] = await base.repository.listForExport({ query: '' });
 
-    expect(row?.holders.map((holder) => [holder.serviceOperationId, holder.serviceText])).toEqual([
+    expect(row?.holders.map((holder) => [holder.servedSince, holder.serviceText])).toEqual([
       [null, 'на зберіганні'],
-      [first, 'в експлуатації з 27.09.2026 · 7 днів'],
-      [expect.any(String), 'в експлуатації з 01.10.2026 · 3 дні'],
+      ['2026-09-27', 'в експлуатації з 27.09.2026 · 7 днів'],
+      ['2026-10-01', 'в експлуатації з 01.10.2026 · 3 дні'],
     ]);
     expect(row?.serviceStateText).toBe('в експлуатації: 20 з 25 · найдовше: 7 днів');
   });
@@ -305,7 +302,7 @@ describe('card distribution by share', () => {
       typeId: 'free-transfer',
       date: '2026-10-01',
       quantityMilli: 1000,
-      serviceOperationId: commissioned,
+      servedSince: '2026-09-27',
       destination: base.petro,
     });
 

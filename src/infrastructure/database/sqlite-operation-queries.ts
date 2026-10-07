@@ -117,9 +117,8 @@ export class SqliteOperationQueries implements OperationQueryRepository {
         .prepare(
           `
         SELECT DISTINCT operation_lines.operation_id AS operationId,
-          launch.operation_date AS servedSince
+          operation_lines.served_since AS servedSince
         FROM operation_lines
-        LEFT JOIN operations AS launch ON launch.id = operation_lines.service_operation_id
         WHERE operation_lines.operation_id IN (SELECT value FROM json_each(?))
         ORDER BY operationId, servedSince
       `,
@@ -250,11 +249,11 @@ export class SqliteOperationQueries implements OperationQueryRepository {
                   inventory_items.name AS inventoryName,
                   inventory_items.unit,
                   operation_lines.quantity_milli AS quantityMilli,
-                  operation_lines.service_operation_id AS sourceLaunchId,
+                  operation_lines.served_since AS sourceServedSince,
                   CASE operation_types.primitive
-                    WHEN 'TRANSFER' THEN operation_lines.service_operation_id
-                    WHEN 'COMMISSION' THEN operations.id
-                  END AS destinationLaunchId,
+                    WHEN 'TRANSFER' THEN operation_lines.served_since
+                    WHEN 'COMMISSION' THEN operations.operation_date
+                  END AS destinationServedSince,
                   operation_lines.created_at AS createdAt
            FROM operation_lines
            JOIN operations ON operations.id = operation_lines.operation_id
@@ -263,14 +262,14 @@ export class SqliteOperationQueries implements OperationQueryRepository {
            WHERE operation_lines.operation_id = ?
          ),
          target_inventory AS (
-           SELECT inventoryItemId
+           SELECT DISTINCT inventoryItemId
            FROM target_lines
          ),
          historical_movements AS (
            SELECT history_lines.inventory_item_id AS inventoryItemId,
                   history_operations.source_location_id AS locationId,
                   history_operations.source_person_id AS personId,
-                  history_lines.service_operation_id AS launchId,
+                  history_lines.served_since AS servedSince,
                   -history_lines.quantity_milli AS quantityDeltaMilli
            FROM target_inventory
            JOIN operation_lines AS history_lines
@@ -293,8 +292,8 @@ export class SqliteOperationQueries implements OperationQueryRepository {
                   history_operations.destination_location_id,
                   history_operations.destination_person_id,
                   CASE history_types.primitive
-                    WHEN 'TRANSFER' THEN history_lines.service_operation_id
-                    WHEN 'COMMISSION' THEN history_operations.id
+                    WHEN 'TRANSFER' THEN history_lines.served_since
+                    WHEN 'COMMISSION' THEN history_operations.operation_date
                   END,
                   history_lines.quantity_milli
            FROM target_inventory
@@ -320,24 +319,24 @@ export class SqliteOperationQueries implements OperationQueryRepository {
            SELECT inventoryItemId,
                   locationId,
                   personId,
-                  launchId,
+                  servedSince,
                   SUM(quantityDeltaMilli) AS quantityMilli
            FROM historical_movements
-           GROUP BY inventoryItemId, locationId, personId, launchId
+           GROUP BY inventoryItemId, locationId, personId, servedSince
          )
          SELECT target_lines.inventoryItemId,
                 target_lines.inventoryNumber,
                 target_lines.inventoryName,
                 target_lines.unit,
                 target_lines.quantityMilli,
-                target_lines.sourceLaunchId AS serviceOperationId,
+                target_lines.sourceServedSince AS servedSince,
                 CASE
                   WHEN target_operation.sourceLocationId IS NULL THEN NULL
-                  ELSE source_launch.operation_date
+                  ELSE target_lines.sourceServedSince
                 END AS sourceServedSince,
                 CASE
                   WHEN target_operation.destinationLocationId IS NULL THEN NULL
-                  ELSE destination_launch.operation_date
+                  ELSE target_lines.destinationServedSince
                 END AS destinationServedSince,
                 CASE
                   WHEN target_operation.sourceLocationId IS NULL THEN NULL
@@ -357,30 +356,26 @@ export class SqliteOperationQueries implements OperationQueryRepository {
                 END AS destinationHistoricalBeforeMilli
          FROM target_lines
          CROSS JOIN target_operation
-         LEFT JOIN operations AS source_launch
-           ON source_launch.id = target_lines.sourceLaunchId
-         LEFT JOIN operations AS destination_launch
-           ON destination_launch.id = target_lines.destinationLaunchId
          LEFT JOIN balances AS source_balance
            ON source_balance.inventory_item_id = target_lines.inventoryItemId
           AND source_balance.location_id = target_operation.sourceLocationId
           AND source_balance.responsible_person_id IS target_operation.sourcePersonId
-          AND source_balance.service_operation_id IS target_lines.sourceLaunchId
+          AND source_balance.served_since IS target_lines.sourceServedSince
          LEFT JOIN balances AS destination_balance
            ON destination_balance.inventory_item_id = target_lines.inventoryItemId
           AND destination_balance.location_id = target_operation.destinationLocationId
           AND destination_balance.responsible_person_id IS target_operation.destinationPersonId
-          AND destination_balance.service_operation_id IS target_lines.destinationLaunchId
+          AND destination_balance.served_since IS target_lines.destinationServedSince
          LEFT JOIN historical_balances AS source_history
            ON source_history.inventoryItemId = target_lines.inventoryItemId
           AND source_history.locationId = target_operation.sourceLocationId
           AND source_history.personId IS target_operation.sourcePersonId
-          AND source_history.launchId IS target_lines.sourceLaunchId
+          AND source_history.servedSince IS target_lines.sourceServedSince
          LEFT JOIN historical_balances AS destination_history
            ON destination_history.inventoryItemId = target_lines.inventoryItemId
           AND destination_history.locationId = target_operation.destinationLocationId
           AND destination_history.personId IS target_operation.destinationPersonId
-          AND destination_history.launchId IS target_lines.destinationLaunchId
+          AND destination_history.servedSince IS target_lines.destinationServedSince
          ORDER BY target_lines.createdAt, target_lines.operationLineId`,
       )
       .all(operationId, operationId) as {
@@ -389,7 +384,7 @@ export class SqliteOperationQueries implements OperationQueryRepository {
         readonly inventoryName: string;
         readonly unit: string;
         readonly quantityMilli: number;
-        readonly serviceOperationId: string | null;
+        readonly servedSince: string | null;
         readonly sourceServedSince: string | null;
         readonly destinationServedSince: string | null;
         readonly sourceBalanceMilli: number | null;
@@ -457,22 +452,18 @@ export class SqliteOperationQueries implements OperationQueryRepository {
       const rows = this.sqlite
         .prepare(
           `SELECT balances.inventory_item_id AS inventoryItemId,
-                  balances.service_operation_id AS serviceOperationId,
-                  launch.operation_date AS servedSince,
+                  balances.served_since AS servedSince,
                   balances.quantity_milli AS quantityMilli
            FROM balances
            JOIN inventory_items ON inventory_items.id = balances.inventory_item_id
-           LEFT JOIN operations AS launch
-             ON launch.id = balances.service_operation_id
            WHERE balances.location_id = ?
              AND balances.responsible_person_id IS ?
              AND balances.inventory_item_id IN (${placeholders})
              AND balances.quantity_milli > 0
            ORDER BY inventory_items.inventory_number,
                     balances.inventory_item_id,
-                    launch.operation_date IS NOT NULL,
-                    launch.operation_date,
-                    balances.service_operation_id`,
+                    balances.served_since IS NOT NULL,
+                    balances.served_since`,
         )
         .all(
           query.locationId,

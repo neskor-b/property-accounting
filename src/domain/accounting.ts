@@ -11,6 +11,7 @@ export type DomainError =
       readonly code:
         | 'OPERATION_LINES_REQUIRED'
         | 'OPERATION_DATE_INVALID'
+        | 'SERVICE_DATE_INVALID'
         | 'INVENTORY_ITEM_ID_REQUIRED'
         | 'DUPLICATE_SHARE'
         | 'SHARE_NOT_IN_STORAGE'
@@ -23,6 +24,10 @@ export type DomainError =
     };
 
 const accountingErrors = {
+  serviceDateInvalid: (): DomainError => ({
+    code: 'SERVICE_DATE_INVALID',
+    message: 'Дата частки має бути календарною датою у форматі YYYY-MM-DD або порожньою для зберігання',
+  }),
   operationDateInvalid: (): DomainError => ({
     code: 'OPERATION_DATE_INVALID',
     message: 'Дата операції має бути календарною датою у форматі YYYY-MM-DD',
@@ -76,9 +81,13 @@ function validateLines(lines: OperationLine[]): Result<void, DomainError> {
     if (line.inventoryItemId.trim().length === 0) {
       return err(accountingErrors.inventoryItemIdRequired());
     }
+    if (line.servedSince !== null &&
+      (typeof line.servedSince !== 'string' || !isValidCalendarDate(line.servedSince))) {
+      return err(accountingErrors.serviceDateInvalid());
+    }
     const shareKey = JSON.stringify([
       line.inventoryItemId,
-      line.serviceOperationId,
+      line.servedSince,
     ]);
     if (encounteredShares.has(shareKey)) {
       return err(accountingErrors.duplicateShare());
@@ -101,20 +110,20 @@ function holdersAreEqual(source: Holder, destination: Holder): boolean {
   );
 }
 
-/** The launch the receiving share carries, derived from the mechanism. */
-function destinationLaunch(
+/** The service date the receiving share carries, derived from the mechanism. */
+function destinationServiceDate(
   primitive: Exclude<MovementPrimitive, 'OUTGOING'>,
   line: OperationLine,
-  operationId: string,
+  operationDate: string,
 ): string | null {
   switch (primitive) {
     case 'INCOMING':
     case 'DECOMMISSION':
       return null;
     case 'TRANSFER':
-      return line.serviceOperationId;
+      return line.servedSince;
     case 'COMMISSION':
-      return operationId;
+      return operationDate;
   }
 }
 
@@ -126,10 +135,10 @@ function creditDeltas(
   return movement.lines.map((line) => ({
     inventoryItemId: line.inventoryItemId,
     holder: destination,
-    serviceOperationId: destinationLaunch(
+    servedSince: destinationServiceDate(
       primitive,
       line,
-      movement.operationId,
+      movement.operationDate,
     ),
     quantityDeltaMilli: line.quantityMilli,
   }));
@@ -139,7 +148,7 @@ function debitDeltas(lines: OperationLine[], source: Holder): BalanceDelta[] {
   return lines.map((line) => ({
     inventoryItemId: line.inventoryItemId,
     holder: source,
-    serviceOperationId: line.serviceOperationId,
+    servedSince: line.servedSince,
     quantityDeltaMilli: -line.quantityMilli,
   }));
 }
@@ -165,7 +174,7 @@ export function calculateDeltas(
       if (!movement.destination) {
         return err(accountingErrors.destinationRequired());
       }
-      if (movement.lines.some((line) => line.serviceOperationId !== null)) {
+      if (movement.lines.some((line) => line.servedSince !== null)) {
         return err(accountingErrors.shareNotInStorage());
       }
       return ok(creditDeltas(movement, 'INCOMING', movement.destination));
@@ -204,10 +213,10 @@ export function calculateDeltas(
       }
       const inService = movement.primitive === 'DECOMMISSION';
       for (const line of movement.lines) {
-        if (inService && line.serviceOperationId === null) {
+        if (inService && line.servedSince === null) {
           return err(accountingErrors.shareNotInService());
         }
-        if (!inService && line.serviceOperationId !== null) {
+        if (!inService && line.servedSince !== null) {
           return err(accountingErrors.shareNotInStorage());
         }
       }

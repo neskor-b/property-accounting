@@ -25,7 +25,7 @@ function movement(fixture: MovementFixture): PostedMovement {
       {
         inventoryItemId: 'inventory-a',
         quantityMilli: fixture.quantityMilli,
-        serviceOperationId: null,
+        servedSince: null,
       },
     ],
   };
@@ -56,7 +56,7 @@ describe('calculateDeltas', () => {
         {
           inventoryItemId: 'inventory-a',
           holder: warehouse,
-          serviceOperationId: null,
+          servedSince: null,
           quantityDeltaMilli: 2500,
         },
       ],
@@ -79,7 +79,7 @@ describe('calculateDeltas', () => {
         {
           inventoryItemId: 'inventory-a',
           holder: warehouse,
-          serviceOperationId: null,
+          servedSince: null,
           quantityDeltaMilli: -1000,
         },
       ],
@@ -189,12 +189,12 @@ describe('calculateDeltas', () => {
         {
           inventoryItemId: 'inventory-a',
           quantityMilli: 1000,
-          serviceOperationId: null,
+          servedSince: null,
         },
         {
           inventoryItemId: 'inventory-a',
           quantityMilli: 2000,
-          serviceOperationId: null,
+          servedSince: null,
         },
       ],
     });
@@ -233,12 +233,12 @@ function shareMovement(
 const stored = (quantityMilli = 10000) => ({
   inventoryItemId: 'vest',
   quantityMilli,
-  serviceOperationId: null,
+  servedSince: null,
 });
 const launched = (quantityMilli = 10000) => ({
   inventoryItemId: 'vest',
   quantityMilli,
-  serviceOperationId: 'op-1',
+  servedSince: '2026-08-12',
 });
 
 function errorCode(result: ReturnType<typeof calculateDeltas>) {
@@ -246,7 +246,7 @@ function errorCode(result: ReturnType<typeof calculateDeltas>) {
 }
 
 describe('calculateDeltas with launched shares', () => {
-  it('commissions a stored share under its own operation id', () => {
+  it('commissions a stored share under its operation date', () => {
     const result = calculateDeltas(
       shareMovement({
         primitive: 'COMMISSION',
@@ -262,13 +262,13 @@ describe('calculateDeltas with launched shares', () => {
         {
           inventoryItemId: 'vest',
           holder: petro,
-          serviceOperationId: null,
+          servedSince: null,
           quantityDeltaMilli: -10000,
         },
         {
           inventoryItemId: 'vest',
           holder: petro,
-          serviceOperationId: 'op-7',
+          servedSince: '2026-08-13',
           quantityDeltaMilli: 10000,
         },
       ],
@@ -302,13 +302,13 @@ describe('calculateDeltas with launched shares', () => {
         {
           inventoryItemId: 'vest',
           holder: petro,
-          serviceOperationId: 'op-1',
+          servedSince: '2026-08-12',
           quantityDeltaMilli: -10000,
         },
         {
           inventoryItemId: 'vest',
           holder: petro,
-          serviceOperationId: null,
+          servedSince: null,
           quantityDeltaMilli: 10000,
         },
       ],
@@ -384,13 +384,13 @@ describe('calculateDeltas with launched shares', () => {
         {
           inventoryItemId: 'vest',
           holder: petro,
-          serviceOperationId: 'op-1',
+          servedSince: '2026-08-12',
           quantityDeltaMilli: -10000,
         },
         {
           inventoryItemId: 'vest',
           holder: ivan,
-          serviceOperationId: 'op-1',
+          servedSince: '2026-08-12',
           quantityDeltaMilli: 10000,
         },
       ],
@@ -412,7 +412,7 @@ describe('calculateDeltas with launched shares', () => {
         {
           inventoryItemId: 'vest',
           holder: ivan,
-          serviceOperationId: null,
+          servedSince: null,
           quantityDeltaMilli: 10000,
         },
       ],
@@ -446,7 +446,7 @@ describe('calculateDeltas with launched shares', () => {
         {
           inventoryItemId: 'vest',
           holder: petro,
-          serviceOperationId: 'op-1',
+          servedSince: '2026-08-12',
           quantityDeltaMilli: -10000,
         },
       ],
@@ -477,3 +477,11 @@ describe('calculateDeltas with launched shares', () => {
     expect(errorCode(result)).toBe('DUPLICATE_SHARE');
   });
 });
+
+it.each(['2026-02-30', '123e4567-e89b-12d3-a456-426614174000', undefined])(
+  'refuses invalid servedSince %j in the domain', (servedSince) => {
+    const request = shareMovement({ primitive: 'OUTGOING', source: petro,
+      destination: null, lines: [{ ...launched(), servedSince: servedSince as string }] });
+    expect(errorCode(calculateDeltas(request))).toBe('SERVICE_DATE_INVALID');
+  },
+);

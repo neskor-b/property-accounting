@@ -9,14 +9,14 @@ import { mechanismTexts } from '../../model/mechanism-texts';
 import { UNSELECTED_SHARE } from '../../model/mechanism-sides';
 import {
   holderShareOffer,
-  lineShareLaunch,
+  lineShareDate,
   parseShareValue,
   shareValue,
   sortedEligibleShares,
 } from '../../model/share-key';
 import { selectedShareContent, selectedShareLabel, shareEntry } from './share-options';
 
-type ShareLine = { readonly inventoryItemId: string; readonly serviceOperationId: string };
+type ShareLine = { readonly inventoryItemId: string; readonly servedSince: string };
 
 type OperationLineShareSelectProps = {
   readonly id: string;
@@ -42,7 +42,7 @@ type OperationLineShareSelectProps = {
  * keeps `InventoryItemSelect`.
  *
  * A deliberate exception to `FormField`: one control writes two form fields (`inventoryItemId` and
- * `serviceOperationId`), while `FormField` binds exactly one `name`. So this component keeps its
+ * `servedSince`), while `FormField` binds exactly one `name`. So this component keeps its
  * own `Form.Item`, takes both values as `line` and reports a choice through `onChange(line)`; the
  * line row binds both fields with `useController`.
  */
@@ -76,36 +76,36 @@ function HolderShareSelect({
 }: Omit<OperationLineShareSelectProps, 'holder'> & {
   readonly holder: NonNullable<OperationLineShareSelectProps['holder']>;
 }) {
-  const { inventoryItemId, serviceOperationId } = line;
+  const { inventoryItemId, servedSince } = line;
   const texts = mechanismTexts(primitive);
-  const launch = lineShareLaunch(primitive, serviceOperationId);
-  const value = inventoryItemId === '' ? '' : shareValue(inventoryItemId, launch);
+  const date = lineShareDate(primitive, servedSince);
+  const value = inventoryItemId === '' ? '' : shareValue(inventoryItemId, date);
   const shares = itemShares === null ? null : sortedEligibleShares(primitive, itemShares);
   const selectedShare =
-    launch === UNSELECTED_SHARE
+    date === UNSELECTED_SHARE
       ? undefined
-      : shares?.find((share) => (share.serviceOperationId ?? '') === launch);
+      : shares?.find((share) => (share.servedSince ?? '') === date);
   const soleShare = shares?.length === 1 ? shares[0] : undefined;
-  const soleLaunch = soleShare === undefined ? null : (soleShare.serviceOperationId ?? '');
+  const soleDate = soleShare === undefined ? null : (soleShare.servedSince ?? '');
 
   // The holder's shares arrive by query after the line already got its item from a prefill or a
   // draft, and the chosen share must be in form state to submit, so the sole eligible share is
-  // filled in once known. `needsSoleShare` admits only an unchosen or storage launch, so a saved
+  // filled in once known. `needsSoleShare` admits only an unchosen or storage date, so a saved
   // eligible share is never overwritten; a saved storage share the mechanism cannot take gives way
   // to the sole eligible one.
   const needsSoleShare =
     inventoryItemId !== '' &&
-    soleLaunch !== null &&
-    soleLaunch !== launch &&
-    (launch === '' || launch === UNSELECTED_SHARE);
-  const fillShare = useEffectEvent((serviceOperationId: string) =>
-    onChange({ inventoryItemId, serviceOperationId }),
+    soleDate !== null &&
+    soleDate !== date &&
+    (date === '' || date === UNSELECTED_SHARE);
+  const fillShare = useEffectEvent((servedSince: string) =>
+    onChange({ inventoryItemId, servedSince }),
   );
   useEffect(() => {
-    if (needsSoleShare && soleLaunch !== null) {
-      fillShare(soleLaunch);
+    if (needsSoleShare && soleDate !== null) {
+      fillShare(soleDate);
     }
-  }, [inventoryItemId, needsSoleShare, soleLaunch]);
+  }, [inventoryItemId, needsSoleShare, soleDate]);
 
   const source = useHolderShareOptionSource({
     holder,
@@ -123,9 +123,9 @@ function HolderShareSelect({
         ? texts.holderLacksItem
         : shares.length === 0
           ? (texts.noEligibleShareMessage ?? undefined)
-          : selectedShare !== undefined || launch === UNSELECTED_SHARE
+          : selectedShare !== undefined || date === UNSELECTED_SHARE
             ? undefined
-            : launch === ''
+            : date === ''
               ? 'Оберіть стан і дату введення'
               : 'Майна з цим введенням більше немає у вибраному місці та особи';
   const message = error ?? stateMessage;
@@ -183,13 +183,13 @@ function selectedOptionOf({
   if (selectedShare === undefined) {
     return { value, label: `${cardLabel} · оберіть стан`, disabled: true };
   }
-  if (shares.length === 1 && selectedShare.serviceOperationId === null) {
+  if (shares.length === 1 && selectedShare.servedSince === null) {
     return { value, label: cardLabel, disabled: true };
   }
   return {
     value,
-    label: selectedShareLabel(summary, selectedShare, shares),
-    selectedContent: selectedShareContent(summary, selectedShare, shares),
+    label: selectedShareLabel(summary, selectedShare),
+    selectedContent: selectedShareContent(summary, selectedShare),
     disabled: true,
   };
 }

@@ -49,7 +49,7 @@ export type AppError =
       readonly message: string;
       readonly inventoryItemId: string;
       readonly holder: Holder;
-      readonly serviceOperationId: string | null;
+      readonly servedSince: string | null;
       readonly available: number;
       readonly requested: number;
     }
@@ -58,7 +58,7 @@ export type AppError =
       readonly message: string;
       readonly inventoryItemId: string;
       readonly holder: Holder;
-      readonly serviceOperationId: string | null;
+      readonly servedSince: string | null;
     }
   | {
       readonly code: 'SERVICE_DATE_IN_FUTURE';
@@ -172,8 +172,8 @@ export type BalanceCheckDto = {
 export type BalanceKey = {
   readonly inventoryItemId: string;
   readonly holder: Holder;
-  /** The launch of the share; `null` — the share is in storage. */
-  readonly serviceOperationId: string | null;
+  /** Calendar date identifying the share; `null` — the share is in storage. */
+  readonly servedSince: string | null;
 };
 
 export type BalanceSnapshot = BalanceKey & {

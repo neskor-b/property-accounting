@@ -43,7 +43,7 @@ function fixture() {
       documentId: null,
       source: null,
       destination: holder,
-      lines: [{ inventoryItemId: cardId, quantityMilli: 1000, serviceOperationId: null }],
+      lines: [{ inventoryItemId: cardId, quantityMilli: 1000, servedSince: null }],
     });
     if (!result.ok) {
       throw new Error(`stock: ${result.error.code}`);

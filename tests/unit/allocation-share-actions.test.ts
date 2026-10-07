@@ -21,7 +21,6 @@ function share(overrides: Partial<Share> = {}): Share {
     locationName: 'Підрозділ А',
     personId: 'petro',
     personName: 'Петро',
-    serviceOperationId: null,
     servedSince: null,
     serviceText: 'на зберіганні',
     servicePeriodText: null,
@@ -31,18 +30,21 @@ function share(overrides: Partial<Share> = {}): Share {
   };
 }
 
-function launched(serviceOperationId: string, overrides: Partial<Share> = {}): Share {
-  return share({ serviceOperationId, servedSince: '2026-09-01', servicePeriodText: '1 місяць', ...overrides });
+function launched(servedSince: string, overrides: Partial<Share> = {}): Share {
+  return share({ servedSince, servicePeriodText: '1 місяць', ...overrides });
 }
 
 function locationRow(shares: readonly Share[] = [share()]): AllocationTreeRow {
   return buildAllocationTree(buildInventoryAllocationRows(shares))[0];
 }
 
-function personRow(input: { readonly stored: boolean; readonly served: number }): AllocationTreeRow {
+function personRow(input: {
+  readonly stored: boolean;
+  readonly served: number;
+}): AllocationTreeRow {
   const shares = [
     ...(input.stored ? [share()] : []),
-    ...Array.from({ length: input.served }, (_, index) => launched(`launch-${index}`)),
+    ...Array.from({ length: input.served }, (_, index) => launched(`2026-09-0${index + 1}`)),
   ];
   return (locationRow(shares).children ?? [])[0];
 }
@@ -97,11 +99,11 @@ describe('shareActionsFor', () => {
   it('targets the first eligible share of a person per action', () => {
     const entries = shareActionsFor(personRow({ stored: true, served: 2 }));
 
-    expect(entries.map((entry) => [entry.action, entry.share.serviceOperationId])).toEqual([
+    expect(entries.map((entry) => [entry.action, entry.share.servedSince])).toEqual([
       ['TRANSFER', null],
       ['OUTGOING', null],
       ['COMMISSION', null],
-      ['DECOMMISSION', 'launch-0'],
+      ['DECOMMISSION', '2026-09-01'],
     ]);
   });
 });
@@ -113,7 +115,8 @@ describe('allocation tree expansion', () => {
   it('expands the only location before the user chooses', () =>
     expect(initialExpandedKeys([location('loc')], null)).toEqual(['loc']));
 
-  it('keeps what the user chose', () => expect(initialExpandedKeys([location('loc')], [])).toEqual([]));
+  it('keeps what the user chose', () =>
+    expect(initialExpandedKeys([location('loc')], [])).toEqual([]));
 
   it('counts the people of a location who are named', () =>
     expect(

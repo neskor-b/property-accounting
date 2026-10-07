@@ -29,9 +29,9 @@ function compareBalanceKeys(left: BalanceKey, right: BalanceKey): number {
     left.inventoryItemId.localeCompare(right.inventoryItemId) ||
     left.holder.locationId.localeCompare(right.holder.locationId) ||
     (left.holder.personId ?? '').localeCompare(right.holder.personId ?? '') ||
-    // A share in storage (no launch) goes first.
-    (left.serviceOperationId ?? '').localeCompare(
-      right.serviceOperationId ?? '',
+    // A share in storage (no service date) goes first.
+    (left.servedSince ?? '').localeCompare(
+      right.servedSince ?? '',
     )
   );
 }
@@ -41,7 +41,7 @@ function balanceIdentity(key: BalanceKey): string {
     key.inventoryItemId,
     key.holder.locationId,
     key.holder.personId,
-    key.serviceOperationId,
+    key.servedSince,
   ]);
 }
 
@@ -49,7 +49,7 @@ function keyOf(delta: BalanceDelta): BalanceKey {
   return {
     inventoryItemId: delta.inventoryItemId,
     holder: delta.holder,
-    serviceOperationId: delta.serviceOperationId,
+    servedSince: delta.servedSince,
   };
 }
 
@@ -61,7 +61,7 @@ function balanceQuantityOutOfRange(
     message: 'Кількість залишку перевищує безпечний числовий діапазон',
     inventoryItemId: delta.inventoryItemId,
     holder: delta.holder,
-    serviceOperationId: delta.serviceOperationId,
+    servedSince: delta.servedSince,
   };
 }
 
@@ -99,7 +99,7 @@ function groupDeltas(
     grouped.set(identity, {
       inventoryItemId: delta.inventoryItemId,
       holder: delta.holder,
-      serviceOperationId: delta.serviceOperationId,
+      servedSince: delta.servedSince,
       quantityDeltaMilli: groupedQuantity.value,
     });
   }
@@ -130,7 +130,7 @@ function insufficientBalance(
     message: 'Недостатньо майна у джерелі',
     inventoryItemId: delta.inventoryItemId,
     holder: delta.holder,
-    serviceOperationId: delta.serviceOperationId,
+    servedSince: delta.servedSince,
     available,
     requested: -delta.quantityDeltaMilli,
   };
@@ -144,6 +144,7 @@ function inconsistentJournal(operationId: string): InconsistentJournalError {
   };
 }
 
+/** Returns the distinct full share keys changed by these stages. */
 export function affectedBalanceKeys(
   stages: readonly (readonly BalanceDelta[])[],
 ): BalanceKey[] {
@@ -157,6 +158,7 @@ export function affectedBalanceKeys(
   return [...affected.values()].sort(compareBalanceKeys);
 }
 
+/** Reverses an operation effect without changing its share keys. */
 export function invertDeltas(deltas: readonly BalanceDelta[]): BalanceDelta[] {
   return deltas.map((delta) => ({
     ...delta,
@@ -164,6 +166,7 @@ export function invertDeltas(deltas: readonly BalanceDelta[]): BalanceDelta[] {
   }));
 }
 
+/** Applies atomic stages with full-share sufficiency and safe-integer checks. */
 export function applyBalanceStages(
   currentBalances: readonly BalanceSnapshot[],
   stages: readonly (readonly BalanceDelta[])[],
@@ -204,6 +207,27 @@ export function applyBalanceStages(
   return ok([...balances.values()].sort(compareBalanceKeys));
 }
 
+/**
+ * Reconstructs a posted operation's historical effect for replay or reversal.
+ * Validates original lines before combining their effects, without applying the
+ * editable request-line limit to synthetic totals; invalid history
+ * returns INCONSISTENT_JOURNAL and unsafe sums return BALANCE_QUANTITY_OUT_OF_RANGE.
+ */
+export function historicalOperationDeltas(
+  operation: OperationDto,
+): Result<BalanceDelta[], InconsistentJournalError | BalanceQuantityRangeError> {
+  const movement = movementOf(operation);
+  if (movement.lines.length === 0) return err(inconsistentJournal(operation.id));
+  const historicalDeltas: BalanceDelta[] = [];
+  for (const line of movement.lines) {
+    const deltas = calculateDeltas({ ...movement, lines: [line] });
+    if (!deltas.ok) return err(inconsistentJournal(operation.id));
+    historicalDeltas.push(...deltas.value);
+  }
+  return groupDeltas(historicalDeltas);
+}
+
+/** Rebuilds date-keyed balances without changing historical operation rows. */
 export function replayPostedOperations(
   operations: readonly OperationDto[],
 ): Result<
@@ -213,10 +237,8 @@ export function replayPostedOperations(
   let balances: BalanceSnapshot[] = [];
 
   for (const operation of operations) {
-    const deltas = calculateDeltas(movementOf(operation));
-    if (!deltas.ok) {
-      return err(inconsistentJournal(operation.id));
-    }
+    const deltas = historicalOperationDeltas(operation);
+    if (!deltas.ok) return deltas;
     const applied = applyBalanceStages(balances, [deltas.value]);
     if (!applied.ok) {
       if (applied.error.code === 'BALANCE_QUANTITY_OUT_OF_RANGE') {

@@ -150,9 +150,13 @@ export class SqliteOperationJournal {
           `SELECT 1
            FROM operation_lines
            WHERE service_operation_id = ? AND operation_id <> ?
+           UNION ALL
+           SELECT 1 FROM operation_line_service_origins AS origins
+           JOIN operation_lines AS lines ON lines.id = origins.operation_line_id
+           WHERE origins.service_operation_id = ? AND lines.operation_id <> ?
            LIMIT 1`,
         )
-        .get(operationId, operationId) !== undefined
+        .get(operationId, operationId, operationId, operationId) !== undefined
     );
   }
 
@@ -203,7 +207,7 @@ export class SqliteOperationJournal {
         `SELECT
           inventory_item_id AS inventoryItemId,
           quantity_milli AS quantityMilli,
-          service_operation_id AS serviceOperationId
+          served_since AS servedSince
         FROM operation_lines
         WHERE operation_id = ?
         ORDER BY created_at, id`,
@@ -276,10 +280,7 @@ export class SqliteOperationJournal {
     return this.timestampAfter(proposedTimestamp, latest.createdAt);
   }
 
-  public nextUpdatedAt(
-    proposedTimestamp: string,
-    previousUpdatedAt: string,
-  ): string {
+  public nextUpdatedAt(proposedTimestamp: string, previousUpdatedAt: string): string {
     return this.timestampAfter(proposedTimestamp, previousUpdatedAt);
   }
 
@@ -293,27 +294,25 @@ export class SqliteOperationJournal {
     return this.timestampAfter(proposedTimestamp, latest.postedAt);
   }
 
-  private insertLines(
-    operationId: string,
-    draft: OperationDraft,
-    timestamp: string,
-  ): void {
+  private insertLines(operationId: string, draft: OperationDraft, timestamp: string): void {
     const insertLine = this.sqlite.prepare(
       `INSERT INTO operation_lines (
         id,
         operation_id,
         inventory_item_id,
         service_operation_id,
+        served_since,
         quantity_milli,
         created_at
-      ) VALUES (?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
     );
     for (const line of draft.lines) {
       insertLine.run(
         this.createId(),
         operationId,
         line.inventoryItemId,
-        line.serviceOperationId,
+        null,
+        line.servedSince,
         line.quantityMilli,
         timestamp,
       );

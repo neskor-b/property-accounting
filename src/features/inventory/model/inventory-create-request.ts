@@ -29,6 +29,6 @@ export function initialBalanceRequest(
       personId: values.personId === '' ? null : values.personId,
     },
     // An intake arrives into storage.
-    lines: [{ inventoryItemId, serviceOperationId: null, quantityMilli }],
+    lines: [{ inventoryItemId, servedSince: null, quantityMilli }],
   };
 }

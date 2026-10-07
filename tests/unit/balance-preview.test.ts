@@ -8,11 +8,11 @@ import {
 import type { AvailableBalanceDto } from '../../src/shared/contracts';
 
 function share(inventoryItemId: string): AvailableBalanceDto {
-  return { inventoryItemId, serviceOperationId: null, servedSince: null, quantityMilli: 1000 };
+  return { inventoryItemId, servedSince: null, quantityMilli: 1000 };
 }
 
 function stored(inventoryItemId: string, quantityMilli: number): AvailableBalanceDto {
-  return { inventoryItemId, serviceOperationId: null, servedSince: null, quantityMilli };
+  return { inventoryItemId, servedSince: null, quantityMilli };
 }
 
 function readyPreview(balances: readonly AvailableBalanceDto[]): PreviewSides {
@@ -48,7 +48,14 @@ describe('line consequences', () => {
     expect(
       lineConsequences(
         readyPreview([stored('a', 5000)]),
-        { lineIndex: 0, inventoryItemId: 'a', launch: null, label: 'a', quantityMilli: 2000 },
+        {
+          lineIndex: 0,
+          operationDate: '2026-10-01',
+          inventoryItemId: 'a',
+          servedSince: null,
+          label: 'a',
+          quantityMilli: 2000,
+        },
         'OUTGOING',
       ).map((c) => c.afterMilli),
     ).toEqual([3000]));

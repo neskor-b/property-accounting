@@ -4,7 +4,7 @@ import { UNSELECTED_SHARE } from '../../src/features/operations/model/mechanism-
 import type { OperationLineInput } from '../../src/features/operations/model/operation-form-schema';
 import {
   holderShareOffer,
-  lineShareLaunch,
+  lineShareDate,
   parseShareValue,
   shareValue,
   sortedEligibleShares,
@@ -12,18 +12,17 @@ import {
 } from '../../src/features/operations/model/share-key';
 import type { AvailableBalanceDto, InventorySummaryDto } from '../../src/shared/contracts';
 
-function line(inventoryItemId: string, serviceOperationId: string): OperationLineInput {
-  return { inventoryItemId, serviceOperationId, quantity: '1' };
+function line(inventoryItemId: string, servedSince: string): OperationLineInput {
+  return { inventoryItemId, servedSince, quantity: '1' };
 }
 
 function stored(): AvailableBalanceDto {
-  return { inventoryItemId: 'item', serviceOperationId: null, servedSince: null, quantityMilli: 1000 };
+  return { inventoryItemId: 'item', servedSince: null, quantityMilli: 1000 };
 }
 
 function served(servedSince: string): AvailableBalanceDto {
   return {
     inventoryItemId: 'item',
-    serviceOperationId: `launch-${servedSince}`,
     servedSince,
     quantityMilli: 1000,
   };
@@ -38,21 +37,21 @@ describe('share key', () => {
   it('round-trips a share key', () => {
     expect(parseShareValue(shareValue('item-1', ''))).toEqual({
       inventoryItemId: 'item-1',
-      serviceOperationId: '',
+      servedSince: '',
     });
-    expect(parseShareValue(shareValue('item-1', 'op-7'))).toEqual({
+    expect(parseShareValue(shareValue('item-1', '2026-10-07'))).toEqual({
       inventoryItemId: 'item-1',
-      serviceOperationId: 'op-7',
+      servedSince: '2026-10-07',
     });
   });
   it('collects keys of the other lines only', () =>
     expect([
-      ...takenShareValues([line('a', ''), line('b', 'op-1'), line('', '')], 'TRANSFER', 0),
-    ]).toEqual([shareValue('b', 'op-1')]));
+      ...takenShareValues([line('a', ''), line('b', '2026-10-01'), line('', '')], 'TRANSFER', 0),
+    ]).toEqual([shareValue('b', '2026-10-01')]));
   it('keeps an unchosen share unchosen for every mechanism', () => {
-    expect(lineShareLaunch('COMMISSION', UNSELECTED_SHARE)).toBe(UNSELECTED_SHARE);
-    expect(lineShareLaunch('COMMISSION', 'op-1')).toBe('');
-    expect(lineShareLaunch('TRANSFER', 'op-1')).toBe('op-1');
+    expect(lineShareDate('COMMISSION', UNSELECTED_SHARE)).toBe(UNSELECTED_SHARE);
+    expect(lineShareDate('COMMISSION', '2026-10-01')).toBe('');
+    expect(lineShareDate('TRANSFER', '2026-10-01')).toBe('2026-10-01');
   });
   it('offers for commission only cards with a share in storage', () => {
     const offer = holderShareOffer('COMMISSION');

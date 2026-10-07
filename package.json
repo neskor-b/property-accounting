@@ -12,8 +12,9 @@
     "publish": "electron-forge publish",
     "lint": "eslint --ext .ts,.tsx .",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --dir tests unit integration --passWithNoTests",
-    "seed": "vitest run --config vitest.seed.config.ts"
+    "test": "vitest run tests/unit tests/integration src/application/use-cases/data/transition-service-date-shares.test.ts --passWithNoTests",
+    "seed": "vitest run --config vitest.seed.config.ts",
+    "transition:service-date-shares": "vitest run --config vitest.service-date-transition.config.ts"
   },
   "keywords": [],
   "author": {

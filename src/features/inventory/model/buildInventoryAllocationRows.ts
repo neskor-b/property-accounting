@@ -2,7 +2,7 @@ import type { InventoryCardDto } from '../../../shared/contracts';
 
 type Share = InventoryCardDto['holderDistribution'][number];
 
-/** A row of the allocation table is one share: the holder and the launch (share spec §5.1). */
+/** A row of the allocation table is one share: the holder and service date (share spec §5.1). */
 export type InventoryAllocationRow = Share & {
   readonly key: string;
 };
@@ -28,7 +28,7 @@ export type InventoryAllocationLocation = {
 /** The mechanism that can act on a share from the card. */
 export type ShareAction = 'COMMISSION' | 'DECOMMISSION' | 'TRANSFER' | 'OUTGOING';
 
-// The holder ordered by place and person (without a person last); a holder's launches from the oldest,
+// The holder ordered by place and person (without a person last); a holder's service dates from the oldest,
 // the share in storage after them. ISO dates are compared as strings.
 function compareShares(left: Share, right: Share): number {
   const locationOrder = left.locationName.localeCompare(right.locationName, 'uk-UA');
@@ -42,10 +42,10 @@ function compareShares(left: Share, right: Share): number {
   if (left.servedSince === null) return right.servedSince === null ? 0 : 1;
   if (right.servedSince === null) return -1;
   if (left.servedSince !== right.servedSince) return left.servedSince < right.servedSince ? -1 : 1;
-  return (left.serviceOperationId ?? '').localeCompare(right.serviceOperationId ?? '');
+  return 0;
 }
 
-/** Groups for display only: different intake operations are never merged. */
+/** Groups date-keyed read shares by holder for display; the query already aggregates same-date quantities. */
 export function buildInventoryAllocationRows(
   shares: readonly Share[],
 ): InventoryAllocationLocation[] {
@@ -81,13 +81,13 @@ export function buildInventoryAllocationRows(
     }
     const row = {
       ...share,
-      key: JSON.stringify(['share', share.locationId, share.personId, share.serviceOperationId]),
+      key: JSON.stringify(['share', share.locationId, share.personId, share.servedSince]),
     };
-    if (share.serviceOperationId === null) person.storedShare = row;
+    if (share.servedSince === null) person.storedShare = row;
     else person.serviceShares.push(row);
     for (const group of [location, person]) {
       group.quantityMilli += share.quantityMilli;
-      if (share.serviceOperationId !== null) group.inServiceMilli += share.quantityMilli;
+      if (share.servedSince !== null) group.inServiceMilli += share.quantityMilli;
     }
   }
   return [...locations.values()];
@@ -105,7 +105,7 @@ export function shareActionSearch(input: {
     locationId: share.locationId,
     personId: share.personId ?? undefined,
     inventoryItemId,
-    serviceOperationId: share.serviceOperationId ?? undefined,
+    servedSince: share.servedSince ?? undefined,
     quantityMilli: share.quantityMilli,
     returnToInventory: true,
   };

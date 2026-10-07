@@ -49,6 +49,7 @@ export type PublicErrorCode =
   | 'QUANTITY_NOT_POSITIVE'
   | 'OPERATION_LINES_REQUIRED'
   | 'OPERATION_DATE_INVALID'
+  | 'SERVICE_DATE_INVALID'
   | 'INVENTORY_ITEM_ID_REQUIRED'
   | 'DUPLICATE_SHARE'
   | 'SHARE_NOT_IN_STORAGE'
@@ -232,8 +233,7 @@ export type InventoryCardDto = InventorySummaryDto & {
     readonly locationName: string;
     readonly personId: string | null;
     readonly personName: string | null;
-    /** The intake operation that started the share; `null` — in storage. */
-    readonly serviceOperationId: string | null;
+    /** Calendar date identifying the share; `null` — in storage. */
     readonly servedSince: string | null;
     readonly serviceText: string;
     /** How long the share has been in service, e.g. «9 місяців»; `null` for a stored share. */
@@ -254,8 +254,8 @@ export type HolderDto = {
 
 export type OperationLineDto = {
   readonly inventoryItemId: string;
-  /** Start of the source share; `null` — the share is in storage. */
-  readonly serviceOperationId: string | null;
+  /** Calendar date of the source share; `null` — the share is in storage. */
+  readonly servedSince: string | null;
   readonly quantityMilli: number;
 };
 
@@ -314,9 +314,9 @@ export type OperationCardLineDto = {
   readonly inventoryName: string;
   readonly unit: string;
   readonly quantityMilli: number;
-  /** Start of the source share as the operation row carries it; `null` — in storage. The draft
+  /** Calendar date of the source share as the operation row carries it; `null` — in storage. The draft
    * edit form opens with the same share. */
-  readonly serviceOperationId: string | null;
+  readonly servedSince: string | null;
   /** Start date of the source and recipient share; `null` — in storage or there is no party. */
   readonly sourceServedSince: string | null;
   readonly destinationServedSince: string | null;
@@ -328,7 +328,6 @@ export type OperationCardLineDto = {
 
 export type AvailableBalanceDto = {
   readonly inventoryItemId: string;
-  readonly serviceOperationId: string | null;
   readonly servedSince: string | null;
   readonly quantityMilli: number;
 };
