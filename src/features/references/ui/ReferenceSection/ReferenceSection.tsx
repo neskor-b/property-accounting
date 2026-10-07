@@ -35,7 +35,7 @@ type ReferenceSectionProps = {
   readonly kind: ReferenceKind;
   readonly query: string;
   readonly searchField: ReactNode;
-  // Вміст клітинки «Назва», коли запис має власну картку: адресу картки знає споживач, не ця секція.
+  // The content of the «Назва» cell when the record has its own card: the card address is known by the consumer, not by this section.
   readonly renderName?: (record: ReferenceDto) => ReactNode;
 };
 
@@ -100,7 +100,7 @@ export function ReferenceSection({ kind, query, searchField, renderName }: Refer
 
   const allRows = catalog.data ?? [];
   const visibleRows = allRows.filter((row) => matchesNameQuery(row.name, query));
-  // Порожня таблиця при непорожньому довіднику означає «пошук нічого не дав», а не «записів немає».
+  // An empty table with a non-empty catalog means «the search found nothing», not «there are no records».
   const isSearchMiss = allRows.length > 0 && visibleRows.length === 0;
 
   const columns: ColumnsType<ReferenceDto> = [

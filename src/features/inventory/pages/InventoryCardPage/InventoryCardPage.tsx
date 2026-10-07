@@ -41,7 +41,7 @@ export function InventoryCardPage() {
   }
 
   const inventory = card.data;
-  // Експлуатацію змінюють операції над частками з вкладки «Розподіл» (спека часток §5.1).
+  // Service is changed by operations on shares from the «Розподіл» tab (share spec §5.1).
   const actionItems: MenuProps['items'] = [
     ...(inventory?.isActive ? [{ key: 'archive', label: 'Архівувати', danger: true }] : []),
   ];

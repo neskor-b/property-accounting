@@ -8,7 +8,7 @@ type Props = {
   readonly assigned: readonly ResponsiblePersonDto[];
 };
 
-// Той самий поділ на секції, що й у формі: перегляд і редагування мають виглядати як одна сторінка.
+// The same split into sections as in the form: viewing and editing must look like one page.
 export function LocationDetails({ location, assigned }: Props) {
   return (
     <Card>

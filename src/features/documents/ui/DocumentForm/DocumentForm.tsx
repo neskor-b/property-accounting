@@ -73,8 +73,8 @@ export function DocumentForm({ document, saveDocumentDetails, isSaving }: Docume
           typeFields={
             <Row gutter={16}>
               <Col span={14}>
-                {/* Тип задає маршрут статусів і обов’язкові реквізити вже створеного документа, тож
-                  тут його лише видно. */}
+                {/* The type sets the status route and required requisites of an already created document, so
+                                  here it is only shown. */}
                 <Field name="documentTypeId" id="document-type-id" label="Тип документа">
                   {(field) => (
                     <Select

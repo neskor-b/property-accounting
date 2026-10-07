@@ -8,8 +8,8 @@ import { usePostOperationMutation, useUpdateOperationMutation } from '../api/ope
  * `RendererError`, and only one of the two is ever active per hook instance, so `failure` and
  * `isSaving` read whichever mode this instance is in — no combining logic needed.
  *
- * `inventoryIdAfterPosting` — майстер, відкритий дією над часткою з картки майна, після
- * проведення повертає на цю картку (спека часток §5.1); чернетка відкриває свою картку операції.
+ * `inventoryIdAfterPosting`: a wizard opened by an action on a share from a property card returns to that card
+ * after posting (share spec §5.1); a draft opens its own operation card.
  */
 export function useOperationEditor({
   operationId,
@@ -66,7 +66,7 @@ export function useOperationEditor({
     await save({ ...values, state: 'DRAFT' }, previous);
   }
 
-  /** Повертає проведену операцію: екран після переміщення пропонує ввести отримане. */
+  /** Returns the posted operation: the screen after a movement offers to commission what was received. */
   async function saveAndPost(
     values: OperationPostRequest,
     previous: OperationCardDto | null = null,

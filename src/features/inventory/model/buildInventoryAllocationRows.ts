@@ -2,7 +2,7 @@ import type { InventoryCardDto } from '../../../shared/contracts';
 
 type Share = InventoryCardDto['holderDistribution'][number];
 
-/** Рядок таблиці розподілу — одна частка: тримач і запуск (спека часток §5.1). */
+/** A row of the allocation table is one share: the holder and the launch (share spec §5.1). */
 export type InventoryAllocationRow = Share & {
   readonly key: string;
 };
@@ -25,11 +25,11 @@ export type InventoryAllocationLocation = {
   children: InventoryAllocationPerson[];
 };
 
-/** Механізм, яким можна діяти над часткою з картки. */
+/** The mechanism that can act on a share from the card. */
 export type ShareAction = 'COMMISSION' | 'DECOMMISSION' | 'TRANSFER' | 'OUTGOING';
 
-// Тримач за місцем і особою (без особи — останнім); у тримача запуски від найдавнішого,
-// частка на зберіганні — після них. ISO-дати порівнюються як рядки.
+// The holder ordered by place and person (without a person last); a holder's launches from the oldest,
+// the share in storage after them. ISO dates are compared as strings.
 function compareShares(left: Share, right: Share): number {
   const locationOrder = left.locationName.localeCompare(right.locationName, 'uk-UA');
   if (locationOrder !== 0) return locationOrder;
@@ -45,7 +45,7 @@ function compareShares(left: Share, right: Share): number {
   return (left.serviceOperationId ?? '').localeCompare(right.serviceOperationId ?? '');
 }
 
-/** Групує лише для відображення: різні операції введення ніколи не зливаються. */
+/** Groups for display only: different intake operations are never merged. */
 export function buildInventoryAllocationRows(
   shares: readonly Share[],
 ): InventoryAllocationLocation[] {
@@ -93,7 +93,7 @@ export function buildInventoryAllocationRows(
   return [...locations.values()];
 }
 
-/** Передзаповнення майстра операції для дії над усією часткою; після проведення — назад на картку. */
+/** Prefill of the operation wizard for an action on a whole share; after posting, back to the card. */
 export function shareActionSearch(input: {
   readonly inventoryItemId: string;
   readonly share: Share;

@@ -12,7 +12,7 @@ import { useSettingsSearch } from '../../model/useSettingsSearch';
 export function SettingsPage() {
   const { tab, query, enteredQuery, setEnteredQuery, selectTab } = useSettingsSearch();
 
-  // Особу шукають за ПІБ, решту переліків — за назвою: це єдине, що ідентифікує запис (§8).
+  // A person is searched by full name, the other lists by name: it is the only thing that identifies a record (§8).
   const searchLabel = tab === 'persons' ? 'Пошук за ПІБ' : 'Пошук за назвою';
   const searchField = (
     <Input.Search

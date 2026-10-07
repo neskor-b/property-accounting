@@ -101,8 +101,8 @@ export function DocumentCreateForm({
   }
 
   if (availableTypes.length === 0) {
-    // A document type is not created from here. See architecture.md, "Глухий кут конфігурації
-    // веде на вкладку, а не в модалку".
+    // A document type is not created from here. See architecture.md,
+    // «Глухий кут конфігурації веде на вкладку, а не в модалку».
     return (
       <Alert
         type="info"

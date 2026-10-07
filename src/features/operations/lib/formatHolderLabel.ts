@@ -1,4 +1,4 @@
-/** Місце й особа не мають власного екрана (§8), тому лишаються текстом. */
+/** A place and a person have no screen of their own (§8), so they stay as text. */
 export function formatHolderLabel(
   locationName: string | null,
   personName: string | null,

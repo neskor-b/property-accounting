@@ -62,7 +62,7 @@ export function DocumentTypeSection({ query, searchField }: DocumentTypeSectionP
 
   const allRows = catalog.data ?? [];
   const visibleRows = allRows.filter((row) => matchesNameQuery(row.name, query));
-  // Порожня таблиця при непорожньому довіднику означає «пошук нічого не дав», а не «записів немає».
+  // An empty table with a non-empty catalog means «the search found nothing», not «there are no records».
   const isSearchMiss = allRows.length > 0 && visibleRows.length === 0;
 
   const columns: ColumnsType<DocumentTypeDto> = [
@@ -175,8 +175,8 @@ export function DocumentTypeSection({ query, searchField }: DocumentTypeSectionP
             causesMovement: values.causesMovement,
             requirements: values.requirements,
           });
-          // Друга фаза: `create` статусів не приймає, а тип без статусів §5.2 забороняє — тож
-          // екран веде на картку, де стан «маршрут не налаштовано» видно одразу.
+          // Second phase: `create` does not accept statuses, and §5.2 forbids a type without statuses, so
+          // the screen leads to the card, where the «route not configured» state is visible at once.
           creationModal.close();
           await navigate({
             to: '/document-types/$documentTypeId',

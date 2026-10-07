@@ -15,7 +15,7 @@ export function LocationPage() {
   const { mode } = locationRoute.useSearch();
   const navigate = locationRoute.useNavigate();
   const locations = useReferenceOptions('LOCATION');
-  // Той самий кешований перелік, що читають картка особи й таблиця осіб: закріплення — це `locationIds` особи.
+  // The same cached list that the person card and the people table read: an assignment is the person's `locationIds`.
   const people = useResponsiblePeopleQuery({ includeInactive: true });
 
   const header = { backTo: '/settings', backSearch: { tab: 'locations' } } as const;

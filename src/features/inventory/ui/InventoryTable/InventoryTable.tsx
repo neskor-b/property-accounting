@@ -165,8 +165,8 @@ export function InventoryTable({
     };
   }
 
-  // Три різні причини порожньої таблиці — три різні речення (§8.7). Обчислюється в рендері:
-  // це похідне від пропсів значення, не стан.
+  // Three different reasons for an empty table are three different sentences (§8.7). Computed in render:
+  // this is a value derived from props, not state.
   const emptyDescription = hasAppliedFilters
     ? 'За застосованими фільтрами майна немає'
     : hasQuery
@@ -185,7 +185,7 @@ export function InventoryTable({
             {hasAppliedFilters ? (
               <Button onClick={onClearFilters}>Скинути фільтри</Button>
             ) : (
-              // §8.7: створення першої картки; викликач — InventoryPage.
+              // §8.7: creating the first card; the caller is InventoryPage.
               (emptyAction ?? null)
             )}
           </Empty>

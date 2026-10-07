@@ -15,7 +15,7 @@ export function ResponsiblePersonPage() {
   const { mode } = personRoute.useSearch();
   const navigate = personRoute.useNavigate();
   const { notification } = AntdApp.useApp();
-  // Той самий кешований перелік, що читає таблиця: осіб десятки, окремий канал читання однієї був би другим шляхом до тих самих даних.
+  // The same cached list that the table reads: there are dozens of people, a separate channel for reading one would be a second path to the same data.
   const people = useResponsiblePeopleQuery({ includeInactive: true });
   const attributes = usePersonAttributesQuery();
   const deactivation = useDeactivateResponsiblePerson();

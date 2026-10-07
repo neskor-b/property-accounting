@@ -8,8 +8,8 @@ type ReplacementCompleteModalProps = {
 };
 
 /**
- * Після заміни зʼєднання з базою закрите, тож будь-який інший екран показав би
- * технічну відмову. Вікно не закривається й лишає рівно один вихід — перезапуск.
+ * After a replacement the database connection is closed, so any other screen would show
+ * a technical failure. The window does not close and leaves exactly one way out: a restart.
  */
 export function ReplacementCompleteModal({ outcome }: ReplacementCompleteModalProps) {
   const toastFailure = useFailureToast();

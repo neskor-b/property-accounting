@@ -37,7 +37,7 @@ export function OperationHolderFields({ primitive }: OperationHolderFieldsProps)
   const destinationLocationId = useWatch({ control, name: 'destinationLocationId' });
   const sourcePeople = useSourcePeopleQuery(sourceLocationId);
   const sourcePeopleWithBalance = sourcePeople.data ? new Set(sourcePeople.data) : undefined;
-  // Стара чернетка може тримати особу без залишку в місці: вибір лишається, а причину видно під полем.
+  // An old draft may hold a person with no balance at the place: the choice stays, and the reason is visible under the field.
   const sourcePersonHasNoBalance =
     sourcePersonId !== '' &&
     sourcePeopleWithBalance !== undefined &&
@@ -69,8 +69,8 @@ export function OperationHolderFields({ primitive }: OperationHolderFieldsProps)
             />
           )}
         </Field>
-        {/* §4.4: місце без персонально відповідальної особи лишається з порожнім полем, а не
-            вигаданим користувачем. */}
+        {/* §4.4: a place without a personally responsible person stays with an empty field, not an
+                    invented user. */}
         <SourcePersonField
           sourceHeading={sourceHeading}
           sourceLocationId={sourceLocationId}

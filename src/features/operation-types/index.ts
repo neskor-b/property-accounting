@@ -7,5 +7,5 @@ export { useOperationTypes } from './api/operation-type-api';
 // The settings tab that edits operation types.
 export { OperationTypeSection } from './ui/OperationTypeSection';
 
-// Майстер операції називає механізм, для якого немає активного типу (спека часток §5.1).
+// The operation wizard names a mechanism for which there is no active type (share spec §5.1).
 export { primitiveLabel } from './lib/primitive-label';

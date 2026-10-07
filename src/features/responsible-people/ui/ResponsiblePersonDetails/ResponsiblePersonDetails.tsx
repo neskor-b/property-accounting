@@ -7,13 +7,13 @@ import { genderLabel } from '../../model/person-copy';
 
 type Props = {
   readonly person: ResponsiblePersonDto;
-  // Усі реквізити: неактивний показується, лише якщо в особи є його значення.
+  // All requisites: an inactive one is shown only if the person has a value for it.
   readonly attributes: readonly PersonAttributeDto[];
 };
 
 const notSpecified = <Typography.Text type="secondary">Не вказано</Typography.Text>;
 
-// Той самий поділ на секції, що й у формі: перегляд і редагування мають виглядати як одна сторінка.
+// The same split into sections as in the form: viewing and editing must look like one page.
 export function ResponsiblePersonDetails({ person, attributes }: Props) {
   const valueOf = (attributeId: string) => person.attributeValues.find((entry) => entry.attributeId === attributeId)?.value;
   const locations = useReferenceOptions('LOCATION');

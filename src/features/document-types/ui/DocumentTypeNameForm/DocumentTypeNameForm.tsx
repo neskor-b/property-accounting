@@ -48,7 +48,7 @@ export function DocumentTypeNameForm({ documentType }: DocumentTypeNameFormProps
   return (
     <Card title="Назва">
       <Form layout="vertical" onFinish={handleSubmit(submit)}>
-        {/* Одне поле — одна дія поруч із ним: кнопка стоїть у рядку поля, а не під ним. */}
+        {/* One field, one action next to it: the button sits in the field's row, not under it. */}
         <Flex align="flex-start" gap={8}>
           <Form.Item
             label="Назва типу"

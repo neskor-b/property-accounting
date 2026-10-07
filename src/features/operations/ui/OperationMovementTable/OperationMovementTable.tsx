@@ -10,7 +10,7 @@ import { mechanismCopy } from '../../model/mechanism-copy';
 import { changesServiceState } from '../../model/mechanism-sides';
 import styles from './OperationMovementTable.module.css';
 
-/** Сторона руху так, як її показує картка: місце й відповідальна особа. */
+/** A side of a movement as the card shows it: the place and the responsible person. */
 export type OperationMovementSide = {
   readonly locationName: string | null;
   readonly personName: string | null;
@@ -24,10 +24,10 @@ type OperationMovementTableProps = {
 };
 
 /**
- * Довший перелік скролить саму таблицю, а не сторінку: шапка зі сторонами руху
- * лишається видимою, а картка операції не росте нескінченно вниз. Поріг — рівно
- * та кількість рядків, після якої таблиця перестає вміщатися в екран поруч із
- * рештою картки.
+ * A longer list scrolls the table itself, not the page: the header with the movement sides
+ * stays visible, and the operation card does not grow endlessly downward. The threshold is exactly
+ * the number of rows after which the table stops fitting on screen next to the
+ * rest of the card.
  */
 const SCROLLING_FROM_LINE_COUNT = 12;
 const SCROLLING_BODY_HEIGHT = 420;
@@ -57,8 +57,8 @@ function balanceCell(quantityMilli: number | undefined, unit: string) {
 }
 
 /**
- * Механізм стану показує зміну стану частки в її тримача — «Петро · на зберіганні → в
- * експлуатації з 05.10.2026»; рух показує стан частки, яку він переносить (спека часток §5.2).
+ * A state mechanism shows the change of a share's state at its holder: «Петро · на зберіганні → в
+ * експлуатації з 05.10.2026»; a movement shows the state of the share it carries (share spec §5.2).
  */
 function shareStateText(
   primitive: MovementPrimitive,
@@ -75,11 +75,11 @@ function shareStateText(
 }
 
 /**
- * Сторона руху живе в заголовку своєї групи колонок: вона однакова для всіх
- * рядків, тож окремою колонкою повторювала б те саме значення N разів, а
- * окремим блоком над таблицею — відривала б назву місця від чисел, які їй
- * належать. Колонки «Зміна» немає свідомо: вона дорівнює кількості в операції
- * зі знаком, який уже задає заголовок сторони.
+ * A movement side lives in the header of its column group: it is the same for all
+ * rows, so as a separate column it would repeat the same value N times, and as a
+ * separate block above the table it would tear the name of the place from the numbers that
+ * belong to it. There is deliberately no «Зміна» column: it equals the quantity in the operation
+ * with the sign that the side header already sets.
  */
 function operationLineColumns({
   primitive,
@@ -88,7 +88,7 @@ function operationLineColumns({
   destination,
 }: {
   readonly primitive: MovementPrimitive;
-  /** Тримач механізму стану; для руху не читається. */
+  /** The holder of a state mechanism; not read for a movement. */
   readonly holder: OperationMovementSide;
   readonly source: OperationMovementSide | null;
   readonly destination: OperationMovementSide | null;
@@ -124,8 +124,8 @@ function operationLineColumns({
       title: 'Майно',
       key: 'inventory',
       render: (_: unknown, line) => (
-        // §8: згадка майна веде на його картку. Інвентарний номер живе всередині
-        // того самого посилання — один елемент керування на одну сутність у рядку.
+        // §8: a mention of property leads to its card. The inventory number lives inside
+        // the same link: one control per entity in a row.
         <Link to="/inventory/$inventoryId" params={{ inventoryId: line.inventoryItemId }}>
           {line.inventoryName}
           <Typography.Text type="secondary" className={styles.inventoryNumber}>
@@ -181,15 +181,15 @@ export function OperationMovementTable({
   source,
   destination,
 }: OperationMovementTableProps) {
-  // Сторона з залишками — це сторона в обліку: у надходження немає джерела, у
-  // вибуття немає отримувача, і колонок для них теж бути не повинно.
+  // A side with balances is a side in the accounting: an intake has no source, a
+  // write-off has no recipient, and there must be no columns for them either.
   const hasSource = lines.some((line) => line.sourceQuantityImpact !== null);
   const hasDestination = lines.some((line) => line.destinationQuantityImpact !== null);
 
   return (
     <div className={styles.content}>
       <Table
-        // Одна операція може брати кілька часток одного номера: рядок — це частка.
+        // One operation may take several shares of one number: a row is a share.
         rowKey={(line) => `${line.inventoryItemId}:${line.serviceOperationId ?? ''}`}
         size="small"
         bordered

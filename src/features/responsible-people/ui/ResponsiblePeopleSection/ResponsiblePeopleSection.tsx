@@ -50,12 +50,12 @@ export function ResponsiblePeopleSection({ query, searchField }: ResponsiblePeop
     return <AlertState description={publicErrorOf(loadFailure, 'Не вдалося завантажити довідник')?.message} />;
   }
 
-  // Колонкою стає лише активний реквізит, який не сховано прапорцем «У таблиці».
+  // Only an active requisite that is not hidden by the «У таблиці» flag becomes a column.
   const tableAttributes = (attributes.data ?? []).filter((attribute) => attribute.isActive && attribute.showInTable);
 
   const allRows = people.data ?? [];
   const visibleRows = allRows.filter((row) => matchesNameQuery(row.name, query));
-  // Порожня таблиця при непорожньому довіднику означає «пошук нічого не дав», а не «записів немає».
+  // An empty table with a non-empty catalog means «the search found nothing», not «there are no records».
   const isSearchMiss = allRows.length > 0 && visibleRows.length === 0;
 
   const columns: ColumnsType<ResponsiblePersonDto> = [

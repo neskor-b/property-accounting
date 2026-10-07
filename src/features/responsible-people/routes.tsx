@@ -5,8 +5,8 @@ import { LocationPage } from './pages/LocationPage';
 import { ResponsiblePersonCreatePage } from './pages/ResponsiblePersonCreatePage';
 import { ResponsiblePersonPage } from './pages/ResponsiblePersonPage';
 
-// Навігаційного пункту фіча не має: картка особи досяжна лише з вкладки «Відповідальні особи»,
-// картка місця — з вкладки «Місця зберігання» екрана налаштувань, який уже стоїть у меню. Статичний `/new` перемагає параметр `$personId`.
+// The feature has no navigation item: the person card is reachable only from the «Відповідальні особи» tab,
+// and the place card from the «Місця зберігання» tab of the settings screen, which is already in the menu. The static `/new` wins over the `$personId` parameter.
 export function createResponsiblePeopleRoutes<TParent extends AnyRoute>(parentRoute: TParent) {
   const createPersonRoute = createRoute({
     getParentRoute: () => parentRoute,

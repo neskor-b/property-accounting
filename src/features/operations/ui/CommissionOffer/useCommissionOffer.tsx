@@ -4,9 +4,9 @@ import type { PostedOperationDto } from '../../../../shared/contracts';
 import { commissionOfferSearch } from '../../model/operation-create-search-params';
 
 /**
- * Після проведеного переміщення — пропозиція «Ввести отримане в експлуатацію?» (спека часток
- * §5.2). Повідомлення живе довше за екран, що його показав, тож перехід — власна дія
- * повідомлення, а не подія, яку він повертав би сторінці.
+ * After a posted movement, the offer «Ввести отримане в експлуатацію?» (share spec
+ * §5.2). The message outlives the screen that showed it, so navigation is the message's own action,
+ * not an event it would return to the page.
  */
 export function useCommissionOffer() {
   const { notification } = AntdApp.useApp();

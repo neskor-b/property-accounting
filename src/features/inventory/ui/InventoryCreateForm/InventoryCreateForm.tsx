@@ -25,7 +25,7 @@ import { InitialBalanceFields } from '../InitialBalanceFields';
 import { InventoryDetailsFields } from '../InventoryDetailsFields';
 import styles from './InventoryCreateForm.module.css';
 
-// Два способи з §8.2.1. Наслідки кожного видно до вибору — тому текст, а не підказка.
+// Two ways from §8.2.1. The consequences of each are visible before choosing, hence text, not a hint.
 const entryOptions = [
   {
     value: 'CARD_ONLY',

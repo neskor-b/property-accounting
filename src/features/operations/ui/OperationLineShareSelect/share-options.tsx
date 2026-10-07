@@ -16,7 +16,7 @@ import {
 const takenNote = 'уже в операції';
 const takenSuffix = ` · ${takenNote}`;
 
-/** Кілька введень за одну дату відрізняються порядковим записом серед введень цієї дати. */
+/** Several commissionings on one date are told apart by the ordinal among the commissionings of that date. */
 function sameDateOrdinal(
   share: AvailableBalanceDto,
   shares: readonly AvailableBalanceDto[],
@@ -30,7 +30,7 @@ function sameDateOrdinal(
   return ` · запис ${position + 1} з ${sameDate.length}`;
 }
 
-/** Підпис закритого поля: картка й стан частки, бо сам стан без картки нічого не називає. */
+/** The label of a closed field: the card and the share state, because the state alone without a card names nothing. */
 export function selectedShareLabel(
   summary: InventorySummaryDto,
   share: AvailableBalanceDto,
@@ -39,7 +39,7 @@ export function selectedShareLabel(
   return `${formatInventoryItemLabel(summary)} · ${shareStateText(share, shares)}`;
 }
 
-/** Те саме для закритого поля: картка текстом, стан — міткою праворуч. */
+/** The same for a closed field: the card as text, the state as a label on the right. */
 export function selectedShareContent(
   summary: InventorySummaryDto,
   share: AvailableBalanceDto,
@@ -59,10 +59,10 @@ function shareStateText(share: AvailableBalanceDto, shares: readonly AvailableBa
 }
 
 /**
- * Один запис поля: картка з єдиною часткою на зберіганні — звичайний варіант, як для майна без
- * експлуатації; інакше — група з карткою в заголовку й варіантом на кожну придатну частку.
- * Картки без придатної частки сторінка не приносить (`holderShareState`); якщо залишок змінився
- * між читаннями, картка лишається недоступним варіантом із поясненням.
+ * One field entry: a card with a single share in storage is an ordinary option, as for property with no
+ * service; otherwise a group with the card in the header and an option for every suitable share.
+ * The page does not bring cards without a suitable share (`holderShareState`); if the balance changed
+ * between reads, the card stays as an unavailable option with an explanation.
  */
 export function shareEntry(
   group: HolderShareGroup,
@@ -86,8 +86,8 @@ export function shareEntry(
     };
   }
 
-  // Група з однієї частки лише подвоює запис: картка й її єдина частка — один рядок. Частка на
-  // зберіганні мітки не має (так виглядає звичайне майно); введена — мітку стану праворуч.
+  // A group of one share only doubles the entry: the card and its single share are one row. A share in
+  // storage has no label (this is how ordinary property looks); a commissioned one has the state label on the right.
   const soleShare = shares.length === 1 ? shares[0] : undefined;
   if (soleShare !== undefined) {
     const value = shareValue(summary.id, soleShare.serviceOperationId ?? '');

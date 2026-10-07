@@ -21,8 +21,8 @@ export function AllowedDocumentTypesModal({
   onCancel,
 }: AllowedDocumentTypesModalProps) {
   const toastFailure = useFailureToast();
-  // Незбережений вибір — ефемерний стан модалки; викликач монтує її наново на кожне відкриття
-  // (`key`), тож початкове значення не треба синхронізувати ефектом.
+  // An unsaved choice is ephemeral modal state; the caller mounts it anew on every opening
+  // (`key`), so the initial value does not need to be synchronised by an effect.
   const [checked, setChecked] = useState<readonly string[]>(selectedIds);
   const documentTypes = useDocumentTypes();
   const movementTypes = (documentTypes.data ?? []).filter((type) => type.causesMovement);

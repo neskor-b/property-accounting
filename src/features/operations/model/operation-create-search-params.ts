@@ -2,8 +2,8 @@ import { z } from 'zod';
 import type { PostedOperationDto } from '../../../shared/contracts';
 import { movementPrimitiveSchema } from '../../../shared/schemas';
 
-// Передзаповнення майстра з дії над часткою (спека часток §5.1). Кожне поле необов'язкове й
-// падає в `undefined` на зіпсованому URL: майстер тоді просто відкривається порожнім.
+// Prefill of the wizard from an action on a share (share spec §5.1). Every field is optional and
+// falls to `undefined` on a corrupted URL: the wizard then simply opens empty.
 export const operationCreateSearchParamsSchema = z.object({
   chooseShare: z.boolean().optional().catch(undefined),
   operationTypeId: z.string().min(1).optional().catch(undefined),
@@ -22,14 +22,14 @@ export const operationCreateSearchParamsSchema = z.object({
   inventoryItemId: z.string().min(1).optional().catch(undefined),
   serviceOperationId: z.string().min(1).optional().catch(undefined),
   quantityMilli: z.number().int().positive().optional().catch(undefined),
-  // Дію почато з картки майна — після проведення майстер повертає на картку `inventoryItemId`
-  // (спека часток §5.1). Сам номер лише передзаповнює рядок.
+  // The action was started from a property card: after posting, the wizard returns to the card `inventoryItemId`
+  // (share spec §5.1). The number itself only prefills the line.
   returnToInventory: z.boolean().optional().catch(undefined),
 });
 
 export type OperationCreateSearchParams = z.infer<typeof operationCreateSearchParamsSchema>;
 
-/** Пропозиція після переміщення передає лише отримане на зберігання, з точними кількостями. */
+/** The offer after a movement carries only what was received into storage, with exact quantities. */
 export function commissionOfferSearch(
   posted: PostedOperationDto,
 ): OperationCreateSearchParams | null {

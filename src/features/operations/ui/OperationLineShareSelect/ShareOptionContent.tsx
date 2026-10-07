@@ -2,10 +2,10 @@ import type { InventorySummaryDto } from '../../../../shared/contracts';
 import styles from './ShareOptionContent.module.css';
 
 /**
- * Картка у списку: номер виділено, бо саме за ним шукають. Праворуч — кількість, коли картка
- * сама є варіантом, або зведення часток, коли вона заголовок групи. `state` — стан єдиної
- * введеної частки, згорнутої в запис картки: другим рядком під назвою, щоб довга назва не
- * ділила ширину з ним; частка на зберіганні мітки не має.
+ * A card in the list: the number is highlighted because that is what people search by. On the right, the quantity when the card
+ * is itself an option, or the shares summary when it is a group header. `state` is the state of the single
+ * commissioned share folded into the card entry: on a second line under the name, so a long name does not
+ * share the width with it; a share in storage has no label.
  */
 export function CardOptionContent({
   summary,
@@ -42,7 +42,7 @@ export function CardOptionContent({
 
 export type ShareMarkerState = 'storage' | 'service';
 
-/** Частка під карткою: позначка стану, стан і дата, кількість праворуч. */
+/** A share under the card: a state marker, the state and date, the quantity on the right. */
 export function ShareOptionContent({
   state,
   text,
@@ -65,8 +65,8 @@ export function ShareOptionContent({
 }
 
 /**
- * Обрана частка в закритому полі: картка займає все місце й обрізається, стан — мітка праворуч
- * тими самими кольорами, що й позначки у списку, тож видно, що обрано саме частку.
+ * The chosen share in a closed field: the card takes all the space and is truncated, the state is a label on the right
+ * in the same colours as the markers in the list, so it is visible that exactly a share is chosen.
  */
 export function SelectedShareContent({
   cardLabel,

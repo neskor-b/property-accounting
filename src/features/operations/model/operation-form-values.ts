@@ -41,9 +41,9 @@ export function operationFormValuesFromCard(card: OperationCardDto): OperationFo
 }
 
 /**
- * Передзаповнення майстра з маршруту (спека часток §5.1): дія над часткою називає механізм,
- * тримача, номер, частку й кількість. Тримач стає джерелом, якщо механізм бере з джерела, і
- * отримувачем — для надходження; без механізму він нікуди не потрапляє.
+ * Prefill of the wizard from the route (share spec §5.1): an action on a share names the mechanism,
+ * the holder, the number, the share and the quantity. The holder becomes the source if the mechanism takes from a source, and
+ * the recipient for an intake; without a mechanism it goes nowhere.
  */
 export function operationFormValuesFromSearch(
   search: OperationCreateSearchParams,

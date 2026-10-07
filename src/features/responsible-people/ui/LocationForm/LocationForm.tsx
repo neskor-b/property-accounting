@@ -10,7 +10,7 @@ import { useUpdateLocation } from '../../api/responsible-people-api';
 
 type Props = {
   readonly location: ReferenceDto;
-  // Усі особи, і неактивні: закріплену за місцем неактивну особу видно й можна відкріпити.
+  // All people, including inactive: an inactive person assigned to the place is visible and can be unassigned.
   readonly people: readonly ResponsiblePersonDto[];
   readonly onSaved: () => void;
   readonly onCancel: () => void;
@@ -23,7 +23,7 @@ const locationFormSchema = z.object({
 
 type LocationFormValues = z.infer<typeof locationFormSchema>;
 
-// Форма розбита на секції, щоб нові поля місця додавалися поруч, як у картки особи.
+// The form is split into sections so that new place fields are added alongside, as in the person card.
 export function LocationForm({ location, people, onSaved, onCancel }: Props) {
   const { notification } = AntdApp.useApp();
   const formId = useId();
@@ -34,7 +34,7 @@ export function LocationForm({ location, people, onSaved, onCancel }: Props) {
     defaultValues: { name: location.name, personIds: assignedIds },
   });
 
-  // Нове закріплення — лише активна особа й лише за активним місцем; наявне (навіть неактивної особи) лишається в переліку.
+  // A new assignment is only an active person and only to an active place; an existing one (even of an inactive person) stays in the list.
   const personOptions = people
     .filter((person) => assignedIds.includes(person.id) || (location.isActive && person.isActive))
     .map((person) => ({ value: person.id, label: person.isActive ? person.name : `${person.name} (неактивна)` }));

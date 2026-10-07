@@ -90,8 +90,8 @@ export function DocumentTypeCreateModal({
             )}
           />
         </Form.Item>
-        {/* Перемикач — у рядку з тим, що він вмикає, а не під окремим підписом: так читається
-            як твердження «так/ні», а пояснення стоїть поруч. */}
+        {/* The switch sits in the row with what it enables, not under a separate label: this way it reads
+                    as a yes/no statement, and the explanation stands next to it. */}
         <Form.Item>
           <Flex justify="space-between" align="flex-start" gap={16}>
             <label htmlFor="document-type-causes-movement">

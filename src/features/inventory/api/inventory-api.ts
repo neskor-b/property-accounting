@@ -33,8 +33,8 @@ const inventoryKeys = {
   all: ['inventory'] as const,
   lists: () => [...inventoryKeys.all, 'list'] as const,
   list: (parameters: InventorySearchParameters) => [...inventoryKeys.lists(), parameters] as const,
-  // Під `lists()` навмисно: наявний `invalidateInventory` інвалідує саме цей рівень, тож
-  // сторінки поля оновлюються тим самим викликом, що й таблиця списку.
+  // Deliberately under `lists()`: the existing `invalidateInventory` invalidates exactly this level, so
+  // the field pages are refreshed by the same call as the list table.
   options: () => [...inventoryKeys.lists(), 'options'] as const,
   details: () => [...inventoryKeys.all, 'detail'] as const,
   detail: (inventoryId: string) => [...inventoryKeys.details(), inventoryId] as const,
@@ -115,10 +115,10 @@ type HolderInventoryPage = {
 };
 
 /**
- * Активні картки з додатним залишком у тримача — за вимогою, для майстра операції: дія «Додати
- * всі частки на зберіганні» бере першу сторінку в 200 карток (ту саму межу, що в запиті
- * доступних залишків, якому ці ідентифікатори йдуть далі), а поле вибору частки — сторінки
- * пошуку.
+ * Active cards with a positive balance at the holder, on demand, for the operation wizard: the action «Додати
+ * всі частки на зберіганні» takes the first page of 200 cards (the same limit as in the available-balances
+ * query that these identifiers go to next), while the share picker field uses search
+ * pages.
  */
 export function useHolderInventoryLoader() {
   const queryClient = useQueryClient();
@@ -136,7 +136,7 @@ export function useHolderInventoryLoader() {
     );
 }
 
-/** Те саме зведення за вимогою — для вибору, який одразу потребує всієї картки, а не лише ідентифікатора. */
+/** The same summary on demand, for a choice that needs the whole card at once, not just the identifier. */
 export function useInventorySummariesLoader() {
   const queryClient = useQueryClient();
   return (inventoryItemIds: readonly string[]) => queryClient.fetchQuery(inventorySummariesOptions(inventoryItemIds));
@@ -167,7 +167,7 @@ export function useInventoryOptionSource(parameters: {
             query,
             limit,
             offset,
-            // §7.4: заархівована картка не пропонується при створенні й редагуванні операції.
+            // §7.4: an archived card is not offered when creating and editing an operation.
             state: 'ACTIVE',
             ...parameters.filters,
           }),
@@ -233,8 +233,8 @@ export function useExportInventoryListMutation() {
   });
 }
 
-/** Відкриває вже експортований файл. Шлях приходить із результату експорту, а `main` відкриває
- * лише те, що сам записав (`src/main/exported-files.ts`). */
+/** Opens an already exported file. The path comes from the export result, and `main` opens
+ * only what it wrote itself (`src/main/exported-files.ts`). */
 export function useOpenInventoryExportMutation() {
   return useMutation({
     mutationFn: (request: InventoryOpenExportRequest): Promise<InventoryExportOpenOutcomeDto> =>

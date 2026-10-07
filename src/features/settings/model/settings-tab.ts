@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-// Вісім розділів §8.5 у порядку спеки: два конструктори типів, потім шість довідників. Типова
-// вкладка — `operation-types`, перший розділ переліку §8.5. Екран уже має обидві вкладки-
-// конструктори, `operation-types` і `document-types`, кожну з власною панеллю.
+// The eight sections of §8.5 in the spec order: two type constructors, then six catalogs. The default
+// tab is `operation-types`, the first section of the §8.5 list. The screen already has both constructor
+// tabs, `operation-types` and `document-types`, each with its own panel.
 export const settingsTabSchema = z.enum([
   'operation-types',
   'document-types',
@@ -16,10 +16,10 @@ export const settingsTabSchema = z.enum([
 
 export type SettingsTab = z.infer<typeof settingsTabSchema>;
 
-// `.default` лишає `search` необов'язковим для викликачів: посилання на екран налаштувань
-// не мусить називати вкладку.
-// `query` — пошук за назвою в активній вкладці; живе в маршруті, щоб повернення стрілкою
-// історії з картки особи чи типу документа відновлювало перелік таким, яким його лишили.
+// `.default` keeps `search` optional for callers: a link to the settings screen
+// does not have to name a tab.
+// `query` is the search by name in the active tab; it lives in the route so that going back with the history arrow
+// from a person or document type card restores the list as it was left.
 export const settingsSearchParamsSchema = z.object({
   tab: settingsTabSchema.catch('operation-types').default('operation-types'),
   query: z.string().catch('').default(''),
@@ -27,7 +27,7 @@ export const settingsSearchParamsSchema = z.object({
 
 export type SettingsSearchParams = z.infer<typeof settingsSearchParamsSchema>;
 
-// Ant Design віддає активовану вкладку звичайним рядком; звуження належить сюди, не JSX.
+// Ant Design hands back the activated tab as a plain string; the narrowing belongs here, not in JSX.
 export function toSettingsTab(value: string): SettingsTab {
   return settingsTabSchema.catch('operation-types').parse(value);
 }

@@ -12,9 +12,9 @@ interface DocumentOperationsTabProps {
 }
 
 /**
- * Один документ буває підставою кількох операцій: операція несе рівно одну пару
- * «звідки → куди», тож рух між кількома тримачами за одним папером — це кілька
- * операцій. Довший перелік скролить таблицю, а не сторінку.
+ * One document can be the basis of several operations: an operation carries exactly one
+ * «from → to» pair, so movement between several holders under one paper is several
+ * operations. A longer list scrolls the table, not the page.
  */
 const SCROLLING_FROM_OPERATION_COUNT = 12;
 const SCROLLING_BODY_HEIGHT = 420;
@@ -24,8 +24,8 @@ const lineColumns: ColumnsType<LinkedOperationLineDto> = [
     title: 'Майно',
     key: 'inventory',
     render: (_: unknown, line) => (
-      // §8: згадка майна веде на його картку. Інвентарний номер живе всередині
-      // того самого посилання — один елемент керування на одну сутність у рядку.
+      // §8: a mention of property leads to its card. The inventory number lives inside
+      // the same link: one control per entity in a row.
       <Link to="/inventory/$inventoryId" params={{ inventoryId: line.inventoryItemId }}>
         {line.inventoryName}
         <Typography.Text type="secondary" className={styles.inventoryNumber}>
@@ -58,8 +58,8 @@ const operationColumns: ColumnsType<LinkedOperationDto> = [
     title: 'Тип операції',
     dataIndex: 'operationTypeName',
     render: (operationTypeName: string, operation) => (
-      // §8.4: операція показується назвою свого типу, ніколи примітивом руху.
-      // Примітка операції живе на її картці — сюди веде це саме посилання.
+      // §8.4: an operation is shown by the name of its type, never by a movement primitive.
+      // The operation note lives on its card, which this same link leads to.
       <Link to="/operations/$operationId" params={{ operationId: operation.id }}>
         {operationTypeName}
       </Link>

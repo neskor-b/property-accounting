@@ -10,9 +10,9 @@ import {
 } from './mechanism-sides';
 
 /**
- * Єдина точка перетворення форми в контракт. Бік, якого механізм не має, їде `null`: shape
- * запиту визначає механізм, а не заповненість полів (§3.2, §6.2). Механізм стану має одного
- * тримача — він їде і джерелом, і отримувачем (спека часток §3).
+ * The single point where the form becomes the contract. A side the mechanism does not have goes as `null`: the
+ * shape of the request is decided by the mechanism, not by which fields are filled (§3.2, §6.2). A state mechanism has one
+ * holder, which goes as both source and recipient (share spec §3).
  */
 export function operationPostRequest(
   values: OperationFormValues,

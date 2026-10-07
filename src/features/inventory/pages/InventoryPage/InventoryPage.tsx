@@ -45,7 +45,7 @@ export function InventoryPage() {
   const openInventoryExport = useOpenInventoryExportMutation();
   const isListEmpty = (search.data?.total ?? 0) === 0;
 
-  /** Відкриває сам файл; якщо система не має чим — показує його в теці, і це теж успіх. */
+  /** Opens the file itself; if the system has nothing to open it with, shows it in the folder, and that is also a success. */
   async function openExportedFile(filePath: string, notificationKey: string): Promise<void> {
     try {
       await openInventoryExport.mutateAsync({ filePath });
@@ -62,7 +62,7 @@ export function InventoryPage() {
       );
       // A cancelled save dialog is not a failure, so it shows nothing.
       if (outcome.status === 'CREATED') {
-        // Ключ від шляху: нотифікації накопичуються, і кожна має закриватися своєю кнопкою.
+        // Keyed by path: notifications accumulate, and each must be dismissed by its own button.
         const notificationKey = `inventory-export:${outcome.filePath}`;
         notification.success({
           key: notificationKey,

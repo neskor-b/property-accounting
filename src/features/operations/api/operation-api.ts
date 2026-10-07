@@ -25,8 +25,8 @@ import { invalidateDocument } from '../../documents';
 import { invalidateHome } from '../../home';
 import { invalidateInventory, useHolderInventoryLoader } from '../../inventory';
 
-// Ієрархічні ключі, щоб інвалідація била в рівень: усі списки незалежно від
-// фільтрів, або одна картка.
+// Hierarchical keys so that invalidation hits a level: all lists regardless of
+// filters, or one card.
 const operationKeys = {
   all: ['operations'] as const,
   lists: () => [...operationKeys.all, 'list'] as const,
@@ -80,8 +80,8 @@ async function fetchAvailableBalances(
 }
 
 /**
- * `null` означає «джерело ще не обране» — примітив надходження не має джерела
- * взагалі, і запит тоді не виконується замість того, щоб їхати з порожнім місцем.
+ * `null` means «the source is not chosen yet»: the intake primitive has no source
+ * at all, and the query then does not run instead of going out with an empty place.
  */
 export function useAvailableBalancesQuery(request: OperationAvailableBalancesRequest | null) {
   return useQuery(queryOptions({
@@ -94,7 +94,7 @@ export function useAvailableBalancesQuery(request: OperationAvailableBalancesReq
   }));
 }
 
-/** Ті самі частки тримача за вимогою — для дії, якій вони потрібні одразу, а не в рендері. */
+/** The same holder shares on demand, for an action that needs them at once, not in render. */
 export function useAvailableBalancesLoader() {
   const queryClient = useQueryClient();
   return (request: OperationAvailableBalancesRequest) =>
@@ -104,7 +104,7 @@ export function useAvailableBalancesLoader() {
     }));
 }
 
-/** Особи з додатним залишком у місці; `''` — місце ще не обране, запит не виконується. */
+/** Persons with a positive balance at the place; `''` means the place is not chosen yet, the query does not run. */
 export function useSourcePeopleQuery(locationId: string) {
   return useQuery(queryOptions({
     queryKey: operationKeys.sourcePeople(locationId),
@@ -136,7 +136,7 @@ export async function invalidateAvailableBalances(
   queryClient: QueryClient,
   refetchType: 'active' | 'none' = 'active',
 ): Promise<void> {
-  // Особи джерела виводяться з тих самих залишків, тож оновлюються разом із ними.
+  // The persons of the source are derived from the same balances, so they refresh together with them.
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: [...operationKeys.all, 'available-balances'], refetchType }),
     queryClient.invalidateQueries({ queryKey: [...operationKeys.all, 'source-people'], refetchType }),
@@ -253,23 +253,23 @@ export function useDeleteDraftOperationMutation(operationId: string) {
   });
 }
 
-/** Картка тримача разом з усіма її частками в цього тримача — один запис поля вибору частки. */
+/** A holder's card together with all of its shares at that holder: one entry of the share picker field. */
 export type HolderShareGroup = {
   readonly summary: InventorySummaryDto;
   readonly shares: readonly AvailableBalanceDto[];
 };
 
 /**
- * Сторінки поля «Майно» для рядка, що бере майно в тримача (спека §8.3, «Частка в рядку»):
- * картки з додатним залишком у тримача, кожна з частками. Два наявні читання на сторінку —
- * пошук карток і доступні залишки саме цих карток — замість окремого каналу.
+ * Pages of the «Майно» field for a line that takes property from a holder (spec §8.3, «Частка в рядку»):
+ * cards with a positive balance at the holder, each with its shares. Two existing reads per page,
+ * card search and the available balances of exactly those cards, instead of a separate channel.
  */
 export function useHolderShareOptionSource(parameters: {
   readonly holder: ShareHolder;
   /**
-   * Які картки поле пропонує: ті, де механізм має що взяти. Решту сторінка відкидає, а `offer`
-   * — стабільна назва цього правила для ключа кешу.
-   */
+     * Which cards the field offers: those where the mechanism has something to take. The page discards the rest, and `offer`
+     * is the stable name of this rule for the cache key.
+     */
   readonly offer: { readonly key: string; readonly includes: (group: HolderShareGroup) => boolean };
   readonly selectedValue: string;
   readonly selectedOption: SearchSelectOption | null;

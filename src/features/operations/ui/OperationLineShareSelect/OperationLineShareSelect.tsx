@@ -21,16 +21,16 @@ type ShareLine = { readonly inventoryItemId: string; readonly serviceOperationId
 type OperationLineShareSelectProps = {
   readonly id: string;
   readonly primitive: MovementPrimitive | null;
-  /** Тримач джерела; `null` — місце ще не обране, і поле недоступне. */
+  /** The source holder; `null` means the place is not chosen yet, and the field is unavailable. */
   readonly holder: { readonly locationId: string; readonly personId: string | null } | null;
   readonly line: ShareLine;
-  /** Частки номера рядка в тримача джерела; `null` — ще не прочитано. */
+  /** The shares of the line's number at the source holder; `null` means not read yet. */
   readonly itemShares: readonly AvailableBalanceDto[] | null;
   readonly summary: InventorySummaryDto | null;
   readonly summaryError: Error | null;
-  /** Значення поля, які вже обрали інші рядки операції. */
+  /** Field values already chosen by other lines of the operation. */
   readonly takenValues: ReadonlySet<string>;
-  /** Помилка схеми форми для номера або частки рядка. */
+  /** The form schema error for the line's number or share. */
   readonly error: string | undefined;
   readonly onChange: (line: ShareLine) => void;
   readonly onBlur: () => void;
@@ -152,8 +152,8 @@ function HolderShareSelect({
 }
 
 /**
- * Підпис обраного значення, коли його немає на завантаженій сторінці: інший пошук, частка, якої
- * в тримача вже немає, або номер, для якого частку ще треба обрати.
+ * The label of the chosen value when it is not on the loaded page: another search, a share the
+ * holder no longer has, or a number for which a share still has to be chosen.
  */
 function selectedOptionOf({
   value,
@@ -164,18 +164,18 @@ function selectedOptionOf({
   readonly value: string;
   readonly summary: InventorySummaryDto | null;
   readonly selectedShare: AvailableBalanceDto | undefined;
-  /** `null` — частки ще читаються (передзаповнення, чернетка, щойно змінений набір рядків). */
+  /** `null` means the shares are still being read (prefill, draft, a just-changed set of lines). */
   readonly shares: readonly AvailableBalanceDto[] | null;
 }): SearchSelectOption | null {
   if (value === '') {
     return null;
   }
   if (summary === null) {
-    // Зведення картки приходить спільним запитом рядків трохи пізніше за значення.
+    // The card summary arrives with the shared lines query slightly later than the value.
     return { value, label: 'Завантаження…', disabled: true };
   }
   const cardLabel = formatInventoryItemLabel(summary);
-  // Поки частки не прочитано, стан невідомий: лише картка, без хибного «оберіть стан».
+  // Until the shares are read, the state is unknown: just the card, without a false «оберіть стан».
   if (shares === null) {
     return { value, label: cardLabel, disabled: true };
   }

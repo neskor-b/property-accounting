@@ -78,10 +78,10 @@ export function useRelaunchMutation() {
 }
 
 /**
- * Звіт читається лише після натискання: перевірка цілісності — дія
- * користувача, а не побічний ефект відкриття екрана. Щойно її запустили,
- * запит стає звичайним активним запитом, тож інвалідація після відновлення
- * залишків оновлює показаний звіт сама.
+ * The report is read only after a click: an integrity check is a user action,
+ * not a side effect of opening the screen. Once it has been started the query
+ * becomes an ordinary active query, so invalidation after restoring balances
+ * refreshes the shown report by itself.
  */
 export function useDataIntegrityQuery(options: { readonly enabled: boolean }) {
   return useQuery(

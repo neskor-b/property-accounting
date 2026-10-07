@@ -104,9 +104,9 @@ export function useDeletePersonAttribute() {
   });
 }
 
-// Особа читається в двох кешах: власному (з реквізитами) і довідниковому, з якого живляться
-// `ReferenceSelect` та підказки форм, тож зміна оновлює обидва. Відмова через реквізит, що встиг
-// деактивуватись, перезапитує перелік реквізитів: форма покаже актуальні поля.
+// A person is read in two caches: its own (with requisites) and the catalog one, which feeds
+// `ReferenceSelect` and the form hints, so a change refreshes both. A refusal caused by a requisite that was
+// deactivated meanwhile refetches the requisites list: the form will show the current fields.
 function usePersonSaveEffects() {
   const queryClient = useQueryClient();
   const invalidateAttributes = useInvalidateAttributes();

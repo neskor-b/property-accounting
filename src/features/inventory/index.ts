@@ -1,15 +1,15 @@
 export { createInventoryRoutes, inventoryNavigationItem } from './routes';
-// The one field that picks an inventory card. See architecture.md, "`InventoryItemSelect` — поле
-// майна у фічі майна".
+// The one field that picks an inventory card. See architecture.md,
+// «`InventoryItemSelect` — поле майна у фічі майна».
 export { InventoryItemSelect } from './ui/InventoryItemSelect';
-// Те саме для вибору багатьох карток одразу: форма генерації документа додає з них рядки списку.
+// The same for picking many cards at once: the document generation form adds list rows from them.
 export { InventoryItemsPicker } from './ui/InventoryItemsPicker';
-// Видалення проведеної операції змінює залишки й історію карток її рядків.
+// Deleting a posted operation changes the balances and the history of the cards of its lines.
 export { invalidateAllInventory, invalidateInventory, invalidateInventoryCards } from './api/inventory-api';
-// Майстер операції резолвить підпис і одиницю виміру обраного рядка тим самим легким
-// зведенням, яким користується поле вибору майна — не повною карткою (див. architecture.md
+// The operation wizard resolves the label and unit of the chosen line with the same light
+// summary that the property picker uses, not with the full card (see architecture.md
 // §5.1, «Доступний залишок — один запит на тримача»).
 export { useInventorySummariesLoader, useInventorySummariesQuery } from './api/inventory-api';
-// Дія майстра «Додати всі частки на зберіганні» бере всі картки тримача (спека часток §5.2).
+// The wizard action «Додати всі частки на зберіганні» takes all cards of the holder (share spec §5.2).
 export { useHolderInventoryLoader } from './api/inventory-api';
 export { formatInventoryItemLabel } from './lib/formatInventoryItemLabel';

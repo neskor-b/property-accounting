@@ -1,8 +1,8 @@
 import type { ReferenceKind } from '../../../shared/schemas';
 import type { SettingsTab } from './settings-tab';
 
-// Перелік шести довідникових вкладок цього зрізу: tab → вид довідника, який показує ReferenceSection.
-// Конструктори типів (operation-types, document-types) збираються в SettingsPage.
+// The list of six catalog tabs of this slice: tab → catalog kind shown by ReferenceSection.
+// The type constructors (operation-types, document-types) are assembled in SettingsPage.
 export const settingsReferenceSections: readonly { tab: SettingsTab; kind: ReferenceKind }[] = [
   { tab: 'locations', kind: 'LOCATION' },
   { tab: 'persons', kind: 'RESPONSIBLE_PERSON' },

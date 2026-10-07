@@ -17,23 +17,23 @@ function todayIsoDate(): string {
 }
 
 type OperationCreatePrefill = {
-  /** Механізм названо, але активні типи ще не прочитано — форму зарано наповнювати. */
+  /** The mechanism is named but the active types are not read yet: too early to populate the form. */
   readonly isResolvingType: boolean;
   readonly primitiveScope: MovementPrimitive | null;
-  /** Механізм названо, а жодного активного типу з ним немає. */
+  /** The mechanism is named and there is no active type with it. */
   readonly missingMechanism: MovementPrimitive | null;
   readonly defaultValues: OperationFormInput;
   readonly inventoryIdAfterPosting: string | null;
   /**
-   * Форма читає значення за замовчуванням один раз; інше передзаповнення того самого маршруту
-   * (пропозиція введення, відкрита з майстра) монтує її наново.
-   */
+     * The form reads default values once; any other prefill of the same route
+     * (a commissioning offer opened from the wizard) mounts it anew.
+     */
   readonly formKey: string;
 };
 
 /**
- * Передзаповнення майстра з маршруту (спека часток §5.1): якщо активний тип названого механізму
- * один, він обраний; якщо кілька — вибір за користувачем; якщо жодного — екран це пояснює.
+ * Prefill of the wizard from the route (share spec §5.1): if the named mechanism has one active type,
+ * it is chosen; if several, the choice is the user's; if none, the screen explains it.
  */
 export function useOperationCreatePrefill(): OperationCreatePrefill {
   const search = operationCreateRoute.useSearch();

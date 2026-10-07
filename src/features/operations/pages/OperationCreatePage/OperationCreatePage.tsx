@@ -47,7 +47,7 @@ export function OperationCreatePage() {
           }
         />
       )}
-      {/* Форма читає значення за замовчуванням один раз, тож чекає на типи, коли тип обирає механізм. */}
+      {/* The form reads default values once, so it waits for the types when the type chooses the mechanism. */}
       {prefill.isResolvingType ? (
         <LoadingState description="Завантаження типів операцій…" />
       ) : (

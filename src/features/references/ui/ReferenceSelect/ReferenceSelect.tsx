@@ -17,10 +17,10 @@ type ReferenceSelectProps = {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly onBlur: () => void;
-  // Два перелічені блоки замість одного, коли хоч один активний запис належить `ids`; інакше —
-  // один перелік без груп. Лише порядок і підписи: вибір не обмежується.
+  // Two listed blocks instead of one when at least one active record belongs to `ids`; otherwise
+  // one list without groups. Only the order and labels: the choice is not restricted.
   readonly preferred?: { readonly ids: ReadonlySet<string>; readonly label: string; readonly othersLabel: string };
-  // Лише ці записи (плюс поточне значення, щоб воно не зникло з поля); дія створення прихована.
+  // Only these records (plus the current value so it does not vanish from the field); the create action is hidden.
   readonly allowedIds?: ReadonlySet<string>;
   readonly disabled?: boolean;
   readonly placeholder?: string;
@@ -43,8 +43,8 @@ export function ReferenceSelect({
   const catalog = useReferenceOptions(kind);
   const creation = useCreateReference(kind);
   const creationModal = useModalTarget<true>();
-  // Група «інших» записів (`preferred`) за замовчуванням згорнута: показати всіх — окрема дія, а пошук
-  // розгортає її сам, щоб не ховати збігів. Обидва стани живуть лише поки відкритий випадний список.
+  // The group of «other» records (`preferred`) is collapsed by default: showing everyone is a separate action, while search
+  // expands it by itself so as not to hide matches. Both states live only while the dropdown is open.
   const [isOthersExpanded, setIsOthersExpanded] = useState(false);
   const [searchText, setSearchText] = useState('');
 
@@ -58,7 +58,7 @@ export function ReferenceSelect({
   const preferredOptions = preferred ? visibleOptions.filter((option) => !option.disabled && preferred.ids.has(option.value)) : [];
   const otherOptions = visibleOptions.filter((option) => !preferredOptions.includes(option));
   const isGrouped = preferred !== undefined && preferredOptions.length > 0;
-  // Вибраний запис із «інших» лишає групу розгорнутою: інакше поле показало б сирий ідентифікатор.
+  // A record chosen from «other» keeps the group expanded: otherwise the field would show a raw identifier.
   const isOthersShown = isOthersExpanded || searchText.trim() !== '' || otherOptions.some((option) => option.value === value);
   const options: SelectProps['options'] = isGrouped
     ? [
@@ -87,7 +87,7 @@ export function ReferenceSelect({
     creationModal.close();
   }
 
-  // Звужений перелік (`allowedIds`) не пропонує створення: запис, якого в наборі немає, нічого б не дав.
+  // A narrowed list (`allowedIds`) does not offer creation: a record that is not in the set would be of no use.
   function renderPopup(menu: ReactElement): ReactElement {
     if (allowedIds !== undefined) return menu;
     if (isEmptyCatalog) {

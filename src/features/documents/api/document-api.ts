@@ -58,10 +58,10 @@ export function useDocumentCardQuery(documentId: string) {
 
 async function fetchDocumentSummary(documentId: string): Promise<DocumentDto | null> {
   const page = await invokeAccountingApi(
-    // Без `documentTypeIds` навмисно: збережене значення не перевіряється заново (той самий
-    // принцип, що й `assertBookSelectable` на бекенді). Документ-підстава, тип якого відтоді
-    // прибрали з дозволених для цього типу операції, мусить лишатися підписаним на своїй
-    // операції, а не перетворюватись на голий ідентифікатор.
+    // Deliberately without `documentTypeIds`: the stored value is not re-checked (the same
+    // principle as `assertBookSelectable` on the backend). A basis document whose type has since
+    // been removed from those allowed for this operation type must stay labelled on its
+    // operation instead of turning into a bare identifier.
     () => window.accountingApi.documents.list({ query: '', ids: [documentId], limit: 1 }),
     'Не вдалося завантажити документи',
   );
@@ -270,7 +270,7 @@ export function useDocumentDeleteMutation(documentId: string) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: documentKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: documentKeys.summaries() }),
-        // Інші картки могли кешувати зв'язок із щойно видаленим документом.
+        // Other cards may have cached a link to the just-deleted document.
         queryClient.invalidateQueries({
           queryKey: documentKeys.details(),
           predicate: (query) => query.queryKey[2] !== documentId,

@@ -54,7 +54,7 @@ export function PersonAttributesModal({ open, onClose }: Props) {
     } catch (error) {
       const failure = publicErrorOf(error, 'Не вдалося створити реквізит');
       if (failure?.code === 'PERSON_ATTRIBUTE_NAME_TAKEN' || failure?.code === 'PERSON_ATTRIBUTE_NAME_REQUIRED') {
-        // Назва зайнята деактивованим реквізитом: правильна дія — активувати його, а не створювати наново.
+        // The name is taken by a deactivated requisite: the right action is to activate it, not to create it anew.
         const folded = values.name.trim().toLocaleLowerCase('uk-UA');
         const deactivated = (attributes.data ?? []).some((attribute) => !attribute.isActive && attribute.name.toLocaleLowerCase('uk-UA') === folded);
         const message = failure.code === 'PERSON_ATTRIBUTE_NAME_TAKEN' && deactivated

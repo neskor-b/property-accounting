@@ -6,9 +6,9 @@ import { quantityText } from './operation-form-values';
 type Holder = { readonly locationId: string; readonly personId: string | null };
 
 /**
- * «Додати всі частки на зберіганні» (спека часток §5.2): кожна частка тримача без запуску —
- * рядок на всю її кількість. Уже наявні рядки лишаються як є, порожні заготовки рядків
- * зникають, а номер, який уже є в операції, не додається вдруге. Дія належить лише введенню.
+ * «Додати всі частки на зберіганні» (share spec §5.2): every share of the holder without a launch is
+ * a line for its whole quantity. Already present lines stay as they are, empty line stubs
+ * disappear, and a number that is already in the operation is not added a second time. The action belongs to commissioning only.
  */
 export function useStoredShareLines() {
   const loadHolderInventory = useHolderInventoryLoader();
@@ -20,7 +20,7 @@ export function useStoredShareLines() {
   ): Promise<{
     readonly lines: OperationLineInput[];
     readonly addedCount: number;
-    /** У тримача більше карток, ніж одна сторінка пошуку: решту не перевірено. */
+    /** The holder has more cards than one search page: the rest is not checked. */
     readonly isTruncated: boolean;
   }> {
     const holderInventory = await loadHolderInventory(holder);
@@ -31,7 +31,7 @@ export function useStoredShareLines() {
         : await loadAvailableBalances({ inventoryItemIds, ...holder });
 
     const keptLines = currentLines.filter((line) => line.inventoryItemId !== '');
-    // Введення бере лише частку на зберіганні, тож номер, що вже є в операції, — уже ця частка.
+    // Commissioning takes only a share in storage, so a number already in the operation is already that share.
     const presentItems = new Set(keptLines.map((line) => line.inventoryItemId));
     const addedLines = shares
       .filter(

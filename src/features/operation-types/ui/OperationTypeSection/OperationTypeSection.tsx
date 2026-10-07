@@ -49,7 +49,7 @@ export function OperationTypeSection({ query, searchField }: OperationTypeSectio
 
   const allRows = catalog.data ?? [];
   const visibleRows = allRows.filter((row) => matchesNameQuery(row.name, query));
-  // Порожня таблиця при непорожньому довіднику означає «пошук нічого не дав», а не «записів немає».
+  // An empty table with a non-empty catalog means «the search found nothing», not «there are no records».
   const isSearchMiss = allRows.length > 0 && visibleRows.length === 0;
 
   const columns = operationTypeColumns({

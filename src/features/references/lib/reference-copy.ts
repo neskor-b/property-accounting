@@ -3,12 +3,12 @@ import type { ReferenceKind } from '../../../shared/schemas';
 export type ReferenceCopy = {
   // Tab label on the settings screen.
   readonly tabLabel: string;
-  // Заголовок панелі всередині вкладки — навмисно детальніший за tabLabel там, де короткий
-  // ярлик вкладки був би неоднозначним поза контекстом («Статуси» → «Статуси документів»).
+  // The panel title inside a tab is deliberately more detailed than tabLabel where the short
+  // tab label would be ambiguous out of context («Статуси» → «Статуси документів»).
   readonly sectionTitle: string;
   readonly createLabel: string;
-  // Заголовок модального вікна перейменування; сама кнопка дії в таблиці підписана нейтрально
-  // («Перейменувати») незалежно від виду.
+  // The title of the rename modal; the action button itself in the table is labelled neutrally
+  // («Перейменувати») regardless of the kind.
   readonly renameLabel: string;
   readonly emptyMessage: string;
   readonly deactivateConfirm: string;

@@ -19,7 +19,7 @@ const columns: ColumnsType<ResponsiblePersonDto> = [
   },
 ];
 
-// Лише перегляд: закріплення змінюються формою редагування картки.
+// View only: assignments are changed through the card's edit form.
 export function LocationAssignedPeople({ people }: Props) {
   return (
     <Table

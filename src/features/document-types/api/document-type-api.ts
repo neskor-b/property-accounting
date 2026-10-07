@@ -23,9 +23,9 @@ const documentTypeKeys = {
     [...documentTypeKeys.statusRoutes(), documentTypeId, { includeInactive }] as const,
 };
 
-// `includeInactive` типово `false`: форми пропонують лише активні типи. Перелік із неактивними
-// потрібен фільтру списку документів (документи знятого типу мають лишатися знайденими) і
-// таблиці налаштувань — обидва вмикають його явно, дзеркально `useOperationTypes`.
+// `includeInactive` defaults to `false`: forms offer only active types. The list with inactive ones
+// is needed by the document list filter (documents of a retired type must stay findable) and
+// by the settings table; both turn it on explicitly, mirroring `useOperationTypes`.
 export function useDocumentTypes(includeInactive = false) {
   return useQuery(queryOptions({
     queryKey: documentTypeKeys.list(includeInactive),
@@ -37,9 +37,9 @@ export function useDocumentTypes(includeInactive = false) {
   }));
 }
 
-// Картка типу показує й ті кроки маршруту, чий статус деактивовано в довіднику: маршрут
-// лишається чинним, поки його не перезаписано, і сховати з нього крок означало б показати
-// користувачеві не той маршрут, який діє.
+// The type card also shows route steps whose status is deactivated in the catalog: the route
+// stays in force until it is overwritten, and hiding a step from it would mean showing the
+// user a route other than the one in effect.
 export function useDocumentTypeStatuses(documentTypeId: string | null, includeInactive = false) {
   return useQuery(queryOptions({
     queryKey: documentTypeKeys.statusRoute(documentTypeId ?? '', includeInactive),

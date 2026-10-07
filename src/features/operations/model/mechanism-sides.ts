@@ -1,31 +1,31 @@
 import type { AvailableBalanceDto } from '../../../shared/contracts';
 import type { MovementPrimitive } from '../../../shared/schemas';
 
-// Як майстер читає механізм (спека часток §3, §5.2): які поля тримачів він малює, яку частку
-// бере рядок і які частки йому придатні. Це швидкий відгук форми; авторитетні відмови
-// (`HOLDER_MISMATCH`, `SHARE_NOT_IN_STORAGE`, `SHARE_NOT_IN_SERVICE`) дає бекенд.
+// How the wizard reads a mechanism (share spec §3, §5.2): which holder fields it draws, which share
+// the line takes and which shares suit it. This is quick form feedback; the authoritative refusals
+// (`HOLDER_MISMATCH`, `SHARE_NOT_IN_STORAGE`, `SHARE_NOT_IN_SERVICE`) come from the backend.
 
-/** Введення й повернення змінюють стан частки в одного тримача, не рухаючи майно. */
+/** Commissioning and returning change the share state at one holder without moving property. */
 export function changesServiceState(primitive: MovementPrimitive | null): boolean {
   return primitive === 'COMMISSION' || primitive === 'DECOMMISSION';
 }
 
 /**
- * Поля джерела форми: звідки вибуває майно або тримач механізму стану. Тримач живе в полях
- * джерела, бо саме з його часток рядок бере кількість.
+ * The form's source fields: where property leaves from, or the holder of a state mechanism. The holder lives in the source
+ * fields because the line takes its quantity from the holder's shares.
  */
 export function takesFromSource(primitive: MovementPrimitive | null): boolean {
   return primitive === 'TRANSFER' || primitive === 'OUTGOING' || changesServiceState(primitive);
 }
 
-/** Окремі поля отримувача; механізм стану пише в отримувача того самого тримача. */
+/** Separate recipient fields; a state mechanism writes to the recipient of the same holder. */
 export function hasDestinationFields(primitive: MovementPrimitive | null): boolean {
   return primitive === 'INCOMING' || primitive === 'TRANSFER';
 }
 
 /**
- * Запуск частки, яку бере рядок. Надходження не має джерела, а введення бере лише частку на
- * зберіганні, тож значення поля для них не читається — навіть якщо лишилося від іншого типу.
+ * The launch of the share the line takes. An intake has no source, and commissioning takes only a share in
+ * storage, so the field value is not read for them, even if left over from another type.
  */
 export function lineLaunch(
   primitive: MovementPrimitive | null,
@@ -37,7 +37,7 @@ export function lineLaunch(
   return serviceOperationId;
 }
 
-/** Введення бере лише частки на зберіганні, повернення — лише в експлуатації, рух — будь-яку. */
+/** Commissioning takes only shares in storage, returning only those in service, movement any. */
 export function eligibleShares(
   primitive: MovementPrimitive | null,
   shares: readonly AvailableBalanceDto[],

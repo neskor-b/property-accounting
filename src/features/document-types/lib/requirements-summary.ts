@@ -1,7 +1,7 @@
 import type { DocumentTypeDto } from '../../../shared/contracts';
 
-// Рядок таблиці показує реквізити переліком, а не чотирма колонками прапорців: колонки зайняли б
-// ширину, яку таблиця віддає назві типу.
+// A table row shows the requirements as a list, not as four flag columns: the columns would take
+// the width the table gives to the type name.
 export function requirementsSummary(documentType: DocumentTypeDto): string {
   const required = [
     documentType.requiresNumber ? 'номер' : null,

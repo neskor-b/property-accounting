@@ -1,7 +1,7 @@
 import type { MovementPrimitive } from '../../../shared/schemas';
 
-// Механізм типу операції — закрита множина в коді (ядро §3). Мапи належать фічі, що показує
-// конфігурацію типів; журнал операцій називає рух реченням, а не цим ярликом.
+// The mechanism of an operation type is a closed set in code (core §3). The maps belong to the feature that shows
+// the type configuration; the operation journal names a movement with a sentence, not with this label.
 const labels: Readonly<Record<MovementPrimitive, string>> = {
   INCOMING: 'Надходження',
   TRANSFER: 'Переміщення',

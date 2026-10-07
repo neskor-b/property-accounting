@@ -29,9 +29,9 @@ export function OperationEditPage() {
         missing="Операцію не знайдено"
       >
         {(operation) =>
-          // Правило «змінити можна лише чернетку» живе поки що в рендерері (див. розділ
-          // «Свідоме відхилення від специфікації» плану й запис у todo.md): бекенд усе ще
-          // приймає `update` для проведеної операції, тому маршрут закриває екран, а не канал.
+          // The rule «only a draft can be changed» lives for now in the renderer (see the section
+          // «Свідоме відхилення від специфікації» of the plan and the todo.md entry): the backend still
+          // accepts `update` for a posted operation, so the route closes the screen, not the channel.
           operation.state === 'POSTED' ? (
             <Alert
               type="info"

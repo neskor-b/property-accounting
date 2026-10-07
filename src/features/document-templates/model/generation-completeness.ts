@@ -15,9 +15,9 @@ export type GenerationCompleteness = {
 const isBlank = (value: string | undefined): boolean => !(value ?? '').trim();
 
 /**
- * Скільки міток шаблону вже отримали значення. Список вважається заповненим,
- * коли в ньому є хоч одна непорожня клітинка. Порожні мітки генерацію не блокують
- * (специфікація §8.8) — це лише підказка перед формуванням.
+ * How many template labels have already received a value. A list counts as filled
+ * when it has at least one non-empty cell. Empty labels do not block generation
+ * (specification §8.8); this is only a hint before generating.
  */
 export function generationCompleteness(
   form: TemplateFormDto,

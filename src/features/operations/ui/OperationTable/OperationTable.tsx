@@ -125,8 +125,8 @@ export function OperationTable({
     };
   }
 
-  // Дві причини порожньої таблиці, не три: пошукового рядка журнал не має,
-  // тож «нічого не знайдено» тут не існує як стан.
+  // Two reasons for an empty table, not three: the journal has no search string,
+  // so «nothing found» does not exist here as a state.
   const emptyDescription = hasAppliedFilters
     ? 'За застосованими фільтрами операцій немає'
     : 'Операцій ще немає';

@@ -14,7 +14,7 @@ import { shareValue } from './share-key';
 // obvious nonsense out of the request, exactly as the document and inventory forms do.
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/u;
 
-// `serviceOperationId` — запуск частки джерела; `''` — частка на зберіганні або ще не обрана.
+// `serviceOperationId` is the launch of the source share; `''` is a share in storage or not yet chosen.
 const operationLineSchema = z.strictObject({
   inventoryItemId: z.string(),
   serviceOperationId: z.string(),
@@ -26,17 +26,17 @@ export type OperationFormShape = {
 };
 
 /**
- * Механізм вирішує, які поля обов'язкові (§3.2), тож схема будується з нього, а
- * не перевіряє всі чотири тримачі однаково. `null` — тип операції ще не обрано:
- * форма валідна рівно настільки, наскільки її можна заповнити без типу.
+ * The mechanism decides which fields are required (§3.2), so the schema is built from it and
+ * does not check all four holders equally. `null` means the operation type is not chosen yet:
+ * the form is valid exactly as far as it can be filled without a type.
  */
 export function buildOperationFormSchema(shape: OperationFormShape) {
   return z
     .strictObject({
       operationTypeId: z.string().min(1, 'Оберіть тип операції'),
       operationDate: z.string().regex(isoDatePattern, 'Вкажіть дату у форматі РРРР-ММ-ДД'),
-      // Обов'язковість підстави вирішує тип операції в момент проведення (§6.2), тож схема
-      // не дублює цю перевірку — форма лише показує підказку.
+      // Whether a basis is required is decided by the operation type at posting time (§6.2), so the schema
+      // does not duplicate that check: the form only shows a hint.
       documentId: z.string(),
       note: z.string(),
       sourceLocationId: z.string(),
@@ -48,8 +48,8 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
         .min(1, 'Операція має містити щонайменше один рядок майна'),
     })
     .superRefine((values, context) => {
-      // Поля, яких механізм не має, схема не читає взагалі: жодна з цих гілок не торкається
-      // значення сторони, що не існує для обраного механізму.
+      // The schema does not read fields the mechanism does not have at all: none of these branches touches
+      // the values of a side that does not exist for the chosen mechanism.
       if (takesFromSource(shape.primitive) && values.sourceLocationId === '') {
         context.addIssue({
           code: 'custom',
@@ -68,8 +68,8 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
         });
       }
 
-      // Авторитетна відмова (`SAME_ENDPOINT`) лишається за бекендом (§4.5); ця перевірка лише
-      // дає швидкий відгук, коли обидва тримачі вже заповнені однаково — місце і особа.
+      // The authoritative refusal (`SAME_ENDPOINT`) stays with the backend (§4.5); this check only
+      // gives quick feedback when both holders are already filled identically: place and person.
       if (
         shape.primitive === 'TRANSFER' &&
         values.sourceLocationId !== '' &&
@@ -84,8 +84,8 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
         });
       }
 
-      // Частка — пара (номер, запуск): одна операція може брати кілька часток одного номера,
-      // але ту саму частку двічі відхиляє й бекенд (`DUPLICATE_SHARE`).
+      // A share is a (number, launch) pair: one operation may take several shares of one number,
+      // but the backend also rejects the same share twice (`DUPLICATE_SHARE`).
       const seenShares = new Set<string>();
       values.lines.forEach((line, index) => {
         if (takesFromSource(shape.primitive) && line.serviceOperationId === UNSELECTED_SHARE) {

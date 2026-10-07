@@ -4,9 +4,9 @@ import type { OperationSearchParams } from './operation-search-params';
 export const operationsPageSize = 20;
 
 /**
- * Типізоване дзеркало полів фільтра з маршруту. Незаданий id — `null`, а не
- * `undefined`, щоб контрольований `Select` завжди мав визначене значення;
- * незадана дата — `''`, як того потребує `DatePicker.RangePicker`.
+ * A typed mirror of the filter fields from the route. An unset id is `null`, not
+ * `undefined`, so that a controlled `Select` always has a defined value;
+ * an unset date is `''`, as `DatePicker.RangePicker` requires.
  */
 export type OperationFilterValues = {
   readonly operationTypeId: string | null;
@@ -25,7 +25,7 @@ export type OperationFilterChip = {
   readonly label: string;
 };
 
-/** `undefined` означає «назва ще невідома» — чіпа не буде, замість сирого id. */
+/** `undefined` means «the name is not known yet»: there will be no chip, instead of a raw id. */
 export type OperationFilterChipNames = {
   readonly operationTypeName: (operationTypeId: string) => string | undefined;
 };
@@ -46,7 +46,7 @@ export function operationFiltersFromParams(
   };
 }
 
-/** Розріджений запит: незаданий фільтр не їде на межу як `''` чи `null`. */
+/** A sparse request: an unset filter does not go across the boundary as `''` or `null`. */
 export function operationJournalRequestFrom(
   params: OperationSearchParams,
   offset: number,
@@ -55,7 +55,7 @@ export function operationJournalRequestFrom(
     ...(params.operationTypeId ? { operationTypeId: params.operationTypeId } : {}),
     ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
     ...(params.dateTo ? { dateTo: params.dateTo } : {}),
-    // Відсутній стан у маршруті означає «усі» — єдине місце, де цей дефолт живе.
+    // A missing state in the route means «all»: the only place where this default lives.
     state: params.state ?? 'ALL',
     limit: operationsPageSize,
     offset,
@@ -66,7 +66,7 @@ function normalizedFilterValue(value: string | null): string | undefined {
   return value === null || value === '' ? undefined : value;
 }
 
-/** Перетворює чернетку шухляди на патч, який одна навігація вливає в маршрут. */
+/** Turns the drawer draft into a patch that one navigation merges into the route. */
 export function operationFilterPatch(draft: OperationFilterValues): OperationFilterPatch {
   return {
     operationTypeId: normalizedFilterValue(draft.operationTypeId),
@@ -81,7 +81,7 @@ function toDisplayDate(isoDate: string): string {
   return `${day}.${month}.${year}`;
 }
 
-/** По чіпу на застосований фільтр, у сталому порядку. */
+/** One chip per applied filter, in a stable order. */
 export function operationFilterChips(
   filters: OperationFilterValues,
   names: OperationFilterChipNames,

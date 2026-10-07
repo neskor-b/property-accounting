@@ -18,13 +18,13 @@ export type PostingConsequence = {
 export type PostingLine = {
   readonly lineIndex: number;
   readonly inventoryItemId: string;
-  /** Запуск частки джерела, як його поїде в запиті (`lineLaunch`). */
+  /** The launch of the source share as it goes in the request (`lineLaunch`). */
   readonly launch: string | null;
   readonly label: string;
   readonly quantityMilli: number;
 };
 
-/** Доступність ключується часткою — парою (номер, запуск), а не самим номером. */
+/** Availability is keyed by a share, a (number, launch) pair, not by the number alone. */
 function shareQuantity(
   balances: readonly AvailableBalanceDto[],
   inventoryItemId: string,
@@ -39,15 +39,15 @@ function shareQuantity(
 }
 
 /**
- * «Після» рахується цілими: поточний залишок частки мінус кількість у джерела, плюс кількість
- * в отримувача. Це єдиний випадок, який трапляється: маршрут редагування відмовляє проведеній
- * операції ще до рендеру форми (`/operations/$operationId/edit`), а чернетка ніколи не впливала
- * на залишки (§6.2) — тому створення й редагування чернетки рахуються однаково.
+ * «After» is computed in integers: the share's current balance minus the quantity at the source, plus the quantity
+ * at the recipient. This is the only case that occurs: the edit route refuses a posted
+ * operation before the form renders (`/operations/$operationId/edit`), and a draft never affected
+ * balances (§6.2), so creating and editing a draft are computed the same way.
  *
- * Механізм стану показує обидві частки того самого тримача. Нове введення починається
- * з нуля; повернення додає кількість до наявної частки на зберіганні.
+ * A state mechanism shows both shares of the same holder. A new commissioning starts
+ * from zero; a return adds the quantity to the existing share in storage.
  *
- * Це швидкий зворотний зв'язок, а не правило: авторитетну відмову дає бекенд.
+ * This is quick feedback, not a rule: the authoritative refusal comes from the backend.
  */
 export function postingConsequences(input: {
   readonly primitive: MovementPrimitive;
@@ -80,7 +80,7 @@ export function postingConsequences(input: {
     }
 
     if (includeDestination) {
-      // Переміщення переносить запуск; надходження кладе на зберігання.
+      // A movement carries the launch over; an intake puts into storage.
       const destinationLaunch = primitive === 'TRANSFER' ? line.launch : null;
       const availableMilli =
         primitive === 'COMMISSION'

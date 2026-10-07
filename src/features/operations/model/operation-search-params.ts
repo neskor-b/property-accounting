@@ -5,9 +5,9 @@ function optionalFilterText() {
 }
 
 /**
- * Стан «усі» в маршруті не зберігається: відсутність фільтра і є «усі», тож
- * URL лишається коротким, а дефолт не доводиться повторювати у двох місцях.
- * `catch` скрізь — маршрут із зіпсованим параметром має відкритись, а не впасти.
+ * The «all» state is not stored in the route: the absence of a filter is «all», so
+ * the URL stays short and the default does not have to be repeated in two places.
+ * `catch` everywhere: a route with a corrupted parameter must open, not crash.
  */
 export const operationSearchParamsSchema = z.object({
   operationTypeId: optionalFilterText(),

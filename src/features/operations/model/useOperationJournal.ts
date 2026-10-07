@@ -26,9 +26,9 @@ function withField<Key extends keyof OperationFilterValues>(
 }
 
 /**
- * Маршрут — єдиний власник застосованих фільтрів і сторінки. Пошукового рядка
- * тут немає взагалі (§8.3), тому й дебаунсу, який мають два інші списки, теж:
- * кожна зміна фільтра — одна навігація на «Застосувати».
+ * The route is the single owner of the applied filters and the page. There is no search string
+ * here at all (§8.3), so there is no debounce either, which the two other lists have:
+ * each filter change is one navigation on «Застосувати».
  */
 export function useOperationJournal() {
   const params = operationsRoute.useSearch();

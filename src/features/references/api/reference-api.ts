@@ -13,8 +13,8 @@ const referenceKeys = {
   list: (kind: ReferenceKind) => [...referenceKeys.lists(), kind] as const,
 };
 
-// Фіча `responsible-people` редагує особу власним каналом, а `ReferenceSelect` читає особи цим
-// кешем: після збереження особи кеш цього виду мусить оновитися.
+// The `responsible-people` feature edits a person through its own channel, and `ReferenceSelect` reads people through this
+// cache: after a person is saved, the cache of this kind must be refreshed.
 export function invalidateReferenceOptions(queryClient: QueryClient, kind: ReferenceKind): Promise<void> {
   return queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
 }
@@ -30,9 +30,9 @@ export function useReferenceOptions(kind: ReferenceKind) {
   }));
 }
 
-// Створення довідникового запису з форми, що ним користується (§8.7). Інвалідація націлена на
-// один вид: п'ять довідників — п'ять незалежних кешів, і створення книги не має причини
-// перевантажувати статуси.
+// Creating a catalog record from the form that uses it (§8.7). Invalidation targets
+// one kind: five catalogs are five independent caches, and creating a book has no reason
+// to reload statuses.
 export function useCreateReference(kind: ReferenceKind) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -51,9 +51,9 @@ export function useCreateReference(kind: ReferenceKind) {
   });
 }
 
-// Перейменування довідникового запису (канал `update` — операція саме зміна назви, назва хука
-// відображає цю дію, а не назву каналу). Інвалідація, як і в useCreateReference, націлена лише
-// на цей вид довідника.
+// Renaming a catalog record (the `update` channel is an operation that is precisely a rename, the hook name
+// reflects this action, not the channel name). Invalidation, as in useCreateReference, targets only
+// this catalog kind.
 export function useRenameReference(kind: ReferenceKind) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -64,15 +64,15 @@ export function useRenameReference(kind: ReferenceKind) {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
-      // LOCATION і STATUS живлять прогрес налаштування на головній; RESPONSIBLE_PERSON туди
-      // не входить, але потрібна там для розподілу вартості за відповідальними особами.
+      // LOCATION and STATUS feed the setup progress on the home screen; RESPONSIBLE_PERSON is not
+      // part of it, but is needed there for the cost distribution by responsible people.
       if (kind === 'LOCATION' || kind === 'RESPONSIBLE_PERSON' || kind === 'STATUS') void invalidateHome(queryClient);
     },
   });
 }
 
-// Деактивація довідникового запису. Запис лишається в довіднику (історія операцій його
-// потребує), але зникає з вибору для нових операцій — інвалідація так само за видом.
+// Deactivating a catalog record. The record stays in the catalog (the operation history
+// needs it) but disappears from the choice for new operations; invalidation is likewise by kind.
 export function useDeactivateReference(kind: ReferenceKind) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -83,10 +83,10 @@ export function useDeactivateReference(kind: ReferenceKind) {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
-      // Дзеркально до `useRenameReference`: LOCATION і STATUS входять у прогрес налаштування
-      // на головній, тож зникнення останнього активного запису має повертати крок у невиконані;
-      // RESPONSIBLE_PERSON інвалідується з тієї самої причини, що й вище, — розподіл вартості
-      // за відповідальними особами, не прогрес налаштування.
+      // Mirrors `useRenameReference`: LOCATION and STATUS are part of the setup progress
+      // on the home screen, so the disappearance of the last active record must return the step to the unfinished ones;
+      // RESPONSIBLE_PERSON is invalidated for the same reason as above: the cost distribution
+      // by responsible people, not the setup progress.
       if (kind === 'LOCATION' || kind === 'RESPONSIBLE_PERSON' || kind === 'STATUS') {
         void invalidateHome(queryClient);
       }

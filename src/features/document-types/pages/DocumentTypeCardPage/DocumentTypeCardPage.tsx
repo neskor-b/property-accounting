@@ -11,8 +11,8 @@ const documentTypeCardRoute = getRouteApi('/document-types/$documentTypeId');
 
 export function DocumentTypeCardPage() {
   const { documentTypeId } = documentTypeCardRoute.useParams();
-  // Той самий кешований перелік, що читає таблиця налаштувань: конфігурація — десятки рядків,
-  // і окремий канал читання одного типу дав би другий шлях до тих самих даних.
+  // The same cached list the settings table reads: the configuration is dozens of rows,
+  // and a separate channel for reading one type would give a second path to the same data.
   const catalog = useDocumentTypes(true);
 
   const documentType = catalog.data?.find((type) => type.id === documentTypeId) ?? null;

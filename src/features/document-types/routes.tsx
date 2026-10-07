@@ -1,8 +1,8 @@
 import { type AnyRoute, createRoute } from '@tanstack/react-router';
 import { DocumentTypeCardPage } from './pages/DocumentTypeCardPage';
 
-// Навігаційного пункту фіча не має: картка типу досяжна лише з вкладки «Типи документів»
-// екрана налаштувань, який уже стоїть у меню.
+// The feature has no navigation item: the type card is reachable only from the «Типи документів» tab
+// of the settings screen, which is already in the menu.
 export function createDocumentTypeRoutes<TParent extends AnyRoute>(parentRoute: TParent) {
   const cardRoute = createRoute({
     getParentRoute: () => parentRoute,

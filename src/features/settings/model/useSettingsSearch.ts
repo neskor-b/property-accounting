@@ -19,8 +19,8 @@ export function useSettingsSearch() {
     query,
     enteredQuery,
     setEnteredQuery,
-    // Пошук стосується переліку однієї вкладки: у сусідній вкладці той самий текст означав би
-    // інший відбір, тож перемикання вкладки його скидає.
+    // The search applies to the list of one tab: in the neighbouring tab the same text would mean
+    // a different selection, so switching the tab resets it.
     selectTab: (nextTab: SettingsTab) => {
       setEnteredQuery('');
       navigate({ search: (current) => ({ ...current, tab: nextTab, query: '' }) });

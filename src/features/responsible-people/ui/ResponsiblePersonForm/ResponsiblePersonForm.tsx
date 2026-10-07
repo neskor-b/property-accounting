@@ -11,7 +11,7 @@ import { useReferenceOptions } from '../../../references';
 import { useCreateResponsiblePerson, useUpdateResponsiblePerson } from '../../api/responsible-people-api';
 import { genderLabels } from '../../model/person-copy';
 
-// Що означає кожен варіант: від цього залежить, як відмінюється ПІБ у документах.
+// What each option means: how the full name is declined in documents depends on it.
 const genderHints = {
   AUTO: 'Рід визначається за іменем і по батькові; якщо не вдалося — чоловічі правила й попередження.',
   MASCULINE: 'ПІБ завжди відмінюється за чоловічими правилами.',
@@ -19,9 +19,9 @@ const genderHints = {
 } as const;
 
 type Props = {
-  // `null` — створення нової особи.
+  // `null` means creating a new person.
   readonly person: ResponsiblePersonDto | null;
-  // Лише активні реквізити, у заданому порядку: для кожного є поле.
+  // Only active requisites, in the given order: each has a field.
   readonly attributes: readonly PersonAttributeDto[];
   readonly onSaved: (personId: string) => void;
   readonly onCancel: () => void;
@@ -38,7 +38,7 @@ type PersonFormValues = z.infer<typeof personFormSchema>;
 
 const genderValues = ['AUTO', 'MASCULINE', 'FEMININE'] as const;
 
-// Форму монтує сторінка, коли особа й реквізити вже завантажені: `defaultValues` береться з особи.
+// The page mounts the form when the person and requisites are already loaded: `defaultValues` is taken from the person.
 export function ResponsiblePersonForm({ person, attributes, onSaved, onCancel }: Props) {
   const { notification } = AntdApp.useApp();
   const formId = useId();
@@ -57,8 +57,8 @@ export function ResponsiblePersonForm({ person, attributes, onSaved, onCancel }:
     },
   });
   const locations = useReferenceOptions('LOCATION');
-  // Неактивне місце лишається в переліку, лише якщо особу за ним уже закріплено: нове закріплення
-  // за деактивованим місцем бекенд відхиляє, а наявне не заважає зберегти інші зміни.
+  // An inactive place stays in the list only if the person is already assigned to it: the backend rejects a new assignment
+  // to a deactivated place, while an existing one does not prevent saving other changes.
   const locationOptions = (locations.data ?? [])
     .filter((location) => location.isActive || person?.locationIds.includes(location.id))
     .map((location) => ({ value: location.id, label: location.isActive ? location.name : `${location.name} (неактивне)` }));
@@ -89,7 +89,7 @@ export function ResponsiblePersonForm({ person, attributes, onSaved, onCancel }:
   const gender = useWatch({ control, name: 'gender' });
 
   return (
-    // Картку, що огортає форму, дає сторінка в іншій фічі; тут — як на формі документа: смуга дій усередині картки.
+    // The card wrapping the form is provided by the page in another feature; here, as on the document form: the action strip inside the card.
     <Form layout="vertical" onFinish={() => void handleSubmit(submit)()}>
       <Card>
         <FormSection title="Особа" description="За цим ім'ям особу обирають в операціях і документах з шаблонів.">
