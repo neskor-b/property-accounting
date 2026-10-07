@@ -7,7 +7,7 @@ import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { InfoHint } from '../../../../renderer/lib/components';
 import { useOperationTypes } from '../../../operation-types';
 import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
-import { mechanismCopy } from '../../model/mechanism-copy';
+import { mechanismTexts } from '../../model/mechanism-texts';
 import { operationSaveFailureField } from '../../model/operation-save-failure';
 import { useBalancePreview } from '../../model/useBalancePreview';
 import { OperationHeaderFields } from '../OperationHeaderFields';
@@ -57,7 +57,7 @@ export function OperationForm({
     scope,
     currentType,
   });
-  const copy = mechanismCopy(selectedPrimitive);
+  const texts = mechanismTexts(selectedPrimitive);
 
   async function submit(values: OperationFormValues, save: SaveOperation): Promise<void> {
     try {
@@ -85,8 +85,8 @@ export function OperationForm({
           <Card
             title={
               <Flex align="center" gap={6}>
-                {copy.holderCardTitle}
-                <InfoHint text={copy.holderHint} />
+                {texts.holderCardTitle}
+                <InfoHint text={texts.holderHint} />
               </Flex>
             }
             size="small"
@@ -111,9 +111,9 @@ export function OperationForm({
             loading={isSaving}
             onClick={handleSubmit((values) => submit(values, onSaveAndPost))}
           >
-            {copy.postAction}
+            {texts.postAction}
           </Button>
-          <InfoHint text={copy.draftHint} />
+          <InfoHint text={texts.draftHint} />
         </Space>
       </Form>
     </FormProvider>
@@ -125,7 +125,7 @@ export function OperationForm({
 function OperationLinesCard({ primitive }: { readonly primitive: MovementPrimitive | null }) {
   const preview = useBalancePreview(primitive);
   return (
-    <Card title={mechanismCopy(primitive).linesTitle} size="small" className={styles.card}>
+    <Card title={mechanismTexts(primitive).linesTitle} size="small" className={styles.card}>
       <OperationLinesFields primitive={primitive} preview={preview} />
     </Card>
   );

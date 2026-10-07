@@ -6,7 +6,7 @@ import { formFieldFor } from '../../../../renderer/lib/components';
 import { formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/format-quantity';
 import { InventoryItemSelect } from '../../../inventory';
 import { lineShares, type PreviewSide } from '../../model/balance-preview';
-import { mechanismCopy, type BalanceSide } from '../../model/mechanism-copy';
+import { mechanismTexts, type BalanceSide } from '../../model/mechanism-texts';
 import { changesServiceState, takesFromSource } from '../../model/mechanism-sides';
 import { emptyOperationLine, type OperationFormInput } from '../../model/operation-form-schema';
 import type { PostingConsequence } from '../../model/posting-consequences';
@@ -33,7 +33,7 @@ function gridClassName(balanceSides: readonly BalanceSide[]): string {
 export function OperationLinesFields({ primitive, preview }: OperationLinesFieldsProps) {
   const { control } = useFormContext<OperationFormInput>();
   const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
-  const { balanceSides, quantityColumn } = mechanismCopy(primitive);
+  const { balanceSides, quantityColumn } = mechanismTexts(primitive);
 
   return (
     <div className={styles.lines}>
@@ -118,7 +118,7 @@ function OperationLineRow({
   });
 
   const inventoryItemId = itemField.value;
-  const { balanceSides } = mechanismCopy(primitive);
+  const { balanceSides } = mechanismTexts(primitive);
   const summary = preview.summaries.get(inventoryItemId) ?? null;
   const lineNumber = index + 1;
 
@@ -211,8 +211,8 @@ type LineQuantityPreviewProps = {
 // keystroke, kept below the row so typing does not re-render the line's item select.
 function LineQuantityPreview({ index, primitive, preview, unit }: LineQuantityPreviewProps) {
   const consequences = useLineConsequences({ index, primitive, preview });
-  const copy = mechanismCopy(primitive);
-  const { balanceSides } = copy;
+  const texts = mechanismTexts(primitive);
+  const { balanceSides } = texts;
   const sourceConsequence = consequences.find((row) => row.holder === 'SOURCE');
   const shortageError =
     preview.source.status === 'ready' && sourceConsequence?.isNegative
@@ -231,7 +231,7 @@ function LineQuantityPreview({ index, primitive, preview, unit }: LineQuantityPr
         {(field) => (
           <Input
             id={`operation-line-${index}-quantity`}
-            aria-label={copy.quantityAriaLabel}
+            aria-label={texts.quantityAriaLabel}
             inputMode="decimal"
             placeholder="0"
             suffix={unit}

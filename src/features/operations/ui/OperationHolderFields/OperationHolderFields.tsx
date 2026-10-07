@@ -10,7 +10,7 @@ import {
   hasDestinationFields,
   takesFromSource,
 } from '../../model/mechanism-sides';
-import { mechanismCopy } from '../../model/mechanism-copy';
+import { mechanismTexts } from '../../model/mechanism-texts';
 import type { OperationFormInput } from '../../model/operation-form-schema';
 
 const Field = formFieldFor<OperationFormInput>();
@@ -30,7 +30,7 @@ export function OperationHolderFields({ primitive }: OperationHolderFieldsProps)
   const { control } = useFormContext<OperationFormInput>();
   const hasSource = takesFromSource(primitive);
   const hasDestination = hasDestinationFields(primitive);
-  const { sourceHeading, destinationHeading } = mechanismCopy(primitive);
+  const { sourceHeading, destinationHeading } = mechanismTexts(primitive);
 
   const sourceLocationId = useWatch({ control, name: 'sourceLocationId' });
   const sourcePersonId = useWatch({ control, name: 'sourcePersonId' });

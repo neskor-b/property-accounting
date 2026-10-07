@@ -8,7 +8,7 @@ export type BalanceSide = {
 };
 
 /** Every user-facing text of the operation wizard that depends on the mechanism. */
-export type MechanismCopy = {
+export type MechanismTexts = {
   readonly dateLabel: string;
   readonly holderCardTitle: string;
   readonly holderHint: string;
@@ -31,7 +31,7 @@ export type MechanismCopy = {
   readonly emptyHolderMessage: string;
 };
 
-const movementCopy = {
+const movementTexts = {
   dateLabel: 'Дата операції',
   holderCardTitle: 'Рух майна',
   holderHint:
@@ -52,9 +52,9 @@ const movementCopy = {
     'Цього майна немає у вибраного джерела. Виберіть інше майно або змініть джерело.',
   noEligibleShareMessage: null,
   emptyHolderMessage: 'У вибраного джерела немає доступного майна.',
-} satisfies Omit<MechanismCopy, 'balanceSides'>;
+} satisfies Omit<MechanismTexts, 'balanceSides'>;
 
-const serviceStateCopy = {
+const serviceStateTexts = {
   holderCardTitle: 'Стан майна',
   holderHint:
     'Змінюється стан майна. Місце, відповідальна особа та загальна кількість залишаються тими самими.',
@@ -66,15 +66,15 @@ const serviceStateCopy = {
   cardMovementTitle: 'Зміна стану майна',
   holderLacksItem:
     'Цього майна немає у вибраному місці та особи. Виберіть інше майно або змініть місце чи особу.',
-} satisfies Partial<MechanismCopy>;
+} satisfies Partial<MechanismTexts>;
 
-const table: Readonly<Record<MovementPrimitive, MechanismCopy>> = {
+const table: Readonly<Record<MovementPrimitive, MechanismTexts>> = {
   INCOMING: {
-    ...movementCopy,
+    ...movementTexts,
     balanceSides: [{ holder: 'DESTINATION', columnTitle: 'Залишок', cellLabel: 'Залишок:' }],
   },
   TRANSFER: {
-    ...movementCopy,
+    ...movementTexts,
     sourceHeading: 'Звідки',
     destinationHeading: 'Куди',
     balanceSides: [
@@ -83,12 +83,12 @@ const table: Readonly<Record<MovementPrimitive, MechanismCopy>> = {
     ],
   },
   OUTGOING: {
-    ...movementCopy,
+    ...movementTexts,
     balanceSides: [{ holder: 'SOURCE', columnTitle: 'Залишок', cellLabel: 'Залишок:' }],
   },
   COMMISSION: {
-    ...movementCopy,
-    ...serviceStateCopy,
+    ...movementTexts,
+    ...serviceStateTexts,
     dateLabel: 'Дата введення в експлуатацію',
     linesTitle: 'Майно до введення в експлуатацію',
     quantityColumn: 'Кількість до введення',
@@ -105,8 +105,8 @@ const table: Readonly<Record<MovementPrimitive, MechanismCopy>> = {
     ],
   },
   DECOMMISSION: {
-    ...movementCopy,
-    ...serviceStateCopy,
+    ...movementTexts,
+    ...serviceStateTexts,
     dateLabel: 'Дата повернення на зберігання',
     linesTitle: 'Майно до повернення на зберігання',
     quantityColumn: 'Кількість до повернення',
@@ -124,14 +124,14 @@ const table: Readonly<Record<MovementPrimitive, MechanismCopy>> = {
   },
 };
 
-const noMechanismCopy: MechanismCopy = { ...movementCopy, balanceSides: [] };
+const noMechanismTexts: MechanismTexts = { ...movementTexts, balanceSides: [] };
 
 /**
  * Every user-facing text that depends on the movement mechanism, in one exhaustive table.
- * `mechanismCopy(null)` is the wizard before an operation type is chosen: movement wording and
+ * `mechanismTexts(null)` is the wizard before an operation type is chosen: movement wording and
  * no balance columns. `noEligibleShareMessage` is `null` when every share of the holder is
- * eligible (movement mechanisms). Mechanism-independent copy stays with the component.
+ * eligible (movement mechanisms). Mechanism-independent texts stay with the component.
  */
-export function mechanismCopy(primitive: MovementPrimitive | null): MechanismCopy {
-  return primitive === null ? noMechanismCopy : table[primitive];
+export function mechanismTexts(primitive: MovementPrimitive | null): MechanismTexts {
+  return primitive === null ? noMechanismTexts : table[primitive];
 }

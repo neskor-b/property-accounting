@@ -6,7 +6,7 @@ import type { OperationCardLineDto } from '../../../../shared/contracts';
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { formatShareState } from '../../lib/format-share';
-import { mechanismCopy } from '../../model/mechanism-copy';
+import { mechanismTexts } from '../../model/mechanism-texts';
 import { changesServiceState } from '../../model/mechanism-sides';
 import styles from './OperationMovementTable.module.css';
 
@@ -93,7 +93,7 @@ function operationLineColumns({
   readonly source: OperationMovementSide | null;
   readonly destination: OperationMovementSide | null;
 }): ColumnsType<OperationCardLineDto> {
-  const copy = mechanismCopy(primitive);
+  const texts = mechanismTexts(primitive);
   function balanceGroup(
     impact: 'sourceQuantityImpact' | 'destinationQuantityImpact',
     heading: ReactNode,
@@ -155,7 +155,7 @@ function operationLineColumns({
           balanceGroup(
             'sourceQuantityImpact',
             <SideHeading
-              label={copy.sourceSideLabel}
+              label={texts.sourceSideLabel}
               side={source}
             />,
           ),
@@ -166,7 +166,7 @@ function operationLineColumns({
           balanceGroup(
             'destinationQuantityImpact',
             <SideHeading
-              label={copy.destinationSideLabel}
+              label={texts.destinationSideLabel}
               side={destination}
             />,
           ),

@@ -6,7 +6,7 @@ import dayjs from 'dayjs';
 import { formFieldFor } from '../../../../renderer/lib/components';
 import { BasisDocumentSelect } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
-import { mechanismCopy } from '../../model/mechanism-copy';
+import { mechanismTexts } from '../../model/mechanism-texts';
 import { hasDestinationFields, takesFromSource } from '../../model/mechanism-sides';
 import type { OperationFormInput } from '../../model/operation-form-schema';
 
@@ -89,7 +89,7 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
           <Field
             name="operationDate"
             id="operation-date"
-            label={mechanismCopy(selectedOperationType?.primitive ?? primitiveScope).dateLabel}
+            label={mechanismTexts(selectedOperationType?.primitive ?? primitiveScope).dateLabel}
             required
             spacing="none"
           >

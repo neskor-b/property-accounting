@@ -24,7 +24,7 @@ import {
   useOperationTagsMutation,
   useUpdateOperationMutation,
 } from '../../api/operation-api';
-import { mechanismCopy } from '../../model/mechanism-copy';
+import { mechanismTexts } from '../../model/mechanism-texts';
 import { operationFormValuesFromCard } from '../../model/operation-form-values';
 import { operationPostRequest } from '../../model/operation-post-request';
 import { useCommissionOffer } from '../../ui/CommissionOffer';
@@ -133,7 +133,7 @@ export function OperationCardPage() {
             </Button>
             <Popconfirm
               title="Провести операцію?"
-              description={mechanismCopy(cardOperation.primitive).postConfirm}
+              description={mechanismTexts(cardOperation.primitive).postConfirm}
               okText="Провести"
               cancelText="Скасувати"
               onConfirm={() =>
@@ -172,7 +172,7 @@ export function OperationCardPage() {
               }
             />
 
-            <Card title={`${mechanismCopy(operation.primitive).cardMovementTitle} · ${formatUkrainianCount(operation.lines.length, positionForms)}`}>
+            <Card title={`${mechanismTexts(operation.primitive).cardMovementTitle} · ${formatUkrainianCount(operation.lines.length, positionForms)}`}>
               <OperationMovementTable
                 primitive={operation.primitive}
                 lines={operation.lines}

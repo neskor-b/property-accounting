@@ -5,7 +5,7 @@ import type { MovementPrimitive } from '../../../../shared/schemas';
 import { SearchSelect, type SearchSelectOption } from '../../../../renderer/lib/components';
 import { formatInventoryItemLabel } from '../../../inventory';
 import { useHolderShareOptionSource } from '../../api/operation-api';
-import { mechanismCopy } from '../../model/mechanism-copy';
+import { mechanismTexts } from '../../model/mechanism-texts';
 import { UNSELECTED_SHARE } from '../../model/mechanism-sides';
 import {
   holderShareOffer,
@@ -77,7 +77,7 @@ function HolderShareSelect({
   readonly holder: NonNullable<OperationLineShareSelectProps['holder']>;
 }) {
   const { inventoryItemId, serviceOperationId } = line;
-  const copy = mechanismCopy(primitive);
+  const texts = mechanismTexts(primitive);
   const launch = lineShareLaunch(primitive, serviceOperationId);
   const value = inventoryItemId === '' ? '' : shareValue(inventoryItemId, launch);
   const shares = itemShares === null ? null : sortedEligibleShares(primitive, itemShares);
@@ -120,9 +120,9 @@ function HolderShareSelect({
     inventoryItemId === '' || shares === null || itemShares === null
       ? undefined
       : itemShares.length === 0
-        ? copy.holderLacksItem
+        ? texts.holderLacksItem
         : shares.length === 0
-          ? (copy.noEligibleShareMessage ?? undefined)
+          ? (texts.noEligibleShareMessage ?? undefined)
           : selectedShare !== undefined || launch === UNSELECTED_SHARE
             ? undefined
             : launch === ''
@@ -143,7 +143,7 @@ function HolderShareSelect({
         onBlur={onBlur}
         emptyNotice={
           <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4 }}>
-            {copy.emptyHolderMessage}
+            {texts.emptyHolderMessage}
           </Typography.Text>
         }
         popupAction={null}
