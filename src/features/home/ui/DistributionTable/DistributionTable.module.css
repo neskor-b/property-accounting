@@ -34,3 +34,9 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+.childRow {
+  display: block;
+  text-align: left;
+  padding-left: 40px;
+}

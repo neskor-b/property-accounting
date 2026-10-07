@@ -43,7 +43,11 @@ export function DistributionTable({ rows, totalValueMinor }: DistributionTablePr
                 {name}
               </Link>
             ) : (
-              <Link to="/inventory" search={{ query: '', personId: item.referenceId }}>
+              <Link
+                className={styles.childRow}
+                to="/inventory"
+                search={{ query: '', personId: item.referenceId }}
+              >
                 {name}
               </Link>
             );
@@ -77,9 +81,9 @@ export function DistributionTable({ rows, totalValueMinor }: DistributionTablePr
       ]}
       expandable={{
         defaultExpandAllRows: false,
+        childrenColumnName: 'children',
         rowExpandable: (item) => (item.children?.length ?? 0) > 0,
       }}
-      childrenColumnName="children"
       locale={{
         emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Залишків ще немає" />,
       }}
