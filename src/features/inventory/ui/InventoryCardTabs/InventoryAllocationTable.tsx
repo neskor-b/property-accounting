@@ -90,7 +90,7 @@ export function InventoryAllocationTable({
               {row.kind === 'location'
                 ? `Відповідальних: ${responsibleCount(row)}`
                 : row.children?.length
-                  ? `Дат введення: ${row.children.length}`
+                  ? `Введення в експлуатацію: ${row.children.length}`
                   : null}
             </span>
           </span>
