@@ -2,7 +2,11 @@ import { App as AntdApp, Flex, Form, Input, Modal, Select, Switch, Typography } 
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { primitiveGroups, primitiveHint, primitiveLabel } from '../../lib/primitive-label';
+import {
+  primitiveGroups,
+  primitiveHint,
+  primitiveLabel,
+} from '../../../../renderer/lib/primitive-label';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 
 const schema = z.object({

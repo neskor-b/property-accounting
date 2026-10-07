@@ -6,6 +6,3 @@ export { useOperationTypes } from './api/operation-type-api';
 
 // The settings tab that edits operation types.
 export { OperationTypeSection } from './ui/OperationTypeSection';
-
-// The operation wizard names a mechanism for which there is no active type (share spec §5.1).
-export { primitiveLabel } from './lib/primitive-label';

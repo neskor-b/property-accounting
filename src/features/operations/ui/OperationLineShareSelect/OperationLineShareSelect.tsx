@@ -91,7 +91,8 @@ function HolderShareSelect({
   // The holder's shares arrive by query after the line already got its item from a prefill or a
   // draft, and the chosen share must be in form state to submit, so the sole eligible share is
   // filled in once known. `needsSoleShare` admits only an unchosen or storage launch, so a saved
-  // share is never overwritten.
+  // eligible share is never overwritten; a saved storage share the mechanism cannot take gives way
+  // to the sole eligible one.
   const needsSoleShare =
     inventoryItemId !== '' &&
     soleLaunch !== null &&

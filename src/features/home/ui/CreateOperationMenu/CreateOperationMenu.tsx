@@ -4,7 +4,7 @@ import { DownOutlined, PlusOutlined } from '@ant-design/icons';
 import { useNavigate } from '@tanstack/react-router';
 import type { HomeQuickActionDto } from '../../../../shared/contracts';
 import { movementPrimitiveSchema } from '../../../../shared/schemas';
-import { primitiveLabel } from '../../../operation-types';
+import { primitiveLabel } from '../../../../renderer/lib/primitive-label';
 
 type CreateOperationMenuProps = {
   readonly quickActions: readonly HomeQuickActionDto[];

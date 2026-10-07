@@ -1,5 +1,10 @@
 import { useEffect, useEffectEvent } from 'react';
 
+/**
+ * Runs `callback` once `delayMilliseconds` have passed without `delayMilliseconds` or any of
+ * `dependencies` changing; each change, and unmount, clears the pending timer. The callback that
+ * runs is always the one from the latest render. It also runs once after mount.
+ */
 export function useDebouncedCallback(
   callback: () => void,
   delayMilliseconds: number,

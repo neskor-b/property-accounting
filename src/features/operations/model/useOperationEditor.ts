@@ -5,8 +5,9 @@ import { usePostOperationMutation, useUpdateOperationMutation } from '../api/ope
 
 /**
  * `operationId === null` is create; a string is edit. Both mutations reject with the shared
- * `RendererError`, and only one of the two is ever active per hook instance, so `failure` and
- * `isSaving` read whichever mode this instance is in — no combining logic needed.
+ * `RendererError`, which `saveDraft` and `saveAndPost` pass on to the caller. Only one of the two
+ * mutations is ever active per hook instance, so `isSaving` reads whichever mode this instance is
+ * in — no combining logic needed.
  *
  * `inventoryIdAfterPosting`: a wizard opened by an action on a share from a property card returns to that card
  * after posting (share spec §5.1); a draft opens its own operation card.

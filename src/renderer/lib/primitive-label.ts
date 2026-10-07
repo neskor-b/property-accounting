@@ -1,7 +1,11 @@
-import type { MovementPrimitive } from '../../../shared/schemas';
+import type { MovementPrimitive } from '../../shared/schemas';
 
-// The mechanism of an operation type is a closed set in code (core §3). The maps belong to the feature that shows
-// the type configuration; the operation journal names a movement with a sentence, not with this label.
+/**
+ * Ukrainian names, hints and menu grouping for the five movement mechanisms. The mechanism is a
+ * closed set in code (core §3), so this is a leaf module shared by every feature that names one:
+ * the operation-type settings, the home quick-create menu and the operation wizard. The operation
+ * journal names a movement with a sentence, not with this label.
+ */
 const labels: Readonly<Record<MovementPrimitive, string>> = {
   INCOMING: 'Надходження',
   TRANSFER: 'Переміщення',

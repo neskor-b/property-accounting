@@ -1,7 +1,7 @@
 import { Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { OperationTypeDto } from '../../../../shared/contracts';
-import { primitiveLabel } from '../../lib/primitive-label';
+import { primitiveLabel } from '../../../../renderer/lib/primitive-label';
 import { AllowedDocumentTypesCell } from './AllowedDocumentTypesCell';
 import { BasisRequiredSwitch } from './BasisRequiredSwitch';
 import { OperationTypeActions } from './OperationTypeActions';
