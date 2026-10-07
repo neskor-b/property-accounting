@@ -2,8 +2,8 @@ import type BetterSqlite3 from 'better-sqlite3';
 import type { RecordTagKind } from '../../application/ports/record-tag-repository';
 
 /**
- * Читання відокремлене від запису (`docs/rules/backend.md` §5). Назви таблиці
- * й стовпця беруться із закритого переліку, а не з введення користувача.
+ * Reading is separated from writing (`docs/rules/backend.md` §5). Table and column
+ * names come from a closed list, not from user input.
  */
 export function recordTagTable(kind: RecordTagKind): {
   readonly table: 'document_tags' | 'operation_tags';

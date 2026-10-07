@@ -7,8 +7,8 @@ export const BACKUP_FORMAT_VERSION = 1;
 export const BACKUP_FILE_EXTENSION = 'pabak';
 
 /**
- * Заголовок читається лише з обмеженого префікса: чужий файл без переводу
- * рядка не має змусити застосунок прочитати себе цілком.
+ * The header is read only from a bounded prefix: a foreign file with no line
+ * break must not make the application read itself in full.
  */
 const MAXIMUM_HEADER_BYTES = 8 * 1024;
 const HEADER_TERMINATOR = 0x0a;
@@ -66,9 +66,9 @@ export function encodeBackupContainer(input: {
 }
 
 /**
- * Порядок перевірок навмисний: спершу «це взагалі наш файл», потім «чи вміє
- * ця версія застосунку його прочитати», потім цілість тіла, і лише тоді
- * сумісність схеми. Так відмова завжди називає першу справжню причину.
+ * The order of checks is deliberate: first "is this our file at all", then "can
+ * this version of the application read it", then body integrity, and only then
+ * schema compatibility. This way a failure always names the first real cause.
  */
 export function decodeBackupContainer(
   container: Buffer,
@@ -100,7 +100,7 @@ export function decodeBackupContainer(
   return ok({ header, body });
 }
 
-/** Дата в назві — єдина памʼять про копію, яку веде застосунок (рішення 79). */
+/** The date in the name is the only memory of a copy the application keeps (decision 79). */
 export function defaultBackupFileName(now: Date): string {
   return `property-accounting-${now.toISOString().slice(0, 10)}.${BACKUP_FILE_EXTENSION}`;
 }

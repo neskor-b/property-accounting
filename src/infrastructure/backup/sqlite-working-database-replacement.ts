@@ -33,7 +33,7 @@ function interrupted(): MaintenanceError {
   };
 }
 
-/** Кожна причина відмови кодека має власне речення: користувач має знати, що робити далі. */
+/** Every codec failure reason has its own sentence: the user must know what to do next. */
 function decodeFailure(failure: BackupDecodeFailure): MaintenanceError {
   switch (failure.reason) {
     case 'NOT_A_BACKUP':
@@ -61,9 +61,9 @@ function decodeFailure(failure: BackupDecodeFailure): MaintenanceError {
 }
 
 /**
- * Файлова частина заміни. Кандидат і зсунутий убік старий файл лежать поруч із
- * робочою базою: `rename` між томами не атомарний (рішення 88). Зʼєднання
- * закривається лише перед підміною, а невдала підміна відкочується (рішення 85).
+ * The file part of the replacement. The candidate and the old file moved aside lie next to
+ * the working database: `rename` across volumes is not atomic (decision 88). The connection
+ * is closed only before the swap, and a failed swap is rolled back (decision 85).
  */
 export class SqliteWorkingDatabaseReplacement implements WorkingDatabaseReplacement {
   public constructor(

@@ -34,9 +34,9 @@ function destinationUnwritable(): MaintenanceError {
 }
 
 /**
- * Знімок робиться онлайн-механізмом SQLite, а не копіюванням активного файла:
- * `.backup()` віддає один консолідований файл, тож `-wal` і `-shm` із копією
- * не подорожують (§10). Робоча база в цьому шляху лише читається.
+ * The snapshot is made with the SQLite online mechanism, not by copying the active file:
+ * `.backup()` yields one consolidated file, so `-wal` and `-shm` do not
+ * travel with the copy (§10). The working database is only read on this path.
  */
 export class SqliteDatabaseSnapshotGateway implements DatabaseSnapshotGateway {
   public constructor(
@@ -72,8 +72,8 @@ export class SqliteDatabaseSnapshotGateway implements DatabaseSnapshotGateway {
   }
 
   /**
-   * Тимчасовий файл лежить у теці призначення, а не в системній: `rename`
-   * між томами не є атомарним і просто падає.
+   * The temporary file lives in the destination folder, not in the system one: `rename`
+   * across volumes is not atomic and simply fails.
    */
   public async sealSnapshot(input: {
     readonly snapshot: DatabaseSnapshot;

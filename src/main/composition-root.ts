@@ -80,8 +80,8 @@ let databaseContext: DatabaseContext | undefined;
 let mainWindow: BrowserWindow | undefined;
 let applicationUrl: string | undefined;
 let handlersRegistered = false;
-/** Сеансовий, а не привʼязаний до бази: заміна робочої бази (11b) перереєстровує хендлери, але
- * вже експортовані файли від цього нікуди не діваються. */
+/** Session-scoped, not bound to the database: replacing the working database (11b) re-registers handlers, but
+ * files already exported are unaffected by it. */
 const exportedFiles = createExportedFiles({
   fileExists: existsSync,
   openFile: (filePath) => shell.openPath(filePath),

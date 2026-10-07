@@ -15,7 +15,7 @@ const inventoryDocumentLinkTables = `
     ON inventory_document_links(document_id);
 `;
 
-/** Категорія майна — окремий реквізит картки; відсутність рядка означає «без категорії». */
+/** The inventory category is a separate card attribute; a missing row means "no category". */
 const inventoryAttributeTables = `
   CREATE TABLE IF NOT EXISTS inventory_categories (
     id TEXT PRIMARY KEY NOT NULL,
@@ -99,7 +99,7 @@ const responsiblePersonAttributeTables = `
 `;
 
 /**
- * Закріплення особи за місцем — підказка вибору, не частина ключа залишку (рішення 56).
+ * Pinning a person to a place is a selection hint, not part of the balance key (decision 56).
  */
 const locationPersonAssignmentTables = `
   CREATE TABLE IF NOT EXISTS location_person_assignments (

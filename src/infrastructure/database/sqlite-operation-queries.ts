@@ -64,7 +64,7 @@ const journalSelect = `
   LEFT JOIN responsible_people AS destination_person ON destination_person.id = operations.destination_person_id
 `;
 
-/** Лише читання: жодного INSERT, UPDATE чи транзакції в цьому файлі. */
+/** Read-only: no INSERT, UPDATE or transaction in this file. */
 export class SqliteOperationQueries implements OperationQueryRepository {
   public constructor(private readonly sqlite: BetterSqlite3.Database) {}
 
@@ -225,7 +225,7 @@ export class SqliteOperationQueries implements OperationQueryRepository {
     }
   }
 
-  /** Один екранний запит: поточна проєкція для чернетки й історичний fold для проведеної. */
+  /** One screen query: the current projection for a draft and a historical fold for a posted operation. */
   private readCardLines(
     operationId: string,
     state: OperationCardDto['state'],

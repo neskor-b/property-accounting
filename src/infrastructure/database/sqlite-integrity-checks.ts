@@ -7,7 +7,7 @@ import type {
 } from '../../application/ports/database-maintenance';
 import { readStructureCheck } from './structure-check';
 
-/** Читання без запису: звіт ніколи нічого не виправляє сам. */
+/** Read without writing: the report never fixes anything itself. */
 export class SqliteIntegrityChecks implements DatabaseIntegrityChecks {
   public constructor(private readonly sqlite: BetterSqlite3.Database) {}
 

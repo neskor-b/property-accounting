@@ -169,17 +169,17 @@ export type RegisterIpcHandlersInput = {
   readonly services: IpcServices;
   readonly isTrustedSender: (event: IpcMainInvokeEvent) => boolean;
   readonly diagnostics: Diagnostics;
-  /** Нативний діалог живе в `main`: порт із однією реалізацією й без правила за ним був би шумом. */
+  /** The native dialog lives in `main`: a port with one implementation and no rule behind it would be noise. */
   readonly chooseBackupDestination: () => Promise<string | null>;
-  /** Дзеркальний до `chooseBackupDestination`, з іменем файла, яке вже назвав use case
-   * (рішення 136 — назва файла залежить від застосованого фільтра тримача). */
+  /** Mirrors `chooseBackupDestination`, with the file name the use case has already given
+   * (decision 136 — the file name depends on the applied holder filter). */
   readonly chooseExportDestination: (suggestedFileName: string) => Promise<string | null>;
   readonly revealDatabase: () => void;
-  /** Запамʼятовує щойно записаний експорт; відкривати рендерер може лише те, що тут є
-   * (`src/main/exported-files.ts` — чому саме набір, а не шлях із запиту). */
+  /** Remembers the export just written; the renderer may open only what is in here
+   * (`src/main/exported-files.ts` — why a set and not a path from the request). */
   readonly rememberExportedFile: (filePath: string) => void;
   readonly openExportedFile: (filePath: string) => Promise<OpenExportedFileOutcome>;
-  /** Нативний діалог відкриття, дзеркально до `chooseBackupDestination` (рішення 89). */
+  /** The native open dialog, mirroring `chooseBackupDestination` (decision 89). */
   readonly chooseBackupSource: () => Promise<string | null>;
   readonly relaunchApplication: () => void;
   readonly chooseTemplateSource: () => Promise<{ fileName: string; bytes: Uint8Array } | null>;
@@ -347,7 +347,7 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
     schema: inventoryExportListRequestSchema,
     invoke: async ({ holderScope, ...filters }): Promise<ApplicationResult<InventoryExportOutcomeDto>> => {
       const description = await inventoryExport.describe({ filters });
-      // Авторитетна перевірка (рішення 133 — кнопка в рендерері лише дає швидкий відгук).
+      // Authoritative check (decision 133 — the button in the renderer only gives quick feedback).
       if (description.rowCount === 0) {
         return {
           ok: false,

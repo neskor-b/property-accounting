@@ -5,8 +5,8 @@ import type {
 } from '../../application/ports/database-maintenance';
 
 /**
- * Межа переліку та сама, що в нагадуваннях головної: звіт має вміститись на
- * екран, а не вивалити тисячу однакових рядків (рішення 31).
+ * The list limit is the same as in the home reminders: the report must fit on
+ * the screen, not dump a thousand identical rows (decision 31).
  */
 export const MAXIMUM_REPORTED_PROBLEMS = 20;
 
