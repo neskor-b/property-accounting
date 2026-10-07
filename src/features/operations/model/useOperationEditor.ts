@@ -1,39 +1,7 @@
-import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { OperationCardDto, PostedOperationDto } from '../../../shared/contracts';
 import type { OperationPostRequest } from '../../../shared/schemas';
-import { invalidateDocument } from '../../documents';
-import { invalidateInventory } from '../../inventory';
 import { usePostOperationMutation, useUpdateOperationMutation } from '../api/operation-api';
-
-/**
- * Both mutations already invalidate the operations journal and this operation's own detail
- * query (`operation-api.ts`); this hook only owns invalidation of the *other* features'
- * cards the save affected — inventory and the basis document — the same shape of union
- * `OperationCardPage`'s delete flow already uses.
- *
- * On edit, `previous` and `result` can each name a different set of inventory lines and a
- * different (or absent) document — decision 48 lets editing change the whole operation,
- * basis document included. A card or document dropped from the operation still had its
- * history change, so both sides of the union are invalidated, not just the new one.
- */
-async function invalidateAffectedCards(
-  queryClient: QueryClient,
-  result: PostedOperationDto,
-  previous: OperationCardDto | null,
-): Promise<void> {
-  const inventoryIds = new Set([
-    ...result.lines.map((line) => line.inventoryItemId),
-    ...(previous ? previous.lines.map((line) => line.inventoryItemId) : []),
-  ]);
-  const documentIds = new Set(
-    [result.documentId, previous?.documentId ?? null].filter((id): id is string => id !== null),
-  );
-  await Promise.all([
-    ...[...inventoryIds].map((inventoryId) => invalidateInventory(queryClient, inventoryId)),
-    ...[...documentIds].map((documentId) => invalidateDocument(queryClient, documentId)),
-  ]);
-}
 
 /**
  * `operationId === null` is create; a string is edit. Both mutations reject with the shared
@@ -51,7 +19,6 @@ export function useOperationEditor({
   readonly inventoryIdAfterPosting?: string | null;
 }) {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const postOperation = usePostOperationMutation();
   // Hooks run unconditionally regardless of mode (as `useInventoryCreation` calls both of its
   // mutations regardless of which path the user takes); the id only matters once `mutateAsync`
@@ -67,12 +34,24 @@ export function useOperationEditor({
     void navigate({ to: '/operations/$operationId', params: { operationId: operationId ?? result.id } });
   }
 
+  function persist(
+    request: OperationPostRequest,
+    previous: OperationCardDto | null,
+  ): Promise<PostedOperationDto> {
+    if (operationId === null) return postOperation.mutateAsync(request);
+    // The edit screen always passes the card it loaded; without it the cards the save
+    // dropped could not be refreshed.
+    if (previous === null) throw new Error('Editing an operation requires its previous card');
+    return updateOperation.mutateAsync({ request, previous });
+  }
+
   async function save(
     request: OperationPostRequest,
     previous: OperationCardDto | null,
   ): Promise<PostedOperationDto> {
-    const result = await mutation.mutateAsync(request);
-    await invalidateAffectedCards(queryClient, result, previous);
+    // `mutateAsync` resolves after the mutation's `onSuccess`, so every affected card is
+    // already invalidated when the saved result opens.
+    const result = await persist(request, previous);
     openSavedResult(result);
     return result;
   }

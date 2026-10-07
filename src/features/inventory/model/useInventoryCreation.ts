@@ -1,13 +1,9 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { App as AntdApp } from 'antd';
 import type { InventorySummaryDto } from '../../../shared/contracts';
 import type { OperationPostRequest } from '../../../shared/schemas';
 import { usePostOperationMutation } from '../../operations';
-import {
-  invalidateInventory,
-  useInventoryCreateMutation,
-} from '../api/inventory-api';
+import { useInventoryCreateMutation } from '../api/inventory-api';
 import { initialBalanceRequest } from './inventory-create-request';
 import type { InventoryCreateFormValues } from './inventory-create-schema';
 import { inventoryCreateRequestFrom } from './inventory-form-request';
@@ -48,7 +44,6 @@ export function useInventoryCreation(): {
   ): Promise<void>;
 } {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const { notification } = AntdApp.useApp();
   const createInventory = useInventoryCreateMutation();
   const postOperation = usePostOperationMutation();
@@ -89,7 +84,6 @@ export function useInventoryCreation(): {
     } catch (failure) {
       throw new InventoryCreationError('POSTING', failure);
     }
-    await invalidateInventory(queryClient, card.id);
     openCard(card.id);
   }
 

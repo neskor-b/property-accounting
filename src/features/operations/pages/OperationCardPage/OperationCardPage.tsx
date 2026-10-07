@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { getRouteApi, Link, useLinkProps, useNavigate } from '@tanstack/react-router';
 import {
   App as AntdApp,
@@ -12,15 +11,13 @@ import {
 } from 'antd';
 import type { ReactNode } from 'react';
 import {
+  DangerZone,
   Page,
   QueryState,
   TagEditor,
 } from '../../../../renderer/lib/components';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
-import type { OperationCardDto } from '../../../../shared/contracts';
-import { invalidateDocument } from '../../../documents';
-import { invalidateInventory } from '../../../inventory';
 import {
   useDeleteDraftOperationMutation,
   useOperationCardQuery,
@@ -32,7 +29,6 @@ import { operationFormValuesFromCard } from '../../model/operation-form-values';
 import { operationPostRequest } from '../../model/operation-post-request';
 import { useCommissionOffer } from '../../ui/CommissionOffer';
 import { OperationMovementTable } from '../../ui/OperationMovementTable';
-import styles from './OperationCardPage.module.css';
 import { formatDate, formatDateTime } from '../../../../renderer/lib/format-date';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 
@@ -54,26 +50,15 @@ export function OperationCardPage() {
   });
   const card = useOperationCardQuery(operationId);
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const deleteDraft = useDeleteDraftOperationMutation(operationId);
   const postDraft = useUpdateOperationMutation(operationId);
   const setTags = useOperationTagsMutation(operationId);
   const offerCommission = useCommissionOffer();
 
-  /** Обидва стани операції видимі в історії майна й зв'язках документа. */
-  async function invalidateAffectedCards(operation: OperationCardDto): Promise<void> {
-    const inventoryIds = new Set(operation.lines.map((line) => line.inventoryItemId));
-    await Promise.all([
-      ...[...inventoryIds].map((inventoryId) => invalidateInventory(queryClient, inventoryId)),
-      ...(operation.documentId ? [invalidateDocument(queryClient, operation.documentId)] : []),
-    ]);
-  }
-
   async function confirmDeleteDraft(): Promise<void> {
     const operation = card.data;
     if (!operation) return;
-    await deleteDraft.mutateAsync();
-    await invalidateAffectedCards(operation);
+    await deleteDraft.mutateAsync(operation);
     navigate({ to: '/operations' });
   }
 
@@ -88,8 +73,7 @@ export function OperationCardPage() {
       operation.primitive,
       'POSTED',
     );
-    const posted = await postDraft.mutateAsync(request);
-    await invalidateAffectedCards(operation);
+    const posted = await postDraft.mutateAsync({ request, previous: operation });
     offerCommission(posted);
   }
 
@@ -247,27 +231,25 @@ export function OperationCardPage() {
             </Card>
 
             {!isPosted ? (
-              <div className={styles.dangerZone}>
-                <div className={styles.dangerCopy}>
-                  <Typography.Text strong>Видалення чернетки</Typography.Text>
-                  <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
-                    Чернетка ще не впливає на залишки.
-                  </Typography.Paragraph>
-                </div>
-                <Popconfirm
-                  title="Видалити чернетку операції?"
-                  description="Чернетка не впливає на залишки, тож видалення нічого не змінить в обліку."
-                  okText="Видалити"
-                  cancelText="Скасувати"
-                  onConfirm={() =>
-                    runMutation(confirmDeleteDraft, 'Не вдалося видалити чернетку операції')
-                  }
-                >
-                  <Button danger loading={deleteDraft.isPending}>
-                    Видалити чернетку
-                  </Button>
-                </Popconfirm>
-              </div>
+              <DangerZone
+                title="Видалення чернетки"
+                description="Чернетка ще не впливає на залишки."
+                action={
+                  <Popconfirm
+                    title="Видалити чернетку операції?"
+                    description="Чернетка не впливає на залишки, тож видалення нічого не змінить в обліку."
+                    okText="Видалити"
+                    cancelText="Скасувати"
+                    onConfirm={() =>
+                      runMutation(confirmDeleteDraft, 'Не вдалося видалити чернетку операції')
+                    }
+                  >
+                    <Button danger loading={deleteDraft.isPending}>
+                      Видалити чернетку
+                    </Button>
+                  </Popconfirm>
+                }
+              />
             ) : null}
           </Space>
         )}

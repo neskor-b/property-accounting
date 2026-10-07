@@ -1,12 +1,12 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { App as AntdApp, Button, Flex, Popconfirm, Tooltip, Typography } from 'antd';
 import {
+  DangerZone,
   Page,
   QueryState,
   TagEditor,
 } from '../../../../renderer/lib/components';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
-import styles from './DocumentCardPage.module.css';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
 import { useDocumentCardQuery, useDocumentDeleteMutation, useDocumentTagsMutation } from '../../api/document-api';
@@ -84,33 +84,33 @@ export function DocumentCardPage() {
                 }
               />
               <GeneratedFilesSection key={documentId} documentId={documentId} />
-              <div className={styles.dangerZone}>
-                <div className={styles.dangerCopy}>
-                  <Typography.Text strong>Видалення документа</Typography.Text>
-                  <Typography.Paragraph type="secondary" style={{ margin: '4px 0 0' }}>
-                    {operationCount > 0
-                      ? `Документ є підставою ${formatUkrainianCount(operationCount, {
-                          one: 'операції', few: 'операцій', many: 'операцій', other: 'операції',
-                        })}. Щоб видалити його, спершу видаліть ці операції або змініть у них підставу.`
-                      : 'Документ без операцій можна видалити разом із його зв’язками й позначками.'}
-                  </Typography.Paragraph>
-                </div>
-                {operationCount > 0 ? (
-                  <Button danger disabled>Видалити документ</Button>
-                ) : (
-                  <Popconfirm
-                    title="Видалити документ?"
-                    description={`Документ зникне з реєстру й головної.${linkCount > 0
-                      ? ` Буде знято зв’язки з іншими документами: ${linkCount}.` : ''}`}
-                    okText="Видалити"
-                    cancelText="Скасувати"
-                    okButtonProps={{ danger: true }}
-                    onConfirm={confirmDelete}
-                  >
-                    <Button danger loading={deleteDocument.isPending}>Видалити документ</Button>
-                  </Popconfirm>
-                )}
-              </div>
+              <DangerZone
+                title="Видалення документа"
+                description={
+                  operationCount > 0
+                    ? `Документ є підставою ${formatUkrainianCount(operationCount, {
+                        one: 'операції', few: 'операцій', many: 'операцій', other: 'операції',
+                      })}. Щоб видалити його, спершу видаліть ці операції або змініть у них підставу.`
+                    : 'Документ без операцій можна видалити разом із його зв’язками й позначками.'
+                }
+                action={
+                  operationCount > 0 ? (
+                    <Button danger disabled>Видалити документ</Button>
+                  ) : (
+                    <Popconfirm
+                      title="Видалити документ?"
+                      description={`Документ зникне з реєстру й головної.${linkCount > 0
+                        ? ` Буде знято зв’язки з іншими документами: ${linkCount}.` : ''}`}
+                      okText="Видалити"
+                      cancelText="Скасувати"
+                      okButtonProps={{ danger: true }}
+                      onConfirm={confirmDelete}
+                    >
+                      <Button danger loading={deleteDocument.isPending}>Видалити документ</Button>
+                    </Popconfirm>
+                  )
+                }
+              />
             </Flex>
           );
         }}

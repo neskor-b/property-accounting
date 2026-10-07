@@ -21,8 +21,9 @@ import {
   useSearchSelectSource,
 } from '../../../renderer/lib/components';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
+import { invalidateDocument } from '../../documents';
 import { invalidateHome } from '../../home';
-import { useHolderInventoryLoader } from '../../inventory';
+import { invalidateInventory, useHolderInventoryLoader } from '../../inventory';
 
 // Ієрархічні ключі, щоб інвалідація била в рівень: усі списки незалежно від
 // фільтрів, або одна картка.
@@ -142,8 +143,40 @@ export async function invalidateAvailableBalances(
   ]);
 }
 
-// Мутація проведення володіє інвалідацією журналу. Екран-споживач окремо
-// інвалідує зачеплені картки через публічний API фічі-власника.
+/** The inventory cards and the basis document one state of an operation touches. */
+type AffectedRecords = {
+  readonly lines: readonly { readonly inventoryItemId: string }[];
+  readonly documentId: string | null;
+};
+
+/**
+ * Invalidates the other features' records an operation change touched — inventory cards and
+ * the basis document — through their owners' public invalidators.
+ *
+ * On edit, `previous` and `current` can each name a different set of inventory lines and a
+ * different (or absent) document — decision 48 lets editing change the whole operation,
+ * basis document included. A card or document dropped from the operation still had its
+ * history change, so both sides of the union are invalidated, not just the new one.
+ */
+async function invalidateAffectedRecords(
+  queryClient: QueryClient,
+  current: AffectedRecords,
+  previous: AffectedRecords | null,
+): Promise<void> {
+  const inventoryIds = new Set([
+    ...current.lines.map((line) => line.inventoryItemId),
+    ...(previous ? previous.lines.map((line) => line.inventoryItemId) : []),
+  ]);
+  const documentIds = new Set(
+    [current.documentId, previous?.documentId ?? null].filter((id): id is string => id !== null),
+  );
+  await Promise.all([
+    ...[...inventoryIds].map((inventoryId) => invalidateInventory(queryClient, inventoryId)),
+    ...[...documentIds].map((documentId) => invalidateDocument(queryClient, documentId)),
+  ]);
+}
+
+/** Posts a new operation; owns the journal, balances and every card the operation touched. */
 export function usePostOperationMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -155,27 +188,36 @@ export function usePostOperationMutation() {
     // Mark previews stale, but do not refetch into the form that just submitted:
     // its own posted operation may have consumed the selected share. The next
     // mounted form (or an explicit balance loader) fetches the updated balances.
-    onSuccess: async () => {
+    onSuccess: async (posted) => {
       await Promise.all([invalidateOperations(queryClient), invalidateAvailableBalances(queryClient, 'none')]);
+      await invalidateAffectedRecords(queryClient, posted, null);
     },
   });
 }
 
+/**
+ * Saves an existing operation. `previous` is the operation as it was before the save, so the
+ * cards and document it no longer names are refreshed too.
+ */
 export function useUpdateOperationMutation(operationId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (request: OperationPostRequest): Promise<PostedOperationDto> =>
+    mutationFn: ({ request }: {
+      readonly request: OperationPostRequest;
+      readonly previous: OperationCardDto;
+    }): Promise<PostedOperationDto> =>
       invokeAccountingApi(
         () => window.accountingApi.operations.update(operationId, request),
         'Не вдалося зберегти операцію',
       ),
     // Like creation, saving exits this form; refreshing it before navigation
     // would validate the submitted quantities against their own changed balances.
-    onSuccess: async () => {
+    onSuccess: async (posted, { previous }) => {
       await Promise.all([
         invalidateOperations(queryClient, operationId),
         invalidateAvailableBalances(queryClient, 'none'),
       ]);
+      await invalidateAffectedRecords(queryClient, posted, previous);
     },
   });
 }
@@ -192,15 +234,22 @@ export function useOperationTagsMutation(operationId: string) {
   });
 }
 
+/**
+ * Deletes a draft. `operation` is the deleted draft's card: a draft is visible in the history
+ * of its inventory cards and in its basis document's links, so those are refreshed too.
+ */
 export function useDeleteDraftOperationMutation(operationId: string) {
   const queryClient = useQueryClient();
-  return useMutation({
+  return useMutation<void, Error, OperationCardDto>({
     mutationFn: (): Promise<void> =>
       invokeAccountingApi(
         () => window.accountingApi.operations.deleteDraft(operationId),
         'Не вдалося видалити чернетку операції',
       ),
-    onSuccess: async () => invalidateOperations(queryClient, operationId),
+    onSuccess: async (_result, operation) => {
+      await invalidateOperations(queryClient, operationId);
+      await invalidateAffectedRecords(queryClient, operation, null);
+    },
   });
 }
 
