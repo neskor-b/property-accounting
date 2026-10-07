@@ -1,19 +1,12 @@
 import type { MovementPrimitive } from '../../../../shared/schemas';
-import {
-  operationTypesForPrimitive,
-  resolveOperationPrimitive,
-} from '../../model/operation-type-scope';
-import { zodResolver } from '@hookform/resolvers/zod';
+import { resolveOperationPrimitive } from '../../model/operation-type-scope';
+import { operationFormResolver } from '../../model/operation-form-resolver';
 import { Button, Card, Flex, Form, Space } from 'antd';
 import { useNavigate } from '@tanstack/react-router';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { InfoHint } from '../../../../renderer/lib/components';
 import { useOperationTypes } from '../../../operation-types';
-import {
-  buildOperationFormSchema,
-  type OperationFormInput,
-  type OperationFormValues,
-} from '../../model/operation-form-schema';
+import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
 import { mechanismCopy } from '../../model/mechanism-copy';
 import { operationSaveFailureField } from '../../model/operation-save-failure';
 import { useBalancePreview } from '../../model/useBalancePreview';
@@ -49,31 +42,8 @@ export function OperationForm({
   const operationTypes = useOperationTypes();
   const types = operationTypes.data ?? [];
   const scope = mode === 'create' ? primitiveScope : null;
-  const availableTypes = operationTypesForPrimitive(types, scope);
   const form = useForm<OperationFormInput, undefined, OperationFormValues>({
-    // The mechanism decides which fields are required and changes with the chosen type, so the
-    // schema is rebuilt on every validation from the values being validated.
-    resolver: (values, context, options) => {
-      const primitive = resolveOperationPrimitive({
-        types,
-        operationTypeId: values.operationTypeId,
-        scope,
-        currentType,
-      });
-      if (
-        scope !== null &&
-        values.operationTypeId !== '' &&
-        !availableTypes.some((type) => type.id === values.operationTypeId)
-      ) {
-        return {
-          values: {},
-          errors: {
-            operationTypeId: { type: 'validate', message: 'Виберіть тип операції для цієї дії' },
-          },
-        };
-      }
-      return zodResolver(buildOperationFormSchema({ primitive }))(values, context, options);
-    },
+    resolver: operationFormResolver({ types, scope, currentType }),
     defaultValues,
   });
   const { control, handleSubmit, setError } = form;
