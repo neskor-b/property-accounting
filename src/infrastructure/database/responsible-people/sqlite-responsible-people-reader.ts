@@ -1,8 +1,11 @@
 import type BetterSqlite3 from 'better-sqlite3';
+import type { ResponsiblePeopleReader } from '../../../application/responsible-people/ports';
 import type {
-  ResponsiblePeopleQueries,
+  PersonAttributeDto,
   ResponsiblePersonDto,
-} from '../../application/ports/responsible-people-queries';
+} from '../../../shared/responsible-people/contract';
+import { readOrStorageFailure } from '../read-or-storage-failure';
+import { selectPersonAttributes } from './sqlite-responsible-person-writer';
 
 type Row = {
   id: string;
@@ -13,10 +16,25 @@ type Row = {
   valuesJson: string;
 };
 
-export class SqliteResponsiblePeopleQueries implements ResponsiblePeopleQueries {
+/** SQLite `ResponsiblePeopleReader`; a storage error becomes `StorageFailure`. */
+export class SqliteResponsiblePeopleReader implements ResponsiblePeopleReader {
   public constructor(private readonly sqlite: BetterSqlite3.Database) {}
 
-  public list(input: { includeInactive: boolean }): readonly ResponsiblePersonDto[] {
+  public listPeople(input: { readonly includeInactive: boolean }) {
+    return readOrStorageFailure({
+      sqlite: this.sqlite,
+      read: () => this.selectPeople(input.includeInactive),
+    });
+  }
+
+  public listAttributes() {
+    return readOrStorageFailure<readonly PersonAttributeDto[]>({
+      sqlite: this.sqlite,
+      read: () => selectPersonAttributes(this.sqlite),
+    });
+  }
+
+  private selectPeople(includeInactive: boolean): readonly ResponsiblePersonDto[] {
     const rows = this.sqlite
       .prepare(
         `SELECT
@@ -27,7 +45,7 @@ export class SqliteResponsiblePeopleQueries implements ResponsiblePeopleQueries 
                  WHERE person_id = people.id ORDER BY attribute_id)) AS valuesJson
       FROM responsible_people AS people
       LEFT JOIN responsible_person_genders AS genders ON genders.person_id = people.id
-      ${input.includeInactive ? '' : 'WHERE people.is_active = 1'}
+      ${includeInactive ? '' : 'WHERE people.is_active = 1'}
       ORDER BY people.name, people.id`,
       )
       .all() as Row[];

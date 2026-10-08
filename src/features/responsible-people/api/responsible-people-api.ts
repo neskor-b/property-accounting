@@ -1,13 +1,14 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PersonAttributeDto, ResponsiblePersonDto } from '../../../shared/contracts';
 import type { LocationUpdateRequest } from '../../../shared/locations/contract';
-import type {
-  ResponsiblePersonCreateRequest,
-  ResponsiblePersonUpdateRequest,
-} from '../../../shared/schemas';
 import { invokeAccountingApi, publicErrorOf } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateHome } from '../../home';
 import { invalidateReferenceOptions, useDeactivateReference } from '../../references';
+import type {
+  PersonAttributeDto,
+  ResponsiblePersonCreateRequest,
+  ResponsiblePersonDto,
+  ResponsiblePersonUpdateRequest,
+} from '../../../shared/responsible-people/contract';
 
 const responsiblePeopleKeys = {
   all: ['responsible-people'] as const,
@@ -22,7 +23,7 @@ export function usePersonAttributesQuery() {
       queryKey: responsiblePeopleKeys.attributes(),
       queryFn: (): Promise<readonly PersonAttributeDto[]> =>
         invokeAccountingApi(
-          () => window.accountingApi.responsiblePeople.listAttributes(),
+          () => window.accountingApi.responsiblePeople.listAttributes({}),
           'Не вдалося завантажити реквізити осіб',
         ),
     }),
@@ -53,7 +54,7 @@ export function useCreatePersonAttribute() {
   return useMutation({
     mutationFn: (name: string): Promise<PersonAttributeDto> =>
       invokeAccountingApi(
-        () => window.accountingApi.responsiblePeople.createAttribute(name),
+        () => window.accountingApi.responsiblePeople.createAttribute({ name }),
         'Не вдалося створити реквізит',
       ),
     onSuccess: invalidate,
@@ -89,7 +90,7 @@ export function useActivatePersonAttribute() {
   return useMutation({
     mutationFn: (id: string): Promise<void> =>
       invokeAccountingApi(
-        () => window.accountingApi.responsiblePeople.activateAttribute(id),
+        () => window.accountingApi.responsiblePeople.activateAttribute({ id }),
         'Не вдалося активувати реквізит',
       ),
     onSuccess: invalidate,
@@ -101,7 +102,7 @@ export function useDeactivatePersonAttribute() {
   return useMutation({
     mutationFn: (id: string): Promise<void> =>
       invokeAccountingApi(
-        () => window.accountingApi.responsiblePeople.deactivateAttribute(id),
+        () => window.accountingApi.responsiblePeople.deactivateAttribute({ id }),
         'Не вдалося деактивувати реквізит',
       ),
     onSuccess: invalidate,
@@ -113,7 +114,7 @@ export function useDeletePersonAttribute() {
   return useMutation({
     mutationFn: (id: string): Promise<void> =>
       invokeAccountingApi(
-        () => window.accountingApi.responsiblePeople.deleteAttribute(id),
+        () => window.accountingApi.responsiblePeople.deleteAttribute({ id }),
         'Не вдалося видалити реквізит',
       ),
     // Deletion also removes person values, so both attribute and person queries change.

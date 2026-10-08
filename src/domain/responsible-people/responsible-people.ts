@@ -1,6 +1,6 @@
-import { err, ok, type Result } from './result';
+import { err, ok, type Result } from '../result';
 
-export type PersonAttributeFailure =
+export type PersonAttributeRuleFailure =
   | {
       code: 'PERSON_ATTRIBUTE_NAME_REQUIRED';
       message: 'Назва реквізиту має містити від 1 до 200 символів';
@@ -18,7 +18,7 @@ const maxValueLength = 500;
 
 export function normalizeAttributeName(
   name: string,
-): Result<{ name: string; folded: string }, PersonAttributeFailure> {
+): Result<{ name: string; folded: string }, PersonAttributeRuleFailure> {
   const normalized = name.trim();
   if (normalized.length === 0 || normalized.length > maxNameLength) {
     return err({
@@ -41,7 +41,7 @@ export function planAttributeValues(input: {
   attributes: readonly { id: string; isActive: boolean }[];
 }): Result<
   { upserts: readonly AttributeValueChange[]; removals: readonly string[] },
-  PersonAttributeFailure
+  PersonAttributeRuleFailure
 > {
   const known = new Map(input.attributes.map((attribute) => [attribute.id, attribute]));
   const upserts: AttributeValueChange[] = [];

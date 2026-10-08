@@ -1,11 +1,12 @@
 import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ManageResponsiblePeople } from '../../src/application/use-cases/responsible-people/manage-responsible-people';
-import { ManageResponsiblePersonAttributes } from '../../src/application/use-cases/responsible-people/manage-responsible-person-attributes';
+import { ResponsiblePeopleCommands } from '../../src/application/responsible-people/responsible-people-commands';
+import { PersonAttributeCommands } from '../../src/application/responsible-people/person-attribute-commands';
+import { ResponsiblePeopleQueries } from '../../src/application/responsible-people/responsible-people-queries';
 import { createSchema } from '../../src/infrastructure/database/create-schema';
 import { SqliteLocationAssignmentWriter } from '../../src/infrastructure/database/locations/sqlite-location-assignment-writer';
-import { SqliteResponsiblePeopleQueries } from '../../src/infrastructure/database/sqlite-responsible-people-queries';
-import { SqliteResponsiblePersonRepository } from '../../src/infrastructure/database/sqlite-responsible-person-repository';
+import { SqliteResponsiblePeopleReader } from '../../src/infrastructure/database/responsible-people/sqlite-responsible-people-reader';
+import { SqliteResponsiblePersonWriter } from '../../src/infrastructure/database/responsible-people/sqlite-responsible-person-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 
 const databases: BetterSqlite3.Database[] = [];
@@ -21,15 +22,15 @@ function flow() {
   let counter = 0;
   const createId = () => `id-${++counter}`;
   const transactions = new SqliteTransactionRunner(sqlite);
-  const repository = new SqliteResponsiblePersonRepository();
+  const repository = new SqliteResponsiblePersonWriter();
   return {
     sqlite,
-    attributes: new ManageResponsiblePersonAttributes(transactions, repository, createId),
-    people: new ManageResponsiblePeople(
+    queries: new ResponsiblePeopleQueries(new SqliteResponsiblePeopleReader(sqlite)),
+    attributes: new PersonAttributeCommands(transactions, repository, createId),
+    people: new ResponsiblePeopleCommands(
       transactions,
       repository,
       new SqliteLocationAssignmentWriter(),
-      new SqliteResponsiblePeopleQueries(sqlite),
       createId,
     ),
   };
@@ -65,11 +66,11 @@ describe('person attribute deletion', () => {
       await f.attributes.setShownInTable({ id: rank, shown: false });
       if (inactive) await f.attributes.deactivate(rank);
       expect(await f.attributes.delete(rank)).toEqual({ ok: true, value: undefined });
-      expect(await f.attributes.list()).toMatchObject({ ok: true, value: [{ id: post }] });
+      expect(await f.queries.listAttributes()).toMatchObject({ ok: true, value: [{ id: post }] });
       expect(
         f.sqlite.prepare('SELECT * FROM responsible_person_attributes_hidden_in_table').all(),
       ).toEqual([]);
-      const people = await f.people.list({ includeInactive: true });
+      const people = await f.queries.list({ includeInactive: true });
       expect(people.ok && people.value).toHaveLength(2);
       expect(
         people.ok &&
@@ -122,7 +123,7 @@ describe('person attribute deletion', () => {
         .prepare('SELECT attribute_id FROM responsible_person_attributes_hidden_in_table')
         .all(),
     ).toEqual([{ attribute_id: rank }]);
-    expect(await f.attributes.list()).toMatchObject({ ok: true, value: [{ id: rank }, {}] });
+    expect(await f.queries.listAttributes()).toMatchObject({ ok: true, value: [{ id: rank }, {}] });
     f.sqlite.prepare('DELETE FROM document_template_person_attribute_fields').run();
     expect(await f.attributes.delete(rank)).toEqual({ ok: true, value: undefined });
   });
@@ -162,6 +163,6 @@ describe('person attribute deletion', () => {
         .prepare('SELECT attribute_id FROM responsible_person_attributes_hidden_in_table')
         .all(),
     ).toEqual([{ attribute_id: rank }]);
-    expect(await f.attributes.list()).toMatchObject({ ok: true, value: [{ id: rank }, {}] });
+    expect(await f.queries.listAttributes()).toMatchObject({ ok: true, value: [{ id: rank }, {}] });
   });
 });

@@ -34,8 +34,6 @@ import type {
   GenerationValuesRequest,
   TemplateFieldKind,
   GrammaticalCase,
-  ResponsiblePersonCreateRequest,
-  ResponsiblePersonUpdateRequest,
 } from './schemas';
 import type { Result } from './ipc/result';
 
@@ -541,22 +539,6 @@ export type DocumentTemplateDetailsDto = {
   readonly roles: readonly TemplateRoleDto[];
   readonly fieldRoles: readonly TemplateFieldRoleDto[];
 };
-export type PersonAttributeDto = {
-  readonly id: string;
-  readonly name: string;
-  readonly sortOrder: number;
-  readonly isActive: boolean;
-  readonly showInTable: boolean;
-};
-export type ResponsiblePersonDto = {
-  readonly id: string;
-  readonly name: string;
-  readonly isActive: boolean;
-  readonly updatedAt: string;
-  readonly gender: 'MASCULINE' | 'FEMININE' | null;
-  readonly attributeValues: readonly { readonly attributeId: string; readonly value: string }[];
-  readonly locationIds: readonly string[];
-};
 export type InflectedValueDto = {
   readonly text: string;
   readonly warning: 'GENDER_UNKNOWN' | 'NAME_NOT_RECOGNIZED' | null;
@@ -632,23 +614,6 @@ export type LegacyAccountingApi = Readonly<{
       readonly name: string;
     }): Promise<Result<void>>;
     deleteRole(request: { readonly id: string; readonly roleId: string }): Promise<Result<void>>;
-  }>;
-  responsiblePeople: Readonly<{
-    listAttributes(): Promise<Result<readonly PersonAttributeDto[]>>;
-    createAttribute(name: string): Promise<Result<PersonAttributeDto>>;
-    renameAttribute(request: { readonly id: string; readonly name: string }): Promise<Result<void>>;
-    setAttributeShownInTable(request: {
-      readonly id: string;
-      readonly shown: boolean;
-    }): Promise<Result<void>>;
-    activateAttribute(id: string): Promise<Result<void>>;
-    deactivateAttribute(id: string): Promise<Result<void>>;
-    deleteAttribute(id: string): Promise<Result<void>>;
-    list(request: {
-      readonly includeInactive?: boolean;
-    }): Promise<Result<readonly ResponsiblePersonDto[]>>;
-    create(request: ResponsiblePersonCreateRequest): Promise<Result<{ readonly id: string }>>;
-    update(request: ResponsiblePersonUpdateRequest): Promise<Result<void>>;
   }>;
   generatedDocuments: Readonly<{
     generate(request: {

@@ -1,9 +1,12 @@
 import { Link } from '@tanstack/react-router';
 import { Card, Descriptions, Space, Typography } from 'antd';
 import { FormSection } from '../../../../renderer/lib/components';
-import type { PersonAttributeDto, ResponsiblePersonDto } from '../../../../shared/contracts';
 import { useReferenceOptions } from '../../../references';
 import { genderLabel } from '../../model/person-copy';
+import type {
+  PersonAttributeDto,
+  ResponsiblePersonDto,
+} from '../../../../shared/responsible-people/contract';
 
 type Props = {
   readonly person: ResponsiblePersonDto;

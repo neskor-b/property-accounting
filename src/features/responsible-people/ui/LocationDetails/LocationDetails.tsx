@@ -1,7 +1,8 @@
 import { Card, Descriptions, Tag, Typography } from 'antd';
 import { FormSection } from '../../../../renderer/lib/components';
-import type { ReferenceDto, ResponsiblePersonDto } from '../../../../shared/contracts';
+import type { ReferenceDto } from '../../../../shared/contracts';
 import { LocationAssignedPeople } from '../LocationAssignedPeople';
+import type { ResponsiblePersonDto } from '../../../../shared/responsible-people/contract';
 
 type Props = {
   readonly location: ReferenceDto;

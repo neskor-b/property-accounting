@@ -1,4 +1,4 @@
-import type { ResponsiblePersonDto } from '../../../shared/contracts';
+import type { ResponsiblePersonDto } from '../../../shared/responsible-people/contract';
 
 export const genderLabels: Record<'AUTO' | 'MASCULINE' | 'FEMININE', string> = {
   AUTO: 'Визначати автоматично',

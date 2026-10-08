@@ -1,11 +1,12 @@
 import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ManageResponsiblePeople } from '../../src/application/use-cases/responsible-people/manage-responsible-people';
-import { ManageResponsiblePersonAttributes } from '../../src/application/use-cases/responsible-people/manage-responsible-person-attributes';
+import { ResponsiblePeopleCommands } from '../../src/application/responsible-people/responsible-people-commands';
+import { PersonAttributeCommands } from '../../src/application/responsible-people/person-attribute-commands';
+import { ResponsiblePeopleQueries } from '../../src/application/responsible-people/responsible-people-queries';
 import { createSchema } from '../../src/infrastructure/database/create-schema';
 import { SqliteLocationAssignmentWriter } from '../../src/infrastructure/database/locations/sqlite-location-assignment-writer';
-import { SqliteResponsiblePeopleQueries } from '../../src/infrastructure/database/sqlite-responsible-people-queries';
-import { SqliteResponsiblePersonRepository } from '../../src/infrastructure/database/sqlite-responsible-person-repository';
+import { SqliteResponsiblePeopleReader } from '../../src/infrastructure/database/responsible-people/sqlite-responsible-people-reader';
+import { SqliteResponsiblePersonWriter } from '../../src/infrastructure/database/responsible-people/sqlite-responsible-person-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 
 const databases: BetterSqlite3.Database[] = [];
@@ -21,15 +22,15 @@ function flow() {
   let counter = 0;
   const createId = () => `id-${++counter}`;
   const transactions = new SqliteTransactionRunner(sqlite);
-  const repository = new SqliteResponsiblePersonRepository();
+  const repository = new SqliteResponsiblePersonWriter();
   return {
     sqlite,
-    attributes: new ManageResponsiblePersonAttributes(transactions, repository, createId),
-    people: new ManageResponsiblePeople(
+    queries: new ResponsiblePeopleQueries(new SqliteResponsiblePeopleReader(sqlite)),
+    attributes: new PersonAttributeCommands(transactions, repository, createId),
+    people: new ResponsiblePeopleCommands(
       transactions,
       repository,
       new SqliteLocationAssignmentWriter(),
-      new SqliteResponsiblePeopleQueries(sqlite),
       createId,
     ),
   };
@@ -57,7 +58,7 @@ describe('responsible people flow', () => {
       locationIds: [],
     });
     expect(created).toMatchObject({ ok: true });
-    expect(await f.people.list({ includeInactive: false })).toMatchObject({
+    expect(await f.queries.list({ includeInactive: false })).toMatchObject({
       ok: true,
       value: [
         {
@@ -90,7 +91,7 @@ describe('responsible people flow', () => {
     });
     if (!created.ok) throw new Error('create failed');
     const read = async () => {
-      const list = await f.people.list({ includeInactive: false });
+      const list = await f.queries.list({ includeInactive: false });
       return list.ok ? list.value[0].gender : 'failed';
     };
 
@@ -238,8 +239,8 @@ describe('responsible people flow', () => {
       .prepare("INSERT INTO responsible_people (id, name, is_active) VALUES ('old', 'Стара', 0)")
       .run();
 
-    const active = await f.people.list({ includeInactive: false });
-    const all = await f.people.list({ includeInactive: true });
+    const active = await f.queries.list({ includeInactive: false });
+    const all = await f.queries.list({ includeInactive: true });
     expect(active.ok && active.value.map((person) => person.name)).toEqual(['Активна']);
     expect(all.ok && all.value.map((person) => person.name)).toEqual(['Активна', 'Стара']);
     expect(all.ok && all.value[1]).toMatchObject({ gender: null, attributeValues: [] });
@@ -272,7 +273,7 @@ describe('responsible people flow', () => {
   it('sets whether an attribute is shown in the table', async () => {
     const f = flow();
     const { rank } = await twoAttributes(f);
-    expect(await f.attributes.list()).toMatchObject({
+    expect(await f.queries.listAttributes()).toMatchObject({
       ok: true,
       value: [{ showInTable: true }, { showInTable: true }],
     });
@@ -281,7 +282,7 @@ describe('responsible people flow', () => {
       ok: true,
       value: undefined,
     });
-    expect(await f.attributes.list()).toMatchObject({
+    expect(await f.queries.listAttributes()).toMatchObject({
       ok: true,
       value: [{ id: rank, showInTable: false }, { showInTable: true }],
     });
@@ -304,11 +305,11 @@ describe('responsible people flow', () => {
     await f.attributes.deactivate(rank);
 
     expect(await f.attributes.activate(rank)).toEqual({ ok: true, value: undefined });
-    expect(await f.attributes.list()).toMatchObject({
+    expect(await f.queries.listAttributes()).toMatchObject({
       ok: true,
       value: [{ id: rank, isActive: true }, { isActive: true }],
     });
-    expect(await f.people.list({ includeInactive: false })).toMatchObject({
+    expect(await f.queries.list({ includeInactive: false })).toMatchObject({
       ok: true,
       value: [{ attributeValues: [{ attributeId: rank, value: 'солдат' }] }],
     });
@@ -322,7 +323,7 @@ describe('responsible people flow', () => {
     const f = flow();
     const { rank } = await twoAttributes(f);
     expect(await f.attributes.deactivate(rank)).toEqual({ ok: true, value: undefined });
-    expect(await f.attributes.list()).toMatchObject({
+    expect(await f.queries.listAttributes()).toMatchObject({
       ok: true,
       value: [{ id: rank, isActive: false }, { isActive: true }],
     });
@@ -354,7 +355,7 @@ describe('responsible people flow', () => {
         locationIds: ['loc-b', 'loc-a'],
       });
       expect(created).toMatchObject({ ok: true });
-      expect(await f.people.list({ includeInactive: false })).toMatchObject({
+      expect(await f.queries.list({ includeInactive: false })).toMatchObject({
         ok: true,
         value: [{ locationIds: ['loc-a', 'loc-b'] }],
       });
@@ -395,7 +396,7 @@ describe('responsible people flow', () => {
         locationIds: ['loc-a'],
       });
       expect(updated).toEqual({ ok: true, value: undefined });
-      expect(await f.people.list({ includeInactive: false })).toMatchObject({
+      expect(await f.queries.list({ includeInactive: false })).toMatchObject({
         ok: true,
         value: [{ name: 'Іваненко Олена', locationIds: ['loc-a'] }],
       });
@@ -422,7 +423,7 @@ describe('responsible people flow', () => {
           locationIds: ['loc-c'],
         }),
       ).toMatchObject({ ok: false, error: { code: 'PERSON_LOCATION_INACTIVE' } });
-      expect(await f.people.list({ includeInactive: false })).toMatchObject({
+      expect(await f.queries.list({ includeInactive: false })).toMatchObject({
         ok: true,
         value: [{ name: 'Іваненко', locationIds: [] }],
       });

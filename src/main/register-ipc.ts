@@ -17,15 +17,12 @@ import type { CheckDataIntegrity } from '../application/use-cases/data/check-dat
 import type { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import type { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
 import type { OpenExportedFileOutcome } from './exported-files';
-import type { ManageResponsiblePeople } from '../application/use-cases/responsible-people/manage-responsible-people';
-import type { ManageResponsiblePersonAttributes } from '../application/use-cases/responsible-people/manage-responsible-person-attributes';
 import type { InflectTemplateValues } from '../application/use-cases/document-templates/inflect-template-values';
 import type { ManageDocumentTemplates } from '../application/use-cases/document-templates/manage-document-templates';
 import type { ManageTemplateRoles } from '../application/use-cases/document-templates/manage-template-roles';
 import type { GenerateDocument } from '../application/use-cases/document-templates/generate-document';
 import type { ManageGeneratedDocuments } from '../application/use-cases/document-templates/manage-generated-documents';
 import { registerDocumentTemplateIpc } from './register-document-template-ipc';
-import { registerResponsiblePeopleIpc } from './register-responsible-people-ipc';
 import type { Result as DomainResult } from '../domain/result';
 import type {
   BackupOutcomeDto,
@@ -101,11 +98,6 @@ export type IpcServices = {
   >;
   templateRoles: Pick<ManageTemplateRoles, 'create' | 'rename' | 'delete'>;
   inflectTemplateValues: Pick<InflectTemplateValues, 'inflect'>;
-  responsiblePersonAttributes: Pick<
-    ManageResponsiblePersonAttributes,
-    'list' | 'create' | 'rename' | 'setShownInTable' | 'activate' | 'deactivate' | 'delete'
-  >;
-  responsiblePeople: Pick<ManageResponsiblePeople, 'list' | 'create' | 'update'>;
   generateDocument: Pick<GenerateDocument, 'generate'>;
   generatedDocuments: Pick<
     ManageGeneratedDocuments,
@@ -369,7 +361,6 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
       publicResult({ result: value, diagnostics: input.diagnostics, channel });
 
   registerDocumentTemplateIpc(input);
-  registerResponsiblePeopleIpc(input);
 
   register(input, {
     channel: ipcChannels.inventoryAttachDocument,

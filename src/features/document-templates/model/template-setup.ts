@@ -1,10 +1,7 @@
-import type {
-  InflectionRequestDto,
-  ResponsiblePersonDto,
-  TemplateFormDto,
-} from '../../../shared/contracts';
+import type { InflectionRequestDto, TemplateFormDto } from '../../../shared/contracts';
 import type { GrammaticalCase, TemplateFieldKind } from '../../../shared/schemas';
 import { fieldKindLabels, personFieldSetting, personNominative } from './template-field-kinds';
+import type { ResponsiblePersonDto } from '../../../shared/responsible-people/contract';
 
 // «Особа» and «Майно» stand for several stored kinds; the second choice («Що підставити») picks the stored one.
 export type FieldTypeChoice =

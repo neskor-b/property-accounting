@@ -21,11 +21,6 @@ import { CreateBackup } from '../application/use-cases/data/create-backup';
 import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
-import { ManageResponsiblePeople } from '../application/use-cases/responsible-people/manage-responsible-people';
-import { ManageResponsiblePersonAttributes } from '../application/use-cases/responsible-people/manage-responsible-person-attributes';
-import { SqliteResponsiblePeopleQueries } from '../infrastructure/database/sqlite-responsible-people-queries';
-import { SqliteLocationAssignmentWriter } from '../infrastructure/database/locations/sqlite-location-assignment-writer';
-import { SqliteResponsiblePersonRepository } from '../infrastructure/database/sqlite-responsible-person-repository';
 import { InflectTemplateValues } from '../application/use-cases/document-templates/inflect-template-values';
 import { ShevchenkoInflector } from '../infrastructure/inflection/shevchenko-inflector';
 import { ManageDocumentTemplates } from '../application/use-cases/document-templates/manage-document-templates';
@@ -73,6 +68,10 @@ import { registerHandlers, type IpcServices } from './register-ipc';
 import { createHandle } from './ipc/handle';
 import type { ModuleContext } from './modules/module-context';
 import { createLocationsModule, registerLocationsIpc } from './modules/locations';
+import {
+  createResponsiblePeopleModule,
+  registerResponsiblePeopleIpc,
+} from './modules/responsible-people';
 
 let databaseContext: DatabaseContext | undefined;
 let mainWindow: BrowserWindow | undefined;
@@ -163,8 +162,6 @@ export function createIpcServices(input: {
   const templateTransactions = new SqliteTransactionRunner(input.sqlite);
   const templateRepository = new SqliteDocumentTemplateRepository();
   const generatedRepository = new SqliteGeneratedDocumentRepository();
-  const responsiblePersonRepository = new SqliteResponsiblePersonRepository();
-  const locationAssignmentWriter = new SqliteLocationAssignmentWriter();
   const templateEngine = new DocxtemplaterTemplateEngine();
   return {
     documentTemplates: new ManageDocumentTemplates(
@@ -182,18 +179,6 @@ export function createIpcServices(input: {
       templateEngine,
     ),
     inflectTemplateValues: new InflectTemplateValues(new ShevchenkoInflector()),
-    responsiblePersonAttributes: new ManageResponsiblePersonAttributes(
-      templateTransactions,
-      responsiblePersonRepository,
-      randomUUID,
-    ),
-    responsiblePeople: new ManageResponsiblePeople(
-      templateTransactions,
-      responsiblePersonRepository,
-      locationAssignmentWriter,
-      new SqliteResponsiblePeopleQueries(input.sqlite),
-      randomUUID,
-    ),
     generateDocument: new GenerateDocument(
       templateTransactions,
       templateRepository,
@@ -365,6 +350,7 @@ function registerApplicationHandlers(context: DatabaseContext): void {
   };
   const handle = createHandle({ registrar: ipcMain, isTrustedSender, diagnostics });
   registerLocationsIpc(handle, createLocationsModule(moduleContext));
+  registerResponsiblePeopleIpc(handle, createResponsiblePeopleModule(moduleContext));
   handlersRegistered = true;
 }
 

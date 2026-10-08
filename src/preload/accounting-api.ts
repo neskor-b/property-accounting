@@ -127,22 +127,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
   const documentTemplates: LegacyAccountingApi['documentTemplates'] = Object.freeze(
     documentTemplateCapabilities,
   );
-  const responsiblePeopleCapabilities = {
-    listAttributes: () => call(ipcChannels.responsiblePersonAttributeList, {}),
-    createAttribute: (name) => call(ipcChannels.responsiblePersonAttributeCreate, { name }),
-    renameAttribute: (request) => call(ipcChannels.responsiblePersonAttributeRename, request),
-    setAttributeShownInTable: (request) =>
-      call(ipcChannels.responsiblePersonAttributeSetShownInTable, request),
-    activateAttribute: (id) => call(ipcChannels.responsiblePersonAttributeActivate, { id }),
-    deactivateAttribute: (id) => call(ipcChannels.responsiblePersonAttributeDeactivate, { id }),
-    deleteAttribute: (id) => call(ipcChannels.responsiblePersonAttributeDelete, { id }),
-    list: (request) => call(ipcChannels.responsiblePersonList, request),
-    create: (request) => call(ipcChannels.responsiblePersonCreate, request),
-    update: (request) => call(ipcChannels.responsiblePersonUpdate, request),
-  } satisfies LegacyAccountingApi['responsiblePeople'];
-  const responsiblePeople: LegacyAccountingApi['responsiblePeople'] = Object.freeze(
-    responsiblePeopleCapabilities,
-  );
   const generatedDocuments: LegacyAccountingApi['generatedDocuments'] = Object.freeze({
     generate: (request) => call(ipcChannels.generatedDocumentGenerate, request),
     list: (request) => call(ipcChannels.generatedDocumentList, request),
@@ -166,7 +150,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
     home,
     documentTemplates,
     generatedDocuments,
-    responsiblePeople,
   });
 }
 

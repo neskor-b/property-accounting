@@ -1,9 +1,10 @@
 import { Flex, Form } from 'antd';
 import { useId } from 'react';
-import type { InventorySummaryDto, ResponsiblePersonDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../../shared/contracts';
 import { InventoryItemSelect } from '../../../inventory';
 import { PersonSelect } from '../../../responsible-people';
 import styles from './TemplateSetup.module.css';
+import type { ResponsiblePersonDto } from '../../../../shared/responsible-people/contract';
 
 type Props = {
   readonly source: 'PERSON' | 'INVENTORY';

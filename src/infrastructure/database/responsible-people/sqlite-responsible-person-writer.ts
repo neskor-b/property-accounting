@@ -1,45 +1,50 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import type {
-  ResponsiblePersonRepository,
-  StoredPersonAttribute,
-} from '../../application/ports/responsible-person-repository';
-import type { GrammaticalGender } from '../../domain/inflection';
+import type { ResponsiblePersonWriter } from '../../../application/responsible-people/ports';
+import type { GrammaticalGender } from '../../../domain/inflection';
+import type { PersonAttributeDto } from '../../../shared/responsible-people/contract';
 
-type RepositorySystem = { readonly now: () => string };
-const defaultSystem: RepositorySystem = { now: () => new Date().toISOString() };
+type WriterSystem = { readonly now: () => string };
+const defaultSystem: WriterSystem = { now: () => new Date().toISOString() };
 
 type Database = BetterSqlite3.Database;
 
-export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepository<Database> {
-  public constructor(private readonly system: RepositorySystem = defaultSystem) {}
+type AttributeRow = Omit<PersonAttributeDto, 'isActive' | 'showInTable'> & {
+  isActive: number;
+  showInTable: number;
+};
 
-  public listAttributes(input: { transaction: Database }): readonly StoredPersonAttribute[] {
-    const rows = input.transaction
-      .prepare(
-        `SELECT attributes.id, attributes.name, attributes.sort_order AS sortOrder,
+/** Every requisite in display order; shared by the writer's checks and the reader's screen query. */
+export function selectPersonAttributes(database: Database): readonly PersonAttributeDto[] {
+  const rows = database
+    .prepare(
+      `SELECT attributes.id, attributes.name, attributes.sort_order AS sortOrder,
         attributes.is_active AS isActive, hidden.attribute_id IS NULL AS showInTable
       FROM responsible_person_attributes AS attributes
       LEFT JOIN responsible_person_attributes_hidden_in_table AS hidden ON hidden.attribute_id = attributes.id
       ORDER BY attributes.sort_order`,
-      )
-      .all() as (Omit<StoredPersonAttribute, 'isActive' | 'showInTable'> & {
-      isActive: number;
-      showInTable: number;
-    })[];
-    return rows.map((row) => ({
-      ...row,
-      isActive: row.isActive === 1,
-      showInTable: row.showInTable === 1,
-    }));
+    )
+    .all() as AttributeRow[];
+  return rows.map((row) => ({
+    ...row,
+    isActive: row.isActive === 1,
+    showInTable: row.showInTable === 1,
+  }));
+}
+
+/** SQLite `ResponsiblePersonWriter` over the person, requisite, gender and value tables. */
+export class SqliteResponsiblePersonWriter implements ResponsiblePersonWriter<Database> {
+  public constructor(private readonly system: WriterSystem = defaultSystem) {}
+
+  public listAttributes(transaction: Database): readonly PersonAttributeDto[] {
+    return selectPersonAttributes(transaction);
   }
 
-  public attributeNameTaken(input: {
-    transaction: Database;
-    folded: string;
-    exceptId: string | null;
-  }): boolean {
+  public attributeNameTaken(
+    transaction: Database,
+    input: { readonly folded: string; readonly exceptId: string | null },
+  ): boolean {
     return (
-      input.transaction
+      transaction
         .prepare(
           'SELECT 1 FROM responsible_person_attributes WHERE name_folded = ? AND id IS NOT ?',
         )
@@ -47,11 +52,11 @@ export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepos
     );
   }
 
-  public insertAttribute(input: {
-    transaction: Database;
-    attribute: { id: string; name: string; folded: string };
-  }): StoredPersonAttribute {
-    const { transaction, attribute } = input;
+  public insertAttribute(
+    transaction: Database,
+    input: { readonly attribute: { id: string; name: string; folded: string } },
+  ): PersonAttributeDto {
+    const { attribute } = input;
     const now = this.system.now();
     const sortOrder = (
       transaction
@@ -69,30 +74,28 @@ export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepos
     return { id: attribute.id, name: attribute.name, sortOrder, isActive: true, showInTable: true };
   }
 
-  public renameAttribute(input: {
-    transaction: Database;
-    id: string;
-    name: string;
-    folded: string;
-  }): void {
-    input.transaction
+  public renameAttribute(
+    transaction: Database,
+    input: { readonly id: string; readonly name: string; readonly folded: string },
+  ): void {
+    transaction
       .prepare(
         'UPDATE responsible_person_attributes SET name = ?, name_folded = ?, updated_at = ? WHERE id = ?',
       )
       .run(input.name, input.folded, this.system.now(), input.id);
   }
 
-  public deactivateAttribute(input: { transaction: Database; id: string }): void {
-    input.transaction
+  public deactivateAttribute(transaction: Database, input: { readonly id: string }): void {
+    transaction
       .prepare(
         'UPDATE responsible_person_attributes SET is_active = 0, updated_at = ? WHERE id = ?',
       )
       .run(this.system.now(), input.id);
   }
 
-  public attributeUsedByTemplate(input: { transaction: Database; id: string }): boolean {
+  public attributeUsedByTemplate(transaction: Database, input: { readonly id: string }): boolean {
     return (
-      input.transaction
+      transaction
         .prepare(
           'SELECT 1 FROM document_template_person_attribute_fields WHERE attribute_id = ? LIMIT 1',
         )
@@ -100,23 +103,21 @@ export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepos
     );
   }
 
-  public deleteAttribute(input: { transaction: Database; id: string }): void {
-    const { transaction, id } = input;
+  public deleteAttribute(transaction: Database, input: { readonly id: string }): void {
     transaction
       .prepare('DELETE FROM responsible_person_attribute_values WHERE attribute_id = ?')
-      .run(id);
+      .run(input.id);
     transaction
       .prepare('DELETE FROM responsible_person_attributes_hidden_in_table WHERE attribute_id = ?')
-      .run(id);
-    transaction.prepare('DELETE FROM responsible_person_attributes WHERE id = ?').run(id);
+      .run(input.id);
+    transaction.prepare('DELETE FROM responsible_person_attributes WHERE id = ?').run(input.id);
   }
 
-  public setAttributeShownInTable(input: {
-    transaction: Database;
-    id: string;
-    shown: boolean;
-  }): void {
-    input.transaction
+  public setAttributeShownInTable(
+    transaction: Database,
+    input: { readonly id: string; readonly shown: boolean },
+  ): void {
+    transaction
       .prepare(
         input.shown
           ? 'DELETE FROM responsible_person_attributes_hidden_in_table WHERE attribute_id = ?'
@@ -125,40 +126,42 @@ export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepos
       .run(input.id);
   }
 
-  public activateAttribute(input: { transaction: Database; id: string }): void {
-    input.transaction
+  public activateAttribute(transaction: Database, input: { readonly id: string }): void {
+    transaction
       .prepare(
         'UPDATE responsible_person_attributes SET is_active = 1, updated_at = ? WHERE id = ?',
       )
       .run(this.system.now(), input.id);
   }
 
-  public insertPerson(input: {
-    transaction: Database;
-    person: { id: string; name: string };
-  }): void {
+  public insertPerson(
+    transaction: Database,
+    input: { readonly person: { id: string; name: string } },
+  ): void {
     const now = this.system.now();
-    input.transaction
+    transaction
       .prepare(
         'INSERT INTO responsible_people (id, name, created_at, updated_at) VALUES (?, ?, ?, ?)',
       )
       .run(input.person.id, input.person.name, now, now);
   }
 
-  public renamePerson(input: { transaction: Database; id: string; name: string }): boolean {
+  public renamePerson(
+    transaction: Database,
+    input: { readonly id: string; readonly name: string },
+  ): boolean {
     return (
-      input.transaction
+      transaction
         .prepare('UPDATE responsible_people SET name = ?, updated_at = ? WHERE id = ?')
         .run(input.name, this.system.now(), input.id).changes > 0
     );
   }
 
-  public savePersonGender(input: {
-    transaction: Database;
-    personId: string;
-    gender: GrammaticalGender | null;
-  }): void {
-    const { transaction, personId, gender } = input;
+  public savePersonGender(
+    transaction: Database,
+    input: { readonly personId: string; readonly gender: GrammaticalGender | null },
+  ): void {
+    const { personId, gender } = input;
     if (gender === null) {
       transaction
         .prepare('DELETE FROM responsible_person_genders WHERE person_id = ?')
@@ -173,13 +176,15 @@ export class SqliteResponsiblePersonRepository implements ResponsiblePersonRepos
       .run(personId, gender);
   }
 
-  public saveAttributeValues(input: {
-    transaction: Database;
-    personId: string;
-    upserts: readonly { attributeId: string; value: string }[];
-    removals: readonly string[];
-  }): void {
-    const { transaction, personId } = input;
+  public saveAttributeValues(
+    transaction: Database,
+    input: {
+      readonly personId: string;
+      readonly upserts: readonly { attributeId: string; value: string }[];
+      readonly removals: readonly string[];
+    },
+  ): void {
+    const { personId } = input;
     const upsert =
       transaction.prepare(`INSERT INTO responsible_person_attribute_values (person_id, attribute_id, value)
       VALUES (?, ?, ?) ON CONFLICT(person_id, attribute_id) DO UPDATE SET value = excluded.value`);

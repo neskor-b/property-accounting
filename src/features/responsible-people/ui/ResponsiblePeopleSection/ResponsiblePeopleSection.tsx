@@ -16,7 +16,6 @@ import { type ReactNode, useState } from 'react';
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
-import type { ResponsiblePersonDto } from '../../../../shared/contracts';
 import { referenceCopy } from '../../../references';
 import {
   useDeactivateResponsiblePerson,
@@ -25,6 +24,7 @@ import {
 } from '../../api/responsible-people-api';
 import { PersonAttributesModal } from '../PersonAttributesModal';
 import { formatDateTime } from '../../../../renderer/lib/format-date';
+import type { ResponsiblePersonDto } from '../../../../shared/responsible-people/contract';
 
 const copy = referenceCopy.RESPONSIBLE_PERSON;
 

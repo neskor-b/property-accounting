@@ -21,7 +21,6 @@ import { z } from 'zod';
 import { AlertState, LoadingState } from '../../../../renderer/lib/components';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
-import type { PersonAttributeDto } from '../../../../shared/contracts';
 import { ReferenceNameModal } from '../../../references';
 import {
   useActivatePersonAttribute,
@@ -32,6 +31,7 @@ import {
   useRenamePersonAttribute,
   useSetAttributeShownInTable,
 } from '../../api/responsible-people-api';
+import type { PersonAttributeDto } from '../../../../shared/responsible-people/contract';
 
 type Props = {
   readonly open: boolean;

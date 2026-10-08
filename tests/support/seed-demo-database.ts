@@ -6,7 +6,7 @@ import { ManageInventory } from '../../src/application/use-cases/inventory/manag
 import { ManageOperationTypes } from '../../src/application/use-cases/operations/manage-operation-types';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { ManageReferences } from '../../src/application/use-cases/references/manage-references';
-import { ManageResponsiblePeople } from '../../src/application/use-cases/responsible-people/manage-responsible-people';
+import { ResponsiblePeopleCommands } from '../../src/application/responsible-people/responsible-people-commands';
 import { addCalendarDays } from '../../src/domain/calendar-date';
 import type { Holder } from '../../src/domain/inventory';
 import type { MovementPrimitive } from '../../src/domain/movement';
@@ -18,8 +18,7 @@ import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/
 import { SqliteLocationAssignmentWriter } from '../../src/infrastructure/database/locations/sqlite-location-assignment-writer';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
-import { SqliteResponsiblePeopleQueries } from '../../src/infrastructure/database/sqlite-responsible-people-queries';
-import { SqliteResponsiblePersonRepository } from '../../src/infrastructure/database/sqlite-responsible-person-repository';
+import { SqliteResponsiblePersonWriter } from '../../src/infrastructure/database/responsible-people/sqlite-responsible-person-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { createManageInventory } from './create-manage-inventory';
 import { SqliteReferenceRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
@@ -67,11 +66,10 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
   const weekAgo = addCalendarDays(today, -7);
   const references = new ManageReferences(new SqliteReferenceRepository(sqlite));
   const transactions = new SqliteTransactionRunner(sqlite);
-  const people = new ManageResponsiblePeople(
+  const people = new ResponsiblePeopleCommands(
     transactions,
-    new SqliteResponsiblePersonRepository(),
+    new SqliteResponsiblePersonWriter(),
     new SqliteLocationAssignmentWriter(),
-    new SqliteResponsiblePeopleQueries(sqlite),
     randomUUID,
   );
   const documentTypes = new ManageDocumentTypes(new SqliteDocumentTypeRepository(sqlite));

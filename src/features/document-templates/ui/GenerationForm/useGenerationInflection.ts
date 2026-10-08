@@ -1,11 +1,7 @@
 import { App as AntdApp } from 'antd';
 import type { UseFormGetValues, UseFormSetValue } from 'react-hook-form';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import type {
-  InflectionRequestDto,
-  InventorySummaryDto,
-  ResponsiblePersonDto,
-} from '../../../../shared/contracts';
+import type { InflectionRequestDto, InventorySummaryDto } from '../../../../shared/contracts';
 import type { GrammaticalCase, TemplateFieldKind } from '../../../../shared/schemas';
 import { useInflectMutation } from '../../api/document-template-api';
 import type { GenerationFormValues, InflectionSource } from '../../model/generation-form-schema';
@@ -16,6 +12,7 @@ import {
   personFieldSetting,
   personNominative,
 } from '../../model/template-field-kinds';
+import type { ResponsiblePersonDto } from '../../../../shared/responsible-people/contract';
 
 export type CellPath = `fields.${number}` | `lists.${number}.rows.${number}.cells.${number}`;
 

@@ -1,6 +1,6 @@
 import { Select, Typography } from 'antd';
-import type { ResponsiblePersonDto } from '../../../../shared/contracts';
 import { useResponsiblePeopleQuery } from '../../api/responsible-people-api';
+import type { ResponsiblePersonDto } from '../../../../shared/responsible-people/contract';
 
 type PersonSelectProps = {
   readonly id?: string;

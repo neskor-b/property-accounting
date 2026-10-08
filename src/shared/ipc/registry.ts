@@ -1,5 +1,6 @@
 import type { LegacyAccountingApi } from '../contracts';
 import { locationsChannels } from '../locations/contract';
+import { responsiblePeopleChannels } from '../responsible-people/contract';
 import type { ChannelName, ChannelRegistry, NamespaceChannels, RegistryApi } from './channel';
 
 /**
@@ -8,6 +9,7 @@ import type { ChannelName, ChannelRegistry, NamespaceChannels, RegistryApi } fro
  */
 export const accountingChannels = {
   locations: locationsChannels,
+  responsiblePeople: responsiblePeopleChannels,
 } as const satisfies ChannelRegistry;
 
 /** Every channel name in `accountingChannels`, for code that must touch each registered channel. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeAttributeName, planAttributeValues } from '../../src/domain/responsible-people';
+import { normalizeAttributeName, planAttributeValues } from '../../src/domain/responsible-people/responsible-people';
 
 describe('normalizeAttributeName', () => {
   it.each(['', '  ', 'я'.repeat(201)])('rejects %j', (name) => {

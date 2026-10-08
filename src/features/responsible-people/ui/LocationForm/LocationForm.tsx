@@ -6,9 +6,10 @@ import { z } from 'zod';
 import { FormActions, FormSection, formFieldFor } from '../../../../renderer/lib/components';
 import { useSaveFailure } from '../../../../renderer/lib/notifications';
 import { useFollowSavedRecord } from '../../../../renderer/lib/use-follow-saved-record';
-import type { ReferenceDto, ResponsiblePersonDto } from '../../../../shared/contracts';
+import type { ReferenceDto } from '../../../../shared/contracts';
 import { useUpdateLocation } from '../../api/responsible-people-api';
 import { ResponsiblePersonCreateModal } from '../ResponsiblePersonCreateModal/ResponsiblePersonCreateModal';
+import type { ResponsiblePersonDto } from '../../../../shared/responsible-people/contract';
 
 type Props = {
   readonly location: ReferenceDto;

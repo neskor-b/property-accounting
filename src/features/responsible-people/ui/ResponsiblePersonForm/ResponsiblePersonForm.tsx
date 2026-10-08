@@ -12,7 +12,6 @@ import {
 } from '../../../../renderer/lib/components';
 import { useSaveFailure } from '../../../../renderer/lib/notifications';
 import { useFollowSavedRecord } from '../../../../renderer/lib/use-follow-saved-record';
-import type { PersonAttributeDto, ResponsiblePersonDto } from '../../../../shared/contracts';
 import { useReferenceOptions } from '../../../references';
 import {
   useCreateResponsiblePerson,
@@ -20,6 +19,10 @@ import {
   useUpdateResponsiblePerson,
 } from '../../api/responsible-people-api';
 import { genderLabels } from '../../model/person-copy';
+import type {
+  PersonAttributeDto,
+  ResponsiblePersonDto,
+} from '../../../../shared/responsible-people/contract';
 
 // What each option means: how the full name is declined in documents depends on it.
 const genderHints = {

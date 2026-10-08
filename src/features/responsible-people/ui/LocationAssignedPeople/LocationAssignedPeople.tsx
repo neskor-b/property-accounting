@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
 import { Empty, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import type { ResponsiblePersonDto } from '../../../../shared/contracts';
+import type { ResponsiblePersonDto } from '../../../../shared/responsible-people/contract';
 
 type Props = {
   readonly people: readonly ResponsiblePersonDto[];

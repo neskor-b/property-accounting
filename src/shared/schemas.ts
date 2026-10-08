@@ -147,45 +147,6 @@ export const documentTemplateInflectRequestSchema = z.strictObject({
     .min(1)
     .max(200),
 });
-export const responsiblePersonAttributeListRequestSchema = z.strictObject({});
-export const responsiblePersonAttributeCreateRequestSchema = z.strictObject({ name: z.string() });
-export const responsiblePersonAttributeRenameRequestSchema = z.strictObject({
-  id: identifierSchema,
-  name: z.string(),
-});
-export const responsiblePersonAttributeSetShownInTableRequestSchema = z.strictObject({
-  id: identifierSchema,
-  shown: z.boolean(),
-});
-export const responsiblePersonAttributeActivateRequestSchema = z.strictObject({
-  id: identifierSchema,
-});
-export const responsiblePersonAttributeDeactivateRequestSchema = z.strictObject({
-  id: identifierSchema,
-});
-export const responsiblePersonAttributeDeleteRequestSchema = z.strictObject({
-  id: identifierSchema,
-});
-export const responsiblePersonListRequestSchema = z.strictObject({
-  includeInactive: z.boolean().optional(),
-});
-const personGenderSchema = z.enum(['MASCULINE', 'FEMININE']).nullable();
-const attributeValuesSchema = z.record(identifierSchema, z.string());
-export const responsiblePersonCreateRequestSchema = z.strictObject({
-  name: z.string(),
-  gender: personGenderSchema,
-  attributeValues: attributeValuesSchema,
-  locationIds: z.array(identifierSchema).max(500),
-});
-export const responsiblePersonUpdateRequestSchema = z.strictObject({
-  id: identifierSchema,
-  name: z.string(),
-  gender: personGenderSchema,
-  attributeValues: attributeValuesSchema,
-  locationIds: z.array(identifierSchema).max(500),
-});
-export type ResponsiblePersonCreateRequest = z.infer<typeof responsiblePersonCreateRequestSchema>;
-export type ResponsiblePersonUpdateRequest = z.infer<typeof responsiblePersonUpdateRequestSchema>;
 export const documentTemplateSetFieldKindRequestSchema = z
   .strictObject({
     id: identifierSchema,
