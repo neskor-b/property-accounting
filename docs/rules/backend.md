@@ -34,7 +34,7 @@ Vocabulary, one name per role:
 | Read port | `<Feature>Reader` | Returns DTOs |
 | Failure | `<Feature>Failure` | One union per feature |
 
-Exceptions are the exact domain names `OperationJournal` and `BalanceProjection`. Tier 3 `references` has no write port (§2). Adapter reads go through `readOrStorageFailure`; the only `catch` in `infrastructure/database` is there and in `SqliteTransactionRunner`.
+Exceptions are the exact domain names `OperationJournal` and `BalanceProjection`. Tier 3 `references` has no write port (§2), so it uses the `Store` suffix by design instead of `Writer`. Adapter reads go through `readOrStorageFailure`; the only `catch` in `infrastructure/database` is there and in `SqliteTransactionRunner`.
 
 A feature owns one or more `AccountingApi` namespaces, and a namespace belongs to exactly one folder:
 

@@ -63,9 +63,8 @@ Dependencies point inward: `domain` → `application` ports and use cases → `i
 - `preload` — narrow typed `contextBridge`. No business rules, no raw `ipcRenderer`, no generic `send`.
 - `main` — composition root for adapters, use cases and IPC. Short lifecycle code.
 - `shared` — cross-process contracts and genuinely shared primitives only. Requires stable semantics and consumers in different zones.
-
-`application` may import types from `shared`; `domain` imports nothing outside itself.
-Backend code of one feature lives in a folder with the same name in every zone (`docs/rules/backend.md` §0).
+- `application` may import types from `shared`; `domain` imports nothing outside itself.
+- Backend code of one feature lives in a folder with the same name in every zone (`docs/rules/backend.md` §0).
 
 Business invariants live in `domain` or `application` — never in JSX, event handlers, Zod UI schemas, IPC handlers or persistence adapters. The UI may repeat a check for fast feedback; the authoritative rule is revalidated independently.
 
