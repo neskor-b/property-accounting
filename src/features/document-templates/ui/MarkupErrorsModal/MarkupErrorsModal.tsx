@@ -1,5 +1,5 @@
 import { Button, Modal, Space, Typography } from 'antd';
-import type { TemplateMarkupIssueDto } from '../../../../shared/contracts';
+import type { TemplateMarkupIssueDto } from '../../../../shared/ipc/result';
 import { MarkupHelp } from '../MarkupHelp';
 
 export function MarkupErrorsModal({

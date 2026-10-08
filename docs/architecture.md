@@ -737,7 +737,7 @@ Zod є єдиною схемою runtime-валідації в renderer, під�
 
 Кожен IPC-запит має окремий контракт, валідацію вхідних даних і перевірку відправника. Валідація в renderer не є достатньою: main перевіряє запит повторно.
 
-**Де живе контракт.** Реєстр каналів — `src/shared/ipc/channels.ts`, схеми запитів — `src/shared/schemas.ts` (`z.strictObject`, щоб зайве поле було помилкою, а не тихо проігнорованим), DTO й перелік кодів відмов — `src/shared/contracts.ts`. Перелік кодів не дублюється в документації: він або в коді, або його немає. `docs/spec.md` §9 називає відмови, які користувач має розрізняти; конкретні коди — це код.
+**Де живе контракт.** Реєстр каналів — `src/shared/ipc/channels.ts`, схеми запитів — `src/shared/schemas.ts` (`z.strictObject`, щоб зайве поле було помилкою, а не тихо проігнорованим), DTO — `src/shared/contracts.ts`, `Result`, `PublicError` і перелік кодів відмов — `src/shared/ipc/result.ts`. Канал, описаний через `defineChannel` (`src/shared/ipc/channel.ts`), додається в `accountingChannels` (`src/shared/ipc/registry.ts`); preload генерує з нього простір `AccountingApi`, а `main` реєструє його через `createHandle` (`src/main/ipc/handle.ts`). Перелік кодів не дублюється в документації: він або в коді, або його немає. `docs/spec.md` §9 називає відмови, які користувач має розрізняти; конкретні коди — це код.
 
 ---
 

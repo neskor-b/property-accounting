@@ -35,9 +35,9 @@ import type {
   DatabaseReplacementOutcomeDto,
   InventoryExportOpenOutcomeDto,
   InventoryExportOutcomeDto,
-  PublicError,
-  Result,
 } from '../shared/contracts';
+import type { PublicError, Result } from '../shared/ipc/result';
+import type { ChannelName } from '../shared/ipc/channel';
 import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
 import {
   dataCreateDatabaseRequestSchema,
@@ -85,7 +85,8 @@ import {
 
 type ApplicationFailure = PublicError;
 
-type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
+/** What a main-process handler returns before `publicResult` turns it into the public shape. */
+export type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
 export type IpcServices = {
   inventoryDocuments: Pick<ManageInventoryDocuments, 'attach' | 'detach'>;
@@ -174,7 +175,7 @@ type IpcRegistrar = {
 type Diagnostics = {
   error(input: {
     readonly code: PublicError['code'];
-    readonly module: IpcChannel;
+    readonly module: ChannelName;
     readonly error: unknown;
   }): void;
 };
@@ -240,10 +241,14 @@ function recordUnexpectedFailure(
   }
 }
 
+/**
+ * Turns a handler's `ApplicationResult` into the public `Result`, copying only the fields each
+ * failure code may carry. Storage, render and inflection failures are also recorded in diagnostics.
+ */
 export function publicResult<Value>(input: {
   readonly result: ApplicationResult<Value>;
   readonly diagnostics: Diagnostics;
-  readonly channel: IpcChannel;
+  readonly channel: ChannelName;
 }): Result<Value> {
   if (input.result.ok) {
     return success(input.result.value);
@@ -286,12 +291,16 @@ export function publicResult<Value>(input: {
   });
 }
 
-function secureHandler<Request, Value>(input: {
-  readonly channel: IpcChannel;
-  readonly schema: ZodType<Request>;
+/**
+ * Wraps a handler with the sender check and request validation, in that order. A thrown error
+ * becomes `INTERNAL_ERROR` (or the `CatalogQueryError` code) and is recorded in diagnostics once.
+ */
+export function secureHandler<Schema extends ZodType, Value>(input: {
+  readonly channel: ChannelName;
+  readonly schema: Schema;
   readonly isTrustedSender: RegisterIpcHandlersInput['isTrustedSender'];
   readonly diagnostics: Diagnostics;
-  readonly invoke: (request: Request) => Promise<Value>;
+  readonly invoke: (request: z.output<Schema>) => Promise<Value>;
   readonly mapValue?: (value: Value) => Result<unknown>;
 }): IpcHandler {
   return async (event, rawRequest) => {

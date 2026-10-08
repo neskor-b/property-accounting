@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { App as AntdApp, Alert, Button, Flex, Input, Tabs } from 'antd';
-import type { TemplateMarkupIssueDto } from '../../../../shared/contracts';
+import type { TemplateMarkupIssueDto } from '../../../../shared/ipc/result';
 import { useNavigate } from '@tanstack/react-router';
 import { FilterChips, Page } from '../../../../renderer/lib/components';
 import {

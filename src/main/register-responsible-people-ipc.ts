@@ -11,7 +11,7 @@ import {
   responsiblePersonListRequestSchema,
   responsiblePersonUpdateRequestSchema,
 } from '../shared/schemas';
-import type { Result } from '../shared/contracts';
+import type { Result } from '../shared/ipc/result';
 import { publicResult, register, type RegisterIpcHandlersInput } from './register-ipc';
 
 // Own-property entries only: an attribute id is never a prototype key.

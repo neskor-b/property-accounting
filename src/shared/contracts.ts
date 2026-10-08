@@ -38,153 +38,7 @@ import type {
   ResponsiblePersonUpdateRequest,
   LocationUpdateRequest,
 } from './schemas';
-
-export type PublicErrorCode =
-  | 'INVALID_REQUEST'
-  | 'UNAUTHORIZED_IPC_SENDER'
-  | 'INTERNAL_ERROR'
-  | 'STORAGE_FAILURE'
-  | 'CATALOG_VALUE_OVERFLOW'
-  | 'QUANTITY_NOT_INTEGER'
-  | 'QUANTITY_NOT_POSITIVE'
-  | 'OPERATION_LINES_REQUIRED'
-  | 'OPERATION_DATE_INVALID'
-  | 'SERVICE_DATE_INVALID'
-  | 'INVENTORY_ITEM_ID_REQUIRED'
-  | 'DUPLICATE_SHARE'
-  | 'SHARE_NOT_IN_STORAGE'
-  | 'SHARE_NOT_IN_SERVICE'
-  | 'HOLDER_MISMATCH'
-  | 'SERVICE_DATE_IN_FUTURE'
-  | 'SOURCE_REQUIRED'
-  | 'SOURCE_NOT_ALLOWED'
-  | 'DESTINATION_REQUIRED'
-  | 'DOCUMENT_HAS_OPERATIONS'
-  | 'DOCUMENT_NOT_ALLOWED'
-  | 'SAME_ENDPOINT'
-  | 'REFERENCE_NOT_FOUND'
-  | 'REFERENCE_INACTIVE'
-  | 'BASIS_DOCUMENT_REQUIRED'
-  | 'OPERATION_TYPE_NOT_FOUND'
-  | 'OPERATION_TYPE_NAME_TAKEN'
-  | 'OPERATION_TYPE_PRIMITIVE_LOCKED'
-  | 'QUANTITY_TOO_LARGE'
-  | 'INSUFFICIENT_BALANCE'
-  | 'BALANCE_QUANTITY_OUT_OF_RANGE'
-  | 'OPERATION_NOT_FOUND'
-  | 'OPERATION_NOT_POSTED'
-  | 'OPERATION_NOT_DRAFT'
-  | 'INCONSISTENT_JOURNAL'
-  | 'INVENTORY_NUMBER_REQUIRED'
-  | 'INVENTORY_NAME_REQUIRED'
-  | 'INVENTORY_UNIT_REQUIRED'
-  | 'INVENTORY_PRICE_INVALID'
-  | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
-  | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
-  | 'CATALOG_RECORD_NOT_FOUND'
-  | 'REFERENCE_NAME_REQUIRED'
-  | 'DUPLICATE_STATUS_CONFIGURATION'
-  | 'STATUS_CONFIGURATION_IN_USE'
-  | 'STATUS_CONFIGURATION_NOT_FOUND'
-  | 'DOCUMENT_TYPE_REQUIRED'
-  | 'DOCUMENT_NUMBER_REQUIRED'
-  | 'DOCUMENT_DATE_INVALID'
-  | 'DOCUMENT_DATE_REQUIRED'
-  | 'DOCUMENT_REGISTER_REQUIRED'
-  | 'DOCUMENT_REGISTER_ENTRY_REQUIRED'
-  | 'DOCUMENT_REGISTRATION_DATE_INVALID'
-  | 'DOCUMENT_STATUS_REQUIRED'
-  | 'STATUS_NOT_ALLOWED_FOR_DOCUMENT_TYPE'
-  | 'DOCUMENT_LINK_INVALID'
-  | 'DOCUMENT_ALREADY_LINKED'
-  | 'DOCUMENT_TYPE_NOT_FOUND'
-  | 'DOCUMENT_TYPE_NAME_REQUIRED'
-  | 'DOCUMENT_TYPE_NAME_TAKEN'
-  | 'DOCUMENT_TYPE_CAUSES_MOVEMENT_LOCKED'
-  | 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT'
-  | 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED'
-  | 'DOCUMENT_NOT_FOUND'
-  | 'TAG_LABEL_REQUIRED'
-  | 'TAG_LABEL_TOO_LONG'
-  | 'TOO_MANY_TAGS'
-  | 'DUPLICATE_TAG_LABEL'
-  | 'STATUS_ROUTE_REQUIRED'
-  | 'BACKUP_SNAPSHOT_CORRUPT'
-  | 'BACKUP_DESTINATION_UNWRITABLE'
-  | 'RESTORE_NOT_A_BACKUP'
-  | 'RESTORE_FORMAT_TOO_NEW'
-  | 'RESTORE_CHECKSUM_MISMATCH'
-  | 'RESTORE_SCHEMA_MISMATCH'
-  | 'REPLACEMENT_CANDIDATE_CORRUPT'
-  | 'EMERGENCY_COPY_FAILED'
-  | 'REPLACEMENT_INTERRUPTED'
-  | 'EXPORT_EMPTY_SELECTION'
-  | 'EXPORT_WRITE_FAILURE'
-  | 'EXPORT_OPEN_FAILURE'
-  | 'TEMPLATE_SOURCE_NOT_DOCX'
-  | 'TEMPLATE_SOURCE_TOO_LARGE'
-  | 'TEMPLATE_SOURCE_UNREADABLE'
-  | 'TEMPLATE_RENDER_FAILED'
-  | 'INFLECTION_FAILED'
-  | 'PERSON_ATTRIBUTE_NAME_REQUIRED'
-  | 'PERSON_ATTRIBUTE_NAME_TAKEN'
-  | 'PERSON_ATTRIBUTE_NOT_FOUND'
-  | 'PERSON_ATTRIBUTE_IN_USE'
-  | 'PERSON_ATTRIBUTE_INACTIVE'
-  | 'PERSON_ATTRIBUTE_VALUE_TOO_LONG'
-  | 'PERSON_LOCATION_NOT_FOUND'
-  | 'PERSON_LOCATION_INACTIVE'
-  | 'PERSON_INACTIVE'
-  | 'TEMPLATE_MARKUP_INVALID'
-  | 'TEMPLATE_NOT_FOUND'
-  | 'TEMPLATE_FIELD_NOT_FOUND'
-  | 'TEMPLATE_FIELD_CASE_NOT_APPLICABLE'
-  | 'TEMPLATE_ROLE_NAME_INVALID'
-  | 'TEMPLATE_ROLE_NAME_TAKEN'
-  | 'TEMPLATE_ROLE_NOT_FOUND'
-  | 'TEMPLATE_ROLE_KIND_MISMATCH'
-  | 'TEMPLATE_ROLE_SCOPE_MISMATCH'
-  | 'TEMPLATE_FIELD_ROLE_REQUIRED'
-  | 'GENERATED_DOCUMENT_NOT_FOUND'
-  | 'GENERATION_VALUES_INVALID'
-  | 'FILE_OPEN_FAILED'
-  | 'TEMPLATE_NAME_INVALID'
-  | 'GENERATED_DOCUMENT_TITLE_INVALID';
-
-export type TemplateMarkupIssueDto = {
-  readonly tag: string;
-  readonly problem:
-    'SYNTAX' | 'UNSUPPORTED_TAG' | 'NESTED_LIST' | 'NAME_USED_AS_FIELD_AND_LIST' | 'NO_TAGS';
-  readonly explanation: string;
-};
-
-export type PublicError =
-  | {
-      readonly code: Exclude<
-        PublicErrorCode,
-        'DOCUMENT_HAS_OPERATIONS' | 'TEMPLATE_MARKUP_INVALID' | 'GENERATION_VALUES_INVALID'
-      >;
-      readonly message: string;
-    }
-  | {
-      readonly code: 'DOCUMENT_HAS_OPERATIONS';
-      readonly message: string;
-      readonly operationCount: number;
-    }
-  | {
-      readonly code: 'TEMPLATE_MARKUP_INVALID';
-      readonly message: string;
-      readonly issues: readonly TemplateMarkupIssueDto[];
-    }
-  | {
-      readonly code: 'GENERATION_VALUES_INVALID';
-      readonly message: string;
-      readonly keys: readonly string[];
-    };
-
-export type Result<Value> =
-  | { readonly ok: true; readonly value: Value }
-  | { readonly ok: false; readonly error: PublicError };
+import type { Result } from './ipc/result';
 
 export type PageDto<Value> = {
   readonly items: readonly Value[];
@@ -739,7 +593,11 @@ export type GeneratedDocumentValuesDto = {
 };
 export type OpenReadOnlyCopyOutcomeDto = { readonly status: 'OPENED' | 'REVEALED' };
 
-export type AccountingApi = Readonly<{
+/**
+ * The renderer API namespaces not yet described by `defineChannel`; each feature migration removes
+ * its namespaces from here and adds them to `accountingChannels` in the same commit.
+ */
+export type LegacyAccountingApi = Readonly<{
   documentTemplates: Readonly<{
     list(): Promise<Result<readonly TemplateSummaryDto[]>>;
     get(id: string): Promise<Result<DocumentTemplateDetailsDto>>;
@@ -906,9 +764,3 @@ export type AccountingApi = Readonly<{
     getDashboard(): Promise<Result<HomeDashboardDto>>;
   }>;
 }>;
-
-declare global {
-  interface Window {
-    accountingApi: AccountingApi;
-  }
-}

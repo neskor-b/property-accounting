@@ -1,4 +1,4 @@
-import type { PublicError, Result } from '../../shared/contracts';
+import type { PublicError, Result } from '../../shared/ipc/result';
 
 /** The typed failure of a `window.accountingApi` call; callers read only `publicError`. */
 export class RendererError extends Error {

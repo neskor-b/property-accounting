@@ -1,4 +1,5 @@
-import type { DatabaseReplacementOutcomeDto, PublicError } from '../../../shared/contracts';
+import type { DatabaseReplacementOutcomeDto } from '../../../shared/contracts';
+import type { PublicError } from '../../../shared/ipc/result';
 
 /**
  * The two states after which the application is unusable until relaunch: the database was

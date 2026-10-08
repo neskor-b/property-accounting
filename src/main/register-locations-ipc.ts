@@ -1,6 +1,6 @@
 import { ipcChannels } from '../shared/ipc/channels';
 import { locationUpdateRequestSchema } from '../shared/schemas';
-import type { Result } from '../shared/contracts';
+import type { Result } from '../shared/ipc/result';
 import { publicResult, register, type RegisterIpcHandlersInput } from './register-ipc';
 
 export function registerLocationsIpc(input: RegisterIpcHandlersInput): void {

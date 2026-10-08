@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
-import type { PublicErrorCode } from '../shared/contracts';
-import type { IpcChannel } from '../shared/ipc/channels';
+import type { PublicErrorCode } from '../shared/ipc/result';
+import type { ChannelName } from '../shared/ipc/channel';
 
 const MAXIMUM_LOG_SIZE_BYTES = 5 * 1024 * 1024;
 const RETAINED_LOG_FILE_COUNT = 3;
@@ -9,7 +9,7 @@ const LOG_FILE_NAME = 'accounting.log';
 
 export type DiagnosticsError = {
   readonly code: PublicErrorCode;
-  readonly module: IpcChannel | 'startup:opened-copies';
+  readonly module: ChannelName | 'startup:opened-copies';
   readonly error: unknown;
 };
 

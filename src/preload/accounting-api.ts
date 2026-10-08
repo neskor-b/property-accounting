@@ -1,13 +1,16 @@
-import type { AccountingApi } from '../shared/contracts';
+import type { LegacyAccountingApi } from '../shared/contracts';
+import type { ChannelName, ChannelRegistry, RegistryApi } from '../shared/ipc/channel';
 import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
+import { accountingChannels, type AccountingApi } from '../shared/ipc/registry';
 
-export type InvokeIpc = (channel: IpcChannel, request?: unknown) => Promise<unknown>;
+/** Sends one request over an accounting channel and resolves with main's public `Result`. */
+export type InvokeIpc = (channel: ChannelName, request?: unknown) => Promise<unknown>;
 
-export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
+function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
   const call = <Value>(channel: IpcChannel, request?: unknown): Promise<Value> =>
     invoke(channel, request) as Promise<Value>;
 
-  const inventory: AccountingApi['inventory'] = Object.freeze({
+  const inventory: LegacyAccountingApi['inventory'] = Object.freeze({
     attachDocument: (request) => call(ipcChannels.inventoryAttachDocument, request),
     detachDocument: (request) => call(ipcChannels.inventoryDetachDocument, request),
     search: (request) => call(ipcChannels.inventorySearch, request),
@@ -31,10 +34,10 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     getCard: (id) => call(ipcChannels.operationGetCard, { id }),
     availableBalances: (request) => call(ipcChannels.operationAvailableBalances, request),
     sourcePeople: (request) => call(ipcChannels.operationSourcePeople, request),
-  } satisfies AccountingApi['operations'];
-  const operations: AccountingApi['operations'] = Object.freeze(operationCapabilities);
+  } satisfies LegacyAccountingApi['operations'];
+  const operations: LegacyAccountingApi['operations'] = Object.freeze(operationCapabilities);
 
-  const operationTypes: AccountingApi['operationTypes'] = Object.freeze({
+  const operationTypes: LegacyAccountingApi['operationTypes'] = Object.freeze({
     list: (includeInactive) => call(ipcChannels.operationTypeList, { includeInactive }),
     create: (request) => call(ipcChannels.operationTypeCreate, request),
     rename: (operationTypeId, name) =>
@@ -49,7 +52,7 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     deactivate: (operationTypeId) => call(ipcChannels.operationTypeDeactivate, { operationTypeId }),
   });
 
-  const documents: AccountingApi['documents'] = Object.freeze({
+  const documents: LegacyAccountingApi['documents'] = Object.freeze({
     list: (request) => call(ipcChannels.documentList, request),
     getCard: (id) => call(ipcChannels.documentGetCard, { id }),
     create: (request) => call(ipcChannels.documentCreate, request),
@@ -62,7 +65,7 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     unlink: (request) => call(ipcChannels.documentUnlink, request),
   });
 
-  const documentTypes: AccountingApi['documentTypes'] = Object.freeze({
+  const documentTypes: LegacyAccountingApi['documentTypes'] = Object.freeze({
     list: (includeInactive) => call(ipcChannels.documentTypeList, { includeInactive }),
     create: (request) => call(ipcChannels.documentTypeCreate, request),
     rename: (request) => call(ipcChannels.documentTypeRename, request),
@@ -74,34 +77,34 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     deactivate: (request) => call(ipcChannels.documentTypeDeactivate, request),
   });
 
-  const references: AccountingApi['references'] = Object.freeze({
+  const references: LegacyAccountingApi['references'] = Object.freeze({
     list: (request) => call(ipcChannels.referenceList, request),
     create: (request) => call(ipcChannels.referenceCreate, request),
     update: (request) => call(ipcChannels.referenceUpdate, request),
     deactivate: (request) => call(ipcChannels.referenceDeactivate, request),
   });
 
-  const data: AccountingApi['data'] = Object.freeze({
-    rebuildBalances: (): ReturnType<AccountingApi['data']['rebuildBalances']> =>
+  const data: LegacyAccountingApi['data'] = Object.freeze({
+    rebuildBalances: (): ReturnType<LegacyAccountingApi['data']['rebuildBalances']> =>
       call(ipcChannels.dataRebuildBalances),
-    getLocation: (): ReturnType<AccountingApi['data']['getLocation']> =>
+    getLocation: (): ReturnType<LegacyAccountingApi['data']['getLocation']> =>
       call(ipcChannels.dataGetLocation),
-    revealDatabase: (): ReturnType<AccountingApi['data']['revealDatabase']> =>
+    revealDatabase: (): ReturnType<LegacyAccountingApi['data']['revealDatabase']> =>
       call(ipcChannels.dataRevealDatabase),
-    createBackup: (): ReturnType<AccountingApi['data']['createBackup']> =>
+    createBackup: (): ReturnType<LegacyAccountingApi['data']['createBackup']> =>
       call(ipcChannels.dataCreateBackup),
-    checkIntegrity: (): ReturnType<AccountingApi['data']['checkIntegrity']> =>
+    checkIntegrity: (): ReturnType<LegacyAccountingApi['data']['checkIntegrity']> =>
       call(ipcChannels.dataCheckIntegrity),
-    restoreBackup: (): ReturnType<AccountingApi['data']['restoreBackup']> =>
+    restoreBackup: (): ReturnType<LegacyAccountingApi['data']['restoreBackup']> =>
       call(ipcChannels.dataRestoreBackup),
-    createDatabase: (createBackup): ReturnType<AccountingApi['data']['createDatabase']> =>
+    createDatabase: (createBackup): ReturnType<LegacyAccountingApi['data']['createDatabase']> =>
       call(ipcChannels.dataCreateDatabase, { createBackup }),
-    relaunch: (): ReturnType<AccountingApi['data']['relaunch']> => call(ipcChannels.dataRelaunch),
+    relaunch: (): ReturnType<LegacyAccountingApi['data']['relaunch']> => call(ipcChannels.dataRelaunch),
   });
-  const home: AccountingApi['home'] = Object.freeze({
+  const home: LegacyAccountingApi['home'] = Object.freeze({
     getDashboard: () =>
       call<
-        ReturnType<AccountingApi['home']['getDashboard']> extends Promise<infer Value>
+        ReturnType<LegacyAccountingApi['home']['getDashboard']> extends Promise<infer Value>
           ? Value
           : never
       >(ipcChannels.homeGetDashboard),
@@ -120,8 +123,8 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     createRole: (request) => call(ipcChannels.documentTemplateCreateRole, request),
     renameRole: (request) => call(ipcChannels.documentTemplateRenameRole, request),
     deleteRole: (request) => call(ipcChannels.documentTemplateDeleteRole, request),
-  } satisfies AccountingApi['documentTemplates'];
-  const documentTemplates: AccountingApi['documentTemplates'] = Object.freeze(
+  } satisfies LegacyAccountingApi['documentTemplates'];
+  const documentTemplates: LegacyAccountingApi['documentTemplates'] = Object.freeze(
     documentTemplateCapabilities,
   );
   const responsiblePeopleCapabilities = {
@@ -136,14 +139,14 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     list: (request) => call(ipcChannels.responsiblePersonList, request),
     create: (request) => call(ipcChannels.responsiblePersonCreate, request),
     update: (request) => call(ipcChannels.responsiblePersonUpdate, request),
-  } satisfies AccountingApi['responsiblePeople'];
-  const responsiblePeople: AccountingApi['responsiblePeople'] = Object.freeze(
+  } satisfies LegacyAccountingApi['responsiblePeople'];
+  const responsiblePeople: LegacyAccountingApi['responsiblePeople'] = Object.freeze(
     responsiblePeopleCapabilities,
   );
-  const locations: AccountingApi['locations'] = Object.freeze({
+  const locations: LegacyAccountingApi['locations'] = Object.freeze({
     update: (request) => call(ipcChannels.locationUpdate, request),
   });
-  const generatedDocuments: AccountingApi['generatedDocuments'] = Object.freeze({
+  const generatedDocuments: LegacyAccountingApi['generatedDocuments'] = Object.freeze({
     generate: (request) => call(ipcChannels.generatedDocumentGenerate, request),
     list: (request) => call(ipcChannels.generatedDocumentList, request),
     getValues: (id) => call(ipcChannels.generatedDocumentGetValues, { id }),
@@ -168,5 +171,43 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     generatedDocuments,
     responsiblePeople,
     locations,
+  });
+}
+
+function generateNamespaces<Registry extends ChannelRegistry>(
+  invoke: InvokeIpc,
+  channels: Registry,
+): RegistryApi<Registry> {
+  const namespaces = Object.entries(channels).map(([namespace, definitions]) => [
+    namespace,
+    Object.freeze(
+      Object.fromEntries(
+        Object.entries(definitions).map(([method, definition]) => [
+          method,
+          (request?: unknown) => invoke(definition.name, request),
+        ]),
+      ),
+    ),
+  ]);
+  // Object.entries loses the per-key method types the registry carries; main validates every response shape it sends.
+  return Object.fromEntries(namespaces) as RegistryApi<Registry>;
+}
+
+/**
+ * Builds the frozen renderer API: the legacy namespaces plus one generated namespace per entry of
+ * `accountingChannels`. Tests pass their own registry as `channels`.
+ */
+export function createAccountingApi(invoke: InvokeIpc): AccountingApi;
+export function createAccountingApi<Registry extends ChannelRegistry>(
+  invoke: InvokeIpc,
+  channels: Registry,
+): LegacyAccountingApi & RegistryApi<Registry>;
+export function createAccountingApi(
+  invoke: InvokeIpc,
+  channels: ChannelRegistry = accountingChannels,
+): LegacyAccountingApi {
+  return Object.freeze({
+    ...createLegacyAccountingApi(invoke),
+    ...generateNamespaces(invoke, channels),
   });
 }
