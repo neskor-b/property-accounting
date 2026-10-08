@@ -1,6 +1,7 @@
-import BetterSqlite3 from 'better-sqlite3';
+import type BetterSqlite3 from 'better-sqlite3';
 import type { TransactionRunner } from '../../application/ports/transaction-runner';
 import { err, type Result } from '../../domain/result';
+import { isStorageFailure } from './read-or-storage-failure';
 
 /** Runs one application-owned business operation in an immediate SQLite transaction. */
 export class SqliteTransactionRunner implements TransactionRunner<BetterSqlite3.Database> {
@@ -13,9 +14,7 @@ export class SqliteTransactionRunner implements TransactionRunner<BetterSqlite3.
     try {
       return this.sqlite.transaction(() => input.work(this.sqlite)).immediate();
     } catch (error) {
-      // A closed connection raises a plain TypeError, yet it is the same «storage is unavailable»
-      // outcome the callers answer with their persistence failure.
-      if (error instanceof BetterSqlite3.SqliteError || !this.sqlite.open) {
+      if (isStorageFailure(error, this.sqlite)) {
         return err(input.persistenceFailure);
       }
       throw error;
