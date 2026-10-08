@@ -915,10 +915,28 @@ describe('same-date share queries', () => {
 describe('operation reader storage failures', () => {
   it('returns STORAGE_FAILURE when loading journal tags fails', async () => {
     const context = openTestDatabase();
-    const { queries } = await seed(context);
+    const { queries, postedId } = await seed(context);
+    const query = { state: 'POSTED' as const, limit: 50, offset: 0 };
+
+    await expect(queries.list(query)).resolves.toEqual({
+      ok: true,
+      value: {
+        items: [
+          expect.objectContaining({
+            id: postedId,
+            state: 'POSTED',
+            operationDate: '2026-08-10',
+            tags: [],
+          }),
+        ],
+        total: 1,
+        limit: 50,
+        offset: 0,
+      },
+    });
     context.sqlite.exec('DROP TABLE operation_tags');
 
-    await expect(queries.list({})).resolves.toEqual({
+    await expect(queries.list(query)).resolves.toEqual({
       ok: false,
       error: { code: 'STORAGE_FAILURE', message: 'Не вдалося виконати операцію з даними' },
     });
