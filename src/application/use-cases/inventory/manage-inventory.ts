@@ -11,10 +11,10 @@ import type {
   InventorySearch,
   InventorySummaryDto,
   Page,
-  ReferenceKind,
-  ReferenceQuery,
   UpdateInventoryInput,
 } from '../../ports/catalog-repositories';
+import type { ReferenceQuery } from '../../references/reference-query';
+import type { ReferenceKind } from '../../../shared/references/contract';
 import type { InventoryCardRecord, InventoryCardWriter } from '../../ports/inventory-card-writer';
 import type { InventoryDocumentRepository } from '../../ports/inventory-document-repository';
 import type { TransactionRunner } from '../../ports/transaction-runner';

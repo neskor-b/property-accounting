@@ -8,8 +8,8 @@ import type {
   InventoryHolderDto,
   InventoryHolderScope,
   InventoryRepository,
-  ReferenceQuery,
 } from '../../ports/catalog-repositories';
+import type { ReferenceQuery } from '../../references/reference-query';
 import type {
   SpreadsheetCell,
   SpreadsheetRow,

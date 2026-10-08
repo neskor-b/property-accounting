@@ -1,6 +1,6 @@
 import { Card, Descriptions, Tag, Typography } from 'antd';
 import { FormSection } from '../../../../renderer/lib/components';
-import type { ReferenceDto } from '../../../../shared/contracts';
+import type { ReferenceDto } from '../../../../shared/references/contract';
 import { LocationAssignedPeople } from '../LocationAssignedPeople';
 import type { ResponsiblePersonDto } from '../../../../shared/responsible-people/contract';
 

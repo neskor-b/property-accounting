@@ -5,7 +5,6 @@ import { ManageDocumentTypes } from '../../src/application/use-cases/documents/m
 import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
 import { ManageOperationTypes } from '../../src/application/use-cases/operations/manage-operation-types';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
-import { ManageReferences } from '../../src/application/use-cases/references/manage-references';
 import { ResponsiblePeopleCommands } from '../../src/application/responsible-people/responsible-people-commands';
 import { addCalendarDays } from '../../src/domain/calendar-date';
 import type { Holder } from '../../src/domain/inventory';
@@ -21,7 +20,7 @@ import { SqliteOperationTypeRepository } from '../../src/infrastructure/database
 import { SqliteResponsiblePersonWriter } from '../../src/infrastructure/database/responsible-people/sqlite-responsible-person-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { createManageInventory } from './create-manage-inventory';
-import { SqliteReferenceRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { createReferences } from './create-references';
 
 /** A failed use case in a seed is a defect of the seed itself, so it stops the run with the stable code. */
 function unwrap<Value>(result: Result<Value, { code: string }>, step: string): Value {
@@ -64,7 +63,7 @@ export async function seedDemoDatabase(input: {
 async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): Promise<void> {
   const { sqlite, today } = input;
   const weekAgo = addCalendarDays(today, -7);
-  const references = new ManageReferences(new SqliteReferenceRepository(sqlite));
+  const references = createReferences(sqlite).commands;
   const transactions = new SqliteTransactionRunner(sqlite);
   const people = new ResponsiblePeopleCommands(
     transactions,
@@ -82,8 +81,14 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
   );
   const inventory: ManageInventory<BetterSqlite3.Database> = createManageInventory(sqlite);
 
-  const storageId = unwrap(await references.create('LOCATION', 'Склад'), 'location').id;
-  const unitId = unwrap(await references.create('LOCATION', 'Підрозділ А'), 'location').id;
+  const storageId = unwrap(
+    await references.create({ kind: 'LOCATION', name: 'Склад' }),
+    'location',
+  ).id;
+  const unitId = unwrap(
+    await references.create({ kind: 'LOCATION', name: 'Підрозділ А' }),
+    'location',
+  ).id;
   const petroId = unwrap(
     await people.create({
       name: 'Петро',
@@ -101,7 +106,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
   for (const name of ['I', 'II', 'III']) {
     categories.set(
       name,
-      unwrap(await references.create('INVENTORY_CATEGORY', name), 'category').id,
+      unwrap(await references.create({ kind: 'INVENTORY_CATEGORY', name }), 'category').id,
     );
   }
 

@@ -15,8 +15,8 @@ import type {
   DocumentSearch,
   LinkDocumentsInput,
   Page,
-  ReferenceQuery,
 } from '../../ports/catalog-repositories';
+import type { ReferenceQuery } from '../../references/reference-query';
 import type { DocumentTypeQuery } from '../../ports/document-type-repository';
 
 const DEFAULT_PAGE_LIMIT = 50;

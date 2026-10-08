@@ -368,36 +368,6 @@ export const documentLinkRequestSchema = z.strictObject({
   targetDocumentId: identifierSchema,
 });
 
-export const referenceKindSchema = z.enum([
-  'LOCATION',
-  'RESPONSIBLE_PERSON',
-  'STATUS',
-  'ACCOUNTING_BOOK',
-  'DOCUMENT_REGISTER',
-  'INVENTORY_CATEGORY',
-]);
-
-export const referenceListRequestSchema = z.strictObject({
-  kind: referenceKindSchema,
-  includeInactive: z.boolean().optional(),
-});
-
-export const referenceCreateRequestSchema = z.strictObject({
-  kind: referenceKindSchema,
-  name: z.string(),
-});
-
-export const referenceUpdateRequestSchema = z.strictObject({
-  kind: referenceKindSchema,
-  id: identifierSchema,
-  name: z.string(),
-});
-
-export const referenceDeactivateRequestSchema = z.strictObject({
-  kind: referenceKindSchema,
-  id: identifierSchema,
-});
-
 export const documentTypeStatusesRequestSchema = z.strictObject({
   documentTypeId: identifierSchema,
   includeInactive: z.boolean().optional(),
@@ -502,11 +472,6 @@ export type DocumentCreateRequest = z.infer<typeof documentCreateRequestSchema>;
 export type DocumentUpdateRequest = z.infer<typeof documentUpdateRequestSchema>;
 export type DocumentStatusRequest = z.infer<typeof documentStatusRequestSchema>;
 export type DocumentLinkRequest = z.infer<typeof documentLinkRequestSchema>;
-export type ReferenceKind = z.infer<typeof referenceKindSchema>;
-export type ReferenceListRequest = z.infer<typeof referenceListRequestSchema>;
-export type ReferenceCreateRequest = z.infer<typeof referenceCreateRequestSchema>;
-export type ReferenceUpdateRequest = z.infer<typeof referenceUpdateRequestSchema>;
-export type ReferenceDeactivateRequest = z.infer<typeof referenceDeactivateRequestSchema>;
 export type DocumentTypeStatusesRequest = z.infer<typeof documentTypeStatusesRequestSchema>;
 export type DocumentTypeStatusFinalityRequest = z.infer<
   typeof documentTypeStatusFinalityRequestSchema

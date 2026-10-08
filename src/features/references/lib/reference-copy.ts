@@ -1,4 +1,4 @@
-import type { ReferenceKind } from '../../../shared/schemas';
+import type { ReferenceKind } from '../../../shared/references/contract';
 
 export type ReferenceCopy = {
   // Tab label on the settings screen.

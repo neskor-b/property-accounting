@@ -10,7 +10,6 @@ import type { ManageOperationTypes } from '../application/use-cases/operations/m
 import type { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
 import type { ViewOperations } from '../application/use-cases/operations/view-operations';
 import type { ViewHome } from '../application/use-cases/home/view-home';
-import type { ManageReferences } from '../application/use-cases/references/manage-references';
 import type { RecordTagCommands } from '../application/record-tags/record-tag-commands';
 import type { CreateBackup } from '../application/use-cases/data/create-backup';
 import type { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
@@ -71,10 +70,6 @@ import {
   operationTypeListRequestSchema,
   operationTypeRenameRequestSchema,
   operationUpdateRequestSchema,
-  referenceCreateRequestSchema,
-  referenceDeactivateRequestSchema,
-  referenceListRequestSchema,
-  referenceUpdateRequestSchema,
   recordTagsRequestSchema,
 } from '../shared/schemas';
 
@@ -143,7 +138,6 @@ export type IpcServices = {
     | 'setStatusFinality'
     | 'deactivate'
   >;
-  references: Pick<ManageReferences, 'list' | 'create' | 'update' | 'deactivate'>;
   recordTags: Pick<RecordTagCommands, 'setDocumentTags' | 'setOperationTags'>;
   data: {
     readonly rebuildBalances: RebuildBalances['execute'];
@@ -350,7 +344,6 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
     operationTypes,
     documents,
     documentTypes,
-    references,
     recordTags,
     data,
     home,
@@ -661,30 +654,6 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
     schema: documentTypeDeactivateRequestSchema,
     invoke: ({ documentTypeId }) => Promise.resolve(documentTypes.deactivate(documentTypeId)),
     mapValue: command(ipcChannels.documentTypeDeactivate),
-  });
-
-  register(input, {
-    channel: ipcChannels.referenceList,
-    schema: referenceListRequestSchema,
-    invoke: ({ kind, includeInactive }) => references.list(kind, includeInactive ?? false),
-  });
-  register(input, {
-    channel: ipcChannels.referenceCreate,
-    schema: referenceCreateRequestSchema,
-    invoke: ({ kind, name }) => references.create(kind, name),
-    mapValue: command(ipcChannels.referenceCreate),
-  });
-  register(input, {
-    channel: ipcChannels.referenceUpdate,
-    schema: referenceUpdateRequestSchema,
-    invoke: ({ kind, id, name }) => references.update(kind, id, name),
-    mapValue: command(ipcChannels.referenceUpdate),
-  });
-  register(input, {
-    channel: ipcChannels.referenceDeactivate,
-    schema: referenceDeactivateRequestSchema,
-    invoke: ({ kind, id }) => references.deactivate(kind, id),
-    mapValue: command(ipcChannels.referenceDeactivate),
   });
 
   register(input, {

@@ -7,9 +7,11 @@ import { createAccountingApi } from '../../src/preload/accounting-api';
 import { ipcChannels } from '../../src/shared/ipc/channels';
 import { accountingChannelNames } from '../../src/shared/ipc/registry';
 import { locationsChannels } from '../../src/shared/locations/contract';
+import { referencesChannels } from '../../src/shared/references/contract';
 import { responsiblePeopleChannels } from '../../src/shared/responsible-people/contract';
 import { createHandle } from '../../src/main/ipc/handle';
 import { registerLocationsIpc } from '../../src/main/modules/locations';
+import { registerReferencesIpc } from '../../src/main/modules/references';
 import { registerResponsiblePeopleIpc } from '../../src/main/modules/responsible-people';
 import type { OpenExportedFileOutcome } from '../../src/main/exported-files';
 import { createDiagnosticsLogger } from '../../src/infrastructure/logging';
@@ -1028,13 +1030,13 @@ describe('preload accounting API', () => {
       'operationTypes',
       'documents',
       'documentTypes',
-      'references',
       'data',
       'home',
       'documentTemplates',
       'generatedDocuments',
       'locations',
       'responsiblePeople',
+      'references',
     ]);
     expect(Object.keys(api.inventory)).toEqual([
       'attachDocument',
@@ -1418,12 +1420,12 @@ describe('preload accounting API', () => {
       },
       {
         invoke: () => api.references.list({ kind: 'LOCATION' }),
-        channel: ipcChannels.referenceList,
+        channel: referencesChannels.list.name,
         request: { kind: 'LOCATION' },
       },
       {
         invoke: () => api.references.create({ kind: 'RESPONSIBLE_PERSON', name: 'Person' }),
-        channel: ipcChannels.referenceCreate,
+        channel: referencesChannels.create.name,
         request: { kind: 'RESPONSIBLE_PERSON', name: 'Person' },
       },
       {
@@ -1433,7 +1435,7 @@ describe('preload accounting API', () => {
             id: 'location-1',
             name: 'Updated location',
           }),
-        channel: ipcChannels.referenceUpdate,
+        channel: referencesChannels.update.name,
         request: {
           kind: 'LOCATION',
           id: 'location-1',
@@ -1442,7 +1444,7 @@ describe('preload accounting API', () => {
       },
       {
         invoke: () => api.references.deactivate({ kind: 'STATUS', id: 'status-1' }),
-        channel: ipcChannels.referenceDeactivate,
+        channel: referencesChannels.deactivate.name,
         request: { kind: 'STATUS', id: 'status-1' },
       },
       {
@@ -1850,7 +1852,6 @@ const documentTypeStatusDto = {
 function createStubIpcServices(): IpcServices {
   const successfulVoid = async () => ({ ok: true as const, value: undefined });
   const emptyPage = async () => ({ items: [], total: 0, limit: 50, offset: 0 });
-  const emptyList = async () => [];
   const missingTemplate = async () => ({
     ok: false as const,
     error: { code: 'TEMPLATE_NOT_FOUND' as const, message: 'missing' },
@@ -1973,12 +1974,6 @@ function createStubIpcServices(): IpcServices {
       setStatusFinality: () => ({ ok: true, value: documentTypeStatusDto }),
       deactivate: () => ({ ok: true, value: documentTypeDto }),
     },
-    references: {
-      list: emptyList,
-      create: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
-      update: async () => ({ ok: false, error: { code: 'STORAGE_FAILURE', message: 'failure' } }),
-      deactivate: successfulVoid,
-    },
     recordTags: {
       setDocumentTags: async () => ({ ok: true, value: [] }),
       setOperationTags: async () => ({ ok: true, value: [] }),
@@ -2094,6 +2089,26 @@ function registerResponsiblePeopleForTest(trusted = true) {
   return { handlers, module };
 }
 
+function registerReferencesForTest(trusted = true) {
+  const handlers = new Map<string, IpcHandler>();
+  const reference = { id: 's1', name: 'Новий', isActive: true, createdAt: '', updatedAt: '' };
+  const module = {
+    commands: {
+      create: vi.fn(async () => ({ ok: true as const, value: reference })),
+      update: vi.fn(async () => ({ ok: true as const, value: reference })),
+      deactivate: vi.fn(async () => ({ ok: true as const, value: undefined })),
+    },
+    queries: { list: vi.fn(async () => ({ ok: true as const, value: [] })) },
+  };
+  const handle = createHandle({
+    registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+    isTrustedSender: () => trusted,
+    diagnostics: { error: vi.fn() },
+  });
+  registerReferencesIpc(handle, module);
+  return { handlers, module };
+}
+
 function registerForTest(
   services: IpcServices,
   trusted = true,
@@ -2156,9 +2171,9 @@ describe('main-process IPC handlers', () => {
   });
 
   it('no longer routes document types through the reference channels', async () => {
-    const { handlers } = registerForTest(createStubIpcServices());
+    const { handlers, module } = registerReferencesForTest();
 
-    const result = await handlers.get(ipcChannels.referenceList)?.({} as IpcMainInvokeEvent, {
+    const result = await handlers.get(referencesChannels.list.name)?.({} as IpcMainInvokeEvent, {
       kind: 'DOCUMENT_TYPE',
     });
 
@@ -2166,6 +2181,47 @@ describe('main-process IPC handlers', () => {
       ok: false,
       error: { code: 'INVALID_REQUEST', message: 'Некоректні дані запиту' },
     });
+    expect(module.queries.list).not.toHaveBeenCalled();
+  });
+
+  it('routes the reference channels to their commands and queries', async () => {
+    const { handlers, module } = registerReferencesForTest();
+
+    await handlers.get(referencesChannels.list.name)?.({} as never, { kind: 'LOCATION' });
+    await handlers.get(referencesChannels.create.name)?.({} as never, {
+      kind: 'STATUS',
+      name: 'Новий',
+    });
+    await handlers.get(referencesChannels.update.name)?.({} as never, {
+      kind: 'STATUS',
+      id: 's1',
+      name: 'Інший',
+    });
+    await handlers.get(referencesChannels.deactivate.name)?.({} as never, {
+      kind: 'STATUS',
+      id: 's1',
+    });
+
+    expect(module.queries.list).toHaveBeenCalledWith({ kind: 'LOCATION', includeInactive: false });
+    expect(module.commands.create).toHaveBeenCalledWith({ kind: 'STATUS', name: 'Новий' });
+    expect(module.commands.update).toHaveBeenCalledWith({
+      kind: 'STATUS',
+      id: 's1',
+      name: 'Інший',
+    });
+    expect(module.commands.deactivate).toHaveBeenCalledWith({ kind: 'STATUS', id: 's1' });
+  });
+
+  it('rejects an untrusted sender on the reference channels', async () => {
+    const { handlers, module } = registerReferencesForTest(false);
+
+    expect(
+      await handlers.get(referencesChannels.create.name)?.({} as never, {
+        kind: 'STATUS',
+        name: 'Новий',
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED_IPC_SENDER' } });
+    expect(module.commands.create).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown field on a document type request', async () => {
@@ -3262,7 +3318,6 @@ describe('IPC composition', () => {
         limit: 50,
         offset: 0,
       });
-      await expect(services.references.list('LOCATION')).resolves.toEqual([]);
       const operationTypes = services.operationTypes.list(false);
       expect(operationTypes).toMatchObject({ ok: true });
       if (!operationTypes.ok) {

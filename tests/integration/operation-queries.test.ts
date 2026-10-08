@@ -2,17 +2,14 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ManageReferences } from '../../src/application/use-cases/references/manage-references';
 import { ManageOperationTypes } from '../../src/application/use-cases/operations/manage-operation-types';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import {
-  SqliteReferenceRepository,
-  SqliteInventoryRepository,
-} from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
+import { createReferences } from '../support/create-references';
 import { SqliteOperationQueries } from '../../src/infrastructure/database/sqlite-operation-queries';
 import { seedConfiguration } from '../support/seed-configuration';
 import { operationClock } from '../support/operation-clock';
@@ -41,7 +38,7 @@ afterEach(() => {
 
 async function seed(context: DatabaseContext) {
   const sqlite = context.sqlite;
-  const references = new ManageReferences(new SqliteReferenceRepository(sqlite));
+  const references = createReferences(sqlite).commands;
   const operations = new PostOperation(
     new SqliteOperationRepository(sqlite),
     new SqliteOperationTypeRepository(sqlite),
@@ -49,10 +46,13 @@ async function seed(context: DatabaseContext) {
     operationClock,
   );
 
-  const location = await references.create('LOCATION', 'Основний склад');
-  const person = await references.create('RESPONSIBLE_PERSON', 'Іваненко І. І.');
-  const otherLocation = await references.create('LOCATION', 'Підрозділ');
-  const otherPerson = await references.create('RESPONSIBLE_PERSON', 'Петренко П. П.');
+  const location = await references.create({ kind: 'LOCATION', name: 'Основний склад' });
+  const person = await references.create({ kind: 'RESPONSIBLE_PERSON', name: 'Іваненко І. І.' });
+  const otherLocation = await references.create({ kind: 'LOCATION', name: 'Підрозділ' });
+  const otherPerson = await references.create({
+    kind: 'RESPONSIBLE_PERSON',
+    name: 'Петренко П. П.',
+  });
   if (!location.ok || !person.ok || !otherLocation.ok || !otherPerson.ok) {
     throw new Error('seed: reference');
   }

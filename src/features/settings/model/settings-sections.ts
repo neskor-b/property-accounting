@@ -1,4 +1,4 @@
-import type { ReferenceKind } from '../../../shared/schemas';
+import type { ReferenceKind } from '../../../shared/references/contract';
 import type { SettingsTab } from './settings-tab';
 
 // The list of six catalog tabs of this slice: tab → catalog kind shown by ReferenceSection.

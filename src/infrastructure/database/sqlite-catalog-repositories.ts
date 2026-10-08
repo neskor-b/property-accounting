@@ -12,11 +12,6 @@ import type {
   InventorySummaryDto,
   InventoryError,
   Page,
-  ReferenceDto,
-  ReferenceKind,
-  ReferenceQuery,
-  ReferenceRepository,
-  ReferenceError,
   DocumentCardDto,
   DocumentCatalogError,
   DocumentDto,
@@ -92,21 +87,8 @@ type InventoryDocumentRow = Omit<InventoryDocumentDto, 'isSigned' | 'isManuallyL
   readonly isManuallyLinked: number;
 };
 
-type ReferenceRow = Omit<ReferenceDto, 'isActive'> & {
-  readonly isActive: number;
-};
-
 type DocumentRow = Omit<DocumentDto, 'isSigned' | 'tags'> & {
   readonly isSigned: number;
-};
-
-const referenceTables: Record<ReferenceKind, string> = {
-  LOCATION: 'locations',
-  RESPONSIBLE_PERSON: 'responsible_people',
-  STATUS: 'statuses',
-  ACCOUNTING_BOOK: 'accounting_books',
-  DOCUMENT_REGISTER: 'document_registers',
-  INVENTORY_CATEGORY: 'inventory_categories',
 };
 
 const defaultSystem: CatalogSystem = {
@@ -691,116 +673,6 @@ export class SqliteInventoryRepository implements InventoryRepository {
       isSigned: row.isSigned === 1,
       isManuallyLinked: row.isManuallyLinked === 1,
     }));
-  }
-}
-
-export class SqliteReferenceRepository implements ReferenceRepository, ReferenceQuery {
-  public constructor(
-    private readonly sqlite: BetterSqlite3.Database,
-    private readonly system: CatalogSystem = defaultSystem,
-  ) {}
-
-  public async list(
-    kind: ReferenceKind,
-    includeInactive: boolean,
-  ): Promise<readonly ReferenceDto[]> {
-    try {
-      const activeClause = includeInactive ? '' : 'WHERE is_active = 1';
-      const rows = this.sqlite
-        .prepare(
-          `SELECT
-             id, name, is_active AS isActive,
-             created_at AS createdAt, updated_at AS updatedAt
-           FROM ${referenceTables[kind]}
-           ${activeClause}
-           ORDER BY name, id`,
-        )
-        .all() as ReferenceRow[];
-      return rows.map((row) => ({ ...row, isActive: row.isActive === 1 }));
-    } catch {
-      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати довідник');
-    }
-  }
-
-  public async create(
-    kind: ReferenceKind,
-    name: string,
-  ): Promise<Result<ReferenceDto, ReferenceError>> {
-    try {
-      const id = this.system.createId();
-      const timestamp = this.system.now();
-      this.sqlite
-        .prepare(
-          `INSERT INTO ${referenceTables[kind]}
-             (id, name, is_active, created_at, updated_at)
-           VALUES (?, ?, 1, ?, ?)`,
-        )
-        .run(id, name, timestamp, timestamp);
-      const created = await this.get(kind, id);
-      return created ? ok(created) : err(storageFailure());
-    } catch {
-      return err(storageFailure());
-    }
-  }
-
-  public async update(
-    kind: ReferenceKind,
-    id: string,
-    name: string,
-  ): Promise<Result<ReferenceDto, ReferenceError>> {
-    try {
-      const update = this.sqlite
-        .prepare(
-          `UPDATE ${referenceTables[kind]}
-           SET name = ?, updated_at = ?
-           WHERE id = ?`,
-        )
-        .run(name, this.system.now(), id);
-      if (update.changes === 0) {
-        return err(this.notFound(kind, id));
-      }
-      const updated = await this.get(kind, id);
-      return updated ? ok(updated) : err(storageFailure());
-    } catch {
-      return err(storageFailure());
-    }
-  }
-
-  public async deactivate(kind: ReferenceKind, id: string): Promise<Result<void, ReferenceError>> {
-    try {
-      const update = this.sqlite
-        .prepare(
-          `UPDATE ${referenceTables[kind]}
-           SET is_active = 0, updated_at = ?
-           WHERE id = ?`,
-        )
-        .run(this.system.now(), id);
-      return update.changes === 0 ? err(this.notFound(kind, id)) : ok(undefined);
-    } catch {
-      return err(storageFailure());
-    }
-  }
-
-  public async get(kind: ReferenceKind, id: string): Promise<ReferenceDto | null> {
-    const row = this.sqlite
-      .prepare(
-        `SELECT
-           id, name, is_active AS isActive,
-           created_at AS createdAt, updated_at AS updatedAt
-         FROM ${referenceTables[kind]}
-         WHERE id = ?`,
-      )
-      .get(id) as ReferenceRow | undefined;
-    return row ? { ...row, isActive: row.isActive === 1 } : null;
-  }
-
-  private notFound(kind: ReferenceKind, id: string): ReferenceError {
-    return {
-      code: 'CATALOG_RECORD_NOT_FOUND',
-      message: 'Довідниковий запис не знайдено',
-      recordType: kind,
-      recordId: id,
-    };
   }
 }
 

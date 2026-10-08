@@ -7,7 +7,7 @@ import type { MovementPrimitive } from '../../domain/movement';
 import type { OperationState } from '../../domain/operations';
 import type { DocumentDetails, DocumentError, DocumentInput } from '../../domain/documents';
 import type { Result } from '../../domain/result';
-import type { ReferenceNameFailure } from '../../domain/reference-name';
+import type { ReferenceInactiveError } from '../references/reference-query';
 
 export type Page<T> = {
   readonly items: readonly T[];
@@ -154,21 +154,6 @@ type RecordNotFoundError<RecordType extends string> = {
   readonly recordId: string;
 };
 
-export type ReferenceKind =
-  | 'LOCATION'
-  | 'RESPONSIBLE_PERSON'
-  | 'STATUS'
-  | 'ACCOUNTING_BOOK'
-  | 'DOCUMENT_REGISTER'
-  | 'INVENTORY_CATEGORY';
-
-export type ReferenceInactiveError = {
-  readonly code: 'REFERENCE_INACTIVE';
-  readonly message: string;
-  readonly referenceType: ReferenceKind;
-  readonly referenceId: string;
-};
-
 export type InventoryError =
   | StorageError
   | {
@@ -186,9 +171,6 @@ export type InventoryError =
   | RecordNotFoundError<'ACCOUNTING_BOOK'>
   | RecordNotFoundError<'INVENTORY_CATEGORY'>
   | ReferenceInactiveError;
-
-export type ReferenceError =
-  StorageError | ReferenceNameFailure | RecordNotFoundError<ReferenceKind>;
 
 export type DocumentCatalogError =
   | DocumentError
@@ -335,32 +317,4 @@ export interface InventoryRepository {
    * filter" means. */
   listForExport(filters: InventoryFilters): Promise<readonly InventoryExportRow[]>;
   archive(id: string): Promise<Result<void, InventoryError>>;
-}
-
-export type ReferenceDto = {
-  readonly id: string;
-  readonly name: string;
-  readonly isActive: boolean;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-};
-
-export interface ReferenceRepository {
-  list(kind: ReferenceKind, includeInactive: boolean): Promise<readonly ReferenceDto[]>;
-  create(kind: ReferenceKind, name: string): Promise<Result<ReferenceDto, ReferenceError>>;
-  update(
-    kind: ReferenceKind,
-    id: string,
-    name: string,
-  ): Promise<Result<ReferenceDto, ReferenceError>>;
-  deactivate(kind: ReferenceKind, id: string): Promise<Result<void, ReferenceError>>;
-}
-
-/**
- * A narrow read port for checking a single reference record's current state.
- * `ManageInventory` depends on this, not on the full `ReferenceRepository`,
- * because the book-selection rule only ever needs a single lookup by id.
- */
-export interface ReferenceQuery {
-  get(kind: ReferenceKind, id: string): Promise<ReferenceDto | null>;
 }

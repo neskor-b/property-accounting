@@ -5,7 +5,8 @@ import type {
   TemplateFieldCaseDto,
   TemplateFieldKindDto,
 } from '../../../shared/contracts';
-import type { GrammaticalCase, ReferenceKind, TemplateFieldKind } from '../../../shared/schemas';
+import type { ReferenceKind } from '../../../shared/references/contract';
+import type { GrammaticalCase, TemplateFieldKind } from '../../../shared/schemas';
 import type { ResponsiblePersonDto } from '../../../shared/responsible-people/contract';
 
 export type TemplateFieldAddressDto = Pick<TemplateFieldKindDto, 'list' | 'name'>;

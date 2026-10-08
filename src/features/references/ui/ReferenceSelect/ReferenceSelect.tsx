@@ -1,7 +1,7 @@
 import { Button, Divider, Select, Typography, type SelectProps } from 'antd';
 import { useState, type ReactElement } from 'react';
 import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
-import type { ReferenceKind } from '../../../../shared/schemas';
+import type { ReferenceKind } from '../../../../shared/references/contract';
 import { useCreateReference, useReferenceOptions } from '../../api/reference-api';
 import { ReferenceNameModal } from '../ReferenceNameModal';
 import styles from './ReferenceSelect.module.css';

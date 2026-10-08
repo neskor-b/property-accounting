@@ -5,10 +5,9 @@ import type {
   DocumentRepository,
   InventoryExportRow,
   Page,
-  ReferenceDto,
-  ReferenceKind,
-  ReferenceQuery,
 } from '../../src/application/ports/catalog-repositories';
+import type { ReferenceQuery } from '../../src/application/references/reference-query';
+import type { ReferenceDto, ReferenceKind } from '../../src/shared/references/contract';
 import type {
   SpreadsheetTable,
   SpreadsheetWriteError,

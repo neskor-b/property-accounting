@@ -9,15 +9,13 @@ import { RecordTagCommands } from '../../src/application/record-tags/record-tag-
 import { err, ok, type Result } from '../../src/domain/result';
 import type { TagLabel } from '../../src/domain/record-tags/tags';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import {
-  SqliteDocumentRepository,
-  SqliteReferenceRepository,
-} from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { SqliteDocumentRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationQueries } from '../../src/infrastructure/database/sqlite-operation-queries';
 import { readTagsByRecord } from '../../src/infrastructure/database/record-tags/sqlite-record-tag-reader';
 import { SqliteRecordTagWriter } from '../../src/infrastructure/database/record-tags/sqlite-record-tag-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
+import { createReferences } from '../support/create-references';
 import { seedConfiguration } from '../support/seed-configuration';
 
 const contexts: DatabaseContext[] = [];
@@ -77,7 +75,7 @@ function createDocumentService(context: DatabaseContext): ManageDocuments {
   return new ManageDocuments(
     new SqliteDocumentRepository(context.sqlite),
     new SqliteDocumentTypeRepository(context.sqlite),
-    new SqliteReferenceRepository(context.sqlite),
+    createReferences(context.sqlite).store,
   );
 }
 

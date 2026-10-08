@@ -9,17 +9,16 @@ import type { ManageInventory } from '../../src/application/use-cases/inventory/
 import { ManageDocuments } from '../../src/application/use-cases/documents/manage-documents';
 import { ManageDocumentTypes } from '../../src/application/use-cases/documents/manage-document-types';
 import type { DocumentDetails, DocumentInput } from '../../src/domain/documents';
-import { ManageReferences } from '../../src/application/use-cases/references/manage-references';
+import type { ReferenceQueries } from '../../src/application/references/reference-queries';
+import type { ReferenceDto, ReferenceKind } from '../../src/shared/references/contract';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import {
-  SqliteDocumentRepository,
-  SqliteReferenceRepository,
-} from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { SqliteDocumentRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { createManageInventory } from '../support/create-manage-inventory';
+import { createReferences } from '../support/create-references';
 import { seedConfiguration } from '../support/seed-configuration';
 import { operationClock } from '../support/operation-clock';
 
@@ -39,15 +38,22 @@ function createInventoryService(context: DatabaseContext): ManageInventory<Bette
   return createManageInventory(context.sqlite);
 }
 
-function createReferenceService(context: DatabaseContext): ManageReferences {
-  return new ManageReferences(new SqliteReferenceRepository(context.sqlite));
+/** The listed records; a storage failure fails the test. */
+async function listReferences(
+  references: { readonly queries: ReferenceQueries },
+  kind: ReferenceKind,
+  includeInactive = false,
+): Promise<readonly ReferenceDto[]> {
+  const listed = await references.queries.list({ kind, includeInactive });
+  if (!listed.ok) throw new Error(listed.error.code);
+  return listed.value;
 }
 
 function createDocumentService(context: DatabaseContext): ManageDocuments {
   return new ManageDocuments(
     new SqliteDocumentRepository(context.sqlite),
     new SqliteDocumentTypeRepository(context.sqlite),
-    new SqliteReferenceRepository(context.sqlite),
+    createReferences(context.sqlite).store,
   );
 }
 
@@ -945,9 +951,12 @@ describe('inventory catalog service', () => {
 
   it('creates a card with a live book and reads the book name back on the card', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const inventory = createInventoryService(context);
-    const book = await references.create('ACCOUNTING_BOOK', 'Книга обліку №1');
+    const book = await references.commands.create({
+      kind: 'ACCOUNTING_BOOK',
+      name: 'Книга обліку №1',
+    });
     if (!book.ok) throw new Error('Book fixture could not be created');
 
     const created = await inventory.create({
@@ -1028,11 +1037,14 @@ describe('inventory catalog service', () => {
 
   it('rejects creating a card with a deactivated book', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const inventory = createInventoryService(context);
-    const book = await references.create('ACCOUNTING_BOOK', 'Списана книга');
+    const book = await references.commands.create({
+      kind: 'ACCOUNTING_BOOK',
+      name: 'Списана книга',
+    });
     if (!book.ok) throw new Error('Book fixture could not be created');
-    await references.deactivate('ACCOUNTING_BOOK', book.value.id);
+    await references.commands.deactivate({ kind: 'ACCOUNTING_BOOK', id: book.value.id });
 
     const result = await inventory.create({
       inventoryNumber: '20004',
@@ -1058,9 +1070,12 @@ describe('inventory catalog service', () => {
 
   it('updates another field on a card whose stored book was later deactivated, keeping the book in place', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const inventory = createInventoryService(context);
-    const book = await references.create('ACCOUNTING_BOOK', 'Книга, що застаріє');
+    const book = await references.commands.create({
+      kind: 'ACCOUNTING_BOOK',
+      name: 'Книга, що застаріє',
+    });
     if (!book.ok) throw new Error('Book fixture could not be created');
     const created = await inventory.create({
       inventoryNumber: '20005',
@@ -1075,7 +1090,7 @@ describe('inventory catalog service', () => {
     if (!created.ok) {
       throw new Error(`Inventory creation failed: ${created.error.code}`);
     }
-    await references.deactivate('ACCOUNTING_BOOK', book.value.id);
+    await references.commands.deactivate({ kind: 'ACCOUNTING_BOOK', id: book.value.id });
 
     const updated = await inventory.update(created.value.id, {
       inventoryNumber: '20005',
@@ -1100,14 +1115,20 @@ describe('inventory catalog service', () => {
 
   it('rejects switching to a different deactivated book', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const inventory = createInventoryService(context);
-    const originalBook = await references.create('ACCOUNTING_BOOK', 'Початкова книга');
-    const otherBook = await references.create('ACCOUNTING_BOOK', 'Інша книга');
+    const originalBook = await references.commands.create({
+      kind: 'ACCOUNTING_BOOK',
+      name: 'Початкова книга',
+    });
+    const otherBook = await references.commands.create({
+      kind: 'ACCOUNTING_BOOK',
+      name: 'Інша книга',
+    });
     if (!originalBook.ok || !otherBook.ok) {
       throw new Error('Book fixtures could not be created');
     }
-    await references.deactivate('ACCOUNTING_BOOK', otherBook.value.id);
+    await references.commands.deactivate({ kind: 'ACCOUNTING_BOOK', id: otherBook.value.id });
     const created = await inventory.create({
       inventoryNumber: '20006',
       name: 'Стелаж',
@@ -1218,11 +1239,17 @@ describe('inventory catalog service', () => {
 describe('reference catalog service', () => {
   it('keeps multiple responsible people independently assigned at one location', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const inventory = createInventoryService(context);
-    const location = await references.create('LOCATION', 'Підрозділ А');
-    const firstPerson = await references.create('RESPONSIBLE_PERSON', 'Олена Коваль');
-    const secondPerson = await references.create('RESPONSIBLE_PERSON', 'Іван Петренко');
+    const location = await references.commands.create({ kind: 'LOCATION', name: 'Підрозділ А' });
+    const firstPerson = await references.commands.create({
+      kind: 'RESPONSIBLE_PERSON',
+      name: 'Олена Коваль',
+    });
+    const secondPerson = await references.commands.create({
+      kind: 'RESPONSIBLE_PERSON',
+      name: 'Іван Петренко',
+    });
     const inventoryItem = await inventory.create({
       inventoryNumber: '10001',
       name: 'Стіл',
@@ -1315,11 +1342,14 @@ describe('reference catalog service', () => {
 
   it('renames and deactivates used references while retaining their rows and relations', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const inventory = createInventoryService(context);
-    const location = await references.create('LOCATION', 'Склад');
-    const person = await references.create('RESPONSIBLE_PERSON', 'Марія Бондар');
+    const location = await references.commands.create({ kind: 'LOCATION', name: 'Склад' });
+    const person = await references.commands.create({
+      kind: 'RESPONSIBLE_PERSON',
+      name: 'Марія Бондар',
+    });
     const documentType = documentTypes.create({
       name: 'Накладна',
       causesMovement: true,
@@ -1330,7 +1360,7 @@ describe('reference catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'В роботі');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'В роботі' });
     const inventoryItem = await inventory.create({
       inventoryNumber: '10002',
       name: 'Шафа',
@@ -1363,18 +1393,18 @@ describe('reference catalog service', () => {
       )
       .run(documentType.value.id, status.value.id);
 
-    const renamed = await references.update(
-      'RESPONSIBLE_PERSON',
-      person.value.id,
-      'Марія Бондаренко',
-    );
+    const renamed = await references.commands.update({
+      kind: 'RESPONSIBLE_PERSON',
+      id: person.value.id,
+      name: 'Марія Бондаренко',
+    });
     const documentTypeDeactivated = documentTypes.deactivate(documentType.value.id);
     const results = await Promise.all([
-      references.deactivate('LOCATION', location.value.id),
-      references.deactivate('RESPONSIBLE_PERSON', person.value.id),
-      references.deactivate('STATUS', status.value.id),
+      references.commands.deactivate({ kind: 'LOCATION', id: location.value.id }),
+      references.commands.deactivate({ kind: 'RESPONSIBLE_PERSON', id: person.value.id }),
+      references.commands.deactivate({ kind: 'STATUS', id: status.value.id }),
     ]);
-    const allPeople = await references.list('RESPONSIBLE_PERSON', true);
+    const allPeople = await listReferences(references, 'RESPONSIBLE_PERSON', true);
 
     expect(renamed).toMatchObject({
       ok: true,
@@ -1422,18 +1452,22 @@ describe('reference catalog service', () => {
 
   it('updates and lists every reference kind through its named application operation', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
-    const location = await references.create('LOCATION', 'Склад');
-    const person = await references.create('RESPONSIBLE_PERSON', 'Особа');
-    const status = await references.create('STATUS', 'Статус');
+    const references = createReferences(context.sqlite);
+    const location = await references.commands.create({ kind: 'LOCATION', name: 'Склад' });
+    const person = await references.commands.create({ kind: 'RESPONSIBLE_PERSON', name: 'Особа' });
+    const status = await references.commands.create({ kind: 'STATUS', name: 'Статус' });
     if (!location.ok || !person.ok || !status.ok) {
       throw new Error('Reference update fixture could not be created');
     }
 
     const updates = await Promise.all([
-      references.update('LOCATION', location.value.id, 'Склад 2'),
-      references.update('RESPONSIBLE_PERSON', person.value.id, 'Особа 2'),
-      references.update('STATUS', status.value.id, 'Статус 2'),
+      references.commands.update({ kind: 'LOCATION', id: location.value.id, name: 'Склад 2' }),
+      references.commands.update({
+        kind: 'RESPONSIBLE_PERSON',
+        id: person.value.id,
+        name: 'Особа 2',
+      }),
+      references.commands.update({ kind: 'STATUS', id: status.value.id, name: 'Статус 2' }),
     ]);
 
     expect(updates).toEqual([
@@ -1441,13 +1475,13 @@ describe('reference catalog service', () => {
       expect.objectContaining({ ok: true, value: expect.objectContaining({ name: 'Особа 2' }) }),
       expect.objectContaining({ ok: true, value: expect.objectContaining({ name: 'Статус 2' }) }),
     ]);
-    expect(await references.list('LOCATION')).toEqual([
+    expect(await listReferences(references, 'LOCATION')).toEqual([
       expect.objectContaining({ name: 'Склад 2' }),
     ]);
-    expect(await references.list('RESPONSIBLE_PERSON')).toEqual([
+    expect(await listReferences(references, 'RESPONSIBLE_PERSON')).toEqual([
       expect.objectContaining({ name: 'Особа 2' }),
     ]);
-    const listedStatuses = await references.list('STATUS');
+    const listedStatuses = await listReferences(references, 'STATUS');
     expect(listedStatuses.find((listed) => listed.id === status.value.id)).toEqual(
       expect.objectContaining({ name: 'Статус 2' }),
     );
@@ -1455,9 +1489,12 @@ describe('reference catalog service', () => {
 
   it('creates, lists, and deactivates accounting books', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
 
-    const created = await references.create('ACCOUNTING_BOOK', '  Книга №7  ');
+    const created = await references.commands.create({
+      kind: 'ACCOUNTING_BOOK',
+      name: '  Книга №7  ',
+    });
     expect(created).toMatchObject({
       ok: true,
       value: {
@@ -1466,7 +1503,7 @@ describe('reference catalog service', () => {
       },
     });
 
-    const listed = await references.list('ACCOUNTING_BOOK', false);
+    const listed = await listReferences(references, 'ACCOUNTING_BOOK', false);
     expect(listed).toEqual([
       expect.objectContaining({
         name: 'Книга №7',
@@ -1475,13 +1512,16 @@ describe('reference catalog service', () => {
     ]);
 
     if (!created.ok) throw new Error('Cannot deactivate: creation failed');
-    const deactivated = await references.deactivate('ACCOUNTING_BOOK', created.value.id);
+    const deactivated = await references.commands.deactivate({
+      kind: 'ACCOUNTING_BOOK',
+      id: created.value.id,
+    });
     expect(deactivated).toEqual({ ok: true, value: undefined });
 
-    const listedActive = await references.list('ACCOUNTING_BOOK', false);
+    const listedActive = await listReferences(references, 'ACCOUNTING_BOOK', false);
     expect(listedActive).toEqual([]);
 
-    const listedInactive = await references.list('ACCOUNTING_BOOK', true);
+    const listedInactive = await listReferences(references, 'ACCOUNTING_BOOK', true);
     expect(listedInactive.find((book) => book.id === created.value.id)).toEqual(
       expect.objectContaining({
         name: 'Книга №7',
@@ -1492,9 +1532,12 @@ describe('reference catalog service', () => {
 
   it('creates, lists, and deactivates document registers', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
 
-    const created = await references.create('DOCUMENT_REGISTER', '  Журнал вхідних  ');
+    const created = await references.commands.create({
+      kind: 'DOCUMENT_REGISTER',
+      name: '  Журнал вхідних  ',
+    });
     expect(created).toMatchObject({
       ok: true,
       value: {
@@ -1503,7 +1546,7 @@ describe('reference catalog service', () => {
       },
     });
 
-    const listed = await references.list('DOCUMENT_REGISTER', false);
+    const listed = await listReferences(references, 'DOCUMENT_REGISTER', false);
     expect(listed).toEqual([
       expect.objectContaining({
         name: 'Журнал вхідних',
@@ -1512,13 +1555,16 @@ describe('reference catalog service', () => {
     ]);
 
     if (!created.ok) throw new Error('Cannot deactivate: creation failed');
-    const deactivated = await references.deactivate('DOCUMENT_REGISTER', created.value.id);
+    const deactivated = await references.commands.deactivate({
+      kind: 'DOCUMENT_REGISTER',
+      id: created.value.id,
+    });
     expect(deactivated).toEqual({ ok: true, value: undefined });
 
-    const listedActive = await references.list('DOCUMENT_REGISTER', false);
+    const listedActive = await listReferences(references, 'DOCUMENT_REGISTER', false);
     expect(listedActive).toEqual([]);
 
-    const listedInactive = await references.list('DOCUMENT_REGISTER', true);
+    const listedInactive = await listReferences(references, 'DOCUMENT_REGISTER', true);
     expect(listedInactive.find((register) => register.id === created.value.id)).toEqual(
       expect.objectContaining({
         name: 'Журнал вхідних',
@@ -1566,7 +1612,7 @@ describe('document catalog service', () => {
 
   it('accepts only configured dynamic statuses and validates document requisites', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const documentType = documentTypes.create({
@@ -1579,8 +1625,14 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const allowedStatus = await references.create('STATUS', 'Очікує реєстрації');
-    const rejectedStatus = await references.create('STATUS', 'Не для цього типу');
+    const allowedStatus = await references.commands.create({
+      kind: 'STATUS',
+      name: 'Очікує реєстрації',
+    });
+    const rejectedStatus = await references.commands.create({
+      kind: 'STATUS',
+      name: 'Не для цього типу',
+    });
     if (!documentType.ok || !allowedStatus.ok || !rejectedStatus.ok) {
       throw new Error('Document status fixture could not be created');
     }
@@ -1639,7 +1691,7 @@ describe('document catalog service', () => {
 
   it('allows a duplicate type-number-date key and returns the required non-blocking warning', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const documentType = documentTypes.create({
@@ -1652,7 +1704,7 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Зареєстровано');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'Зареєстровано' });
     if (!documentType.ok || !status.ok) {
       throw new Error('Duplicate fixture could not be created');
     }
@@ -1687,7 +1739,7 @@ describe('document catalog service', () => {
 
   it('updates requisites and status only through configured persisted mappings', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const documentType = documentTypes.create({
@@ -1700,9 +1752,15 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const draft = await references.create('STATUS', 'Чернетка користувача');
-    const signed = await references.create('STATUS', 'Підписано користувачем');
-    const foreign = await references.create('STATUS', 'Сторонній статус');
+    const draft = await references.commands.create({
+      kind: 'STATUS',
+      name: 'Чернетка користувача',
+    });
+    const signed = await references.commands.create({
+      kind: 'STATUS',
+      name: 'Підписано користувачем',
+    });
+    const foreign = await references.commands.create({ kind: 'STATUS', name: 'Сторонній статус' });
     if (!documentType.ok || !draft.ok || !signed.ok || !foreign.ok) {
       throw new Error('Document update fixture could not be created');
     }
@@ -1754,7 +1812,7 @@ describe('document catalog service', () => {
 
   it('retains an inactive current status during field edits but rejects selecting it anew', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const documentType = documentTypes.create({
@@ -1767,8 +1825,8 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const inactive = await references.create('STATUS', 'Старий статус');
-    const active = await references.create('STATUS', 'Новий статус');
+    const inactive = await references.commands.create({ kind: 'STATUS', name: 'Старий статус' });
+    const active = await references.commands.create({ kind: 'STATUS', name: 'Новий статус' });
     if (!documentType.ok || !inactive.ok || !active.ok) throw new Error('fixture');
     documentTypes.replaceStatusRoute(documentType.value.id, [inactive.value.id, active.value.id]);
     const historical = await documents.create(
@@ -1790,7 +1848,7 @@ describe('document catalog service', () => {
       }),
     );
     if (!historical.ok || !current.ok) throw new Error('fixture');
-    await references.deactivate('STATUS', inactive.value.id);
+    await references.commands.deactivate({ kind: 'STATUS', id: inactive.value.id });
 
     const reordered = documentTypes.replaceStatusRoute(documentType.value.id, [
       active.value.id,
@@ -1827,7 +1885,7 @@ describe('document catalog service', () => {
   it('configures final statuses per type and lists only unfinished documents', async () => {
     const context = openTestDatabase();
     const documentTypes = createDocumentTypeService(context);
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documents = createDocumentService(context);
     const requirements = {
       requiresNumber: true,
@@ -1845,8 +1903,8 @@ describe('document catalog service', () => {
       causesMovement: true,
       requirements,
     });
-    const working = await references.create('STATUS', 'В роботі');
-    const done = await references.create('STATUS', 'Завершено');
+    const working = await references.commands.create({ kind: 'STATUS', name: 'В роботі' });
+    const done = await references.commands.create({ kind: 'STATUS', name: 'Завершено' });
     if (!type.ok || !otherType.ok || !working.ok || !done.ok) throw new Error('fixture');
     documentTypes.replaceStatusRoute(type.value.id, [working.value.id, done.value.id]);
     documentTypes.replaceStatusRoute(otherType.value.id, [done.value.id]);
@@ -1901,7 +1959,7 @@ describe('document catalog service', () => {
     // instead of every type in the operation type's allowed list (spec §8.2.1).
     const context = openTestDatabase();
     const documentTypes = createDocumentTypeService(context);
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documents = createDocumentService(context);
     const type1 = documentTypes.create({
       name: 'Прибуткова накладна',
@@ -1923,7 +1981,7 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'В роботі');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'В роботі' });
     if (!type1.ok || !type2.ok || !status.ok) throw new Error('fixture');
     documentTypes.replaceStatusRoute(type1.value.id, [status.value.id]);
     documentTypes.replaceStatusRoute(type2.value.id, [status.value.id]);
@@ -1960,7 +2018,7 @@ describe('document catalog service', () => {
     // into a field offering every document in the database (spec §5.1, decision 22).
     const context = openTestDatabase();
     const documentTypes = createDocumentTypeService(context);
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documents = createDocumentService(context);
     const type = documentTypes.create({
       name: 'Прибуткова накладна',
@@ -1972,7 +2030,7 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'В роботі');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'В роботі' });
     if (!type.ok || !status.ok) throw new Error('fixture');
     documentTypes.replaceStatusRoute(type.value.id, [status.value.id]);
     await documents.create(
@@ -1995,7 +2053,7 @@ describe('document catalog service', () => {
 
   it('links documents and operations and returns both relationships on the card', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const inventory = createInventoryService(context);
@@ -2009,8 +2067,8 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Створено');
-    const location = await references.create('LOCATION', 'Склад');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'Створено' });
+    const location = await references.commands.create({ kind: 'LOCATION', name: 'Склад' });
     const inventoryItem = await inventory.create({
       inventoryNumber: '10010',
       name: 'Принтер',
@@ -2157,7 +2215,7 @@ describe('document catalog service', () => {
 
   it('lists documents with bounded pagination', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const documentType = documentTypes.create({
@@ -2170,7 +2228,7 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Готово');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'Готово' });
     if (!documentType.ok || !status.ok) {
       throw new Error('Document list fixture could not be created');
     }
@@ -2214,7 +2272,7 @@ describe('document catalog service', () => {
   it('filters documents by registerId without touching other filters', async () => {
     // Catches a production change that widens the equality filter into a partial match, or drops other filters when the register is present.
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const documentType = documentTypes.create({
@@ -2227,9 +2285,15 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Зареєстровано');
-    const inboundRegister = await references.create('DOCUMENT_REGISTER', 'Журнал вхідних');
-    const outboundRegister = await references.create('DOCUMENT_REGISTER', 'Журнал вихідних');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'Зареєстровано' });
+    const inboundRegister = await references.commands.create({
+      kind: 'DOCUMENT_REGISTER',
+      name: 'Журнал вхідних',
+    });
+    const outboundRegister = await references.commands.create({
+      kind: 'DOCUMENT_REGISTER',
+      name: 'Журнал вихідних',
+    });
     if (!documentType.ok || !status.ok || !inboundRegister.ok || !outboundRegister.ok) {
       throw new Error('Register filter fixture could not be created');
     }
@@ -2279,7 +2343,7 @@ describe('document catalog service', () => {
   it('returns an empty page when filtering by a register that has no documents, not every document', async () => {
     // Regression: a dropped or malformed WHERE clause on register_id would silently return every document instead of none.
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const documentType = documentTypes.create({
@@ -2292,9 +2356,15 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Зареєстровано');
-    const usedRegister = await references.create('DOCUMENT_REGISTER', 'Журнал вхідних');
-    const emptyRegister = await references.create('DOCUMENT_REGISTER', 'Порожній журнал');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'Зареєстровано' });
+    const usedRegister = await references.commands.create({
+      kind: 'DOCUMENT_REGISTER',
+      name: 'Журнал вхідних',
+    });
+    const emptyRegister = await references.commands.create({
+      kind: 'DOCUMENT_REGISTER',
+      name: 'Порожній журнал',
+    });
     if (!documentType.ok || !status.ok || !usedRegister.ok || !emptyRegister.ok) {
       throw new Error('Empty register fixture could not be created');
     }
@@ -2323,7 +2393,7 @@ describe('document catalog service', () => {
 
   it('creates a document with a live register and reads the register name back', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const documentType = documentTypes.create({
@@ -2336,8 +2406,11 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Зареєстровано');
-    const register = await references.create('DOCUMENT_REGISTER', 'Журнал обліку №1');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'Зареєстровано' });
+    const register = await references.commands.create({
+      kind: 'DOCUMENT_REGISTER',
+      name: 'Журнал обліку №1',
+    });
     if (!documentType.ok || !status.ok || !register.ok) {
       throw new Error('Register fixture could not be created');
     }
@@ -2370,7 +2443,7 @@ describe('document catalog service', () => {
 
   it('rejects creating a document with an unknown register and writes nothing', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const documentType = documentTypes.create({
@@ -2383,7 +2456,7 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Зареєстровано');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'Зареєстровано' });
     if (!documentType.ok || !status.ok) {
       throw new Error('Unknown register fixture could not be created');
     }
@@ -2417,7 +2490,7 @@ describe('document catalog service', () => {
 
   it('rejects creating a document with a deactivated register', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const documentType = documentTypes.create({
@@ -2430,13 +2503,16 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Зареєстровано');
-    const register = await references.create('DOCUMENT_REGISTER', 'Списаний журнал');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'Зареєстровано' });
+    const register = await references.commands.create({
+      kind: 'DOCUMENT_REGISTER',
+      name: 'Списаний журнал',
+    });
     if (!documentType.ok || !status.ok || !register.ok) {
       throw new Error('Deactivated register fixture could not be created');
     }
     documentTypes.replaceStatusRoute(documentType.value.id, [status.value.id]);
-    await references.deactivate('DOCUMENT_REGISTER', register.value.id);
+    await references.commands.deactivate({ kind: 'DOCUMENT_REGISTER', id: register.value.id });
 
     const result = await documents.create(
       documentInput({
@@ -2462,7 +2538,7 @@ describe('document catalog service', () => {
 
   it('edits a note on a document whose stored register was later deactivated, keeping the register in place', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const documentType = documentTypes.create({
@@ -2475,8 +2551,11 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Зареєстровано');
-    const register = await references.create('DOCUMENT_REGISTER', 'Журнал, що застаріє');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'Зареєстровано' });
+    const register = await references.commands.create({
+      kind: 'DOCUMENT_REGISTER',
+      name: 'Журнал, що застаріє',
+    });
     if (!documentType.ok || !status.ok || !register.ok) {
       throw new Error('Stale register fixture could not be created');
     }
@@ -2494,7 +2573,7 @@ describe('document catalog service', () => {
     if (!created.ok) {
       throw new Error(`Document creation failed: ${created.error.code}`);
     }
-    await references.deactivate('DOCUMENT_REGISTER', register.value.id);
+    await references.commands.deactivate({ kind: 'DOCUMENT_REGISTER', id: register.value.id });
 
     const updated = await documents.update(
       created.value.document.id,
@@ -2521,7 +2600,7 @@ describe('document catalog service', () => {
 
   it('rejects switching a document to a different deactivated register', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const documentType = documentTypes.create({
@@ -2534,14 +2613,20 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Зареєстровано');
-    const originalRegister = await references.create('DOCUMENT_REGISTER', 'Початковий журнал');
-    const otherRegister = await references.create('DOCUMENT_REGISTER', 'Інший журнал');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'Зареєстровано' });
+    const originalRegister = await references.commands.create({
+      kind: 'DOCUMENT_REGISTER',
+      name: 'Початковий журнал',
+    });
+    const otherRegister = await references.commands.create({
+      kind: 'DOCUMENT_REGISTER',
+      name: 'Інший журнал',
+    });
     if (!documentType.ok || !status.ok || !originalRegister.ok || !otherRegister.ok) {
       throw new Error('Register switch fixture could not be created');
     }
     documentTypes.replaceStatusRoute(documentType.value.id, [status.value.id]);
-    await references.deactivate('DOCUMENT_REGISTER', otherRegister.value.id);
+    await references.commands.deactivate({ kind: 'DOCUMENT_REGISTER', id: otherRegister.value.id });
     const created = await documents.create(
       documentInput({
         documentTypeId: documentType.value.id,
@@ -2584,7 +2669,7 @@ describe('document catalog service', () => {
     // Task 5: Document search — document number and journal entry number
     // Confirms that register_entry_number is now in the search clause and matches partially
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const documentType = documentTypes.create({
@@ -2597,8 +2682,11 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Зареєстровано');
-    const register = await references.create('DOCUMENT_REGISTER', 'Журнал вхідних');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'Зареєстровано' });
+    const register = await references.commands.create({
+      kind: 'DOCUMENT_REGISTER',
+      name: 'Журнал вхідних',
+    });
     if (!documentType.ok || !status.ok || !register.ok) {
       throw new Error('Register entry number search fixture could not be created');
     }
@@ -2639,7 +2727,7 @@ describe('document catalog service', () => {
     // so searching for a substring of the word "null" (e.g. 'n') matched every document whose
     // register_entry_number was NULL. Confirms NULL passes through catalog_casefold untouched.
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const documentType = documentTypes.create({
@@ -2652,11 +2740,11 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Зареєстровано');
-    const register = await references.create(
-      'DOCUMENT_REGISTER',
-      'Журнал вихідних для NULL-пошуку',
-    );
+    const status = await references.commands.create({ kind: 'STATUS', name: 'Зареєстровано' });
+    const register = await references.commands.create({
+      kind: 'DOCUMENT_REGISTER',
+      name: 'Журнал вихідних для NULL-пошуку',
+    });
     if (!documentType.ok || !status.ok || !register.ok) {
       throw new Error('Null register entry number search fixture could not be created');
     }
@@ -2697,7 +2785,7 @@ describe('document catalog service', () => {
     // Confirms that typing a document type name or status name in the search query string finds nothing
     const context = openTestDatabase();
     const documentTypes = createDocumentTypeService(context);
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documents = createDocumentService(context);
     const type1 = documentTypes.create({
       name: 'Прибуткова накладна',
@@ -2709,7 +2797,7 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'В роботі');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'В роботі' });
     if (!type1.ok || !status.ok) throw new Error('fixture');
     documentTypes.replaceStatusRoute(type1.value.id, [status.value.id]);
     await documents.create(
@@ -2737,7 +2825,7 @@ describe('document catalog service', () => {
     // Task 5: Regression check that documentTypeIds filter still works correctly after search clause change
     // Confirms the separately-applied type filter is not affected by narrowing the search clause
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documentTypes = createDocumentTypeService(context);
     const documents = createDocumentService(context);
     const type1 = documentTypes.create({
@@ -2760,7 +2848,7 @@ describe('document catalog service', () => {
         requiresRegisterEntryNumber: false,
       },
     });
-    const status = await references.create('STATUS', 'Статус');
+    const status = await references.commands.create({ kind: 'STATUS', name: 'Статус' });
     if (!type1.ok || !type2.ok || !status.ok) {
       throw new Error('Type filter fixture could not be created');
     }
@@ -2823,8 +2911,11 @@ describe('document requisites', () => {
   });
 
   it('saves registration requisites and reads the register name back', async () => {
-    const references = createReferenceService(context);
-    const register = await references.create('DOCUMENT_REGISTER', 'Журнал вихідних');
+    const references = createReferences(context.sqlite);
+    const register = await references.commands.create({
+      kind: 'DOCUMENT_REGISTER',
+      name: 'Журнал вихідних',
+    });
     if (!register.ok) throw new Error('Register fixture could not be created');
 
     const created = await documents.create(
@@ -2948,7 +3039,7 @@ describe('catalog failure boundaries', () => {
   it('returns or throws only typed application failures after SQLite becomes unavailable', async () => {
     const context = openTestDatabase();
     const inventory = createInventoryService(context);
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
     const documents = createDocumentService(context);
     context.close();
 
@@ -2986,30 +3077,35 @@ describe('catalog failure boundaries', () => {
         message: 'Тип документа не знайдено',
       },
     });
-    await expect(references.list('LOCATION')).rejects.toEqual(
-      expect.objectContaining({
-        name: 'CatalogQueryError',
+    expect(await references.queries.list({ kind: 'LOCATION', includeInactive: false })).toEqual({
+      ok: false,
+      error: {
         code: 'STORAGE_FAILURE',
-        message: 'Не вдалося прочитати довідник',
-      }),
-    );
+        message: 'Не вдалося виконати операцію з даними',
+      },
+    });
     await expect(inventory.search({ query: '' })).rejects.toBeInstanceOf(CatalogQueryError);
   });
 
   it('manages inventory categories like any reference', async () => {
     const context = openTestDatabase();
-    const references = createReferenceService(context);
+    const references = createReferences(context.sqlite);
 
-    const created = await references.create('INVENTORY_CATEGORY', '  Меблі  ');
+    const created = await references.commands.create({
+      kind: 'INVENTORY_CATEGORY',
+      name: '  Меблі  ',
+    });
     expect(created).toMatchObject({ ok: true, value: { name: 'Меблі', isActive: true } });
     if (!created.ok) throw new Error('Cannot deactivate: creation failed');
 
-    expect(await references.deactivate('INVENTORY_CATEGORY', created.value.id)).toEqual({
+    expect(
+      await references.commands.deactivate({ kind: 'INVENTORY_CATEGORY', id: created.value.id }),
+    ).toEqual({
       ok: true,
       value: undefined,
     });
-    expect(await references.list('INVENTORY_CATEGORY', false)).toEqual([]);
-    expect(await references.list('INVENTORY_CATEGORY', true)).toEqual([
+    expect(await listReferences(references, 'INVENTORY_CATEGORY', false)).toEqual([]);
+    expect(await listReferences(references, 'INVENTORY_CATEGORY', true)).toEqual([
       expect.objectContaining({ name: 'Меблі', isActive: false }),
     ]);
   });

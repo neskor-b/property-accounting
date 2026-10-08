@@ -7,8 +7,8 @@ import type {
   DocumentRepository,
   DocumentSearch,
   Page,
-  ReferenceQuery,
 } from '../../src/application/ports/catalog-repositories';
+import type { ReferenceQuery } from '../../src/application/references/reference-query';
 import { ManageDocuments } from '../../src/application/use-cases/documents/manage-documents';
 import type { DocumentTypeQuery } from '../../src/application/ports/document-type-repository';
 

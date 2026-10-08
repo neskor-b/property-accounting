@@ -14,8 +14,7 @@ import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { type ReactNode, useState } from 'react';
 import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
-import type { ReferenceDto } from '../../../../shared/contracts';
-import type { ReferenceKind } from '../../../../shared/schemas';
+import type { ReferenceDto, ReferenceKind } from '../../../../shared/references/contract';
 import {
   useCreateReference,
   useDeactivateReference,

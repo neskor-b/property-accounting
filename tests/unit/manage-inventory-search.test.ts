@@ -7,8 +7,8 @@ import type {
   InventorySearch,
   InventorySummaryDto,
   Page,
-  ReferenceQuery,
 } from '../../src/application/ports/catalog-repositories';
+import type { ReferenceQuery } from '../../src/application/references/reference-query';
 import type { InventoryCardWriter } from '../../src/application/ports/inventory-card-writer';
 import type { InventoryDocumentRepository } from '../../src/application/ports/inventory-document-repository';
 import type { TransactionRunner } from '../../src/application/ports/transaction-runner';

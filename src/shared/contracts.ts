@@ -23,10 +23,6 @@ import type {
   OperationSourcePeopleRequest,
   OperationJournalRequest,
   OperationTypeAllowedDocumentTypesRequest,
-  ReferenceCreateRequest,
-  ReferenceDeactivateRequest,
-  ReferenceListRequest,
-  ReferenceUpdateRequest,
   RecordTagsRequest,
   OperationPostRequest,
   OperationTypeCreateRequest,
@@ -318,14 +314,6 @@ export type DocumentSaveDto = {
     readonly code: 'POSSIBLE_DUPLICATE_DOCUMENT';
     readonly message: 'Можливий дублікат документа';
   }[];
-};
-
-export type ReferenceDto = {
-  readonly id: string;
-  readonly name: string;
-  readonly isActive: boolean;
-  readonly createdAt: string;
-  readonly updatedAt: string;
 };
 
 export type DocumentTypeStatusDto = {
@@ -704,12 +692,6 @@ export type LegacyAccountingApi = Readonly<{
       request: DocumentTypeStatusFinalityRequest,
     ): Promise<Result<DocumentTypeStatusDto>>;
     deactivate(request: DocumentTypeDeactivateRequest): Promise<Result<DocumentTypeDto>>;
-  }>;
-  references: Readonly<{
-    list(request: ReferenceListRequest): Promise<Result<readonly ReferenceDto[]>>;
-    create(request: ReferenceCreateRequest): Promise<Result<ReferenceDto>>;
-    update(request: ReferenceUpdateRequest): Promise<Result<ReferenceDto>>;
-    deactivate(request: ReferenceDeactivateRequest): Promise<Result<void>>;
   }>;
   data: Readonly<{
     rebuildBalances(): Promise<Result<BalanceCheckDto>>;
