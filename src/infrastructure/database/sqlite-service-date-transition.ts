@@ -7,10 +7,10 @@ import type {
   ServiceDateTransitionReceipt,
   ServiceDateTransitionRepository,
 } from '../../application/ports/service-date-transition';
-import { replayPostedOperations } from '../../application/use-cases/operations/operation-balance-policy';
+import { replayPostedOperations } from '../../domain/operations/balance-stages';
 import { baselineSchema, serviceDateAccountingSchema } from './create-schema';
-import { SqliteOperationJournal } from './sqlite-operation-journal';
-import { SqliteBalanceStore } from './sqlite-balance-store';
+import { SqliteOperationJournal } from './operations/sqlite-operation-journal';
+import { SqliteBalanceProjection } from './operations/sqlite-balance-projection';
 
 type LegacyLine = {
   id: string;
@@ -206,7 +206,10 @@ export class SqliteServiceDateTransitionRepository implements ServiceDateTransit
     }
     const replay = this.replay(sqlite);
     if (!replay.ok) return replay;
-    new SqliteBalanceStore(sqlite).replaceFromRebuild(replay.value, new Date().toISOString());
+    new SqliteBalanceProjection().replaceFromRebuild(sqlite, {
+      balances: replay.value,
+      at: new Date().toISOString(),
+    });
     sqlite.prepare(`UPDATE app_metadata SET value='5' WHERE key='schema_stamp'`).run();
     return ok(undefined);
   }
@@ -221,7 +224,7 @@ export class SqliteServiceDateTransitionRepository implements ServiceDateTransit
       return failure('TRANSITION_VERIFICATION_FAILED');
     const replay = this.replay(sqlite);
     if (!replay.ok) return replay;
-    if (!new SqliteBalanceStore(sqlite).matches(replay.value))
+    if (!new SqliteBalanceProjection().matches(sqlite, replay.value))
       return failure('TRANSITION_VERIFICATION_FAILED');
     const transitioned = sqlite
       .prepare(`SELECT 1 FROM sqlite_temp_schema WHERE name='transition_holder_quantities'`)
@@ -295,9 +298,11 @@ export class SqliteServiceDateTransitionRepository implements ServiceDateTransit
   }
   private replay(sqlite: BetterSqlite3.Database) {
     const replayed = replayPostedOperations(
-      new SqliteOperationJournal(sqlite, () => {
-        throw new Error('Transition never creates journal identifiers');
-      }).readPostedChronologically(),
+      new SqliteOperationJournal({
+        createId: () => {
+          throw new Error('Transition never creates journal identifiers');
+        },
+      }).readPostedChronologically(sqlite),
     );
     if (!replayed.ok)
       return failure(

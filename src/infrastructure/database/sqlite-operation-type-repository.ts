@@ -6,7 +6,7 @@ import type {
   OperationTypeDto,
   OperationTypeRepository,
 } from '../../application/ports/operation-type-repository';
-import type { MovementPrimitive } from '../../domain/movement';
+import type { MovementPrimitive } from '../../domain/operations/movement';
 import { err, ok, type Result } from '../../domain/result';
 
 type OperationTypeRow = {

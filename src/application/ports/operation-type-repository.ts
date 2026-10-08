@@ -1,4 +1,4 @@
-import type { MovementPrimitive } from '../../domain/movement';
+import type { MovementPrimitive } from '../../domain/operations/movement';
 import type { Result } from '../../domain/result';
 import type { AppError } from './operation-repository';
 

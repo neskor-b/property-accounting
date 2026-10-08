@@ -1,19 +1,56 @@
-import { calculateDeltas } from '../../../domain/accounting';
-import type { BalanceDelta } from '../../../domain/inventory';
-import type { PostedMovement } from '../../../domain/operations';
-import { err, ok, type Result } from '../../../domain/result';
-import type {
-  AppError,
-  BalanceKey,
-  BalanceSnapshot,
-  OperationDto,
-} from '../../ports/operation-repository';
+/**
+ * The balance projection's pure stages: applying an operation's deltas with the
+ * no-negative-balance and safe-integer checks, reversing them, and replaying the
+ * whole journal. Incremental updates and a full rebuild both go through here, so
+ * they produce the same numbers. Integers only.
+ */
 
-type InsufficientBalanceError = Extract<AppError, { code: 'INSUFFICIENT_BALANCE' }>;
+import type { BalanceDelta, Holder } from '../inventory';
+import { err, ok, type Result } from '../result';
+import { calculateDeltas } from './accounting';
+import type { OperationLine, PostedMovement } from './operations';
 
-type BalanceQuantityRangeError = Extract<AppError, { code: 'BALANCE_QUANTITY_OUT_OF_RANGE' }>;
+/** One share of a balance: what is held, by whom, since when. */
+export type BalanceKey = {
+  readonly inventoryItemId: string;
+  readonly holder: Holder;
+  /** Calendar date identifying the share; `null` — the share is in storage. */
+  readonly servedSince: string | null;
+};
 
-type InconsistentJournalError = Extract<AppError, { code: 'INCONSISTENT_JOURNAL' }>;
+export type BalanceSnapshot = BalanceKey & {
+  readonly quantityMilli: number;
+};
+
+/** A journal entry as replay reads it: the operation's id and the movement it recorded. */
+export type RecordedMovement = Readonly<Omit<PostedMovement, 'operationId' | 'lines'>> & {
+  readonly id: string;
+  readonly lines: readonly OperationLine[];
+};
+
+export type InsufficientBalanceError = {
+  readonly code: 'INSUFFICIENT_BALANCE';
+  readonly message: string;
+  readonly inventoryItemId: string;
+  readonly holder: Holder;
+  readonly servedSince: string | null;
+  readonly available: number;
+  readonly requested: number;
+};
+
+export type BalanceQuantityRangeError = {
+  readonly code: 'BALANCE_QUANTITY_OUT_OF_RANGE';
+  readonly message: string;
+  readonly inventoryItemId: string;
+  readonly holder: Holder;
+  readonly servedSince: string | null;
+};
+
+export type InconsistentJournalError = {
+  readonly code: 'INCONSISTENT_JOURNAL';
+  readonly message: string;
+  readonly operationId: string;
+};
 
 function compareBalanceKeys(left: BalanceKey, right: BalanceKey): number {
   return (
@@ -95,7 +132,7 @@ function groupDeltas(
   );
 }
 
-function movementOf(operation: OperationDto): PostedMovement {
+function movementOf(operation: RecordedMovement): PostedMovement {
   return {
     operationId: operation.id,
     primitive: operation.primitive,
@@ -118,7 +155,8 @@ function insufficientBalance(delta: BalanceDelta, available: number): Insufficie
   };
 }
 
-function inconsistentJournal(operationId: string): InconsistentJournalError {
+/** The refusal for a journal that no longer replays without a negative balance. */
+export function inconsistentJournal(operationId: string): InconsistentJournalError {
   return {
     code: 'INCONSISTENT_JOURNAL',
     message: 'Журнал операцій неможливо відтворити без від’ємного залишку',
@@ -185,7 +223,7 @@ export function applyBalanceStages(
  * returns INCONSISTENT_JOURNAL and unsafe sums return BALANCE_QUANTITY_OUT_OF_RANGE.
  */
 export function historicalOperationDeltas(
-  operation: OperationDto,
+  operation: RecordedMovement,
 ): Result<BalanceDelta[], InconsistentJournalError | BalanceQuantityRangeError> {
   const movement = movementOf(operation);
   if (movement.lines.length === 0) return err(inconsistentJournal(operation.id));
@@ -200,7 +238,7 @@ export function historicalOperationDeltas(
 
 /** Rebuilds date-keyed balances without changing historical operation rows. */
 export function replayPostedOperations(
-  operations: readonly OperationDto[],
+  operations: readonly RecordedMovement[],
 ): Result<BalanceSnapshot[], InconsistentJournalError | BalanceQuantityRangeError> {
   let balances: BalanceSnapshot[] = [];
 

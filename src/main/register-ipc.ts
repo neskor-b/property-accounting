@@ -5,9 +5,9 @@ import { CatalogQueryError } from '../application/ports/catalog-repositories';
 import type { ManageDocuments } from '../application/use-cases/documents/manage-documents';
 import type { ManageDocumentTypes } from '../application/use-cases/documents/manage-document-types';
 import type { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
-import type { PostOperation } from '../application/use-cases/operations/post-operation';
+import type { OperationCommands } from '../application/operations/operation-commands';
+import type BetterSqlite3 from 'better-sqlite3';
 import type { ManageOperationTypes } from '../application/use-cases/operations/manage-operation-types';
-import type { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
 import type { ViewOperations } from '../application/use-cases/operations/view-operations';
 import type { ViewHome } from '../application/use-cases/home/view-home';
 import type { RecordTagCommands } from '../application/record-tags/record-tag-commands';
@@ -101,8 +101,8 @@ export type IpcServices = {
   inventory: Pick<ManageInventory, 'search' | 'getCard' | 'create' | 'update' | 'archive'>;
   inventoryExport: Pick<ExportInventoryList, 'describe' | 'execute'>;
   operations: Pick<
-    PostOperation,
-    'execute' | 'update' | 'deleteDraft' | 'deletePosted' | 'setBasisDocument'
+    OperationCommands<BetterSqlite3.Database>,
+    'post' | 'update' | 'deleteDraft' | 'deletePosted' | 'setBasisDocument'
   >;
   operationQueries: Pick<ViewOperations, 'list' | 'getCard' | 'availableBalances' | 'sourcePeople'>;
   operationTypes: Pick<
@@ -140,7 +140,7 @@ export type IpcServices = {
   >;
   recordTags: Pick<RecordTagCommands, 'setDocumentTags' | 'setOperationTags'>;
   data: {
-    readonly rebuildBalances: RebuildBalances['execute'];
+    readonly rebuildBalances: OperationCommands<BetterSqlite3.Database>['rebuildBalances'];
     readonly createBackup: CreateBackup['execute'];
     readonly checkIntegrity: CheckDataIntegrity['execute'];
     readonly databaseLocation: () => DatabaseLocationDto;
@@ -444,7 +444,7 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   register(input, {
     channel: ipcChannels.operationPost,
     schema: operationPostRequestSchema,
-    invoke: (request) => operations.execute(request),
+    invoke: (request) => operations.post(request),
     mapValue: command(ipcChannels.operationPost),
   });
   register(input, {
@@ -468,7 +468,8 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   register(input, {
     channel: ipcChannels.operationSetBasisDocument,
     schema: operationBasisDocumentRequestSchema,
-    invoke: ({ operationId, documentId }) => operations.setBasisDocument(operationId, documentId),
+    invoke: ({ operationId, documentId }) =>
+      operations.setBasisDocument({ operationId, documentId }),
     mapValue: command(ipcChannels.operationSetBasisDocument),
   });
   register(input, {

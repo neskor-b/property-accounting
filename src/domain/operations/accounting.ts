@@ -1,9 +1,9 @@
-import type { BalanceDelta, Holder } from './inventory';
+import type { BalanceDelta, Holder } from '../inventory';
 import type { MovementPrimitive } from './movement';
 import type { OperationLine, PostedMovement } from './operations';
-import { validateQuantityMilli, type QuantityError } from './quantity';
-import { err, ok, type Result } from './result';
-import { isValidCalendarDate } from './calendar-date';
+import { validateQuantityMilli, type QuantityError } from '../quantity';
+import { err, ok, type Result } from '../result';
+import { isValidCalendarDate } from '../calendar-date';
 
 export type DomainError =
   | QuantityError

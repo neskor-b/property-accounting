@@ -1,3 +1,4 @@
+import { createOperationCommands, createOperationFixture } from '../support/operation-fixture';
 import { inventorySearchRequestSchema } from '../../src/shared/schemas';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,12 +12,9 @@ import { ManageDocumentTypes } from '../../src/application/use-cases/documents/m
 import type { DocumentDetails, DocumentInput } from '../../src/domain/documents';
 import type { ReferenceQueries } from '../../src/application/references/reference-queries';
 import type { ReferenceDto, ReferenceKind } from '../../src/shared/references/contract';
-import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteDocumentRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
-import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
-import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { createManageInventory } from '../support/create-manage-inventory';
 import { createReferences } from '../support/create-references';
 import { seedConfiguration } from '../support/seed-configuration';
@@ -2135,12 +2133,10 @@ describe('document catalog service', () => {
       sourceDocumentId: source.value.document.id,
       targetDocumentId: target.value.document.id,
     });
-    const operationLink = await new PostOperation(
-      new SqliteOperationRepository(context.sqlite),
-      new SqliteOperationTypeRepository(context.sqlite),
-      new SqliteDocumentTypeRepository(context.sqlite),
+    const operationLink = await createOperationCommands(
+      createOperationFixture(context.sqlite),
       operationClock,
-    ).setBasisDocument('linked-operation', source.value.document.id);
+    ).setBasisDocument({ operationId: 'linked-operation', documentId: source.value.document.id });
     const card = await documents.getCard(source.value.document.id);
 
     expect(documentLink).toEqual({ ok: true, value: undefined });

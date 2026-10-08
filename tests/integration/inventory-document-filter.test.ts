@@ -1,14 +1,11 @@
+import { createOperationCommands, createOperationFixture } from '../support/operation-fixture';
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import {
   SqliteDocumentRepository,
   SqliteInventoryRepository,
 } from '../../src/infrastructure/database/sqlite-catalog-repositories';
-import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
-import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
-import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { seedConfiguration } from '../support/seed-configuration';
 import { operationClock } from '../support/operation-clock';
 
@@ -34,15 +31,10 @@ function fixture() {
     today: () => '2026-10-05',
   };
   const inventory = new SqliteInventoryRepository(sqlite, clock);
-  const operations = new PostOperation(
-    new SqliteOperationRepository(sqlite),
-    new SqliteOperationTypeRepository(sqlite),
-    new SqliteDocumentTypeRepository(sqlite),
-    operationClock,
-  );
+  const operations = createOperationCommands(createOperationFixture(sqlite), operationClock);
   async function stock(cardId: string): Promise<void> {
     const holder = { locationId: 'loc-1', personId: null };
-    const result = await operations.execute({
+    const result = await operations.post({
       operationTypeId: 'opening',
       state: 'POSTED',
       operationDate: '2026-01-01',

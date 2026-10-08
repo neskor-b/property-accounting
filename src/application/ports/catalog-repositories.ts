@@ -3,8 +3,8 @@ import type {
   InventoryServiceState,
   ServiceStateFilter,
 } from '../../domain/inventory-service-term';
-import type { MovementPrimitive } from '../../domain/movement';
-import type { OperationState } from '../../domain/operations';
+import type { MovementPrimitive } from '../../domain/operations/movement';
+import type { OperationState } from '../../domain/operations/operations';
 import type { DocumentDetails, DocumentError, DocumentInput } from '../../domain/documents';
 import type { Result } from '../../domain/result';
 import type { ReferenceInactiveError } from '../references/reference-query';

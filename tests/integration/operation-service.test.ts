@@ -1,17 +1,19 @@
+import type BetterSqlite3 from 'better-sqlite3';
+import {
+  checkFixtureBalances,
+  createOperationCommands,
+  createOperationFixture,
+} from '../support/operation-fixture';
+import type { OperationCommands } from '../../src/application/operations/operation-commands';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
-import { RebuildBalances } from '../../src/application/use-cases/operations/rebuild-balances';
 import { allocateLineValue } from '../../src/domain/inventory';
-import type { OperationDraft } from '../../src/domain/operations';
+import type { OperationDraft } from '../../src/domain/operations/operations';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
-import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
-import { SqliteOperationJournal } from '../../src/infrastructure/database/sqlite-operation-journal';
-import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
+import { SqliteOperationJournal } from '../../src/infrastructure/database/operations/sqlite-operation-journal';
 import { seedConfiguration } from '../support/seed-configuration';
 import { operationClock } from '../support/operation-clock';
 
@@ -109,20 +111,15 @@ function readAllBalances(context: DatabaseContext): unknown[] {
 function createOperationService(
   context: DatabaseContext,
   clock: typeof operationClock = operationClock,
-): PostOperation {
-  return new PostOperation(
-    new SqliteOperationRepository(context.sqlite),
-    new SqliteOperationTypeRepository(context.sqlite),
-    new SqliteDocumentTypeRepository(context.sqlite),
-    clock,
-  );
+): OperationCommands<BetterSqlite3.Database> {
+  return createOperationCommands(createOperationFixture(context.sqlite), clock);
 }
 
 async function postReceiptAndTransfer(
   context: DatabaseContext,
 ): Promise<{ receiptId: string; transferId: string }> {
   const service = createOperationService(context);
-  const receipt = await service.execute(
+  const receipt = await service.post(
     postedDraft({
       operationTypeId: 'receipt-external',
       documentId: 'receipt-document',
@@ -131,7 +128,7 @@ async function postReceiptAndTransfer(
       lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
     }),
   );
-  const transfer = await service.execute(
+  const transfer = await service.post(
     postedDraft({
       operationTypeId: 'issue-to-unit',
       documentId: 'transfer-document',
@@ -163,7 +160,7 @@ describe('transactional operation service', () => {
     seedAccountingReferences(context);
     const service = createOperationService(context);
 
-    const result = await service.execute({
+    const result = await service.post({
       operationTypeId: 'receipt-external',
       state: 'DRAFT',
       operationDate: '2026-08-13',
@@ -183,7 +180,7 @@ describe('transactional operation service', () => {
     seedAccountingReferences(context);
     const service = createOperationService(context);
 
-    const result = await service.execute({
+    const result = await service.post({
       operationTypeId: 'receipt-external',
       state: 'POSTED',
       operationDate: '2026-08-13',
@@ -202,7 +199,7 @@ describe('transactional operation service', () => {
     seedAccountingReferences(context);
     const service = createOperationService(context);
 
-    const result = await service.execute({
+    const result = await service.post({
       operationTypeId: 'no-such-type',
       state: 'POSTED',
       operationDate: '2026-08-13',
@@ -221,7 +218,7 @@ describe('transactional operation service', () => {
     seedAccountingReferences(context);
     const service = createOperationService(context);
 
-    const draft = await service.execute(
+    const draft = await service.post(
       draftOperation({
         operationTypeId: 'receipt-external',
         documentId: null,
@@ -286,7 +283,7 @@ describe('transactional operation service', () => {
       .run();
     const service = createOperationService(context);
 
-    const posted = await service.execute(
+    const posted = await service.post(
       postedDraft({
         operationTypeId: 'write-off',
         documentId: 'expense-invoice-doc',
@@ -323,7 +320,7 @@ describe('transactional operation service', () => {
       .run();
     const service = createOperationService(context);
 
-    const posted = await service.execute(
+    const posted = await service.post(
       postedDraft({
         operationTypeId: 'write-off',
         documentId: 'request-doc',
@@ -349,7 +346,7 @@ describe('transactional operation service', () => {
       )
       .run();
     const service = createOperationService(context);
-    const receipt = await service.execute(
+    const receipt = await service.post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -360,7 +357,7 @@ describe('transactional operation service', () => {
     );
     expect(receipt).toMatchObject({ ok: true });
 
-    const posted = await service.execute(
+    const posted = await service.post(
       postedDraft({
         operationTypeId: 'write-off',
         documentId: 'write-off-act-doc',
@@ -384,7 +381,7 @@ describe('transactional operation service', () => {
       .run();
     const service = createOperationService(context);
 
-    const saved = await service.execute(
+    const saved = await service.post(
       draftOperation({
         operationTypeId: 'write-off',
         documentId: 'expense-invoice-doc',
@@ -409,7 +406,7 @@ describe('transactional operation service', () => {
       .run();
     const service = createOperationService(context);
     expect(
-      await service.execute(
+      await service.post(
         postedDraft({
           operationTypeId: 'receipt-external',
           documentId: null,
@@ -428,7 +425,7 @@ describe('transactional operation service', () => {
       .run();
 
     expect(
-      await new RebuildBalances(new SqliteOperationRepository(context.sqlite)).execute(),
+      await createOperationCommands(createOperationFixture(context.sqlite)).rebuildBalances(),
     ).toMatchObject({ ok: true, value: { wasConsistent: true } });
   });
 
@@ -437,7 +434,7 @@ describe('transactional operation service', () => {
     seedAccountingReferences(context);
     const service = createOperationService(context);
 
-    const receipt = await service.execute(
+    const receipt = await service.post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -446,7 +443,7 @@ describe('transactional operation service', () => {
         lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
-    const transfer = await service.execute(
+    const transfer = await service.post(
       postedDraft({
         operationTypeId: 'issue-to-unit',
         documentId: 'transfer-document',
@@ -455,7 +452,7 @@ describe('transactional operation service', () => {
         lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 4000, servedSince: null }],
       }),
     );
-    const writeoff = await service.execute(
+    const writeoff = await service.post(
       postedDraft({
         operationTypeId: 'write-off',
         documentId: 'writeoff-document',
@@ -521,7 +518,7 @@ describe('transactional operation service', () => {
     const before = readAllBalances(context);
     const service = createOperationService(context);
 
-    const result = await service.execute(
+    const result = await service.post(
       postedDraft({
         operationTypeId: 'issue-to-unit',
         documentId: 'transfer-document',
@@ -559,7 +556,7 @@ describe('transactional operation service', () => {
       .run('inventory-a', 'warehouse', Number.MAX_SAFE_INTEGER);
     const beforeBalances = readAllBalances(context);
 
-    const result = await createOperationService(context).execute(
+    const result = await createOperationService(context).post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -643,7 +640,7 @@ describe('transactional operation service', () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
     const service = createOperationService(context);
-    const created = await service.execute(
+    const created = await service.post(
       draftOperation({
         operationTypeId: 'receipt-external',
         documentId: null,
@@ -735,7 +732,7 @@ describe('transactional operation service', () => {
       },
     ]);
     expect(
-      await new RebuildBalances(new SqliteOperationRepository(context.sqlite)).execute(),
+      await createOperationCommands(createOperationFixture(context.sqlite)).rebuildBalances(),
     ).toMatchObject({ ok: true, value: { wasConsistent: true } });
   });
 
@@ -743,7 +740,7 @@ describe('transactional operation service', () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
     const service = createOperationService(context);
-    const earlierDraft = await service.execute(
+    const earlierDraft = await service.post(
       draftOperation({
         operationTypeId: 'write-off',
         documentId: 'writeoff-document',
@@ -752,7 +749,7 @@ describe('transactional operation service', () => {
         lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     );
-    await service.execute(
+    await service.post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -790,7 +787,7 @@ describe('transactional operation service', () => {
         .get(earlierDraft.value.id),
     ).toEqual({ state: 'POSTED', postedAt: expect.any(String) });
     expect(
-      await new RebuildBalances(new SqliteOperationRepository(context.sqlite)).execute(),
+      await createOperationCommands(createOperationFixture(context.sqlite)).rebuildBalances(),
     ).toMatchObject({ ok: true, value: { wasConsistent: true } });
   });
 
@@ -798,16 +795,11 @@ describe('transactional operation service', () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
     let nextId = 1;
-    const repository = new SqliteOperationRepository(context.sqlite, {
+    const repository = createOperationFixture(context.sqlite, {
       createId: () => `posting-order-id-${nextId++}`,
       now: () => '2026-08-13T10:00:00.000Z',
     });
-    const service = new PostOperation(
-      repository,
-      new SqliteOperationTypeRepository(context.sqlite),
-      new SqliteDocumentTypeRepository(context.sqlite),
-      operationClock,
-    );
+    const service = createOperationCommands(repository, operationClock);
     const receiptDraft = postedDraft({
       operationTypeId: 'receipt-external',
       documentId: 'receipt-document',
@@ -815,7 +807,7 @@ describe('transactional operation service', () => {
       destination: { locationId: 'warehouse', personId: null },
       lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2000, servedSince: null }],
     });
-    const receipt = await service.execute(receiptDraft);
+    const receipt = await service.post(receiptDraft);
     if (!receipt.ok) {
       throw new Error('Receipt fixture could not be posted');
     }
@@ -827,7 +819,7 @@ describe('transactional operation service', () => {
     ).toMatchObject({ ok: true });
     expect(await service.update(receipt.value.id, receiptDraft)).toMatchObject({ ok: true });
     expect(
-      await service.execute(
+      await service.post(
         postedDraft({
           operationTypeId: 'write-off',
           documentId: 'writeoff-document',
@@ -838,7 +830,7 @@ describe('transactional operation service', () => {
       ),
     ).toMatchObject({ ok: true });
 
-    expect(await new RebuildBalances(repository).execute()).toMatchObject({
+    expect(await createOperationCommands(repository).rebuildBalances()).toMatchObject({
       ok: true,
       value: { wasConsistent: true },
     });
@@ -848,7 +840,7 @@ describe('transactional operation service', () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
     const service = createOperationService(context);
-    const draft = await service.execute(
+    const draft = await service.post(
       draftOperation({
         operationTypeId: 'receipt-external',
         documentId: null,
@@ -857,7 +849,7 @@ describe('transactional operation service', () => {
         lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 3000, servedSince: null }],
       }),
     );
-    const posted = await service.execute(
+    const posted = await service.post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -906,17 +898,12 @@ describe('transactional operation service', () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
     let nextId = 1;
-    const repository = new SqliteOperationRepository(context.sqlite, {
+    const repository = createOperationFixture(context.sqlite, {
       createId: () => `operation-test-id-${nextId++}`,
       now: () => '2026-08-13T10:00:00.000Z',
     });
-    const service = new PostOperation(
-      repository,
-      new SqliteOperationTypeRepository(context.sqlite),
-      new SqliteDocumentTypeRepository(context.sqlite),
-      operationClock,
-    );
-    const posted = await service.execute(
+    const service = createOperationCommands(repository, operationClock);
+    const posted = await service.post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -964,17 +951,12 @@ describe('transactional operation service', () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
     let nextId = 1;
-    const repository = new SqliteOperationRepository(context.sqlite, {
+    const repository = createOperationFixture(context.sqlite, {
       createId: () => `edited-marker-id-${nextId++}`,
       now: () => '2026-08-13T10:00:00.000Z',
     });
-    const service = new PostOperation(
-      repository,
-      new SqliteOperationTypeRepository(context.sqlite),
-      new SqliteDocumentTypeRepository(context.sqlite),
-      operationClock,
-    );
-    const posted = await service.execute(
+    const service = createOperationCommands(repository, operationClock);
+    const posted = await service.post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -1065,7 +1047,7 @@ describe('transactional operation service', () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
     const service = createOperationService(context);
-    const receipt = await service.execute(
+    const receipt = await service.post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -1074,7 +1056,7 @@ describe('transactional operation service', () => {
         lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
-    await service.execute(
+    await service.post(
       postedDraft({
         operationTypeId: 'issue-to-unit',
         documentId: 'transfer-document',
@@ -1083,7 +1065,7 @@ describe('transactional operation service', () => {
         lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
-    await service.execute(
+    await service.post(
       postedDraft({
         operationTypeId: 'issue-to-unit',
         documentId: 'transfer-document',
@@ -1177,7 +1159,7 @@ describe('transactional operation service', () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
     const service = createOperationService(context);
-    const receipt = await service.execute(
+    const receipt = await service.post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -1186,7 +1168,7 @@ describe('transactional operation service', () => {
         lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
-    await service.execute(
+    await service.post(
       postedDraft({
         operationTypeId: 'issue-to-unit',
         documentId: 'transfer-document',
@@ -1195,7 +1177,7 @@ describe('transactional operation service', () => {
         lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
-    await service.execute(
+    await service.post(
       postedDraft({
         operationTypeId: 'issue-to-unit',
         documentId: 'transfer-document',
@@ -1225,16 +1207,14 @@ describe('transactional operation service', () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
     let nextId = 1;
-    const service = new PostOperation(
-      new SqliteOperationRepository(context.sqlite, {
+    const service = createOperationCommands(
+      createOperationFixture(context.sqlite, {
         createId: () => `delete-timestamp-id-${nextId++}`,
         now: () => '2026-08-13T10:00:00.000Z',
       }),
-      new SqliteOperationTypeRepository(context.sqlite),
-      new SqliteDocumentTypeRepository(context.sqlite),
       operationClock,
     );
-    await service.execute(
+    await service.post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -1243,7 +1223,7 @@ describe('transactional operation service', () => {
         lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 10000, servedSince: null }],
       }),
     );
-    const transfer = await service.execute(
+    const transfer = await service.post(
       postedDraft({
         operationTypeId: 'issue-to-unit',
         documentId: 'transfer-document',
@@ -1286,7 +1266,7 @@ describe('transactional operation service', () => {
     seedAccountingReferences(context);
     const service = createOperationService(context);
     await postReceiptAndTransfer(context);
-    await service.execute(
+    await service.post(
       postedDraft({
         operationTypeId: 'write-off',
         documentId: 'writeoff-document',
@@ -1302,9 +1282,9 @@ describe('transactional operation service', () => {
       DELETE FROM balances
       WHERE inventory_item_id = 'inventory-a' AND location_id = 'unit-a';
     `);
-    const rebuild = new RebuildBalances(new SqliteOperationRepository(context.sqlite));
+    const rebuildFixture = createOperationFixture(context.sqlite);
 
-    expect(await rebuild.execute()).toEqual({
+    expect(await createOperationCommands(rebuildFixture).rebuildBalances()).toEqual({
       ok: true,
       value: {
         wasConsistent: false,
@@ -1326,7 +1306,7 @@ describe('transactional operation service', () => {
         quantity: 6000,
       },
     ]);
-    expect(await rebuild.execute()).toEqual({
+    expect(await createOperationCommands(rebuildFixture).rebuildBalances()).toEqual({
       ok: true,
       value: {
         wasConsistent: true,
@@ -1340,7 +1320,7 @@ describe('transactional operation service', () => {
   it('does not swap balances when chronological journal replay would become negative', async () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
-    await createOperationService(context).execute(
+    await createOperationService(context).post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -1368,9 +1348,9 @@ describe('transactional operation service', () => {
     `);
     const before = readAllBalances(context);
 
-    const result = await new RebuildBalances(
-      new SqliteOperationRepository(context.sqlite),
-    ).execute();
+    const result = await createOperationCommands(
+      createOperationFixture(context.sqlite),
+    ).rebuildBalances();
 
     expect(result).toMatchObject({
       ok: false,
@@ -1416,9 +1396,9 @@ describe('transactional operation service', () => {
     `);
     const beforeBalances = readAllBalances(context);
 
-    const result = await new RebuildBalances(
-      new SqliteOperationRepository(context.sqlite),
-    ).execute();
+    const result = await createOperationCommands(
+      createOperationFixture(context.sqlite),
+    ).rebuildBalances();
 
     expect(result).toMatchObject({
       ok: false,
@@ -1431,7 +1411,7 @@ describe('transactional operation service', () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
 
-    const result = await createOperationService(context).execute(
+    const result = await createOperationService(context).post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -1499,7 +1479,7 @@ describe('transactional operation service', () => {
       seedAccountingReferences(context);
       context.sqlite.exec(deactivate);
 
-      const result = await createOperationService(context).execute(draft);
+      const result = await createOperationService(context).post(draft);
 
       // Catches a production change that leaves the user reading "Пов'язаний запис деактивовано"
       // with no way to tell which field fixes it: PublicError carries {code, message} only, so the
@@ -1519,7 +1499,7 @@ describe('transactional operation service', () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
     const service = createOperationService(context);
-    const draft = await service.execute(
+    const draft = await service.post(
       draftOperation({
         operationTypeId: 'receipt-external',
         documentId: null,
@@ -1635,7 +1615,7 @@ describe('transactional operation service', () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
     const service = createOperationService(context);
-    const posted = await service.execute(
+    const posted = await service.post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -1653,11 +1633,16 @@ describe('transactional operation service', () => {
       UPDATE responsible_people SET is_active = 0 WHERE id = 'person-a';
     `);
 
-    expect(await service.setBasisDocument(posted.value.id, 'transfer-document')).toMatchObject({
+    expect(
+      await service.setBasisDocument({
+        operationId: posted.value.id,
+        documentId: 'transfer-document',
+      }),
+    ).toMatchObject({
       ok: true,
     });
     expect(
-      await new RebuildBalances(new SqliteOperationRepository(context.sqlite)).execute(),
+      await createOperationCommands(createOperationFixture(context.sqlite)).rebuildBalances(),
     ).toMatchObject({ ok: true, value: { wasConsistent: true } });
     expect(await service.deletePosted(posted.value.id)).toEqual({
       ok: true,
@@ -1671,7 +1656,7 @@ describe('transactional operation service', () => {
     const service = createOperationService(context);
     context.close();
 
-    const result = await service.execute(
+    const result = await service.post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -1693,15 +1678,10 @@ describe('transactional operation service', () => {
   it('round-trips business date and note through post, find, edit, and rebuild', async () => {
     const context = openTestDatabase();
     seedAccountingReferences(context);
-    const repository = new SqliteOperationRepository(context.sqlite);
-    const service = new PostOperation(
-      repository,
-      new SqliteOperationTypeRepository(context.sqlite),
-      new SqliteDocumentTypeRepository(context.sqlite),
-      operationClock,
-    );
+    const repository = createOperationFixture(context.sqlite);
+    const service = createOperationCommands(repository, operationClock);
 
-    const posted = await service.execute(
+    const posted = await service.post(
       postedDraft({
         operationTypeId: 'receipt-external',
         operationDate: '2024-02-29',
@@ -1723,8 +1703,8 @@ describe('transactional operation service', () => {
     if (!posted.ok) {
       throw new Error('Operation fixture could not be posted');
     }
-    const journal = new SqliteOperationJournal(context.sqlite, () => 'unused');
-    expect(journal.find(posted.value.id)).toMatchObject({
+    const journal = new SqliteOperationJournal({ createId: () => 'unused' });
+    expect(journal.find(context.sqlite, posted.value.id)).toMatchObject({
       operationDate: '2024-02-29',
       note: 'Отримано за річною заявкою',
     });
@@ -1746,10 +1726,10 @@ describe('transactional operation service', () => {
       ok: true,
       value: { operationDate: '2026-12-31', note: null },
     });
-    expect(await new RebuildBalances(repository).execute()).toMatchObject({
+    expect(await createOperationCommands(repository).rebuildBalances()).toMatchObject({
       ok: true,
     });
-    expect(journal.find(posted.value.id)).toMatchObject({
+    expect(journal.find(context.sqlite, posted.value.id)).toMatchObject({
       operationDate: '2026-12-31',
       note: null,
     });
@@ -1769,7 +1749,7 @@ describe('transactional operation service', () => {
       const context = openTestDatabase();
       seedAccountingReferences(context);
 
-      const result = await createOperationService(context).execute(
+      const result = await createOperationService(context).post(
         postedDraft({
           operationTypeId: 'receipt-external',
           operationDate,
@@ -1833,12 +1813,12 @@ describe('service shares', () => {
   }
 
   async function postCommission(
-    service: PostOperation,
+    service: OperationCommands<BetterSqlite3.Database>,
     operationDate: string,
     quantityMilli = 10000,
   ): Promise<string> {
     const draft = commissionDraft(operationDate);
-    const posted = await service.execute({
+    const posted = await service.post({
       ...draft,
       lines: [{ ...draft.lines[0], quantityMilli }],
     });
@@ -1849,7 +1829,7 @@ describe('service shares', () => {
   }
 
   async function postLaunchedMovement(
-    service: PostOperation,
+    service: OperationCommands<BetterSqlite3.Database>,
     movement: {
       operationTypeId: string;
       servedSince: string;
@@ -1857,7 +1837,7 @@ describe('service shares', () => {
       destination?: typeof holder;
     },
   ) {
-    return service.execute(
+    return service.post(
       postedDraft({
         operationTypeId: movement.operationTypeId,
         documentId: movement.operationTypeId === 'issue-to-unit' ? 'transfer-document' : null,
@@ -1876,7 +1856,7 @@ describe('service shares', () => {
 
   async function openStoredShare(): Promise<{
     context: DatabaseContext;
-    service: PostOperation;
+    service: OperationCommands<BetterSqlite3.Database>;
   }> {
     const context = openTestDatabase();
     seedAccountingReferences(context);
@@ -1908,8 +1888,8 @@ describe('service shares', () => {
     };
   }
 
-  async function storeShare(service: PostOperation): Promise<void> {
-    const receipt = await service.execute(
+  async function storeShare(service: OperationCommands<BetterSqlite3.Database>): Promise<void> {
+    const receipt = await service.post(
       postedDraft({
         operationTypeId: 'receipt-external',
         documentId: 'receipt-document',
@@ -1937,9 +1917,9 @@ describe('service shares', () => {
     });
     await storeShare(service);
 
-    const refused = await service.execute(commissionDraft('2026-08-14'));
-    const draft = await service.execute(commissionDraft('2026-08-14', 'DRAFT'));
-    const accepted = await service.execute(commissionDraft('2026-08-13'));
+    const refused = await service.post(commissionDraft('2026-08-14'));
+    const draft = await service.post(commissionDraft('2026-08-14', 'DRAFT'));
+    const accepted = await service.post(commissionDraft('2026-08-13'));
 
     expect(refused).toMatchObject({
       ok: false,
@@ -1977,7 +1957,7 @@ describe('service shares', () => {
     });
     await storeShare(service);
 
-    const commission = await service.execute(commissionDraft('2026-08-13'));
+    const commission = await service.post(commissionDraft('2026-08-13'));
 
     expect(commission).toMatchObject({ ok: true, value: { id: 'commission-id' } });
     expect(
@@ -2058,7 +2038,7 @@ describe('service shares', () => {
     const before = readShares(context);
     const draft = commissionDraft('2026-08-01');
 
-    const refused = await service.execute({
+    const refused = await service.post({
       ...draft,
       lines: [{ ...draft.lines[0], quantityMilli: 30000 }],
     });
@@ -2082,7 +2062,7 @@ describe('service shares', () => {
     expect(await service.update(launch, commissionDraft('2026-08-01', 'DRAFT'))).toMatchObject({
       ok: true,
     });
-    expect(await new SqliteOperationRepository(context.sqlite).checkBalances()).toMatchObject({
+    expect(await checkFixtureBalances(createOperationFixture(context.sqlite))).toMatchObject({
       ok: true,
       value: { wasConsistent: true },
     });
@@ -2108,9 +2088,9 @@ describe('service shares', () => {
     });
     const before = readShares(context);
 
-    const rebuilt = await new RebuildBalances(
-      new SqliteOperationRepository(context.sqlite),
-    ).execute();
+    const rebuilt = await createOperationCommands(
+      createOperationFixture(context.sqlite),
+    ).rebuildBalances();
 
     expect(rebuilt).toMatchObject({
       ok: true,
@@ -2174,7 +2154,7 @@ describe('service shares', () => {
     expect(readShares(context)).toEqual([
       { personId: 'person-a', servedSince: null, quantity: 20000 },
     ]);
-    expect(await new SqliteOperationRepository(context.sqlite).checkBalances()).toMatchObject({
+    expect(await checkFixtureBalances(createOperationFixture(context.sqlite))).toMatchObject({
       ok: true,
       value: { wasConsistent: true },
     });
@@ -2189,7 +2169,7 @@ describe('service shares', () => {
       today: () => '2026-10-07',
     });
     expect(
-      await service.execute(
+      await service.post(
         postedDraft({
           operationTypeId: 'receipt-external',
           documentId: 'receipt-document',
@@ -2222,7 +2202,7 @@ describe('service shares', () => {
     const { context, service } = await openSameDateContributions();
     for (const quantity of [1_315_000, 40_000, 996_000]) {
       expect(
-        await service.execute(
+        await service.post(
           postedDraft({
             operationTypeId: 'issue-to-unit',
             documentId: 'transfer-document',
@@ -2288,7 +2268,7 @@ describe('service shares', () => {
           lines: [{ inventoryItemId: 'inventory-a', quantityMilli, servedSince: '2026-09-28' }],
         });
       const before = journalSnapshot(context);
-      expect(await service.execute(movement(2_351_001))).toMatchObject({
+      expect(await service.post(movement(2_351_001))).toMatchObject({
         ok: false,
         error: { code: 'INSUFFICIENT_BALANCE', available: 2_351_000, requested: 2_351_001 },
       });
@@ -2298,7 +2278,7 @@ describe('service shares', () => {
         holders: [{ ...holder, quantityMilli: 2_351_000 }],
       });
       expect(beforeValue).toMatchObject({ ok: true, value: [{ valueMinor: 237451 }] });
-      expect(await service.execute(movement(2_000_000))).toMatchObject({ ok: true });
+      expect(await service.post(movement(2_000_000))).toMatchObject({ ok: true });
       expect(readShares(context)).toContainEqual({
         personId: 'person-a',
         servedSince: '2026-09-28',
@@ -2333,7 +2313,7 @@ describe('service shares', () => {
       { personId: 'person-a', servedSince: null, quantity: 1_315_000 },
       { personId: 'person-a', servedSince: '2026-09-28', quantity: 1_036_000 },
     ]);
-    expect(await new SqliteOperationRepository(context.sqlite).checkBalances()).toMatchObject({
+    expect(await checkFixtureBalances(createOperationFixture(context.sqlite))).toMatchObject({
       ok: true,
       value: { wasConsistent: true },
     });
@@ -2341,7 +2321,7 @@ describe('service shares', () => {
 
   it('legacy referenced commission cannot be deleted even with enough same-date balance', async () => {
     const { context, service, ids } = await openSameDateContributions();
-    const movement = await service.execute(
+    const movement = await service.post(
       postedDraft({
         operationTypeId: 'issue-to-unit',
         documentId: 'transfer-document',
@@ -2375,7 +2355,7 @@ describe('service shares', () => {
         { inventoryItemId: 'inventory-a', quantityMilli: 2_000_000, servedSince: '2026-09-28' },
       ],
     });
-    const moved = await service.execute(draft);
+    const moved = await service.post(draft);
     if (!moved.ok) throw new Error(moved.error.code);
     expect(
       await service.update(moved.value.id, {
@@ -2388,9 +2368,9 @@ describe('service shares', () => {
       { personId: 'person-b', servedSince: '2026-09-28', quantity: 1_500_000 },
     ]);
     const before = readShares(context);
-    const repository = new SqliteOperationRepository(context.sqlite);
+    const repository = createOperationFixture(context.sqlite);
     for (let pass = 0; pass < 2; pass += 1) {
-      expect(await repository.rebuildBalances()).toMatchObject({
+      expect(await createOperationCommands(repository).rebuildBalances()).toMatchObject({
         ok: true,
         value: { wasConsistent: true },
       });
@@ -2411,7 +2391,7 @@ describe('service shares', () => {
           { inventoryItemId: 'inventory-a', quantityMilli: 2_000_000, servedSince: '2026-09-28' },
         ],
       });
-      const moved = await service.execute(draft);
+      const moved = await service.post(draft);
       if (!moved.ok) throw new Error(moved.error.code);
       context.sqlite
         .prepare(
@@ -2424,8 +2404,8 @@ describe('service shares', () => {
       VALUES (?, ?, 'inventory-a', 1_000_000, '2026-09-28', ?)`,
         )
         .run(randomUUID(), moved.value.id, ids[2]);
-      const repository = new SqliteOperationRepository(context.sqlite);
-      expect(await repository.checkBalances()).toMatchObject({
+      const repository = createOperationFixture(context.sqlite);
+      expect(await checkFixtureBalances(repository)).toMatchObject({
         ok: true,
         value: { wasConsistent: true },
       });
@@ -2445,7 +2425,7 @@ describe('service shares', () => {
             ]
           : [{ personId: 'person-a', servedSince: '2026-09-28', quantity: 2_351_000 }],
       );
-      expect(await repository.rebuildBalances()).toMatchObject({
+      expect(await createOperationCommands(repository).rebuildBalances()).toMatchObject({
         ok: true,
         value: { wasConsistent: true },
       });

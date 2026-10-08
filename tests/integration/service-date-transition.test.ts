@@ -8,7 +8,7 @@ import { createSchema } from '../../src/infrastructure/database/create-schema';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { SqliteServiceDateTransitionRepository } from '../../src/infrastructure/database/sqlite-service-date-transition';
 import { TransitionServiceDateShares } from '../../src/application/use-cases/data/transition-service-date-shares';
-import { SqliteOperationJournal } from '../../src/infrastructure/database/sqlite-operation-journal';
+import { SqliteOperationJournal } from '../../src/infrastructure/database/operations/sqlite-operation-journal';
 import { transitionServiceDateSource } from '../maintenance/service-date-transition-source';
 import {
   decodeBackupContainer,
@@ -155,9 +155,9 @@ describe('controlled service-date transition', () => {
         created_at: '08',
       },
     ]);
-    const journal = new SqliteOperationJournal(sqlite, () => 'new');
-    expect(journal.isLaunchReferenced('c2')).toBe(true);
-    expect(journal.isLaunchReferenced('c3')).toBe(true);
+    const journal = new SqliteOperationJournal({ createId: () => 'new' });
+    expect(journal.isLaunchReferenced(sqlite, 'c2')).toBe(true);
+    expect(journal.isLaunchReferenced(sqlite, 'c3')).toBe(true);
   });
   it('merged storage draft lines retain each original quantity and explicit null provenance', async () => {
     const sqlite = legacy();

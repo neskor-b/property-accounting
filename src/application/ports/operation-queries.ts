@@ -1,5 +1,5 @@
-import type { MovementPrimitive } from '../../domain/movement';
-import type { OperationState } from '../../domain/operations';
+import type { MovementPrimitive } from '../../domain/operations/movement';
+import type { OperationState } from '../../domain/operations/operations';
 import type { Page } from './catalog-repositories';
 
 /** Three-valued state: the journal is the only place where a draft is visible (§8.3). */

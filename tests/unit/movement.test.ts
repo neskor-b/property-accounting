@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMovementPrimitive, movementPrimitives } from '../../src/domain/movement';
+import { isMovementPrimitive, movementPrimitives } from '../../src/domain/operations/movement';
 
 describe('movementPrimitives', () => {
   it('contains exactly five primitives', () => {

@@ -10,8 +10,10 @@ import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEven
 import { ManageDocuments } from '../application/use-cases/documents/manage-documents';
 import { ManageDocumentTypes } from '../application/use-cases/documents/manage-document-types';
 import { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
-import { PostOperation } from '../application/use-cases/operations/post-operation';
-import { RebuildBalances } from '../application/use-cases/operations/rebuild-balances';
+import { OperationCommands } from '../application/operations/operation-commands';
+import { SqliteBalanceProjection } from '../infrastructure/database/operations/sqlite-balance-projection';
+import { SqliteOperationJournal } from '../infrastructure/database/operations/sqlite-operation-journal';
+import { SqliteReferenceStates } from '../infrastructure/database/operations/sqlite-reference-states';
 import { ManageOperationTypes } from '../application/use-cases/operations/manage-operation-types';
 import { ViewOperations } from '../application/use-cases/operations/view-operations';
 import { ViewHome } from '../application/use-cases/home/view-home';
@@ -39,7 +41,7 @@ import {
 import { SqliteReferenceStore } from '../infrastructure/database/references/sqlite-reference-store';
 import { SqliteDocumentTypeRepository } from '../infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationQueries } from '../infrastructure/database/sqlite-operation-queries';
-import { SqliteOperationRepository } from '../infrastructure/database/sqlite-operation-repository';
+import { SqliteBalanceConsistency } from '../infrastructure/database/sqlite-balance-consistency';
 import { SqliteOperationTypeRepository } from '../infrastructure/database/sqlite-operation-type-repository';
 import { SqliteHomeQueries } from '../infrastructure/database/sqlite-home-queries';
 import { SqliteIntegrityChecks } from '../infrastructure/database/sqlite-integrity-checks';
@@ -117,22 +119,24 @@ export function createIpcServices(input: {
   readonly temporaryDirectory: string;
   readonly closeWorkingDatabase: () => void;
 }): IpcServices {
-  const operationRepository = new SqliteOperationRepository(input.sqlite);
+  const operationRepository = new SqliteBalanceConsistency(input.sqlite);
   const operationTypeRepository = new SqliteOperationTypeRepository(input.sqlite);
   const operationTypes = new ManageOperationTypes(operationTypeRepository);
   const documentTypeRepository = new SqliteDocumentTypeRepository(input.sqlite);
-  const operationCommands = new PostOperation(
-    operationRepository,
-    operationTypeRepository,
-    documentTypeRepository,
-    { createId: randomUUID, today: localCalendarDate },
-  );
+  const operationCommands = new OperationCommands({
+    transactions: new SqliteTransactionRunner(input.sqlite),
+    journal: new SqliteOperationJournal({ createId: randomUUID }),
+    balances: new SqliteBalanceProjection(),
+    references: new SqliteReferenceStates(),
+    operationTypes: operationTypeRepository,
+    documentTypes: documentTypeRepository,
+    system: { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
+  });
   const referenceQuery = new SqliteReferenceStore(input.sqlite, {
     createId: randomUUID,
     now: () => new Date().toISOString(),
   });
   const documentRepository = new SqliteDocumentRepository(input.sqlite);
-  const rebuildBalances = new RebuildBalances(operationRepository);
   const recordTags = new RecordTagCommands(
     new SqliteTransactionRunner(input.sqlite),
     new SqliteRecordTagWriter(),
@@ -207,7 +211,7 @@ export function createIpcServices(input: {
       execute: exportInventoryList.execute.bind(exportInventoryList),
     },
     operations: {
-      execute: operationCommands.execute.bind(operationCommands),
+      post: operationCommands.post.bind(operationCommands),
       update: operationCommands.update.bind(operationCommands),
       deleteDraft: operationCommands.deleteDraft.bind(operationCommands),
       deletePosted: operationCommands.deletePosted.bind(operationCommands),
@@ -230,7 +234,7 @@ export function createIpcServices(input: {
     ),
     recordTags,
     data: {
-      rebuildBalances: rebuildBalances.execute.bind(rebuildBalances),
+      rebuildBalances: operationCommands.rebuildBalances.bind(operationCommands),
       createBackup: createBackup.execute.bind(createBackup),
       checkIntegrity: checkDataIntegrity.execute.bind(checkDataIntegrity),
       databaseLocation: () => ({ path: input.databasePath }),

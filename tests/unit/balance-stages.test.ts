@@ -5,9 +5,9 @@ import {
   affectedBalanceKeys,
   applyBalanceStages,
   replayPostedOperations,
-} from '../../src/application/use-cases/operations/operation-balance-policy';
-import type { OperationDto } from '../../src/application/ports/operation-repository';
-import { calculateDeltas } from '../../src/domain/accounting';
+} from '../../src/domain/operations/balance-stages';
+import type { OperationRecord } from '../../src/application/operations/ports';
+import { calculateDeltas } from '../../src/domain/operations/accounting';
 import type { BalanceDelta } from '../../src/domain/inventory';
 
 const holder = { locationId: 'warehouse', personId: 'person-a' };
@@ -21,7 +21,7 @@ function delta(servedSince: string | null, quantityDeltaMilli: number): BalanceD
   };
 }
 
-describe('operation balance policy', () => {
+describe('balance stages', () => {
   it('keeps shares with different launches apart', () => {
     const applied = applyBalanceStages(
       [],
@@ -84,11 +84,11 @@ describe('operation balance policy', () => {
 
 function operation(
   id: string,
-  primitive: OperationDto['primitive'],
+  primitive: OperationRecord['primitive'],
   quantityMilli: number,
   operationDate = '2026-09-28',
   servedSince: string | null = null,
-): OperationDto {
+): OperationRecord {
   return {
     id,
     primitive,

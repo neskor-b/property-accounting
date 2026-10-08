@@ -1,4 +1,4 @@
-import type { MovementPrimitive } from '../../domain/movement';
+import type { MovementPrimitive } from '../../domain/operations/movement';
 
 export type HomeSummaryDto = {
   readonly positionCount: number;

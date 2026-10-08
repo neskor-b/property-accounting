@@ -1,3 +1,4 @@
+import { createOperationCommands, createOperationFixture } from '../support/operation-fixture';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -9,18 +10,14 @@ import type {
   UpdateInventoryInput,
 } from '../../src/application/ports/catalog-repositories';
 import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
-import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { formatServicePeriod } from '../../src/domain/inventory-service-term';
-import type { OperationDraft } from '../../src/domain/operations';
+import type { OperationDraft } from '../../src/domain/operations/operations';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteInventoryCardWriter } from '../../src/infrastructure/database/sqlite-inventory-card-writer';
 import { SqliteInventoryDocumentRepository } from '../../src/infrastructure/database/sqlite-inventory-document-repository';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { createReferences } from '../support/create-references';
-import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
-import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
-import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { seedConfiguration } from '../support/seed-configuration';
 import { operationClock } from '../support/operation-clock';
 
@@ -59,12 +56,7 @@ function setup(cardDay = today) {
     now: () => new Date().toISOString(),
     today: () => cardDay,
   });
-  const operations = new PostOperation(
-    new SqliteOperationRepository(sqlite),
-    new SqliteOperationTypeRepository(sqlite),
-    new SqliteDocumentTypeRepository(sqlite),
-    operationClock,
-  );
+  const operations = createOperationCommands(createOperationFixture(sqlite), operationClock);
   let sequence = 0;
   function addCard(name = 'Стіл'): string {
     sequence += 1;
@@ -95,7 +87,7 @@ function setup(cardDay = today) {
     const holder = input.holder ?? storage;
     const isIncoming = input.typeId === 'opening';
     const isOutgoing = input.typeId === 'free-outgoing';
-    const result = await operations.execute({
+    const result = await operations.post({
       operationTypeId: input.typeId,
       state: input.state ?? 'POSTED',
       operationDate: input.date,

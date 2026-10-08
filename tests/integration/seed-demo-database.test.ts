@@ -1,8 +1,8 @@
+import { checkFixtureBalances, createOperationFixture } from '../support/operation-fixture';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { seedDemoDatabase } from '../support/seed-demo-database';
@@ -32,7 +32,7 @@ describe('seedDemoDatabase', () => {
     writeFileSync(restoredPath, decoded.value.body);
     const restored = openDatabase(restoredPath);
     contexts.push(restored);
-    expect(await new SqliteOperationRepository(restored.sqlite).checkBalances()).toMatchObject({
+    expect(await checkFixtureBalances(createOperationFixture(restored.sqlite))).toMatchObject({
       ok: true,
       value: { wasConsistent: true },
     });
@@ -54,7 +54,7 @@ describe('seedDemoDatabase', () => {
     contexts.push(context);
     const { sqlite } = context;
 
-    const check = await new SqliteOperationRepository(sqlite).checkBalances();
+    const check = await checkFixtureBalances(createOperationFixture(sqlite));
     expect(check.ok && check.value.wasConsistent).toBe(true);
 
     const petroShares = sqlite

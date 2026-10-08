@@ -1,13 +1,11 @@
+import { createOperationCommands, createOperationFixture } from '../support/operation-fixture';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ManageOperationTypes } from '../../src/application/use-cases/operations/manage-operation-types';
-import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
-import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
-import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { createReferences } from '../support/create-references';
 import { SqliteOperationQueries } from '../../src/infrastructure/database/sqlite-operation-queries';
@@ -39,12 +37,7 @@ afterEach(() => {
 async function seed(context: DatabaseContext) {
   const sqlite = context.sqlite;
   const references = createReferences(sqlite).commands;
-  const operations = new PostOperation(
-    new SqliteOperationRepository(sqlite),
-    new SqliteOperationTypeRepository(sqlite),
-    new SqliteDocumentTypeRepository(sqlite),
-    operationClock,
-  );
+  const operations = createOperationCommands(createOperationFixture(sqlite), operationClock);
 
   const location = await references.create({ kind: 'LOCATION', name: 'Основний склад' });
   const person = await references.create({ kind: 'RESPONSIBLE_PERSON', name: 'Іваненко І. І.' });
@@ -91,7 +84,7 @@ async function seed(context: DatabaseContext) {
   const incomingTypeId = 'opening';
   const destination = { locationId: location.value.id, personId: person.value.id };
 
-  const posted = await operations.execute({
+  const posted = await operations.post({
     operationTypeId: incomingTypeId,
     state: 'POSTED',
     operationDate: '2026-08-10',
@@ -103,7 +96,7 @@ async function seed(context: DatabaseContext) {
   });
   if (!posted.ok) throw new Error(`seed: post ${posted.error.code}`);
 
-  const draft = await operations.execute({
+  const draft = await operations.post({
     operationTypeId: incomingTypeId,
     state: 'DRAFT',
     operationDate: '2026-08-12',
@@ -139,7 +132,7 @@ describe('SqliteOperationQueries.list', () => {
   it('carries the launch dates of every source share in the journal', async () => {
     const { queries, operations, source, destination, itemId, commissionTypeId, transferTypeId } =
       await seed(openTestDatabase());
-    const commission = await operations.execute({
+    const commission = await operations.post({
       operationTypeId: commissionTypeId,
       state: 'POSTED',
       operationDate: '2026-08-11',
@@ -150,7 +143,7 @@ describe('SqliteOperationQueries.list', () => {
       lines: [{ inventoryItemId: itemId, quantityMilli: 2000, servedSince: null }],
     });
     if (!commission.ok) throw new Error(commission.error.code);
-    const transfer = await operations.execute({
+    const transfer = await operations.post({
       operationTypeId: transferTypeId,
       state: 'POSTED',
       operationDate: '2026-08-13',
@@ -321,7 +314,7 @@ describe('SqliteOperationQueries.getCard', () => {
   it('ПЕРЕМІЩЕННЯ: віддає поточні залишки обох власників', async () => {
     const { queries, operations, itemId, transferTypeId, source, destination } =
       await seed(openTestDatabase());
-    const transfer = await operations.execute({
+    const transfer = await operations.post({
       operationTypeId: transferTypeId,
       state: 'POSTED',
       operationDate: '2026-08-13',
@@ -351,7 +344,7 @@ describe('SqliteOperationQueries.getCard', () => {
   it('пізніше проведена чернетка заднім числом не змінює історичний вплив попередньої операції', async () => {
     const { queries, operations, itemId, transferTypeId, outgoingTypeId, source, destination } =
       await seed(openTestDatabase());
-    const transfer = await operations.execute({
+    const transfer = await operations.post({
       operationTypeId: transferTypeId,
       state: 'POSTED',
       operationDate: '2026-08-13',
@@ -363,7 +356,7 @@ describe('SqliteOperationQueries.getCard', () => {
     });
     if (!transfer.ok) throw new Error(`transfer: ${transfer.error.code}`);
 
-    const draft = await operations.execute({
+    const draft = await operations.post({
       operationTypeId: outgoingTypeId,
       state: 'DRAFT',
       operationDate: '2026-01-01',
@@ -398,7 +391,7 @@ describe('SqliteOperationQueries.getCard', () => {
 
   it('ВИБУТТЯ: віддає поточний залишок джерела, а отримувача — null', async () => {
     const { queries, operations, itemId, outgoingTypeId, source } = await seed(openTestDatabase());
-    const outgoing = await operations.execute({
+    const outgoing = await operations.post({
       operationTypeId: outgoingTypeId,
       state: 'POSTED',
       operationDate: '2026-08-13',
@@ -440,7 +433,7 @@ describe('SqliteOperationQueries.getCard', () => {
     const context = openTestDatabase();
     const { queries, operations, itemId, transferTypeId, source, destination } =
       await seed(context);
-    const transfer = await operations.execute({
+    const transfer = await operations.post({
       operationTypeId: transferTypeId,
       state: 'POSTED',
       operationDate: '2026-08-13',
@@ -526,7 +519,7 @@ describe('SqliteOperationQueries.getCard', () => {
       .run(opTypeIdWithDoc, docTypeId);
 
     // Create an operation with a document
-    const operationWithDoc = await operations.execute({
+    const operationWithDoc = await operations.post({
       operationTypeId: opTypeIdWithDoc,
       state: 'POSTED',
       operationDate: '2026-08-14',
@@ -564,7 +557,7 @@ describe('SqliteOperationQueries.availableBalances', () => {
 
     // Record one more operation into the source place without a person
     const noPersonDest = { locationId: source.locationId, personId: null };
-    const withoutPerson = await operations.execute({
+    const withoutPerson = await operations.post({
       operationTypeId: 'opening',
       state: 'POSTED',
       operationDate: '2026-08-11',
@@ -600,7 +593,7 @@ describe('SqliteOperationQueries.availableBalances', () => {
 describe('частки в експлуатації', () => {
   async function commissionTwo(context: DatabaseContext) {
     const seeded = await seed(context);
-    const commission = await seeded.operations.execute({
+    const commission = await seeded.operations.post({
       operationTypeId: seeded.commissionTypeId,
       state: 'POSTED',
       operationDate: '2026-10-05',
@@ -647,7 +640,7 @@ describe('частки в експлуатації', () => {
     const seeded = await seed(openTestDatabase());
     const { operations, queries, itemId, source, destination } = seeded;
     const commission = (date: string, quantityMilli: number) =>
-      operations.execute({
+      operations.post({
         operationTypeId: seeded.commissionTypeId,
         state: 'POSTED',
         operationDate: date,
@@ -660,7 +653,7 @@ describe('частки в експлуатації', () => {
     const first = await commission('2026-10-05', 2_000);
     const second = await commission('2026-10-06', 1_000);
     if (!first.ok || !second.ok) throw new Error('commission');
-    const transfer = await operations.execute({
+    const transfer = await operations.post({
       operationTypeId: seeded.transferTypeId,
       state: 'POSTED',
       operationDate: '2026-10-06',
@@ -706,7 +699,7 @@ describe('SqliteOperationQueries.sourcePeople', () => {
       .run();
 
     // An intake without a person into the same place and one with a person into another place must not appear in the response.
-    const withoutPerson = await operations.execute({
+    const withoutPerson = await operations.post({
       operationTypeId: 'opening',
       state: 'POSTED',
       operationDate: '2026-08-11',
@@ -716,7 +709,7 @@ describe('SqliteOperationQueries.sourcePeople', () => {
       destination: { locationId: source.locationId, personId: null },
       lines: [{ inventoryItemId: itemId, quantityMilli: 3_000, servedSince: null }],
     });
-    const elsewhere = await operations.execute({
+    const elsewhere = await operations.post({
       operationTypeId: 'opening',
       state: 'POSTED',
       operationDate: '2026-08-11',
@@ -727,7 +720,7 @@ describe('SqliteOperationQueries.sourcePeople', () => {
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
     });
     // A person who received the inventory and gave it all away has a zero balance.
-    const received = await operations.execute({
+    const received = await operations.post({
       operationTypeId: 'opening',
       state: 'POSTED',
       operationDate: '2026-08-11',
@@ -737,7 +730,7 @@ describe('SqliteOperationQueries.sourcePeople', () => {
       destination: { locationId: source.locationId, personId: 'p-3' },
       lines: [{ inventoryItemId: itemId, quantityMilli: 1_000, servedSince: null }],
     });
-    const dispatched = await operations.execute({
+    const dispatched = await operations.post({
       operationTypeId: outgoingTypeId,
       state: 'POSTED',
       operationDate: '2026-08-12',
@@ -769,7 +762,7 @@ describe('same-date share queries', () => {
       to: typeof source,
       servedSince: string | null,
     ) => {
-      const result = await operations.execute({
+      const result = await operations.post({
         operationTypeId,
         state: 'POSTED',
         operationDate: '2026-09-28',
@@ -819,7 +812,7 @@ describe('same-date share queries', () => {
       changeMilli: 996_000,
       afterMilli: 2_351_000,
     });
-    const draft = await operations.execute({
+    const draft = await operations.post({
       operationTypeId: transferTypeId,
       state: 'DRAFT',
       operationDate: '2026-10-07',

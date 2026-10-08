@@ -1,11 +1,14 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import type {
-  OperationDto,
-  PersistOperationInput,
-  ReplaceOperationInput,
-} from '../../application/ports/operation-repository';
-import type { MovementPrimitive } from '../../domain/movement';
-import type { OperationDraft, OperationState } from '../../domain/operations';
+  JournalInsertion,
+  JournalReplacement,
+  OperationJournal,
+  OperationRecord,
+} from '../../../application/operations/ports';
+import type { MovementPrimitive } from '../../../domain/operations/movement';
+import type { OperationDraft, OperationState } from '../../../domain/operations/operations';
+
+type Database = BetterSqlite3.Database;
 
 type PersistedOperationRow = {
   readonly id: string;
@@ -24,30 +27,13 @@ type PersistedOperationRow = {
   readonly updatedAt: string;
 };
 
-type JournalReplacement = {
-  readonly input: ReplaceOperationInput;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly postedAt: string | null;
-  readonly editedAt: string | null;
-};
+/** SQLite `OperationJournal` over `operations` and `operation_lines`; line ids come from `createId`. */
+export class SqliteOperationJournal implements OperationJournal<Database> {
+  public constructor(private readonly system: { readonly createId: () => string }) {}
 
-type JournalInsertion = {
-  readonly input: PersistOperationInput;
-  readonly createdAt: string;
-  readonly postedAt: string | null;
-};
-
-export class SqliteOperationJournal {
-  public constructor(
-    private readonly sqlite: BetterSqlite3.Database,
-    private readonly createId: () => string,
-  ) {}
-
-  public insert(insertion: JournalInsertion): OperationDto {
-    const { input, createdAt, postedAt } = insertion;
-    const { operationId } = input;
-    this.sqlite
+  public insert(transaction: Database, insertion: JournalInsertion): OperationRecord {
+    const { operationId, draft, createdAt, postedAt } = insertion;
+    transaction
       .prepare(
         `INSERT INTO operations (
           id,
@@ -68,34 +54,34 @@ export class SqliteOperationJournal {
       )
       .run(
         operationId,
-        input.draft.operationTypeId,
-        input.draft.state,
-        input.draft.operationDate,
-        input.draft.note,
-        input.draft.documentId,
-        input.draft.source?.locationId ?? null,
-        input.draft.source?.personId ?? null,
-        input.draft.destination?.locationId ?? null,
-        input.draft.destination?.personId ?? null,
+        draft.operationTypeId,
+        draft.state,
+        draft.operationDate,
+        draft.note,
+        draft.documentId,
+        draft.source?.locationId ?? null,
+        draft.source?.personId ?? null,
+        draft.destination?.locationId ?? null,
+        draft.destination?.personId ?? null,
         postedAt,
         null,
         createdAt,
         createdAt,
       );
-    this.insertLines(operationId, input.draft, createdAt);
-    return this.dtoFromDraft(
+    this.insertLines(transaction, { operationId, draft, timestamp: createdAt });
+    return this.recordFromDraft(
       operationId,
-      input.draft,
-      this.resolvePrimitive(input.draft.operationTypeId),
+      draft,
+      this.resolvePrimitive(transaction, draft.operationTypeId),
       null,
       createdAt,
       createdAt,
     );
   }
 
-  public replace(replacement: JournalReplacement): OperationDto {
-    const { input, createdAt, updatedAt, postedAt, editedAt } = replacement;
-    this.sqlite
+  public replace(transaction: Database, replacement: JournalReplacement): OperationRecord {
+    const { operationId, draft, createdAt, updatedAt, postedAt, editedAt } = replacement;
+    transaction
       .prepare(
         `UPDATE operations
          SET
@@ -114,38 +100,35 @@ export class SqliteOperationJournal {
          WHERE id = ?`,
       )
       .run(
-        input.draft.operationTypeId,
-        input.draft.state,
-        input.draft.operationDate,
-        input.draft.note,
-        input.draft.documentId,
-        input.draft.source?.locationId ?? null,
-        input.draft.source?.personId ?? null,
-        input.draft.destination?.locationId ?? null,
-        input.draft.destination?.personId ?? null,
+        draft.operationTypeId,
+        draft.state,
+        draft.operationDate,
+        draft.note,
+        draft.documentId,
+        draft.source?.locationId ?? null,
+        draft.source?.personId ?? null,
+        draft.destination?.locationId ?? null,
+        draft.destination?.personId ?? null,
         postedAt,
         editedAt,
         updatedAt,
-        input.operationId,
+        operationId,
       );
-    this.sqlite
-      .prepare('DELETE FROM operation_lines WHERE operation_id = ?')
-      .run(input.operationId);
-    this.insertLines(input.operationId, input.draft, updatedAt);
-    return this.dtoFromDraft(
-      input.operationId,
-      input.draft,
-      this.resolvePrimitive(input.draft.operationTypeId),
+    transaction.prepare('DELETE FROM operation_lines WHERE operation_id = ?').run(operationId);
+    this.insertLines(transaction, { operationId, draft, timestamp: updatedAt });
+    return this.recordFromDraft(
+      operationId,
+      draft,
+      this.resolvePrimitive(transaction, draft.operationTypeId),
       editedAt,
       createdAt,
       updatedAt,
     );
   }
 
-  /** Whether another operation's lines take a share launched by this one. */
-  public isLaunchReferenced(operationId: string): boolean {
+  public isLaunchReferenced(transaction: Database, operationId: string): boolean {
     return (
-      this.sqlite
+      transaction
         .prepare(
           `SELECT 1
            FROM operation_lines
@@ -160,12 +143,12 @@ export class SqliteOperationJournal {
     );
   }
 
-  public delete(operationId: string): void {
-    this.sqlite.prepare('DELETE FROM operations WHERE id = ?').run(operationId);
+  public delete(transaction: Database, operationId: string): void {
+    transaction.prepare('DELETE FROM operations WHERE id = ?').run(operationId);
   }
 
-  public resolvePrimitive(operationTypeId: string): MovementPrimitive {
-    const row = this.sqlite
+  public resolvePrimitive(transaction: Database, operationTypeId: string): MovementPrimitive {
+    const row = transaction
       .prepare('SELECT primitive FROM operation_types WHERE id = ?')
       .get(operationTypeId) as { primitive: MovementPrimitive } | undefined;
     if (!row) {
@@ -174,8 +157,8 @@ export class SqliteOperationJournal {
     return row.primitive;
   }
 
-  public find(operationId: string): OperationDto | undefined {
-    const row = this.sqlite
+  public find(transaction: Database, operationId: string): OperationRecord | null {
+    const row = transaction
       .prepare(
         `SELECT
           operations.id,
@@ -199,10 +182,10 @@ export class SqliteOperationJournal {
       )
       .get(operationId) as PersistedOperationRow | undefined;
     if (!row) {
-      return undefined;
+      return null;
     }
 
-    const lines = this.sqlite
+    const lines = transaction
       .prepare(
         `SELECT
           inventory_item_id AS inventoryItemId,
@@ -212,7 +195,7 @@ export class SqliteOperationJournal {
         WHERE operation_id = ?
         ORDER BY created_at, id`,
       )
-      .all(operationId) as OperationDto['lines'];
+      .all(operationId) as OperationRecord['lines'];
 
     return {
       id: row.id,
@@ -243,8 +226,8 @@ export class SqliteOperationJournal {
     };
   }
 
-  public readPostedChronologically(): OperationDto[] {
-    const operationIds = this.sqlite
+  public readPostedChronologically(transaction: Database): OperationRecord[] {
+    const operationIds = transaction
       .prepare(
         `SELECT id
          FROM operations
@@ -254,7 +237,7 @@ export class SqliteOperationJournal {
       .all() as { id: string }[];
 
     return operationIds.map(({ id }) => {
-      const operation = this.find(id);
+      const operation = this.find(transaction, id);
       if (!operation) {
         throw new Error('Posted operation disappeared during transaction');
       }
@@ -262,40 +245,53 @@ export class SqliteOperationJournal {
     });
   }
 
-  public findPostedAt(operationId: string): string | null {
-    const row = this.sqlite
+  public findPostedAt(transaction: Database, operationId: string): string | null {
+    const row = transaction
       .prepare('SELECT posted_at AS postedAt FROM operations WHERE id = ?')
       .get(operationId) as { postedAt: string | null } | undefined;
     return row?.postedAt ?? null;
   }
 
-  public nextCreatedAt(proposedTimestamp: string): string {
-    const latest = this.sqlite
-      .prepare('SELECT MAX(created_at) AS createdAt FROM operations')
-      .get() as { createdAt: string | null };
-    if (latest.createdAt === null) {
-      return proposedTimestamp;
+  public nextTimestamp(
+    transaction: Database,
+    input:
+      | { readonly kind: 'CREATED' | 'POSTED'; readonly proposed: string }
+      | { readonly kind: 'UPDATED'; readonly proposed: string; readonly previous: string },
+  ): string {
+    switch (input.kind) {
+      case 'CREATED': {
+        const latest = transaction
+          .prepare('SELECT MAX(created_at) AS createdAt FROM operations')
+          .get() as { createdAt: string | null };
+        if (latest.createdAt === null) {
+          return input.proposed;
+        }
+        return this.timestampAfter(input.proposed, latest.createdAt);
+      }
+      case 'POSTED': {
+        const latest = transaction
+          .prepare('SELECT MAX(posted_at) AS postedAt FROM operations')
+          .get() as { postedAt: string | null };
+        if (latest.postedAt === null) {
+          return input.proposed;
+        }
+        return this.timestampAfter(input.proposed, latest.postedAt);
+      }
+      case 'UPDATED':
+        return this.timestampAfter(input.proposed, input.previous);
     }
-
-    return this.timestampAfter(proposedTimestamp, latest.createdAt);
   }
 
-  public nextUpdatedAt(proposedTimestamp: string, previousUpdatedAt: string): string {
-    return this.timestampAfter(proposedTimestamp, previousUpdatedAt);
-  }
-
-  public nextPostedAt(proposedTimestamp: string): string {
-    const latest = this.sqlite
-      .prepare('SELECT MAX(posted_at) AS postedAt FROM operations')
-      .get() as { postedAt: string | null };
-    if (latest.postedAt === null) {
-      return proposedTimestamp;
-    }
-    return this.timestampAfter(proposedTimestamp, latest.postedAt);
-  }
-
-  private insertLines(operationId: string, draft: OperationDraft, timestamp: string): void {
-    const insertLine = this.sqlite.prepare(
+  private insertLines(
+    transaction: Database,
+    input: {
+      readonly operationId: string;
+      readonly draft: OperationDraft;
+      readonly timestamp: string;
+    },
+  ): void {
+    const { operationId, draft, timestamp } = input;
+    const insertLine = transaction.prepare(
       `INSERT INTO operation_lines (
         id,
         operation_id,
@@ -308,7 +304,7 @@ export class SqliteOperationJournal {
     );
     for (const line of draft.lines) {
       insertLine.run(
-        this.createId(),
+        this.system.createId(),
         operationId,
         line.inventoryItemId,
         null,
@@ -319,14 +315,14 @@ export class SqliteOperationJournal {
     }
   }
 
-  private dtoFromDraft(
+  private recordFromDraft(
     operationId: string,
     draft: OperationDraft,
     primitive: MovementPrimitive,
     editedAt: string | null,
     createdAt: string,
     updatedAt: string,
-  ): OperationDto {
+  ): OperationRecord {
     return {
       id: operationId,
       operationTypeId: draft.operationTypeId,

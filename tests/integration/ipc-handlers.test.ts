@@ -1902,7 +1902,7 @@ function createStubIpcServices(): IpcServices {
       execute: async () => ({ ok: true, value: { rowCount: 1 } }),
     },
     operations: {
-      execute: async () => ({
+      post: async () => ({
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
@@ -2412,7 +2412,7 @@ describe('main-process IPC handlers', () => {
 
   it('rejects a negative quantity before calling the operation use case', async () => {
     const services = createStubIpcServices();
-    services.operations.execute = vi.fn(services.operations.execute);
+    services.operations.post = vi.fn(services.operations.post);
     const { handlers } = registerForTest(services);
 
     const result = await handlers.get(ipcChannels.operationPost)?.({} as never, {
@@ -2433,7 +2433,7 @@ describe('main-process IPC handlers', () => {
         message: 'Некоректні дані запиту',
       },
     });
-    expect(services.operations.execute).not.toHaveBeenCalled();
+    expect(services.operations.post).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown movement primitive at the operation-type boundary', async () => {
@@ -2456,7 +2456,7 @@ describe('main-process IPC handlers', () => {
 
   it('rejects an operation line with a fractional quantity', async () => {
     const services = createStubIpcServices();
-    services.operations.execute = vi.fn(services.operations.execute);
+    services.operations.post = vi.fn(services.operations.post);
     const { handlers } = registerForTest(services);
 
     const result = await handlers.get(ipcChannels.operationPost)?.({} as never, {
@@ -2471,12 +2471,12 @@ describe('main-process IPC handlers', () => {
     });
 
     expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
-    expect(services.operations.execute).not.toHaveBeenCalled();
+    expect(services.operations.post).not.toHaveBeenCalled();
   });
 
   it('rejects an operation line without servedSince', async () => {
     const services = createStubIpcServices();
-    services.operations.execute = vi.fn(services.operations.execute);
+    services.operations.post = vi.fn(services.operations.post);
     const { handlers } = registerForTest(services);
 
     const result = await handlers.get(ipcChannels.operationPost)?.({} as never, {
@@ -2491,7 +2491,7 @@ describe('main-process IPC handlers', () => {
     });
 
     expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
-    expect(services.operations.execute).not.toHaveBeenCalled();
+    expect(services.operations.post).not.toHaveBeenCalled();
   });
 
   it('creates an operation type with the COMMISSION mechanism', async () => {

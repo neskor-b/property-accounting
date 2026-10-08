@@ -1,21 +1,20 @@
+import { createOperationCommands, createOperationFixture } from './operation-fixture';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type BetterSqlite3 from 'better-sqlite3';
 import { ManageDocumentTypes } from '../../src/application/use-cases/documents/manage-document-types';
 import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
 import { ManageOperationTypes } from '../../src/application/use-cases/operations/manage-operation-types';
-import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { ResponsiblePeopleCommands } from '../../src/application/responsible-people/responsible-people-commands';
 import { addCalendarDays } from '../../src/domain/calendar-date';
 import type { Holder } from '../../src/domain/inventory';
-import type { MovementPrimitive } from '../../src/domain/movement';
+import type { MovementPrimitive } from '../../src/domain/operations/movement';
 import type { Result } from '../../src/domain/result';
 import { openDatabase } from '../../src/infrastructure/database/connection';
 import { SCHEMA_STAMP } from '../../src/infrastructure/database/create-schema';
 import { encodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteLocationAssignmentWriter } from '../../src/infrastructure/database/locations/sqlite-location-assignment-writer';
-import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { SqliteResponsiblePersonWriter } from '../../src/infrastructure/database/responsible-people/sqlite-responsible-person-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
@@ -73,12 +72,10 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
   );
   const documentTypes = new ManageDocumentTypes(new SqliteDocumentTypeRepository(sqlite));
   const operationTypes = new ManageOperationTypes(new SqliteOperationTypeRepository(sqlite));
-  const operations = new PostOperation(
-    new SqliteOperationRepository(sqlite),
-    new SqliteOperationTypeRepository(sqlite),
-    new SqliteDocumentTypeRepository(sqlite),
-    { createId: randomUUID, today: () => today },
-  );
+  const operations = createOperationCommands(createOperationFixture(sqlite), {
+    createId: randomUUID,
+    today: () => today,
+  });
   const inventory: ManageInventory<BetterSqlite3.Database> = createManageInventory(sqlite);
 
   const storageId = unwrap(
@@ -185,7 +182,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
     destination: Holder | null;
   }): Promise<void> {
     unwrap(
-      await operations.execute({
+      await operations.post({
         operationTypeId: typeIds.get(movement.mechanism) ?? '',
         state: 'POSTED',
         operationDate: movement.date,
