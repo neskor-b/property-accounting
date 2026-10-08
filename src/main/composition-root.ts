@@ -1,3 +1,4 @@
+import { createOperationsModule, registerOperationsIpc } from './modules/operations';
 import { ManageInventoryDocuments } from '../application/use-cases/documents/manage-inventory-documents';
 import { SqliteInventoryCardWriter } from '../infrastructure/database/sqlite-inventory-card-writer';
 import { SqliteInventoryDocumentRepository } from '../infrastructure/database/sqlite-inventory-document-repository';
@@ -10,12 +11,7 @@ import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEven
 import { ManageDocuments } from '../application/use-cases/documents/manage-documents';
 import { ManageDocumentTypes } from '../application/use-cases/documents/manage-document-types';
 import { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
-import { OperationCommands } from '../application/operations/operation-commands';
-import { SqliteBalanceProjection } from '../infrastructure/database/operations/sqlite-balance-projection';
-import { SqliteOperationJournal } from '../infrastructure/database/operations/sqlite-operation-journal';
-import { SqliteReferenceStates } from '../infrastructure/database/operations/sqlite-reference-states';
 import { ManageOperationTypes } from '../application/use-cases/operations/manage-operation-types';
-import { ViewOperations } from '../application/use-cases/operations/view-operations';
 import { ViewHome } from '../application/use-cases/home/view-home';
 import { RecordTagCommands } from '../application/record-tags/record-tag-commands';
 import { CreateBackup } from '../application/use-cases/data/create-backup';
@@ -40,8 +36,6 @@ import {
 } from '../infrastructure/database/sqlite-catalog-repositories';
 import { SqliteReferenceStore } from '../infrastructure/database/references/sqlite-reference-store';
 import { SqliteDocumentTypeRepository } from '../infrastructure/database/sqlite-document-type-repository';
-import { SqliteOperationQueries } from '../infrastructure/database/sqlite-operation-queries';
-import { SqliteBalanceConsistency } from '../infrastructure/database/sqlite-balance-consistency';
 import { SqliteOperationTypeRepository } from '../infrastructure/database/sqlite-operation-type-repository';
 import { SqliteHomeQueries } from '../infrastructure/database/sqlite-home-queries';
 import { SqliteIntegrityChecks } from '../infrastructure/database/sqlite-integrity-checks';
@@ -119,19 +113,14 @@ export function createIpcServices(input: {
   readonly temporaryDirectory: string;
   readonly closeWorkingDatabase: () => void;
 }): IpcServices {
-  const operationRepository = new SqliteBalanceConsistency(input.sqlite);
+  const operations = createOperationsModule({
+    sqlite: input.sqlite,
+    transactions: new SqliteTransactionRunner(input.sqlite),
+    system: { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
+  });
   const operationTypeRepository = new SqliteOperationTypeRepository(input.sqlite);
   const operationTypes = new ManageOperationTypes(operationTypeRepository);
   const documentTypeRepository = new SqliteDocumentTypeRepository(input.sqlite);
-  const operationCommands = new OperationCommands({
-    transactions: new SqliteTransactionRunner(input.sqlite),
-    journal: new SqliteOperationJournal({ createId: randomUUID }),
-    balances: new SqliteBalanceProjection(),
-    references: new SqliteReferenceStates(),
-    operationTypes: operationTypeRepository,
-    documentTypes: documentTypeRepository,
-    system: { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
-  });
   const referenceQuery = new SqliteReferenceStore(input.sqlite, {
     createId: randomUUID,
     now: () => new Date().toISOString(),
@@ -149,7 +138,7 @@ export function createIpcServices(input: {
   const createBackup = new CreateBackup(snapshotGateway);
   const checkDataIntegrity = new CheckDataIntegrity(
     new SqliteIntegrityChecks(input.sqlite),
-    operationRepository,
+    operations.queries,
   );
   const replaceWorkingDatabase = new ReplaceWorkingDatabase(
     new SqliteWorkingDatabaseReplacement(
@@ -210,14 +199,6 @@ export function createIpcServices(input: {
       describe: exportInventoryList.describe.bind(exportInventoryList),
       execute: exportInventoryList.execute.bind(exportInventoryList),
     },
-    operations: {
-      post: operationCommands.post.bind(operationCommands),
-      update: operationCommands.update.bind(operationCommands),
-      deleteDraft: operationCommands.deleteDraft.bind(operationCommands),
-      deletePosted: operationCommands.deletePosted.bind(operationCommands),
-      setBasisDocument: operationCommands.setBasisDocument.bind(operationCommands),
-    },
-    operationQueries: new ViewOperations(new SqliteOperationQueries(input.sqlite)),
     operationTypes: {
       list: operationTypes.list.bind(operationTypes),
       create: operationTypes.create.bind(operationTypes),
@@ -234,13 +215,13 @@ export function createIpcServices(input: {
     ),
     recordTags,
     data: {
-      rebuildBalances: operationCommands.rebuildBalances.bind(operationCommands),
+      rebuildBalances: operations.commands.rebuildBalances.bind(operations.commands),
       createBackup: createBackup.execute.bind(createBackup),
       checkIntegrity: checkDataIntegrity.execute.bind(checkDataIntegrity),
       databaseLocation: () => ({ path: input.databasePath }),
       replaceWorkingDatabase: replaceWorkingDatabase.execute.bind(replaceWorkingDatabase),
     },
-    home: new ViewHome(new SqliteHomeQueries(input.sqlite), operationRepository),
+    home: new ViewHome(new SqliteHomeQueries(input.sqlite), operations.queries),
   };
 }
 
@@ -355,6 +336,7 @@ function registerApplicationHandlers(context: DatabaseContext): void {
     dialogs,
   };
   const handle = createHandle({ registrar: ipcMain, isTrustedSender, diagnostics });
+  registerOperationsIpc(handle, createOperationsModule(moduleContext));
   registerLocationsIpc(handle, createLocationsModule(moduleContext));
   registerResponsiblePeopleIpc(handle, createResponsiblePeopleModule(moduleContext));
   registerReferencesIpc(handle, createReferencesModule(moduleContext));

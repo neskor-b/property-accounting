@@ -1,4 +1,4 @@
-import type { OperationJournalRequest } from '../../../shared/schemas';
+import type { OperationJournalRequest } from '../../../shared/operations/contract';
 import type { OperationSearchParams } from './operation-search-params';
 
 export const operationsPageSize = 20;

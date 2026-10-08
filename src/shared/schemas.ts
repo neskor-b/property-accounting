@@ -1,22 +1,10 @@
 import { z } from 'zod';
-import { isValidCalendarDate } from '../domain/calendar-date';
 
 /** A non-empty record id, as every request schema validates it. */
 export const identifierSchema = z.string().min(1);
 const optionalTextSchema = z.string().nullable();
 const pageLimitSchema = z.number().int().positive().max(200).optional();
 const pageOffsetSchema = z.number().int().nonnegative().optional();
-
-const holderSchema = z.strictObject({
-  locationId: identifierSchema,
-  personId: identifierSchema.nullable(),
-});
-
-const operationLineSchema = z.strictObject({
-  inventoryItemId: identifierSchema,
-  quantityMilli: z.int().positive().max(1_000_000_000_000),
-  servedSince: z.string().refine(isValidCalendarDate).nullable(),
-});
 
 export const movementPrimitiveSchema = z.enum([
   'INCOMING',
@@ -244,50 +232,6 @@ export const generatedDocumentDeleteRequestSchema = z.strictObject({ id: identif
 export const generatedDocumentOpenRequestSchema = z.strictObject({ id: identifierSchema });
 export const generatedDocumentSaveAsRequestSchema = z.strictObject({ id: identifierSchema });
 
-export const operationPostRequestSchema = z.strictObject({
-  operationTypeId: identifierSchema,
-  state: z.enum(['DRAFT', 'POSTED']),
-  operationDate: z.string(),
-  note: optionalTextSchema,
-  documentId: identifierSchema.nullable(),
-  source: holderSchema.nullable(),
-  destination: holderSchema.nullable(),
-  lines: z.array(operationLineSchema).min(1),
-});
-
-export const operationUpdateRequestSchema = z.strictObject({
-  id: identifierSchema,
-  request: operationPostRequestSchema,
-});
-
-export const operationBasisDocumentRequestSchema = z.strictObject({
-  operationId: identifierSchema,
-  documentId: identifierSchema,
-});
-
-// There is deliberately no search string: an operation has no number or name of its own
-// to be searched by (§8.3). The state is three-valued — the journal is the only place where
-// a draft is visible, so «all» is the default, not «posted».
-export const operationJournalRequestSchema = z.strictObject({
-  operationTypeId: identifierSchema.optional(),
-  dateFrom: z.string().optional(),
-  dateTo: z.string().optional(),
-  state: z.enum(['DRAFT', 'POSTED', 'ALL']).optional(),
-  editedOnly: z.boolean().optional(),
-  limit: pageLimitSchema,
-  offset: pageOffsetSchema,
-});
-
-// The limit on the number of numbers is the same page limit as in other reads:
-// the wizard shows availability for the rows of one operation, not for the whole catalog.
-export const operationAvailableBalancesRequestSchema = z.strictObject({
-  inventoryItemIds: z.array(identifierSchema).max(200),
-  locationId: identifierSchema,
-  personId: identifierSchema.nullable(),
-});
-
-export const operationSourcePeopleRequestSchema = z.strictObject({ locationId: identifierSchema });
-
 export const operationTypeCreateRequestSchema = z.strictObject({
   name: z.string().trim().min(1),
   primitive: movementPrimitiveSchema,
@@ -451,15 +395,6 @@ export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportReque
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
 export type IdentifierRequest = z.infer<typeof identifierRequestSchema>;
-export type OperationPostRequest = z.infer<typeof operationPostRequestSchema>;
-export type OperationUpdateRequest = z.infer<typeof operationUpdateRequestSchema>;
-export type OperationBasisDocumentRequest = z.infer<typeof operationBasisDocumentRequestSchema>;
-export type OperationJournalRequest = z.infer<typeof operationJournalRequestSchema>;
-export type OperationAvailableBalancesRequest = z.infer<
-  typeof operationAvailableBalancesRequestSchema
->;
-export type OperationSourcePeopleRequest = z.infer<typeof operationSourcePeopleRequestSchema>;
-export type MovementPrimitive = z.infer<typeof movementPrimitiveSchema>;
 export type OperationTypeCreateRequest = z.infer<typeof operationTypeCreateRequestSchema>;
 export type OperationTypeRenameRequest = z.infer<typeof operationTypeRenameRequestSchema>;
 export type OperationTypeBasisDocumentRequest = z.infer<
@@ -494,3 +429,5 @@ export type OperationTypeAllowedDocumentTypesRequest = z.infer<
   typeof operationTypeAllowedDocumentTypesRequestSchema
 >;
 export type DataCreateDatabaseRequest = z.infer<typeof dataCreateDatabaseRequestSchema>;
+
+export type MovementPrimitive = z.infer<typeof movementPrimitiveSchema>;

@@ -1,4 +1,4 @@
-import type { AvailableBalanceDto } from '../../../shared/contracts';
+import type { AvailableBalanceDto } from '../../../shared/operations/contract';
 import type { MovementPrimitive } from '../../../shared/schemas';
 import type { HolderShareGroup } from '../api/operation-api';
 import { eligibleShares, lineServiceDate, UNSELECTED_SHARE } from './mechanism-sides';

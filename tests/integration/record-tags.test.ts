@@ -11,7 +11,7 @@ import type { TagLabel } from '../../src/domain/record-tags/tags';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteDocumentRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
-import { SqliteOperationQueries } from '../../src/infrastructure/database/sqlite-operation-queries';
+import { SqliteOperationReader } from '../../src/infrastructure/database/operations/sqlite-operation-reader';
 import { readTagsByRecord } from '../../src/infrastructure/database/record-tags/sqlite-record-tag-reader';
 import { SqliteRecordTagWriter } from '../../src/infrastructure/database/record-tags/sqlite-record-tag-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
@@ -345,10 +345,10 @@ describe('позначки в читанні операцій', () => {
     const context = openTestDatabase();
     insertDraftOperation(context, 'op-1');
     await setOperationTags(context, 'op-1', ['звірити з папером']);
-    const queries = new SqliteOperationQueries(context.sqlite);
+    const queries = new SqliteOperationReader(context.sqlite);
 
-    const page = await queries.list({ state: 'ALL', limit: 50, offset: 0 });
-    const card = await queries.getCard('op-1');
+    const page = unwrap(await queries.list({ state: 'ALL', limit: 50, offset: 0 }));
+    const card = unwrap(await queries.getCard('op-1'));
 
     expect(page.items[0]?.tags).toEqual(['звірити з папером']);
     expect(card?.tags).toEqual(['звірити з папером']);
@@ -357,10 +357,10 @@ describe('позначки в читанні операцій', () => {
   it('віддає порожній перелік у журналі й картці операції без позначок', async () => {
     const context = openTestDatabase();
     insertDraftOperation(context, 'op-1');
-    const queries = new SqliteOperationQueries(context.sqlite);
+    const queries = new SqliteOperationReader(context.sqlite);
 
-    const page = await queries.list({ state: 'ALL', limit: 50, offset: 0 });
-    const card = await queries.getCard('op-1');
+    const page = unwrap(await queries.list({ state: 'ALL', limit: 50, offset: 0 }));
+    const card = unwrap(await queries.getCard('op-1'));
 
     expect(page.items[0]?.tags).toEqual([]);
     expect(card?.tags).toEqual([]);
@@ -374,9 +374,9 @@ describe('позначки в читанні операцій', () => {
     await setOperationTags(context, 'op-1', ['перша']);
     await setOperationTags(context, 'op-2', ['друга']);
     const prepare = vi.spyOn(context.sqlite, 'prepare');
-    const queries = new SqliteOperationQueries(context.sqlite);
+    const queries = new SqliteOperationReader(context.sqlite);
 
-    const page = await queries.list({ state: 'ALL', limit: 50, offset: 0 });
+    const page = unwrap(await queries.list({ state: 'ALL', limit: 50, offset: 0 }));
 
     expect(page.items.map(({ id, tags }) => ({ id, tags }))).toEqual([
       { id: 'op-1', tags: ['перша'] },
@@ -394,9 +394,9 @@ describe('позначки в читанні операцій', () => {
     await setOperationTags(context, 'op-posted', ['до звірки']);
 
     const changed = await setOperationTags(context, 'op-posted', ['звірено']);
-    const queries = new SqliteOperationQueries(context.sqlite);
-    const page = await queries.list({ state: 'POSTED', limit: 50, offset: 0 });
-    const card = await queries.getCard('op-posted');
+    const queries = new SqliteOperationReader(context.sqlite);
+    const page = unwrap(await queries.list({ state: 'POSTED', limit: 50, offset: 0 }));
+    const card = unwrap(await queries.getCard('op-posted'));
     const stored = context.sqlite
       .prepare('SELECT edited_at AS editedAt FROM operations WHERE id = ?')
       .get('op-posted') as { readonly editedAt: string | null };
@@ -408,3 +408,10 @@ describe('позначки в читанні операцій', () => {
     expect(stored.editedAt).toBeNull();
   });
 });
+
+/** Requires a successful read envelope before checking its screen value. */
+function unwrap<Value>(result: Result<Value, { readonly code: string }>): Value {
+  expect(result.ok).toBe(true);
+  if (!result.ok) throw new Error(result.error.code);
+  return result.value;
+}

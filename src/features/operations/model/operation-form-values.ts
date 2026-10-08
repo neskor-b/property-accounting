@@ -1,4 +1,4 @@
-import type { OperationCardDto } from '../../../shared/contracts';
+import type { OperationCardDto } from '../../../shared/operations/contract';
 import { emptyOperationForm, type OperationFormInput } from './operation-form-schema';
 import type { OperationCreateSearchParams } from './operation-create-search-params';
 import { hasDestinationFields, takesFromSource, UNSELECTED_SHARE } from './mechanism-sides';

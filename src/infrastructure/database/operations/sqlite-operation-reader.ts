@@ -1,17 +1,25 @@
+import type { PageDto } from '../../../shared/contracts';
+import { readOrStorageFailure } from '../read-or-storage-failure';
+import { replayPostedOperations } from '../../../domain/operations/balance-stages';
+import { ok } from '../../../domain/result';
+import { SqliteOperationJournal } from './sqlite-operation-journal';
+import { SqliteBalanceProjection } from './sqlite-balance-projection';
 import type BetterSqlite3 from 'better-sqlite3';
-import { CatalogQueryError, type Page } from '../../application/ports/catalog-repositories';
+
+import type {
+  AvailableBalanceQuery,
+  OperationJournalQuery,
+  OperationReader,
+  SourcePeopleQuery,
+} from '../../../application/operations/ports';
 import type {
   AvailableBalanceDto,
-  AvailableBalanceQuery,
   OperationCardDto,
   OperationCardLineDto,
   OperationQuantityImpactDto,
-  OperationJournalQuery,
   OperationJournalRowDto,
-  OperationQueryRepository,
-  SourcePeopleQuery,
-} from '../../application/ports/operation-queries';
-import { readTagsByRecord, readTagsForRecord } from './record-tags/sqlite-record-tag-reader';
+} from '../../../shared/operations/contract';
+import { readTagsByRecord, readTagsForRecord } from '../record-tags/sqlite-record-tag-reader';
 
 function quantityImpact(
   currentMilli: number,
@@ -65,105 +73,108 @@ const journalSelect = `
 `;
 
 /** Read-only: no INSERT, UPDATE or transaction in this file. */
-export class SqliteOperationQueries implements OperationQueryRepository {
+export class SqliteOperationReader implements OperationReader {
   public constructor(private readonly sqlite: BetterSqlite3.Database) {}
 
-  public async list(query: OperationJournalQuery): Promise<Page<OperationJournalRowDto>> {
-    try {
-      const parameters: unknown[] = [];
-      const clauses: string[] = [];
-      if (query.state === 'DRAFT' || query.state === 'POSTED') {
-        clauses.push('operations.state = ?');
-        parameters.push(query.state);
-      }
-      if (query.operationTypeId) {
-        clauses.push('operations.operation_type_id = ?');
-        parameters.push(query.operationTypeId);
-      }
-      if (query.dateFrom) {
-        clauses.push('operations.operation_date >= ?');
-        parameters.push(query.dateFrom);
-      }
-      if (query.dateTo) {
-        clauses.push('operations.operation_date <= ?');
-        parameters.push(query.dateTo);
-      }
-      if (query.editedOnly) {
-        clauses.push('operations.edited_at IS NOT NULL');
-      }
-      const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
-      const total = this.sqlite
-        .prepare(`SELECT COUNT(*) AS count FROM operations ${where}`)
-        .get(...parameters) as { count: number };
-      const rows = this.sqlite
-        .prepare(
-          `${journalSelect}
+  public async list(query: OperationJournalQuery) {
+    return readOrStorageFailure({
+      sqlite: this.sqlite,
+      read: (): PageDto<OperationJournalRowDto> => {
+        const parameters: unknown[] = [];
+        const clauses: string[] = [];
+        if (query.state === 'DRAFT' || query.state === 'POSTED') {
+          clauses.push('operations.state = ?');
+          parameters.push(query.state);
+        }
+        if (query.operationTypeId) {
+          clauses.push('operations.operation_type_id = ?');
+          parameters.push(query.operationTypeId);
+        }
+        if (query.dateFrom) {
+          clauses.push('operations.operation_date >= ?');
+          parameters.push(query.dateFrom);
+        }
+        if (query.dateTo) {
+          clauses.push('operations.operation_date <= ?');
+          parameters.push(query.dateTo);
+        }
+        if (query.editedOnly) {
+          clauses.push('operations.edited_at IS NOT NULL');
+        }
+        const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+        const total = this.sqlite
+          .prepare(`SELECT COUNT(*) AS count FROM operations ${where}`)
+          .get(...parameters) as { count: number };
+        const rows = this.sqlite
+          .prepare(
+            `${journalSelect}
            ${where}
            ORDER BY operations.operation_date DESC, operations.created_at DESC, operations.id
            LIMIT ? OFFSET ?`,
-        )
-        .all(...parameters, query.limit, query.offset) as Omit<
-        OperationJournalRowDto,
-        'tags' | 'sourceServedSinceDates'
-      >[];
-      const tagsByOperation = readTagsByRecord(
-        this.sqlite,
-        'OPERATION',
-        rows.map((row) => row.id),
-      );
-      const sourceDates = this.sqlite
-        .prepare(
-          `
+          )
+          .all(...parameters, query.limit, query.offset) as Omit<
+          OperationJournalRowDto,
+          'tags' | 'sourceServedSinceDates'
+        >[];
+        const tagsByOperation = readTagsByRecord(
+          this.sqlite,
+          'OPERATION',
+          rows.map((row) => row.id),
+        );
+        const sourceDates = this.sqlite
+          .prepare(
+            `
         SELECT DISTINCT operation_lines.operation_id AS operationId,
           operation_lines.served_since AS servedSince
         FROM operation_lines
         WHERE operation_lines.operation_id IN (SELECT value FROM json_each(?))
         ORDER BY operationId, servedSince
       `,
-        )
-        .all(JSON.stringify(rows.map((row) => row.id))) as {
-        operationId: string;
-        servedSince: string | null;
-      }[];
-      const datesByOperation = new Map<string, (string | null)[]>();
-      for (const share of sourceDates) {
-        const dates = datesByOperation.get(share.operationId) ?? [];
-        dates.push(share.servedSince);
-        datesByOperation.set(share.operationId, dates);
-      }
-      return {
-        items: rows.map((row) => ({
-          ...row,
-          tags: tagsByOperation.get(row.id) ?? [],
-          sourceServedSinceDates: datesByOperation.get(row.id) ?? [],
-        })),
-        total: total.count,
-        limit: query.limit ?? 50,
-        offset: query.offset ?? 0,
-      };
-    } catch {
-      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати журнал операцій');
-    }
+          )
+          .all(JSON.stringify(rows.map((row) => row.id))) as {
+          operationId: string;
+          servedSince: string | null;
+        }[];
+        const datesByOperation = new Map<string, (string | null)[]>();
+        for (const share of sourceDates) {
+          const dates = datesByOperation.get(share.operationId) ?? [];
+          dates.push(share.servedSince);
+          datesByOperation.set(share.operationId, dates);
+        }
+        return {
+          items: rows.map((row) => ({
+            ...row,
+            tags: tagsByOperation.get(row.id) ?? [],
+            sourceServedSinceDates: datesByOperation.get(row.id) ?? [],
+          })),
+          total: total.count,
+          limit: query.limit ?? 50,
+          offset: query.offset ?? 0,
+        };
+      },
+    });
   }
 
-  public async getCard(operationId: string): Promise<OperationCardDto | null> {
-    try {
-      const header = this.sqlite
-        .prepare(
-          `${journalSelect}
+  public async getCard(operationId: string) {
+    return readOrStorageFailure({
+      sqlite: this.sqlite,
+      read: (): OperationCardDto | null => {
+        const header = this.sqlite
+          .prepare(
+            `${journalSelect}
            WHERE operations.id = ?`,
-        )
-        .get(operationId) as
-        | (Omit<OperationJournalRowDto, 'tags'> & {
-            readonly documentTypeId: string | null;
-          })
-        | undefined;
-      if (!header) {
-        return null;
-      }
-      const detail = this.sqlite
-        .prepare(
-          `SELECT operations.note,
+          )
+          .get(operationId) as
+          | (Omit<OperationJournalRowDto, 'tags'> & {
+              readonly documentTypeId: string | null;
+            })
+          | undefined;
+        if (!header) {
+          return null;
+        }
+        const detail = this.sqlite
+          .prepare(
+            `SELECT operations.note,
                   operations.source_location_id AS sourceLocationId,
                   operations.source_person_id AS sourcePersonId,
                   operations.destination_location_id AS destinationLocationId,
@@ -172,48 +183,44 @@ export class SqliteOperationQueries implements OperationQueryRepository {
                   operations.updated_at AS updatedAt
            FROM operations
            WHERE operations.id = ?`,
-        )
-        .get(operationId) as {
-        readonly note: string | null;
-        readonly sourceLocationId: string | null;
-        readonly sourcePersonId: string | null;
-        readonly destinationLocationId: string | null;
-        readonly destinationPersonId: string | null;
-        readonly createdAt: string;
-        readonly updatedAt: string;
-      };
-      return {
-        id: header.id,
-        operationTypeId: header.operationTypeId,
-        operationTypeName: header.operationTypeName,
-        primitive: header.primitive,
-        state: header.state,
-        operationDate: header.operationDate,
-        note: detail.note,
-        documentId: header.documentId,
-        documentNumber: header.documentNumber,
-        documentTypeName: header.documentTypeName,
-        sourceLocationId: detail.sourceLocationId,
-        sourcePersonId: detail.sourcePersonId,
-        destinationLocationId: detail.destinationLocationId,
-        destinationPersonId: detail.destinationPersonId,
-        documentTypeId: header.documentTypeId,
-        sourceLocationName: header.sourceLocationName,
-        sourcePersonName: header.sourcePersonName,
-        destinationLocationName: header.destinationLocationName,
-        destinationPersonName: header.destinationPersonName,
-        lines: this.readCardLines(operationId, header.state),
-        editedAt: header.editedAt,
-        createdAt: detail.createdAt,
-        updatedAt: detail.updatedAt,
-        tags: readTagsForRecord(this.sqlite, 'OPERATION', operationId),
-      };
-    } catch (error) {
-      if (error instanceof CatalogQueryError) {
-        throw error;
-      }
-      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати картку операції');
-    }
+          )
+          .get(operationId) as {
+          readonly note: string | null;
+          readonly sourceLocationId: string | null;
+          readonly sourcePersonId: string | null;
+          readonly destinationLocationId: string | null;
+          readonly destinationPersonId: string | null;
+          readonly createdAt: string;
+          readonly updatedAt: string;
+        };
+        return {
+          id: header.id,
+          operationTypeId: header.operationTypeId,
+          operationTypeName: header.operationTypeName,
+          primitive: header.primitive,
+          state: header.state,
+          operationDate: header.operationDate,
+          note: detail.note,
+          documentId: header.documentId,
+          documentNumber: header.documentNumber,
+          documentTypeName: header.documentTypeName,
+          sourceLocationId: detail.sourceLocationId,
+          sourcePersonId: detail.sourcePersonId,
+          destinationLocationId: detail.destinationLocationId,
+          destinationPersonId: detail.destinationPersonId,
+          documentTypeId: header.documentTypeId,
+          sourceLocationName: header.sourceLocationName,
+          sourcePersonName: header.sourcePersonName,
+          destinationLocationName: header.destinationLocationName,
+          destinationPersonName: header.destinationPersonName,
+          lines: this.readCardLines(operationId, header.state),
+          editedAt: header.editedAt,
+          createdAt: detail.createdAt,
+          updatedAt: detail.updatedAt,
+          tags: readTagsForRecord(this.sqlite, 'OPERATION', operationId),
+        };
+      },
+    });
   }
 
   /** One screen query: the current projection for a draft and a historical fold for a posted operation. */
@@ -410,33 +417,34 @@ export class SqliteOperationQueries implements OperationQueryRepository {
     );
   }
 
-  public async sourcePeople(query: SourcePeopleQuery): Promise<readonly string[]> {
-    try {
-      const rows = this.sqlite
-        .prepare(
-          `SELECT responsible_person_id AS personId
+  public async sourcePeople(query: SourcePeopleQuery) {
+    return readOrStorageFailure({
+      sqlite: this.sqlite,
+      read: () => {
+        const rows = this.sqlite
+          .prepare(
+            `SELECT responsible_person_id AS personId
            FROM balances
            WHERE location_id = ?
              AND responsible_person_id IS NOT NULL
            GROUP BY responsible_person_id
            HAVING SUM(quantity_milli) > 0
            ORDER BY responsible_person_id`,
-        )
-        .all(query.locationId) as { personId: string }[];
-      return rows.map((row) => row.personId);
-    } catch {
-      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати осіб із залишком');
-    }
+          )
+          .all(query.locationId) as { personId: string }[];
+        return rows.map((row) => row.personId);
+      },
+    });
   }
 
-  public async availableBalances(
-    query: AvailableBalanceQuery,
-  ): Promise<readonly AvailableBalanceDto[]> {
-    try {
-      const placeholders = query.inventoryItemIds.map(() => '?').join(', ');
-      const rows = this.sqlite
-        .prepare(
-          `SELECT balances.inventory_item_id AS inventoryItemId,
+  public async availableBalances(query: AvailableBalanceQuery) {
+    return readOrStorageFailure({
+      sqlite: this.sqlite,
+      read: () => {
+        const placeholders = query.inventoryItemIds.map(() => '?').join(', ');
+        const rows = this.sqlite
+          .prepare(
+            `SELECT balances.inventory_item_id AS inventoryItemId,
                   balances.served_since AS servedSince,
                   balances.quantity_milli AS quantityMilli
            FROM balances
@@ -449,11 +457,35 @@ export class SqliteOperationQueries implements OperationQueryRepository {
                     balances.inventory_item_id,
                     balances.served_since IS NOT NULL,
                     balances.served_since`,
-        )
-        .all(query.locationId, query.personId, ...query.inventoryItemIds) as AvailableBalanceDto[];
-      return rows;
-    } catch {
-      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати доступні залишки');
-    }
+          )
+          .all(
+            query.locationId,
+            query.personId,
+            ...query.inventoryItemIds,
+          ) as AvailableBalanceDto[];
+        return rows;
+      },
+    });
+  }
+  /** Reads projection health; an unreplayable journal is a typed accounting failure. */
+  public async checkBalances() {
+    const read = readOrStorageFailure({
+      sqlite: this.sqlite,
+      read: () => {
+        const operations = new SqliteOperationJournal({
+          createId: () => {
+            throw new Error('Balance check cannot create ids');
+          },
+        }).readPostedChronologically(this.sqlite);
+        const replayed = replayPostedOperations(operations);
+        if (!replayed.ok) return replayed;
+        return ok({
+          wasConsistent: new SqliteBalanceProjection().matches(this.sqlite, replayed.value),
+          operationCount: operations.length,
+          balanceCount: replayed.value.length,
+        });
+      },
+    });
+    return read.ok ? read.value : read;
   }
 }

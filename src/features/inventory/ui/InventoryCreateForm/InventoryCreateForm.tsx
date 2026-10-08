@@ -4,7 +4,7 @@ import { Button, Form, Radio } from 'antd';
 import { useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import type { InventorySummaryDto } from '../../../../shared/contracts';
-import type { OperationPostRequest } from '../../../../shared/schemas';
+import type { OperationPostRequest } from '../../../../shared/operations/contract';
 import { FormActions, FormSection, formFieldFor } from '../../../../renderer/lib/components';
 import { generateAccountingNumber } from '../../../../renderer/lib/generate-accounting-number';
 import { useSaveFailure } from '../../../../renderer/lib/notifications';

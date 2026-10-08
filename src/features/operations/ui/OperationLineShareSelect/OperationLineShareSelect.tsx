@@ -1,6 +1,7 @@
 import { Form, Select, Typography } from 'antd';
 import { useEffect, useEffectEvent } from 'react';
-import type { AvailableBalanceDto, InventorySummaryDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../../shared/contracts';
+import type { AvailableBalanceDto } from '../../../../shared/operations/contract';
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import { SearchSelect, type SearchSelectOption } from '../../../../renderer/lib/components';
 import { formatInventoryItemLabel } from '../../../inventory';

@@ -111,13 +111,13 @@ accounting:home:get-dashboard
          ViewHome
          ├── HomeQueryRepository
          │     └── SqliteHomeQueries
-         └── BalanceConsistencyRepository
+         └── OperationQueries
                └── SqliteOperationRepository
 ```
 
 - `HomeQueryRepository.getDashboardContent()` читає зведення, розподіли, нагадування й мінімальні quick-action DTO.
 - `SqliteHomeQueries` має один публічний метод і сфокусовані приватні читання; не відтворює доменні сутності й не виконує N+1.
-- `BalanceConsistencyRepository.check()` повторно використовує наявні журнал, `replayPostedOperations` і читання `BalanceStore`; dashboard SQL не дублює три примітиви руху.
+- `OperationQueries.checkBalances()` повторно використовує наявні журнал, `replayPostedOperations` і читання `BalanceStore`; dashboard SQL не дублює три примітиви руху.
 - `ViewHome` поєднує два read-only результати у транспортний DTO й переводить очікувану неможливість replay у `UNREPLAYABLE`. Неочікувана помилка сховища лишається зовнішньою типізованою відмовою.
 
 Один канал не означає один великий SQL. Кілька синхронних SQLite-запитів виконуються послідовно в main process без `await` між ними; в однокористувацькому однопроцесному застосунку інший запис не може вклинитися між цими кроками. Репозиторій не відкриває транзакцію читання.

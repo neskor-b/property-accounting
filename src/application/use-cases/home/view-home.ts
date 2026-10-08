@@ -1,9 +1,11 @@
-import type { AppError, BalanceConsistencyRepository } from '../../ports/operation-repository';
+import type { BalanceHealthDto } from '../../../shared/operations/contract';
+import type { OperationReader } from '../../operations/ports';
+import type { AppError } from '../../ports/operation-repository';
 import type {
   HomeDashboardContentDto,
   HomeQueryRepository,
 } from '../../ports/home-query-repository';
-import { resolveBalanceHealth, type BalanceHealthDto } from '../operations/balance-health';
+import { resolveBalanceHealth } from '../../operations/balance-health';
 import { resolveSetupProgress, type SetupProgressDto } from './setup-progress';
 import { ok, type Result } from '../../../domain/result';
 
@@ -15,7 +17,7 @@ export type HomeDashboardDto = HomeDashboardContentDto & {
 export class ViewHome {
   public constructor(
     private readonly homeQueries: HomeQueryRepository,
-    private readonly balanceConsistency: BalanceConsistencyRepository,
+    private readonly balanceConsistency: Pick<OperationReader, 'checkBalances'>,
   ) {}
 
   public async execute(): Promise<Result<HomeDashboardDto, AppError>> {

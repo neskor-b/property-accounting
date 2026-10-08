@@ -6,19 +6,16 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
+import type { InventorySummaryDto, PageDto } from '../../../shared/contracts';
 import type {
   AvailableBalanceDto,
-  InventorySummaryDto,
   OperationCardDto,
   OperationJournalRowDto,
-  PageDto,
   PostedOperationDto,
-} from '../../../shared/contracts';
-import type {
   OperationAvailableBalancesRequest,
   OperationJournalRequest,
   OperationPostRequest,
-} from '../../../shared/schemas';
+} from '../../../shared/operations/contract';
 import {
   type SearchSelectEntry,
   type SearchSelectOption,
@@ -67,7 +64,7 @@ export function useOperationCardQuery(operationId: string) {
       queryKey: operationKeys.detail(operationId),
       queryFn: (): Promise<OperationCardDto | null> =>
         invokeAccountingApi(
-          () => window.accountingApi.operations.getCard(operationId),
+          () => window.accountingApi.operations.getCard({ id: operationId }),
           'Не вдалося завантажити картку операції',
         ),
     }),
@@ -238,7 +235,7 @@ export function useUpdateOperationMutation(operationId: string) {
       readonly previous: OperationCardDto;
     }): Promise<PostedOperationDto> =>
       invokeAccountingApi(
-        () => window.accountingApi.operations.update(operationId, request),
+        () => window.accountingApi.operations.update({ id: operationId, request }),
         'Не вдалося зберегти операцію',
       ),
     // Like creation, saving exits this form; refreshing it before navigation
@@ -274,7 +271,7 @@ export function useDeleteDraftOperationMutation(operationId: string) {
   return useMutation<void, Error, OperationCardDto>({
     mutationFn: (): Promise<void> =>
       invokeAccountingApi(
-        () => window.accountingApi.operations.deleteDraft(operationId),
+        () => window.accountingApi.operations.deleteDraft({ id: operationId }),
         'Не вдалося видалити чернетку операції',
       ),
     onSuccess: async (_result, operation) => {

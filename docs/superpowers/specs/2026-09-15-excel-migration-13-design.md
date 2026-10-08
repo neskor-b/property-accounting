@@ -128,7 +128,7 @@
 - сума за кожним підрозділом і загалом збігається з Excel до копійки; фінальний баланс — 174 055 473,85 грн;
 - створено 837 карток і 72 проведені операції;
 - `PRAGMA integrity_check` і `foreign_key_check` чисті;
-- звірка журналу з `balances` (наявний `BalanceConsistencyRepository`) без розбіжностей;
+- звірка журналу з `balances` (наявний `OperationQueries`) без розбіжностей;
 - `.pabak` відновлюється екраном `/data`, після перезапуску головна показує ті самі KPI;
 - `pnpm typecheck && pnpm lint && pnpm test` чисті.
 

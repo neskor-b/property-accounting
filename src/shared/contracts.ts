@@ -1,3 +1,4 @@
+import type { OperationStateDto, BalanceCheckDto, BalanceHealthDto } from './operations/contract';
 import type {
   DocumentCreateRequest,
   DocumentDeleteRequest,
@@ -19,17 +20,13 @@ import type {
   InventoryExportListRequest,
   InventoryOpenExportRequest,
   InventorySearchRequest,
-  OperationAvailableBalancesRequest,
-  OperationSourcePeopleRequest,
-  OperationJournalRequest,
   OperationTypeAllowedDocumentTypesRequest,
   RecordTagsRequest,
-  OperationPostRequest,
   OperationTypeCreateRequest,
-  MovementPrimitive,
   GenerationValuesRequest,
   TemplateFieldKind,
   GrammaticalCase,
+  MovementPrimitive,
 } from './schemas';
 import type { Result } from './ipc/result';
 
@@ -102,126 +99,6 @@ export type InventoryCardDto = InventorySummaryDto & {
   }[];
   readonly operationHistory: readonly InventoryOperationDto[];
   readonly documents: readonly InventoryDocumentDto[];
-};
-
-export type OperationStateDto = 'DRAFT' | 'POSTED';
-
-export type HolderDto = {
-  readonly locationId: string;
-  readonly personId: string | null;
-};
-
-export type OperationLineDto = {
-  readonly inventoryItemId: string;
-  /** Calendar date of the source share; `null` — the share is in storage. */
-  readonly servedSince: string | null;
-  readonly quantityMilli: number;
-};
-
-/**
- * What a write returns — post, update, setBasisDocument. This is not a read DTO:
- * rows carry an identifier and a quantity and nothing else, because that is all
- * posting needs. The screen reads `OperationCardDto` (docs/rules/backend.md §5).
- */
-export type PostedOperationDto = {
-  readonly id: string;
-  readonly operationTypeId: string;
-  readonly primitive: MovementPrimitive;
-  readonly state: OperationStateDto;
-  readonly operationDate: string;
-  readonly note: string | null;
-  readonly documentId: string | null;
-  readonly source: HolderDto | null;
-  readonly destination: HolderDto | null;
-  readonly lines: readonly OperationLineDto[];
-  readonly editedAt: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-};
-
-export type OperationStateFilterDto = 'DRAFT' | 'POSTED' | 'ALL';
-
-export type OperationJournalRowDto = {
-  readonly sourceServedSinceDates: readonly (string | null)[];
-  readonly id: string;
-  readonly operationTypeId: string;
-  readonly operationTypeName: string;
-  readonly primitive: MovementPrimitive;
-  readonly state: OperationStateDto;
-  readonly operationDate: string;
-  readonly documentId: string | null;
-  readonly documentNumber: string | null;
-  readonly documentTypeName: string | null;
-  readonly sourceLocationName: string | null;
-  readonly sourcePersonName: string | null;
-  readonly destinationLocationName: string | null;
-  readonly destinationPersonName: string | null;
-  readonly lineCount: number;
-  readonly editedAt: string | null;
-  readonly tags: readonly string[];
-};
-
-export type OperationQuantityImpactDto = {
-  readonly beforeMilli: number;
-  readonly changeMilli: number;
-  readonly afterMilli: number;
-};
-
-export type OperationCardLineDto = {
-  readonly inventoryItemId: string;
-  readonly inventoryNumber: string;
-  readonly inventoryName: string;
-  readonly unit: string;
-  readonly quantityMilli: number;
-  /** Calendar date of the source share as the operation row carries it; `null` — in storage. The draft
-   * edit form opens with the same share. */
-  readonly servedSince: string | null;
-  /** Start date of the source and recipient share; `null` — in storage or there is no party. */
-  readonly sourceServedSince: string | null;
-  readonly destinationServedSince: string | null;
-  readonly sourceBalanceMilli: number | null;
-  readonly destinationBalanceMilli: number | null;
-  readonly sourceQuantityImpact: OperationQuantityImpactDto | null;
-  readonly destinationQuantityImpact: OperationQuantityImpactDto | null;
-};
-
-export type AvailableBalanceDto = {
-  readonly inventoryItemId: string;
-  readonly servedSince: string | null;
-  readonly quantityMilli: number;
-};
-
-export type OperationCardDto = {
-  readonly id: string;
-  readonly operationTypeId: string;
-  readonly operationTypeName: string;
-  readonly primitive: MovementPrimitive;
-  readonly state: OperationStateDto;
-  readonly operationDate: string;
-  readonly note: string | null;
-  readonly documentId: string | null;
-  readonly documentNumber: string | null;
-  readonly documentTypeName: string | null;
-  /**
-   * Identifiers next to the names — the same rule that gave `inventoryItemId` to the
-   * card rows (docs/rules/backend.md §5). They are not needed here for linking:
-   * the §7.2 edit form is populated from this card, and a place name does not choose
-   * a field value.
-   */
-  readonly sourceLocationId: string | null;
-  readonly sourcePersonId: string | null;
-  readonly destinationLocationId: string | null;
-  readonly destinationPersonId: string | null;
-  readonly documentTypeId: string | null;
-  readonly sourceLocationName: string | null;
-  readonly sourcePersonName: string | null;
-  readonly destinationLocationName: string | null;
-  readonly destinationPersonName: string | null;
-  readonly lines: readonly OperationCardLineDto[];
-  readonly editedAt: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly tags: readonly string[];
 };
 
 export type InventoryOperationDto = {
@@ -337,12 +214,6 @@ export type DocumentTypeDto = {
   readonly updatedAt: string;
 };
 
-export type BalanceCheckDto = {
-  readonly wasConsistent: boolean;
-  readonly operationCount: number;
-  readonly balanceCount: number;
-};
-
 export type HomeSummaryDto = {
   readonly positionCount: number;
   readonly totalValueMinor: number;
@@ -383,11 +254,6 @@ export type HomeQuickActionDto = {
   readonly name: string;
   readonly primitive: MovementPrimitive;
 };
-
-export type BalanceHealthDto =
-  | { readonly status: 'CONSISTENT' }
-  | { readonly status: 'MISMATCH' }
-  | { readonly status: 'UNREPLAYABLE'; readonly message: string };
 
 export type SetupStepId = 'statuses' | 'document-types' | 'operation-types' | 'locations';
 
@@ -636,20 +502,6 @@ export type LegacyAccountingApi = Readonly<{
     archive(id: string): Promise<Result<void>>;
     exportList(request: InventoryExportListRequest): Promise<Result<InventoryExportOutcomeDto>>;
     openExport(request: InventoryOpenExportRequest): Promise<Result<InventoryExportOpenOutcomeDto>>;
-  }>;
-  operations: Readonly<{
-    post(request: OperationPostRequest): Promise<Result<PostedOperationDto>>;
-    update(id: string, request: OperationPostRequest): Promise<Result<PostedOperationDto>>;
-    deleteDraft(id: string): Promise<Result<void>>;
-    deletePosted(id: string): Promise<Result<void>>;
-    setBasisDocument(operationId: string, documentId: string): Promise<Result<PostedOperationDto>>;
-    setTags(request: RecordTagsRequest): Promise<Result<readonly string[]>>;
-    list(request: OperationJournalRequest): Promise<Result<PageDto<OperationJournalRowDto>>>;
-    getCard(id: string): Promise<Result<OperationCardDto | null>>;
-    availableBalances(
-      request: OperationAvailableBalancesRequest,
-    ): Promise<Result<readonly AvailableBalanceDto[]>>;
-    sourcePeople(request: OperationSourcePeopleRequest): Promise<Result<readonly string[]>>;
   }>;
   operationTypes: Readonly<{
     list(includeInactive?: boolean): Promise<Result<readonly OperationTypeDto[]>>;

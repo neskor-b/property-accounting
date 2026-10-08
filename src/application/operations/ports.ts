@@ -1,3 +1,15 @@
+import type { Result } from '../../domain/result';
+import type { OperationFailure } from './failures';
+import type {
+  AvailableBalanceDto,
+  OperationCardDto,
+  OperationJournalRowDto,
+  BalanceCheckDto,
+  OperationJournalRequest,
+  OperationAvailableBalancesRequest,
+  OperationSourcePeopleRequest,
+} from '../../shared/operations/contract';
+import type { PageDto } from '../../shared/contracts';
 import type { Holder } from '../../domain/inventory';
 import type { BalanceKey, BalanceSnapshot } from '../../domain/operations/balance-stages';
 import type { MovementPrimitive } from '../../domain/operations/movement';
@@ -116,4 +128,21 @@ export interface ReferenceStates<Transaction> {
     transaction: Transaction,
     reference: { readonly kind: OperationReferenceKind; readonly id: string },
   ): ReferenceState;
+}
+
+/** Query input shapes, independent of persistence and suitable for normalization. */
+export type OperationJournalQuery = OperationJournalRequest;
+export type AvailableBalanceQuery = OperationAvailableBalancesRequest;
+export type SourcePeopleQuery = OperationSourcePeopleRequest;
+/** Reads screens and journal consistency; all expected read failures are typed. */
+export interface OperationReader {
+  list(
+    query: OperationJournalQuery,
+  ): Promise<Result<PageDto<OperationJournalRowDto>, OperationFailure>>;
+  getCard(operationId: string): Promise<Result<OperationCardDto | null, OperationFailure>>;
+  availableBalances(
+    query: AvailableBalanceQuery,
+  ): Promise<Result<readonly AvailableBalanceDto[], OperationFailure>>;
+  sourcePeople(query: SourcePeopleQuery): Promise<Result<readonly string[], OperationFailure>>;
+  checkBalances(): Promise<Result<BalanceCheckDto, OperationFailure>>;
 }

@@ -1,15 +1,6 @@
-import { err, ok, type Result } from '../../../domain/result';
-import type { AppError, BalanceCheckDto } from '../../ports/operation-repository';
-
-/**
- * The state of the `balances` projection relative to the journal. Lives next to operations, because it
- * derives from the `BalanceCheckDto` of their port, and is needed by two read
- * scenarios: home (§8.1) and the integrity report (§8.6).
- */
-export type BalanceHealthDto =
-  | { readonly status: 'CONSISTENT' }
-  | { readonly status: 'MISMATCH' }
-  | { readonly status: 'UNREPLAYABLE'; readonly message: string };
+import type { BalanceCheckDto, BalanceHealthDto } from '../../shared/operations/contract';
+import { err, ok, type Result } from '../../domain/result';
+import type { AppError } from '../ports/operation-repository';
 
 /**
  * An unreproducible journal is a state the screen shows, not a read failure:

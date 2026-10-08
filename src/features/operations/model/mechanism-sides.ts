@@ -1,4 +1,4 @@
-import type { AvailableBalanceDto } from '../../../shared/contracts';
+import type { AvailableBalanceDto } from '../../../shared/operations/contract';
 import type { MovementPrimitive } from '../../../shared/schemas';
 
 // How the wizard reads a mechanism (share spec §3, §5.2): which holder fields it draws, which share

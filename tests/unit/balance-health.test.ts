@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveBalanceHealth } from '../../src/application/use-cases/operations/balance-health';
+import { resolveBalanceHealth } from '../../src/application/operations/balance-health';
 
 describe('resolveBalanceHealth', () => {
   it('reports a projection that matches the journal', () => {

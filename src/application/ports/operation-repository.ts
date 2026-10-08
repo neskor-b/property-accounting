@@ -4,7 +4,6 @@ import type {
   InconsistentJournalError,
   InsufficientBalanceError,
 } from '../../domain/operations/balance-stages';
-import type { Result } from '../../domain/result';
 
 export type AppError =
   | DomainError
@@ -110,13 +109,3 @@ export type AppError =
         | 'STATUS_CONFIGURATION_IN_USE';
       readonly message: string;
     };
-
-export type BalanceCheckDto = {
-  readonly wasConsistent: boolean;
-  readonly operationCount: number;
-  readonly balanceCount: number;
-};
-
-export interface BalanceConsistencyRepository {
-  checkBalances(): Promise<Result<BalanceCheckDto, AppError>>;
-}

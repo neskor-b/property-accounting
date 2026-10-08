@@ -1,5 +1,5 @@
 import { parseQuantityMilli } from '../../../renderer/lib/parse-quantity';
-import type { OperationPostRequest } from '../../../shared/schemas';
+import type { OperationPostRequest } from '../../../shared/operations/contract';
 import type { InventoryCreateFormValues } from './inventory-create-schema';
 
 /**

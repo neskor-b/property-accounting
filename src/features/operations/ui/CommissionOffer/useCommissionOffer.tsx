@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { App as AntdApp, Button } from 'antd';
-import type { PostedOperationDto } from '../../../../shared/contracts';
+import type { PostedOperationDto } from '../../../../shared/operations/contract';
 import { commissionOfferSearch } from '../../model/operation-create-search-params';
 
 /**

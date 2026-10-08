@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import type { OperationCardLineDto } from '../../../../shared/contracts';
+import type { OperationCardLineDto } from '../../../../shared/operations/contract';
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { formatShareState } from '../../lib/format-share';

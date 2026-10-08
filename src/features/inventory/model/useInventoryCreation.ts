@@ -1,7 +1,7 @@
 import { useNavigate } from '@tanstack/react-router';
 import { App as AntdApp } from 'antd';
 import type { InventorySummaryDto } from '../../../shared/contracts';
-import type { OperationPostRequest } from '../../../shared/schemas';
+import type { OperationPostRequest } from '../../../shared/operations/contract';
 import { usePostOperationMutation } from '../../operations';
 import { useInventoryCreateMutation } from '../api/inventory-api';
 import { initialBalanceRequest } from './inventory-create-request';

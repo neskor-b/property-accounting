@@ -22,21 +22,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
     openExport: (request) => call(ipcChannels.inventoryOpenExport, request),
   });
 
-  const operationCapabilities = {
-    post: (request) => call(ipcChannels.operationPost, request),
-    update: (id, request) => call(ipcChannels.operationUpdate, { id, request }),
-    deleteDraft: (id) => call(ipcChannels.operationDeleteDraft, { id }),
-    deletePosted: (id) => call(ipcChannels.operationDeletePosted, { id }),
-    setBasisDocument: (operationId, documentId) =>
-      call(ipcChannels.operationSetBasisDocument, { operationId, documentId }),
-    setTags: (request) => call(ipcChannels.operationSetTags, request),
-    list: (request) => call(ipcChannels.operationList, request),
-    getCard: (id) => call(ipcChannels.operationGetCard, { id }),
-    availableBalances: (request) => call(ipcChannels.operationAvailableBalances, request),
-    sourcePeople: (request) => call(ipcChannels.operationSourcePeople, request),
-  } satisfies LegacyAccountingApi['operations'];
-  const operations: LegacyAccountingApi['operations'] = Object.freeze(operationCapabilities);
-
   const operationTypes: LegacyAccountingApi['operationTypes'] = Object.freeze({
     list: (includeInactive) => call(ipcChannels.operationTypeList, { includeInactive }),
     create: (request) => call(ipcChannels.operationTypeCreate, request),
@@ -135,7 +120,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
 
   return Object.freeze({
     inventory,
-    operations,
     operationTypes,
     documents,
     documentTypes,

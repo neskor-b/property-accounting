@@ -1,14 +1,10 @@
-import type { Page } from '../../ports/catalog-repositories';
+import { ok } from '../../domain/result';
 import type {
-  AvailableBalanceDto,
+  OperationJournalQuery,
   AvailableBalanceQuery,
   SourcePeopleQuery,
-  OperationCardDto,
-  OperationJournalQuery,
-  OperationJournalRowDto,
-  OperationQueryRepository,
-} from '../../ports/operation-queries';
-
+  OperationReader,
+} from './ports';
 const DEFAULT_PAGE_LIMIT = 50;
 const MAXIMUM_PAGE_LIMIT = 200;
 
@@ -36,29 +32,33 @@ function normalizeQuery(query: OperationJournalQuery): OperationJournalQuery {
   };
 }
 
-/** Tier 3: screen reads of the journal and the operation card. Writes nothing. */
-export class ViewOperations {
-  public constructor(private readonly repository: OperationQueryRepository) {}
+/** Screen reads of the journal and the operation card. Writes nothing. */
+export class OperationQueries {
+  public constructor(private readonly repository: OperationReader) {}
 
-  public list(query: OperationJournalQuery): Promise<Page<OperationJournalRowDto>> {
+  public list(query: OperationJournalQuery) {
     return this.repository.list(normalizeQuery(query));
   }
 
-  public getCard(operationId: string): Promise<OperationCardDto | null> {
+  public getCard(operationId: string) {
     return this.repository.getCard(operationId);
   }
 
-  public availableBalances(query: AvailableBalanceQuery): Promise<readonly AvailableBalanceDto[]> {
+  public availableBalances(query: AvailableBalanceQuery) {
     const inventoryItemIds = [
       ...new Set(query.inventoryItemIds.map((id) => id.trim()).filter(Boolean)),
     ].slice(0, MAXIMUM_PAGE_LIMIT);
     if (inventoryItemIds.length === 0) {
-      return Promise.resolve([]);
+      return Promise.resolve(ok([]));
     }
     return this.repository.availableBalances({ ...query, inventoryItemIds });
   }
 
-  public sourcePeople(query: SourcePeopleQuery): Promise<readonly string[]> {
+  public sourcePeople(query: SourcePeopleQuery) {
     return this.repository.sourcePeople(query);
+  }
+  /** Reconciles the stored projection with the posted journal without writing it. */
+  public checkBalances() {
+    return this.repository.checkBalances();
   }
 }

@@ -1,11 +1,13 @@
+import type { BalanceHealthDto } from '../../../shared/operations/contract';
+import type { OperationReader } from '../../operations/ports';
 import { ok, type Result } from '../../../domain/result';
 import type {
   DatabaseIntegrityChecks,
   MaintenanceError,
   StructureCheckDto,
 } from '../../ports/database-maintenance';
-import type { BalanceConsistencyRepository } from '../../ports/operation-repository';
-import { resolveBalanceHealth, type BalanceHealthDto } from '../operations/balance-health';
+
+import { resolveBalanceHealth } from '../../operations/balance-health';
 
 export type DataIntegrityReportDto = {
   readonly checkedAt: string;
@@ -22,7 +24,7 @@ export type DataIntegrityReportDto = {
 export class CheckDataIntegrity {
   public constructor(
     private readonly checks: DatabaseIntegrityChecks,
-    private readonly balanceConsistency: BalanceConsistencyRepository,
+    private readonly balanceConsistency: Pick<OperationReader, 'checkBalances'>,
     private readonly now: () => Date = () => new Date(),
   ) {}
 

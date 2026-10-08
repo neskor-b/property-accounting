@@ -5,7 +5,7 @@ import {
   previewSide,
   type PreviewSides,
 } from '../../src/features/operations/model/balance-preview';
-import type { AvailableBalanceDto } from '../../src/shared/contracts';
+import type { AvailableBalanceDto } from '../../src/shared/operations/contract';
 
 function share(inventoryItemId: string): AvailableBalanceDto {
   return { inventoryItemId, servedSince: null, quantityMilli: 1000 };

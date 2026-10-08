@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type {
-  AvailableBalanceDto,
-  OperationCardDto,
   OperationJournalQuery,
-  OperationJournalRowDto,
-  OperationQueryRepository,
-} from '../../src/application/ports/operation-queries';
-import type { Page } from '../../src/application/ports/catalog-repositories';
-import { ViewOperations } from '../../src/application/use-cases/operations/view-operations';
+  OperationReader,
+} from '../../src/application/operations/ports';
+import { OperationQueries } from '../../src/application/operations/operation-queries';
 
 function recordingRepository() {
   const received: OperationJournalQuery[] = [];
@@ -16,67 +12,77 @@ function recordingRepository() {
     locationId: string;
     personId: string | null;
   }> = [];
-  const repository: OperationQueryRepository = {
-    list: async (query): Promise<Page<OperationJournalRowDto>> => {
+  const repository: OperationReader = {
+    checkBalances: async () => ({
+      ok: true,
+      value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
+    }),
+    list: async (query) => {
       received.push(query);
-      return { items: [], total: 0, limit: query.limit ?? 0, offset: query.offset ?? 0 };
+      return {
+        ok: true,
+        value: { items: [], total: 0, limit: query.limit ?? 0, offset: query.offset ?? 0 },
+      };
     },
-    getCard: async (): Promise<OperationCardDto | null> => null,
-    sourcePeople: async () => [],
-    availableBalances: async (query): Promise<readonly AvailableBalanceDto[]> => {
+    getCard: async () => ({ ok: true, value: null }),
+    sourcePeople: async () => ({ ok: true, value: [] }),
+    availableBalances: async (query) => {
       receivedBalances.push(query);
-      return [];
+      return { ok: true, value: [] };
     },
   };
   return { received, receivedBalances, repository };
 }
 
-describe('ViewOperations.list', () => {
+describe('OperationQueries.list', () => {
   it('стан за замовчуванням — усі: журнал є єдиним місцем, де видно чернетку', async () => {
     const { received, repository } = recordingRepository();
-    await new ViewOperations(repository).list({});
+    await new OperationQueries(repository).list({});
     expect(received[0].state).toBe('ALL');
   });
 
   it("обмежує сторінку та відкидає від'ємний зсув", async () => {
     const { received, repository } = recordingRepository();
-    await new ViewOperations(repository).list({ limit: 5000, offset: -3 });
+    await new OperationQueries(repository).list({ limit: 5000, offset: -3 });
     expect(received[0].limit).toBe(200);
     expect(received[0].offset).toBe(0);
   });
 
   it('підставляє типовий розмір сторінки, коли ліміт не заданий', async () => {
     const { received, repository } = recordingRepository();
-    await new ViewOperations(repository).list({});
+    await new OperationQueries(repository).list({});
     expect(received[0].limit).toBe(50);
     expect(received[0].offset).toBe(0);
   });
 
   it('порожній діапазон дат не є фільтром', async () => {
     const { received, repository } = recordingRepository();
-    await new ViewOperations(repository).list({ dateFrom: '   ', dateTo: '2026-08-01' });
+    await new OperationQueries(repository).list({ dateFrom: '   ', dateTo: '2026-08-01' });
     expect(received[0].dateFrom).toBeUndefined();
     expect(received[0].dateTo).toBe('2026-08-01');
   });
 
   it('editedOnly=false не є фільтром', async () => {
     const { received, repository } = recordingRepository();
-    await new ViewOperations(repository).list({ editedOnly: false });
+    await new OperationQueries(repository).list({ editedOnly: false });
     expect(received[0].editedOnly).toBeUndefined();
   });
 });
 
-describe('ViewOperations.getCard', () => {
+describe('OperationQueries.getCard', () => {
   it('віддає null для відсутньої операції', async () => {
     const { repository } = recordingRepository();
-    await expect(new ViewOperations(repository).getCard('missing')).resolves.toBeNull();
+    await expect(new OperationQueries(repository).getCard('missing')).resolves.toEqual({
+      ok: true,
+      value: null,
+    });
   });
 });
 
-describe('ViewOperations.availableBalances', () => {
+describe('OperationQueries.availableBalances', () => {
   it('порожній перелік не доходить до сховища', async () => {
     const { receivedBalances, repository } = recordingRepository();
-    await new ViewOperations(repository).availableBalances({
+    await new OperationQueries(repository).availableBalances({
       inventoryItemIds: [],
       locationId: 'loc-1',
       personId: null,
@@ -86,7 +92,7 @@ describe('ViewOperations.availableBalances', () => {
 
   it('дублікати й порожні рядки згортаються перед викликом', async () => {
     const { receivedBalances, repository } = recordingRepository();
-    await new ViewOperations(repository).availableBalances({
+    await new OperationQueries(repository).availableBalances({
       inventoryItemIds: ['item-1', '  ', 'item-1', 'item-2', '   ', 'item-2'],
       locationId: 'loc-1',
       personId: 'person-1',
@@ -97,7 +103,7 @@ describe('ViewOperations.availableBalances', () => {
   it('понад ліміт — обрізається', async () => {
     const { receivedBalances, repository } = recordingRepository();
     const ids = Array.from({ length: 250 }, (_, i) => `item-${i}`);
-    await new ViewOperations(repository).availableBalances({
+    await new OperationQueries(repository).availableBalances({
       inventoryItemIds: ids,
       locationId: 'loc-1',
       personId: null,

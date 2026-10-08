@@ -1,6 +1,9 @@
 import { useNavigate } from '@tanstack/react-router';
-import type { OperationCardDto, PostedOperationDto } from '../../../shared/contracts';
-import type { OperationPostRequest } from '../../../shared/schemas';
+import type {
+  OperationCardDto,
+  PostedOperationDto,
+  OperationPostRequest,
+} from '../../../shared/operations/contract';
 import { usePostOperationMutation, useUpdateOperationMutation } from '../api/operation-api';
 
 /**

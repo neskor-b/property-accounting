@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ViewHome } from '../../src/application/use-cases/home/view-home';
 import type { HomeDashboardContentDto } from '../../src/application/ports/home-query-repository';
-import type { BalanceCheckDto } from '../../src/application/ports/operation-repository';
+import type { BalanceCheckDto } from '../../src/shared/operations/contract';
 
 const content: HomeDashboardContentDto = {
   summary: { positionCount: 0, totalValueMinor: 0, locationCount: 0, responsiblePersonCount: 0 },

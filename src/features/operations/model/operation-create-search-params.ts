@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { PostedOperationDto } from '../../../shared/contracts';
+import type { PostedOperationDto } from '../../../shared/operations/contract';
 import { movementPrimitiveSchema } from '../../../shared/schemas';
 
 // Prefill of the wizard from an action on a share (share spec §5.1). Every field is optional and

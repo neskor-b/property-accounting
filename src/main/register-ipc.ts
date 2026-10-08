@@ -8,7 +8,6 @@ import type { ManageInventory } from '../application/use-cases/inventory/manage-
 import type { OperationCommands } from '../application/operations/operation-commands';
 import type BetterSqlite3 from 'better-sqlite3';
 import type { ManageOperationTypes } from '../application/use-cases/operations/manage-operation-types';
-import type { ViewOperations } from '../application/use-cases/operations/view-operations';
 import type { ViewHome } from '../application/use-cases/home/view-home';
 import type { RecordTagCommands } from '../application/record-tags/record-tag-commands';
 import type { CreateBackup } from '../application/use-cases/data/create-backup';
@@ -58,18 +57,12 @@ import {
   inventoryOpenExportRequestSchema,
   inventorySearchRequestSchema,
   inventoryUpdateRequestSchema,
-  operationAvailableBalancesRequestSchema,
-  operationSourcePeopleRequestSchema,
-  operationBasisDocumentRequestSchema,
-  operationJournalRequestSchema,
-  operationPostRequestSchema,
   operationTypeAllowedDocumentTypesRequestSchema,
   operationTypeBasisDocumentRequestSchema,
   operationTypeCreateRequestSchema,
   operationTypeDeactivateRequestSchema,
   operationTypeListRequestSchema,
   operationTypeRenameRequestSchema,
-  operationUpdateRequestSchema,
   recordTagsRequestSchema,
 } from '../shared/schemas';
 
@@ -100,11 +93,6 @@ export type IpcServices = {
   >;
   inventory: Pick<ManageInventory, 'search' | 'getCard' | 'create' | 'update' | 'archive'>;
   inventoryExport: Pick<ExportInventoryList, 'describe' | 'execute'>;
-  operations: Pick<
-    OperationCommands<BetterSqlite3.Database>,
-    'post' | 'update' | 'deleteDraft' | 'deletePosted' | 'setBasisDocument'
-  >;
-  operationQueries: Pick<ViewOperations, 'list' | 'getCard' | 'availableBalances' | 'sourcePeople'>;
   operationTypes: Pick<
     ManageOperationTypes,
     | 'list'
@@ -339,8 +327,6 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   const {
     inventory,
     inventoryExport,
-    operations,
-    operationQueries,
     operationTypes,
     documents,
     documentTypes,
@@ -441,63 +427,6 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
     mapValue: command(ipcChannels.inventoryOpenExport),
   });
 
-  register(input, {
-    channel: ipcChannels.operationPost,
-    schema: operationPostRequestSchema,
-    invoke: (request) => operations.post(request),
-    mapValue: command(ipcChannels.operationPost),
-  });
-  register(input, {
-    channel: ipcChannels.operationUpdate,
-    schema: operationUpdateRequestSchema,
-    invoke: ({ id, request }) => operations.update(id, request),
-    mapValue: command(ipcChannels.operationUpdate),
-  });
-  register(input, {
-    channel: ipcChannels.operationDeleteDraft,
-    schema: identifierRequestSchema,
-    invoke: ({ id }) => operations.deleteDraft(id),
-    mapValue: command(ipcChannels.operationDeleteDraft),
-  });
-  register(input, {
-    channel: ipcChannels.operationDeletePosted,
-    schema: identifierRequestSchema,
-    invoke: ({ id }) => operations.deletePosted(id),
-    mapValue: command(ipcChannels.operationDeletePosted),
-  });
-  register(input, {
-    channel: ipcChannels.operationSetBasisDocument,
-    schema: operationBasisDocumentRequestSchema,
-    invoke: ({ operationId, documentId }) =>
-      operations.setBasisDocument({ operationId, documentId }),
-    mapValue: command(ipcChannels.operationSetBasisDocument),
-  });
-  register(input, {
-    channel: ipcChannels.operationSetTags,
-    schema: recordTagsRequestSchema,
-    invoke: ({ id, labels }) => recordTags.setOperationTags(id, labels),
-    mapValue: command(ipcChannels.operationSetTags),
-  });
-  register(input, {
-    channel: ipcChannels.operationList,
-    schema: operationJournalRequestSchema,
-    invoke: (request) => operationQueries.list(request),
-  });
-  register(input, {
-    channel: ipcChannels.operationGetCard,
-    schema: identifierRequestSchema,
-    invoke: ({ id }) => operationQueries.getCard(id),
-  });
-  register(input, {
-    channel: ipcChannels.operationAvailableBalances,
-    schema: operationAvailableBalancesRequestSchema,
-    invoke: (request) => operationQueries.availableBalances(request),
-  });
-  register(input, {
-    channel: ipcChannels.operationSourcePeople,
-    schema: operationSourcePeopleRequestSchema,
-    invoke: (request) => operationQueries.sourcePeople(request),
-  });
   register(input, {
     channel: ipcChannels.operationTypeList,
     schema: operationTypeListRequestSchema,

@@ -1,3 +1,5 @@
+import { operationsChannels } from '../../src/shared/operations/contract';
+import { registerOperationsIpc, type OperationsModule } from '../../src/main/modules/operations';
 import { describe, expect, it, vi } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -37,9 +39,11 @@ import {
   inventorySearchRequestSchema,
   inventoryCreateRequestSchema,
   inventoryUpdateRequestSchema,
+} from '../../src/shared/schemas';
+import {
   operationPostRequestSchema,
   type OperationPostRequest,
-} from '../../src/shared/schemas';
+} from '../../src/shared/operations/contract';
 
 describe('typed IPC request schemas', () => {
   it('rejects a negative operation quantity at the transport boundary', () => {
@@ -1026,7 +1030,6 @@ describe('preload accounting API', () => {
 
     expect(Object.keys(api)).toEqual([
       'inventory',
-      'operations',
       'operationTypes',
       'documents',
       'documentTypes',
@@ -1035,6 +1038,7 @@ describe('preload accounting API', () => {
       'documentTemplates',
       'generatedDocuments',
       'locations',
+      'operations',
       'responsiblePeople',
       'references',
     ]);
@@ -1254,42 +1258,43 @@ describe('preload accounting API', () => {
       },
       {
         invoke: () => api.operations.post(operationRequest),
-        channel: ipcChannels.operationPost,
+        channel: operationsChannels.post.name,
         request: operationRequest,
       },
       {
-        invoke: () => api.operations.update('operation-1', operationRequest),
-        channel: ipcChannels.operationUpdate,
+        invoke: () => api.operations.update({ id: 'operation-1', request: operationRequest }),
+        channel: operationsChannels.update.name,
         request: { id: 'operation-1', request: operationRequest },
       },
       {
-        invoke: () => api.operations.deleteDraft('operation-1'),
-        channel: ipcChannels.operationDeleteDraft,
+        invoke: () => api.operations.deleteDraft({ id: 'operation-1' }),
+        channel: operationsChannels.deleteDraft.name,
         request: { id: 'operation-1' },
       },
       {
-        invoke: () => api.operations.deletePosted('operation-1'),
-        channel: ipcChannels.operationDeletePosted,
+        invoke: () => api.operations.deletePosted({ id: 'operation-1' }),
+        channel: operationsChannels.deletePosted.name,
         request: { id: 'operation-1' },
       },
       {
-        invoke: () => api.operations.setBasisDocument('operation-1', 'document-1'),
-        channel: ipcChannels.operationSetBasisDocument,
+        invoke: () =>
+          api.operations.setBasisDocument({ operationId: 'operation-1', documentId: 'document-1' }),
+        channel: operationsChannels.setBasisDocument.name,
         request: { operationId: 'operation-1', documentId: 'document-1' },
       },
       {
         invoke: () => api.operations.setTags({ id: 'operation-1', labels: ['звірити'] }),
-        channel: ipcChannels.operationSetTags,
+        channel: operationsChannels.setTags.name,
         request: { id: 'operation-1', labels: ['звірити'] },
       },
       {
         invoke: () => api.operations.list({ state: 'ALL' }),
-        channel: ipcChannels.operationList,
+        channel: operationsChannels.list.name,
         request: { state: 'ALL' },
       },
       {
-        invoke: () => api.operations.getCard('operation-1'),
-        channel: ipcChannels.operationGetCard,
+        invoke: () => api.operations.getCard({ id: 'operation-1' }),
+        channel: operationsChannels.getCard.name,
         request: { id: 'operation-1' },
       },
       {
@@ -1299,7 +1304,7 @@ describe('preload accounting API', () => {
             locationId: 'location-1',
             personId: null,
           }),
-        channel: ipcChannels.operationAvailableBalances,
+        channel: operationsChannels.availableBalances.name,
         request: {
           inventoryItemIds: ['inventory-1'],
           locationId: 'location-1',
@@ -1308,7 +1313,7 @@ describe('preload accounting API', () => {
       },
       {
         invoke: () => api.operations.sourcePeople({ locationId: 'location-1' }),
-        channel: ipcChannels.operationSourcePeople,
+        channel: operationsChannels.sourcePeople.name,
         request: { locationId: 'location-1' },
       },
       {
@@ -1849,7 +1854,12 @@ const documentTypeStatusDto = {
   isFinal: true,
 } as const;
 
-function createStubIpcServices(): IpcServices {
+type TestIpcServices = IpcServices & {
+  operations: OperationsModule['commands'];
+  operationQueries: OperationsModule['queries'];
+};
+
+function createStubIpcServices(): TestIpcServices {
   const successfulVoid = async () => ({ ok: true as const, value: undefined });
   const emptyPage = async () => ({ items: [], total: 0, limit: 50, offset: 0 });
   const missingTemplate = async () => ({
@@ -1902,6 +1912,10 @@ function createStubIpcServices(): IpcServices {
       execute: async () => ({ ok: true, value: { rowCount: 1 } }),
     },
     operations: {
+      rebuildBalances: async () => ({
+        ok: true,
+        value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
+      }),
       post: async () => ({
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
@@ -2034,10 +2048,14 @@ function createStubIpcServices(): IpcServices {
       }),
     },
     operationQueries: {
-      list: async () => ({ items: [], total: 0, limit: 20, offset: 0 }),
-      getCard: async () => null,
-      availableBalances: async () => [],
-      sourcePeople: async () => [],
+      checkBalances: async () => ({
+        ok: true,
+        value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
+      }),
+      list: async () => ({ ok: true, value: { items: [], total: 0, limit: 20, offset: 0 } }),
+      getCard: async () => ({ ok: true, value: null }),
+      availableBalances: async () => ({ ok: true, value: [] }),
+      sourcePeople: async () => ({ ok: true, value: [] }),
     },
   };
 }
@@ -2110,7 +2128,7 @@ function registerReferencesForTest(trusted = true) {
 }
 
 function registerForTest(
-  services: IpcServices,
+  services: IpcServices & Partial<Pick<TestIpcServices, 'operations' | 'operationQueries'>>,
   trusted = true,
   capabilities: {
     readonly chooseBackupDestination?: () => Promise<string | null>;
@@ -2148,17 +2166,30 @@ function registerForTest(
     writeFile: capabilities.writeFile ?? vi.fn(),
     openReadOnlyCopy: capabilities.openReadOnlyCopy ?? (async () => ({ status: 'OPENED' })),
   });
+  const defaults = createStubIpcServices();
+  registerOperationsIpc(
+    createHandle({
+      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+      isTrustedSender: () => trusted,
+      diagnostics,
+    }),
+    {
+      commands: services.operations ?? defaults.operations,
+      queries: services.operationQueries ?? defaults.operationQueries,
+      tags: services.recordTags,
+    },
+  );
   return { handlers, diagnostics };
 }
 
-function servicesWithData(overrides: Partial<IpcServices['data']>): IpcServices {
+function servicesWithData(overrides: Partial<IpcServices['data']>): TestIpcServices {
   const services = createStubIpcServices();
   return { ...services, data: { ...services.data, ...overrides } };
 }
 
 function servicesWithInventoryExport(
   overrides: Partial<IpcServices['inventoryExport']>,
-): IpcServices {
+): TestIpcServices {
   const services = createStubIpcServices();
   return { ...services, inventoryExport: { ...services.inventoryExport, ...overrides } };
 }
@@ -2167,7 +2198,12 @@ describe('main-process IPC handlers', () => {
   it('registers exactly the typed channel allowlist', () => {
     const { handlers } = registerForTest(createStubIpcServices());
 
-    expect([...handlers.keys()].sort()).toEqual([...Object.values(ipcChannels)].sort());
+    expect([...handlers.keys()].sort()).toEqual(
+      [
+        ...Object.values(ipcChannels),
+        ...Object.values(operationsChannels).map((channel) => channel.name),
+      ].sort(),
+    );
   });
 
   it('no longer routes document types through the reference channels', async () => {
@@ -2349,7 +2385,7 @@ describe('main-process IPC handlers', () => {
   it('відхиляє позначки з полем поза контрактом', async () => {
     const { handlers } = registerForTest(createStubIpcServices());
 
-    const result = await handlers.get(ipcChannels.operationSetTags)?.({} as IpcMainInvokeEvent, {
+    const result = await handlers.get(operationsChannels.setTags.name)?.({} as IpcMainInvokeEvent, {
       id: 'op-1',
       labels: [],
       kind: 'DOCUMENT',
@@ -2400,7 +2436,7 @@ describe('main-process IPC handlers', () => {
     services.recordTags = { setDocumentTags, setOperationTags };
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.operationSetTags)?.({} as IpcMainInvokeEvent, {
+    const result = await handlers.get(operationsChannels.setTags.name)?.({} as IpcMainInvokeEvent, {
       id: 'op-1',
       labels: ['звірити'],
     });
@@ -2415,7 +2451,7 @@ describe('main-process IPC handlers', () => {
     services.operations.post = vi.fn(services.operations.post);
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.operationPost)?.({} as never, {
+    const result = await handlers.get(operationsChannels.post.name)?.({} as never, {
       operationTypeId: 'receipt-external',
       state: 'POSTED',
       operationDate: '2026-08-13',
@@ -2459,7 +2495,7 @@ describe('main-process IPC handlers', () => {
     services.operations.post = vi.fn(services.operations.post);
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.operationPost)?.({} as never, {
+    const result = await handlers.get(operationsChannels.post.name)?.({} as never, {
       operationTypeId: 'receipt-external',
       state: 'POSTED',
       operationDate: '2026-08-13',
@@ -2479,7 +2515,7 @@ describe('main-process IPC handlers', () => {
     services.operations.post = vi.fn(services.operations.post);
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.operationPost)?.({} as never, {
+    const result = await handlers.get(operationsChannels.post.name)?.({} as never, {
       operationTypeId: 'receipt-external',
       state: 'POSTED',
       operationDate: '2026-08-13',
@@ -2674,7 +2710,7 @@ describe('main-process IPC handlers', () => {
     const queryResult = await handlers.get(ipcChannels.inventoryGetCard)?.({} as never, {
       id: 'inventory-1',
     });
-    const commandResult = await handlers.get(ipcChannels.operationDeletePosted)?.({} as never, {
+    const commandResult = await handlers.get(operationsChannels.deletePosted.name)?.({} as never, {
       id: 'secret-operation-id',
     });
 
@@ -2846,7 +2882,9 @@ describe('main-process IPC handlers', () => {
     const services = createStubIpcServices();
     const { handlers } = registerForTest(services, false);
 
-    const result = await handlers.get(ipcChannels.operationList)?.({} as never, { state: 'ALL' });
+    const result = await handlers.get(operationsChannels.list.name)?.({} as never, {
+      state: 'ALL',
+    });
 
     expect(result).toEqual({
       ok: false,
@@ -2861,7 +2899,7 @@ describe('main-process IPC handlers', () => {
     const services = createStubIpcServices();
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.operationList)?.({} as never, {
+    const result = await handlers.get(operationsChannels.list.name)?.({} as never, {
       state: 'ALL',
       query: 'щось',
     });
@@ -2876,7 +2914,7 @@ describe('main-process IPC handlers', () => {
     const services = createStubIpcServices();
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.operationList)?.({} as never, {
+    const result = await handlers.get(operationsChannels.list.name)?.({} as never, {
       state: 'ALL',
       limit: 20,
       offset: 0,
@@ -2892,7 +2930,7 @@ describe('main-process IPC handlers', () => {
     const services = createStubIpcServices();
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.operationGetCard)?.({} as never, {
+    const result = await handlers.get(operationsChannels.getCard.name)?.({} as never, {
       id: 'missing',
     });
 
@@ -2903,7 +2941,7 @@ describe('main-process IPC handlers', () => {
     const services = createStubIpcServices();
     const { handlers } = registerForTest(services, false);
 
-    const result = await handlers.get(ipcChannels.operationAvailableBalances)?.({} as never, {
+    const result = await handlers.get(operationsChannels.availableBalances.name)?.({} as never, {
       inventoryItemIds: ['item-1'],
       locationId: 'location-1',
       personId: null,
@@ -2922,7 +2960,7 @@ describe('main-process IPC handlers', () => {
     const services = createStubIpcServices();
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.operationAvailableBalances)?.({} as never, {
+    const result = await handlers.get(operationsChannels.availableBalances.name)?.({} as never, {
       inventoryItemIds: ['item-1'],
       locationId: 'location-1',
       personId: null,
@@ -2939,7 +2977,7 @@ describe('main-process IPC handlers', () => {
     const services = createStubIpcServices();
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.operationAvailableBalances)?.({} as never, {
+    const result = await handlers.get(operationsChannels.availableBalances.name)?.({} as never, {
       inventoryItemIds: ['item-1', 'item-2'],
       locationId: 'location-1',
       personId: null,
@@ -3801,7 +3839,7 @@ describe('person attribute deletion IPC', () => {
   it('особи джерела операції відхиляють недовіреного відправника', async () => {
     const { handlers } = registerForTest(createStubIpcServices(), false);
 
-    const result = await handlers.get(ipcChannels.operationSourcePeople)?.({} as never, {
+    const result = await handlers.get(operationsChannels.sourcePeople.name)?.({} as never, {
       locationId: 'location-1',
     });
 
@@ -3820,23 +3858,26 @@ describe('person attribute deletion IPC', () => {
     const { handlers } = registerForTest(services);
 
     for (const request of [{ locationId: 'location-1', extra: true }, { locationId: '' }, {}]) {
-      expect(await handlers.get(ipcChannels.operationSourcePeople)?.({} as never, request)).toEqual(
-        {
-          ok: false,
-          error: { code: 'INVALID_REQUEST', message: 'Некоректні дані запиту' },
-        },
-      );
+      expect(
+        await handlers.get(operationsChannels.sourcePeople.name)?.({} as never, request),
+      ).toEqual({
+        ok: false,
+        error: { code: 'INVALID_REQUEST', message: 'Некоректні дані запиту' },
+      });
     }
     expect(sourcePeople).not.toHaveBeenCalled();
   });
 
   it('особи джерела операції повертають масив ідентифікаторів', async () => {
     const services = createStubIpcServices();
-    vi.spyOn(services.operationQueries, 'sourcePeople').mockResolvedValue(['p-1']);
+    vi.spyOn(services.operationQueries, 'sourcePeople').mockResolvedValue({
+      ok: true,
+      value: ['p-1'],
+    });
     const { handlers } = registerForTest(services);
 
     expect(
-      await handlers.get(ipcChannels.operationSourcePeople)?.({} as never, {
+      await handlers.get(operationsChannels.sourcePeople.name)?.({} as never, {
         locationId: 'location-1',
       }),
     ).toEqual({ ok: true, value: ['p-1'] });

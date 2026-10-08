@@ -4,7 +4,8 @@ import { OperationCommands } from '../../src/application/operations/operation-co
 import { SqliteBalanceProjection } from '../../src/infrastructure/database/operations/sqlite-balance-projection';
 import { SqliteOperationJournal } from '../../src/infrastructure/database/operations/sqlite-operation-journal';
 import { SqliteReferenceStates } from '../../src/infrastructure/database/operations/sqlite-reference-states';
-import { SqliteBalanceConsistency } from '../../src/infrastructure/database/sqlite-balance-consistency';
+import { OperationQueries } from '../../src/application/operations/operation-queries';
+import { SqliteOperationReader } from '../../src/infrastructure/database/operations/sqlite-operation-reader';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
@@ -37,5 +38,5 @@ export function createOperationCommands(
 }
 /** Reads balance consistency without writing or opening a command transaction. */
 export function checkFixtureBalances(fixture: Fixture) {
-  return new SqliteBalanceConsistency(fixture.sqlite).checkBalances();
+  return new OperationQueries(new SqliteOperationReader(fixture.sqlite)).checkBalances();
 }

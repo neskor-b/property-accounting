@@ -1,4 +1,4 @@
-import type { AvailableBalanceDto } from '../../../shared/contracts';
+import type { AvailableBalanceDto } from '../../../shared/operations/contract';
 import type { MovementPrimitive } from '../../../shared/schemas';
 import {
   postingConsequences,
