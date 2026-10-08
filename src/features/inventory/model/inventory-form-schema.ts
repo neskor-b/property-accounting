@@ -19,7 +19,10 @@ function validateHryvniaText(value: string, context: z.RefinementCtx): number | 
     return z.NEVER;
   }
   if (/^\d+[.,]\d{3,}$/.test(trimmedValue)) {
-    context.addIssue({ code: 'custom', message: 'Вкажіть ціну не більш як з двома знаками після коми' });
+    context.addIssue({
+      code: 'custom',
+      message: 'Вкажіть ціну не більш як з двома знаками після коми',
+    });
     return z.NEVER;
   }
 

@@ -41,18 +41,13 @@ export function DocumentTypeRequirementsForm({ documentType }: DocumentTypeRequi
     try {
       await requiredFields.mutateAsync({ documentTypeId: documentType.id, requirements: values });
     } catch (error) {
-      notification.error(
-        failureNotification(error, 'Не вдалося зберегти обовʼязкові реквізити'),
-      );
+      notification.error(failureNotification(error, 'Не вдалося зберегти обовʼязкові реквізити'));
     }
   }
 
   return (
     <Card title="Обовʼязкові реквізити">
-      <Form
-        layout="vertical"
-        onFinish={handleSubmit(submit)}
-      >
+      <Form layout="vertical" onFinish={handleSubmit(submit)}>
         <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
           Позначені реквізити треба буде заповнити, щоб створити чи зберегти документ цього типу.
         </Typography.Paragraph>

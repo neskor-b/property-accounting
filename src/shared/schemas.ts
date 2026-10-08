@@ -95,15 +95,37 @@ export const identifierRequestSchema = z.strictObject({ id: identifierSchema });
 export const documentTemplateListRequestSchema = z.strictObject({});
 export const documentTemplateGetRequestSchema = z.strictObject({ id: identifierSchema });
 export const documentTemplateImportRequestSchema = z.strictObject({});
-export const documentTemplateRenameRequestSchema = z.strictObject({ id: identifierSchema, name: z.string() });
+export const documentTemplateRenameRequestSchema = z.strictObject({
+  id: identifierSchema,
+  name: z.string(),
+});
 export const documentTemplateDeleteRequestSchema = z.strictObject({ id: identifierSchema });
 export const documentTemplateOpenOriginalRequestSchema = z.strictObject({ id: identifierSchema });
 export const templateFieldKindSchema = z.enum([
-  'TEXT', 'DATE', 'RESPONSIBLE_PERSON', 'LOCATION', 'ACCOUNTING_BOOK', 'DOCUMENT_REGISTER',
-  'INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE', 'INVENTORY_CATEGORY', 'INVENTORY_SERVICE_TERM', 'PERSON_ATTRIBUTE',
+  'TEXT',
+  'DATE',
+  'RESPONSIBLE_PERSON',
+  'LOCATION',
+  'ACCOUNTING_BOOK',
+  'DOCUMENT_REGISTER',
+  'INVENTORY_NAME',
+  'INVENTORY_NUMBER',
+  'INVENTORY_UNIT',
+  'INVENTORY_PRICE',
+  'INVENTORY_CATEGORY',
+  'INVENTORY_SERVICE_TERM',
+  'PERSON_ATTRIBUTE',
 ]);
 export type TemplateFieldKind = z.infer<typeof templateFieldKindSchema>;
-export const grammaticalCaseSchema = z.enum(['NOMINATIVE', 'GENITIVE', 'DATIVE', 'ACCUSATIVE', 'ABLATIVE', 'LOCATIVE', 'VOCATIVE']);
+export const grammaticalCaseSchema = z.enum([
+  'NOMINATIVE',
+  'GENITIVE',
+  'DATIVE',
+  'ACCUSATIVE',
+  'ABLATIVE',
+  'LOCATIVE',
+  'VOCATIVE',
+]);
 export type GrammaticalCase = z.infer<typeof grammaticalCaseSchema>;
 export const documentTemplateSetFieldCaseRequestSchema = z.strictObject({
   id: identifierSchema,
@@ -112,79 +134,155 @@ export const documentTemplateSetFieldCaseRequestSchema = z.strictObject({
   grammaticalCase: grammaticalCaseSchema,
 });
 export const documentTemplateInflectRequestSchema = z.strictObject({
-  items: z.array(z.strictObject({
-    text: z.string().max(500),
-    grammaticalCase: grammaticalCaseSchema,
-    as: z.enum(['PERSON_NAME', 'PHRASE']),
-    gender: z.enum(['MASCULINE', 'FEMININE']).nullable(),
-  })).min(1).max(200),
+  items: z
+    .array(
+      z.strictObject({
+        text: z.string().max(500),
+        grammaticalCase: grammaticalCaseSchema,
+        as: z.enum(['PERSON_NAME', 'PHRASE']),
+        gender: z.enum(['MASCULINE', 'FEMININE']).nullable(),
+      }),
+    )
+    .min(1)
+    .max(200),
 });
 export const responsiblePersonAttributeListRequestSchema = z.strictObject({});
 export const responsiblePersonAttributeCreateRequestSchema = z.strictObject({ name: z.string() });
-export const responsiblePersonAttributeRenameRequestSchema = z.strictObject({ id: identifierSchema, name: z.string() });
-export const responsiblePersonAttributeSetShownInTableRequestSchema = z.strictObject({ id: identifierSchema, shown: z.boolean() });
-export const responsiblePersonAttributeActivateRequestSchema = z.strictObject({ id: identifierSchema });
-export const responsiblePersonAttributeDeactivateRequestSchema = z.strictObject({ id: identifierSchema });
-export const responsiblePersonAttributeDeleteRequestSchema = z.strictObject({ id: identifierSchema });
-export const responsiblePersonListRequestSchema = z.strictObject({ includeInactive: z.boolean().optional() });
+export const responsiblePersonAttributeRenameRequestSchema = z.strictObject({
+  id: identifierSchema,
+  name: z.string(),
+});
+export const responsiblePersonAttributeSetShownInTableRequestSchema = z.strictObject({
+  id: identifierSchema,
+  shown: z.boolean(),
+});
+export const responsiblePersonAttributeActivateRequestSchema = z.strictObject({
+  id: identifierSchema,
+});
+export const responsiblePersonAttributeDeactivateRequestSchema = z.strictObject({
+  id: identifierSchema,
+});
+export const responsiblePersonAttributeDeleteRequestSchema = z.strictObject({
+  id: identifierSchema,
+});
+export const responsiblePersonListRequestSchema = z.strictObject({
+  includeInactive: z.boolean().optional(),
+});
 const personGenderSchema = z.enum(['MASCULINE', 'FEMININE']).nullable();
 const attributeValuesSchema = z.record(identifierSchema, z.string());
 export const responsiblePersonCreateRequestSchema = z.strictObject({
-  name: z.string(), gender: personGenderSchema, attributeValues: attributeValuesSchema,
+  name: z.string(),
+  gender: personGenderSchema,
+  attributeValues: attributeValuesSchema,
   locationIds: z.array(identifierSchema).max(500),
 });
 export const responsiblePersonUpdateRequestSchema = z.strictObject({
-  id: identifierSchema, name: z.string(), gender: personGenderSchema, attributeValues: attributeValuesSchema,
+  id: identifierSchema,
+  name: z.string(),
+  gender: personGenderSchema,
+  attributeValues: attributeValuesSchema,
   locationIds: z.array(identifierSchema).max(500),
 });
 export const locationUpdateRequestSchema = z.strictObject({
-  id: identifierSchema, name: z.string(), personIds: z.array(identifierSchema).max(500),
+  id: identifierSchema,
+  name: z.string(),
+  personIds: z.array(identifierSchema).max(500),
 });
 export type LocationUpdateRequest = z.infer<typeof locationUpdateRequestSchema>;
 export type ResponsiblePersonCreateRequest = z.infer<typeof responsiblePersonCreateRequestSchema>;
 export type ResponsiblePersonUpdateRequest = z.infer<typeof responsiblePersonUpdateRequestSchema>;
-export const documentTemplateSetFieldKindRequestSchema = z.strictObject({
-  id: identifierSchema,
-  list: z.string().min(1).nullable(),
-  name: z.string().min(1),
-  kind: templateFieldKindSchema,
-  attributeId: identifierSchema.nullable(),
-  role: z.union([z.strictObject({ roleId: identifierSchema }), z.strictObject({ newRoleName: z.string() })]).nullable(),
-}).superRefine((request, context) => {
-  // The attribute is required for, and only allowed with, a person attribute field.
-  if ((request.kind === 'PERSON_ATTRIBUTE') !== (request.attributeId !== null)) {
-    context.addIssue({ code: 'custom', path: ['attributeId'], message: 'attributeId is set exactly for PERSON_ATTRIBUTE' });
-  }
-  // A role is required for, and only allowed with, a person field.
-  const takesRole = request.kind === 'RESPONSIBLE_PERSON' || request.kind === 'PERSON_ATTRIBUTE';
-  if (takesRole !== (request.role !== null)) {
-    context.addIssue({ code: 'custom', path: ['role'], message: 'role is set exactly for person kinds' });
-  }
-});
+export const documentTemplateSetFieldKindRequestSchema = z
+  .strictObject({
+    id: identifierSchema,
+    list: z.string().min(1).nullable(),
+    name: z.string().min(1),
+    kind: templateFieldKindSchema,
+    attributeId: identifierSchema.nullable(),
+    role: z
+      .union([
+        z.strictObject({ roleId: identifierSchema }),
+        z.strictObject({ newRoleName: z.string() }),
+      ])
+      .nullable(),
+  })
+  .superRefine((request, context) => {
+    // The attribute is required for, and only allowed with, a person attribute field.
+    if ((request.kind === 'PERSON_ATTRIBUTE') !== (request.attributeId !== null)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['attributeId'],
+        message: 'attributeId is set exactly for PERSON_ATTRIBUTE',
+      });
+    }
+    // A role is required for, and only allowed with, a person field.
+    const takesRole = request.kind === 'RESPONSIBLE_PERSON' || request.kind === 'PERSON_ATTRIBUTE';
+    if (takesRole !== (request.role !== null)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['role'],
+        message: 'role is set exactly for person kinds',
+      });
+    }
+  });
 export const documentTemplateCreateRoleRequestSchema = z.strictObject({
   id: identifierSchema,
   list: z.string().min(1).nullable(),
   name: z.string(),
 });
-export const documentTemplateRenameRoleRequestSchema = z.strictObject({ id: identifierSchema, roleId: identifierSchema, name: z.string() });
-export const documentTemplateDeleteRoleRequestSchema = z.strictObject({ id: identifierSchema, roleId: identifierSchema });
+export const documentTemplateRenameRoleRequestSchema = z.strictObject({
+  id: identifierSchema,
+  roleId: identifierSchema,
+  name: z.string(),
+});
+export const documentTemplateDeleteRoleRequestSchema = z.strictObject({
+  id: identifierSchema,
+  roleId: identifierSchema,
+});
 const isOwnRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-  && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 // z.record reconstructs its output and drops an own `__proto__` key. Keep the
 // validated input object so every literal Word tag survives the IPC boundary.
-const stringValuesSchema = z.custom<Record<string, string>>((value) =>
-  isOwnRecord(value) && Object.values(value).every((entry) => typeof entry === 'string'));
-const listValuesSchema = z.custom<Record<string, Record<string, string>[]>>((value) =>
-  isOwnRecord(value) && Object.values(value).every((rows) =>
-    Array.isArray(rows) && rows.every((row) => stringValuesSchema.safeParse(row).success)));
-const generationValuesSchema = z.strictObject({ fields: stringValuesSchema, lists: listValuesSchema });
+const stringValuesSchema = z.custom<Record<string, string>>(
+  (value) => isOwnRecord(value) && Object.values(value).every((entry) => typeof entry === 'string'),
+);
+const listValuesSchema = z.custom<Record<string, Record<string, string>[]>>(
+  (value) =>
+    isOwnRecord(value) &&
+    Object.values(value).every(
+      (rows) =>
+        Array.isArray(rows) && rows.every((row) => stringValuesSchema.safeParse(row).success),
+    ),
+);
+const generationValuesSchema = z.strictObject({
+  fields: stringValuesSchema,
+  lists: listValuesSchema,
+});
 export type GenerationValuesRequest = z.infer<typeof generationValuesSchema>;
-export const generatedDocumentGenerateRequestSchema = z.strictObject({ templateId: identifierSchema, values: generationValuesSchema, title: z.string(), documentId: identifierSchema.nullable() });
-export const generatedDocumentListRequestSchema = z.strictObject({ query: z.string(), templateId: identifierSchema.optional(), documentId: identifierSchema.optional(), limit: z.number().int().positive().max(200), offset: z.number().int().nonnegative() });
+export const generatedDocumentGenerateRequestSchema = z.strictObject({
+  templateId: identifierSchema,
+  values: generationValuesSchema,
+  title: z.string(),
+  documentId: identifierSchema.nullable(),
+});
+export const generatedDocumentListRequestSchema = z.strictObject({
+  query: z.string(),
+  templateId: identifierSchema.optional(),
+  documentId: identifierSchema.optional(),
+  limit: z.number().int().positive().max(200),
+  offset: z.number().int().nonnegative(),
+});
 export const generatedDocumentGetValuesRequestSchema = z.strictObject({ id: identifierSchema });
-export const generatedDocumentRenameRequestSchema = z.strictObject({ id: identifierSchema, title: z.string() });
-export const generatedDocumentLinkRequestSchema = z.strictObject({ id: identifierSchema, documentId: identifierSchema });
+export const generatedDocumentRenameRequestSchema = z.strictObject({
+  id: identifierSchema,
+  title: z.string(),
+});
+export const generatedDocumentLinkRequestSchema = z.strictObject({
+  id: identifierSchema,
+  documentId: identifierSchema,
+});
 export const generatedDocumentUnlinkRequestSchema = z.strictObject({ id: identifierSchema });
 export const generatedDocumentDeleteRequestSchema = z.strictObject({ id: identifierSchema });
 export const generatedDocumentOpenRequestSchema = z.strictObject({ id: identifierSchema });
@@ -431,12 +529,16 @@ export type OperationPostRequest = z.infer<typeof operationPostRequestSchema>;
 export type OperationUpdateRequest = z.infer<typeof operationUpdateRequestSchema>;
 export type OperationBasisDocumentRequest = z.infer<typeof operationBasisDocumentRequestSchema>;
 export type OperationJournalRequest = z.infer<typeof operationJournalRequestSchema>;
-export type OperationAvailableBalancesRequest = z.infer<typeof operationAvailableBalancesRequestSchema>;
+export type OperationAvailableBalancesRequest = z.infer<
+  typeof operationAvailableBalancesRequestSchema
+>;
 export type OperationSourcePeopleRequest = z.infer<typeof operationSourcePeopleRequestSchema>;
 export type MovementPrimitive = z.infer<typeof movementPrimitiveSchema>;
 export type OperationTypeCreateRequest = z.infer<typeof operationTypeCreateRequestSchema>;
 export type OperationTypeRenameRequest = z.infer<typeof operationTypeRenameRequestSchema>;
-export type OperationTypeBasisDocumentRequest = z.infer<typeof operationTypeBasisDocumentRequestSchema>;
+export type OperationTypeBasisDocumentRequest = z.infer<
+  typeof operationTypeBasisDocumentRequestSchema
+>;
 export type OperationTypeListRequest = z.infer<typeof operationTypeListRequestSchema>;
 export type DocumentSearchRequest = z.infer<typeof documentSearchRequestSchema>;
 export type DocumentDetailsRequest = z.infer<typeof documentDetailsRequestSchema>;
@@ -450,16 +552,24 @@ export type ReferenceCreateRequest = z.infer<typeof referenceCreateRequestSchema
 export type ReferenceUpdateRequest = z.infer<typeof referenceUpdateRequestSchema>;
 export type ReferenceDeactivateRequest = z.infer<typeof referenceDeactivateRequestSchema>;
 export type DocumentTypeStatusesRequest = z.infer<typeof documentTypeStatusesRequestSchema>;
-export type DocumentTypeStatusFinalityRequest = z.infer<typeof documentTypeStatusFinalityRequestSchema>;
+export type DocumentTypeStatusFinalityRequest = z.infer<
+  typeof documentTypeStatusFinalityRequestSchema
+>;
 export type DocumentTypeListRequest = z.infer<typeof documentTypeListRequestSchema>;
 export type DocumentTypeCreateRequest = z.infer<typeof documentTypeCreateRequestSchema>;
 export type DocumentTypeRenameRequest = z.infer<typeof documentTypeRenameRequestSchema>;
-export type DocumentTypeRequiredFieldsRequest = z.infer<typeof documentTypeRequiredFieldsRequestSchema>;
-export type DocumentTypeCausesMovementRequest = z.infer<typeof documentTypeCausesMovementRequestSchema>;
+export type DocumentTypeRequiredFieldsRequest = z.infer<
+  typeof documentTypeRequiredFieldsRequestSchema
+>;
+export type DocumentTypeCausesMovementRequest = z.infer<
+  typeof documentTypeCausesMovementRequestSchema
+>;
 export type DocumentTypeStatusRouteRequest = z.infer<typeof documentTypeStatusRouteRequestSchema>;
 export type DocumentTypeDeactivateRequest = z.infer<typeof documentTypeDeactivateRequestSchema>;
 export type DocumentDeleteRequest = z.infer<typeof documentDeleteRequestSchema>;
 export type DocumentSignedRequest = z.infer<typeof documentSignedRequestSchema>;
 export type RecordTagsRequest = z.infer<typeof recordTagsRequestSchema>;
-export type OperationTypeAllowedDocumentTypesRequest = z.infer<typeof operationTypeAllowedDocumentTypesRequestSchema>;
+export type OperationTypeAllowedDocumentTypesRequest = z.infer<
+  typeof operationTypeAllowedDocumentTypesRequestSchema
+>;
 export type DataCreateDatabaseRequest = z.infer<typeof dataCreateDatabaseRequestSchema>;

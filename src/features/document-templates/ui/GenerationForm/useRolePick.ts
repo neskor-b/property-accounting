@@ -8,10 +8,14 @@ import type { CellTarget, RoleSubject } from './useGenerationInflection';
 type Form = {
   readonly getValues: UseFormGetValues<GenerationFormValues>;
   readonly setValue: UseFormSetValue<GenerationFormValues>;
-  readonly fillRole: (input: { readonly cells: readonly CellTarget[]; readonly subject: RoleSubject }) => Promise<void>;
+  readonly fillRole: (input: {
+    readonly cells: readonly CellTarget[];
+    readonly subject: RoleSubject;
+  }) => Promise<void>;
 };
 
-export type RolePicksPath = `rolePicks.${string}` | `lists.${number}.rows.${number}.rolePicks.${string}`;
+export type RolePicksPath =
+  `rolePicks.${string}` | `lists.${number}.rows.${number}.rolePicks.${string}`;
 
 const fieldLocative = { one: 'полі', few: 'полях', many: 'полях', other: 'полях' } as const;
 
@@ -20,7 +24,10 @@ const fieldLocative = { one: 'полі', few: 'полях', many: 'полях', 
 export function useRolePick({ getValues, setValue, fillRole }: Form) {
   const { modal } = AntdApp.useApp();
 
-  function confirmOverwrite(input: { readonly slot: FillSlot; readonly manualCount: number }): Promise<boolean> {
+  function confirmOverwrite(input: {
+    readonly slot: FillSlot;
+    readonly manualCount: number;
+  }): Promise<boolean> {
     return new Promise((resolve) => {
       modal.confirm({
         title: 'Перезаписати ручні правки?',

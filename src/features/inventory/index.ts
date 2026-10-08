@@ -5,7 +5,11 @@ export { InventoryItemSelect } from './ui/InventoryItemSelect';
 // The same for picking many cards at once: the document generation form adds list rows from them.
 export { InventoryItemsPicker } from './ui/InventoryItemsPicker';
 // Deleting a posted operation changes the balances and the history of the cards of its lines.
-export { invalidateAllInventory, invalidateInventory, invalidateInventoryCards } from './api/inventory-api';
+export {
+  invalidateAllInventory,
+  invalidateInventory,
+  invalidateInventoryCards,
+} from './api/inventory-api';
 // The operation wizard resolves the label and unit of the chosen line with the same light
 // summary that the property picker uses, not with the full card (see architecture.md
 // §5.1, «Доступний залишок — один запит на тримача»).

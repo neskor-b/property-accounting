@@ -18,7 +18,11 @@ function fakeInflector(options: { detected?: GrammaticalGender | null; failWith?
       nameCalls.push(input);
       const suffix = input.grammaticalCase === 'GENITIVE' ? 'а' : 'у';
       const mark = (part: string | null) => (part === null ? null : `${part}${suffix}`);
-      return { familyName: mark(input.familyName) ?? '', givenName: mark(input.givenName), patronymicName: mark(input.patronymicName) };
+      return {
+        familyName: mark(input.familyName) ?? '',
+        givenName: mark(input.givenName),
+        patronymicName: mark(input.patronymicName),
+      };
     },
   };
   return { inflector, nameCalls, detectCalls: () => detectCalls };
@@ -33,7 +37,12 @@ async function inflectOne(input: {
 }) {
   const fake = input.fake ?? fakeInflector();
   const result = await new InflectTemplateValues(fake.inflector).inflect([
-    { text: input.text, grammaticalCase: input.grammaticalCase ?? 'DATIVE', as: input.as, gender: input.gender ?? null },
+    {
+      text: input.text,
+      grammaticalCase: input.grammaticalCase ?? 'DATIVE',
+      as: input.as,
+      gender: input.gender ?? null,
+    },
   ]);
   if (!result.ok) throw new Error(`unexpected failure ${result.error.code}`);
   return { value: result.value[0], fake };
@@ -41,7 +50,11 @@ async function inflectOne(input: {
 
 describe('InflectTemplateValues', () => {
   it('returns nominative unchanged without calling the inflector', async () => {
-    const { value, fake } = await inflectOne({ text: 'Нескорожений Богдан', grammaticalCase: 'NOMINATIVE', as: 'PERSON_NAME' });
+    const { value, fake } = await inflectOne({
+      text: 'Нескорожений Богдан',
+      grammaticalCase: 'NOMINATIVE',
+      as: 'PERSON_NAME',
+    });
     expect(value).toEqual({ text: 'Нескорожений Богдан', warning: null });
     expect(fake.nameCalls).toEqual([]);
     expect(fake.detectCalls()).toBe(0);
@@ -56,7 +69,13 @@ describe('InflectTemplateValues', () => {
     const { value, fake } = await inflectOne({ text: 'Нескорожений Б.С.', as: 'PERSON_NAME' });
     expect(value).toEqual({ text: 'Нескороженийу Б.С.', warning: 'GENDER_UNKNOWN' });
     expect(fake.nameCalls).toEqual([
-      { gender: 'MASCULINE', grammaticalCase: 'DATIVE', familyName: 'Нескорожений', givenName: null, patronymicName: null },
+      {
+        gender: 'MASCULINE',
+        grammaticalCase: 'DATIVE',
+        familyName: 'Нескорожений',
+        givenName: null,
+        patronymicName: null,
+      },
     ]);
   });
 
@@ -74,7 +93,12 @@ describe('InflectTemplateValues', () => {
 
   it('lets an explicit gender win over detection and drops the warning', async () => {
     const fake = fakeInflector({ detected: 'MASCULINE' });
-    const { value } = await inflectOne({ fake, text: 'Іваненко О.П.', as: 'PERSON_NAME', gender: 'FEMININE' });
+    const { value } = await inflectOne({
+      fake,
+      text: 'Іваненко О.П.',
+      as: 'PERSON_NAME',
+      gender: 'FEMININE',
+    });
     expect(value.warning).toBeNull();
     expect(fake.nameCalls[0].gender).toBe('FEMININE');
     expect(fake.detectCalls()).toBe(0);
@@ -82,9 +106,17 @@ describe('InflectTemplateValues', () => {
 
   it('uses the detected gender when none is given', async () => {
     const fake = fakeInflector({ detected: 'FEMININE' });
-    const { value } = await inflectOne({ fake, text: 'Іваненко Олена Петрівна', as: 'PERSON_NAME' });
+    const { value } = await inflectOne({
+      fake,
+      text: 'Іваненко Олена Петрівна',
+      as: 'PERSON_NAME',
+    });
     expect(value.warning).toBeNull();
-    expect(fake.nameCalls[0]).toMatchObject({ gender: 'FEMININE', givenName: 'Олена', patronymicName: 'Петрівна' });
+    expect(fake.nameCalls[0]).toMatchObject({
+      gender: 'FEMININE',
+      givenName: 'Олена',
+      patronymicName: 'Петрівна',
+    });
   });
 
   it('ignores the gender for a phrase', async () => {
@@ -95,7 +127,9 @@ describe('InflectTemplateValues', () => {
   it('inflects each word of a phrase as a masculine family name and keeps fixed tokens', async () => {
     const { value, fake } = await inflectOne({ text: 'ст. старший солдат 3070', as: 'PHRASE' });
     expect(value).toEqual({ text: 'ст. старшийу солдату 3070', warning: null });
-    expect(fake.nameCalls.map((call) => [call.familyName, call.givenName, call.patronymicName])).toEqual([
+    expect(
+      fake.nameCalls.map((call) => [call.familyName, call.givenName, call.patronymicName]),
+    ).toEqual([
       ['старший', null, null],
       ['солдат', null, null],
     ]);
@@ -123,9 +157,12 @@ describe('InflectTemplateValues', () => {
   });
 
   it('turns an inflector exception into INFLECTION_FAILED', async () => {
-    const result = await new InflectTemplateValues(fakeInflector({ failWith: new Error('boom') }).inflector).inflect([
-      { text: 'солдат', grammaticalCase: 'DATIVE', as: 'PHRASE', gender: null },
-    ]);
-    expect(result).toEqual({ ok: false, error: { code: 'INFLECTION_FAILED', message: 'Не вдалося відмінити значення' } });
+    const result = await new InflectTemplateValues(
+      fakeInflector({ failWith: new Error('boom') }).inflector,
+    ).inflect([{ text: 'солдат', grammaticalCase: 'DATIVE', as: 'PHRASE', gender: null }]);
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'INFLECTION_FAILED', message: 'Не вдалося відмінити значення' },
+    });
   });
 });

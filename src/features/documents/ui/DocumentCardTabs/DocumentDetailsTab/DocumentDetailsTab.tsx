@@ -7,7 +7,6 @@ import {
 import { DocumentForm } from '../../DocumentForm';
 import type { DocumentCardDto } from '../../../../../shared/contracts';
 
-
 interface DocumentDetailsTabProps {
   document: DocumentCardDto;
 }

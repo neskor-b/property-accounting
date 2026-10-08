@@ -9,7 +9,12 @@ describe('CheckDataIntegrity', () => {
   it('reports a healthy database with a consistent projection', async () => {
     const report = await new CheckDataIntegrity(
       { checkStructure: async () => ({ ok: true, value: healthy }) },
-      { checkBalances: async () => ({ ok: true, value: { wasConsistent: true, operationCount: 1, balanceCount: 1 } }) },
+      {
+        checkBalances: async () => ({
+          ok: true,
+          value: { wasConsistent: true, operationCount: 1, balanceCount: 1 },
+        }),
+      },
       checkedAt,
     ).execute();
 
@@ -34,14 +39,24 @@ describe('CheckDataIntegrity', () => {
             references: {
               status: 'VIOLATED',
               problems: [
-                { table: 'inventory_items', rowId: 1, parentTable: 'accounting_books', constraintIndex: 0 },
+                {
+                  table: 'inventory_items',
+                  rowId: 1,
+                  parentTable: 'accounting_books',
+                  constraintIndex: 0,
+                },
               ],
               hasMore: false,
             },
           },
         }),
       },
-      { checkBalances: async () => ({ ok: true, value: { wasConsistent: false, operationCount: 1, balanceCount: 1 } }) },
+      {
+        checkBalances: async () => ({
+          ok: true,
+          value: { wasConsistent: false, operationCount: 1, balanceCount: 1 },
+        }),
+      },
       checkedAt,
     ).execute();
 
@@ -78,11 +93,19 @@ describe('CheckDataIntegrity', () => {
   });
 
   it('fails the whole report when the structure cannot be read', async () => {
-    const error = { code: 'STORAGE_FAILURE', message: 'Не вдалося виконати операцію з даними' } as const;
+    const error = {
+      code: 'STORAGE_FAILURE',
+      message: 'Не вдалося виконати операцію з даними',
+    } as const;
 
     const report = await new CheckDataIntegrity(
       { checkStructure: async () => ({ ok: false, error }) },
-      { checkBalances: async () => ({ ok: true, value: { wasConsistent: true, operationCount: 0, balanceCount: 0 } }) },
+      {
+        checkBalances: async () => ({
+          ok: true,
+          value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
+        }),
+      },
       checkedAt,
     ).execute();
 

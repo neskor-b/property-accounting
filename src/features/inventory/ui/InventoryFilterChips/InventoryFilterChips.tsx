@@ -38,7 +38,8 @@ export function InventoryFilterChips({
 
   const chips = inventoryFilterChips(filters, {
     bookName: (bookId) => books.data?.find((book) => book.id === bookId)?.name,
-    categoryName: (categoryId) => categories.data?.find((category) => category.id === categoryId)?.name,
+    categoryName: (categoryId) =>
+      categories.data?.find((category) => category.id === categoryId)?.name,
     locationName: (locationId) =>
       locations.data?.find((location) => location.id === locationId)?.name,
     personName: (personId) => persons.data?.find((person) => person.id === personId)?.name,

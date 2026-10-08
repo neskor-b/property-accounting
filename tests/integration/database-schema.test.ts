@@ -3,14 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  openDatabase,
-  type DatabaseContext,
-} from '../../src/infrastructure/database/connection';
-import {
-  createSchema,
-  SCHEMA_STAMP,
-} from '../../src/infrastructure/database/create-schema';
+import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
+import { createSchema, SCHEMA_STAMP } from '../../src/infrastructure/database/create-schema';
 import { getDatabasePath } from '../../src/infrastructure/paths';
 import { seedConfiguration } from '../support/seed-configuration';
 
@@ -90,15 +84,21 @@ afterEach(() => {
 describe('database schema', () => {
   it('creates document templates without a layout column', () => {
     const database = openBareDatabase();
-    const columns = database.sqlite.prepare('PRAGMA table_info(document_templates)').all() as { name: string }[];
+    const columns = database.sqlite.prepare('PRAGMA table_info(document_templates)').all() as {
+      name: string;
+    }[];
     expect(columns.map((column) => column.name)).toEqual([
-      'id', 'name', 'source_file_name', 'source_bytes', 'source_sha256', 'created_at', 'updated_at',
+      'id',
+      'name',
+      'source_file_name',
+      'source_bytes',
+      'source_sha256',
+      'created_at',
+      'updated_at',
     ]);
   });
   it('places the database in the injected Electron user-data directory', () => {
-    expect(getDatabasePath('/var/app-data')).toBe(
-      '/var/app-data/property-accounting.sqlite',
-    );
+    expect(getDatabasePath('/var/app-data')).toBe('/var/app-data/property-accounting.sqlite');
   });
 
   it('stores inventory numbers as text and rejects duplicate active numbers', () => {
@@ -144,14 +144,7 @@ describe('database schema', () => {
     insertInventoryItem.run('archived', '10002', 'Старий стіл', 'шт.', 10000, 0);
 
     expect(() =>
-      insertInventoryItem.run(
-        'active',
-        '10002',
-        'Новий стіл',
-        'шт.',
-        12000,
-        1,
-      ),
+      insertInventoryItem.run('active', '10002', 'Новий стіл', 'шт.', 12000, 1),
     ).toThrow();
   });
 
@@ -168,9 +161,9 @@ describe('database schema', () => {
     const readActiveFlag = (table: string, id: string): boolean =>
       Boolean(
         (
-          context.sqlite
-            .prepare(`SELECT is_active FROM ${table} WHERE id = ?`)
-            .get(id) as { is_active: number }
+          context.sqlite.prepare(`SELECT is_active FROM ${table} WHERE id = ?`).get(id) as {
+            is_active: number;
+          }
         ).is_active,
       );
 
@@ -193,7 +186,7 @@ describe('database schema', () => {
     const tablesWithActiveFlag = (
       context.sqlite
         .prepare(
-          "SELECT name FROM sqlite_master " +
+          'SELECT name FROM sqlite_master ' +
             "WHERE type = 'table' AND sql LIKE '%is_active%' ORDER BY name",
         )
         .all() as { name: string }[]
@@ -202,11 +195,7 @@ describe('database schema', () => {
     expect(tablesWithActiveFlag.length).toBeGreaterThan(0);
     for (const table of tablesWithActiveFlag) {
       expect
-        .soft(
-          () =>
-            context.sqlite.prepare(`UPDATE ${table} SET is_active = 2`).run(),
-          table,
-        )
+        .soft(() => context.sqlite.prepare(`UPDATE ${table} SET is_active = 2`).run(), table)
         .toThrow();
     }
   });
@@ -309,9 +298,7 @@ describe('database schema', () => {
 
     const reopenedContext = openTrackedDatabase(databasePath);
     expect(
-      reopenedContext.sqlite
-        .prepare('SELECT name FROM locations WHERE id = ?')
-        .get('location-a'),
+      reopenedContext.sqlite.prepare('SELECT name FROM locations WHERE id = ?').get('location-a'),
     ).toEqual({ name: 'Склад' });
     expect(
       reopenedContext.sqlite
@@ -336,15 +323,25 @@ describe('database schema', () => {
     first.sqlite.exec('DROP TABLE location_person_assignments');
     first.close();
     const reopened = openTrackedDatabase(path);
-    expect(reopened.sqlite.prepare("SELECT name FROM sqlite_master WHERE name = 'location_person_assignments'").get()).toBeUndefined();
+    expect(
+      reopened.sqlite
+        .prepare("SELECT name FROM sqlite_master WHERE name = 'location_person_assignments'")
+        .get(),
+    ).toBeUndefined();
     expect(reopened.sqlite.prepare('SELECT count(*) AS n FROM locations').get()).toEqual({ n: 1 });
   });
 
   it('rejects TEXT and unknown values in document template field kinds', () => {
     const context = openTestDatabase();
-    context.sqlite.prepare(`INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
-      VALUES ('t', 'Акт', 'a.docx', x'00', 'd', 'now', 'now')`).run();
-    const insert = context.sqlite.prepare("INSERT INTO document_template_field_kinds (template_id, list_name, field_name, kind) VALUES ('t', '', 'ПІБ', ?)");
+    context.sqlite
+      .prepare(
+        `INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
+      VALUES ('t', 'Акт', 'a.docx', x'00', 'd', 'now', 'now')`,
+      )
+      .run();
+    const insert = context.sqlite.prepare(
+      "INSERT INTO document_template_field_kinds (template_id, list_name, field_name, kind) VALUES ('t', '', 'ПІБ', ?)",
+    );
 
     expect(() => insert.run('TEXT')).toThrow(/CHECK/);
     expect(() => insert.run('FOO')).toThrow(/CHECK/);
@@ -353,9 +350,15 @@ describe('database schema', () => {
 
   it('stores person roles only', () => {
     const context = openTestDatabase();
-    context.sqlite.prepare(`INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
-      VALUES ('t', 'Акт', 'a.docx', x'00', 'd', 'now', 'now')`).run();
-    const insert = context.sqlite.prepare("INSERT INTO document_template_roles (id, template_id, list_name, name, name_folded, kind, created_at) VALUES (?, 't', '', 'Здав', 'здав', ?, 'now')");
+    context.sqlite
+      .prepare(
+        `INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
+      VALUES ('t', 'Акт', 'a.docx', x'00', 'd', 'now', 'now')`,
+      )
+      .run();
+    const insert = context.sqlite.prepare(
+      "INSERT INTO document_template_roles (id, template_id, list_name, name, name_folded, kind, created_at) VALUES (?, 't', '', 'Здав', 'здав', ?, 'now')",
+    );
 
     expect(() => insert.run('r1', 'OTHER')).toThrow(/CHECK/);
     expect(() => insert.run('r3', 'INVENTORY')).toThrow(/CHECK/);
@@ -364,22 +367,44 @@ describe('database schema', () => {
 
   it('deletes roles and field roles with their template', () => {
     const context = openTestDatabase();
-    context.sqlite.prepare(`INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
-      VALUES ('t', 'Акт', 'a.docx', x'00', 'd', 'now', 'now')`).run();
-    context.sqlite.prepare("INSERT INTO document_template_roles (id, template_id, list_name, name, name_folded, kind, created_at) VALUES ('r1', 't', '', 'Здав', 'здав', 'PERSON', 'now')").run();
-    context.sqlite.prepare("INSERT INTO document_template_field_roles (template_id, list_name, field_name, role_id) VALUES ('t', '', 'ПІБ', 'r1')").run();
+    context.sqlite
+      .prepare(
+        `INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
+      VALUES ('t', 'Акт', 'a.docx', x'00', 'd', 'now', 'now')`,
+      )
+      .run();
+    context.sqlite
+      .prepare(
+        "INSERT INTO document_template_roles (id, template_id, list_name, name, name_folded, kind, created_at) VALUES ('r1', 't', '', 'Здав', 'здав', 'PERSON', 'now')",
+      )
+      .run();
+    context.sqlite
+      .prepare(
+        "INSERT INTO document_template_field_roles (template_id, list_name, field_name, role_id) VALUES ('t', '', 'ПІБ', 'r1')",
+      )
+      .run();
 
     context.sqlite.prepare("DELETE FROM document_templates WHERE id = 't'").run();
 
-    expect(context.sqlite.prepare('SELECT COUNT(*) AS total FROM document_template_roles').get()).toEqual({ total: 0 });
-    expect(context.sqlite.prepare('SELECT COUNT(*) AS total FROM document_template_field_roles').get()).toEqual({ total: 0 });
+    expect(
+      context.sqlite.prepare('SELECT COUNT(*) AS total FROM document_template_roles').get(),
+    ).toEqual({ total: 0 });
+    expect(
+      context.sqlite.prepare('SELECT COUNT(*) AS total FROM document_template_field_roles').get(),
+    ).toEqual({ total: 0 });
   });
 
   it('rejects NOMINATIVE and unknown values in document template field cases', () => {
     const context = openTestDatabase();
-    context.sqlite.prepare(`INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
-      VALUES ('t', 'Акт', 'a.docx', x'00', 'd', 'now', 'now')`).run();
-    const insert = context.sqlite.prepare("INSERT INTO document_template_field_cases (template_id, list_name, field_name, grammatical_case) VALUES ('t', '', 'ПІБ', ?)");
+    context.sqlite
+      .prepare(
+        `INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
+      VALUES ('t', 'Акт', 'a.docx', x'00', 'd', 'now', 'now')`,
+      )
+      .run();
+    const insert = context.sqlite.prepare(
+      "INSERT INTO document_template_field_cases (template_id, list_name, field_name, grammatical_case) VALUES ('t', '', 'ПІБ', ?)",
+    );
 
     expect(() => insert.run('NOMINATIVE')).toThrow(/CHECK/);
     expect(() => insert.run('FOO')).toThrow(/CHECK/);
@@ -466,13 +491,7 @@ describe('database schema', () => {
           (id, operation_type_id, state, operation_date, destination_location_id)
           VALUES (?, ?, ?, ?, ?)`,
       )
-      .run(
-        'operation-fractional',
-        'receipt-external',
-        'DRAFT',
-        '2026-08-12',
-        'location-a',
-      );
+      .run('operation-fractional', 'receipt-external', 'DRAFT', '2026-08-12', 'location-a');
 
     expect(() =>
       context.sqlite
@@ -481,12 +500,7 @@ describe('database schema', () => {
             (id, operation_id, inventory_item_id, quantity_milli)
             VALUES (?, ?, ?, ?)`,
         )
-        .run(
-          'line-fractional',
-          'operation-fractional',
-          'inventory-a',
-          1.5,
-        ),
+        .run('line-fractional', 'operation-fractional', 'inventory-a', 1.5),
     ).toThrow();
   });
 
@@ -530,7 +544,8 @@ describe('database schema', () => {
     it('leaves every configuration table empty for the user to fill', () => {
       const context = openBareDatabase();
       const countOf = (table: string) =>
-        (context.sqlite.prepare(`SELECT COUNT(*) AS rows FROM ${table}`).get() as { rows: number }).rows;
+        (context.sqlite.prepare(`SELECT COUNT(*) AS rows FROM ${table}`).get() as { rows: number })
+          .rows;
 
       expect({
         operationTypes: countOf('operation_types'),
@@ -605,35 +620,39 @@ describe('baseline schema', () => {
     const sqlite = new BetterSqlite3(':memory:');
     createSchema(sqlite);
 
-    const names = (sqlite
-      .prepare("SELECT name FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name")
-      .all() as { name: string }[]).map((row) => row.name);
+    const names = (
+      sqlite
+        .prepare('SELECT name FROM sqlite_master WHERE sql IS NOT NULL ORDER BY name')
+        .all() as { name: string }[]
+    ).map((row) => row.name);
 
-    expect(names).toEqual(expect.arrayContaining([
-      'accounting_books',
-      'balances',
-      'document_links',
-      'document_registers',
-      'document_type_statuses',
-      'document_types',
-      'documents',
-      'inventory_items',
-      'location_person_assignments',
-      'locations',
-      'operation_line_service_origins',
-      'operation_lines',
-      'operation_type_document_types',
-      'operation_types',
-      'operations',
-      'responsible_people',
-      'statuses',
-      'balance_share_unique',
-      'operation_lines_service_operation_idx',
-      'inventory_number_unique',
-      'operation_type_name_unique',
-      'operation_posted_at_insert_valid',
-      'operation_posted_at_update_valid',
-    ]));
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'accounting_books',
+        'balances',
+        'document_links',
+        'document_registers',
+        'document_type_statuses',
+        'document_types',
+        'documents',
+        'inventory_items',
+        'location_person_assignments',
+        'locations',
+        'operation_line_service_origins',
+        'operation_lines',
+        'operation_type_document_types',
+        'operation_types',
+        'operations',
+        'responsible_people',
+        'statuses',
+        'balance_share_unique',
+        'operation_lines_service_operation_idx',
+        'inventory_number_unique',
+        'operation_type_name_unique',
+        'operation_posted_at_insert_valid',
+        'operation_posted_at_update_valid',
+      ]),
+    );
     sqlite.close();
   });
 
@@ -648,9 +667,15 @@ describe('baseline schema', () => {
     expect(schema).toBeDefined();
     expect(schema?.sql).toContain('id TEXT PRIMARY KEY NOT NULL');
     expect(schema?.sql).toContain('name TEXT NOT NULL');
-    expect(schema?.sql).toContain('is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))');
-    expect(schema?.sql).toContain("created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))");
-    expect(schema?.sql).toContain("updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))");
+    expect(schema?.sql).toContain(
+      'is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))',
+    );
+    expect(schema?.sql).toContain(
+      "created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+    );
+    expect(schema?.sql).toContain(
+      "updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+    );
 
     sqlite.close();
   });
@@ -666,9 +691,15 @@ describe('baseline schema', () => {
     expect(schema).toBeDefined();
     expect(schema?.sql).toContain('id TEXT PRIMARY KEY NOT NULL');
     expect(schema?.sql).toContain('name TEXT NOT NULL');
-    expect(schema?.sql).toContain('is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))');
-    expect(schema?.sql).toContain("created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))");
-    expect(schema?.sql).toContain("updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))");
+    expect(schema?.sql).toContain(
+      'is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1))',
+    );
+    expect(schema?.sql).toContain(
+      "created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+    );
+    expect(schema?.sql).toContain(
+      "updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+    );
 
     sqlite.close();
   });
@@ -696,8 +727,12 @@ describe('baseline schema', () => {
     `);
     const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
     expect(() => createSchema(sqlite)).toThrow(/несумісн/);
-    expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(schema);
-    expect(sqlite.prepare('SELECT * FROM legacy_records').all()).toEqual([{ id: 'retained', value: 'original' }]);
+    expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(
+      schema,
+    );
+    expect(sqlite.prepare('SELECT * FROM legacy_records').all()).toEqual([
+      { id: 'retained', value: 'original' },
+    ]);
     sqlite.close();
   });
 
@@ -712,7 +747,9 @@ describe('baseline schema', () => {
     const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
     expect(SCHEMA_STAMP).toBe(5);
     expect(() => createSchema(sqlite)).toThrow(/несумісн/);
-    expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(schema);
+    expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(
+      schema,
+    );
     sqlite.close();
   });
 
@@ -720,23 +757,35 @@ describe('baseline schema', () => {
     const sqlite = new BetterSqlite3(':memory:');
     createSchema(sqlite);
     const columns = (table: string) =>
-      (sqlite.prepare(`PRAGMA table_info(${table})`).all() as {
-        name: string;
-        type: string;
-        notnull: number;
-      }[]).filter((column) => column.name === 'service_operation_id');
+      (
+        sqlite.prepare(`PRAGMA table_info(${table})`).all() as {
+          name: string;
+          type: string;
+          notnull: number;
+        }[]
+      ).filter((column) => column.name === 'service_operation_id');
     const foreignKeys = (table: string) =>
-      (sqlite.prepare(`PRAGMA foreign_key_list(${table})`).all() as {
-        from: string;
-        table: string;
-      }[]).filter((key) => key.from === 'service_operation_id');
+      (
+        sqlite.prepare(`PRAGMA foreign_key_list(${table})`).all() as {
+          from: string;
+          table: string;
+        }[]
+      ).filter((key) => key.from === 'service_operation_id');
     const indexSql = (name: string) =>
-      (sqlite.prepare('SELECT sql FROM sqlite_master WHERE name = ?').get(name) as
-        | { sql: string }
-        | undefined)?.sql;
+      (
+        sqlite.prepare('SELECT sql FROM sqlite_master WHERE name = ?').get(name) as
+          { sql: string } | undefined
+      )?.sql;
 
     expect(columns('operation_lines')).toEqual([
-      { cid: expect.any(Number), name: 'service_operation_id', type: 'TEXT', notnull: 0, dflt_value: null, pk: 0 },
+      {
+        cid: expect.any(Number),
+        name: 'service_operation_id',
+        type: 'TEXT',
+        notnull: 0,
+        dflt_value: null,
+        pk: 0,
+      },
     ]);
     expect(columns('balances')).toHaveLength(0);
     for (const table of ['operation_lines', 'balances']) {
@@ -749,15 +798,11 @@ describe('baseline schema', () => {
     expect(indexSql('operation_lines_service_operation_idx')).toContain(
       'WHERE service_operation_id IS NOT NULL',
     );
-    expect(indexSql('balance_share_unique')).toContain(
-      "COALESCE(served_since, '')",
-    );
+    expect(indexSql('balance_share_unique')).toContain("COALESCE(served_since, '')");
     expect(indexSql('balance_named_holder_unique')).toBeUndefined();
     expect(indexSql('balance_unassigned_holder_unique')).toBeUndefined();
     expect(
-      sqlite
-        .prepare("SELECT 1 FROM sqlite_master WHERE name LIKE 'inventory_item_service%'")
-        .get(),
+      sqlite.prepare("SELECT 1 FROM sqlite_master WHERE name LIKE 'inventory_item_service%'").get(),
     ).toBeUndefined();
     sqlite.close();
   });
@@ -768,7 +813,9 @@ describe('baseline schema', () => {
     sqlite.exec('DROP INDEX operations_posted_order_idx');
     const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
     createSchema(sqlite);
-    expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(schema);
+    expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(
+      schema,
+    );
     sqlite.close();
   });
 
@@ -787,9 +834,11 @@ describe('baseline schema', () => {
     const sqlite = new BetterSqlite3(':memory:');
     createSchema(sqlite);
 
-    const tablesWithActiveFlag = (sqlite
-      .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND sql LIKE '%is_active%'")
-      .all() as { name: string; sql: string }[]);
+    const tablesWithActiveFlag = sqlite
+      .prepare(
+        "SELECT name, sql FROM sqlite_master WHERE type = 'table' AND sql LIKE '%is_active%'",
+      )
+      .all() as { name: string; sql: string }[];
 
     expect(tablesWithActiveFlag.length).toBeGreaterThan(0);
     for (const table of tablesWithActiveFlag) {
@@ -824,11 +873,13 @@ describe('document configuration', () => {
   it('a fixture route has four steps with exactly one final status', () => {
     const sqlite = open();
     const rows = sqlite
-      .prepare(`SELECT document_type_id AS documentTypeId,
+      .prepare(
+        `SELECT document_type_id AS documentTypeId,
                        COUNT(*) AS steps,
                        SUM(is_final) AS finals
                 FROM document_type_statuses
-                GROUP BY document_type_id`)
+                GROUP BY document_type_id`,
+      )
       .all() as { documentTypeId: string; steps: number; finals: number }[];
 
     expect(rows).toHaveLength(6);
@@ -842,9 +893,11 @@ describe('document configuration', () => {
   it('the fixture basis document allowlist covers the five operation types that need one', () => {
     const sqlite = open();
     const rows = sqlite
-      .prepare(`SELECT operation_type_id AS operationTypeId, document_type_id AS documentTypeId
+      .prepare(
+        `SELECT operation_type_id AS operationTypeId, document_type_id AS documentTypeId
                 FROM operation_type_document_types
-                ORDER BY operation_type_id, document_type_id`)
+                ORDER BY operation_type_id, document_type_id`,
+      )
       .all();
 
     expect(rows).toEqual([
@@ -861,12 +914,16 @@ describe('document configuration', () => {
   it('accepts a document without a number and without a date', () => {
     const sqlite = open();
     sqlite
-      .prepare(`INSERT INTO documents (id, document_type_id, status_id)
-                VALUES ('doc-1', 'distribution-sheet', 'drafted')`)
+      .prepare(
+        `INSERT INTO documents (id, document_type_id, status_id)
+                VALUES ('doc-1', 'distribution-sheet', 'drafted')`,
+      )
       .run();
 
     const row = sqlite
-      .prepare('SELECT number, document_date AS documentDate, is_signed AS isSigned FROM documents WHERE id = ?')
+      .prepare(
+        'SELECT number, document_date AS documentDate, is_signed AS isSigned FROM documents WHERE id = ?',
+      )
       .get('doc-1');
 
     expect(row).toEqual({ number: null, documentDate: null, isSigned: 0 });
@@ -875,14 +932,22 @@ describe('document configuration', () => {
 
   it('stores the registration entry number as free text but the register as a reference', () => {
     const sqlite = open();
-    sqlite.exec(`INSERT INTO document_registers (id, name) VALUES ('register-outgoing', 'Журнал вихідних')`);
+    sqlite.exec(
+      `INSERT INTO document_registers (id, name) VALUES ('register-outgoing', 'Журнал вихідних')`,
+    );
     sqlite
-      .prepare(`INSERT INTO documents (id, document_type_id, status_id, register_id, register_entry_number, registered_on)
-                VALUES ('doc-2', 'demand-invoice', 'drafted', 'register-outgoing', '17/б', '2026-08-14')`)
+      .prepare(
+        `INSERT INTO documents (id, document_type_id, status_id, register_id, register_entry_number, registered_on)
+                VALUES ('doc-2', 'demand-invoice', 'drafted', 'register-outgoing', '17/б', '2026-08-14')`,
+      )
       .run();
 
     expect(
-      sqlite.prepare('SELECT register_id AS registerId, register_entry_number AS entry FROM documents WHERE id = ?').get('doc-2'),
+      sqlite
+        .prepare(
+          'SELECT register_id AS registerId, register_entry_number AS entry FROM documents WHERE id = ?',
+        )
+        .get('doc-2'),
     ).toEqual({ registerId: 'register-outgoing', entry: '17/б' });
     sqlite.close();
   });
@@ -892,8 +957,10 @@ describe('document configuration', () => {
 
     expect(() =>
       sqlite
-        .prepare(`INSERT INTO documents (id, document_type_id, status_id, register_id)
-                  VALUES ('doc-bad-register', 'demand-invoice', 'drafted', 'no-such-register')`)
+        .prepare(
+          `INSERT INTO documents (id, document_type_id, status_id, register_id)
+                  VALUES ('doc-bad-register', 'demand-invoice', 'drafted', 'no-such-register')`,
+        )
         .run(),
     ).toThrow();
     sqlite.close();
@@ -903,8 +970,10 @@ describe('document configuration', () => {
     const sqlite = open();
     expect(() =>
       sqlite
-        .prepare(`INSERT INTO documents (id, document_type_id, status_id, is_signed)
-                  VALUES ('doc-3', 'demand-invoice', 'drafted', 2)`)
+        .prepare(
+          `INSERT INTO documents (id, document_type_id, status_id, is_signed)
+                  VALUES ('doc-3', 'demand-invoice', 'drafted', 2)`,
+        )
         .run(),
     ).toThrow();
     sqlite.close();
@@ -914,8 +983,10 @@ describe('document configuration', () => {
     const sqlite = open();
     expect(() =>
       sqlite
-        .prepare(`INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
-                  VALUES ('write-off', 'no-such-type')`)
+        .prepare(
+          `INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
+                  VALUES ('write-off', 'no-such-type')`,
+        )
         .run(),
     ).toThrow();
     sqlite.close();
@@ -925,8 +996,10 @@ describe('document configuration', () => {
     const sqlite = open();
     expect(() =>
       sqlite
-        .prepare(`INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
-                  VALUES ('write-off', 'write-off-act')`)
+        .prepare(
+          `INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
+                  VALUES ('write-off', 'write-off-act')`,
+        )
         .run(),
     ).toThrow();
     sqlite.close();

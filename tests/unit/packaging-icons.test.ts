@@ -52,8 +52,8 @@ describe('native dependency packaging', () => {
   });
 
   it('configures native Node binaries to be unpacked from the ASAR archive', () => {
-    expect(
-      forgeConfig.plugins?.some((plugin) => plugin instanceof AutoUnpackNativesPlugin),
-    ).toBe(true);
+    expect(forgeConfig.plugins?.some((plugin) => plugin instanceof AutoUnpackNativesPlugin)).toBe(
+      true,
+    );
   });
 });

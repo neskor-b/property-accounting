@@ -19,8 +19,9 @@ const stateOptions: Array<{ value: InventoryFilterValues['state']; label: string
   { value: 'ALL', label: 'Усі' },
 ];
 
-const serviceStateOptions = (['STORED', 'PARTIAL', 'IN_SERVICE'] as const satisfies readonly InventoryServiceStateFilter[])
-  .map((value) => ({ value, label: serviceStateLabels[value] }));
+const serviceStateOptions = (
+  ['STORED', 'PARTIAL', 'IN_SERVICE'] as const satisfies readonly InventoryServiceStateFilter[]
+).map((value) => ({ value, label: serviceStateLabels[value] }));
 
 // Edits a local draft of the list's applied filters and reports the finished draft via `onApply`.
 type InventoryFilterDrawerProps = {
@@ -117,7 +118,10 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
           disabled={categories.isError}
           value={draft.categoryId}
           // Deactivated categories stay selectable for the same reason as the book field above.
-          options={(categories.data ?? []).map((category) => ({ value: category.id, label: category.name }))}
+          options={(categories.data ?? []).map((category) => ({
+            value: category.id,
+            label: category.name,
+          }))}
           onChange={(value) => setDraft({ ...draft, categoryId: value ?? null })}
         />
         <Select
@@ -130,7 +134,10 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
           disabled={locations.isError}
           value={draft.locationId}
           // Deactivated locations stay selectable for the same reason as the book field above.
-          options={(locations.data ?? []).map((location) => ({ value: location.id, label: location.name }))}
+          options={(locations.data ?? []).map((location) => ({
+            value: location.id,
+            label: location.name,
+          }))}
           onChange={(value) => setDraft({ ...draft, locationId: value ?? null })}
         />
         <Select
@@ -176,9 +183,13 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
           onChange={(value) => setDraft({ ...draft, documentId: value === '' ? null : value })}
           onBlur={() => undefined}
           // A type tab with no documents is not an empty catalog: the notice names the catalog.
-          emptyNotice={documentTypeId === null
-            ? <Typography.Text type="secondary">Немає документів, пов'язаних з майном</Typography.Text>
-            : null}
+          emptyNotice={
+            documentTypeId === null ? (
+              <Typography.Text type="secondary">
+                Немає документів, пов'язаних з майном
+              </Typography.Text>
+            ) : null
+          }
           popupAction={null}
           popupHeader={<DocumentTypeTabs value={documentTypeId} onChange={setDocumentTypeId} />}
         />

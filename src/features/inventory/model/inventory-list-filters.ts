@@ -36,7 +36,14 @@ export type InventoryFilterValues = {
 /** The subset of `InventorySearchParams` that `inventoryFilterPatch` writes back to the route. */
 export type InventoryFilterPatch = Pick<
   InventorySearchParams,
-  'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'documentId' | 'state' | 'serviceState'
+  | 'bookId'
+  | 'categoryId'
+  | 'sheet'
+  | 'locationId'
+  | 'personId'
+  | 'documentId'
+  | 'state'
+  | 'serviceState'
 >;
 
 export type InventoryFilterChip = {
@@ -201,7 +208,10 @@ export function inventoryFilterChips(
   }
 
   if (filters.serviceState !== null) {
-    chips.push({ key: 'serviceState', label: `Експлуатація: ${serviceStateLabels[filters.serviceState]}` });
+    chips.push({
+      key: 'serviceState',
+      label: `Експлуатація: ${serviceStateLabels[filters.serviceState]}`,
+    });
   }
 
   if (filters.documentId !== null) {

@@ -20,18 +20,31 @@ export function LocationPage() {
 
   const header = { backTo: '/settings', backSearch: { tab: 'locations' } } as const;
   if (locations.isLoading || people.isLoading) {
-    return <Page title="Місце зберігання" {...header}><LoadingState description="Завантаження місця зберігання…" /></Page>;
+    return (
+      <Page title="Місце зберігання" {...header}>
+        <LoadingState description="Завантаження місця зберігання…" />
+      </Page>
+    );
   }
   const loadFailure = locations.isError ? locations.error : people.isError ? people.error : null;
   if (loadFailure) {
     return (
       <Page title="Місце зберігання" {...header}>
-        <AlertState description={publicErrorOf(loadFailure, 'Не вдалося завантажити місце зберігання')?.message} />
+        <AlertState
+          description={
+            publicErrorOf(loadFailure, 'Не вдалося завантажити місце зберігання')?.message
+          }
+        />
       </Page>
     );
   }
   const location = locations.data?.find((candidate) => candidate.id === locationId) ?? null;
-  if (!location) return <Page title="Місце зберігання" {...header}><EmptyState description="Місце зберігання не знайдено" /></Page>;
+  if (!location)
+    return (
+      <Page title="Місце зберігання" {...header}>
+        <EmptyState description="Місце зберігання не знайдено" />
+      </Page>
+    );
 
   const everyone = people.data ?? [];
   const assigned = everyone.filter((person) => person.locationIds.includes(locationId));
@@ -43,17 +56,32 @@ export function LocationPage() {
       subtitle={
         <Space size="small" wrap>
           {location.isActive ? <Tag color="success">Активне</Tag> : <Tag>Неактивне</Tag>}
-          <span>{mode === 'edit' ? 'Редагування' : 'Картка місця зберігання'} · оновлено {formatDateTime(location.updatedAt)}</span>
+          <span>
+            {mode === 'edit' ? 'Редагування' : 'Картка місця зберігання'} · оновлено{' '}
+            {formatDateTime(location.updatedAt)}
+          </span>
         </Space>
       }
       {...header}
-      actions={mode === 'view' ? (
-        <Button type="primary" onClick={() => void navigate({ search: (current) => ({ ...current, mode: 'edit' }) })}>Редагувати</Button>
-      ) : null}
+      actions={
+        mode === 'view' ? (
+          <Button
+            type="primary"
+            onClick={() => void navigate({ search: (current) => ({ ...current, mode: 'edit' }) })}
+          >
+            Редагувати
+          </Button>
+        ) : null
+      }
     >
       {mode === 'edit' ? (
         <Card>
-          <LocationForm location={location} people={everyone} onSaved={showView} onCancel={showView} />
+          <LocationForm
+            location={location}
+            people={everyone}
+            onSaved={showView}
+            onCancel={showView}
+          />
         </Card>
       ) : (
         <LocationDetails location={location} assigned={assigned} />

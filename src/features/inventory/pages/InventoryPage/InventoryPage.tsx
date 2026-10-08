@@ -1,9 +1,6 @@
 import { Alert, App as AntdApp, Button, Flex, Space } from 'antd';
 import { Link, useLinkProps } from '@tanstack/react-router';
-import {
-  failureNotification,
-  RendererError,
-} from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification, RendererError } from '../../../../renderer/lib/invoke-accounting-api';
 import { Page, RouteSearchField } from '../../../../renderer/lib/components';
 import {
   useExportInventoryListMutation,

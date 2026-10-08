@@ -1,6 +1,10 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PersonAttributeDto, ResponsiblePersonDto } from '../../../shared/contracts';
-import type { LocationUpdateRequest, ResponsiblePersonCreateRequest, ResponsiblePersonUpdateRequest } from '../../../shared/schemas';
+import type {
+  LocationUpdateRequest,
+  ResponsiblePersonCreateRequest,
+  ResponsiblePersonUpdateRequest,
+} from '../../../shared/schemas';
 import { invokeAccountingApi, publicErrorOf } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateHome } from '../../home';
 import { invalidateReferenceOptions, useDeactivateReference } from '../../references';
@@ -13,23 +17,30 @@ const responsiblePeopleKeys = {
 };
 
 export function usePersonAttributesQuery() {
-  return useQuery(queryOptions({
-    queryKey: responsiblePeopleKeys.attributes(),
-    queryFn: (): Promise<readonly PersonAttributeDto[]> => invokeAccountingApi(
-      () => window.accountingApi.responsiblePeople.listAttributes(),
-      'Не вдалося завантажити реквізити осіб',
-    ),
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: responsiblePeopleKeys.attributes(),
+      queryFn: (): Promise<readonly PersonAttributeDto[]> =>
+        invokeAccountingApi(
+          () => window.accountingApi.responsiblePeople.listAttributes(),
+          'Не вдалося завантажити реквізити осіб',
+        ),
+    }),
+  );
 }
 
 export function useResponsiblePeopleQuery(input: { readonly includeInactive: boolean }) {
-  return useQuery(queryOptions({
-    queryKey: responsiblePeopleKeys.list(input.includeInactive),
-    queryFn: (): Promise<readonly ResponsiblePersonDto[]> => invokeAccountingApi(
-      () => window.accountingApi.responsiblePeople.list({ includeInactive: input.includeInactive }),
-      'Не вдалося завантажити відповідальних осіб',
-    ),
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: responsiblePeopleKeys.list(input.includeInactive),
+      queryFn: (): Promise<readonly ResponsiblePersonDto[]> =>
+        invokeAccountingApi(
+          () =>
+            window.accountingApi.responsiblePeople.list({ includeInactive: input.includeInactive }),
+          'Не вдалося завантажити відповідальних осіб',
+        ),
+    }),
+  );
 }
 
 function useInvalidateAttributes() {
@@ -40,10 +51,11 @@ function useInvalidateAttributes() {
 export function useCreatePersonAttribute() {
   const invalidate = useInvalidateAttributes();
   return useMutation({
-    mutationFn: (name: string): Promise<PersonAttributeDto> => invokeAccountingApi(
-      () => window.accountingApi.responsiblePeople.createAttribute(name),
-      'Не вдалося створити реквізит',
-    ),
+    mutationFn: (name: string): Promise<PersonAttributeDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.responsiblePeople.createAttribute(name),
+        'Не вдалося створити реквізит',
+      ),
     onSuccess: invalidate,
   });
 }
@@ -51,10 +63,11 @@ export function useCreatePersonAttribute() {
 export function useRenamePersonAttribute() {
   const invalidate = useInvalidateAttributes();
   return useMutation({
-    mutationFn: (request: { readonly id: string; readonly name: string }): Promise<void> => invokeAccountingApi(
-      () => window.accountingApi.responsiblePeople.renameAttribute(request),
-      'Не вдалося перейменувати реквізит',
-    ),
+    mutationFn: (request: { readonly id: string; readonly name: string }): Promise<void> =>
+      invokeAccountingApi(
+        () => window.accountingApi.responsiblePeople.renameAttribute(request),
+        'Не вдалося перейменувати реквізит',
+      ),
     onSuccess: invalidate,
   });
 }
@@ -62,10 +75,11 @@ export function useRenamePersonAttribute() {
 export function useSetAttributeShownInTable() {
   const invalidate = useInvalidateAttributes();
   return useMutation({
-    mutationFn: (request: { readonly id: string; readonly shown: boolean }): Promise<void> => invokeAccountingApi(
-      () => window.accountingApi.responsiblePeople.setAttributeShownInTable(request),
-      'Не вдалося змінити показ реквізиту в таблиці',
-    ),
+    mutationFn: (request: { readonly id: string; readonly shown: boolean }): Promise<void> =>
+      invokeAccountingApi(
+        () => window.accountingApi.responsiblePeople.setAttributeShownInTable(request),
+        'Не вдалося змінити показ реквізиту в таблиці',
+      ),
     onSuccess: invalidate,
   });
 }
@@ -73,10 +87,11 @@ export function useSetAttributeShownInTable() {
 export function useActivatePersonAttribute() {
   const invalidate = useInvalidateAttributes();
   return useMutation({
-    mutationFn: (id: string): Promise<void> => invokeAccountingApi(
-      () => window.accountingApi.responsiblePeople.activateAttribute(id),
-      'Не вдалося активувати реквізит',
-    ),
+    mutationFn: (id: string): Promise<void> =>
+      invokeAccountingApi(
+        () => window.accountingApi.responsiblePeople.activateAttribute(id),
+        'Не вдалося активувати реквізит',
+      ),
     onSuccess: invalidate,
   });
 }
@@ -84,10 +99,11 @@ export function useActivatePersonAttribute() {
 export function useDeactivatePersonAttribute() {
   const invalidate = useInvalidateAttributes();
   return useMutation({
-    mutationFn: (id: string): Promise<void> => invokeAccountingApi(
-      () => window.accountingApi.responsiblePeople.deactivateAttribute(id),
-      'Не вдалося деактивувати реквізит',
-    ),
+    mutationFn: (id: string): Promise<void> =>
+      invokeAccountingApi(
+        () => window.accountingApi.responsiblePeople.deactivateAttribute(id),
+        'Не вдалося деактивувати реквізит',
+      ),
     onSuccess: invalidate,
   });
 }
@@ -95,10 +111,11 @@ export function useDeactivatePersonAttribute() {
 export function useDeletePersonAttribute() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string): Promise<void> => invokeAccountingApi(
-      () => window.accountingApi.responsiblePeople.deleteAttribute(id),
-      'Не вдалося видалити реквізит',
-    ),
+    mutationFn: (id: string): Promise<void> =>
+      invokeAccountingApi(
+        () => window.accountingApi.responsiblePeople.deleteAttribute(id),
+        'Не вдалося видалити реквізит',
+      ),
     // Deletion also removes person values, so both attribute and person queries change.
     onSuccess: () => queryClient.invalidateQueries({ queryKey: responsiblePeopleKeys.all }),
   });
@@ -119,27 +136,30 @@ function usePersonSaveEffects() {
       ]);
     },
     onError: async (error: unknown) => {
-      if (publicErrorOf(error, '')?.code.startsWith('PERSON_ATTRIBUTE_')) await invalidateAttributes();
+      if (publicErrorOf(error, '')?.code.startsWith('PERSON_ATTRIBUTE_'))
+        await invalidateAttributes();
     },
   };
 }
 
 export function useCreateResponsiblePerson() {
   return useMutation({
-    mutationFn: (request: ResponsiblePersonCreateRequest): Promise<{ readonly id: string }> => invokeAccountingApi(
-      () => window.accountingApi.responsiblePeople.create(request),
-      'Не вдалося створити відповідальну особу',
-    ),
+    mutationFn: (request: ResponsiblePersonCreateRequest): Promise<{ readonly id: string }> =>
+      invokeAccountingApi(
+        () => window.accountingApi.responsiblePeople.create(request),
+        'Не вдалося створити відповідальну особу',
+      ),
     ...usePersonSaveEffects(),
   });
 }
 
 export function useUpdateResponsiblePerson() {
   return useMutation({
-    mutationFn: (request: ResponsiblePersonUpdateRequest): Promise<void> => invokeAccountingApi(
-      () => window.accountingApi.responsiblePeople.update(request),
-      'Не вдалося зберегти відповідальну особу',
-    ),
+    mutationFn: (request: ResponsiblePersonUpdateRequest): Promise<void> =>
+      invokeAccountingApi(
+        () => window.accountingApi.responsiblePeople.update(request),
+        'Не вдалося зберегти відповідальну особу',
+      ),
     ...usePersonSaveEffects(),
   });
 }
@@ -149,10 +169,11 @@ export function useUpdateResponsiblePerson() {
 export function useUpdateLocation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (request: LocationUpdateRequest): Promise<void> => invokeAccountingApi(
-      () => window.accountingApi.locations.update(request),
-      'Не вдалося зберегти місце зберігання',
-    ),
+    mutationFn: (request: LocationUpdateRequest): Promise<void> =>
+      invokeAccountingApi(
+        () => window.accountingApi.locations.update(request),
+        'Не вдалося зберегти місце зберігання',
+      ),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: responsiblePeopleKeys.people() }),

@@ -19,11 +19,7 @@ export function resolveBalanceHealth(
   consistency: Result<BalanceCheckDto, AppError>,
 ): Result<BalanceHealthDto, AppError> {
   if (consistency.ok) {
-    return ok(
-      consistency.value.wasConsistent
-        ? { status: 'CONSISTENT' }
-        : { status: 'MISMATCH' },
-    );
+    return ok(consistency.value.wasConsistent ? { status: 'CONSISTENT' } : { status: 'MISMATCH' });
   }
   if (consistency.error.code === 'INCONSISTENT_JOURNAL') {
     return ok({ status: 'UNREPLAYABLE', message: consistency.error.message });

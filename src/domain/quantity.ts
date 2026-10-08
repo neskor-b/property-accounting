@@ -23,16 +23,11 @@ export function formatQuantityMilli(quantityMilli: number): string {
 }
 
 export type QuantityError = {
-  readonly code:
-    | 'QUANTITY_NOT_INTEGER'
-    | 'QUANTITY_NOT_POSITIVE'
-    | 'QUANTITY_TOO_LARGE';
+  readonly code: 'QUANTITY_NOT_INTEGER' | 'QUANTITY_NOT_POSITIVE' | 'QUANTITY_TOO_LARGE';
   readonly message: string;
 };
 
-export function validateQuantityMilli(
-  quantityMilli: number,
-): Result<void, QuantityError> {
+export function validateQuantityMilli(quantityMilli: number): Result<void, QuantityError> {
   if (!Number.isSafeInteger(quantityMilli)) {
     return err({
       code: 'QUANTITY_NOT_INTEGER',

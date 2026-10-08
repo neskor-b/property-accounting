@@ -1,11 +1,20 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import type { InventoryCardRecord, InventoryCardWriter } from '../../application/ports/inventory-card-writer';
+import type {
+  InventoryCardRecord,
+  InventoryCardWriter,
+} from '../../application/ports/inventory-card-writer';
 
-function writeCategory(transaction: BetterSqlite3.Database, id: string, categoryId: string | null): void {
+function writeCategory(
+  transaction: BetterSqlite3.Database,
+  id: string,
+  categoryId: string | null,
+): void {
   transaction.prepare('DELETE FROM inventory_item_categories WHERE inventory_item_id = ?').run(id);
   if (categoryId !== null) {
     transaction
-      .prepare('INSERT INTO inventory_item_categories (inventory_item_id, category_id) VALUES (?, ?)')
+      .prepare(
+        'INSERT INTO inventory_item_categories (inventory_item_id, category_id) VALUES (?, ?)',
+      )
       .run(id, categoryId);
   }
 }
@@ -78,9 +87,9 @@ export class SqliteInventoryCardWriter implements InventoryCardWriter<BetterSqli
   }
 
   public readInventoryNumber(transaction: BetterSqlite3.Database, id: string): string | null {
-    const row = transaction.prepare('SELECT inventory_number AS inventoryNumber FROM inventory_items WHERE id = ?').get(id) as
-      | { readonly inventoryNumber: string }
-      | undefined;
+    const row = transaction
+      .prepare('SELECT inventory_number AS inventoryNumber FROM inventory_items WHERE id = ?')
+      .get(id) as { readonly inventoryNumber: string } | undefined;
     return row?.inventoryNumber ?? null;
   }
 }

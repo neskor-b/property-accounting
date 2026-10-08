@@ -24,10 +24,7 @@ import {
 } from '../../api/reference-api';
 import { referenceCopy } from '../../lib/reference-copy';
 import { ReferenceNameModal } from '../ReferenceNameModal';
-import {
-  failureNotification,
-  publicErrorOf,
-} from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 import { formatDateTime } from '../../../../renderer/lib/format-date';
@@ -75,7 +72,11 @@ export function ReferenceSection({ kind, query, searchField, renderName }: Refer
       const created = await creation.mutateAsync(name);
       nameModal.close();
       if (kind === 'LOCATION') {
-        void navigate({ to: '/settings/locations/$locationId', params: { locationId: created.id }, search: { mode: 'edit' } });
+        void navigate({
+          to: '/settings/locations/$locationId',
+          params: { locationId: created.id },
+          search: { mode: 'edit' },
+        });
       }
       return;
     } else {
@@ -89,9 +90,7 @@ export function ReferenceSection({ kind, query, searchField, renderName }: Refer
       await deactivation.mutateAsync(record.id);
       setDeactivationTarget(null);
     } catch (error) {
-      notification.error(
-        failureNotification(error, 'Не вдалося деактивувати довідниковий запис'),
-      );
+      notification.error(failureNotification(error, 'Не вдалося деактивувати довідниковий запис'));
     }
   }
 
@@ -192,7 +191,10 @@ export function ReferenceSection({ kind, query, searchField, renderName }: Refer
         pagination={false}
         locale={{
           emptyText: isSearchMiss ? (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`Нічого не знайдено за запитом «${query.trim()}»`} />
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={`Нічого не знайдено за запитом «${query.trim()}»`}
+            />
           ) : (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={copy.emptyMessage}>
               <Button onClick={openCreate}>{copy.createLabel}</Button>

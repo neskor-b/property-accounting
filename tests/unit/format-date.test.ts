@@ -6,5 +6,6 @@ describe('formatDate', () => {
 });
 
 describe('formatDateTime', () => {
-  it('formats a timestamp', () => expect(formatDateTime('2026-10-06T09:05:00')).toBe('06.10.2026 09:05'));
+  it('formats a timestamp', () =>
+    expect(formatDateTime('2026-10-06T09:05:00')).toBe('06.10.2026 09:05'));
 });

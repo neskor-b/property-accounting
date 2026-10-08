@@ -25,10 +25,7 @@ export interface OperationTypeQuery {
 export interface OperationTypeAdministration {
   list(includeInactive: boolean): Result<readonly OperationTypeDto[], AppError>;
   create(input: CreateOperationTypeInput): Result<OperationTypeDto, AppError>;
-  rename(
-    operationTypeId: string,
-    name: string,
-  ): Result<OperationTypeDto, AppError>;
+  rename(operationTypeId: string, name: string): Result<OperationTypeDto, AppError>;
   setBasisDocumentRequired(
     operationTypeId: string,
     required: boolean,
@@ -41,5 +38,4 @@ export interface OperationTypeAdministration {
   hasPostedOperations(operationTypeId: string): Result<boolean, AppError>;
 }
 
-export type OperationTypeRepository = OperationTypeQuery &
-  OperationTypeAdministration;
+export type OperationTypeRepository = OperationTypeQuery & OperationTypeAdministration;

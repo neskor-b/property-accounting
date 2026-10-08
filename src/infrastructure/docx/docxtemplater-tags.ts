@@ -16,20 +16,32 @@ type StructuredTag = {
 
 type SyntaxErrorProperties = { id?: string; xtag?: string };
 
-const sourceFailure: TemplateSourceError = { code: 'TEMPLATE_SOURCE_UNREADABLE', message: 'Не вдалося прочитати файл шаблону DOCX' };
+const sourceFailure: TemplateSourceError = {
+  code: 'TEMPLATE_SOURCE_UNREADABLE',
+  message: 'Не вдалося прочитати файл шаблону DOCX',
+};
 
 function explanation(properties: SyntaxErrorProperties): string {
   switch (properties.id) {
-    case 'unclosed_tag': return 'Мітку не закрито: бракує `}`';
-    case 'unopened_tag': return 'Зайва `}` без відкривальної `{`';
-    case 'unclosed_loop': return 'Список відкрито, але не закрито: бракує `{/назва}`';
-    case 'unopened_loop': return 'Список закрито, але не відкрито: бракує `{#назва}`';
-    case 'closing_tag_does_not_match_opening_tag': return 'Назва в `{/…}` не збігається з `{#…}`';
-    case 'loop_position_invalid': return 'Мітки початку й кінця списку розташовано в несумісних частинах документа або таблиці';
-    case 'unbalanced_loop_tags': return 'Мітки початку й кінця списку не збалансовано';
+    case 'unclosed_tag':
+      return 'Мітку не закрито: бракує `}`';
+    case 'unopened_tag':
+      return 'Зайва `}` без відкривальної `{`';
+    case 'unclosed_loop':
+      return 'Список відкрито, але не закрито: бракує `{/назва}`';
+    case 'unopened_loop':
+      return 'Список закрито, але не відкрито: бракує `{#назва}`';
+    case 'closing_tag_does_not_match_opening_tag':
+      return 'Назва в `{/…}` не збігається з `{#…}`';
+    case 'loop_position_invalid':
+      return 'Мітки початку й кінця списку розташовано в несумісних частинах документа або таблиці';
+    case 'unbalanced_loop_tags':
+      return 'Мітки початку й кінця списку не збалансовано';
     case 'duplicate_open_tag':
-    case 'duplicate_close_tag': return 'Подвоєна дужка `{{` або `}}`';
-    default: return 'Помилка розмітки: перевірте парні мітки та їхнє розташування в документі';
+    case 'duplicate_close_tag':
+      return 'Подвоєна дужка `{{` або `}}`';
+    default:
+      return 'Помилка розмітки: перевірте парні мітки та їхнє розташування в документі';
   }
 }
 
@@ -38,10 +50,15 @@ function syntaxFailure(cause: unknown): TemplateMarkupError | null {
   const properties = cause.properties as { errors?: unknown };
   if (!Array.isArray(properties.errors)) return null;
   return {
-    code: 'TEMPLATE_MARKUP_INVALID', message: 'Розмітка шаблону містить помилки',
+    code: 'TEMPLATE_MARKUP_INVALID',
+    message: 'Розмітка шаблону містить помилки',
     issues: properties.errors.map((failure: { properties?: SyntaxErrorProperties }) => {
       const details = failure.properties ?? {};
-      return { tag: details.xtag ?? '', problem: 'SYNTAX' as const, explanation: explanation(details) };
+      return {
+        tag: details.xtag ?? '',
+        problem: 'SYNTAX' as const,
+        explanation: explanation(details),
+      };
     }),
   };
 }
@@ -52,11 +69,14 @@ function toTemplateTag(part: StructuredTag): TemplateTag {
   const children = (part.subparsed ?? []).map(toTemplateTag);
   if (name === '.') return { kind: 'UNSUPPORTED', name, raw, children };
   if (part.type === 'placeholder' && !part.module) return { kind: 'FIELD', name, raw, children };
-  if (part.type === 'placeholder' && part.module === 'loop' && !part.inverted) return { kind: 'LIST', name, raw, children };
+  if (part.type === 'placeholder' && part.module === 'loop' && !part.inverted)
+    return { kind: 'LIST', name, raw, children };
   return { kind: 'UNSUPPORTED', name, raw, children };
 }
 
-export function readTemplateTags(bytes: Uint8Array): Result<readonly TemplateTag[], TemplateSourceError | TemplateMarkupError> {
+export function readTemplateTags(
+  bytes: Uint8Array,
+): Result<readonly TemplateTag[], TemplateSourceError | TemplateMarkupError> {
   let zip: PizZip;
   try {
     zip = new PizZip(bytes);
@@ -66,13 +86,23 @@ export function readTemplateTags(bytes: Uint8Array): Result<readonly TemplateTag
   }
   try {
     const inspect = new InspectModule();
-    new Docxtemplater(zip, { paragraphLoop: true, linebreaks: true, nullGetter: () => '', errorLogging: false, modules: [inspect] });
+    new Docxtemplater(zip, {
+      paragraphLoop: true,
+      linebreaks: true,
+      nullGetter: () => '',
+      errorLogging: false,
+      modules: [inspect],
+    });
     const parts = inspect.getTemplatedFiles().sort((left, right) => {
       if (left === 'word/document.xml') return -1;
       if (right === 'word/document.xml') return 1;
       return left.localeCompare(right);
     });
-    return ok(parts.flatMap((file) => inspect.getStructuredTags(file).map((part) => toTemplateTag(part as StructuredTag))));
+    return ok(
+      parts.flatMap((file) =>
+        inspect.getStructuredTags(file).map((part) => toTemplateTag(part as StructuredTag)),
+      ),
+    );
   } catch (cause) {
     return err(syntaxFailure(cause) ?? sourceFailure);
   }

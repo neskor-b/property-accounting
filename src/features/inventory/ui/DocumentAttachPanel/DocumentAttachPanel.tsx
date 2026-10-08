@@ -6,7 +6,11 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import type { DocumentDto } from '../../../../shared/contracts';
 import { SearchSelect } from '../../../../renderer/lib/components';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import { DocumentCreateModal, formatDocumentLabel, useDocumentOptionSource } from '../../../documents';
+import {
+  DocumentCreateModal,
+  formatDocumentLabel,
+  useDocumentOptionSource,
+} from '../../../documents';
 import { useInventoryAttachDocumentMutation } from '../../api/inventory-api';
 import { inventoryDocumentLinkSchema } from '../../model/inventory-document-link-schema';
 import styles from './DocumentAttachPanel.module.css';
@@ -22,7 +26,10 @@ type DocumentAttachPanelProps = {
  * transactions (design §3.7): when the attachment fails the document already exists, so the
  * failure says so and retries the attachment alone.
  */
-export function DocumentAttachPanel({ inventoryItemId, attachedDocumentIds }: DocumentAttachPanelProps) {
+export function DocumentAttachPanel({
+  inventoryItemId,
+  attachedDocumentIds,
+}: DocumentAttachPanelProps) {
   const { notification } = AntdApp.useApp();
   const attach = useInventoryAttachDocumentMutation(inventoryItemId);
   const [isCreating, setIsCreating] = useState(false);
@@ -85,21 +92,25 @@ export function DocumentAttachPanel({ inventoryItemId, attachedDocumentIds }: Do
 
   return (
     <Flex gap="small" align="flex-start" wrap>
-      <Controller control={control} name="documentId" render={({ field }) => (
-        <SearchSelect
-          id="inventory-document-attach"
-          className={styles.documentSelect}
-          label="Документ для прикріплення"
-          placeholder="Оберіть існуючий документ"
-          source={candidates}
-          value={field.value}
-          onChange={field.onChange}
-          onBlur={field.onBlur}
-          disabled={attach.isPending}
-          emptyNotice={<Typography.Text type="secondary">Документів ще немає</Typography.Text>}
-          popupAction={null}
-        />
-      )} />
+      <Controller
+        control={control}
+        name="documentId"
+        render={({ field }) => (
+          <SearchSelect
+            id="inventory-document-attach"
+            className={styles.documentSelect}
+            label="Документ для прикріплення"
+            placeholder="Оберіть існуючий документ"
+            source={candidates}
+            value={field.value}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            disabled={attach.isPending}
+            emptyNotice={<Typography.Text type="secondary">Документів ще немає</Typography.Text>}
+            popupAction={null}
+          />
+        )}
+      />
       <Button
         type="primary"
         icon={<PaperClipOutlined aria-hidden="true" />}

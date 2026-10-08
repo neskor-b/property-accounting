@@ -19,7 +19,11 @@ type ReferenceSelectProps = {
   readonly onBlur: () => void;
   // Two listed blocks instead of one when at least one active record belongs to `ids`; otherwise
   // one list without groups. Only the order and labels: the choice is not restricted.
-  readonly preferred?: { readonly ids: ReadonlySet<string>; readonly label: string; readonly othersLabel: string };
+  readonly preferred?: {
+    readonly ids: ReadonlySet<string>;
+    readonly label: string;
+    readonly othersLabel: string;
+  };
   // Only these records (plus the current value so it does not vanish from the field); the create action is hidden.
   readonly allowedIds?: ReadonlySet<string>;
   readonly disabled?: boolean;
@@ -55,11 +59,16 @@ export function ReferenceSelect({
   const visibleOptions = entries
     .filter((entry) => allowedIds === undefined || allowedIds.has(entry.id) || entry.id === value)
     .map((entry) => ({ value: entry.id, label: entry.name, disabled: !entry.isActive }));
-  const preferredOptions = preferred ? visibleOptions.filter((option) => !option.disabled && preferred.ids.has(option.value)) : [];
+  const preferredOptions = preferred
+    ? visibleOptions.filter((option) => !option.disabled && preferred.ids.has(option.value))
+    : [];
   const otherOptions = visibleOptions.filter((option) => !preferredOptions.includes(option));
   const isGrouped = preferred !== undefined && preferredOptions.length > 0;
   // A record chosen from «other» keeps the group expanded: otherwise the field would show a raw identifier.
-  const isOthersShown = isOthersExpanded || searchText.trim() !== '' || otherOptions.some((option) => option.value === value);
+  const isOthersShown =
+    isOthersExpanded ||
+    searchText.trim() !== '' ||
+    otherOptions.some((option) => option.value === value);
   const options: SelectProps['options'] = isGrouped
     ? [
         { label: preferred.label, options: preferredOptions },

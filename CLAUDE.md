@@ -4,14 +4,14 @@ Local Electron application for property accounting. Ukrainian interface, single 
 
 ## Source of truth
 
-| Question                   | Document                                                        |
-| -------------------------- | --------------------------------------------------------------- |
-| What the system does       | `docs/spec.md`                                                   |
-| What is already built      | `docs/status.md`                                                 |
-| Why these choices          | `docs/architecture.md`                                           |
-| What order to build in     | the single active plan in `docs/superpowers/plans/`, if any      |
-| How to write renderer code | `docs/rules/renderer.md`                                         |
-| How to write backend code  | `docs/rules/backend.md`                                          |
+| Question                   | Document                                                    |
+| -------------------------- | ----------------------------------------------------------- |
+| What the system does       | `docs/spec.md`                                              |
+| What is already built      | `docs/status.md`                                            |
+| Why these choices          | `docs/architecture.md`                                      |
+| What order to build in     | the single active plan in `docs/superpowers/plans/`, if any |
+| How to write renderer code | `docs/rules/renderer.md`                                    |
+| How to write backend code  | `docs/rules/backend.md`                                     |
 
 Read the specification before changing application behaviour. Treat it and the active implementation plan as mandatory. If they conflict, stop and resolve the conflict explicitly before implementing.
 
@@ -21,19 +21,19 @@ Read the specification before changing application behaviour. Treat it and the a
 
 ## Stack — who owns what
 
-| Concern                      | Tool                                | Rule                                                              |
-| ---------------------------- | ----------------------------------- | ----------------------------------------------------------------- |
-| Desktop shell                | Electron                            | Privileged work never happens in renderer                         |
-| Language                     | TypeScript                          |                                                                   |
-| UI                           | React 19                            | `ref` is a prop; no `forwardRef`                                  |
-| Components                   | Ant Design 6 + `@ant-design/icons`  | Presentation only. Never owns form state                          |
-| Styling                      | Theme tokens, then CSS Modules      | No preprocessor. Never a selector on `.ant-*`                     |
-| Async/IPC state              | TanStack Query                      | Single `QueryClient` in the renderer composition root             |
-| Routing, filters, pagination | TanStack Router                     | Hash history. Browser history breaks under `file://`              |
-| Form state                   | React Hook Form                     | Sole form engine                                                  |
-| Validation                   | Zod                                 | Via `@hookform/resolvers/zod`; also validates route search params |
-| Persistence                  | SQLite (`better-sqlite3`)           | Raw SQL. No ORM                                                   |
-| Tests                        | Vitest (backend only)               |                                                                   |
+| Concern                      | Tool                               | Rule                                                              |
+| ---------------------------- | ---------------------------------- | ----------------------------------------------------------------- |
+| Desktop shell                | Electron                           | Privileged work never happens in renderer                         |
+| Language                     | TypeScript                         |                                                                   |
+| UI                           | React 19                           | `ref` is a prop; no `forwardRef`                                  |
+| Components                   | Ant Design 6 + `@ant-design/icons` | Presentation only. Never owns form state                          |
+| Styling                      | Theme tokens, then CSS Modules     | No preprocessor. Never a selector on `.ant-*`                     |
+| Async/IPC state              | TanStack Query                     | Single `QueryClient` in the renderer composition root             |
+| Routing, filters, pagination | TanStack Router                    | Hash history. Browser history breaks under `file://`              |
+| Form state                   | React Hook Form                    | Sole form engine                                                  |
+| Validation                   | Zod                                | Via `@hookform/resolvers/zod`; also validates route search params |
+| Persistence                  | SQLite (`better-sqlite3`)          | Raw SQL. No ORM                                                   |
+| Tests                        | Vitest (backend only)              |                                                                   |
 
 Licences: MIT and Unlicense only. Anything else needs written approval recorded in the spec or plan.
 
@@ -79,7 +79,7 @@ Business invariants live in `domain` or `application` — never in JSX, event ha
 
 ## Design principles
 
-These hold in every zone. They come from John Ousterhout, *A Philosophy of Software Design*, and Robert C. Martin, *Clean Code*; where the two disagree (comments), Ousterhout wins.
+These hold in every zone. They come from John Ousterhout, _A Philosophy of Software Design_, and Robert C. Martin, _Clean Code_; where the two disagree (comments), Ousterhout wins.
 
 - **Deep modules.** A module's interface is much simpler than what it hides. A pattern written by hand for the third time becomes one module with a narrow interface; shallow layers that only pass values through are merged.
 - **One decision, one place.** A closed set (movement mechanisms, statuses) maps to copy and behaviour through one exhaustive `Record`, never through conditionals repeated across files. A key format, a failure-code-to-field mapping, a delay lives in one module that every consumer imports.

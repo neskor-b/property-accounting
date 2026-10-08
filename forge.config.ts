@@ -7,10 +7,7 @@ import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
 
-const runtimeDependencyPaths = [
-  '/node_modules/better-sqlite3',
-  '/node_modules/node-addon-api',
-];
+const runtimeDependencyPaths = ['/node_modules/better-sqlite3', '/node_modules/node-addon-api'];
 
 const config: ForgeConfig = {
   packagerConfig: {

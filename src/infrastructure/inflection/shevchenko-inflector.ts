@@ -18,7 +18,10 @@ const inflectIn = {
 
 /** The only module that imports `shevchenko`; absent name parts are never passed to it. */
 export class ShevchenkoInflector implements Inflector {
-  async detectGender(input: { givenName: string | null; patronymicName: string | null }): Promise<GrammaticalGender | null> {
+  async detectGender(input: {
+    givenName: string | null;
+    patronymicName: string | null;
+  }): Promise<GrammaticalGender | null> {
     if (input.givenName === null && input.patronymicName === null) return null;
     const detected = await shevchenko.detectGender({
       ...(input.givenName === null ? {} : { givenName: input.givenName }),
@@ -29,7 +32,9 @@ export class ShevchenkoInflector implements Inflector {
     return null;
   }
 
-  async inflectName(input: PersonNameParts & { gender: GrammaticalGender; grammaticalCase: IndirectCase }): Promise<PersonNameParts> {
+  async inflectName(
+    input: PersonNameParts & { gender: GrammaticalGender; grammaticalCase: IndirectCase },
+  ): Promise<PersonNameParts> {
     const inflected = await inflectIn[input.grammaticalCase]({
       gender: genders[input.gender],
       familyName: input.familyName,
@@ -39,7 +44,8 @@ export class ShevchenkoInflector implements Inflector {
     return {
       familyName: inflected.familyName ?? input.familyName,
       givenName: input.givenName === null ? null : (inflected.givenName ?? input.givenName),
-      patronymicName: input.patronymicName === null ? null : (inflected.patronymicName ?? input.patronymicName),
+      patronymicName:
+        input.patronymicName === null ? null : (inflected.patronymicName ?? input.patronymicName),
     };
   }
 }

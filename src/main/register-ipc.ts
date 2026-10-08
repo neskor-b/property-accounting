@@ -89,18 +89,31 @@ type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
 export type IpcServices = {
   inventoryDocuments: Pick<ManageInventoryDocuments, 'attach' | 'detach'>;
-  documentTemplates: Pick<ManageDocumentTemplates, 'list' | 'get' | 'import' | 'rename' | 'delete' | 'readOriginal' | 'setFieldKind' | 'setFieldCase'>;
+  documentTemplates: Pick<
+    ManageDocumentTemplates,
+    | 'list'
+    | 'get'
+    | 'import'
+    | 'rename'
+    | 'delete'
+    | 'readOriginal'
+    | 'setFieldKind'
+    | 'setFieldCase'
+  >;
   templateRoles: Pick<ManageTemplateRoles, 'create' | 'rename' | 'delete'>;
   inflectTemplateValues: Pick<InflectTemplateValues, 'inflect'>;
-  responsiblePersonAttributes: Pick<ManageResponsiblePersonAttributes, 'list' | 'create' | 'rename' | 'setShownInTable' | 'activate' | 'deactivate' | 'delete'>;
+  responsiblePersonAttributes: Pick<
+    ManageResponsiblePersonAttributes,
+    'list' | 'create' | 'rename' | 'setShownInTable' | 'activate' | 'deactivate' | 'delete'
+  >;
   responsiblePeople: Pick<ManageResponsiblePeople, 'list' | 'create' | 'update'>;
   locations: Pick<ManageLocations, 'update'>;
   generateDocument: Pick<GenerateDocument, 'generate'>;
-  generatedDocuments: Pick<ManageGeneratedDocuments, 'list' | 'getValues' | 'rename' | 'link' | 'unlink' | 'delete' | 'readFile'>;
-  inventory: Pick<
-    ManageInventory,
-    'search' | 'getCard' | 'create' | 'update' | 'archive'
+  generatedDocuments: Pick<
+    ManageGeneratedDocuments,
+    'list' | 'getValues' | 'rename' | 'link' | 'unlink' | 'delete' | 'readFile'
   >;
+  inventory: Pick<ManageInventory, 'search' | 'getCard' | 'create' | 'update' | 'archive'>;
   inventoryExport: Pick<ExportInventoryList, 'describe' | 'execute'>;
   operations: Pick<
     PostOperation,
@@ -118,7 +131,15 @@ export type IpcServices = {
   >;
   documents: Pick<
     ManageDocuments,
-    'list' | 'getCard' | 'create' | 'update' | 'setStatus' | 'setSigned' | 'delete' | 'linkDocuments' | 'unlinkDocuments'
+    | 'list'
+    | 'getCard'
+    | 'create'
+    | 'update'
+    | 'setStatus'
+    | 'setSigned'
+    | 'delete'
+    | 'linkDocuments'
+    | 'unlinkDocuments'
   >;
   documentTypes: Pick<
     ManageDocumentTypes,
@@ -132,10 +153,7 @@ export type IpcServices = {
     | 'setStatusFinality'
     | 'deactivate'
   >;
-  references: Pick<
-    ManageReferences,
-    'list' | 'create' | 'update' | 'deactivate'
-  >;
+  references: Pick<ManageReferences, 'list' | 'create' | 'update' | 'deactivate'>;
   recordTags: Pick<ManageRecordTags, 'setDocumentTags' | 'setOperationTags'>;
   data: {
     readonly rebuildBalances: RebuildBalances['execute'];
@@ -147,10 +165,7 @@ export type IpcServices = {
   home: Pick<ViewHome, 'execute'>;
 };
 
-export type IpcHandler = (
-  event: IpcMainInvokeEvent,
-  request: unknown,
-) => Promise<Result<unknown>>;
+export type IpcHandler = (event: IpcMainInvokeEvent, request: unknown) => Promise<Result<unknown>>;
 
 type IpcRegistrar = {
   handle(channel: string, handler: IpcHandler): void;
@@ -185,7 +200,10 @@ export type RegisterIpcHandlersInput = {
   readonly chooseTemplateSource: () => Promise<{ fileName: string; bytes: Uint8Array } | null>;
   readonly chooseGeneratedDestination: (suggestedFileName: string) => Promise<string | null>;
   readonly writeFile: (path: string, bytes: Uint8Array) => void;
-  readonly openReadOnlyCopy: (input: { fileName: string; bytes: Uint8Array }) => Promise<{ status: 'OPENED' | 'REVEALED' }>;
+  readonly openReadOnlyCopy: (input: {
+    fileName: string;
+    bytes: Uint8Array;
+  }) => Promise<{ status: 'OPENED' | 'REVEALED' }>;
 };
 
 const invalidRequest: PublicError = {
@@ -230,7 +248,11 @@ export function publicResult<Value>(input: {
   if (input.result.ok) {
     return success(input.result.value);
   }
-  if (input.result.error.code === 'STORAGE_FAILURE' || input.result.error.code === 'TEMPLATE_RENDER_FAILED' || input.result.error.code === 'INFLECTION_FAILED') {
+  if (
+    input.result.error.code === 'STORAGE_FAILURE' ||
+    input.result.error.code === 'TEMPLATE_RENDER_FAILED' ||
+    input.result.error.code === 'INFLECTION_FAILED'
+  ) {
     recordUnexpectedFailure(input.diagnostics, {
       code: input.result.error.code,
       module: input.channel,
@@ -245,10 +267,18 @@ export function publicResult<Value>(input: {
     });
   }
   if (input.result.error.code === 'TEMPLATE_MARKUP_INVALID') {
-    return failure({ code: input.result.error.code, message: input.result.error.message, issues: input.result.error.issues });
+    return failure({
+      code: input.result.error.code,
+      message: input.result.error.message,
+      issues: input.result.error.issues,
+    });
   }
   if (input.result.error.code === 'GENERATION_VALUES_INVALID') {
-    return failure({ code: input.result.error.code, message: input.result.error.message, keys: input.result.error.keys });
+    return failure({
+      code: input.result.error.code,
+      message: input.result.error.message,
+      keys: input.result.error.keys,
+    });
   }
   return failure({
     code: input.result.error.code,
@@ -327,7 +357,8 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
     data,
     home,
   } = input.services;
-  const command = (channel: IpcChannel) =>
+  const command =
+    (channel: IpcChannel) =>
     <Value>(value: ApplicationResult<Value>) =>
       publicResult({ result: value, diagnostics: input.diagnostics, channel });
 
@@ -335,17 +366,53 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   registerResponsiblePeopleIpc(input);
   registerLocationsIpc(input);
 
-  register(input, { channel: ipcChannels.inventoryAttachDocument, schema: inventoryDocumentLinkRequestSchema, invoke: (request) => input.services.inventoryDocuments.attach(request), mapValue: command(ipcChannels.inventoryAttachDocument) });
-  register(input, { channel: ipcChannels.inventoryDetachDocument, schema: inventoryDocumentLinkRequestSchema, invoke: (request) => input.services.inventoryDocuments.detach(request), mapValue: command(ipcChannels.inventoryDetachDocument) });
-  register(input, { channel: ipcChannels.inventorySearch, schema: inventorySearchRequestSchema, invoke: (request) => inventory.search(request) });
-  register(input, { channel: ipcChannels.inventoryGetCard, schema: identifierRequestSchema, invoke: ({ id }) => inventory.getCard(id) });
-  register(input, { channel: ipcChannels.inventoryCreate, schema: inventoryCreateRequestSchema, invoke: (request) => inventory.create(request), mapValue: command(ipcChannels.inventoryCreate) });
-  register(input, { channel: ipcChannels.inventoryUpdate, schema: inventoryUpdateRequestSchema, invoke: ({ id, request }) => inventory.update(id, request), mapValue: command(ipcChannels.inventoryUpdate) });
-  register(input, { channel: ipcChannels.inventoryArchive, schema: identifierRequestSchema, invoke: ({ id }) => inventory.archive(id), mapValue: command(ipcChannels.inventoryArchive) });
+  register(input, {
+    channel: ipcChannels.inventoryAttachDocument,
+    schema: inventoryDocumentLinkRequestSchema,
+    invoke: (request) => input.services.inventoryDocuments.attach(request),
+    mapValue: command(ipcChannels.inventoryAttachDocument),
+  });
+  register(input, {
+    channel: ipcChannels.inventoryDetachDocument,
+    schema: inventoryDocumentLinkRequestSchema,
+    invoke: (request) => input.services.inventoryDocuments.detach(request),
+    mapValue: command(ipcChannels.inventoryDetachDocument),
+  });
+  register(input, {
+    channel: ipcChannels.inventorySearch,
+    schema: inventorySearchRequestSchema,
+    invoke: (request) => inventory.search(request),
+  });
+  register(input, {
+    channel: ipcChannels.inventoryGetCard,
+    schema: identifierRequestSchema,
+    invoke: ({ id }) => inventory.getCard(id),
+  });
+  register(input, {
+    channel: ipcChannels.inventoryCreate,
+    schema: inventoryCreateRequestSchema,
+    invoke: (request) => inventory.create(request),
+    mapValue: command(ipcChannels.inventoryCreate),
+  });
+  register(input, {
+    channel: ipcChannels.inventoryUpdate,
+    schema: inventoryUpdateRequestSchema,
+    invoke: ({ id, request }) => inventory.update(id, request),
+    mapValue: command(ipcChannels.inventoryUpdate),
+  });
+  register(input, {
+    channel: ipcChannels.inventoryArchive,
+    schema: identifierRequestSchema,
+    invoke: ({ id }) => inventory.archive(id),
+    mapValue: command(ipcChannels.inventoryArchive),
+  });
   register(input, {
     channel: ipcChannels.inventoryExportList,
     schema: inventoryExportListRequestSchema,
-    invoke: async ({ holderScope, ...filters }): Promise<ApplicationResult<InventoryExportOutcomeDto>> => {
+    invoke: async ({
+      holderScope,
+      ...filters
+    }): Promise<ApplicationResult<InventoryExportOutcomeDto>> => {
       const description = await inventoryExport.describe({ filters });
       // Authoritative check (decision 133 — the button in the renderer only gives quick feedback).
       if (description.rowCount === 0) {
@@ -385,51 +452,256 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
     mapValue: command(ipcChannels.inventoryOpenExport),
   });
 
-  register(input, { channel: ipcChannels.operationPost, schema: operationPostRequestSchema, invoke: (request) => operations.execute(request), mapValue: command(ipcChannels.operationPost) });
-  register(input, { channel: ipcChannels.operationUpdate, schema: operationUpdateRequestSchema, invoke: ({ id, request }) => operations.update(id, request), mapValue: command(ipcChannels.operationUpdate) });
-  register(input, { channel: ipcChannels.operationDeleteDraft, schema: identifierRequestSchema, invoke: ({ id }) => operations.deleteDraft(id), mapValue: command(ipcChannels.operationDeleteDraft) });
-  register(input, { channel: ipcChannels.operationDeletePosted, schema: identifierRequestSchema, invoke: ({ id }) => operations.deletePosted(id), mapValue: command(ipcChannels.operationDeletePosted) });
-  register(input, { channel: ipcChannels.operationSetBasisDocument, schema: operationBasisDocumentRequestSchema, invoke: ({ operationId, documentId }) => operations.setBasisDocument(operationId, documentId), mapValue: command(ipcChannels.operationSetBasisDocument) });
-  register(input, { channel: ipcChannels.operationSetTags, schema: recordTagsRequestSchema, invoke: ({ id, labels }) => recordTags.setOperationTags(id, labels), mapValue: command(ipcChannels.operationSetTags) });
-  register(input, { channel: ipcChannels.operationList, schema: operationJournalRequestSchema, invoke: (request) => operationQueries.list(request) });
-  register(input, { channel: ipcChannels.operationGetCard, schema: identifierRequestSchema, invoke: ({ id }) => operationQueries.getCard(id) });
-  register(input, { channel: ipcChannels.operationAvailableBalances, schema: operationAvailableBalancesRequestSchema, invoke: (request) => operationQueries.availableBalances(request) });
-  register(input, { channel: ipcChannels.operationSourcePeople, schema: operationSourcePeopleRequestSchema, invoke: (request) => operationQueries.sourcePeople(request) });
-  register(input, { channel: ipcChannels.operationTypeList, schema: operationTypeListRequestSchema, invoke: ({ includeInactive }) => Promise.resolve(operationTypes.list(includeInactive ?? false)), mapValue: command(ipcChannels.operationTypeList) });
-  register(input, { channel: ipcChannels.operationTypeCreate, schema: operationTypeCreateRequestSchema, invoke: (request) => Promise.resolve(operationTypes.create(request)), mapValue: command(ipcChannels.operationTypeCreate) });
-  register(input, { channel: ipcChannels.operationTypeRename, schema: operationTypeRenameRequestSchema, invoke: ({ operationTypeId, name }) => Promise.resolve(operationTypes.rename(operationTypeId, name)), mapValue: command(ipcChannels.operationTypeRename) });
-  register(input, { channel: ipcChannels.operationTypeSetBasisDocumentRequired, schema: operationTypeBasisDocumentRequestSchema, invoke: ({ operationTypeId, required }) => Promise.resolve(operationTypes.setBasisDocumentRequired(operationTypeId, required)), mapValue: command(ipcChannels.operationTypeSetBasisDocumentRequired) });
-  register(input, { channel: ipcChannels.operationTypeDeactivate, schema: operationTypeDeactivateRequestSchema, invoke: ({ operationTypeId }) => Promise.resolve(operationTypes.deactivate(operationTypeId)), mapValue: command(ipcChannels.operationTypeDeactivate) });
-  register(input, { channel: ipcChannels.operationTypeSetAllowedDocumentTypes, schema: operationTypeAllowedDocumentTypesRequestSchema, invoke: ({ operationTypeId, documentTypeIds }) => Promise.resolve(operationTypes.setAllowedDocumentTypes(operationTypeId, documentTypeIds)), mapValue: command(ipcChannels.operationTypeSetAllowedDocumentTypes) });
+  register(input, {
+    channel: ipcChannels.operationPost,
+    schema: operationPostRequestSchema,
+    invoke: (request) => operations.execute(request),
+    mapValue: command(ipcChannels.operationPost),
+  });
+  register(input, {
+    channel: ipcChannels.operationUpdate,
+    schema: operationUpdateRequestSchema,
+    invoke: ({ id, request }) => operations.update(id, request),
+    mapValue: command(ipcChannels.operationUpdate),
+  });
+  register(input, {
+    channel: ipcChannels.operationDeleteDraft,
+    schema: identifierRequestSchema,
+    invoke: ({ id }) => operations.deleteDraft(id),
+    mapValue: command(ipcChannels.operationDeleteDraft),
+  });
+  register(input, {
+    channel: ipcChannels.operationDeletePosted,
+    schema: identifierRequestSchema,
+    invoke: ({ id }) => operations.deletePosted(id),
+    mapValue: command(ipcChannels.operationDeletePosted),
+  });
+  register(input, {
+    channel: ipcChannels.operationSetBasisDocument,
+    schema: operationBasisDocumentRequestSchema,
+    invoke: ({ operationId, documentId }) => operations.setBasisDocument(operationId, documentId),
+    mapValue: command(ipcChannels.operationSetBasisDocument),
+  });
+  register(input, {
+    channel: ipcChannels.operationSetTags,
+    schema: recordTagsRequestSchema,
+    invoke: ({ id, labels }) => recordTags.setOperationTags(id, labels),
+    mapValue: command(ipcChannels.operationSetTags),
+  });
+  register(input, {
+    channel: ipcChannels.operationList,
+    schema: operationJournalRequestSchema,
+    invoke: (request) => operationQueries.list(request),
+  });
+  register(input, {
+    channel: ipcChannels.operationGetCard,
+    schema: identifierRequestSchema,
+    invoke: ({ id }) => operationQueries.getCard(id),
+  });
+  register(input, {
+    channel: ipcChannels.operationAvailableBalances,
+    schema: operationAvailableBalancesRequestSchema,
+    invoke: (request) => operationQueries.availableBalances(request),
+  });
+  register(input, {
+    channel: ipcChannels.operationSourcePeople,
+    schema: operationSourcePeopleRequestSchema,
+    invoke: (request) => operationQueries.sourcePeople(request),
+  });
+  register(input, {
+    channel: ipcChannels.operationTypeList,
+    schema: operationTypeListRequestSchema,
+    invoke: ({ includeInactive }) => Promise.resolve(operationTypes.list(includeInactive ?? false)),
+    mapValue: command(ipcChannels.operationTypeList),
+  });
+  register(input, {
+    channel: ipcChannels.operationTypeCreate,
+    schema: operationTypeCreateRequestSchema,
+    invoke: (request) => Promise.resolve(operationTypes.create(request)),
+    mapValue: command(ipcChannels.operationTypeCreate),
+  });
+  register(input, {
+    channel: ipcChannels.operationTypeRename,
+    schema: operationTypeRenameRequestSchema,
+    invoke: ({ operationTypeId, name }) =>
+      Promise.resolve(operationTypes.rename(operationTypeId, name)),
+    mapValue: command(ipcChannels.operationTypeRename),
+  });
+  register(input, {
+    channel: ipcChannels.operationTypeSetBasisDocumentRequired,
+    schema: operationTypeBasisDocumentRequestSchema,
+    invoke: ({ operationTypeId, required }) =>
+      Promise.resolve(operationTypes.setBasisDocumentRequired(operationTypeId, required)),
+    mapValue: command(ipcChannels.operationTypeSetBasisDocumentRequired),
+  });
+  register(input, {
+    channel: ipcChannels.operationTypeDeactivate,
+    schema: operationTypeDeactivateRequestSchema,
+    invoke: ({ operationTypeId }) => Promise.resolve(operationTypes.deactivate(operationTypeId)),
+    mapValue: command(ipcChannels.operationTypeDeactivate),
+  });
+  register(input, {
+    channel: ipcChannels.operationTypeSetAllowedDocumentTypes,
+    schema: operationTypeAllowedDocumentTypesRequestSchema,
+    invoke: ({ operationTypeId, documentTypeIds }) =>
+      Promise.resolve(operationTypes.setAllowedDocumentTypes(operationTypeId, documentTypeIds)),
+    mapValue: command(ipcChannels.operationTypeSetAllowedDocumentTypes),
+  });
 
-  register(input, { channel: ipcChannels.documentList, schema: documentSearchRequestSchema, invoke: (request) => documents.list(request) });
-  register(input, { channel: ipcChannels.documentGetCard, schema: identifierRequestSchema, invoke: ({ id }) => documents.getCard(id) });
-  register(input, { channel: ipcChannels.documentCreate, schema: documentCreateRequestSchema, invoke: (request) => documents.create(request), mapValue: command(ipcChannels.documentCreate) });
-  register(input, { channel: ipcChannels.documentUpdate, schema: documentUpdateRequestSchema, invoke: ({ id, request }) => documents.update(id, request), mapValue: command(ipcChannels.documentUpdate) });
-  register(input, { channel: ipcChannels.documentSetStatus, schema: documentStatusRequestSchema, invoke: ({ id, statusId }) => documents.setStatus(id, statusId), mapValue: command(ipcChannels.documentSetStatus) });
-  register(input, { channel: ipcChannels.documentDelete, schema: documentDeleteRequestSchema, invoke: ({ id }) => documents.delete(id), mapValue: command(ipcChannels.documentDelete) });
-  register(input, { channel: ipcChannels.documentSetSigned, schema: documentSignedRequestSchema, invoke: ({ id, isSigned }) => documents.setSigned(id, isSigned), mapValue: command(ipcChannels.documentSetSigned) });
-  register(input, { channel: ipcChannels.documentSetTags, schema: recordTagsRequestSchema, invoke: ({ id, labels }) => recordTags.setDocumentTags(id, labels), mapValue: command(ipcChannels.documentSetTags) });
-  register(input, { channel: ipcChannels.documentLink, schema: documentLinkRequestSchema, invoke: (request) => documents.linkDocuments(request), mapValue: command(ipcChannels.documentLink) });
-  register(input, { channel: ipcChannels.documentUnlink, schema: documentLinkRequestSchema, invoke: (request) => documents.unlinkDocuments(request), mapValue: command(ipcChannels.documentUnlink) });
+  register(input, {
+    channel: ipcChannels.documentList,
+    schema: documentSearchRequestSchema,
+    invoke: (request) => documents.list(request),
+  });
+  register(input, {
+    channel: ipcChannels.documentGetCard,
+    schema: identifierRequestSchema,
+    invoke: ({ id }) => documents.getCard(id),
+  });
+  register(input, {
+    channel: ipcChannels.documentCreate,
+    schema: documentCreateRequestSchema,
+    invoke: (request) => documents.create(request),
+    mapValue: command(ipcChannels.documentCreate),
+  });
+  register(input, {
+    channel: ipcChannels.documentUpdate,
+    schema: documentUpdateRequestSchema,
+    invoke: ({ id, request }) => documents.update(id, request),
+    mapValue: command(ipcChannels.documentUpdate),
+  });
+  register(input, {
+    channel: ipcChannels.documentSetStatus,
+    schema: documentStatusRequestSchema,
+    invoke: ({ id, statusId }) => documents.setStatus(id, statusId),
+    mapValue: command(ipcChannels.documentSetStatus),
+  });
+  register(input, {
+    channel: ipcChannels.documentDelete,
+    schema: documentDeleteRequestSchema,
+    invoke: ({ id }) => documents.delete(id),
+    mapValue: command(ipcChannels.documentDelete),
+  });
+  register(input, {
+    channel: ipcChannels.documentSetSigned,
+    schema: documentSignedRequestSchema,
+    invoke: ({ id, isSigned }) => documents.setSigned(id, isSigned),
+    mapValue: command(ipcChannels.documentSetSigned),
+  });
+  register(input, {
+    channel: ipcChannels.documentSetTags,
+    schema: recordTagsRequestSchema,
+    invoke: ({ id, labels }) => recordTags.setDocumentTags(id, labels),
+    mapValue: command(ipcChannels.documentSetTags),
+  });
+  register(input, {
+    channel: ipcChannels.documentLink,
+    schema: documentLinkRequestSchema,
+    invoke: (request) => documents.linkDocuments(request),
+    mapValue: command(ipcChannels.documentLink),
+  });
+  register(input, {
+    channel: ipcChannels.documentUnlink,
+    schema: documentLinkRequestSchema,
+    invoke: (request) => documents.unlinkDocuments(request),
+    mapValue: command(ipcChannels.documentUnlink),
+  });
 
-  register(input, { channel: ipcChannels.documentTypeList, schema: documentTypeListRequestSchema, invoke: ({ includeInactive }) => Promise.resolve(documentTypes.list(includeInactive ?? false)), mapValue: command(ipcChannels.documentTypeList) });
-  register(input, { channel: ipcChannels.documentTypeCreate, schema: documentTypeCreateRequestSchema, invoke: (request) => Promise.resolve(documentTypes.create(request)), mapValue: command(ipcChannels.documentTypeCreate) });
-  register(input, { channel: ipcChannels.documentTypeRename, schema: documentTypeRenameRequestSchema, invoke: ({ documentTypeId, name }) => Promise.resolve(documentTypes.rename(documentTypeId, name)), mapValue: command(ipcChannels.documentTypeRename) });
-  register(input, { channel: ipcChannels.documentTypeSetRequiredFields, schema: documentTypeRequiredFieldsRequestSchema, invoke: ({ documentTypeId, requirements }) => Promise.resolve(documentTypes.setRequirements(documentTypeId, requirements)), mapValue: command(ipcChannels.documentTypeSetRequiredFields) });
-  register(input, { channel: ipcChannels.documentTypeSetCausesMovement, schema: documentTypeCausesMovementRequestSchema, invoke: ({ documentTypeId, causesMovement }) => Promise.resolve(documentTypes.setCausesMovement(documentTypeId, causesMovement)), mapValue: command(ipcChannels.documentTypeSetCausesMovement) });
-  register(input, { channel: ipcChannels.documentTypeListStatuses, schema: documentTypeStatusesRequestSchema, invoke: ({ documentTypeId, includeInactive }) => Promise.resolve(documentTypes.listStatuses(documentTypeId, includeInactive ?? false)), mapValue: command(ipcChannels.documentTypeListStatuses) });
-  register(input, { channel: ipcChannels.documentTypeSetStatusRoute, schema: documentTypeStatusRouteRequestSchema, invoke: ({ documentTypeId, statusIds }) => Promise.resolve(documentTypes.replaceStatusRoute(documentTypeId, statusIds)), mapValue: command(ipcChannels.documentTypeSetStatusRoute) });
-  register(input, { channel: ipcChannels.documentTypeSetStatusFinality, schema: documentTypeStatusFinalityRequestSchema, invoke: (request) => Promise.resolve(documentTypes.setStatusFinality(request)), mapValue: command(ipcChannels.documentTypeSetStatusFinality) });
-  register(input, { channel: ipcChannels.documentTypeDeactivate, schema: documentTypeDeactivateRequestSchema, invoke: ({ documentTypeId }) => Promise.resolve(documentTypes.deactivate(documentTypeId)), mapValue: command(ipcChannels.documentTypeDeactivate) });
+  register(input, {
+    channel: ipcChannels.documentTypeList,
+    schema: documentTypeListRequestSchema,
+    invoke: ({ includeInactive }) => Promise.resolve(documentTypes.list(includeInactive ?? false)),
+    mapValue: command(ipcChannels.documentTypeList),
+  });
+  register(input, {
+    channel: ipcChannels.documentTypeCreate,
+    schema: documentTypeCreateRequestSchema,
+    invoke: (request) => Promise.resolve(documentTypes.create(request)),
+    mapValue: command(ipcChannels.documentTypeCreate),
+  });
+  register(input, {
+    channel: ipcChannels.documentTypeRename,
+    schema: documentTypeRenameRequestSchema,
+    invoke: ({ documentTypeId, name }) =>
+      Promise.resolve(documentTypes.rename(documentTypeId, name)),
+    mapValue: command(ipcChannels.documentTypeRename),
+  });
+  register(input, {
+    channel: ipcChannels.documentTypeSetRequiredFields,
+    schema: documentTypeRequiredFieldsRequestSchema,
+    invoke: ({ documentTypeId, requirements }) =>
+      Promise.resolve(documentTypes.setRequirements(documentTypeId, requirements)),
+    mapValue: command(ipcChannels.documentTypeSetRequiredFields),
+  });
+  register(input, {
+    channel: ipcChannels.documentTypeSetCausesMovement,
+    schema: documentTypeCausesMovementRequestSchema,
+    invoke: ({ documentTypeId, causesMovement }) =>
+      Promise.resolve(documentTypes.setCausesMovement(documentTypeId, causesMovement)),
+    mapValue: command(ipcChannels.documentTypeSetCausesMovement),
+  });
+  register(input, {
+    channel: ipcChannels.documentTypeListStatuses,
+    schema: documentTypeStatusesRequestSchema,
+    invoke: ({ documentTypeId, includeInactive }) =>
+      Promise.resolve(documentTypes.listStatuses(documentTypeId, includeInactive ?? false)),
+    mapValue: command(ipcChannels.documentTypeListStatuses),
+  });
+  register(input, {
+    channel: ipcChannels.documentTypeSetStatusRoute,
+    schema: documentTypeStatusRouteRequestSchema,
+    invoke: ({ documentTypeId, statusIds }) =>
+      Promise.resolve(documentTypes.replaceStatusRoute(documentTypeId, statusIds)),
+    mapValue: command(ipcChannels.documentTypeSetStatusRoute),
+  });
+  register(input, {
+    channel: ipcChannels.documentTypeSetStatusFinality,
+    schema: documentTypeStatusFinalityRequestSchema,
+    invoke: (request) => Promise.resolve(documentTypes.setStatusFinality(request)),
+    mapValue: command(ipcChannels.documentTypeSetStatusFinality),
+  });
+  register(input, {
+    channel: ipcChannels.documentTypeDeactivate,
+    schema: documentTypeDeactivateRequestSchema,
+    invoke: ({ documentTypeId }) => Promise.resolve(documentTypes.deactivate(documentTypeId)),
+    mapValue: command(ipcChannels.documentTypeDeactivate),
+  });
 
-  register(input, { channel: ipcChannels.referenceList, schema: referenceListRequestSchema, invoke: ({ kind, includeInactive }) => references.list(kind, includeInactive ?? false) });
-  register(input, { channel: ipcChannels.referenceCreate, schema: referenceCreateRequestSchema, invoke: ({ kind, name }) => references.create(kind, name), mapValue: command(ipcChannels.referenceCreate) });
-  register(input, { channel: ipcChannels.referenceUpdate, schema: referenceUpdateRequestSchema, invoke: ({ kind, id, name }) => references.update(kind, id, name), mapValue: command(ipcChannels.referenceUpdate) });
-  register(input, { channel: ipcChannels.referenceDeactivate, schema: referenceDeactivateRequestSchema, invoke: ({ kind, id }) => references.deactivate(kind, id), mapValue: command(ipcChannels.referenceDeactivate) });
+  register(input, {
+    channel: ipcChannels.referenceList,
+    schema: referenceListRequestSchema,
+    invoke: ({ kind, includeInactive }) => references.list(kind, includeInactive ?? false),
+  });
+  register(input, {
+    channel: ipcChannels.referenceCreate,
+    schema: referenceCreateRequestSchema,
+    invoke: ({ kind, name }) => references.create(kind, name),
+    mapValue: command(ipcChannels.referenceCreate),
+  });
+  register(input, {
+    channel: ipcChannels.referenceUpdate,
+    schema: referenceUpdateRequestSchema,
+    invoke: ({ kind, id, name }) => references.update(kind, id, name),
+    mapValue: command(ipcChannels.referenceUpdate),
+  });
+  register(input, {
+    channel: ipcChannels.referenceDeactivate,
+    schema: referenceDeactivateRequestSchema,
+    invoke: ({ kind, id }) => references.deactivate(kind, id),
+    mapValue: command(ipcChannels.referenceDeactivate),
+  });
 
-  register(input, { channel: ipcChannels.dataRebuildBalances, schema: z.undefined(), invoke: () => data.rebuildBalances(), mapValue: command(ipcChannels.dataRebuildBalances) });
-  register(input, { channel: ipcChannels.dataGetLocation, schema: z.undefined(), invoke: async () => data.databaseLocation() });
+  register(input, {
+    channel: ipcChannels.dataRebuildBalances,
+    schema: z.undefined(),
+    invoke: () => data.rebuildBalances(),
+    mapValue: command(ipcChannels.dataRebuildBalances),
+  });
+  register(input, {
+    channel: ipcChannels.dataGetLocation,
+    schema: z.undefined(),
+    invoke: async () => data.databaseLocation(),
+  });
   register(input, {
     channel: ipcChannels.dataRevealDatabase,
     schema: z.undefined(),
@@ -447,13 +719,16 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
         return { ok: true, value: { status: 'CANCELLED' } };
       }
       const created = await data.createBackup({ destinationPath });
-      return created.ok
-        ? { ok: true, value: { status: 'CREATED', ...created.value } }
-        : created;
+      return created.ok ? { ok: true, value: { status: 'CREATED', ...created.value } } : created;
     },
     mapValue: command(ipcChannels.dataCreateBackup),
   });
-  register(input, { channel: ipcChannels.dataCheckIntegrity, schema: z.undefined(), invoke: () => data.checkIntegrity(), mapValue: command(ipcChannels.dataCheckIntegrity) });
+  register(input, {
+    channel: ipcChannels.dataCheckIntegrity,
+    schema: z.undefined(),
+    invoke: () => data.checkIntegrity(),
+    mapValue: command(ipcChannels.dataCheckIntegrity),
+  });
   register(input, {
     channel: ipcChannels.dataRestoreBackup,
     schema: z.undefined(),
@@ -474,9 +749,7 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   register(input, {
     channel: ipcChannels.dataCreateDatabase,
     schema: dataCreateDatabaseRequestSchema,
-    invoke: async ({
-      createBackup,
-    }): Promise<ApplicationResult<DatabaseReplacementOutcomeDto>> => {
+    invoke: async ({ createBackup }): Promise<ApplicationResult<DatabaseReplacementOutcomeDto>> => {
       const emergencyCopyDestinationPath = createBackup
         ? await input.chooseBackupDestination()
         : null;
@@ -500,5 +773,10 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
       return null;
     },
   });
-  register(input, { channel: ipcChannels.homeGetDashboard, schema: z.undefined(), invoke: () => home.execute(), mapValue: command(ipcChannels.homeGetDashboard) });
+  register(input, {
+    channel: ipcChannels.homeGetDashboard,
+    schema: z.undefined(),
+    invoke: () => home.execute(),
+    mapValue: command(ipcChannels.homeGetDashboard),
+  });
 }

@@ -10,10 +10,7 @@ import { ManageDocuments } from '../../src/application/use-cases/documents/manag
 import { ManageRecordTags } from '../../src/application/use-cases/tags/manage-record-tags';
 import { err, ok, type Result } from '../../src/domain/result';
 import type { TagLabel } from '../../src/domain/tags';
-import {
-  openDatabase,
-  type DatabaseContext,
-} from '../../src/infrastructure/database/connection';
+import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import {
   SqliteDocumentRepository,
   SqliteReferenceRepository,
@@ -177,8 +174,6 @@ describe('схема позначок', () => {
     insert.run('doc-1', 'Терміново', 'терміново', 0);
     expect(() => insert.run('doc-1', 'терміново', 'терміново', 1)).toThrow();
   });
-
-
 });
 
 describe('сховище позначок', () => {
@@ -186,7 +181,11 @@ describe('сховище позначок', () => {
     const context = openTestDatabase();
     insertDocument(context, 'doc-1');
 
-    await replaceTags(context, { kind: 'DOCUMENT', recordId: 'doc-1' }, labels('чекаємо накладну', 'звірити'));
+    await replaceTags(
+      context,
+      { kind: 'DOCUMENT', recordId: 'doc-1' },
+      labels('чекаємо накладну', 'звірити'),
+    );
     const replaced = await replaceTags(
       context,
       { kind: 'DOCUMENT', recordId: 'doc-1' },

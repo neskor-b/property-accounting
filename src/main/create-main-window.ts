@@ -67,7 +67,8 @@ export function configureWindowSecurity(
   applicationUrl: string,
   externalDocumentation: ExternalDocumentation = {
     openExternal: (url) => shell.openExternal(url),
-    reportFailure: (error) => console.error('Не вдалося відкрити документацію docxtemplater', error),
+    reportFailure: (error) =>
+      console.error('Не вдалося відкрити документацію docxtemplater', error),
   },
 ): void {
   const guardNavigation = (event: Electron.Event, navigationUrl: string): void => {

@@ -1,6 +1,16 @@
 import { MoreOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { App as AntdApp, Button, Dropdown, Empty, Flex, Popconfirm, Table, Tag, Typography } from 'antd';
+import {
+  App as AntdApp,
+  Button,
+  Dropdown,
+  Empty,
+  Flex,
+  Popconfirm,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { type ReactNode, useState } from 'react';
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
@@ -33,7 +43,12 @@ export function ResponsiblePeopleSection({ query, searchField }: ResponsiblePeop
 
   const navigate = useNavigate();
   const createPerson = () => void navigate({ to: '/settings/people/new' });
-  const editPerson = (personId: string) => void navigate({ to: '/settings/people/$personId', params: { personId }, search: { mode: 'edit' } });
+  const editPerson = (personId: string) =>
+    void navigate({
+      to: '/settings/people/$personId',
+      params: { personId },
+      search: { mode: 'edit' },
+    });
 
   async function deactivatePerson(person: ResponsiblePersonDto): Promise<void> {
     try {
@@ -44,14 +59,21 @@ export function ResponsiblePeopleSection({ query, searchField }: ResponsiblePeop
     }
   }
 
-  if (people.isLoading || attributes.isLoading) return <LoadingState description="Завантаження довідника…" />;
+  if (people.isLoading || attributes.isLoading)
+    return <LoadingState description="Завантаження довідника…" />;
   const loadFailure = people.isError ? people.error : attributes.isError ? attributes.error : null;
   if (loadFailure) {
-    return <AlertState description={publicErrorOf(loadFailure, 'Не вдалося завантажити довідник')?.message} />;
+    return (
+      <AlertState
+        description={publicErrorOf(loadFailure, 'Не вдалося завантажити довідник')?.message}
+      />
+    );
   }
 
   // Only an active requisite that is not hidden by the «У таблиці» flag becomes a column.
-  const tableAttributes = (attributes.data ?? []).filter((attribute) => attribute.isActive && attribute.showInTable);
+  const tableAttributes = (attributes.data ?? []).filter(
+    (attribute) => attribute.isActive && attribute.showInTable,
+  );
 
   const allRows = people.data ?? [];
   const visibleRows = allRows.filter((row) => matchesNameQuery(row.name, query));
@@ -62,7 +84,11 @@ export function ResponsiblePeopleSection({ query, searchField }: ResponsiblePeop
     {
       title: 'ПІБ',
       align: 'left',
-      render: (_, person) => <Link to="/settings/people/$personId" params={{ personId: person.id }}>{person.name}</Link>,
+      render: (_, person) => (
+        <Link to="/settings/people/$personId" params={{ personId: person.id }}>
+          {person.name}
+        </Link>
+      ),
     },
     ...tableAttributes.map((attribute) => ({
       title: attribute.name,
@@ -73,7 +99,8 @@ export function ResponsiblePeopleSection({ query, searchField }: ResponsiblePeop
     {
       title: 'Стан',
       align: 'center',
-      render: (_, person) => (person.isActive ? 'Активний' : <Tag aria-label="Неактивний запис">Неактивний</Tag>),
+      render: (_, person) =>
+        person.isActive ? 'Активний' : <Tag aria-label="Неактивний запис">Неактивний</Tag>,
     },
     { title: 'Оновлено', align: 'center', render: (_, person) => formatDateTime(person.updatedAt) },
     {
@@ -96,10 +123,16 @@ export function ResponsiblePeopleSection({ query, searchField }: ResponsiblePeop
               items: [
                 { key: 'open', label: 'Відкрити' },
                 { key: 'edit', label: 'Редагувати' },
-                ...(person.isActive ? [{ key: 'deactivate', label: 'Деактивувати', danger: true }] : []),
+                ...(person.isActive
+                  ? [{ key: 'deactivate', label: 'Деактивувати', danger: true }]
+                  : []),
               ],
               onClick: ({ key }) => {
-                if (key === 'open') void navigate({ to: '/settings/people/$personId', params: { personId: person.id } });
+                if (key === 'open')
+                  void navigate({
+                    to: '/settings/people/$personId',
+                    params: { personId: person.id },
+                  });
                 if (key === 'edit') editPerson(person.id);
                 if (key === 'deactivate') setDeactivationTarget(person);
               },
@@ -128,7 +161,9 @@ export function ResponsiblePeopleSection({ query, searchField }: ResponsiblePeop
         </Flex>
         <Flex gap="small">
           <Button onClick={() => setAttributesOpen(true)}>Реквізити</Button>
-          <Button type="primary" onClick={createPerson}>{copy.createLabel}</Button>
+          <Button type="primary" onClick={createPerson}>
+            {copy.createLabel}
+          </Button>
         </Flex>
       </Flex>
       <div style={{ marginBottom: 16 }}>{searchField}</div>
@@ -139,7 +174,10 @@ export function ResponsiblePeopleSection({ query, searchField }: ResponsiblePeop
         pagination={false}
         locale={{
           emptyText: isSearchMiss ? (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`Нічого не знайдено за запитом «${query.trim()}»`} />
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={`Нічого не знайдено за запитом «${query.trim()}»`}
+            />
           ) : (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={copy.emptyMessage}>
               <Button onClick={createPerson}>{copy.createLabel}</Button>

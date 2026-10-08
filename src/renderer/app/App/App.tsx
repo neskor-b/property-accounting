@@ -29,7 +29,10 @@ export function App({
   return (
     <QueryClientProvider client={queryClient ?? fallbackQueryClient}>
       <ConfigProvider locale={ukUA} theme={appTheme}>
-        <AntdApp component={false} notification={{ placement: 'topRight', duration: 6, pauseOnHover: true }}>
+        <AntdApp
+          component={false}
+          notification={{ placement: 'topRight', duration: 6, pauseOnHover: true }}
+        >
           <BalanceRebuildProvider>
             <RouterProvider router={router} />
           </BalanceRebuildProvider>

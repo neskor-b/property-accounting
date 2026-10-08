@@ -32,8 +32,10 @@ function movementLabel(operation: InventoryOperationDto): string {
     operation.destinationLocationName,
     operation.destinationPersonName,
   );
-  if (operation.primitive === 'COMMISSION') return `${source} · На зберіганні → в експлуатації з ${formatDate(operation.operationDate)}`;
-  if (operation.primitive === 'DECOMMISSION') return `${source} · В експлуатації${operation.sourceServedSince ? ` з ${formatDate(operation.sourceServedSince)}` : ''} → на зберіганні`;
+  if (operation.primitive === 'COMMISSION')
+    return `${source} · На зберіганні → в експлуатації з ${formatDate(operation.operationDate)}`;
+  if (operation.primitive === 'DECOMMISSION')
+    return `${source} · В експлуатації${operation.sourceServedSince ? ` з ${formatDate(operation.sourceServedSince)}` : ''} → на зберіганні`;
   if (operation.primitive === 'INCOMING') return `Надходження до ${destination}`;
   if (operation.primitive === 'OUTGOING') return `Вибуття з ${source}`;
   return `${source} → ${destination}`;
@@ -99,7 +101,10 @@ export function InventoryOperationHistoryTab({
           extra: (
             <Typography.Text type="secondary">
               {formatUkrainianCount(group.operations.length, {
-                one: 'операція', few: 'операції', many: 'операцій', other: 'операції',
+                one: 'операція',
+                few: 'операції',
+                many: 'операцій',
+                other: 'операції',
               })}
             </Typography.Text>
           ),

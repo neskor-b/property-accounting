@@ -84,7 +84,10 @@ export function OperationTypeSection({ query, searchField }: OperationTypeSectio
         pagination={false}
         locale={{
           emptyText: isSearchMiss ? (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`Нічого не знайдено за запитом «${query.trim()}»`} />
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={`Нічого не знайдено за запитом «${query.trim()}»`}
+            />
           ) : (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Типів операцій ще немає">
               <Button onClick={openCreate}>Створити тип операції</Button>

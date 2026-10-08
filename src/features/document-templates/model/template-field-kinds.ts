@@ -1,4 +1,11 @@
-import type { InflectedValueDto, InflectionRequestDto, InventorySummaryDto, ResponsiblePersonDto, TemplateFieldCaseDto, TemplateFieldKindDto } from '../../../shared/contracts';
+import type {
+  InflectedValueDto,
+  InflectionRequestDto,
+  InventorySummaryDto,
+  ResponsiblePersonDto,
+  TemplateFieldCaseDto,
+  TemplateFieldKindDto,
+} from '../../../shared/contracts';
 import type { GrammaticalCase, ReferenceKind, TemplateFieldKind } from '../../../shared/schemas';
 
 export type TemplateFieldAddressDto = Pick<TemplateFieldKindDto, 'list' | 'name'>;
@@ -24,7 +31,14 @@ export const fieldKindLabels: Record<TemplateFieldKind, string> = {
 export const fieldKindGroups: readonly (readonly TemplateFieldKind[])[] = [
   ['TEXT', 'DATE'],
   ['LOCATION', 'ACCOUNTING_BOOK', 'DOCUMENT_REGISTER'],
-  ['INVENTORY_NAME', 'INVENTORY_NUMBER', 'INVENTORY_UNIT', 'INVENTORY_PRICE', 'INVENTORY_CATEGORY', 'INVENTORY_SERVICE_TERM'],
+  [
+    'INVENTORY_NAME',
+    'INVENTORY_NUMBER',
+    'INVENTORY_UNIT',
+    'INVENTORY_PRICE',
+    'INVENTORY_CATEGORY',
+    'INVENTORY_SERVICE_TERM',
+  ],
 ];
 
 export const grammaticalCaseLabels: Record<GrammaticalCase, string> = {
@@ -38,7 +52,13 @@ export const grammaticalCaseLabels: Record<GrammaticalCase, string> = {
 };
 
 export const grammaticalCases: readonly GrammaticalCase[] = [
-  'NOMINATIVE', 'GENITIVE', 'DATIVE', 'ACCUSATIVE', 'ABLATIVE', 'LOCATIVE', 'VOCATIVE',
+  'NOMINATIVE',
+  'GENITIVE',
+  'DATIVE',
+  'ACCUSATIVE',
+  'ABLATIVE',
+  'LOCATIVE',
+  'VOCATIVE',
 ];
 
 // Mirrors the backend rule (domain fieldKindHasCase): the server rejects a case for any other kind.
@@ -51,23 +71,45 @@ export function fieldKindAllowsCaseChoice(kind: TemplateFieldKind): boolean {
   return kind === 'TEXT' || fieldKindHasCase(kind);
 }
 
-export function fieldCaseAt(cases: readonly TemplateFieldCaseDto[], address: TemplateFieldAddressDto): GrammaticalCase {
-  return cases.find((setting) => setting.list === address.list && setting.name === address.name)?.grammaticalCase ?? 'NOMINATIVE';
+export function fieldCaseAt(
+  cases: readonly TemplateFieldCaseDto[],
+  address: TemplateFieldAddressDto,
+): GrammaticalCase {
+  return (
+    cases.find((setting) => setting.list === address.list && setting.name === address.name)
+      ?.grammaticalCase ?? 'NOMINATIVE'
+  );
 }
 
-export function fieldKindAt(kinds: readonly TemplateFieldKindDto[], address: TemplateFieldAddressDto): TemplateFieldKind {
-  return kinds.find((setting) => setting.list === address.list && setting.name === address.name)?.kind ?? 'TEXT';
+export function fieldKindAt(
+  kinds: readonly TemplateFieldKindDto[],
+  address: TemplateFieldAddressDto,
+): TemplateFieldKind {
+  return (
+    kinds.find((setting) => setting.list === address.list && setting.name === address.name)?.kind ??
+    'TEXT'
+  );
 }
 
 // The attribute a `PERSON_ATTRIBUTE` field is bound to; `null` for every other kind.
-export function fieldAttributeIdAt(kinds: readonly TemplateFieldKindDto[], address: TemplateFieldAddressDto): string | null {
-  const setting = kinds.find((candidate) => candidate.list === address.list && candidate.name === address.name);
+export function fieldAttributeIdAt(
+  kinds: readonly TemplateFieldKindDto[],
+  address: TemplateFieldAddressDto,
+): string | null {
+  const setting = kinds.find(
+    (candidate) => candidate.list === address.list && candidate.name === address.name,
+  );
   return setting?.kind === 'PERSON_ATTRIBUTE' ? setting.attributeId : null;
 }
 
-export type PersonFieldSetting = { readonly kind: 'RESPONSIBLE_PERSON' } | { readonly kind: 'PERSON_ATTRIBUTE'; readonly attributeId: string };
+export type PersonFieldSetting =
+  | { readonly kind: 'RESPONSIBLE_PERSON' }
+  | { readonly kind: 'PERSON_ATTRIBUTE'; readonly attributeId: string };
 
-export function personFieldSetting(kind: TemplateFieldKind, attributeId: string | null): PersonFieldSetting | null {
+export function personFieldSetting(
+  kind: TemplateFieldKind,
+  attributeId: string | null,
+): PersonFieldSetting | null {
   if (kind === 'RESPONSIBLE_PERSON') return { kind };
   return kind === 'PERSON_ATTRIBUTE' && attributeId !== null ? { kind, attributeId } : null;
 }
@@ -75,17 +117,29 @@ export function personFieldSetting(kind: TemplateFieldKind, attributeId: string 
 // What a person gives a field in the nominative: the full name (inflected as a name, with the
 // person's gender) or an attribute value (inflected as a phrase). A person without the attribute
 // gives an empty text.
-export function personNominative(person: ResponsiblePersonDto, setting: PersonFieldSetting): {
-  readonly text: string; readonly as: InflectionRequestDto['as']; readonly gender: InflectionRequestDto['gender'];
+export function personNominative(
+  person: ResponsiblePersonDto,
+  setting: PersonFieldSetting,
+): {
+  readonly text: string;
+  readonly as: InflectionRequestDto['as'];
+  readonly gender: InflectionRequestDto['gender'];
 } {
-  if (setting.kind === 'RESPONSIBLE_PERSON') return { text: person.name, as: 'PERSON_NAME', gender: person.gender };
-  const text = person.attributeValues.find((entry) => entry.attributeId === setting.attributeId)?.value ?? '';
+  if (setting.kind === 'RESPONSIBLE_PERSON')
+    return { text: person.name, as: 'PERSON_NAME', gender: person.gender };
+  const text =
+    person.attributeValues.find((entry) => entry.attributeId === setting.attributeId)?.value ?? '';
   return { text, as: 'PHRASE', gender: null };
 }
 
-export function inflectionWarningMessage(input: { readonly warning: InflectedValueDto['warning']; readonly text: string }): string | null {
-  if (input.warning === 'GENDER_UNKNOWN') return `Не вдалося визначити рід для «${input.text}» — перевірте відмінок або вкажіть стать у картці особи`;
-  if (input.warning === 'NAME_NOT_RECOGNIZED') return `Не вдалося розпізнати ПІБ «${input.text}» — вставлено без змін`;
+export function inflectionWarningMessage(input: {
+  readonly warning: InflectedValueDto['warning'];
+  readonly text: string;
+}): string | null {
+  if (input.warning === 'GENDER_UNKNOWN')
+    return `Не вдалося визначити рід для «${input.text}» — перевірте відмінок або вкажіть стать у картці особи`;
+  if (input.warning === 'NAME_NOT_RECOGNIZED')
+    return `Не вдалося розпізнати ПІБ «${input.text}» — вставлено без змін`;
   return null;
 }
 
@@ -106,7 +160,11 @@ export function isInventoryKind(kind: TemplateFieldKind): kind is InventoryField
   return kind.startsWith('INVENTORY_');
 }
 
-const printDateFormat = new Intl.DateTimeFormat('uk-UA', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const printDateFormat = new Intl.DateTimeFormat('uk-UA', {
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
 
 export function formatPrintDate(date: Date): string {
   return printDateFormat.format(date);

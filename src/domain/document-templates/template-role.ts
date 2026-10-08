@@ -23,7 +23,10 @@ const roleNameMaxLength = 100;
 export function templateRoleName(raw: string): Result<string, TemplateRoleFailure> {
   const name = raw.trim();
   if (name.length < 1 || name.length > roleNameMaxLength) {
-    return err({ code: 'TEMPLATE_ROLE_NAME_INVALID', message: 'Назва ролі має містити від 1 до 100 символів' });
+    return err({
+      code: 'TEMPLATE_ROLE_NAME_INVALID',
+      message: 'Назва ролі має містити від 1 до 100 символів',
+    });
   }
   return ok(name);
 }
@@ -35,8 +38,12 @@ export function roleNameTaken(input: {
   exceptId?: string;
 }): boolean {
   const folded = input.name.toLocaleLowerCase('uk-UA');
-  return input.roles.some((role) =>
-    role.id !== input.exceptId && role.list === input.list && role.name.toLocaleLowerCase('uk-UA') === folded);
+  return input.roles.some(
+    (role) =>
+      role.id !== input.exceptId &&
+      role.list === input.list &&
+      role.name.toLocaleLowerCase('uk-UA') === folded,
+  );
 }
 
 export function fieldKindTakesRole(kind: TemplateFieldKind): boolean {
@@ -52,7 +59,10 @@ export function checkFieldRole(input: {
     return err({ code: 'TEMPLATE_ROLE_KIND_MISMATCH', message: 'Роль не підходить до типу поля' });
   }
   if (input.role.list !== input.address.list) {
-    return err({ code: 'TEMPLATE_ROLE_SCOPE_MISMATCH', message: 'Роль належить іншій частині шаблону' });
+    return err({
+      code: 'TEMPLATE_ROLE_SCOPE_MISMATCH',
+      message: 'Роль належить іншій частині шаблону',
+    });
   }
   return ok(undefined);
 }

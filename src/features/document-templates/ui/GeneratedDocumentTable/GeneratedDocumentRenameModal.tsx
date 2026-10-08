@@ -8,17 +8,28 @@ import { failureNotification, publicErrorOf } from '../../../../renderer/lib/inv
 import { useGeneratedDocumentRenameMutation } from '../../api/document-template-api';
 
 const renameSchema = z.object({
-  title: z.string().trim().min(1, 'Укажіть назву документа').max(200, 'Назва має містити не більше 200 символів'),
+  title: z
+    .string()
+    .trim()
+    .min(1, 'Укажіть назву документа')
+    .max(200, 'Назва має містити не більше 200 символів'),
 });
 
-export function GeneratedDocumentRenameModal({ document, onClose }: {
+export function GeneratedDocumentRenameModal({
+  document,
+  onClose,
+}: {
   readonly document: GeneratedDocumentSummaryDto;
   readonly onClose: () => void;
 }) {
   const inputId = useId();
   const { notification } = AntdApp.useApp();
   const rename = useGeneratedDocumentRenameMutation();
-  const { control, handleSubmit, formState, setError } = useForm<z.input<typeof renameSchema>, unknown, z.output<typeof renameSchema>>({
+  const { control, handleSubmit, formState, setError } = useForm<
+    z.input<typeof renameSchema>,
+    unknown,
+    z.output<typeof renameSchema>
+  >({
     resolver: zodResolver(renameSchema),
     defaultValues: { title: document.title },
   });
@@ -55,7 +66,11 @@ export function GeneratedDocumentRenameModal({ document, onClose }: {
           validateStatus={formState.errors.title ? 'error' : undefined}
           help={formState.errors.title?.message}
         >
-          <Controller name="title" control={control} render={({ field }) => <Input id={inputId} autoFocus {...field} />} />
+          <Controller
+            name="title"
+            control={control}
+            render={({ field }) => <Input id={inputId} autoFocus {...field} />}
+          />
         </Form.Item>
       </Form>
     </Modal>

@@ -21,8 +21,7 @@ export const ipcChannels = Object.freeze({
   operationTypeList: 'accounting:operation-types:list',
   operationTypeCreate: 'accounting:operation-types:create',
   operationTypeRename: 'accounting:operation-types:rename',
-  operationTypeSetBasisDocumentRequired:
-    'accounting:operation-types:set-basis-document-required',
+  operationTypeSetBasisDocumentRequired: 'accounting:operation-types:set-basis-document-required',
   operationTypeDeactivate: 'accounting:operation-types:deactivate',
   documentList: 'accounting:documents:list',
   documentGetCard: 'accounting:documents:get-card',
@@ -47,8 +46,7 @@ export const ipcChannels = Object.freeze({
   documentTypeSetStatusRoute: 'accounting:document-types:set-status-route',
   documentTypeSetStatusFinality: 'accounting:document-types:set-status-finality',
   documentTypeDeactivate: 'accounting:document-types:deactivate',
-  operationTypeSetAllowedDocumentTypes:
-    'accounting:operation-types:set-allowed-document-types',
+  operationTypeSetAllowedDocumentTypes: 'accounting:operation-types:set-allowed-document-types',
   dataRebuildBalances: 'accounting:data:rebuild-balances',
   dataGetLocation: 'accounting:data:get-location',
   dataRevealDatabase: 'accounting:data:reveal-database',
@@ -73,7 +71,8 @@ export const ipcChannels = Object.freeze({
   responsiblePersonAttributeList: 'accounting:responsible-person-attributes:list',
   responsiblePersonAttributeCreate: 'accounting:responsible-person-attributes:create',
   responsiblePersonAttributeRename: 'accounting:responsible-person-attributes:rename',
-  responsiblePersonAttributeSetShownInTable: 'accounting:responsible-person-attributes:set-shown-in-table',
+  responsiblePersonAttributeSetShownInTable:
+    'accounting:responsible-person-attributes:set-shown-in-table',
   responsiblePersonAttributeActivate: 'accounting:responsible-person-attributes:activate',
   responsiblePersonAttributeDeactivate: 'accounting:responsible-person-attributes:deactivate',
   responsiblePersonAttributeDelete: 'accounting:responsible-person-attributes:delete',

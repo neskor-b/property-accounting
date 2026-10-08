@@ -57,9 +57,7 @@ async function seed(context: DatabaseContext) {
     throw new Error('seed: reference');
   }
 
-  const operationTypes = new ManageOperationTypes(
-    new SqliteOperationTypeRepository(sqlite),
-  );
+  const operationTypes = new ManageOperationTypes(new SqliteOperationTypeRepository(sqlite));
   const transferType = operationTypes.create({
     name: 'Тестове переміщення',
     primitive: 'TRANSFER',
@@ -94,15 +92,25 @@ async function seed(context: DatabaseContext) {
   const destination = { locationId: location.value.id, personId: person.value.id };
 
   const posted = await operations.execute({
-    operationTypeId: incomingTypeId, state: 'POSTED', operationDate: '2026-08-10',
-    note: 'надходження', documentId: null, source: null, destination,
+    operationTypeId: incomingTypeId,
+    state: 'POSTED',
+    operationDate: '2026-08-10',
+    note: 'надходження',
+    documentId: null,
+    source: null,
+    destination,
     lines: [{ inventoryItemId: item.value.id, quantityMilli: 5_000, servedSince: null }],
   });
   if (!posted.ok) throw new Error(`seed: post ${posted.error.code}`);
 
   const draft = await operations.execute({
-    operationTypeId: incomingTypeId, state: 'DRAFT', operationDate: '2026-08-12',
-    note: null, documentId: null, source: null, destination,
+    operationTypeId: incomingTypeId,
+    state: 'DRAFT',
+    operationDate: '2026-08-12',
+    note: null,
+    documentId: null,
+    source: null,
+    destination,
     lines: [{ inventoryItemId: item.value.id, quantityMilli: 1_000, servedSince: null }],
   });
   if (!draft.ok) throw new Error('seed: draft');
@@ -157,7 +165,14 @@ describe('SqliteOperationQueries.list', () => {
     });
     if (!transfer.ok) throw new Error(transfer.error.code);
     const card = await queries.getCard(transfer.value.id);
-    expect(card?.lines.map((line) => [line.servedSince, line.sourceQuantityImpact?.beforeMilli])).toEqual(expect.arrayContaining([[null, 3_000], ['2026-08-11', 2_000]]));
+    expect(
+      card?.lines.map((line) => [line.servedSince, line.sourceQuantityImpact?.beforeMilli]),
+    ).toEqual(
+      expect.arrayContaining([
+        [null, 3_000],
+        ['2026-08-11', 2_000],
+      ]),
+    );
     const page = await queries.list({ state: 'POSTED', limit: 50, offset: 0 });
     expect(page.items.find((row) => row.id === transfer.value.id)).toMatchObject({
       sourceServedSinceDates: [null, '2026-08-11'],
@@ -166,7 +181,6 @@ describe('SqliteOperationQueries.list', () => {
       sourceServedSinceDates: [null],
     });
   });
-
 
   it('віддає обидві операції, найновіша дата першою', async () => {
     const { queries } = await seed(openTestDatabase());
@@ -192,14 +206,30 @@ describe('SqliteOperationQueries.list', () => {
 
   it('фільтрує за діапазоном дат включно', async () => {
     const { queries, postedId } = await seed(openTestDatabase());
-    const page = await queries.list({ state: 'ALL', dateFrom: '2026-08-10', dateTo: '2026-08-10', limit: 50, offset: 0 });
+    const page = await queries.list({
+      state: 'ALL',
+      dateFrom: '2026-08-10',
+      dateTo: '2026-08-10',
+      limit: 50,
+      offset: 0,
+    });
     expect(page.items.map((row) => row.id)).toEqual([postedId]);
   });
 
   it('фільтрує за типом операції', async () => {
     const { queries, incomingTypeId } = await seed(openTestDatabase());
-    const matching = await queries.list({ state: 'ALL', operationTypeId: incomingTypeId, limit: 50, offset: 0 });
-    const other = await queries.list({ state: 'ALL', operationTypeId: 'write-off', limit: 50, offset: 0 });
+    const matching = await queries.list({
+      state: 'ALL',
+      operationTypeId: incomingTypeId,
+      limit: 50,
+      offset: 0,
+    });
+    const other = await queries.list({
+      state: 'ALL',
+      operationTypeId: 'write-off',
+      limit: 50,
+      offset: 0,
+    });
     expect(matching.total).toBe(2);
     expect(other.total).toBe(0);
   });
@@ -213,8 +243,13 @@ describe('SqliteOperationQueries.list', () => {
   it('editedOnly відбирає фактично редаговану проведену операцію', async () => {
     const { queries, operations, postedId, itemId, source } = await seed(openTestDatabase());
     const edited = await operations.update(postedId, {
-      operationTypeId: 'opening', state: 'POSTED', operationDate: '2026-08-10',
-      note: 'виправлено', documentId: null, source: null, destination: source,
+      operationTypeId: 'opening',
+      state: 'POSTED',
+      operationDate: '2026-08-10',
+      note: 'виправлено',
+      documentId: null,
+      source: null,
+      destination: source,
       lines: [{ inventoryItemId: itemId, quantityMilli: 5_000, servedSince: null }],
     });
     if (!edited.ok) throw new Error(`edit: ${edited.error.code}`);
@@ -284,10 +319,16 @@ describe('SqliteOperationQueries.getCard', () => {
   });
 
   it('ПЕРЕМІЩЕННЯ: віддає поточні залишки обох власників', async () => {
-    const { queries, operations, itemId, transferTypeId, source, destination } = await seed(openTestDatabase());
+    const { queries, operations, itemId, transferTypeId, source, destination } =
+      await seed(openTestDatabase());
     const transfer = await operations.execute({
-      operationTypeId: transferTypeId, state: 'POSTED', operationDate: '2026-08-13',
-      note: null, documentId: null, source, destination,
+      operationTypeId: transferTypeId,
+      state: 'POSTED',
+      operationDate: '2026-08-13',
+      note: null,
+      documentId: null,
+      source,
+      destination,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
     });
     if (!transfer.ok) throw new Error(`transfer: ${transfer.error.code}`);
@@ -311,22 +352,37 @@ describe('SqliteOperationQueries.getCard', () => {
     const { queries, operations, itemId, transferTypeId, outgoingTypeId, source, destination } =
       await seed(openTestDatabase());
     const transfer = await operations.execute({
-      operationTypeId: transferTypeId, state: 'POSTED', operationDate: '2026-08-13',
-      note: null, documentId: null, source, destination,
+      operationTypeId: transferTypeId,
+      state: 'POSTED',
+      operationDate: '2026-08-13',
+      note: null,
+      documentId: null,
+      source,
+      destination,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
     });
     if (!transfer.ok) throw new Error(`transfer: ${transfer.error.code}`);
 
     const draft = await operations.execute({
-      operationTypeId: outgoingTypeId, state: 'DRAFT', operationDate: '2026-01-01',
-      note: null, documentId: null, source: destination, destination: null,
+      operationTypeId: outgoingTypeId,
+      state: 'DRAFT',
+      operationDate: '2026-01-01',
+      note: null,
+      documentId: null,
+      source: destination,
+      destination: null,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
     });
     if (!draft.ok) throw new Error(`draft: ${draft.error.code}`);
 
     const postedDraft = await operations.update(draft.value.id, {
-      operationTypeId: outgoingTypeId, state: 'POSTED', operationDate: '2026-01-01',
-      note: null, documentId: null, source: destination, destination: null,
+      operationTypeId: outgoingTypeId,
+      state: 'POSTED',
+      operationDate: '2026-01-01',
+      note: null,
+      documentId: null,
+      source: destination,
+      destination: null,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
     });
     if (!postedDraft.ok) throw new Error(`post draft: ${postedDraft.error.code}`);
@@ -343,8 +399,13 @@ describe('SqliteOperationQueries.getCard', () => {
   it('ВИБУТТЯ: віддає поточний залишок джерела, а отримувача — null', async () => {
     const { queries, operations, itemId, outgoingTypeId, source } = await seed(openTestDatabase());
     const outgoing = await operations.execute({
-      operationTypeId: outgoingTypeId, state: 'POSTED', operationDate: '2026-08-13',
-      note: null, documentId: null, source, destination: null,
+      operationTypeId: outgoingTypeId,
+      state: 'POSTED',
+      operationDate: '2026-08-13',
+      note: null,
+      documentId: null,
+      source,
+      destination: null,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
     });
     if (!outgoing.ok) throw new Error(`outgoing: ${outgoing.error.code}`);
@@ -377,10 +438,16 @@ describe('SqliteOperationQueries.getCard', () => {
 
   it('ПЕРЕМІЩЕННЯ: картка несе ідентифікатори місця й особи обох боків, і вони збігаються з тими, що записала операція', async () => {
     const context = openTestDatabase();
-    const { queries, operations, itemId, transferTypeId, source, destination } = await seed(context);
+    const { queries, operations, itemId, transferTypeId, source, destination } =
+      await seed(context);
     const transfer = await operations.execute({
-      operationTypeId: transferTypeId, state: 'POSTED', operationDate: '2026-08-13',
-      note: null, documentId: null, source, destination,
+      operationTypeId: transferTypeId,
+      state: 'POSTED',
+      operationDate: '2026-08-13',
+      note: null,
+      documentId: null,
+      source,
+      destination,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
     });
     if (!transfer.ok) throw new Error(`transfer: ${transfer.error.code}`);
@@ -414,43 +481,59 @@ describe('SqliteOperationQueries.getCard', () => {
     const opTypeIdWithDoc = 'test-op-type-with-doc';
 
     // Get a status from the database (the schema has standard statuses)
-    const status = context.sqlite.prepare(`SELECT id FROM statuses LIMIT 1`).get() as { id: string } | undefined;
+    const status = context.sqlite.prepare(`SELECT id FROM statuses LIMIT 1`).get() as
+      { id: string } | undefined;
     if (!status) throw new Error('No statuses found in database');
 
     // Insert a document type
-    context.sqlite.prepare(
-      `INSERT INTO document_types (id, name, causes_movement, requires_number, requires_document_date, requires_register, requires_register_entry_number, is_active)
+    context.sqlite
+      .prepare(
+        `INSERT INTO document_types (id, name, causes_movement, requires_number, requires_document_date, requires_register, requires_register_entry_number, is_active)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(docTypeId, 'Тестовий тип документа', 1, 0, 0, 0, 0, 1);
+      )
+      .run(docTypeId, 'Тестовий тип документа', 1, 0, 0, 0, 0, 1);
 
     // Link the document type to the status
-    context.sqlite.prepare(
-      `INSERT INTO document_type_statuses (document_type_id, status_id, sort_order, is_final)
+    context.sqlite
+      .prepare(
+        `INSERT INTO document_type_statuses (document_type_id, status_id, sort_order, is_final)
        VALUES (?, ?, ?, ?)`,
-    ).run(docTypeId, status.id, 0, 0);
+      )
+      .run(docTypeId, status.id, 0, 0);
 
     // Insert a document
-    context.sqlite.prepare(
-      `INSERT INTO documents (id, document_type_id, status_id, note)
+    context.sqlite
+      .prepare(
+        `INSERT INTO documents (id, document_type_id, status_id, note)
        VALUES (?, ?, ?, ?)`,
-    ).run(docId, docTypeId, status.id, 'тестовий документ');
+      )
+      .run(docId, docTypeId, status.id, 'тестовий документ');
 
     // Insert an operation type that allows this document
-    context.sqlite.prepare(
-      `INSERT INTO operation_types (id, name, primitive, basis_document_required, is_active)
+    context.sqlite
+      .prepare(
+        `INSERT INTO operation_types (id, name, primitive, basis_document_required, is_active)
        VALUES (?, ?, ?, ?, ?)`,
-    ).run(opTypeIdWithDoc, 'Тип з документом', 'TRANSFER', 0, 1);
+      )
+      .run(opTypeIdWithDoc, 'Тип з документом', 'TRANSFER', 0, 1);
 
     // Allow the document for this operation type
-    context.sqlite.prepare(
-      `INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
+    context.sqlite
+      .prepare(
+        `INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
        VALUES (?, ?)`,
-    ).run(opTypeIdWithDoc, docTypeId);
+      )
+      .run(opTypeIdWithDoc, docTypeId);
 
     // Create an operation with a document
     const operationWithDoc = await operations.execute({
-      operationTypeId: opTypeIdWithDoc, state: 'POSTED', operationDate: '2026-08-14',
-      note: null, documentId: docId, source, destination,
+      operationTypeId: opTypeIdWithDoc,
+      state: 'POSTED',
+      operationDate: '2026-08-14',
+      note: null,
+      documentId: docId,
+      source,
+      destination,
       lines: [{ inventoryItemId: itemId, quantityMilli: 1_000, servedSince: null }],
     });
     if (!operationWithDoc.ok) throw new Error(`operation with doc: ${operationWithDoc.error.code}`);
@@ -482,8 +565,13 @@ describe('SqliteOperationQueries.availableBalances', () => {
     // Record one more operation into the source place without a person
     const noPersonDest = { locationId: source.locationId, personId: null };
     const withoutPerson = await operations.execute({
-      operationTypeId: 'opening', state: 'POSTED', operationDate: '2026-08-11',
-      note: null, documentId: null, source: null, destination: noPersonDest,
+      operationTypeId: 'opening',
+      state: 'POSTED',
+      operationDate: '2026-08-11',
+      note: null,
+      documentId: null,
+      source: null,
+      destination: noPersonDest,
       lines: [{ inventoryItemId: itemId, quantityMilli: 3_000, servedSince: null }],
     });
     if (!withoutPerson.ok) throw new Error(`without person: ${withoutPerson.error.code}`);
@@ -513,9 +601,13 @@ describe('частки в експлуатації', () => {
   async function commissionTwo(context: DatabaseContext) {
     const seeded = await seed(context);
     const commission = await seeded.operations.execute({
-      operationTypeId: seeded.commissionTypeId, state: 'POSTED',
-      operationDate: '2026-10-05', note: null, documentId: null,
-      source: seeded.source, destination: seeded.source,
+      operationTypeId: seeded.commissionTypeId,
+      state: 'POSTED',
+      operationDate: '2026-10-05',
+      note: null,
+      documentId: null,
+      source: seeded.source,
+      destination: seeded.source,
       lines: [{ inventoryItemId: seeded.itemId, quantityMilli: 2_000, servedSince: null }],
     });
     if (!commission.ok) throw new Error(`commission: ${commission.error.code}`);
@@ -556,18 +648,26 @@ describe('частки в експлуатації', () => {
     const { operations, queries, itemId, source, destination } = seeded;
     const commission = (date: string, quantityMilli: number) =>
       operations.execute({
-        operationTypeId: seeded.commissionTypeId, state: 'POSTED',
-        operationDate: date, note: null, documentId: null,
-        source, destination: source,
+        operationTypeId: seeded.commissionTypeId,
+        state: 'POSTED',
+        operationDate: date,
+        note: null,
+        documentId: null,
+        source,
+        destination: source,
         lines: [{ inventoryItemId: itemId, quantityMilli, servedSince: null }],
       });
     const first = await commission('2026-10-05', 2_000);
     const second = await commission('2026-10-06', 1_000);
     if (!first.ok || !second.ok) throw new Error('commission');
     const transfer = await operations.execute({
-      operationTypeId: seeded.transferTypeId, state: 'POSTED',
-      operationDate: '2026-10-06', note: null, documentId: null,
-      source, destination,
+      operationTypeId: seeded.transferTypeId,
+      state: 'POSTED',
+      operationDate: '2026-10-06',
+      note: null,
+      documentId: null,
+      source,
+      destination,
       lines: [{ inventoryItemId: itemId, quantityMilli: 500, servedSince: '2026-10-05' }],
     });
     if (!transfer.ok) throw new Error(`transfer: ${transfer.error.code}`);
@@ -597,52 +697,86 @@ describe('частки в експлуатації', () => {
 describe('SqliteOperationQueries.sourcePeople', () => {
   it('віддає лише осіб із додатним залишком у вибраному місці', async () => {
     const context = openTestDatabase();
-    const { queries, operations, itemId, outgoingTypeId, source, destination } = await seed(context);
+    const { queries, operations, itemId, outgoingTypeId, source, destination } =
+      await seed(context);
     context.sqlite
-      .prepare("INSERT INTO responsible_people (id, name, created_at, updated_at) VALUES ('p-3', 'Сидоренко С. С.', '2026-08-01', '2026-08-01')")
+      .prepare(
+        "INSERT INTO responsible_people (id, name, created_at, updated_at) VALUES ('p-3', 'Сидоренко С. С.', '2026-08-01', '2026-08-01')",
+      )
       .run();
 
     // An intake without a person into the same place and one with a person into another place must not appear in the response.
     const withoutPerson = await operations.execute({
-      operationTypeId: 'opening', state: 'POSTED', operationDate: '2026-08-11',
-      note: null, documentId: null, source: null, destination: { locationId: source.locationId, personId: null },
+      operationTypeId: 'opening',
+      state: 'POSTED',
+      operationDate: '2026-08-11',
+      note: null,
+      documentId: null,
+      source: null,
+      destination: { locationId: source.locationId, personId: null },
       lines: [{ inventoryItemId: itemId, quantityMilli: 3_000, servedSince: null }],
     });
     const elsewhere = await operations.execute({
-      operationTypeId: 'opening', state: 'POSTED', operationDate: '2026-08-11',
-      note: null, documentId: null, source: null, destination,
+      operationTypeId: 'opening',
+      state: 'POSTED',
+      operationDate: '2026-08-11',
+      note: null,
+      documentId: null,
+      source: null,
+      destination,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
     });
     // A person who received the inventory and gave it all away has a zero balance.
     const received = await operations.execute({
-      operationTypeId: 'opening', state: 'POSTED', operationDate: '2026-08-11',
-      note: null, documentId: null, source: null, destination: { locationId: source.locationId, personId: 'p-3' },
+      operationTypeId: 'opening',
+      state: 'POSTED',
+      operationDate: '2026-08-11',
+      note: null,
+      documentId: null,
+      source: null,
+      destination: { locationId: source.locationId, personId: 'p-3' },
       lines: [{ inventoryItemId: itemId, quantityMilli: 1_000, servedSince: null }],
     });
     const dispatched = await operations.execute({
-      operationTypeId: outgoingTypeId, state: 'POSTED', operationDate: '2026-08-12',
-      note: null, documentId: null, source: { locationId: source.locationId, personId: 'p-3' }, destination: null,
+      operationTypeId: outgoingTypeId,
+      state: 'POSTED',
+      operationDate: '2026-08-12',
+      note: null,
+      documentId: null,
+      source: { locationId: source.locationId, personId: 'p-3' },
+      destination: null,
       lines: [{ inventoryItemId: itemId, quantityMilli: 1_000, servedSince: null }],
     });
     for (const result of [withoutPerson, elsewhere, received, dispatched]) {
       if (!result.ok) throw new Error(`seed: ${result.error.code}`);
     }
 
-    expect(await queries.sourcePeople({ locationId: source.locationId })).toEqual([source.personId]);
+    expect(await queries.sourcePeople({ locationId: source.locationId })).toEqual([
+      source.personId,
+    ]);
   });
 });
-
-
 
 describe('same-date share queries', () => {
   async function sameDateShares() {
     const context = openTestDatabase();
     const seeded = await seed(context);
     const { operations, itemId, source, destination } = seeded;
-    const post = async (operationTypeId: string, quantityMilli: number, from: typeof source | null, to: typeof source, servedSince: string | null) => {
+    const post = async (
+      operationTypeId: string,
+      quantityMilli: number,
+      from: typeof source | null,
+      to: typeof source,
+      servedSince: string | null,
+    ) => {
       const result = await operations.execute({
-        operationTypeId, state: 'POSTED', operationDate: '2026-09-28',
-        note: null, documentId: null, source: from, destination: to,
+        operationTypeId,
+        state: 'POSTED',
+        operationDate: '2026-09-28',
+        note: null,
+        documentId: null,
+        source: from,
+        destination: to,
         lines: [{ inventoryItemId: itemId, quantityMilli, servedSince }],
       });
       if (!result.ok) throw new Error(result.error.code);
@@ -652,63 +786,114 @@ describe('same-date share queries', () => {
     await post(seeded.incomingTypeId, 1_315_000, null, destination, null);
     await post(seeded.commissionTypeId, 1_315_000, destination, destination, null);
     await post(seeded.commissionTypeId, 40_000, source, source, null);
-    const firstTransfer = await post(seeded.transferTypeId, 40_000, source, destination, '2026-09-28');
+    const firstTransfer = await post(
+      seeded.transferTypeId,
+      40_000,
+      source,
+      destination,
+      '2026-09-28',
+    );
     await post(seeded.commissionTypeId, 996_000, source, source, null);
-    const secondTransfer = await post(seeded.transferTypeId, 996_000, source, destination, '2026-09-28');
+    const secondTransfer = await post(
+      seeded.transferTypeId,
+      996_000,
+      source,
+      destination,
+      '2026-09-28',
+    );
     return { ...seeded, context, firstTransfer, secondTransfer };
   }
 
   it('available balances expose one same-date share', async () => {
     const { queries, itemId, destination } = await sameDateShares();
-    expect(await queries.availableBalances({ inventoryItemIds: [itemId], ...destination })).toEqual([
-      { inventoryItemId: itemId, servedSince: '2026-09-28', quantityMilli: 2_351_000 },
-    ]);
+    expect(await queries.availableBalances({ inventoryItemIds: [itemId], ...destination })).toEqual(
+      [{ inventoryItemId: itemId, servedSince: '2026-09-28', quantityMilli: 2_351_000 }],
+    );
   });
 
   it('movement preview before/after uses the summed date balance', async () => {
-    const { queries, operations, transferTypeId, itemId, source, destination, secondTransfer } = await sameDateShares();
+    const { queries, operations, transferTypeId, itemId, source, destination, secondTransfer } =
+      await sameDateShares();
     expect((await queries.getCard(secondTransfer))?.lines[0].destinationQuantityImpact).toEqual({
-      beforeMilli: 1_355_000, changeMilli: 996_000, afterMilli: 2_351_000,
+      beforeMilli: 1_355_000,
+      changeMilli: 996_000,
+      afterMilli: 2_351_000,
     });
     const draft = await operations.execute({
-      operationTypeId: transferTypeId, state: 'DRAFT', operationDate: '2026-10-07',
-      note: null, documentId: null, source: destination, destination: source,
+      operationTypeId: transferTypeId,
+      state: 'DRAFT',
+      operationDate: '2026-10-07',
+      note: null,
+      documentId: null,
+      source: destination,
+      destination: source,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000_000, servedSince: '2026-09-28' }],
     });
     if (!draft.ok) throw new Error(draft.error.code);
     expect((await queries.getCard(draft.value.id))?.lines[0].sourceQuantityImpact).toEqual({
-      beforeMilli: 2_351_000, changeMilli: -2_000_000, afterMilli: 351_000,
+      beforeMilli: 2_351_000,
+      changeMilli: -2_000_000,
+      afterMilli: 351_000,
     });
   });
 
   it('card preserves separate converted historical rows sharing one service date', async () => {
     const { context, queries, itemId, secondTransfer } = await sameDateShares();
     // A converted journal preserves the original lines; only current balances aggregate them.
-    context.sqlite.prepare(`INSERT INTO operation_lines
+    context.sqlite
+      .prepare(
+        `INSERT INTO operation_lines
       (id, operation_id, inventory_item_id, served_since, quantity_milli, created_at)
       SELECT 'converted-same-date-row', operation_id, inventory_item_id, served_since, 40_000, created_at
-      FROM operation_lines WHERE operation_id = ?`).run(secondTransfer);
-    context.sqlite.prepare(`UPDATE operation_lines SET quantity_milli = 956_000
-      WHERE operation_id = ? AND id <> 'converted-same-date-row'`).run(secondTransfer);
+      FROM operation_lines WHERE operation_id = ?`,
+      )
+      .run(secondTransfer);
+    context.sqlite
+      .prepare(
+        `UPDATE operation_lines SET quantity_milli = 956_000
+      WHERE operation_id = ? AND id <> 'converted-same-date-row'`,
+      )
+      .run(secondTransfer);
     const card = await queries.getCard(secondTransfer);
     expect(card?.lines).toHaveLength(2);
-    expect(card?.lines.map((line) => ({
-      inventoryItemId: line.inventoryItemId, servedSince: line.servedSince,
-      quantityMilli: line.quantityMilli,
-    }))).toEqual(expect.arrayContaining([
-      { inventoryItemId: itemId, servedSince: '2026-09-28', quantityMilli: 40_000 },
-      { inventoryItemId: itemId, servedSince: '2026-09-28', quantityMilli: 956_000 },
-    ]));
+    expect(
+      card?.lines.map((line) => ({
+        inventoryItemId: line.inventoryItemId,
+        servedSince: line.servedSince,
+        quantityMilli: line.quantityMilli,
+      })),
+    ).toEqual(
+      expect.arrayContaining([
+        { inventoryItemId: itemId, servedSince: '2026-09-28', quantityMilli: 40_000 },
+        { inventoryItemId: itemId, servedSince: '2026-09-28', quantityMilli: 956_000 },
+      ]),
+    );
     expect((await queries.getCard(secondTransfer))?.lines).toEqual(card?.lines);
   });
 
   it('inventory history retains both transfers', async () => {
     const { context, itemId, firstTransfer, secondTransfer } = await sameDateShares();
     const card = await new SqliteInventoryRepository(context.sqlite).getCard(itemId);
-    expect(card?.operationHistory.filter((row) => row.id === firstTransfer || row.id === secondTransfer)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ id: firstTransfer, quantityMilli: 40_000, sourceServedSince: '2026-09-28', destinationServedSince: '2026-09-28' }),
-      expect.objectContaining({ id: secondTransfer, quantityMilli: 996_000, sourceServedSince: '2026-09-28', destinationServedSince: '2026-09-28' }),
-    ]));
-    expect(card?.operationHistory.filter((row) => row.id === firstTransfer || row.id === secondTransfer)).toHaveLength(2);
+    expect(
+      card?.operationHistory.filter((row) => row.id === firstTransfer || row.id === secondTransfer),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: firstTransfer,
+          quantityMilli: 40_000,
+          sourceServedSince: '2026-09-28',
+          destinationServedSince: '2026-09-28',
+        }),
+        expect.objectContaining({
+          id: secondTransfer,
+          quantityMilli: 996_000,
+          sourceServedSince: '2026-09-28',
+          destinationServedSince: '2026-09-28',
+        }),
+      ]),
+    );
+    expect(
+      card?.operationHistory.filter((row) => row.id === firstTransfer || row.id === secondTransfer),
+    ).toHaveLength(2);
   });
 });

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { ok, type Result } from '../../src/domain/result';
 import type { TagLabel } from '../../src/domain/tags';
-import type { RecordTagRepository, RecordTagTarget } from '../../src/application/ports/record-tag-repository';
+import type {
+  RecordTagRepository,
+  RecordTagTarget,
+} from '../../src/application/ports/record-tag-repository';
 import type { TransactionRunner } from '../../src/application/ports/transaction-runner';
 import { ManageRecordTags } from '../../src/application/use-cases/tags/manage-record-tags';
 
@@ -32,7 +35,10 @@ class FakeRecordTagRepository implements RecordTagRepository<Transaction> {
   }> = [];
 
   public constructor(
-    private readonly existingTargets: ReadonlySet<string> = new Set(['DOCUMENT:doc-1', 'OPERATION:op-1']),
+    private readonly existingTargets: ReadonlySet<string> = new Set([
+      'DOCUMENT:doc-1',
+      'OPERATION:op-1',
+    ]),
   ) {}
 
   public targetExists(input: {
@@ -76,9 +82,7 @@ describe('керування позначками запису', () => {
         labels: ['на підпис', 'звірити'],
       },
     ]);
-    expect(repository.existenceCalls[0]?.transaction).toBe(
-      repository.replaceCalls[0]?.transaction,
-    );
+    expect(repository.existenceCalls[0]?.transaction).toBe(repository.replaceCalls[0]?.transaction);
   });
 
   it('адресує операцію власним видом цілі', async () => {

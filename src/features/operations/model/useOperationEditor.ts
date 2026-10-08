@@ -29,10 +29,16 @@ export function useOperationEditor({
 
   function openSavedResult(result: PostedOperationDto): void {
     if (result.state === 'POSTED' && inventoryIdAfterPosting !== null) {
-      void navigate({ to: '/inventory/$inventoryId', params: { inventoryId: inventoryIdAfterPosting } });
+      void navigate({
+        to: '/inventory/$inventoryId',
+        params: { inventoryId: inventoryIdAfterPosting },
+      });
       return;
     }
-    void navigate({ to: '/operations/$operationId', params: { operationId: operationId ?? result.id } });
+    void navigate({
+      to: '/operations/$operationId',
+      params: { operationId: operationId ?? result.id },
+    });
   }
 
   function persist(

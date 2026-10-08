@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { checkFieldRole, fieldKindTakesRole, roleNameTaken, templateRoleName } from '../../src/domain/document-templates';
+import {
+  checkFieldRole,
+  fieldKindTakesRole,
+  roleNameTaken,
+  templateRoleName,
+} from '../../src/domain/document-templates';
 
 describe('template roles', () => {
   it('trims a role name and accepts 1..100 characters', () => {
@@ -11,7 +16,10 @@ describe('template roles', () => {
     for (const raw of ['   ', 'я'.repeat(101)]) {
       expect(templateRoleName(raw)).toEqual({
         ok: false,
-        error: { code: 'TEMPLATE_ROLE_NAME_INVALID', message: 'Назва ролі має містити від 1 до 100 символів' },
+        error: {
+          code: 'TEMPLATE_ROLE_NAME_INVALID',
+          message: 'Назва ролі має містити від 1 до 100 символів',
+        },
       });
     }
   });
@@ -33,24 +41,37 @@ describe('template roles', () => {
 
   it('rejects a role for an inventory field', () => {
     const role = { id: 'r1', list: null, name: 'Здав' };
-    expect(checkFieldRole({ address: { list: null, name: 'Назва' }, fieldKind: 'INVENTORY_NAME', role }))
-      .toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_KIND_MISMATCH' } });
+    expect(
+      checkFieldRole({ address: { list: null, name: 'Назва' }, fieldKind: 'INVENTORY_NAME', role }),
+    ).toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_KIND_MISMATCH' } });
   });
 
   it('rejects a role of another scope', () => {
     const role = { id: 'r1', list: 'Позиції', name: 'Здав' };
-    expect(checkFieldRole({ address: { list: null, name: 'ПІБ' }, fieldKind: 'RESPONSIBLE_PERSON', role }))
-      .toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_SCOPE_MISMATCH' } });
+    expect(
+      checkFieldRole({
+        address: { list: null, name: 'ПІБ' },
+        fieldKind: 'RESPONSIBLE_PERSON',
+        role,
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_SCOPE_MISMATCH' } });
   });
 
   it('rejects a role for a kind that takes none', () => {
     const role = { id: 'r1', list: null, name: 'Здав' };
-    expect(checkFieldRole({ address: { list: null, name: 'Дата' }, fieldKind: 'DATE', role }))
-      .toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_KIND_MISMATCH' } });
+    expect(
+      checkFieldRole({ address: { list: null, name: 'Дата' }, fieldKind: 'DATE', role }),
+    ).toMatchObject({ ok: false, error: { code: 'TEMPLATE_ROLE_KIND_MISMATCH' } });
   });
 
   it('accepts a matching role', () => {
     const role = { id: 'r1', list: null, name: 'Здав' };
-    expect(checkFieldRole({ address: { list: null, name: 'ПІБ' }, fieldKind: 'RESPONSIBLE_PERSON', role }).ok).toBe(true);
+    expect(
+      checkFieldRole({
+        address: { list: null, name: 'ПІБ' },
+        fieldKind: 'RESPONSIBLE_PERSON',
+        role,
+      }).ok,
+    ).toBe(true);
   });
 });

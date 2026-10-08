@@ -1,4 +1,15 @@
-import { App as AntdApp, Checkbox, Col, Flex, Form, Input, Modal, Row, Switch, Typography } from 'antd';
+import {
+  App as AntdApp,
+  Checkbox,
+  Col,
+  Flex,
+  Form,
+  Input,
+  Modal,
+  Row,
+  Switch,
+  Typography,
+} from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { InfoHint } from '../../../../renderer/lib/components';
@@ -7,10 +18,7 @@ import {
   documentTypeCreateSchema,
   type DocumentTypeCreateValues,
 } from '../../model/document-type-forms';
-import {
-  failureNotification,
-  publicErrorOf,
-} from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 
 type DocumentTypeCreateModalProps = {
   readonly open: boolean;
@@ -86,7 +94,12 @@ export function DocumentTypeCreateModal({
             name="name"
             control={control}
             render={({ field }) => (
-              <Input id="document-type-name" autoFocus placeholder="Напр. Акт приймання" {...field} />
+              <Input
+                id="document-type-name"
+                autoFocus
+                placeholder="Напр. Акт приймання"
+                {...field}
+              />
             )}
           />
         </Form.Item>

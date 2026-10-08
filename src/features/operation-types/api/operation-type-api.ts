@@ -19,14 +19,16 @@ const operationTypeKeys = {
 // filter needs the deactivated ones too — a retired type's past operations must stay findable —
 // so it opts in explicitly rather than this hook silently changing behaviour under existing callers.
 export function useOperationTypes(includeInactive = false) {
-  return useQuery(queryOptions({
-    queryKey: operationTypeKeys.list(includeInactive),
-    queryFn: (): Promise<readonly OperationTypeDto[]> =>
-      invokeAccountingApi(
-        () => window.accountingApi.operationTypes.list(includeInactive),
-        'Не вдалося завантажити типи операцій',
-      ),
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: operationTypeKeys.list(includeInactive),
+      queryFn: (): Promise<readonly OperationTypeDto[]> =>
+        invokeAccountingApi(
+          () => window.accountingApi.operationTypes.list(includeInactive),
+          'Не вдалося завантажити типи операцій',
+        ),
+    }),
+  );
 }
 
 export function useCreateOperationType() {

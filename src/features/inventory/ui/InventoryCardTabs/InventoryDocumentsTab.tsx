@@ -2,7 +2,18 @@ import { DocumentAttachPanel } from '../DocumentAttachPanel';
 import { useInventoryDetachDocumentMutation } from '../../api/inventory-api';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { CheckCircleOutlined, FileTextOutlined, PaperClipOutlined } from '@ant-design/icons';
-import { App as AntdApp, Button, Collapse, Empty, Flex, List, Space, Table, Tag, Typography } from 'antd';
+import {
+  App as AntdApp,
+  Button,
+  Collapse,
+  Empty,
+  Flex,
+  List,
+  Space,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
@@ -50,7 +61,10 @@ export function InventoryDocumentsTab({
     }
   }
 
-  const months = new Map<string, { key: string; label: string; documents: InventoryDocumentDto[] }>();
+  const months = new Map<
+    string,
+    { key: string; label: string; documents: InventoryDocumentDto[] }
+  >();
   const orderedDocuments = [...documents].sort((left, right) =>
     (right.documentDate ?? '').localeCompare(left.documentDate ?? ''),
   );
@@ -97,7 +111,7 @@ export function InventoryDocumentsTab({
       title: 'Дата',
       dataIndex: 'documentDate',
       sorter: (left, right) => (left.documentDate ?? '').localeCompare(right.documentDate ?? ''),
-      render: (documentDate: string | null) => documentDate ? formatDate(documentDate) : '—',
+      render: (documentDate: string | null) => (documentDate ? formatDate(documentDate) : '—'),
     },
     {
       title: 'Статус',
@@ -107,13 +121,14 @@ export function InventoryDocumentsTab({
     {
       title: 'Підпис',
       dataIndex: 'isSigned',
-      render: (isSigned: boolean) => isSigned ? (
-        <Tag color="green" icon={<CheckCircleOutlined aria-hidden="true" />}>
-          Підписано
-        </Tag>
-      ) : (
-        <Tag color="orange">Не підписано</Tag>
-      ),
+      render: (isSigned: boolean) =>
+        isSigned ? (
+          <Tag color="green" icon={<CheckCircleOutlined aria-hidden="true" />}>
+            Підписано
+          </Tag>
+        ) : (
+          <Tag color="orange">Не підписано</Tag>
+        ),
     },
     {
       title: 'Операцій',
@@ -124,11 +139,16 @@ export function InventoryDocumentsTab({
     {
       title: 'Дії',
       key: 'actions',
-      render: (_: unknown, document) => document.isManuallyLinked ? (
-        <Button type="link" disabled={detach.isPending} onClick={() => void detachDocument(document.id)}>
-          Відкріпити
-        </Button>
-      ) : null,
+      render: (_: unknown, document) =>
+        document.isManuallyLinked ? (
+          <Button
+            type="link"
+            disabled={detach.isPending}
+            onClick={() => void detachDocument(document.id)}
+          >
+            Відкріпити
+          </Button>
+        ) : null,
     },
   ];
 
@@ -136,7 +156,9 @@ export function InventoryDocumentsTab({
     <div className={styles.tabPanel}>
       <DocumentAttachPanel
         inventoryItemId={inventoryItemId}
-        attachedDocumentIds={documents.filter(({ isManuallyLinked }) => isManuallyLinked).map(({ id }) => id)}
+        attachedDocumentIds={documents
+          .filter(({ isManuallyLinked }) => isManuallyLinked)
+          .map(({ id }) => id)}
       />
       <Typography.Text type="secondary" className={styles.tabSummary}>
         {formatUkrainianCount(documents.length, {
@@ -144,7 +166,8 @@ export function InventoryDocumentsTab({
           few: 'документи',
           many: 'документів',
           other: 'документа',
-        })} · {signedCount} підписано · {' '}
+        })}{' '}
+        · {signedCount} підписано ·{' '}
         {formatUkrainianCount(operationCount, {
           one: 'пов’язана операція',
           few: 'пов’язані операції',
@@ -164,7 +187,10 @@ export function InventoryDocumentsTab({
             extra: (
               <Typography.Text type="secondary">
                 {formatUkrainianCount(group.documents.length, {
-                  one: 'документ', few: 'документи', many: 'документів', other: 'документа',
+                  one: 'документ',
+                  few: 'документи',
+                  many: 'документів',
+                  other: 'документа',
                 })}
               </Typography.Text>
             ),
@@ -179,7 +205,8 @@ export function InventoryDocumentsTab({
                 dataSource={group.documents}
                 expandable={{
                   expandRowByClick: false,
-                  rowExpandable: (document) => document.note !== null || document.operationCount > 0,
+                  rowExpandable: (document) =>
+                    document.note !== null || document.operationCount > 0,
                   expandedRowRender: (document) => {
                     const documentOperations = relatedOperations(document.id, operations);
                     return (

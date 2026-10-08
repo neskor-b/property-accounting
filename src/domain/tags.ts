@@ -14,10 +14,7 @@ export type TagLabel = string & { readonly [tagLabelBrand]: true };
 
 export type TagLabelError = {
   readonly code:
-    | 'TAG_LABEL_REQUIRED'
-    | 'TAG_LABEL_TOO_LONG'
-    | 'TOO_MANY_TAGS'
-    | 'DUPLICATE_TAG_LABEL';
+    'TAG_LABEL_REQUIRED' | 'TAG_LABEL_TOO_LONG' | 'TOO_MANY_TAGS' | 'DUPLICATE_TAG_LABEL';
   readonly message: string;
 };
 
@@ -26,7 +23,10 @@ export function foldTagLabel(label: string): string {
 }
 
 function clean(candidate: string): string {
-  return candidate.replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/\s+/gu, ' ').trim();
+  return candidate
+    .replace(/[\p{Cc}\p{Cf}]/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim();
 }
 
 export function normalizeTagLabels(

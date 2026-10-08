@@ -8,13 +8,16 @@ const homeKeys = {
 };
 
 export function useHomeDashboardQuery() {
-  return useQuery(queryOptions({
-    queryKey: homeKeys.dashboard(),
-    queryFn: (): Promise<HomeDashboardDto> => invokeAccountingApi(
-      () => window.accountingApi.home.getDashboard(),
-      'Не вдалося завантажити головну сторінку',
-    ),
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: homeKeys.dashboard(),
+      queryFn: (): Promise<HomeDashboardDto> =>
+        invokeAccountingApi(
+          () => window.accountingApi.home.getDashboard(),
+          'Не вдалося завантажити головну сторінку',
+        ),
+    }),
+  );
 }
 
 export async function invalidateHome(queryClient: QueryClient): Promise<void> {

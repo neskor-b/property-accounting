@@ -8,5 +8,10 @@ export function registerLocationsIpc(input: RegisterIpcHandlersInput): void {
   const command = (result: Result<unknown>) =>
     publicResult({ result, diagnostics: input.diagnostics, channel: ipcChannels.locationUpdate });
 
-  register(input, { channel: ipcChannels.locationUpdate, schema: locationUpdateRequestSchema, invoke: (request) => locations.update(request), mapValue: command });
+  register(input, {
+    channel: ipcChannels.locationUpdate,
+    schema: locationUpdateRequestSchema,
+    invoke: (request) => locations.update(request),
+    mapValue: command,
+  });
 }

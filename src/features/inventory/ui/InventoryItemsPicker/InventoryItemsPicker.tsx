@@ -27,7 +27,12 @@ function PickerModal({ onCancel, onPick }: Omit<Props, 'open'>) {
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
   const [chosen, setChosen] = useState<ReadonlyMap<string, InventorySummaryDto>>(new Map());
-  const search = useInventorySearchQuery({ query, limit: pageSize, offset: (page - 1) * pageSize, state: 'ACTIVE' });
+  const search = useInventorySearchQuery({
+    query,
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+    state: 'ACTIVE',
+  });
 
   function toggle(items: readonly InventorySummaryDto[], selected: boolean): void {
     const next = new Map(chosen);
@@ -61,7 +66,14 @@ function PickerModal({ onCancel, onPick }: Omit<Props, 'open'>) {
         }}
         style={{ marginBottom: 12 }}
       />
-      {search.isError ? <Alert type="error" showIcon title="Не вдалося завантажити майно" style={{ marginBottom: 12 }} /> : null}
+      {search.isError ? (
+        <Alert
+          type="error"
+          showIcon
+          title="Не вдалося завантажити майно"
+          style={{ marginBottom: 12 }}
+        />
+      ) : null}
       <Table
         rowKey="id"
         size="small"
@@ -74,7 +86,13 @@ function PickerModal({ onCancel, onPick }: Omit<Props, 'open'>) {
           onSelect: (item, selected) => toggle([item], selected),
           onSelectAll: (selected, _rows, changed) => toggle(changed, selected),
         }}
-        pagination={{ current: page, pageSize, total: search.data?.total ?? 0, showSizeChanger: false, onChange: setPage }}
+        pagination={{
+          current: page,
+          pageSize,
+          total: search.data?.total ?? 0,
+          showSizeChanger: false,
+          onChange: setPage,
+        }}
       />
     </Modal>
   );

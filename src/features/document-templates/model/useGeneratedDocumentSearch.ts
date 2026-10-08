@@ -33,11 +33,13 @@ export function useGeneratedDocumentSearch() {
     enteredQuery,
     setEnteredQuery,
     search,
-    setTemplateId: (nextTemplateId: string | undefined) => navigate({
-      search: (current) => ({ ...current, templateId: nextTemplateId, page: 1 }),
-    }),
-    setPage: (nextPage: number) => navigate({
-      search: (current) => ({ ...current, page: nextPage }),
-    }),
+    setTemplateId: (nextTemplateId: string | undefined) =>
+      navigate({
+        search: (current) => ({ ...current, templateId: nextTemplateId, page: 1 }),
+      }),
+    setPage: (nextPage: number) =>
+      navigate({
+        search: (current) => ({ ...current, page: nextPage }),
+      }),
   };
 }

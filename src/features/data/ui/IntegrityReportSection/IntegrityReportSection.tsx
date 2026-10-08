@@ -35,7 +35,10 @@ function referencesRow(report: DataIntegrityReportDto) {
     <Flex vertical gap="small" align="flex-start">
       <Tag color="error">Порушені звʼязки між записами</Tag>
       {report.references.problems.map((problem) => (
-        <Typography.Text key={`${problem.table}-${problem.rowId}-${problem.constraintIndex}`} type="secondary">
+        <Typography.Text
+          key={`${problem.table}-${problem.rowId}-${problem.constraintIndex}`}
+          type="secondary"
+        >
           {problem.table} → {problem.parentTable}
         </Typography.Text>
       ))}

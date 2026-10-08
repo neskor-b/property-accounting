@@ -1,7 +1,10 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
 import type { DocumentDto, PageDto } from '../../src/shared/contracts';
-import { excludeDocumentOptionPage, invalidateDocument } from '../../src/features/documents/api/document-api';
+import {
+  excludeDocumentOptionPage,
+  invalidateDocument,
+} from '../../src/features/documents/api/document-api';
 import {
   nextSearchSelectPageOffset,
   resolveSearchSelectSelection,
@@ -52,7 +55,9 @@ describe('SearchSelect selected summaries', () => {
       (item) => ({ value: item.id, label: item.number ?? item.id }),
     );
 
-    expect(searchSelectErrorMessage(null, selection.error)).toBe('Не вдалося завантажити документи');
+    expect(searchSelectErrorMessage(null, selection.error)).toBe(
+      'Не вдалося завантажити документи',
+    );
   });
 
   it('retains an out-of-result selected option without counting it as a loaded result', () => {

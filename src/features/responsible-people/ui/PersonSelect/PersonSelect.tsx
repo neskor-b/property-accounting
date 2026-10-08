@@ -13,24 +13,45 @@ type PersonSelectProps = {
   readonly placeholder?: string;
 };
 
-function attributeValuesOf(person: ResponsiblePersonDto, attributeIds: readonly string[]): readonly string[] {
+function attributeValuesOf(
+  person: ResponsiblePersonDto,
+  attributeIds: readonly string[],
+): readonly string[] {
   return attributeIds
-    .map((attributeId) => person.attributeValues.find((entry) => entry.attributeId === attributeId)?.value ?? '')
+    .map(
+      (attributeId) =>
+        person.attributeValues.find((entry) => entry.attributeId === attributeId)?.value ?? '',
+    )
     .filter((text) => text !== '');
 }
 
-export function PersonSelect({ id, ariaLabel, value, onChange, attributeIds, placeholder = 'Оберіть особу' }: PersonSelectProps) {
+export function PersonSelect({
+  id,
+  ariaLabel,
+  value,
+  onChange,
+  attributeIds,
+  placeholder = 'Оберіть особу',
+}: PersonSelectProps) {
   const people = useResponsiblePeopleQuery({ includeInactive: false });
   const options = (people.data ?? []).map((person) => {
     const details = attributeValuesOf(person, attributeIds).join(' · ');
-    return { value: person.id, label: person.name, details, searchText: `${person.name} ${details}`.toLocaleLowerCase('uk-UA') };
+    return {
+      value: person.id,
+      label: person.name,
+      details,
+      searchText: `${person.name} ${details}`.toLocaleLowerCase('uk-UA'),
+    };
   });
 
   return (
     <Select
       id={id}
       aria-label={ariaLabel}
-      showSearch={{ filterOption: (input, option) => option?.searchText.includes(input.trim().toLocaleLowerCase('uk-UA')) ?? false }}
+      showSearch={{
+        filterOption: (input, option) =>
+          option?.searchText.includes(input.trim().toLocaleLowerCase('uk-UA')) ?? false,
+      }}
       placeholder={placeholder}
       loading={people.isLoading}
       status={people.isError ? 'error' : undefined}
@@ -43,7 +64,9 @@ export function PersonSelect({ id, ariaLabel, value, onChange, attributeIds, pla
       optionRender={(option) => (
         <div>
           <div>{option.data.label}</div>
-          {option.data.details !== '' && <Typography.Text type="secondary">{option.data.details}</Typography.Text>}
+          {option.data.details !== '' && (
+            <Typography.Text type="secondary">{option.data.details}</Typography.Text>
+          )}
         </div>
       )}
       style={{ width: '100%' }}

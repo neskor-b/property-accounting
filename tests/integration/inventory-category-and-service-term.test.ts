@@ -4,13 +4,19 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type BetterSqlite3 from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { CreateInventoryInput, UpdateInventoryInput } from '../../src/application/ports/catalog-repositories';
+import type {
+  CreateInventoryInput,
+  UpdateInventoryInput,
+} from '../../src/application/ports/catalog-repositories';
 import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { formatServicePeriod } from '../../src/domain/inventory-service-term';
 import type { OperationDraft } from '../../src/domain/operations';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import { SqliteInventoryRepository, SqliteReferenceRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import {
+  SqliteInventoryRepository,
+  SqliteReferenceRepository,
+} from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteInventoryCardWriter } from '../../src/infrastructure/database/sqlite-inventory-card-writer';
 import { SqliteInventoryDocumentRepository } from '../../src/infrastructure/database/sqlite-inventory-document-repository';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
@@ -66,7 +72,9 @@ function setup(cardDay = today) {
     sequence += 1;
     const id = `card-${sequence}`;
     sqlite
-      .prepare(`INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor) VALUES (?, ?, ?, 'шт.', 1000)`)
+      .prepare(
+        `INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor) VALUES (?, ?, ?, 'шт.', 1000)`,
+      )
       .run(id, `N-${sequence}`, name);
     return id;
   }
@@ -122,7 +130,12 @@ const stockQuantity = 25_000;
 
 /** The worked example of the spec: 25 on hand, 10 launched on 27.09 and 10 more on 01.10. */
 async function launchTwenty(base: ReturnType<typeof setup>, cardId: string) {
-  await base.post(cardId, { typeId: 'opening', date: '2026-09-01', quantityMilli: stockQuantity, holder: base.petro });
+  await base.post(cardId, {
+    typeId: 'opening',
+    date: '2026-09-01',
+    quantityMilli: stockQuantity,
+    holder: base.petro,
+  });
   const first = await base.post(cardId, {
     typeId: 'commissioning',
     date: '2026-09-27',
@@ -143,7 +156,10 @@ describe('service state reads', () => {
     const { repository, addCard } = setup();
     const id = addCard();
 
-    expect(await summaryOf(repository, id)).toMatchObject({ serviceState: { kind: 'NONE' }, serviceStateText: '—' });
+    expect(await summaryOf(repository, id)).toMatchObject({
+      serviceState: { kind: 'NONE' },
+      serviceStateText: '—',
+    });
   });
 
   it('a received card is stored', async () => {
@@ -151,8 +167,14 @@ describe('service state reads', () => {
     const id = addCard();
     await post(id, { typeId: 'opening', date: '2025-06-01' });
 
-    expect(await summaryOf(repository, id)).toMatchObject({ serviceState: { kind: 'STORED' }, serviceStateText: 'на зберіганні' });
-    expect(await repository.getCard(id)).toMatchObject({ serviceState: { kind: 'STORED' }, serviceStateText: 'на зберіганні' });
+    expect(await summaryOf(repository, id)).toMatchObject({
+      serviceState: { kind: 'STORED' },
+      serviceStateText: 'на зберіганні',
+    });
+    expect(await repository.getCard(id)).toMatchObject({
+      serviceState: { kind: 'STORED' },
+      serviceStateText: 'на зберіганні',
+    });
   });
 
   it('summarizes service from shares', async () => {
@@ -191,9 +213,15 @@ describe('service state reads', () => {
     const id = base.addCard();
     await base.post(id, { typeId: 'opening', date: '2026-09-01' });
     await base.post(id, { typeId: 'commissioning', date: '2026-09-27' });
-    await base.post(id, { typeId: 'decommissioning', date: '2026-09-30', servedSince: '2026-09-27' });
+    await base.post(id, {
+      typeId: 'decommissioning',
+      date: '2026-09-30',
+      servedSince: '2026-09-27',
+    });
 
-    expect(await summaryOf(base.repository, id)).toMatchObject({ serviceState: { kind: 'STORED' } });
+    expect(await summaryOf(base.repository, id)).toMatchObject({
+      serviceState: { kind: 'STORED' },
+    });
   });
 
   it('a written-off launched share disappears from the state', async () => {
@@ -203,7 +231,10 @@ describe('service state reads', () => {
     await base.post(id, { typeId: 'commissioning', date: '2026-09-27' });
     await base.post(id, { typeId: 'free-outgoing', date: '2026-09-30', servedSince: '2026-09-27' });
 
-    expect(await summaryOf(base.repository, id)).toMatchObject({ serviceState: { kind: 'NONE' }, serviceStateText: '—' });
+    expect(await summaryOf(base.repository, id)).toMatchObject({
+      serviceState: { kind: 'NONE' },
+      serviceStateText: '—',
+    });
   });
 
   it('ignores draft operations', async () => {
@@ -268,7 +299,9 @@ describe('card distribution by share', () => {
 
     const card = await base.repository.getCard(id);
 
-    expect(card?.holderDistribution.map((share) => [share.servedSince, share.servicePeriodText])).toEqual([
+    expect(
+      card?.holderDistribution.map((share) => [share.servedSince, share.servicePeriodText]),
+    ).toEqual([
       [null, null],
       ['2026-01-06', formatServicePeriod('2026-01-06', '2026-10-06')],
     ]);
@@ -292,7 +325,11 @@ describe('card distribution by share', () => {
   it('dates the history lines by the launch of each side', async () => {
     const base = setup();
     const id = base.addCard();
-    const received = await base.post(id, { typeId: 'opening', date: '2026-09-01', quantityMilli: 4000 });
+    const received = await base.post(id, {
+      typeId: 'opening',
+      date: '2026-09-01',
+      quantityMilli: 4000,
+    });
     const commissioned = await base.post(id, {
       typeId: 'commissioning',
       date: '2026-09-27',
@@ -309,8 +346,14 @@ describe('card distribution by share', () => {
     const card = await base.repository.getCard(id);
     const byId = new Map(card?.operationHistory.map((entry) => [entry.id, entry]));
 
-    expect(byId.get(received)).toMatchObject({ sourceServedSince: null, destinationServedSince: null });
-    expect(byId.get(commissioned)).toMatchObject({ sourceServedSince: null, destinationServedSince: '2026-09-27' });
+    expect(byId.get(received)).toMatchObject({
+      sourceServedSince: null,
+      destinationServedSince: null,
+    });
+    expect(byId.get(commissioned)).toMatchObject({
+      sourceServedSince: null,
+      destinationServedSince: '2026-09-27',
+    });
     expect(byId.get(moved)).toMatchObject({
       quantityMilli: 1000,
       sourceServedSince: '2026-09-27',
@@ -361,8 +404,18 @@ describe('service state filter', () => {
       await base.post(id, { typeId: 'commissioning', date: '2026-01-02' });
     }
 
-    const first = await base.repository.search({ query: '', serviceState: 'STORED', limit: 2, offset: 0 });
-    const second = await base.repository.search({ query: '', serviceState: 'STORED', limit: 2, offset: 2 });
+    const first = await base.repository.search({
+      query: '',
+      serviceState: 'STORED',
+      limit: 2,
+      offset: 0,
+    });
+    const second = await base.repository.search({
+      query: '',
+      serviceState: 'STORED',
+      limit: 2,
+      offset: 2,
+    });
 
     expect(first).toMatchObject({ total: 3, limit: 2, offset: 0 });
     expect(first.items.map((summary) => summary.id)).toEqual([ids[1], ids[3]]);
@@ -377,7 +430,12 @@ describe('service state filter', () => {
     const table = addCard('Стіл');
     await post(table, { typeId: 'opening', date: '2026-01-01' });
 
-    const page = await repository.search({ query: 'стілець', serviceState: 'STORED', limit: 50, offset: 0 });
+    const page = await repository.search({
+      query: 'стілець',
+      serviceState: 'STORED',
+      limit: 50,
+      offset: 0,
+    });
 
     expect(page.items.map((summary) => summary.id)).toEqual([chair]);
     expect(page.total).toBe(1);
@@ -395,13 +453,29 @@ describe('category reads', () => {
     `);
 
     const all = await repository.search({ query: '', state: 'ALL', limit: 50, offset: 0 });
-    expect(all.items.find((item) => item.id === categorized)).toMatchObject({ categoryId: 'cat-1', categoryName: 'Меблі' });
-    expect(all.items.find((item) => item.id === plain)).toMatchObject({ categoryId: null, categoryName: null });
+    expect(all.items.find((item) => item.id === categorized)).toMatchObject({
+      categoryId: 'cat-1',
+      categoryName: 'Меблі',
+    });
+    expect(all.items.find((item) => item.id === plain)).toMatchObject({
+      categoryId: null,
+      categoryName: null,
+    });
 
-    const filtered = await repository.search({ query: '', categoryId: 'cat-1', state: 'ALL', limit: 50, offset: 0 });
+    const filtered = await repository.search({
+      query: '',
+      categoryId: 'cat-1',
+      state: 'ALL',
+      limit: 50,
+      offset: 0,
+    });
     expect(filtered.items.map((item) => item.id)).toEqual([categorized]);
 
-    const exported = await repository.listForExport({ query: '', categoryId: 'cat-1', state: 'ALL' });
+    const exported = await repository.listForExport({
+      query: '',
+      categoryId: 'cat-1',
+      state: 'ALL',
+    });
     expect(exported.map((item) => item.id)).toEqual([categorized]);
   });
 });
@@ -445,7 +519,9 @@ const update = (overrides: Partial<UpdateInventoryInput> = {}): UpdateInventoryI
 });
 
 function cardCount(sqlite: BetterSqlite3.Database): number {
-  return (sqlite.prepare('SELECT COUNT(*) AS total FROM inventory_items').get() as { total: number }).total;
+  return (
+    sqlite.prepare('SELECT COUNT(*) AS total FROM inventory_items').get() as { total: number }
+  ).total;
 }
 
 describe('card writes with category', () => {
@@ -454,7 +530,10 @@ describe('card writes with category', () => {
 
     const created = await inventory.create(create({ categoryId: 'cat-1' }));
 
-    expect(created).toMatchObject({ ok: true, value: { categoryId: 'cat-1', categoryName: 'Меблі' } });
+    expect(created).toMatchObject({
+      ok: true,
+      value: { categoryId: 'cat-1', categoryName: 'Меблі' },
+    });
   });
 
   it('refuses an unknown category', async () => {
@@ -464,7 +543,11 @@ describe('card writes with category', () => {
 
     expect(created).toMatchObject({
       ok: false,
-      error: { code: 'CATALOG_RECORD_NOT_FOUND', recordType: 'INVENTORY_CATEGORY', recordId: 'missing' },
+      error: {
+        code: 'CATALOG_RECORD_NOT_FOUND',
+        recordType: 'INVENTORY_CATEGORY',
+        recordId: 'missing',
+      },
     });
     expect(cardCount(sqlite)).toBe(0);
   });
@@ -484,7 +567,10 @@ describe('card writes with category', () => {
     if (!created.ok) throw new Error('fixture');
     sqlite.exec("UPDATE inventory_categories SET is_active = 0 WHERE id = 'cat-1'");
 
-    const renamed = await inventory.update(created.value.id, update({ categoryId: 'cat-1', name: 'Шафа нова' }));
+    const renamed = await inventory.update(
+      created.value.id,
+      update({ categoryId: 'cat-1', name: 'Шафа нова' }),
+    );
 
     expect(renamed).toMatchObject({ ok: true, value: { name: 'Шафа нова', categoryId: 'cat-1' } });
   });

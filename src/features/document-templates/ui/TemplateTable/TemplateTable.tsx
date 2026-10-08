@@ -5,13 +5,20 @@ import type { ColumnsType } from 'antd/es/table';
 import { Link } from '@tanstack/react-router';
 import type { TemplateSummaryDto } from '../../../../shared/contracts';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import { useTemplateDeleteMutation, useTemplateOpenOriginalMutation } from '../../api/document-template-api';
+import {
+  useTemplateDeleteMutation,
+  useTemplateOpenOriginalMutation,
+} from '../../api/document-template-api';
 import { TemplateRenameModal } from './TemplateRenameModal';
 import { MarkupHelp } from '../MarkupHelp';
 
 const dateTimeFormat = new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'short' });
 
-export function TemplateTable({ templates, loading, onImport }: {
+export function TemplateTable({
+  templates,
+  loading,
+  onImport,
+}: {
   readonly templates: readonly TemplateSummaryDto[];
   readonly loading: boolean;
   readonly onImport: () => Promise<void>;
@@ -45,7 +52,10 @@ export function TemplateTable({ templates, loading, onImport }: {
       title: 'Назва',
       dataIndex: 'name',
       render: (_name: string, template) => (
-        <Link to="/tools/document-templates/$templateId/generate" params={{ templateId: template.id }}>
+        <Link
+          to="/tools/document-templates/$templateId/generate"
+          params={{ templateId: template.id }}
+        >
           {template.name}
         </Link>
       ),
@@ -55,7 +65,11 @@ export function TemplateTable({ templates, loading, onImport }: {
       render: (_value: unknown, template) => {
         const names = template.fieldNames.join(', ');
         const characters = Array.from(names);
-        return <span title={names}>{characters.length > 60 ? `${characters.slice(0, 59).join('')}…` : names}</span>;
+        return (
+          <span title={names}>
+            {characters.length > 60 ? `${characters.slice(0, 59).join('')}…` : names}
+          </span>
+        );
       },
     },
     {
@@ -71,9 +85,11 @@ export function TemplateTable({ templates, loading, onImport }: {
         <Popconfirm
           open={deletionTarget?.id === template.id}
           title="Видалити шаблон?"
-          description={template.generatedCount > 0
-            ? `Сформовані документи (${template.generatedCount}) залишаться доступними.`
-            : 'Шаблон буде видалено.'}
+          description={
+            template.generatedCount > 0
+              ? `Сформовані документи (${template.generatedCount}) залишаться доступними.`
+              : 'Шаблон буде видалено.'
+          }
           okText="Видалити"
           cancelText="Скасувати"
           okButtonProps={{ danger: true }}
@@ -87,7 +103,10 @@ export function TemplateTable({ templates, loading, onImport }: {
                 {
                   key: 'generate',
                   label: (
-                    <Link to="/tools/document-templates/$templateId/generate" params={{ templateId: template.id }}>
+                    <Link
+                      to="/tools/document-templates/$templateId/generate"
+                      params={{ templateId: template.id }}
+                    >
                       Сформувати
                     </Link>
                   ),
@@ -95,7 +114,10 @@ export function TemplateTable({ templates, loading, onImport }: {
                 {
                   key: 'setup',
                   label: (
-                    <Link to="/tools/document-templates/$templateId/setup" params={{ templateId: template.id }}>
+                    <Link
+                      to="/tools/document-templates/$templateId/setup"
+                      params={{ templateId: template.id }}
+                    >
                       Налаштувати поля
                     </Link>
                   ),
@@ -115,8 +137,10 @@ export function TemplateTable({ templates, loading, onImport }: {
               type="text"
               icon={<MoreOutlined />}
               aria-label={`Дії для шаблону ${template.name}`}
-              loading={(openOriginal.isPending && openOriginal.variables === template.id)
-                || (remove.isPending && remove.variables === template.id)}
+              loading={
+                (openOriginal.isPending && openOriginal.variables === template.id) ||
+                (remove.isPending && remove.variables === template.id)
+              }
             />
           </Dropdown>
         </Popconfirm>
@@ -134,7 +158,10 @@ export function TemplateTable({ templates, loading, onImport }: {
         pagination={false}
         locale={{
           emptyText: (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Шаблонів ще немає. Додайте мітки у файл Word і імпортуйте його.">
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description="Шаблонів ще немає. Додайте мітки у файл Word і імпортуйте його."
+            >
               <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
                 <MarkupHelp />
                 <Button onClick={() => void onImport()}>Новий шаблон</Button>
@@ -149,7 +176,11 @@ export function TemplateTable({ templates, loading, onImport }: {
         </div>
       ) : null}
       {renaming ? (
-        <TemplateRenameModal key={renaming.id} template={renaming} onClose={() => setRenaming(null)} />
+        <TemplateRenameModal
+          key={renaming.id}
+          template={renaming}
+          onClose={() => setRenaming(null)}
+        />
       ) : null}
     </>
   );

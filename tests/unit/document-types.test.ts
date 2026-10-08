@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  normalizeDocumentTypeName,
-  validateStatusRoute,
-} from '../../src/domain/document-types';
+import { normalizeDocumentTypeName, validateStatusRoute } from '../../src/domain/document-types';
 
 describe('document type name', () => {
   it('trims the name', () => {

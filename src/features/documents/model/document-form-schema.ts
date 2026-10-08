@@ -11,7 +11,11 @@ function blankTextToNull(value: string): string | null {
 
 function textField(isRequired: boolean, requiredMessage: string): z.ZodType<string | null, string> {
   return isRequired
-    ? z.string().trim().min(1, requiredMessage).transform((value): string | null => value)
+    ? z
+        .string()
+        .trim()
+        .min(1, requiredMessage)
+        .transform((value): string | null => value)
     : z.string().transform(blankTextToNull);
 }
 
@@ -44,7 +48,10 @@ export function buildDocumentFormSchema(documentType: DocumentTypeRequisiteRequi
     number: textField(documentType.requiresNumber, 'Вкажіть номер документа'),
     documentDate: dateField(documentType.requiresDocumentDate, 'Вкажіть дату документа'),
     registerId: textField(documentType.requiresRegister, 'Вкажіть журнал реєстрації'),
-    registerEntryNumber: textField(documentType.requiresRegisterEntryNumber, 'Вкажіть номер запису в журналі'),
+    registerEntryNumber: textField(
+      documentType.requiresRegisterEntryNumber,
+      'Вкажіть номер запису в журналі',
+    ),
     registeredOn: dateField(false, ''),
     note: textField(false, ''),
   });

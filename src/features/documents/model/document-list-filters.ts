@@ -154,7 +154,10 @@ export function documentFilterChips(
   }
 
   if (filters.completion !== null) {
-    chips.push({ key: 'completion', label: `Завершеність: ${completionLabels[filters.completion]}` });
+    chips.push({
+      key: 'completion',
+      label: `Завершеність: ${completionLabels[filters.completion]}`,
+    });
   }
 
   return chips;

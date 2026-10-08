@@ -1,7 +1,11 @@
 import { Card, Form, Typography } from 'antd';
 import { useId } from 'react';
 import { Controller, type Control } from 'react-hook-form';
-import type { TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFieldRoleDto } from '../../../../shared/contracts';
+import type {
+  TemplateFieldCaseDto,
+  TemplateFieldKindDto,
+  TemplateFieldRoleDto,
+} from '../../../../shared/contracts';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
 import { fieldAttributeIdAt } from '../../model/template-field-kinds';
 import { fieldsOfSlot, roleFillHint, type FillSlot } from '../../model/template-roles';
@@ -17,10 +21,22 @@ type Props = {
   readonly fieldRoles: readonly TemplateFieldRoleDto[];
   readonly fieldKinds: readonly TemplateFieldKindDto[];
   readonly fieldCases: readonly TemplateFieldCaseDto[];
-  readonly onPick: (input: { readonly slot: FillSlot; readonly subject: RoleSubject; readonly subjectId: string }) => void;
+  readonly onPick: (input: {
+    readonly slot: FillSlot;
+    readonly subject: RoleSubject;
+    readonly subjectId: string;
+  }) => void;
 };
 
-export function RolesCard({ control, slots, fields, fieldRoles, fieldKinds, fieldCases, onPick }: Props) {
+export function RolesCard({
+  control,
+  slots,
+  fields,
+  fieldRoles,
+  fieldKinds,
+  fieldCases,
+  onPick,
+}: Props) {
   const id = useId();
 
   return (
@@ -28,13 +44,19 @@ export function RolesCard({ control, slots, fields, fieldRoles, fieldKinds, fiel
       <div className={styles.fieldGrid}>
         {slots.map((slot) => {
           const slotFields = fieldsOfSlot({ slot, fieldRoles, fieldKinds, list: null, fields });
-          const attributeIds = slotFields.flatMap((address) => fieldAttributeIdAt(fieldKinds, address) ?? []);
+          const attributeIds = slotFields.flatMap(
+            (address) => fieldAttributeIdAt(fieldKinds, address) ?? [],
+          );
           return (
             <Form.Item
               key={slot.key}
               label={slot.name}
               htmlFor={`${id}-${slot.key}`}
-              extra={<Typography.Text type="secondary">{roleFillHint({ fields: slotFields, kinds: fieldKinds, cases: fieldCases })}</Typography.Text>}
+              extra={
+                <Typography.Text type="secondary">
+                  {roleFillHint({ fields: slotFields, kinds: fieldKinds, cases: fieldCases })}
+                </Typography.Text>
+              }
             >
               <Controller
                 name={`rolePicks.${slot.key}`}

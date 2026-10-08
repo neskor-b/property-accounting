@@ -1,14 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import {
-  Button,
-  Dropdown,
-  Empty,
-  Flex,
-  Popconfirm,
-  Table,
-  Tag,
-  Typography,
-} from 'antd';
+import { Button, Dropdown, Empty, Flex, Popconfirm, Table, Tag, Typography } from 'antd';
 import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { type ReactNode, useState } from 'react';
@@ -16,9 +7,7 @@ import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
 import type { DocumentTypeDto } from '../../../../shared/contracts';
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, LoadingState } from '../../../../renderer/lib/components';
-import {
-  publicErrorOf,
-} from '../../../../renderer/lib/invoke-accounting-api';
+import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
 import {
   useCreateDocumentType,
@@ -153,7 +142,10 @@ export function DocumentTypeSection({ query, searchField }: DocumentTypeSectionP
         pagination={false}
         locale={{
           emptyText: isSearchMiss ? (
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={`Нічого не знайдено за запитом «${query.trim()}»`} />
+            <Empty
+              image={Empty.PRESENTED_IMAGE_SIMPLE}
+              description={`Нічого не знайдено за запитом «${query.trim()}»`}
+            />
           ) : (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Типів документів ще немає">
               <Button onClick={openCreate}>Створити тип документа</Button>

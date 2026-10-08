@@ -1,15 +1,6 @@
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import {
-  App as AntdApp,
-  Button,
-  Divider,
-  Empty,
-  Flex,
-  Popconfirm,
-  Table,
-  Typography,
-} from 'antd';
+import { App as AntdApp, Button, Divider, Empty, Flex, Popconfirm, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { DocumentCardDto, DocumentDto } from '../../../../../shared/contracts';
 import { SearchSelect } from '../../../../../renderer/lib/components';
@@ -21,7 +12,6 @@ import {
 } from '../../../api/document-api';
 import styles from './DocumentLinksTab.module.css';
 import { formatDate } from '../../../../../renderer/lib/format-date';
-
 
 interface DocumentLinksTabProps {
   document: DocumentCardDto;

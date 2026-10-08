@@ -5,9 +5,9 @@ const MAXIMUM_PAGE_LIMIT = 200;
 
 export function normalizeInventorySearch(query: InventorySearch): InventorySearch {
   const requestedLimit = Number.isFinite(query.limit)
-    ? query.limit ?? DEFAULT_PAGE_LIMIT
+    ? (query.limit ?? DEFAULT_PAGE_LIMIT)
     : DEFAULT_PAGE_LIMIT;
-  const requestedOffset = Number.isFinite(query.offset) ? query.offset ?? 0 : 0;
+  const requestedOffset = Number.isFinite(query.offset) ? (query.offset ?? 0) : 0;
   // Decision 36: a sheet only means something within a chosen book, so a sheet
   // filter without a book — or a blank sheet — is not a filter at all.
   const trimmedSheet = query.sheet?.trim();

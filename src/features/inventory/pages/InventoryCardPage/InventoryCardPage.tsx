@@ -64,20 +64,25 @@ export function InventoryCardPage() {
       backTo="/inventory"
       title={inventory ? inventory.name : 'Картка майна'}
       subtitle="Картка майна, історія руху, архівний стан і пов’язані операції"
-      titleActions={inventory ? (
-        <Dropdown
-          trigger={['click']}
-          menu={{
-            items: actionItems.length > 0 ? actionItems : [{ key: 'empty', label: 'Немає доступних дій', disabled: true }],
-            onClick: ({ key }) => selectAction(key),
-          }}
-          disabled={archive.isPending}
-        >
-          <Button loading={archive.isPending}>
-            Дії <DownOutlined aria-hidden="true" />
-          </Button>
-        </Dropdown>
-      ) : undefined}
+      titleActions={
+        inventory ? (
+          <Dropdown
+            trigger={['click']}
+            menu={{
+              items:
+                actionItems.length > 0
+                  ? actionItems
+                  : [{ key: 'empty', label: 'Немає доступних дій', disabled: true }],
+              onClick: ({ key }) => selectAction(key),
+            }}
+            disabled={archive.isPending}
+          >
+            <Button loading={archive.isPending}>
+              Дії <DownOutlined aria-hidden="true" />
+            </Button>
+          </Dropdown>
+        ) : undefined
+      }
     >
       <QueryState
         query={card}

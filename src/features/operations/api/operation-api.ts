@@ -14,7 +14,11 @@ import type {
   PageDto,
   PostedOperationDto,
 } from '../../../shared/contracts';
-import type { OperationAvailableBalancesRequest, OperationJournalRequest, OperationPostRequest } from '../../../shared/schemas';
+import type {
+  OperationAvailableBalancesRequest,
+  OperationJournalRequest,
+  OperationPostRequest,
+} from '../../../shared/schemas';
 import {
   type SearchSelectEntry,
   type SearchSelectOption,
@@ -33,8 +37,10 @@ const operationKeys = {
   list: (parameters: OperationJournalRequest) => [...operationKeys.lists(), parameters] as const,
   details: () => [...operationKeys.all, 'detail'] as const,
   detail: (operationId: string) => [...operationKeys.details(), operationId] as const,
-  availableBalances: (request: OperationAvailableBalancesRequest | null) => [...operationKeys.all, 'available-balances', request] as const,
-  sourcePeople: (locationId: string) => [...operationKeys.all, 'source-people', locationId] as const,
+  availableBalances: (request: OperationAvailableBalancesRequest | null) =>
+    [...operationKeys.all, 'available-balances', request] as const,
+  sourcePeople: (locationId: string) =>
+    [...operationKeys.all, 'source-people', locationId] as const,
   // `offer` names which cards the field offers (it differs by mechanism), so it is part of the key.
   shareOptions: (holder: ShareHolder, offer: string) =>
     [...operationKeys.all, 'share-options', holder, offer] as const,
@@ -43,25 +49,29 @@ const operationKeys = {
 type ShareHolder = { readonly locationId: string; readonly personId: string | null };
 
 export function useOperationJournalQuery(parameters: OperationJournalRequest) {
-  return useQuery(queryOptions({
-    queryKey: operationKeys.list(parameters),
-    queryFn: (): Promise<PageDto<OperationJournalRowDto>> =>
-      invokeAccountingApi(
-        () => window.accountingApi.operations.list(parameters),
-        'Не вдалося завантажити журнал операцій',
-      ),
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: operationKeys.list(parameters),
+      queryFn: (): Promise<PageDto<OperationJournalRowDto>> =>
+        invokeAccountingApi(
+          () => window.accountingApi.operations.list(parameters),
+          'Не вдалося завантажити журнал операцій',
+        ),
+    }),
+  );
 }
 
 export function useOperationCardQuery(operationId: string) {
-  return useQuery(queryOptions({
-    queryKey: operationKeys.detail(operationId),
-    queryFn: (): Promise<OperationCardDto | null> =>
-      invokeAccountingApi(
-        () => window.accountingApi.operations.getCard(operationId),
-        'Не вдалося завантажити картку операції',
-      ),
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: operationKeys.detail(operationId),
+      queryFn: (): Promise<OperationCardDto | null> =>
+        invokeAccountingApi(
+          () => window.accountingApi.operations.getCard(operationId),
+          'Не вдалося завантажити картку операції',
+        ),
+    }),
+  );
 }
 
 async function fetchAvailableBalances(
@@ -71,10 +81,16 @@ async function fetchAvailableBalances(
   const balances: AvailableBalanceDto[] = [];
   // The IPC read has a 200-card limit; an operation can contain more lines.
   for (let offset = 0; offset < ids.length; offset += 200) {
-    balances.push(...await invokeAccountingApi(
-      () => window.accountingApi.operations.availableBalances({ ...request, inventoryItemIds: ids.slice(offset, offset + 200) }),
-      'Не вдалося прочитати доступні залишки',
-    ));
+    balances.push(
+      ...(await invokeAccountingApi(
+        () =>
+          window.accountingApi.operations.availableBalances({
+            ...request,
+            inventoryItemIds: ids.slice(offset, offset + 200),
+          }),
+        'Не вдалося прочитати доступні залишки',
+      )),
+    );
   }
   return balances;
 }
@@ -84,39 +100,43 @@ async function fetchAvailableBalances(
  * at all, and the query then does not run instead of going out with an empty place.
  */
 export function useAvailableBalancesQuery(request: OperationAvailableBalancesRequest | null) {
-  return useQuery(queryOptions({
-    queryKey: operationKeys.availableBalances(request),
-    queryFn:
-      request === null
-        ? skipToken
-        : () => fetchAvailableBalances(request),
-    enabled: request !== null,
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: operationKeys.availableBalances(request),
+      queryFn: request === null ? skipToken : () => fetchAvailableBalances(request),
+      enabled: request !== null,
+    }),
+  );
 }
 
 /** The same holder shares on demand, for an action that needs them at once, not in render. */
 export function useAvailableBalancesLoader() {
   const queryClient = useQueryClient();
   return (request: OperationAvailableBalancesRequest) =>
-    queryClient.fetchQuery(queryOptions({
-      queryKey: operationKeys.availableBalances(request),
-      queryFn: () => fetchAvailableBalances(request),
-    }));
+    queryClient.fetchQuery(
+      queryOptions({
+        queryKey: operationKeys.availableBalances(request),
+        queryFn: () => fetchAvailableBalances(request),
+      }),
+    );
 }
 
 /** Persons with a positive balance at the place; `''` means the place is not chosen yet, the query does not run. */
 export function useSourcePeopleQuery(locationId: string) {
-  return useQuery(queryOptions({
-    queryKey: operationKeys.sourcePeople(locationId),
-    queryFn: locationId === ''
-      ? skipToken
-      : (): Promise<readonly string[]> =>
-          invokeAccountingApi(
-            () => window.accountingApi.operations.sourcePeople({ locationId }),
-            'Не вдалося прочитати осіб із залишком',
-          ),
-    enabled: locationId !== '',
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: operationKeys.sourcePeople(locationId),
+      queryFn:
+        locationId === ''
+          ? skipToken
+          : (): Promise<readonly string[]> =>
+              invokeAccountingApi(
+                () => window.accountingApi.operations.sourcePeople({ locationId }),
+                'Не вдалося прочитати осіб із залишком',
+              ),
+      enabled: locationId !== '',
+    }),
+  );
 }
 
 export async function invalidateOperations(
@@ -138,8 +158,14 @@ export async function invalidateAvailableBalances(
 ): Promise<void> {
   // The persons of the source are derived from the same balances, so they refresh together with them.
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: [...operationKeys.all, 'available-balances'], refetchType }),
-    queryClient.invalidateQueries({ queryKey: [...operationKeys.all, 'source-people'], refetchType }),
+    queryClient.invalidateQueries({
+      queryKey: [...operationKeys.all, 'available-balances'],
+      refetchType,
+    }),
+    queryClient.invalidateQueries({
+      queryKey: [...operationKeys.all, 'source-people'],
+      refetchType,
+    }),
   ]);
 }
 
@@ -189,7 +215,10 @@ export function usePostOperationMutation() {
     // its own posted operation may have consumed the selected share. The next
     // mounted form (or an explicit balance loader) fetches the updated balances.
     onSuccess: async (posted) => {
-      await Promise.all([invalidateOperations(queryClient), invalidateAvailableBalances(queryClient, 'none')]);
+      await Promise.all([
+        invalidateOperations(queryClient),
+        invalidateAvailableBalances(queryClient, 'none'),
+      ]);
       await invalidateAffectedRecords(queryClient, posted, null);
     },
   });
@@ -202,7 +231,9 @@ export function usePostOperationMutation() {
 export function useUpdateOperationMutation(operationId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ request }: {
+    mutationFn: ({
+      request,
+    }: {
       readonly request: OperationPostRequest;
       readonly previous: OperationCardDto;
     }): Promise<PostedOperationDto> =>
@@ -267,9 +298,9 @@ export type HolderShareGroup = {
 export function useHolderShareOptionSource(parameters: {
   readonly holder: ShareHolder;
   /**
-     * Which cards the field offers: those where the mechanism has something to take. The page discards the rest, and `offer`
-     * is the stable name of this rule for the cache key.
-     */
+   * Which cards the field offers: those where the mechanism has something to take. The page discards the rest, and `offer`
+   * is the stable name of this rule for the cache key.
+   */
   readonly offer: { readonly key: string; readonly includes: (group: HolderShareGroup) => boolean };
   readonly selectedValue: string;
   readonly selectedOption: SearchSelectOption | null;

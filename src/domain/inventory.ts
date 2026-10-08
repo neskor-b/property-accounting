@@ -1,8 +1,4 @@
-import {
-  quantityScale,
-  validateQuantityMilli,
-  type QuantityError,
-} from './quantity';
+import { quantityScale, validateQuantityMilli, type QuantityError } from './quantity';
 import { err, ok, type Result } from './result';
 
 export type InventoryDetailsInput = {
@@ -101,10 +97,7 @@ export type LineTotalInput = {
 export type LineTotalError =
   | QuantityError
   | {
-      readonly code:
-        | 'UNIT_PRICE_NOT_INTEGER'
-        | 'UNIT_PRICE_NEGATIVE'
-        | 'LINE_TOTAL_OVERFLOW';
+      readonly code: 'UNIT_PRICE_NOT_INTEGER' | 'UNIT_PRICE_NEGATIVE' | 'LINE_TOTAL_OVERFLOW';
       readonly message: string;
     };
 
@@ -115,9 +108,7 @@ function roundHalfUp(numerator: bigint, denominator: bigint): bigint {
   return (numerator * 2n + denominator) / (denominator * 2n);
 }
 
-export function calculateLineTotal(
-  input: LineTotalInput,
-): Result<number, LineTotalError> {
+export function calculateLineTotal(input: LineTotalInput): Result<number, LineTotalError> {
   if (!Number.isSafeInteger(input.unitPriceMinor)) {
     return err({
       code: 'UNIT_PRICE_NOT_INTEGER',
@@ -254,10 +245,7 @@ export function allocateLineValue(input: {
       remainder: exactNumerator % denominator,
     };
   });
-  const floorTotal = allocations.reduce(
-    (sum, allocation) => sum + allocation.valueMinor,
-    0n,
-  );
+  const floorTotal = allocations.reduce((sum, allocation) => sum + allocation.valueMinor, 0n);
   let residual = BigInt(totalResult.value) - floorTotal;
   const ranked = [...allocations].sort((left, right) => {
     if (left.remainder !== right.remainder) {

@@ -49,8 +49,8 @@ export function SetupChecklist({ progress }: SetupChecklistProps) {
           Налаштуйте облік
         </Typography.Title>
         <Typography.Text type="secondary">
-          Застосунок не постачає готових типів і статусів — заведіть свої.
-          Лишилось кроків: {remaining} із {progress.steps.length}.
+          Застосунок не постачає готових типів і статусів — заведіть свої. Лишилось кроків:{' '}
+          {remaining} із {progress.steps.length}.
         </Typography.Text>
       </div>
 

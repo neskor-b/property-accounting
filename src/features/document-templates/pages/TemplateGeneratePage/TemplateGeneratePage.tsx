@@ -88,11 +88,18 @@ export function TemplateGeneratePage() {
       backTo="/tools/document-templates"
       title={template.data?.template.name ?? 'Формування документа'}
       subtitle={subtitle}
-      actions={(
-        <Button onClick={() => void navigate({ to: '/tools/document-templates/$templateId/setup', params: { templateId } })}>
+      actions={
+        <Button
+          onClick={() =>
+            void navigate({
+              to: '/tools/document-templates/$templateId/setup',
+              params: { templateId },
+            })
+          }
+        >
           Налаштувати поля
         </Button>
-      )}
+      }
     >
       {isLoading ? <LoadingState description="Завантаження шаблону…" /> : null}
       {loadFailed ? (

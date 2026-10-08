@@ -6,14 +6,7 @@ import type BetterSqlite3 from 'better-sqlite3';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
-import {
-  app,
-  dialog,
-  ipcMain,
-  shell,
-  type BrowserWindow,
-  type IpcMainInvokeEvent,
-} from 'electron';
+import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { ManageDocuments } from '../application/use-cases/documents/manage-documents';
 import { ManageDocumentTypes } from '../application/use-cases/documents/manage-document-types';
 import { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
@@ -63,7 +56,10 @@ import { SqliteTransactionRunner } from '../infrastructure/database/sqlite-trans
 import { SCHEMA_STAMP } from '../infrastructure/database/create-schema';
 import { SqliteDatabaseSnapshotGateway } from '../infrastructure/backup/sqlite-database-snapshot-gateway';
 import { SqliteWorkingDatabaseReplacement } from '../infrastructure/backup/sqlite-working-database-replacement';
-import { BACKUP_FILE_EXTENSION, defaultBackupFileName } from '../infrastructure/backup/backup-container';
+import {
+  BACKUP_FILE_EXTENSION,
+  defaultBackupFileName,
+} from '../infrastructure/backup/backup-container';
 import { XlsxSpreadsheetWriter } from '../infrastructure/export/xlsx-spreadsheet-writer';
 import { createDiagnosticsLogger } from '../infrastructure/logging';
 import { getDatabasePath } from '../infrastructure/paths';
@@ -87,18 +83,20 @@ const exportedFiles = createExportedFiles({
   openFile: (filePath) => shell.openPath(filePath),
   revealFile: (filePath) => shell.showItemInFolder(filePath),
 });
-function readOnlyCopies() { return createReadOnlyCopies({
-  root: join(app.getPath('userData'), 'opened'),
-  createId: randomUUID,
-  writeFile: (filePath, bytes) => {
-    mkdirSync(dirname(filePath), { recursive: true });
-    writeFileSync(filePath, bytes);
-  },
-  makeReadOnly: (filePath) => chmodSync(filePath, 0o444),
-  removeDirectory: (directory) => rmSync(directory, { recursive: true, force: true }),
-  openFile: (filePath) => shell.openPath(filePath),
-  revealFile: (filePath) => shell.showItemInFolder(filePath),
-}); }
+function readOnlyCopies() {
+  return createReadOnlyCopies({
+    root: join(app.getPath('userData'), 'opened'),
+    createId: randomUUID,
+    writeFile: (filePath, bytes) => {
+      mkdirSync(dirname(filePath), { recursive: true });
+      writeFileSync(filePath, bytes);
+    },
+    makeReadOnly: (filePath) => chmodSync(filePath, 0o444),
+    removeDirectory: (directory) => rmSync(directory, { recursive: true, force: true }),
+    openFile: (filePath) => shell.openPath(filePath),
+    revealFile: (filePath) => shell.showItemInFolder(filePath),
+  });
+}
 
 export function isTrustedIpcSender(input: {
   readonly event: Pick<IpcMainInvokeEvent, 'sender' | 'senderFrame'>;
@@ -108,10 +106,7 @@ export function isTrustedIpcSender(input: {
   return (
     input.event.sender === input.mainWindow.webContents &&
     input.event.senderFrame === input.mainWindow.webContents.mainFrame &&
-    isExpectedApplicationUrl(
-      input.event.senderFrame.url,
-      input.applicationUrl,
-    )
+    isExpectedApplicationUrl(input.event.senderFrame.url, input.applicationUrl)
   );
 }
 
@@ -170,17 +165,50 @@ export function createIpcServices(input: {
   const locationAssignmentRepository = new SqliteLocationAssignmentRepository();
   const templateEngine = new DocxtemplaterTemplateEngine();
   return {
-    documentTemplates: new ManageDocumentTemplates(templateTransactions, templateRepository, templateEngine, {
-      createId: randomUUID,
-      sha256: (bytes) => createHash('sha256').update(bytes).digest('hex'),
-    }),
-    templateRoles: new ManageTemplateRoles(templateTransactions, templateRepository, templateEngine),
+    documentTemplates: new ManageDocumentTemplates(
+      templateTransactions,
+      templateRepository,
+      templateEngine,
+      {
+        createId: randomUUID,
+        sha256: (bytes) => createHash('sha256').update(bytes).digest('hex'),
+      },
+    ),
+    templateRoles: new ManageTemplateRoles(
+      templateTransactions,
+      templateRepository,
+      templateEngine,
+    ),
     inflectTemplateValues: new InflectTemplateValues(new ShevchenkoInflector()),
-    responsiblePersonAttributes: new ManageResponsiblePersonAttributes(templateTransactions, responsiblePersonRepository, randomUUID),
-    responsiblePeople: new ManageResponsiblePeople(templateTransactions, responsiblePersonRepository, locationAssignmentRepository, new SqliteResponsiblePeopleQueries(input.sqlite), randomUUID),
-    locations: new ManageLocations(templateTransactions, new SqliteLocationRepository(), locationAssignmentRepository),
-    generateDocument: new GenerateDocument(templateTransactions, templateRepository, generatedRepository, templateEngine),
-    generatedDocuments: new ManageGeneratedDocuments(templateTransactions, templateRepository, generatedRepository, templateEngine),
+    responsiblePersonAttributes: new ManageResponsiblePersonAttributes(
+      templateTransactions,
+      responsiblePersonRepository,
+      randomUUID,
+    ),
+    responsiblePeople: new ManageResponsiblePeople(
+      templateTransactions,
+      responsiblePersonRepository,
+      locationAssignmentRepository,
+      new SqliteResponsiblePeopleQueries(input.sqlite),
+      randomUUID,
+    ),
+    locations: new ManageLocations(
+      templateTransactions,
+      new SqliteLocationRepository(),
+      locationAssignmentRepository,
+    ),
+    generateDocument: new GenerateDocument(
+      templateTransactions,
+      templateRepository,
+      generatedRepository,
+      templateEngine,
+    ),
+    generatedDocuments: new ManageGeneratedDocuments(
+      templateTransactions,
+      templateRepository,
+      generatedRepository,
+      templateEngine,
+    ),
     inventory: new ManageInventory(
       new SqliteTransactionRunner(input.sqlite),
       new SqliteInventoryCardWriter(),
@@ -205,20 +233,17 @@ export function createIpcServices(input: {
       list: operationTypes.list.bind(operationTypes),
       create: operationTypes.create.bind(operationTypes),
       rename: operationTypes.rename.bind(operationTypes),
-      setBasisDocumentRequired:
-        operationTypes.setBasisDocumentRequired.bind(operationTypes),
-      setAllowedDocumentTypes:
-        operationTypes.setAllowedDocumentTypes.bind(operationTypes),
+      setBasisDocumentRequired: operationTypes.setBasisDocumentRequired.bind(operationTypes),
+      setAllowedDocumentTypes: operationTypes.setAllowedDocumentTypes.bind(operationTypes),
       deactivate: operationTypes.deactivate.bind(operationTypes),
     },
-    documents: new ManageDocuments(
-      documentRepository,
-      documentTypeRepository,
-      referenceRepository,
-    ),
+    documents: new ManageDocuments(documentRepository, documentTypeRepository, referenceRepository),
     documentTypes: new ManageDocumentTypes(documentTypeRepository),
     references: new ManageReferences(referenceRepository),
-    inventoryDocuments: new ManageInventoryDocuments(new SqliteTransactionRunner(input.sqlite), new SqliteInventoryDocumentRepository()),
+    inventoryDocuments: new ManageInventoryDocuments(
+      new SqliteTransactionRunner(input.sqlite),
+      new SqliteInventoryDocumentRepository(),
+    ),
     recordTags,
     data: {
       rebuildBalances: rebuildBalances.execute.bind(rebuildBalances),
@@ -227,16 +252,11 @@ export function createIpcServices(input: {
       databaseLocation: () => ({ path: input.databasePath }),
       replaceWorkingDatabase: replaceWorkingDatabase.execute.bind(replaceWorkingDatabase),
     },
-    home: new ViewHome(
-      new SqliteHomeQueries(input.sqlite),
-      operationRepository,
-    ),
+    home: new ViewHome(new SqliteHomeQueries(input.sqlite), operationRepository),
   };
 }
 
-export function removeRegisteredHandlers(
-  registrar: Pick<typeof ipcMain, 'removeHandler'>,
-): void {
+export function removeRegisteredHandlers(registrar: Pick<typeof ipcMain, 'removeHandler'>): void {
   for (const channel of Object.values(ipcChannels)) {
     registrar.removeHandler(channel);
   }
@@ -272,9 +292,7 @@ function registerApplicationHandlers(context: DatabaseContext): void {
       const chosen = await dialog.showSaveDialog(mainWindow, {
         title: 'Створити резервну копію',
         defaultPath: join(app.getPath('documents'), defaultBackupFileName(new Date())),
-        filters: [
-          { name: 'Резервна копія обліку майна', extensions: [BACKUP_FILE_EXTENSION] },
-        ],
+        filters: [{ name: 'Резервна копія обліку майна', extensions: [BACKUP_FILE_EXTENSION] }],
       });
       return chosen.canceled || !chosen.filePath ? null : chosen.filePath;
     },
@@ -299,9 +317,7 @@ function registerApplicationHandlers(context: DatabaseContext): void {
       const chosen = await dialog.showOpenDialog(mainWindow, {
         title: 'Відновити з резервної копії',
         properties: ['openFile'],
-        filters: [
-          { name: 'Резервна копія обліку майна', extensions: [BACKUP_FILE_EXTENSION] },
-        ],
+        filters: [{ name: 'Резервна копія обліку майна', extensions: [BACKUP_FILE_EXTENSION] }],
       });
       return chosen.canceled || chosen.filePaths.length === 0 ? null : chosen.filePaths[0];
     },
@@ -312,7 +328,8 @@ function registerApplicationHandlers(context: DatabaseContext): void {
     chooseTemplateSource: async () => {
       if (mainWindow === undefined) return null;
       const chosen = await dialog.showOpenDialog(mainWindow, {
-        title: 'Імпортувати шаблон', properties: ['openFile'],
+        title: 'Імпортувати шаблон',
+        properties: ['openFile'],
         filters: [{ name: 'Документ Word', extensions: ['docx', 'doc'] }],
       });
       if (chosen.canceled || chosen.filePaths.length === 0) return null;
@@ -335,34 +352,53 @@ function registerApplicationHandlers(context: DatabaseContext): void {
 }
 
 export function startApplication(): BrowserWindow | undefined {
-  readOnlyCopies().clearOnStartup(createDiagnosticsLogger({ directory: app.getPath('logs') }).error);
+  readOnlyCopies().clearOnStartup(
+    createDiagnosticsLogger({ directory: app.getPath('logs') }).error,
+  );
   const databasePath = getDatabasePath(app.getPath('userData'));
   if (databaseContext === undefined) {
     databaseContext = openStartupDatabase(databasePath, {
       chooseRecovery: (message) => {
         const choice = dialog.showMessageBoxSync({
-          type: 'warning', title: 'База даних недоступна',
+          type: 'warning',
+          title: 'База даних недоступна',
           message: 'Створіть нову базу або відкрийте сумісну',
           detail: `${message}\n\nПеред заміною старі файли буде збережено окремо.`,
           buttons: ['Створити нову базу', 'Відкрити базу', 'Вийти'],
-          defaultId: 1, cancelId: 2, noLink: true,
+          defaultId: 1,
+          cancelId: 2,
+          noLink: true,
         });
         return choice === 0 ? 'CREATE' : choice === 1 ? 'OPEN' : 'EXIT';
       },
       chooseDatabase: () => {
         const paths = dialog.showOpenDialogSync({
-          title: 'Відкрити сумісну базу або резервну копію', properties: ['openFile'],
-          filters: [{ name: 'База обліку майна або резервна копія', extensions: ['sqlite', 'db', BACKUP_FILE_EXTENSION] }],
+          title: 'Відкрити сумісну базу або резервну копію',
+          properties: ['openFile'],
+          filters: [
+            {
+              name: 'База обліку майна або резервна копія',
+              extensions: ['sqlite', 'db', BACKUP_FILE_EXTENSION],
+            },
+          ],
         });
         const path = paths?.[0];
-        return path === undefined ? undefined : {
-          kind: path.toLowerCase().endsWith(`.${BACKUP_FILE_EXTENSION}`) ? 'BACKUP_CONTAINER' : 'SQLITE_DATABASE',
-          path,
-        };
+        return path === undefined
+          ? undefined
+          : {
+              kind: path.toLowerCase().endsWith(`.${BACKUP_FILE_EXTENSION}`)
+                ? 'BACKUP_CONTAINER'
+                : 'SQLITE_DATABASE',
+              path,
+            };
       },
       showPreservedDatabase: (path) => {
-        dialog.showMessageBoxSync({ type: 'info', title: 'Базу даних замінено',
-          message: 'Стару базу збережено', detail: `Файл старої бази: ${path}`, buttons: ['Продовжити'],
+        dialog.showMessageBoxSync({
+          type: 'info',
+          title: 'Базу даних замінено',
+          message: 'Стару базу збережено',
+          detail: `Файл старої бази: ${path}`,
+          buttons: ['Продовжити'],
         });
       },
     });

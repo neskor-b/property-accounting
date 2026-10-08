@@ -43,5 +43,7 @@ export function inventoryCreateFailureField(
   code: string,
   newlyChosen: NewlyChosenReferences,
 ): keyof InventoryCreateFormInput | null {
-  return code === 'DOCUMENT_NOT_FOUND' ? 'attachedDocumentId' : inventoryDetailsFailureField(code, newlyChosen);
+  return code === 'DOCUMENT_NOT_FOUND'
+    ? 'attachedDocumentId'
+    : inventoryDetailsFailureField(code, newlyChosen);
 }

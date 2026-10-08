@@ -36,10 +36,7 @@ export async function invokeAccountingApi<Value>(
  * that fixes it. `null` for no error; an error that did not come from the bridge becomes
  * `INTERNAL_ERROR` with `failureMessage`.
  */
-export function publicErrorOf(
-  error: unknown,
-  failureMessage: string,
-): PublicError | null {
+export function publicErrorOf(error: unknown, failureMessage: string): PublicError | null {
   if (error === null || error === undefined) {
     return null;
   }

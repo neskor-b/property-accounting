@@ -68,9 +68,7 @@ const journalSelect = `
 export class SqliteOperationQueries implements OperationQueryRepository {
   public constructor(private readonly sqlite: BetterSqlite3.Database) {}
 
-  public async list(
-    query: OperationJournalQuery,
-  ): Promise<Page<OperationJournalRowDto>> {
+  public async list(query: OperationJournalQuery): Promise<Page<OperationJournalRowDto>> {
     try {
       const parameters: unknown[] = [];
       const clauses: string[] = [];
@@ -105,9 +103,9 @@ export class SqliteOperationQueries implements OperationQueryRepository {
            LIMIT ? OFFSET ?`,
         )
         .all(...parameters, query.limit, query.offset) as Omit<
-          OperationJournalRowDto,
-          'tags' | 'sourceServedSinceDates'
-        >[];
+        OperationJournalRowDto,
+        'tags' | 'sourceServedSinceDates'
+      >[];
       const tagsByOperation = readTagsByRecord(
         this.sqlite,
         'OPERATION',
@@ -144,10 +142,7 @@ export class SqliteOperationQueries implements OperationQueryRepository {
         offset: query.offset ?? 0,
       };
     } catch {
-      throw new CatalogQueryError(
-        'STORAGE_FAILURE',
-        'Не вдалося прочитати журнал операцій',
-      );
+      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати журнал операцій');
     }
   }
 
@@ -179,14 +174,14 @@ export class SqliteOperationQueries implements OperationQueryRepository {
            WHERE operations.id = ?`,
         )
         .get(operationId) as {
-          readonly note: string | null;
-          readonly sourceLocationId: string | null;
-          readonly sourcePersonId: string | null;
-          readonly destinationLocationId: string | null;
-          readonly destinationPersonId: string | null;
-          readonly createdAt: string;
-          readonly updatedAt: string;
-        };
+        readonly note: string | null;
+        readonly sourceLocationId: string | null;
+        readonly sourcePersonId: string | null;
+        readonly destinationLocationId: string | null;
+        readonly destinationPersonId: string | null;
+        readonly createdAt: string;
+        readonly updatedAt: string;
+      };
       return {
         id: header.id,
         operationTypeId: header.operationTypeId,
@@ -217,10 +212,7 @@ export class SqliteOperationQueries implements OperationQueryRepository {
       if (error instanceof CatalogQueryError) {
         throw error;
       }
-      throw new CatalogQueryError(
-        'STORAGE_FAILURE',
-        'Не вдалося прочитати картку операції',
-      );
+      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати картку операції');
     }
   }
 
@@ -379,45 +371,43 @@ export class SqliteOperationQueries implements OperationQueryRepository {
          ORDER BY target_lines.createdAt, target_lines.operationLineId`,
       )
       .all(operationId, operationId) as {
-        readonly inventoryItemId: string;
-        readonly inventoryNumber: string;
-        readonly inventoryName: string;
-        readonly unit: string;
-        readonly quantityMilli: number;
-        readonly servedSince: string | null;
-        readonly sourceServedSince: string | null;
-        readonly destinationServedSince: string | null;
-        readonly sourceBalanceMilli: number | null;
-        readonly destinationBalanceMilli: number | null;
-        readonly sourceHistoricalBeforeMilli: number | null;
-        readonly destinationHistoricalBeforeMilli: number | null;
-      }[];
+      readonly inventoryItemId: string;
+      readonly inventoryNumber: string;
+      readonly inventoryName: string;
+      readonly unit: string;
+      readonly quantityMilli: number;
+      readonly servedSince: string | null;
+      readonly sourceServedSince: string | null;
+      readonly destinationServedSince: string | null;
+      readonly sourceBalanceMilli: number | null;
+      readonly destinationBalanceMilli: number | null;
+      readonly sourceHistoricalBeforeMilli: number | null;
+      readonly destinationHistoricalBeforeMilli: number | null;
+    }[];
 
-    return rows.map(({
-      sourceHistoricalBeforeMilli,
-      destinationHistoricalBeforeMilli,
-      ...row
-    }) => ({
-      ...row,
-      sourceQuantityImpact:
-        row.sourceBalanceMilli === null
-          ? null
-          : quantityImpact(
-              row.sourceBalanceMilli,
-              -row.quantityMilli,
-              state,
-              sourceHistoricalBeforeMilli,
-            ),
-      destinationQuantityImpact:
-        row.destinationBalanceMilli === null
-          ? null
-          : quantityImpact(
-              row.destinationBalanceMilli,
-              row.quantityMilli,
-              state,
-              destinationHistoricalBeforeMilli,
-            ),
-    }));
+    return rows.map(
+      ({ sourceHistoricalBeforeMilli, destinationHistoricalBeforeMilli, ...row }) => ({
+        ...row,
+        sourceQuantityImpact:
+          row.sourceBalanceMilli === null
+            ? null
+            : quantityImpact(
+                row.sourceBalanceMilli,
+                -row.quantityMilli,
+                state,
+                sourceHistoricalBeforeMilli,
+              ),
+        destinationQuantityImpact:
+          row.destinationBalanceMilli === null
+            ? null
+            : quantityImpact(
+                row.destinationBalanceMilli,
+                row.quantityMilli,
+                state,
+                destinationHistoricalBeforeMilli,
+              ),
+      }),
+    );
   }
 
   public async sourcePeople(query: SourcePeopleQuery): Promise<readonly string[]> {
@@ -435,10 +425,7 @@ export class SqliteOperationQueries implements OperationQueryRepository {
         .all(query.locationId) as { personId: string }[];
       return rows.map((row) => row.personId);
     } catch {
-      throw new CatalogQueryError(
-        'STORAGE_FAILURE',
-        'Не вдалося прочитати осіб із залишком',
-      );
+      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати осіб із залишком');
     }
   }
 
@@ -446,9 +433,7 @@ export class SqliteOperationQueries implements OperationQueryRepository {
     query: AvailableBalanceQuery,
   ): Promise<readonly AvailableBalanceDto[]> {
     try {
-      const placeholders = query.inventoryItemIds
-        .map(() => '?')
-        .join(', ');
+      const placeholders = query.inventoryItemIds.map(() => '?').join(', ');
       const rows = this.sqlite
         .prepare(
           `SELECT balances.inventory_item_id AS inventoryItemId,
@@ -465,18 +450,10 @@ export class SqliteOperationQueries implements OperationQueryRepository {
                     balances.served_since IS NOT NULL,
                     balances.served_since`,
         )
-        .all(
-          query.locationId,
-          query.personId,
-          ...query.inventoryItemIds,
-        ) as AvailableBalanceDto[];
+        .all(query.locationId, query.personId, ...query.inventoryItemIds) as AvailableBalanceDto[];
       return rows;
     } catch {
-      throw new CatalogQueryError(
-        'STORAGE_FAILURE',
-        'Не вдалося прочитати доступні залишки',
-      );
+      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати доступні залишки');
     }
   }
-
 }

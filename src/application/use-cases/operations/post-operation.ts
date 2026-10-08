@@ -4,11 +4,7 @@ import type { OperationDraft } from '../../../domain/operations';
 import { err, ok, type Result } from '../../../domain/result';
 import type { DocumentTypeQuery } from '../../ports/document-type-repository';
 import type { OperationTypeQuery } from '../../ports/operation-type-repository';
-import type {
-  AppError,
-  OperationDto,
-  OperationRepository,
-} from '../../ports/operation-repository';
+import type { AppError, OperationDto, OperationRepository } from '../../ports/operation-repository';
 
 type OperationClock = {
   readonly createId: () => string;
@@ -29,9 +25,7 @@ export class PostOperation {
     private readonly clock: OperationClock,
   ) {}
 
-  public execute(
-    draft: OperationDraft,
-  ): Promise<Result<OperationDto, AppError>> {
+  public execute(draft: OperationDraft): Promise<Result<OperationDto, AppError>> {
     const operationId = this.clock.createId();
     const prepared = this.prepare(operationId, draft);
     if (!prepared.ok) {
@@ -93,10 +87,7 @@ export class PostOperation {
       return ok([]);
     }
 
-    if (
-      operationType.value.basisDocumentRequired &&
-      draft.documentId === null
-    ) {
+    if (operationType.value.basisDocumentRequired && draft.documentId === null) {
       return err({
         code: 'BASIS_DOCUMENT_REQUIRED',
         message: 'Для проведення операції потрібен документ-підстава',
@@ -112,20 +103,14 @@ export class PostOperation {
       if (!documentType.value.causesMovement) {
         return err({
           code: 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT',
-          message:
-            'Для цього типу документа вимкнено можливість бути підставою операції',
+          message: 'Для цього типу документа вимкнено можливість бути підставою операції',
           documentTypeId: documentType.value.id,
         });
       }
-      if (
-        !operationType.value.allowedDocumentTypeIds.includes(
-          documentType.value.id,
-        )
-      ) {
+      if (!operationType.value.allowedDocumentTypeIds.includes(documentType.value.id)) {
         return err({
           code: 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED',
-          message:
-            'Цей тип документа не є допустимою підставою для цього типу операції',
+          message: 'Цей тип документа не є допустимою підставою для цього типу операції',
           operationTypeId: draft.operationTypeId,
           documentTypeId: documentType.value.id,
         });

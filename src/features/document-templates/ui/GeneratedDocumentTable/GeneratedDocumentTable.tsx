@@ -17,7 +17,19 @@ import { GeneratedDocumentRenameModal } from './GeneratedDocumentRenameModal';
 
 const dateTimeFormat = new Intl.DateTimeFormat('uk-UA', { dateStyle: 'short', timeStyle: 'short' });
 
-export function GeneratedDocumentTable({ documents, loading, page, pageSize, total, onPageChange, onDeleted, hasQuery, hasFilter, onClearQuery, onClearFilter }: {
+export function GeneratedDocumentTable({
+  documents,
+  loading,
+  page,
+  pageSize,
+  total,
+  onPageChange,
+  onDeleted,
+  hasQuery,
+  hasFilter,
+  onClearQuery,
+  onClearFilter,
+}: {
   readonly documents: readonly GeneratedDocumentSummaryDto[];
   readonly loading: boolean;
   readonly page: number;
@@ -93,15 +105,18 @@ export function GeneratedDocumentTable({ documents, loading, page, pageSize, tot
         {
           key: 'repeat',
           disabled: document.templateId === null,
-          label: document.templateId === null ? 'Сформувати ще раз' : (
-            <Link
-              to="/tools/document-templates/$templateId/generate"
-              params={{ templateId: document.templateId }}
-              search={{ from: document.id }}
-            >
-              Сформувати ще раз
-            </Link>
-          ),
+          label:
+            document.templateId === null ? (
+              'Сформувати ще раз'
+            ) : (
+              <Link
+                to="/tools/document-templates/$templateId/generate"
+                params={{ templateId: document.templateId }}
+                search={{ from: document.id }}
+              >
+                Сформувати ще раз
+              </Link>
+            ),
         },
         document.documentId === null
           ? { key: 'link', label: 'Прив’язати до документа' }
@@ -124,17 +139,34 @@ export function GeneratedDocumentTable({ documents, loading, page, pageSize, tot
     { title: 'Назва', dataIndex: 'title' },
     {
       title: 'Шаблон',
-      render: (_value: unknown, document) => document.templateId === null
-        ? '(шаблон видалено)'
-        : <Link to="/tools/document-templates/$templateId/generate" params={{ templateId: document.templateId }}>{document.templateName}</Link>,
+      render: (_value: unknown, document) =>
+        document.templateId === null ? (
+          '(шаблон видалено)'
+        ) : (
+          <Link
+            to="/tools/document-templates/$templateId/generate"
+            params={{ templateId: document.templateId }}
+          >
+            {document.templateName}
+          </Link>
+        ),
     },
     {
       title: 'Документ',
-      render: (_value: unknown, document) => document.documentId === null
-        ? '—'
-        : <Link to="/documents/$documentId" params={{ documentId: document.documentId }}>{document.documentLabel ?? 'Документ'}</Link>,
+      render: (_value: unknown, document) =>
+        document.documentId === null ? (
+          '—'
+        ) : (
+          <Link to="/documents/$documentId" params={{ documentId: document.documentId }}>
+            {document.documentLabel ?? 'Документ'}
+          </Link>
+        ),
     },
-    { title: 'Створено', dataIndex: 'createdAt', render: (value: string) => dateTimeFormat.format(new Date(value)) },
+    {
+      title: 'Створено',
+      dataIndex: 'createdAt',
+      render: (value: string) => dateTimeFormat.format(new Date(value)),
+    },
     {
       title: 'Дії',
       align: 'center',
@@ -152,13 +184,14 @@ export function GeneratedDocumentTable({ documents, loading, page, pageSize, tot
     },
   ];
 
-  const emptyDescription = hasFilter && hasQuery
-    ? 'За поточним пошуком і вибраним шаблоном документів не знайдено'
-    : hasFilter
-      ? 'За вибраним шаблоном сформованих документів немає'
-      : hasQuery
-        ? 'За поточним пошуком документів не знайдено'
-        : 'Сформованих документів ще немає';
+  const emptyDescription =
+    hasFilter && hasQuery
+      ? 'За поточним пошуком і вибраним шаблоном документів не знайдено'
+      : hasFilter
+        ? 'За вибраним шаблоном сформованих документів немає'
+        : hasQuery
+          ? 'За поточним пошуком документів не знайдено'
+          : 'Сформованих документів ще немає';
 
   return (
     <>
@@ -168,16 +201,32 @@ export function GeneratedDocumentTable({ documents, loading, page, pageSize, tot
         columns={columns}
         loading={{ spinning: loading, description: 'Завантаження сформованих документів…' }}
         scroll={{ x: 900 }}
-        locale={{ emptyText: (
-          <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyDescription}>
-            {hasQuery ? <Button onClick={onClearQuery}>Скинути пошук</Button> : null}
-            {hasFilter ? <Button onClick={onClearFilter}>Скинути фільтр шаблону</Button> : null}
-          </Empty>
-        ) }}
-        pagination={{ current: page, pageSize, total, showSizeChanger: false, onChange: onPageChange }}
+        locale={{
+          emptyText: (
+            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyDescription}>
+              {hasQuery ? <Button onClick={onClearQuery}>Скинути пошук</Button> : null}
+              {hasFilter ? <Button onClick={onClearFilter}>Скинути фільтр шаблону</Button> : null}
+            </Empty>
+          ),
+        }}
+        pagination={{
+          current: page,
+          pageSize,
+          total,
+          showSizeChanger: false,
+          onChange: onPageChange,
+        }}
       />
-      {renaming ? <GeneratedDocumentRenameModal key={renaming.id} document={renaming} onClose={() => setRenaming(null)} /> : null}
-      {linking ? <LinkDocumentDialog key={linking.id} generated={linking} onClose={() => setLinking(null)} /> : null}
+      {renaming ? (
+        <GeneratedDocumentRenameModal
+          key={renaming.id}
+          document={renaming}
+          onClose={() => setRenaming(null)}
+        />
+      ) : null}
+      {linking ? (
+        <LinkDocumentDialog key={linking.id} generated={linking} onClose={() => setLinking(null)} />
+      ) : null}
     </>
   );
 }

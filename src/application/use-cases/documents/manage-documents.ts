@@ -55,9 +55,9 @@ function withWarnings(
 
 function normalizeSearch(query: DocumentSearch): DocumentSearch {
   const requestedLimit = Number.isFinite(query.limit)
-    ? query.limit ?? DEFAULT_PAGE_LIMIT
+    ? (query.limit ?? DEFAULT_PAGE_LIMIT)
     : DEFAULT_PAGE_LIMIT;
-  const requestedOffset = Number.isFinite(query.offset) ? query.offset ?? 0 : 0;
+  const requestedOffset = Number.isFinite(query.offset) ? (query.offset ?? 0) : 0;
   return {
     ...query,
     query: query.query.trim(),
@@ -183,7 +183,7 @@ export class ManageDocuments {
 
   /** A draft also blocks deletion: losing the basis document would change its content. */
   public async delete(id: string): Promise<Result<void, DocumentCatalogError>> {
-    if (!await this.repository.getCard(id)) {
+    if (!(await this.repository.getCard(id))) {
       return err(documentNotFound(id));
     }
     const operationCount = await this.repository.countReferencingOperations(id);
@@ -204,9 +204,7 @@ export class ManageDocuments {
     return this.repository.setSigned(id, isSigned);
   }
 
-  private validate(
-    input: DocumentInput,
-  ): Result<DocumentInput, DocumentCatalogError> {
+  private validate(input: DocumentInput): Result<DocumentInput, DocumentCatalogError> {
     const requirements = this.requirementsOf(input.documentTypeId);
     if (!requirements.ok) {
       return requirements;
@@ -232,9 +230,7 @@ export class ManageDocuments {
     });
   }
 
-  public linkDocuments(
-    input: LinkDocumentsInput,
-  ): Promise<Result<void, DocumentCatalogError>> {
+  public linkDocuments(input: LinkDocumentsInput): Promise<Result<void, DocumentCatalogError>> {
     if (input.sourceDocumentId === input.targetDocumentId) {
       return Promise.resolve(
         err({
@@ -246,9 +242,7 @@ export class ManageDocuments {
     return this.repository.linkDocuments(input);
   }
 
-  public unlinkDocuments(
-    input: LinkDocumentsInput,
-  ): Promise<Result<void, DocumentCatalogError>> {
+  public unlinkDocuments(input: LinkDocumentsInput): Promise<Result<void, DocumentCatalogError>> {
     return this.repository.unlinkDocuments(input);
   }
 }

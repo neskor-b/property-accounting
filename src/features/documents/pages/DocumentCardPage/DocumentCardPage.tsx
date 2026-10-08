@@ -1,15 +1,14 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { App as AntdApp, Button, Flex, Popconfirm, Tooltip, Typography } from 'antd';
-import {
-  DangerZone,
-  Page,
-  QueryState,
-  TagEditor,
-} from '../../../../renderer/lib/components';
+import { DangerZone, Page, QueryState, TagEditor } from '../../../../renderer/lib/components';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
-import { useDocumentCardQuery, useDocumentDeleteMutation, useDocumentTagsMutation } from '../../api/document-api';
+import {
+  useDocumentCardQuery,
+  useDocumentDeleteMutation,
+  useDocumentTagsMutation,
+} from '../../api/document-api';
 import { DocumentCardTabs } from '../../ui/DocumentCardTabs';
 import { DocumentSummary } from '../../ui/DocumentSummary';
 
@@ -41,8 +40,14 @@ export function DocumentCardPage() {
   return (
     <Page
       backTo="/documents"
-      title={cardDocument ? `${cardDocument.documentTypeName} ${cardDocument.number ?? ''}`.trim() : 'Картка документа'}
-      subtitle={cardDocument ? undefined : 'Опис документа, прив’язані операції, місце в обліку і стан'}
+      title={
+        cardDocument
+          ? `${cardDocument.documentTypeName} ${cardDocument.number ?? ''}`.trim()
+          : 'Картка документа'
+      }
+      subtitle={
+        cardDocument ? undefined : 'Опис документа, прив’язані операції, місце в обліку і стан'
+      }
     >
       <QueryState
         query={card}
@@ -59,9 +64,7 @@ export function DocumentCardPage() {
                 value={document.tags}
                 disabled={setTags.isPending}
                 onChange={(next) =>
-                  void setTags
-                    .mutateAsync(next)
-                    .catch(toastFailure('Не вдалося зберегти позначки'))
+                  void setTags.mutateAsync(next).catch(toastFailure('Не вдалося зберегти позначки'))
                 }
               />
               <DocumentSummary document={document} />
@@ -89,24 +92,34 @@ export function DocumentCardPage() {
                 description={
                   operationCount > 0
                     ? `Документ є підставою ${formatUkrainianCount(operationCount, {
-                        one: 'операції', few: 'операцій', many: 'операцій', other: 'операції',
+                        one: 'операції',
+                        few: 'операцій',
+                        many: 'операцій',
+                        other: 'операції',
                       })}. Щоб видалити його, спершу видаліть ці операції або змініть у них підставу.`
                     : 'Документ без операцій можна видалити разом із його зв’язками й позначками.'
                 }
                 action={
                   operationCount > 0 ? (
-                    <Button danger disabled>Видалити документ</Button>
+                    <Button danger disabled>
+                      Видалити документ
+                    </Button>
                   ) : (
                     <Popconfirm
                       title="Видалити документ?"
-                      description={`Документ зникне з реєстру й головної.${linkCount > 0
-                        ? ` Буде знято зв’язки з іншими документами: ${linkCount}.` : ''}`}
+                      description={`Документ зникне з реєстру й головної.${
+                        linkCount > 0
+                          ? ` Буде знято зв’язки з іншими документами: ${linkCount}.`
+                          : ''
+                      }`}
                       okText="Видалити"
                       cancelText="Скасувати"
                       okButtonProps={{ danger: true }}
                       onConfirm={confirmDelete}
                     >
-                      <Button danger loading={deleteDocument.isPending}>Видалити документ</Button>
+                      <Button danger loading={deleteDocument.isPending}>
+                        Видалити документ
+                      </Button>
                     </Popconfirm>
                   )
                 }

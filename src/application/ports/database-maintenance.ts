@@ -88,17 +88,13 @@ export type ReplacementFailure =
   | { readonly code: 'REPLACEMENT_INTERRUPTED'; readonly message: string };
 
 export interface WorkingDatabaseReplacement {
-  prepareCandidate(
-    source: ReplacementSource,
-  ): Promise<Result<DatabaseCandidate, MaintenanceError>>;
+  prepareCandidate(source: ReplacementSource): Promise<Result<DatabaseCandidate, MaintenanceError>>;
   verifyCandidate(
     candidate: DatabaseCandidate,
   ): Promise<Result<StructureCheckDto, MaintenanceError>>;
   /** The adapter knows the emergency copy path: this is knowledge about where the working database lives. */
   emergencyCopyPath(): string;
-  swapWorkingDatabase(
-    candidate: DatabaseCandidate,
-  ): Promise<Result<null, MaintenanceError>>;
+  swapWorkingDatabase(candidate: DatabaseCandidate): Promise<Result<null, MaintenanceError>>;
   discardCandidate(candidate: DatabaseCandidate): Promise<void>;
 }
 
@@ -106,9 +102,7 @@ export type MaintenanceError = AppError | BackupFailure | ReplacementFailure;
 
 export interface DatabaseSnapshotGateway {
   createSnapshot(): Promise<Result<DatabaseSnapshot, MaintenanceError>>;
-  verifySnapshot(
-    snapshot: DatabaseSnapshot,
-  ): Promise<Result<StructureCheckDto, MaintenanceError>>;
+  verifySnapshot(snapshot: DatabaseSnapshot): Promise<Result<StructureCheckDto, MaintenanceError>>;
   sealSnapshot(input: {
     readonly snapshot: DatabaseSnapshot;
     readonly destinationPath: string;

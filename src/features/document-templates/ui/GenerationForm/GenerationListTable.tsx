@@ -1,13 +1,33 @@
-import { ArrowDownOutlined, ArrowUpOutlined, DeleteOutlined, PlusOutlined } from '@ant-design/icons';
+import {
+  ArrowDownOutlined,
+  ArrowUpOutlined,
+  DeleteOutlined,
+  PlusOutlined,
+} from '@ant-design/icons';
 import { Button, Card, Flex, Table, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import { Controller, useFieldArray, useWatch, type Control } from 'react-hook-form';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
-import type { InventorySummaryDto, TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFieldRoleDto } from '../../../../shared/contracts';
+import type {
+  InventorySummaryDto,
+  TemplateFieldCaseDto,
+  TemplateFieldKindDto,
+  TemplateFieldRoleDto,
+} from '../../../../shared/contracts';
 import { InventoryItemsPicker } from '../../../inventory';
-import { isBlankRow, type GenerationFormValues, type GenerationRow } from '../../model/generation-form-schema';
-import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt, inventoryValue, isInventoryKind } from '../../model/template-field-kinds';
+import {
+  isBlankRow,
+  type GenerationFormValues,
+  type GenerationRow,
+} from '../../model/generation-form-schema';
+import {
+  fieldAttributeIdAt,
+  fieldCaseAt,
+  fieldKindAt,
+  inventoryValue,
+  isInventoryKind,
+} from '../../model/template-field-kinds';
 import { fillSlotKeyOf, type FillSlot } from '../../model/template-roles';
 import { FieldCaseButton } from './FieldCaseButton';
 import { RolePicker } from './RolePicker';
@@ -26,13 +46,35 @@ type Props = {
   readonly slots: readonly FillSlot[];
   readonly fieldRoles: readonly TemplateFieldRoleDto[];
   readonly onApplyCase: (columnIndex: number, column: FieldInflection) => Promise<void>;
-  readonly onPickSlot: (input: { readonly rowIndex: number; readonly slot: FillSlot; readonly subject: RoleSubject; readonly subjectId: string }) => void;
+  readonly onPickSlot: (input: {
+    readonly rowIndex: number;
+    readonly slot: FillSlot;
+    readonly subject: RoleSubject;
+    readonly subjectId: string;
+  }) => void;
 };
 
 const rowForms = { one: 'рядок', few: 'рядки', many: 'рядків', other: 'рядка' } as const;
 
-export function GenerationListTable({ control, listIndex, name, columns, fieldKinds, fieldCases, slots, fieldRoles, onApplyCase, onPickSlot }: Props) {
-  const { fields: rows, append, remove, move, replace } = useFieldArray({
+export function GenerationListTable({
+  control,
+  listIndex,
+  name,
+  columns,
+  fieldKinds,
+  fieldCases,
+  slots,
+  fieldRoles,
+  onApplyCase,
+  onPickSlot,
+}: Props) {
+  const {
+    fields: rows,
+    append,
+    remove,
+    move,
+    replace,
+  } = useFieldArray({
     control,
     name: `lists.${listIndex}.rows`,
   });
@@ -42,7 +84,10 @@ export function GenerationListTable({ control, listIndex, name, columns, fieldKi
   // A list with inventory columns takes rows straight from inventory cards.
   const itemsSlot = slots.find((slot) => slot.kind === 'INVENTORY') ?? null;
 
-  const columnsOfSlot = (slotKey: string) => columns.filter((column) => fillSlotKeyOf({ fieldRoles, fieldKinds, list: name, name: column }) === slotKey);
+  const columnsOfSlot = (slotKey: string) =>
+    columns.filter(
+      (column) => fillSlotKeyOf({ fieldRoles, fieldKinds, list: name, name: column }) === slotKey,
+    );
 
   function rowFromItem(slot: FillSlot, item: InventorySummaryDto): GenerationRow {
     return {
@@ -85,10 +130,14 @@ export function GenerationListTable({ control, listIndex, name, columns, fieldKi
             <RolePicker
               ariaLabel={`${name}, рядок ${rowIndex + 1}, «${slot.name}»`}
               slot={slot}
-              attributeIds={columnsOfSlot(slot.key).flatMap((column) => fieldAttributeIdAt(fieldKinds, { list: name, name: column }) ?? [])}
+              attributeIds={columnsOfSlot(slot.key).flatMap(
+                (column) => fieldAttributeIdAt(fieldKinds, { list: name, name: column }) ?? [],
+              )}
               value={field.value ?? null}
               onClear={() => field.onChange('')}
-              onPick={({ subject, subjectId }) => onPickSlot({ rowIndex, slot, subject, subjectId })}
+              onPick={({ subject, subjectId }) =>
+                onPickSlot({ rowIndex, slot, subject, subjectId })
+              }
             />
           )}
         />
@@ -105,12 +154,24 @@ export function GenerationListTable({ control, listIndex, name, columns, fieldKi
           <Flex align="center" gap={2}>
             {column}
             {kind === 'TEXT' ? (
-              <FieldCaseButton fieldName={column} onApply={(next) => onApplyCase(columnIndex, { ...inflection, grammaticalCase: next })} />
+              <FieldCaseButton
+                fieldName={column}
+                onApply={(next) =>
+                  onApplyCase(columnIndex, { ...inflection, grammaticalCase: next })
+                }
+              />
             ) : null}
           </Flex>
         ),
         key: columnIndex,
-        width: kind === 'INVENTORY_NAME' ? 300 : kind === 'INVENTORY_UNIT' ? 100 : kind === 'INVENTORY_PRICE' ? 140 : 180,
+        width:
+          kind === 'INVENTORY_NAME'
+            ? 300
+            : kind === 'INVENTORY_UNIT'
+              ? 100
+              : kind === 'INVENTORY_PRICE'
+                ? 140
+                : 180,
         render: (_value: unknown, _row: (typeof rows)[number], rowIndex: number) => (
           <Controller
             name={`lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}.value`}
@@ -172,7 +233,11 @@ export function GenerationListTable({ control, listIndex, name, columns, fieldKi
     <Card
       size="small"
       title={name}
-      extra={<Typography.Text type="secondary">{formatUkrainianCount(rows.length, rowForms)}</Typography.Text>}
+      extra={
+        <Typography.Text type="secondary">
+          {formatUkrainianCount(rows.length, rowForms)}
+        </Typography.Text>
+      }
       className={styles.card}
     >
       <Flex vertical gap="small">
@@ -184,25 +249,38 @@ export function GenerationListTable({ control, listIndex, name, columns, fieldKi
           pagination={false}
           tableLayout="fixed"
           locale={{ emptyText: 'Рядків ще немає' }}
-          scroll={{ x: tableColumns.reduce((width, column) => width + Number(column.width ?? 220), 0) }}
+          scroll={{
+            x: tableColumns.reduce((width, column) => width + Number(column.width ?? 220), 0),
+          }}
         />
         <Flex gap="small">
           <Button
             type="dashed"
             block
             icon={<PlusOutlined aria-hidden="true" />}
-            onClick={() => append({ cells: columns.map(() => ({ value: '', source: null })), rolePicks: {} })}
+            onClick={() =>
+              append({ cells: columns.map(() => ({ value: '', source: null })), rolePicks: {} })
+            }
           >
             Додати рядок
           </Button>
           {itemsSlot !== null ? (
-            <Button type="dashed" block icon={<PlusOutlined aria-hidden="true" />} onClick={() => setPickingItems(true)}>
+            <Button
+              type="dashed"
+              block
+              icon={<PlusOutlined aria-hidden="true" />}
+              onClick={() => setPickingItems(true)}
+            >
               Додати кілька
             </Button>
           ) : null}
         </Flex>
       </Flex>
-      <InventoryItemsPicker open={pickingItems} onCancel={() => setPickingItems(false)} onPick={addItems} />
+      <InventoryItemsPicker
+        open={pickingItems}
+        onCancel={() => setPickingItems(false)}
+        onPick={addItems}
+      />
     </Card>
   );
 }

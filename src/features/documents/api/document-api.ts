@@ -12,7 +12,11 @@ import type {
   DocumentSaveDto,
   PageDto,
 } from '../../../shared/contracts';
-import type { DocumentCreateRequest, DocumentDetailsRequest, DocumentSearchRequest } from '../../../shared/schemas';
+import type {
+  DocumentCreateRequest,
+  DocumentDetailsRequest,
+  DocumentSearchRequest,
+} from '../../../shared/schemas';
 import {
   type SearchSelectOption,
   type SearchSelectPage,
@@ -41,19 +45,29 @@ const documentKeys = {
 };
 
 export function useDocumentSearchQuery(parameters: DocumentSearchParameters) {
-  return useQuery(queryOptions({
-    queryKey: documentKeys.list(parameters),
-    queryFn: (): Promise<PageDto<DocumentDto>> =>
-      invokeAccountingApi(() => window.accountingApi.documents.list(parameters), 'Не вдалося завантажити документи'),
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: documentKeys.list(parameters),
+      queryFn: (): Promise<PageDto<DocumentDto>> =>
+        invokeAccountingApi(
+          () => window.accountingApi.documents.list(parameters),
+          'Не вдалося завантажити документи',
+        ),
+    }),
+  );
 }
 
 export function useDocumentCardQuery(documentId: string) {
-  return useQuery(queryOptions({
-    queryKey: documentKeys.detail(documentId),
-    queryFn: (): Promise<DocumentCardDto | null> =>
-      invokeAccountingApi(() => window.accountingApi.documents.getCard(documentId), 'Не вдалося завантажити картку документа'),
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: documentKeys.detail(documentId),
+      queryFn: (): Promise<DocumentCardDto | null> =>
+        invokeAccountingApi(
+          () => window.accountingApi.documents.getCard(documentId),
+          'Не вдалося завантажити картку документа',
+        ),
+    }),
+  );
 }
 
 async function fetchDocumentSummary(documentId: string): Promise<DocumentDto | null> {
@@ -74,11 +88,13 @@ export function useDocumentLabel(documentId: string | null): {
   readonly label: string | undefined;
   readonly isMissing: boolean;
 } {
-  const { data: document, isSuccess } = useQuery(queryOptions({
-    queryKey: documentKeys.summary(documentId ?? ''),
-    queryFn: () => fetchDocumentSummary(documentId ?? ''),
-    enabled: documentId !== null,
-  }));
+  const { data: document, isSuccess } = useQuery(
+    queryOptions({
+      queryKey: documentKeys.summary(documentId ?? ''),
+      queryFn: () => fetchDocumentSummary(documentId ?? ''),
+      enabled: documentId !== null,
+    }),
+  );
   return {
     label: document ? formatDocumentLabel(document) : undefined,
     isMissing: documentId !== null && isSuccess && document === null,
@@ -125,7 +141,9 @@ export function useDocumentOptionSource(parameters: {
     },
     fetchPage: async ({ query, limit, offset }) => {
       const listFilter = {
-        ...(parameters.documentTypeIds === undefined ? {} : { documentTypeIds: [...parameters.documentTypeIds] }),
+        ...(parameters.documentTypeIds === undefined
+          ? {}
+          : { documentTypeIds: [...parameters.documentTypeIds] }),
         ...(parameters.linkedToInventory ? { linkedToInventory: true as const } : {}),
       };
       const fetchPage = () =>
@@ -144,12 +162,13 @@ export function useDocumentOptionSource(parameters: {
       const [page, excludedDocument] = await Promise.all([
         fetchPage(),
         invokeAccountingApi(
-          () => window.accountingApi.documents.list({
-            query,
-            ids: [excludedId],
-            limit: 1,
-            ...listFilter,
-          }),
+          () =>
+            window.accountingApi.documents.list({
+              query,
+              ids: [excludedId],
+              limit: 1,
+              ...listFilter,
+            }),
           'Не вдалося завантажити документи',
         ),
       ]);
@@ -160,7 +179,10 @@ export function useDocumentOptionSource(parameters: {
   });
 }
 
-export async function invalidateDocument(queryClient: QueryClient, documentId: string): Promise<void> {
+export async function invalidateDocument(
+  queryClient: QueryClient,
+  documentId: string,
+): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: documentKeys.lists() }),
     queryClient.invalidateQueries({ queryKey: documentKeys.detail(documentId) }),
@@ -168,15 +190,25 @@ export async function invalidateDocument(queryClient: QueryClient, documentId: s
   ]);
 }
 
-async function invalidateDocumentAndHome(queryClient: QueryClient, documentId: string): Promise<void> {
-  await Promise.all([invalidateDocument(queryClient, documentId), invalidateHome(queryClient), invalidateInventoryCards(queryClient)]);
+async function invalidateDocumentAndHome(
+  queryClient: QueryClient,
+  documentId: string,
+): Promise<void> {
+  await Promise.all([
+    invalidateDocument(queryClient, documentId),
+    invalidateHome(queryClient),
+    invalidateInventoryCards(queryClient),
+  ]);
 }
 
 export function useDocumentCreateMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: DocumentCreateRequest): Promise<DocumentSaveDto> =>
-      invokeAccountingApi(() => window.accountingApi.documents.create(request), 'Не вдалося створити документ'),
+      invokeAccountingApi(
+        () => window.accountingApi.documents.create(request),
+        'Не вдалося створити документ',
+      ),
     onSuccess: async (saved) => invalidateDocumentAndHome(queryClient, saved.document.id),
   });
 }
@@ -185,7 +217,10 @@ export function useDocumentUpdateMutation(documentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: DocumentDetailsRequest): Promise<DocumentSaveDto> =>
-      invokeAccountingApi(() => window.accountingApi.documents.update(documentId, request), 'Не вдалося зберегти документ'),
+      invokeAccountingApi(
+        () => window.accountingApi.documents.update(documentId, request),
+        'Не вдалося зберегти документ',
+      ),
     onSuccess: async () => invalidateDocumentAndHome(queryClient, documentId),
   });
 }
@@ -194,7 +229,10 @@ export function useDocumentStatusMutation(documentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (statusId: string): Promise<DocumentDto> =>
-      invokeAccountingApi(() => window.accountingApi.documents.setStatus(documentId, statusId), 'Не вдалося змінити статус документа'),
+      invokeAccountingApi(
+        () => window.accountingApi.documents.setStatus(documentId, statusId),
+        'Не вдалося змінити статус документа',
+      ),
     onSuccess: async () => invalidateDocumentAndHome(queryClient, documentId),
   });
 }
@@ -228,7 +266,8 @@ export function useDocumentLinkMutation(documentId: string) {
   return useMutation({
     mutationFn: (targetDocumentId: string): Promise<void> =>
       invokeAccountingApi(
-        () => window.accountingApi.documents.link({ sourceDocumentId: documentId, targetDocumentId }),
+        () =>
+          window.accountingApi.documents.link({ sourceDocumentId: documentId, targetDocumentId }),
         'Не вдалося зв’язати документи',
       ),
     onSuccess: async (_value, targetDocumentId) => {
@@ -245,7 +284,8 @@ export function useDocumentUnlinkMutation(documentId: string) {
   return useMutation({
     mutationFn: (targetDocumentId: string): Promise<void> =>
       invokeAccountingApi(
-        () => window.accountingApi.documents.unlink({ sourceDocumentId: documentId, targetDocumentId }),
+        () =>
+          window.accountingApi.documents.unlink({ sourceDocumentId: documentId, targetDocumentId }),
         'Не вдалося відкріпити документ',
       ),
     onSuccess: async (_value, targetDocumentId) => {

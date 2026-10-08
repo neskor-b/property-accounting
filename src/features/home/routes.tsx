@@ -5,9 +5,11 @@ import { HomePage } from './pages/HomePage';
 export const homeNavigationItem: NavigationItem = { key: 'home', label: 'Головна', path: '/' };
 
 export function createHomeRoutes<TParent extends AnyRoute>(parentRoute: TParent) {
-  return [createRoute({
-    getParentRoute: () => parentRoute,
-    path: '/',
-    component: HomePage,
-  })] as const;
+  return [
+    createRoute({
+      getParentRoute: () => parentRoute,
+      path: '/',
+      component: HomePage,
+    }),
+  ] as const;
 }

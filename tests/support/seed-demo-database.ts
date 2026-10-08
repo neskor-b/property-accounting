@@ -37,7 +37,10 @@ const HUNDRED_HRYVNIAS_MINOR = 10_000;
  * A developer's demo database: the real use cases build it, so every invariant the application
  * enforces holds. Needs a path to a file that does not exist yet.
  */
-export async function seedDemoDatabase(input: { databasePath: string; today: string }): Promise<void> {
+export async function seedDemoDatabase(input: {
+  databasePath: string;
+  today: string;
+}): Promise<void> {
   const backupPath = `${input.databasePath}.pabak`;
   if (existsSync(input.databasePath) || existsSync(backupPath)) {
     throw new Error('Файл уже існує');
@@ -48,11 +51,15 @@ export async function seedDemoDatabase(input: { databasePath: string; today: str
   } finally {
     context.close();
   }
-  writeFileSync(backupPath, encodeBackupContainer({
-    schemaStamp: SCHEMA_STAMP,
-    createdAt: new Date().toISOString(),
-    body: readFileSync(input.databasePath),
-  }), { flag: 'wx' });
+  writeFileSync(
+    backupPath,
+    encodeBackupContainer({
+      schemaStamp: SCHEMA_STAMP,
+      createdAt: new Date().toISOString(),
+      body: readFileSync(input.databasePath),
+    }),
+    { flag: 'wx' },
+  );
 }
 
 async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): Promise<void> {
@@ -80,7 +87,12 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
   const storageId = unwrap(await references.create('LOCATION', 'Склад'), 'location').id;
   const unitId = unwrap(await references.create('LOCATION', 'Підрозділ А'), 'location').id;
   const petroId = unwrap(
-    await people.create({ name: 'Петро', gender: null, attributeValues: [], locationIds: [unitId] }),
+    await people.create({
+      name: 'Петро',
+      gender: null,
+      attributeValues: [],
+      locationIds: [unitId],
+    }),
     'person',
   ).id;
   const ivanId = unwrap(
@@ -89,7 +101,10 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
   ).id;
   const categories = new Map<string, string>();
   for (const name of ['I', 'II', 'III']) {
-    categories.set(name, unwrap(await references.create('INVENTORY_CATEGORY', name), 'category').id);
+    categories.set(
+      name,
+      unwrap(await references.create('INVENTORY_CATEGORY', name), 'category').id,
+    );
   }
 
   unwrap(
@@ -114,10 +129,20 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
     ['Повернення на склад', 'DECOMMISSION'],
   ];
   for (const [name, primitive] of mechanisms) {
-    typeIds.set(name, unwrap(operationTypes.create({ name, primitive, basisDocumentRequired: false }), 'operation type').id);
+    typeIds.set(
+      name,
+      unwrap(
+        operationTypes.create({ name, primitive, basisDocumentRequired: false }),
+        'operation type',
+      ).id,
+    );
   }
 
-  async function createCard(card: { number: string; name: string; categoryId: string | null }): Promise<string> {
+  async function createCard(card: {
+    number: string;
+    name: string;
+    categoryId: string | null;
+  }): Promise<string> {
     return unwrap(
       await inventory.create({
         inventoryNumber: card.number,
@@ -132,8 +157,16 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
       `card ${card.number}`,
     ).id;
   }
-  const vestId = await createCard({ number: '1001', name: 'Бронежилет', categoryId: categories.get('II') ?? null });
-  const helmetId = await createCard({ number: '1002', name: 'Шолом', categoryId: categories.get('I') ?? null });
+  const vestId = await createCard({
+    number: '1001',
+    name: 'Бронежилет',
+    categoryId: categories.get('II') ?? null,
+  });
+  const helmetId = await createCard({
+    number: '1002',
+    name: 'Шолом',
+    categoryId: categories.get('I') ?? null,
+  });
   const medkitId = await createCard({ number: '1003', name: 'Аптечка', categoryId: null });
 
   const storage: Holder = { locationId: storageId, personId: null };
@@ -158,7 +191,11 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
         source: movement.source,
         destination: movement.destination,
         lines: [
-          { inventoryItemId: movement.cardId, quantityMilli: movement.quantity * QUANTITY_UNIT, servedSince: null },
+          {
+            inventoryItemId: movement.cardId,
+            quantityMilli: movement.quantity * QUANTITY_UNIT,
+            servedSince: null,
+          },
         ],
       }),
       `${movement.mechanism} ${movement.cardId}`,
@@ -167,7 +204,14 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
   const receive = (cardId: string, quantity: number, destination: Holder) =>
     post({ mechanism: 'Надходження', date: weekAgo, cardId, quantity, source: null, destination });
   const commission = (cardId: string, quantity: number, holder: Holder, date: string) =>
-    post({ mechanism: 'Введення в експлуатацію', date, cardId, quantity, source: holder, destination: holder });
+    post({
+      mechanism: 'Введення в експлуатацію',
+      date,
+      cardId,
+      quantity,
+      source: holder,
+      destination: holder,
+    });
 
   await receive(vestId, 20, petro);
   await receive(vestId, 5, storage);

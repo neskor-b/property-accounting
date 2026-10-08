@@ -19,10 +19,7 @@ import type {
   InventoryOpenExportRequest,
   InventorySearchRequest,
 } from '../../../shared/schemas';
-import {
-  type SearchSelectOption,
-  useSearchSelectSource,
-} from '../../../renderer/lib/components';
+import { type SearchSelectOption, useSearchSelectSource } from '../../../renderer/lib/components';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateDocument } from '../../documents';
 import { invalidateHome } from '../../home';
@@ -47,7 +44,10 @@ function inventorySearchOptions(parameters: InventorySearchParameters) {
   return queryOptions({
     queryKey: inventoryKeys.list(parameters),
     queryFn: (): Promise<PageDto<InventorySummaryDto>> =>
-      invokeAccountingApi(() => window.accountingApi.inventory.search(parameters), 'Не вдалося завантажити майно'),
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.search(parameters),
+        'Не вдалося завантажити майно',
+      ),
   });
 }
 
@@ -55,7 +55,10 @@ function inventoryCardOptions(inventoryId: string) {
   return queryOptions({
     queryKey: inventoryKeys.detail(inventoryId),
     queryFn: (): Promise<InventoryCardDto | null> =>
-      invokeAccountingApi(() => window.accountingApi.inventory.getCard(inventoryId), 'Не вдалося завантажити картку майна'),
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.getCard(inventoryId),
+        'Не вдалося завантажити картку майна',
+      ),
     // A not-yet-chosen operation line carries `inventoryItemId === ''`, which the backend would
     // refuse through `identifierSchema.min(1)`.
     enabled: inventoryId !== '',
@@ -82,7 +85,8 @@ async function fetchInventorySummaries(
   for (let offset = 0; offset < inventoryItemIds.length; offset += 200) {
     const ids = inventoryItemIds.slice(offset, offset + 200);
     const page = await invokeAccountingApi(
-      () => window.accountingApi.inventory.search({ query: '', ids, state: 'ALL', limit: ids.length }),
+      () =>
+        window.accountingApi.inventory.search({ query: '', ids, state: 'ALL', limit: ids.length }),
       'Не вдалося завантажити майно',
     );
     summaries.push(...page.items);
@@ -139,7 +143,8 @@ export function useHolderInventoryLoader() {
 /** The same summary on demand, for a choice that needs the whole card at once, not just the identifier. */
 export function useInventorySummariesLoader() {
   const queryClient = useQueryClient();
-  return (inventoryItemIds: readonly string[]) => queryClient.fetchQuery(inventorySummariesOptions(inventoryItemIds));
+  return (inventoryItemIds: readonly string[]) =>
+    queryClient.fetchQuery(inventorySummariesOptions(inventoryItemIds));
 }
 
 export function useInventoryOptionSource(parameters: {
@@ -156,7 +161,10 @@ export function useInventoryOptionSource(parameters: {
       // Retain a saved label without offering an out-of-scope selection as a search result.
       // When it belongs to the loaded page, that page supplies the enabled option instead.
       option: parameters.selectedItem
-        ? { ...parameters.toOption(parameters.selectedItem), disabled: parameters.filters !== undefined }
+        ? {
+            ...parameters.toOption(parameters.selectedItem),
+            disabled: parameters.filters !== undefined,
+          }
         : null,
       error: parameters.selectedItemError,
     },
@@ -191,14 +199,19 @@ export function useInventoryCreateMutation() {
         invalidateInventory(queryClient, card.id),
         invalidateHome(queryClient),
         // The attached document's «Майно за документом» count and the document list change too.
-        request.attachedDocumentId === null ? undefined : invalidateDocument(queryClient, request.attachedDocumentId),
+        request.attachedDocumentId === null
+          ? undefined
+          : invalidateDocument(queryClient, request.attachedDocumentId),
       ]).then(() => undefined),
   });
 }
 
 // Exported through this feature's public API because operation deletion refreshes the affected
 // inventory cards without reaching into this feature's private query keys.
-export async function invalidateInventory(queryClient: QueryClient, inventoryId: string): Promise<void> {
+export async function invalidateInventory(
+  queryClient: QueryClient,
+  inventoryId: string,
+): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({ queryKey: inventoryKeys.lists() }),
     queryClient.invalidateQueries({ queryKey: inventoryKeys.detail(inventoryId) }),
@@ -218,8 +231,15 @@ export function useInventoryUpdateMutation(inventoryId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (request: InventoryUpdateRequest['request']) =>
-      invokeAccountingApi(() => window.accountingApi.inventory.update(inventoryId, request), 'Не вдалося зберегти зміни'),
-    onSuccess: async () => Promise.all([invalidateInventory(queryClient, inventoryId), invalidateHome(queryClient)]).then(() => undefined),
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.update(inventoryId, request),
+        'Не вдалося зберегти зміни',
+      ),
+    onSuccess: async () =>
+      Promise.all([
+        invalidateInventory(queryClient, inventoryId),
+        invalidateHome(queryClient),
+      ]).then(() => undefined),
   });
 }
 
@@ -249,18 +269,26 @@ export function useInventoryArchiveMutation(inventoryId: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      invokeAccountingApi(() => window.accountingApi.inventory.archive(inventoryId), 'Не вдалося архівувати картку'),
-    onSuccess: async () => Promise.all([invalidateInventory(queryClient, inventoryId), invalidateHome(queryClient)]).then(() => undefined),
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.archive(inventoryId),
+        'Не вдалося архівувати картку',
+      ),
+    onSuccess: async () =>
+      Promise.all([
+        invalidateInventory(queryClient, inventoryId),
+        invalidateHome(queryClient),
+      ]).then(() => undefined),
   });
 }
 
 export function useInventoryAttachDocumentMutation(inventoryItemId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (documentId: string) => invokeAccountingApi(
-      () => window.accountingApi.inventory.attachDocument({ inventoryItemId, documentId }),
-      'Не вдалося прикріпити документ',
-    ),
+    mutationFn: (documentId: string) =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.attachDocument({ inventoryItemId, documentId }),
+        'Не вдалося прикріпити документ',
+      ),
     onSuccess: () => invalidateInventory(queryClient, inventoryItemId),
   });
 }
@@ -268,10 +296,11 @@ export function useInventoryAttachDocumentMutation(inventoryItemId: string) {
 export function useInventoryDetachDocumentMutation(inventoryItemId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (documentId: string) => invokeAccountingApi(
-      () => window.accountingApi.inventory.detachDocument({ inventoryItemId, documentId }),
-      'Не вдалося відкріпити документ',
-    ),
+    mutationFn: (documentId: string) =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.detachDocument({ inventoryItemId, documentId }),
+        'Не вдалося відкріпити документ',
+      ),
     onSuccess: () => invalidateInventory(queryClient, inventoryItemId),
   });
 }

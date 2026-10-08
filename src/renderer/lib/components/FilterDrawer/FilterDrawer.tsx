@@ -18,13 +18,7 @@ type FilterDrawerProps = {
  * The «Фільтри» button and its drawer. Owns only whether it is open: `onOpen` fires before the
  * drawer shows (seed the draft there), `onApply` and `onCancel` fire as it closes.
  */
-export function FilterDrawer({
-  title,
-  onOpen,
-  onApply,
-  onCancel,
-  children,
-}: FilterDrawerProps) {
+export function FilterDrawer({ title, onOpen, onApply, onCancel, children }: FilterDrawerProps) {
   const [open, setOpen] = useState(false);
 
   function handleOpenClick(): void {

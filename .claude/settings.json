@@ -13,10 +13,6 @@
       "Bash(git commit*)",
       "Read(//tmp/**)"
     ],
-    "deny": [
-      "Read(./.env)",
-      "Read(./.env.*)",
-      "Bash(rm -rf*)"
-    ]
+    "deny": ["Read(./.env)", "Read(./.env.*)", "Bash(rm -rf*)"]
   }
 }

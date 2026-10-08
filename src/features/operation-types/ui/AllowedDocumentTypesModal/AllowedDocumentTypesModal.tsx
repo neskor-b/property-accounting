@@ -42,8 +42,8 @@ export function AllowedDocumentTypesModal({
     >
       {movementTypes.length === 0 ? (
         <Typography.Text type="secondary">
-          Активних типів документів, які можуть бути підставою операції, ще немає. Створіть такий тип на
-          вкладці «Типи документів».
+          Активних типів документів, які можуть бути підставою операції, ще немає. Створіть такий
+          тип на вкладці «Типи документів».
         </Typography.Text>
       ) : (
         <Checkbox.Group

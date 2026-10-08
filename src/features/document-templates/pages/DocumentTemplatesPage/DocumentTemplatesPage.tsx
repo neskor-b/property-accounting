@@ -3,7 +3,11 @@ import { App as AntdApp, Alert, Button, Flex, Input, Tabs } from 'antd';
 import type { TemplateMarkupIssueDto } from '../../../../shared/contracts';
 import { useNavigate } from '@tanstack/react-router';
 import { FilterChips, Page } from '../../../../renderer/lib/components';
-import { failureNotification, publicErrorOf, RendererError } from '../../../../renderer/lib/invoke-accounting-api';
+import {
+  failureNotification,
+  publicErrorOf,
+  RendererError,
+} from '../../../../renderer/lib/invoke-accounting-api';
 import { useTemplateImportMutation, useTemplateListQuery } from '../../api/document-template-api';
 import { useGeneratedDocumentSearch } from '../../model/useGeneratedDocumentSearch';
 import { GeneratedDocumentFilters, GeneratedDocumentTable } from '../../ui/GeneratedDocumentTable';
@@ -42,12 +46,18 @@ export function DocumentTemplatesPage() {
     <Alert
       type="error"
       showIcon
-      title={templates.error instanceof RendererError
-        ? templates.error.message
-        : 'Не вдалося завантажити шаблони'}
+      title={
+        templates.error instanceof RendererError
+          ? templates.error.message
+          : 'Не вдалося завантажити шаблони'
+      }
     />
   ) : (
-    <TemplateTable templates={templates.data ?? []} loading={templates.isLoading} onImport={startImport} />
+    <TemplateTable
+      templates={templates.data ?? []}
+      loading={templates.isLoading}
+      onImport={startImport}
+    />
   );
 
   const generatedContent = (
@@ -70,11 +80,13 @@ export function DocumentTemplatesPage() {
       </Flex>
       {generated.templateId ? (
         <FilterChips
-          chips={[{
-            key: 'templateId',
-            label: `Шаблон: ${templates.data?.find((template) => template.id === generated.templateId)?.name ?? '(шаблон видалено)'}`,
-            onRemove: () => generated.setTemplateId(undefined),
-          }]}
+          chips={[
+            {
+              key: 'templateId',
+              label: `Шаблон: ${templates.data?.find((template) => template.id === generated.templateId)?.name ?? '(шаблон видалено)'}`,
+              onRemove: () => generated.setTemplateId(undefined),
+            },
+          ]}
           onClearAll={() => generated.setTemplateId(undefined)}
         />
       ) : null}
@@ -85,9 +97,11 @@ export function DocumentTemplatesPage() {
         <Alert
           type="error"
           showIcon
-          title={generated.search.error instanceof RendererError
-            ? generated.search.error.message
-            : 'Не вдалося завантажити сформовані документи'}
+          title={
+            generated.search.error instanceof RendererError
+              ? generated.search.error.message
+              : 'Не вдалося завантажити сформовані документи'
+          }
         />
       ) : (
         <GeneratedDocumentTable
@@ -116,18 +130,28 @@ export function DocumentTemplatesPage() {
       backTo="/tools"
       title="Документи з шаблонів"
       subtitle="Створюйте документи з власних файлів Word"
-      actions={tab === 'templates' ? (
-        <Button type="primary" onClick={() => void startImport()} loading={importTemplate.isPending}>
-          Новий шаблон
-        </Button>
-      ) : undefined}
+      actions={
+        tab === 'templates' ? (
+          <Button
+            type="primary"
+            onClick={() => void startImport()}
+            loading={importTemplate.isPending}
+          >
+            Новий шаблон
+          </Button>
+        ) : undefined
+      }
     >
       <Tabs
         activeKey={tab}
         onChange={(nextTab) =>
           navigate({
             to: '/tools/document-templates',
-            search: (current) => ({ ...current, tab: nextTab === 'generated' ? 'generated' : 'templates', page: 1 }),
+            search: (current) => ({
+              ...current,
+              tab: nextTab === 'generated' ? 'generated' : 'templates',
+              page: 1,
+            }),
           })
         }
         items={[
@@ -139,7 +163,9 @@ export function DocumentTemplatesPage() {
           },
         ]}
       />
-      {markupIssues !== null ? <MarkupErrorsModal issues={markupIssues} onClose={() => setMarkupIssues(null)} /> : null}
+      {markupIssues !== null ? (
+        <MarkupErrorsModal issues={markupIssues} onClose={() => setMarkupIssues(null)} />
+      ) : null}
     </Page>
   );
 }

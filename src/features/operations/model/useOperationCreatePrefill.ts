@@ -25,9 +25,9 @@ type OperationCreatePrefill = {
   readonly defaultValues: OperationFormInput;
   readonly inventoryIdAfterPosting: string | null;
   /**
-     * The form reads default values once; any other prefill of the same route
-     * (a commissioning offer opened from the wizard) mounts it anew.
-     */
+   * The form reads default values once; any other prefill of the same route
+   * (a commissioning offer opened from the wizard) mounts it anew.
+   */
   readonly formKey: string;
 };
 

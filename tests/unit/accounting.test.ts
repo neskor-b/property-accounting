@@ -33,8 +33,7 @@ function movement(fixture: MovementFixture): PostedMovement {
 
 function totalByItem(deltas: BalanceDelta[]): Record<string, number> {
   return deltas.reduce<Record<string, number>>((sums, delta) => {
-    sums[delta.inventoryItemId] =
-      (sums[delta.inventoryItemId] ?? 0) + delta.quantityDeltaMilli;
+    sums[delta.inventoryItemId] = (sums[delta.inventoryItemId] ?? 0) + delta.quantityDeltaMilli;
     return sums;
   }, {});
 }
@@ -113,9 +112,7 @@ describe('calculateDeltas', () => {
       }),
     );
 
-    expect(result.ok === false && result.error.code).toBe(
-      'DESTINATION_REQUIRED',
-    );
+    expect(result.ok === false && result.error.code).toBe('DESTINATION_REQUIRED');
   });
 
   it('requires a source for OUTGOING', () => {
@@ -157,9 +154,7 @@ describe('calculateDeltas', () => {
         operationDate,
       });
 
-      expect(result.ok === false && result.error.code).toBe(
-        'OPERATION_DATE_INVALID',
-      );
+      expect(result.ok === false && result.error.code).toBe('OPERATION_DATE_INVALID');
     },
   );
 
@@ -173,9 +168,7 @@ describe('calculateDeltas', () => {
       lines: [],
     });
 
-    expect(result.ok === false && result.error.code).toBe(
-      'OPERATION_LINES_REQUIRED',
-    );
+    expect(result.ok === false && result.error.code).toBe('OPERATION_LINES_REQUIRED');
   });
 
   it('rejects a duplicated share', () => {
@@ -212,9 +205,7 @@ describe('calculateDeltas', () => {
       }),
     );
 
-    expect(result.ok === false && result.error.code).toBe(
-      'QUANTITY_NOT_POSITIVE',
-    );
+    expect(result.ok === false && result.error.code).toBe('QUANTITY_NOT_POSITIVE');
   });
 });
 
@@ -479,9 +470,14 @@ describe('calculateDeltas with launched shares', () => {
 });
 
 it.each(['2026-02-30', '123e4567-e89b-12d3-a456-426614174000', undefined])(
-  'refuses invalid servedSince %j in the domain', (servedSince) => {
-    const request = shareMovement({ primitive: 'OUTGOING', source: petro,
-      destination: null, lines: [{ ...launched(), servedSince: servedSince as string }] });
+  'refuses invalid servedSince %j in the domain',
+  (servedSince) => {
+    const request = shareMovement({
+      primitive: 'OUTGOING',
+      source: petro,
+      destination: null,
+      lines: [{ ...launched(), servedSince: servedSince as string }],
+    });
     expect(errorCode(calculateDeltas(request))).toBe('SERVICE_DATE_INVALID');
   },
 );

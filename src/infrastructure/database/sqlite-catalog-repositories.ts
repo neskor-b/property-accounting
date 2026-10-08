@@ -72,12 +72,20 @@ type CatalogSystem = {
 
 type InventoryRow = Omit<
   InventorySummaryDto,
-  'isActive' | 'totalValueMinor' | 'holderQuantityMilli' | 'holderValueMinor' | 'serviceState' | 'serviceStateText'
+  | 'isActive'
+  | 'totalValueMinor'
+  | 'holderQuantityMilli'
+  | 'holderValueMinor'
+  | 'serviceState'
+  | 'serviceStateText'
 > & {
   readonly isActive: number;
 };
 
-type InventoryHolderRow = Omit<InventoryHolderDto, 'valueMinor' | 'serviceText' | 'servicePeriodText'>;
+type InventoryHolderRow = Omit<
+  InventoryHolderDto,
+  'valueMinor' | 'serviceText' | 'servicePeriodText'
+>;
 
 type InventoryDocumentRow = Omit<InventoryDocumentDto, 'isSigned' | 'isManuallyLinked'> & {
   readonly isSigned: number;
@@ -131,11 +139,7 @@ function addCatalogQuantity(total: number, next: number | null): number {
     return total;
   }
   const sum = total + next;
-  if (
-    !Number.isSafeInteger(total) ||
-    !Number.isSafeInteger(next) ||
-    !Number.isSafeInteger(sum)
-  ) {
+  if (!Number.isSafeInteger(total) || !Number.isSafeInteger(next) || !Number.isSafeInteger(sum)) {
     throw new Error('Catalog total exceeds the safe integer range');
   }
   return sum;
@@ -148,12 +152,13 @@ function inventorySummary(
   if (!Number.isSafeInteger(row.totalQuantityMilli)) {
     throw new Error('Catalog total exceeds the safe integer range');
   }
-  const totalValue = row.totalQuantityMilli === 0
-    ? 0
-    : calculateLineTotal({
-      unitPriceMinor: row.unitPriceMinor,
-      quantityMilli: row.totalQuantityMilli,
-    });
+  const totalValue =
+    row.totalQuantityMilli === 0
+      ? 0
+      : calculateLineTotal({
+          unitPriceMinor: row.unitPriceMinor,
+          quantityMilli: row.totalQuantityMilli,
+        });
   if (totalValue !== 0 && !totalValue.ok) {
     throw new Error('Catalog total exceeds the safe integer range');
   }
@@ -173,10 +178,8 @@ export class SqliteInventoryRepository implements InventoryRepository {
     private readonly sqlite: BetterSqlite3.Database,
     private readonly system: CatalogSystem = defaultSystem,
   ) {
-    this.sqlite.function(
-      'catalog_casefold',
-      { deterministic: true },
-      (value: unknown) => (value === null ? null : String(value).toLocaleLowerCase('uk-UA')),
+    this.sqlite.function('catalog_casefold', { deterministic: true }, (value: unknown) =>
+      value === null ? null : String(value).toLocaleLowerCase('uk-UA'),
     );
     this.sqlite.aggregate<number>('catalog_safe_sum', {
       deterministic: true,
@@ -214,9 +217,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
       ON inventory_categories.id = inventory_item_categories.category_id
   `;
 
-  public async search(
-    query: InventorySearch,
-  ): Promise<Page<InventorySummaryDto>> {
+  public async search(query: InventorySearch): Promise<Page<InventorySummaryDto>> {
     try {
       const { where, parameters } = this.selectInventory(query);
       const total = this.sqlite
@@ -264,7 +265,10 @@ export class SqliteInventoryRepository implements InventoryRepository {
       const balanceRowsByItem = this.readBalanceRowsByItem(items.map((item) => item.id));
       return items.map((item) => ({
         ...item,
-        holders: this.allocateHolderValues(balanceRowsByItem.get(item.id) ?? [], item.unitPriceMinor),
+        holders: this.allocateHolderValues(
+          balanceRowsByItem.get(item.id) ?? [],
+          item.unitPriceMinor,
+        ),
       }));
     } catch (error) {
       throw this.toCatalogQueryError(error, 'Не вдалося прочитати перелік майна для експорту');
@@ -302,10 +306,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
           'Облікове значення перевищує безпечний числовий діапазон',
         );
       }
-      throw new CatalogQueryError(
-        'STORAGE_FAILURE',
-        'Не вдалося прочитати картку майна',
-      );
+      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати картку майна');
     }
   }
 
@@ -318,9 +319,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
            WHERE id = ?`,
         )
         .run(this.system.now(), id);
-      return result.changes === 0
-        ? err(inventoryNotFound(id))
-        : ok(undefined);
+      return result.changes === 0 ? err(inventoryNotFound(id)) : ok(undefined);
     } catch {
       return err(storageFailure());
     }
@@ -345,7 +344,9 @@ export class SqliteInventoryRepository implements InventoryRepository {
       }
     }
     const today = this.system.today();
-    return new Map(ids.map((id) => [id, summarizeService({ shares: sharesByCard.get(id) ?? [], today })]));
+    return new Map(
+      ids.map((id) => [id, summarizeService({ shares: sharesByCard.get(id) ?? [], today })]),
+    );
   }
 
   private summaries(rows: readonly InventoryRow[]): InventorySummaryDto[] {
@@ -361,7 +362,19 @@ export class SqliteInventoryRepository implements InventoryRepository {
    * run over it exactly as without the filter.
    */
   private selectInventory(
-    query: Pick<InventorySearch, 'query' | 'ids' | 'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'documentId' | 'state' | 'serviceState'>,
+    query: Pick<
+      InventorySearch,
+      | 'query'
+      | 'ids'
+      | 'bookId'
+      | 'categoryId'
+      | 'sheet'
+      | 'locationId'
+      | 'personId'
+      | 'documentId'
+      | 'state'
+      | 'serviceState'
+    >,
   ): { readonly where: string; readonly parameters: unknown[] } {
     const filter = this.buildInventoryFilter(query);
     if (!query.serviceState) {
@@ -418,7 +431,18 @@ export class SqliteInventoryRepository implements InventoryRepository {
    * owner of inventory filter semantics, so the list and any export built on it never diverge.
    */
   private buildInventoryFilter(
-    query: Pick<InventorySearch, 'query' | 'ids' | 'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'documentId' | 'state'>,
+    query: Pick<
+      InventorySearch,
+      | 'query'
+      | 'ids'
+      | 'bookId'
+      | 'categoryId'
+      | 'sheet'
+      | 'locationId'
+      | 'personId'
+      | 'documentId'
+      | 'state'
+    >,
   ): { readonly where: string; readonly parameters: unknown[] } {
     const parameters: unknown[] = [];
     const clauses: string[] = [];
@@ -630,7 +654,9 @@ export class SqliteInventoryRepository implements InventoryRepository {
   }
 
   private readDocuments(inventoryId: string): InventoryDocumentDto[] {
-    const rows = this.sqlite.prepare(`
+    const rows = this.sqlite
+      .prepare(
+        `
       WITH related_operations AS (
         SELECT operations.document_id AS documentId,
                COUNT(DISTINCT operations.id) AS operationCount,
@@ -657,14 +683,15 @@ export class SqliteInventoryRepository implements InventoryRepository {
       LEFT JOIN related_operations ON related_operations.documentId = documents.id
       LEFT JOIN inventory_document_links manual ON manual.document_id = documents.id AND manual.inventory_item_id = ?
       ORDER BY COALESCE(related_operations.latestOperationCreatedAt, manual.created_at) DESC, documents.id DESC
-    `).all(inventoryId, inventoryId, inventoryId) as InventoryDocumentRow[];
+    `,
+      )
+      .all(inventoryId, inventoryId, inventoryId) as InventoryDocumentRow[];
     return rows.map((row) => ({
       ...row,
       isSigned: row.isSigned === 1,
       isManuallyLinked: row.isManuallyLinked === 1,
     }));
   }
-
 }
 
 export class SqliteReferenceRepository implements ReferenceRepository, ReferenceQuery {
@@ -691,10 +718,7 @@ export class SqliteReferenceRepository implements ReferenceRepository, Reference
         .all() as ReferenceRow[];
       return rows.map((row) => ({ ...row, isActive: row.isActive === 1 }));
     } catch {
-      throw new CatalogQueryError(
-        'STORAGE_FAILURE',
-        'Не вдалося прочитати довідник',
-      );
+      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати довідник');
     }
   }
 
@@ -742,10 +766,7 @@ export class SqliteReferenceRepository implements ReferenceRepository, Reference
     }
   }
 
-  public async deactivate(
-    kind: ReferenceKind,
-    id: string,
-  ): Promise<Result<void, ReferenceError>> {
+  public async deactivate(kind: ReferenceKind, id: string): Promise<Result<void, ReferenceError>> {
     try {
       const update = this.sqlite
         .prepare(
@@ -754,9 +775,7 @@ export class SqliteReferenceRepository implements ReferenceRepository, Reference
            WHERE id = ?`,
         )
         .run(this.system.now(), id);
-      return update.changes === 0
-        ? err(this.notFound(kind, id))
-        : ok(undefined);
+      return update.changes === 0 ? err(this.notFound(kind, id)) : ok(undefined);
     } catch {
       return err(storageFailure());
     }
@@ -790,10 +809,8 @@ export class SqliteDocumentRepository implements DocumentRepository {
     private readonly sqlite: BetterSqlite3.Database,
     private readonly system: CatalogSystem = defaultSystem,
   ) {
-    this.sqlite.function(
-      'catalog_casefold',
-      { deterministic: true },
-      (value: unknown) => (value === null ? null : String(value).toLocaleLowerCase('uk-UA')),
+    this.sqlite.function('catalog_casefold', { deterministic: true }, (value: unknown) =>
+      value === null ? null : String(value).toLocaleLowerCase('uk-UA'),
     );
   }
 
@@ -878,26 +895,21 @@ export class SqliteDocumentRepository implements DocumentRepository {
         rows.map((row) => row.id),
       );
       return {
-        items: rows.map((row) =>
-          this.toDocumentDto(row, tagsByDocument.get(row.id) ?? []),
-        ),
+        items: rows.map((row) => this.toDocumentDto(row, tagsByDocument.get(row.id) ?? [])),
         total: total.count,
         limit: query.limit ?? 50,
         offset: query.offset ?? 0,
       };
     } catch {
-      throw new CatalogQueryError(
-        'STORAGE_FAILURE',
-        'Не вдалося прочитати список документів',
-      );
+      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати список документів');
     }
   }
 
   public async countReferencingOperations(id: string): Promise<number> {
     try {
-      const row = this.sqlite.prepare(
-        'SELECT COUNT(*) AS count FROM operations WHERE document_id = ?',
-      ).get(id) as { count: number };
+      const row = this.sqlite
+        .prepare('SELECT COUNT(*) AS count FROM operations WHERE document_id = ?')
+        .get(id) as { count: number };
       return row.count;
     } catch {
       throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати операції документа');
@@ -906,16 +918,20 @@ export class SqliteDocumentRepository implements DocumentRepository {
 
   public async delete(id: string): Promise<Result<void, DocumentCatalogError>> {
     try {
-      return this.sqlite.transaction(() => {
-        if (!this.readDocument(id)) {
-          return err(this.notFound('DOCUMENT', id));
-        }
-        this.sqlite.prepare(
-          'DELETE FROM document_links WHERE source_document_id = ? OR target_document_id = ?',
-        ).run(id, id);
-        this.sqlite.prepare('DELETE FROM documents WHERE id = ?').run(id);
-        return ok(undefined);
-      }).immediate();
+      return this.sqlite
+        .transaction(() => {
+          if (!this.readDocument(id)) {
+            return err(this.notFound('DOCUMENT', id));
+          }
+          this.sqlite
+            .prepare(
+              'DELETE FROM document_links WHERE source_document_id = ? OR target_document_id = ?',
+            )
+            .run(id, id);
+          this.sqlite.prepare('DELETE FROM documents WHERE id = ?').run(id);
+          return ok(undefined);
+        })
+        .immediate();
     } catch (error) {
       if (error instanceof Error && error.message.includes('FOREIGN KEY constraint failed')) {
         return err({
@@ -950,10 +966,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
         linkedOperations: this.readLinkedOperations(id),
       };
     } catch {
-      throw new CatalogQueryError(
-        'STORAGE_FAILURE',
-        'Не вдалося прочитати картку документа',
-      );
+      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати картку документа');
     }
   }
 
@@ -962,10 +975,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
   ): Promise<Result<DocumentSaveResult, DocumentCatalogError>> {
     try {
       const save = this.sqlite.transaction(() => {
-        const statusValidation = this.validateStatus(
-          input.documentTypeId,
-          input.statusId,
-        );
+        const statusValidation = this.validateStatus(input.documentTypeId, input.statusId);
         if (!statusValidation.ok) {
           return statusValidation;
         }
@@ -995,9 +1005,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
             timestamp,
           );
         const document = this.readDocument(id);
-        return document
-          ? ok({ document, possibleDuplicate })
-          : err(storageFailure());
+        return document ? ok({ document, possibleDuplicate }) : err(storageFailure());
       });
       return save.immediate();
     } catch {
@@ -1018,11 +1026,10 @@ export class SqliteDocumentRepository implements DocumentRepository {
         // The document keeps the status it already has; only the type may change here, so the
         // pair still has to be admissible. A status deactivated after the fact is retained
         // rather than rejected — the user is editing requisites, not the status.
-        const statusValidation = this.validateStatus(
-          input.documentTypeId,
-          previous.statusId,
-          { documentTypeId: previous.documentTypeId, statusId: previous.statusId },
-        );
+        const statusValidation = this.validateStatus(input.documentTypeId, previous.statusId, {
+          documentTypeId: previous.documentTypeId,
+          statusId: previous.statusId,
+        });
         if (!statusValidation.ok) {
           return statusValidation;
         }
@@ -1047,9 +1054,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
             id,
           );
         const document = this.readDocument(id);
-        return document
-          ? ok({ document, possibleDuplicate })
-          : err(storageFailure());
+        return document ? ok({ document, possibleDuplicate }) : err(storageFailure());
       });
       return save.immediate();
     } catch {
@@ -1071,9 +1076,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
         return validation;
       }
       this.sqlite
-        .prepare(
-          `UPDATE documents SET status_id = ?, updated_at = ? WHERE id = ?`,
-        )
+        .prepare(`UPDATE documents SET status_id = ?, updated_at = ? WHERE id = ?`)
         .run(statusId, this.system.now(), id);
       const updated = this.readDocument(id);
       return updated ? ok(updated) : err(storageFailure());
@@ -1088,9 +1091,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
   ): Promise<Result<DocumentDto, DocumentCatalogError>> {
     try {
       const changed = this.sqlite
-        .prepare(
-          `UPDATE documents SET is_signed = ?, updated_at = ? WHERE id = ?`,
-        )
+        .prepare(`UPDATE documents SET is_signed = ?, updated_at = ? WHERE id = ?`)
         .run(isSigned ? 1 : 0, this.system.now(), id);
       if (changed.changes === 0) {
         return err({
@@ -1123,17 +1124,10 @@ export class SqliteDocumentRepository implements DocumentRepository {
             (source_document_id, target_document_id, created_at)
            VALUES (?, ?, ?)`,
         )
-        .run(
-          input.sourceDocumentId,
-          input.targetDocumentId,
-          this.system.now(),
-        );
+        .run(input.sourceDocumentId, input.targetDocumentId, this.system.now());
       return ok(undefined);
     } catch (error) {
-      if (
-        error instanceof Error &&
-        error.message.includes('UNIQUE constraint failed')
-      ) {
+      if (error instanceof Error && error.message.includes('UNIQUE constraint failed')) {
         return err({
           code: 'DOCUMENT_ALREADY_LINKED',
           message: 'Документи вже пов’язані',
@@ -1153,14 +1147,18 @@ export class SqliteDocumentRepository implements DocumentRepository {
       if (!this.readDocument(input.targetDocumentId)) {
         return err(this.notFound('DOCUMENT', input.targetDocumentId));
       }
-      this.sqlite.prepare(
-        `DELETE FROM document_links
+      this.sqlite
+        .prepare(
+          `DELETE FROM document_links
          WHERE (source_document_id = ? AND target_document_id = ?)
             OR (source_document_id = ? AND target_document_id = ?)`,
-      ).run(
-        input.sourceDocumentId, input.targetDocumentId,
-        input.targetDocumentId, input.sourceDocumentId,
-      );
+        )
+        .run(
+          input.sourceDocumentId,
+          input.targetDocumentId,
+          input.targetDocumentId,
+          input.sourceDocumentId,
+        );
       return ok(undefined);
     } catch {
       return err(storageFailure());
@@ -1168,16 +1166,12 @@ export class SqliteDocumentRepository implements DocumentRepository {
   }
 
   private readDocument(id: string): DocumentDto | undefined {
-    const row = this.sqlite
-      .prepare(`${this.documentSelect()} WHERE documents.id = ?`)
-      .get(id) as DocumentRow | undefined;
+    const row = this.sqlite.prepare(`${this.documentSelect()} WHERE documents.id = ?`).get(id) as
+      DocumentRow | undefined;
     if (!row) {
       return undefined;
     }
-    return this.toDocumentDto(
-      row,
-      readTagsByRecord(this.sqlite, 'DOCUMENT', [id]).get(id) ?? [],
-    );
+    return this.toDocumentDto(row, readTagsByRecord(this.sqlite, 'DOCUMENT', [id]).get(id) ?? []);
   }
 
   private readLinkedDocuments(id: string): DocumentDto[] {
@@ -1199,9 +1193,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
       'DOCUMENT',
       rows.map((row) => row.id),
     );
-    return rows.map((row) =>
-      this.toDocumentDto(row, tagsByDocument.get(row.id) ?? []),
-    );
+    return rows.map((row) => this.toDocumentDto(row, tagsByDocument.get(row.id) ?? []));
   }
 
   private readLinkedOperations(documentId: string): LinkedOperationDto[] {
@@ -1227,8 +1219,9 @@ export class SqliteDocumentRepository implements DocumentRepository {
   }
 
   private readLinkedOperationLines(operationId: string): LinkedOperationLineDto[] {
-    return this.sqlite.prepare(
-      `SELECT operation_lines.inventory_item_id AS inventoryItemId,
+    return this.sqlite
+      .prepare(
+        `SELECT operation_lines.inventory_item_id AS inventoryItemId,
               inventory_items.inventory_number AS inventoryNumber,
               inventory_items.name AS inventoryName,
               inventory_items.unit,
@@ -1244,7 +1237,8 @@ export class SqliteDocumentRepository implements DocumentRepository {
        JOIN inventory_items ON inventory_items.id = operation_lines.inventory_item_id
        WHERE operation_lines.operation_id = ?
        ORDER BY operation_lines.created_at, operation_lines.id`,
-    ).all(operationId) as LinkedOperationLineDto[];
+      )
+      .all(operationId) as LinkedOperationLineDto[];
   }
 
   private validateStatus(
@@ -1285,14 +1279,16 @@ export class SqliteDocumentRepository implements DocumentRepository {
       input.documentDate,
       ...(excludedId === undefined ? [] : [excludedId]),
     ];
-    return this.sqlite
-      .prepare(
-        `SELECT 1 FROM documents
+    return (
+      this.sqlite
+        .prepare(
+          `SELECT 1 FROM documents
          WHERE document_type_id = ? AND number = ? AND document_date = ?
          ${exclusion}
          LIMIT 1`,
-      )
-      .get(...parameters) !== undefined;
+        )
+        .get(...parameters) !== undefined
+    );
   }
 
   private documentSelect(): string {
@@ -1325,10 +1321,7 @@ export class SqliteDocumentRepository implements DocumentRepository {
     return { ...row, isSigned: row.isSigned === 1, tags };
   }
 
-  private notFound(
-    recordType: 'DOCUMENT',
-    recordId: string,
-  ): DocumentCatalogError {
+  private notFound(recordType: 'DOCUMENT', recordId: string): DocumentCatalogError {
     return {
       code: 'CATALOG_RECORD_NOT_FOUND',
       message: 'Документ не знайдено',

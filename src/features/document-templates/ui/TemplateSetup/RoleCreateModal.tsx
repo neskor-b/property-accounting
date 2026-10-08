@@ -8,13 +8,22 @@ import type { TemplateRoleDto } from '../../../../shared/contracts';
 import { useTemplateRoleCreateMutation } from '../../api/document-template-api';
 
 const roleSchema = z.object({
-  name: z.string().trim().min(1, 'Укажіть назву учасника').max(100, 'Назва має містити не більше 100 символів'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Укажіть назву учасника')
+    .max(100, 'Назва має містити не більше 100 символів'),
 });
 
 type RoleValues = z.input<typeof roleSchema>;
 type RoleOutput = z.output<typeof roleSchema>;
 
-export function RoleCreateModal({ templateId, list, onClose, onCreated }: {
+export function RoleCreateModal({
+  templateId,
+  list,
+  onClose,
+  onCreated,
+}: {
   readonly templateId: string;
   readonly list: string | null;
   readonly onClose: () => void;
@@ -35,7 +44,10 @@ export function RoleCreateModal({ templateId, list, onClose, onCreated }: {
       else onClose();
     } catch (error) {
       const failure = publicErrorOf(error, 'Не вдалося додати учасника');
-      if (failure?.code === 'TEMPLATE_ROLE_NAME_INVALID' || failure?.code === 'TEMPLATE_ROLE_NAME_TAKEN') {
+      if (
+        failure?.code === 'TEMPLATE_ROLE_NAME_INVALID' ||
+        failure?.code === 'TEMPLATE_ROLE_NAME_TAKEN'
+      ) {
         setError('name', { type: 'server', message: failure.message }, { shouldFocus: true });
       } else {
         notification.error(failureNotification(error, 'Не вдалося додати учасника'));
@@ -51,7 +63,9 @@ export function RoleCreateModal({ templateId, list, onClose, onCreated }: {
       cancelText="Скасувати"
       confirmLoading={create.isPending}
       onOk={() => void handleSubmit(submit)()}
-      onCancel={() => { if (!create.isPending) onClose(); }}
+      onCancel={() => {
+        if (!create.isPending) onClose();
+      }}
       cancelButtonProps={{ disabled: create.isPending }}
       destroyOnHidden
     >
@@ -60,10 +74,18 @@ export function RoleCreateModal({ templateId, list, onClose, onCreated }: {
           label="Назва"
           htmlFor={nameId}
           validateStatus={formState.errors.name ? 'error' : undefined}
-          help={formState.errors.name?.message ?? 'Хто в документі: наприклад, Здав, Прийняв, Начальник'}
+          help={
+            formState.errors.name?.message ?? 'Хто в документі: наприклад, Здав, Прийняв, Начальник'
+          }
           style={{ marginBottom: 0 }}
         >
-          <Controller name="name" control={control} render={({ field }) => <Input id={nameId} autoFocus placeholder="Наприклад, Отримувач" {...field} />} />
+          <Controller
+            name="name"
+            control={control}
+            render={({ field }) => (
+              <Input id={nameId} autoFocus placeholder="Наприклад, Отримувач" {...field} />
+            )}
+          />
         </Form.Item>
       </Form>
     </Modal>

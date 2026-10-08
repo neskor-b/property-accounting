@@ -25,8 +25,19 @@ const unsetFilterValues: InventoryFilterValues = {
 };
 
 export function useInventorySearch() {
-  const { query, page, bookId, categoryId, sheet, locationId, personId, documentId, state, serviceState, holderScope } =
-    inventoryListRoute.useSearch();
+  const {
+    query,
+    page,
+    bookId,
+    categoryId,
+    sheet,
+    locationId,
+    personId,
+    documentId,
+    state,
+    serviceState,
+    holderScope,
+  } = inventoryListRoute.useSearch();
   const navigate = inventoryListRoute.useNavigate();
   const params = {
     query,
@@ -82,7 +93,14 @@ export function useInventorySearch() {
     clearFilter,
     clearFilters,
     hasAppliedFilters: Boolean(
-      bookId || categoryId || sheet || locationId || personId || documentId || serviceState || state !== 'ACTIVE',
+      bookId ||
+      categoryId ||
+      sheet ||
+      locationId ||
+      personId ||
+      documentId ||
+      serviceState ||
+      state !== 'ACTIVE',
     ),
     holderScope,
     setHolderScope,

@@ -23,7 +23,16 @@ type PageProps = {
  * The outermost element of every route's screen: the labelled section, the level-3 title, an
  * optional back link to `backTo`, the actions row and the body. Knows no route, query or DTO.
  */
-export function Page({ title, subtitle, actions, titleActions, backTo, backParams, backSearch, children }: PageProps) {
+export function Page({
+  title,
+  subtitle,
+  actions,
+  titleActions,
+  backTo,
+  backParams,
+  backSearch,
+  children,
+}: PageProps) {
   const titleId = useId();
 
   return (
@@ -31,7 +40,13 @@ export function Page({ title, subtitle, actions, titleActions, backTo, backParam
       <header className={styles.header}>
         <div className={styles.heading}>
           {backTo ? (
-            <Link className={styles.back} to={backTo} params={backParams} search={backSearch} aria-label="Назад">
+            <Link
+              className={styles.back}
+              to={backTo}
+              params={backParams}
+              search={backSearch}
+              aria-label="Назад"
+            >
               <ArrowLeftOutlined aria-hidden="true" />
             </Link>
           ) : null}

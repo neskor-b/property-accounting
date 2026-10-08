@@ -5,11 +5,7 @@ import type { ConfigurationCountsDto } from '../../ports/home-query-repository';
  * is done if the corresponding table has at least one active record. So after
  * the working database is replaced the progress returns by itself, with no separate code.
  */
-export type SetupStepId =
-  | 'statuses'
-  | 'document-types'
-  | 'operation-types'
-  | 'locations';
+export type SetupStepId = 'statuses' | 'document-types' | 'operation-types' | 'locations';
 
 export type SetupStepDto = {
   readonly id: SetupStepId;

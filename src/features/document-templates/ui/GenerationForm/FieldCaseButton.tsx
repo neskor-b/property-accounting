@@ -16,7 +16,10 @@ export function FieldCaseButton({ fieldName, onApply }: Props) {
     <Dropdown
       trigger={['click']}
       menu={{
-        items: grammaticalCases.map((value) => ({ key: value, label: grammaticalCaseLabels[value] })),
+        items: grammaticalCases.map((value) => ({
+          key: value,
+          label: grammaticalCaseLabels[value],
+        })),
         selectable: false,
         onClick: ({ key }) => void onApply(key as GrammaticalCase),
       }}

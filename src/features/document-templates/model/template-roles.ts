@@ -1,16 +1,40 @@
-import type { TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFieldRoleDto, TemplateRoleDto } from '../../../shared/contracts';
+import type {
+  TemplateFieldCaseDto,
+  TemplateFieldKindDto,
+  TemplateFieldRoleDto,
+  TemplateRoleDto,
+} from '../../../shared/contracts';
 import type { TemplateFieldKind } from '../../../shared/schemas';
-import { fieldCaseAt, fieldKindAt, fieldKindHasCase, grammaticalCaseLabels, isInventoryKind, type TemplateFieldAddressDto } from './template-field-kinds';
+import {
+  fieldCaseAt,
+  fieldKindAt,
+  fieldKindHasCase,
+  grammaticalCaseLabels,
+  isInventoryKind,
+  type TemplateFieldAddressDto,
+} from './template-field-kinds';
 
-export function rolesInScope(roles: readonly TemplateRoleDto[], list: string | null): readonly TemplateRoleDto[] {
+export function rolesInScope(
+  roles: readonly TemplateRoleDto[],
+  list: string | null,
+): readonly TemplateRoleDto[] {
   return roles.filter((role) => role.list === list);
 }
 
-export function fieldRoleIdAt(fieldRoles: readonly TemplateFieldRoleDto[], address: TemplateFieldAddressDto): string | null {
-  return fieldRoles.find((setting) => setting.list === address.list && setting.name === address.name)?.roleId ?? null;
+export function fieldRoleIdAt(
+  fieldRoles: readonly TemplateFieldRoleDto[],
+  address: TemplateFieldAddressDto,
+): string | null {
+  return (
+    fieldRoles.find((setting) => setting.list === address.list && setting.name === address.name)
+      ?.roleId ?? null
+  );
 }
 
-export function fieldsOfRole(fieldRoles: readonly TemplateFieldRoleDto[], roleId: string): readonly TemplateFieldAddressDto[] {
+export function fieldsOfRole(
+  fieldRoles: readonly TemplateFieldRoleDto[],
+  roleId: string,
+): readonly TemplateFieldAddressDto[] {
   return fieldRoles
     .filter((setting) => setting.roleId === roleId)
     .map((setting) => ({ list: setting.list, name: setting.name }));
@@ -23,7 +47,11 @@ export function fieldKindTakesRole(kind: TemplateFieldKind): boolean {
 
 // One picker on the generation form: a person role, or the one inventory card that all inventory
 // fields of a scope (outside lists, or a row of a list) are filled from.
-export type FillSlot = { readonly key: string; readonly name: string; readonly kind: 'PERSON' | 'INVENTORY' };
+export type FillSlot = {
+  readonly key: string;
+  readonly name: string;
+  readonly kind: 'PERSON' | 'INVENTORY';
+};
 
 // Role ids are UUIDs, so this key never meets one in the same picks record.
 const inventorySlot: FillSlot = { key: 'inventory', name: 'Майно', kind: 'INVENTORY' };
@@ -36,19 +64,29 @@ type ScopeFields = {
   readonly fields: readonly string[];
 };
 
-export function fillSlotKeyOf(input: Omit<ScopeFields, 'roles' | 'fields'> & { readonly name: string }): string | null {
+export function fillSlotKeyOf(
+  input: Omit<ScopeFields, 'roles' | 'fields'> & { readonly name: string },
+): string | null {
   const address = { list: input.list, name: input.name };
   if (isInventoryKind(fieldKindAt(input.fieldKinds, address))) return inventorySlot.key;
   return fieldRoleIdAt(input.fieldRoles, address);
 }
 
 export function fillSlots(input: ScopeFields): readonly FillSlot[] {
-  const people = rolesInScope(input.roles, input.list).map((role): FillSlot => ({ key: role.id, name: role.name, kind: 'PERSON' }));
-  const hasInventory = input.fields.some((name) => isInventoryKind(fieldKindAt(input.fieldKinds, { list: input.list, name })));
+  const people = rolesInScope(input.roles, input.list).map((role): FillSlot => ({
+    key: role.id,
+    name: role.name,
+    kind: 'PERSON',
+  }));
+  const hasInventory = input.fields.some((name) =>
+    isInventoryKind(fieldKindAt(input.fieldKinds, { list: input.list, name })),
+  );
   return hasInventory ? [...people, inventorySlot] : people;
 }
 
-export function fieldsOfSlot(input: Omit<ScopeFields, 'roles'> & { readonly slot: FillSlot }): readonly TemplateFieldAddressDto[] {
+export function fieldsOfSlot(
+  input: Omit<ScopeFields, 'roles'> & { readonly slot: FillSlot },
+): readonly TemplateFieldAddressDto[] {
   return input.fields
     .filter((name) => fillSlotKeyOf({ ...input, name }) === input.slot.key)
     .map((name) => ({ list: input.list, name }));

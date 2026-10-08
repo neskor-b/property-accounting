@@ -2,7 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PostOperation } from '../../src/application/use-cases/operations/post-operation';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import { SqliteDocumentRepository, SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import {
+  SqliteDocumentRepository,
+  SqliteInventoryRepository,
+} from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
@@ -25,7 +28,11 @@ function fixture() {
     INSERT INTO documents (id, document_type_id, status_id)
     VALUES ('D1', 'demand-invoice', 'drafted'), ('D2', 'demand-invoice', 'drafted'), ('D3', 'demand-invoice', 'drafted');
   `);
-  const clock = { createId: randomUUID, now: () => new Date().toISOString(), today: () => '2026-10-05' };
+  const clock = {
+    createId: randomUUID,
+    now: () => new Date().toISOString(),
+    today: () => '2026-10-05',
+  };
   const inventory = new SqliteInventoryRepository(sqlite, clock);
   const operations = new PostOperation(
     new SqliteOperationRepository(sqlite),
@@ -58,17 +65,24 @@ function fixture() {
       )
       .run(id, state, documentId, state === 'POSTED' ? '2026-10-02T10:00:00.000Z' : null);
     sqlite
-      .prepare(`INSERT INTO operation_lines (id, operation_id, inventory_item_id, quantity_milli) VALUES (?, ?, ?, 1000)`)
+      .prepare(
+        `INSERT INTO operation_lines (id, operation_id, inventory_item_id, quantity_milli) VALUES (?, ?, ?, 1000)`,
+      )
       .run(randomUUID(), id, cardId);
   }
   function manualLink(documentId: string, cardId: string): void {
-    sqlite.prepare('INSERT INTO inventory_document_links (inventory_item_id, document_id) VALUES (?, ?)').run(cardId, documentId);
+    sqlite
+      .prepare(
+        'INSERT INTO inventory_document_links (inventory_item_id, document_id) VALUES (?, ?)',
+      )
+      .run(cardId, documentId);
   }
   const documents = new SqliteDocumentRepository(sqlite, clock);
   return { sqlite, inventory, documents, clock, stock, operationLine, manualLink };
 }
 
-const ids = (page: { readonly items: readonly { readonly id: string }[] }) => page.items.map((summary) => summary.id).sort();
+const ids = (page: { readonly items: readonly { readonly id: string }[] }) =>
+  page.items.map((summary) => summary.id).sort();
 
 describe('inventory document filter', () => {
   it('selects cards linked by a posted operation, a draft operation or by hand', async () => {
@@ -77,7 +91,17 @@ describe('inventory document filter', () => {
     operationLine('DRAFT', 'D1', 'B');
     manualLink('D1', 'C');
 
-    expect(ids(await inventory.search({ query: '', documentId: 'D1', state: 'ALL', limit: 200, offset: 0 }))).toEqual(['A', 'B', 'C']);
+    expect(
+      ids(
+        await inventory.search({
+          query: '',
+          documentId: 'D1',
+          state: 'ALL',
+          limit: 200,
+          offset: 0,
+        }),
+      ),
+    ).toEqual(['A', 'B', 'C']);
   });
 
   it('lists a card once when it is linked twice', async () => {
@@ -86,7 +110,13 @@ describe('inventory document filter', () => {
     operationLine('DRAFT', 'D2', 'A');
     manualLink('D2', 'A');
 
-    const page = await inventory.search({ query: '', documentId: 'D2', state: 'ALL', limit: 200, offset: 0 });
+    const page = await inventory.search({
+      query: '',
+      documentId: 'D2',
+      state: 'ALL',
+      limit: 200,
+      offset: 0,
+    });
 
     expect(ids(page)).toEqual(['A']);
     expect(page.total).toBe(1);
@@ -96,8 +126,21 @@ describe('inventory document filter', () => {
     const { inventory, manualLink } = fixture();
     manualLink('D1', 'A');
 
-    expect((await inventory.search({ query: '', documentId: 'D3', state: 'ALL', limit: 200, offset: 0 })).total).toBe(0);
-    expect((await inventory.search({ query: '', documentId: 'missing', state: 'ALL', limit: 200, offset: 0 })).total).toBe(0);
+    expect(
+      (await inventory.search({ query: '', documentId: 'D3', state: 'ALL', limit: 200, offset: 0 }))
+        .total,
+    ).toBe(0);
+    expect(
+      (
+        await inventory.search({
+          query: '',
+          documentId: 'missing',
+          state: 'ALL',
+          limit: 200,
+          offset: 0,
+        })
+      ).total,
+    ).toBe(0);
   });
 
   it('combines the document filter with a holder filter', async () => {
@@ -107,7 +150,18 @@ describe('inventory document filter', () => {
     manualLink('D1', 'A');
     manualLink('D1', 'C');
 
-    expect(ids(await inventory.search({ query: '', documentId: 'D1', locationId: 'loc-1', state: 'ALL', limit: 200, offset: 0 }))).toEqual(['A']);
+    expect(
+      ids(
+        await inventory.search({
+          query: '',
+          documentId: 'D1',
+          locationId: 'loc-1',
+          state: 'ALL',
+          limit: 200,
+          offset: 0,
+        }),
+      ),
+    ).toEqual(['A']);
   });
 });
 
@@ -119,16 +173,24 @@ describe('documents linked to inventory', () => {
     set.manualLink('D1', 'C');
     set.operationLine('POSTED', 'D2', 'A');
     set.manualLink('D2', 'A');
-    set.sqlite.exec(`UPDATE documents SET number = '12' WHERE id = 'D1'; UPDATE documents SET number = '34' WHERE id = 'D2'`);
+    set.sqlite.exec(
+      `UPDATE documents SET number = '12' WHERE id = 'D1'; UPDATE documents SET number = '34' WHERE id = 'D2'`,
+    );
     return set;
   }
-  const documentIds = (page: { readonly items: readonly { readonly id: string }[] }) => page.items.map((document) => document.id).sort();
+  const documentIds = (page: { readonly items: readonly { readonly id: string }[] }) =>
+    page.items.map((document) => document.id).sort();
 
   it('lists only documents linked to some inventory', async () => {
     const { documents } = linkedFixture();
 
     const all = await documents.list({ query: '', linkedToInventory: true, limit: 50, offset: 0 });
-    const byNumber = await documents.list({ query: '34', linkedToInventory: true, limit: 50, offset: 0 });
+    const byNumber = await documents.list({
+      query: '34',
+      linkedToInventory: true,
+      limit: 50,
+      offset: 0,
+    });
 
     expect(documentIds(all)).toEqual(['D1', 'D2']);
     expect(documentIds(byNumber)).toEqual(['D2']);

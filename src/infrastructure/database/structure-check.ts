@@ -31,25 +31,19 @@ export function readStructureCheck(sqlite: BetterSqlite3.Database): StructureChe
   const integrity = sqlite.pragma(
     `integrity_check(${MAXIMUM_REPORTED_PROBLEMS})`,
   ) as IntegrityRow[];
-  const pageProblems = integrity
-    .map((row) => row.integrity_check)
-    .filter((line) => line !== 'ok');
+  const pageProblems = integrity.map((row) => row.integrity_check).filter((line) => line !== 'ok');
 
   const foreignKeys = sqlite.pragma('foreign_key_check') as ForeignKeyRow[];
 
   return {
     pages:
-      pageProblems.length === 0
-        ? { status: 'OK' }
-        : { status: 'CORRUPT', problems: pageProblems },
+      pageProblems.length === 0 ? { status: 'OK' } : { status: 'CORRUPT', problems: pageProblems },
     references:
       foreignKeys.length === 0
         ? { status: 'OK' }
         : {
             status: 'VIOLATED',
-            problems: foreignKeys
-              .slice(0, MAXIMUM_REPORTED_PROBLEMS)
-              .map(toForeignKeyProblem),
+            problems: foreignKeys.slice(0, MAXIMUM_REPORTED_PROBLEMS).map(toForeignKeyProblem),
             hasMore: foreignKeys.length > MAXIMUM_REPORTED_PROBLEMS,
           },
   };

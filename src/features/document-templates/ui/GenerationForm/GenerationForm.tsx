@@ -1,7 +1,13 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { App as AntdApp, Form } from 'antd';
 import { useForm, useWatch } from 'react-hook-form';
-import type { TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFieldRoleDto, TemplateFormDto, TemplateRoleDto } from '../../../../shared/contracts';
+import type {
+  TemplateFieldCaseDto,
+  TemplateFieldKindDto,
+  TemplateFieldRoleDto,
+  TemplateFormDto,
+  TemplateRoleDto,
+} from '../../../../shared/contracts';
 import type { GenerationValuesRequest } from '../../../../shared/schemas';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useGenerateDocumentMutation } from '../../api/document-template-api';
@@ -18,7 +24,11 @@ import {
 import { GenerationFieldsCard } from './GenerationFieldsCard';
 import { RolesCard } from './RolesCard';
 import { useRolePick } from './useRolePick';
-import { useGenerationInflection, type FieldInflection, type RoleSubject } from './useGenerationInflection';
+import {
+  useGenerationInflection,
+  type FieldInflection,
+  type RoleSubject,
+} from './useGenerationInflection';
 import { GenerationListTable } from './GenerationListTable';
 import { GenerationSummary } from './GenerationSummary';
 import styles from './GenerationForm.module.css';
@@ -63,50 +73,95 @@ export function GenerationForm({
   const inflection = useGenerationInflection({ getValues, setValue });
   const pickRole = useRolePick({ getValues, setValue, fillRole: inflection.fillRole });
   const completeness = generationCompleteness(form, useWatch({ control }));
-  const slotsOutsideLists = fillSlots({ roles, fieldRoles, fieldKinds, list: null, fields: form.fields });
+  const slotsOutsideLists = fillSlots({
+    roles,
+    fieldRoles,
+    fieldKinds,
+    list: null,
+    fields: form.fields,
+  });
 
   // The path of a cell; the field knows how it is inflected, the form knows where it lives.
-  const fieldCell = (index: number, field: FieldInflection) => ({ ...field, path: `fields.${index}` as const });
-  const listCell = (listIndex: number, rowIndex: number, columnIndex: number, column: FieldInflection) =>
-    ({ ...column, path: `lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}` as const });
+  const fieldCell = (index: number, field: FieldInflection) => ({
+    ...field,
+    path: `fields.${index}` as const,
+  });
+  const listCell = (
+    listIndex: number,
+    rowIndex: number,
+    columnIndex: number,
+    column: FieldInflection,
+  ) => ({ ...column, path: `lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}` as const });
 
   // The cells of the fields outside lists that one slot fills.
   function slotFieldCells(slotKey: string) {
     return form.fields.flatMap((name, index) => {
       const address = { list: null, name };
       if (fillSlotKeyOf({ fieldRoles, fieldKinds, list: null, name }) !== slotKey) return [];
-      return [fieldCell(index, {
-        kind: fieldKindAt(fieldKinds, address),
-        attributeId: fieldAttributeIdAt(fieldKinds, address),
-        grammaticalCase: fieldCaseAt(fieldCases, address),
-      })];
+      return [
+        fieldCell(index, {
+          kind: fieldKindAt(fieldKinds, address),
+          attributeId: fieldAttributeIdAt(fieldKinds, address),
+          grammaticalCase: fieldCaseAt(fieldCases, address),
+        }),
+      ];
     });
   }
 
-  function pickFieldsSlot(input: { readonly slot: FillSlot; readonly subject: RoleSubject; readonly subjectId: string }): void {
-    void pickRole({ ...input, cells: slotFieldCells(input.slot.key), picksPath: `rolePicks.${input.slot.key}` });
+  function pickFieldsSlot(input: {
+    readonly slot: FillSlot;
+    readonly subject: RoleSubject;
+    readonly subjectId: string;
+  }): void {
+    void pickRole({
+      ...input,
+      cells: slotFieldCells(input.slot.key),
+      picksPath: `rolePicks.${input.slot.key}`,
+    });
   }
 
-  function pickRowSlot(listIndex: number, input: { readonly rowIndex: number; readonly slot: FillSlot; readonly subject: RoleSubject; readonly subjectId: string }): void {
+  function pickRowSlot(
+    listIndex: number,
+    input: {
+      readonly rowIndex: number;
+      readonly slot: FillSlot;
+      readonly subject: RoleSubject;
+      readonly subjectId: string;
+    },
+  ): void {
     const { name, columns } = form.lists[listIndex];
     const cells = columns.flatMap((column, columnIndex) => {
       const address = { list: name, name: column };
-      if (fillSlotKeyOf({ fieldRoles, fieldKinds, list: name, name: column }) !== input.slot.key) return [];
-      return [listCell(listIndex, input.rowIndex, columnIndex, {
-        kind: fieldKindAt(fieldKinds, address),
-        attributeId: fieldAttributeIdAt(fieldKinds, address),
-        grammaticalCase: fieldCaseAt(fieldCases, address),
-      })];
+      if (fillSlotKeyOf({ fieldRoles, fieldKinds, list: name, name: column }) !== input.slot.key)
+        return [];
+      return [
+        listCell(listIndex, input.rowIndex, columnIndex, {
+          kind: fieldKindAt(fieldKinds, address),
+          attributeId: fieldAttributeIdAt(fieldKinds, address),
+          grammaticalCase: fieldCaseAt(fieldCases, address),
+        }),
+      ];
     });
     void pickRole({
-      slot: input.slot, subject: input.subject, subjectId: input.subjectId, cells,
+      slot: input.slot,
+      subject: input.subject,
+      subjectId: input.subjectId,
+      cells,
       picksPath: `lists.${listIndex}.rows.${input.rowIndex}.rolePicks.${input.slot.key}`,
     });
   }
 
-  function applyColumnCase(listIndex: number, columnIndex: number, column: FieldInflection): Promise<void> {
+  function applyColumnCase(
+    listIndex: number,
+    columnIndex: number,
+    column: FieldInflection,
+  ): Promise<void> {
     const rowCount = getValues(`lists.${listIndex}.rows`).length;
-    return inflection.applyCase(Array.from({ length: rowCount }, (_, rowIndex) => listCell(listIndex, rowIndex, columnIndex, column)));
+    return inflection.applyCase(
+      Array.from({ length: rowCount }, (_, rowIndex) =>
+        listCell(listIndex, rowIndex, columnIndex, column),
+      ),
+    );
   }
 
   async function submit(values: GenerationFormSubmitValues): Promise<void> {
@@ -133,14 +188,27 @@ export function GenerationForm({
       <div className={styles.layout}>
         <div className={styles.main}>
           {slotsOutsideLists.length > 0 ? (
-            <RolesCard control={control} slots={slotsOutsideLists} fields={form.fields} fieldRoles={fieldRoles} fieldKinds={fieldKinds} fieldCases={fieldCases} onPick={pickFieldsSlot} />
+            <RolesCard
+              control={control}
+              slots={slotsOutsideLists}
+              fields={form.fields}
+              fieldRoles={fieldRoles}
+              fieldKinds={fieldKinds}
+              fieldCases={fieldCases}
+              onPick={pickFieldsSlot}
+            />
           ) : null}
           {form.fields.length > 0 ? (
-            <GenerationFieldsCard control={control} fields={form.fields} fieldKinds={fieldKinds} fieldCases={fieldCases} roles={roles} fieldRoles={fieldRoles}
+            <GenerationFieldsCard
+              control={control}
+              fields={form.fields}
+              fieldKinds={fieldKinds}
+              fieldCases={fieldCases}
+              roles={roles}
+              fieldRoles={fieldRoles}
               onApplyCase={(index, field) => inflection.applyCase([fieldCell(index, field)])}
             />
           ) : null}
-
         </div>
         <aside className={styles.aside} aria-label="Документ">
           <GenerationSummary
@@ -160,7 +228,13 @@ export function GenerationForm({
               columns={list.columns}
               fieldKinds={fieldKinds}
               fieldCases={fieldCases}
-              slots={fillSlots({ roles, fieldRoles, fieldKinds, list: list.name, fields: list.columns })}
+              slots={fillSlots({
+                roles,
+                fieldRoles,
+                fieldKinds,
+                list: list.name,
+                fields: list.columns,
+              })}
               fieldRoles={fieldRoles}
               onPickSlot={(pick) => pickRowSlot(index, pick)}
               onApplyCase={(columnIndex, column) => applyColumnCase(index, columnIndex, column)}

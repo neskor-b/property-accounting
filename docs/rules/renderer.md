@@ -6,12 +6,12 @@ Architectural principles reach the renderer through React mechanisms, not throug
 
 ## 1. Who owns what
 
-| State | Owner |
-|---|---|
+| State                                                                                    | Owner                                                             |
+| ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
 | Anything that must survive navigation: entity id, filters, search text, page, active tab | TanStack Router search params and path params, validated with Zod |
-| Server/IPC state | TanStack Query |
-| Unsaved form values, dirty/touched, submit lifecycle | React Hook Form |
-| Ephemeral UI: open dialog, hovered row, wizard step | `useState` |
+| Server/IPC state                                                                         | TanStack Query                                                    |
+| Unsaved form values, dirty/touched, submit lifecycle                                     | React Hook Form                                                   |
+| Ephemeral UI: open dialog, hovered row, wizard step                                      | `useState`                                                        |
 
 Nothing is duplicated across owners. If a value can be computed during render from props, state or a query result, compute it — do not mirror it into state, and do not synchronise it with an effect.
 
@@ -132,6 +132,7 @@ Three defects to flag in review:
 The window is 1024 px at its narrowest and the table is the point of the screen. Five or six filter controls in a row wrap onto two or three lines and take that height permanently, including on every screen where nobody is filtering.
 
 This pattern is implemented by shared leaf components in `renderer/lib/components`:
+
 - **`FilterDrawer`** (`src/renderer/lib/components/FilterDrawer/FilterDrawer.tsx`) — owns only ephemeral `open` state and knows nothing about routes, reference data, or any entity. Props: `title`, `children`, `onOpen`, `onApply`, `onCancel`.
 - **`FilterChips`** (`src/renderer/lib/components/FilterChips/FilterChips.tsx`) — renders applied filters as tags with close icons, plus a "Скинути все" button. Props: `chips` (array with `key`, `label`, `onRemove` per filter), `onClearAll`.
 - **`RouteSearchField`** (`src/renderer/lib/components/RouteSearchField/`) — a list screen's search box. It owns the text being typed through **`useRouteSearchText`** (`src/renderer/lib/use-route-search-text.ts`), commits it after a pause through `onCommit`, and follows the route when history changes it, so a keystroke re-renders the field alone. Props: `label`, `routeText`, `onCommit`.
@@ -143,6 +144,7 @@ This pattern is implemented by shared leaf components in `renderer/lib/component
   - closing the list resets the search and **invalidates, never removes**, the feature's queries, so every field observing the same key keeps its data.
 
 Each feature owns its own consumers that assemble these components with domain logic and route state:
+
 - **Inventory and documents lists:** `RouteSearchField`, written to the route by the page's `model` hook.
 - **Documents feature:** `DocumentFilterDrawer` and `DocumentFilterChips` (`src/features/documents/ui/`) — own draft shape, normalization logic in `document-list-filters.ts`.
 - **Inventory feature:** `InventoryFilterDrawer` and `InventoryFilterChips` (`src/features/inventory/ui/`) — own draft shape, normalization logic in `inventory-list-filters.ts`.
@@ -153,6 +155,7 @@ Each feature owns its own consumers that assemble these components with domain l
 - **Applied filters render as chips above the table** — `Книга: №7 ×`, `Склад: Основний ×` — plus "Скинути все". The row exists only while something is applied. Chips replace a count badge: a badge says how many filters are on, a chip says which one, and "why is this list empty" stops being a question that requires opening the drawer.
 
 The route is the single owner of applied filters:
+
 - **Never an effect synchronising a filter draft with the route.** Each feature's consumer holds a draft in `useState` — ephemeral UI state under §1 — and "Застосувати" writes it to the route in one navigation. "Скасувати" discards the draft. An effect that re-seeds the draft from the route on every route change would be a second owner of the same value: one change would update both, and you would be duplicating the source of truth.
 - Chips read from the route, never from the draft. They are derived during render from search params and the reference lists that give an id its name — not mirrored into state.
 - Changing any filter returns to the first page.
@@ -190,7 +193,7 @@ The test: would this action still make sense if the block below it were replaced
 
 **At most one `type="primary"` button per header, at most three actions in total.** A header with four actions is a screen that has not decided what it is for; the fourth goes into the body next to what it acts on.
 
-**`Page` never learns about routes, queries, DTOs or business rules.** `title`, `subtitle` and `actions` arrive as ready React nodes built by the screen that owns them; the only thing `Page` knows about routing is the type of its own back link's destination. Loading, error and empty states render *inside* `Page`, so the heading and the way back never disappear while a query is in flight.
+**`Page` never learns about routes, queries, DTOs or business rules.** `title`, `subtitle` and `actions` arrive as ready React nodes built by the screen that owns them; the only thing `Page` knows about routing is the type of its own back link's destination. Loading, error and empty states render _inside_ `Page`, so the heading and the way back never disappear while a query is in flight.
 
 `HomePage` is the sole deliberate loading/error exception: its existing dashboard skeleton owns the whole top edge, and the page has no useful data-backed header to retain until that query succeeds. Every other route keeps transport states inside `Page`.
 
@@ -207,7 +210,7 @@ The 44 px strip above the working area is not decoration and not a screen's to u
 
 A form with more than a handful of fields is not a column of full-width inputs. Two shared leaf components in `renderer/lib/components` carry its layout:
 
-- **`FormSection`** (`src/renderer/lib/components/FormSection/`) — one named group of fields: title and a one-sentence description on the left, fields on the right; below 760 px of *container* width the title moves above the fields, so the same form works on a page and in a modal. Props: `title`, `description`, `children`. Sections are separated by a line; no card per section.
+- **`FormSection`** (`src/renderer/lib/components/FormSection/`) — one named group of fields: title and a one-sentence description on the left, fields on the right; below 760 px of _container_ width the title moves above the fields, so the same form works on a page and in a modal. Props: `title`, `description`, `children`. Sections are separated by a line; no card per section.
 - **`FormActions`** (`src/renderer/lib/components/FormActions/`) — the form's finishing buttons in a bar that sticks to the bottom of the window while the form is longer than the screen. Props: `status` (left: "Є незбережені зміни", a link next to the result), `children` (buttons, primary last).
 
 Rules:

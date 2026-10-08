@@ -27,33 +27,37 @@ const documentTypeKeys = {
 // is needed by the document list filter (documents of a retired type must stay findable) and
 // by the settings table; both turn it on explicitly, mirroring `useOperationTypes`.
 export function useDocumentTypes(includeInactive = false) {
-  return useQuery(queryOptions({
-    queryKey: documentTypeKeys.list(includeInactive),
-    queryFn: (): Promise<readonly DocumentTypeDto[]> =>
-      invokeAccountingApi(
-        () => window.accountingApi.documentTypes.list(includeInactive),
-        'Не вдалося завантажити типи документів',
-      ),
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: documentTypeKeys.list(includeInactive),
+      queryFn: (): Promise<readonly DocumentTypeDto[]> =>
+        invokeAccountingApi(
+          () => window.accountingApi.documentTypes.list(includeInactive),
+          'Не вдалося завантажити типи документів',
+        ),
+    }),
+  );
 }
 
 // The type card also shows route steps whose status is deactivated in the catalog: the route
 // stays in force until it is overwritten, and hiding a step from it would mean showing the
 // user a route other than the one in effect.
 export function useDocumentTypeStatuses(documentTypeId: string | null, includeInactive = false) {
-  return useQuery(queryOptions({
-    queryKey: documentTypeKeys.statusRoute(documentTypeId ?? '', includeInactive),
-    queryFn: (): Promise<readonly DocumentTypeStatusDto[]> =>
-      invokeAccountingApi(
-        () =>
-          window.accountingApi.documentTypes.listStatuses({
-            documentTypeId: documentTypeId ?? '',
-            includeInactive,
-          }),
-        'Не вдалося завантажити статуси типу документа',
-      ),
-    enabled: documentTypeId !== null,
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: documentTypeKeys.statusRoute(documentTypeId ?? '', includeInactive),
+      queryFn: (): Promise<readonly DocumentTypeStatusDto[]> =>
+        invokeAccountingApi(
+          () =>
+            window.accountingApi.documentTypes.listStatuses({
+              documentTypeId: documentTypeId ?? '',
+              includeInactive,
+            }),
+          'Не вдалося завантажити статуси типу документа',
+        ),
+      enabled: documentTypeId !== null,
+    }),
+  );
 }
 
 export function useCreateDocumentType() {

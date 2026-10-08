@@ -14,7 +14,10 @@ import { createSettingsRoutes } from '../../features/settings';
 import { createResponsiblePeopleRoutes } from '../../features/responsible-people';
 import { createDataRoutes } from '../../features/data';
 import { createToolsRoutes } from '../../features/tools';
-import { createDocumentTemplateRoutes, DocumentGeneratedFilesSection } from '../../features/document-templates';
+import {
+  createDocumentTemplateRoutes,
+  DocumentGeneratedFilesSection,
+} from '../../features/document-templates';
 import { ApplicationShell } from './ApplicationShell';
 
 const rootRoute = createRootRoute({ component: ApplicationShell });

@@ -31,7 +31,8 @@ type HolderQuantity = {
 const messages: Record<ServiceDateTransitionError['code'], string> = {
   TRANSITION_SCHEMA_UNSUPPORTED: 'Схема резервної копії не підтримує цей перехід',
   TRANSITION_SOURCE_INVALID: 'Резервна копія містить некоректні дати або історичні посилання',
-  TRANSITION_QUANTITY_OVERFLOW: 'Сума кількості перевищує допустимий діапазон залишку або рядка чернетки',
+  TRANSITION_QUANTITY_OVERFLOW:
+    'Сума кількості перевищує допустимий діапазон залишку або рядка чернетки',
   TRANSITION_VERIFICATION_FAILED: 'Перетворена копія не пройшла перевірку цілісності та залишків',
   TRANSITION_STORAGE_FAILURE: 'Не вдалося виконати перехід резервної копії',
 };
@@ -189,8 +190,7 @@ export class SqliteServiceDateTransitionRepository implements ServiceDateTransit
           return failure('TRANSITION_QUANTITY_OVERFLOW');
         quantity += line.quantity_milli;
       }
-      if (quantity > maximumQuantityMilli)
-        return failure('TRANSITION_QUANTITY_OVERFLOW');
+      if (quantity > maximumQuantityMilli) return failure('TRANSITION_QUANTITY_OVERFLOW');
       const retained = group[0];
       write(retained, quantity);
       if (group.length > 1)

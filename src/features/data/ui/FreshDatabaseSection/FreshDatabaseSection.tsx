@@ -1,10 +1,7 @@
 import { useState } from 'react';
 import { App as AntdApp, Button, Card, Flex, Modal, Typography } from 'antd';
 import { InfoHint } from '../../../../renderer/lib/components';
-import {
-  failureNotification,
-  publicErrorOf,
-} from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useCreateDatabaseMutation } from '../../api/data-api';
 import { replacementOutcomeOf, type ReplacementOutcome } from '../../model/replacement-outcome';
 

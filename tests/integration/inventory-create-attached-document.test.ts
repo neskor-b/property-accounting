@@ -13,7 +13,9 @@ function fixture() {
   contexts.push(context);
   const { sqlite } = context;
   seedConfiguration(sqlite);
-  sqlite.exec(`INSERT INTO documents (id, document_type_id, status_id) VALUES ('doc-a', 'demand-invoice', 'drafted');`);
+  sqlite.exec(
+    `INSERT INTO documents (id, document_type_id, status_id) VALUES ('doc-a', 'demand-invoice', 'drafted');`,
+  );
   return { sqlite, inventory: createManageInventory(sqlite) };
 }
 

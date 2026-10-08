@@ -1,13 +1,7 @@
 import type { LinkProps } from '@tanstack/react-router';
 
 export type NavigationSectionKey =
-  | 'home'
-  | 'inventory'
-  | 'operations'
-  | 'documents'
-  | 'settings'
-  | 'data'
-  | 'tools';
+  'home' | 'inventory' | 'operations' | 'documents' | 'settings' | 'data' | 'tools';
 
 // A feature-published shell menu entry. `path: null` marks a section whose screen does
 // not exist yet: it stays visible, because the six sections are part of the agreed shell,

@@ -1,6 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { EditOutlined, MoreOutlined } from '@ant-design/icons';
-import { App as AntdApp, Button, Checkbox, Flex, Form, Input, Modal, Dropdown, Table, Tag, Typography } from 'antd';
+import {
+  App as AntdApp,
+  Button,
+  Checkbox,
+  Flex,
+  Form,
+  Input,
+  Modal,
+  Dropdown,
+  Table,
+  Tag,
+  Typography,
+} from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useId } from 'react';
 import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
@@ -26,7 +38,9 @@ type Props = {
   readonly onClose: () => void;
 };
 
-const newAttributeSchema = z.object({ name: z.string().trim().min(1, 'Назва реквізиту є обовʼязковою') });
+const newAttributeSchema = z.object({
+  name: z.string().trim().min(1, 'Назва реквізиту є обовʼязковою'),
+});
 type NewAttributeValues = z.infer<typeof newAttributeSchema>;
 
 export function PersonAttributesModal({ open, onClose }: Props) {
@@ -40,9 +54,21 @@ export function PersonAttributesModal({ open, onClose }: Props) {
   const remove = useDeletePersonAttribute();
   const activate = useActivatePersonAttribute();
   const setShown = useSetAttributeShownInTable();
-  const busy = create.isPending || rename.isPending || deactivate.isPending || activate.isPending || setShown.isPending || remove.isPending;
+  const busy =
+    create.isPending ||
+    rename.isPending ||
+    deactivate.isPending ||
+    activate.isPending ||
+    setShown.isPending ||
+    remove.isPending;
   const renaming = useModalTarget<PersonAttributeDto>();
-  const { control, handleSubmit, reset, setError, formState: { errors } } = useForm<NewAttributeValues>({
+  const {
+    control,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors },
+  } = useForm<NewAttributeValues>({
     resolver: zodResolver(newAttributeSchema),
     defaultValues: { name: '' },
   });
@@ -53,13 +79,20 @@ export function PersonAttributesModal({ open, onClose }: Props) {
       reset();
     } catch (error) {
       const failure = publicErrorOf(error, 'Не вдалося створити реквізит');
-      if (failure?.code === 'PERSON_ATTRIBUTE_NAME_TAKEN' || failure?.code === 'PERSON_ATTRIBUTE_NAME_REQUIRED') {
+      if (
+        failure?.code === 'PERSON_ATTRIBUTE_NAME_TAKEN' ||
+        failure?.code === 'PERSON_ATTRIBUTE_NAME_REQUIRED'
+      ) {
         // The name is taken by a deactivated requisite: the right action is to activate it, not to create it anew.
         const folded = values.name.trim().toLocaleLowerCase('uk-UA');
-        const deactivated = (attributes.data ?? []).some((attribute) => !attribute.isActive && attribute.name.toLocaleLowerCase('uk-UA') === folded);
-        const message = failure.code === 'PERSON_ATTRIBUTE_NAME_TAKEN' && deactivated
-          ? 'Реквізит із такою назвою деактивовано — активуйте його в таблиці нижче'
-          : failure.message;
+        const deactivated = (attributes.data ?? []).some(
+          (attribute) =>
+            !attribute.isActive && attribute.name.toLocaleLowerCase('uk-UA') === folded,
+        );
+        const message =
+          failure.code === 'PERSON_ATTRIBUTE_NAME_TAKEN' && deactivated
+            ? 'Реквізит із такою назвою деактивовано — активуйте його в таблиці нижче'
+            : failure.message;
         setError('name', { type: 'server', message }, { shouldFocus: true });
         return;
       }
@@ -83,7 +116,12 @@ export function PersonAttributesModal({ open, onClose }: Props) {
   const columns: ColumnsType<PersonAttributeDto> = [
     {
       title: 'Назва',
-      render: (_, attribute) => (attribute.isActive ? attribute.name : <Typography.Text type="secondary">{attribute.name}</Typography.Text>),
+      render: (_, attribute) =>
+        attribute.isActive ? (
+          attribute.name
+        ) : (
+          <Typography.Text type="secondary">{attribute.name}</Typography.Text>
+        ),
     },
     {
       title: 'Стан',
@@ -99,7 +137,12 @@ export function PersonAttributesModal({ open, onClose }: Props) {
           checked={attribute.showInTable}
           disabled={busy || !attribute.isActive}
           aria-label={`Показувати «${attribute.name}» у таблиці осіб`}
-          onChange={(event) => void run(() => setShown.mutateAsync({ id: attribute.id, shown: event.target.checked }), 'Не вдалося змінити показ реквізиту в таблиці')}
+          onChange={(event) =>
+            void run(
+              () => setShown.mutateAsync({ id: attribute.id, shown: event.target.checked }),
+              'Не вдалося змінити показ реквізиту в таблиці',
+            )
+          }
         />
       ),
     },
@@ -122,29 +165,36 @@ export function PersonAttributesModal({ open, onClose }: Props) {
             ],
             onClick: ({ key }) => {
               if (key === 'rename') openRename(attribute);
-              if (key === 'activate') void run(() => activate.mutateAsync(attribute.id), 'Не вдалося активувати реквізит');
+              if (key === 'activate')
+                void run(
+                  () => activate.mutateAsync(attribute.id),
+                  'Не вдалося активувати реквізит',
+                );
               if (key === 'deactivate') {
                 modal.confirm({
                   title: `Деактивувати «${attribute.name}»?`,
                   content: (
                     <>
                       <Typography.Paragraph>
-                        Реквізит буде приховано з форм додавання й редагування осіб та з таблиці осіб.
-                        Раніше введені значення збережуться й залишаться доступними в картках осіб із позначкою «неактивний».
+                        Реквізит буде приховано з форм додавання й редагування осіб та з таблиці
+                        осіб. Раніше введені значення збережуться й залишаться доступними в картках
+                        осіб із позначкою «неактивний».
                       </Typography.Paragraph>
                       <Typography.Paragraph style={{ marginBottom: 0 }}>
-                        Деактивацію можна скасувати дією «Активувати» — збережені значення знову будуть доступні для редагування.
-                        На відміну від видалення, деактивація не стирає реквізит і дані осіб.
+                        Деактивацію можна скасувати дією «Активувати» — збережені значення знову
+                        будуть доступні для редагування. На відміну від видалення, деактивація не
+                        стирає реквізит і дані осіб.
                       </Typography.Paragraph>
                     </>
                   ),
                   okText: 'Деактивувати',
                   cancelText: 'Скасувати',
                   okButtonProps: { danger: true },
-                  onOk: () => deactivate.mutateAsync(attribute.id).catch((error: unknown) => {
-                    toastFailure('Не вдалося деактивувати реквізит')(error);
-                    throw error;
-                  }),
+                  onOk: () =>
+                    deactivate.mutateAsync(attribute.id).catch((error: unknown) => {
+                      toastFailure('Не вдалося деактивувати реквізит')(error);
+                      throw error;
+                    }),
                 });
               }
               if (key === 'delete') {
@@ -153,22 +203,25 @@ export function PersonAttributesModal({ open, onClose }: Props) {
                   content: (
                     <>
                       <Typography.Paragraph>
-                        Реквізит і всі введені для нього значення в усіх осіб буде видалено назавжди.
-                        Відновити їх дією «Активувати» неможливо; створення реквізиту з такою самою назвою не поверне старі значення.
+                        Реквізит і всі введені для нього значення в усіх осіб буде видалено
+                        назавжди. Відновити їх дією «Активувати» неможливо; створення реквізиту з
+                        такою самою назвою не поверне старі значення.
                       </Typography.Paragraph>
                       <Typography.Paragraph style={{ marginBottom: 0 }}>
-                        Якщо реквізит потрібно лише тимчасово прибрати, оберіть «Деактивувати» — дані збережуться.
-                        Реквізит, прив’язаний до поля шаблону документа, можна видалити лише після зміни цієї прив’язки.
+                        Якщо реквізит потрібно лише тимчасово прибрати, оберіть «Деактивувати» —
+                        дані збережуться. Реквізит, прив’язаний до поля шаблону документа, можна
+                        видалити лише після зміни цієї прив’язки.
                       </Typography.Paragraph>
                     </>
                   ),
                   okText: 'Видалити',
                   cancelText: 'Скасувати',
                   okButtonProps: { danger: true },
-                  onOk: () => remove.mutateAsync(attribute.id).catch((error: unknown) => {
-                    toastFailure('Не вдалося видалити реквізит')(error);
-                    throw error;
-                  }),
+                  onOk: () =>
+                    remove.mutateAsync(attribute.id).catch((error: unknown) => {
+                      toastFailure('Не вдалося видалити реквізит')(error);
+                      throw error;
+                    }),
                 });
               }
             },
@@ -179,9 +232,11 @@ export function PersonAttributesModal({ open, onClose }: Props) {
             size="small"
             icon={<MoreOutlined />}
             disabled={busy}
-            loading={(deactivate.isPending && deactivate.variables === attribute.id)
-              || (activate.isPending && activate.variables === attribute.id)
-              || (remove.isPending && remove.variables === attribute.id)}
+            loading={
+              (deactivate.isPending && deactivate.variables === attribute.id) ||
+              (activate.isPending && activate.variables === attribute.id) ||
+              (remove.isPending && remove.variables === attribute.id)
+            }
             aria-label={`Дії для реквізиту «${attribute.name}»`}
           />
         </Dropdown>
@@ -195,28 +250,61 @@ export function PersonAttributesModal({ open, onClose }: Props) {
         open={open}
         title="Реквізити осіб"
         width={860}
-        footer={<Button disabled={busy} onClick={onClose}>Закрити</Button>}
-        onCancel={() => { if (!busy) onClose(); }}
+        footer={
+          <Button disabled={busy} onClick={onClose}>
+            Закрити
+          </Button>
+        }
+        onCancel={() => {
+          if (!busy) onClose();
+        }}
         closable={!busy}
         keyboard={!busy}
         maskClosable={!busy}
         destroyOnHidden
       >
         <Typography.Paragraph type="secondary">
-          Додаткові дані особи. Їх можна показувати в таблиці осіб і підставляти в документи з шаблонів.
+          Додаткові дані особи. Їх можна показувати в таблиці осіб і підставляти в документи з
+          шаблонів.
         </Typography.Paragraph>
         <Form layout="vertical" onFinish={() => void handleSubmit(submitNew)()}>
-          <Form.Item label="Новий реквізит" htmlFor={inputId} validateStatus={errors.name ? 'error' : undefined} help={errors.name?.message}>
+          <Form.Item
+            label="Новий реквізит"
+            htmlFor={inputId}
+            validateStatus={errors.name ? 'error' : undefined}
+            help={errors.name?.message}
+          >
             <Flex gap="small">
-              <Controller name="name" control={control} render={({ field }) => <Input id={inputId} disabled={busy} placeholder="Назва реквізиту" {...field} />} />
-              <Button type="primary" htmlType="submit" disabled={busy} loading={create.isPending}>Додати</Button>
+              <Controller
+                name="name"
+                control={control}
+                render={({ field }) => (
+                  <Input id={inputId} disabled={busy} placeholder="Назва реквізиту" {...field} />
+                )}
+              />
+              <Button type="primary" htmlType="submit" disabled={busy} loading={create.isPending}>
+                Додати
+              </Button>
             </Flex>
           </Form.Item>
         </Form>
         {attributes.isLoading ? <LoadingState description="Завантаження реквізитів…" /> : null}
-        {attributes.isError ? <AlertState description={publicErrorOf(attributes.error, 'Не вдалося завантажити реквізити осіб')?.message} /> : null}
+        {attributes.isError ? (
+          <AlertState
+            description={
+              publicErrorOf(attributes.error, 'Не вдалося завантажити реквізити осіб')?.message
+            }
+          />
+        ) : null}
         {attributes.isSuccess ? (
-          <Table rowKey="id" size="small" columns={columns} dataSource={[...attributes.data]} pagination={false} locale={{ emptyText: 'Реквізитів ще немає' }} />
+          <Table
+            rowKey="id"
+            size="small"
+            columns={columns}
+            dataSource={[...attributes.data]}
+            pagination={false}
+            locale={{ emptyText: 'Реквізитів ще немає' }}
+          />
         ) : null}
       </Modal>
       <ReferenceNameModal

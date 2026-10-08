@@ -8,7 +8,8 @@ export class SqliteLocationRepository implements LocationRepository<BetterSqlite
   public constructor(private readonly system: RepositorySystem = defaultSystem) {}
 
   public rename(input: { transaction: BetterSqlite3.Database; id: string; name: string }): void {
-    input.transaction.prepare('UPDATE locations SET name = ?, updated_at = ? WHERE id = ?')
+    input.transaction
+      .prepare('UPDATE locations SET name = ?, updated_at = ? WHERE id = ?')
       .run(input.name, this.system.now(), input.id);
   }
 }

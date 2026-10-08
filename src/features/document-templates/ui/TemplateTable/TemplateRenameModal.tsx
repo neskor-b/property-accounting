@@ -8,19 +8,30 @@ import { failureNotification, publicErrorOf } from '../../../../renderer/lib/inv
 import { useTemplateRenameMutation } from '../../api/document-template-api';
 
 const renameSchema = z.object({
-  name: z.string().trim().min(1, 'Укажіть назву шаблону').max(200, 'Назва має містити не більше 200 символів'),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Укажіть назву шаблону')
+    .max(200, 'Назва має містити не більше 200 символів'),
 });
 
 type RenameValues = z.input<typeof renameSchema>;
 
-export function TemplateRenameModal({ template, onClose }: {
+export function TemplateRenameModal({
+  template,
+  onClose,
+}: {
   readonly template: TemplateSummaryDto;
   readonly onClose: () => void;
 }) {
   const inputId = useId();
   const { notification } = AntdApp.useApp();
   const rename = useTemplateRenameMutation();
-  const { control, handleSubmit, formState, setError } = useForm<RenameValues, unknown, z.output<typeof renameSchema>>({
+  const { control, handleSubmit, formState, setError } = useForm<
+    RenameValues,
+    unknown,
+    z.output<typeof renameSchema>
+  >({
     resolver: zodResolver(renameSchema),
     defaultValues: { name: template.name },
   });
@@ -57,7 +68,11 @@ export function TemplateRenameModal({ template, onClose }: {
           validateStatus={formState.errors.name ? 'error' : undefined}
           help={formState.errors.name?.message}
         >
-          <Controller name="name" control={control} render={({ field }) => <Input id={inputId} autoFocus {...field} />} />
+          <Controller
+            name="name"
+            control={control}
+            render={({ field }) => <Input id={inputId} autoFocus {...field} />}
+          />
         </Form.Item>
       </Form>
     </Modal>

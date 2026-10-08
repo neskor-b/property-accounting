@@ -6,9 +6,7 @@ import type {
 import { foldTagLabel, type TagLabel } from '../../domain/tags';
 import { recordTagTable } from './sqlite-record-tag-queries';
 
-export class SqliteRecordTagRepository
-  implements RecordTagRepository<BetterSqlite3.Database>
-{
+export class SqliteRecordTagRepository implements RecordTagRepository<BetterSqlite3.Database> {
   public targetExists(input: {
     readonly transaction: BetterSqlite3.Database;
     readonly target: RecordTagTarget;

@@ -3,7 +3,10 @@ import { App as AntdApp, Button, Flex, Popconfirm, Tag, Typography } from 'antd'
 import { useState } from 'react';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import type { TemplateFieldRoleDto, TemplateRoleDto } from '../../../../shared/contracts';
-import { useTemplateRoleDeleteMutation, useTemplateRoleRenameMutation } from '../../api/document-template-api';
+import {
+  useTemplateRoleDeleteMutation,
+  useTemplateRoleRenameMutation,
+} from '../../api/document-template-api';
 import { fieldsOfRole } from '../../model/template-roles';
 import { RoleCreateModal } from './RoleCreateModal';
 import styles from './TemplateSetup.module.css';
@@ -41,7 +44,9 @@ export function RolesBar({ templateId, list, roles, fieldRoles }: Props) {
 
   return (
     <Flex align="center" gap="small" wrap className={styles.rolesBar}>
-      <Typography.Paragraph type="secondary" style={{ width: '100%', marginBottom: 0 }}>Зміни учасників зберігаються одразу й діють для всіх їхніх полів у цьому блоці.</Typography.Paragraph>
+      <Typography.Paragraph type="secondary" style={{ width: '100%', marginBottom: 0 }}>
+        Зміни учасників зберігаються одразу й діють для всіх їхніх полів у цьому блоці.
+      </Typography.Paragraph>
       <Typography.Text strong>Учасники</Typography.Text>
       {roles.map((role) => (
         <Tag
@@ -49,7 +54,13 @@ export function RolesBar({ templateId, list, roles, fieldRoles }: Props) {
           icon={<UserOutlined aria-hidden="true" />}
           style={{ marginInlineEnd: 0 }}
         >
-          <Typography.Text editable={{ text: role.name, onChange: (name) => void renameRole(role, name), tooltip: 'Перейменувати' }}>
+          <Typography.Text
+            editable={{
+              text: role.name,
+              onChange: (name) => void renameRole(role, name),
+              tooltip: 'Перейменувати',
+            }}
+          >
             {role.name}
           </Typography.Text>
           <Popconfirm
@@ -60,14 +71,25 @@ export function RolesBar({ templateId, list, roles, fieldRoles }: Props) {
             okButtonProps={{ danger: true }}
             onConfirm={() => removeRole(role)}
           >
-            <Button type="text" size="small" icon={<CloseOutlined aria-hidden="true" />} aria-label={`Видалити учасника «${role.name}»`} />
+            <Button
+              type="text"
+              size="small"
+              icon={<CloseOutlined aria-hidden="true" />}
+              aria-label={`Видалити учасника «${role.name}»`}
+            />
           </Popconfirm>
         </Tag>
       ))}
-      <Button size="small" icon={<PlusOutlined aria-hidden="true" />} onClick={() => setCreating(true)}>
+      <Button
+        size="small"
+        icon={<PlusOutlined aria-hidden="true" />}
+        onClick={() => setCreating(true)}
+      >
         Додати учасника
       </Button>
-      {creating ? <RoleCreateModal templateId={templateId} list={list} onClose={() => setCreating(false)} /> : null}
+      {creating ? (
+        <RoleCreateModal templateId={templateId} list={list} onClose={() => setCreating(false)} />
+      ) : null}
     </Flex>
   );
 }

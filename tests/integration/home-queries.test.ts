@@ -25,7 +25,8 @@ function openTestDatabase(): DatabaseContext {
 
 afterEach(() => {
   for (const context of contexts.splice(0)) context.close();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true });
 });
 
 describe('home dashboard queries', () => {
@@ -116,10 +117,19 @@ describe('home dashboard queries', () => {
       VALUES ('reminder-type', 'reminder-status', 0);
     `);
     for (let index = 0; index < 6; index += 1) {
-      context.sqlite.prepare(`
+      context.sqlite
+        .prepare(
+          `
         INSERT INTO documents (id, document_type_id, number, status_id, created_at, updated_at)
         VALUES (?, 'reminder-type', ?, 'reminder-status', ?, ?)
-      `).run(`unsigned-${index}`, `N-${index}`, `2026-08-0${index + 1}T00:00:00.000Z`, `2026-08-0${index + 1}T00:00:00.000Z`);
+      `,
+        )
+        .run(
+          `unsigned-${index}`,
+          `N-${index}`,
+          `2026-08-0${index + 1}T00:00:00.000Z`,
+          `2026-08-0${index + 1}T00:00:00.000Z`,
+        );
     }
 
     const content = await new SqliteHomeQueries(context.sqlite).getDashboardContent();
@@ -127,7 +137,11 @@ describe('home dashboard queries', () => {
     expect(content.reminders.unsignedDocuments.totalCount).toBe(6);
     expect(content.reminders.unsignedDocuments.items).toHaveLength(5);
     expect(content.reminders.unsignedDocuments.items.map((item) => item.documentId)).toEqual([
-      'unsigned-5', 'unsigned-4', 'unsigned-3', 'unsigned-2', 'unsigned-1',
+      'unsigned-5',
+      'unsigned-4',
+      'unsigned-3',
+      'unsigned-2',
+      'unsigned-1',
     ]);
   });
 
@@ -140,7 +154,9 @@ describe('home dashboard queries', () => {
       activeOperationTypeCount: 0,
       activeLocationCount: 0,
     });
-    await expect(new SqliteHomeQueries(context.sqlite).getDashboardContent()).resolves.toMatchObject({
+    await expect(
+      new SqliteHomeQueries(context.sqlite).getDashboardContent(),
+    ).resolves.toMatchObject({
       quickActions: [],
     });
   });

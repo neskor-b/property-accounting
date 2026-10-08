@@ -10,10 +10,7 @@ import type {
 export class ManageReferences {
   public constructor(private readonly repository: ReferenceRepository) {}
 
-  public list(
-    kind: ReferenceKind,
-    includeInactive = false,
-  ): Promise<readonly ReferenceDto[]> {
+  public list(kind: ReferenceKind, includeInactive = false): Promise<readonly ReferenceDto[]> {
     return this.repository.list(kind, includeInactive);
   }
 
@@ -38,10 +35,7 @@ export class ManageReferences {
       : Promise.resolve(validation);
   }
 
-  public deactivate(
-    kind: ReferenceKind,
-    id: string,
-  ): Promise<Result<void, ReferenceError>> {
+  public deactivate(kind: ReferenceKind, id: string): Promise<Result<void, ReferenceError>> {
     return this.repository.deactivate(kind, id);
   }
 }

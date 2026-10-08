@@ -1,6 +1,20 @@
-import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { GeneratedDocumentSearchRequest, InflectionRequestDto, TemplateFieldRoleChoiceDto } from '../../../shared/contracts';
-import type { GrammaticalCase, GenerationValuesRequest, TemplateFieldKind } from '../../../shared/schemas';
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
+import type {
+  GeneratedDocumentSearchRequest,
+  InflectionRequestDto,
+  TemplateFieldRoleChoiceDto,
+} from '../../../shared/contracts';
+import type {
+  GrammaticalCase,
+  GenerationValuesRequest,
+  TemplateFieldKind,
+} from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
 const templateKeys = {
@@ -18,32 +32,39 @@ const generatedKeys = {
 };
 
 export function useTemplateListQuery() {
-  return useQuery(queryOptions({
-    queryKey: templateKeys.list(),
-    queryFn: () => invokeAccountingApi(
-      () => window.accountingApi.documentTemplates.list(),
-      'Не вдалося завантажити шаблони',
-    ),
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: templateKeys.list(),
+      queryFn: () =>
+        invokeAccountingApi(
+          () => window.accountingApi.documentTemplates.list(),
+          'Не вдалося завантажити шаблони',
+        ),
+    }),
+  );
 }
 
 export function useTemplateQuery(id: string) {
-  return useQuery(queryOptions({
-    queryKey: templateKeys.detail(id),
-    queryFn: () => invokeAccountingApi(
-      () => window.accountingApi.documentTemplates.get(id),
-      'Не вдалося завантажити шаблон',
-    ),
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: templateKeys.detail(id),
+      queryFn: () =>
+        invokeAccountingApi(
+          () => window.accountingApi.documentTemplates.get(id),
+          'Не вдалося завантажити шаблон',
+        ),
+    }),
+  );
 }
 
 export function useTemplateImportMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => invokeAccountingApi(
-      () => window.accountingApi.documentTemplates.import(),
-      'Не вдалося імпортувати шаблон',
-    ),
+    mutationFn: () =>
+      invokeAccountingApi(
+        () => window.accountingApi.documentTemplates.import(),
+        'Не вдалося імпортувати шаблон',
+      ),
     onSuccess: async (result) => {
       if (result.status === 'CREATED') {
         await queryClient.invalidateQueries({ queryKey: templateKeys.list() });
@@ -55,10 +76,11 @@ export function useTemplateImportMutation() {
 export function useTemplateRenameMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, name }: { readonly id: string; readonly name: string }) => invokeAccountingApi(
-      () => window.accountingApi.documentTemplates.rename(id, name),
-      'Не вдалося перейменувати шаблон',
-    ),
+    mutationFn: ({ id, name }: { readonly id: string; readonly name: string }) =>
+      invokeAccountingApi(
+        () => window.accountingApi.documentTemplates.rename(id, name),
+        'Не вдалося перейменувати шаблон',
+      ),
     onSuccess: async (_value, { id }) => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: templateKeys.list() }),
@@ -72,10 +94,11 @@ export function useTemplateRenameMutation() {
 export function useTemplateDeleteMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => invokeAccountingApi(
-      () => window.accountingApi.documentTemplates.delete(id),
-      'Не вдалося видалити шаблон',
-    ),
+    mutationFn: (id: string) =>
+      invokeAccountingApi(
+        () => window.accountingApi.documentTemplates.delete(id),
+        'Не вдалося видалити шаблон',
+      ),
     onSuccess: async (_value, id) => {
       queryClient.removeQueries({ queryKey: templateKeys.detail(id), exact: true });
       await Promise.all([
@@ -88,20 +111,28 @@ export function useTemplateDeleteMutation() {
 
 export function useTemplateOpenOriginalMutation() {
   return useMutation({
-    mutationFn: (id: string) => invokeAccountingApi(
-      () => window.accountingApi.documentTemplates.openOriginal(id),
-      'Не вдалося відкрити оригінал шаблону',
-    ),
+    mutationFn: (id: string) =>
+      invokeAccountingApi(
+        () => window.accountingApi.documentTemplates.openOriginal(id),
+        'Не вдалося відкрити оригінал шаблону',
+      ),
   });
 }
 
 export function useTemplateFieldKindMutation(templateId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (request: { readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind; readonly attributeId: string | null; readonly role: TemplateFieldRoleChoiceDto | null }) => invokeAccountingApi(
-      () => window.accountingApi.documentTemplates.setFieldKind({ id: templateId, ...request }),
-      'Не вдалося змінити тип поля',
-    ),
+    mutationFn: (request: {
+      readonly list: string | null;
+      readonly name: string;
+      readonly kind: TemplateFieldKind;
+      readonly attributeId: string | null;
+      readonly role: TemplateFieldRoleChoiceDto | null;
+    }) =>
+      invokeAccountingApi(
+        () => window.accountingApi.documentTemplates.setFieldKind({ id: templateId, ...request }),
+        'Не вдалося змінити тип поля',
+      ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: templateKeys.detail(templateId) });
     },
@@ -124,40 +155,48 @@ function useTemplateRoleMutation<Request, Value>(input: {
 export function useTemplateRoleCreateMutation(templateId: string) {
   return useTemplateRoleMutation({
     templateId,
-    call: (request: { readonly list: string | null; readonly name: string }) => invokeAccountingApi(
-      () => window.accountingApi.documentTemplates.createRole({ id: templateId, ...request }),
-      'Не вдалося створити роль',
-    ),
+    call: (request: { readonly list: string | null; readonly name: string }) =>
+      invokeAccountingApi(
+        () => window.accountingApi.documentTemplates.createRole({ id: templateId, ...request }),
+        'Не вдалося створити роль',
+      ),
   });
 }
 
 export function useTemplateRoleRenameMutation(templateId: string) {
   return useTemplateRoleMutation({
     templateId,
-    call: (request: { readonly roleId: string; readonly name: string }) => invokeAccountingApi(
-      () => window.accountingApi.documentTemplates.renameRole({ id: templateId, ...request }),
-      'Не вдалося перейменувати роль',
-    ),
+    call: (request: { readonly roleId: string; readonly name: string }) =>
+      invokeAccountingApi(
+        () => window.accountingApi.documentTemplates.renameRole({ id: templateId, ...request }),
+        'Не вдалося перейменувати роль',
+      ),
   });
 }
 
 export function useTemplateRoleDeleteMutation(templateId: string) {
   return useTemplateRoleMutation({
     templateId,
-    call: (roleId: string) => invokeAccountingApi(
-      () => window.accountingApi.documentTemplates.deleteRole({ id: templateId, roleId }),
-      'Не вдалося видалити роль',
-    ),
+    call: (roleId: string) =>
+      invokeAccountingApi(
+        () => window.accountingApi.documentTemplates.deleteRole({ id: templateId, roleId }),
+        'Не вдалося видалити роль',
+      ),
   });
 }
 
 export function useTemplateFieldCaseMutation(templateId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (request: { readonly list: string | null; readonly name: string; readonly grammaticalCase: GrammaticalCase }) => invokeAccountingApi(
-      () => window.accountingApi.documentTemplates.setFieldCase({ id: templateId, ...request }),
-      'Не вдалося змінити відмінок поля',
-    ),
+    mutationFn: (request: {
+      readonly list: string | null;
+      readonly name: string;
+      readonly grammaticalCase: GrammaticalCase;
+    }) =>
+      invokeAccountingApi(
+        () => window.accountingApi.documentTemplates.setFieldCase({ id: templateId, ...request }),
+        'Не вдалося змінити відмінок поля',
+      ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: templateKeys.detail(templateId) });
     },
@@ -167,47 +206,56 @@ export function useTemplateFieldCaseMutation(templateId: string) {
 // Pure text transformation: nothing is cached and nothing is invalidated.
 export function useInflectMutation() {
   return useMutation({
-    mutationFn: (items: readonly InflectionRequestDto[]) => invokeAccountingApi(
-      () => window.accountingApi.documentTemplates.inflect(items),
-      'Не вдалося відмінити значення',
-    ),
+    mutationFn: (items: readonly InflectionRequestDto[]) =>
+      invokeAccountingApi(
+        () => window.accountingApi.documentTemplates.inflect(items),
+        'Не вдалося відмінити значення',
+      ),
   });
 }
 
 // Inflection only reads, so the setup page asks for it as a query keyed by the texts: no effect, no stale result.
 export function useInflectionPreviewQuery(items: readonly InflectionRequestDto[]) {
-  return useQuery(queryOptions({
-    queryKey: [...templateKeys.all, 'inflection-preview', items] as const,
-    queryFn: () => invokeAccountingApi(
-      () => window.accountingApi.documentTemplates.inflect(items),
-      'Не вдалося відмінити значення',
-    ),
-    enabled: items.length > 0,
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: [...templateKeys.all, 'inflection-preview', items] as const,
+      queryFn: () =>
+        invokeAccountingApi(
+          () => window.accountingApi.documentTemplates.inflect(items),
+          'Не вдалося відмінити значення',
+        ),
+      enabled: items.length > 0,
+    }),
+  );
 }
 
 export function useGeneratedDocumentListQuery(request: GeneratedDocumentSearchRequest) {
-  return useQuery(queryOptions({
-    queryKey: generatedKeys.list(request),
-    queryFn: () => invokeAccountingApi(
-      () => window.accountingApi.generatedDocuments.list(request),
-      'Не вдалося завантажити сформовані документи',
-    ),
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: generatedKeys.list(request),
+      queryFn: () =>
+        invokeAccountingApi(
+          () => window.accountingApi.generatedDocuments.list(request),
+          'Не вдалося завантажити сформовані документи',
+        ),
+    }),
+  );
 }
 
 export function useGeneratedDocumentValuesQuery(id: string | undefined) {
-  return useQuery(queryOptions({
-    queryKey: generatedKeys.values(id ?? ''),
-    queryFn: () => {
-      if (id === undefined) throw new Error('Ідентифікатор сформованого документа відсутній');
-      return invokeAccountingApi(
-        () => window.accountingApi.generatedDocuments.getValues(id),
-        'Не вдалося завантажити значення документа',
-      );
-    },
-    enabled: id !== undefined,
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: generatedKeys.values(id ?? ''),
+      queryFn: () => {
+        if (id === undefined) throw new Error('Ідентифікатор сформованого документа відсутній');
+        return invokeAccountingApi(
+          () => window.accountingApi.generatedDocuments.getValues(id),
+          'Не вдалося завантажити значення документа',
+        );
+      },
+      enabled: id !== undefined,
+    }),
+  );
 }
 
 export async function invalidateGeneratedDocuments(queryClient: QueryClient): Promise<void> {
@@ -217,10 +265,16 @@ export async function invalidateGeneratedDocuments(queryClient: QueryClient): Pr
 export function useGenerateDocumentMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (request: { readonly templateId: string; readonly values: GenerationValuesRequest; readonly title: string; readonly documentId: string | null }) => invokeAccountingApi(
-      () => window.accountingApi.generatedDocuments.generate(request),
-      'Не вдалося сформувати документ',
-    ),
+    mutationFn: (request: {
+      readonly templateId: string;
+      readonly values: GenerationValuesRequest;
+      readonly title: string;
+      readonly documentId: string | null;
+    }) =>
+      invokeAccountingApi(
+        () => window.accountingApi.generatedDocuments.generate(request),
+        'Не вдалося сформувати документ',
+      ),
     onSuccess: async () => {
       await Promise.all([
         invalidateGeneratedDocuments(queryClient),
@@ -233,10 +287,11 @@ export function useGenerateDocumentMutation() {
 export function useGeneratedDocumentRenameMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, title }: { readonly id: string; readonly title: string }) => invokeAccountingApi(
-      () => window.accountingApi.generatedDocuments.rename(id, title),
-      'Не вдалося перейменувати документ',
-    ),
+    mutationFn: ({ id, title }: { readonly id: string; readonly title: string }) =>
+      invokeAccountingApi(
+        () => window.accountingApi.generatedDocuments.rename(id, title),
+        'Не вдалося перейменувати документ',
+      ),
     onSuccess: async () => invalidateGeneratedDocuments(queryClient),
   });
 }
@@ -244,10 +299,11 @@ export function useGeneratedDocumentRenameMutation() {
 export function useGeneratedDocumentLinkMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, documentId }: { readonly id: string; readonly documentId: string }) => invokeAccountingApi(
-      () => window.accountingApi.generatedDocuments.link(id, documentId),
-      'Не вдалося прив’язати файл до документа',
-    ),
+    mutationFn: ({ id, documentId }: { readonly id: string; readonly documentId: string }) =>
+      invokeAccountingApi(
+        () => window.accountingApi.generatedDocuments.link(id, documentId),
+        'Не вдалося прив’язати файл до документа',
+      ),
     onSuccess: async () => invalidateGeneratedDocuments(queryClient),
   });
 }
@@ -255,10 +311,11 @@ export function useGeneratedDocumentLinkMutation() {
 export function useGeneratedDocumentUnlinkMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => invokeAccountingApi(
-      () => window.accountingApi.generatedDocuments.unlink(id),
-      'Не вдалося відв’язати файл від документа',
-    ),
+    mutationFn: (id: string) =>
+      invokeAccountingApi(
+        () => window.accountingApi.generatedDocuments.unlink(id),
+        'Не вдалося відв’язати файл від документа',
+      ),
     onSuccess: async () => invalidateGeneratedDocuments(queryClient),
   });
 }
@@ -266,10 +323,11 @@ export function useGeneratedDocumentUnlinkMutation() {
 export function useGeneratedDocumentDeleteMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => invokeAccountingApi(
-      () => window.accountingApi.generatedDocuments.delete(id),
-      'Не вдалося видалити сформований документ',
-    ),
+    mutationFn: (id: string) =>
+      invokeAccountingApi(
+        () => window.accountingApi.generatedDocuments.delete(id),
+        'Не вдалося видалити сформований документ',
+      ),
     onSuccess: async (_value, id) => {
       queryClient.removeQueries({ queryKey: generatedKeys.values(id), exact: true });
       await Promise.all([
@@ -282,18 +340,20 @@ export function useGeneratedDocumentDeleteMutation() {
 
 export function useGeneratedDocumentOpenMutation() {
   return useMutation({
-    mutationFn: (id: string) => invokeAccountingApi(
-      () => window.accountingApi.generatedDocuments.open(id),
-      'Не вдалося відкрити сформований документ',
-    ),
+    mutationFn: (id: string) =>
+      invokeAccountingApi(
+        () => window.accountingApi.generatedDocuments.open(id),
+        'Не вдалося відкрити сформований документ',
+      ),
   });
 }
 
 export function useGeneratedDocumentSaveAsMutation() {
   return useMutation({
-    mutationFn: (id: string) => invokeAccountingApi(
-      () => window.accountingApi.generatedDocuments.saveAs(id),
-      'Не вдалося зберегти сформований документ',
-    ),
+    mutationFn: (id: string) =>
+      invokeAccountingApi(
+        () => window.accountingApi.generatedDocuments.saveAs(id),
+        'Не вдалося зберегти сформований документ',
+      ),
   });
 }

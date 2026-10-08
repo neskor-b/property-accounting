@@ -3,15 +3,11 @@ import type { TransactionRunner } from '../../application/ports/transaction-runn
 import { err, type Result } from '../../domain/result';
 
 /** Runs one application-owned business operation in an immediate SQLite transaction. */
-export class SqliteTransactionRunner
-  implements TransactionRunner<BetterSqlite3.Database>
-{
+export class SqliteTransactionRunner implements TransactionRunner<BetterSqlite3.Database> {
   public constructor(private readonly sqlite: BetterSqlite3.Database) {}
 
   public async run<Value, Failure>(input: {
-    readonly work: (
-      transaction: BetterSqlite3.Database,
-    ) => Result<Value, Failure>;
+    readonly work: (transaction: BetterSqlite3.Database) => Result<Value, Failure>;
     readonly persistenceFailure: Failure;
   }): Promise<Result<Value, Failure>> {
     try {

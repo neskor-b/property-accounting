@@ -67,7 +67,9 @@ export type ReplacementSource =
 
 export interface WorkingDatabaseReplacement {
   prepareCandidate(source: ReplacementSource): Promise<Result<DatabaseCandidate, MaintenanceError>>;
-  verifyCandidate(candidate: DatabaseCandidate): Promise<Result<StructureCheckDto, MaintenanceError>>;
+  verifyCandidate(
+    candidate: DatabaseCandidate,
+  ): Promise<Result<StructureCheckDto, MaintenanceError>>;
   emergencyCopyPath(): string;
   swapWorkingDatabase(candidate: DatabaseCandidate): Promise<Result<null, MaintenanceError>>;
   discardCandidate(candidate: DatabaseCandidate): Promise<void>;

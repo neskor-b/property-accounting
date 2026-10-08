@@ -1,11 +1,7 @@
 import type { DomainError } from '../../domain/accounting';
 import type { BalanceDelta, Holder } from '../../domain/inventory';
 import type { MovementPrimitive } from '../../domain/movement';
-import type {
-  OperationDraft,
-  OperationLine,
-  OperationState,
-} from '../../domain/operations';
+import type { OperationDraft, OperationLine, OperationState } from '../../domain/operations';
 import type { Result } from '../../domain/result';
 
 export type AppError =
@@ -13,15 +9,13 @@ export type AppError =
   | {
       readonly code: 'REFERENCE_NOT_FOUND';
       readonly message: string;
-      readonly referenceType:
-        'INVENTORY_ITEM' | 'LOCATION' | 'RESPONSIBLE_PERSON' | 'DOCUMENT';
+      readonly referenceType: 'INVENTORY_ITEM' | 'LOCATION' | 'RESPONSIBLE_PERSON' | 'DOCUMENT';
       readonly referenceId: string;
     }
   | {
       readonly code: 'REFERENCE_INACTIVE';
       readonly message: string;
-      readonly referenceType:
-        'INVENTORY_ITEM' | 'LOCATION' | 'RESPONSIBLE_PERSON';
+      readonly referenceType: 'INVENTORY_ITEM' | 'LOCATION' | 'RESPONSIBLE_PERSON';
       readonly referenceId: string;
     }
   | {

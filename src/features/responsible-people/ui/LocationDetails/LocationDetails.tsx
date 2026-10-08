@@ -12,10 +12,23 @@ type Props = {
 export function LocationDetails({ location, assigned }: Props) {
   return (
     <Card>
-      <FormSection title="Місце" description="За цією назвою місце обирають в операціях, документах і фільтрах.">
-        <Descriptions column={1} size="small" colon={false} styles={{ label: { width: 220 } }} style={{ paddingBottom: 24 }}>
-          <Descriptions.Item label="Назва"><Typography.Text strong>{location.name}</Typography.Text></Descriptions.Item>
-          <Descriptions.Item label="Стан">{location.isActive ? <Tag color="success">Активне</Tag> : <Tag>Неактивне</Tag>}</Descriptions.Item>
+      <FormSection
+        title="Місце"
+        description="За цією назвою місце обирають в операціях, документах і фільтрах."
+      >
+        <Descriptions
+          column={1}
+          size="small"
+          colon={false}
+          styles={{ label: { width: 220 } }}
+          style={{ paddingBottom: 24 }}
+        >
+          <Descriptions.Item label="Назва">
+            <Typography.Text strong>{location.name}</Typography.Text>
+          </Descriptions.Item>
+          <Descriptions.Item label="Стан">
+            {location.isActive ? <Tag color="success">Активне</Tag> : <Tag>Неактивне</Tag>}
+          </Descriptions.Item>
         </Descriptions>
       </FormSection>
       <FormSection

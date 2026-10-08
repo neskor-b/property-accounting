@@ -54,7 +54,8 @@ export function SearchSelect({
   const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null);
   const selectedContents = new Map(
     selectableSearchSelectOptions(source.options).map(
-      (option) => [option.value, option.selectedContent ?? option.selectedLabel ?? option.label] as const,
+      (option) =>
+        [option.value, option.selectedContent ?? option.selectedLabel ?? option.label] as const,
     ),
   );
   const listedEntries = source.options.filter((entry) => entry !== source.retainedOption);

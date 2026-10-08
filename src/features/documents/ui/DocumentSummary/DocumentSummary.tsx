@@ -1,14 +1,4 @@
-import {
-  Card,
-  Descriptions,
-  Flex,
-  Select,
-  Space,
-  Switch,
-  Tag,
-  Typography,
-  theme,
-} from 'antd';
+import { Card, Descriptions, Flex, Select, Space, Switch, Tag, Typography, theme } from 'antd';
 import { useDocumentSignedMutation, useDocumentStatusMutation } from '../../api/document-api';
 import { useDocumentTypeStatuses } from '../../../document-types';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
@@ -122,7 +112,6 @@ export function DocumentSummary({ document }: DocumentSummaryProps) {
               Для цього типу документа статуси не налаштовано
             </Typography.Text>
           ) : null}
-
         </Flex>
 
         <Flex vertical gap="small" style={{ minWidth: 240, flex: '0 1 320px' }}>
@@ -146,7 +135,6 @@ export function DocumentSummary({ document }: DocumentSummaryProps) {
               <Tag>Підписи не зібрано</Tag>
             )}
           </Space>
-
         </Flex>
       </Flex>
     </Card>

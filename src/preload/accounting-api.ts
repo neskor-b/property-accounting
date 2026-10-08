@@ -1,10 +1,7 @@
 import type { AccountingApi } from '../shared/contracts';
 import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
 
-export type InvokeIpc = (
-  channel: IpcChannel,
-  request?: unknown,
-) => Promise<unknown>;
+export type InvokeIpc = (channel: IpcChannel, request?: unknown) => Promise<unknown>;
 
 export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
   const call = <Value>(channel: IpcChannel, request?: unknown): Promise<Value> =>
@@ -16,8 +13,7 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     search: (request) => call(ipcChannels.inventorySearch, request),
     getCard: (id) => call(ipcChannels.inventoryGetCard, { id }),
     create: (request) => call(ipcChannels.inventoryCreate, request),
-    update: (id, request) =>
-      call(ipcChannels.inventoryUpdate, { id, request }),
+    update: (id, request) => call(ipcChannels.inventoryUpdate, { id, request }),
     archive: (id) => call(ipcChannels.inventoryArchive, { id }),
     exportList: (request) => call(ipcChannels.inventoryExportList, request),
     openExport: (request) => call(ipcChannels.inventoryOpenExport, request),
@@ -25,11 +21,9 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
 
   const operationCapabilities = {
     post: (request) => call(ipcChannels.operationPost, request),
-    update: (id, request) =>
-      call(ipcChannels.operationUpdate, { id, request }),
+    update: (id, request) => call(ipcChannels.operationUpdate, { id, request }),
     deleteDraft: (id) => call(ipcChannels.operationDeleteDraft, { id }),
-    deletePosted: (id) =>
-      call(ipcChannels.operationDeletePosted, { id }),
+    deletePosted: (id) => call(ipcChannels.operationDeletePosted, { id }),
     setBasisDocument: (operationId, documentId) =>
       call(ipcChannels.operationSetBasisDocument, { operationId, documentId }),
     setTags: (request) => call(ipcChannels.operationSetTags, request),
@@ -38,13 +32,10 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     availableBalances: (request) => call(ipcChannels.operationAvailableBalances, request),
     sourcePeople: (request) => call(ipcChannels.operationSourcePeople, request),
   } satisfies AccountingApi['operations'];
-  const operations: AccountingApi['operations'] = Object.freeze(
-    operationCapabilities,
-  );
+  const operations: AccountingApi['operations'] = Object.freeze(operationCapabilities);
 
   const operationTypes: AccountingApi['operationTypes'] = Object.freeze({
-    list: (includeInactive) =>
-      call(ipcChannels.operationTypeList, { includeInactive }),
+    list: (includeInactive) => call(ipcChannels.operationTypeList, { includeInactive }),
     create: (request) => call(ipcChannels.operationTypeCreate, request),
     rename: (operationTypeId, name) =>
       call(ipcChannels.operationTypeRename, { operationTypeId, name }),
@@ -55,8 +46,7 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
       }),
     setAllowedDocumentTypes: (request) =>
       call(ipcChannels.operationTypeSetAllowedDocumentTypes, request),
-    deactivate: (operationTypeId) =>
-      call(ipcChannels.operationTypeDeactivate, { operationTypeId }),
+    deactivate: (operationTypeId) => call(ipcChannels.operationTypeDeactivate, { operationTypeId }),
   });
 
   const documents: AccountingApi['documents'] = Object.freeze({
@@ -64,8 +54,7 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     getCard: (id) => call(ipcChannels.documentGetCard, { id }),
     create: (request) => call(ipcChannels.documentCreate, request),
     update: (id, request) => call(ipcChannels.documentUpdate, { id, request }),
-    setStatus: (id, statusId) =>
-      call(ipcChannels.documentSetStatus, { id, statusId }),
+    setStatus: (id, statusId) => call(ipcChannels.documentSetStatus, { id, statusId }),
     setSigned: (request) => call(ipcChannels.documentSetSigned, request),
     delete: (request) => call(ipcChannels.documentDelete, request),
     setTags: (request) => call(ipcChannels.documentSetTags, request),
@@ -74,20 +63,14 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
   });
 
   const documentTypes: AccountingApi['documentTypes'] = Object.freeze({
-    list: (includeInactive) =>
-      call(ipcChannels.documentTypeList, { includeInactive }),
+    list: (includeInactive) => call(ipcChannels.documentTypeList, { includeInactive }),
     create: (request) => call(ipcChannels.documentTypeCreate, request),
     rename: (request) => call(ipcChannels.documentTypeRename, request),
-    setRequiredFields: (request) =>
-      call(ipcChannels.documentTypeSetRequiredFields, request),
-    setCausesMovement: (request) =>
-      call(ipcChannels.documentTypeSetCausesMovement, request),
-    listStatuses: (request) =>
-      call(ipcChannels.documentTypeListStatuses, request),
-    setStatusRoute: (request) =>
-      call(ipcChannels.documentTypeSetStatusRoute, request),
-    setStatusFinality: (request) =>
-      call(ipcChannels.documentTypeSetStatusFinality, request),
+    setRequiredFields: (request) => call(ipcChannels.documentTypeSetRequiredFields, request),
+    setCausesMovement: (request) => call(ipcChannels.documentTypeSetCausesMovement, request),
+    listStatuses: (request) => call(ipcChannels.documentTypeListStatuses, request),
+    setStatusRoute: (request) => call(ipcChannels.documentTypeSetStatusRoute, request),
+    setStatusFinality: (request) => call(ipcChannels.documentTypeSetStatusFinality, request),
     deactivate: (request) => call(ipcChannels.documentTypeDeactivate, request),
   });
 
@@ -113,11 +96,15 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
       call(ipcChannels.dataRestoreBackup),
     createDatabase: (createBackup): ReturnType<AccountingApi['data']['createDatabase']> =>
       call(ipcChannels.dataCreateDatabase, { createBackup }),
-    relaunch: (): ReturnType<AccountingApi['data']['relaunch']> =>
-      call(ipcChannels.dataRelaunch),
+    relaunch: (): ReturnType<AccountingApi['data']['relaunch']> => call(ipcChannels.dataRelaunch),
   });
   const home: AccountingApi['home'] = Object.freeze({
-    getDashboard: () => call<ReturnType<AccountingApi['home']['getDashboard']> extends Promise<infer Value> ? Value : never>(ipcChannels.homeGetDashboard),
+    getDashboard: () =>
+      call<
+        ReturnType<AccountingApi['home']['getDashboard']> extends Promise<infer Value>
+          ? Value
+          : never
+      >(ipcChannels.homeGetDashboard),
   });
 
   const documentTemplateCapabilities = {
@@ -134,12 +121,15 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     renameRole: (request) => call(ipcChannels.documentTemplateRenameRole, request),
     deleteRole: (request) => call(ipcChannels.documentTemplateDeleteRole, request),
   } satisfies AccountingApi['documentTemplates'];
-  const documentTemplates: AccountingApi['documentTemplates'] = Object.freeze(documentTemplateCapabilities);
+  const documentTemplates: AccountingApi['documentTemplates'] = Object.freeze(
+    documentTemplateCapabilities,
+  );
   const responsiblePeopleCapabilities = {
     listAttributes: () => call(ipcChannels.responsiblePersonAttributeList, {}),
     createAttribute: (name) => call(ipcChannels.responsiblePersonAttributeCreate, { name }),
     renameAttribute: (request) => call(ipcChannels.responsiblePersonAttributeRename, request),
-    setAttributeShownInTable: (request) => call(ipcChannels.responsiblePersonAttributeSetShownInTable, request),
+    setAttributeShownInTable: (request) =>
+      call(ipcChannels.responsiblePersonAttributeSetShownInTable, request),
     activateAttribute: (id) => call(ipcChannels.responsiblePersonAttributeActivate, { id }),
     deactivateAttribute: (id) => call(ipcChannels.responsiblePersonAttributeDeactivate, { id }),
     deleteAttribute: (id) => call(ipcChannels.responsiblePersonAttributeDelete, { id }),
@@ -147,7 +137,9 @@ export function createAccountingApi(invoke: InvokeIpc): AccountingApi {
     create: (request) => call(ipcChannels.responsiblePersonCreate, request),
     update: (request) => call(ipcChannels.responsiblePersonUpdate, request),
   } satisfies AccountingApi['responsiblePeople'];
-  const responsiblePeople: AccountingApi['responsiblePeople'] = Object.freeze(responsiblePeopleCapabilities);
+  const responsiblePeople: AccountingApi['responsiblePeople'] = Object.freeze(
+    responsiblePeopleCapabilities,
+  );
   const locations: AccountingApi['locations'] = Object.freeze({
     update: (request) => call(ipcChannels.locationUpdate, request),
   });

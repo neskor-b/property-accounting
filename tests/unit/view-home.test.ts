@@ -24,7 +24,9 @@ const emptyCounts = {
 };
 
 function viewHomeWith(
-  check: { ok: true; value: BalanceCheckDto } | { ok: false; error: { code: 'INCONSISTENT_JOURNAL'; message: string; operationId: string } },
+  check:
+    | { ok: true; value: BalanceCheckDto }
+    | { ok: false; error: { code: 'INCONSISTENT_JOURNAL'; message: string; operationId: string } },
   counts = emptyCounts,
 ) {
   return new ViewHome(
@@ -35,10 +37,18 @@ function viewHomeWith(
 
 describe('ViewHome', () => {
   it('maps consistent and mismatch checks to health statuses', async () => {
-    await expect(viewHomeWith({ ok: true, value: { wasConsistent: true, operationCount: 0, balanceCount: 0 } }).execute())
-      .resolves.toMatchObject({ ok: true, value: { balanceHealth: { status: 'CONSISTENT' } } });
-    await expect(viewHomeWith({ ok: true, value: { wasConsistent: false, operationCount: 0, balanceCount: 0 } }).execute())
-      .resolves.toMatchObject({ ok: true, value: { balanceHealth: { status: 'MISMATCH' } } });
+    await expect(
+      viewHomeWith({
+        ok: true,
+        value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
+      }).execute(),
+    ).resolves.toMatchObject({ ok: true, value: { balanceHealth: { status: 'CONSISTENT' } } });
+    await expect(
+      viewHomeWith({
+        ok: true,
+        value: { wasConsistent: false, operationCount: 0, balanceCount: 0 },
+      }).execute(),
+    ).resolves.toMatchObject({ ok: true, value: { balanceHealth: { status: 'MISMATCH' } } });
   });
 
   it('shows an unreplayable journal as a readable health state', async () => {
@@ -52,12 +62,20 @@ describe('ViewHome', () => {
     }).execute();
     expect(result).toMatchObject({
       ok: true,
-      value: { balanceHealth: { status: 'UNREPLAYABLE', message: 'Журнал операцій неможливо відтворити без від’ємного залишку' } },
+      value: {
+        balanceHealth: {
+          status: 'UNREPLAYABLE',
+          message: 'Журнал операцій неможливо відтворити без від’ємного залишку',
+        },
+      },
     });
   });
 
   it('reports an unconfigured ledger as four undone steps', async () => {
-    const result = await viewHomeWith({ ok: true, value: { wasConsistent: true, operationCount: 0, balanceCount: 0 } }).execute();
+    const result = await viewHomeWith({
+      ok: true,
+      value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
+    }).execute();
 
     expect(result).toMatchObject({
       ok: true,
@@ -78,7 +96,12 @@ describe('ViewHome', () => {
   it('reports a fully configured ledger as complete', async () => {
     const result = await viewHomeWith(
       { ok: true, value: { wasConsistent: true, operationCount: 0, balanceCount: 0 } },
-      { activeStatusCount: 4, activeDocumentTypeCount: 6, activeOperationTypeCount: 6, activeLocationCount: 1 },
+      {
+        activeStatusCount: 4,
+        activeDocumentTypeCount: 6,
+        activeOperationTypeCount: 6,
+        activeLocationCount: 1,
+      },
     ).execute();
 
     expect(result).toMatchObject({ ok: true, value: { setupProgress: { complete: true } } });

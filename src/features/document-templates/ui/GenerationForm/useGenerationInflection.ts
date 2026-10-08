@@ -1,11 +1,21 @@
 import { App as AntdApp } from 'antd';
 import type { UseFormGetValues, UseFormSetValue } from 'react-hook-form';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import type { InflectionRequestDto, InventorySummaryDto, ResponsiblePersonDto } from '../../../../shared/contracts';
+import type {
+  InflectionRequestDto,
+  InventorySummaryDto,
+  ResponsiblePersonDto,
+} from '../../../../shared/contracts';
 import type { GrammaticalCase, TemplateFieldKind } from '../../../../shared/schemas';
 import { useInflectMutation } from '../../api/document-template-api';
 import type { GenerationFormValues, InflectionSource } from '../../model/generation-form-schema';
-import { inflectionWarningMessage, inventoryValue, isInventoryKind, personFieldSetting, personNominative } from '../../model/template-field-kinds';
+import {
+  inflectionWarningMessage,
+  inventoryValue,
+  isInventoryKind,
+  personFieldSetting,
+  personNominative,
+} from '../../model/template-field-kinds';
 
 export type CellPath = `fields.${number}` | `lists.${number}.rows.${number}.cells.${number}`;
 
@@ -30,11 +40,19 @@ type Form = {
   readonly setValue: UseFormSetValue<GenerationFormValues>;
 };
 
-type Change = { readonly cell: CellTarget; readonly base: string; readonly gender: InflectionSource['gender']; readonly as: InflectionRequestDto['as'] };
+type Change = {
+  readonly cell: CellTarget;
+  readonly base: string;
+  readonly gender: InflectionSource['gender'];
+  readonly as: InflectionRequestDto['as'];
+};
 
 // The nominative text of a cell: the remembered source while the text is still exactly what was
 // inflected from it, otherwise whatever the user typed since (taken as the nominative).
-function nominativeOf(value: { readonly value: string; readonly source: InflectionSource | null }): { text: string; gender: InflectionSource['gender'] } {
+function nominativeOf(value: {
+  readonly value: string;
+  readonly source: InflectionSource | null;
+}): { text: string; gender: InflectionSource['gender'] } {
   return value.source && value.source.result === value.value
     ? { text: value.source.base, gender: value.source.gender }
     : { text: value.value, gender: null };
@@ -53,16 +71,28 @@ export function useGenerationInflection({ getValues, setValue }: Form) {
 
   // One request for every change; a nominative text and an empty one need none.
   async function inflectChanges(changes: readonly Change[]): Promise<void> {
-    const pending = changes.filter((change) => change.base.trim() !== '' && change.cell.grammaticalCase !== 'NOMINATIVE');
+    const pending = changes.filter(
+      (change) => change.base.trim() !== '' && change.cell.grammaticalCase !== 'NOMINATIVE',
+    );
     for (const change of changes) {
       if (change.base.trim() === '') write(change.cell.path, change.base, null);
-      else if (change.cell.grammaticalCase === 'NOMINATIVE') write(change.cell.path, change.base, { base: change.base, result: change.base, gender: change.gender });
+      else if (change.cell.grammaticalCase === 'NOMINATIVE')
+        write(change.cell.path, change.base, {
+          base: change.base,
+          result: change.base,
+          gender: change.gender,
+        });
     }
     if (pending.length === 0) return;
     try {
-      const inflected = await inflect.mutateAsync(pending.map((change): InflectionRequestDto => ({
-        text: change.base, grammaticalCase: change.cell.grammaticalCase, as: change.as, gender: change.gender,
-      })));
+      const inflected = await inflect.mutateAsync(
+        pending.map((change): InflectionRequestDto => ({
+          text: change.base,
+          grammaticalCase: change.cell.grammaticalCase,
+          as: change.as,
+          gender: change.gender,
+        })),
+      );
       const warnings = new Set<string>();
       pending.forEach((change, position) => {
         const { text, warning } = inflected[position];
@@ -79,13 +109,23 @@ export function useGenerationInflection({ getValues, setValue }: Form) {
   return {
     // Rewrites the text of every given cell from its nominative; `NOMINATIVE` restores it.
     applyCase(cells: readonly CellTarget[]): Promise<void> {
-      return inflectChanges(cells.map((cell) => {
-        const { text, gender } = nominativeOf(getValues(cell.path));
-        return { cell, base: text, gender, as: cell.kind === 'RESPONSIBLE_PERSON' ? 'PERSON_NAME' : 'PHRASE' };
-      }));
+      return inflectChanges(
+        cells.map((cell) => {
+          const { text, gender } = nominativeOf(getValues(cell.path));
+          return {
+            cell,
+            base: text,
+            gender,
+            as: cell.kind === 'RESPONSIBLE_PERSON' ? 'PERSON_NAME' : 'PHRASE',
+          };
+        }),
+      );
     },
     // Fills every given cell of one role with what the subject gives it, each in the case of its field.
-    fillRole(input: { readonly cells: readonly CellTarget[]; readonly subject: RoleSubject }): Promise<void> {
+    fillRole(input: {
+      readonly cells: readonly CellTarget[];
+      readonly subject: RoleSubject;
+    }): Promise<void> {
       const { subject } = input;
       if (subject.kind === 'INVENTORY') {
         for (const cell of input.cells) {
@@ -95,12 +135,14 @@ export function useGenerationInflection({ getValues, setValue }: Form) {
         }
         return Promise.resolve();
       }
-      return inflectChanges(input.cells.flatMap((cell) => {
-        const setting = personFieldSetting(cell.kind, cell.attributeId);
-        if (setting === null) return [];
-        const nominative = personNominative(subject.person, setting);
-        return [{ cell, base: nominative.text, gender: nominative.gender, as: nominative.as }];
-      }));
+      return inflectChanges(
+        input.cells.flatMap((cell) => {
+          const setting = personFieldSetting(cell.kind, cell.attributeId);
+          if (setting === null) return [];
+          const nominative = personNominative(subject.person, setting);
+          return [{ cell, base: nominative.text, gender: nominative.gender, as: nominative.as }];
+        }),
+      );
     },
     isInflecting: inflect.isPending,
   };

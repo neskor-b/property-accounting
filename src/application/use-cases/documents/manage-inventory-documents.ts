@@ -6,9 +6,18 @@ import type {
 } from '../../ports/inventory-document-repository';
 import type { TransactionRunner } from '../../ports/transaction-runner';
 
-const LINK_PERSISTENCE_FAILURE: InventoryDocumentLinkError = { code: 'STORAGE_FAILURE', message: 'Не вдалося змінити зв’язок документа з майном' };
-const INVENTORY_NOT_FOUND: InventoryDocumentLinkError = { code: 'CATALOG_RECORD_NOT_FOUND', message: 'Картку майна не знайдено' };
-const DOCUMENT_NOT_FOUND: InventoryDocumentLinkError = { code: 'DOCUMENT_NOT_FOUND', message: 'Документ не знайдено' };
+const LINK_PERSISTENCE_FAILURE: InventoryDocumentLinkError = {
+  code: 'STORAGE_FAILURE',
+  message: 'Не вдалося змінити зв’язок документа з майном',
+};
+const INVENTORY_NOT_FOUND: InventoryDocumentLinkError = {
+  code: 'CATALOG_RECORD_NOT_FOUND',
+  message: 'Картку майна не знайдено',
+};
+const DOCUMENT_NOT_FOUND: InventoryDocumentLinkError = {
+  code: 'DOCUMENT_NOT_FOUND',
+  message: 'Документ не знайдено',
+};
 
 /** Manual document associations are metadata; they never create an accounting movement. */
 export class ManageInventoryDocuments<Transaction = unknown> {

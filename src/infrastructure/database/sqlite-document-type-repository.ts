@@ -165,9 +165,7 @@ export class SqliteDocumentTypeRepository implements DocumentTypeRepository {
     }
   }
 
-  public list(
-    includeInactive: boolean,
-  ): Result<readonly DocumentTypeDto[], AppError> {
+  public list(includeInactive: boolean): Result<readonly DocumentTypeDto[], AppError> {
     try {
       const rows = this.sqlite
         .prepare(
@@ -183,9 +181,7 @@ export class SqliteDocumentTypeRepository implements DocumentTypeRepository {
     }
   }
 
-  public create(
-    input: CreateDocumentTypeInput,
-  ): Result<DocumentTypeDto, AppError> {
+  public create(input: CreateDocumentTypeInput): Result<DocumentTypeDto, AppError> {
     const id = randomUUID();
     try {
       this.sqlite
@@ -213,10 +209,7 @@ export class SqliteDocumentTypeRepository implements DocumentTypeRepository {
     return this.find(id);
   }
 
-  public rename(
-    documentTypeId: string,
-    name: string,
-  ): Result<DocumentTypeDto, AppError> {
+  public rename(documentTypeId: string, name: string): Result<DocumentTypeDto, AppError> {
     try {
       const result = this.sqlite
         .prepare(
@@ -229,9 +222,7 @@ export class SqliteDocumentTypeRepository implements DocumentTypeRepository {
         return err(documentTypeNotFound(documentTypeId));
       }
     } catch (error) {
-      return isUniqueViolation(error)
-        ? err(documentTypeNameTaken(name))
-        : err(storageFailure());
+      return isUniqueViolation(error) ? err(documentTypeNameTaken(name)) : err(storageFailure());
     }
     return this.find(documentTypeId);
   }
@@ -289,9 +280,7 @@ export class SqliteDocumentTypeRepository implements DocumentTypeRepository {
     return this.find(documentTypeId);
   }
 
-  public deactivate(
-    documentTypeId: string,
-  ): Result<DocumentTypeDto, AppError> {
+  public deactivate(documentTypeId: string): Result<DocumentTypeDto, AppError> {
     try {
       const result = this.sqlite
         .prepare(
@@ -310,9 +299,7 @@ export class SqliteDocumentTypeRepository implements DocumentTypeRepository {
     return this.find(documentTypeId);
   }
 
-  public hasPostedBasisOperations(
-    documentTypeId: string,
-  ): Result<boolean, AppError> {
+  public hasPostedBasisOperations(documentTypeId: string): Result<boolean, AppError> {
     try {
       const row = this.sqlite
         .prepare(
@@ -363,23 +350,20 @@ export class SqliteDocumentTypeRepository implements DocumentTypeRepository {
       }
 
       for (const statusId of statusIds) {
-        const status = this.sqlite
-          .prepare('SELECT 1 FROM statuses WHERE id = ?')
-          .get(statusId);
+        const status = this.sqlite.prepare('SELECT 1 FROM statuses WHERE id = ?').get(statusId);
         if (!status) {
           return err(statusConfigurationNotFound());
         }
       }
 
-      const inUseQuery = statusIds.length === 0
-        ? `SELECT 1 FROM documents WHERE document_type_id = ? LIMIT 1`
-        : `SELECT 1 FROM documents
+      const inUseQuery =
+        statusIds.length === 0
+          ? `SELECT 1 FROM documents WHERE document_type_id = ? LIMIT 1`
+          : `SELECT 1 FROM documents
            WHERE document_type_id = ?
              AND status_id NOT IN (${statusIds.map(() => '?').join(', ')})
            LIMIT 1`;
-      const inUse = this.sqlite
-        .prepare(inUseQuery)
-        .get(documentTypeId, ...statusIds);
+      const inUse = this.sqlite.prepare(inUseQuery).get(documentTypeId, ...statusIds);
       if (inUse) {
         return err(statusConfigurationInUse());
       }
@@ -456,9 +440,7 @@ export class SqliteDocumentTypeRepository implements DocumentTypeRepository {
            WHERE document_type_statuses.document_type_id = ?
              AND document_type_statuses.status_id = ?`,
         )
-        .get(input.documentTypeId, input.statusId) as
-        | DocumentTypeStatusRow
-        | undefined;
+        .get(input.documentTypeId, input.statusId) as DocumentTypeStatusRow | undefined;
       return row ? ok(toStatusDto(row)) : err(storageFailure());
     } catch {
       return err(storageFailure());

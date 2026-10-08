@@ -31,7 +31,9 @@ export function GenerationSummary({ control, titleError, completeness, isGenerat
           <Controller
             name="title"
             control={control}
-            render={({ field }) => <Input.TextArea id={`${id}-title`} {...field} autoSize={{ minRows: 1, maxRows: 4 }} />}
+            render={({ field }) => (
+              <Input.TextArea id={`${id}-title`} {...field} autoSize={{ minRows: 1, maxRows: 4 }} />
+            )}
           />
         </Form.Item>
 

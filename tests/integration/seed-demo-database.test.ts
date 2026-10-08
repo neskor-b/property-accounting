@@ -13,7 +13,8 @@ const contexts: DatabaseContext[] = [];
 
 afterEach(() => {
   for (const context of contexts.splice(0)) context.close();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true });
 });
 
 describe('seedDemoDatabase', () => {
@@ -22,19 +23,25 @@ describe('seedDemoDatabase', () => {
     directories.push(directory);
     const databasePath = join(directory, 'demo.sqlite');
     await seedDemoDatabase({ databasePath, today: '2026-10-06' });
-    const decoded = decodeBackupContainer(readFileSync(`${databasePath}.pabak`), { schemaStamp: 5 });
+    const decoded = decodeBackupContainer(readFileSync(`${databasePath}.pabak`), {
+      schemaStamp: 5,
+    });
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) throw new Error(decoded.error.reason);
     const restoredPath = join(directory, 'restored.sqlite');
     writeFileSync(restoredPath, decoded.value.body);
     const restored = openDatabase(restoredPath);
     contexts.push(restored);
-    expect(await new SqliteOperationRepository(restored.sqlite).checkBalances())
-      .toMatchObject({ ok: true, value: { wasConsistent: true } });
-    expect(restored.sqlite.prepare('SELECT COUNT(*) AS count FROM inventory_items').get())
-      .toEqual({ count: 3 });
-    await expect(seedDemoDatabase({ databasePath, today: '2026-10-06' }))
-      .rejects.toThrow('Файл уже існує');
+    expect(await new SqliteOperationRepository(restored.sqlite).checkBalances()).toMatchObject({
+      ok: true,
+      value: { wasConsistent: true },
+    });
+    expect(restored.sqlite.prepare('SELECT COUNT(*) AS count FROM inventory_items').get()).toEqual({
+      count: 3,
+    });
+    await expect(seedDemoDatabase({ databasePath, today: '2026-10-06' })).rejects.toThrow(
+      'Файл уже існує',
+    );
   });
   it('builds a consistent database with shares in storage and in service', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'property-accounting-seed-'));
@@ -66,8 +73,17 @@ describe('seedDemoDatabase', () => {
       { since: '2026-10-06', quantityMilli: 10_000 },
     ]);
 
-    const vest = await new SqliteInventoryRepository(sqlite).search({ query: '1001', state: 'ALL', limit: 1, offset: 0 });
-    expect(vest.items[0]?.serviceState).toMatchObject({ kind: 'PARTIAL', inServiceMilli: 20_000, totalMilli: 25_000 });
+    const vest = await new SqliteInventoryRepository(sqlite).search({
+      query: '1001',
+      state: 'ALL',
+      limit: 1,
+      offset: 0,
+    });
+    expect(vest.items[0]?.serviceState).toMatchObject({
+      kind: 'PARTIAL',
+      inServiceMilli: 20_000,
+      totalMilli: 25_000,
+    });
 
     const stamp = sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get();
     expect(stamp).toEqual({ value: '5' });

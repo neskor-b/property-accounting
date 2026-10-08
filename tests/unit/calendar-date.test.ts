@@ -19,16 +19,32 @@ describe('calendar arithmetic', () => {
   });
 
   it('measures the spec example backwards from the end date', () => {
-    expect(calendarDifference('2025-06-01', '2026-10-04')).toEqual({ years: 1, months: 4, days: 3 });
+    expect(calendarDifference('2025-06-01', '2026-10-04')).toEqual({
+      years: 1,
+      months: 4,
+      days: 3,
+    });
   });
 
   it('gives zero for equal dates and for a start after the end', () => {
-    expect(calendarDifference('2026-10-04', '2026-10-04')).toEqual({ years: 0, months: 0, days: 0 });
-    expect(calendarDifference('2026-10-05', '2026-10-04')).toEqual({ years: 0, months: 0, days: 0 });
+    expect(calendarDifference('2026-10-04', '2026-10-04')).toEqual({
+      years: 0,
+      months: 0,
+      days: 0,
+    });
+    expect(calendarDifference('2026-10-05', '2026-10-04')).toEqual({
+      years: 0,
+      months: 0,
+      days: 0,
+    });
   });
 
   it('reads 28.02 → 31.03 as exactly one month', () => {
-    expect(calendarDifference('2026-02-28', '2026-03-31')).toEqual({ years: 0, months: 1, days: 0 });
+    expect(calendarDifference('2026-02-28', '2026-03-31')).toEqual({
+      years: 0,
+      months: 1,
+      days: 0,
+    });
   });
 
   it('round-trips every term with at most 27 days', () => {
@@ -38,7 +54,10 @@ describe('calendar arithmetic', () => {
         { years: 2, months: 11, days: 27 },
         { years: 0, months: 0, days: 5 },
       ]) {
-        const since = addCalendarDays(subtractCalendarMonths(today, term.years * 12 + term.months), -term.days);
+        const since = addCalendarDays(
+          subtractCalendarMonths(today, term.years * 12 + term.months),
+          -term.days,
+        );
         expect(calendarDifference(since, today)).toEqual(term);
       }
     }

@@ -10,7 +10,10 @@ describe('normalizeReferenceName', () => {
     for (const name of ['', '   ', '\t\n']) {
       expect(normalizeReferenceName(name)).toEqual({
         ok: false,
-        error: { code: 'REFERENCE_NAME_REQUIRED', message: 'Назва довідникового запису є обов’язковою' },
+        error: {
+          code: 'REFERENCE_NAME_REQUIRED',
+          message: 'Назва довідникового запису є обов’язковою',
+        },
       });
     }
   });

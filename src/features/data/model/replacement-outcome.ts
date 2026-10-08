@@ -9,7 +9,10 @@ import type { DatabaseReplacementOutcomeDto, PublicError } from '../../../shared
 export type ReplacementOutcome =
   | {
       readonly kind: 'REPLACED';
-      readonly emergencyCopy: { readonly path: string; readonly structure: 'VERIFIED' | 'CORRUPT' } | null;
+      readonly emergencyCopy: {
+        readonly path: string;
+        readonly structure: 'VERIFIED' | 'CORRUPT';
+      } | null;
     }
   | { readonly kind: 'INTERRUPTED'; readonly message: string };
 

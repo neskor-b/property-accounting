@@ -1,12 +1,5 @@
 import BetterSqlite3 from 'better-sqlite3';
-import {
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { err, ok, type Result } from '../../domain/result';
 import type {
@@ -29,7 +22,8 @@ function storageFailure(): MaintenanceError {
 function destinationUnwritable(): MaintenanceError {
   return {
     code: 'BACKUP_DESTINATION_UNWRITABLE',
-    message: 'Не вдалося записати копію в обрану теку. Оберіть іншу теку або перевірте права доступу',
+    message:
+      'Не вдалося записати копію в обрану теку. Оберіть іншу теку або перевірте права доступу',
   };
 }
 

@@ -1,10 +1,7 @@
 import { App as AntdApp, Button, Card, Flex, Typography } from 'antd';
 import { AlertState } from '../../../../renderer/lib/components/AlertState';
 import { LoadingState } from '../../../../renderer/lib/components/LoadingState';
-import {
-  useDatabaseLocationQuery,
-  useRevealDatabaseMutation,
-} from '../../api/data-api';
+import { useDatabaseLocationQuery, useRevealDatabaseMutation } from '../../api/data-api';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
 
@@ -44,9 +41,7 @@ export function DatabaseLocationSection() {
           <Button
             loading={reveal.isPending}
             onClick={() =>
-              void reveal
-                .mutateAsync()
-                .catch(toastFailure('Не вдалося показати файл бази в теці'))
+              void reveal.mutateAsync().catch(toastFailure('Не вдалося показати файл бази в теці'))
             }
           >
             Показати в теці

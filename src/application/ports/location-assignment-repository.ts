@@ -7,13 +7,30 @@ export type AssignableState = { id: string; isActive: boolean };
  */
 export interface LocationAssignmentRepository<Transaction> {
   /** Unknown ids are absent from the result. */
-  listLocationStates(input: { transaction: Transaction; ids: readonly string[] }): readonly AssignableState[];
+  listLocationStates(input: {
+    transaction: Transaction;
+    ids: readonly string[];
+  }): readonly AssignableState[];
   /** Unknown ids are absent from the result. */
-  listPersonStates(input: { transaction: Transaction; ids: readonly string[] }): readonly AssignableState[];
+  listPersonStates(input: {
+    transaction: Transaction;
+    ids: readonly string[];
+  }): readonly AssignableState[];
   listLocationIdsOfPerson(input: { transaction: Transaction; personId: string }): readonly string[];
-  listPersonIdsOfLocation(input: { transaction: Transaction; locationId: string }): readonly string[];
+  listPersonIdsOfLocation(input: {
+    transaction: Transaction;
+    locationId: string;
+  }): readonly string[];
   /** Makes the person's pairs exactly `locationIds`. */
-  replaceLocationsOfPerson(input: { transaction: Transaction; personId: string; locationIds: readonly string[] }): void;
+  replaceLocationsOfPerson(input: {
+    transaction: Transaction;
+    personId: string;
+    locationIds: readonly string[];
+  }): void;
   /** Makes the location's pairs exactly `personIds`. */
-  replacePeopleOfLocation(input: { transaction: Transaction; locationId: string; personIds: readonly string[] }): void;
+  replacePeopleOfLocation(input: {
+    transaction: Transaction;
+    locationId: string;
+    personIds: readonly string[];
+  }): void;
 }

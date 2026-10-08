@@ -10,7 +10,11 @@ type Props = {
 const columns: ColumnsType<ResponsiblePersonDto> = [
   {
     title: 'ПІБ',
-    render: (_, person) => <Link to="/settings/people/$personId" params={{ personId: person.id }}>{person.name}</Link>,
+    render: (_, person) => (
+      <Link to="/settings/people/$personId" params={{ personId: person.id }}>
+        {person.name}
+      </Link>
+    ),
   },
   {
     title: 'Стан',
@@ -27,7 +31,14 @@ export function LocationAssignedPeople({ people }: Props) {
       columns={columns}
       dataSource={people}
       pagination={false}
-      locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="За цим місцем ще не закріплено осіб" /> }}
+      locale={{
+        emptyText: (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description="За цим місцем ще не закріплено осіб"
+          />
+        ),
+      }}
     />
   );
 }

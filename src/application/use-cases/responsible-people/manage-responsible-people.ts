@@ -1,10 +1,19 @@
 import type { GrammaticalGender } from '../../../domain/inflection';
 import { normalizeReferenceName, type ReferenceNameFailure } from '../../../domain/reference-name';
-import { planPersonLocations, type PersonLocationFailure } from '../../../domain/location-assignments';
-import { planAttributeValues, type PersonAttributeFailure } from '../../../domain/responsible-people';
+import {
+  planPersonLocations,
+  type PersonLocationFailure,
+} from '../../../domain/location-assignments';
+import {
+  planAttributeValues,
+  type PersonAttributeFailure,
+} from '../../../domain/responsible-people';
 import { err, ok, type Result } from '../../../domain/result';
 import type { LocationAssignmentRepository } from '../../ports/location-assignment-repository';
-import type { ResponsiblePeopleQueries, ResponsiblePersonDto } from '../../ports/responsible-people-queries';
+import type {
+  ResponsiblePeopleQueries,
+  ResponsiblePersonDto,
+} from '../../ports/responsible-people-queries';
 import type { ResponsiblePersonRepository } from '../../ports/responsible-person-repository';
 import type { TransactionRunner } from '../../ports/transaction-runner';
 
@@ -13,7 +22,12 @@ export type ResponsiblePeopleFailure =
   | PersonLocationFailure
   | ReferenceNameFailure
   | { code: 'STORAGE_FAILURE'; message: string }
-  | { code: 'CATALOG_RECORD_NOT_FOUND'; message: string; recordType: 'RESPONSIBLE_PERSON'; recordId: string };
+  | {
+      code: 'CATALOG_RECORD_NOT_FOUND';
+      message: string;
+      recordType: 'RESPONSIBLE_PERSON';
+      recordId: string;
+    };
 
 type PersonInput = {
   name: string;
@@ -22,7 +36,10 @@ type PersonInput = {
   locationIds: readonly string[];
 };
 
-const storageFailure: ResponsiblePeopleFailure = { code: 'STORAGE_FAILURE', message: 'Не вдалося зберегти відповідальну особу' };
+const storageFailure: ResponsiblePeopleFailure = {
+  code: 'STORAGE_FAILURE',
+  message: 'Не вдалося зберегти відповідальну особу',
+};
 
 export class ManageResponsiblePeople<Transaction = unknown> {
   public constructor(
@@ -33,7 +50,9 @@ export class ManageResponsiblePeople<Transaction = unknown> {
     private readonly createId: () => string,
   ) {}
 
-  public list(input: { includeInactive: boolean }): Promise<Result<readonly ResponsiblePersonDto[], ResponsiblePeopleFailure>> {
+  public list(input: {
+    includeInactive: boolean;
+  }): Promise<Result<readonly ResponsiblePersonDto[], ResponsiblePeopleFailure>> {
     try {
       return Promise.resolve(ok(this.queries.list(input)));
     } catch {
@@ -47,15 +66,26 @@ export class ManageResponsiblePeople<Transaction = unknown> {
     return this.transactions.run({
       persistenceFailure: storageFailure,
       work: (transaction) => {
-        const plan = planAttributeValues({ requested: input.attributeValues, attributes: this.repository.listAttributes({ transaction }) });
+        const plan = planAttributeValues({
+          requested: input.attributeValues,
+          attributes: this.repository.listAttributes({ transaction }),
+        });
         if (!plan.ok) return plan;
-        const locations = this.planLocations({ transaction, personId: null, requested: input.locationIds });
+        const locations = this.planLocations({
+          transaction,
+          personId: null,
+          requested: input.locationIds,
+        });
         if (!locations.ok) return locations;
         const id = this.createId();
         this.repository.insertPerson({ transaction, person: { id, name: name.value } });
         this.repository.savePersonGender({ transaction, personId: id, gender: input.gender });
         this.repository.saveAttributeValues({ transaction, personId: id, ...plan.value });
-        this.assignments.replaceLocationsOfPerson({ transaction, personId: id, locationIds: locations.value });
+        this.assignments.replaceLocationsOfPerson({
+          transaction,
+          personId: id,
+          locationIds: locations.value,
+        });
         return ok({ id });
       },
     });
@@ -65,32 +95,57 @@ export class ManageResponsiblePeople<Transaction = unknown> {
    * Every check runs before the first write: a returned failure does not roll
    * back the transaction, so a rejected save must not have written anything.
    */
-  public update(input: PersonInput & { id: string }): Promise<Result<void, ResponsiblePeopleFailure>> {
+  public update(
+    input: PersonInput & { id: string },
+  ): Promise<Result<void, ResponsiblePeopleFailure>> {
     const name = normalizeReferenceName(input.name);
     if (!name.ok) return Promise.resolve(name);
     return this.transactions.run({
       persistenceFailure: storageFailure,
       work: (transaction) => {
-        const plan = planAttributeValues({ requested: input.attributeValues, attributes: this.repository.listAttributes({ transaction }) });
+        const plan = planAttributeValues({
+          requested: input.attributeValues,
+          attributes: this.repository.listAttributes({ transaction }),
+        });
         if (!plan.ok) return plan;
-        const locations = this.planLocations({ transaction, personId: input.id, requested: input.locationIds });
+        const locations = this.planLocations({
+          transaction,
+          personId: input.id,
+          requested: input.locationIds,
+        });
         if (!locations.ok) return locations;
         if (!this.repository.renamePerson({ transaction, id: input.id, name: name.value })) {
-          return err({ code: 'CATALOG_RECORD_NOT_FOUND', message: 'Відповідальну особу не знайдено', recordType: 'RESPONSIBLE_PERSON', recordId: input.id });
+          return err({
+            code: 'CATALOG_RECORD_NOT_FOUND',
+            message: 'Відповідальну особу не знайдено',
+            recordType: 'RESPONSIBLE_PERSON',
+            recordId: input.id,
+          });
         }
         this.repository.savePersonGender({ transaction, personId: input.id, gender: input.gender });
         this.repository.saveAttributeValues({ transaction, personId: input.id, ...plan.value });
-        this.assignments.replaceLocationsOfPerson({ transaction, personId: input.id, locationIds: locations.value });
+        this.assignments.replaceLocationsOfPerson({
+          transaction,
+          personId: input.id,
+          locationIds: locations.value,
+        });
         return ok(undefined);
       },
     });
   }
 
-  private planLocations(input: { transaction: Transaction; personId: string | null; requested: readonly string[] }) {
+  private planLocations(input: {
+    transaction: Transaction;
+    personId: string | null;
+    requested: readonly string[];
+  }) {
     const { transaction, personId, requested } = input;
     return planPersonLocations({
       requested,
-      current: personId === null ? [] : this.assignments.listLocationIdsOfPerson({ transaction, personId }),
+      current:
+        personId === null
+          ? []
+          : this.assignments.listLocationIdsOfPerson({ transaction, personId }),
       locations: this.assignments.listLocationStates({ transaction, ids: requested }),
     });
   }

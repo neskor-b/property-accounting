@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SpreadsheetTable } from '../../src/application/ports/spreadsheet-writer';
-import { XlsxSpreadsheetWriter, toSheetCell } from '../../src/infrastructure/export/xlsx-spreadsheet-writer';
+import {
+  XlsxSpreadsheetWriter,
+  toSheetCell,
+} from '../../src/infrastructure/export/xlsx-spreadsheet-writer';
 
 describe('toSheetCell', () => {
   it('divides kopiykas by 100 exactly once for a MONEY cell', () => {
@@ -37,10 +40,24 @@ describe('XlsxSpreadsheetWriter', () => {
   const table: SpreadsheetTable = {
     sheetName: 'Перелік майна',
     heading: ['Перелік майна', 'Стан: активні'],
-    columns: [{ title: 'Найменування', width: 20 }, { title: 'Кількість', width: 10 }],
+    columns: [
+      { title: 'Найменування', width: 20 },
+      { title: 'Кількість', width: 10 },
+    ],
     rows: [
-      { cells: [{ kind: 'TEXT', value: 'Стілець' }, { kind: 'QUANTITY', milli: 2000 }], role: 'GROUP' },
-      { cells: [{ kind: 'TEXT', value: 'Склад А' }, { kind: 'QUANTITY', milli: 2000 }] },
+      {
+        cells: [
+          { kind: 'TEXT', value: 'Стілець' },
+          { kind: 'QUANTITY', milli: 2000 },
+        ],
+        role: 'GROUP',
+      },
+      {
+        cells: [
+          { kind: 'TEXT', value: 'Склад А' },
+          { kind: 'QUANTITY', milli: 2000 },
+        ],
+      },
     ],
   };
 

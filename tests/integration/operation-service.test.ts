@@ -7,10 +7,7 @@ import { PostOperation } from '../../src/application/use-cases/operations/post-o
 import { RebuildBalances } from '../../src/application/use-cases/operations/rebuild-balances';
 import { allocateLineValue } from '../../src/domain/inventory';
 import type { OperationDraft } from '../../src/domain/operations';
-import {
-  openDatabase,
-  type DatabaseContext,
-} from '../../src/infrastructure/database/connection';
+import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationJournal } from '../../src/infrastructure/database/sqlite-operation-journal';
@@ -74,10 +71,7 @@ function seedAccountingReferences(context: DatabaseContext): void {
 type OperationMetadata = Pick<OperationDraft, 'operationDate' | 'note'>;
 
 function postedDraft(
-  draft: Omit<
-    OperationDraft,
-    'state' | 'operationDate' | 'note'
-  > & Partial<OperationMetadata>,
+  draft: Omit<OperationDraft, 'state' | 'operationDate' | 'note'> & Partial<OperationMetadata>,
 ): OperationDraft {
   return {
     ...draft,
@@ -88,10 +82,7 @@ function postedDraft(
 }
 
 function draftOperation(
-  draft: Omit<
-    OperationDraft,
-    'state' | 'operationDate' | 'note'
-  > & Partial<OperationMetadata>,
+  draft: Omit<OperationDraft, 'state' | 'operationDate' | 'note'> & Partial<OperationMetadata>,
 ): OperationDraft {
   return {
     ...draft,
@@ -203,9 +194,7 @@ describe('transactional operation service', () => {
       lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
     });
 
-    expect(result.ok === false && result.error.code).toBe(
-      'BASIS_DOCUMENT_REQUIRED',
-    );
+    expect(result.ok === false && result.error.code).toBe('BASIS_DOCUMENT_REQUIRED');
   });
 
   it('rejects an unknown operation type', async () => {
@@ -224,9 +213,7 @@ describe('transactional operation service', () => {
       lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
     });
 
-    expect(result.ok === false && result.error.code).toBe(
-      'OPERATION_TYPE_NOT_FOUND',
-    );
+    expect(result.ok === false && result.error.code).toBe('OPERATION_TYPE_NOT_FOUND');
   });
 
   it('enforces persisted basis-document requirements only when posting', async () => {
@@ -264,9 +251,7 @@ describe('transactional operation service', () => {
     });
     expect(readAllBalances(context)).toEqual([]);
     expect(
-      context.sqlite
-        .prepare('SELECT state FROM operations WHERE id = ?')
-        .get(draft.value.id),
+      context.sqlite.prepare('SELECT state FROM operations WHERE id = ?').get(draft.value.id),
     ).toEqual({ state: 'DRAFT' });
 
     context.sqlite
@@ -443,9 +428,7 @@ describe('transactional operation service', () => {
       .run();
 
     expect(
-      await new RebuildBalances(
-        new SqliteOperationRepository(context.sqlite),
-      ).execute(),
+      await new RebuildBalances(new SqliteOperationRepository(context.sqlite)).execute(),
     ).toMatchObject({ ok: true, value: { wasConsistent: true } });
   });
 
@@ -556,14 +539,12 @@ describe('transactional operation service', () => {
       error: { code: 'INSUFFICIENT_BALANCE' },
     });
     expect(readAllBalances(context)).toEqual(before);
-    expect(
-      context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
-    ).toEqual({ count: 0 });
-    expect(
-      context.sqlite
-        .prepare('SELECT COUNT(*) AS count FROM operation_lines')
-        .get(),
-    ).toEqual({ count: 0 });
+    expect(context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get()).toEqual({
+      count: 0,
+    });
+    expect(context.sqlite.prepare('SELECT COUNT(*) AS count FROM operation_lines').get()).toEqual({
+      count: 0,
+    });
   });
 
   it('rejects a cumulative balance above the safe-integer boundary before writing', async () => {
@@ -593,9 +574,9 @@ describe('transactional operation service', () => {
       error: { code: 'BALANCE_QUANTITY_OUT_OF_RANGE' },
     });
     expect(readAllBalances(context)).toEqual(beforeBalances);
-    expect(
-      context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
-    ).toEqual({ count: 0 });
+    expect(context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get()).toEqual({
+      count: 0,
+    });
   });
 
   it('edits a posted operation by reversing its old effect before applying the replacement', async () => {
@@ -754,9 +735,7 @@ describe('transactional operation service', () => {
       },
     ]);
     expect(
-      await new RebuildBalances(
-        new SqliteOperationRepository(context.sqlite),
-      ).execute(),
+      await new RebuildBalances(new SqliteOperationRepository(context.sqlite)).execute(),
     ).toMatchObject({ ok: true, value: { wasConsistent: true } });
   });
 
@@ -811,9 +790,7 @@ describe('transactional operation service', () => {
         .get(earlierDraft.value.id),
     ).toEqual({ state: 'POSTED', postedAt: expect.any(String) });
     expect(
-      await new RebuildBalances(
-        new SqliteOperationRepository(context.sqlite),
-      ).execute(),
+      await new RebuildBalances(new SqliteOperationRepository(context.sqlite)).execute(),
     ).toMatchObject({ ok: true, value: { wasConsistent: true } });
   });
 
@@ -848,9 +825,7 @@ describe('transactional operation service', () => {
         state: 'DRAFT',
       }),
     ).toMatchObject({ ok: true });
-    expect(
-      await service.update(receipt.value.id, receiptDraft),
-    ).toMatchObject({ ok: true });
+    expect(await service.update(receipt.value.id, receiptDraft)).toMatchObject({ ok: true });
     expect(
       await service.execute(
         postedDraft({
@@ -1174,9 +1149,9 @@ describe('transactional operation service', () => {
       error: { code: 'INSUFFICIENT_BALANCE' },
     });
     expect(readAllBalances(context)).toEqual(beforeBalances);
-    expect(
-      context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
-    ).toEqual({ count: 2 });
+    expect(context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get()).toEqual({
+      count: 2,
+    });
 
     expect(await service.deletePosted(transferId)).toEqual({
       ok: true,
@@ -1190,14 +1165,12 @@ describe('transactional operation service', () => {
         quantity: 10000,
       },
     ]);
-    expect(
-      context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
-    ).toEqual({ count: 1 });
-    expect(
-      context.sqlite
-        .prepare('SELECT COUNT(*) AS count FROM operation_lines')
-        .get(),
-    ).toEqual({ count: 1 });
+    expect(context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get()).toEqual({
+      count: 1,
+    });
+    expect(context.sqlite.prepare('SELECT COUNT(*) AS count FROM operation_lines').get()).toEqual({
+      count: 1,
+    });
   });
 
   it('rejects deleting an upstream receipt when later transfers returned its stock', async () => {
@@ -1243,9 +1216,9 @@ describe('transactional operation service', () => {
       error: { code: 'INCONSISTENT_JOURNAL' },
     });
     expect(readAllBalances(context)).toEqual(beforeBalances);
-    expect(
-      context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
-    ).toEqual({ count: 3 });
+    expect(context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get()).toEqual({
+      count: 3,
+    });
   });
 
   it('advances affected balance timestamps when deleting under a fixed clock', async () => {
@@ -1329,9 +1302,7 @@ describe('transactional operation service', () => {
       DELETE FROM balances
       WHERE inventory_item_id = 'inventory-a' AND location_id = 'unit-a';
     `);
-    const rebuild = new RebuildBalances(
-      new SqliteOperationRepository(context.sqlite),
-    );
+    const rebuild = new RebuildBalances(new SqliteOperationRepository(context.sqlite));
 
     expect(await rebuild.execute()).toEqual({
       ok: true,
@@ -1479,9 +1450,9 @@ describe('transactional operation service', () => {
         referenceId: 'missing-inventory',
       },
     });
-    expect(
-      context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
-    ).toEqual({ count: 0 });
+    expect(context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get()).toEqual({
+      count: 0,
+    });
   });
 
   it.each([
@@ -1521,30 +1492,28 @@ describe('transactional operation service', () => {
         lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
       }),
     },
-  ])('rejects a newly selected inactive $referenceType', async ({
-    referenceType,
-    message,
-    deactivate,
-    draft,
-  }) => {
-    const context = openTestDatabase();
-    seedAccountingReferences(context);
-    context.sqlite.exec(deactivate);
+  ])(
+    'rejects a newly selected inactive $referenceType',
+    async ({ referenceType, message, deactivate, draft }) => {
+      const context = openTestDatabase();
+      seedAccountingReferences(context);
+      context.sqlite.exec(deactivate);
 
-    const result = await createOperationService(context).execute(draft);
+      const result = await createOperationService(context).execute(draft);
 
-    // Catches a production change that leaves the user reading "Пов'язаний запис деактивовано"
-    // with no way to tell which field fixes it: PublicError carries {code, message} only, so the
-    // message is the only place that can name the catalog (§9).
-    expect(result).toMatchObject({
-      ok: false,
-      error: { code: 'REFERENCE_INACTIVE', referenceType, message },
-    });
-    expect(readAllBalances(context)).toEqual([]);
-    expect(
-      context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
-    ).toEqual({ count: 0 });
-  });
+      // Catches a production change that leaves the user reading "Пов'язаний запис деактивовано"
+      // with no way to tell which field fixes it: PublicError carries {code, message} only, so the
+      // message is the only place that can name the catalog (§9).
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: 'REFERENCE_INACTIVE', referenceType, message },
+      });
+      expect(readAllBalances(context)).toEqual([]);
+      expect(context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get()).toEqual({
+        count: 0,
+      });
+    },
+  );
 
   it('retains unchanged deactivated draft references but rejects an inactive replacement', async () => {
     const context = openTestDatabase();
@@ -1615,9 +1584,7 @@ describe('transactional operation service', () => {
       },
     });
 
-    context.sqlite
-      .prepare("UPDATE locations SET is_active = 0 WHERE id = 'warehouse'")
-      .run();
+    context.sqlite.prepare("UPDATE locations SET is_active = 0 WHERE id = 'warehouse'").run();
     const changed = await service.update(
       draft.value.id,
       draftOperation({
@@ -1686,13 +1653,11 @@ describe('transactional operation service', () => {
       UPDATE responsible_people SET is_active = 0 WHERE id = 'person-a';
     `);
 
+    expect(await service.setBasisDocument(posted.value.id, 'transfer-document')).toMatchObject({
+      ok: true,
+    });
     expect(
-      await service.setBasisDocument(posted.value.id, 'transfer-document'),
-    ).toMatchObject({ ok: true });
-    expect(
-      await new RebuildBalances(
-        new SqliteOperationRepository(context.sqlite),
-      ).execute(),
+      await new RebuildBalances(new SqliteOperationRepository(context.sqlite)).execute(),
     ).toMatchObject({ ok: true, value: { wasConsistent: true } });
     expect(await service.deletePosted(posted.value.id)).toEqual({
       ok: true,
@@ -1798,40 +1763,37 @@ describe('transactional operation service', () => {
     ).toEqual({ operationDate: '2026-12-31', note: null });
   });
 
-  it.each([
-    '2026-02-29',
-    '2024-02-30',
-    '2026-2-03',
-    '0000-01-01',
-    '2026-01-01T00:00:00.000Z',
-  ])('rejects invalid operation date %j without writing', async (operationDate) => {
-    const context = openTestDatabase();
-    seedAccountingReferences(context);
+  it.each(['2026-02-29', '2024-02-30', '2026-2-03', '0000-01-01', '2026-01-01T00:00:00.000Z'])(
+    'rejects invalid operation date %j without writing',
+    async (operationDate) => {
+      const context = openTestDatabase();
+      seedAccountingReferences(context);
 
-    const result = await createOperationService(context).execute(
-      postedDraft({
-        operationTypeId: 'receipt-external',
-        operationDate,
-        note: null,
-        documentId: 'receipt-document',
-        source: null,
-        destination: { locationId: 'warehouse', personId: null },
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
-      }),
-    );
+      const result = await createOperationService(context).execute(
+        postedDraft({
+          operationTypeId: 'receipt-external',
+          operationDate,
+          note: null,
+          documentId: 'receipt-document',
+          source: null,
+          destination: { locationId: 'warehouse', personId: null },
+          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
+        }),
+      );
 
-    expect(result).toEqual({
-      ok: false,
-      error: {
-        code: 'OPERATION_DATE_INVALID',
-        message: 'Дата операції має бути календарною датою у форматі YYYY-MM-DD',
-      },
-    });
-    expect(readAllBalances(context)).toEqual([]);
-    expect(
-      context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get(),
-    ).toEqual({ count: 0 });
-  });
+      expect(result).toEqual({
+        ok: false,
+        error: {
+          code: 'OPERATION_DATE_INVALID',
+          message: 'Дата операції має бути календарною датою у форматі YYYY-MM-DD',
+        },
+      });
+      expect(readAllBalances(context)).toEqual([]);
+      expect(context.sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get()).toEqual({
+        count: 0,
+      });
+    },
+  );
 });
 
 describe('service shares', () => {
@@ -1898,10 +1860,7 @@ describe('service shares', () => {
     return service.execute(
       postedDraft({
         operationTypeId: movement.operationTypeId,
-        documentId:
-          movement.operationTypeId === 'issue-to-unit'
-            ? 'transfer-document'
-            : null,
+        documentId: movement.operationTypeId === 'issue-to-unit' ? 'transfer-document' : null,
         source: holder,
         destination: movement.destination ?? holder,
         lines: [
@@ -1979,9 +1938,7 @@ describe('service shares', () => {
     await storeShare(service);
 
     const refused = await service.execute(commissionDraft('2026-08-14'));
-    const draft = await service.execute(
-      commissionDraft('2026-08-14', 'DRAFT'),
-    );
+    const draft = await service.execute(commissionDraft('2026-08-14', 'DRAFT'));
     const accepted = await service.execute(commissionDraft('2026-08-13'));
 
     expect(refused).toMatchObject({
@@ -2052,15 +2009,11 @@ describe('service shares', () => {
     const second = await postCommission(service, '2026-08-05');
 
     expect(first).not.toBe(second);
-    expect(
-      readShares(context).filter((share) => share.servedSince !== null),
-    ).toEqual(
+    expect(readShares(context).filter((share) => share.servedSince !== null)).toEqual(
       [
         { personId: 'person-a', servedSince: '2026-08-01', quantity: 10000 },
         { personId: 'person-a', servedSince: '2026-08-05', quantity: 10000 },
-      ].sort((left, right) =>
-        left.servedSince.localeCompare(right.servedSince),
-      ),
+      ].sort((left, right) => left.servedSince.localeCompare(right.servedSince)),
     );
   });
 
@@ -2187,9 +2140,9 @@ describe('service shares', () => {
       error: { code: expect.stringMatching(/^(INSUFFICIENT_BALANCE|INCONSISTENT_JOURNAL)$/) },
     });
     expect(readShares(context)).toEqual(sharesBefore);
-    expect(
-      context.sqlite.prepare('SELECT COUNT(*) AS total FROM operations').get(),
-    ).toEqual(operationsBefore);
+    expect(context.sqlite.prepare('SELECT COUNT(*) AS total FROM operations').get()).toEqual(
+      operationsBefore,
+    );
   });
 
   it('deletion that breaks later movement is atomic', async () => {
@@ -2221,21 +2174,31 @@ describe('service shares', () => {
     expect(readShares(context)).toEqual([
       { personId: 'person-a', servedSince: null, quantity: 20000 },
     ]);
-    expect(
-      await new SqliteOperationRepository(context.sqlite).checkBalances(),
-    ).toMatchObject({ ok: true, value: { wasConsistent: true } });
+    expect(await new SqliteOperationRepository(context.sqlite).checkBalances()).toMatchObject({
+      ok: true,
+      value: { wasConsistent: true },
+    });
   });
 
   async function openSameDateContributions() {
     const context = openTestDatabase();
     seedAccountingReferences(context);
     seedServiceTypes(context);
-    const service = createOperationService(context, { createId: randomUUID, today: () => '2026-10-07' });
-    expect(await service.execute(postedDraft({
-      operationTypeId: 'receipt-external', documentId: 'receipt-document',
-      source: null, destination: holder,
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2_351_000, servedSince: null }],
-    }))).toMatchObject({ ok: true });
+    const service = createOperationService(context, {
+      createId: randomUUID,
+      today: () => '2026-10-07',
+    });
+    expect(
+      await service.execute(
+        postedDraft({
+          operationTypeId: 'receipt-external',
+          documentId: 'receipt-document',
+          source: null,
+          destination: holder,
+          lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2_351_000, servedSince: null }],
+        }),
+      ),
+    ).toMatchObject({ ok: true });
     const ids: string[] = [];
     for (const quantity of [1_315_000, 40_000, 996_000]) {
       ids.push(await postCommission(service, '2026-09-28', quantity));
@@ -2247,52 +2210,121 @@ describe('service shares', () => {
     return {
       operations: context.sqlite.prepare('SELECT * FROM operations ORDER BY id').all(),
       lines: context.sqlite.prepare('SELECT * FROM operation_lines ORDER BY id').all(),
-      balances: context.sqlite.prepare('SELECT * FROM balances ORDER BY inventory_item_id, location_id, responsible_person_id, served_since').all(),
+      balances: context.sqlite
+        .prepare(
+          'SELECT * FROM balances ORDER BY inventory_item_id, location_id, responsible_person_id, served_since',
+        )
+        .all(),
     };
   }
 
   it('merges same-date contributions and transfers into one positive share', async () => {
     const { context, service } = await openSameDateContributions();
     for (const quantity of [1_315_000, 40_000, 996_000]) {
-      expect(await service.execute(postedDraft({
-        operationTypeId: 'issue-to-unit', documentId: 'transfer-document',
-        source: holder, destination: otherHolder,
-        lines: [{ inventoryItemId: 'inventory-a', quantityMilli: quantity, servedSince: '2026-09-28' }],
-      }))).toMatchObject({ ok: true });
+      expect(
+        await service.execute(
+          postedDraft({
+            operationTypeId: 'issue-to-unit',
+            documentId: 'transfer-document',
+            source: holder,
+            destination: otherHolder,
+            lines: [
+              {
+                inventoryItemId: 'inventory-a',
+                quantityMilli: quantity,
+                servedSince: '2026-09-28',
+              },
+            ],
+          }),
+        ),
+      ).toMatchObject({ ok: true });
     }
-    const positiveShares = context.sqlite.prepare(`SELECT inventory_item_id AS inventoryItemId,
+    const positiveShares = context.sqlite
+      .prepare(
+        `SELECT inventory_item_id AS inventoryItemId,
       location_id AS locationId, responsible_person_id AS personId,
-      served_since AS servedSince, quantity_milli AS quantityMilli FROM balances WHERE quantity_milli > 0`).all() as
-      { inventoryItemId: string; locationId: string; personId: string; servedSince: string; quantityMilli: number }[];
-    expect(positiveShares).toMatchObject([{ inventoryItemId: 'inventory-a', locationId: 'warehouse', personId: 'person-b' }]);
-    expect(positiveShares.map(({ servedSince, quantityMilli }) => ({ servedSince, quantityMilli })))
-      .toEqual([{ servedSince: '2026-09-28', quantityMilli: 2_351_000 }]);
-    expect(context.sqlite.prepare('SELECT DISTINCT service_operation_id AS legacyId FROM operation_lines').all())
-      .toEqual([{ legacyId: null }]);
+      served_since AS servedSince, quantity_milli AS quantityMilli FROM balances WHERE quantity_milli > 0`,
+      )
+      .all() as {
+      inventoryItemId: string;
+      locationId: string;
+      personId: string;
+      servedSince: string;
+      quantityMilli: number;
+    }[];
+    expect(positiveShares).toMatchObject([
+      { inventoryItemId: 'inventory-a', locationId: 'warehouse', personId: 'person-b' },
+    ]);
+    expect(
+      positiveShares.map(({ servedSince, quantityMilli }) => ({ servedSince, quantityMilli })),
+    ).toEqual([{ servedSince: '2026-09-28', quantityMilli: 2_351_000 }]);
+    expect(
+      context.sqlite
+        .prepare('SELECT DISTINCT service_operation_id AS legacyId FROM operation_lines')
+        .all(),
+    ).toEqual([{ legacyId: null }]);
   });
 
-  it.each(['issue-to-unit', 'write-off', 'decommission'])('can move more than individual contribution: %s', async (operationTypeId) => {
-    const { context, service } = await openSameDateContributions();
-    const movement = (quantityMilli: number) => postedDraft({
-      operationTypeId,
-      documentId: operationTypeId === 'issue-to-unit' ? 'transfer-document' : operationTypeId === 'write-off' ? 'writeoff-document' : null,
-      source: holder, destination: operationTypeId === 'write-off' ? null : operationTypeId === 'decommission' ? holder : otherHolder,
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli, servedSince: '2026-09-28' }],
-    });
-    const before = journalSnapshot(context);
-    expect(await service.execute(movement(2_351_001))).toMatchObject({ ok: false, error: { code: 'INSUFFICIENT_BALANCE', available: 2_351_000, requested: 2_351_001 } });
-    expect(journalSnapshot(context)).toEqual(before);
-    const beforeValue = allocateLineValue({ unitPriceMinor: 101, holders: [{ ...holder, quantityMilli: 2_351_000 }] });
-    expect(beforeValue).toMatchObject({ ok: true, value: [{ valueMinor: 237451 }] });
-    expect(await service.execute(movement(2_000_000))).toMatchObject({ ok: true });
-    expect(readShares(context)).toContainEqual({ personId: 'person-a', servedSince: '2026-09-28', quantity: 351_000 });
-    const afterValue = allocateLineValue({ unitPriceMinor: 101, holders: readShares(context).filter(({ quantity }) => quantity > 0).map(({ personId, servedSince, quantity }) => ({ locationId: 'warehouse', personId, servedSince, quantityMilli: quantity })) });
-    expect(afterValue.ok).toBe(true);
-    if (!afterValue.ok) throw new Error(afterValue.error.code);
-    expect(afterValue.value.every(({ valueMinor }) => Number.isSafeInteger(valueMinor))).toBe(true);
-    expect(afterValue.value.reduce((sum, { valueMinor }) => sum + valueMinor, 0))
-      .toBe(operationTypeId === 'write-off' ? 35451 : 237451);
-  });
+  it.each(['issue-to-unit', 'write-off', 'decommission'])(
+    'can move more than individual contribution: %s',
+    async (operationTypeId) => {
+      const { context, service } = await openSameDateContributions();
+      const movement = (quantityMilli: number) =>
+        postedDraft({
+          operationTypeId,
+          documentId:
+            operationTypeId === 'issue-to-unit'
+              ? 'transfer-document'
+              : operationTypeId === 'write-off'
+                ? 'writeoff-document'
+                : null,
+          source: holder,
+          destination:
+            operationTypeId === 'write-off'
+              ? null
+              : operationTypeId === 'decommission'
+                ? holder
+                : otherHolder,
+          lines: [{ inventoryItemId: 'inventory-a', quantityMilli, servedSince: '2026-09-28' }],
+        });
+      const before = journalSnapshot(context);
+      expect(await service.execute(movement(2_351_001))).toMatchObject({
+        ok: false,
+        error: { code: 'INSUFFICIENT_BALANCE', available: 2_351_000, requested: 2_351_001 },
+      });
+      expect(journalSnapshot(context)).toEqual(before);
+      const beforeValue = allocateLineValue({
+        unitPriceMinor: 101,
+        holders: [{ ...holder, quantityMilli: 2_351_000 }],
+      });
+      expect(beforeValue).toMatchObject({ ok: true, value: [{ valueMinor: 237451 }] });
+      expect(await service.execute(movement(2_000_000))).toMatchObject({ ok: true });
+      expect(readShares(context)).toContainEqual({
+        personId: 'person-a',
+        servedSince: '2026-09-28',
+        quantity: 351_000,
+      });
+      const afterValue = allocateLineValue({
+        unitPriceMinor: 101,
+        holders: readShares(context)
+          .filter(({ quantity }) => quantity > 0)
+          .map(({ personId, servedSince, quantity }) => ({
+            locationId: 'warehouse',
+            personId,
+            servedSince,
+            quantityMilli: quantity,
+          })),
+      });
+      expect(afterValue.ok).toBe(true);
+      if (!afterValue.ok) throw new Error(afterValue.error.code);
+      expect(afterValue.value.every(({ valueMinor }) => Number.isSafeInteger(valueMinor))).toBe(
+        true,
+      );
+      expect(afterValue.value.reduce((sum, { valueMinor }) => sum + valueMinor, 0)).toBe(
+        operationTypeId === 'write-off' ? 35451 : 237451,
+      );
+    },
+  );
 
   it('deleting one unreferenced commission preserves another same-date contribution', async () => {
     const { context, service, ids } = await openSameDateContributions();
@@ -2301,31 +2333,56 @@ describe('service shares', () => {
       { personId: 'person-a', servedSince: null, quantity: 1_315_000 },
       { personId: 'person-a', servedSince: '2026-09-28', quantity: 1_036_000 },
     ]);
-    expect(await new SqliteOperationRepository(context.sqlite).checkBalances()).toMatchObject({ ok: true, value: { wasConsistent: true } });
+    expect(await new SqliteOperationRepository(context.sqlite).checkBalances()).toMatchObject({
+      ok: true,
+      value: { wasConsistent: true },
+    });
   });
 
   it('legacy referenced commission cannot be deleted even with enough same-date balance', async () => {
     const { context, service, ids } = await openSameDateContributions();
-    const movement = await service.execute(postedDraft({
-      operationTypeId: 'issue-to-unit', documentId: 'transfer-document', source: holder, destination: otherHolder,
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1_000, servedSince: '2026-09-28' }],
-    }));
+    const movement = await service.execute(
+      postedDraft({
+        operationTypeId: 'issue-to-unit',
+        documentId: 'transfer-document',
+        source: holder,
+        destination: otherHolder,
+        lines: [
+          { inventoryItemId: 'inventory-a', quantityMilli: 1_000, servedSince: '2026-09-28' },
+        ],
+      }),
+    );
     if (!movement.ok) throw new Error(movement.error.code);
-    context.sqlite.prepare('UPDATE operation_lines SET service_operation_id = ? WHERE operation_id = ?').run(ids[0], movement.value.id);
+    context.sqlite
+      .prepare('UPDATE operation_lines SET service_operation_id = ? WHERE operation_id = ?')
+      .run(ids[0], movement.value.id);
     const before = journalSnapshot(context);
-    expect(await service.deletePosted(ids[0])).toMatchObject({ ok: false, error: { code: 'INCONSISTENT_JOURNAL', operationId: ids[0] } });
+    expect(await service.deletePosted(ids[0])).toMatchObject({
+      ok: false,
+      error: { code: 'INCONSISTENT_JOURNAL', operationId: ids[0] },
+    });
     expect(journalSnapshot(context)).toEqual(before);
   });
 
   it('editing movement replays affected date shares and incremental balances equal full rebuild twice', async () => {
     const { context, service } = await openSameDateContributions();
     const draft = postedDraft({
-      operationTypeId: 'issue-to-unit', documentId: 'transfer-document', source: holder, destination: otherHolder,
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2_000_000, servedSince: '2026-09-28' }],
+      operationTypeId: 'issue-to-unit',
+      documentId: 'transfer-document',
+      source: holder,
+      destination: otherHolder,
+      lines: [
+        { inventoryItemId: 'inventory-a', quantityMilli: 2_000_000, servedSince: '2026-09-28' },
+      ],
     });
     const moved = await service.execute(draft);
     if (!moved.ok) throw new Error(moved.error.code);
-    expect(await service.update(moved.value.id, { ...draft, lines: [{ ...draft.lines[0], quantityMilli: 1_500_000 }] })).toMatchObject({ ok: true });
+    expect(
+      await service.update(moved.value.id, {
+        ...draft,
+        lines: [{ ...draft.lines[0], quantityMilli: 1_500_000 }],
+      }),
+    ).toMatchObject({ ok: true });
     expect(readShares(context).filter(({ quantity }) => quantity > 0)).toEqual([
       { personId: 'person-a', servedSince: '2026-09-28', quantity: 851_000 },
       { personId: 'person-b', servedSince: '2026-09-28', quantity: 1_500_000 },
@@ -2333,34 +2390,65 @@ describe('service shares', () => {
     const before = readShares(context);
     const repository = new SqliteOperationRepository(context.sqlite);
     for (let pass = 0; pass < 2; pass += 1) {
-      expect(await repository.rebuildBalances()).toMatchObject({ ok: true, value: { wasConsistent: true } });
+      expect(await repository.rebuildBalances()).toMatchObject({
+        ok: true,
+        value: { wasConsistent: true },
+      });
       expect(readShares(context)).toEqual(before);
     }
   });
 
-
-  it.each(['edit', 'delete'])('can %s a converted movement with duplicate same-date historical rows', async (action) => {
-    const { context, service, ids } = await openSameDateContributions();
-    const draft = postedDraft({
-      operationTypeId: 'issue-to-unit', documentId: 'transfer-document', source: holder, destination: otherHolder,
-      lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 2_000_000, servedSince: '2026-09-28' }],
-    });
-    const moved = await service.execute(draft);
-    if (!moved.ok) throw new Error(moved.error.code);
-    context.sqlite.prepare('UPDATE operation_lines SET quantity_milli = 1_000_000, service_operation_id = ? WHERE operation_id = ?').run(ids[0], moved.value.id);
-    context.sqlite.prepare(`INSERT INTO operation_lines (id, operation_id, inventory_item_id, quantity_milli, served_since, service_operation_id)
-      VALUES (?, ?, 'inventory-a', 1_000_000, '2026-09-28', ?)`).run(randomUUID(), moved.value.id, ids[2]);
-    const repository = new SqliteOperationRepository(context.sqlite);
-    expect(await repository.checkBalances()).toMatchObject({ ok: true, value: { wasConsistent: true } });
-    const result = action === 'edit'
-      ? await service.update(moved.value.id, { ...draft, lines: [{ ...draft.lines[0], quantityMilli: 1_500_000 }] })
-      : await service.deletePosted(moved.value.id);
-    expect(result).toMatchObject({ ok: true });
-    expect(readShares(context).filter(({ quantity }) => quantity > 0)).toEqual(action === 'edit' ? [
-      { personId: 'person-a', servedSince: '2026-09-28', quantity: 851_000 },
-      { personId: 'person-b', servedSince: '2026-09-28', quantity: 1_500_000 },
-    ] : [{ personId: 'person-a', servedSince: '2026-09-28', quantity: 2_351_000 }]);
-    expect(await repository.rebuildBalances()).toMatchObject({ ok: true, value: { wasConsistent: true } });
-  });
-
+  it.each(['edit', 'delete'])(
+    'can %s a converted movement with duplicate same-date historical rows',
+    async (action) => {
+      const { context, service, ids } = await openSameDateContributions();
+      const draft = postedDraft({
+        operationTypeId: 'issue-to-unit',
+        documentId: 'transfer-document',
+        source: holder,
+        destination: otherHolder,
+        lines: [
+          { inventoryItemId: 'inventory-a', quantityMilli: 2_000_000, servedSince: '2026-09-28' },
+        ],
+      });
+      const moved = await service.execute(draft);
+      if (!moved.ok) throw new Error(moved.error.code);
+      context.sqlite
+        .prepare(
+          'UPDATE operation_lines SET quantity_milli = 1_000_000, service_operation_id = ? WHERE operation_id = ?',
+        )
+        .run(ids[0], moved.value.id);
+      context.sqlite
+        .prepare(
+          `INSERT INTO operation_lines (id, operation_id, inventory_item_id, quantity_milli, served_since, service_operation_id)
+      VALUES (?, ?, 'inventory-a', 1_000_000, '2026-09-28', ?)`,
+        )
+        .run(randomUUID(), moved.value.id, ids[2]);
+      const repository = new SqliteOperationRepository(context.sqlite);
+      expect(await repository.checkBalances()).toMatchObject({
+        ok: true,
+        value: { wasConsistent: true },
+      });
+      const result =
+        action === 'edit'
+          ? await service.update(moved.value.id, {
+              ...draft,
+              lines: [{ ...draft.lines[0], quantityMilli: 1_500_000 }],
+            })
+          : await service.deletePosted(moved.value.id);
+      expect(result).toMatchObject({ ok: true });
+      expect(readShares(context).filter(({ quantity }) => quantity > 0)).toEqual(
+        action === 'edit'
+          ? [
+              { personId: 'person-a', servedSince: '2026-09-28', quantity: 851_000 },
+              { personId: 'person-b', servedSince: '2026-09-28', quantity: 1_500_000 },
+            ]
+          : [{ personId: 'person-a', servedSince: '2026-09-28', quantity: 2_351_000 }],
+      );
+      expect(await repository.rebuildBalances()).toMatchObject({
+        ok: true,
+        value: { wasConsistent: true },
+      });
+    },
+  );
 });

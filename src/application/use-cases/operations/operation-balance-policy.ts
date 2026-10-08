@@ -9,20 +9,11 @@ import type {
   OperationDto,
 } from '../../ports/operation-repository';
 
-type InsufficientBalanceError = Extract<
-  AppError,
-  { code: 'INSUFFICIENT_BALANCE' }
->;
+type InsufficientBalanceError = Extract<AppError, { code: 'INSUFFICIENT_BALANCE' }>;
 
-type BalanceQuantityRangeError = Extract<
-  AppError,
-  { code: 'BALANCE_QUANTITY_OUT_OF_RANGE' }
->;
+type BalanceQuantityRangeError = Extract<AppError, { code: 'BALANCE_QUANTITY_OUT_OF_RANGE' }>;
 
-type InconsistentJournalError = Extract<
-  AppError,
-  { code: 'INCONSISTENT_JOURNAL' }
->;
+type InconsistentJournalError = Extract<AppError, { code: 'INCONSISTENT_JOURNAL' }>;
 
 function compareBalanceKeys(left: BalanceKey, right: BalanceKey): number {
   return (
@@ -30,9 +21,7 @@ function compareBalanceKeys(left: BalanceKey, right: BalanceKey): number {
     left.holder.locationId.localeCompare(right.holder.locationId) ||
     (left.holder.personId ?? '').localeCompare(right.holder.personId ?? '') ||
     // A share in storage (no service date) goes first.
-    (left.servedSince ?? '').localeCompare(
-      right.servedSince ?? '',
-    )
+    (left.servedSince ?? '').localeCompare(right.servedSince ?? '')
   );
 }
 
@@ -53,9 +42,7 @@ function keyOf(delta: BalanceDelta): BalanceKey {
   };
 }
 
-function balanceQuantityOutOfRange(
-  delta: BalanceDelta,
-): BalanceQuantityRangeError {
+function balanceQuantityOutOfRange(delta: BalanceDelta): BalanceQuantityRangeError {
   return {
     code: 'BALANCE_QUANTITY_OUT_OF_RANGE',
     message: 'Кількість залишку перевищує безпечний числовий діапазон',
@@ -104,9 +91,7 @@ function groupDeltas(
     });
   }
   return ok(
-    [...grouped.values()].sort((left, right) =>
-      compareBalanceKeys(keyOf(left), keyOf(right)),
-    ),
+    [...grouped.values()].sort((left, right) => compareBalanceKeys(keyOf(left), keyOf(right))),
   );
 }
 
@@ -121,10 +106,7 @@ function movementOf(operation: OperationDto): PostedMovement {
   };
 }
 
-function insufficientBalance(
-  delta: BalanceDelta,
-  available: number,
-): InsufficientBalanceError {
+function insufficientBalance(delta: BalanceDelta, available: number): InsufficientBalanceError {
   return {
     code: 'INSUFFICIENT_BALANCE',
     message: 'Недостатньо майна у джерелі',
@@ -145,9 +127,7 @@ function inconsistentJournal(operationId: string): InconsistentJournalError {
 }
 
 /** Returns the distinct full share keys changed by these stages. */
-export function affectedBalanceKeys(
-  stages: readonly (readonly BalanceDelta[])[],
-): BalanceKey[] {
+export function affectedBalanceKeys(stages: readonly (readonly BalanceDelta[])[]): BalanceKey[] {
   const affected = new Map<string, BalanceKey>();
   for (const stage of stages) {
     for (const delta of stage) {
@@ -170,13 +150,8 @@ export function invertDeltas(deltas: readonly BalanceDelta[]): BalanceDelta[] {
 export function applyBalanceStages(
   currentBalances: readonly BalanceSnapshot[],
   stages: readonly (readonly BalanceDelta[])[],
-): Result<
-  BalanceSnapshot[],
-  InsufficientBalanceError | BalanceQuantityRangeError
-> {
-  const balances = new Map(
-    currentBalances.map((balance) => [balanceIdentity(balance), balance]),
-  );
+): Result<BalanceSnapshot[], InsufficientBalanceError | BalanceQuantityRangeError> {
+  const balances = new Map(currentBalances.map((balance) => [balanceIdentity(balance), balance]));
 
   for (const stage of stages) {
     const groupedDeltas = groupDeltas(stage);
@@ -186,11 +161,7 @@ export function applyBalanceStages(
     for (const delta of groupedDeltas.value) {
       const identity = balanceIdentity(keyOf(delta));
       const available = balances.get(identity)?.quantityMilli ?? 0;
-      const quantityMilli = addBalanceQuantity(
-        available,
-        delta.quantityDeltaMilli,
-        delta,
-      );
+      const quantityMilli = addBalanceQuantity(available, delta.quantityDeltaMilli, delta);
       if (!quantityMilli.ok) {
         return quantityMilli;
       }
@@ -230,10 +201,7 @@ export function historicalOperationDeltas(
 /** Rebuilds date-keyed balances without changing historical operation rows. */
 export function replayPostedOperations(
   operations: readonly OperationDto[],
-): Result<
-  BalanceSnapshot[],
-  InconsistentJournalError | BalanceQuantityRangeError
-> {
+): Result<BalanceSnapshot[], InconsistentJournalError | BalanceQuantityRangeError> {
   let balances: BalanceSnapshot[] = [];
 
   for (const operation of operations) {

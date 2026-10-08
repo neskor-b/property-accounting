@@ -19,9 +19,9 @@ function optionalText(value: string | undefined): string | undefined {
 
 function normalizeQuery(query: OperationJournalQuery): OperationJournalQuery {
   const requestedLimit = Number.isFinite(query.limit)
-    ? query.limit ?? DEFAULT_PAGE_LIMIT
+    ? (query.limit ?? DEFAULT_PAGE_LIMIT)
     : DEFAULT_PAGE_LIMIT;
-  const requestedOffset = Number.isFinite(query.offset) ? query.offset ?? 0 : 0;
+  const requestedOffset = Number.isFinite(query.offset) ? (query.offset ?? 0) : 0;
   return {
     ...query,
     operationTypeId: optionalText(query.operationTypeId),
@@ -48,9 +48,7 @@ export class ViewOperations {
     return this.repository.getCard(operationId);
   }
 
-  public availableBalances(
-    query: AvailableBalanceQuery,
-  ): Promise<readonly AvailableBalanceDto[]> {
+  public availableBalances(query: AvailableBalanceQuery): Promise<readonly AvailableBalanceDto[]> {
     const inventoryItemIds = [
       ...new Set(query.inventoryItemIds.map((id) => id.trim()).filter(Boolean)),
     ].slice(0, MAXIMUM_PAGE_LIMIT);

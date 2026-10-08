@@ -66,10 +66,7 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
-function toDto(
-  row: OperationTypeRow,
-  allowedDocumentTypeIds: readonly string[],
-): OperationTypeDto {
+function toDto(row: OperationTypeRow, allowedDocumentTypeIds: readonly string[]): OperationTypeDto {
   return {
     id: row.id,
     name: row.name,
@@ -94,9 +91,7 @@ export class SqliteOperationTypeRepository implements OperationTypeRepository {
   public find(operationTypeId: string): Result<OperationTypeDto, AppError> {
     try {
       const row = this.sqlite
-        .prepare(
-          `SELECT ${selectColumns} FROM operation_types WHERE id = ?`,
-        )
+        .prepare(`SELECT ${selectColumns} FROM operation_types WHERE id = ?`)
         .get(operationTypeId) as OperationTypeRow | undefined;
       return row
         ? ok(toDto(row, this.readAllowedDocumentTypeIds(operationTypeId)))
@@ -106,9 +101,7 @@ export class SqliteOperationTypeRepository implements OperationTypeRepository {
     }
   }
 
-  public list(
-    includeInactive: boolean,
-  ): Result<readonly OperationTypeDto[], AppError> {
+  public list(includeInactive: boolean): Result<readonly OperationTypeDto[], AppError> {
     try {
       const rows = this.sqlite
         .prepare(
@@ -134,17 +127,13 @@ export class SqliteOperationTypeRepository implements OperationTypeRepository {
           allowedByOperationType.set(row.operationTypeId, [row.documentTypeId]);
         }
       }
-      return ok(
-        rows.map((row) => toDto(row, allowedByOperationType.get(row.id) ?? [])),
-      );
+      return ok(rows.map((row) => toDto(row, allowedByOperationType.get(row.id) ?? [])));
     } catch {
       return err(storageFailure());
     }
   }
 
-  public create(
-    input: CreateOperationTypeInput,
-  ): Result<OperationTypeDto, AppError> {
+  public create(input: CreateOperationTypeInput): Result<OperationTypeDto, AppError> {
     const id = randomUUID();
     try {
       this.sqlite
@@ -161,10 +150,7 @@ export class SqliteOperationTypeRepository implements OperationTypeRepository {
     return this.find(id);
   }
 
-  public rename(
-    operationTypeId: string,
-    name: string,
-  ): Result<OperationTypeDto, AppError> {
+  public rename(operationTypeId: string, name: string): Result<OperationTypeDto, AppError> {
     try {
       const result = this.sqlite
         .prepare(
@@ -177,9 +163,7 @@ export class SqliteOperationTypeRepository implements OperationTypeRepository {
         return err(operationTypeNotFound(operationTypeId));
       }
     } catch (error) {
-      return isUniqueViolation(error)
-        ? err(operationTypeNameTaken(name))
-        : err(storageFailure());
+      return isUniqueViolation(error) ? err(operationTypeNameTaken(name)) : err(storageFailure());
     }
     return this.find(operationTypeId);
   }
@@ -206,9 +190,7 @@ export class SqliteOperationTypeRepository implements OperationTypeRepository {
     return this.find(operationTypeId);
   }
 
-  public deactivate(
-    operationTypeId: string,
-  ): Result<OperationTypeDto, AppError> {
+  public deactivate(operationTypeId: string): Result<OperationTypeDto, AppError> {
     try {
       const result = this.sqlite
         .prepare(
@@ -279,9 +261,7 @@ export class SqliteOperationTypeRepository implements OperationTypeRepository {
     ).map((row) => row.documentTypeId);
   }
 
-  public hasPostedOperations(
-    operationTypeId: string,
-  ): Result<boolean, AppError> {
+  public hasPostedOperations(operationTypeId: string): Result<boolean, AppError> {
     try {
       const row = this.sqlite
         .prepare(

@@ -12,7 +12,10 @@ const types = [
   { id: 'outgoing', primitive: 'OUTGOING' },
 ] as unknown as readonly OperationTypeDto[];
 
-const options = { fields: {}, shouldUseNativeValidation: false } as ResolverOptions<OperationFormInput>;
+const options = {
+  fields: {},
+  shouldUseNativeValidation: false,
+} as ResolverOptions<OperationFormInput>;
 const scopeMessage = 'Виберіть тип операції для цієї дії';
 
 describe('operationFormResolver', () => {

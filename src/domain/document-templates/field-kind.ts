@@ -23,10 +23,11 @@ export type TemplateFieldKind = (typeof templateFieldKinds)[number];
 export type TemplateFieldAddress = { list: string | null; name: string };
 
 /** `TEXT` is the absence of a setting, so it is never stored; a person attribute field also carries the attribute it is bound to. */
-export type TemplateFieldKindSetting = TemplateFieldAddress & (
-  | { kind: Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE'> }
-  | { kind: 'PERSON_ATTRIBUTE'; attributeId: string }
-);
+export type TemplateFieldKindSetting = TemplateFieldAddress &
+  (
+    | { kind: Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE'> }
+    | { kind: 'PERSON_ATTRIBUTE'; attributeId: string }
+  );
 
 /** `NOMINATIVE` is the absence of a setting, so it is never stored. */
 export type TemplateFieldCaseSetting = TemplateFieldAddress & { grammaticalCase: IndirectCase };
@@ -37,5 +38,7 @@ export function fieldKindHasCase(kind: TemplateFieldKind): boolean {
 
 export function hasTemplateField(form: TemplateForm, address: TemplateFieldAddress): boolean {
   if (address.list === null) return form.fields.includes(address.name);
-  return form.lists.some((list) => list.name === address.list && list.columns.includes(address.name));
+  return form.lists.some(
+    (list) => list.name === address.list && list.columns.includes(address.name),
+  );
 }

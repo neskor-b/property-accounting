@@ -22,18 +22,43 @@ export function TemplateSetupPage() {
     notification.success({
       title: 'Шаблон готовий',
       description: 'Налаштування збережено. Тепер можна створити документ.',
-      btn: <Button type="primary" onClick={() => {
-        notification.destroy(`template-ready:${templateId}`);
-        void navigate({ to: '/tools/document-templates/$templateId/generate', params: { templateId } });
-      }}>Створити документ</Button>,
+      btn: (
+        <Button
+          type="primary"
+          onClick={() => {
+            notification.destroy(`template-ready:${templateId}`);
+            void navigate({
+              to: '/tools/document-templates/$templateId/generate',
+              params: { templateId },
+            });
+          }}
+        >
+          Створити документ
+        </Button>
+      ),
       key: `template-ready:${templateId}`,
     });
-    void navigate({ to: '/tools/document-templates', search: (current) => ({ ...current, tab: 'templates' }) });
+    void navigate({
+      to: '/tools/document-templates',
+      search: (current) => ({ ...current, tab: 'templates' }),
+    });
   }
 
   return (
-    <Page title={template.data?.template.name ?? 'Налаштування шаблону'} subtitle="Налаштуйте заповнення" backTo="/tools/document-templates"
-      actions={<Button type="primary" disabled={!template.data || template.isError || editing !== null} onClick={finish}>Завершити налаштування</Button>}>
+    <Page
+      title={template.data?.template.name ?? 'Налаштування шаблону'}
+      subtitle="Налаштуйте заповнення"
+      backTo="/tools/document-templates"
+      actions={
+        <Button
+          type="primary"
+          disabled={!template.data || template.isError || editing !== null}
+          onClick={finish}
+        >
+          Завершити налаштування
+        </Button>
+      }
+    >
       <QueryState
         query={template}
         loading="Завантаження шаблону…"
@@ -43,14 +68,38 @@ export function TemplateSetupPage() {
         {(details) => (
           <Flex vertical gap="middle">
             <Typography.Paragraph style={{ marginBottom: 0 }}>
-              Вкажіть, які поля заповнювати з довідників. Решту ви вводитимете вручну під час створення документа.
-              {' '}Натисніть на спосіб заповнення, щоб змінити його.
+              Вкажіть, які поля заповнювати з довідників. Решту ви вводитимете вручну під час
+              створення документа. Натисніть на спосіб заповнення, щоб змінити його.
             </Typography.Paragraph>
-            {saved ? <Typography.Text type="success" role="status">Зміни збережено</Typography.Text> : null}
-            {templateScopes(details.form).map((scope) => <ScopeSetupCard key={scope.list ?? ''} scope={scope} details={details}
-              onEdit={(address) => { setEditing(address); setSaved(false); }} />)}
-            {editing ? <FieldSetupEditor key={JSON.stringify(editing)} templateId={templateId} address={editing} details={details}
-              onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setSaved(true); }} /> : null}
+            {saved ? (
+              <Typography.Text type="success" role="status">
+                Зміни збережено
+              </Typography.Text>
+            ) : null}
+            {templateScopes(details.form).map((scope) => (
+              <ScopeSetupCard
+                key={scope.list ?? ''}
+                scope={scope}
+                details={details}
+                onEdit={(address) => {
+                  setEditing(address);
+                  setSaved(false);
+                }}
+              />
+            ))}
+            {editing ? (
+              <FieldSetupEditor
+                key={JSON.stringify(editing)}
+                templateId={templateId}
+                address={editing}
+                details={details}
+                onClose={() => setEditing(null)}
+                onSaved={() => {
+                  setEditing(null);
+                  setSaved(true);
+                }}
+              />
+            ) : null}
           </Flex>
         )}
       </QueryState>

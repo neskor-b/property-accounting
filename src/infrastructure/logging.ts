@@ -1,11 +1,4 @@
-import {
-  appendFileSync,
-  existsSync,
-  mkdirSync,
-  renameSync,
-  rmSync,
-  statSync,
-} from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import path from 'node:path';
 import type { PublicErrorCode } from '../shared/contracts';
 import type { IpcChannel } from '../shared/ipc/channels';
@@ -41,9 +34,7 @@ const stackZones = [
 
 function safeStackZone(framePath: string): string | undefined {
   const normalizedPath = framePath.replaceAll('\\', '/');
-  const sourceZone = stackZones.find(({ marker }) =>
-    normalizedPath.includes(marker),
-  );
+  const sourceZone = stackZones.find(({ marker }) => normalizedPath.includes(marker));
   if (sourceZone) {
     return sourceZone.name;
   }
@@ -55,9 +46,7 @@ function stackFrames(error: unknown): readonly string[] {
     return [];
   }
   for (const frame of error.stack.split('\n').slice(1)) {
-    const match = frame.match(
-      /(?:\(|\s)([^()]+\.[cm]?[jt]sx?):(\d+):(\d+)\)?$/,
-    );
+    const match = frame.match(/(?:\(|\s)([^()]+\.[cm]?[jt]sx?):(\d+):(\d+)\)?$/);
     if (match) {
       const zone = safeStackZone(match[1]);
       if (zone) {
@@ -69,10 +58,7 @@ function stackFrames(error: unknown): readonly string[] {
 }
 
 function rotateIfRequired(logPath: string, appendedBytes: number): void {
-  if (
-    !existsSync(logPath) ||
-    statSync(logPath).size + appendedBytes < MAXIMUM_LOG_SIZE_BYTES
-  ) {
+  if (!existsSync(logPath) || statSync(logPath).size + appendedBytes < MAXIMUM_LOG_SIZE_BYTES) {
     return;
   }
 
@@ -87,9 +73,7 @@ function rotateIfRequired(logPath: string, appendedBytes: number): void {
   renameSync(logPath, `${logPath}.1`);
 }
 
-export function createDiagnosticsLogger(
-  input: CreateDiagnosticsLoggerInput,
-): DiagnosticsLogger {
+export function createDiagnosticsLogger(input: CreateDiagnosticsLoggerInput): DiagnosticsLogger {
   const now = input.now ?? (() => new Date());
   const logPath = path.join(input.directory, LOG_FILE_NAME);
 

@@ -59,14 +59,14 @@
 
 ### Нові модулі
 
-| Файл | Відповідальність |
-|---|---|
-| `application/ports/database-maintenance.ts` | `DatabaseSnapshotGateway`: `createSnapshot`, `verifySnapshot`, `sealSnapshot`, `discardSnapshot`. `DatabaseIntegrityChecks`: `checkStructure` |
-| `application/use-cases/data/create-backup.ts` | `CreateBackup` — порядок кроків і гілки відмов |
-| `application/use-cases/data/check-data-integrity.ts` | `CheckDataIntegrity` — `checkStructure()` плюс наявний `checkBalances()` в один звіт |
-| `infrastructure/backup/backup-container.ts` | Чистий кодек заголовка: `encodeBackupHeader`, `decodeBackupHeader`, Zod-схема, константи формату. Без I/O |
-| `infrastructure/backup/sqlite-database-snapshot-gateway.ts` | `better-sqlite3 .backup()`, `node:fs`, `node:crypto` |
-| `infrastructure/database/sqlite-integrity-checks.ts` | `PRAGMA integrity_check(20)`, `PRAGMA foreign_key_check` |
+| Файл                                                        | Відповідальність                                                                                                                              |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `application/ports/database-maintenance.ts`                 | `DatabaseSnapshotGateway`: `createSnapshot`, `verifySnapshot`, `sealSnapshot`, `discardSnapshot`. `DatabaseIntegrityChecks`: `checkStructure` |
+| `application/use-cases/data/create-backup.ts`               | `CreateBackup` — порядок кроків і гілки відмов                                                                                                |
+| `application/use-cases/data/check-data-integrity.ts`        | `CheckDataIntegrity` — `checkStructure()` плюс наявний `checkBalances()` в один звіт                                                          |
+| `infrastructure/backup/backup-container.ts`                 | Чистий кодек заголовка: `encodeBackupHeader`, `decodeBackupHeader`, Zod-схема, константи формату. Без I/O                                     |
+| `infrastructure/backup/sqlite-database-snapshot-gateway.ts` | `better-sqlite3 .backup()`, `node:fs`, `node:crypto`                                                                                          |
+| `infrastructure/database/sqlite-integrity-checks.ts`        | `PRAGMA integrity_check(20)`, `PRAGMA foreign_key_check`                                                                                      |
 
 Обидва методи порту повертають одну структуру `StructureCheckDto` — `pages` і `references` у формі, яку показує звіт: `verifySnapshot` застосовує її до знімка, `checkStructure` до робочої бази. Двох майже однакових типів для однієї перевірки не заводиться.
 
@@ -186,12 +186,12 @@ src/features/data/
 
 Backend, за політикою проєкту; renderer — TypeScript, ESLint і ручний прохід.
 
-| Файл | Що доводить |
-|---|---|
-| `backup-container.test.ts` | Round-trip заголовка й тіла; відмова на чужий магічний рядок, обрізане тіло, зіпсовану суму, новішу `formatVersion`, інший `schemaStamp`, заголовок без `\n` у межах 8 КіБ |
-| `create-backup.test.ts` | Копія парситься назад і відкривається як база з тими самими рядками; пошкоджений знімок → відмова й порожня тека призначення; недоступна тека → відмова й прибраний `.part`; робоча база незмінна в кожній гілці |
-| `check-data-integrity.test.ts` | Чистий звіт; FK-порушення, вставлене за `foreign_keys = OFF`, потрапляє у звіт із межею 20 і `hasMore`; `MISMATCH` та `UNREPLAYABLE` проходять зі стаба |
-| `tests/integration` | Чотири канали `data`: `z.strictObject` відхиляє зайве поле, перевірка відправника на місці |
+| Файл                           | Що доводить                                                                                                                                                                                                      |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `backup-container.test.ts`     | Round-trip заголовка й тіла; відмова на чужий магічний рядок, обрізане тіло, зіпсовану суму, новішу `formatVersion`, інший `schemaStamp`, заголовок без `\n` у межах 8 КіБ                                       |
+| `create-backup.test.ts`        | Копія парситься назад і відкривається як база з тими самими рядками; пошкоджений знімок → відмова й порожня тека призначення; недоступна тека → відмова й прибраний `.part`; робоча база незмінна в кожній гілці |
+| `check-data-integrity.test.ts` | Чистий звіт; FK-порушення, вставлене за `foreign_keys = OFF`, потрапляє у звіт із межею 20 і `hasMore`; `MISMATCH` та `UNREPLAYABLE` проходять зі стаба                                                          |
+| `tests/integration`            | Чотири канали `data`: `z.strictObject` відхиляє зайве поле, перевірка відправника на місці                                                                                                                       |
 
 ## Наслідки для документів
 

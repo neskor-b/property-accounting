@@ -35,9 +35,7 @@ const stateLabels = {
   POSTED: 'Проведені',
 } as const satisfies Record<NonNullable<OperationFilterValues['state']>, string>;
 
-export function operationFiltersFromParams(
-  params: OperationSearchParams,
-): OperationFilterValues {
+export function operationFiltersFromParams(params: OperationSearchParams): OperationFilterValues {
   return {
     operationTypeId: params.operationTypeId ?? null,
     dateFrom: params.dateFrom ?? '',

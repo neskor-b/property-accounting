@@ -26,7 +26,8 @@ export type DomainError =
 const accountingErrors = {
   serviceDateInvalid: (): DomainError => ({
     code: 'SERVICE_DATE_INVALID',
-    message: 'Дата частки має бути календарною датою у форматі YYYY-MM-DD або порожньою для зберігання',
+    message:
+      'Дата частки має бути календарною датою у форматі YYYY-MM-DD або порожньою для зберігання',
   }),
   operationDateInvalid: (): DomainError => ({
     code: 'OPERATION_DATE_INVALID',
@@ -81,14 +82,13 @@ function validateLines(lines: OperationLine[]): Result<void, DomainError> {
     if (line.inventoryItemId.trim().length === 0) {
       return err(accountingErrors.inventoryItemIdRequired());
     }
-    if (line.servedSince !== null &&
-      (typeof line.servedSince !== 'string' || !isValidCalendarDate(line.servedSince))) {
+    if (
+      line.servedSince !== null &&
+      (typeof line.servedSince !== 'string' || !isValidCalendarDate(line.servedSince))
+    ) {
       return err(accountingErrors.serviceDateInvalid());
     }
-    const shareKey = JSON.stringify([
-      line.inventoryItemId,
-      line.servedSince,
-    ]);
+    const shareKey = JSON.stringify([line.inventoryItemId, line.servedSince]);
     if (encounteredShares.has(shareKey)) {
       return err(accountingErrors.duplicateShare());
     }
@@ -104,10 +104,7 @@ function validateLines(lines: OperationLine[]): Result<void, DomainError> {
 }
 
 function holdersAreEqual(source: Holder, destination: Holder): boolean {
-  return (
-    source.locationId === destination.locationId &&
-    source.personId === destination.personId
-  );
+  return source.locationId === destination.locationId && source.personId === destination.personId;
 }
 
 /** The service date the receiving share carries, derived from the mechanism. */
@@ -135,11 +132,7 @@ function creditDeltas(
   return movement.lines.map((line) => ({
     inventoryItemId: line.inventoryItemId,
     holder: destination,
-    servedSince: destinationServiceDate(
-      primitive,
-      line,
-      movement.operationDate,
-    ),
+    servedSince: destinationServiceDate(primitive, line, movement.operationDate),
     quantityDeltaMilli: line.quantityMilli,
   }));
 }
@@ -157,9 +150,7 @@ function debitDeltas(lines: OperationLine[], source: Holder): BalanceDelta[] {
  * Computes the balance effect of a movement that is being posted. Drafts never
  * reach this function: whether to apply an effect is the use case's decision.
  */
-export function calculateDeltas(
-  movement: PostedMovement,
-): Result<BalanceDelta[], DomainError> {
+export function calculateDeltas(movement: PostedMovement): Result<BalanceDelta[], DomainError> {
   if (!isValidCalendarDate(movement.operationDate)) {
     return err(accountingErrors.operationDateInvalid());
   }

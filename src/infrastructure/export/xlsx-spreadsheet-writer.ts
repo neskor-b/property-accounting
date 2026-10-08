@@ -38,7 +38,9 @@ function headingRow(line: string): Row {
  * under it without indentation tricks that a spreadsheet would treat as part of the value. */
 function toSheetRow(row: SpreadsheetRow): Row {
   return row.cells.map((cell) =>
-    row.role === undefined ? toSheetCell(cell) : { ...toSheetCell(cell), fontWeight: 'bold' as const },
+    row.role === undefined
+      ? toSheetCell(cell)
+      : { ...toSheetCell(cell), fontWeight: 'bold' as const },
   );
 }
 
@@ -48,12 +50,7 @@ function toSheetData(table: SpreadsheetTable): SheetData {
     type: String,
     fontWeight: 'bold',
   }));
-  return [
-    ...table.heading.map(headingRow),
-    [],
-    headerRow,
-    ...table.rows.map(toSheetRow),
-  ];
+  return [...table.heading.map(headingRow), [], headerRow, ...table.rows.map(toSheetRow)];
 }
 
 /** Knows the `.xlsx` format only: row layout, column widths, number formats. Business meaning —

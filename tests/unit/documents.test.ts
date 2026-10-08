@@ -75,13 +75,15 @@ describe('document requisites', () => {
       ok: false,
       error: { code: 'DOCUMENT_REGISTER_REQUIRED', message: 'Журнал реєстрації є обов’язковим' },
     });
-    expect(validateDocumentInput(input({ registerEntryNumber: '  ' }), everythingRequired)).toEqual({
-      ok: false,
-      error: {
-        code: 'DOCUMENT_REGISTER_ENTRY_REQUIRED',
-        message: 'Номер запису в журналі є обов’язковим',
+    expect(validateDocumentInput(input({ registerEntryNumber: '  ' }), everythingRequired)).toEqual(
+      {
+        ok: false,
+        error: {
+          code: 'DOCUMENT_REGISTER_ENTRY_REQUIRED',
+          message: 'Номер запису в журналі є обов’язковим',
+        },
       },
-    });
+    );
   });
 
   it('still rejects a malformed date even when the date is optional', () => {
@@ -130,16 +132,23 @@ describe('ManageDocuments.list — normalizeSearch', () => {
   });
 });
 
-
 describe('ManageDocuments.delete', () => {
   function setup(operationCount: number, exists = true) {
     const card: DocumentCardDto = {
-      ...input(), id: 'document', documentTypeName: 'Накладна', statusName: 'Оформлено',
-      registerName: 'Журнал', createdAt: '2026-09-28',
-      updatedAt: '2026-09-28', tags: [], linkedInventoryCount: 0, linkedDocuments: [], linkedOperations: [],
+      ...input(),
+      id: 'document',
+      documentTypeName: 'Накладна',
+      statusName: 'Оформлено',
+      registerName: 'Журнал',
+      createdAt: '2026-09-28',
+      updatedAt: '2026-09-28',
+      tags: [],
+      linkedInventoryCount: 0,
+      linkedDocuments: [],
+      linkedOperations: [],
     };
     const repository = {
-      getCard: vi.fn(async () => exists ? card : null),
+      getCard: vi.fn(async () => (exists ? card : null)),
       countReferencingOperations: vi.fn(async () => operationCount),
       delete: vi.fn(async () => ({ ok: true as const, value: undefined })),
     };
@@ -159,18 +168,23 @@ describe('ManageDocuments.delete', () => {
     expect(repository.delete).toHaveBeenCalledExactlyOnceWith('document');
   });
 
-  it.each([1, 2])('refuses deletion with %i referencing operations, including drafts', async (operationCount) => {
-    const { service, repository } = setup(operationCount);
-    expect(await service.delete('document')).toMatchObject({
-      ok: false, error: { code: 'DOCUMENT_HAS_OPERATIONS', operationCount },
-    });
-    expect(repository.delete).not.toHaveBeenCalled();
-  });
+  it.each([1, 2])(
+    'refuses deletion with %i referencing operations, including drafts',
+    async (operationCount) => {
+      const { service, repository } = setup(operationCount);
+      expect(await service.delete('document')).toMatchObject({
+        ok: false,
+        error: { code: 'DOCUMENT_HAS_OPERATIONS', operationCount },
+      });
+      expect(repository.delete).not.toHaveBeenCalled();
+    },
+  );
 
   it('reports a missing document without attempting deletion', async () => {
     const { service, repository } = setup(0, false);
     expect(await service.delete('missing')).toMatchObject({
-      ok: false, error: { code: 'CATALOG_RECORD_NOT_FOUND', recordType: 'DOCUMENT', recordId: 'missing' },
+      ok: false,
+      error: { code: 'CATALOG_RECORD_NOT_FOUND', recordType: 'DOCUMENT', recordId: 'missing' },
     });
     expect(repository.countReferencingOperations).not.toHaveBeenCalled();
     expect(repository.delete).not.toHaveBeenCalled();

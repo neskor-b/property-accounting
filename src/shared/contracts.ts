@@ -151,24 +151,36 @@ export type PublicErrorCode =
   | 'TEMPLATE_NAME_INVALID'
   | 'GENERATED_DOCUMENT_TITLE_INVALID';
 
-export type TemplateMarkupIssueDto = { readonly tag: string; readonly problem: 'SYNTAX' | 'UNSUPPORTED_TAG' | 'NESTED_LIST' | 'NAME_USED_AS_FIELD_AND_LIST' | 'NO_TAGS'; readonly explanation: string };
-
-export type PublicError = {
-  readonly code: Exclude<PublicErrorCode, 'DOCUMENT_HAS_OPERATIONS' | 'TEMPLATE_MARKUP_INVALID' | 'GENERATION_VALUES_INVALID'>;
-  readonly message: string;
-} | {
-  readonly code: 'DOCUMENT_HAS_OPERATIONS';
-  readonly message: string;
-  readonly operationCount: number;
-} | {
-  readonly code: 'TEMPLATE_MARKUP_INVALID';
-  readonly message: string;
-  readonly issues: readonly TemplateMarkupIssueDto[];
-} | {
-  readonly code: 'GENERATION_VALUES_INVALID';
-  readonly message: string;
-  readonly keys: readonly string[];
+export type TemplateMarkupIssueDto = {
+  readonly tag: string;
+  readonly problem:
+    'SYNTAX' | 'UNSUPPORTED_TAG' | 'NESTED_LIST' | 'NAME_USED_AS_FIELD_AND_LIST' | 'NO_TAGS';
+  readonly explanation: string;
 };
+
+export type PublicError =
+  | {
+      readonly code: Exclude<
+        PublicErrorCode,
+        'DOCUMENT_HAS_OPERATIONS' | 'TEMPLATE_MARKUP_INVALID' | 'GENERATION_VALUES_INVALID'
+      >;
+      readonly message: string;
+    }
+  | {
+      readonly code: 'DOCUMENT_HAS_OPERATIONS';
+      readonly message: string;
+      readonly operationCount: number;
+    }
+  | {
+      readonly code: 'TEMPLATE_MARKUP_INVALID';
+      readonly message: string;
+      readonly issues: readonly TemplateMarkupIssueDto[];
+    }
+  | {
+      readonly code: 'GENERATION_VALUES_INVALID';
+      readonly message: string;
+      readonly keys: readonly string[];
+    };
 
 export type Result<Value> =
   | { readonly ok: true; readonly value: Value }
@@ -538,11 +550,7 @@ export type BalanceHealthDto =
   | { readonly status: 'MISMATCH' }
   | { readonly status: 'UNREPLAYABLE'; readonly message: string };
 
-export type SetupStepId =
-  | 'statuses'
-  | 'document-types'
-  | 'operation-types'
-  | 'locations';
+export type SetupStepId = 'statuses' | 'document-types' | 'operation-types' | 'locations';
 
 export type SetupStepDto = {
   readonly id: SetupStepId;
@@ -612,7 +620,9 @@ export type DataIntegrityReportDto = {
 
 export type HomeDashboardDto = {
   readonly summary: HomeSummaryDto;
-  readonly valueByLocation: readonly (HomeValueDistributionDto & { readonly children: readonly HomeValueDistributionDto[] })[];
+  readonly valueByLocation: readonly (HomeValueDistributionDto & {
+    readonly children: readonly HomeValueDistributionDto[];
+  })[];
   readonly valueByResponsiblePerson: readonly HomeValueDistributionDto[];
   readonly reminders: {
     readonly unsignedDocuments: HomeReminderGroupDto<HomeDocumentReminderDto>;
@@ -636,60 +646,134 @@ export type OperationTypeDto = {
 };
 
 export type TemplateSummaryDto = {
-  readonly id: string; readonly name: string; readonly sourceFileName: string;
-  readonly sourceSha256: string; readonly createdAt: string; readonly updatedAt: string;
-  readonly generatedCount: number; readonly fieldNames: readonly string[];
+  readonly id: string;
+  readonly name: string;
+  readonly sourceFileName: string;
+  readonly sourceSha256: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly generatedCount: number;
+  readonly fieldNames: readonly string[];
 };
-export type TemplateFormDto = { readonly fields: readonly string[]; readonly lists: readonly { readonly name: string; readonly columns: readonly string[] }[] };
+export type TemplateFormDto = {
+  readonly fields: readonly string[];
+  readonly lists: readonly { readonly name: string; readonly columns: readonly string[] }[];
+};
 export type TemplateFieldKindDto = { readonly list: string | null; readonly name: string } & (
   | { readonly kind: Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE'> }
   | { readonly kind: 'PERSON_ATTRIBUTE'; readonly attributeId: string }
 );
-export type TemplateFieldCaseDto = { readonly list: string | null; readonly name: string; readonly grammaticalCase: Exclude<GrammaticalCase, 'NOMINATIVE'> };
-export type TemplateRoleDto = { readonly id: string; readonly list: string | null; readonly name: string };
-export type TemplateFieldRoleDto = { readonly list: string | null; readonly name: string; readonly roleId: string };
-export type TemplateFieldRoleChoiceDto = { readonly roleId: string } | { readonly newRoleName: string };
+export type TemplateFieldCaseDto = {
+  readonly list: string | null;
+  readonly name: string;
+  readonly grammaticalCase: Exclude<GrammaticalCase, 'NOMINATIVE'>;
+};
+export type TemplateRoleDto = {
+  readonly id: string;
+  readonly list: string | null;
+  readonly name: string;
+};
+export type TemplateFieldRoleDto = {
+  readonly list: string | null;
+  readonly name: string;
+  readonly roleId: string;
+};
+export type TemplateFieldRoleChoiceDto =
+  { readonly roleId: string } | { readonly newRoleName: string };
 export type DocumentTemplateDetailsDto = {
-  readonly template: TemplateSummaryDto; readonly form: TemplateFormDto;
-  readonly fieldKinds: readonly TemplateFieldKindDto[]; readonly fieldCases: readonly TemplateFieldCaseDto[];
-  readonly roles: readonly TemplateRoleDto[]; readonly fieldRoles: readonly TemplateFieldRoleDto[];
+  readonly template: TemplateSummaryDto;
+  readonly form: TemplateFormDto;
+  readonly fieldKinds: readonly TemplateFieldKindDto[];
+  readonly fieldCases: readonly TemplateFieldCaseDto[];
+  readonly roles: readonly TemplateRoleDto[];
+  readonly fieldRoles: readonly TemplateFieldRoleDto[];
 };
 export type PersonAttributeDto = {
-  readonly id: string; readonly name: string; readonly sortOrder: number; readonly isActive: boolean; readonly showInTable: boolean;
+  readonly id: string;
+  readonly name: string;
+  readonly sortOrder: number;
+  readonly isActive: boolean;
+  readonly showInTable: boolean;
 };
 export type ResponsiblePersonDto = {
-  readonly id: string; readonly name: string; readonly isActive: boolean; readonly updatedAt: string;
+  readonly id: string;
+  readonly name: string;
+  readonly isActive: boolean;
+  readonly updatedAt: string;
   readonly gender: 'MASCULINE' | 'FEMININE' | null;
   readonly attributeValues: readonly { readonly attributeId: string; readonly value: string }[];
   readonly locationIds: readonly string[];
 };
-export type InflectedValueDto = { readonly text: string; readonly warning: 'GENDER_UNKNOWN' | 'NAME_NOT_RECOGNIZED' | null };
+export type InflectedValueDto = {
+  readonly text: string;
+  readonly warning: 'GENDER_UNKNOWN' | 'NAME_NOT_RECOGNIZED' | null;
+};
 export type InflectionRequestDto = {
-  readonly text: string; readonly grammaticalCase: GrammaticalCase;
-  readonly as: 'PERSON_NAME' | 'PHRASE'; readonly gender: 'MASCULINE' | 'FEMININE' | null;
+  readonly text: string;
+  readonly grammaticalCase: GrammaticalCase;
+  readonly as: 'PERSON_NAME' | 'PHRASE';
+  readonly gender: 'MASCULINE' | 'FEMININE' | null;
 };
 export type GeneratedDocumentSummaryDto = {
-  readonly id: string; readonly templateId: string | null; readonly templateName: string;
-  readonly documentId: string | null; readonly title: string; readonly fileName: string;
-  readonly createdAt: string; readonly updatedAt: string; readonly documentLabel: string | null;
+  readonly id: string;
+  readonly templateId: string | null;
+  readonly templateName: string;
+  readonly documentId: string | null;
+  readonly title: string;
+  readonly fileName: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly documentLabel: string | null;
 };
-export type GeneratedDocumentSearchRequest = { readonly query: string; readonly templateId?: string; readonly documentId?: string; readonly limit: number; readonly offset: number };
-export type GeneratedDocumentValuesDto = { readonly templateId: string; readonly values: GenerationValuesRequest; readonly discardedLabels: readonly string[] };
+export type GeneratedDocumentSearchRequest = {
+  readonly query: string;
+  readonly templateId?: string;
+  readonly documentId?: string;
+  readonly limit: number;
+  readonly offset: number;
+};
+export type GeneratedDocumentValuesDto = {
+  readonly templateId: string;
+  readonly values: GenerationValuesRequest;
+  readonly discardedLabels: readonly string[];
+};
 export type OpenReadOnlyCopyOutcomeDto = { readonly status: 'OPENED' | 'REVEALED' };
 
 export type AccountingApi = Readonly<{
   documentTemplates: Readonly<{
     list(): Promise<Result<readonly TemplateSummaryDto[]>>;
     get(id: string): Promise<Result<DocumentTemplateDetailsDto>>;
-    import(): Promise<Result<{ readonly status: 'CREATED'; readonly id: string } | { readonly status: 'CANCELLED' }>>;
+    import(): Promise<
+      Result<{ readonly status: 'CREATED'; readonly id: string } | { readonly status: 'CANCELLED' }>
+    >;
     rename(id: string, name: string): Promise<Result<void>>;
     delete(id: string): Promise<Result<void>>;
     openOriginal(id: string): Promise<Result<OpenReadOnlyCopyOutcomeDto>>;
-    setFieldKind(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly kind: TemplateFieldKind; readonly attributeId: string | null; readonly role: TemplateFieldRoleChoiceDto | null }): Promise<Result<void>>;
-    setFieldCase(request: { readonly id: string; readonly list: string | null; readonly name: string; readonly grammaticalCase: GrammaticalCase }): Promise<Result<void>>;
+    setFieldKind(request: {
+      readonly id: string;
+      readonly list: string | null;
+      readonly name: string;
+      readonly kind: TemplateFieldKind;
+      readonly attributeId: string | null;
+      readonly role: TemplateFieldRoleChoiceDto | null;
+    }): Promise<Result<void>>;
+    setFieldCase(request: {
+      readonly id: string;
+      readonly list: string | null;
+      readonly name: string;
+      readonly grammaticalCase: GrammaticalCase;
+    }): Promise<Result<void>>;
     inflect(items: readonly InflectionRequestDto[]): Promise<Result<readonly InflectedValueDto[]>>;
-    createRole(request: { readonly id: string; readonly list: string | null; readonly name: string }): Promise<Result<TemplateRoleDto>>;
-    renameRole(request: { readonly id: string; readonly roleId: string; readonly name: string }): Promise<Result<void>>;
+    createRole(request: {
+      readonly id: string;
+      readonly list: string | null;
+      readonly name: string;
+    }): Promise<Result<TemplateRoleDto>>;
+    renameRole(request: {
+      readonly id: string;
+      readonly roleId: string;
+      readonly name: string;
+    }): Promise<Result<void>>;
     deleteRole(request: { readonly id: string; readonly roleId: string }): Promise<Result<void>>;
   }>;
   locations: Readonly<{
@@ -699,17 +783,31 @@ export type AccountingApi = Readonly<{
     listAttributes(): Promise<Result<readonly PersonAttributeDto[]>>;
     createAttribute(name: string): Promise<Result<PersonAttributeDto>>;
     renameAttribute(request: { readonly id: string; readonly name: string }): Promise<Result<void>>;
-    setAttributeShownInTable(request: { readonly id: string; readonly shown: boolean }): Promise<Result<void>>;
+    setAttributeShownInTable(request: {
+      readonly id: string;
+      readonly shown: boolean;
+    }): Promise<Result<void>>;
     activateAttribute(id: string): Promise<Result<void>>;
     deactivateAttribute(id: string): Promise<Result<void>>;
     deleteAttribute(id: string): Promise<Result<void>>;
-    list(request: { readonly includeInactive?: boolean }): Promise<Result<readonly ResponsiblePersonDto[]>>;
+    list(request: {
+      readonly includeInactive?: boolean;
+    }): Promise<Result<readonly ResponsiblePersonDto[]>>;
     create(request: ResponsiblePersonCreateRequest): Promise<Result<{ readonly id: string }>>;
     update(request: ResponsiblePersonUpdateRequest): Promise<Result<void>>;
   }>;
   generatedDocuments: Readonly<{
-    generate(request: { readonly templateId: string; readonly values: GenerationValuesRequest; readonly title: string; readonly documentId: string | null }): Promise<Result<{ readonly id: string; readonly fileName: string }>>;
-    list(request: GeneratedDocumentSearchRequest): Promise<Result<{ readonly items: readonly GeneratedDocumentSummaryDto[]; readonly total: number }>>;
+    generate(request: {
+      readonly templateId: string;
+      readonly values: GenerationValuesRequest;
+      readonly title: string;
+      readonly documentId: string | null;
+    }): Promise<Result<{ readonly id: string; readonly fileName: string }>>;
+    list(
+      request: GeneratedDocumentSearchRequest,
+    ): Promise<
+      Result<{ readonly items: readonly GeneratedDocumentSummaryDto[]; readonly total: number }>
+    >;
     getValues(id: string): Promise<Result<GeneratedDocumentValuesDto>>;
     rename(id: string, title: string): Promise<Result<void>>;
     link(id: string, documentId: string): Promise<Result<void>>;
@@ -724,7 +822,10 @@ export type AccountingApi = Readonly<{
     search(request: InventorySearchRequest): Promise<Result<PageDto<InventorySummaryDto>>>;
     getCard(id: string): Promise<Result<InventoryCardDto | null>>;
     create(request: InventoryCreateRequest): Promise<Result<InventorySummaryDto>>;
-    update(id: string, request: InventoryUpdateRequest['request']): Promise<Result<InventorySummaryDto>>;
+    update(
+      id: string,
+      request: InventoryUpdateRequest['request'],
+    ): Promise<Result<InventorySummaryDto>>;
     archive(id: string): Promise<Result<void>>;
     exportList(request: InventoryExportListRequest): Promise<Result<InventoryExportOutcomeDto>>;
     openExport(request: InventoryOpenExportRequest): Promise<Result<InventoryExportOpenOutcomeDto>>;
@@ -738,7 +839,9 @@ export type AccountingApi = Readonly<{
     setTags(request: RecordTagsRequest): Promise<Result<readonly string[]>>;
     list(request: OperationJournalRequest): Promise<Result<PageDto<OperationJournalRowDto>>>;
     getCard(id: string): Promise<Result<OperationCardDto | null>>;
-    availableBalances(request: OperationAvailableBalancesRequest): Promise<Result<readonly AvailableBalanceDto[]>>;
+    availableBalances(
+      request: OperationAvailableBalancesRequest,
+    ): Promise<Result<readonly AvailableBalanceDto[]>>;
     sourcePeople(request: OperationSourcePeopleRequest): Promise<Result<readonly string[]>>;
   }>;
   operationTypes: Readonly<{
@@ -772,9 +875,15 @@ export type AccountingApi = Readonly<{
     rename(request: DocumentTypeRenameRequest): Promise<Result<DocumentTypeDto>>;
     setRequiredFields(request: DocumentTypeRequiredFieldsRequest): Promise<Result<DocumentTypeDto>>;
     setCausesMovement(request: DocumentTypeCausesMovementRequest): Promise<Result<DocumentTypeDto>>;
-    listStatuses(request: DocumentTypeStatusesRequest): Promise<Result<readonly DocumentTypeStatusDto[]>>;
-    setStatusRoute(request: DocumentTypeStatusRouteRequest): Promise<Result<readonly DocumentTypeStatusDto[]>>;
-    setStatusFinality(request: DocumentTypeStatusFinalityRequest): Promise<Result<DocumentTypeStatusDto>>;
+    listStatuses(
+      request: DocumentTypeStatusesRequest,
+    ): Promise<Result<readonly DocumentTypeStatusDto[]>>;
+    setStatusRoute(
+      request: DocumentTypeStatusRouteRequest,
+    ): Promise<Result<readonly DocumentTypeStatusDto[]>>;
+    setStatusFinality(
+      request: DocumentTypeStatusFinalityRequest,
+    ): Promise<Result<DocumentTypeStatusDto>>;
     deactivate(request: DocumentTypeDeactivateRequest): Promise<Result<DocumentTypeDto>>;
   }>;
   references: Readonly<{

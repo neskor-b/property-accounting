@@ -387,13 +387,16 @@ it('converts safe posted duplicate sums above the editable line maximum', async 
     ('i','a','p','c1',600000000000,'06'),('i','a','p','c2',600000000000,'06'),('i','a','p','c3',1,'06');`);
   const original = rows(sqlite, 'operation_lines');
   expect(await execute(sqlite)).toMatchObject({ ok: true });
-  expect(sqlite.prepare('SELECT quantity_milli FROM balances WHERE quantity_milli>0').all())
-    .toEqual([{ quantity_milli: 1_200_000_000_001 }]);
-  expect(rows(sqlite, 'operation_lines').map(row => {
-    const { served_since: ignored, ...line } = row as Record<string, unknown>;
-    void ignored;
-    return line;
-  })).toEqual(original);
+  expect(
+    sqlite.prepare('SELECT quantity_milli FROM balances WHERE quantity_milli>0').all(),
+  ).toEqual([{ quantity_milli: 1_200_000_000_001 }]);
+  expect(
+    rows(sqlite, 'operation_lines').map((row) => {
+      const { served_since: ignored, ...line } = row as Record<string, unknown>;
+      void ignored;
+      return line;
+    }),
+  ).toEqual(original);
 });
 
 it('refuses above-limit editable draft sums with rollback and no sealed output', async () => {
@@ -404,12 +407,16 @@ it('refuses above-limit editable draft sums with rollback and no sealed output',
   draft(sqlite);
   sqlite.exec("UPDATE operation_lines SET quantity_milli=600000000000 WHERE operation_id='draft'");
   const candidateBefore = sqlite.serialize();
-  expect(await execute(sqlite)).toMatchObject({ ok: false, error: { code: 'TRANSITION_QUANTITY_OVERFLOW' } });
+  expect(await execute(sqlite)).toMatchObject({
+    ok: false,
+    error: { code: 'TRANSITION_QUANTITY_OVERFLOW' },
+  });
   expect(sqlite.serialize()).toEqual(candidateBefore);
   sqlite.close();
   const sourceBefore = readFileSync(source);
-  expect(await transitionServiceDateSource({ sourcePath: source, outputPath: output }))
-    .toMatchObject({ ok: false, error: { code: 'TRANSITION_QUANTITY_OVERFLOW' } });
+  expect(
+    await transitionServiceDateSource({ sourcePath: source, outputPath: output }),
+  ).toMatchObject({ ok: false, error: { code: 'TRANSITION_QUANTITY_OVERFLOW' } });
   expect(readFileSync(source)).toEqual(sourceBefore);
   expect(() => readFileSync(output)).toThrow();
 });

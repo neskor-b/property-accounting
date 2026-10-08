@@ -5,7 +5,6 @@ import { DocumentLinksTab } from './DocumentLinksTab';
 import { DocumentOperationsTab } from './DocumentOperationsTab';
 import type { DocumentCardDto } from '../../../../shared/contracts';
 
-
 interface DocumentCardTabsProps {
   document: DocumentCardDto;
   tab: DocumentCardTab;

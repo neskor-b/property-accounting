@@ -113,7 +113,10 @@ describe('CreateBackup', () => {
     const { gateway, backup } = gatewayWith({
       createSnapshot: vi.fn(async () => ({
         ok: false as const,
-        error: { code: 'STORAGE_FAILURE' as const, message: 'Не вдалося виконати операцію з даними' },
+        error: {
+          code: 'STORAGE_FAILURE' as const,
+          message: 'Не вдалося виконати операцію з даними',
+        },
       })),
     });
 

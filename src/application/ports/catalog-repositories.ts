@@ -1,5 +1,8 @@
 import type { InventoryDetailsInput } from '../../domain/inventory';
-import type { InventoryServiceState, ServiceStateFilter } from '../../domain/inventory-service-term';
+import type {
+  InventoryServiceState,
+  ServiceStateFilter,
+} from '../../domain/inventory-service-term';
 import type { MovementPrimitive } from '../../domain/movement';
 import type { OperationState } from '../../domain/operations';
 import type { DocumentDetails, DocumentError, DocumentInput } from '../../domain/documents';
@@ -166,7 +169,8 @@ export type ReferenceInactiveError = {
   readonly referenceId: string;
 };
 
-export type InventoryError = StorageError
+export type InventoryError =
+  | StorageError
   | {
       readonly code:
         | 'INVENTORY_NUMBER_REQUIRED'
@@ -183,11 +187,11 @@ export type InventoryError = StorageError
   | RecordNotFoundError<'INVENTORY_CATEGORY'>
   | ReferenceInactiveError;
 
-export type ReferenceError = StorageError
-  | ReferenceNameFailure
-  | RecordNotFoundError<ReferenceKind>;
+export type ReferenceError =
+  StorageError | ReferenceNameFailure | RecordNotFoundError<ReferenceKind>;
 
-export type DocumentCatalogError = DocumentError
+export type DocumentCatalogError =
+  | DocumentError
   | {
       readonly code: 'DOCUMENT_HAS_OPERATIONS';
       readonly message: string;
@@ -210,10 +214,7 @@ export type DocumentCatalogError = DocumentError
 export class CatalogQueryError extends Error {
   public readonly code: 'STORAGE_FAILURE' | 'CATALOG_VALUE_OVERFLOW';
 
-  public constructor(
-    code: CatalogQueryError['code'],
-    message: string,
-  ) {
+  public constructor(code: CatalogQueryError['code'], message: string) {
     super(message);
     this.name = 'CatalogQueryError';
     this.code = code;
@@ -308,27 +309,15 @@ export interface DocumentRepository {
   delete(id: string): Promise<Result<void, DocumentCatalogError>>;
   list(query: DocumentSearch): Promise<Page<DocumentDto>>;
   getCard(id: string): Promise<DocumentCardDto | null>;
-  create(
-    input: DocumentInput,
-  ): Promise<Result<DocumentSaveResult, DocumentCatalogError>>;
+  create(input: DocumentInput): Promise<Result<DocumentSaveResult, DocumentCatalogError>>;
   update(
     id: string,
     input: DocumentDetails,
   ): Promise<Result<DocumentSaveResult, DocumentCatalogError>>;
-  setStatus(
-    id: string,
-    statusId: string,
-  ): Promise<Result<DocumentDto, DocumentCatalogError>>;
-  setSigned(
-    id: string,
-    isSigned: boolean,
-  ): Promise<Result<DocumentDto, DocumentCatalogError>>;
-  linkDocuments(
-    input: LinkDocumentsInput,
-  ): Promise<Result<void, DocumentCatalogError>>;
-  unlinkDocuments(
-    input: LinkDocumentsInput,
-  ): Promise<Result<void, DocumentCatalogError>>;
+  setStatus(id: string, statusId: string): Promise<Result<DocumentDto, DocumentCatalogError>>;
+  setSigned(id: string, isSigned: boolean): Promise<Result<DocumentDto, DocumentCatalogError>>;
+  linkDocuments(input: LinkDocumentsInput): Promise<Result<void, DocumentCatalogError>>;
+  unlinkDocuments(input: LinkDocumentsInput): Promise<Result<void, DocumentCatalogError>>;
 }
 
 /** A card's summary plus its full holder distribution (the same shape `getCard` returns as
@@ -358,19 +347,13 @@ export type ReferenceDto = {
 
 export interface ReferenceRepository {
   list(kind: ReferenceKind, includeInactive: boolean): Promise<readonly ReferenceDto[]>;
-  create(
-    kind: ReferenceKind,
-    name: string,
-  ): Promise<Result<ReferenceDto, ReferenceError>>;
+  create(kind: ReferenceKind, name: string): Promise<Result<ReferenceDto, ReferenceError>>;
   update(
     kind: ReferenceKind,
     id: string,
     name: string,
   ): Promise<Result<ReferenceDto, ReferenceError>>;
-  deactivate(
-    kind: ReferenceKind,
-    id: string,
-  ): Promise<Result<void, ReferenceError>>;
+  deactivate(kind: ReferenceKind, id: string): Promise<Result<void, ReferenceError>>;
 }
 
 /**

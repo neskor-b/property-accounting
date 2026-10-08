@@ -13,14 +13,21 @@ const linkSchema = z.object({
   documentId: z.string().trim().min(1, 'Оберіть документ'),
 });
 
-export function LinkDocumentDialog({ generated, onClose }: {
+export function LinkDocumentDialog({
+  generated,
+  onClose,
+}: {
   readonly generated: GeneratedDocumentSummaryDto;
   readonly onClose: () => void;
 }) {
   const inputId = useId();
   const { notification } = AntdApp.useApp();
   const link = useGeneratedDocumentLinkMutation();
-  const { control, handleSubmit, formState } = useForm<z.input<typeof linkSchema>, unknown, z.output<typeof linkSchema>>({
+  const { control, handleSubmit, formState } = useForm<
+    z.input<typeof linkSchema>,
+    unknown,
+    z.output<typeof linkSchema>
+  >({
     resolver: zodResolver(linkSchema),
     defaultValues: { documentId: '' },
   });
@@ -74,7 +81,9 @@ export function LinkDocumentDialog({ generated, onClose }: {
                 onChange={field.onChange}
                 onBlur={field.onBlur}
                 disabled={link.isPending}
-                emptyNotice={<Typography.Text type="secondary">Документів ще немає</Typography.Text>}
+                emptyNotice={
+                  <Typography.Text type="secondary">Документів ще немає</Typography.Text>
+                }
                 popupAction={null}
               />
             )}

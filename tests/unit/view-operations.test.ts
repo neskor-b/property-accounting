@@ -38,7 +38,7 @@ describe('ViewOperations.list', () => {
     expect(received[0].state).toBe('ALL');
   });
 
-  it('обмежує сторінку та відкидає від\'ємний зсув', async () => {
+  it("обмежує сторінку та відкидає від'ємний зсув", async () => {
     const { received, repository } = recordingRepository();
     await new ViewOperations(repository).list({ limit: 5000, offset: -3 });
     expect(received[0].limit).toBe(200);

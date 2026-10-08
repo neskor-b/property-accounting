@@ -1,11 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import {
-  allocateLineValue,
-  type LineValueHolder,
-} from '../../domain/inventory';
-import {
-  CatalogQueryError,
-} from '../../application/ports/catalog-repositories';
+import { allocateLineValue, type LineValueHolder } from '../../domain/inventory';
+import { CatalogQueryError } from '../../application/ports/catalog-repositories';
 import type {
   ConfigurationCountsDto,
   HomeDashboardContentDto,
@@ -68,9 +63,7 @@ function distributionComparator(
     : (left.referenceId ?? '').localeCompare(right.referenceId ?? '');
 }
 
-function mapDocumentReminder(
-  row: DocumentReminderRow,
-): HomeDocumentReminderDto {
+function mapDocumentReminder(row: DocumentReminderRow): HomeDocumentReminderDto {
   return {
     documentId: row.documentId,
     documentTypeName: row.documentTypeName,
@@ -80,9 +73,7 @@ function mapDocumentReminder(
   };
 }
 
-function mapOperationReminder(
-  row: OperationReminderRow,
-): HomeOperationReminderDto {
+function mapOperationReminder(row: OperationReminderRow): HomeOperationReminderDto {
   return {
     operationId: row.operationId,
     operationTypeName: row.operationTypeName,
@@ -133,22 +124,23 @@ export class SqliteHomeQueries implements HomeQueryRepository {
       if (error instanceof CatalogQueryError) {
         throw error;
       }
-      throw new CatalogQueryError(
-        'STORAGE_FAILURE',
-        'Не вдалося завантажити головну сторінку',
-      );
+      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося завантажити головну сторінку');
     }
   }
 
   public async getConfigurationCounts(): Promise<ConfigurationCountsDto> {
     try {
-      return this.sqlite.prepare(`
+      return this.sqlite
+        .prepare(
+          `
         SELECT
           (SELECT COUNT(*) FROM statuses WHERE is_active = 1) AS activeStatusCount,
           (SELECT COUNT(*) FROM document_types WHERE is_active = 1) AS activeDocumentTypeCount,
           (SELECT COUNT(*) FROM operation_types WHERE is_active = 1) AS activeOperationTypeCount,
           (SELECT COUNT(*) FROM locations WHERE is_active = 1) AS activeLocationCount
-      `).get() as ConfigurationCountsDto;
+      `,
+        )
+        .get() as ConfigurationCountsDto;
     } catch {
       throw new CatalogQueryError(
         'STORAGE_FAILURE',
@@ -158,7 +150,9 @@ export class SqliteHomeQueries implements HomeQueryRepository {
   }
 
   private readPositiveBalances(): BalanceRow[] {
-    return this.sqlite.prepare(`
+    return this.sqlite
+      .prepare(
+        `
       SELECT
         balances.inventory_item_id AS inventoryItemId,
         inventory_items.unit_price_minor AS unitPriceMinor,
@@ -173,7 +167,9 @@ export class SqliteHomeQueries implements HomeQueryRepository {
       LEFT JOIN responsible_people
         ON responsible_people.id = balances.responsible_person_id
       WHERE balances.quantity_milli > 0
-    `).all() as BalanceRow[];
+    `,
+      )
+      .all() as BalanceRow[];
   }
 
   private buildOverview(rows: readonly BalanceRow[]): {
@@ -227,7 +223,8 @@ export class SqliteHomeQueries implements HomeQueryRepository {
       }
       for (const holder of allocation.value) {
         totalValueMinor = addSafe(totalValueMinor, holder.valueMinor);
-        const locationName = namesByHolder.get(`location:${holder.locationId}`)?.name ?? holder.locationId;
+        const locationName =
+          namesByHolder.get(`location:${holder.locationId}`)?.name ?? holder.locationId;
         const location = locationValues.get(holder.locationId);
         locationValues.set(holder.locationId, {
           referenceId: holder.locationId,
@@ -263,7 +260,8 @@ export class SqliteHomeQueries implements HomeQueryRepository {
           positionCount: locationPerson?.positionCount ?? 0,
         });
         const locationPersonKey = `${holder.locationId}:${personKey}`;
-        const locationPersonPositions = positionIdsByLocationPerson.get(locationPersonKey) ?? new Set<string>();
+        const locationPersonPositions =
+          positionIdsByLocationPerson.get(locationPersonKey) ?? new Set<string>();
         locationPersonPositions.add(inventoryItemId);
         positionIdsByLocationPerson.set(locationPersonKey, locationPersonPositions);
       }
@@ -276,7 +274,9 @@ export class SqliteHomeQueries implements HomeQueryRepository {
         children: [...(peopleByLocation.get(location.referenceId ?? '')?.entries() ?? [])]
           .map(([personKey, person]) => ({
             ...person,
-            positionCount: positionIdsByLocationPerson.get(`${location.referenceId ?? ''}:${personKey}`)?.size ?? 0,
+            positionCount:
+              positionIdsByLocationPerson.get(`${location.referenceId ?? ''}:${personKey}`)?.size ??
+              0,
           }))
           .sort(distributionComparator),
       }))
@@ -299,10 +299,10 @@ export class SqliteHomeQueries implements HomeQueryRepository {
     };
   }
 
-  private readDocumentReminders(
-    predicate: string,
-  ): HomeReminderGroupDto<HomeDocumentReminderDto> {
-    const rows = this.sqlite.prepare(`
+  private readDocumentReminders(predicate: string): HomeReminderGroupDto<HomeDocumentReminderDto> {
+    const rows = this.sqlite
+      .prepare(
+        `
       SELECT
         documents.id AS documentId,
         document_types.name AS documentTypeName,
@@ -316,7 +316,9 @@ export class SqliteHomeQueries implements HomeQueryRepository {
       WHERE ${predicate}
       ORDER BY documents.created_at DESC, documents.id DESC
       LIMIT 5
-    `).all() as DocumentReminderRow[];
+    `,
+      )
+      .all() as DocumentReminderRow[];
     return {
       totalCount: rows[0]?.totalCount ?? 0,
       items: rows.map(mapDocumentReminder),
@@ -324,7 +326,9 @@ export class SqliteHomeQueries implements HomeQueryRepository {
   }
 
   private readOperationReminders(): HomeReminderGroupDto<HomeOperationReminderDto> {
-    const rows = this.sqlite.prepare(`
+    const rows = this.sqlite
+      .prepare(
+        `
       SELECT
         operations.id AS operationId,
         operation_types.name AS operationTypeName,
@@ -339,7 +343,9 @@ export class SqliteHomeQueries implements HomeQueryRepository {
       WHERE operations.state = 'DRAFT'
       ORDER BY operations.created_at DESC, operations.id DESC
       LIMIT 5
-    `).all() as OperationReminderRow[];
+    `,
+      )
+      .all() as OperationReminderRow[];
     return {
       totalCount: rows[0]?.totalCount ?? 0,
       items: rows.map(mapOperationReminder),
@@ -347,11 +353,15 @@ export class SqliteHomeQueries implements HomeQueryRepository {
   }
 
   private readQuickActions(): readonly OperationTypeRow[] {
-    return this.sqlite.prepare(`
+    return this.sqlite
+      .prepare(
+        `
       SELECT id AS operationTypeId, name, primitive
       FROM operation_types
       WHERE is_active = 1
       ORDER BY primitive, name, id
-    `).all() as OperationTypeRow[];
+    `,
+      )
+      .all() as OperationTypeRow[];
   }
 }

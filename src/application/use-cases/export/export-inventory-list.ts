@@ -24,8 +24,7 @@ export type ExportInventoryListDescription = {
 };
 
 export type ExportInventoryListError =
-  | SpreadsheetWriteError
-  | { readonly code: 'EXPORT_EMPTY_SELECTION'; readonly message: string };
+  SpreadsheetWriteError | { readonly code: 'EXPORT_EMPTY_SELECTION'; readonly message: string };
 
 const columns: SpreadsheetTable['columns'] = [
   { title: '№ п/п', width: 6 },
@@ -91,7 +90,9 @@ type ExportLine = {
 };
 
 /** The same label the document field and the filter chip show (§8.2). */
-function documentHeadingLabel(document: Pick<DocumentDto, 'documentTypeName' | 'number' | 'documentDate'>): string {
+function documentHeadingLabel(
+  document: Pick<DocumentDto, 'documentTypeName' | 'number' | 'documentDate'>,
+): string {
   const label = `${document.documentTypeName} · ${document.number ?? 'Без номера'}`;
   return document.documentDate ? `${label} · ${document.documentDate}` : label;
 }
@@ -254,7 +255,12 @@ export class ExportInventoryList {
       }
     }
     if (filters.documentId) {
-      const page = await this.documents.list({ query: '', ids: [filters.documentId], limit: 1, offset: 0 });
+      const page = await this.documents.list({
+        query: '',
+        ids: [filters.documentId],
+        limit: 1,
+        offset: 0,
+      });
       const document = page.items[0];
       if (document) {
         lines.push(`Документ: ${documentHeadingLabel(document)}`);
@@ -268,7 +274,10 @@ export class ExportInventoryList {
     return lines;
   }
 
-  private displayedQuantityMilli(row: InventoryExportRow, holderScope: InventoryHolderScope): number {
+  private displayedQuantityMilli(
+    row: InventoryExportRow,
+    holderScope: InventoryHolderScope,
+  ): number {
     return holderScope === 'HOLDER' && row.holderQuantityMilli !== null
       ? row.holderQuantityMilli
       : row.totalQuantityMilli;

@@ -3,10 +3,7 @@ import { App as AntdApp, Form, Input, Modal } from 'antd';
 import { useId } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import {
-  failureNotification,
-  publicErrorOf,
-} from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 
 const referenceNameSchema = z.object({
   name: z.string().trim().min(1, 'Назва довідникового запису є обовʼязковою'),

@@ -1,5 +1,16 @@
 import { useState } from 'react';
-import { Alert, App as AntdApp, Button, Card, Empty, Flex, Popconfirm, Select, Space, Table } from 'antd';
+import {
+  Alert,
+  App as AntdApp,
+  Button,
+  Card,
+  Empty,
+  Flex,
+  Popconfirm,
+  Select,
+  Space,
+  Table,
+} from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { Link } from '@tanstack/react-router';
 import type { GeneratedDocumentSummaryDto } from '../../../../shared/contracts';
@@ -21,7 +32,12 @@ export function DocumentGeneratedFilesSection({ documentId }: { readonly documen
   const [page, setPage] = useState(1);
   const [choosingTemplate, setChoosingTemplate] = useState(false);
   const [templateId, setTemplateId] = useState<string | null>(null);
-  const files = useGeneratedDocumentListQuery({ documentId, query: '', limit: pageSize, offset: (page - 1) * pageSize });
+  const files = useGeneratedDocumentListQuery({
+    documentId,
+    query: '',
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+  });
   const templates = useTemplateListQuery();
   const open = useGeneratedDocumentOpenMutation();
   const saveAs = useGeneratedDocumentSaveAsMutation();
@@ -63,8 +79,12 @@ export function DocumentGeneratedFilesSection({ documentId }: { readonly documen
       description: result.fileName,
       btn: (
         <Flex gap="small">
-          <Button size="small" onClick={() => void openFile(result.id)}>Відкрити</Button>
-          <Button size="small" onClick={() => void saveFile(result.id)}>Зберегти як…</Button>
+          <Button size="small" onClick={() => void openFile(result.id)}>
+            Відкрити
+          </Button>
+          <Button size="small" onClick={() => void saveFile(result.id)}>
+            Зберегти як…
+          </Button>
         </Flex>
       ),
     });
@@ -73,13 +93,29 @@ export function DocumentGeneratedFilesSection({ documentId }: { readonly documen
   const columns: ColumnsType<GeneratedDocumentSummaryDto> = [
     { title: 'Назва', dataIndex: 'title' },
     { title: 'Шаблон', dataIndex: 'templateName' },
-    { title: 'Створено', dataIndex: 'createdAt', render: (value: string) => dateTimeFormat.format(new Date(value)) },
+    {
+      title: 'Створено',
+      dataIndex: 'createdAt',
+      render: (value: string) => dateTimeFormat.format(new Date(value)),
+    },
     {
       title: 'Дії',
       render: (_value: unknown, file) => (
         <Space wrap>
-          <Button type="link" onClick={() => void openFile(file.id)} loading={open.isPending && open.variables === file.id}>Відкрити</Button>
-          <Button type="link" onClick={() => void saveFile(file.id)} loading={saveAs.isPending && saveAs.variables === file.id}>Зберегти як…</Button>
+          <Button
+            type="link"
+            onClick={() => void openFile(file.id)}
+            loading={open.isPending && open.variables === file.id}
+          >
+            Відкрити
+          </Button>
+          <Button
+            type="link"
+            onClick={() => void saveFile(file.id)}
+            loading={saveAs.isPending && saveAs.variables === file.id}
+          >
+            Зберегти як…
+          </Button>
           <Popconfirm
             title="Відв’язати файл від документа?"
             description="Файл залишиться у «Сформованих документах»."
@@ -87,7 +123,9 @@ export function DocumentGeneratedFilesSection({ documentId }: { readonly documen
             cancelText="Скасувати"
             onConfirm={() => unlinkFile(file.id)}
           >
-            <Button type="link" loading={unlink.isPending && unlink.variables === file.id}>Відв’язати</Button>
+            <Button type="link" loading={unlink.isPending && unlink.variables === file.id}>
+              Відв’язати
+            </Button>
           </Popconfirm>
         </Space>
       ),
@@ -95,40 +133,74 @@ export function DocumentGeneratedFilesSection({ documentId }: { readonly documen
   ];
 
   return (
-    <Card title="Сформовані файли" extra={(
-      <Space wrap>
-        {choosingTemplate ? (
-          <Select
-            aria-label="Виберіть шаблон для формування"
-            placeholder="Виберіть шаблон"
-            showSearch
-            optionFilterProp="label"
-            loading={templates.isLoading}
-            notFoundContent={templates.isLoading ? 'Завантаження шаблонів…'
-              : templates.isError ? <Button type="link" onClick={() => void templates.refetch()}>Повторити завантаження шаблонів</Button>
-                : templates.data?.length === 0 ? <Link to="/tools/document-templates">Імпортувати шаблон</Link>
-                  : 'За пошуком шаблонів не знайдено'}
-            style={{ minWidth: 240 }}
-            options={templates.data?.map((template) => ({ value: template.id, label: template.name })) ?? []}
-            onChange={(value: string) => {
-              setTemplateId(value);
-              setChoosingTemplate(false);
-            }}
-          />
-        ) : null}
-        <Button onClick={() => setChoosingTemplate((current) => !current)}>Сформувати з шаблону</Button>
-      </Space>
-    )}>
-      {templates.isError && choosingTemplate ? <Alert type="error" showIcon title="Не вдалося завантажити шаблони" /> : null}
-      {files.isError ? <Alert type="error" showIcon title="Не вдалося завантажити сформовані файли" /> : (
+    <Card
+      title="Сформовані файли"
+      extra={
+        <Space wrap>
+          {choosingTemplate ? (
+            <Select
+              aria-label="Виберіть шаблон для формування"
+              placeholder="Виберіть шаблон"
+              showSearch
+              optionFilterProp="label"
+              loading={templates.isLoading}
+              notFoundContent={
+                templates.isLoading ? (
+                  'Завантаження шаблонів…'
+                ) : templates.isError ? (
+                  <Button type="link" onClick={() => void templates.refetch()}>
+                    Повторити завантаження шаблонів
+                  </Button>
+                ) : templates.data?.length === 0 ? (
+                  <Link to="/tools/document-templates">Імпортувати шаблон</Link>
+                ) : (
+                  'За пошуком шаблонів не знайдено'
+                )
+              }
+              style={{ minWidth: 240 }}
+              options={
+                templates.data?.map((template) => ({ value: template.id, label: template.name })) ??
+                []
+              }
+              onChange={(value: string) => {
+                setTemplateId(value);
+                setChoosingTemplate(false);
+              }}
+            />
+          ) : null}
+          <Button onClick={() => setChoosingTemplate((current) => !current)}>
+            Сформувати з шаблону
+          </Button>
+        </Space>
+      }
+    >
+      {templates.isError && choosingTemplate ? (
+        <Alert type="error" showIcon title="Не вдалося завантажити шаблони" />
+      ) : null}
+      {files.isError ? (
+        <Alert type="error" showIcon title="Не вдалося завантажити сформовані файли" />
+      ) : (
         <Table
           rowKey="id"
           dataSource={[...(files.data?.items ?? [])]}
           columns={columns}
           loading={files.isLoading}
           scroll={{ x: 760 }}
-          locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Сформованих файлів ще немає" /> }}
-          pagination={{ current: page, pageSize, total: files.data?.total ?? 0, showSizeChanger: false, onChange: setPage }}
+          locale={{
+            emptyText: (
+              <Empty
+                image={Empty.PRESENTED_IMAGE_SIMPLE}
+                description="Сформованих файлів ще немає"
+              />
+            ),
+          }}
+          pagination={{
+            current: page,
+            pageSize,
+            total: files.data?.total ?? 0,
+            showSizeChanger: false,
+            onChange: setPage,
+          }}
         />
       )}
       {templateId ? (

@@ -36,8 +36,7 @@ function buildTagDraftSchema(existingLabels: readonly string[]) {
       })
       .refine(
         (value) =>
-          value.length === 0 ||
-          !existingLabels.some((existing) => fold(existing) === fold(value)),
+          value.length === 0 || !existingLabels.some((existing) => fold(existing) === fold(value)),
         { message: 'Така позначка вже є на цьому записі' },
       ),
   });

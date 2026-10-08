@@ -9,15 +9,11 @@ export type DocumentTypeRequirements = {
 
 export type DocumentTypeError = {
   readonly code:
-    | 'DOCUMENT_TYPE_NAME_REQUIRED'
-    | 'DUPLICATE_STATUS_CONFIGURATION'
-    | 'STATUS_ROUTE_REQUIRED';
+    'DOCUMENT_TYPE_NAME_REQUIRED' | 'DUPLICATE_STATUS_CONFIGURATION' | 'STATUS_ROUTE_REQUIRED';
   readonly message: string;
 };
 
-export function normalizeDocumentTypeName(
-  name: string,
-): Result<string, DocumentTypeError> {
+export function normalizeDocumentTypeName(name: string): Result<string, DocumentTypeError> {
   const normalized = name.trim();
   return normalized.length === 0
     ? err({

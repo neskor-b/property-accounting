@@ -59,10 +59,7 @@ export function encodeBackupContainer(input: {
     byteLength: input.body.byteLength,
     checksum: { algorithm: 'sha256', value: checksumOf(input.body) },
   };
-  return Buffer.concat([
-    Buffer.from(`${JSON.stringify(header)}\n`, 'utf8'),
-    input.body,
-  ]);
+  return Buffer.concat([Buffer.from(`${JSON.stringify(header)}\n`, 'utf8'), input.body]);
 }
 
 /**

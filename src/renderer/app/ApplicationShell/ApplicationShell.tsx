@@ -79,7 +79,13 @@ export function ApplicationShell() {
 
   return (
     <Layout className={styles.shell}>
-      <Sider width={240} collapsible collapsed={collapsed} trigger={null} className={styles.sidebar}>
+      <Sider
+        width={240}
+        collapsible
+        collapsed={collapsed}
+        trigger={null}
+        className={styles.sidebar}
+      >
         <div className={styles.sidebarContent}>
           <div className={styles.sidebarChrome} aria-hidden="true" />
           <div id={SIDEBAR_NAVIGATION_ID} className={styles.navigation}>

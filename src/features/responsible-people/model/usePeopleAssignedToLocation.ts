@@ -9,6 +9,10 @@ export function usePeopleAssignedToLocation(locationId: string): ReadonlySet<str
   const people = useResponsiblePeopleQuery({ includeInactive: false });
   return useMemo(() => {
     if (locationId === '' || !people.data) return none;
-    return new Set(people.data.filter((person) => person.locationIds.includes(locationId)).map((person) => person.id));
+    return new Set(
+      people.data
+        .filter((person) => person.locationIds.includes(locationId))
+        .map((person) => person.id),
+    );
   }, [locationId, people.data]);
 }

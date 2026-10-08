@@ -7,12 +7,23 @@ export type PersonLocationFailure =
 
 export type LocationPeopleFailure =
   | { code: 'PERSON_INACTIVE'; message: 'Особу деактивовано' }
-  | { code: 'CATALOG_RECORD_NOT_FOUND'; message: 'Відповідальну особу не знайдено'; recordType: 'RESPONSIBLE_PERSON'; recordId: string };
+  | {
+      code: 'CATALOG_RECORD_NOT_FOUND';
+      message: 'Відповідальну особу не знайдено';
+      recordType: 'RESPONSIBLE_PERSON';
+      recordId: string;
+    };
 
 type AssignableState = { id: string; isActive: boolean };
 
-const locationNotFound: PersonLocationFailure = { code: 'PERSON_LOCATION_NOT_FOUND', message: 'Місце зберігання не знайдено' };
-const locationInactive: PersonLocationFailure = { code: 'PERSON_LOCATION_INACTIVE', message: 'Місце зберігання деактивовано' };
+const locationNotFound: PersonLocationFailure = {
+  code: 'PERSON_LOCATION_NOT_FOUND',
+  message: 'Місце зберігання не знайдено',
+};
+const locationInactive: PersonLocationFailure = {
+  code: 'PERSON_LOCATION_INACTIVE',
+  message: 'Місце зберігання деактивовано',
+};
 
 /**
  * The request is the desired set. An entity deactivated since it was assigned stays valid, so it never
@@ -59,12 +70,18 @@ export function planLocationPeople(input: {
 }): Result<readonly string[], PersonLocationFailure | LocationPeopleFailure> {
   if (!input.location) return err(locationNotFound);
   const alreadyAssigned = new Set(input.current);
-  if (!input.location.isActive && input.requested.some((id) => !alreadyAssigned.has(id))) return err(locationInactive);
+  if (!input.location.isActive && input.requested.some((id) => !alreadyAssigned.has(id)))
+    return err(locationInactive);
   return planAssignedSet<PersonLocationFailure | LocationPeopleFailure>({
     requested: input.requested,
     current: input.current,
     states: input.people,
-    notFound: (id) => ({ code: 'CATALOG_RECORD_NOT_FOUND', message: 'Відповідальну особу не знайдено', recordType: 'RESPONSIBLE_PERSON', recordId: id }),
+    notFound: (id) => ({
+      code: 'CATALOG_RECORD_NOT_FOUND',
+      message: 'Відповідальну особу не знайдено',
+      recordType: 'RESPONSIBLE_PERSON',
+      recordId: id,
+    }),
     inactive: { code: 'PERSON_INACTIVE', message: 'Особу деактивовано' },
   });
 }

@@ -196,7 +196,11 @@ describe('ExportInventoryList.execute', () => {
   });
 
   it('keeps a card with one holder in scope on a single row, with no position row above it', async () => {
-    const row = buildRow({ holderQuantityMilli: 2000, holderValueMinor: 2000, holders: twoHolders });
+    const row = buildRow({
+      holderQuantityMilli: 2000,
+      holderValueMinor: 2000,
+      holders: twoHolders,
+    });
     const writer = new FakeSpreadsheetWriter();
     const useCase = new ExportInventoryList(
       { listForExport: async () => [row] },
@@ -431,7 +435,11 @@ describe('ExportInventoryList.execute', () => {
       () => fixedNow,
     );
 
-    await useCase.execute({ filters: { query: '' }, holderScope: 'HOLDER', destinationPath: '/tmp/list.xlsx' });
+    await useCase.execute({
+      filters: { query: '' },
+      holderScope: 'HOLDER',
+      destinationPath: '/tmp/list.xlsx',
+    });
 
     expect(writer.lastTable?.columns[3]?.title).toBe('Книга / Аркуш');
     expect(writer.lastTable?.columns[4]?.title).toBe('Категорія');
@@ -455,12 +463,22 @@ describe('ExportInventoryList.execute', () => {
       () => fixedNow,
     );
 
-    await useCase.execute({ filters: { query: '' }, holderScope: 'TOTAL', destinationPath: '/tmp/list.xlsx' });
+    await useCase.execute({
+      filters: { query: '' },
+      holderScope: 'TOTAL',
+      destinationPath: '/tmp/list.xlsx',
+    });
 
     const [position, first, second, single, summary] = writer.lastTable?.rows ?? [];
     expect(position?.cells[4]).toEqual({ kind: 'TEXT', value: 'Меблі' });
-    expect(position?.cells[5]).toEqual({ kind: 'TEXT', value: 'в експлуатації: 20 з 25 · найдовше: 7 днів' });
-    expect(first?.cells[5]).toEqual({ kind: 'TEXT', value: 'в експлуатації з 15.09.2026 · 7 днів' });
+    expect(position?.cells[5]).toEqual({
+      kind: 'TEXT',
+      value: 'в експлуатації: 20 з 25 · найдовше: 7 днів',
+    });
+    expect(first?.cells[5]).toEqual({
+      kind: 'TEXT',
+      value: 'в експлуатації з 15.09.2026 · 7 днів',
+    });
     expect(second?.cells[5]).toEqual({ kind: 'TEXT', value: 'на зберіганні' });
     for (const holderRow of [first, second, summary]) {
       expect(holderRow?.cells[4]).toEqual({ kind: 'TEXT', value: '' });
@@ -532,7 +550,9 @@ describe('ExportInventoryList.execute', () => {
     }
 
     it('names the filtered document in the heading', async () => {
-      const heading = await headingFor([{ documentTypeName: 'Накладна', number: '12', documentDate: '2026-10-01' }]);
+      const heading = await headingFor([
+        { documentTypeName: 'Накладна', number: '12', documentDate: '2026-10-01' },
+      ]);
 
       expect(heading).toEqual([
         'Перелік майна',
@@ -543,7 +563,9 @@ describe('ExportInventoryList.execute', () => {
     });
 
     it('names a document without number or date', async () => {
-      const heading = await headingFor([{ documentTypeName: 'Накладна', number: null, documentDate: null }]);
+      const heading = await headingFor([
+        { documentTypeName: 'Накладна', number: null, documentDate: null },
+      ]);
 
       expect(heading).toContain('Документ: Накладна · Без номера');
     });

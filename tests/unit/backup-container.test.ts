@@ -30,9 +30,10 @@ describe('backup container', () => {
   });
 
   it('refuses a file that is not a backup', () => {
-    expect(
-      decodeBackupContainer(Buffer.from('що завгодно', 'utf8'), { schemaStamp: 2 }),
-    ).toEqual({ ok: false, error: { reason: 'NOT_A_BACKUP' } });
+    expect(decodeBackupContainer(Buffer.from('що завгодно', 'utf8'), { schemaStamp: 2 })).toEqual({
+      ok: false,
+      error: { reason: 'NOT_A_BACKUP' },
+    });
   });
 
   it('refuses a container whose format is newer than this application', () => {
@@ -79,10 +80,7 @@ describe('backup container', () => {
   });
 
   it('refuses a header longer than the bounded prefix', () => {
-    const oversized = Buffer.concat([
-      Buffer.from(' '.repeat(9 * 1024), 'utf8'),
-      container(),
-    ]);
+    const oversized = Buffer.concat([Buffer.from(' '.repeat(9 * 1024), 'utf8'), container()]);
 
     expect(decodeBackupContainer(oversized, { schemaStamp: 2 })).toEqual({
       ok: false,
@@ -93,7 +91,8 @@ describe('backup container', () => {
 
 describe('default backup file name', () => {
   it('carries the date of the copy', () => {
-    expect(defaultBackupFileName(new Date('2026-09-07T21:30:00.000Z')))
-      .toBe('property-accounting-2026-09-07.pabak');
+    expect(defaultBackupFileName(new Date('2026-09-07T21:30:00.000Z'))).toBe(
+      'property-accounting-2026-09-07.pabak',
+    );
   });
 });

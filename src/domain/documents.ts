@@ -41,10 +41,7 @@ function normalizeOptional(value: string | null): string | null {
   return normalized === '' ? null : normalized;
 }
 
-function requiredText(
-  value: string,
-  failure: DocumentError,
-): Result<string, DocumentError> {
+function requiredText(value: string, failure: DocumentError): Result<string, DocumentError> {
   const normalized = value.trim();
   return normalized.length === 0 ? err(failure) : ok(normalized);
 }

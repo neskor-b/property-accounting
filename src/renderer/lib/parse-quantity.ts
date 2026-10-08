@@ -17,7 +17,8 @@ export function parseQuantityMilli(value: string): number | null {
   }
   const [, wholeUnits, fractionalUnits = ''] = matched;
   const quantityMilli =
-    Number(wholeUnits) * quantityScale + Number(fractionalUnits.padEnd(quantityFractionDigits, '0'));
+    Number(wholeUnits) * quantityScale +
+    Number(fractionalUnits.padEnd(quantityFractionDigits, '0'));
   return Number.isSafeInteger(quantityMilli) && quantityMilli <= maximumQuantityMilli
     ? quantityMilli
     : null;

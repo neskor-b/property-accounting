@@ -2,7 +2,11 @@
 // registers, inventory categories) are configuration read by other features. Besides the read
 // hooks, the feature exports the one field and the one panel that edit a catalog, so a form can
 // create an entry without leaving it (specification §8.7).
-export { useReferenceOptions, useDeactivateReference, invalidateReferenceOptions } from './api/reference-api';
+export {
+  useReferenceOptions,
+  useDeactivateReference,
+  invalidateReferenceOptions,
+} from './api/reference-api';
 export { ReferenceSelect } from './ui/ReferenceSelect';
 
 // The settings screen mounts one ReferenceSection per catalog tab and reads only `tabLabel` from

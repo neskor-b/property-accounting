@@ -1,6 +1,9 @@
 import { Card, Tabs } from 'antd';
 import type { InventoryCardDto } from '../../../../shared/contracts';
-import { toInventoryCardTab, type InventoryCardTab } from '../../model/inventory-card-search-params';
+import {
+  toInventoryCardTab,
+  type InventoryCardTab,
+} from '../../model/inventory-card-search-params';
 import type { InventoryDetailsFormValues } from '../../model/inventory-form-schema';
 import { InventoryForm } from '../InventoryForm';
 import styles from './InventoryCardTabs.module.css';
@@ -43,7 +46,9 @@ export function InventoryCardTabs({
         {
           key: 'holders' satisfies InventoryCardTab,
           label: 'Розподіл',
-          children: <InventoryAllocationTab inventory={inventory} allocationView={allocationView} />,
+          children: (
+            <InventoryAllocationTab inventory={inventory} allocationView={allocationView} />
+          ),
         },
         {
           key: 'history' satisfies InventoryCardTab,

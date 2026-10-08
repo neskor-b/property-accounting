@@ -47,7 +47,8 @@ export type InventoryClock = {
 function inventoryArchiveNonzeroBalance(): InventoryError {
   return {
     code: 'INVENTORY_ARCHIVE_NONZERO_BALANCE',
-    message: 'Картку неможливо архівувати: залишок ненульовий. Спочатку спишіть майно до нульового залишку.',
+    message:
+      'Картку неможливо архівувати: залишок ненульовий. Спочатку спишіть майно до нульового залишку.',
   };
 }
 
@@ -103,7 +104,12 @@ export class ManageInventory<Transaction = unknown> {
     const written = await this.transactions.run<void, InventoryError>({
       persistenceFailure: inventoryStorageFailure,
       work: (transaction) => {
-        if (this.writer.inventoryNumberTaken(transaction, { inventoryNumber: card.inventoryNumber, exceptId: null })) {
+        if (
+          this.writer.inventoryNumberTaken(transaction, {
+            inventoryNumber: card.inventoryNumber,
+            exceptId: null,
+          })
+        ) {
           return err(inventoryNumberTaken());
         }
         const documentId = input.attachedDocumentId;
@@ -143,7 +149,12 @@ export class ManageInventory<Transaction = unknown> {
     const written = await this.transactions.run<void, InventoryError>({
       persistenceFailure: inventoryStorageFailure,
       work: (transaction) => {
-        if (this.writer.inventoryNumberTaken(transaction, { inventoryNumber: card.inventoryNumber, exceptId: id })) {
+        if (
+          this.writer.inventoryNumberTaken(transaction, {
+            inventoryNumber: card.inventoryNumber,
+            exceptId: id,
+          })
+        ) {
           return err(inventoryNumberTaken());
         }
         if (!this.writer.update(transaction, { id, card, timestamp: this.clock.now() })) {
@@ -167,7 +178,13 @@ export class ManageInventory<Transaction = unknown> {
   }
 
   private async readSummary(id: string): Promise<Result<InventorySummaryDto, InventoryError>> {
-    const page = await this.repository.search({ query: '', ids: [id], state: 'ALL', limit: 1, offset: 0 });
+    const page = await this.repository.search({
+      query: '',
+      ids: [id],
+      state: 'ALL',
+      limit: 1,
+      offset: 0,
+    });
     const summary = page.items[0];
     return summary ? ok(summary) : err(inventoryStorageFailure);
   }
@@ -183,11 +200,19 @@ export class ManageInventory<Transaction = unknown> {
     readonly card: { readonly bookId: string | null; readonly categoryId: string | null };
     readonly stored: { readonly bookId: string | null; readonly categoryId: string | null } | null;
   }): Promise<Result<void, InventoryError>> {
-    const book = await this.assertReferenceSelectable(accountingBook, input.card.bookId, input.stored?.bookId ?? null);
+    const book = await this.assertReferenceSelectable(
+      accountingBook,
+      input.card.bookId,
+      input.stored?.bookId ?? null,
+    );
     if (!book.ok) {
       return book;
     }
-    return this.assertReferenceSelectable(inventoryCategory, input.card.categoryId, input.stored?.categoryId ?? null);
+    return this.assertReferenceSelectable(
+      inventoryCategory,
+      input.card.categoryId,
+      input.stored?.categoryId ?? null,
+    );
   }
 
   private async assertReferenceSelectable(

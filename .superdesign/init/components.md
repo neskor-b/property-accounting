@@ -60,8 +60,13 @@ export function BackButton({ fallbackTo }: BackButtonProps) {
     navigate({ to: fallbackTo });
   }
   return (
-    <Button size="middle" type="text" aria-label="Назад"
-      icon={<ArrowLeftOutlined aria-hidden="true" />} onClick={goBack} />
+    <Button
+      size="middle"
+      type="text"
+      aria-label="Назад"
+      icon={<ArrowLeftOutlined aria-hidden="true" />}
+      onClick={goBack}
+    />
   );
 }
 ```
@@ -75,7 +80,11 @@ export function BackButton({ fallbackTo }: BackButtonProps) {
 import { Spin, Flex } from 'antd';
 export type LoadingStateProps = { description?: string };
 export function LoadingState({ description = 'Завантаження…' }: LoadingStateProps) {
-  return <Flex flex={1} justify="center" align="center"><Spin description={description} /></Flex>;
+  return (
+    <Flex flex={1} justify="center" align="center">
+      <Spin description={description} />
+    </Flex>
+  );
 }
 ```
 
@@ -88,7 +97,11 @@ export function LoadingState({ description = 'Завантаження…' }: Lo
 import { Alert, Flex } from 'antd';
 export type AlertStateProps = { description?: string };
 export function AlertState({ description = 'Сталася помилка' }: AlertStateProps) {
-  return <Flex flex={1} justify="center" align="center"><Alert type="error" showIcon title={description} /></Flex>;
+  return (
+    <Flex flex={1} justify="center" align="center">
+      <Alert type="error" showIcon title={description} />
+    </Flex>
+  );
 }
 ```
 
@@ -101,7 +114,11 @@ export function AlertState({ description = 'Сталася помилка' }: Al
 import { Empty, Flex } from 'antd';
 type EmptyStateProps = { description?: string };
 export function EmptyState({ description }: EmptyStateProps) {
-  return <Flex flex={1} justify="center" align="center"><Empty description={description} /></Flex>;
+  return (
+    <Flex flex={1} justify="center" align="center">
+      <Empty description={description} />
+    </Flex>
+  );
 }
 ```
 
@@ -126,20 +143,52 @@ export function InventorySummary({ inventory }: InventorySummaryProps) {
   return (
     <Card size="small">
       <Row gutter={32}>
-        <Col span={8}><Statistic title="Загальна кількість" value={inventory.totalQuantityMilli}
-          formatter={() => formatQuantity(inventory.totalQuantityMilli, inventory.unit)} /></Col>
-        <Col span={8}><Statistic title="Ціна за одиницю" value={inventory.unitPriceMinor}
-          formatter={() => formatInventoryHryvnia(inventory.unitPriceMinor)} /></Col>
-        <Col span={8}><Statistic title="Загальна вартість" value={inventory.totalValueMinor}
-          formatter={() => formatInventoryHryvnia(inventory.totalValueMinor)} /></Col>
+        <Col span={8}>
+          <Statistic
+            title="Загальна кількість"
+            value={inventory.totalQuantityMilli}
+            formatter={() => formatQuantity(inventory.totalQuantityMilli, inventory.unit)}
+          />
+        </Col>
+        <Col span={8}>
+          <Statistic
+            title="Ціна за одиницю"
+            value={inventory.unitPriceMinor}
+            formatter={() => formatInventoryHryvnia(inventory.unitPriceMinor)}
+          />
+        </Col>
+        <Col span={8}>
+          <Statistic
+            title="Загальна вартість"
+            value={inventory.totalValueMinor}
+            formatter={() => formatInventoryHryvnia(inventory.totalValueMinor)}
+          />
+        </Col>
       </Row>
       <Divider />
-      <Descriptions size="small" column={2} colon={false} items={[
-        { key: 'inventoryNumber', label: 'Інвентарний номер', children: <Typography.Text copyable>{inventory.inventoryNumber}</Typography.Text> },
-        { key: 'accountingBook', label: 'Книга обліку', children: accountingBook },
-        { key: 'createdAt', label: 'Створено', children: dayjs(inventory.createdAt).format('DD.MM.YYYY HH:mm') },
-        { key: 'updatedAt', label: 'Оновлено', children: dayjs(inventory.updatedAt).format('DD.MM.YYYY HH:mm') },
-      ]} />
+      <Descriptions
+        size="small"
+        column={2}
+        colon={false}
+        items={[
+          {
+            key: 'inventoryNumber',
+            label: 'Інвентарний номер',
+            children: <Typography.Text copyable>{inventory.inventoryNumber}</Typography.Text>,
+          },
+          { key: 'accountingBook', label: 'Книга обліку', children: accountingBook },
+          {
+            key: 'createdAt',
+            label: 'Створено',
+            children: dayjs(inventory.createdAt).format('DD.MM.YYYY HH:mm'),
+          },
+          {
+            key: 'updatedAt',
+            label: 'Оновлено',
+            children: dayjs(inventory.updatedAt).format('DD.MM.YYYY HH:mm'),
+          },
+        ]}
+      />
     </Card>
   );
 }

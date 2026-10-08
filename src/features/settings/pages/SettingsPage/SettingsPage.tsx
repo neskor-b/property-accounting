@@ -55,16 +55,26 @@ export function SettingsPage() {
             label: referenceCopy[section.kind].tabLabel,
             // Persons carry requisites, so their tab is their own section, not a ReferenceSection.
             // See architecture.md, "Відповідальні особи з реквізитами — власна фіча, відмінювання — у `main`".
-            children: section.kind === 'RESPONSIBLE_PERSON'
-              ? <ResponsiblePeopleSection query={query} searchField={searchField} />
-              : (
+            children:
+              section.kind === 'RESPONSIBLE_PERSON' ? (
+                <ResponsiblePeopleSection query={query} searchField={searchField} />
+              ) : (
                 <ReferenceSection
                   kind={section.kind}
                   query={query}
                   searchField={searchField}
-                  renderName={section.kind === 'LOCATION'
-                    ? (record) => <Link to="/settings/locations/$locationId" params={{ locationId: record.id }}>{record.name}</Link>
-                    : undefined}
+                  renderName={
+                    section.kind === 'LOCATION'
+                      ? (record) => (
+                          <Link
+                            to="/settings/locations/$locationId"
+                            params={{ locationId: record.id }}
+                          >
+                            {record.name}
+                          </Link>
+                        )
+                      : undefined
+                  }
                 />
               ),
           })),

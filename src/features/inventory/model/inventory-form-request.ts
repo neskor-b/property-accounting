@@ -15,16 +15,22 @@ function inventoryDetailsRequest(values: InventoryDetailsFormValues) {
 }
 
 /** A new card starts on storage: service begins only with a commissioning operation. */
-export function inventoryCreateRequestFrom(values: InventoryCreateFormValues): InventoryCreateRequest {
+export function inventoryCreateRequestFrom(
+  values: InventoryCreateFormValues,
+): InventoryCreateRequest {
   return {
     ...inventoryDetailsRequest(values),
     // The attachment belongs to the balance branch; a document picked before switching back to
     // «Поки лише картка» must not travel with a card-only request.
     attachedDocumentId:
-      values.entry === 'WITH_BALANCE' && values.attachedDocumentId !== '' ? values.attachedDocumentId : null,
+      values.entry === 'WITH_BALANCE' && values.attachedDocumentId !== ''
+        ? values.attachedDocumentId
+        : null,
   };
 }
 
-export function inventoryUpdateRequestFrom(values: InventoryDetailsFormValues): InventoryUpdateRequest['request'] {
+export function inventoryUpdateRequestFrom(
+  values: InventoryDetailsFormValues,
+): InventoryUpdateRequest['request'] {
   return inventoryDetailsRequest(values);
 }

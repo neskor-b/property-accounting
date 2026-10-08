@@ -1,8 +1,5 @@
 import { App as AntdApp, Button, Card, Flex, Popconfirm, Typography } from 'antd';
-import {
-  failureNotification,
-  publicErrorOf,
-} from '../../../../renderer/lib/invoke-accounting-api';
+import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useCreateBackupMutation, useRestoreBackupMutation } from '../../api/data-api';
 import { replacementOutcomeOf, type ReplacementOutcome } from '../../model/replacement-outcome';
 
@@ -64,15 +61,11 @@ export function BackupSection({ onReplacementFinished }: BackupSectionProps) {
     <Card id="backup" title="Резервна копія">
       <Flex vertical gap="small" align="flex-start">
         <Typography.Paragraph style={{ marginBottom: 0 }}>
-          Копія містить і дані обліку, і всю конфігурацію: типи операцій, типи документів,
-          статуси й довідники. Один файл, який відкривається на macOS і на Windows.
+          Копія містить і дані обліку, і всю конфігурацію: типи операцій, типи документів, статуси й
+          довідники. Один файл, який відкривається на macOS і на Windows.
         </Typography.Paragraph>
         <Flex gap="small">
-          <Button
-            type="primary"
-            loading={backup.isPending}
-            onClick={() => void createBackup()}
-          >
+          <Button type="primary" loading={backup.isPending} onClick={() => void createBackup()}>
             Створити резервну копію
           </Button>
           <Popconfirm

@@ -19,19 +19,13 @@ import type {
  * property.
  */
 export class ManageDocumentTypes {
-  public constructor(
-    private readonly repository: DocumentTypeAdministration,
-  ) {}
+  public constructor(private readonly repository: DocumentTypeAdministration) {}
 
-  public list(
-    includeInactive: boolean,
-  ): Result<readonly DocumentTypeDto[], AppError> {
+  public list(includeInactive: boolean): Result<readonly DocumentTypeDto[], AppError> {
     return this.repository.list(includeInactive);
   }
 
-  public create(
-    input: CreateDocumentTypeInput,
-  ): Result<DocumentTypeDto, AppError> {
+  public create(input: CreateDocumentTypeInput): Result<DocumentTypeDto, AppError> {
     const name = normalizeDocumentTypeName(input.name);
     if (!name.ok) {
       return err(name.error);
@@ -39,10 +33,7 @@ export class ManageDocumentTypes {
     return this.repository.create({ ...input, name: name.value });
   }
 
-  public rename(
-    documentTypeId: string,
-    name: string,
-  ): Result<DocumentTypeDto, AppError> {
+  public rename(documentTypeId: string, name: string): Result<DocumentTypeDto, AppError> {
     const normalized = normalizeDocumentTypeName(name);
     if (!normalized.ok) {
       return err(normalized.error);
@@ -79,9 +70,7 @@ export class ManageDocumentTypes {
     return this.repository.setCausesMovement(documentTypeId, false);
   }
 
-  public deactivate(
-    documentTypeId: string,
-  ): Result<DocumentTypeDto, AppError> {
+  public deactivate(documentTypeId: string): Result<DocumentTypeDto, AppError> {
     return this.repository.deactivate(documentTypeId);
   }
 

@@ -5,10 +5,7 @@ import type {
   StructureCheckDto,
 } from '../../ports/database-maintenance';
 import type { BalanceConsistencyRepository } from '../../ports/operation-repository';
-import {
-  resolveBalanceHealth,
-  type BalanceHealthDto,
-} from '../operations/balance-health';
+import { resolveBalanceHealth, type BalanceHealthDto } from '../operations/balance-health';
 
 export type DataIntegrityReportDto = {
   readonly checkedAt: string;
@@ -35,9 +32,7 @@ export class CheckDataIntegrity {
       return structure;
     }
 
-    const balances = resolveBalanceHealth(
-      await this.balanceConsistency.checkBalances(),
-    );
+    const balances = resolveBalanceHealth(await this.balanceConsistency.checkBalances());
     if (!balances.ok) {
       return balances;
     }

@@ -31,13 +31,16 @@ export function DocumentTypeMovementSwitch({ documentType }: DocumentTypeMovemen
             onChange={(causesMovement) =>
               void movement
                 .mutateAsync({ documentTypeId: documentType.id, causesMovement })
-                .catch(toastFailure('Не вдалося змінити можливість використання як підстави операції'))
+                .catch(
+                  toastFailure('Не вдалося змінити можливість використання як підстави операції'),
+                )
             }
           />
           <Typography.Text>Може бути підставою операції</Typography.Text>
         </Space>
         <Typography.Text type="secondary">
-          Вимкнути цю можливість не можна, якщо документ цього типу вже є підставою проведеної операції.
+          Вимкнути цю можливість не можна, якщо документ цього типу вже є підставою проведеної
+          операції.
         </Typography.Text>
       </Space>
     </Card>

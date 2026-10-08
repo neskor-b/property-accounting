@@ -55,7 +55,8 @@ function backupOf(context: DatabaseContext, destination: string) {
 
 afterEach(() => {
   for (const context of contexts.splice(0)) context.close();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true });
 });
 
 describe('working database replacement', () => {

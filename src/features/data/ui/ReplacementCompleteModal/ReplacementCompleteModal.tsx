@@ -27,9 +27,7 @@ export function ReplacementCompleteModal({ outcome }: ReplacementCompleteModalPr
           type="primary"
           loading={relaunch.isPending}
           onClick={() =>
-            void relaunch
-              .mutateAsync()
-              .catch(toastFailure('Не вдалося перезапустити застосунок'))
+            void relaunch.mutateAsync().catch(toastFailure('Не вдалося перезапустити застосунок'))
           }
         >
           Перезапустити
@@ -40,8 +38,8 @@ export function ReplacementCompleteModal({ outcome }: ReplacementCompleteModalPr
         {outcome.kind === 'REPLACED' ? (
           <>
             <Typography.Paragraph style={{ marginBottom: 0 }}>
-              Застосунок працюватиме з новою базою після перезапуску. До того часу дані на
-              екранах застарілі.
+              Застосунок працюватиме з новою базою після перезапуску. До того часу дані на екранах
+              застарілі.
             </Typography.Paragraph>
             {outcome.emergencyCopy ? (
               <>
@@ -65,9 +63,7 @@ export function ReplacementCompleteModal({ outcome }: ReplacementCompleteModalPr
             )}
           </>
         ) : (
-          <Typography.Paragraph style={{ marginBottom: 0 }}>
-            {outcome.message}
-          </Typography.Paragraph>
+          <Typography.Paragraph style={{ marginBottom: 0 }}>{outcome.message}</Typography.Paragraph>
         )}
       </Flex>
     </Modal>

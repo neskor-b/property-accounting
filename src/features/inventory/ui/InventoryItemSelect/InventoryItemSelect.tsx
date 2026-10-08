@@ -51,12 +51,18 @@ export function InventoryItemSelect({
       onChange={onChange}
       onBlur={onBlur}
       disabled={disabled}
-      emptyNotice={disabled ? null :
-        <Typography.Text type="secondary" className={styles.notice}>
-          {filters
-            ? 'У вибраного джерела немає доступного майна.'
-            : <>Карток майна ще немає. <Link to="/inventory/new">Створити першу картку</Link></>}
-        </Typography.Text>
+      emptyNotice={
+        disabled ? null : (
+          <Typography.Text type="secondary" className={styles.notice}>
+            {filters ? (
+              'У вибраного джерела немає доступного майна.'
+            ) : (
+              <>
+                Карток майна ще немає. <Link to="/inventory/new">Створити першу картку</Link>
+              </>
+            )}
+          </Typography.Text>
+        )
       }
       popupAction={null}
     />

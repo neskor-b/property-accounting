@@ -2,10 +2,13 @@ import { Link } from '@tanstack/react-router';
 import { Empty, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { formatQuantity } from '../../../../../renderer/lib/format-quantity';
-import type { DocumentCardDto, LinkedOperationDto, LinkedOperationLineDto } from '../../../../../shared/contracts';
+import type {
+  DocumentCardDto,
+  LinkedOperationDto,
+  LinkedOperationLineDto,
+} from '../../../../../shared/contracts';
 import styles from './DocumentOperationsTab.module.css';
 import { formatDate } from '../../../../../renderer/lib/format-date';
-
 
 interface DocumentOperationsTabProps {
   document: DocumentCardDto;
@@ -69,11 +72,16 @@ const operationColumns: ColumnsType<LinkedOperationDto> = [
     title: 'Стан',
     dataIndex: 'state',
     width: 132,
-    render: (state: LinkedOperationDto['state']) => state === 'POSTED' ? (
-      <Tag color="green" aria-label="Операцію проведено">Проведено</Tag>
-    ) : (
-      <Tag color="orange" aria-label="Чернетка операції">Чернетка</Tag>
-    ),
+    render: (state: LinkedOperationDto['state']) =>
+      state === 'POSTED' ? (
+        <Tag color="green" aria-label="Операцію проведено">
+          Проведено
+        </Tag>
+      ) : (
+        <Tag color="orange" aria-label="Чернетка операції">
+          Чернетка
+        </Tag>
+      ),
   },
   {
     title: 'Позицій',

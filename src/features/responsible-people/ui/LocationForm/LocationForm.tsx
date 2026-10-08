@@ -32,31 +32,58 @@ export function LocationForm({ location, people, onSaved, onCancel }: Props) {
   const formId = useId();
   const update = useUpdateLocation();
   const [isCreatingPerson, setIsCreatingPerson] = useState(false);
-  const assignedIds = people.filter((person) => person.locationIds.includes(location.id)).map((person) => person.id);
+  const assignedIds = people
+    .filter((person) => person.locationIds.includes(location.id))
+    .map((person) => person.id);
   const defaults = { name: location.name, personIds: assignedIds };
-  const form = useForm<LocationFormValues>({ resolver: zodResolver(locationFormSchema), defaultValues: defaults });
-  const { handleSubmit, reset, setError, getValues, setValue, formState: { isDirty, isSubmitting } } = form;
+  const form = useForm<LocationFormValues>({
+    resolver: zodResolver(locationFormSchema),
+    defaultValues: defaults,
+  });
+  const {
+    handleSubmit,
+    reset,
+    setError,
+    getValues,
+    setValue,
+    formState: { isDirty, isSubmitting },
+  } = form;
   const saveFailure = useSaveFailure({ setError, message: 'Не вдалося зберегти місце зберігання' });
   // Assignments arrive through the people query and may change without a new location timestamp.
   const followSavedRecord = useFollowSavedRecord({
-    version: JSON.stringify([location.updatedAt, [...assignedIds].sort()]), defaults, isDirty, reset,
+    version: JSON.stringify([location.updatedAt, [...assignedIds].sort()]),
+    defaults,
+    isDirty,
+    reset,
   });
 
   // A new assignment is only an active person and only to an active place; an existing one (even of an inactive person) stays in the list.
   const personOptions = people
     .filter((person) => assignedIds.includes(person.id) || (location.isActive && person.isActive))
-    .map((person) => ({ value: person.id, label: person.isActive ? person.name : `${person.name} (неактивна)` }));
+    .map((person) => ({
+      value: person.id,
+      label: person.isActive ? person.name : `${person.name} (неактивна)`,
+    }));
 
   async function submit(values: LocationFormValues): Promise<void> {
     try {
       await followSavedRecord(async () => {
-        await update.mutateAsync({ id: location.id, name: values.name, personIds: values.personIds });
+        await update.mutateAsync({
+          id: location.id,
+          name: values.name,
+          personIds: values.personIds,
+        });
       });
       onSaved();
     } catch (error) {
       saveFailure(error, (code) => {
         if (code === 'REFERENCE_NAME_REQUIRED') return 'name';
-        if (code === 'PERSON_LOCATION_INACTIVE' || code === 'PERSON_INACTIVE' || code === 'CATALOG_RECORD_NOT_FOUND') return 'personIds';
+        if (
+          code === 'PERSON_LOCATION_INACTIVE' ||
+          code === 'PERSON_INACTIVE' ||
+          code === 'CATALOG_RECORD_NOT_FOUND'
+        )
+          return 'personIds';
         return null;
       });
     }
@@ -66,7 +93,10 @@ export function LocationForm({ location, people, onSaved, onCancel }: Props) {
     <>
       <FormProvider {...form}>
         <Form layout="vertical" onFinish={() => void handleSubmit(submit)()}>
-          <FormSection title="Місце" description="За цією назвою місце обирають в операціях, документах і фільтрах.">
+          <FormSection
+            title="Місце"
+            description="За цією назвою місце обирають в операціях, документах і фільтрах."
+          >
             <Field name="name" label="Назва" required id={`${formId}-name`}>
               {(field) => <Input id={`${formId}-name`} autoFocus {...field} />}
             </Field>
@@ -88,21 +118,35 @@ export function LocationForm({ location, people, onSaved, onCancel }: Props) {
                 />
               )}
             </Field>
-            <Button disabled={!location.isActive || isSubmitting} onClick={() => setIsCreatingPerson(true)}>
+            <Button
+              disabled={!location.isActive || isSubmitting}
+              onClick={() => setIsCreatingPerson(true)}
+            >
               Створити особу
             </Button>
           </FormSection>
           <FormActions status={isDirty ? 'Є незбережені зміни' : null}>
-            {isDirty ? <Button disabled={isSubmitting} onClick={() => reset()}>Скасувати зміни</Button> : null}
-            <Button disabled={isSubmitting} onClick={onCancel}>Закрити</Button>
-            <Button type="primary" htmlType="submit" loading={isSubmitting}>Зберегти</Button>
+            {isDirty ? (
+              <Button disabled={isSubmitting} onClick={() => reset()}>
+                Скасувати зміни
+              </Button>
+            ) : null}
+            <Button disabled={isSubmitting} onClick={onCancel}>
+              Закрити
+            </Button>
+            <Button type="primary" htmlType="submit" loading={isSubmitting}>
+              Зберегти
+            </Button>
           </FormActions>
         </Form>
       </FormProvider>
       {isCreatingPerson ? (
         <ResponsiblePersonCreateModal
           onSaved={(personId) => {
-            setValue('personIds', [...new Set([...getValues('personIds'), personId])], { shouldDirty: true, shouldValidate: true });
+            setValue('personIds', [...new Set([...getValues('personIds'), personId])], {
+              shouldDirty: true,
+              shouldValidate: true,
+            });
             setIsCreatingPerson(false);
           }}
           onCancel={() => setIsCreatingPerson(false)}

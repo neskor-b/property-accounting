@@ -15,11 +15,6 @@ export const movementPrimitives: readonly MovementPrimitive[] = [
   'DECOMMISSION',
 ];
 
-export function isMovementPrimitive(
-  value: unknown,
-): value is MovementPrimitive {
-  return (
-    typeof value === 'string' &&
-    movementPrimitives.includes(value as MovementPrimitive)
-  );
+export function isMovementPrimitive(value: unknown): value is MovementPrimitive {
+  return typeof value === 'string' && movementPrimitives.includes(value as MovementPrimitive);
 }

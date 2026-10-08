@@ -10,12 +10,7 @@ import {
   Typography,
 } from 'antd';
 import type { ReactNode } from 'react';
-import {
-  DangerZone,
-  Page,
-  QueryState,
-  TagEditor,
-} from '../../../../renderer/lib/components';
+import { DangerZone, Page, QueryState, TagEditor } from '../../../../renderer/lib/components';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
 import {
@@ -166,13 +161,13 @@ export function OperationCardPage() {
               value={operation.tags}
               disabled={setTags.isPending}
               onChange={(next) =>
-                void setTags
-                  .mutateAsync(next)
-                  .catch(toastFailure('Не вдалося зберегти позначки'))
+                void setTags.mutateAsync(next).catch(toastFailure('Не вдалося зберегти позначки'))
               }
             />
 
-            <Card title={`${mechanismTexts(operation.primitive).cardMovementTitle} · ${formatUkrainianCount(operation.lines.length, positionForms)}`}>
+            <Card
+              title={`${mechanismTexts(operation.primitive).cardMovementTitle} · ${formatUkrainianCount(operation.lines.length, positionForms)}`}
+            >
               <OperationMovementTable
                 primitive={operation.primitive}
                 lines={operation.lines}
@@ -199,7 +194,10 @@ export function OperationCardPage() {
                       operation.documentId === null ? (
                         '—'
                       ) : (
-                        <Link to="/documents/$documentId" params={{ documentId: operation.documentId }}>
+                        <Link
+                          to="/documents/$documentId"
+                          params={{ documentId: operation.documentId }}
+                        >
                           {`${operation.documentTypeName ?? 'Документ'} ${operation.documentNumber ?? 'без номера'}`}
                         </Link>
                       ),

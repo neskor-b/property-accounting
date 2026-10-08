@@ -32,8 +32,18 @@ function documentLabel(operation: OperationJournalRowDto): string {
 }
 
 function movementLabel(operation: OperationJournalRowDto): string {
-  const source = [operation.sourceLocationName, operation.sourcePersonName ?? 'Без відповідальної особи'].filter(Boolean).join(' · ');
-  const destination = [operation.destinationLocationName, operation.destinationPersonName ?? 'Без відповідальної особи'].filter(Boolean).join(' · ');
+  const source = [
+    operation.sourceLocationName,
+    operation.sourcePersonName ?? 'Без відповідальної особи',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const destination = [
+    operation.destinationLocationName,
+    operation.destinationPersonName ?? 'Без відповідальної особи',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const shareStates = operation.sourceServedSinceDates.map(formatShareState).join('; ');
   if (operation.primitive === 'COMMISSION') {
     return `${source} · на зберіганні → ${formatShareState(operation.operationDate)}`;
@@ -51,7 +61,12 @@ function movementLabel(operation: OperationJournalRowDto): string {
 }
 
 const columns: ColumnsType<OperationJournalRowDto> = [
-  { title: 'Дата', dataIndex: 'operationDate', width: 112, render: (date: string) => formatDate(date) },
+  {
+    title: 'Дата',
+    dataIndex: 'operationDate',
+    width: 112,
+    render: (date: string) => formatDate(date),
+  },
   { title: 'Тип операції', dataIndex: 'operationTypeName', width: 170 },
   {
     title: 'Стан',

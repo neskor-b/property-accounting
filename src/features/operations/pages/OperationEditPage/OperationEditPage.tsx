@@ -18,7 +18,8 @@ export function OperationEditPage() {
 
   return (
     <Page
-      backTo="/operations/$operationId" backParams={{ operationId }}
+      backTo="/operations/$operationId"
+      backParams={{ operationId }}
       title="Редагування операції"
       subtitle="Редагування існуючої операції, її полів, типу й руху"
     >
@@ -58,7 +59,10 @@ export function OperationEditPage() {
               }
               onSaveAndPost={async (values, primitive) =>
                 offerCommission(
-                  await editor.saveAndPost(operationPostRequest(values, primitive, 'POSTED'), operation),
+                  await editor.saveAndPost(
+                    operationPostRequest(values, primitive, 'POSTED'),
+                    operation,
+                  ),
                 )
               }
             />

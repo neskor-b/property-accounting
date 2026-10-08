@@ -34,8 +34,7 @@ export type MechanismTexts = {
 const movementTexts = {
   dateLabel: 'Дата операції',
   holderCardTitle: 'Рух майна',
-  holderHint:
-    'Вкажіть місце та відповідальну особу, звідки майно вибуває або куди надходить.',
+  holderHint: 'Вкажіть місце та відповідальну особу, звідки майно вибуває або куди надходить.',
   sourceHeading: 'Вибуває з',
   destinationHeading: 'Надходить до',
   linesTitle: 'Майно в операції',

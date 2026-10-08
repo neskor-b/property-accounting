@@ -30,11 +30,7 @@ type PageProps = {
 Приклад основної сторінки:
 
 ```tsx
-<Page
-  title="Головна"
-  subtitle="Стан обліку на сьогодні"
-  actions={<CreateOperationAction />}
->
+<Page title="Головна" subtitle="Стан обліку на сьогодні" actions={<CreateOperationAction />}>
   {dashboard}
 </Page>
 ```

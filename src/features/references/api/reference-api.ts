@@ -1,4 +1,10 @@
-import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import type { ReferenceDto } from '../../../shared/contracts';
 import type { ReferenceKind } from '../../../shared/schemas';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
@@ -15,19 +21,24 @@ const referenceKeys = {
 
 // The `responsible-people` feature edits a person through its own channel, and `ReferenceSelect` reads people through this
 // cache: after a person is saved, the cache of this kind must be refreshed.
-export function invalidateReferenceOptions(queryClient: QueryClient, kind: ReferenceKind): Promise<void> {
+export function invalidateReferenceOptions(
+  queryClient: QueryClient,
+  kind: ReferenceKind,
+): Promise<void> {
   return queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
 }
 
 export function useReferenceOptions(kind: ReferenceKind) {
-  return useQuery(queryOptions({
-    queryKey: referenceKeys.list(kind),
-    queryFn: (): Promise<readonly ReferenceDto[]> =>
-      invokeAccountingApi(
-        () => window.accountingApi.references.list({ kind, includeInactive: true }),
-        'Не вдалося завантажити довідник',
-      ),
-  }));
+  return useQuery(
+    queryOptions({
+      queryKey: referenceKeys.list(kind),
+      queryFn: (): Promise<readonly ReferenceDto[]> =>
+        invokeAccountingApi(
+          () => window.accountingApi.references.list({ kind, includeInactive: true }),
+          'Не вдалося завантажити довідник',
+        ),
+    }),
+  );
 }
 
 // Creating a catalog record from the form that uses it (§8.7). Invalidation targets
@@ -66,7 +77,8 @@ export function useRenameReference(kind: ReferenceKind) {
       void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
       // LOCATION and STATUS feed the setup progress on the home screen; RESPONSIBLE_PERSON is not
       // part of it, but is needed there for the cost distribution by responsible people.
-      if (kind === 'LOCATION' || kind === 'RESPONSIBLE_PERSON' || kind === 'STATUS') void invalidateHome(queryClient);
+      if (kind === 'LOCATION' || kind === 'RESPONSIBLE_PERSON' || kind === 'STATUS')
+        void invalidateHome(queryClient);
     },
   });
 }

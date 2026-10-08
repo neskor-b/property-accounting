@@ -15,7 +15,9 @@ export function GenerateFromTemplateModal({ documentId, templateId, onClose, onG
   return (
     <Modal title="Формування документа" open onCancel={onClose} footer={null} width={1040}>
       {template.isLoading ? <Spin tip="Завантаження шаблону…" /> : null}
-      {template.isError ? <Alert type="error" showIcon title="Не вдалося завантажити шаблон" /> : null}
+      {template.isError ? (
+        <Alert type="error" showIcon title="Не вдалося завантажити шаблон" />
+      ) : null}
       {template.data ? (
         <GenerationForm
           form={template.data.form}

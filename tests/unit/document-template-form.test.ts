@@ -1,85 +1,153 @@
 import { describe, expect, it } from 'vitest';
-import { templateFieldKinds, hasTemplateField } from '../../src/domain/document-templates/field-kind';
+import {
+  templateFieldKinds,
+  hasTemplateField,
+} from '../../src/domain/document-templates/field-kind';
 import { templateFieldKindSchema } from '../../src/shared/schemas';
-import { buildTemplateForm, type TemplateForm, type TemplateTag } from '../../src/domain/document-templates/template-form';
+import {
+  buildTemplateForm,
+  type TemplateForm,
+  type TemplateTag,
+} from '../../src/domain/document-templates/template-form';
 
 const field = (name: string): TemplateTag => ({ kind: 'FIELD', name, raw: name, children: [] });
-const list = (name: string, children: readonly TemplateTag[]): TemplateTag => ({ kind: 'LIST', name, raw: `#${name}`, children });
-const unsupported = (name: string, raw: string): TemplateTag => ({ kind: 'UNSUPPORTED', name, raw, children: [] });
+const list = (name: string, children: readonly TemplateTag[]): TemplateTag => ({
+  kind: 'LIST',
+  name,
+  raw: `#${name}`,
+  children,
+});
+const unsupported = (name: string, raw: string): TemplateTag => ({
+  kind: 'UNSUPPORTED',
+  name,
+  raw,
+  children: [],
+});
 
 describe('buildTemplateForm', () => {
   it('builds a field', () => {
-    expect(buildTemplateForm([field('ПІБ')])).toEqual({ ok: true, value: { fields: ['ПІБ'], lists: [] } });
+    expect(buildTemplateForm([field('ПІБ')])).toEqual({
+      ok: true,
+      value: { fields: ['ПІБ'], lists: [] },
+    });
   });
 
   it('builds a list with columns in first-appearance order', () => {
-    expect(buildTemplateForm([list('Позиції', [field('Назва'), field('Кількість'), field('Назва')])])).toEqual({
-      ok: true, value: { fields: [], lists: [{ name: 'Позиції', columns: ['Назва', 'Кількість'] }] },
+    expect(
+      buildTemplateForm([list('Позиції', [field('Назва'), field('Кількість'), field('Назва')])]),
+    ).toEqual({
+      ok: true,
+      value: { fields: [], lists: [{ name: 'Позиції', columns: ['Назва', 'Кількість'] }] },
     });
   });
 
   it('merges a list used in a table and in paragraphs', () => {
-    expect(buildTemplateForm([list('Позиції', [field('Назва')]), list('Позиції', [field('Кількість')])])).toEqual({
-      ok: true, value: { fields: [], lists: [{ name: 'Позиції', columns: ['Назва', 'Кількість'] }] },
+    expect(
+      buildTemplateForm([list('Позиції', [field('Назва')]), list('Позиції', [field('Кількість')])]),
+    ).toEqual({
+      ok: true,
+      value: { fields: [], lists: [{ name: 'Позиції', columns: ['Назва', 'Кількість'] }] },
     });
   });
 
   it('keeps field order by first appearance', () => {
     expect(buildTemplateForm([field('Б'), field('А'), field('Б')])).toEqual({
-      ok: true, value: { fields: ['Б', 'А'], lists: [] },
+      ok: true,
+      value: { fields: ['Б', 'А'], lists: [] },
     });
   });
 
   it('rejects a nested list', () => {
-    expect(buildTemplateForm([list('Зовнішній', [list('Внутрішній', [field('Назва')])])])).toMatchObject({
-      ok: false, error: { issues: [{ tag: '#Внутрішній', problem: 'NESTED_LIST' }] },
+    expect(
+      buildTemplateForm([list('Зовнішній', [list('Внутрішній', [field('Назва')])])]),
+    ).toMatchObject({
+      ok: false,
+      error: { issues: [{ tag: '#Внутрішній', problem: 'NESTED_LIST' }] },
     });
   });
 
   it('rejects inverted and raw tags', () => {
     expect(buildTemplateForm([unsupported('x', '^x'), unsupported('xml', '@xml')])).toMatchObject({
-      ok: false, error: { issues: [{ tag: '^x', problem: 'UNSUPPORTED_TAG' }, { tag: '@xml', problem: 'UNSUPPORTED_TAG' }] },
+      ok: false,
+      error: {
+        issues: [
+          { tag: '^x', problem: 'UNSUPPORTED_TAG' },
+          { tag: '@xml', problem: 'UNSUPPORTED_TAG' },
+        ],
+      },
     });
   });
 
   it('explains why the current-scope tag is unsupported', () => {
-    expect(buildTemplateForm([unsupported('.', '.')])).toMatchObject({ ok: false, error: { issues: [{
-      tag: '.', problem: 'UNSUPPORTED_TAG', explanation: 'Мітка {.} посилається на весь поточний контекст і не підтримується',
-    }] } });
+    expect(buildTemplateForm([unsupported('.', '.')])).toMatchObject({
+      ok: false,
+      error: {
+        issues: [
+          {
+            tag: '.',
+            problem: 'UNSUPPORTED_TAG',
+            explanation: 'Мітка {.} посилається на весь поточний контекст і не підтримується',
+          },
+        ],
+      },
+    });
   });
 
   it('explains why a current-scope loop is unsupported', () => {
-    expect(buildTemplateForm([unsupported('.', '#.')])).toMatchObject({ ok: false, error: { issues: [{
-      tag: '#.', problem: 'UNSUPPORTED_TAG', explanation: 'Мітка {#.} посилається на весь поточний контекст і не підтримується',
-    }] } });
+    expect(buildTemplateForm([unsupported('.', '#.')])).toMatchObject({
+      ok: false,
+      error: {
+        issues: [
+          {
+            tag: '#.',
+            problem: 'UNSUPPORTED_TAG',
+            explanation: 'Мітка {#.} посилається на весь поточний контекст і не підтримується',
+          },
+        ],
+      },
+    });
   });
 
   it('rejects a name used as field and list', () => {
     expect(buildTemplateForm([field('Рядки'), list('Рядки', [field('Назва')])])).toMatchObject({
-      ok: false, error: { issues: [{ problem: 'NAME_USED_AS_FIELD_AND_LIST' }] },
+      ok: false,
+      error: { issues: [{ problem: 'NAME_USED_AS_FIELD_AND_LIST' }] },
     });
   });
 
   it('rejects a document without tags', () => {
-    expect(buildTemplateForm([])).toMatchObject({ ok: false, error: { issues: [{ problem: 'NO_TAGS' }] } });
+    expect(buildTemplateForm([])).toMatchObject({
+      ok: false,
+      error: { issues: [{ problem: 'NO_TAGS' }] },
+    });
   });
 
   it('reports every problem', () => {
     const result = buildTemplateForm([
-      field('Збіг'), list('Збіг', [list('Вкладений', [])]), unsupported('x', '^x'),
+      field('Збіг'),
+      list('Збіг', [list('Вкладений', [])]),
+      unsupported('x', '^x'),
     ]);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.issues.map((issue) => issue.problem)).toEqual([
-      'NAME_USED_AS_FIELD_AND_LIST', 'NESTED_LIST', 'UNSUPPORTED_TAG',
-    ]);
+    if (!result.ok)
+      expect(result.error.issues.map((issue) => issue.problem)).toEqual([
+        'NAME_USED_AS_FIELD_AND_LIST',
+        'NESTED_LIST',
+        'UNSUPPORTED_TAG',
+      ]);
   });
 
   it('reports unsupported and deeper nested tags inside an invalid nested list', () => {
-    const result = buildTemplateForm([list('Зовнішній', [list('Вкладений', [unsupported('xml', '@xml'), list('Глибше', [])])])]);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.issues.map((issue) => issue.problem)).toEqual([
-      'NESTED_LIST', 'UNSUPPORTED_TAG', 'NESTED_LIST',
+    const result = buildTemplateForm([
+      list('Зовнішній', [list('Вкладений', [unsupported('xml', '@xml'), list('Глибше', [])])]),
     ]);
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.error.issues.map((issue) => issue.problem)).toEqual([
+        'NESTED_LIST',
+        'UNSUPPORTED_TAG',
+        'NESTED_LIST',
+      ]);
   });
 });
 

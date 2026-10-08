@@ -40,7 +40,8 @@ function gatewayFor(context: DatabaseContext, snapshotRoot: string) {
 
 afterEach(() => {
   for (const context of contexts.splice(0)) context.close();
-  for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
+  for (const directory of directories.splice(0))
+    rmSync(directory, { recursive: true, force: true });
 });
 
 describe('backup creation', () => {
@@ -55,7 +56,11 @@ describe('backup creation', () => {
 
     expect(created).toMatchObject({
       ok: true,
-      value: { path: destination, createdAt: '2026-09-07T09:00:00.000Z', schemaStamp: SCHEMA_STAMP },
+      value: {
+        path: destination,
+        createdAt: '2026-09-07T09:00:00.000Z',
+        schemaStamp: SCHEMA_STAMP,
+      },
     });
 
     const decoded = decodeBackupContainer(readFileSync(destination), {
@@ -68,8 +73,9 @@ describe('backup creation', () => {
     writeFileSync(restoredPath, decoded.value.body);
     const restored = new BetterSqlite3(restoredPath, { readonly: true });
     try {
-      expect(restored.prepare('SELECT name FROM locations WHERE id = ?').get('location-1'))
-        .toEqual({ name: 'Склад №1' });
+      expect(restored.prepare('SELECT name FROM locations WHERE id = ?').get('location-1')).toEqual(
+        { name: 'Склад №1' },
+      );
     } finally {
       restored.close();
     }
@@ -102,8 +108,9 @@ describe('backup creation', () => {
     expect(existsSync(destination)).toBe(false);
     expect(existsSync(`${destination}.part`)).toBe(false);
     expect(readdirSync(snapshotRoot)).toEqual([]);
-    expect(context.sqlite.prepare('SELECT COUNT(*) AS total FROM locations').get())
-      .toEqual({ total: 1 });
+    expect(context.sqlite.prepare('SELECT COUNT(*) AS total FROM locations').get()).toEqual({
+      total: 1,
+    });
   });
 });
 

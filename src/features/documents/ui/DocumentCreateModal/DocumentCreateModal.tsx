@@ -51,7 +51,9 @@ export function DocumentCreateModal({
       closable={!creation.isPending}
       keyboard={!creation.isPending}
       maskClosable={!creation.isPending}
-      onCancel={() => { if (!creation.isPending) onClose(); }}
+      onCancel={() => {
+        if (!creation.isPending) onClose();
+      }}
       destroyOnHidden
     >
       <DocumentCreateForm

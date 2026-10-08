@@ -1,7 +1,11 @@
 import { App as AntdApp } from 'antd';
 import { useId } from 'react';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import { InventoryItemSelect, useInventorySummariesLoader, useInventorySummariesQuery } from '../../../inventory';
+import {
+  InventoryItemSelect,
+  useInventorySummariesLoader,
+  useInventorySummariesQuery,
+} from '../../../inventory';
 import { PersonSelect } from '../../../responsible-people';
 import type { FillSlot } from '../../model/template-roles';
 import type { RoleSubject } from './useGenerationInflection';
@@ -33,10 +37,24 @@ export function RolePicker({ id, ariaLabel, slot, attributeIds, value, onPick, o
       />
     );
   }
-  return <InventoryPicker id={id ?? generatedId} ariaLabel={ariaLabel} value={value} onPick={onPick} onClear={onClear} />;
+  return (
+    <InventoryPicker
+      id={id ?? generatedId}
+      ariaLabel={ariaLabel}
+      value={value}
+      onPick={onPick}
+      onClear={onClear}
+    />
+  );
 }
 
-function InventoryPicker({ id, ariaLabel, value, onPick, onClear }: Pick<Props, 'ariaLabel' | 'value' | 'onPick' | 'onClear'> & { readonly id: string }) {
+function InventoryPicker({
+  id,
+  ariaLabel,
+  value,
+  onPick,
+  onClear,
+}: Pick<Props, 'ariaLabel' | 'value' | 'onPick' | 'onClear'> & { readonly id: string }) {
   const { notification } = AntdApp.useApp();
   const summaries = useInventorySummariesQuery(value ? [value] : []);
   const loadSummaries = useInventorySummariesLoader();
@@ -47,7 +65,9 @@ function InventoryPicker({ id, ariaLabel, value, onPick, onClear }: Pick<Props, 
       return;
     }
     try {
-      const item = (await loadSummaries([inventoryItemId])).find((candidate) => candidate.id === inventoryItemId);
+      const item = (await loadSummaries([inventoryItemId])).find(
+        (candidate) => candidate.id === inventoryItemId,
+      );
       if (item) onPick({ subject: { kind: 'INVENTORY', item }, subjectId: item.id });
     } catch (error) {
       notification.error(failureNotification(error, 'Не вдалося завантажити картку майна'));

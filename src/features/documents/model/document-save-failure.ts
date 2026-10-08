@@ -33,8 +33,6 @@ const fieldByCreateFailureCode: Readonly<Record<string, keyof DocumentCreateForm
   STATUS_NOT_ALLOWED_FOR_DOCUMENT_TYPE: 'statusId',
 };
 
-export function documentCreateSaveFailureField(
-  code: string,
-): keyof DocumentCreateFormInput | null {
+export function documentCreateSaveFailureField(code: string): keyof DocumentCreateFormInput | null {
   return fieldByCreateFailureCode[code] ?? null;
 }

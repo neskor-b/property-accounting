@@ -8,8 +8,7 @@ import type { GenerationFormValues } from '../../model/generation-form-schema';
 import { formatPrintDate, referenceKindOf } from '../../model/template-field-kinds';
 
 type FormValuePath =
-  | `fields.${number}.value`
-  | `lists.${number}.rows.${number}.cells.${number}.value`;
+  `fields.${number}.value` | `lists.${number}.rows.${number}.cells.${number}.value`;
 
 type Props = {
   readonly id?: string;
@@ -25,17 +24,32 @@ const autoSize = { minRows: 1, maxRows: 6 } as const;
 
 export function TemplateValueInput({ kind, ...props }: Props) {
   const referenceKind = referenceKindOf(kind);
-  if (referenceKind !== null) return <ReferenceValueInput referenceKind={referenceKind} {...props} />;
+  if (referenceKind !== null)
+    return <ReferenceValueInput referenceKind={referenceKind} {...props} />;
   if (kind === 'DATE') return <DateValueInput {...props} />;
   return <PlainValueInput {...props} />;
 }
 
 function PlainValueInput({ id, ariaLabel, variant, field }: InputProps) {
-  return <Input.TextArea id={id} aria-label={ariaLabel} variant={variant} autoSize={autoSize} {...field} />;
+  return (
+    <Input.TextArea
+      id={id}
+      aria-label={ariaLabel}
+      variant={variant}
+      autoSize={autoSize}
+      {...field}
+    />
+  );
 }
 
 // The catalog only suggests: a typed value outside it is accepted, because the value stays plain text.
-function ReferenceValueInput({ referenceKind, id, ariaLabel, variant, field }: InputProps & { readonly referenceKind: ReferenceKind }) {
+function ReferenceValueInput({
+  referenceKind,
+  id,
+  ariaLabel,
+  variant,
+  field,
+}: InputProps & { readonly referenceKind: ReferenceKind }) {
   const references = useReferenceOptions(referenceKind);
   const options = (references.data ?? [])
     .filter((reference) => reference.isActive)
@@ -48,7 +62,9 @@ function ReferenceValueInput({ referenceKind, id, ariaLabel, variant, field }: I
       value={field.value}
       onChange={field.onChange}
       onBlur={field.onBlur}
-      filterOption={(input, option) => option?.value.toLowerCase().includes(input.toLowerCase()) ?? false}
+      filterOption={(input, option) =>
+        option?.value.toLowerCase().includes(input.toLowerCase()) ?? false
+      }
       style={{ width: '100%' }}
     >
       <Input.TextArea aria-label={ariaLabel} variant={variant} autoSize={autoSize} />
@@ -61,7 +77,13 @@ function DateValueInput({ id, ariaLabel, variant, field }: InputProps) {
 
   return (
     <Flex gap={4} align="flex-start">
-      <Input.TextArea id={id} aria-label={ariaLabel} variant={variant} autoSize={autoSize} {...field} />
+      <Input.TextArea
+        id={id}
+        aria-label={ariaLabel}
+        variant={variant}
+        autoSize={autoSize}
+        {...field}
+      />
       <Popover
         trigger="click"
         open={calendarOpen}

@@ -12,26 +12,17 @@ import type {
  * primitive would make historical balances irreproducible.
  */
 export class ManageOperationTypes {
-  public constructor(
-    private readonly repository: OperationTypeAdministration,
-  ) {}
+  public constructor(private readonly repository: OperationTypeAdministration) {}
 
-  public list(
-    includeInactive: boolean,
-  ): Result<readonly OperationTypeDto[], AppError> {
+  public list(includeInactive: boolean): Result<readonly OperationTypeDto[], AppError> {
     return this.repository.list(includeInactive);
   }
 
-  public create(
-    input: CreateOperationTypeInput,
-  ): Result<OperationTypeDto, AppError> {
+  public create(input: CreateOperationTypeInput): Result<OperationTypeDto, AppError> {
     return this.repository.create({ ...input, name: input.name.trim() });
   }
 
-  public rename(
-    operationTypeId: string,
-    name: string,
-  ): Result<OperationTypeDto, AppError> {
+  public rename(operationTypeId: string, name: string): Result<OperationTypeDto, AppError> {
     return this.repository.rename(operationTypeId, name.trim());
   }
 
@@ -46,15 +37,10 @@ export class ManageOperationTypes {
     operationTypeId: string,
     documentTypeIds: readonly string[],
   ): Result<OperationTypeDto, AppError> {
-    return this.repository.setAllowedDocumentTypes(
-      operationTypeId,
-      [...new Set(documentTypeIds)],
-    );
+    return this.repository.setAllowedDocumentTypes(operationTypeId, [...new Set(documentTypeIds)]);
   }
 
-  public deactivate(
-    operationTypeId: string,
-  ): Result<OperationTypeDto, AppError> {
+  public deactivate(operationTypeId: string): Result<OperationTypeDto, AppError> {
     return this.repository.deactivate(operationTypeId);
   }
 }

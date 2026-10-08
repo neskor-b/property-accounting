@@ -1,8 +1,5 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import type {
-  BalanceKey,
-  BalanceSnapshot,
-} from '../../application/ports/operation-repository';
+import type { BalanceKey, BalanceSnapshot } from '../../application/ports/operation-repository';
 
 export class SqliteBalanceStore {
   public constructor(private readonly sqlite: BetterSqlite3.Database) {}
@@ -106,12 +103,7 @@ export class SqliteBalanceStore {
       WHERE inventory_item_id = ? AND location_id = ?
         AND responsible_person_id IS ? AND served_since IS ?`);
     for (const key of keys) {
-      remove.run(
-        key.inventoryItemId,
-        key.holder.locationId,
-        key.holder.personId,
-        key.servedSince,
-      );
+      remove.run(key.inventoryItemId, key.holder.locationId, key.holder.personId, key.servedSince);
     }
     this.write(
       balances.filter((balance) =>
@@ -127,10 +119,7 @@ export class SqliteBalanceStore {
     );
   }
 
-  public replaceFromRebuild(
-    balances: readonly BalanceSnapshot[],
-    timestamp: string,
-  ): boolean {
+  public replaceFromRebuild(balances: readonly BalanceSnapshot[], timestamp: string): boolean {
     this.createTemporaryRebuildTable();
     try {
       this.insertTemporaryBalances(balances);

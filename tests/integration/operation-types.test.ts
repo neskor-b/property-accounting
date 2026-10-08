@@ -3,10 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ManageOperationTypes } from '../../src/application/use-cases/operations/manage-operation-types';
-import {
-  openDatabase,
-  type DatabaseContext,
-} from '../../src/infrastructure/database/connection';
+import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { seedConfiguration } from '../support/seed-configuration';
 
@@ -64,9 +61,7 @@ describe('ManageOperationTypes', () => {
       basisDocumentRequired: true,
     });
 
-    expect(result.ok === false && result.error.code).toBe(
-      'OPERATION_TYPE_NAME_TAKEN',
-    );
+    expect(result.ok === false && result.error.code).toBe('OPERATION_TYPE_NAME_TAKEN');
   });
 
   it('renames a type', () => {
@@ -78,18 +73,14 @@ describe('ManageOperationTypes', () => {
   it('reports a missing type', () => {
     const result = createService().rename('no-such-type', 'Будь-що');
 
-    expect(result.ok === false && result.error.code).toBe(
-      'OPERATION_TYPE_NOT_FOUND',
-    );
+    expect(result.ok === false && result.error.code).toBe('OPERATION_TYPE_NOT_FOUND');
   });
 
   it('deactivates a type', () => {
     const service = createService();
     expect(service.deactivate('issue-consumables').ok).toBe(true);
     const active = service.list(false);
-    expect(active.ok && active.value.map(({ id }) => id)).not.toContain(
-      'issue-consumables',
-    );
+    expect(active.ok && active.value.map(({ id }) => id)).not.toContain('issue-consumables');
   });
 
   it('lists the fixture allowlist with each type', () => {
@@ -97,17 +88,19 @@ describe('ManageOperationTypes', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
-    expect(result.value.find((type) => type.id === 'receipt-external')?.allowedDocumentTypeIds)
-      .toEqual(['expense-invoice', 'transfer-act']);
+    expect(
+      result.value.find((type) => type.id === 'receipt-external')?.allowedDocumentTypeIds,
+    ).toEqual(['expense-invoice', 'transfer-act']);
     expect(result.value.find((type) => type.id === 'opening')?.allowedDocumentTypeIds).toEqual([]);
   });
 
   it('replaces the allowlist', () => {
-    expect(createService().setAllowedDocumentTypes('write-off', ['write-off-act', 'transfer-act']))
-      .toMatchObject({
-        ok: true,
-        value: { allowedDocumentTypeIds: ['transfer-act', 'write-off-act'] },
-      });
+    expect(
+      createService().setAllowedDocumentTypes('write-off', ['write-off-act', 'transfer-act']),
+    ).toMatchObject({
+      ok: true,
+      value: { allowedDocumentTypeIds: ['transfer-act', 'write-off-act'] },
+    });
   });
 
   it('refuses a document type that does not cause movement', () => {
