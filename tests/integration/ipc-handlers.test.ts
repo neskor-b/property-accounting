@@ -5,6 +5,10 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createAccountingApi } from '../../src/preload/accounting-api';
 import { ipcChannels } from '../../src/shared/ipc/channels';
+import { accountingChannelNames } from '../../src/shared/ipc/registry';
+import { locationsChannels } from '../../src/shared/locations/contract';
+import { createHandle } from '../../src/main/ipc/handle';
+import { registerLocationsIpc } from '../../src/main/modules/locations';
 import type { OpenExportedFileOutcome } from '../../src/main/exported-files';
 import { createDiagnosticsLogger } from '../../src/infrastructure/logging';
 import { openDatabase } from '../../src/infrastructure/database/connection';
@@ -448,10 +452,8 @@ describe('document template IPC boundary', () => {
   });
 
   it('location update validates its request and calls the use case', async () => {
-    const services = createStubIpcServices();
-    const useCase = vi.spyOn(services.locations, 'update');
-    const { handlers } = registerForTest(services);
-    const channel = ipcChannels.locationUpdate;
+    const { handlers, update: useCase } = registerLocationsForTest();
+    const channel = locationsChannels.update.name;
 
     for (const request of [
       { id: 'l1', name: 'Склад', personIds: [], extra: true },
@@ -478,9 +480,9 @@ describe('document template IPC boundary', () => {
   });
 
   it('location update rejects an untrusted sender', async () => {
-    const { handlers } = registerForTest(createStubIpcServices(), false);
+    const { handlers } = registerLocationsForTest(false);
     expect(
-      await handlers.get(ipcChannels.locationUpdate)?.({} as never, {
+      await handlers.get(locationsChannels.update.name)?.({} as never, {
         id: 'l1',
         name: 'Склад',
         personIds: [],
@@ -1727,7 +1729,7 @@ describe('preload accounting API', () => {
       },
       {
         invoke: () => api.locations.update({ id: 'l1', name: 'Склад', personIds: ['p1', 'p2'] }),
-        channel: ipcChannels.locationUpdate,
+        channel: locationsChannels.update.name,
         request: { id: 'l1', name: 'Склад', personIds: ['p1', 'p2'] },
       },
       {
@@ -1815,7 +1817,9 @@ describe('preload accounting API', () => {
       await route.invoke();
     }
 
-    expect(routes).toHaveLength(Object.values(ipcChannels).length);
+    expect(routes).toHaveLength(
+      Object.values(ipcChannels).length + accountingChannelNames().length,
+    );
     expect(invocations).toEqual(routes.map(({ channel, request }) => ({ channel, request })));
   });
 });
@@ -1878,7 +1882,6 @@ function createStubIpcServices(): IpcServices {
       activate: successfulVoid,
       setShownInTable: successfulVoid,
     },
-    locations: { update: successfulVoid },
     responsiblePeople: {
       list: async () => ({ ok: true as const, value: [] }),
       create: async () => ({ ok: true as const, value: { id: 'p1' } }),
@@ -2057,6 +2060,18 @@ function createStubIpcServices(): IpcServices {
       sourcePeople: async () => [],
     },
   };
+}
+
+function registerLocationsForTest(trusted = true) {
+  const handlers = new Map<string, IpcHandler>();
+  const update = vi.fn(async () => ({ ok: true as const, value: undefined }));
+  const handle = createHandle({
+    registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+    isTrustedSender: () => trusted,
+    diagnostics: { error: vi.fn() },
+  });
+  registerLocationsIpc(handle, { commands: { update } });
+  return { handlers, update };
 }
 
 function registerForTest(
@@ -3205,7 +3220,9 @@ describe('IPC composition', () => {
       removeHandler: (channel) => removedChannels.push(channel),
     });
 
-    expect(removedChannels.sort()).toEqual([...Object.values(ipcChannels)].sort());
+    expect(removedChannels.sort()).toEqual(
+      [...Object.values(ipcChannels), ...accountingChannelNames()].sort(),
+    );
   });
 
   it('wires real SQLite adapters into application capabilities', async () => {

@@ -1,11 +1,21 @@
 import type { LegacyAccountingApi } from '../contracts';
-import type { ChannelRegistry, RegistryApi } from './channel';
+import { locationsChannels } from '../locations/contract';
+import type { ChannelName, ChannelRegistry, NamespaceChannels, RegistryApi } from './channel';
 
 /**
  * Every `AccountingApi` namespace described with `defineChannel`, keyed by namespace name.
  * Preload generates these namespaces; each feature migration adds its own here.
  */
-export const accountingChannels = {} as const satisfies ChannelRegistry;
+export const accountingChannels = {
+  locations: locationsChannels,
+} as const satisfies ChannelRegistry;
+
+/** Every channel name in `accountingChannels`, for code that must touch each registered channel. */
+export function accountingChannelNames(): readonly ChannelName[] {
+  return Object.values(accountingChannels).flatMap((channels: NamespaceChannels) =>
+    Object.values(channels).map((channel) => channel.name),
+  );
+}
 
 type GeneratedAccountingApi = RegistryApi<typeof accountingChannels>;
 

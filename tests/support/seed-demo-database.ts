@@ -15,7 +15,7 @@ import { openDatabase } from '../../src/infrastructure/database/connection';
 import { SCHEMA_STAMP } from '../../src/infrastructure/database/create-schema';
 import { encodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
-import { SqliteLocationAssignmentRepository } from '../../src/infrastructure/database/sqlite-location-assignment-repository';
+import { SqliteLocationAssignmentWriter } from '../../src/infrastructure/database/locations/sqlite-location-assignment-writer';
 import { SqliteOperationRepository } from '../../src/infrastructure/database/sqlite-operation-repository';
 import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { SqliteResponsiblePeopleQueries } from '../../src/infrastructure/database/sqlite-responsible-people-queries';
@@ -70,7 +70,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
   const people = new ManageResponsiblePeople(
     transactions,
     new SqliteResponsiblePersonRepository(),
-    new SqliteLocationAssignmentRepository(),
+    new SqliteLocationAssignmentWriter(),
     new SqliteResponsiblePeopleQueries(sqlite),
     randomUUID,
   );

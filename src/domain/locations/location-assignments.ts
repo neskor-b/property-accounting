@@ -1,4 +1,4 @@
-import { err, ok, type Result } from './result';
+import { err, ok, type Result } from '../result';
 
 /** A person's storage locations and a location's people are the two sides of one set of pairs (decision 56). */
 export type PersonLocationFailure =

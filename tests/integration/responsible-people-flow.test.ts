@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ManageResponsiblePeople } from '../../src/application/use-cases/responsible-people/manage-responsible-people';
 import { ManageResponsiblePersonAttributes } from '../../src/application/use-cases/responsible-people/manage-responsible-person-attributes';
 import { createSchema } from '../../src/infrastructure/database/create-schema';
-import { SqliteLocationAssignmentRepository } from '../../src/infrastructure/database/sqlite-location-assignment-repository';
+import { SqliteLocationAssignmentWriter } from '../../src/infrastructure/database/locations/sqlite-location-assignment-writer';
 import { SqliteResponsiblePeopleQueries } from '../../src/infrastructure/database/sqlite-responsible-people-queries';
 import { SqliteResponsiblePersonRepository } from '../../src/infrastructure/database/sqlite-responsible-person-repository';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
@@ -28,7 +28,7 @@ function flow() {
     people: new ManageResponsiblePeople(
       transactions,
       repository,
-      new SqliteLocationAssignmentRepository(),
+      new SqliteLocationAssignmentWriter(),
       new SqliteResponsiblePeopleQueries(sqlite),
       createId,
     ),

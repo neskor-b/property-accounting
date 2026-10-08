@@ -36,7 +36,6 @@ import type {
   GrammaticalCase,
   ResponsiblePersonCreateRequest,
   ResponsiblePersonUpdateRequest,
-  LocationUpdateRequest,
 } from './schemas';
 import type { Result } from './ipc/result';
 
@@ -633,9 +632,6 @@ export type LegacyAccountingApi = Readonly<{
       readonly name: string;
     }): Promise<Result<void>>;
     deleteRole(request: { readonly id: string; readonly roleId: string }): Promise<Result<void>>;
-  }>;
-  locations: Readonly<{
-    update(request: LocationUpdateRequest): Promise<Result<void>>;
   }>;
   responsiblePeople: Readonly<{
     listAttributes(): Promise<Result<readonly PersonAttributeDto[]>>;

@@ -1,9 +1,9 @@
 import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ManageLocations } from '../../src/application/use-cases/locations/manage-locations';
+import { LocationCommands } from '../../src/application/locations/location-commands';
 import { createSchema } from '../../src/infrastructure/database/create-schema';
-import { SqliteLocationAssignmentRepository } from '../../src/infrastructure/database/sqlite-location-assignment-repository';
-import { SqliteLocationRepository } from '../../src/infrastructure/database/sqlite-location-repository';
+import { SqliteLocationAssignmentWriter } from '../../src/infrastructure/database/locations/sqlite-location-assignment-writer';
+import { SqliteLocationWriter } from '../../src/infrastructure/database/locations/sqlite-location-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 
 const databases: BetterSqlite3.Database[] = [];
@@ -27,10 +27,10 @@ function flow() {
     ('p-3', 'Сидоренко', '2026-10-01', '2026-10-01')`,
     )
     .run();
-  const locations = new ManageLocations(
+  const locations = new LocationCommands(
     new SqliteTransactionRunner(sqlite),
-    new SqliteLocationRepository(),
-    new SqliteLocationAssignmentRepository(),
+    new SqliteLocationWriter({ now: () => '2026-10-08T00:00:00.000Z' }),
+    new SqliteLocationAssignmentWriter(),
   );
   const rows = () =>
     sqlite
@@ -45,7 +45,7 @@ function flow() {
 
 const ok = { ok: true, value: undefined };
 
-describe('ManageLocations.update', () => {
+describe('LocationCommands.update', () => {
   it('renames the location and sets its people in one call', async () => {
     const f = flow();
     expect(

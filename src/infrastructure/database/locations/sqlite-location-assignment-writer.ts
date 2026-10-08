@@ -1,77 +1,74 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import type {
   AssignableState,
-  LocationAssignmentRepository,
-} from '../../application/ports/location-assignment-repository';
+  LocationAssignmentWriter,
+} from '../../../application/locations/ports';
 
 type Database = BetterSqlite3.Database;
 type StateRow = { id: string; isActive: number };
 
-export class SqliteLocationAssignmentRepository implements LocationAssignmentRepository<Database> {
-  public listLocationStates(input: {
-    transaction: Database;
-    ids: readonly string[];
-  }): readonly AssignableState[] {
-    return this.listStates(input.transaction, 'locations', input.ids);
+/** SQLite `LocationAssignmentWriter` over `location_person_assignments`. */
+export class SqliteLocationAssignmentWriter implements LocationAssignmentWriter<Database> {
+  public listLocationStates(
+    transaction: Database,
+    input: { readonly ids: readonly string[] },
+  ): readonly AssignableState[] {
+    return this.listStates(transaction, 'locations', input.ids);
   }
 
-  public listPersonStates(input: {
-    transaction: Database;
-    ids: readonly string[];
-  }): readonly AssignableState[] {
-    return this.listStates(input.transaction, 'responsible_people', input.ids);
+  public listPersonStates(
+    transaction: Database,
+    input: { readonly ids: readonly string[] },
+  ): readonly AssignableState[] {
+    return this.listStates(transaction, 'responsible_people', input.ids);
   }
 
-  public listLocationIdsOfPerson(input: {
-    transaction: Database;
-    personId: string;
-  }): readonly string[] {
+  public listLocationIdsOfPerson(
+    transaction: Database,
+    input: { readonly personId: string },
+  ): readonly string[] {
     return (
-      input.transaction
+      transaction
         .prepare('SELECT location_id AS id FROM location_person_assignments WHERE person_id = ?')
         .all(input.personId) as { id: string }[]
     ).map((row) => row.id);
   }
 
-  public listPersonIdsOfLocation(input: {
-    transaction: Database;
-    locationId: string;
-  }): readonly string[] {
+  public listPersonIdsOfLocation(
+    transaction: Database,
+    input: { readonly locationId: string },
+  ): readonly string[] {
     return (
-      input.transaction
+      transaction
         .prepare('SELECT person_id AS id FROM location_person_assignments WHERE location_id = ?')
         .all(input.locationId) as { id: string }[]
     ).map((row) => row.id);
   }
 
-  public replaceLocationsOfPerson(input: {
-    transaction: Database;
-    personId: string;
-    locationIds: readonly string[];
-  }): void {
-    const { transaction, personId } = input;
+  public replaceLocationsOfPerson(
+    transaction: Database,
+    input: { readonly personId: string; readonly locationIds: readonly string[] },
+  ): void {
     transaction
       .prepare('DELETE FROM location_person_assignments WHERE person_id = ?')
-      .run(personId);
+      .run(input.personId);
     const insert = transaction.prepare(
       'INSERT INTO location_person_assignments (location_id, person_id) VALUES (?, ?)',
     );
-    for (const locationId of input.locationIds) insert.run(locationId, personId);
+    for (const locationId of input.locationIds) insert.run(locationId, input.personId);
   }
 
-  public replacePeopleOfLocation(input: {
-    transaction: Database;
-    locationId: string;
-    personIds: readonly string[];
-  }): void {
-    const { transaction, locationId } = input;
+  public replacePeopleOfLocation(
+    transaction: Database,
+    input: { readonly locationId: string; readonly personIds: readonly string[] },
+  ): void {
     transaction
       .prepare('DELETE FROM location_person_assignments WHERE location_id = ?')
-      .run(locationId);
+      .run(input.locationId);
     const insert = transaction.prepare(
       'INSERT INTO location_person_assignments (location_id, person_id) VALUES (?, ?)',
     );
-    for (const personId of input.personIds) insert.run(locationId, personId);
+    for (const personId of input.personIds) insert.run(input.locationId, personId);
   }
 
   // One query for any number of ids: the ids travel as a single JSON parameter, so neither a loop of

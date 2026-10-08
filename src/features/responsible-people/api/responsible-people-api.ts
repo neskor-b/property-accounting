@@ -1,7 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PersonAttributeDto, ResponsiblePersonDto } from '../../../shared/contracts';
+import type { LocationUpdateRequest } from '../../../shared/locations/contract';
 import type {
-  LocationUpdateRequest,
   ResponsiblePersonCreateRequest,
   ResponsiblePersonUpdateRequest,
 } from '../../../shared/schemas';

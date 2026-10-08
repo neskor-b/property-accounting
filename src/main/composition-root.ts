@@ -21,12 +21,10 @@ import { CreateBackup } from '../application/use-cases/data/create-backup';
 import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
-import { ManageLocations } from '../application/use-cases/locations/manage-locations';
 import { ManageResponsiblePeople } from '../application/use-cases/responsible-people/manage-responsible-people';
 import { ManageResponsiblePersonAttributes } from '../application/use-cases/responsible-people/manage-responsible-person-attributes';
 import { SqliteResponsiblePeopleQueries } from '../infrastructure/database/sqlite-responsible-people-queries';
-import { SqliteLocationAssignmentRepository } from '../infrastructure/database/sqlite-location-assignment-repository';
-import { SqliteLocationRepository } from '../infrastructure/database/sqlite-location-repository';
+import { SqliteLocationAssignmentWriter } from '../infrastructure/database/locations/sqlite-location-assignment-writer';
 import { SqliteResponsiblePersonRepository } from '../infrastructure/database/sqlite-responsible-person-repository';
 import { InflectTemplateValues } from '../application/use-cases/document-templates/inflect-template-values';
 import { ShevchenkoInflector } from '../infrastructure/inflection/shevchenko-inflector';
@@ -64,6 +62,7 @@ import { XlsxSpreadsheetWriter } from '../infrastructure/export/xlsx-spreadsheet
 import { createDiagnosticsLogger } from '../infrastructure/logging';
 import { getDatabasePath } from '../infrastructure/paths';
 import { ipcChannels } from '../shared/ipc/channels';
+import { accountingChannelNames } from '../shared/ipc/registry';
 import { openStartupDatabase } from './startup-database';
 import {
   createMainWindow,
@@ -71,6 +70,9 @@ import {
   resolveApplicationUrl,
 } from './create-main-window';
 import { registerHandlers, type IpcServices } from './register-ipc';
+import { createHandle } from './ipc/handle';
+import type { ModuleContext } from './modules/module-context';
+import { createLocationsModule, registerLocationsIpc } from './modules/locations';
 
 let databaseContext: DatabaseContext | undefined;
 let mainWindow: BrowserWindow | undefined;
@@ -162,7 +164,7 @@ export function createIpcServices(input: {
   const templateRepository = new SqliteDocumentTemplateRepository();
   const generatedRepository = new SqliteGeneratedDocumentRepository();
   const responsiblePersonRepository = new SqliteResponsiblePersonRepository();
-  const locationAssignmentRepository = new SqliteLocationAssignmentRepository();
+  const locationAssignmentWriter = new SqliteLocationAssignmentWriter();
   const templateEngine = new DocxtemplaterTemplateEngine();
   return {
     documentTemplates: new ManageDocumentTemplates(
@@ -188,14 +190,9 @@ export function createIpcServices(input: {
     responsiblePeople: new ManageResponsiblePeople(
       templateTransactions,
       responsiblePersonRepository,
-      locationAssignmentRepository,
+      locationAssignmentWriter,
       new SqliteResponsiblePeopleQueries(input.sqlite),
       randomUUID,
-    ),
-    locations: new ManageLocations(
-      templateTransactions,
-      new SqliteLocationRepository(),
-      locationAssignmentRepository,
     ),
     generateDocument: new GenerateDocument(
       templateTransactions,
@@ -257,34 +254,14 @@ export function createIpcServices(input: {
 }
 
 export function removeRegisteredHandlers(registrar: Pick<typeof ipcMain, 'removeHandler'>): void {
-  for (const channel of Object.values(ipcChannels)) {
+  for (const channel of [...Object.values(ipcChannels), ...accountingChannelNames()]) {
     registrar.removeHandler(channel);
   }
 }
 
-function registerApplicationHandlers(context: DatabaseContext): void {
-  if (handlersRegistered) {
-    return;
-  }
-  const databasePath = getDatabasePath(app.getPath('userData'));
-  registerHandlers({
-    registrar: ipcMain,
-    services: createIpcServices({
-      sqlite: context.sqlite,
-      databasePath,
-      temporaryDirectory: app.getPath('temp'),
-      closeWorkingDatabase: () => {
-        databaseContext?.close();
-        databaseContext = undefined;
-      },
-    }),
-    isTrustedSender: (event) =>
-      mainWindow !== undefined &&
-      applicationUrl !== undefined &&
-      isTrustedIpcSender({ event, mainWindow, applicationUrl }),
-    diagnostics: createDiagnosticsLogger({
-      directory: app.getPath('logs'),
-    }),
+// The native dialogs feature modules may open, each parented to the current main window.
+function nativeDialogs(): ModuleContext['dialogs'] {
+  return {
     chooseBackupDestination: async () => {
       if (mainWindow === undefined) {
         return null;
@@ -307,9 +284,6 @@ function registerApplicationHandlers(context: DatabaseContext): void {
       });
       return chosen.canceled || !chosen.filePath ? null : chosen.filePath;
     },
-    revealDatabase: () => shell.showItemInFolder(databasePath),
-    rememberExportedFile: exportedFiles.remember,
-    openExportedFile: exportedFiles.open,
     chooseBackupSource: async () => {
       if (mainWindow === undefined) {
         return null;
@@ -320,10 +294,6 @@ function registerApplicationHandlers(context: DatabaseContext): void {
         filters: [{ name: 'Резервна копія обліку майна', extensions: [BACKUP_FILE_EXTENSION] }],
       });
       return chosen.canceled || chosen.filePaths.length === 0 ? null : chosen.filePaths[0];
-    },
-    relaunchApplication: () => {
-      app.relaunch();
-      app.quit();
     },
     chooseTemplateSource: async () => {
       if (mainWindow === undefined) return null;
@@ -345,9 +315,56 @@ function registerApplicationHandlers(context: DatabaseContext): void {
       });
       return chosen.canceled || !chosen.filePath ? null : chosen.filePath;
     },
+  };
+}
+
+function registerApplicationHandlers(context: DatabaseContext): void {
+  if (handlersRegistered) {
+    return;
+  }
+  const databasePath = getDatabasePath(app.getPath('userData'));
+  const isTrustedSender = (event: IpcMainInvokeEvent) =>
+    mainWindow !== undefined &&
+    applicationUrl !== undefined &&
+    isTrustedIpcSender({ event, mainWindow, applicationUrl });
+  const diagnostics = createDiagnosticsLogger({ directory: app.getPath('logs') });
+  const dialogs = nativeDialogs();
+  registerHandlers({
+    registrar: ipcMain,
+    services: createIpcServices({
+      sqlite: context.sqlite,
+      databasePath,
+      temporaryDirectory: app.getPath('temp'),
+      closeWorkingDatabase: () => {
+        databaseContext?.close();
+        databaseContext = undefined;
+      },
+    }),
+    isTrustedSender,
+    diagnostics,
+    ...dialogs,
+    revealDatabase: () => shell.showItemInFolder(databasePath),
+    rememberExportedFile: exportedFiles.remember,
+    openExportedFile: exportedFiles.open,
+    relaunchApplication: () => {
+      app.relaunch();
+      app.quit();
+    },
     writeFile: (filePath, bytes) => writeFileSync(filePath, bytes),
     openReadOnlyCopy: (source) => readOnlyCopies().open(source),
   });
+  const moduleContext: ModuleContext = {
+    sqlite: context.sqlite,
+    transactions: new SqliteTransactionRunner(context.sqlite),
+    system: {
+      createId: randomUUID,
+      now: () => new Date().toISOString(),
+      today: localCalendarDate,
+    },
+    dialogs,
+  };
+  const handle = createHandle({ registrar: ipcMain, isTrustedSender, diagnostics });
+  registerLocationsIpc(handle, createLocationsModule(moduleContext));
   handlersRegistered = true;
 }
 

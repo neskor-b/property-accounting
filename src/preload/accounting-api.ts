@@ -143,9 +143,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
   const responsiblePeople: LegacyAccountingApi['responsiblePeople'] = Object.freeze(
     responsiblePeopleCapabilities,
   );
-  const locations: LegacyAccountingApi['locations'] = Object.freeze({
-    update: (request) => call(ipcChannels.locationUpdate, request),
-  });
   const generatedDocuments: LegacyAccountingApi['generatedDocuments'] = Object.freeze({
     generate: (request) => call(ipcChannels.generatedDocumentGenerate, request),
     list: (request) => call(ipcChannels.generatedDocumentList, request),
@@ -170,7 +167,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
     documentTemplates,
     generatedDocuments,
     responsiblePeople,
-    locations,
   });
 }
 

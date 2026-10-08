@@ -3,13 +3,13 @@ import { normalizeReferenceName, type ReferenceNameFailure } from '../../../doma
 import {
   planPersonLocations,
   type PersonLocationFailure,
-} from '../../../domain/location-assignments';
+} from '../../../domain/locations/location-assignments';
 import {
   planAttributeValues,
   type PersonAttributeFailure,
 } from '../../../domain/responsible-people';
 import { err, ok, type Result } from '../../../domain/result';
-import type { LocationAssignmentRepository } from '../../ports/location-assignment-repository';
+import type { LocationAssignmentWriter } from '../../locations/ports';
 import type {
   ResponsiblePeopleQueries,
   ResponsiblePersonDto,
@@ -45,7 +45,7 @@ export class ManageResponsiblePeople<Transaction = unknown> {
   public constructor(
     private readonly transactions: TransactionRunner<Transaction>,
     private readonly repository: ResponsiblePersonRepository<Transaction>,
-    private readonly assignments: LocationAssignmentRepository<Transaction>,
+    private readonly assignments: LocationAssignmentWriter<Transaction>,
     private readonly queries: ResponsiblePeopleQueries,
     private readonly createId: () => string,
   ) {}
@@ -81,8 +81,7 @@ export class ManageResponsiblePeople<Transaction = unknown> {
         this.repository.insertPerson({ transaction, person: { id, name: name.value } });
         this.repository.savePersonGender({ transaction, personId: id, gender: input.gender });
         this.repository.saveAttributeValues({ transaction, personId: id, ...plan.value });
-        this.assignments.replaceLocationsOfPerson({
-          transaction,
+        this.assignments.replaceLocationsOfPerson(transaction, {
           personId: id,
           locationIds: locations.value,
         });
@@ -124,8 +123,7 @@ export class ManageResponsiblePeople<Transaction = unknown> {
         }
         this.repository.savePersonGender({ transaction, personId: input.id, gender: input.gender });
         this.repository.saveAttributeValues({ transaction, personId: input.id, ...plan.value });
-        this.assignments.replaceLocationsOfPerson({
-          transaction,
+        this.assignments.replaceLocationsOfPerson(transaction, {
           personId: input.id,
           locationIds: locations.value,
         });
@@ -145,8 +143,8 @@ export class ManageResponsiblePeople<Transaction = unknown> {
       current:
         personId === null
           ? []
-          : this.assignments.listLocationIdsOfPerson({ transaction, personId }),
-      locations: this.assignments.listLocationStates({ transaction, ids: requested }),
+          : this.assignments.listLocationIdsOfPerson(transaction, { personId }),
+      locations: this.assignments.listLocationStates(transaction, { ids: requested }),
     });
   }
 }

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { isValidCalendarDate } from '../domain/calendar-date';
 
-const identifierSchema = z.string().min(1);
+/** A non-empty record id, as every request schema validates it. */
+export const identifierSchema = z.string().min(1);
 const optionalTextSchema = z.string().nullable();
 const pageLimitSchema = z.number().int().positive().max(200).optional();
 const pageOffsetSchema = z.number().int().nonnegative().optional();
@@ -183,12 +184,6 @@ export const responsiblePersonUpdateRequestSchema = z.strictObject({
   attributeValues: attributeValuesSchema,
   locationIds: z.array(identifierSchema).max(500),
 });
-export const locationUpdateRequestSchema = z.strictObject({
-  id: identifierSchema,
-  name: z.string(),
-  personIds: z.array(identifierSchema).max(500),
-});
-export type LocationUpdateRequest = z.infer<typeof locationUpdateRequestSchema>;
 export type ResponsiblePersonCreateRequest = z.infer<typeof responsiblePersonCreateRequestSchema>;
 export type ResponsiblePersonUpdateRequest = z.infer<typeof responsiblePersonUpdateRequestSchema>;
 export const documentTemplateSetFieldKindRequestSchema = z
