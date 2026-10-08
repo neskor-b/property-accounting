@@ -11,7 +11,7 @@ import type { RebuildBalances } from '../application/use-cases/operations/rebuil
 import type { ViewOperations } from '../application/use-cases/operations/view-operations';
 import type { ViewHome } from '../application/use-cases/home/view-home';
 import type { ManageReferences } from '../application/use-cases/references/manage-references';
-import type { ManageRecordTags } from '../application/use-cases/tags/manage-record-tags';
+import type { RecordTagCommands } from '../application/record-tags/record-tag-commands';
 import type { CreateBackup } from '../application/use-cases/data/create-backup';
 import type { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import type { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
@@ -144,7 +144,7 @@ export type IpcServices = {
     | 'deactivate'
   >;
   references: Pick<ManageReferences, 'list' | 'create' | 'update' | 'deactivate'>;
-  recordTags: Pick<ManageRecordTags, 'setDocumentTags' | 'setOperationTags'>;
+  recordTags: Pick<RecordTagCommands, 'setDocumentTags' | 'setOperationTags'>;
   data: {
     readonly rebuildBalances: RebuildBalances['execute'];
     readonly createBackup: CreateBackup['execute'];

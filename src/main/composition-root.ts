@@ -16,7 +16,7 @@ import { ManageOperationTypes } from '../application/use-cases/operations/manage
 import { ViewOperations } from '../application/use-cases/operations/view-operations';
 import { ViewHome } from '../application/use-cases/home/view-home';
 import { ManageReferences } from '../application/use-cases/references/manage-references';
-import { ManageRecordTags } from '../application/use-cases/tags/manage-record-tags';
+import { RecordTagCommands } from '../application/record-tags/record-tag-commands';
 import { CreateBackup } from '../application/use-cases/data/create-backup';
 import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
@@ -44,7 +44,7 @@ import { SqliteOperationRepository } from '../infrastructure/database/sqlite-ope
 import { SqliteOperationTypeRepository } from '../infrastructure/database/sqlite-operation-type-repository';
 import { SqliteHomeQueries } from '../infrastructure/database/sqlite-home-queries';
 import { SqliteIntegrityChecks } from '../infrastructure/database/sqlite-integrity-checks';
-import { SqliteRecordTagRepository } from '../infrastructure/database/sqlite-record-tag-repository';
+import { SqliteRecordTagWriter } from '../infrastructure/database/record-tags/sqlite-record-tag-writer';
 import { SqliteTransactionRunner } from '../infrastructure/database/sqlite-transaction-runner';
 import { SCHEMA_STAMP } from '../infrastructure/database/create-schema';
 import { SqliteDatabaseSnapshotGateway } from '../infrastructure/backup/sqlite-database-snapshot-gateway';
@@ -130,9 +130,9 @@ export function createIpcServices(input: {
   const referenceRepository = new SqliteReferenceRepository(input.sqlite);
   const documentRepository = new SqliteDocumentRepository(input.sqlite);
   const rebuildBalances = new RebuildBalances(operationRepository);
-  const recordTags = new ManageRecordTags(
+  const recordTags = new RecordTagCommands(
     new SqliteTransactionRunner(input.sqlite),
-    new SqliteRecordTagRepository(),
+    new SqliteRecordTagWriter(),
   );
   const snapshotGateway = new SqliteDatabaseSnapshotGateway(
     input.sqlite,

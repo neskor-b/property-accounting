@@ -23,7 +23,7 @@
 
 ## Домен
 
-Новий файл `src/domain/tags.ts` — плоский, як решта доменної зони (`quantity.ts`, `documents.ts`), без власної теки: обидва пороги є частиною тієї самої політики, що й нормалізація, і живуть поруч із нею.
+Новий файл `src/domain/record-tags/tags.ts`: обидва пороги є частиною тієї самої політики, що й нормалізація, і живуть поруч із нею.
 
 ```ts
 export const MAX_TAG_LABEL_LENGTH = 24;
@@ -87,19 +87,19 @@ CREATE TABLE operation_tags (
 
 ## Застосунковий шар
 
-Порт `RecordTagRepository` (`src/application/ports/`):
+Порт `RecordTagWriter` (`src/application/record-tags/ports.ts`):
 
 ```ts
 export type RecordTagTarget =
   | { readonly kind: 'DOCUMENT'; readonly documentId: string }
   | { readonly kind: 'OPERATION'; readonly operationId: string };
 
-export interface RecordTagRepository {
+export interface RecordTagWriter<Transaction> {
   replaceTags(target: RecordTagTarget, labels: readonly TagLabel[]): void;
 }
 ```
 
-Use case `ManageRecordTags` (`src/application/use-cases/tags/manage-record-tags.ts`) володіє транзакцією: одна господарська дія — **«ось теперішній перелік позначок цього запису»**, не «додай одну» й не «прибери одну». Порядок усередині транзакції: перевірити існування запису (`DOCUMENT_NOT_FOUND` / `OPERATION_NOT_FOUND`), проганяти перелік через `normalizeTagLabels`, видалити наявні рядки, вставити нові з `sort_order` за позицією. Заміна переліку цілком робить дію ідемпотентною й не лишає часткових станів.
+Use case `RecordTagCommands` (`src/application/record-tags/record-tag-commands.ts`) володіє транзакцією: одна господарська дія — **«ось теперішній перелік позначок цього запису»**, не «додай одну» й не «прибери одну». Порядок усередині транзакції: перевірити існування запису (`DOCUMENT_NOT_FOUND` / `OPERATION_NOT_FOUND`), проганяти перелік через `normalizeTagLabels`, видалити наявні рядки, вставити нові з `sort_order` за позицією. Заміна переліку цілком робить дію ідемпотентною й не лишає часткових станів.
 
 Стан операції use case **не перевіряє**: позначку однаково можна ставити на чернетку й на проведену (рішення 5). Це не суперечить майбутньому перенесенню правила «редагувати можна лише чернетку» в `PostOperation` (`todo.md`, розділ 6) — тегування ніколи не проходить через `PostOperation`.
 
@@ -206,7 +206,7 @@ Backend-тести (Vitest), колокейтні з модулями:
 - §12 — новий рядок рішення: «позначки — вільний текст без фільтра»;
 - §14 — «фільтр і пошук за позначками» як явно відкладене розширення.
 
-`docs/rules/backend.md` §2 — рядок Tier 2 отримує `application/use-cases/tags/*`. Рівень призначається явним переліком модулів, а не міркуванням, тому новий модуль без рядка в таблиці лишився б без рівня.
+`docs/rules/backend.md` §2 — рядок Tier 2 отримує `application/record-tags/*`. Рівень призначається явним переліком модулів, а не міркуванням, тому новий модуль без рядка в таблиці лишився б без рівня.
 
 `docs/status.md` — пункт 12c з описом зробленого. `docs/architecture.md` §5.1 — підрозділи з обґрунтуванням, нумерація рішень продовжується від 104.
 

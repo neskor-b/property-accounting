@@ -1,4 +1,4 @@
-import { err, ok, type Result } from './result';
+import { err, ok, type Result } from '../result';
 
 /**
  * A label is a short working note of the clerk, not an attribute of the business

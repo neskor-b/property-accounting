@@ -4,7 +4,7 @@ import {
   MAX_TAG_LABEL_LENGTH,
   foldTagLabel,
   normalizeTagLabels,
-} from '../../src/domain/tags';
+} from '../../src/domain/record-tags/tags';
 
 describe('позначки запису', () => {
   it('зводить пробіли й обрізає краї, зберігаючи порядок введення', () => {

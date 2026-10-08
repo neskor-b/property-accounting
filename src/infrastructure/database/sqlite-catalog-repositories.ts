@@ -61,7 +61,7 @@ import {
 import { formatQuantityMilli } from '../../domain/quantity';
 import { err, ok, type Result } from '../../domain/result';
 import { localCalendarDate } from '../local-calendar-date';
-import { readTagsByRecord } from './sqlite-record-tag-queries';
+import { readTagsByRecord } from './record-tags/sqlite-record-tag-reader';
 
 type CatalogSystem = {
   readonly createId: () => string;

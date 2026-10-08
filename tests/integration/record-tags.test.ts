@@ -2,14 +2,12 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type {
-  RecordTagError,
-  RecordTagTarget,
-} from '../../src/application/ports/record-tag-repository';
+import type { RecordTagFailure } from '../../src/application/record-tags/failures';
+import type { RecordTagTarget } from '../../src/application/record-tags/ports';
 import { ManageDocuments } from '../../src/application/use-cases/documents/manage-documents';
-import { ManageRecordTags } from '../../src/application/use-cases/tags/manage-record-tags';
+import { RecordTagCommands } from '../../src/application/record-tags/record-tag-commands';
 import { err, ok, type Result } from '../../src/domain/result';
-import type { TagLabel } from '../../src/domain/tags';
+import type { TagLabel } from '../../src/domain/record-tags/tags';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import {
   SqliteDocumentRepository,
@@ -17,8 +15,8 @@ import {
 } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteOperationQueries } from '../../src/infrastructure/database/sqlite-operation-queries';
-import { SqliteRecordTagRepository } from '../../src/infrastructure/database/sqlite-record-tag-repository';
-import { readTagsByRecord } from '../../src/infrastructure/database/sqlite-record-tag-queries';
+import { readTagsByRecord } from '../../src/infrastructure/database/record-tags/sqlite-record-tag-reader';
+import { SqliteRecordTagWriter } from '../../src/infrastructure/database/record-tags/sqlite-record-tag-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { seedConfiguration } from '../support/seed-configuration';
 
@@ -34,7 +32,7 @@ function openTestDatabase(): DatabaseContext {
   return context;
 }
 
-const storageFailure: RecordTagError = {
+const storageFailure: RecordTagFailure = {
   code: 'STORAGE_FAILURE',
   message: 'Не вдалося зберегти позначки',
 };
@@ -88,9 +86,9 @@ async function setDocumentTags(
   documentId: string,
   tagLabels: readonly string[],
 ): Promise<void> {
-  const result = await new ManageRecordTags(
+  const result = await new RecordTagCommands(
     new SqliteTransactionRunner(context.sqlite),
-    new SqliteRecordTagRepository(),
+    new SqliteRecordTagWriter(),
   ).setDocumentTags(documentId, tagLabels);
   if (!result.ok) {
     throw new Error(`Document tag fixture failed: ${result.error.code}`);
@@ -102,9 +100,9 @@ async function setOperationTags(
   operationId: string,
   tagLabels: readonly string[],
 ): Promise<readonly string[]> {
-  const result = await new ManageRecordTags(
+  const result = await new RecordTagCommands(
     new SqliteTransactionRunner(context.sqlite),
-    new SqliteRecordTagRepository(),
+    new SqliteRecordTagWriter(),
   ).setOperationTags(operationId, tagLabels);
   if (!result.ok) {
     throw new Error(`Operation tag fixture failed: ${result.error.code}`);
@@ -112,7 +110,7 @@ async function setOperationTags(
   return result.value;
 }
 
-function notFound(target: RecordTagTarget): RecordTagError {
+function notFound(target: RecordTagTarget): RecordTagFailure {
   return target.kind === 'DOCUMENT'
     ? { code: 'DOCUMENT_NOT_FOUND', message: 'Документ не знайдено' }
     : { code: 'OPERATION_NOT_FOUND', message: 'Операцію не знайдено' };
@@ -122,15 +120,15 @@ async function replaceTags(
   context: DatabaseContext,
   target: RecordTagTarget,
   tagLabels: readonly TagLabel[],
-): Promise<Result<readonly string[], RecordTagError>> {
+): Promise<Result<readonly string[], RecordTagFailure>> {
   const transactionRunner = new SqliteTransactionRunner(context.sqlite);
-  const repository = new SqliteRecordTagRepository();
+  const repository = new SqliteRecordTagWriter();
   return transactionRunner.run({
     work: (transaction) => {
-      if (!repository.targetExists({ transaction, target })) {
+      if (!repository.targetExists(transaction, { target })) {
         return err(notFound(target));
       }
-      repository.replaceTags({ transaction, target, labels: tagLabels });
+      repository.replaceTags(transaction, { target, labels: tagLabels });
       return ok(tagLabels.map((label) => String(label)));
     },
     persistenceFailure: storageFailure,

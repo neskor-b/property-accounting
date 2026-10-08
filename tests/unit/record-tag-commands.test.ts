@@ -1,12 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { ok, type Result } from '../../src/domain/result';
-import type { TagLabel } from '../../src/domain/tags';
-import type {
-  RecordTagRepository,
-  RecordTagTarget,
-} from '../../src/application/ports/record-tag-repository';
+import type { TagLabel } from '../../src/domain/record-tags/tags';
+import type { RecordTagTarget, RecordTagWriter } from '../../src/application/record-tags/ports';
 import type { TransactionRunner } from '../../src/application/ports/transaction-runner';
-import { ManageRecordTags } from '../../src/application/use-cases/tags/manage-record-tags';
+import { RecordTagCommands } from '../../src/application/record-tags/record-tag-commands';
 
 type Transaction = { readonly id: 'transaction-1' };
 
@@ -23,7 +20,7 @@ class FakeTransactionRunner implements TransactionRunner<Transaction> {
   }
 }
 
-class FakeRecordTagRepository implements RecordTagRepository<Transaction> {
+class FakeRecordTagWriter implements RecordTagWriter<Transaction> {
   public readonly existenceCalls: Array<{
     readonly transaction: Transaction;
     readonly target: RecordTagTarget;
@@ -41,21 +38,20 @@ class FakeRecordTagRepository implements RecordTagRepository<Transaction> {
     ]),
   ) {}
 
-  public targetExists(input: {
-    readonly transaction: Transaction;
-    readonly target: RecordTagTarget;
-  }): boolean {
-    this.existenceCalls.push(input);
+  public targetExists(
+    transaction: Transaction,
+    input: { readonly target: RecordTagTarget },
+  ): boolean {
+    this.existenceCalls.push({ transaction, ...input });
     return this.existingTargets.has(`${input.target.kind}:${input.target.recordId}`);
   }
 
-  public replaceTags(input: {
-    readonly transaction: Transaction;
-    readonly target: RecordTagTarget;
-    readonly labels: readonly TagLabel[];
-  }): void {
+  public replaceTags(
+    transaction: Transaction,
+    input: { readonly target: RecordTagTarget; readonly labels: readonly TagLabel[] },
+  ): void {
     this.replaceCalls.push({
-      transaction: input.transaction,
+      transaction,
       target: input.target,
       labels: input.labels.map(String),
     });
@@ -65,8 +61,8 @@ class FakeRecordTagRepository implements RecordTagRepository<Transaction> {
 describe('керування позначками запису', () => {
   it('нормалізує позначки документа в одній транзакції', async () => {
     const transactions = new FakeTransactionRunner();
-    const repository = new FakeRecordTagRepository();
-    const service = new ManageRecordTags(transactions, repository);
+    const repository = new FakeRecordTagWriter();
+    const service = new RecordTagCommands(transactions, repository);
 
     const result = await service.setDocumentTags('doc-1', ['  на  підпис ', 'звірити']);
 
@@ -87,8 +83,8 @@ describe('керування позначками запису', () => {
 
   it('адресує операцію власним видом цілі', async () => {
     const transactions = new FakeTransactionRunner();
-    const repository = new FakeRecordTagRepository();
-    const service = new ManageRecordTags(transactions, repository);
+    const repository = new FakeRecordTagWriter();
+    const service = new RecordTagCommands(transactions, repository);
 
     const result = await service.setOperationTags('op-1', ['звірити']);
 
@@ -100,8 +96,8 @@ describe('керування позначками запису', () => {
 
   it('не записує позначки, коли перелік порушує правило', async () => {
     const transactions = new FakeTransactionRunner();
-    const repository = new FakeRecordTagRepository();
-    const service = new ManageRecordTags(transactions, repository);
+    const repository = new FakeRecordTagWriter();
+    const service = new RecordTagCommands(transactions, repository);
 
     const result = await service.setDocumentTags('doc-1', ['Терміново', 'терміново']);
 
@@ -115,8 +111,8 @@ describe('керування позначками запису', () => {
 
   it('пропускає порожній перелік як зняття всіх позначок', async () => {
     const transactions = new FakeTransactionRunner();
-    const repository = new FakeRecordTagRepository();
-    const service = new ManageRecordTags(transactions, repository);
+    const repository = new FakeRecordTagWriter();
+    const service = new RecordTagCommands(transactions, repository);
 
     const result = await service.setDocumentTags('doc-1', []);
 
@@ -127,8 +123,8 @@ describe('керування позначками запису', () => {
 
   it('повертає стабільний код відсутнього документа до перевірки позначок', async () => {
     const transactions = new FakeTransactionRunner();
-    const repository = new FakeRecordTagRepository(new Set());
-    const service = new ManageRecordTags(transactions, repository);
+    const repository = new FakeRecordTagWriter(new Set());
+    const service = new RecordTagCommands(transactions, repository);
 
     const result = await service.setDocumentTags('missing', ['Терміново', 'терміново']);
 
@@ -142,8 +138,8 @@ describe('керування позначками запису', () => {
 
   it('повертає стабільний код відсутньої операції', async () => {
     const transactions = new FakeTransactionRunner();
-    const repository = new FakeRecordTagRepository(new Set());
-    const service = new ManageRecordTags(transactions, repository);
+    const repository = new FakeRecordTagWriter(new Set());
+    const service = new RecordTagCommands(transactions, repository);
 
     const result = await service.setOperationTags('missing', ['звірити']);
 

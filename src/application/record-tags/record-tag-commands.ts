@@ -1,23 +1,19 @@
-import { err, ok, type Result } from '../../../domain/result';
-import { normalizeTagLabels, type TagLabelError } from '../../../domain/tags';
-import type {
-  RecordTagError,
-  RecordTagRepository,
-  RecordTagTarget,
-} from '../../ports/record-tag-repository';
-import type { TransactionRunner } from '../../ports/transaction-runner';
-
-export type RecordTagFailure = RecordTagError | TagLabelError;
+import { normalizeTagLabels } from '../../domain/record-tags/tags';
+import { err, ok, type Result } from '../../domain/result';
+import type { TransactionRunner } from '../ports/transaction-runner';
+import { storageFailure } from '../storage-failure';
+import type { RecordTagFailure } from './failures';
+import type { RecordTagTarget, RecordTagWriter } from './ports';
 
 /**
  * Tier 2. A label is not an attribute of the business fact: the operation state is deliberately not
  * checked here — a posted operation can be labelled, and this does not go
  * through `PostOperation`, so it does not set the "edited" mark.
  */
-export class ManageRecordTags<Transaction = unknown> {
+export class RecordTagCommands<Transaction = unknown> {
   public constructor(
     private readonly transactions: TransactionRunner<Transaction>,
-    private readonly repository: RecordTagRepository<Transaction>,
+    private readonly tags: RecordTagWriter<Transaction>,
   ) {}
 
   public setDocumentTags(
@@ -39,12 +35,9 @@ export class ManageRecordTags<Transaction = unknown> {
     labels: readonly string[],
   ): Promise<Result<readonly string[], RecordTagFailure>> {
     return this.transactions.run<readonly string[], RecordTagFailure>({
-      persistenceFailure: {
-        code: 'STORAGE_FAILURE',
-        message: 'Не вдалося зберегти позначки',
-      },
+      persistenceFailure: storageFailure,
       work: (transaction) => {
-        if (!this.repository.targetExists({ transaction, target })) {
+        if (!this.tags.targetExists(transaction, { target })) {
           return err({
             code: target.kind === 'DOCUMENT' ? 'DOCUMENT_NOT_FOUND' : 'OPERATION_NOT_FOUND',
             message: target.kind === 'DOCUMENT' ? 'Документ не знайдено' : 'Операцію не знайдено',
@@ -54,7 +47,7 @@ export class ManageRecordTags<Transaction = unknown> {
         const normalized = normalizeTagLabels(labels);
         if (!normalized.ok) return normalized;
 
-        this.repository.replaceTags({ transaction, target, labels: normalized.value });
+        this.tags.replaceTags(transaction, { target, labels: normalized.value });
         return ok(normalized.value);
       },
     });

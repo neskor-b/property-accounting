@@ -11,7 +11,7 @@ import type {
   OperationQueryRepository,
   SourcePeopleQuery,
 } from '../../application/ports/operation-queries';
-import { readTagsByRecord, readTagsForRecord } from './sqlite-record-tag-queries';
+import { readTagsByRecord, readTagsForRecord } from './record-tags/sqlite-record-tag-reader';
 
 function quantityImpact(
   currentMilli: number,
