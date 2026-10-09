@@ -1,4 +1,4 @@
-import type { DocumentTypeStatusDto } from '../../../shared/contracts';
+import type { DocumentTypeStatusDto } from '../../../shared/document-types/contract';
 
 export function sortedStatusRoute(
   route: readonly DocumentTypeStatusDto[],

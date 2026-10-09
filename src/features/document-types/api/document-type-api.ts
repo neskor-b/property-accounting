@@ -1,14 +1,15 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { DocumentTypeDto, DocumentTypeStatusDto } from '../../../shared/contracts';
 import type {
   DocumentTypeCausesMovementRequest,
   DocumentTypeCreateRequest,
   DocumentTypeDeactivateRequest,
+  DocumentTypeDto,
   DocumentTypeRenameRequest,
   DocumentTypeRequiredFieldsRequest,
+  DocumentTypeStatusDto,
   DocumentTypeStatusFinalityRequest,
   DocumentTypeStatusRouteRequest,
-} from '../../../shared/schemas';
+} from '../../../shared/document-types/contract';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateHome } from '../../home';
 
@@ -32,7 +33,7 @@ export function useDocumentTypes(includeInactive = false) {
       queryKey: documentTypeKeys.list(includeInactive),
       queryFn: (): Promise<readonly DocumentTypeDto[]> =>
         invokeAccountingApi(
-          () => window.accountingApi.documentTypes.list(includeInactive),
+          () => window.accountingApi.documentTypes.list({ includeInactive }),
           'Не вдалося завантажити типи документів',
         ),
     }),

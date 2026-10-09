@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { validateDocumentInput, type DocumentInput } from '../../src/domain/documents';
-import type { DocumentTypeRequirements } from '../../src/domain/document-types';
+import type { DocumentTypeRequirements } from '../../src/domain/document-types/document-types';
 import type {
   DocumentCardDto,
   DocumentDto,
@@ -10,7 +10,7 @@ import type {
 } from '../../src/application/ports/catalog-repositories';
 import type { ReferenceQuery } from '../../src/application/references/reference-query';
 import { ManageDocuments } from '../../src/application/use-cases/documents/manage-documents';
-import type { DocumentTypeQuery } from '../../src/application/ports/document-type-repository';
+import type { DocumentTypeQuery } from '../../src/application/document-types/ports';
 
 const everythingRequired: DocumentTypeRequirements = {
   requiresNumber: true,

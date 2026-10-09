@@ -1,19 +1,22 @@
 import BetterSqlite3 from 'better-sqlite3';
-import { beforeEach, afterEach, describe, expect, it } from 'vitest';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { DocumentTypeQueries } from '../../src/application/document-types/document-type-queries';
 import { createSchema } from '../../src/infrastructure/database/create-schema';
-import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
-import { ManageDocumentTypes } from '../../src/application/use-cases/documents/manage-document-types';
+import { SqliteDocumentTypeReader } from '../../src/infrastructure/database/document-types/sqlite-document-type-reader';
+import { createDocumentTypeCommands } from '../support/document-type-commands';
 import { seedConfiguration } from '../support/seed-configuration';
 
 let sqlite: BetterSqlite3.Database;
-let service: ManageDocumentTypes;
+let service: ReturnType<typeof createDocumentTypeCommands>;
+let queries: DocumentTypeQueries;
 
 beforeEach(() => {
   sqlite = new BetterSqlite3(':memory:');
   sqlite.pragma('foreign_keys = ON');
   createSchema(sqlite);
   seedConfiguration(sqlite);
-  service = new ManageDocumentTypes(new SqliteDocumentTypeRepository(sqlite));
+  service = createDocumentTypeCommands(sqlite);
+  queries = new DocumentTypeQueries(new SqliteDocumentTypeReader(sqlite));
 });
 
 afterEach(() => {
@@ -21,8 +24,8 @@ afterEach(() => {
 });
 
 describe('document type configuration', () => {
-  it('lists the fixture types with their flags', () => {
-    const result = service.list(false);
+  it('lists the fixture types with their flags', async () => {
+    const result = await queries.list({ includeInactive: false });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
@@ -37,8 +40,8 @@ describe('document type configuration', () => {
     });
   });
 
-  it('creates a type and trims its name', () => {
-    const created = service.create({
+  it('creates a type and trims its name', async () => {
+    const created = await service.create({
       name: '  Довідка  ',
       causesMovement: false,
       requirements: {
@@ -52,9 +55,9 @@ describe('document type configuration', () => {
     expect(created).toMatchObject({ ok: true, value: { name: 'Довідка', causesMovement: false } });
   });
 
-  it('rejects a blank name', () => {
+  it('rejects a blank name', async () => {
     expect(
-      service.create({
+      await service.create({
         name: '   ',
         causesMovement: true,
         requirements: {
@@ -67,9 +70,9 @@ describe('document type configuration', () => {
     ).toMatchObject({ ok: false, error: { code: 'DOCUMENT_TYPE_NAME_REQUIRED' } });
   });
 
-  it('rejects a duplicate name', () => {
+  it('rejects a duplicate name', async () => {
     expect(
-      service.create({
+      await service.create({
         name: 'Акт списання',
         causesMovement: true,
         requirements: {
@@ -82,32 +85,35 @@ describe('document type configuration', () => {
     ).toMatchObject({ ok: false, error: { code: 'DOCUMENT_TYPE_NAME_TAKEN' } });
   });
 
-  it('renames a type and the change shows in the list', () => {
-    expect(service.rename('write-off-act', 'Акт про списання')).toMatchObject({
+  it('renames a type and the change shows in the list', async () => {
+    expect(await service.rename({ documentTypeId: 'write-off-act', name: 'Акт про списання' })).toMatchObject({
       ok: true,
       value: { name: 'Акт про списання' },
     });
   });
 
-  it('changes required requisites', () => {
+  it('changes required requisites', async () => {
     expect(
-      service.setRequirements('distribution-sheet', {
-        requiresNumber: true,
-        requiresDocumentDate: true,
-        requiresRegister: true,
-        requiresRegisterEntryNumber: true,
+      await service.setRequirements({
+        documentTypeId: 'distribution-sheet',
+        requirements: {
+          requiresNumber: true,
+          requiresDocumentDate: true,
+          requiresRegister: true,
+          requiresRegisterEntryNumber: true,
+        },
       }),
     ).toMatchObject({ ok: true, value: { requiresRegister: true } });
   });
 
-  it('lets a type stop causing movement while it is unused', () => {
-    expect(service.setCausesMovement('write-off-act', false)).toMatchObject({
+  it('lets a type stop causing movement while it is unused', async () => {
+    expect(await service.setCausesMovement({ documentTypeId: 'write-off-act', causesMovement: false })).toMatchObject({
       ok: true,
       value: { causesMovement: false },
     });
   });
 
-  it('refuses to stop causing movement once the type backed a posted operation', () => {
+  it('refuses to stop causing movement once the type backed a posted operation', async () => {
     sqlite.exec(`
       INSERT INTO documents (id, document_type_id, number, document_date, status_id)
       VALUES ('doc-1', 'write-off-act', '5', '2026-08-14', 'drafted');
@@ -115,7 +121,7 @@ describe('document type configuration', () => {
       VALUES ('op-1', 'write-off', 'POSTED', '2026-08-14', 'doc-1', '2026-08-14T10:00:00.000Z');
     `);
 
-    expect(service.setCausesMovement('write-off-act', false)).toEqual({
+    expect(await service.setCausesMovement({ documentTypeId: 'write-off-act', causesMovement: false })).toEqual({
       ok: false,
       error: {
         code: 'DOCUMENT_TYPE_CAUSES_MOVEMENT_LOCKED',
@@ -126,15 +132,18 @@ describe('document type configuration', () => {
     });
   });
 
-  it('reports a missing type instead of throwing', () => {
-    expect(service.rename('no-such-type', 'Будь-що')).toMatchObject({
+  it('reports a missing type instead of throwing', async () => {
+    expect(await service.rename({ documentTypeId: 'no-such-type', name: 'Будь-що' })).toMatchObject({
       ok: false,
       error: { code: 'DOCUMENT_TYPE_NOT_FOUND' },
     });
   });
 
-  it('replaces the status route and renumbers it from zero', () => {
-    const replaced = service.replaceStatusRoute('request', ['closed', 'drafted']);
+  it('replaces the status route and renumbers it from zero', async () => {
+    const replaced = await service.replaceStatusRoute({
+      documentTypeId: 'request',
+      statusIds: ['closed', 'drafted'],
+    });
     expect(replaced.ok).toBe(true);
     if (!replaced.ok) return;
 
@@ -144,34 +153,111 @@ describe('document type configuration', () => {
     ]);
   });
 
-  it('rejects a route with the same status twice', () => {
-    expect(service.replaceStatusRoute('request', ['drafted', 'drafted'])).toMatchObject({
+  it('rejects a route with the same status twice', async () => {
+    expect(await service.replaceStatusRoute({ documentTypeId: 'request', statusIds: ['drafted', 'drafted'] })).toMatchObject({
       ok: false,
       error: { code: 'DUPLICATE_STATUS_CONFIGURATION' },
     });
   });
 
-  it('refuses to drop a status a document currently sits in', () => {
+  it('refuses to drop a status a document currently sits in', async () => {
     sqlite.exec(`
       INSERT INTO documents (id, document_type_id, number, document_date, status_id)
       VALUES ('doc-2', 'request', '9', '2026-08-14', 'returned');
     `);
 
-    expect(service.replaceStatusRoute('request', ['drafted', 'closed'])).toMatchObject({
+    expect(await service.replaceStatusRoute({ documentTypeId: 'request', statusIds: ['drafted', 'closed'] })).toMatchObject({
       ok: false,
       error: { code: 'STATUS_CONFIGURATION_IN_USE' },
     });
   });
 
-  it('marks a status final', () => {
+  it('marks a status final', async () => {
     expect(
-      service.setStatusFinality({ documentTypeId: 'request', statusId: 'returned', isFinal: true }),
+      await service.setStatusFinality({ documentTypeId: 'request', statusId: 'returned', isFinal: true }),
     ).toMatchObject({ ok: true, value: { statusId: 'returned', isFinal: true } });
   });
 
-  it('deactivates a type instead of deleting it', () => {
-    expect(service.deactivate('request')).toMatchObject({ ok: true, value: { isActive: false } });
-    const active = service.list(false);
+  it('deactivates a type instead of deleting it', async () => {
+    expect(await service.deactivate({ documentTypeId: 'request' })).toMatchObject({ ok: true, value: { isActive: false } });
+    const active = await queries.list({ includeInactive: false });
     expect(active.ok && active.value.some((type) => type.id === 'request')).toBe(false);
+  });
+
+  it('refuses a route containing an unknown status', async () => {
+    expect(
+      await service.replaceStatusRoute({
+        documentTypeId: 'request',
+        statusIds: ['drafted', 'no-such-status'],
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'STATUS_CONFIGURATION_NOT_FOUND' } });
+  });
+
+  it('refuses a route for an unknown type', async () => {
+    expect(
+      await service.replaceStatusRoute({ documentTypeId: 'no-such-type', statusIds: ['drafted'] }),
+    ).toMatchObject({ ok: false, error: { code: 'DOCUMENT_TYPE_NOT_FOUND' } });
+  });
+
+  it('keeps the previous route when a write of the new route fails', async () => {
+    const before = await queries.listStatuses({ documentTypeId: 'request', includeInactive: true });
+    sqlite.exec(
+      `CREATE TRIGGER fail_route_delete BEFORE DELETE ON document_type_statuses
+       BEGIN SELECT RAISE(ABORT, 'delete refused'); END`,
+    );
+
+    const result = await service.replaceStatusRoute({
+      documentTypeId: 'request',
+      statusIds: ['drafted'],
+    });
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'STORAGE_FAILURE' } });
+    sqlite.exec('DROP TRIGGER fail_route_delete');
+    expect(
+      await queries.listStatuses({ documentTypeId: 'request', includeInactive: true }),
+    ).toEqual(before);
+  });
+
+  it('refuses marking a status final that is not on the route', async () => {
+    expect(
+      await service.setStatusFinality({
+        documentTypeId: 'request',
+        statusId: 'no-such-status',
+        isFinal: true,
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'STATUS_CONFIGURATION_NOT_FOUND' } });
+  });
+
+  it('finds the type of a document and reports an unknown document', async () => {
+    sqlite.exec(`
+      INSERT INTO documents (id, document_type_id, number, document_date, status_id)
+      VALUES ('doc-3', 'request', '3', '2026-08-14', 'drafted');
+    `);
+    const reader = new SqliteDocumentTypeReader(sqlite);
+
+    expect(reader.findByDocument('doc-3')).toMatchObject({ ok: true, value: { id: 'request' } });
+    expect(reader.findByDocument('no-such-document')).toMatchObject({
+      ok: false,
+      error: { code: 'DOCUMENT_NOT_FOUND' },
+    });
+  });
+
+  it('reports a failed read as STORAGE_FAILURE', async () => {
+    sqlite.exec('DROP TABLE document_type_statuses');
+
+    expect(
+      await queries.listStatuses({ documentTypeId: 'request', includeInactive: true }),
+    ).toMatchObject({ ok: false, error: { code: 'STORAGE_FAILURE' } });
+  });
+
+  it('propagates a programming error instead of reporting a storage failure', async () => {
+    const prepare = vi.spyOn(sqlite, 'prepare').mockImplementation(() => {
+      throw new TypeError('type lookup bug');
+    });
+    try {
+      await expect(service.deactivate({ documentTypeId: 'request' })).rejects.toThrow(TypeError);
+    } finally {
+      prepare.mockRestore();
+    }
   });
 });

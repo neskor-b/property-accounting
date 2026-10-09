@@ -1,7 +1,7 @@
 import { App as AntdApp, Button, Card, Checkbox, Col, Form, Row, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { DocumentTypeDto } from '../../../../shared/contracts';
+import type { DocumentTypeDto } from '../../../../shared/document-types/contract';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { useSetDocumentTypeRequiredFields } from '../../api/document-type-api';
 import {

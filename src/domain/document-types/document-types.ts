@@ -1,4 +1,4 @@
-import { err, ok, type Result } from './result';
+import { err, ok, type Result } from '../result';
 
 export type DocumentTypeRequirements = {
   readonly requiresNumber: boolean;

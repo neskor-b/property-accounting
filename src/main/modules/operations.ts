@@ -7,7 +7,7 @@ import { SqliteOperationJournal } from '../../infrastructure/database/operations
 import { SqliteReferenceStates } from '../../infrastructure/database/operations/sqlite-reference-states';
 import { SqliteOperationReader } from '../../infrastructure/database/operations/sqlite-operation-reader';
 import { SqliteOperationTypeReader } from '../../infrastructure/database/operation-types/sqlite-operation-type-reader';
-import { SqliteDocumentTypeRepository } from '../../infrastructure/database/sqlite-document-type-repository';
+import { SqliteDocumentTypeReader } from '../../infrastructure/database/document-types/sqlite-document-type-reader';
 import { SqliteRecordTagWriter } from '../../infrastructure/database/record-tags/sqlite-record-tag-writer';
 import { operationsChannels } from '../../shared/operations/contract';
 import type { Handle } from '../ipc/handle';
@@ -36,7 +36,7 @@ export function createOperationsModule(
       balances: new SqliteBalanceProjection(),
       references: new SqliteReferenceStates(),
       operationTypes: new SqliteOperationTypeReader(context.sqlite),
-      documentTypes: new SqliteDocumentTypeRepository(context.sqlite),
+      documentTypes: new SqliteDocumentTypeReader(context.sqlite),
       system: context.system,
     }),
     queries: new OperationQueries(new SqliteOperationReader(context.sqlite)),

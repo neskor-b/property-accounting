@@ -2,7 +2,6 @@ import { createOperationCommands, createOperationFixture } from './operation-fix
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type BetterSqlite3 from 'better-sqlite3';
-import { ManageDocumentTypes } from '../../src/application/use-cases/documents/manage-document-types';
 import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
 import { ResponsiblePeopleCommands } from '../../src/application/responsible-people/responsible-people-commands';
 import { addCalendarDays } from '../../src/domain/calendar-date';
@@ -12,11 +11,11 @@ import type { Result } from '../../src/domain/result';
 import { openDatabase } from '../../src/infrastructure/database/connection';
 import { SCHEMA_STAMP } from '../../src/infrastructure/database/create-schema';
 import { encodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
-import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 import { SqliteLocationAssignmentWriter } from '../../src/infrastructure/database/locations/sqlite-location-assignment-writer';
 import { SqliteResponsiblePersonWriter } from '../../src/infrastructure/database/responsible-people/sqlite-responsible-person-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { createManageInventory } from './create-manage-inventory';
+import { createDocumentTypeCommands } from './document-type-commands';
 import { createOperationTypeCommands } from './operation-type-commands';
 import { createReferences } from './create-references';
 
@@ -69,7 +68,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
     new SqliteLocationAssignmentWriter(),
     randomUUID,
   );
-  const documentTypes = new ManageDocumentTypes(new SqliteDocumentTypeRepository(sqlite));
+  const documentTypes = createDocumentTypeCommands(sqlite);
   const operationTypes = createOperationTypeCommands(sqlite);
   const operations = createOperationCommands(createOperationFixture(sqlite), {
     createId: randomUUID,
@@ -107,7 +106,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
   }
 
   unwrap(
-    documentTypes.create({
+    await documentTypes.create({
       name: 'Акт',
       causesMovement: true,
       requirements: {

@@ -36,17 +36,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
     unlink: (request) => call(ipcChannels.documentUnlink, request),
   });
 
-  const documentTypes: LegacyAccountingApi['documentTypes'] = Object.freeze({
-    list: (includeInactive) => call(ipcChannels.documentTypeList, { includeInactive }),
-    create: (request) => call(ipcChannels.documentTypeCreate, request),
-    rename: (request) => call(ipcChannels.documentTypeRename, request),
-    setRequiredFields: (request) => call(ipcChannels.documentTypeSetRequiredFields, request),
-    setCausesMovement: (request) => call(ipcChannels.documentTypeSetCausesMovement, request),
-    listStatuses: (request) => call(ipcChannels.documentTypeListStatuses, request),
-    setStatusRoute: (request) => call(ipcChannels.documentTypeSetStatusRoute, request),
-    setStatusFinality: (request) => call(ipcChannels.documentTypeSetStatusFinality, request),
-    deactivate: (request) => call(ipcChannels.documentTypeDeactivate, request),
-  });
 
   const data: LegacyAccountingApi['data'] = Object.freeze({
     rebuildBalances: (): ReturnType<LegacyAccountingApi['data']['rebuildBalances']> =>
@@ -107,7 +96,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
   return Object.freeze({
     inventory,
     documents,
-    documentTypes,
     data,
     home,
     documentTemplates,

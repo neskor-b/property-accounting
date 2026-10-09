@@ -3,7 +3,6 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { z, type ZodType } from 'zod';
 import { CatalogQueryError } from '../application/ports/catalog-repositories';
 import type { ManageDocuments } from '../application/use-cases/documents/manage-documents';
-import type { ManageDocumentTypes } from '../application/use-cases/documents/manage-document-types';
 import type { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
 import type { OperationCommands } from '../application/operations/operation-commands';
 import type BetterSqlite3 from 'better-sqlite3';
@@ -39,15 +38,6 @@ import {
   documentSignedRequestSchema,
   documentDeleteRequestSchema,
   documentStatusRequestSchema,
-  documentTypeCausesMovementRequestSchema,
-  documentTypeCreateRequestSchema,
-  documentTypeDeactivateRequestSchema,
-  documentTypeListRequestSchema,
-  documentTypeRenameRequestSchema,
-  documentTypeRequiredFieldsRequestSchema,
-  documentTypeStatusFinalityRequestSchema,
-  documentTypeStatusRouteRequestSchema,
-  documentTypeStatusesRequestSchema,
   documentUpdateRequestSchema,
   identifierRequestSchema,
   inventoryCreateRequestSchema,
@@ -97,18 +87,6 @@ export type IpcServices = {
     | 'delete'
     | 'linkDocuments'
     | 'unlinkDocuments'
-  >;
-  documentTypes: Pick<
-    ManageDocumentTypes,
-    | 'list'
-    | 'create'
-    | 'rename'
-    | 'setRequirements'
-    | 'setCausesMovement'
-    | 'listStatuses'
-    | 'replaceStatusRoute'
-    | 'setStatusFinality'
-    | 'deactivate'
   >;
   recordTags: Pick<RecordTagCommands, 'setDocumentTags' | 'setOperationTags'>;
   data: {
@@ -312,7 +290,6 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
     inventory,
     inventoryExport,
     documents,
-    documentTypes,
     recordTags,
     data,
     home,
@@ -467,66 +444,6 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
     schema: documentLinkRequestSchema,
     invoke: (request) => documents.unlinkDocuments(request),
     mapValue: command(ipcChannels.documentUnlink),
-  });
-
-  register(input, {
-    channel: ipcChannels.documentTypeList,
-    schema: documentTypeListRequestSchema,
-    invoke: ({ includeInactive }) => Promise.resolve(documentTypes.list(includeInactive ?? false)),
-    mapValue: command(ipcChannels.documentTypeList),
-  });
-  register(input, {
-    channel: ipcChannels.documentTypeCreate,
-    schema: documentTypeCreateRequestSchema,
-    invoke: (request) => Promise.resolve(documentTypes.create(request)),
-    mapValue: command(ipcChannels.documentTypeCreate),
-  });
-  register(input, {
-    channel: ipcChannels.documentTypeRename,
-    schema: documentTypeRenameRequestSchema,
-    invoke: ({ documentTypeId, name }) =>
-      Promise.resolve(documentTypes.rename(documentTypeId, name)),
-    mapValue: command(ipcChannels.documentTypeRename),
-  });
-  register(input, {
-    channel: ipcChannels.documentTypeSetRequiredFields,
-    schema: documentTypeRequiredFieldsRequestSchema,
-    invoke: ({ documentTypeId, requirements }) =>
-      Promise.resolve(documentTypes.setRequirements(documentTypeId, requirements)),
-    mapValue: command(ipcChannels.documentTypeSetRequiredFields),
-  });
-  register(input, {
-    channel: ipcChannels.documentTypeSetCausesMovement,
-    schema: documentTypeCausesMovementRequestSchema,
-    invoke: ({ documentTypeId, causesMovement }) =>
-      Promise.resolve(documentTypes.setCausesMovement(documentTypeId, causesMovement)),
-    mapValue: command(ipcChannels.documentTypeSetCausesMovement),
-  });
-  register(input, {
-    channel: ipcChannels.documentTypeListStatuses,
-    schema: documentTypeStatusesRequestSchema,
-    invoke: ({ documentTypeId, includeInactive }) =>
-      Promise.resolve(documentTypes.listStatuses(documentTypeId, includeInactive ?? false)),
-    mapValue: command(ipcChannels.documentTypeListStatuses),
-  });
-  register(input, {
-    channel: ipcChannels.documentTypeSetStatusRoute,
-    schema: documentTypeStatusRouteRequestSchema,
-    invoke: ({ documentTypeId, statusIds }) =>
-      Promise.resolve(documentTypes.replaceStatusRoute(documentTypeId, statusIds)),
-    mapValue: command(ipcChannels.documentTypeSetStatusRoute),
-  });
-  register(input, {
-    channel: ipcChannels.documentTypeSetStatusFinality,
-    schema: documentTypeStatusFinalityRequestSchema,
-    invoke: (request) => Promise.resolve(documentTypes.setStatusFinality(request)),
-    mapValue: command(ipcChannels.documentTypeSetStatusFinality),
-  });
-  register(input, {
-    channel: ipcChannels.documentTypeDeactivate,
-    schema: documentTypeDeactivateRequestSchema,
-    invoke: ({ documentTypeId }) => Promise.resolve(documentTypes.deactivate(documentTypeId)),
-    mapValue: command(ipcChannels.documentTypeDeactivate),
   });
 
   register(input, {

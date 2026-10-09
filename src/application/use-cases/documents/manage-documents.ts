@@ -4,7 +4,7 @@ import {
   type DocumentDetails,
   type DocumentInput,
 } from '../../../domain/documents';
-import type { DocumentTypeRequirements } from '../../../domain/document-types';
+import type { DocumentTypeRequirements } from '../../../domain/document-types/document-types';
 import { err, ok, type Result } from '../../../domain/result';
 import type {
   CatalogWarning,
@@ -17,7 +17,7 @@ import type {
   Page,
 } from '../../ports/catalog-repositories';
 import type { ReferenceQuery } from '../../references/reference-query';
-import type { DocumentTypeQuery } from '../../ports/document-type-repository';
+import type { DocumentTypeQuery } from '../../document-types/ports';
 
 const DEFAULT_PAGE_LIMIT = 50;
 const MAXIMUM_PAGE_LIMIT = 200;

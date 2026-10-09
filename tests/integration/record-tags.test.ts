@@ -10,7 +10,7 @@ import { err, ok, type Result } from '../../src/domain/result';
 import type { TagLabel } from '../../src/domain/record-tags/tags';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteDocumentRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
-import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
+import { SqliteDocumentTypeReader } from '../../src/infrastructure/database/document-types/sqlite-document-type-reader';
 import { SqliteOperationReader } from '../../src/infrastructure/database/operations/sqlite-operation-reader';
 import { readTagsByRecord } from '../../src/infrastructure/database/record-tags/sqlite-record-tag-reader';
 import { SqliteRecordTagWriter } from '../../src/infrastructure/database/record-tags/sqlite-record-tag-writer';
@@ -74,7 +74,7 @@ function insertPostedOperation(context: DatabaseContext, id: string): void {
 function createDocumentService(context: DatabaseContext): ManageDocuments {
   return new ManageDocuments(
     new SqliteDocumentRepository(context.sqlite),
-    new SqliteDocumentTypeRepository(context.sqlite),
+    new SqliteDocumentTypeReader(context.sqlite),
     createReferences(context.sqlite).store,
   );
 }

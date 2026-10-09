@@ -8,7 +8,7 @@ import { OperationQueries } from '../../src/application/operations/operation-que
 import { SqliteOperationReader } from '../../src/infrastructure/database/operations/sqlite-operation-reader';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { SqliteOperationTypeReader } from '../../src/infrastructure/database/operation-types/sqlite-operation-type-reader';
-import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
+import { SqliteDocumentTypeReader } from '../../src/infrastructure/database/document-types/sqlite-document-type-reader';
 
 type Fixture = {
   readonly sqlite: BetterSqlite3.Database;
@@ -32,7 +32,7 @@ export function createOperationCommands(
     balances: new SqliteBalanceProjection(),
     references: new SqliteReferenceStates(),
     operationTypes: new SqliteOperationTypeReader(fixture.sqlite),
-    documentTypes: new SqliteDocumentTypeRepository(fixture.sqlite),
+    documentTypes: new SqliteDocumentTypeReader(fixture.sqlite),
     system: { ...fixture.system, today: () => '2026-08-13', ...clock },
   });
 }

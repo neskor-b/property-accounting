@@ -9,7 +9,7 @@ import { openDatabase, type DatabaseContext } from '../../src/infrastructure/dat
 import { SqliteBalanceProjection } from '../../src/infrastructure/database/operations/sqlite-balance-projection';
 import { SqliteOperationJournal } from '../../src/infrastructure/database/operations/sqlite-operation-journal';
 import { SqliteReferenceStates } from '../../src/infrastructure/database/operations/sqlite-reference-states';
-import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
+import { SqliteDocumentTypeReader } from '../../src/infrastructure/database/document-types/sqlite-document-type-reader';
 import { SqliteOperationTypeReader } from '../../src/infrastructure/database/operation-types/sqlite-operation-type-reader';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { seedConfiguration } from '../support/seed-configuration';
@@ -60,7 +60,7 @@ function commands(
     balances: replaced.balances ?? new SqliteBalanceProjection(),
     references: new SqliteReferenceStates(),
     operationTypes: new SqliteOperationTypeReader(sqlite),
-    documentTypes: new SqliteDocumentTypeRepository(sqlite),
+    documentTypes: new SqliteDocumentTypeReader(sqlite),
     system: {
       createId: randomUUID,
       now: () => new Date().toISOString(),

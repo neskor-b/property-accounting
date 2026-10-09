@@ -1,5 +1,5 @@
 import { isValidCalendarDate } from './calendar-date';
-import type { DocumentTypeRequirements } from './document-types';
+import type { DocumentTypeRequirements } from './document-types/document-types';
 import { err, ok, type Result } from './result';
 
 /**

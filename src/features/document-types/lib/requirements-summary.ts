@@ -1,4 +1,4 @@
-import type { DocumentTypeDto } from '../../../shared/contracts';
+import type { DocumentTypeDto } from '../../../shared/document-types/contract';
 
 // A table row shows the requirements as a list, not as four flag columns: the columns would take
 // the width the table gives to the type name.

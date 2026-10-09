@@ -1,4 +1,10 @@
 import { operationsChannels } from '../../src/shared/operations/contract';
+import { documentTypesChannels } from '../../src/shared/document-types/contract';
+import {
+  createDocumentTypesModule,
+  registerDocumentTypesIpc,
+  type DocumentTypesModule,
+} from '../../src/main/modules/document-types';
 import { operationTypesChannels } from '../../src/shared/operation-types/contract';
 import {
   createOperationTypesModule,
@@ -1039,11 +1045,11 @@ describe('preload accounting API', () => {
     expect(Object.keys(api)).toEqual([
       'inventory',
       'documents',
-      'documentTypes',
       'data',
       'home',
       'documentTemplates',
       'generatedDocuments',
+      'documentTypes',
       'locations',
       'operations',
       'operationTypes',
@@ -1464,8 +1470,8 @@ describe('preload accounting API', () => {
         request: { kind: 'STATUS', id: 'status-1' },
       },
       {
-        invoke: () => api.documentTypes.list(true),
-        channel: ipcChannels.documentTypeList,
+        invoke: () => api.documentTypes.list({ includeInactive: true }),
+        channel: documentTypesChannels.list.name,
         request: { includeInactive: true },
       },
       {
@@ -1480,7 +1486,7 @@ describe('preload accounting API', () => {
               requiresRegisterEntryNumber: false,
             },
           }),
-        channel: ipcChannels.documentTypeCreate,
+        channel: documentTypesChannels.create.name,
         request: {
           name: 'Довідка',
           causesMovement: false,
@@ -1494,7 +1500,7 @@ describe('preload accounting API', () => {
       },
       {
         invoke: () => api.documentTypes.rename({ documentTypeId: 'request', name: 'Заява' }),
-        channel: ipcChannels.documentTypeRename,
+        channel: documentTypesChannels.rename.name,
         request: { documentTypeId: 'request', name: 'Заява' },
       },
       {
@@ -1508,7 +1514,7 @@ describe('preload accounting API', () => {
               requiresRegisterEntryNumber: true,
             },
           }),
-        channel: ipcChannels.documentTypeSetRequiredFields,
+        channel: documentTypesChannels.setRequiredFields.name,
         request: {
           documentTypeId: 'request',
           requirements: {
@@ -1525,7 +1531,7 @@ describe('preload accounting API', () => {
             documentTypeId: 'write-off-act',
             causesMovement: false,
           }),
-        channel: ipcChannels.documentTypeSetCausesMovement,
+        channel: documentTypesChannels.setCausesMovement.name,
         request: { documentTypeId: 'write-off-act', causesMovement: false },
       },
       {
@@ -1534,7 +1540,7 @@ describe('preload accounting API', () => {
             documentTypeId: 'request',
             includeInactive: true,
           }),
-        channel: ipcChannels.documentTypeListStatuses,
+        channel: documentTypesChannels.listStatuses.name,
         request: { documentTypeId: 'request', includeInactive: true },
       },
       {
@@ -1543,7 +1549,7 @@ describe('preload accounting API', () => {
             documentTypeId: 'request',
             statusIds: ['drafted', 'closed'],
           }),
-        channel: ipcChannels.documentTypeSetStatusRoute,
+        channel: documentTypesChannels.setStatusRoute.name,
         request: { documentTypeId: 'request', statusIds: ['drafted', 'closed'] },
       },
       {
@@ -1553,12 +1559,12 @@ describe('preload accounting API', () => {
             statusId: 'closed',
             isFinal: true,
           }),
-        channel: ipcChannels.documentTypeSetStatusFinality,
+        channel: documentTypesChannels.setStatusFinality.name,
         request: { documentTypeId: 'request', statusId: 'closed', isFinal: true },
       },
       {
         invoke: () => api.documentTypes.deactivate({ documentTypeId: 'request' }),
-        channel: ipcChannels.documentTypeDeactivate,
+        channel: documentTypesChannels.deactivate.name,
         request: { documentTypeId: 'request' },
       },
       {
@@ -1870,6 +1876,8 @@ type TestIpcServices = IpcServices & {
   operationQueries: OperationsModule['queries'];
   operationTypes: OperationTypesModule['commands'];
   operationTypeQueries: OperationTypesModule['queries'];
+  documentTypes: DocumentTypesModule['commands'];
+  documentTypeQueries: DocumentTypesModule['queries'];
 };
 
 function createStubIpcServices(): TestIpcServices {
@@ -1993,15 +2001,17 @@ function createStubIpcServices(): TestIpcServices {
       unlinkDocuments: successfulVoid,
     },
     documentTypes: {
-      list: () => ({ ok: true, value: [] }),
-      create: () => ({ ok: true, value: documentTypeDto }),
-      rename: () => ({ ok: true, value: documentTypeDto }),
-      setRequirements: () => ({ ok: true, value: documentTypeDto }),
-      setCausesMovement: () => ({ ok: true, value: documentTypeDto }),
-      listStatuses: () => ({ ok: true, value: [] }),
-      replaceStatusRoute: () => ({ ok: true, value: [] }),
-      setStatusFinality: () => ({ ok: true, value: documentTypeStatusDto }),
-      deactivate: () => ({ ok: true, value: documentTypeDto }),
+      create: async () => ({ ok: true, value: documentTypeDto }),
+      rename: async () => ({ ok: true, value: documentTypeDto }),
+      setRequirements: async () => ({ ok: true, value: documentTypeDto }),
+      setCausesMovement: async () => ({ ok: true, value: documentTypeDto }),
+      replaceStatusRoute: async () => ({ ok: true, value: [] }),
+      setStatusFinality: async () => ({ ok: true, value: documentTypeStatusDto }),
+      deactivate: async () => ({ ok: true, value: documentTypeDto }),
+    },
+    documentTypeQueries: {
+      list: async () => ({ ok: true, value: [] }),
+      listStatuses: async () => ({ ok: true, value: [] }),
     },
     recordTags: {
       setDocumentTags: async () => ({ ok: true, value: [] }),
@@ -2145,7 +2155,15 @@ function registerReferencesForTest(trusted = true) {
 function registerForTest(
   services: IpcServices &
     Partial<
-      Pick<TestIpcServices, 'operations' | 'operationQueries' | 'operationTypes' | 'operationTypeQueries'>
+      Pick<
+        TestIpcServices,
+        | 'operations'
+        | 'operationQueries'
+        | 'operationTypes'
+        | 'operationTypeQueries'
+        | 'documentTypes'
+        | 'documentTypeQueries'
+      >
     >,
   trusted = true,
   capabilities: {
@@ -2208,6 +2226,17 @@ function registerForTest(
       queries: services.operationTypeQueries ?? defaults.operationTypeQueries,
     },
   );
+  registerDocumentTypesIpc(
+    createHandle({
+      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+      isTrustedSender: () => trusted,
+      diagnostics,
+    }),
+    {
+      commands: services.documentTypes ?? defaults.documentTypes,
+      queries: services.documentTypeQueries ?? defaults.documentTypeQueries,
+    },
+  );
   return { handlers, diagnostics };
 }
 
@@ -2232,6 +2261,7 @@ describe('main-process IPC handlers', () => {
         ...Object.values(ipcChannels),
         ...Object.values(operationsChannels).map((channel) => channel.name),
         ...Object.values(operationTypesChannels).map((channel) => channel.name),
+        ...Object.values(documentTypesChannels).map((channel) => channel.name),
       ].sort(),
     );
   });
@@ -2293,7 +2323,7 @@ describe('main-process IPC handlers', () => {
   it('rejects an unknown field on a document type request', async () => {
     const { handlers } = registerForTest(createStubIpcServices());
 
-    const result = await handlers.get(ipcChannels.documentTypeRename)?.({} as IpcMainInvokeEvent, {
+    const result = await handlers.get(documentTypesChannels.rename.name)?.({} as IpcMainInvokeEvent, {
       documentTypeId: 'request',
       name: 'Заява',
       unexpected: true,
@@ -2304,8 +2334,8 @@ describe('main-process IPC handlers', () => {
 
   it('wraps a document type failure as a public error', async () => {
     const services = createStubIpcServices();
-    services.documentTypes.rename = () => ({
-      ok: false,
+    services.documentTypes.rename = async () => ({
+      ok: false as const,
       error: {
         code: 'DOCUMENT_TYPE_NOT_FOUND',
         message: 'Тип документа не знайдено',
@@ -2314,7 +2344,7 @@ describe('main-process IPC handlers', () => {
     });
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.documentTypeRename)?.({} as IpcMainInvokeEvent, {
+    const result = await handlers.get(documentTypesChannels.rename.name)?.({} as IpcMainInvokeEvent, {
       documentTypeId: 'no-such-type',
       name: 'Заява',
     });
@@ -3428,6 +3458,23 @@ describe('IPC composition', () => {
         ok: true,
         value: { id: 'write-off', name: 'Акт списання майна' },
       });
+      const documentTypeModule = createDocumentTypesModule({
+        sqlite: database.sqlite,
+        transactions: new SqliteTransactionRunner(database.sqlite),
+        system: { createId: randomUUID, now: () => new Date().toISOString(), today: () => '2026-08-13' },
+      });
+      await expect(
+        documentTypeModule.commands.rename({
+          documentTypeId: 'write-off-act',
+          name: 'Акт про списання майна',
+        }),
+      ).resolves.toMatchObject({
+        ok: true,
+        value: { id: 'write-off-act', name: 'Акт про списання майна' },
+      });
+      await expect(
+        documentTypeModule.queries.listStatuses({ documentTypeId: 'request', includeInactive: true }),
+      ).resolves.toMatchObject({ ok: true });
       await expect(services.data.rebuildBalances()).resolves.toEqual({
         ok: true,
         value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },

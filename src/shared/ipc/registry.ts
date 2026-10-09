@@ -1,4 +1,5 @@
 import type { LegacyAccountingApi } from '../contracts';
+import { documentTypesChannels } from '../document-types/contract';
 import { operationsChannels } from '../operations/contract';
 import { operationTypesChannels } from '../operation-types/contract';
 import { locationsChannels } from '../locations/contract';
@@ -11,6 +12,7 @@ import type { ChannelName, ChannelRegistry, NamespaceChannels, RegistryApi } fro
  * Preload generates these namespaces; each feature migration adds its own here.
  */
 export const accountingChannels = {
+  documentTypes: documentTypesChannels,
   locations: locationsChannels,
   operations: operationsChannels,
   operationTypes: operationTypesChannels,

@@ -1,7 +1,7 @@
 import { App as AntdApp, Button, Card, Flex, Form, Input, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { DocumentTypeDto } from '../../../../shared/contracts';
+import type { DocumentTypeDto } from '../../../../shared/document-types/contract';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useRenameDocumentType } from '../../api/document-type-api';
 import {

@@ -288,58 +288,6 @@ export const documentLinkRequestSchema = z.strictObject({
   targetDocumentId: identifierSchema,
 });
 
-export const documentTypeStatusesRequestSchema = z.strictObject({
-  documentTypeId: identifierSchema,
-  includeInactive: z.boolean().optional(),
-});
-
-export const documentTypeStatusFinalityRequestSchema = z.strictObject({
-  documentTypeId: identifierSchema,
-  statusId: identifierSchema,
-  isFinal: z.boolean(),
-});
-
-const documentTypeRequirementsSchema = z.strictObject({
-  requiresNumber: z.boolean(),
-  requiresDocumentDate: z.boolean(),
-  requiresRegister: z.boolean(),
-  requiresRegisterEntryNumber: z.boolean(),
-});
-
-export const documentTypeListRequestSchema = z.strictObject({
-  includeInactive: z.boolean().optional(),
-});
-
-export const documentTypeCreateRequestSchema = z.strictObject({
-  name: z.string().trim().min(1),
-  causesMovement: z.boolean(),
-  requirements: documentTypeRequirementsSchema,
-});
-
-export const documentTypeRenameRequestSchema = z.strictObject({
-  documentTypeId: identifierSchema,
-  name: z.string().trim().min(1),
-});
-
-export const documentTypeRequiredFieldsRequestSchema = z.strictObject({
-  documentTypeId: identifierSchema,
-  requirements: documentTypeRequirementsSchema,
-});
-
-export const documentTypeCausesMovementRequestSchema = z.strictObject({
-  documentTypeId: identifierSchema,
-  causesMovement: z.boolean(),
-});
-
-export const documentTypeStatusRouteRequestSchema = z.strictObject({
-  documentTypeId: identifierSchema,
-  statusIds: z.array(identifierSchema).min(1),
-});
-
-export const documentTypeDeactivateRequestSchema = z.strictObject({
-  documentTypeId: identifierSchema,
-});
-
 export const documentDeleteRequestSchema = z.strictObject({ id: identifierSchema });
 
 export const documentSignedRequestSchema = z.strictObject({
@@ -372,21 +320,6 @@ export type DocumentCreateRequest = z.infer<typeof documentCreateRequestSchema>;
 export type DocumentUpdateRequest = z.infer<typeof documentUpdateRequestSchema>;
 export type DocumentStatusRequest = z.infer<typeof documentStatusRequestSchema>;
 export type DocumentLinkRequest = z.infer<typeof documentLinkRequestSchema>;
-export type DocumentTypeStatusesRequest = z.infer<typeof documentTypeStatusesRequestSchema>;
-export type DocumentTypeStatusFinalityRequest = z.infer<
-  typeof documentTypeStatusFinalityRequestSchema
->;
-export type DocumentTypeListRequest = z.infer<typeof documentTypeListRequestSchema>;
-export type DocumentTypeCreateRequest = z.infer<typeof documentTypeCreateRequestSchema>;
-export type DocumentTypeRenameRequest = z.infer<typeof documentTypeRenameRequestSchema>;
-export type DocumentTypeRequiredFieldsRequest = z.infer<
-  typeof documentTypeRequiredFieldsRequestSchema
->;
-export type DocumentTypeCausesMovementRequest = z.infer<
-  typeof documentTypeCausesMovementRequestSchema
->;
-export type DocumentTypeStatusRouteRequest = z.infer<typeof documentTypeStatusRouteRequestSchema>;
-export type DocumentTypeDeactivateRequest = z.infer<typeof documentTypeDeactivateRequestSchema>;
 export type DocumentDeleteRequest = z.infer<typeof documentDeleteRequestSchema>;
 export type DocumentSignedRequest = z.infer<typeof documentSignedRequestSchema>;
 export type RecordTagsRequest = z.infer<typeof recordTagsRequestSchema>;

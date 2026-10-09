@@ -67,20 +67,6 @@ export type AppError =
       readonly documentTypeId: string;
     }
   | {
-      readonly code: 'DOCUMENT_TYPE_NAME_TAKEN';
-      readonly message: string;
-      readonly name: string;
-    }
-  | {
-      readonly code: 'DOCUMENT_TYPE_NAME_REQUIRED';
-      readonly message: string;
-    }
-  | {
-      readonly code: 'DOCUMENT_TYPE_CAUSES_MOVEMENT_LOCKED';
-      readonly message: string;
-      readonly documentTypeId: string;
-    }
-  | {
       readonly code: 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT';
       readonly message: string;
       readonly documentTypeId: string;
@@ -95,12 +81,4 @@ export type AppError =
       readonly code: 'DOCUMENT_NOT_FOUND';
       readonly message: string;
       readonly documentId: string;
-    }
-  | {
-      readonly code:
-        | 'DUPLICATE_STATUS_CONFIGURATION'
-        | 'STATUS_ROUTE_REQUIRED'
-        | 'STATUS_CONFIGURATION_NOT_FOUND'
-        | 'STATUS_CONFIGURATION_IN_USE';
-      readonly message: string;
     };

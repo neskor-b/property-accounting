@@ -4,7 +4,7 @@ import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { type ReactNode, useState } from 'react';
 import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
-import type { DocumentTypeDto } from '../../../../shared/contracts';
+import type { DocumentTypeDto } from '../../../../shared/document-types/contract';
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, LoadingState } from '../../../../renderer/lib/components';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';

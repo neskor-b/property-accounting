@@ -1,5 +1,5 @@
 import { Card, Flex, Space, Switch, Typography } from 'antd';
-import type { DocumentTypeDto } from '../../../../shared/contracts';
+import type { DocumentTypeDto } from '../../../../shared/document-types/contract';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
 import { InfoHint } from '../../../../renderer/lib/components';
 import { documentTypeBasisHint } from '../../model/document-type-basis';

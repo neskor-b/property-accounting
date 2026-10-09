@@ -6,14 +6,6 @@ import type {
   DocumentLinkRequest,
   DocumentSearchRequest,
   DocumentSignedRequest,
-  DocumentTypeCausesMovementRequest,
-  DocumentTypeCreateRequest,
-  DocumentTypeDeactivateRequest,
-  DocumentTypeRenameRequest,
-  DocumentTypeRequiredFieldsRequest,
-  DocumentTypeStatusFinalityRequest,
-  DocumentTypeStatusRouteRequest,
-  DocumentTypeStatusesRequest,
   InventoryCreateRequest,
   InventoryUpdateRequest,
   InventoryDocumentLinkRequest,
@@ -189,27 +181,6 @@ export type DocumentSaveDto = {
     readonly code: 'POSSIBLE_DUPLICATE_DOCUMENT';
     readonly message: 'Можливий дублікат документа';
   }[];
-};
-
-export type DocumentTypeStatusDto = {
-  readonly documentTypeId: string;
-  readonly statusId: string;
-  readonly statusName: string;
-  readonly statusIsActive: boolean;
-  readonly sortOrder: number;
-  readonly isFinal: boolean;
-};
-
-export type DocumentTypeDto = {
-  readonly id: string;
-  readonly name: string;
-  readonly causesMovement: boolean;
-  readonly requiresNumber: boolean;
-  readonly requiresDocumentDate: boolean;
-  readonly requiresRegister: boolean;
-  readonly requiresRegisterEntryNumber: boolean;
-  readonly isActive: boolean;
-  readonly updatedAt: string;
 };
 
 export type HomeSummaryDto = {
@@ -502,23 +473,6 @@ export type LegacyAccountingApi = Readonly<{
     setTags(request: RecordTagsRequest): Promise<Result<readonly string[]>>;
     link(request: DocumentLinkRequest): Promise<Result<void>>;
     unlink(request: DocumentLinkRequest): Promise<Result<void>>;
-  }>;
-  documentTypes: Readonly<{
-    list(includeInactive?: boolean): Promise<Result<readonly DocumentTypeDto[]>>;
-    create(request: DocumentTypeCreateRequest): Promise<Result<DocumentTypeDto>>;
-    rename(request: DocumentTypeRenameRequest): Promise<Result<DocumentTypeDto>>;
-    setRequiredFields(request: DocumentTypeRequiredFieldsRequest): Promise<Result<DocumentTypeDto>>;
-    setCausesMovement(request: DocumentTypeCausesMovementRequest): Promise<Result<DocumentTypeDto>>;
-    listStatuses(
-      request: DocumentTypeStatusesRequest,
-    ): Promise<Result<readonly DocumentTypeStatusDto[]>>;
-    setStatusRoute(
-      request: DocumentTypeStatusRouteRequest,
-    ): Promise<Result<readonly DocumentTypeStatusDto[]>>;
-    setStatusFinality(
-      request: DocumentTypeStatusFinalityRequest,
-    ): Promise<Result<DocumentTypeStatusDto>>;
-    deactivate(request: DocumentTypeDeactivateRequest): Promise<Result<DocumentTypeDto>>;
   }>;
   data: Readonly<{
     rebuildBalances(): Promise<Result<BalanceCheckDto>>;
