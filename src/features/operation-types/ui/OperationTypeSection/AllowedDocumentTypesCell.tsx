@@ -1,7 +1,7 @@
 import { Button, Flex, Tag, Typography } from 'antd';
 import { EditOutlined } from '@ant-design/icons';
 import type { ReactElement } from 'react';
-import type { OperationTypeDto } from '../../../../shared/contracts';
+import type { OperationTypeDto } from '../../../../shared/operation-types/contract';
 import { useDocumentTypes } from '../../../document-types';
 
 /**

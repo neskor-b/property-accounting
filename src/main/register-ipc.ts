@@ -7,7 +7,6 @@ import type { ManageDocumentTypes } from '../application/use-cases/documents/man
 import type { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
 import type { OperationCommands } from '../application/operations/operation-commands';
 import type BetterSqlite3 from 'better-sqlite3';
-import type { ManageOperationTypes } from '../application/use-cases/operations/manage-operation-types';
 import type { ViewHome } from '../application/use-cases/home/view-home';
 import type { RecordTagCommands } from '../application/record-tags/record-tag-commands';
 import type { CreateBackup } from '../application/use-cases/data/create-backup';
@@ -57,12 +56,6 @@ import {
   inventoryOpenExportRequestSchema,
   inventorySearchRequestSchema,
   inventoryUpdateRequestSchema,
-  operationTypeAllowedDocumentTypesRequestSchema,
-  operationTypeBasisDocumentRequestSchema,
-  operationTypeCreateRequestSchema,
-  operationTypeDeactivateRequestSchema,
-  operationTypeListRequestSchema,
-  operationTypeRenameRequestSchema,
   recordTagsRequestSchema,
 } from '../shared/schemas';
 
@@ -93,15 +86,6 @@ export type IpcServices = {
   >;
   inventory: Pick<ManageInventory, 'search' | 'getCard' | 'create' | 'update' | 'archive'>;
   inventoryExport: Pick<ExportInventoryList, 'describe' | 'execute'>;
-  operationTypes: Pick<
-    ManageOperationTypes,
-    | 'list'
-    | 'create'
-    | 'rename'
-    | 'setBasisDocumentRequired'
-    | 'setAllowedDocumentTypes'
-    | 'deactivate'
-  >;
   documents: Pick<
     ManageDocuments,
     | 'list'
@@ -327,7 +311,6 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   const {
     inventory,
     inventoryExport,
-    operationTypes,
     documents,
     documentTypes,
     recordTags,
@@ -425,46 +408,6 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
         : { ok: true, value: { status: opened.status } };
     },
     mapValue: command(ipcChannels.inventoryOpenExport),
-  });
-
-  register(input, {
-    channel: ipcChannels.operationTypeList,
-    schema: operationTypeListRequestSchema,
-    invoke: ({ includeInactive }) => Promise.resolve(operationTypes.list(includeInactive ?? false)),
-    mapValue: command(ipcChannels.operationTypeList),
-  });
-  register(input, {
-    channel: ipcChannels.operationTypeCreate,
-    schema: operationTypeCreateRequestSchema,
-    invoke: (request) => Promise.resolve(operationTypes.create(request)),
-    mapValue: command(ipcChannels.operationTypeCreate),
-  });
-  register(input, {
-    channel: ipcChannels.operationTypeRename,
-    schema: operationTypeRenameRequestSchema,
-    invoke: ({ operationTypeId, name }) =>
-      Promise.resolve(operationTypes.rename(operationTypeId, name)),
-    mapValue: command(ipcChannels.operationTypeRename),
-  });
-  register(input, {
-    channel: ipcChannels.operationTypeSetBasisDocumentRequired,
-    schema: operationTypeBasisDocumentRequestSchema,
-    invoke: ({ operationTypeId, required }) =>
-      Promise.resolve(operationTypes.setBasisDocumentRequired(operationTypeId, required)),
-    mapValue: command(ipcChannels.operationTypeSetBasisDocumentRequired),
-  });
-  register(input, {
-    channel: ipcChannels.operationTypeDeactivate,
-    schema: operationTypeDeactivateRequestSchema,
-    invoke: ({ operationTypeId }) => Promise.resolve(operationTypes.deactivate(operationTypeId)),
-    mapValue: command(ipcChannels.operationTypeDeactivate),
-  });
-  register(input, {
-    channel: ipcChannels.operationTypeSetAllowedDocumentTypes,
-    schema: operationTypeAllowedDocumentTypesRequestSchema,
-    invoke: ({ operationTypeId, documentTypeIds }) =>
-      Promise.resolve(operationTypes.setAllowedDocumentTypes(operationTypeId, documentTypeIds)),
-    mapValue: command(ipcChannels.operationTypeSetAllowedDocumentTypes),
   });
 
   register(input, {

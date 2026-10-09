@@ -20,9 +20,7 @@ import type {
   InventoryExportListRequest,
   InventoryOpenExportRequest,
   InventorySearchRequest,
-  OperationTypeAllowedDocumentTypesRequest,
   RecordTagsRequest,
-  OperationTypeCreateRequest,
   GenerationValuesRequest,
   TemplateFieldKind,
   GrammaticalCase,
@@ -340,16 +338,6 @@ export type HomeDashboardDto = {
   readonly setupProgress: SetupProgressDto;
 };
 
-export type OperationTypeDto = {
-  readonly id: string;
-  readonly name: string;
-  readonly primitive: MovementPrimitive;
-  readonly basisDocumentRequired: boolean;
-  readonly allowedDocumentTypeIds: readonly string[];
-  readonly isActive: boolean;
-  readonly updatedAt: string;
-};
-
 export type TemplateSummaryDto = {
   readonly id: string;
   readonly name: string;
@@ -502,19 +490,6 @@ export type LegacyAccountingApi = Readonly<{
     archive(id: string): Promise<Result<void>>;
     exportList(request: InventoryExportListRequest): Promise<Result<InventoryExportOutcomeDto>>;
     openExport(request: InventoryOpenExportRequest): Promise<Result<InventoryExportOpenOutcomeDto>>;
-  }>;
-  operationTypes: Readonly<{
-    list(includeInactive?: boolean): Promise<Result<readonly OperationTypeDto[]>>;
-    create(request: OperationTypeCreateRequest): Promise<Result<OperationTypeDto>>;
-    rename(operationTypeId: string, name: string): Promise<Result<OperationTypeDto>>;
-    setBasisDocumentRequired(
-      operationTypeId: string,
-      required: boolean,
-    ): Promise<Result<OperationTypeDto>>;
-    setAllowedDocumentTypes(
-      request: OperationTypeAllowedDocumentTypesRequest,
-    ): Promise<Result<OperationTypeDto>>;
-    deactivate(operationTypeId: string): Promise<Result<OperationTypeDto>>;
   }>;
   documents: Readonly<{
     list(request: DocumentSearchRequest): Promise<Result<PageDto<DocumentDto>>>;

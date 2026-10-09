@@ -1,0 +1,113 @@
+import type BetterSqlite3 from 'better-sqlite3';
+import type {
+  DocumentTypeState,
+  OperationTypeWriter,
+} from '../../../application/operation-types/ports';
+import type { OperationTypeDto } from '../../../shared/operation-types/contract';
+import type { MovementPrimitive } from '../../../shared/schemas';
+import { selectOperationType } from './select-operation-types';
+
+/** SQLite `OperationTypeWriter`; `updated_at` is stamped by the database clock. */
+export class SqliteOperationTypeWriter implements OperationTypeWriter<BetterSqlite3.Database> {
+  public find(transaction: BetterSqlite3.Database, input: { readonly id: string }): OperationTypeDto | null {
+    return selectOperationType(transaction, input.id);
+  }
+
+  public isNameTaken(
+    transaction: BetterSqlite3.Database,
+    input: { readonly name: string; readonly exceptId: string | null },
+  ): boolean {
+    return (
+      transaction
+        .prepare('SELECT 1 FROM operation_types WHERE name = ? AND (? IS NULL OR id <> ?) LIMIT 1')
+        .get(input.name, input.exceptId, input.exceptId) !== undefined
+    );
+  }
+
+  public listDocumentTypeStates(
+    transaction: BetterSqlite3.Database,
+    input: { readonly ids: readonly string[] },
+  ): readonly DocumentTypeState[] {
+    if (input.ids.length === 0) return [];
+    const placeholders = input.ids.map(() => '?').join(', ');
+    const rows = transaction
+      .prepare(
+        `SELECT id, causes_movement AS causesMovement
+         FROM document_types
+         WHERE id IN (${placeholders})`,
+      )
+      .all(...input.ids) as { id: string; causesMovement: number }[];
+    return rows.map((row) => ({ id: row.id, causesMovement: row.causesMovement === 1 }));
+  }
+
+  public insert(
+    transaction: BetterSqlite3.Database,
+    input: {
+      readonly id: string;
+      readonly name: string;
+      readonly primitive: MovementPrimitive;
+      readonly basisDocumentRequired: boolean;
+    },
+  ): void {
+    transaction
+      .prepare(
+        `INSERT INTO operation_types (id, name, primitive, basis_document_required)
+         VALUES (?, ?, ?, ?)`,
+      )
+      .run(input.id, input.name, input.primitive, input.basisDocumentRequired ? 1 : 0);
+  }
+
+  public rename(
+    transaction: BetterSqlite3.Database,
+    input: { readonly id: string; readonly name: string },
+  ): void {
+    transaction
+      .prepare(
+        `UPDATE operation_types
+         SET name = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ?`,
+      )
+      .run(input.name, input.id);
+  }
+
+  public setBasisDocumentRequired(
+    transaction: BetterSqlite3.Database,
+    input: { readonly id: string; readonly required: boolean },
+  ): void {
+    transaction
+      .prepare(
+        `UPDATE operation_types
+         SET basis_document_required = ?,
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ?`,
+      )
+      .run(input.required ? 1 : 0, input.id);
+  }
+
+  public deactivate(transaction: BetterSqlite3.Database, input: { readonly id: string }): void {
+    transaction
+      .prepare(
+        `UPDATE operation_types
+         SET is_active = 0,
+             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ?`,
+      )
+      .run(input.id);
+  }
+
+  public replaceAllowedDocumentTypes(
+    transaction: BetterSqlite3.Database,
+    input: { readonly id: string; readonly documentTypeIds: readonly string[] },
+  ): void {
+    transaction
+      .prepare('DELETE FROM operation_type_document_types WHERE operation_type_id = ?')
+      .run(input.id);
+    const insert = transaction.prepare(
+      `INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
+       VALUES (?, ?)`,
+    );
+    for (const documentTypeId of input.documentTypeIds) {
+      insert.run(input.id, documentTypeId);
+    }
+  }
+}

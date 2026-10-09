@@ -1,9 +1,9 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { OperationTypeDto } from '../../../shared/contracts';
 import type {
   OperationTypeAllowedDocumentTypesRequest,
   OperationTypeCreateRequest,
-} from '../../../shared/schemas';
+  OperationTypeDto,
+} from '../../../shared/operation-types/contract';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateHome } from '../../home';
 
@@ -24,7 +24,7 @@ export function useOperationTypes(includeInactive = false) {
       queryKey: operationTypeKeys.list(includeInactive),
       queryFn: (): Promise<readonly OperationTypeDto[]> =>
         invokeAccountingApi(
-          () => window.accountingApi.operationTypes.list(includeInactive),
+          () => window.accountingApi.operationTypes.list({ includeInactive }),
           'Не вдалося завантажити типи операцій',
         ),
     }),
@@ -57,7 +57,7 @@ export function useRenameOperationType() {
       name: string;
     }): Promise<OperationTypeDto> =>
       invokeAccountingApi(
-        () => window.accountingApi.operationTypes.rename(operationTypeId, name),
+        () => window.accountingApi.operationTypes.rename({ operationTypeId, name }),
         'Не вдалося перейменувати тип операції',
       ),
     onSuccess: () => {
@@ -79,7 +79,10 @@ export function useSetBasisDocumentRequired() {
     }): Promise<OperationTypeDto> =>
       invokeAccountingApi(
         () =>
-          window.accountingApi.operationTypes.setBasisDocumentRequired(operationTypeId, required),
+          window.accountingApi.operationTypes.setBasisDocumentRequired({
+            operationTypeId,
+            required,
+          }),
         'Не вдалося змінити обовʼязковість документа-підстави',
       ),
     onSuccess: () => {
@@ -107,7 +110,7 @@ export function useDeactivateOperationType() {
   return useMutation({
     mutationFn: (operationTypeId: string): Promise<OperationTypeDto> =>
       invokeAccountingApi(
-        () => window.accountingApi.operationTypes.deactivate(operationTypeId),
+        () => window.accountingApi.operationTypes.deactivate({ operationTypeId }),
         'Не вдалося деактивувати тип операції',
       ),
     onSuccess: () => {

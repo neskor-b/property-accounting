@@ -1,6 +1,6 @@
 import { Button, Empty, Flex, Table, Typography } from 'antd';
 import type { ReactNode } from 'react';
-import type { OperationTypeDto } from '../../../../shared/contracts';
+import type { OperationTypeDto } from '../../../../shared/operation-types/contract';
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';

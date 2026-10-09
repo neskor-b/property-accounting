@@ -1,4 +1,4 @@
-import type { OperationTypeDto } from '../../../shared/contracts';
+import type { OperationTypeDto } from '../../../shared/operation-types/contract';
 
 /**
  * §8.2.1: the fork offers active types that bring property in. The rule belongs to this screen,

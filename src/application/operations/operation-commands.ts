@@ -13,7 +13,7 @@ import type { OperationDraft } from '../../domain/operations/operations';
 import { err, ok, type Result } from '../../domain/result';
 import type { DocumentTypeQuery } from '../ports/document-type-repository';
 import type { BalanceCheckDto } from '../../shared/operations/contract';
-import type { OperationTypeQuery } from '../ports/operation-type-repository';
+import type { OperationTypeQuery } from '../operation-types/ports';
 import type { TransactionRunner } from '../ports/transaction-runner';
 import { storageFailure } from '../storage-failure';
 import type { OperationFailure } from './failures';

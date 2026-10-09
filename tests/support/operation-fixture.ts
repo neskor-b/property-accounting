@@ -7,7 +7,7 @@ import { SqliteReferenceStates } from '../../src/infrastructure/database/operati
 import { OperationQueries } from '../../src/application/operations/operation-queries';
 import { SqliteOperationReader } from '../../src/infrastructure/database/operations/sqlite-operation-reader';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
-import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
+import { SqliteOperationTypeReader } from '../../src/infrastructure/database/operation-types/sqlite-operation-type-reader';
 import { SqliteDocumentTypeRepository } from '../../src/infrastructure/database/sqlite-document-type-repository';
 
 type Fixture = {
@@ -31,7 +31,7 @@ export function createOperationCommands(
     journal: new SqliteOperationJournal(fixture.system),
     balances: new SqliteBalanceProjection(),
     references: new SqliteReferenceStates(),
-    operationTypes: new SqliteOperationTypeRepository(fixture.sqlite),
+    operationTypes: new SqliteOperationTypeReader(fixture.sqlite),
     documentTypes: new SqliteDocumentTypeRepository(fixture.sqlite),
     system: { ...fixture.system, today: () => '2026-08-13', ...clock },
   });

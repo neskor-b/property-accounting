@@ -30,11 +30,6 @@ export type AppError =
       readonly operationTypeId: string;
     }
   | {
-      readonly code: 'OPERATION_TYPE_NAME_TAKEN';
-      readonly message: string;
-      readonly name: string;
-    }
-  | {
       readonly code: 'OPERATION_TYPE_PRIMITIVE_LOCKED';
       readonly message: string;
       readonly operationTypeId: string;

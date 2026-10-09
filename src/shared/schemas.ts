@@ -232,30 +232,6 @@ export const generatedDocumentDeleteRequestSchema = z.strictObject({ id: identif
 export const generatedDocumentOpenRequestSchema = z.strictObject({ id: identifierSchema });
 export const generatedDocumentSaveAsRequestSchema = z.strictObject({ id: identifierSchema });
 
-export const operationTypeCreateRequestSchema = z.strictObject({
-  name: z.string().trim().min(1),
-  primitive: movementPrimitiveSchema,
-  basisDocumentRequired: z.boolean(),
-});
-
-export const operationTypeRenameRequestSchema = z.strictObject({
-  operationTypeId: identifierSchema,
-  name: z.string().trim().min(1),
-});
-
-export const operationTypeBasisDocumentRequestSchema = z.strictObject({
-  operationTypeId: identifierSchema,
-  required: z.boolean(),
-});
-
-export const operationTypeDeactivateRequestSchema = z.strictObject({
-  operationTypeId: identifierSchema,
-});
-
-export const operationTypeListRequestSchema = z.strictObject({
-  includeInactive: z.boolean().optional(),
-});
-
 export const documentSearchRequestSchema = z.strictObject({
   query: z.string(),
   // The same limit and the same reason as in `inventorySearchRequestSchema`.
@@ -380,11 +356,6 @@ export const recordTagsRequestSchema = z.strictObject({
   labels: z.array(z.string().max(200)).max(64),
 });
 
-export const operationTypeAllowedDocumentTypesRequestSchema = z.strictObject({
-  operationTypeId: identifierSchema,
-  documentTypeIds: z.array(identifierSchema),
-});
-
 export const dataCreateDatabaseRequestSchema = z.strictObject({
   createBackup: z.boolean(),
 });
@@ -395,12 +366,6 @@ export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportReque
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
 export type IdentifierRequest = z.infer<typeof identifierRequestSchema>;
-export type OperationTypeCreateRequest = z.infer<typeof operationTypeCreateRequestSchema>;
-export type OperationTypeRenameRequest = z.infer<typeof operationTypeRenameRequestSchema>;
-export type OperationTypeBasisDocumentRequest = z.infer<
-  typeof operationTypeBasisDocumentRequestSchema
->;
-export type OperationTypeListRequest = z.infer<typeof operationTypeListRequestSchema>;
 export type DocumentSearchRequest = z.infer<typeof documentSearchRequestSchema>;
 export type DocumentDetailsRequest = z.infer<typeof documentDetailsRequestSchema>;
 export type DocumentCreateRequest = z.infer<typeof documentCreateRequestSchema>;
@@ -425,9 +390,6 @@ export type DocumentTypeDeactivateRequest = z.infer<typeof documentTypeDeactivat
 export type DocumentDeleteRequest = z.infer<typeof documentDeleteRequestSchema>;
 export type DocumentSignedRequest = z.infer<typeof documentSignedRequestSchema>;
 export type RecordTagsRequest = z.infer<typeof recordTagsRequestSchema>;
-export type OperationTypeAllowedDocumentTypesRequest = z.infer<
-  typeof operationTypeAllowedDocumentTypesRequestSchema
->;
 export type DataCreateDatabaseRequest = z.infer<typeof dataCreateDatabaseRequestSchema>;
 
 export type MovementPrimitive = z.infer<typeof movementPrimitiveSchema>;

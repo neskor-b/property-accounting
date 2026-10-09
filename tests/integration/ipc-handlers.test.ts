@@ -1,8 +1,15 @@
 import { operationsChannels } from '../../src/shared/operations/contract';
+import { operationTypesChannels } from '../../src/shared/operation-types/contract';
+import {
+  createOperationTypesModule,
+  registerOperationTypesIpc,
+  type OperationTypesModule,
+} from '../../src/main/modules/operation-types';
 import { registerOperationsIpc, type OperationsModule } from '../../src/main/modules/operations';
 import { describe, expect, it, vi } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createAccountingApi } from '../../src/preload/accounting-api';
@@ -18,6 +25,7 @@ import { registerResponsiblePeopleIpc } from '../../src/main/modules/responsible
 import type { OpenExportedFileOutcome } from '../../src/main/exported-files';
 import { createDiagnosticsLogger } from '../../src/infrastructure/logging';
 import { openDatabase } from '../../src/infrastructure/database/connection';
+import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { seedConfiguration } from '../support/seed-configuration';
 import PizZip from 'pizzip';
 import { buildDocx, paragraph } from '../support/docx-fixture';
@@ -1030,7 +1038,6 @@ describe('preload accounting API', () => {
 
     expect(Object.keys(api)).toEqual([
       'inventory',
-      'operationTypes',
       'documents',
       'documentTypes',
       'data',
@@ -1039,6 +1046,7 @@ describe('preload accounting API', () => {
       'generatedDocuments',
       'locations',
       'operations',
+      'operationTypes',
       'responsiblePeople',
       'references',
     ]);
@@ -1317,8 +1325,8 @@ describe('preload accounting API', () => {
         request: { locationId: 'location-1' },
       },
       {
-        invoke: () => api.operationTypes.list(true),
-        channel: ipcChannels.operationTypeList,
+        invoke: () => api.operationTypes.list({ includeInactive: true }),
+        channel: operationTypesChannels.list.name,
         request: { includeInactive: true },
       },
       {
@@ -1328,7 +1336,7 @@ describe('preload accounting API', () => {
             primitive: 'TRANSFER',
             basisDocumentRequired: true,
           }),
-        channel: ipcChannels.operationTypeCreate,
+        channel: operationTypesChannels.create.name,
         request: {
           name: 'Повернення',
           primitive: 'TRANSFER',
@@ -1336,13 +1344,16 @@ describe('preload accounting API', () => {
         },
       },
       {
-        invoke: () => api.operationTypes.rename('write-off', 'Акт списання'),
-        channel: ipcChannels.operationTypeRename,
+        invoke: () => api.operationTypes.rename({ operationTypeId: 'write-off', name: 'Акт списання' }),
+        channel: operationTypesChannels.rename.name,
         request: { operationTypeId: 'write-off', name: 'Акт списання' },
       },
       {
-        invoke: () => api.operationTypes.setBasisDocumentRequired('receipt-external', false),
-        channel: ipcChannels.operationTypeSetBasisDocumentRequired,
+        invoke: () => api.operationTypes.setBasisDocumentRequired({
+            operationTypeId: 'receipt-external',
+            required: false,
+          }),
+        channel: operationTypesChannels.setBasisDocumentRequired.name,
         request: { operationTypeId: 'receipt-external', required: false },
       },
       {
@@ -1351,12 +1362,12 @@ describe('preload accounting API', () => {
             operationTypeId: 'write-off',
             documentTypeIds: ['write-off-act'],
           }),
-        channel: ipcChannels.operationTypeSetAllowedDocumentTypes,
+        channel: operationTypesChannels.setAllowedDocumentTypes.name,
         request: { operationTypeId: 'write-off', documentTypeIds: ['write-off-act'] },
       },
       {
-        invoke: () => api.operationTypes.deactivate('issue-consumables'),
-        channel: ipcChannels.operationTypeDeactivate,
+        invoke: () => api.operationTypes.deactivate({ operationTypeId: 'issue-consumables' }),
+        channel: operationTypesChannels.deactivate.name,
         request: { operationTypeId: 'issue-consumables' },
       },
       {
@@ -1857,6 +1868,8 @@ const documentTypeStatusDto = {
 type TestIpcServices = IpcServices & {
   operations: OperationsModule['commands'];
   operationQueries: OperationsModule['queries'];
+  operationTypes: OperationTypesModule['commands'];
+  operationTypeQueries: OperationTypesModule['queries'];
 };
 
 function createStubIpcServices(): TestIpcServices {
@@ -1932,27 +1945,29 @@ function createStubIpcServices(): TestIpcServices {
       }),
     },
     operationTypes: {
-      list: () => ({ ok: true, value: [] }),
-      create: () => ({
+      create: async () => ({
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
-      rename: () => ({
+      rename: async () => ({
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
-      setBasisDocumentRequired: () => ({
+      setBasisDocumentRequired: async () => ({
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
-      setAllowedDocumentTypes: () => ({
+      setAllowedDocumentTypes: async () => ({
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
-      deactivate: () => ({
+      deactivate: async () => ({
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
+    },
+    operationTypeQueries: {
+      list: async () => ({ ok: true, value: [] }),
     },
     documents: {
       list: emptyPage,
@@ -2128,7 +2143,10 @@ function registerReferencesForTest(trusted = true) {
 }
 
 function registerForTest(
-  services: IpcServices & Partial<Pick<TestIpcServices, 'operations' | 'operationQueries'>>,
+  services: IpcServices &
+    Partial<
+      Pick<TestIpcServices, 'operations' | 'operationQueries' | 'operationTypes' | 'operationTypeQueries'>
+    >,
   trusted = true,
   capabilities: {
     readonly chooseBackupDestination?: () => Promise<string | null>;
@@ -2179,6 +2197,17 @@ function registerForTest(
       tags: services.recordTags,
     },
   );
+  registerOperationTypesIpc(
+    createHandle({
+      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+      isTrustedSender: () => trusted,
+      diagnostics,
+    }),
+    {
+      commands: services.operationTypes ?? defaults.operationTypes,
+      queries: services.operationTypeQueries ?? defaults.operationTypeQueries,
+    },
+  );
   return { handlers, diagnostics };
 }
 
@@ -2202,6 +2231,7 @@ describe('main-process IPC handlers', () => {
       [
         ...Object.values(ipcChannels),
         ...Object.values(operationsChannels).map((channel) => channel.name),
+        ...Object.values(operationTypesChannels).map((channel) => channel.name),
       ].sort(),
     );
   });
@@ -2477,7 +2507,7 @@ describe('main-process IPC handlers', () => {
     services.operationTypes.create = vi.fn(services.operationTypes.create);
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.operationTypeCreate)?.({} as never, {
+    const result = await handlers.get(operationTypesChannels.create.name)?.({} as never, {
       name: 'Переоцінка',
       primitive: 'REVALUATION',
       basisDocumentRequired: false,
@@ -2535,7 +2565,7 @@ describe('main-process IPC handlers', () => {
     services.operationTypes.create = vi.fn(services.operationTypes.create);
     const { handlers } = registerForTest(services);
 
-    await handlers.get(ipcChannels.operationTypeCreate)?.({} as never, {
+    await handlers.get(operationTypesChannels.create.name)?.({} as never, {
       name: 'Введення в експлуатацію',
       primitive: 'COMMISSION',
       basisDocumentRequired: false,
@@ -2553,7 +2583,7 @@ describe('main-process IPC handlers', () => {
     services.operationTypes.rename = vi.fn(services.operationTypes.rename);
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.operationTypeRename)?.({} as never, {
+    const result = await handlers.get(operationTypesChannels.rename.name)?.({} as never, {
       operationTypeId: 'write-off',
       name: 'Нова назва',
       primitive: 'INCOMING',
@@ -3356,7 +3386,12 @@ describe('IPC composition', () => {
         limit: 50,
         offset: 0,
       });
-      const operationTypes = services.operationTypes.list(false);
+      const operationTypeModule = createOperationTypesModule({
+        sqlite: database.sqlite,
+        transactions: new SqliteTransactionRunner(database.sqlite),
+        system: { createId: randomUUID, now: () => new Date().toISOString(), today: () => '2026-08-13' },
+      });
+      const operationTypes = await operationTypeModule.queries.list({ includeInactive: false });
       expect(operationTypes).toMatchObject({ ok: true });
       if (!operationTypes.ok) {
         throw new Error('Operation types could not be listed');
@@ -3375,13 +3410,21 @@ describe('IPC composition', () => {
           }),
         ]),
       );
-      expect(
-        services.operationTypes.setBasisDocumentRequired('receipt-external', false),
-      ).toMatchObject({
+      await expect(
+        operationTypeModule.commands.setBasisDocumentRequired({
+          operationTypeId: 'receipt-external',
+          required: false,
+        }),
+      ).resolves.toMatchObject({
         ok: true,
         value: { id: 'receipt-external', basisDocumentRequired: false },
       });
-      expect(services.operationTypes.rename('write-off', 'Акт списання майна')).toMatchObject({
+      await expect(
+        operationTypeModule.commands.rename({
+          operationTypeId: 'write-off',
+          name: 'Акт списання майна',
+        }),
+      ).resolves.toMatchObject({
         ok: true,
         value: { id: 'write-off', name: 'Акт списання майна' },
       });

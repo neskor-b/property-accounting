@@ -4,12 +4,11 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ManageOperationTypes } from '../../src/application/use-cases/operations/manage-operation-types';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
-import { SqliteOperationTypeRepository } from '../../src/infrastructure/database/sqlite-operation-type-repository';
 import { createReferences } from '../support/create-references';
 import { SqliteOperationReader } from '../../src/infrastructure/database/operations/sqlite-operation-reader';
+import { createOperationTypeCommands } from '../support/operation-type-commands';
 import { seedConfiguration } from '../support/seed-configuration';
 import { operationClock } from '../support/operation-clock';
 
@@ -51,18 +50,18 @@ async function seed(context: DatabaseContext) {
     throw new Error('seed: reference');
   }
 
-  const operationTypes = new ManageOperationTypes(new SqliteOperationTypeRepository(sqlite));
-  const transferType = operationTypes.create({
+  const operationTypes = createOperationTypeCommands(sqlite);
+  const transferType = await operationTypes.create({
     name: 'Тестове переміщення',
     primitive: 'TRANSFER',
     basisDocumentRequired: false,
   });
-  const outgoingType = operationTypes.create({
+  const outgoingType = await operationTypes.create({
     name: 'Тестове вибуття',
     primitive: 'OUTGOING',
     basisDocumentRequired: false,
   });
-  const commissionType = operationTypes.create({
+  const commissionType = await operationTypes.create({
     name: 'Введення в експлуатацію',
     primitive: 'COMMISSION',
     basisDocumentRequired: false,

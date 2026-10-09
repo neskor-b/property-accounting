@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ResolverOptions } from 'react-hook-form';
-import type { OperationTypeDto } from '../../src/shared/contracts';
+import type { OperationTypeDto } from '../../src/shared/operation-types/contract';
 import { operationFormResolver } from '../../src/features/operations/model/operation-form-resolver';
 import {
   emptyOperationForm,

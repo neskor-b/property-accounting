@@ -1,4 +1,4 @@
-import type { OperationTypeDto } from '../../../shared/contracts';
+import type { OperationTypeDto } from '../../../shared/operation-types/contract';
 import type { MovementPrimitive } from '../../../shared/schemas';
 
 /** A contextual action narrows types; ordinary creation and editing remain unrestricted. */

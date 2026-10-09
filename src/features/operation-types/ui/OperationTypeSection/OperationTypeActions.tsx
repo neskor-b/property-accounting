@@ -1,7 +1,7 @@
 import { Button, Dropdown, Popconfirm } from 'antd';
 import { MoreOutlined } from '@ant-design/icons';
 import { type ReactElement, useState } from 'react';
-import type { OperationTypeDto } from '../../../../shared/contracts';
+import type { OperationTypeDto } from '../../../../shared/operation-types/contract';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
 import { useDeactivateOperationType } from '../../api/operation-type-api';
 

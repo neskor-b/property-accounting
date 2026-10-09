@@ -11,7 +11,6 @@ import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEven
 import { ManageDocuments } from '../application/use-cases/documents/manage-documents';
 import { ManageDocumentTypes } from '../application/use-cases/documents/manage-document-types';
 import { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
-import { ManageOperationTypes } from '../application/use-cases/operations/manage-operation-types';
 import { ViewHome } from '../application/use-cases/home/view-home';
 import { RecordTagCommands } from '../application/record-tags/record-tag-commands';
 import { CreateBackup } from '../application/use-cases/data/create-backup';
@@ -36,7 +35,6 @@ import {
 } from '../infrastructure/database/sqlite-catalog-repositories';
 import { SqliteReferenceStore } from '../infrastructure/database/references/sqlite-reference-store';
 import { SqliteDocumentTypeRepository } from '../infrastructure/database/sqlite-document-type-repository';
-import { SqliteOperationTypeRepository } from '../infrastructure/database/sqlite-operation-type-repository';
 import { SqliteHomeQueries } from '../infrastructure/database/sqlite-home-queries';
 import { SqliteIntegrityChecks } from '../infrastructure/database/sqlite-integrity-checks';
 import { SqliteRecordTagWriter } from '../infrastructure/database/record-tags/sqlite-record-tag-writer';
@@ -67,6 +65,7 @@ import {
   createResponsiblePeopleModule,
   registerResponsiblePeopleIpc,
 } from './modules/responsible-people';
+import { createOperationTypesModule, registerOperationTypesIpc } from './modules/operation-types';
 import { createReferencesModule, registerReferencesIpc } from './modules/references';
 
 let databaseContext: DatabaseContext | undefined;
@@ -118,8 +117,6 @@ export function createIpcServices(input: {
     transactions: new SqliteTransactionRunner(input.sqlite),
     system: { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
   });
-  const operationTypeRepository = new SqliteOperationTypeRepository(input.sqlite);
-  const operationTypes = new ManageOperationTypes(operationTypeRepository);
   const documentTypeRepository = new SqliteDocumentTypeRepository(input.sqlite);
   const referenceQuery = new SqliteReferenceStore(input.sqlite, {
     createId: randomUUID,
@@ -198,14 +195,6 @@ export function createIpcServices(input: {
     inventoryExport: {
       describe: exportInventoryList.describe.bind(exportInventoryList),
       execute: exportInventoryList.execute.bind(exportInventoryList),
-    },
-    operationTypes: {
-      list: operationTypes.list.bind(operationTypes),
-      create: operationTypes.create.bind(operationTypes),
-      rename: operationTypes.rename.bind(operationTypes),
-      setBasisDocumentRequired: operationTypes.setBasisDocumentRequired.bind(operationTypes),
-      setAllowedDocumentTypes: operationTypes.setAllowedDocumentTypes.bind(operationTypes),
-      deactivate: operationTypes.deactivate.bind(operationTypes),
     },
     documents: new ManageDocuments(documentRepository, documentTypeRepository, referenceQuery),
     documentTypes: new ManageDocumentTypes(documentTypeRepository),
@@ -337,6 +326,7 @@ function registerApplicationHandlers(context: DatabaseContext): void {
   };
   const handle = createHandle({ registrar: ipcMain, isTrustedSender, diagnostics });
   registerOperationsIpc(handle, createOperationsModule(moduleContext));
+  registerOperationTypesIpc(handle, createOperationTypesModule(moduleContext));
   registerLocationsIpc(handle, createLocationsModule(moduleContext));
   registerResponsiblePeopleIpc(handle, createResponsiblePeopleModule(moduleContext));
   registerReferencesIpc(handle, createReferencesModule(moduleContext));
