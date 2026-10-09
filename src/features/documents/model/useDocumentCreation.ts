@@ -1,6 +1,6 @@
 import { useNavigate } from '@tanstack/react-router';
 import { App as AntdApp } from 'antd';
-import type { DocumentCreateRequest } from '../../../shared/schemas';
+import type { DocumentCreateRequest } from '../../../shared/documents/contract';
 import { useDocumentCreateMutation } from '../api/document-api';
 
 /**

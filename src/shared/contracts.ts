@@ -1,18 +1,11 @@
 import type { OperationStateDto, BalanceCheckDto, BalanceHealthDto } from './operations/contract';
 import type {
-  DocumentCreateRequest,
-  DocumentDeleteRequest,
-  DocumentDetailsRequest,
-  DocumentLinkRequest,
-  DocumentSearchRequest,
-  DocumentSignedRequest,
   InventoryCreateRequest,
   InventoryUpdateRequest,
   InventoryDocumentLinkRequest,
   InventoryExportListRequest,
   InventoryOpenExportRequest,
   InventorySearchRequest,
-  RecordTagsRequest,
   GenerationValuesRequest,
   TemplateFieldKind,
   GrammaticalCase,
@@ -125,62 +118,6 @@ export type InventoryDocumentDto = {
   readonly operationCount: number;
   readonly isManuallyLinked: boolean;
   readonly note: string | null;
-};
-
-export type DocumentDto = {
-  readonly id: string;
-  readonly documentTypeId: string;
-  readonly documentTypeName: string;
-  readonly number: string | null;
-  readonly documentDate: string | null;
-  readonly statusId: string;
-  readonly statusName: string;
-  readonly registerId: string | null;
-  readonly registerName: string | null;
-  readonly registerEntryNumber: string | null;
-  readonly registeredOn: string | null;
-  readonly isSigned: boolean;
-  readonly note: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  /** Short working labels of the clerk; the order is the order of entry. */
-  readonly tags: readonly string[];
-};
-
-export type DocumentCardDto = DocumentDto & {
-  /** Distinct inventory cards that list this document on their «Документи» tab. */
-  readonly linkedInventoryCount: number;
-  readonly linkedDocuments: readonly DocumentDto[];
-  readonly linkedOperations: readonly LinkedOperationDto[];
-};
-
-export type LinkedOperationDto = {
-  readonly id: string;
-  readonly operationTypeId: string;
-  readonly operationTypeName: string;
-  readonly state: OperationStateDto;
-  readonly operationDate: string;
-  readonly note: string | null;
-  readonly lines: readonly LinkedOperationLineDto[];
-};
-
-export type LinkedOperationLineDto = {
-  readonly inventoryItemId: string;
-  readonly inventoryNumber: string;
-  readonly inventoryName: string;
-  readonly unit: string;
-  readonly quantityMilli: number;
-  /** Start date of the party share; `null` — in storage. */
-  readonly sourceServedSince: string | null;
-  readonly destinationServedSince: string | null;
-};
-
-export type DocumentSaveDto = {
-  readonly document: DocumentDto;
-  readonly warnings: readonly {
-    readonly code: 'POSSIBLE_DUPLICATE_DOCUMENT';
-    readonly message: 'Можливий дублікат документа';
-  }[];
 };
 
 export type HomeSummaryDto = {
@@ -461,18 +398,6 @@ export type LegacyAccountingApi = Readonly<{
     archive(id: string): Promise<Result<void>>;
     exportList(request: InventoryExportListRequest): Promise<Result<InventoryExportOutcomeDto>>;
     openExport(request: InventoryOpenExportRequest): Promise<Result<InventoryExportOpenOutcomeDto>>;
-  }>;
-  documents: Readonly<{
-    list(request: DocumentSearchRequest): Promise<Result<PageDto<DocumentDto>>>;
-    getCard(id: string): Promise<Result<DocumentCardDto | null>>;
-    create(request: DocumentCreateRequest): Promise<Result<DocumentSaveDto>>;
-    update(id: string, request: DocumentDetailsRequest): Promise<Result<DocumentSaveDto>>;
-    setStatus(id: string, statusId: string): Promise<Result<DocumentDto>>;
-    setSigned(request: DocumentSignedRequest): Promise<Result<DocumentDto>>;
-    delete(request: DocumentDeleteRequest): Promise<Result<void>>;
-    setTags(request: RecordTagsRequest): Promise<Result<readonly string[]>>;
-    link(request: DocumentLinkRequest): Promise<Result<void>>;
-    unlink(request: DocumentLinkRequest): Promise<Result<void>>;
   }>;
   data: Readonly<{
     rebuildBalances(): Promise<Result<BalanceCheckDto>>;

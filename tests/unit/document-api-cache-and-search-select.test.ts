@@ -1,6 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
-import type { DocumentDto, PageDto } from '../../src/shared/contracts';
+import type { PageDto } from '../../src/shared/contracts';
+import type { DocumentDto } from '../../src/shared/documents/contract';
 import {
   excludeDocumentOptionPage,
   invalidateDocument,

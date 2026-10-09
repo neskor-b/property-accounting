@@ -2,7 +2,7 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { Button, Empty, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
-import type { DocumentDto } from '../../../../shared/contracts';
+import type { DocumentDto } from '../../../../shared/documents/contract';
 import { TagChips } from '../../../../renderer/lib/components';
 
 type DocumentTableProps = {

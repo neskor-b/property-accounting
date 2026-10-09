@@ -1,13 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { createSchema } from '../../src/infrastructure/database/create-schema';
-import {
-  SqliteInventoryRepository,
-  SqliteDocumentRepository,
-} from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { SqliteInventoryDocumentRepository } from '../../src/infrastructure/database/sqlite-inventory-document-repository';
 import { ManageInventoryDocuments } from '../../src/application/use-cases/documents/manage-inventory-documents';
+import { createDocuments } from '../support/create-documents';
 import { seedConfiguration } from '../support/seed-configuration';
 
 const contexts: DatabaseContext[] = [];
@@ -105,7 +103,7 @@ describe('manual inventory document links', () => {
   it('removes manual links when their document is deleted', async () => {
     const { links, inventory, sqlite } = fixture();
     await links.attach(pair);
-    expect(await new SqliteDocumentRepository(sqlite).delete('doc-a')).toMatchObject({ ok: true });
+    expect(await createDocuments(sqlite).commands.delete({ id: 'doc-a' })).toMatchObject({ ok: true });
     expect((await inventory.getCard('item-a'))?.documents).toEqual([]);
     expect(sqlite.pragma('foreign_key_check')).toEqual([]);
   });

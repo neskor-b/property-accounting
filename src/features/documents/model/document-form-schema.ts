@@ -1,7 +1,6 @@
 import { z } from 'zod';
-import type { DocumentDto } from '../../../shared/contracts';
+import type { DocumentDetailsRequest, DocumentDto } from '../../../shared/documents/contract';
 import type { DocumentTypeDto } from '../../../shared/document-types/contract';
-import type { DocumentDetailsRequest } from '../../../shared/schemas';
 
 const isoDatePattern = /^\d{4}-\d{2}-\d{2}$/;
 

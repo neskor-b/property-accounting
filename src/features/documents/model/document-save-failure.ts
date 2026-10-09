@@ -4,7 +4,7 @@ import type { DocumentFormInput } from './document-form-schema';
 // Which field fixes which refusal (§9). The requisites form owns one catalog field — the
 // registration journal — so REFERENCE_INACTIVE is unambiguous here.
 //
-// CATALOG_RECORD_NOT_FOUND is deliberately not mapped here: `ManageDocuments` returns it both for
+// CATALOG_RECORD_NOT_FOUND is deliberately not mapped here: `DocumentCommands` returns it both for
 // "the registration journal you selected no longer exists" and for "the document itself no longer
 // exists", and `PublicError` carries only `{code, message}` — no recordType to tell the two apart
 // at this layer. An unmapped code falls through to a generic toast, which stays correct

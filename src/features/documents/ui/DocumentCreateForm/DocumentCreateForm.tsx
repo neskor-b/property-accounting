@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { App as AntdApp, Alert, Button, Col, Form, Row, Select, Spin, Tag, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
-import type { DocumentCreateRequest } from '../../../../shared/schemas';
+import type { DocumentCreateRequest } from '../../../../shared/documents/contract';
 import { FormActions, formFieldFor } from '../../../../renderer/lib/components';
 import { generateAccountingNumber } from '../../../../renderer/lib/generate-accounting-number';
 import { useDocumentTypeStatuses, useDocumentTypes } from '../../../document-types';

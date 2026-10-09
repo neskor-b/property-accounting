@@ -1,15 +1,16 @@
 import { holderMatchesFilter } from '../../../domain/inventory';
 import { err, ok, type Result } from '../../../domain/result';
 import type {
-  DocumentDto,
-  DocumentRepository,
   InventoryExportRow,
   InventoryFilters,
   InventoryHolderDto,
   InventoryHolderScope,
   InventoryRepository,
 } from '../../ports/catalog-repositories';
+import type { DocumentQueries } from '../../documents/document-queries';
 import type { ReferenceQuery } from '../../references/reference-query';
+import { CatalogQueryError } from '../../ports/catalog-repositories';
+import type { DocumentDto } from '../../../shared/documents/contract';
 import type {
   SpreadsheetCell,
   SpreadsheetRow,
@@ -113,7 +114,7 @@ export class ExportInventoryList {
     private readonly repository: Pick<InventoryRepository, 'listForExport'>,
     private readonly references: ReferenceQuery,
     private readonly writer: SpreadsheetWriter,
-    private readonly documents: Pick<DocumentRepository, 'list'>,
+    private readonly documents: Pick<DocumentQueries, 'list'>,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -261,7 +262,10 @@ export class ExportInventoryList {
         limit: 1,
         offset: 0,
       });
-      const document = page.items[0];
+      if (!page.ok) {
+        throw new CatalogQueryError('STORAGE_FAILURE', page.error.message);
+      }
+      const document = page.value.items[0];
       if (document) {
         lines.push(`Документ: ${documentHeadingLabel(document)}`);
       }

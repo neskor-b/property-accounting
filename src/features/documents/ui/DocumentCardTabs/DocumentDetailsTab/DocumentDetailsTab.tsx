@@ -5,7 +5,7 @@ import {
   type DocumentFormValues,
 } from '../../../model/document-form-schema';
 import { DocumentForm } from '../../DocumentForm';
-import type { DocumentCardDto } from '../../../../../shared/contracts';
+import type { DocumentCardDto } from '../../../../../shared/documents/contract';
 
 interface DocumentDetailsTabProps {
   document: DocumentCardDto;

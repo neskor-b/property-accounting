@@ -1,4 +1,10 @@
 import { operationsChannels } from '../../src/shared/operations/contract';
+import type { RecordTagCommands } from '../../src/application/record-tags/record-tag-commands';
+import { documentsChannels } from '../../src/shared/documents/contract';
+import {
+  registerDocumentsIpc,
+  type DocumentsModule,
+} from '../../src/main/modules/documents';
 import { documentTypesChannels } from '../../src/shared/document-types/contract';
 import {
   createDocumentTypesModule,
@@ -1044,11 +1050,11 @@ describe('preload accounting API', () => {
 
     expect(Object.keys(api)).toEqual([
       'inventory',
-      'documents',
       'data',
       'home',
       'documentTemplates',
       'generatedDocuments',
+      'documents',
       'documentTypes',
       'locations',
       'operations',
@@ -1378,42 +1384,42 @@ describe('preload accounting API', () => {
       },
       {
         invoke: () => api.documents.list({ query: 'DOC' }),
-        channel: ipcChannels.documentList,
+        channel: documentsChannels.list.name,
         request: { query: 'DOC' },
       },
       {
-        invoke: () => api.documents.getCard('document-1'),
-        channel: ipcChannels.documentGetCard,
+        invoke: () => api.documents.getCard({ id: 'document-1' }),
+        channel: documentsChannels.getCard.name,
         request: { id: 'document-1' },
       },
       {
         invoke: () => api.documents.create(documentRequest),
-        channel: ipcChannels.documentCreate,
+        channel: documentsChannels.create.name,
         request: documentRequest,
       },
       {
-        invoke: () => api.documents.update('document-1', documentDetailsRequest),
-        channel: ipcChannels.documentUpdate,
+        invoke: () => api.documents.update({ id: 'document-1', request: documentDetailsRequest }),
+        channel: documentsChannels.update.name,
         request: { id: 'document-1', request: documentDetailsRequest },
       },
       {
-        invoke: () => api.documents.setStatus('document-1', 'status-1'),
-        channel: ipcChannels.documentSetStatus,
+        invoke: () => api.documents.setStatus({ id: 'document-1', statusId: 'status-1' }),
+        channel: documentsChannels.setStatus.name,
         request: { id: 'document-1', statusId: 'status-1' },
       },
       {
         invoke: () => api.documents.setSigned({ id: 'document-1', isSigned: true }),
-        channel: ipcChannels.documentSetSigned,
+        channel: documentsChannels.setSigned.name,
         request: { id: 'document-1', isSigned: true },
       },
       {
         invoke: () => api.documents.delete({ id: 'document-1' }),
-        channel: ipcChannels.documentDelete,
+        channel: documentsChannels.delete.name,
         request: { id: 'document-1' },
       },
       {
         invoke: () => api.documents.setTags({ id: 'document-1', labels: ['звірити'] }),
-        channel: ipcChannels.documentSetTags,
+        channel: documentsChannels.setTags.name,
         request: { id: 'document-1', labels: ['звірити'] },
       },
       {
@@ -1422,7 +1428,7 @@ describe('preload accounting API', () => {
             sourceDocumentId: 'document-1',
             targetDocumentId: 'document-2',
           }),
-        channel: ipcChannels.documentLink,
+        channel: documentsChannels.link.name,
         request: {
           sourceDocumentId: 'document-1',
           targetDocumentId: 'document-2',
@@ -1434,7 +1440,7 @@ describe('preload accounting API', () => {
             sourceDocumentId: 'document-1',
             targetDocumentId: 'document-2',
           }),
-        channel: ipcChannels.documentUnlink,
+        channel: documentsChannels.unlink.name,
         request: {
           sourceDocumentId: 'document-1',
           targetDocumentId: 'document-2',
@@ -1878,6 +1884,9 @@ type TestIpcServices = IpcServices & {
   operationTypeQueries: OperationTypesModule['queries'];
   documentTypes: DocumentTypesModule['commands'];
   documentTypeQueries: DocumentTypesModule['queries'];
+  documents: DocumentsModule['commands'];
+  documentQueries: DocumentsModule['queries'];
+  recordTags: Pick<RecordTagCommands, 'setDocumentTags' | 'setOperationTags'>;
 };
 
 function createStubIpcServices(): TestIpcServices {
@@ -1978,8 +1987,6 @@ function createStubIpcServices(): TestIpcServices {
       list: async () => ({ ok: true, value: [] }),
     },
     documents: {
-      list: emptyPage,
-      getCard: async () => null,
       create: async () => ({
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
@@ -1997,8 +2004,12 @@ function createStubIpcServices(): TestIpcServices {
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
       delete: successfulVoid,
-      linkDocuments: successfulVoid,
-      unlinkDocuments: successfulVoid,
+      link: successfulVoid,
+      unlink: successfulVoid,
+    },
+    documentQueries: {
+      list: async () => ({ ok: true, value: { items: [], total: 0, limit: 50, offset: 0 } }),
+      getCard: async () => ({ ok: true, value: null }),
     },
     documentTypes: {
       create: async () => ({ ok: true, value: documentTypeDto }),
@@ -2163,6 +2174,9 @@ function registerForTest(
         | 'operationTypeQueries'
         | 'documentTypes'
         | 'documentTypeQueries'
+        | 'documents'
+        | 'documentQueries'
+        | 'recordTags'
       >
     >,
   trusted = true,
@@ -2212,7 +2226,7 @@ function registerForTest(
     {
       commands: services.operations ?? defaults.operations,
       queries: services.operationQueries ?? defaults.operationQueries,
-      tags: services.recordTags,
+      tags: services.recordTags ?? defaults.recordTags,
     },
   );
   registerOperationTypesIpc(
@@ -2235,6 +2249,18 @@ function registerForTest(
     {
       commands: services.documentTypes ?? defaults.documentTypes,
       queries: services.documentTypeQueries ?? defaults.documentTypeQueries,
+    },
+  );
+  registerDocumentsIpc(
+    createHandle({
+      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+      isTrustedSender: () => trusted,
+      diagnostics,
+    }),
+    {
+      commands: services.documents ?? defaults.documents,
+      queries: services.documentQueries ?? defaults.documentQueries,
+      tags: services.recordTags ?? defaults.recordTags,
     },
   );
   return { handlers, diagnostics };
@@ -2262,6 +2288,7 @@ describe('main-process IPC handlers', () => {
         ...Object.values(operationsChannels).map((channel) => channel.name),
         ...Object.values(operationTypesChannels).map((channel) => channel.name),
         ...Object.values(documentTypesChannels).map((channel) => channel.name),
+        ...Object.values(documentsChannels).map((channel) => channel.name),
       ].sort(),
     );
   });
@@ -2368,9 +2395,9 @@ describe('main-process IPC handlers', () => {
     services.documents.delete = remove;
     const { handlers } = registerForTest(services);
     expect(
-      await handlers.get(ipcChannels.documentDelete)?.({} as IpcMainInvokeEvent, { id: 'doc-1' }),
+      await handlers.get(documentsChannels.delete.name)?.({} as IpcMainInvokeEvent, { id: 'doc-1' }),
     ).toEqual({ ok: true, value: undefined });
-    expect(remove).toHaveBeenCalledExactlyOnceWith('doc-1');
+    expect(remove).toHaveBeenCalledExactlyOnceWith({ id: 'doc-1' });
   });
 
   it.each([
@@ -2383,7 +2410,7 @@ describe('main-process IPC handlers', () => {
     services.documents.delete = remove;
     const { handlers } = registerForTest(services, trusted);
     expect(
-      await handlers.get(ipcChannels.documentDelete)?.({} as IpcMainInvokeEvent, request),
+      await handlers.get(documentsChannels.delete.name)?.({} as IpcMainInvokeEvent, request),
     ).toMatchObject({ ok: false, error: { code } });
     expect(remove).not.toHaveBeenCalled();
   });
@@ -2400,7 +2427,7 @@ describe('main-process IPC handlers', () => {
     });
     const { handlers } = registerForTest(services);
     expect(
-      await handlers.get(ipcChannels.documentDelete)?.({} as IpcMainInvokeEvent, { id: 'doc-1' }),
+      await handlers.get(documentsChannels.delete.name)?.({} as IpcMainInvokeEvent, { id: 'doc-1' }),
     ).toEqual({
       ok: false,
       error: {
@@ -2417,18 +2444,18 @@ describe('main-process IPC handlers', () => {
     services.documents.setSigned = setSigned;
     const { handlers } = registerForTest(services);
 
-    await handlers.get(ipcChannels.documentSetSigned)?.({} as IpcMainInvokeEvent, {
+    await handlers.get(documentsChannels.setSigned.name)?.({} as IpcMainInvokeEvent, {
       id: 'doc-1',
       isSigned: true,
     });
 
-    expect(setSigned).toHaveBeenCalledWith('doc-1', true);
+    expect(setSigned).toHaveBeenCalledWith({ id: 'doc-1', isSigned: true });
   });
 
   it('відхиляє позначки з недозволеного контексту', async () => {
     const { handlers } = registerForTest(createStubIpcServices(), false);
 
-    const result = await handlers.get(ipcChannels.documentSetTags)?.({} as IpcMainInvokeEvent, {
+    const result = await handlers.get(documentsChannels.setTags.name)?.({} as IpcMainInvokeEvent, {
       id: 'doc-1',
       labels: ['звірити'],
     });
@@ -2470,7 +2497,7 @@ describe('main-process IPC handlers', () => {
     services.recordTags = { setDocumentTags, setOperationTags };
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.documentSetTags)?.({} as IpcMainInvokeEvent, {
+    const result = await handlers.get(documentsChannels.setTags.name)?.({} as IpcMainInvokeEvent, {
       id: 'doc-1',
       labels: ['  на  підпис ', 'звірити'],
     });
@@ -3872,10 +3899,10 @@ describe('inventory document link IPC', () => {
 describe('document unlink IPC', () => {
   it('validates input and sender before forwarding the exact pair', async () => {
     const services = createStubIpcServices();
-    const unlink = vi.spyOn(services.documents, 'unlinkDocuments');
+    const unlink = vi.spyOn(services.documents, 'unlink');
     const trusted = registerForTest(services);
     const untrusted = registerForTest(services, false);
-    const channel = ipcChannels.documentUnlink;
+    const channel = documentsChannels.unlink.name;
     const request = { sourceDocumentId: 'doc-a', targetDocumentId: 'doc-b' };
     expect(await untrusted.handlers.get(channel)?.({} as never, request)).toMatchObject({
       ok: false,

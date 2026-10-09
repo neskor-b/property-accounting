@@ -1,6 +1,6 @@
-import { isValidCalendarDate } from './calendar-date';
-import type { DocumentTypeRequirements } from './document-types/document-types';
-import { err, ok, type Result } from './result';
+import { isValidCalendarDate } from '../calendar-date';
+import type { DocumentTypeRequirements } from '../document-types/document-types';
+import { err, ok, type Result } from '../result';
 
 /**
  * Requisites and registration of a document: everything the card's form edits.

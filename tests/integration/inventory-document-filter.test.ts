@@ -2,10 +2,8 @@ import { createOperationCommands, createOperationFixture } from '../support/oper
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import {
-  SqliteDocumentRepository,
-  SqliteInventoryRepository,
-} from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { createDocuments } from '../support/create-documents';
 import { seedConfiguration } from '../support/seed-configuration';
 import { operationClock } from '../support/operation-clock';
 
@@ -69,8 +67,23 @@ function fixture() {
       )
       .run(cardId, documentId);
   }
-  const documents = new SqliteDocumentRepository(sqlite, clock);
+  const documents = createDocuments(sqlite, clock);
   return { sqlite, inventory, documents, clock, stock, operationLine, manualLink };
+}
+
+async function listDocuments(
+  documents: ReturnType<typeof createDocuments>,
+  query: Parameters<ReturnType<typeof createDocuments>['queries']['list']>[0],
+) {
+  const result = await documents.queries.list(query);
+  if (!result.ok) throw new Error(result.error.code);
+  return result.value;
+}
+
+async function cardOf(documents: ReturnType<typeof createDocuments>, id: string) {
+  const result = await documents.queries.getCard(id);
+  if (!result.ok) throw new Error(result.error.code);
+  return result.value;
 }
 
 const ids = (page: { readonly items: readonly { readonly id: string }[] }) =>
@@ -176,12 +189,11 @@ describe('documents linked to inventory', () => {
   it('lists only documents linked to some inventory', async () => {
     const { documents } = linkedFixture();
 
-    const all = await documents.list({ query: '', linkedToInventory: true, limit: 50, offset: 0 });
-    const byNumber = await documents.list({
+    const all = await listDocuments(documents, { query: '', linkedToInventory: true, limit: 50 });
+    const byNumber = await listDocuments(documents, {
       query: '34',
       linkedToInventory: true,
       limit: 50,
-      offset: 0,
     });
 
     expect(documentIds(all)).toEqual(['D1', 'D2']);
@@ -191,8 +203,8 @@ describe('documents linked to inventory', () => {
   it('counts distinct linked cards on the document card', async () => {
     const { documents } = linkedFixture();
 
-    expect((await documents.getCard('D1'))?.linkedInventoryCount).toBe(3);
-    expect((await documents.getCard('D2'))?.linkedInventoryCount).toBe(1);
-    expect((await documents.getCard('D3'))?.linkedInventoryCount).toBe(0);
+    expect((await cardOf(documents, 'D1'))?.linkedInventoryCount).toBe(3);
+    expect((await cardOf(documents, 'D2'))?.linkedInventoryCount).toBe(1);
+    expect((await cardOf(documents, 'D3'))?.linkedInventoryCount).toBe(0);
   });
 });

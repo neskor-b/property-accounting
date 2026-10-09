@@ -232,69 +232,6 @@ export const generatedDocumentDeleteRequestSchema = z.strictObject({ id: identif
 export const generatedDocumentOpenRequestSchema = z.strictObject({ id: identifierSchema });
 export const generatedDocumentSaveAsRequestSchema = z.strictObject({ id: identifierSchema });
 
-export const documentSearchRequestSchema = z.strictObject({
-  query: z.string(),
-  // The same limit and the same reason as in `inventorySearchRequestSchema`.
-  ids: z.array(identifierSchema).max(200).optional(),
-  // A set, never a single id: the basis-document field narrows to every type in an operation
-  // type's allowed list (§8.2.1). `undefined` means "no type filter"; `[]` means "no document
-  // qualifies", which is exactly what an empty allowed list means in PostOperation.
-  documentTypeIds: z.array(identifierSchema).optional(),
-  statusId: identifierSchema.optional(),
-  registerId: identifierSchema.optional(),
-  linkedToInventory: z.literal(true).optional(),
-  dateFrom: z.string().optional(),
-  dateTo: z.string().optional(),
-  completion: z.enum(['UNFINISHED', 'FINAL']).optional(),
-  limit: pageLimitSchema,
-  offset: pageOffsetSchema,
-});
-
-/**
- * Requisites and registration. Editing a document goes through this shape and nothing
- * wider: status and the signature flag travel on their own channels, so the update
- * channel cannot express a change to either.
- */
-const documentDetailsShape = {
-  documentTypeId: identifierSchema,
-  number: optionalTextSchema,
-  documentDate: optionalTextSchema,
-  registerId: identifierSchema.nullable(),
-  registerEntryNumber: optionalTextSchema,
-  registeredOn: optionalTextSchema,
-  note: optionalTextSchema,
-};
-
-export const documentDetailsRequestSchema = z.strictObject(documentDetailsShape);
-
-export const documentCreateRequestSchema = z.strictObject({
-  ...documentDetailsShape,
-  statusId: identifierSchema,
-  isSigned: z.boolean(),
-});
-
-export const documentUpdateRequestSchema = z.strictObject({
-  id: identifierSchema,
-  request: documentDetailsRequestSchema,
-});
-
-export const documentStatusRequestSchema = z.strictObject({
-  id: identifierSchema,
-  statusId: identifierSchema,
-});
-
-export const documentLinkRequestSchema = z.strictObject({
-  sourceDocumentId: identifierSchema,
-  targetDocumentId: identifierSchema,
-});
-
-export const documentDeleteRequestSchema = z.strictObject({ id: identifierSchema });
-
-export const documentSignedRequestSchema = z.strictObject({
-  id: identifierSchema,
-  isSigned: z.boolean(),
-});
-
 /**
  * A coarse fence against an absurd payload, not a business rule: the authoritative limits
  * 24 and 6 live in the domain and are returned as typed codes.
@@ -314,14 +251,6 @@ export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportReque
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
 export type IdentifierRequest = z.infer<typeof identifierRequestSchema>;
-export type DocumentSearchRequest = z.infer<typeof documentSearchRequestSchema>;
-export type DocumentDetailsRequest = z.infer<typeof documentDetailsRequestSchema>;
-export type DocumentCreateRequest = z.infer<typeof documentCreateRequestSchema>;
-export type DocumentUpdateRequest = z.infer<typeof documentUpdateRequestSchema>;
-export type DocumentStatusRequest = z.infer<typeof documentStatusRequestSchema>;
-export type DocumentLinkRequest = z.infer<typeof documentLinkRequestSchema>;
-export type DocumentDeleteRequest = z.infer<typeof documentDeleteRequestSchema>;
-export type DocumentSignedRequest = z.infer<typeof documentSignedRequestSchema>;
 export type RecordTagsRequest = z.infer<typeof recordTagsRequestSchema>;
 export type DataCreateDatabaseRequest = z.infer<typeof dataCreateDatabaseRequestSchema>;
 

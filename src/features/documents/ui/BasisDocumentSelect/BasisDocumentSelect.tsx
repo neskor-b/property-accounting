@@ -1,7 +1,7 @@
 import { Button, Typography } from 'antd';
 import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
-import type { DocumentDto } from '../../../../shared/contracts';
+import type { DocumentDto } from '../../../../shared/documents/contract';
 import { SearchSelect } from '../../../../renderer/lib/components';
 import { useDocumentOptionSource } from '../../api/document-api';
 import { DocumentCreateModal } from '../DocumentCreateModal';

@@ -7,15 +7,15 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CatalogQueryError } from '../../src/application/ports/catalog-repositories';
 import type BetterSqlite3 from 'better-sqlite3';
 import type { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
-import { ManageDocuments } from '../../src/application/use-cases/documents/manage-documents';
 import { DocumentTypeQueries } from '../../src/application/document-types/document-type-queries';
-import type { DocumentDetails, DocumentInput } from '../../src/domain/documents';
+import type { DocumentDetails, DocumentInput } from '../../src/domain/documents/documents';
 import type { ReferenceQueries } from '../../src/application/references/reference-queries';
 import type { ReferenceDto, ReferenceKind } from '../../src/shared/references/contract';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import { SqliteDocumentRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
 import { SqliteDocumentTypeReader } from '../../src/infrastructure/database/document-types/sqlite-document-type-reader';
+import { createDocuments } from '../support/create-documents';
 import { createDocumentTypeCommands } from '../support/document-type-commands';
+import type { DocumentsModule } from '../../src/main/modules/documents';
 import { createManageInventory } from '../support/create-manage-inventory';
 import { createReferences } from '../support/create-references';
 import { seedConfiguration } from '../support/seed-configuration';
@@ -48,12 +48,25 @@ async function listReferences(
   return listed.value;
 }
 
-function createDocumentService(context: DatabaseContext): ManageDocuments {
-  return new ManageDocuments(
-    new SqliteDocumentRepository(context.sqlite),
-    new SqliteDocumentTypeReader(context.sqlite),
-    createReferences(context.sqlite).store,
-  );
+function createDocumentService(context: DatabaseContext): DocumentsModule {
+  return createDocuments(context.sqlite);
+}
+
+/** The listed documents; a storage failure fails the test. */
+async function listDocuments(
+  documents: DocumentsModule,
+  query: Parameters<DocumentsModule['queries']['list']>[0],
+) {
+  const listed = await documents.queries.list(query);
+  if (!listed.ok) throw new Error(listed.error.code);
+  return listed.value;
+}
+
+/** The document card, `null` when unknown; a storage failure fails the test. */
+async function cardOf(documents: DocumentsModule, id: string) {
+  const card = await documents.queries.getCard(id);
+  if (!card.ok) throw new Error(card.error.code);
+  return card.value;
 }
 
 function createDocumentTypeService(context: DatabaseContext) {
@@ -1579,9 +1592,9 @@ describe('document catalog service', () => {
     seedInventoryCard(context);
     const documents = createDocumentService(context);
 
-    const byId = await documents.list({ query: '', ids: ['document-b'] });
-    const unknownId = await documents.list({ query: '', ids: ['document-missing'] });
-    const emptyFilter = await documents.list({ query: '', ids: [] });
+    const byId = await listDocuments(documents, { query: '', ids: ['document-b'] });
+    const unknownId = await listDocuments(documents, { query: '', ids: ['document-missing'] });
+    const emptyFilter = await listDocuments(documents, { query: '', ids: [] });
 
     expect(byId.items.map(({ id }) => id)).toEqual(['document-b']);
     expect(byId.total).toBe(1);
@@ -1594,12 +1607,12 @@ describe('document catalog service', () => {
     seedInventoryCard(context);
     const documents = createDocumentService(context);
 
-    const matching = await documents.list({
+    const matching = await listDocuments(documents, {
       query: '',
       ids: ['document-a'],
       documentTypeIds: ['type-receipt'],
     });
-    const contradicting = await documents.list({
+    const contradicting = await listDocuments(documents, {
       query: '',
       ids: ['document-a'],
       documentTypeIds: [],
@@ -1637,33 +1650,27 @@ describe('document catalog service', () => {
     }
     await documentTypes.replaceStatusRoute({ documentTypeId: documentType.value.id, statusIds: [allowedStatus.value.id] });
 
-    const created = await documents.create(
-      documentInput({
+    const created = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: ' A-001 ',
         documentDate: '2026-08-13',
         statusId: allowedStatus.value.id,
         note: ' Первинна примітка ',
-      }),
-    );
-    const rejected = await documents.create(
-      documentInput({
+      }));
+    const rejected = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'A-002',
         documentDate: '2026-08-13',
         statusId: rejectedStatus.value.id,
         note: null,
-      }),
-    );
-    const invalidDate = await documents.create(
-      documentInput({
+      }));
+    const invalidDate = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'A-003',
         documentDate: '2026-02-29',
         statusId: allowedStatus.value.id,
         note: null,
-      }),
-    );
+      }));
 
     expect(created).toMatchObject({
       ok: true,
@@ -1716,8 +1723,8 @@ describe('document catalog service', () => {
       note: null,
     });
 
-    const first = await documents.create(input);
-    const second = await documents.create(input);
+    const first = await documents.commands.create(input);
+    const second = await documents.commands.create(input);
 
     expect(first).toMatchObject({ ok: true, value: { warnings: [] } });
     expect(second).toMatchObject({
@@ -1764,30 +1771,25 @@ describe('document catalog service', () => {
       throw new Error('Document update fixture could not be created');
     }
     await documentTypes.replaceStatusRoute({ documentTypeId: documentType.value.id, statusIds: [draft.value.id, signed.value.id] });
-    const created = await documents.create(
-      documentInput({
+    const created = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'ACT-1',
         documentDate: '2026-08-01',
         statusId: draft.value.id,
         note: null,
-      }),
-    );
+      }));
     if (!created.ok) {
       throw new Error('Document fixture could not be created');
     }
 
-    const updated = await documents.update(
-      created.value.document.id,
-      documentDetails({
+    const updated = await documents.commands.update({ id: created.value.document.id, request: documentDetails({
         documentTypeId: documentType.value.id,
         number: 'ACT-1A',
         documentDate: '2026-08-02',
         note: 'Уточнено',
-      }),
-    );
-    const changedStatus = await documents.setStatus(created.value.document.id, signed.value.id);
-    const rejectedStatus = await documents.setStatus(created.value.document.id, foreign.value.id);
+      }) });
+    const changedStatus = await documents.commands.setStatus({ id: created.value.document.id, statusId: signed.value.id });
+    const rejectedStatus = await documents.commands.setStatus({ id: created.value.document.id, statusId: foreign.value.id });
 
     expect(updated).toMatchObject({
       ok: true,
@@ -1828,24 +1830,20 @@ describe('document catalog service', () => {
     const active = await references.commands.create({ kind: 'STATUS', name: 'Новий статус' });
     if (!documentType.ok || !inactive.ok || !active.ok) throw new Error('fixture');
     await documentTypes.replaceStatusRoute({ documentTypeId: documentType.value.id, statusIds: [inactive.value.id, active.value.id] });
-    const historical = await documents.create(
-      documentInput({
+    const historical = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'H-1',
         documentDate: '2026-08-10',
         statusId: inactive.value.id,
         note: null,
-      }),
-    );
-    const current = await documents.create(
-      documentInput({
+      }));
+    const current = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'H-2',
         documentDate: '2026-08-10',
         statusId: active.value.id,
         note: null,
-      }),
-    );
+      }));
     if (!historical.ok || !current.ok) throw new Error('fixture');
     await references.commands.deactivate({ kind: 'STATUS', id: inactive.value.id });
 
@@ -1853,16 +1851,13 @@ describe('document catalog service', () => {
       active.value.id,
       inactive.value.id,
     ] });
-    const retained = await documents.update(
-      historical.value.document.id,
-      documentDetails({
+    const retained = await documents.commands.update({ id: historical.value.document.id, request: documentDetails({
         documentTypeId: documentType.value.id,
         number: 'H-1A',
         documentDate: '2026-08-11',
         note: 'Історичний статус збережено',
-      }),
-    );
-    const rejected = await documents.setStatus(current.value.document.id, inactive.value.id);
+      }) });
+    const rejected = await documents.commands.setStatus({ id: current.value.document.id, statusId: inactive.value.id });
 
     expect(reordered).toMatchObject({
       ok: true,
@@ -1912,35 +1907,29 @@ describe('document catalog service', () => {
       statusId: done.value.id,
       isFinal: true,
     });
-    await documents.create(
-      documentInput({
+    await documents.commands.create(documentInput({
         documentTypeId: type.value.id,
         number: 'U-1',
         documentDate: '2026-08-10',
         statusId: working.value.id,
         note: null,
-      }),
-    );
-    await documents.create(
-      documentInput({
+      }));
+    await documents.commands.create(documentInput({
         documentTypeId: type.value.id,
         number: 'F-1',
         documentDate: '2026-08-11',
         statusId: done.value.id,
         note: null,
-      }),
-    );
-    await documents.create(
-      documentInput({
+      }));
+    await documents.commands.create(documentInput({
         documentTypeId: otherType.value.id,
         number: 'O-1',
         documentDate: '2026-08-12',
         statusId: done.value.id,
         note: null,
-      }),
-    );
+      }));
 
-    const unfinished = await documents.list({ query: '', completion: 'UNFINISHED' });
+    const unfinished = await listDocuments(documents, { query: '', completion: 'UNFINISHED' });
     const configured = await new DocumentTypeQueries(
       new SqliteDocumentTypeReader(context.sqlite),
     ).listStatuses({ documentTypeId: type.value.id, includeInactive: true });
@@ -1986,26 +1975,22 @@ describe('document catalog service', () => {
     if (!type1.ok || !type2.ok || !status.ok) throw new Error('fixture');
     await documentTypes.replaceStatusRoute({ documentTypeId: type1.value.id, statusIds: [status.value.id] });
     await documentTypes.replaceStatusRoute({ documentTypeId: type2.value.id, statusIds: [status.value.id] });
-    await documents.create(
-      documentInput({
+    await documents.commands.create(documentInput({
         documentTypeId: type1.value.id,
         number: 'НВ-1',
         documentDate: '2026-08-10',
         statusId: status.value.id,
         note: null,
-      }),
-    );
-    await documents.create(
-      documentInput({
+      }));
+    await documents.commands.create(documentInput({
         documentTypeId: type2.value.id,
         number: 'АП-1',
         documentDate: '2026-08-11',
         statusId: status.value.id,
         note: null,
-      }),
-    );
+      }));
 
-    const allowed = await documents.list({
+    const allowed = await listDocuments(documents, {
       query: '',
       documentTypeIds: [type1.value.id, type2.value.id, type1.value.id],
     });
@@ -2034,18 +2019,16 @@ describe('document catalog service', () => {
     const status = await references.commands.create({ kind: 'STATUS', name: 'В роботі' });
     if (!type.ok || !status.ok) throw new Error('fixture');
     await documentTypes.replaceStatusRoute({ documentTypeId: type.value.id, statusIds: [status.value.id] });
-    await documents.create(
-      documentInput({
+    await documents.commands.create(documentInput({
         documentTypeId: type.value.id,
         number: 'НВ-1',
         documentDate: '2026-08-10',
         statusId: status.value.id,
         note: null,
-      }),
-    );
+      }));
 
-    const none = await documents.list({ query: '', documentTypeIds: [] });
-    const unfiltered = await documents.list({ query: '' });
+    const none = await listDocuments(documents, { query: '', documentTypeIds: [] });
+    const unfiltered = await listDocuments(documents, { query: '' });
 
     expect(none.items).toEqual([]);
     expect(none.total).toBe(0);
@@ -2084,24 +2067,20 @@ describe('document catalog service', () => {
       throw new Error('Document link fixture could not be created');
     }
     await documentTypes.replaceStatusRoute({ documentTypeId: documentType.value.id, statusIds: [status.value.id] });
-    const source = await documents.create(
-      documentInput({
+    const source = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'R-1',
         documentDate: '2026-08-10',
         statusId: status.value.id,
         note: null,
-      }),
-    );
-    const target = await documents.create(
-      documentInput({
+      }));
+    const target = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'R-2',
         documentDate: '2026-08-11',
         statusId: status.value.id,
         note: null,
-      }),
-    );
+      }));
     if (!source.ok || !target.ok) {
       throw new Error('Linked documents could not be created');
     }
@@ -2132,7 +2111,7 @@ describe('document catalog service', () => {
       )
       .run(inventoryItem.value.id, location.value.id);
 
-    const documentLink = await documents.linkDocuments({
+    const documentLink = await documents.commands.link({
       sourceDocumentId: source.value.document.id,
       targetDocumentId: target.value.document.id,
     });
@@ -2140,7 +2119,7 @@ describe('document catalog service', () => {
       createOperationFixture(context.sqlite),
       operationClock,
     ).setBasisDocument({ operationId: 'linked-operation', documentId: source.value.document.id });
-    const card = await documents.getCard(source.value.document.id);
+    const card = await cardOf(documents, source.value.document.id);
 
     expect(documentLink).toEqual({ ok: true, value: undefined });
     expect(operationLink).toMatchObject({
@@ -2186,7 +2165,7 @@ describe('document catalog service', () => {
     // The link is visible from either card; unlinking from the target must
     // remove both directions without deleting documents or their operations.
     expect(
-      await documents.linkDocuments({
+      await documents.commands.link({
         sourceDocumentId: target.value.document.id,
         targetDocumentId: source.value.document.id,
       }),
@@ -2195,17 +2174,17 @@ describe('document catalog service', () => {
       sourceDocumentId: target.value.document.id,
       targetDocumentId: source.value.document.id,
     };
-    expect(await documents.unlinkDocuments(unlinkInput)).toEqual({ ok: true, value: undefined });
-    expect(await documents.unlinkDocuments(unlinkInput)).toEqual({ ok: true, value: undefined });
-    const sourceAfter = await documents.getCard(source.value.document.id);
-    const targetAfter = await documents.getCard(target.value.document.id);
+    expect(await documents.commands.unlink(unlinkInput)).toEqual({ ok: true, value: undefined });
+    expect(await documents.commands.unlink(unlinkInput)).toEqual({ ok: true, value: undefined });
+    const sourceAfter = await cardOf(documents, source.value.document.id);
+    const targetAfter = await cardOf(documents, target.value.document.id);
     expect(sourceAfter?.linkedDocuments).toEqual([]);
     expect(targetAfter?.linkedDocuments).toEqual([]);
     expect(sourceAfter?.linkedOperations).toEqual(card?.linkedOperations);
     expect(sourceAfter?.number).toBe('R-1');
     expect(targetAfter?.number).toBe('R-2');
     expect(
-      await documents.unlinkDocuments({
+      await documents.commands.unlink({
         sourceDocumentId: source.value.document.id,
         targetDocumentId: 'missing-document',
       }),
@@ -2232,32 +2211,28 @@ describe('document catalog service', () => {
       throw new Error('Document list fixture could not be created');
     }
     await documentTypes.replaceStatusRoute({ documentTypeId: documentType.value.id, statusIds: [status.value.id] });
-    await documents.create(
-      documentInput({
+    await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'L-1',
         documentDate: '2026-08-13',
         statusId: status.value.id,
         note: null,
-      }),
-    );
+      }));
 
-    await documents.create(
-      documentInput({
+    await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'L-2',
         documentDate: '2026-08-01',
         statusId: status.value.id,
         note: null,
-      }),
-    );
-    const page = await documents.list({
+      }));
+    const page = await listDocuments(documents, {
       query: '',
       dateFrom: '2026-08-10',
       dateTo: '2026-08-20',
       limit: 500,
     });
-    const nonFinitePage = await documents.list({
+    const nonFinitePage = await listDocuments(documents, {
       query: '',
       limit: Number.POSITIVE_INFINITY,
       offset: Number.NaN,
@@ -2298,37 +2273,33 @@ describe('document catalog service', () => {
     }
     await documentTypes.replaceStatusRoute({ documentTypeId: documentType.value.id, statusIds: [status.value.id] });
 
-    const registered = await documents.create(
-      documentInput({
+    const registered = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'RG-1',
         documentDate: '2026-08-14',
         statusId: status.value.id,
         registerId: inboundRegister.value.id,
         note: null,
-      }),
-    );
-    const otherRegister = await documents.create(
-      documentInput({
+      }));
+    const otherRegister = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'RG-2',
         documentDate: '2026-08-14',
         statusId: status.value.id,
         registerId: outboundRegister.value.id,
         note: null,
-      }),
-    );
+      }));
     if (!registered.ok || !otherRegister.ok) {
       throw new Error('Register filter documents could not be created');
     }
 
-    const byRegister = await documents.list({
+    const byRegister = await listDocuments(documents, {
       query: '',
       registerId: inboundRegister.value.id,
       limit: 20,
       offset: 0,
     });
-    const byRegisterAndNumber = await documents.list({
+    const byRegisterAndNumber = await listDocuments(documents, {
       query: 'RG-2',
       registerId: inboundRegister.value.id,
       limit: 20,
@@ -2368,18 +2339,16 @@ describe('document catalog service', () => {
       throw new Error('Empty register fixture could not be created');
     }
     await documentTypes.replaceStatusRoute({ documentTypeId: documentType.value.id, statusIds: [status.value.id] });
-    await documents.create(
-      documentInput({
+    await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'RG-3',
         documentDate: '2026-08-14',
         statusId: status.value.id,
         registerId: usedRegister.value.id,
         note: null,
-      }),
-    );
+      }));
 
-    const page = await documents.list({
+    const page = await listDocuments(documents, {
       query: '',
       registerId: emptyRegister.value.id,
       limit: 20,
@@ -2415,20 +2384,18 @@ describe('document catalog service', () => {
     }
     await documentTypes.replaceStatusRoute({ documentTypeId: documentType.value.id, statusIds: [status.value.id] });
 
-    const created = await documents.create(
-      documentInput({
+    const created = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'RG-6',
         documentDate: '2026-08-14',
         statusId: status.value.id,
         registerId: register.value.id,
         note: null,
-      }),
-    );
+      }));
     if (!created.ok) {
       throw new Error(`Document creation failed: ${created.error.code}`);
     }
-    const card = await documents.getCard(created.value.document.id);
+    const card = await cardOf(documents, created.value.document.id);
 
     expect(created.value.document).toMatchObject({
       registerId: register.value.id,
@@ -2461,16 +2428,14 @@ describe('document catalog service', () => {
     }
     await documentTypes.replaceStatusRoute({ documentTypeId: documentType.value.id, statusIds: [status.value.id] });
 
-    const result = await documents.create(
-      documentInput({
+    const result = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'RG-7',
         documentDate: '2026-08-14',
         statusId: status.value.id,
         registerId: 'no-such-register',
         note: null,
-      }),
-    );
+      }));
 
     expect(result).toMatchObject({
       ok: false,
@@ -2513,16 +2478,14 @@ describe('document catalog service', () => {
     await documentTypes.replaceStatusRoute({ documentTypeId: documentType.value.id, statusIds: [status.value.id] });
     await references.commands.deactivate({ kind: 'DOCUMENT_REGISTER', id: register.value.id });
 
-    const result = await documents.create(
-      documentInput({
+    const result = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'RG-8',
         documentDate: '2026-08-14',
         statusId: status.value.id,
         registerId: register.value.id,
         note: null,
-      }),
-    );
+      }));
 
     expect(result).toMatchObject({
       ok: false,
@@ -2559,31 +2522,26 @@ describe('document catalog service', () => {
       throw new Error('Stale register fixture could not be created');
     }
     await documentTypes.replaceStatusRoute({ documentTypeId: documentType.value.id, statusIds: [status.value.id] });
-    const created = await documents.create(
-      documentInput({
+    const created = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'RG-9',
         documentDate: '2026-08-14',
         statusId: status.value.id,
         registerId: register.value.id,
         note: null,
-      }),
-    );
+      }));
     if (!created.ok) {
       throw new Error(`Document creation failed: ${created.error.code}`);
     }
     await references.commands.deactivate({ kind: 'DOCUMENT_REGISTER', id: register.value.id });
 
-    const updated = await documents.update(
-      created.value.document.id,
-      documentDetails({
+    const updated = await documents.commands.update({ id: created.value.document.id, request: documentDetails({
         documentTypeId: documentType.value.id,
         number: 'RG-9',
         documentDate: '2026-08-14',
         registerId: register.value.id,
         note: 'Уточнено після деактивації журналу',
-      }),
-    );
+      }) });
 
     expect(updated).toMatchObject({
       ok: true,
@@ -2626,30 +2584,25 @@ describe('document catalog service', () => {
     }
     await documentTypes.replaceStatusRoute({ documentTypeId: documentType.value.id, statusIds: [status.value.id] });
     await references.commands.deactivate({ kind: 'DOCUMENT_REGISTER', id: otherRegister.value.id });
-    const created = await documents.create(
-      documentInput({
+    const created = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'RG-10',
         documentDate: '2026-08-14',
         statusId: status.value.id,
         registerId: originalRegister.value.id,
         note: null,
-      }),
-    );
+      }));
     if (!created.ok) {
       throw new Error(`Document creation failed: ${created.error.code}`);
     }
 
-    const result = await documents.update(
-      created.value.document.id,
-      documentDetails({
+    const result = await documents.commands.update({ id: created.value.document.id, request: documentDetails({
         documentTypeId: documentType.value.id,
         number: 'RG-10',
         documentDate: '2026-08-14',
         registerId: otherRegister.value.id,
         note: null,
-      }),
-    );
+      }) });
 
     expect(result).toMatchObject({
       ok: false,
@@ -2660,7 +2613,7 @@ describe('document catalog service', () => {
         referenceId: otherRegister.value.id,
       },
     });
-    const card = await documents.getCard(created.value.document.id);
+    const card = await cardOf(documents, created.value.document.id);
     expect(card).toMatchObject({ registerId: originalRegister.value.id });
   });
 
@@ -2690,8 +2643,7 @@ describe('document catalog service', () => {
       throw new Error('Register entry number search fixture could not be created');
     }
     await documentTypes.replaceStatusRoute({ documentTypeId: documentType.value.id, statusIds: [status.value.id] });
-    const created = await documents.create(
-      documentInput({
+    const created = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'НВ-42',
         documentDate: '2026-08-14',
@@ -2700,15 +2652,14 @@ describe('document catalog service', () => {
         registerEntryNumber: '42/а',
         registeredOn: '2026-08-14',
         note: null,
-      }),
-    );
+      }));
     if (!created.ok) {
       throw new Error('Register entry number search document could not be created');
     }
 
-    const byFullEntryNumber = await documents.list({ query: '42/а', limit: 50, offset: 0 });
-    const byPartialEntryNumber = await documents.list({ query: '42/', limit: 50, offset: 0 });
-    const byPartialEntryNumberAlt = await documents.list({ query: '/а', limit: 50, offset: 0 });
+    const byFullEntryNumber = await listDocuments(documents, { query: '42/а', limit: 50, offset: 0 });
+    const byPartialEntryNumber = await listDocuments(documents, { query: '42/', limit: 50, offset: 0 });
+    const byPartialEntryNumberAlt = await listDocuments(documents, { query: '/а', limit: 50, offset: 0 });
 
     expect(byFullEntryNumber.items.map(({ registerEntryNumber }) => registerEntryNumber)).toEqual([
       '42/а',
@@ -2748,18 +2699,15 @@ describe('document catalog service', () => {
       throw new Error('Null register entry number search fixture could not be created');
     }
     await documentTypes.replaceStatusRoute({ documentTypeId: documentType.value.id, statusIds: [status.value.id] });
-    const withoutEntryNumber = await documents.create(
-      documentInput({
+    const withoutEntryNumber = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'RG-501',
         documentDate: '2026-08-14',
         statusId: status.value.id,
         registerEntryNumber: null,
         note: null,
-      }),
-    );
-    const withEntryNumber = await documents.create(
-      documentInput({
+      }));
+    const withEntryNumber = await documents.commands.create(documentInput({
         documentTypeId: documentType.value.id,
         number: 'RG-777',
         documentDate: '2026-08-14',
@@ -2768,13 +2716,12 @@ describe('document catalog service', () => {
         registerEntryNumber: 'AN-9',
         registeredOn: '2026-08-14',
         note: null,
-      }),
-    );
+      }));
     if (!withoutEntryNumber.ok || !withEntryNumber.ok) {
       throw new Error('Null register entry number search documents could not be created');
     }
 
-    const byNull = await documents.list({ query: 'n', limit: 50, offset: 0 });
+    const byNull = await listDocuments(documents, { query: 'n', limit: 50, offset: 0 });
 
     expect(byNull.items.map(({ number }) => number)).toEqual(['RG-777']);
   });
@@ -2799,19 +2746,17 @@ describe('document catalog service', () => {
     const status = await references.commands.create({ kind: 'STATUS', name: 'В роботі' });
     if (!type1.ok || !status.ok) throw new Error('fixture');
     await documentTypes.replaceStatusRoute({ documentTypeId: type1.value.id, statusIds: [status.value.id] });
-    await documents.create(
-      documentInput({
+    await documents.commands.create(documentInput({
         documentTypeId: type1.value.id,
         number: 'НВ-100',
         documentDate: '2026-08-14',
         statusId: status.value.id,
         note: null,
-      }),
-    );
+      }));
 
-    const byTypeName = await documents.list({ query: 'Прибуткова накладна', limit: 50, offset: 0 });
-    const byStatusName = await documents.list({ query: 'В роботі', limit: 50, offset: 0 });
-    const byNumber = await documents.list({ query: 'НВ-100', limit: 50, offset: 0 });
+    const byTypeName = await listDocuments(documents, { query: 'Прибуткова накладна', limit: 50, offset: 0 });
+    const byStatusName = await listDocuments(documents, { query: 'В роботі', limit: 50, offset: 0 });
+    const byNumber = await listDocuments(documents, { query: 'НВ-100', limit: 50, offset: 0 });
 
     expect(byTypeName.items).toEqual([]);
     expect(byTypeName.total).toBe(0);
@@ -2853,38 +2798,34 @@ describe('document catalog service', () => {
     }
     await documentTypes.replaceStatusRoute({ documentTypeId: type1.value.id, statusIds: [status.value.id] });
     await documentTypes.replaceStatusRoute({ documentTypeId: type2.value.id, statusIds: [status.value.id] });
-    await documents.create(
-      documentInput({
+    await documents.commands.create(documentInput({
         documentTypeId: type1.value.id,
         number: 'T1-1',
         documentDate: '2026-08-14',
         statusId: status.value.id,
         note: null,
-      }),
-    );
-    await documents.create(
-      documentInput({
+      }));
+    await documents.commands.create(documentInput({
         documentTypeId: type2.value.id,
         number: 'T2-1',
         documentDate: '2026-08-14',
         statusId: status.value.id,
         note: null,
-      }),
-    );
+      }));
 
-    const byType1Only = await documents.list({
+    const byType1Only = await listDocuments(documents, {
       query: '',
       documentTypeIds: [type1.value.id],
       limit: 50,
       offset: 0,
     });
-    const byType2Only = await documents.list({
+    const byType2Only = await listDocuments(documents, {
       query: '',
       documentTypeIds: [type2.value.id],
       limit: 50,
       offset: 0,
     });
-    const byBothTypes = await documents.list({
+    const byBothTypes = await listDocuments(documents, {
       query: '',
       documentTypeIds: [type1.value.id, type2.value.id],
       limit: 50,
@@ -2902,7 +2843,7 @@ describe('document catalog service', () => {
 
 describe('document requisites', () => {
   let context: DatabaseContext;
-  let documents: ManageDocuments;
+  let documents: DocumentsModule;
 
   beforeEach(() => {
     context = openTestDatabase();
@@ -2917,8 +2858,7 @@ describe('document requisites', () => {
     });
     if (!register.ok) throw new Error('Register fixture could not be created');
 
-    const created = await documents.create(
-      documentInput({
+    const created = await documents.commands.create(documentInput({
         documentTypeId: 'demand-invoice',
         number: '17',
         documentDate: '2026-08-14',
@@ -2928,8 +2868,7 @@ describe('document requisites', () => {
         registeredOn: '2026-08-14',
         isSigned: false,
         note: null,
-      }),
-    );
+      }));
 
     expect(created).toMatchObject({
       ok: true,
@@ -2946,8 +2885,7 @@ describe('document requisites', () => {
   });
 
   it('rejects a document that misses a requisite its type requires', async () => {
-    const created = await documents.create(
-      documentInput({
+    const created = await documents.commands.create(documentInput({
         documentTypeId: 'demand-invoice',
         number: '18',
         documentDate: '2026-08-14',
@@ -2957,8 +2895,7 @@ describe('document requisites', () => {
         registeredOn: null,
         isSigned: false,
         note: null,
-      }),
-    );
+      }));
 
     expect(created).toMatchObject({
       ok: false,
@@ -2967,8 +2904,7 @@ describe('document requisites', () => {
   });
 
   it('accepts a document without registration when its type does not require it', async () => {
-    const created = await documents.create(
-      documentInput({
+    const created = await documents.commands.create(documentInput({
         documentTypeId: 'distribution-sheet',
         number: '3',
         documentDate: '2026-08-14',
@@ -2978,15 +2914,13 @@ describe('document requisites', () => {
         registeredOn: null,
         isSigned: false,
         note: null,
-      }),
-    );
+      }));
 
     expect(created.ok).toBe(true);
   });
 
   it('reports an unknown document type instead of validating against defaults', async () => {
-    const created = await documents.create(
-      documentInput({
+    const created = await documents.commands.create(documentInput({
         documentTypeId: 'no-such-type',
         number: '1',
         documentDate: '2026-08-14',
@@ -2996,15 +2930,13 @@ describe('document requisites', () => {
         registeredOn: null,
         isSigned: false,
         note: null,
-      }),
-    );
+      }));
 
     expect(created).toMatchObject({ ok: false, error: { code: 'DOCUMENT_TYPE_NOT_FOUND' } });
   });
 
   it('marks a document signed and back', async () => {
-    const created = await documents.create(
-      documentInput({
+    const created = await documents.commands.create(documentInput({
         documentTypeId: 'distribution-sheet',
         number: '4',
         documentDate: '2026-08-14',
@@ -3014,20 +2946,19 @@ describe('document requisites', () => {
         registeredOn: null,
         isSigned: false,
         note: null,
-      }),
-    );
+      }));
     expect(created.ok).toBe(true);
     if (!created.ok) return;
 
-    const signed = await documents.setSigned(created.value.document.id, true);
+    const signed = await documents.commands.setSigned({ id: created.value.document.id, isSigned: true });
     expect(signed).toMatchObject({ ok: true, value: { isSigned: true } });
 
-    const unsigned = await documents.setSigned(created.value.document.id, false);
+    const unsigned = await documents.commands.setSigned({ id: created.value.document.id, isSigned: false });
     expect(unsigned).toMatchObject({ ok: true, value: { isSigned: false } });
   });
 
   it('reports a missing document when signing', async () => {
-    expect(await documents.setSigned('no-such-document', true)).toMatchObject({
+    expect(await documents.commands.setSigned({ id: 'no-such-document', isSigned: true })).toMatchObject({
       ok: false,
       error: { code: 'DOCUMENT_NOT_FOUND' },
     });
@@ -3052,15 +2983,13 @@ describe('catalog failure boundaries', () => {
       categoryId: null,
       attachedDocumentId: null,
     });
-    const documentFailure = await documents.create(
-      documentInput({
+    const documentFailure = await documents.commands.create(documentInput({
         documentTypeId: 'missing-type',
         number: 'D-1',
         documentDate: '2026-08-13',
         statusId: 'missing-status',
         note: null,
-      }),
-    );
+      }));
 
     expect(inventoryFailure).toEqual({
       ok: false,
@@ -3072,8 +3001,8 @@ describe('catalog failure boundaries', () => {
     expect(documentFailure).toEqual({
       ok: false,
       error: {
-        code: 'DOCUMENT_TYPE_NOT_FOUND',
-        message: 'Тип документа не знайдено',
+        code: 'STORAGE_FAILURE',
+        message: 'Не вдалося виконати операцію з даними',
       },
     });
     expect(await references.queries.list({ kind: 'LOCATION', includeInactive: false })).toEqual({

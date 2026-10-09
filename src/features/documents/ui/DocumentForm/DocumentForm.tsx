@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Col, Form, Row, Select, Typography } from 'antd';
 import { FormProvider, useForm } from 'react-hook-form';
-import type { DocumentDto } from '../../../../shared/contracts';
+import type { DocumentDto } from '../../../../shared/documents/contract';
 import { FormActions, formFieldFor } from '../../../../renderer/lib/components';
 import { useDocumentTypes } from '../../../document-types';
 import { useSaveFailure } from '../../../../renderer/lib/notifications';

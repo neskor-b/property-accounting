@@ -1,16 +1,17 @@
 import { describe, expect, it, vi } from 'vitest';
-import { validateDocumentInput, type DocumentInput } from '../../src/domain/documents';
+import { validateDocumentInput, type DocumentInput } from '../../src/domain/documents/documents';
 import type { DocumentTypeRequirements } from '../../src/domain/document-types/document-types';
+import { ok } from '../../src/domain/result';
+import { DocumentCommands } from '../../src/application/documents/document-commands';
+import { DocumentQueries } from '../../src/application/documents/document-queries';
 import type {
-  DocumentCardDto,
-  DocumentDto,
-  DocumentRepository,
-  DocumentSearch,
-  Page,
-} from '../../src/application/ports/catalog-repositories';
-import type { ReferenceQuery } from '../../src/application/references/reference-query';
-import { ManageDocuments } from '../../src/application/use-cases/documents/manage-documents';
+  DocumentListQuery,
+  DocumentReader,
+  DocumentWriter,
+} from '../../src/application/documents/ports';
 import type { DocumentTypeQuery } from '../../src/application/document-types/ports';
+import type { TransactionRunner } from '../../src/application/ports/transaction-runner';
+import type { DocumentDto } from '../../src/shared/documents/contract';
 
 const everythingRequired: DocumentTypeRequirements = {
   requiresNumber: true,
@@ -107,86 +108,246 @@ describe('document requisites', () => {
   });
 });
 
-describe('ManageDocuments.list — normalizeSearch', () => {
+describe('DocumentQueries.list — normalizeSearch', () => {
   it('deduplicates the identifier filter and keeps an empty one empty', async () => {
-    const requests: DocumentSearch[] = [];
-    const repository = {
-      async list(query: DocumentSearch): Promise<Page<DocumentDto>> {
+    const requests: DocumentListQuery[] = [];
+    const reader: DocumentReader = {
+      list: (query) => {
         requests.push(query);
-        return { items: [], total: 0, limit: query.limit ?? 50, offset: query.offset ?? 0 };
+        return ok({ items: [], total: 0, limit: query.limit, offset: query.offset });
       },
-    } as unknown as DocumentRepository;
-    const service = new ManageDocuments(
-      repository,
-      { get: async () => null } as unknown as DocumentTypeQuery,
-      { get: async () => null } as unknown as ReferenceQuery,
-    );
+      getCard: () => ok(null),
+    };
+    const queries = new DocumentQueries(reader);
 
-    await service.list({ query: '', ids: ['document-a', 'document-a'] });
-    await service.list({ query: '', ids: [] });
-    await service.list({ query: '' });
+    await queries.list({ query: '', ids: ['document-a', 'document-a'] });
+    await queries.list({ query: '', ids: [] });
+    await queries.list({ query: '' });
 
     expect(requests[0]?.ids).toEqual(['document-a']);
     expect(requests[1]?.ids).toEqual([]);
     expect(requests[2]?.ids).toBeUndefined();
   });
+
+  it('clamps the page bounds', async () => {
+    const requests: DocumentListQuery[] = [];
+    const queries = new DocumentQueries({
+      list: (query) => {
+        requests.push(query);
+        return ok({ items: [], total: 0, limit: query.limit, offset: query.offset });
+      },
+      getCard: () => ok(null),
+    });
+
+    await queries.list({ query: ' x ', limit: 200, offset: 0 });
+    await queries.list({ query: '' });
+
+    expect(requests.map(({ query, limit, offset }) => [query, limit, offset])).toEqual([
+      ['x', 200, 0],
+      ['', 50, 0],
+    ]);
+  });
 });
 
-describe('ManageDocuments.delete', () => {
-  function setup(operationCount: number, exists = true) {
-    const card: DocumentCardDto = {
-      ...input(),
-      id: 'document',
-      documentTypeName: 'Накладна',
-      statusName: 'Оформлено',
-      registerName: 'Журнал',
-      createdAt: '2026-09-28',
-      updatedAt: '2026-09-28',
-      tags: [],
-      linkedInventoryCount: 0,
-      linkedDocuments: [],
-      linkedOperations: [],
-    };
-    const repository = {
-      getCard: vi.fn(async () => (exists ? card : null)),
-      countReferencingOperations: vi.fn(async () => operationCount),
-      delete: vi.fn(async () => ({ ok: true as const, value: undefined })),
-    };
-    const service = new ManageDocuments(
-      repository as unknown as DocumentRepository,
-      {} as DocumentTypeQuery,
-      {} as ReferenceQuery,
-    );
-    return { service, repository };
-  }
+const storedDocument: DocumentDto = {
+  id: 'document',
+  documentTypeId: 'invoice',
+  documentTypeName: 'Накладна',
+  number: '1',
+  documentDate: '2026-09-28',
+  statusId: 'drafted',
+  statusName: 'Оформлено',
+  registerId: 'register-old',
+  registerName: 'Журнал',
+  registerEntryNumber: null,
+  registeredOn: null,
+  isSigned: false,
+  note: null,
+  createdAt: '2026-09-28',
+  updatedAt: '2026-09-28',
+  tags: [],
+};
 
+type WriterOverrides = {
+  readonly document?: DocumentDto | null;
+  readonly operationCount?: number;
+  readonly register?: { readonly isActive: boolean } | null;
+  readonly statusAllowed?: boolean;
+  readonly duplicate?: boolean;
+  readonly linked?: boolean;
+};
+
+function setup(overrides: WriterOverrides = {}) {
+  const document = overrides.document === undefined ? storedDocument : overrides.document;
+  const writer = {
+    find: vi.fn(() => document),
+    findRegister: vi.fn(() => (overrides.register === undefined ? null : overrides.register)),
+    isStatusAllowed: vi.fn(() => overrides.statusAllowed ?? true),
+    hasDuplicate: vi.fn(() => overrides.duplicate ?? false),
+    countReferencingOperations: vi.fn(() => overrides.operationCount ?? 0),
+    isLinked: vi.fn(() => overrides.linked ?? false),
+    insert: vi.fn(),
+    update: vi.fn(),
+    setStatus: vi.fn(),
+    setSigned: vi.fn(),
+    delete: vi.fn(),
+    link: vi.fn(),
+    unlink: vi.fn(),
+  } satisfies DocumentWriter<string>;
+  const transactions: TransactionRunner<string> = {
+    run: async ({ work }) => work('transaction'),
+  };
+  const documentTypes: DocumentTypeQuery = {
+    find: () =>
+      ok({
+        id: 'invoice',
+        name: 'Накладна',
+        causesMovement: true,
+        ...nothingRequired,
+        isActive: true,
+        updatedAt: '2026-09-28',
+      }),
+    findByDocument: () => {
+      throw new Error('not used');
+    },
+  };
+  const commands = new DocumentCommands(transactions, writer, documentTypes, {
+    createId: () => 'new-document',
+  });
+  return { commands, writer };
+}
+
+const details = {
+  documentTypeId: 'invoice',
+  number: '1',
+  documentDate: '2026-09-28',
+  registerId: null,
+  registerEntryNumber: null,
+  registeredOn: null,
+  note: null,
+};
+
+describe('DocumentCommands.delete', () => {
   it('deletes an existing document without operations', async () => {
-    const { service, repository } = setup(0);
-    expect(await service.delete('document')).toEqual({ ok: true, value: undefined });
-    expect(repository.getCard).toHaveBeenCalledWith('document');
-    expect(repository.countReferencingOperations).toHaveBeenCalledWith('document');
-    expect(repository.delete).toHaveBeenCalledExactlyOnceWith('document');
+    const { commands, writer } = setup();
+    expect(await commands.delete({ id: 'document' })).toEqual({ ok: true, value: undefined });
+    expect(writer.delete).toHaveBeenCalledExactlyOnceWith('transaction', { id: 'document' });
   });
 
   it.each([1, 2])(
     'refuses deletion with %i referencing operations, including drafts',
     async (operationCount) => {
-      const { service, repository } = setup(operationCount);
-      expect(await service.delete('document')).toMatchObject({
+      const { commands, writer } = setup({ operationCount });
+      expect(await commands.delete({ id: 'document' })).toMatchObject({
         ok: false,
         error: { code: 'DOCUMENT_HAS_OPERATIONS', operationCount },
       });
-      expect(repository.delete).not.toHaveBeenCalled();
+      expect(writer.delete).not.toHaveBeenCalled();
     },
   );
 
   it('reports a missing document without attempting deletion', async () => {
-    const { service, repository } = setup(0, false);
-    expect(await service.delete('missing')).toMatchObject({
+    const { commands, writer } = setup({ document: null });
+    expect(await commands.delete({ id: 'missing' })).toMatchObject({
       ok: false,
       error: { code: 'CATALOG_RECORD_NOT_FOUND', recordType: 'DOCUMENT', recordId: 'missing' },
     });
-    expect(repository.countReferencingOperations).not.toHaveBeenCalled();
-    expect(repository.delete).not.toHaveBeenCalled();
+    expect(writer.countReferencingOperations).not.toHaveBeenCalled();
+    expect(writer.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('DocumentCommands register check (decision 4)', () => {
+  it('refuses a newly chosen deactivated register', async () => {
+    const { commands, writer } = setup({ register: { isActive: false } });
+    const result = await commands.update({
+      id: 'document',
+      request: { ...details, registerId: 'register-new' },
+    });
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'REFERENCE_INACTIVE', referenceId: 'register-new' },
+    });
+    expect(writer.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses a newly chosen register that does not exist', async () => {
+    const { commands } = setup({ register: null });
+    expect(
+      await commands.update({ id: 'document', request: { ...details, registerId: 'register-new' } }),
+    ).toMatchObject({ ok: false, error: { code: 'CATALOG_RECORD_NOT_FOUND', recordType: 'DOCUMENT_REGISTER' } });
+  });
+
+  it('keeps the register the document already has even if it was deactivated since', async () => {
+    const { commands, writer } = setup({ register: { isActive: false } });
+    const result = await commands.update({
+      id: 'document',
+      request: { ...details, registerId: 'register-old' },
+    });
+    expect(result.ok).toBe(true);
+    expect(writer.findRegister).not.toHaveBeenCalled();
+    expect(writer.update).toHaveBeenCalledOnce();
+  });
+});
+
+describe('DocumentCommands status and duplicates', () => {
+  it('refuses a status outside the type route before writing', async () => {
+    const { commands, writer } = setup({ statusAllowed: false });
+    expect(
+      await commands.create({ ...details, statusId: 'closed', isSigned: false }),
+    ).toMatchObject({ ok: false, error: { code: 'STATUS_NOT_ALLOWED_FOR_DOCUMENT_TYPE' } });
+    expect(writer.insert).not.toHaveBeenCalled();
+  });
+
+  it('saves a likely duplicate with a warning', async () => {
+    const { commands, writer } = setup({ duplicate: true });
+    const result = await commands.create({ ...details, statusId: 'drafted', isSigned: false });
+    expect(result).toMatchObject({
+      ok: true,
+      value: { warnings: [{ code: 'POSSIBLE_DUPLICATE_DOCUMENT' }] },
+    });
+    expect(writer.insert).toHaveBeenCalledOnce();
+  });
+
+  it('refuses a blank status without touching the writer', async () => {
+    const { commands, writer } = setup();
+    expect(await commands.setStatus({ id: 'document', statusId: '  ' })).toMatchObject({
+      ok: false,
+      error: { code: 'DOCUMENT_STATUS_REQUIRED' },
+    });
+    expect(writer.find).not.toHaveBeenCalled();
+  });
+});
+
+describe('DocumentCommands links', () => {
+  const pair = { sourceDocumentId: 'a', targetDocumentId: 'b' };
+
+  it('refuses linking a document to itself', async () => {
+    const { commands, writer } = setup();
+    expect(await commands.link({ sourceDocumentId: 'a', targetDocumentId: 'a' })).toMatchObject({
+      ok: false,
+      error: { code: 'DOCUMENT_LINK_INVALID' },
+    });
+    expect(writer.link).not.toHaveBeenCalled();
+  });
+
+  it('refuses a pair that is already linked', async () => {
+    const { commands, writer } = setup({ linked: true });
+    expect(await commands.link(pair)).toMatchObject({
+      ok: false,
+      error: { code: 'DOCUMENT_ALREADY_LINKED' },
+    });
+    expect(writer.link).not.toHaveBeenCalled();
+  });
+
+  it('refuses linking when either document is missing', async () => {
+    const { commands, writer } = setup({ document: null });
+    expect(await commands.link(pair)).toMatchObject({
+      ok: false,
+      error: { code: 'CATALOG_RECORD_NOT_FOUND', recordId: 'a' },
+    });
+    expect(await commands.unlink(pair)).toMatchObject({ ok: false });
+    expect(writer.link).not.toHaveBeenCalled();
+    expect(writer.unlink).not.toHaveBeenCalled();
   });
 });

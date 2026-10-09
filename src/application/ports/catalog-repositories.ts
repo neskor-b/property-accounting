@@ -5,7 +5,6 @@ import type {
 } from '../../domain/inventory-service-term';
 import type { MovementPrimitive } from '../../domain/operations/movement';
 import type { OperationState } from '../../domain/operations/operations';
-import type { DocumentDetails, DocumentError, DocumentInput } from '../../domain/documents';
 import type { Result } from '../../domain/result';
 import type { ReferenceInactiveError } from '../references/reference-query';
 
@@ -172,27 +171,6 @@ export type InventoryError =
   | RecordNotFoundError<'INVENTORY_CATEGORY'>
   | ReferenceInactiveError;
 
-export type DocumentCatalogError =
-  | DocumentError
-  | {
-      readonly code: 'DOCUMENT_HAS_OPERATIONS';
-      readonly message: string;
-      readonly operationCount: number;
-    }
-  | StorageError
-  | {
-      readonly code:
-        | 'STATUS_NOT_ALLOWED_FOR_DOCUMENT_TYPE'
-        | 'DOCUMENT_LINK_INVALID'
-        | 'DOCUMENT_ALREADY_LINKED'
-        | 'DOCUMENT_TYPE_NOT_FOUND'
-        | 'DOCUMENT_NOT_FOUND';
-      readonly message: string;
-    }
-  | RecordNotFoundError<'DOCUMENT'>
-  | RecordNotFoundError<'DOCUMENT_REGISTER'>
-  | ReferenceInactiveError;
-
 export class CatalogQueryError extends Error {
   public readonly code: 'STORAGE_FAILURE' | 'CATALOG_VALUE_OVERFLOW';
 
@@ -201,105 +179,6 @@ export class CatalogQueryError extends Error {
     this.name = 'CatalogQueryError';
     this.code = code;
   }
-}
-
-export type DocumentDto = {
-  readonly id: string;
-  readonly documentTypeId: string;
-  readonly documentTypeName: string;
-  readonly number: string | null;
-  readonly documentDate: string | null;
-  readonly statusId: string;
-  readonly statusName: string;
-  readonly registerId: string | null;
-  readonly registerName: string | null;
-  readonly registerEntryNumber: string | null;
-  readonly registeredOn: string | null;
-  readonly isSigned: boolean;
-  readonly note: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  /** Short working labels of the clerk; the order is the order of entry. */
-  readonly tags: readonly string[];
-};
-
-export type LinkedOperationDto = {
-  readonly id: string;
-  readonly operationTypeId: string;
-  readonly operationTypeName: string;
-  readonly state: OperationState;
-  readonly operationDate: string;
-  readonly note: string | null;
-  readonly lines: readonly LinkedOperationLineDto[];
-};
-
-export type LinkedOperationLineDto = {
-  readonly inventoryItemId: string;
-  readonly inventoryNumber: string;
-  readonly inventoryName: string;
-  readonly unit: string;
-  readonly quantityMilli: number;
-  /** Start date of the party share; `null` — in storage. */
-  readonly sourceServedSince: string | null;
-  readonly destinationServedSince: string | null;
-};
-
-export type DocumentCardDto = DocumentDto & {
-  /** Distinct inventory cards that list this document on their «Документи» tab. */
-  readonly linkedInventoryCount: number;
-  readonly linkedDocuments: readonly DocumentDto[];
-  readonly linkedOperations: readonly LinkedOperationDto[];
-};
-
-export type DocumentSearch = {
-  readonly query: string;
-  /**
-   * Exact match by identifiers — the same filter as in `InventorySearch`: a select field
-   * gets the label of an already chosen document that may be absent from the loaded page (the list
-   * is ordered by document date, descending). An empty set returns nothing.
-   */
-  readonly ids?: readonly string[];
-  readonly documentTypeIds?: readonly string[];
-  readonly statusId?: string;
-  readonly registerId?: string;
-  /** Only documents listed on some inventory card's «Документи» tab. */
-  readonly linkedToInventory?: true;
-  readonly dateFrom?: string;
-  readonly dateTo?: string;
-  readonly completion?: 'UNFINISHED' | 'FINAL';
-  readonly limit?: number;
-  readonly offset?: number;
-};
-
-export type CatalogWarning = {
-  readonly code: 'POSSIBLE_DUPLICATE_DOCUMENT';
-  readonly message: 'Можливий дублікат документа';
-};
-
-export type DocumentSaveResult = {
-  readonly document: DocumentDto;
-  readonly possibleDuplicate: boolean;
-};
-
-export type LinkDocumentsInput = {
-  readonly sourceDocumentId: string;
-  readonly targetDocumentId: string;
-};
-
-export interface DocumentRepository {
-  countReferencingOperations(id: string): Promise<number>;
-  delete(id: string): Promise<Result<void, DocumentCatalogError>>;
-  list(query: DocumentSearch): Promise<Page<DocumentDto>>;
-  getCard(id: string): Promise<DocumentCardDto | null>;
-  create(input: DocumentInput): Promise<Result<DocumentSaveResult, DocumentCatalogError>>;
-  update(
-    id: string,
-    input: DocumentDetails,
-  ): Promise<Result<DocumentSaveResult, DocumentCatalogError>>;
-  setStatus(id: string, statusId: string): Promise<Result<DocumentDto, DocumentCatalogError>>;
-  setSigned(id: string, isSigned: boolean): Promise<Result<DocumentDto, DocumentCatalogError>>;
-  linkDocuments(input: LinkDocumentsInput): Promise<Result<void, DocumentCatalogError>>;
-  unlinkDocuments(input: LinkDocumentsInput): Promise<Result<void, DocumentCatalogError>>;
 }
 
 /** A card's summary plus its full holder distribution (the same shape `getCard` returns as

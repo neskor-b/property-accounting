@@ -4,18 +4,15 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { RecordTagFailure } from '../../src/application/record-tags/failures';
 import type { RecordTagTarget } from '../../src/application/record-tags/ports';
-import { ManageDocuments } from '../../src/application/use-cases/documents/manage-documents';
 import { RecordTagCommands } from '../../src/application/record-tags/record-tag-commands';
 import { err, ok, type Result } from '../../src/domain/result';
 import type { TagLabel } from '../../src/domain/record-tags/tags';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import { SqliteDocumentRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
-import { SqliteDocumentTypeReader } from '../../src/infrastructure/database/document-types/sqlite-document-type-reader';
 import { SqliteOperationReader } from '../../src/infrastructure/database/operations/sqlite-operation-reader';
 import { readTagsByRecord } from '../../src/infrastructure/database/record-tags/sqlite-record-tag-reader';
 import { SqliteRecordTagWriter } from '../../src/infrastructure/database/record-tags/sqlite-record-tag-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
-import { createReferences } from '../support/create-references';
+import { createDocuments } from '../support/create-documents';
 import { seedConfiguration } from '../support/seed-configuration';
 
 const contexts: DatabaseContext[] = [];
@@ -71,12 +68,8 @@ function insertPostedOperation(context: DatabaseContext, id: string): void {
     .run(id);
 }
 
-function createDocumentService(context: DatabaseContext): ManageDocuments {
-  return new ManageDocuments(
-    new SqliteDocumentRepository(context.sqlite),
-    new SqliteDocumentTypeReader(context.sqlite),
-    createReferences(context.sqlite).store,
-  );
+function createDocumentService(context: DatabaseContext) {
+  return createDocuments(context.sqlite);
 }
 
 async function setDocumentTags(
@@ -301,11 +294,11 @@ describe('позначки в читанні документів', () => {
     await setDocumentTags(context, 'doc-1', ['чекаємо накладну', 'звірити']);
     const documents = createDocumentService(context);
 
-    const page = await documents.list({ query: '', limit: 50, offset: 0 });
-    const card = await documents.getCard('doc-1');
+    const page = await documents.queries.list({ query: '', limit: 50, offset: 0 });
+    const card = await documents.queries.getCard('doc-1');
 
-    expect(page.items[0]?.tags).toEqual(['чекаємо накладну', 'звірити']);
-    expect(card?.tags).toEqual(['чекаємо накладну', 'звірити']);
+    expect(page.ok && page.value.items[0]?.tags).toEqual(['чекаємо накладну', 'звірити']);
+    expect(card.ok && card.value?.tags).toEqual(['чекаємо накладну', 'звірити']);
   });
 
   it('віддає позначки пов’язаного документа в картці', async () => {
@@ -314,7 +307,7 @@ describe('позначки в читанні документів', () => {
     insertDocument(context, 'doc-2');
     await setDocumentTags(context, 'doc-2', ['отримати оригінал']);
     const documents = createDocumentService(context);
-    const linked = await documents.linkDocuments({
+    const linked = await documents.commands.link({
       sourceDocumentId: 'doc-1',
       targetDocumentId: 'doc-2',
     });
@@ -322,9 +315,9 @@ describe('позначки в читанні документів', () => {
       throw new Error(`Document link fixture failed: ${linked.error.code}`);
     }
 
-    const card = await documents.getCard('doc-1');
+    const card = await documents.queries.getCard('doc-1');
 
-    expect(card?.linkedDocuments).toEqual([
+    expect(card.ok && card.value?.linkedDocuments).toEqual([
       expect.objectContaining({ id: 'doc-2', tags: ['отримати оригінал'] }),
     ]);
   });
@@ -334,9 +327,9 @@ describe('позначки в читанні документів', () => {
     insertDocument(context, 'doc-1');
     const documents = createDocumentService(context);
 
-    const card = await documents.getCard('doc-1');
+    const card = await documents.queries.getCard('doc-1');
 
-    expect(card?.tags).toEqual([]);
+    expect(card.ok && card.value?.tags).toEqual([]);
   });
 });
 

@@ -1,6 +1,5 @@
 import { App as AntdApp, Modal } from 'antd';
-import type { DocumentDto } from '../../../../shared/contracts';
-import type { DocumentCreateRequest } from '../../../../shared/schemas';
+import type { DocumentCreateRequest, DocumentDto } from '../../../../shared/documents/contract';
 import { useDocumentCreateMutation } from '../../api/document-api';
 import { DocumentCreateForm } from '../DocumentCreateForm';
 

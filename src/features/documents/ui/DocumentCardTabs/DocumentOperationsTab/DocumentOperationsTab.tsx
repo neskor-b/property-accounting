@@ -2,11 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { Empty, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { formatQuantity } from '../../../../../renderer/lib/format-quantity';
-import type {
-  DocumentCardDto,
-  LinkedOperationDto,
-  LinkedOperationLineDto,
-} from '../../../../../shared/contracts';
+import type { DocumentCardDto, LinkedOperationDto, LinkedOperationLineDto } from '../../../../../shared/documents/contract';
 import styles from './DocumentOperationsTab.module.css';
 import { formatDate } from '../../../../../renderer/lib/format-date';
 

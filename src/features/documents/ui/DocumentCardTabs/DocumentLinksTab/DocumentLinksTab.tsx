@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { App as AntdApp, Button, Divider, Empty, Flex, Popconfirm, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import type { DocumentCardDto, DocumentDto } from '../../../../../shared/contracts';
+import type { DocumentCardDto, DocumentDto } from '../../../../../shared/documents/contract';
 import { SearchSelect } from '../../../../../renderer/lib/components';
 import { failureNotification } from '../../../../../renderer/lib/invoke-accounting-api';
 import {

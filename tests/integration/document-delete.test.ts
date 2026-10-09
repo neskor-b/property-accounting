@@ -1,16 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import { SqliteDocumentRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { createDocuments } from '../support/create-documents';
 import { seedConfiguration } from '../support/seed-configuration';
 
 describe('document deletion persistence', () => {
   let context: DatabaseContext;
-  let repository: SqliteDocumentRepository;
+  let documents: ReturnType<typeof createDocuments>;
 
   beforeEach(() => {
     context = openDatabase(':memory:');
     seedConfiguration(context.sqlite);
-    repository = new SqliteDocumentRepository(context.sqlite);
+    documents = createDocuments(context.sqlite);
     context.sqlite.exec(`
       INSERT INTO documents (id, document_type_id, status_id)
       VALUES ('remove', 'request', 'drafted'), ('keep-a', 'request', 'drafted'),
@@ -25,10 +25,22 @@ describe('document deletion persistence', () => {
 
   afterEach(() => context.sqlite.close());
 
+  const operationCount = (documentId: string) =>
+    (
+      context.sqlite
+        .prepare('SELECT COUNT(*) AS count FROM operations WHERE document_id = ?')
+        .get(documentId) as { count: number }
+    ).count;
+  const card = async (id: string) => {
+    const result = await documents.queries.getCard(id);
+    if (!result.ok) throw new Error(result.error.code);
+    return result.value;
+  };
+
   it('removes the document, both directions of links and tags while preserving other records', async () => {
-    expect(await repository.countReferencingOperations('remove')).toBe(0);
-    expect(await repository.delete('remove')).toEqual({ ok: true, value: undefined });
-    expect(await repository.getCard('remove')).toBeNull();
+    expect(operationCount('remove')).toBe(0);
+    expect(await documents.commands.delete({ id: 'remove' })).toEqual({ ok: true, value: undefined });
+    expect(await card('remove')).toBeNull();
     expect(context.sqlite.prepare('SELECT id FROM documents ORDER BY id').all()).toEqual([
       { id: 'keep-a' },
       { id: 'keep-b' },
@@ -44,7 +56,7 @@ describe('document deletion persistence', () => {
   });
 
   it('reports a missing document', async () => {
-    expect(await repository.delete('missing')).toMatchObject({
+    expect(await documents.commands.delete({ id: 'missing' })).toMatchObject({
       ok: false,
       error: { code: 'CATALOG_RECORD_NOT_FOUND', recordType: 'DOCUMENT', recordId: 'missing' },
     });
@@ -59,13 +71,13 @@ describe('document deletion persistence', () => {
       VALUES ('operation', 'opening', ?, '2026-09-28', 'remove', ?)`,
         )
         .run(state, state === 'POSTED' ? '2026-09-28T10:00:00.000Z' : null);
-      const before = await repository.getCard('remove');
-      expect(await repository.countReferencingOperations('remove')).toBe(1);
-      expect(await repository.delete('remove')).toMatchObject({
+      const before = await card('remove');
+      expect(operationCount('remove')).toBe(1);
+      expect(await documents.commands.delete({ id: 'remove' })).toMatchObject({
         ok: false,
         error: { code: 'DOCUMENT_HAS_OPERATIONS', operationCount: 1 },
       });
-      expect(await repository.getCard('remove')).toEqual(before);
+      expect(await card('remove')).toEqual(before);
       expect(context.sqlite.prepare('SELECT COUNT(*) AS count FROM document_links').get()).toEqual({
         count: 3,
       });
@@ -78,6 +90,32 @@ describe('document deletion persistence', () => {
       VALUES ('draft', 'opening', 'DRAFT', '2026-09-28', 'remove', NULL),
              ('posted', 'opening', 'POSTED', '2026-09-28', 'remove', '2026-09-28T10:00:00.000Z'),
              ('other', 'opening', 'DRAFT', '2026-09-28', 'keep-a', NULL);`);
-    expect(await repository.countReferencingOperations('remove')).toBe(2);
+    expect(operationCount('remove')).toBe(2);
+  });
+
+  it('keeps the links and tags when removing the document row fails', async () => {
+    context.sqlite.exec(
+      `CREATE TRIGGER fail_document_delete BEFORE DELETE ON documents
+       BEGIN SELECT RAISE(ABORT, 'delete refused'); END`,
+    );
+
+    expect(await documents.commands.delete({ id: 'remove' })).toMatchObject({
+      ok: false,
+      error: { code: 'STORAGE_FAILURE' },
+    });
+
+    expect(context.sqlite.prepare('SELECT COUNT(*) AS count FROM document_links').get()).toEqual({
+      count: 3,
+    });
+    expect(await card('remove')).not.toBeNull();
+  });
+
+  it('reports a failed read as STORAGE_FAILURE', async () => {
+    context.sqlite.exec('DROP TABLE document_tags');
+
+    expect(await documents.queries.getCard('remove')).toMatchObject({
+      ok: false,
+      error: { code: 'STORAGE_FAILURE' },
+    });
   });
 });

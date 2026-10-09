@@ -8,10 +8,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { basename, dirname, join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { ManageDocuments } from '../application/use-cases/documents/manage-documents';
 import { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
 import { ViewHome } from '../application/use-cases/home/view-home';
-import { RecordTagCommands } from '../application/record-tags/record-tag-commands';
 import { CreateBackup } from '../application/use-cases/data/create-backup';
 import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
@@ -28,15 +26,10 @@ import { DocxtemplaterTemplateEngine } from '../infrastructure/docx/docxtemplate
 import { createReadOnlyCopies } from './read-only-copies';
 import { createExportedFiles } from './exported-files';
 import type { DatabaseContext } from '../infrastructure/database/connection';
-import {
-  SqliteDocumentRepository,
-  SqliteInventoryRepository,
-} from '../infrastructure/database/sqlite-catalog-repositories';
+import { SqliteInventoryRepository } from '../infrastructure/database/sqlite-catalog-repositories';
 import { SqliteReferenceStore } from '../infrastructure/database/references/sqlite-reference-store';
-import { SqliteDocumentTypeReader } from '../infrastructure/database/document-types/sqlite-document-type-reader';
 import { SqliteHomeQueries } from '../infrastructure/database/sqlite-home-queries';
 import { SqliteIntegrityChecks } from '../infrastructure/database/sqlite-integrity-checks';
-import { SqliteRecordTagWriter } from '../infrastructure/database/record-tags/sqlite-record-tag-writer';
 import { SqliteTransactionRunner } from '../infrastructure/database/sqlite-transaction-runner';
 import { SCHEMA_STAMP } from '../infrastructure/database/create-schema';
 import { SqliteDatabaseSnapshotGateway } from '../infrastructure/backup/sqlite-database-snapshot-gateway';
@@ -64,6 +57,7 @@ import {
   createResponsiblePeopleModule,
   registerResponsiblePeopleIpc,
 } from './modules/responsible-people';
+import { createDocumentsModule, registerDocumentsIpc } from './modules/documents';
 import { createDocumentTypesModule, registerDocumentTypesIpc } from './modules/document-types';
 import { createOperationTypesModule, registerOperationTypesIpc } from './modules/operation-types';
 import { createReferencesModule, registerReferencesIpc } from './modules/references';
@@ -117,16 +111,15 @@ export function createIpcServices(input: {
     transactions: new SqliteTransactionRunner(input.sqlite),
     system: { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
   });
-  const documentTypeRepository = new SqliteDocumentTypeReader(input.sqlite);
   const referenceQuery = new SqliteReferenceStore(input.sqlite, {
     createId: randomUUID,
     now: () => new Date().toISOString(),
   });
-  const documentRepository = new SqliteDocumentRepository(input.sqlite);
-  const recordTags = new RecordTagCommands(
-    new SqliteTransactionRunner(input.sqlite),
-    new SqliteRecordTagWriter(),
-  );
+  const documents = createDocumentsModule({
+    sqlite: input.sqlite,
+    transactions: new SqliteTransactionRunner(input.sqlite),
+    system: { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
+  });
   const snapshotGateway = new SqliteDatabaseSnapshotGateway(
     input.sqlite,
     input.temporaryDirectory,
@@ -150,7 +143,7 @@ export function createIpcServices(input: {
     inventoryRepository,
     referenceQuery,
     new XlsxSpreadsheetWriter(),
-    documentRepository,
+    documents.queries,
   );
   const templateTransactions = new SqliteTransactionRunner(input.sqlite);
   const templateRepository = new SqliteDocumentTemplateRepository();
@@ -196,12 +189,10 @@ export function createIpcServices(input: {
       describe: exportInventoryList.describe.bind(exportInventoryList),
       execute: exportInventoryList.execute.bind(exportInventoryList),
     },
-    documents: new ManageDocuments(documentRepository, documentTypeRepository, referenceQuery),
     inventoryDocuments: new ManageInventoryDocuments(
       new SqliteTransactionRunner(input.sqlite),
       new SqliteInventoryDocumentRepository(),
     ),
-    recordTags,
     data: {
       rebuildBalances: operations.commands.rebuildBalances.bind(operations.commands),
       createBackup: createBackup.execute.bind(createBackup),
@@ -325,6 +316,7 @@ function registerApplicationHandlers(context: DatabaseContext): void {
   };
   const handle = createHandle({ registrar: ipcMain, isTrustedSender, diagnostics });
   registerOperationsIpc(handle, createOperationsModule(moduleContext));
+  registerDocumentsIpc(handle, createDocumentsModule(moduleContext));
   registerDocumentTypesIpc(handle, createDocumentTypesModule(moduleContext));
   registerOperationTypesIpc(handle, createOperationTypesModule(moduleContext));
   registerLocationsIpc(handle, createLocationsModule(moduleContext));

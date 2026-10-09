@@ -7,7 +7,7 @@ export function sortedStatusRoute(
 }
 
 /**
- * A new document may only enter an active status. `SqliteDocumentRepository.validateStatus`
+ * A new document may only enter an active status. `SqliteDocumentWriter.isStatusAllowed`
  * accepts a deactivated one only for a document that already carries it (specification §5.5), so a
  * field offering it here would build a form whose save is refused for a reason the user cannot see.
  */

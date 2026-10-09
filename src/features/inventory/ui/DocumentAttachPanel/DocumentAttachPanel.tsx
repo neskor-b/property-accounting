@@ -3,7 +3,7 @@ import { PaperClipOutlined, PlusOutlined } from '@ant-design/icons';
 import { App as AntdApp, Button, Flex, Typography } from 'antd';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import type { DocumentDto } from '../../../../shared/contracts';
+import type { DocumentDto } from '../../../../shared/documents/contract';
 import { SearchSelect } from '../../../../renderer/lib/components';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import {

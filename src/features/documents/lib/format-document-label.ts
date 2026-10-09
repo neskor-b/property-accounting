@@ -1,4 +1,4 @@
-import type { DocumentDto } from '../../../shared/contracts';
+import type { DocumentDto } from '../../../shared/documents/contract';
 
 /** How a document is named wherever it is picked or shown as an applied choice: the field, the
  * filter chip and the export heading (the last one formats it in the backend). */

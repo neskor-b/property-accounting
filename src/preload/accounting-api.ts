@@ -23,18 +23,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
   });
 
 
-  const documents: LegacyAccountingApi['documents'] = Object.freeze({
-    list: (request) => call(ipcChannels.documentList, request),
-    getCard: (id) => call(ipcChannels.documentGetCard, { id }),
-    create: (request) => call(ipcChannels.documentCreate, request),
-    update: (id, request) => call(ipcChannels.documentUpdate, { id, request }),
-    setStatus: (id, statusId) => call(ipcChannels.documentSetStatus, { id, statusId }),
-    setSigned: (request) => call(ipcChannels.documentSetSigned, request),
-    delete: (request) => call(ipcChannels.documentDelete, request),
-    setTags: (request) => call(ipcChannels.documentSetTags, request),
-    link: (request) => call(ipcChannels.documentLink, request),
-    unlink: (request) => call(ipcChannels.documentUnlink, request),
-  });
 
 
   const data: LegacyAccountingApi['data'] = Object.freeze({
@@ -95,7 +83,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
 
   return Object.freeze({
     inventory,
-    documents,
     data,
     home,
     documentTemplates,

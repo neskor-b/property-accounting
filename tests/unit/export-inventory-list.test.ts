@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { err, ok, type Result } from '../../src/domain/result';
-import type {
-  DocumentDto,
-  DocumentRepository,
-  InventoryExportRow,
-  Page,
-} from '../../src/application/ports/catalog-repositories';
+import type { InventoryExportRow } from '../../src/application/ports/catalog-repositories';
+import type { DocumentQueries } from '../../src/application/documents/document-queries';
+import type { StorageFailure } from '../../src/application/storage-failure';
+import type { PageDto } from '../../src/shared/contracts';
+import type { DocumentDto } from '../../src/shared/documents/contract';
 import type { ReferenceQuery } from '../../src/application/references/reference-query';
 import type { ReferenceDto, ReferenceKind } from '../../src/shared/references/contract';
 import type {
@@ -27,12 +26,12 @@ class FakeReferenceQuery implements ReferenceQuery {
   }
 }
 
-class FakeDocumentQuery implements Pick<DocumentRepository, 'list'> {
+class FakeDocumentQuery implements Pick<DocumentQueries, 'list'> {
   public constructor(private readonly documents: readonly Partial<DocumentDto>[] = []) {}
 
-  public async list(): Promise<Page<DocumentDto>> {
+  public async list(): Promise<Result<PageDto<DocumentDto>, StorageFailure>> {
     const items = this.documents as readonly DocumentDto[];
-    return { items, total: items.length, limit: 1, offset: 0 };
+    return ok({ items, total: items.length, limit: 1, offset: 0 });
   }
 }
 

@@ -6,17 +6,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import type {
-  DocumentCardDto,
-  DocumentDto,
-  DocumentSaveDto,
-  PageDto,
-} from '../../../shared/contracts';
-import type {
-  DocumentCreateRequest,
-  DocumentDetailsRequest,
-  DocumentSearchRequest,
-} from '../../../shared/schemas';
+import type { PageDto } from '../../../shared/contracts';
+import type { DocumentCardDto, DocumentCreateRequest, DocumentDetailsRequest, DocumentDto, DocumentSaveDto, DocumentSearchRequest } from '../../../shared/documents/contract';
 import {
   type SearchSelectOption,
   type SearchSelectPage,
@@ -63,7 +54,7 @@ export function useDocumentCardQuery(documentId: string) {
       queryKey: documentKeys.detail(documentId),
       queryFn: (): Promise<DocumentCardDto | null> =>
         invokeAccountingApi(
-          () => window.accountingApi.documents.getCard(documentId),
+          () => window.accountingApi.documents.getCard({ id: documentId }),
           'Не вдалося завантажити картку документа',
         ),
     }),
@@ -218,7 +209,7 @@ export function useDocumentUpdateMutation(documentId: string) {
   return useMutation({
     mutationFn: (request: DocumentDetailsRequest): Promise<DocumentSaveDto> =>
       invokeAccountingApi(
-        () => window.accountingApi.documents.update(documentId, request),
+        () => window.accountingApi.documents.update({ id: documentId, request }),
         'Не вдалося зберегти документ',
       ),
     onSuccess: async () => invalidateDocumentAndHome(queryClient, documentId),
@@ -230,7 +221,7 @@ export function useDocumentStatusMutation(documentId: string) {
   return useMutation({
     mutationFn: (statusId: string): Promise<DocumentDto> =>
       invokeAccountingApi(
-        () => window.accountingApi.documents.setStatus(documentId, statusId),
+        () => window.accountingApi.documents.setStatus({ id: documentId, statusId }),
         'Не вдалося змінити статус документа',
       ),
     onSuccess: async () => invalidateDocumentAndHome(queryClient, documentId),

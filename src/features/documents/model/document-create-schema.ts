@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { DocumentCreateRequest } from '../../../shared/schemas';
+import type { DocumentCreateRequest } from '../../../shared/documents/contract';
 import {
   buildDocumentFormSchema,
   documentFormDefaults,

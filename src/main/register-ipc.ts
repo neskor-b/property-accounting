@@ -2,12 +2,10 @@ import type { ManageInventoryDocuments } from '../application/use-cases/document
 import type { IpcMainInvokeEvent } from 'electron';
 import { z, type ZodType } from 'zod';
 import { CatalogQueryError } from '../application/ports/catalog-repositories';
-import type { ManageDocuments } from '../application/use-cases/documents/manage-documents';
 import type { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
 import type { OperationCommands } from '../application/operations/operation-commands';
 import type BetterSqlite3 from 'better-sqlite3';
 import type { ViewHome } from '../application/use-cases/home/view-home';
-import type { RecordTagCommands } from '../application/record-tags/record-tag-commands';
 import type { CreateBackup } from '../application/use-cases/data/create-backup';
 import type { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import type { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
@@ -32,13 +30,6 @@ import type { ChannelName } from '../shared/ipc/channel';
 import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
 import {
   dataCreateDatabaseRequestSchema,
-  documentCreateRequestSchema,
-  documentLinkRequestSchema,
-  documentSearchRequestSchema,
-  documentSignedRequestSchema,
-  documentDeleteRequestSchema,
-  documentStatusRequestSchema,
-  documentUpdateRequestSchema,
   identifierRequestSchema,
   inventoryCreateRequestSchema,
   inventoryDocumentLinkRequestSchema,
@@ -46,7 +37,6 @@ import {
   inventoryOpenExportRequestSchema,
   inventorySearchRequestSchema,
   inventoryUpdateRequestSchema,
-  recordTagsRequestSchema,
 } from '../shared/schemas';
 
 type ApplicationFailure = PublicError;
@@ -76,19 +66,6 @@ export type IpcServices = {
   >;
   inventory: Pick<ManageInventory, 'search' | 'getCard' | 'create' | 'update' | 'archive'>;
   inventoryExport: Pick<ExportInventoryList, 'describe' | 'execute'>;
-  documents: Pick<
-    ManageDocuments,
-    | 'list'
-    | 'getCard'
-    | 'create'
-    | 'update'
-    | 'setStatus'
-    | 'setSigned'
-    | 'delete'
-    | 'linkDocuments'
-    | 'unlinkDocuments'
-  >;
-  recordTags: Pick<RecordTagCommands, 'setDocumentTags' | 'setOperationTags'>;
   data: {
     readonly rebuildBalances: OperationCommands<BetterSqlite3.Database>['rebuildBalances'];
     readonly createBackup: CreateBackup['execute'];
@@ -289,8 +266,6 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
   const {
     inventory,
     inventoryExport,
-    documents,
-    recordTags,
     data,
     home,
   } = input.services;
@@ -385,65 +360,6 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
         : { ok: true, value: { status: opened.status } };
     },
     mapValue: command(ipcChannels.inventoryOpenExport),
-  });
-
-  register(input, {
-    channel: ipcChannels.documentList,
-    schema: documentSearchRequestSchema,
-    invoke: (request) => documents.list(request),
-  });
-  register(input, {
-    channel: ipcChannels.documentGetCard,
-    schema: identifierRequestSchema,
-    invoke: ({ id }) => documents.getCard(id),
-  });
-  register(input, {
-    channel: ipcChannels.documentCreate,
-    schema: documentCreateRequestSchema,
-    invoke: (request) => documents.create(request),
-    mapValue: command(ipcChannels.documentCreate),
-  });
-  register(input, {
-    channel: ipcChannels.documentUpdate,
-    schema: documentUpdateRequestSchema,
-    invoke: ({ id, request }) => documents.update(id, request),
-    mapValue: command(ipcChannels.documentUpdate),
-  });
-  register(input, {
-    channel: ipcChannels.documentSetStatus,
-    schema: documentStatusRequestSchema,
-    invoke: ({ id, statusId }) => documents.setStatus(id, statusId),
-    mapValue: command(ipcChannels.documentSetStatus),
-  });
-  register(input, {
-    channel: ipcChannels.documentDelete,
-    schema: documentDeleteRequestSchema,
-    invoke: ({ id }) => documents.delete(id),
-    mapValue: command(ipcChannels.documentDelete),
-  });
-  register(input, {
-    channel: ipcChannels.documentSetSigned,
-    schema: documentSignedRequestSchema,
-    invoke: ({ id, isSigned }) => documents.setSigned(id, isSigned),
-    mapValue: command(ipcChannels.documentSetSigned),
-  });
-  register(input, {
-    channel: ipcChannels.documentSetTags,
-    schema: recordTagsRequestSchema,
-    invoke: ({ id, labels }) => recordTags.setDocumentTags(id, labels),
-    mapValue: command(ipcChannels.documentSetTags),
-  });
-  register(input, {
-    channel: ipcChannels.documentLink,
-    schema: documentLinkRequestSchema,
-    invoke: (request) => documents.linkDocuments(request),
-    mapValue: command(ipcChannels.documentLink),
-  });
-  register(input, {
-    channel: ipcChannels.documentUnlink,
-    schema: documentLinkRequestSchema,
-    invoke: (request) => documents.unlinkDocuments(request),
-    mapValue: command(ipcChannels.documentUnlink),
   });
 
   register(input, {

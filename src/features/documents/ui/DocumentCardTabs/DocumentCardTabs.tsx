@@ -3,7 +3,7 @@ import { toDocumentCardTab, type DocumentCardTab } from '../../model/document-ca
 import { DocumentDetailsTab } from './DocumentDetailsTab';
 import { DocumentLinksTab } from './DocumentLinksTab';
 import { DocumentOperationsTab } from './DocumentOperationsTab';
-import type { DocumentCardDto } from '../../../../shared/contracts';
+import type { DocumentCardDto } from '../../../../shared/documents/contract';
 
 interface DocumentCardTabsProps {
   document: DocumentCardDto;

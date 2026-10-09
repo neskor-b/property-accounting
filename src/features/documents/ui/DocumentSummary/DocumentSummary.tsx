@@ -3,7 +3,7 @@ import { useDocumentSignedMutation, useDocumentStatusMutation } from '../../api/
 import { useDocumentTypeStatuses } from '../../../document-types';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
 import { sortedStatusRoute } from '../../model/document-status-route';
-import type { DocumentCardDto } from '../../../../shared/contracts';
+import type { DocumentCardDto } from '../../../../shared/documents/contract';
 
 interface DocumentSummaryProps {
   document: DocumentCardDto;
