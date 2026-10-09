@@ -9,12 +9,8 @@ import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import { Controller, useFieldArray, useWatch, type Control } from 'react-hook-form';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
-import type {
-  InventorySummaryDto,
-  TemplateFieldCaseDto,
-  TemplateFieldKindDto,
-  TemplateFieldRoleDto,
-} from '../../../../shared/contracts';
+import type { TemplateFieldCaseDto, TemplateFieldKindDto, TemplateFieldRoleDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import { InventoryItemsPicker } from '../../../inventory';
 import {
   isBlankRow,

@@ -8,3 +8,17 @@ export const storageFailure: StorageFailure = {
   code: 'STORAGE_FAILURE',
   message: 'Не вдалося виконати операцію з даними',
 };
+
+/**
+ * A catalog total or value does not fit the safe integer range, so the screen cannot show it. A
+ * reader reports it instead of rounding; the public code is `CATALOG_VALUE_OVERFLOW`.
+ */
+export type CatalogValueOverflow = {
+  readonly code: 'CATALOG_VALUE_OVERFLOW';
+  readonly message: string;
+};
+
+export const catalogValueOverflow: CatalogValueOverflow = {
+  code: 'CATALOG_VALUE_OVERFLOW',
+  message: 'Облікове значення перевищує безпечний числовий діапазон',
+};

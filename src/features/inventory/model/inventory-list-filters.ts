@@ -1,4 +1,4 @@
-import type { InventoryExportListRequest, InventorySearchRequest } from '../../../shared/schemas';
+import type { InventoryExportListRequest, InventorySearchRequest } from '../../../shared/inventory/contract';
 import type { InventorySearchParams } from './inventory-search-params';
 
 // This module keeps its own page-size constant private (an implementation detail of

@@ -1,8 +1,10 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import type {
+  CardReferenceKind,
   InventoryCardRecord,
   InventoryCardWriter,
-} from '../../application/ports/inventory-card-writer';
+  StoredInventoryCard,
+} from '../../../application/inventory/ports';
 
 function writeCategory(
   transaction: BetterSqlite3.Database,
@@ -19,6 +21,12 @@ function writeCategory(
   }
 }
 
+const referenceTables = {
+  ACCOUNTING_BOOK: 'accounting_books',
+  INVENTORY_CATEGORY: 'inventory_categories',
+} as const satisfies Record<CardReferenceKind, string>;
+
+/** SQLite `InventoryCardWriter`; the caller supplies every timestamp. */
 export class SqliteInventoryCardWriter implements InventoryCardWriter<BetterSqlite3.Database> {
   public inventoryNumberTaken(
     transaction: BetterSqlite3.Database,
@@ -86,10 +94,43 @@ export class SqliteInventoryCardWriter implements InventoryCardWriter<BetterSqli
     return true;
   }
 
-  public readInventoryNumber(transaction: BetterSqlite3.Database, id: string): string | null {
+  public findCard(
+    transaction: BetterSqlite3.Database,
+    input: { readonly id: string },
+  ): StoredInventoryCard | null {
     const row = transaction
-      .prepare('SELECT inventory_number AS inventoryNumber FROM inventory_items WHERE id = ?')
-      .get(id) as { readonly inventoryNumber: string } | undefined;
-    return row?.inventoryNumber ?? null;
+      .prepare(
+        `SELECT
+           inventory_items.book_id AS bookId,
+           (SELECT category_id FROM inventory_item_categories
+             WHERE inventory_item_id = inventory_items.id) AS categoryId,
+           (SELECT COALESCE(SUM(quantity_milli), 0) FROM balances
+             WHERE inventory_item_id = inventory_items.id) AS totalQuantityMilli
+         FROM inventory_items
+         WHERE inventory_items.id = ?`,
+      )
+      .get(input.id) as StoredInventoryCard | undefined;
+    return row ?? null;
+  }
+
+  public findReference(
+    transaction: BetterSqlite3.Database,
+    input: { readonly kind: CardReferenceKind; readonly id: string },
+  ): { readonly isActive: boolean } | null {
+    const row = transaction
+      .prepare(`SELECT is_active AS isActive FROM ${referenceTables[input.kind]} WHERE id = ?`)
+      .get(input.id) as { isActive: number } | undefined;
+    return row ? { isActive: row.isActive === 1 } : null;
+  }
+
+  public archive(
+    transaction: BetterSqlite3.Database,
+    input: { readonly id: string; readonly timestamp: string },
+  ): boolean {
+    return (
+      transaction
+        .prepare('UPDATE inventory_items SET is_active = 0, updated_at = ? WHERE id = ?')
+        .run(input.timestamp, input.id).changes > 0
+    );
   }
 }

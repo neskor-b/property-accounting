@@ -1,0 +1,234 @@
+import { z } from 'zod';
+import { defineChannel } from '../ipc/channel';
+import type { PageDto } from '../contracts';
+import type { OperationStateDto } from '../operations/contract';
+import { identifierRequestSchema, identifierSchema, type MovementPrimitive } from '../schemas';
+
+const optionalTextSchema = z.string().nullable();
+const pageLimitSchema = z.number().int().positive().max(200).optional();
+const pageOffsetSchema = z.number().int().nonnegative().optional();
+
+type ServiceTermPartsDto = {
+  readonly years: number;
+  readonly months: number;
+  readonly days: number;
+};
+
+/** Service state of a card by positive shares: `NONE` — no state, `STORED` — everything in
+ * storage, `IN_SERVICE` — everything in service, `PARTIAL` — part of it (quantity in thousandths).
+ * `since` and `term` — the earliest start. Dates are YYYY-MM-DD. */
+export type InventoryServiceStateDto =
+  | { readonly kind: 'NONE' }
+  | { readonly kind: 'STORED' }
+  | { readonly kind: 'IN_SERVICE'; readonly term: ServiceTermPartsDto; readonly since: string }
+  | {
+      readonly kind: 'PARTIAL';
+      readonly inServiceMilli: number;
+      readonly totalMilli: number;
+      readonly term: ServiceTermPartsDto;
+      readonly since: string;
+    };
+
+export type InventorySummaryDto = {
+  readonly id: string;
+  readonly inventoryNumber: string;
+  readonly name: string;
+  readonly unit: string;
+  readonly unitPriceMinor: number;
+  readonly bookId: string | null;
+  readonly bookName: string | null;
+  readonly categoryId: string | null;
+  readonly categoryName: string | null;
+  readonly sheet: string | null;
+  readonly isActive: boolean;
+  readonly serviceState: InventoryServiceStateDto;
+  readonly serviceStateText: string;
+  readonly totalQuantityMilli: number;
+  readonly totalValueMinor: number;
+  /** Balance within the applied holder filter (place and/or person); `null` when neither is
+   * applied. */
+  readonly holderQuantityMilli: number | null;
+  readonly holderValueMinor: number | null;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+};
+
+/** One share of a card: a holder's balance of one launch. */
+export type InventoryHolderDto = {
+  readonly locationId: string;
+  readonly locationName: string;
+  readonly personId: string | null;
+  readonly personName: string | null;
+  /** Calendar date identifying the share; `null` — in storage. */
+  readonly servedSince: string | null;
+  readonly serviceText: string;
+  /** How long the share has been in service, e.g. «9 місяців»; `null` for a stored share. */
+  readonly servicePeriodText: string | null;
+  readonly quantityMilli: number;
+  readonly valueMinor: number;
+};
+
+export type InventoryCardDto = InventorySummaryDto & {
+  /** One row per share: place, person, start. */
+  readonly holderDistribution: readonly InventoryHolderDto[];
+  readonly operationHistory: readonly InventoryOperationDto[];
+  readonly documents: readonly InventoryDocumentDto[];
+};
+
+export type InventoryOperationDto = {
+  readonly id: string;
+  readonly operationTypeId: string;
+  readonly operationTypeName: string;
+  readonly primitive: MovementPrimitive;
+  readonly state: OperationStateDto;
+  readonly operationDate: string;
+  readonly quantityMilli: number;
+  readonly documentId: string | null;
+  readonly documentNumber: string | null;
+  readonly documentTypeName: string | null;
+  readonly sourceLocationName: string | null;
+  readonly sourcePersonName: string | null;
+  readonly destinationLocationName: string | null;
+  readonly destinationPersonName: string | null;
+  /** Start date of the share on each side of the row; `null` — in storage or there is no party. */
+  readonly sourceServedSince: string | null;
+  readonly destinationServedSince: string | null;
+  readonly note: string | null;
+  readonly editedAt: string | null;
+};
+
+export type InventoryDocumentDto = {
+  readonly id: string;
+  readonly documentTypeId: string;
+  readonly documentTypeName: string;
+  readonly number: string | null;
+  readonly documentDate: string | null;
+  readonly statusId: string;
+  readonly statusName: string;
+  readonly isSigned: boolean;
+  readonly operationCount: number;
+  readonly isManuallyLinked: boolean;
+  readonly note: string | null;
+};
+
+export type InventoryExportOutcomeDto =
+  | { readonly status: 'CANCELLED' }
+  | { readonly status: 'CREATED'; readonly filePath: string; readonly rowCount: number };
+
+/** `REVEALED` — the system could not be asked to open the file, so it is shown in its folder. */
+export type InventoryExportOpenOutcomeDto = {
+  readonly status: 'OPENED' | 'REVEALED';
+};
+
+const inventoryDocumentLinkRequestSchema = z.strictObject({
+  inventoryItemId: identifierSchema,
+  documentId: identifierSchema,
+});
+export type InventoryDocumentLinkRequest = z.infer<typeof inventoryDocumentLinkRequestSchema>;
+
+const serviceStateFilterSchema = z.enum(['STORED', 'PARTIAL', 'IN_SERVICE']);
+
+const inventorySearchRequestSchema = z.strictObject({
+  query: z.string(),
+  // The same limit as in `operationAvailableBalancesRequestSchema`: the operation wizard resolves
+  // the labels of all its rows with one batch lookup by identifiers.
+  ids: z.array(identifierSchema).max(200).optional(),
+  limit: pageLimitSchema,
+  offset: pageOffsetSchema,
+  bookId: identifierSchema.optional(),
+  categoryId: identifierSchema.optional(),
+  sheet: z.string().optional(),
+  locationId: identifierSchema.optional(),
+  personId: identifierSchema.nullable().optional(),
+  documentId: identifierSchema.optional(),
+  state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
+  serviceState: serviceStateFilterSchema.optional(),
+});
+
+const inventoryExportListRequestSchema = z.strictObject({
+  query: z.string(),
+  bookId: identifierSchema.optional(),
+  categoryId: identifierSchema.optional(),
+  sheet: z.string().optional(),
+  locationId: identifierSchema.optional(),
+  personId: identifierSchema.optional(),
+  documentId: identifierSchema.optional(),
+  state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
+  serviceState: serviceStateFilterSchema.optional(),
+  holderScope: z.enum(['HOLDER', 'TOTAL']),
+});
+
+const inventoryOpenExportRequestSchema = z.strictObject({
+  filePath: z.string().min(1),
+});
+
+const inventoryDetailsRequestSchema = z.strictObject({
+  inventoryNumber: z.string(),
+  name: z.string(),
+  unit: z.string(),
+  unitPriceMinor: z.number().int().nonnegative().refine(Number.isSafeInteger),
+  bookId: identifierSchema.nullable(),
+  sheet: optionalTextSchema,
+});
+
+const inventoryCreateRequestSchema = inventoryDetailsRequestSchema.extend({
+  categoryId: identifierSchema.nullable(),
+  attachedDocumentId: identifierSchema.nullable(),
+});
+
+const inventoryUpdateDetailsRequestSchema = inventoryDetailsRequestSchema.extend({
+  categoryId: identifierSchema.nullable(),
+});
+
+const inventoryUpdateRequestSchema = z.strictObject({
+  id: identifierSchema,
+  request: inventoryUpdateDetailsRequestSchema,
+});
+
+
+export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema>;
+export type InventoryExportListRequest = z.infer<typeof inventoryExportListRequestSchema>;
+export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportRequestSchema>;
+export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
+export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
+export type InventoryServiceStateFilter = z.infer<typeof serviceStateFilterSchema>;
+
+/** The `inventory` namespace of `AccountingApi`. */
+export const inventoryChannels = {
+  attachDocument: defineChannel<void>()({
+    name: 'accounting:inventory:attach-document',
+    request: inventoryDocumentLinkRequestSchema,
+  }),
+  detachDocument: defineChannel<void>()({
+    name: 'accounting:inventory:detach-document',
+    request: inventoryDocumentLinkRequestSchema,
+  }),
+  search: defineChannel<PageDto<InventorySummaryDto>>()({
+    name: 'accounting:inventory:search',
+    request: inventorySearchRequestSchema,
+  }),
+  getCard: defineChannel<InventoryCardDto | null>()({
+    name: 'accounting:inventory:get-card',
+    request: identifierRequestSchema,
+  }),
+  create: defineChannel<InventorySummaryDto>()({
+    name: 'accounting:inventory:create',
+    request: inventoryCreateRequestSchema,
+  }),
+  update: defineChannel<InventorySummaryDto>()({
+    name: 'accounting:inventory:update',
+    request: inventoryUpdateRequestSchema,
+  }),
+  archive: defineChannel<void>()({
+    name: 'accounting:inventory:archive',
+    request: identifierRequestSchema,
+  }),
+  exportList: defineChannel<InventoryExportOutcomeDto>()({
+    name: 'accounting:inventory:export-list',
+    request: inventoryExportListRequestSchema,
+  }),
+  openExport: defineChannel<InventoryExportOpenOutcomeDto>()({
+    name: 'accounting:inventory:open-export',
+    request: inventoryOpenExportRequestSchema,
+  }),
+} as const;

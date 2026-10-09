@@ -8,7 +8,7 @@ import {
 } from '../../src/domain/operations/balance-stages';
 import type { OperationRecord } from '../../src/application/operations/ports';
 import { calculateDeltas } from '../../src/domain/operations/accounting';
-import type { BalanceDelta } from '../../src/domain/inventory';
+import type { BalanceDelta } from '../../src/domain/inventory/inventory';
 
 const holder = { locationId: 'warehouse', personId: 'person-a' };
 

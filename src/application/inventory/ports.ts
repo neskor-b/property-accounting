@@ -1,0 +1,158 @@
+import type { InventoryDetailsInput } from '../../domain/inventory/inventory';
+import type { Result } from '../../domain/result';
+import type { PageDto } from '../../shared/contracts';
+import type {
+  InventoryCardDto,
+  InventoryExportListRequest,
+  InventoryHolderDto,
+  InventorySearchRequest,
+  InventorySummaryDto,
+} from '../../shared/inventory/contract';
+import type { InventoryReadFailure } from './failures';
+
+/** A search whose page bounds and default state `InventoryQueries` has already fixed. */
+export type InventoryListQuery = InventorySearchRequest & {
+  readonly limit: number;
+  readonly offset: number;
+  readonly state: 'ACTIVE' | 'ARCHIVED' | 'ALL';
+};
+
+/**
+ * The whole filtered selection: `InventorySearchRequest` without pagination or the point-lookup
+ * `ids` filter. An export reads the selection, never a page or a specific set of cards.
+ */
+export type InventoryFilters = Omit<InventorySearchRequest, 'limit' | 'offset' | 'ids'>;
+
+/** Which balance an export shows once a holder filter is applied: the holder's or the card's total. */
+export type InventoryHolderScope = InventoryExportListRequest['holderScope'];
+
+/**
+ * A card's summary plus its full holder distribution: an export lists every holder under the
+ * `TOTAL` scope, not only the ones a holder filter narrows to.
+ */
+export type InventoryExportRow = InventorySummaryDto & {
+  readonly holders: readonly InventoryHolderDto[];
+};
+
+/** The reference books a card may name; both are checked when newly chosen. */
+export type CardReferenceKind = 'ACCOUNTING_BOOK' | 'INVENTORY_CATEGORY';
+
+/** A card's own data: requisites plus category. */
+export type InventoryCardRecord = InventoryDetailsInput & { readonly categoryId: string | null };
+
+/** What a command needs to know about a stored card before it changes it. */
+export type StoredInventoryCard = {
+  readonly bookId: string | null;
+  readonly categoryId: string | null;
+  readonly totalQuantityMilli: number;
+};
+
+/**
+ * Every write of a card's own data — requisites, category and the archive flag — takes the
+ * transaction its command opened, so one business operation is one commit. Its reads serve the
+ * checks inside that transaction.
+ */
+export interface InventoryCardWriter<Transaction> {
+  /** Active and archived cards alike: an inventory number is never reused. */
+  inventoryNumberTaken(
+    transaction: Transaction,
+    input: { readonly inventoryNumber: string; readonly exceptId: string | null },
+  ): boolean;
+  /** `null` — there is no such card. */
+  findCard(transaction: Transaction, input: { readonly id: string }): StoredInventoryCard | null;
+  /** `null` — there is no such record. */
+  findReference(
+    transaction: Transaction,
+    input: { readonly kind: CardReferenceKind; readonly id: string },
+  ): { readonly isActive: boolean } | null;
+  insert(
+    transaction: Transaction,
+    input: { readonly id: string; readonly card: InventoryCardRecord; readonly timestamp: string },
+  ): void;
+  /** `false` — there is no such card, nothing was written. */
+  update(
+    transaction: Transaction,
+    input: { readonly id: string; readonly card: InventoryCardRecord; readonly timestamp: string },
+  ): boolean;
+  /** `false` — there is no such card, nothing was written. */
+  archive(
+    transaction: Transaction,
+    input: { readonly id: string; readonly timestamp: string },
+  ): boolean;
+}
+
+/** The pair a manual association names. */
+export type InventoryDocumentLink = {
+  readonly inventoryItemId: string;
+  readonly documentId: string;
+};
+
+/** Writes the manual associations between cards and documents; they never move property. */
+export interface InventoryDocumentWriter<Transaction> {
+  inventoryExists(transaction: Transaction, input: { readonly id: string }): boolean;
+  documentExists(transaction: Transaction, input: { readonly id: string }): boolean;
+  /** Attaching an already attached pair changes nothing. */
+  attach(transaction: Transaction, input: InventoryDocumentLink): void;
+  detach(transaction: Transaction, input: InventoryDocumentLink): void;
+}
+
+/** Screen and export reads of the catalog. */
+export interface InventoryReader {
+  search(query: InventoryListQuery): Result<PageDto<InventorySummaryDto>, InventoryReadFailure>;
+  /** `null` in the value — there is no such card. */
+  getCard(id: string): Result<InventoryCardDto | null, InventoryReadFailure>;
+  /**
+   * The whole filtered selection, unpaginated. It shares `search`'s filter and holder-total
+   * semantics exactly, so the file and the list never disagree on what «under this filter» means.
+   */
+  listForExport(
+    filters: InventoryFilters,
+  ): Result<readonly InventoryExportRow[], InventoryReadFailure>;
+}
+
+/**
+ * A cell's business type, not its Excel type. Deciding *how many decimals* and *what unit* a
+ * number carries is a business rule (money vs. quantity), so the use case states it; deciding how
+ * that becomes a spreadsheet number format is the adapter's job (decision 130 of the 14b design —
+ * kopiykas and quantity-milli become decimals once, in the adapter, never in `application`).
+ */
+export type SpreadsheetCell =
+  | { readonly kind: 'TEXT'; readonly value: string }
+  | { readonly kind: 'MONEY'; readonly minor: number }
+  | { readonly kind: 'QUANTITY'; readonly milli: number };
+
+/**
+ * A row's structural role, not its styling: `GROUP` owns the rows written beneath it, `TOTAL`
+ * closes the table. How a role reads in the file — weight, a rule, indentation — is the adapter's
+ * call, the same division of labour decision 129 draws for everything else in this port.
+ */
+export type SpreadsheetRowRole = 'GROUP' | 'TOTAL';
+
+export type SpreadsheetRow = {
+  readonly cells: readonly SpreadsheetCell[];
+  readonly role?: SpreadsheetRowRole;
+};
+
+export type SpreadsheetTable = {
+  readonly sheetName: string;
+  /** Free-text lines above the table — filters applied, timestamp. One string per printed line. */
+  readonly heading: readonly string[];
+  readonly columns: readonly { readonly title: string; readonly width: number }[];
+  readonly rows: readonly SpreadsheetRow[];
+};
+
+export type SpreadsheetWriteError = {
+  readonly code: 'EXPORT_WRITE_FAILURE';
+  readonly message: string;
+};
+
+/**
+ * Knows a table, never "майно" (decision 129): the next export in this application reuses this
+ * port and its adapter without a new one, because nothing here names an inventory concept.
+ */
+export interface SpreadsheetWriter {
+  write(input: {
+    readonly destinationPath: string;
+    readonly table: SpreadsheetTable;
+  }): Promise<Result<void, SpreadsheetWriteError>>;
+}

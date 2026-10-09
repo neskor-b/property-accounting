@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Alert, Button, Form } from 'antd';
 import { FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
-import type { InventoryCardDto } from '../../../../shared/contracts';
+import type { InventoryCardDto } from '../../../../shared/inventory/contract';
 import { useSaveFailure } from '../../../../renderer/lib/notifications';
 import { useFollowSavedRecord } from '../../../../renderer/lib/use-follow-saved-record';
 import {

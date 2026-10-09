@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { calculateDeltas } from '../../src/domain/operations/accounting';
-import type { BalanceDelta, Holder } from '../../src/domain/inventory';
+import type { BalanceDelta, Holder } from '../../src/domain/inventory/inventory';
 import type { MovementPrimitive } from '../../src/domain/operations/movement';
 import type { PostedMovement } from '../../src/domain/operations/operations';
 

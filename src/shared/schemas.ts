@@ -2,9 +2,6 @@ import { z } from 'zod';
 
 /** A non-empty record id, as every request schema validates it. */
 export const identifierSchema = z.string().min(1);
-const optionalTextSchema = z.string().nullable();
-const pageLimitSchema = z.number().int().positive().max(200).optional();
-const pageOffsetSchema = z.number().int().nonnegative().optional();
 
 export const movementPrimitiveSchema = z.enum([
   'INCOMING',
@@ -13,71 +10,6 @@ export const movementPrimitiveSchema = z.enum([
   'COMMISSION',
   'DECOMMISSION',
 ]);
-
-export const inventoryDocumentLinkRequestSchema = z.strictObject({
-  inventoryItemId: identifierSchema,
-  documentId: identifierSchema,
-});
-export type InventoryDocumentLinkRequest = z.infer<typeof inventoryDocumentLinkRequestSchema>;
-
-const serviceStateFilterSchema = z.enum(['STORED', 'PARTIAL', 'IN_SERVICE']);
-
-export const inventorySearchRequestSchema = z.strictObject({
-  query: z.string(),
-  // The same limit as in `operationAvailableBalancesRequestSchema`: the operation wizard resolves
-  // the labels of all its rows with one batch lookup by identifiers.
-  ids: z.array(identifierSchema).max(200).optional(),
-  limit: pageLimitSchema,
-  offset: pageOffsetSchema,
-  bookId: identifierSchema.optional(),
-  categoryId: identifierSchema.optional(),
-  sheet: z.string().optional(),
-  locationId: identifierSchema.optional(),
-  personId: identifierSchema.nullable().optional(),
-  documentId: identifierSchema.optional(),
-  state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
-  serviceState: serviceStateFilterSchema.optional(),
-});
-
-export const inventoryExportListRequestSchema = z.strictObject({
-  query: z.string(),
-  bookId: identifierSchema.optional(),
-  categoryId: identifierSchema.optional(),
-  sheet: z.string().optional(),
-  locationId: identifierSchema.optional(),
-  personId: identifierSchema.optional(),
-  documentId: identifierSchema.optional(),
-  state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
-  serviceState: serviceStateFilterSchema.optional(),
-  holderScope: z.enum(['HOLDER', 'TOTAL']),
-});
-
-export const inventoryOpenExportRequestSchema = z.strictObject({
-  filePath: z.string().min(1),
-});
-
-const inventoryDetailsRequestSchema = z.strictObject({
-  inventoryNumber: z.string(),
-  name: z.string(),
-  unit: z.string(),
-  unitPriceMinor: z.number().int().nonnegative().refine(Number.isSafeInteger),
-  bookId: identifierSchema.nullable(),
-  sheet: optionalTextSchema,
-});
-
-export const inventoryCreateRequestSchema = inventoryDetailsRequestSchema.extend({
-  categoryId: identifierSchema.nullable(),
-  attachedDocumentId: identifierSchema.nullable(),
-});
-
-const inventoryUpdateDetailsRequestSchema = inventoryDetailsRequestSchema.extend({
-  categoryId: identifierSchema.nullable(),
-});
-
-export const inventoryUpdateRequestSchema = z.strictObject({
-  id: identifierSchema,
-  request: inventoryUpdateDetailsRequestSchema,
-});
 
 export const identifierRequestSchema = z.strictObject({ id: identifierSchema });
 
@@ -245,11 +177,6 @@ export const dataCreateDatabaseRequestSchema = z.strictObject({
   createBackup: z.boolean(),
 });
 
-export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema>;
-export type InventoryExportListRequest = z.infer<typeof inventoryExportListRequestSchema>;
-export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportRequestSchema>;
-export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
-export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
 export type IdentifierRequest = z.infer<typeof identifierRequestSchema>;
 export type RecordTagsRequest = z.infer<typeof recordTagsRequestSchema>;
 export type DataCreateDatabaseRequest = z.infer<typeof dataCreateDatabaseRequestSchema>;

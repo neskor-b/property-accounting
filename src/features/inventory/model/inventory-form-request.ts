@@ -1,4 +1,4 @@
-import type { InventoryCreateRequest, InventoryUpdateRequest } from '../../../shared/schemas';
+import type { InventoryCreateRequest, InventoryUpdateRequest } from '../../../shared/inventory/contract';
 import type { InventoryCreateFormValues } from './inventory-create-schema';
 import type { InventoryDetailsFormValues } from './inventory-form-schema';
 

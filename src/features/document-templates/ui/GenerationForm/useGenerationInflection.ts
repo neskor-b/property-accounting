@@ -1,7 +1,8 @@
 import { App as AntdApp } from 'antd';
 import type { UseFormGetValues, UseFormSetValue } from 'react-hook-form';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import type { InflectionRequestDto, InventorySummaryDto } from '../../../../shared/contracts';
+import type { InflectionRequestDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import type { GrammaticalCase, TemplateFieldKind } from '../../../../shared/schemas';
 import { useInflectMutation } from '../../api/document-template-api';
 import type { GenerationFormValues, InflectionSource } from '../../model/generation-form-schema';

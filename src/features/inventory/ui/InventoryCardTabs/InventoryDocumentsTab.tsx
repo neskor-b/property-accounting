@@ -17,11 +17,7 @@ import {
 import type { ColumnsType } from 'antd/es/table';
 import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
-import type {
-  InventoryCardDto,
-  InventoryDocumentDto,
-  InventoryOperationDto,
-} from '../../../../shared/contracts';
+import type { InventoryCardDto, InventoryDocumentDto, InventoryOperationDto } from '../../../../shared/inventory/contract';
 import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import styles from './InventoryCardTabs.module.css';

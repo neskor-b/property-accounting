@@ -1,0 +1,33 @@
+import type { InventoryDetailsValidationError } from '../../domain/inventory/inventory';
+import type { ReferenceInactiveError } from '../references/reference-query';
+import type { CatalogValueOverflow, StorageFailure } from '../storage-failure';
+
+type RecordNotFound<RecordType extends string> = {
+  readonly code: 'CATALOG_RECORD_NOT_FOUND';
+  readonly message: string;
+  readonly recordType: RecordType;
+  readonly recordId: string;
+};
+
+/** What a screen read of the catalog can fail with. */
+export type InventoryReadFailure = StorageFailure | CatalogValueOverflow;
+
+/** Every typed failure an `inventory` command, query or export can return. */
+export type InventoryFailure =
+  | InventoryReadFailure
+  | InventoryDetailsValidationError
+  | {
+      readonly code:
+        | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
+        | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
+        | 'DOCUMENT_NOT_FOUND'
+        | 'EXPORT_EMPTY_SELECTION'
+        | 'EXPORT_WRITE_FAILURE';
+      readonly message: string;
+    }
+  | RecordNotFound<'INVENTORY_ITEM'>
+  | RecordNotFound<'ACCOUNTING_BOOK'>
+  | RecordNotFound<'INVENTORY_CATEGORY'>
+  /** A document link names a card or a document that is gone; the message says which. */
+  | { readonly code: 'CATALOG_RECORD_NOT_FOUND'; readonly message: string }
+  | ReferenceInactiveError;

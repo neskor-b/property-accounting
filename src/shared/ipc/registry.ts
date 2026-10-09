@@ -1,4 +1,5 @@
 import type { LegacyAccountingApi } from '../contracts';
+import { inventoryChannels } from '../inventory/contract';
 import { documentsChannels } from '../documents/contract';
 import { documentTypesChannels } from '../document-types/contract';
 import { operationsChannels } from '../operations/contract';
@@ -14,6 +15,7 @@ import type { ChannelName, ChannelRegistry, NamespaceChannels, RegistryApi } fro
  */
 export const accountingChannels = {
   documents: documentsChannels,
+  inventory: inventoryChannels,
   documentTypes: documentTypesChannels,
   locations: locationsChannels,
   operations: operationsChannels,

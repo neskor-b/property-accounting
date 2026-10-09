@@ -1,6 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import { allocateLineValue, type LineValueHolder } from '../../domain/inventory';
-import { CatalogQueryError } from '../../application/ports/catalog-repositories';
+import { allocateLineValue, type LineValueHolder } from '../../domain/inventory/inventory';
+import { CatalogQueryError } from '../../application/ports/catalog-query-error';
 import type {
   ConfigurationCountsDto,
   HomeDashboardContentDto,

@@ -1,5 +1,5 @@
 import { Card, Tabs } from 'antd';
-import type { InventoryCardDto } from '../../../../shared/contracts';
+import type { InventoryCardDto } from '../../../../shared/inventory/contract';
 import {
   toInventoryCardTab,
   type InventoryCardTab,

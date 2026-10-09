@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { createInventory, inventoryCard } from '../support/create-inventory';
 import { createReferences } from '../support/create-references';
 import { SqliteOperationReader } from '../../src/infrastructure/database/operations/sqlite-operation-reader';
 import { createOperationTypeCommands } from '../support/operation-type-commands';
@@ -70,7 +70,7 @@ async function seed(context: DatabaseContext) {
     throw new Error('seed: operation type');
   }
 
-  // The card is created by a direct write, not by `ManageInventory`: operation queries
+  // The card is created by a direct write, not by `InventoryCommands`: operation queries
   // are verified separately from the inventory catalog.
   const itemId = 'item-laptop';
   sqlite
@@ -886,7 +886,7 @@ describe('same-date share queries', () => {
 
   it('inventory history retains both transfers', async () => {
     const { context, itemId, firstTransfer, secondTransfer } = await sameDateShares();
-    const card = await new SqliteInventoryRepository(context.sqlite).getCard(itemId);
+    const card = await inventoryCard(createInventory(context.sqlite), itemId);
     expect(
       card?.operationHistory.filter((row) => row.id === firstTransfer || row.id === secondTransfer),
     ).toEqual(

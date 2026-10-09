@@ -6,7 +6,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import type { InventorySummaryDto, PageDto } from '../../../shared/contracts';
+import type { PageDto } from '../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../shared/inventory/contract';
 import type {
   AvailableBalanceDto,
   OperationCardDto,

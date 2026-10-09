@@ -1,5 +1,5 @@
 import { Empty } from 'antd';
-import type { InventoryCardDto } from '../../../../shared/contracts';
+import type { InventoryCardDto } from '../../../../shared/inventory/contract';
 import { buildInventoryAllocationRows } from '../../model/buildInventoryAllocationRows';
 import { InventoryAllocationTable, type AllocationView } from './InventoryAllocationTable';
 

@@ -1,4 +1,4 @@
-import type { BalanceDelta, Holder } from '../inventory';
+import type { BalanceDelta, Holder } from '../inventory/inventory';
 import type { MovementPrimitive } from './movement';
 import type { OperationLine, PostedMovement } from './operations';
 import { validateQuantityMilli, type QuantityError } from '../quantity';

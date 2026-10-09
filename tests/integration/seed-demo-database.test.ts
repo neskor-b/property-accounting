@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { createInventory, searchInventory } from '../support/create-inventory';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { seedDemoDatabase } from '../support/seed-demo-database';
 import { decodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
@@ -73,11 +73,10 @@ describe('seedDemoDatabase', () => {
       { since: '2026-10-06', quantityMilli: 10_000 },
     ]);
 
-    const vest = await new SqliteInventoryRepository(sqlite).search({
+    const vest = await searchInventory(createInventory(sqlite), {
       query: '1001',
       state: 'ALL',
       limit: 1,
-      offset: 0,
     });
     expect(vest.items[0]?.serviceState).toMatchObject({
       kind: 'PARTIAL',

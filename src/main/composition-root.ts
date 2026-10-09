@@ -1,19 +1,14 @@
 import { createOperationsModule, registerOperationsIpc } from './modules/operations';
-import { ManageInventoryDocuments } from '../application/use-cases/documents/manage-inventory-documents';
-import { SqliteInventoryCardWriter } from '../infrastructure/database/sqlite-inventory-card-writer';
-import { SqliteInventoryDocumentRepository } from '../infrastructure/database/sqlite-inventory-document-repository';
 import { localCalendarDate } from '../infrastructure/local-calendar-date';
 import type BetterSqlite3 from 'better-sqlite3';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
 import { ViewHome } from '../application/use-cases/home/view-home';
 import { CreateBackup } from '../application/use-cases/data/create-backup';
 import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
-import { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
 import { InflectTemplateValues } from '../application/use-cases/document-templates/inflect-template-values';
 import { ShevchenkoInflector } from '../infrastructure/inflection/shevchenko-inflector';
 import { ManageDocumentTemplates } from '../application/use-cases/document-templates/manage-document-templates';
@@ -26,8 +21,6 @@ import { DocxtemplaterTemplateEngine } from '../infrastructure/docx/docxtemplate
 import { createReadOnlyCopies } from './read-only-copies';
 import { createExportedFiles } from './exported-files';
 import type { DatabaseContext } from '../infrastructure/database/connection';
-import { SqliteInventoryRepository } from '../infrastructure/database/sqlite-catalog-repositories';
-import { SqliteReferenceStore } from '../infrastructure/database/references/sqlite-reference-store';
 import { SqliteHomeQueries } from '../infrastructure/database/sqlite-home-queries';
 import { SqliteIntegrityChecks } from '../infrastructure/database/sqlite-integrity-checks';
 import { SqliteTransactionRunner } from '../infrastructure/database/sqlite-transaction-runner';
@@ -38,7 +31,6 @@ import {
   BACKUP_FILE_EXTENSION,
   defaultBackupFileName,
 } from '../infrastructure/backup/backup-container';
-import { XlsxSpreadsheetWriter } from '../infrastructure/export/xlsx-spreadsheet-writer';
 import { createDiagnosticsLogger } from '../infrastructure/logging';
 import { getDatabasePath } from '../infrastructure/paths';
 import { ipcChannels } from '../shared/ipc/channels';
@@ -57,7 +49,8 @@ import {
   createResponsiblePeopleModule,
   registerResponsiblePeopleIpc,
 } from './modules/responsible-people';
-import { createDocumentsModule, registerDocumentsIpc } from './modules/documents';
+import { registerDocumentsIpc, createDocumentsModule } from './modules/documents';
+import { createInventoryModule, registerInventoryIpc } from './modules/inventory';
 import { createDocumentTypesModule, registerDocumentTypesIpc } from './modules/document-types';
 import { createOperationTypesModule, registerOperationTypesIpc } from './modules/operation-types';
 import { createReferencesModule, registerReferencesIpc } from './modules/references';
@@ -111,15 +104,6 @@ export function createIpcServices(input: {
     transactions: new SqliteTransactionRunner(input.sqlite),
     system: { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
   });
-  const referenceQuery = new SqliteReferenceStore(input.sqlite, {
-    createId: randomUUID,
-    now: () => new Date().toISOString(),
-  });
-  const documents = createDocumentsModule({
-    sqlite: input.sqlite,
-    transactions: new SqliteTransactionRunner(input.sqlite),
-    system: { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
-  });
   const snapshotGateway = new SqliteDatabaseSnapshotGateway(
     input.sqlite,
     input.temporaryDirectory,
@@ -137,13 +121,6 @@ export function createIpcServices(input: {
       input.closeWorkingDatabase,
     ),
     snapshotGateway,
-  );
-  const inventoryRepository = new SqliteInventoryRepository(input.sqlite);
-  const exportInventoryList = new ExportInventoryList(
-    inventoryRepository,
-    referenceQuery,
-    new XlsxSpreadsheetWriter(),
-    documents.queries,
   );
   const templateTransactions = new SqliteTransactionRunner(input.sqlite);
   const templateRepository = new SqliteDocumentTemplateRepository();
@@ -176,22 +153,6 @@ export function createIpcServices(input: {
       templateRepository,
       generatedRepository,
       templateEngine,
-    ),
-    inventory: new ManageInventory(
-      new SqliteTransactionRunner(input.sqlite),
-      new SqliteInventoryCardWriter(),
-      inventoryRepository,
-      referenceQuery,
-      { createId: randomUUID, now: () => new Date().toISOString() },
-      new SqliteInventoryDocumentRepository(),
-    ),
-    inventoryExport: {
-      describe: exportInventoryList.describe.bind(exportInventoryList),
-      execute: exportInventoryList.execute.bind(exportInventoryList),
-    },
-    inventoryDocuments: new ManageInventoryDocuments(
-      new SqliteTransactionRunner(input.sqlite),
-      new SqliteInventoryDocumentRepository(),
     ),
     data: {
       rebuildBalances: operations.commands.rebuildBalances.bind(operations.commands),
@@ -313,10 +274,15 @@ function registerApplicationHandlers(context: DatabaseContext): void {
       today: localCalendarDate,
     },
     dialogs,
+    exportedFiles: {
+      rememberExportedFile: exportedFiles.remember,
+      openExportedFile: exportedFiles.open,
+    },
   };
   const handle = createHandle({ registrar: ipcMain, isTrustedSender, diagnostics });
   registerOperationsIpc(handle, createOperationsModule(moduleContext));
   registerDocumentsIpc(handle, createDocumentsModule(moduleContext));
+  registerInventoryIpc(handle, createInventoryModule(moduleContext));
   registerDocumentTypesIpc(handle, createDocumentTypesModule(moduleContext));
   registerOperationTypesIpc(handle, createOperationTypesModule(moduleContext));
   registerLocationsIpc(handle, createLocationsModule(moduleContext));

@@ -1,4 +1,4 @@
-import { calendarDifference, type CalendarDuration } from './calendar-date';
+import { calendarDifference, type CalendarDuration } from '../calendar-date';
 
 export type ServiceShare = {
   readonly quantityMilli: number;

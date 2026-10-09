@@ -1,12 +1,8 @@
 import { createOperationCommands, createOperationFixture } from '../support/operation-fixture';
-import { inventorySearchRequestSchema } from '../../src/shared/schemas';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { CatalogQueryError } from '../../src/application/ports/catalog-repositories';
-import type BetterSqlite3 from 'better-sqlite3';
-import type { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
 import { DocumentTypeQueries } from '../../src/application/document-types/document-type-queries';
 import type { DocumentDetails, DocumentInput } from '../../src/domain/documents/documents';
 import type { ReferenceQueries } from '../../src/application/references/reference-queries';
@@ -16,7 +12,13 @@ import { SqliteDocumentTypeReader } from '../../src/infrastructure/database/docu
 import { createDocuments } from '../support/create-documents';
 import { createDocumentTypeCommands } from '../support/document-type-commands';
 import type { DocumentsModule } from '../../src/main/modules/documents';
-import { createManageInventory } from '../support/create-manage-inventory';
+import {
+  createInventory,
+  inventoryCard,
+  inventoryExportRows,
+  searchInventory,
+  type TestInventory,
+} from '../support/create-inventory';
 import { createReferences } from '../support/create-references';
 import { seedConfiguration } from '../support/seed-configuration';
 import { operationClock } from '../support/operation-clock';
@@ -33,8 +35,8 @@ function openTestDatabase(): DatabaseContext {
   return context;
 }
 
-function createInventoryService(context: DatabaseContext): ManageInventory<BetterSqlite3.Database> {
-  return createManageInventory(context.sqlite);
+function createInventoryService(context: DatabaseContext): TestInventory {
+  return createInventory(context.sqlite);
 }
 
 /** The listed records; a storage failure fails the test. */
@@ -191,22 +193,22 @@ describe('inventory catalog service', () => {
              ('inventory-prefix', 'location-a', NULL, 0);
     `);
     const inventory = createInventoryService(context);
-    const request = inventorySearchRequestSchema.parse({
+    const request = {
       query: '',
       locationId: 'location-a',
       personId: null,
       limit: 1,
-    });
-    const page = await inventory.search(request);
+    };
+    const page = await searchInventory(inventory, request);
     expect(page.total).toBe(1);
     expect(page.items).toMatchObject([{ id: 'inventory-main', holderQuantityMilli: 7000 }]);
-    expect((await inventory.search({ ...request, offset: 1 })).items).toEqual([]);
-    expect((await inventory.search({ ...request, query: 'Інше' })).total).toBe(0);
-    const unassignedEverywhere = await inventory.search({ query: '', personId: null });
+    expect((await searchInventory(inventory, { ...request, offset: 1 })).items).toEqual([]);
+    expect((await searchInventory(inventory, { ...request, query: 'Інше' })).total).toBe(0);
+    const unassignedEverywhere = await searchInventory(inventory, { query: '', personId: null });
     expect(unassignedEverywhere.items).toMatchObject([
       { id: 'inventory-main', holderQuantityMilli: 7000 },
     ]);
-    const allPeople = await inventory.search({ query: '', locationId: 'location-a' });
+    const allPeople = await searchInventory(inventory, { query: '', locationId: 'location-a' });
     expect(allPeople.items[0].holderQuantityMilli).toBe(12000);
   });
 
@@ -215,9 +217,9 @@ describe('inventory catalog service', () => {
     seedInventoryCard(context);
     const inventory = createInventoryService(context);
 
-    const byIds = await inventory.search({ query: '', ids: ['inventory-prefix'] });
-    const unknownId = await inventory.search({ query: '', ids: ['inventory-missing'] });
-    const emptyFilter = await inventory.search({ query: '', ids: [] });
+    const byIds = await searchInventory(inventory, { query: '', ids: ['inventory-prefix'] });
+    const unknownId = await searchInventory(inventory, { query: '', ids: ['inventory-missing'] });
+    const emptyFilter = await searchInventory(inventory, { query: '', ids: [] });
 
     expect(byIds.items.map(({ id }) => id)).toEqual(['inventory-prefix']);
     expect(byIds.total).toBe(1);
@@ -231,8 +233,8 @@ describe('inventory catalog service', () => {
     context.sqlite.exec("UPDATE inventory_items SET is_active = 0 WHERE id = 'inventory-main';");
     const inventory = createInventoryService(context);
 
-    const active = await inventory.search({ query: '', ids: ['inventory-main'] });
-    const all = await inventory.search({ query: '', ids: ['inventory-main'], state: 'ALL' });
+    const active = await searchInventory(inventory, { query: '', ids: ['inventory-main'] });
+    const all = await searchInventory(inventory, { query: '', ids: ['inventory-main'], state: 'ALL' });
 
     expect(active.items).toEqual([]);
     expect(all.items.map(({ id }) => id)).toEqual(['inventory-main']);
@@ -243,11 +245,11 @@ describe('inventory catalog service', () => {
     seedInventoryCard(context);
     const inventory = createInventoryService(context);
 
-    const name = await inventory.search({ query: 'office chair' });
-    const byFullNumber = await inventory.search({
+    const name = await searchInventory(inventory, { query: 'office chair' });
+    const byFullNumber = await searchInventory(inventory, {
       query: '11160641706814400000',
     });
-    const byPartialNumber = await inventory.search({ query: 'Office' });
+    const byPartialNumber = await searchInventory(inventory, { query: 'Office' });
 
     expect(byFullNumber.limit).toBe(50);
     expect(byFullNumber.items.length).toBeGreaterThan(0);
@@ -275,7 +277,7 @@ describe('inventory catalog service', () => {
     `);
     const inventory = createInventoryService(context);
 
-    const byTail = await inventory.search({ query: '0000000123' });
+    const byTail = await searchInventory(inventory, { query: '0000000123' });
 
     expect(byTail.items.map(({ id }) => id)).toEqual(['inventory-tail-test']);
     expect(byTail.items[0]).toMatchObject({
@@ -288,7 +290,7 @@ describe('inventory catalog service', () => {
     seedInventoryCard(context);
     const inventory = createInventoryService(context);
 
-    const bySheet = await inventory.search({ query: '19' });
+    const bySheet = await searchInventory(inventory, { query: '19' });
 
     expect(bySheet.items).toEqual([]);
   });
@@ -298,7 +300,7 @@ describe('inventory catalog service', () => {
     seedInventoryCard(context);
     const inventory = createInventoryService(context);
 
-    const byBookName = await inventory.search({ query: 'Книга 7' });
+    const byBookName = await searchInventory(inventory, { query: 'Книга 7' });
 
     expect(byBookName.items).toEqual([]);
   });
@@ -308,9 +310,9 @@ describe('inventory catalog service', () => {
     seedInventoryCard(context);
     const inventory = createInventoryService(context);
 
-    const book7Items = await inventory.search({ query: '', bookId: 'book-7' });
-    const book8Items = await inventory.search({ query: '', bookId: 'book-8' });
-    const book12Items = await inventory.search({ query: '', bookId: 'book-12' });
+    const book7Items = await searchInventory(inventory, { query: '', bookId: 'book-7' });
+    const book8Items = await searchInventory(inventory, { query: '', bookId: 'book-8' });
+    const book12Items = await searchInventory(inventory, { query: '', bookId: 'book-12' });
 
     expect(book7Items.items.map(({ id, bookId }) => ({ id, bookId }))).toEqual([
       { id: 'inventory-main', bookId: 'book-7' },
@@ -335,13 +337,13 @@ describe('inventory catalog service', () => {
     `);
     const inventory = createInventoryService(context);
 
-    const sheet12 = await inventory.search({ query: '', bookId: 'book-filter-test', sheet: '12' });
-    const sheet120 = await inventory.search({
+    const sheet12 = await searchInventory(inventory, { query: '', bookId: 'book-filter-test', sheet: '12' });
+    const sheet120 = await searchInventory(inventory, {
       query: '',
       bookId: 'book-filter-test',
       sheet: '120',
     });
-    const sheet12CaseInsensitive = await inventory.search({
+    const sheet12CaseInsensitive = await searchInventory(inventory, {
       query: '',
       bookId: 'book-filter-test',
       sheet: '12',
@@ -375,8 +377,8 @@ describe('inventory catalog service', () => {
 
     // Search with sheet='10' but no bookId: normalizeInventorySearch should drop the sheet filter
     // and we should get all items that match the query (which is empty)
-    const sheetWithoutBook = await inventory.search({ query: '', sheet: '10' });
-    const bookAndSheet = await inventory.search({
+    const sheetWithoutBook = await searchInventory(inventory, { query: '', sheet: '10' });
+    const bookAndSheet = await searchInventory(inventory, {
       query: '',
       bookId: 'book-ignore-1',
       sheet: '10',
@@ -415,8 +417,8 @@ describe('inventory catalog service', () => {
     `);
     const inventory = createInventoryService(context);
 
-    const byLocation = await inventory.search({ query: '', locationId: 'location-zero' });
-    const byPerson = await inventory.search({ query: '', personId: 'person-zero' });
+    const byLocation = await searchInventory(inventory, { query: '', locationId: 'location-zero' });
+    const byPerson = await searchInventory(inventory, { query: '', personId: 'person-zero' });
 
     expect(byLocation.items).toEqual([]);
     expect(byPerson.items).toEqual([]);
@@ -443,7 +445,7 @@ describe('inventory catalog service', () => {
     `);
     const inventory = createInventoryService(context);
 
-    const byLocationX = await inventory.search({ query: '', locationId: 'location-x' });
+    const byLocationX = await searchInventory(inventory, { query: '', locationId: 'location-x' });
 
     expect(byLocationX.items).toHaveLength(1);
     expect(byLocationX.items[0]).toMatchObject({
@@ -471,7 +473,7 @@ describe('inventory catalog service', () => {
     `);
     const inventory = createInventoryService(context);
 
-    const unfiltered = await inventory.search({ query: '', ids: ['inventory-no-holder-filter'] });
+    const unfiltered = await searchInventory(inventory, { query: '', ids: ['inventory-no-holder-filter'] });
 
     expect(unfiltered.items[0]).toMatchObject({
       totalQuantityMilli: 4000,
@@ -496,8 +498,8 @@ describe('inventory catalog service', () => {
     `);
     const inventory = createInventoryService(context);
 
-    const card = await inventory.getCard('fractional-item-search');
-    const byLocationA = await inventory.search({
+    const card = await inventoryCard(inventory, 'fractional-item-search');
+    const byLocationA = await searchInventory(inventory, {
       query: '',
       locationId: 'fractional-search-a',
     });
@@ -536,12 +538,12 @@ describe('inventory catalog service', () => {
     `);
     const inventory = createInventoryService(context);
 
-    const mismatchedPair = await inventory.search({
+    const mismatchedPair = await searchInventory(inventory, {
       query: '',
       locationId: 'location-holder-a',
       personId: 'person-holder-x',
     });
-    const matchingPair = await inventory.search({
+    const matchingPair = await searchInventory(inventory, {
       query: '',
       locationId: 'location-holder-a',
       personId: 'person-holder-y',
@@ -560,7 +562,7 @@ describe('inventory catalog service', () => {
     seedInventoryCard(context);
     const inventory = createInventoryService(context);
 
-    const card = await inventory.getCard('inventory-main');
+    const card = await inventoryCard(inventory, 'inventory-main');
 
     expect(card).toMatchObject({
       id: 'inventory-main',
@@ -630,7 +632,7 @@ describe('inventory catalog service', () => {
     `);
     const inventory = createInventoryService(context);
 
-    const card = await inventory.getCard('fractional-item');
+    const card = await inventoryCard(inventory, 'fractional-item');
 
     expect(card?.totalValueMinor).toBe(1);
     expect(card?.holderDistribution.map((holder) => holder.valueMinor)).toEqual([1, 0]);
@@ -641,7 +643,7 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     seedInventoryCard(context);
 
-    const card = await createInventoryService(context).getCard('inventory-main');
+    const card = await inventoryCard(createInventoryService(context), 'inventory-main');
 
     expect(card?.operationHistory[0]).toMatchObject({
       id: 'operation-b',
@@ -659,7 +661,7 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     seedInventoryCard(context);
 
-    const card = await createInventoryService(context).getCard('inventory-main');
+    const card = await inventoryCard(createInventoryService(context), 'inventory-main');
 
     expect(card?.documents[0]).toMatchObject({
       id: 'document-b',
@@ -695,7 +697,7 @@ describe('inventory catalog service', () => {
       );
     `);
 
-    const card = await createInventoryService(context).getCard('inventory-main');
+    const card = await inventoryCard(createInventoryService(context), 'inventory-main');
 
     expect(
       card?.documents.map(({ number, operationCount }) => ({ number, operationCount })),
@@ -709,12 +711,12 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     seedInventoryCard(context);
     const inventory = createInventoryService(context);
-    const before = await inventory.getCard('inventory-main');
+    const before = await inventoryCard(inventory, 'inventory-main');
     const operationCountBefore = context.sqlite
       .prepare('SELECT COUNT(*) AS count FROM operations')
       .get();
 
-    const updated = await inventory.update('inventory-main', {
+    const updated = await inventory.commands.update({ id: 'inventory-main', request: {
       inventoryNumber: ' 0000000000000000000000000000042 ',
       name: ' Офісне крісло ',
       unit: ' од. ',
@@ -722,8 +724,8 @@ describe('inventory catalog service', () => {
       bookId: 'book-12',
       sheet: '34',
       categoryId: null,
-    });
-    const after = await inventory.getCard('inventory-main');
+    } });
+    const after = await inventoryCard(inventory, 'inventory-main');
 
     expect(updated).toMatchObject({
       ok: true,
@@ -775,9 +777,9 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     seedInventoryCard(context);
     const inventory = createInventoryService(context);
-    const before = await inventory.getCard('inventory-main');
+    const before = await inventoryCard(inventory, 'inventory-main');
 
-    const result = await inventory.update('inventory-main', {
+    const result = await inventory.commands.update({ id: 'inventory-main', request: {
       inventoryNumber: 'changed-number',
       name: 'Changed name',
       unit: 'компл.',
@@ -786,19 +788,19 @@ describe('inventory catalog service', () => {
       sheet: 'changed-sheet',
       ...override,
       categoryId: null,
-    });
+    } });
 
     expect(result).toMatchObject({ ok: false, error: { code: errorCode } });
-    expect(await inventory.getCard('inventory-main')).toEqual(before);
+    expect(await inventoryCard(inventory, 'inventory-main')).toEqual(before);
   });
 
   it('rejects another active number but permits retaining the card own number', async () => {
     const context = openTestDatabase();
     seedInventoryCard(context);
     const inventory = createInventoryService(context);
-    const before = await inventory.getCard('inventory-main');
+    const before = await inventoryCard(inventory, 'inventory-main');
 
-    const conflict = await inventory.update('inventory-main', {
+    const conflict = await inventory.commands.update({ id: 'inventory-main', request: {
       inventoryNumber: '111606417068144000001',
       name: 'Змінена назва',
       unit: 'компл.',
@@ -806,13 +808,13 @@ describe('inventory catalog service', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
-    });
+    } });
     expect(conflict).toMatchObject({
       ok: false,
       error: { code: 'ACTIVE_INVENTORY_NUMBER_EXISTS' },
     });
-    expect(await inventory.getCard('inventory-main')).toEqual(before);
-    const retained = await inventory.update('inventory-main', {
+    expect(await inventoryCard(inventory, 'inventory-main')).toEqual(before);
+    const retained = await inventory.commands.update({ id: 'inventory-main', request: {
       inventoryNumber: '11160641706814400000',
       name: 'Оновлена назва',
       unit: 'шт.',
@@ -820,12 +822,12 @@ describe('inventory catalog service', () => {
       bookId: 'book-7',
       sheet: '19',
       categoryId: null,
-    });
+    } });
     expect(retained).toMatchObject({
       ok: true,
       value: { id: 'inventory-main', inventoryNumber: '11160641706814400000' },
     });
-    expect(await inventory.getCard('inventory-main')).toMatchObject({
+    expect(await inventoryCard(inventory, 'inventory-main')).toMatchObject({
       id: before?.id,
       inventoryNumber: before?.inventoryNumber,
       name: 'Оновлена назва',
@@ -847,7 +849,7 @@ describe('inventory catalog service', () => {
   it('bounds pages and rejects reusing a globally unique archived number', async () => {
     const context = openTestDatabase();
     const inventory = createInventoryService(context);
-    const created = await inventory.create({
+    const created = await inventory.commands.create({
       inventoryNumber: '00000000000000123',
       name: 'Ноутбук',
       unit: 'шт.',
@@ -861,7 +863,7 @@ describe('inventory catalog service', () => {
       throw new Error(`Inventory fixture failed: ${created.error.code}`);
     }
 
-    const updated = await inventory.update(created.value.id, {
+    const updated = await inventory.commands.update({ id: created.value.id, request: {
       inventoryNumber: '00000000000000123',
       name: 'Ноутбук службовий',
       unit: 'шт.',
@@ -869,8 +871,8 @@ describe('inventory catalog service', () => {
       bookId: null,
       sheet: '25',
       categoryId: null,
-    });
-    const duplicate = await inventory.create({
+    } });
+    const duplicate = await inventory.commands.create({
       inventoryNumber: '00000000000000123',
       name: 'Дублікат',
       unit: 'шт.',
@@ -880,8 +882,8 @@ describe('inventory catalog service', () => {
       categoryId: null,
       attachedDocumentId: null,
     });
-    const archived = await inventory.archive(created.value.id);
-    const reused = await inventory.create({
+    const archived = await inventory.commands.archive({ id: created.value.id });
+    const reused = await inventory.commands.create({
       inventoryNumber: '00000000000000123',
       name: 'Нова картка',
       unit: 'компл.',
@@ -891,8 +893,8 @@ describe('inventory catalog service', () => {
       categoryId: null,
       attachedDocumentId: null,
     });
-    const page = await inventory.search({ query: '', limit: 500 });
-    const nonFinitePage = await inventory.search({
+    const page = await searchInventory(inventory, { query: '', limit: 500 });
+    const nonFinitePage = await searchInventory(inventory, {
       query: '',
       limit: Number.NaN,
       offset: Number.POSITIVE_INFINITY,
@@ -929,14 +931,14 @@ describe('inventory catalog service', () => {
     seedInventoryCard(context);
     const inventory = createInventoryService(context);
 
-    const before = await inventory.getCard('inventory-prefix');
+    const before = await inventoryCard(inventory, 'inventory-prefix');
     expect(before?.totalQuantityMilli).toBe(0);
     expect(before?.isActive).toBe(true);
 
-    const archived = await inventory.archive('inventory-prefix');
+    const archived = await inventory.commands.archive({ id: 'inventory-prefix' });
 
     expect(archived).toEqual({ ok: true, value: undefined });
-    const after = await inventory.getCard('inventory-prefix');
+    const after = await inventoryCard(inventory, 'inventory-prefix');
     expect(after?.isActive).toBe(false);
   });
 
@@ -947,17 +949,17 @@ describe('inventory catalog service', () => {
 
     // 'inventory-main' carries real balances rows seeded above (2000 + 3000 milli
     // across two holders) — a genuine nonzero balance, not a stubbed one.
-    const before = await inventory.getCard('inventory-main');
+    const before = await inventoryCard(inventory, 'inventory-main');
     expect(before?.totalQuantityMilli).toBe(5000);
     expect(before?.isActive).toBe(true);
 
-    const archived = await inventory.archive('inventory-main');
+    const archived = await inventory.commands.archive({ id: 'inventory-main' });
 
     expect(archived).toMatchObject({
       ok: false,
       error: { code: 'INVENTORY_ARCHIVE_NONZERO_BALANCE' },
     });
-    const after = await inventory.getCard('inventory-main');
+    const after = await inventoryCard(inventory, 'inventory-main');
     expect(after?.isActive).toBe(true);
   });
 
@@ -971,7 +973,7 @@ describe('inventory catalog service', () => {
     });
     if (!book.ok) throw new Error('Book fixture could not be created');
 
-    const created = await inventory.create({
+    const created = await inventory.commands.create({
       inventoryNumber: '20001',
       name: 'Стілець',
       unit: 'шт.',
@@ -984,7 +986,7 @@ describe('inventory catalog service', () => {
     if (!created.ok) {
       throw new Error(`Inventory creation failed: ${created.error.code}`);
     }
-    const card = await inventory.getCard(created.value.id);
+    const card = await inventoryCard(inventory, created.value.id);
 
     expect(created.value).toMatchObject({
       bookId: book.value.id,
@@ -1000,7 +1002,7 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     const inventory = createInventoryService(context);
 
-    const created = await inventory.create({
+    const created = await inventory.commands.create({
       inventoryNumber: '20002',
       name: 'Стіл',
       unit: 'шт.',
@@ -1021,7 +1023,7 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     const inventory = createInventoryService(context);
 
-    const result = await inventory.create({
+    const result = await inventory.commands.create({
       inventoryNumber: '20003',
       name: 'Тумба',
       unit: 'шт.',
@@ -1058,7 +1060,7 @@ describe('inventory catalog service', () => {
     if (!book.ok) throw new Error('Book fixture could not be created');
     await references.commands.deactivate({ kind: 'ACCOUNTING_BOOK', id: book.value.id });
 
-    const result = await inventory.create({
+    const result = await inventory.commands.create({
       inventoryNumber: '20004',
       name: 'Сейф',
       unit: 'шт.',
@@ -1089,7 +1091,7 @@ describe('inventory catalog service', () => {
       name: 'Книга, що застаріє',
     });
     if (!book.ok) throw new Error('Book fixture could not be created');
-    const created = await inventory.create({
+    const created = await inventory.commands.create({
       inventoryNumber: '20005',
       name: 'Полиця',
       unit: 'шт.',
@@ -1104,7 +1106,7 @@ describe('inventory catalog service', () => {
     }
     await references.commands.deactivate({ kind: 'ACCOUNTING_BOOK', id: book.value.id });
 
-    const updated = await inventory.update(created.value.id, {
+    const updated = await inventory.commands.update({ id: created.value.id, request: {
       inventoryNumber: '20005',
       name: 'Полиця металева',
       unit: 'шт.',
@@ -1112,7 +1114,7 @@ describe('inventory catalog service', () => {
       bookId: book.value.id,
       sheet: '5',
       categoryId: null,
-    });
+    } });
 
     expect(updated).toMatchObject({
       ok: true,
@@ -1141,7 +1143,7 @@ describe('inventory catalog service', () => {
       throw new Error('Book fixtures could not be created');
     }
     await references.commands.deactivate({ kind: 'ACCOUNTING_BOOK', id: otherBook.value.id });
-    const created = await inventory.create({
+    const created = await inventory.commands.create({
       inventoryNumber: '20006',
       name: 'Стелаж',
       unit: 'шт.',
@@ -1155,7 +1157,7 @@ describe('inventory catalog service', () => {
       throw new Error(`Inventory creation failed: ${created.error.code}`);
     }
 
-    const result = await inventory.update(created.value.id, {
+    const result = await inventory.commands.update({ id: created.value.id, request: {
       inventoryNumber: '20006',
       name: 'Стелаж',
       unit: 'шт.',
@@ -1163,7 +1165,7 @@ describe('inventory catalog service', () => {
       bookId: otherBook.value.id,
       sheet: null,
       categoryId: null,
-    });
+    } });
 
     expect(result).toMatchObject({
       ok: false,
@@ -1174,7 +1176,7 @@ describe('inventory catalog service', () => {
         referenceId: otherBook.value.id,
       },
     });
-    const card = await inventory.getCard(created.value.id);
+    const card = await inventoryCard(inventory, created.value.id);
     expect(card).toMatchObject({ bookId: originalBook.value.id });
   });
 
@@ -1196,7 +1198,7 @@ describe('inventory catalog service', () => {
     `);
     const inventory = createInventoryService(context);
 
-    const rows = await inventory.listForExport({ query: '' });
+    const rows = await inventoryExportRows(inventory, { query: '' });
 
     expect(rows.map((row) => row.inventoryNumber)).toEqual(['400001', '400002']);
     expect(rows.every((row) => row.holderQuantityMilli === null)).toBe(true);
@@ -1222,7 +1224,7 @@ describe('inventory catalog service', () => {
     `);
     const inventory = createInventoryService(context);
 
-    const rows = await inventory.listForExport({ query: '', locationId: 'export-holder-a' });
+    const rows = await inventoryExportRows(inventory, { query: '', locationId: 'export-holder-a' });
 
     expect(rows[0]).toMatchObject({
       holderQuantityMilli: 4000,
@@ -1242,7 +1244,7 @@ describe('inventory catalog service', () => {
     `);
     const inventory = createInventoryService(context);
 
-    const rows = await inventory.listForExport({ query: 'не знайдеться' });
+    const rows = await inventoryExportRows(inventory, { query: 'не знайдеться' });
 
     expect(rows).toEqual([]);
   });
@@ -1262,7 +1264,7 @@ describe('reference catalog service', () => {
       kind: 'RESPONSIBLE_PERSON',
       name: 'Іван Петренко',
     });
-    const inventoryItem = await inventory.create({
+    const inventoryItem = await inventory.commands.create({
       inventoryNumber: '10001',
       name: 'Стіл',
       unit: 'шт.',
@@ -1293,7 +1295,7 @@ describe('reference catalog service', () => {
         3000,
       );
 
-    const card = await inventory.getCard(inventoryItem.value.id);
+    const card = await inventoryCard(inventory, inventoryItem.value.id);
     expect(card?.holderDistribution).toEqual([
       {
         locationId: location.value.id,
@@ -1342,13 +1344,13 @@ describe('reference catalog service', () => {
     })();
     const inventory = createInventoryService(context);
 
-    await expect(inventory.search({ query: 'overflow' })).rejects.toMatchObject({
-      name: 'CatalogQueryError',
-      code: 'CATALOG_VALUE_OVERFLOW',
+    expect(await inventory.queries.search({ query: 'overflow' })).toMatchObject({
+      ok: false,
+      error: { code: 'CATALOG_VALUE_OVERFLOW' },
     });
-    await expect(inventory.getCard('inventory-overflow')).rejects.toMatchObject({
-      name: 'CatalogQueryError',
-      code: 'CATALOG_VALUE_OVERFLOW',
+    expect(await inventory.queries.getCard('inventory-overflow')).toMatchObject({
+      ok: false,
+      error: { code: 'CATALOG_VALUE_OVERFLOW' },
     });
   });
 
@@ -1373,7 +1375,7 @@ describe('reference catalog service', () => {
       },
     });
     const status = await references.commands.create({ kind: 'STATUS', name: 'В роботі' });
-    const inventoryItem = await inventory.create({
+    const inventoryItem = await inventory.commands.create({
       inventoryNumber: '10002',
       name: 'Шафа',
       unit: 'шт.',
@@ -2053,7 +2055,7 @@ describe('document catalog service', () => {
     });
     const status = await references.commands.create({ kind: 'STATUS', name: 'Створено' });
     const location = await references.commands.create({ kind: 'LOCATION', name: 'Склад' });
-    const inventoryItem = await inventory.create({
+    const inventoryItem = await inventory.commands.create({
       inventoryNumber: '10010',
       name: 'Принтер',
       unit: 'шт.',
@@ -2973,7 +2975,7 @@ describe('catalog failure boundaries', () => {
     const documents = createDocumentService(context);
     context.close();
 
-    const inventoryFailure = await inventory.create({
+    const inventoryFailure = await inventory.commands.create({
       inventoryNumber: '90001',
       name: 'Недоступне майно',
       unit: 'шт.',
@@ -3012,7 +3014,10 @@ describe('catalog failure boundaries', () => {
         message: 'Не вдалося виконати операцію з даними',
       },
     });
-    await expect(inventory.search({ query: '' })).rejects.toBeInstanceOf(CatalogQueryError);
+    expect(await inventory.queries.search({ query: '' })).toEqual({
+      ok: false,
+      error: { code: 'STORAGE_FAILURE', message: 'Не вдалося виконати операцію з даними' },
+    });
   });
 
   it('manages inventory categories like any reference', async () => {

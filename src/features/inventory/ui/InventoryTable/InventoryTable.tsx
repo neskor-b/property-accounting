@@ -2,7 +2,7 @@ import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { Button, Empty, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
-import type { InventorySummaryDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
 import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { useReferenceOptions } from '../../../references';

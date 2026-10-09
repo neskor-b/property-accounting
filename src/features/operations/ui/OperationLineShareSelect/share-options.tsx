@@ -1,4 +1,4 @@
-import type { InventorySummaryDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import type { AvailableBalanceDto } from '../../../../shared/operations/contract';
 import type { MovementPrimitive } from '../../../../shared/schemas';
 import type { SearchSelectEntry } from '../../../../renderer/lib/components';

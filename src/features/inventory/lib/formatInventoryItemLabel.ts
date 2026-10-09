@@ -1,4 +1,4 @@
-import type { InventorySummaryDto } from '../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../shared/inventory/contract';
 
 /**
  * Two ways to name a card (§8.2) in one line. It lives here, not in the picker field, because the same

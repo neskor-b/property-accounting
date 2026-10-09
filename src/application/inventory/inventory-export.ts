@@ -1,31 +1,21 @@
-import { holderMatchesFilter } from '../../../domain/inventory';
-import { err, ok, type Result } from '../../../domain/result';
+import { holderMatchesFilter } from '../../domain/inventory/inventory';
+import { err, ok, type Result } from '../../domain/result';
+import type { InventoryExportOutcomeDto, InventoryHolderDto } from '../../shared/inventory/contract';
+import type { DocumentDto } from '../../shared/documents/contract';
+import type { DocumentQueries } from '../documents/document-queries';
+import type { ReferenceQuery } from '../references/reference-query';
+import type { InventoryFailure } from './failures';
+import { normalizeInventoryFilters } from './inventory-filters';
 import type {
   InventoryExportRow,
   InventoryFilters,
-  InventoryHolderDto,
   InventoryHolderScope,
-  InventoryRepository,
-} from '../../ports/catalog-repositories';
-import type { DocumentQueries } from '../../documents/document-queries';
-import type { ReferenceQuery } from '../../references/reference-query';
-import { CatalogQueryError } from '../../ports/catalog-repositories';
-import type { DocumentDto } from '../../../shared/documents/contract';
-import type {
+  InventoryReader,
   SpreadsheetCell,
   SpreadsheetRow,
   SpreadsheetTable,
-  SpreadsheetWriteError,
   SpreadsheetWriter,
-} from '../../ports/spreadsheet-writer';
-
-export type ExportInventoryListDescription = {
-  readonly suggestedFileName: string;
-  readonly rowCount: number;
-};
-
-export type ExportInventoryListError =
-  SpreadsheetWriteError | { readonly code: 'EXPORT_EMPTY_SELECTION'; readonly message: string };
+} from './ports';
 
 const columns: SpreadsheetTable['columns'] = [
   { title: '№ п/п', width: 6 },
@@ -103,49 +93,49 @@ function sanitizeFileNameFragment(value: string): string {
 }
 
 /**
- * Reads the inventory catalog through `InventoryRepository.listForExport` — the exact selection
- * `search` (14a) would page through, under the same `buildInventoryFilter` — and writes it to a
- * spreadsheet via the format-agnostic `SpreadsheetWriter` port (decision 129). Two entry points,
- * command and query kept apart (decision 136): `describe` names the file and counts rows before a
- * native save dialog opens in `main`; `execute` writes it after a destination is chosen.
+ * Reads the inventory catalog through `InventoryReader.listForExport` — the exact selection
+ * `search` would page through, under the same filter normalization — and writes it to a spreadsheet
+ * via the format-agnostic `SpreadsheetWriter` port (decision 129). One entry point: the selection is
+ * checked before the caller is asked for a destination, so an empty selection never opens a dialog.
  */
-export class ExportInventoryList {
+export class InventoryExport {
   public constructor(
-    private readonly repository: Pick<InventoryRepository, 'listForExport'>,
+    private readonly reader: Pick<InventoryReader, 'listForExport'>,
     private readonly references: ReferenceQuery,
     private readonly writer: SpreadsheetWriter,
     private readonly documents: Pick<DocumentQueries, 'list'>,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  public async describe(input: {
-    readonly filters: InventoryFilters;
-  }): Promise<ExportInventoryListDescription> {
-    const rows = await this.repository.listForExport(input.filters);
-    return {
-      suggestedFileName: await this.suggestFileName(input.filters),
-      rowCount: rows.length,
-    };
-  }
-
+  /**
+   * `EXPORT_EMPTY_SELECTION` comes before `chooseDestination` is called (decision 133: the button
+   * in the renderer only gives quick feedback). `chooseDestination` returns `null` when the clerk
+   * cancels, which is a `CANCELLED` outcome, not a failure.
+   */
   public async execute(input: {
     readonly filters: InventoryFilters;
     readonly holderScope: InventoryHolderScope;
-    readonly destinationPath: string;
-  }): Promise<Result<{ readonly rowCount: number }, ExportInventoryListError>> {
-    const rows = await this.repository.listForExport(input.filters);
+    readonly chooseDestination: (suggestedFileName: string) => Promise<string | null>;
+  }): Promise<Result<InventoryExportOutcomeDto, InventoryFailure>> {
+    const filters = normalizeInventoryFilters(input.filters);
+    const selection = this.reader.listForExport(filters);
+    if (!selection.ok) return selection;
+    const rows = selection.value;
     if (rows.length === 0) {
       return err({
         code: 'EXPORT_EMPTY_SELECTION',
         message: 'Немає майна для експорту за застосованими фільтрами',
       });
     }
-    const table = await this.buildTable(rows, input.filters, input.holderScope);
-    const written = await this.writer.write({ destinationPath: input.destinationPath, table });
-    if (!written.ok) {
-      return written;
+    const destinationPath = await input.chooseDestination(await this.suggestFileName(filters));
+    if (destinationPath === null) {
+      return ok({ status: 'CANCELLED' });
     }
-    return ok({ rowCount: rows.length });
+    const table = await this.buildTable(rows, filters, input.holderScope);
+    if (!table.ok) return table;
+    const written = await this.writer.write({ destinationPath, table: table.value });
+    if (!written.ok) return written;
+    return ok({ status: 'CREATED', filePath: destinationPath, rowCount: rows.length });
   }
 
   private async suggestFileName(filters: InventoryFilters): Promise<string> {
@@ -176,8 +166,9 @@ export class ExportInventoryList {
     rows: readonly InventoryExportRow[],
     filters: InventoryFilters,
     holderScope: InventoryHolderScope,
-  ): Promise<SpreadsheetTable> {
+  ): Promise<Result<SpreadsheetTable, InventoryFailure>> {
     const heading = await this.buildHeading(filters);
+    if (!heading.ok) return heading;
     const dataRows: SpreadsheetRow[] = [];
     let totalValueMinor = 0;
     rows.forEach((row, index) => {
@@ -218,15 +209,17 @@ export class ExportInventoryList {
         text(''),
       ],
     };
-    return {
+    return ok({
       sheetName: 'Перелік майна',
-      heading,
+      heading: heading.value,
       columns,
       rows: [...dataRows, summaryRow],
-    };
+    });
   }
 
-  private async buildHeading(filters: InventoryFilters): Promise<readonly string[]> {
+  private async buildHeading(
+    filters: InventoryFilters,
+  ): Promise<Result<readonly string[], InventoryFailure>> {
     const lines: string[] = ['Перелік майна'];
     if (filters.bookId) {
       const book = await this.references.get('ACCOUNTING_BOOK', filters.bookId);
@@ -262,9 +255,7 @@ export class ExportInventoryList {
         limit: 1,
         offset: 0,
       });
-      if (!page.ok) {
-        throw new CatalogQueryError('STORAGE_FAILURE', page.error.message);
-      }
+      if (!page.ok) return page;
       const document = page.value.items[0];
       if (document) {
         lines.push(`Документ: ${documentHeadingLabel(document)}`);
@@ -275,7 +266,7 @@ export class ExportInventoryList {
       lines.push(`Експлуатація: ${serviceStateHeadingLabels[filters.serviceState]}`);
     }
     lines.push(`Станом на ${formatHeadingTimestamp(this.now())}`);
-    return lines;
+    return ok(lines);
   }
 
   private displayedQuantityMilli(

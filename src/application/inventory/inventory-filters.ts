@@ -1,9 +1,11 @@
-import type { InventoryFilters, InventorySearch } from '../../ports/catalog-repositories';
+import type { InventorySearchRequest } from '../../shared/inventory/contract';
+import type { InventoryFilters, InventoryListQuery } from './ports';
 
 const DEFAULT_PAGE_LIMIT = 50;
 const MAXIMUM_PAGE_LIMIT = 200;
 
-export function normalizeInventorySearch(query: InventorySearch): InventorySearch {
+/** Page bounds clamped to 1–200 (default 50), the query trimmed, the state defaulted to `ACTIVE`. */
+export function normalizeInventorySearch(query: InventorySearchRequest): InventoryListQuery {
   const requestedLimit = Number.isFinite(query.limit)
     ? (query.limit ?? DEFAULT_PAGE_LIMIT)
     : DEFAULT_PAGE_LIMIT;

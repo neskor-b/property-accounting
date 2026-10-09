@@ -1,4 +1,4 @@
-import type { InventorySummaryDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import styles from './ShareOptionContent.module.css';
 
 /**

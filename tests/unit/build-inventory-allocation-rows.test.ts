@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { InventoryCardDto } from '../../src/shared/contracts';
+import type { InventoryCardDto } from '../../src/shared/inventory/contract';
 import { buildInventoryAllocationRows } from '../../src/features/inventory/model/buildInventoryAllocationRows';
 
 type Share = InventoryCardDto['holderDistribution'][number];

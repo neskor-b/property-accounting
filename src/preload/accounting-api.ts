@@ -10,17 +10,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
   const call = <Value>(channel: IpcChannel, request?: unknown): Promise<Value> =>
     invoke(channel, request) as Promise<Value>;
 
-  const inventory: LegacyAccountingApi['inventory'] = Object.freeze({
-    attachDocument: (request) => call(ipcChannels.inventoryAttachDocument, request),
-    detachDocument: (request) => call(ipcChannels.inventoryDetachDocument, request),
-    search: (request) => call(ipcChannels.inventorySearch, request),
-    getCard: (id) => call(ipcChannels.inventoryGetCard, { id }),
-    create: (request) => call(ipcChannels.inventoryCreate, request),
-    update: (id, request) => call(ipcChannels.inventoryUpdate, { id, request }),
-    archive: (id) => call(ipcChannels.inventoryArchive, { id }),
-    exportList: (request) => call(ipcChannels.inventoryExportList, request),
-    openExport: (request) => call(ipcChannels.inventoryOpenExport, request),
-  });
 
 
 
@@ -82,7 +71,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
   });
 
   return Object.freeze({
-    inventory,
     data,
     home,
     documentTemplates,

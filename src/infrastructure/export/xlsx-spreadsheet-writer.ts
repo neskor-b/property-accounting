@@ -8,7 +8,7 @@ import type {
   SpreadsheetTable,
   SpreadsheetWriteError,
   SpreadsheetWriter,
-} from '../../application/ports/spreadsheet-writer';
+} from '../../application/inventory/ports';
 
 const KOPIYKAS_PER_HRYVNIA = 100;
 const MONEY_FORMAT = '#,##0.00';

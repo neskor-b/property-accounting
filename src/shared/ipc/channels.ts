@@ -1,13 +1,4 @@
 export const ipcChannels = Object.freeze({
-  inventoryAttachDocument: 'accounting:inventory:attach-document',
-  inventoryDetachDocument: 'accounting:inventory:detach-document',
-  inventorySearch: 'accounting:inventory:search',
-  inventoryGetCard: 'accounting:inventory:get-card',
-  inventoryCreate: 'accounting:inventory:create',
-  inventoryUpdate: 'accounting:inventory:update',
-  inventoryArchive: 'accounting:inventory:archive',
-  inventoryExportList: 'accounting:inventory:export-list',
-  inventoryOpenExport: 'accounting:inventory:open-export',
   dataRebuildBalances: 'accounting:data:rebuild-balances',
   dataGetLocation: 'accounting:data:get-location',
   dataRevealDatabase: 'accounting:data:reveal-database',

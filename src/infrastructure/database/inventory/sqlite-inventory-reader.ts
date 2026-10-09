@@ -1,26 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
 import type {
-  InventoryCardDto,
-  InventoryDocumentDto,
   InventoryExportRow,
   InventoryFilters,
-  InventoryHolderDto,
-  InventoryOperationDto,
-  InventoryRepository,
-  InventorySearch,
-  InventorySummaryDto,
-  InventoryError,
-  Page,
-} from '../../application/ports/catalog-repositories';
-import { CatalogQueryError } from '../../application/ports/catalog-repositories';
-
+  InventoryListQuery,
+  InventoryReader,
+} from '../../../application/inventory/ports';
 import {
   allocateLineValue,
   calculateLineTotal,
   holderMatchesFilter,
   type HolderFilter,
-} from '../../domain/inventory';
+} from '../../../domain/inventory/inventory';
 import {
   formatServicePeriod,
   formatServiceState,
@@ -29,10 +20,19 @@ import {
   type InventoryServiceState,
   type ServiceShare,
   type ServiceStateFilter,
-} from '../../domain/inventory-service-term';
-import { formatQuantityMilli } from '../../domain/quantity';
-import { err, ok, type Result } from '../../domain/result';
-import { localCalendarDate } from '../local-calendar-date';
+} from '../../../domain/inventory/inventory-service-term';
+import { formatQuantityMilli } from '../../../domain/quantity';
+import type { PageDto } from '../../../shared/contracts';
+import type {
+  InventoryCardDto,
+  InventoryDocumentDto,
+  InventoryHolderDto,
+  InventoryOperationDto,
+  InventorySearchRequest,
+  InventorySummaryDto,
+} from '../../../shared/inventory/contract';
+import { localCalendarDate } from '../../local-calendar-date';
+import { CatalogValueOverflowError, readCatalogOrFailure } from '../read-or-storage-failure';
 import { inventoryDocumentLinkPairs } from './inventory-document-link-pairs';
 
 type CatalogSystem = {
@@ -70,32 +70,13 @@ const defaultSystem: CatalogSystem = {
   today: localCalendarDate,
 };
 
-function storageFailure(): {
-  readonly code: 'STORAGE_FAILURE';
-  readonly message: string;
-} {
-  return {
-    code: 'STORAGE_FAILURE',
-    message: 'Не вдалося виконати операцію з даними',
-  };
-}
-
-function inventoryNotFound(inventoryId: string): InventoryError {
-  return {
-    code: 'CATALOG_RECORD_NOT_FOUND',
-    message: 'Картку майна не знайдено',
-    recordType: 'INVENTORY_ITEM',
-    recordId: inventoryId,
-  };
-}
-
 function addCatalogQuantity(total: number, next: number | null): number {
   if (next === null) {
     return total;
   }
   const sum = total + next;
   if (!Number.isSafeInteger(total) || !Number.isSafeInteger(next) || !Number.isSafeInteger(sum)) {
-    throw new Error('Catalog total exceeds the safe integer range');
+    throw new CatalogValueOverflowError();
   }
   return sum;
 }
@@ -105,7 +86,7 @@ function inventorySummary(
   serviceState: InventorySummaryDto['serviceState'],
 ): InventorySummaryDto {
   if (!Number.isSafeInteger(row.totalQuantityMilli)) {
-    throw new Error('Catalog total exceeds the safe integer range');
+    throw new CatalogValueOverflowError();
   }
   const totalValue =
     row.totalQuantityMilli === 0
@@ -115,7 +96,7 @@ function inventorySummary(
           quantityMilli: row.totalQuantityMilli,
         });
   if (totalValue !== 0 && !totalValue.ok) {
-    throw new Error('Catalog total exceeds the safe integer range');
+    throw new CatalogValueOverflowError();
   }
   return {
     ...row,
@@ -128,7 +109,9 @@ function inventorySummary(
   };
 }
 
-export class SqliteInventoryRepository implements InventoryRepository {
+/** SQLite `InventoryReader`; a storage error becomes `StorageFailure`, a total beyond the safe
+ * integer range `CatalogValueOverflow`. */
+export class SqliteInventoryReader implements InventoryReader {
   public constructor(
     private readonly sqlite: BetterSqlite3.Database,
     private readonly system: CatalogSystem = defaultSystem,
@@ -172,112 +155,83 @@ export class SqliteInventoryRepository implements InventoryRepository {
       ON inventory_categories.id = inventory_item_categories.category_id
   `;
 
-  public async search(query: InventorySearch): Promise<Page<InventorySummaryDto>> {
-    try {
-      const { where, parameters } = this.selectInventory(query);
-      const total = this.sqlite
-        .prepare(`SELECT COUNT(*) AS count FROM inventory_items ${where}`)
-        .get(...parameters) as { count: number };
-      const rows = this.sqlite
-        .prepare(
-          `${this.inventoryRowSelect}
-           ${where}
-           GROUP BY inventory_items.id
-           ORDER BY inventory_items.inventory_number, inventory_items.id
-           LIMIT ? OFFSET ?`,
-        )
-        .all(...parameters, query.limit, query.offset) as InventoryRow[];
-      const items = this.summaries(rows);
-      return {
-        items: this.applyHolderTotals(items, {
-          locationId: query.locationId,
-          personId: query.personId,
-        }),
-        total: total.count,
-        limit: query.limit ?? 50,
-        offset: query.offset ?? 0,
-      };
-    } catch (error) {
-      throw this.toCatalogQueryError(error, 'Не вдалося прочитати каталог майна');
-    }
+  public search(query: InventoryListQuery) {
+    return readCatalogOrFailure<PageDto<InventorySummaryDto>>({
+      sqlite: this.sqlite,
+      read: () => {
+        const { where, parameters } = this.selectInventory(query);
+        const total = this.sqlite
+          .prepare(`SELECT COUNT(*) AS count FROM inventory_items ${where}`)
+          .get(...parameters) as { count: number };
+        const rows = this.sqlite
+          .prepare(
+            `${this.inventoryRowSelect}
+             ${where}
+             GROUP BY inventory_items.id
+             ORDER BY inventory_items.inventory_number, inventory_items.id
+             LIMIT ? OFFSET ?`,
+          )
+          .all(...parameters, query.limit, query.offset) as InventoryRow[];
+        const items = this.summaries(rows);
+        return {
+          items: this.applyHolderTotals(items, {
+            locationId: query.locationId,
+            personId: query.personId,
+          }),
+          total: total.count,
+          limit: query.limit,
+          offset: query.offset,
+        };
+      },
+    });
   }
 
-  public async listForExport(filters: InventoryFilters): Promise<readonly InventoryExportRow[]> {
-    try {
-      const { where, parameters } = this.selectInventory(filters);
-      const rows = this.sqlite
-        .prepare(
-          `${this.inventoryRowSelect}
-           ${where}
-           GROUP BY inventory_items.id
-           ORDER BY inventory_items.inventory_number, inventory_items.id`,
-        )
-        .all(...parameters) as InventoryRow[];
-      const items = this.applyHolderTotals(this.summaries(rows), {
-        locationId: filters.locationId,
-        personId: filters.personId,
-      });
-      const balanceRowsByItem = this.readBalanceRowsByItem(items.map((item) => item.id));
-      return items.map((item) => ({
-        ...item,
-        holders: this.allocateHolderValues(
-          balanceRowsByItem.get(item.id) ?? [],
-          item.unitPriceMinor,
-        ),
-      }));
-    } catch (error) {
-      throw this.toCatalogQueryError(error, 'Не вдалося прочитати перелік майна для експорту');
-    }
+  public listForExport(filters: InventoryFilters) {
+    return readCatalogOrFailure<readonly InventoryExportRow[]>({
+      sqlite: this.sqlite,
+      read: () => {
+        const { where, parameters } = this.selectInventory(filters);
+        const rows = this.sqlite
+          .prepare(
+            `${this.inventoryRowSelect}
+             ${where}
+             GROUP BY inventory_items.id
+             ORDER BY inventory_items.inventory_number, inventory_items.id`,
+          )
+          .all(...parameters) as InventoryRow[];
+        const items = this.applyHolderTotals(this.summaries(rows), {
+          locationId: filters.locationId,
+          personId: filters.personId,
+        });
+        const balanceRowsByItem = this.readBalanceRowsByItem(items.map((item) => item.id));
+        return items.map((item) => ({
+          ...item,
+          holders: this.allocateHolderValues(
+            balanceRowsByItem.get(item.id) ?? [],
+            item.unitPriceMinor,
+          ),
+        }));
+      },
+    });
   }
 
-  private toCatalogQueryError(error: unknown, defaultMessage: string): CatalogQueryError {
-    const isOverflow = error instanceof Error && error.message.includes('safe integer');
-    return new CatalogQueryError(
-      isOverflow ? 'CATALOG_VALUE_OVERFLOW' : 'STORAGE_FAILURE',
-      isOverflow ? 'Облікове значення перевищує безпечний числовий діапазон' : defaultMessage,
-    );
-  }
-
-  public async getCard(id: string): Promise<InventoryCardDto | null> {
-    try {
-      const row = this.readInventoryRow(id);
-      if (!row) {
-        return null;
-      }
-      const [summary] = this.summaries([row]);
-      return {
-        ...summary,
-        holderDistribution: this.readHolders(id, summary.unitPriceMinor),
-        operationHistory: this.readOperationHistory(id),
-        documents: this.readDocuments(id),
-      };
-    } catch (error) {
-      if (error instanceof CatalogQueryError) {
-        throw error;
-      }
-      if (error instanceof Error && error.message.includes('safe integer')) {
-        throw new CatalogQueryError(
-          'CATALOG_VALUE_OVERFLOW',
-          'Облікове значення перевищує безпечний числовий діапазон',
-        );
-      }
-      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося прочитати картку майна');
-    }
-  }
-
-  public async archive(id: string): Promise<Result<void, InventoryError>> {
-    try {
-      const result = this.sqlite
-        .prepare(
-          `UPDATE inventory_items
-           SET is_active = 0, updated_at = ?
-           WHERE id = ?`,
-        )
-        .run(this.system.now(), id);
-      return result.changes === 0 ? err(inventoryNotFound(id)) : ok(undefined);
-    } catch {
-      return err(storageFailure());
-    }
+  public getCard(id: string) {
+    return readCatalogOrFailure<InventoryCardDto | null>({
+      sqlite: this.sqlite,
+      read: () => {
+        const row = this.readInventoryRow(id);
+        if (!row) {
+          return null;
+        }
+        const [summary] = this.summaries([row]);
+        return {
+          ...summary,
+          holderDistribution: this.readHolders(id, summary.unitPriceMinor),
+          operationHistory: this.readOperationHistory(id),
+          documents: this.readDocuments(id),
+        };
+      },
+    });
   }
 
   /** Summarizes positive date shares for a batch of cards without storing derived service state. */
@@ -318,7 +272,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
    */
   private selectInventory(
     query: Pick<
-      InventorySearch,
+      InventorySearchRequest,
       | 'query'
       | 'ids'
       | 'bookId'
@@ -387,7 +341,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
    */
   private buildInventoryFilter(
     query: Pick<
-      InventorySearch,
+      InventorySearchRequest,
       | 'query'
       | 'ids'
       | 'bookId'
@@ -517,10 +471,7 @@ export class SqliteInventoryRepository implements InventoryRepository {
       })),
     });
     if (!allocations.ok) {
-      throw new CatalogQueryError(
-        'CATALOG_VALUE_OVERFLOW',
-        'Облікове значення перевищує безпечний числовий діапазон',
-      );
+      throw new CatalogValueOverflowError();
     }
     const today = this.system.today();
     return holders.map((holder, index) => ({

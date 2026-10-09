@@ -23,4 +23,6 @@ export type ModuleContext = {
     | 'chooseTemplateSource'
     | 'chooseGeneratedDestination'
   >;
+  /** The files this session exported: what was written, and the only ones that may be opened. */
+  readonly exportedFiles: Pick<RegisterIpcHandlersInput, 'rememberExportedFile' | 'openExportedFile'>;
 };

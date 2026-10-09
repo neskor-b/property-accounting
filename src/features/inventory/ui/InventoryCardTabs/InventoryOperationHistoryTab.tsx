@@ -8,7 +8,7 @@ import {
 import { Collapse, Empty, Flex, Space, Tag, Timeline, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import dayjs from 'dayjs';
-import type { InventoryCardDto, InventoryOperationDto } from '../../../../shared/contracts';
+import type { InventoryCardDto, InventoryOperationDto } from '../../../../shared/inventory/contract';
 import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import styles from './InventoryCardTabs.module.css';

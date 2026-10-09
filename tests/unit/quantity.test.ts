@@ -3,7 +3,7 @@ import {
   allocateLineValue,
   calculateLineTotal,
   holderMatchesFilter,
-} from '../../src/domain/inventory';
+} from '../../src/domain/inventory/inventory';
 import {
   formatQuantityMilli,
   maximumQuantityMilli,

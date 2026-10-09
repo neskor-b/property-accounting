@@ -1,7 +1,6 @@
-import type { InventorySearchRequest } from '../../../../shared/schemas';
+import type { InventorySearchRequest, InventorySummaryDto } from '../../../../shared/inventory/contract';
 import { Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
-import type { InventorySummaryDto } from '../../../../shared/contracts';
 import { SearchSelect } from '../../../../renderer/lib/components';
 import { useInventoryOptionSource } from '../../api/inventory-api';
 import { formatInventoryItemLabel } from '../../lib/formatInventoryItemLabel';

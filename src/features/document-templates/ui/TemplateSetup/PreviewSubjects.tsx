@@ -1,6 +1,6 @@
 import { Flex, Form } from 'antd';
 import { useId } from 'react';
-import type { InventorySummaryDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import { InventoryItemSelect } from '../../../inventory';
 import { PersonSelect } from '../../../responsible-people';
 import styles from './TemplateSetup.module.css';

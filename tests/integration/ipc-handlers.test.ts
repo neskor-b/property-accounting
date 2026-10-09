@@ -1,5 +1,10 @@
 import { operationsChannels } from '../../src/shared/operations/contract';
 import type { RecordTagCommands } from '../../src/application/record-tags/record-tag-commands';
+import { inventoryChannels } from '../../src/shared/inventory/contract';
+import {
+  registerInventoryIpc,
+  type InventoryModule,
+} from '../../src/main/modules/inventory';
 import { documentsChannels } from '../../src/shared/documents/contract';
 import {
   registerDocumentsIpc,
@@ -37,6 +42,7 @@ import { registerResponsiblePeopleIpc } from '../../src/main/modules/responsible
 import type { OpenExportedFileOutcome } from '../../src/main/exported-files';
 import { createDiagnosticsLogger } from '../../src/infrastructure/logging';
 import { openDatabase } from '../../src/infrastructure/database/connection';
+import { createInventory, searchInventory } from '../support/create-inventory';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { seedConfiguration } from '../support/seed-configuration';
 import PizZip from 'pizzip';
@@ -47,7 +53,7 @@ import {
   removeRegisteredHandlers,
 } from '../../src/main/composition-root';
 import { applicationUrlFrom, configureWindowSecurity } from '../../src/main/create-main-window';
-import { CatalogQueryError } from '../../src/application/ports/catalog-repositories';
+import { CatalogQueryError } from '../../src/application/ports/catalog-query-error';
 import {
   registerHandlers,
   publicResult,
@@ -55,10 +61,6 @@ import {
   type IpcServices,
 } from '../../src/main/register-ipc';
 import {
-  inventoryExportListRequestSchema,
-  inventorySearchRequestSchema,
-  inventoryCreateRequestSchema,
-  inventoryUpdateRequestSchema,
 } from '../../src/shared/schemas';
 import {
   operationPostRequestSchema,
@@ -82,7 +84,7 @@ describe('typed IPC request schemas', () => {
   });
 
   it('rejects unknown keys consistently', () => {
-    const result = inventorySearchRequestSchema.safeParse({
+    const result = inventoryChannels.search.request.safeParse({
       query: '',
       state: 'ACTIVE',
       unexpectedPrivilege: 'ipcRenderer',
@@ -95,11 +97,11 @@ describe('typed IPC request schemas', () => {
     'accepts the service state filter %s',
     (serviceState) => {
       expect(
-        inventorySearchRequestSchema.safeParse({ query: '', limit: 50, offset: 0, serviceState })
+        inventoryChannels.search.request.safeParse({ query: '', limit: 50, offset: 0, serviceState })
           .success,
       ).toBe(true);
       expect(
-        inventoryExportListRequestSchema.safeParse({
+        inventoryChannels.exportList.request.safeParse({
           query: '',
           holderScope: 'TOTAL',
           serviceState,
@@ -110,7 +112,7 @@ describe('typed IPC request schemas', () => {
 
   it('rejects the withdrawn service state filter', () => {
     expect(
-      inventorySearchRequestSchema.safeParse({
+      inventoryChannels.search.request.safeParse({
         query: '',
         limit: 50,
         offset: 0,
@@ -118,7 +120,7 @@ describe('typed IPC request schemas', () => {
       }).success,
     ).toBe(false);
     expect(
-      inventoryExportListRequestSchema.safeParse({
+      inventoryChannels.exportList.request.safeParse({
         query: '',
         holderScope: 'TOTAL',
         serviceState: 'WITHDRAWN',
@@ -137,14 +139,14 @@ describe('typed IPC request schemas', () => {
       categoryId: null,
     };
 
-    expect(inventoryCreateRequestSchema.safeParse(request).success).toBe(false);
+    expect(inventoryChannels.create.request.safeParse(request).success).toBe(false);
     expect(
-      inventoryCreateRequestSchema.safeParse({ ...request, attachedDocumentId: null }).success,
+      inventoryChannels.create.request.safeParse({ ...request, attachedDocumentId: null }).success,
     ).toBe(true);
   });
 
   it('rejects a service term on card creation', () => {
-    const result = inventoryCreateRequestSchema.safeParse({
+    const result = inventoryChannels.create.request.safeParse({
       inventoryNumber: 'INV-1',
       name: 'Printer',
       unit: 'шт.',
@@ -173,13 +175,13 @@ describe('typed IPC request schemas', () => {
       },
     };
 
-    expect(inventoryUpdateRequestSchema.parse(request)).toEqual(request);
+    expect(inventoryChannels.update.request.parse(request)).toEqual(request);
   });
 
   it.each([{ kind: 'KEEP' }, { kind: 'SET', parts: { years: 1, months: 2, days: 3 } }])(
     'rejects the removed service term change %o',
     (serviceTermChange) => {
-      const result = inventoryUpdateRequestSchema.safeParse({
+      const result = inventoryChannels.update.request.safeParse({
         id: 'inventory-1',
         request: {
           inventoryNumber: 'INV-1',
@@ -198,7 +200,7 @@ describe('typed IPC request schemas', () => {
   );
 
   it('rejects unknown inventory update fields', () => {
-    const result = inventoryUpdateRequestSchema.safeParse({
+    const result = inventoryChannels.update.request.safeParse({
       id: 'inventory-1',
       request: {
         inventoryNumber: 'INV-1',
@@ -1049,12 +1051,12 @@ describe('preload accounting API', () => {
     const api = createAccountingApi(async () => ({ ok: true, value: undefined }));
 
     expect(Object.keys(api)).toEqual([
-      'inventory',
       'data',
       'home',
       'documentTemplates',
       'generatedDocuments',
       'documents',
+      'inventory',
       'documentTypes',
       'locations',
       'operations',
@@ -1225,22 +1227,22 @@ describe('preload accounting API', () => {
     const routes = [
       {
         invoke: () => api.inventory.search({ query: 'printer' }),
-        channel: ipcChannels.inventorySearch,
+        channel: inventoryChannels.search.name,
         request: { query: 'printer' },
       },
       {
-        invoke: () => api.inventory.getCard('inventory-1'),
-        channel: ipcChannels.inventoryGetCard,
+        invoke: () => api.inventory.getCard({ id: 'inventory-1' }),
+        channel: inventoryChannels.getCard.name,
         request: { id: 'inventory-1' },
       },
       {
         invoke: () => api.inventory.create(inventoryCreateRequest),
-        channel: ipcChannels.inventoryCreate,
+        channel: inventoryChannels.create.name,
         request: inventoryCreateRequest,
       },
       {
-        invoke: () => api.inventory.update('inventory-1', inventoryUpdateRequest),
-        channel: ipcChannels.inventoryUpdate,
+        invoke: () => api.inventory.update({ id: 'inventory-1', request: inventoryUpdateRequest }),
+        channel: inventoryChannels.update.name,
         request: { id: 'inventory-1', request: inventoryUpdateRequest },
       },
       {
@@ -1249,7 +1251,7 @@ describe('preload accounting API', () => {
             inventoryItemId: 'inventory-1',
             documentId: 'document-1',
           }),
-        channel: ipcChannels.inventoryAttachDocument,
+        channel: inventoryChannels.attachDocument.name,
         request: { inventoryItemId: 'inventory-1', documentId: 'document-1' },
       },
       {
@@ -1258,22 +1260,22 @@ describe('preload accounting API', () => {
             inventoryItemId: 'inventory-1',
             documentId: 'document-1',
           }),
-        channel: ipcChannels.inventoryDetachDocument,
+        channel: inventoryChannels.detachDocument.name,
         request: { inventoryItemId: 'inventory-1', documentId: 'document-1' },
       },
       {
-        invoke: () => api.inventory.archive('inventory-1'),
-        channel: ipcChannels.inventoryArchive,
+        invoke: () => api.inventory.archive({ id: 'inventory-1' }),
+        channel: inventoryChannels.archive.name,
         request: { id: 'inventory-1' },
       },
       {
         invoke: () => api.inventory.exportList({ query: '', holderScope: 'HOLDER' }),
-        channel: ipcChannels.inventoryExportList,
+        channel: inventoryChannels.exportList.name,
         request: { query: '', holderScope: 'HOLDER' },
       },
       {
         invoke: () => api.inventory.openExport({ filePath: '/tmp/export.xlsx' }),
-        channel: ipcChannels.inventoryOpenExport,
+        channel: inventoryChannels.openExport.name,
         request: { filePath: '/tmp/export.xlsx' },
       },
       {
@@ -1887,11 +1889,14 @@ type TestIpcServices = IpcServices & {
   documents: DocumentsModule['commands'];
   documentQueries: DocumentsModule['queries'];
   recordTags: Pick<RecordTagCommands, 'setDocumentTags' | 'setOperationTags'>;
+  inventory: InventoryModule['commands'];
+  inventoryQueries: InventoryModule['queries'];
+  inventoryDocuments: InventoryModule['documents'];
+  inventoryExport: InventoryModule['export'];
 };
 
 function createStubIpcServices(): TestIpcServices {
   const successfulVoid = async () => ({ ok: true as const, value: undefined });
-  const emptyPage = async () => ({ items: [], total: 0, limit: 50, offset: 0 });
   const missingTemplate = async () => ({
     ok: false as const,
     error: { code: 'TEMPLATE_NOT_FOUND' as const, message: 'missing' },
@@ -1925,8 +1930,6 @@ function createStubIpcServices(): TestIpcServices {
     },
     inventoryDocuments: { attach: successfulVoid, detach: successfulVoid },
     inventory: {
-      search: emptyPage,
-      getCard: async () => null,
       create: async () => ({
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
@@ -1937,9 +1940,15 @@ function createStubIpcServices(): TestIpcServices {
       }),
       archive: successfulVoid,
     },
+    inventoryQueries: {
+      search: async () => ({ ok: true, value: { items: [], total: 0, limit: 50, offset: 0 } }),
+      getCard: async () => ({ ok: true, value: null }),
+    },
     inventoryExport: {
-      describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 1 }),
-      execute: async () => ({ ok: true, value: { rowCount: 1 } }),
+      execute: async () => ({
+        ok: true,
+        value: { status: 'CREATED', filePath: '/home/перелік.xlsx', rowCount: 1 },
+      }),
     },
     operations: {
       rebuildBalances: async () => ({
@@ -2177,6 +2186,10 @@ function registerForTest(
         | 'documents'
         | 'documentQueries'
         | 'recordTags'
+        | 'inventory'
+        | 'inventoryQueries'
+        | 'inventoryDocuments'
+        | 'inventoryExport'
       >
     >,
   trusted = true,
@@ -2187,6 +2200,7 @@ function registerForTest(
     readonly chooseBackupSource?: () => Promise<string | null>;
     readonly relaunchApplication?: () => void;
     readonly rememberExportedFile?: (filePath: string) => void;
+    readonly diagnostics?: { readonly error: ReturnType<typeof vi.fn> };
     readonly openExportedFile?: (filePath: string) => Promise<OpenExportedFileOutcome>;
     readonly chooseTemplateSource?: () => Promise<{ fileName: string; bytes: Uint8Array } | null>;
     readonly chooseGeneratedDestination?: (suggestedFileName: string) => Promise<string | null>;
@@ -2198,7 +2212,7 @@ function registerForTest(
   } = {},
 ) {
   const handlers = new Map<string, IpcHandler>();
-  const diagnostics = { error: vi.fn() };
+  const diagnostics = capabilities.diagnostics ?? { error: vi.fn() };
   registerHandlers({
     registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
     services,
@@ -2251,6 +2265,24 @@ function registerForTest(
       queries: services.documentTypeQueries ?? defaults.documentTypeQueries,
     },
   );
+  registerInventoryIpc(
+    createHandle({
+      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+      isTrustedSender: () => trusted,
+      diagnostics,
+    }),
+    {
+      commands: services.inventory ?? defaults.inventory,
+      queries: services.inventoryQueries ?? defaults.inventoryQueries,
+      documents: services.inventoryDocuments ?? defaults.inventoryDocuments,
+      export: services.inventoryExport ?? defaults.inventoryExport,
+      files: {
+        chooseExportDestination: capabilities.chooseExportDestination ?? (async () => null),
+        rememberExportedFile: capabilities.rememberExportedFile ?? vi.fn(),
+        openExportedFile: capabilities.openExportedFile ?? (async () => ({ status: 'OPENED' })),
+      },
+    },
+  );
   registerDocumentsIpc(
     createHandle({
       registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
@@ -2272,7 +2304,7 @@ function servicesWithData(overrides: Partial<IpcServices['data']>): TestIpcServi
 }
 
 function servicesWithInventoryExport(
-  overrides: Partial<IpcServices['inventoryExport']>,
+  overrides: Partial<InventoryModule['export']>,
 ): TestIpcServices {
   const services = createStubIpcServices();
   return { ...services, inventoryExport: { ...services.inventoryExport, ...overrides } };
@@ -2289,6 +2321,7 @@ describe('main-process IPC handlers', () => {
         ...Object.values(operationTypesChannels).map((channel) => channel.name),
         ...Object.values(documentTypesChannels).map((channel) => channel.name),
         ...Object.values(documentsChannels).map((channel) => channel.name),
+        ...Object.values(inventoryChannels).map((channel) => channel.name),
       ].sort(),
     );
   });
@@ -2671,12 +2704,12 @@ describe('main-process IPC handlers', () => {
       categoryId: null,
     };
 
-    const result = await handlers.get(ipcChannels.inventoryUpdate)?.({} as never, {
+    const result = await handlers.get(inventoryChannels.update.name)?.({} as never, {
       id: 'inventory-1',
       request,
     });
 
-    expect(update).toHaveBeenCalledWith('inventory-1', request);
+    expect(update).toHaveBeenCalledWith({ id: 'inventory-1', request });
     expect(result).toEqual({
       ok: false,
       error: {
@@ -2697,7 +2730,7 @@ describe('main-process IPC handlers', () => {
     });
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.inventoryUpdate)?.({} as never, {
+    const result = await handlers.get(inventoryChannels.update.name)?.({} as never, {
       id: 'inventory-1',
       request: {
         inventoryNumber: 'INV-1',
@@ -2724,7 +2757,7 @@ describe('main-process IPC handlers', () => {
     services.inventory.update = vi.fn(services.inventory.update);
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.inventoryUpdate)?.({} as never, {
+    const result = await handlers.get(inventoryChannels.update.name)?.({} as never, {
       id: 'inventory-1',
       request: {
         inventoryNumber: 'INV-1',
@@ -2745,7 +2778,7 @@ describe('main-process IPC handlers', () => {
     services.inventory.update = vi.fn(services.inventory.update);
     const { handlers } = registerForTest(services, false);
 
-    const result = await handlers.get(ipcChannels.inventoryUpdate)?.({} as never, {
+    const result = await handlers.get(inventoryChannels.update.name)?.({} as never, {
       id: 'inventory-1',
       request: {
         inventoryNumber: 'INV-1',
@@ -2766,10 +2799,10 @@ describe('main-process IPC handlers', () => {
 
   it('rejects an untrusted sender before calling a query', async () => {
     const services = createStubIpcServices();
-    services.inventory.search = vi.fn(services.inventory.search);
+    services.inventoryQueries.search = vi.fn(services.inventoryQueries.search);
     const { handlers } = registerForTest(services, false);
 
-    const result = await handlers.get(ipcChannels.inventorySearch)?.({} as never, { query: '' });
+    const result = await handlers.get(inventoryChannels.search.name)?.({} as never, { query: '' });
 
     expect(result).toEqual({
       ok: false,
@@ -2778,12 +2811,12 @@ describe('main-process IPC handlers', () => {
         message: 'Запит надійшов із недозволеного контексту',
       },
     });
-    expect(services.inventory.search).not.toHaveBeenCalled();
+    expect(services.inventoryQueries.search).not.toHaveBeenCalled();
   });
 
   it('returns serializable query values and removes application error details', async () => {
     const services = createStubIpcServices();
-    services.inventory.getCard = async () => null;
+    services.inventoryQueries.getCard = async () => ({ ok: true, value: null });
     services.operations.deletePosted = async () => ({
       ok: false,
       error: {
@@ -2794,7 +2827,7 @@ describe('main-process IPC handlers', () => {
     });
     const { handlers } = registerForTest(services);
 
-    const queryResult = await handlers.get(ipcChannels.inventoryGetCard)?.({} as never, {
+    const queryResult = await handlers.get(inventoryChannels.getCard.name)?.({} as never, {
       id: 'inventory-1',
     });
     const commandResult = await handlers.get(operationsChannels.deletePosted.name)?.({} as never, {
@@ -2810,12 +2843,12 @@ describe('main-process IPC handlers', () => {
 
   it('contains thrown exceptions and emits only diagnostic metadata', async () => {
     const services = createStubIpcServices();
-    services.inventory.search = async () => {
+    services.inventoryQueries.search = async () => {
       throw new Error('inventory 007 personal-name');
     };
     const { handlers, diagnostics } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.inventorySearch)?.({} as never, { query: '' });
+    const result = await handlers.get(inventoryChannels.search.name)?.({} as never, { query: '' });
 
     expect(result).toEqual({
       ok: false,
@@ -2826,41 +2859,26 @@ describe('main-process IPC handlers', () => {
     });
     expect(diagnostics.error).toHaveBeenCalledWith({
       code: 'INTERNAL_ERROR',
-      module: ipcChannels.inventorySearch,
+      module: inventoryChannels.search.name,
       error: expect.any(Error),
     });
   });
 
   it('returns INTERNAL_ERROR even when diagnostics also fail', async () => {
     const services = createStubIpcServices();
-    services.inventory.search = async () => {
+    services.inventoryQueries.search = async () => {
       throw new Error('database failure');
     };
-    const handlers = new Map<string, IpcHandler>();
-    registerHandlers({
-      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
-      services,
-      isTrustedSender: () => true,
+    const { handlers } = registerForTest(services, true, {
       diagnostics: {
-        error: () => {
+        error: vi.fn(() => {
           throw new Error('read-only log directory');
-        },
+        }),
       },
-      chooseBackupDestination: async () => null,
-      chooseExportDestination: async () => null,
-      revealDatabase: vi.fn(),
-      rememberExportedFile: vi.fn(),
-      openExportedFile: async () => ({ status: 'OPENED' }),
-      chooseBackupSource: async () => null,
-      relaunchApplication: vi.fn(),
-      chooseTemplateSource: async () => null,
-      chooseGeneratedDestination: async () => null,
-      writeFile: vi.fn(),
-      openReadOnlyCopy: async () => ({ status: 'OPENED' }),
     });
 
     await expect(
-      handlers.get(ipcChannels.inventorySearch)?.({} as never, { query: '' }),
+      handlers.get(inventoryChannels.search.name)?.({} as never, { query: '' }),
     ).resolves.toEqual({
       ok: false,
       error: {
@@ -2872,7 +2890,7 @@ describe('main-process IPC handlers', () => {
 
   it('diagnoses typed query failures without exposing exception details', async () => {
     const services = createStubIpcServices();
-    services.inventory.search = async () => {
+    services.home.execute = async () => {
       throw new CatalogQueryError(
         'CATALOG_VALUE_OVERFLOW',
         'Облікове значення перевищує безпечний діапазон',
@@ -2880,7 +2898,7 @@ describe('main-process IPC handlers', () => {
     };
     const { handlers, diagnostics } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.inventorySearch)?.({} as never, { query: '' });
+    const result = await handlers.get(ipcChannels.homeGetDashboard)?.({} as never, undefined);
 
     expect(result).toEqual({
       ok: false,
@@ -2892,7 +2910,7 @@ describe('main-process IPC handlers', () => {
     expect(result).not.toHaveProperty('error.stack');
     expect(diagnostics.error).toHaveBeenCalledWith({
       code: 'CATALOG_VALUE_OVERFLOW',
-      module: ipcChannels.inventorySearch,
+      module: ipcChannels.homeGetDashboard,
       error: expect.any(CatalogQueryError),
     });
   });
@@ -2901,7 +2919,7 @@ describe('main-process IPC handlers', () => {
     const services = createStubIpcServices();
     const { handlers, diagnostics } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.inventoryCreate)?.({} as never, {
+    const result = await handlers.get(inventoryChannels.create.name)?.({} as never, {
       inventoryNumber: 'INV-SECRET',
       name: 'Sensitive printer',
       unit: 'шт.',
@@ -2918,38 +2936,23 @@ describe('main-process IPC handlers', () => {
     });
     expect(diagnostics.error).toHaveBeenCalledWith({
       code: 'STORAGE_FAILURE',
-      module: ipcChannels.inventoryCreate,
+      module: inventoryChannels.create.name,
       error: expect.any(Error),
     });
   });
 
   it('keeps routine storage results stable when diagnostics also fail', async () => {
     const services = createStubIpcServices();
-    const handlers = new Map<string, IpcHandler>();
-    registerHandlers({
-      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
-      services,
-      isTrustedSender: () => true,
+    const { handlers } = registerForTest(services, true, {
       diagnostics: {
-        error: () => {
+        error: vi.fn(() => {
           throw new Error('read-only log directory');
-        },
+        }),
       },
-      chooseBackupDestination: async () => null,
-      chooseExportDestination: async () => null,
-      revealDatabase: vi.fn(),
-      rememberExportedFile: vi.fn(),
-      openExportedFile: async () => ({ status: 'OPENED' }),
-      chooseBackupSource: async () => null,
-      relaunchApplication: vi.fn(),
-      chooseTemplateSource: async () => null,
-      chooseGeneratedDestination: async () => null,
-      writeFile: vi.fn(),
-      openReadOnlyCopy: async () => ({ status: 'OPENED' }),
     });
 
     await expect(
-      handlers.get(ipcChannels.inventoryCreate)?.({} as never, {
+      handlers.get(inventoryChannels.create.name)?.({} as never, {
         inventoryNumber: 'INV-SECRET',
         name: 'Sensitive printer',
         unit: 'шт.',
@@ -3310,7 +3313,7 @@ describe('redacted diagnostics', () => {
 
       logger.error({
         code: 'INTERNAL_ERROR',
-        module: ipcChannels.inventorySearch,
+        module: inventoryChannels.search.name,
         error: new Error(
           `${inventoryNumber} ${inventoryName} ${responsiblePerson} ${documentNumber} quantity=87654321 price=987654321 ${note}`,
         ),
@@ -3321,7 +3324,7 @@ describe('redacted diagnostics', () => {
         timestamp: '2026-08-13T09:00:00.000Z',
         severity: 'ERROR',
         code: 'INTERNAL_ERROR',
-        module: ipcChannels.inventorySearch,
+        module: inventoryChannels.search.name,
       });
       expect(JSON.parse(record).stack).toEqual([expect.stringMatching(/^tests:\d+:\d+$/)]);
       expect(record).not.toContain('ipc-handlers.test.ts');
@@ -3351,7 +3354,7 @@ describe('redacted diagnostics', () => {
 
       logger.error({
         code: 'INTERNAL_ERROR',
-        module: ipcChannels.inventorySearch,
+        module: inventoryChannels.search.name,
         error,
       });
 
@@ -3379,7 +3382,7 @@ describe('redacted diagnostics', () => {
       expect(() =>
         logger.error({
           code: 'INTERNAL_ERROR',
-          module: ipcChannels.inventorySearch,
+          module: inventoryChannels.search.name,
           error: new Error('hidden'),
         }),
       ).not.toThrow();
@@ -3437,7 +3440,9 @@ describe('IPC composition', () => {
         closeWorkingDatabase: () => database.close(),
       });
 
-      await expect(services.inventory.search({ query: '' })).resolves.toEqual({
+      await expect(
+        searchInventory(createInventory(database.sqlite), { query: '' }),
+      ).resolves.toEqual({
         items: [],
         total: 0,
         limit: 50,
@@ -3690,112 +3695,95 @@ describe('data channels', () => {
 });
 
 describe('inventory export channel', () => {
-  it('refuses an empty selection without ever opening the save dialog', async () => {
-    const chooseExportDestination = vi.fn(async () => '/home/перелік.xlsx');
-    const { handlers } = registerForTest(
-      servicesWithInventoryExport({
-        describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 0 }),
-      }),
-      true,
-      { chooseExportDestination },
+  it('hands the filters, the scope and the save dialog to the export and returns its result', async () => {
+    const execute = vi.fn(
+      async (input: Parameters<InventoryModule['export']['execute']>[0]) => {
+        await input.chooseDestination('Перелік майна.xlsx');
+        return {
+          ok: true as const,
+          value: {
+            status: 'CREATED' as const,
+            filePath: '/home/documents/перелік.xlsx',
+            rowCount: 3,
+          },
+        };
+      },
     );
-
-    const result = await handlers.get(ipcChannels.inventoryExportList)?.({} as IpcMainInvokeEvent, {
-      query: '',
-      holderScope: 'HOLDER',
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      error: { code: 'EXPORT_EMPTY_SELECTION', message: expect.any(String) },
-    });
-    expect(chooseExportDestination).not.toHaveBeenCalled();
-  });
-
-  it('returns a cancelled outcome when the user closes the save dialog', async () => {
-    const { handlers } = registerForTest(
-      servicesWithInventoryExport({
-        describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 3 }),
-        execute: vi.fn(),
-      }),
-      true,
-      { chooseExportDestination: vi.fn(async () => null) },
-    );
-
-    const result = await handlers.get(ipcChannels.inventoryExportList)?.({} as IpcMainInvokeEvent, {
-      query: '',
-      holderScope: 'HOLDER',
-    });
-
-    expect(result).toEqual({ ok: true, value: { status: 'CANCELLED' } });
-  });
-
-  it('passes the suggested file name to the dialog and writes at the chosen path', async () => {
-    const execute = vi.fn(async () => ({ ok: true as const, value: { rowCount: 3 } }));
     const chooseExportDestination = vi.fn(async () => '/home/documents/перелік.xlsx');
-    const { handlers } = registerForTest(
-      servicesWithInventoryExport({
-        describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 3 }),
-        execute,
-      }),
-      true,
-      { chooseExportDestination },
-    );
+    const { handlers } = registerForTest(servicesWithInventoryExport({ execute }), true, {
+      chooseExportDestination,
+    });
 
-    const result = await handlers.get(ipcChannels.inventoryExportList)?.({} as IpcMainInvokeEvent, {
+    const result = await handlers.get(inventoryChannels.exportList.name)?.({} as IpcMainInvokeEvent, {
       query: '',
       locationId: 'location-1',
       holderScope: 'TOTAL',
     });
 
-    expect(chooseExportDestination).toHaveBeenCalledWith('Перелік майна.xlsx');
     expect(execute).toHaveBeenCalledWith({
       filters: { query: '', locationId: 'location-1' },
       holderScope: 'TOTAL',
-      destinationPath: '/home/documents/перелік.xlsx',
+      chooseDestination: chooseExportDestination,
     });
+    expect(chooseExportDestination).toHaveBeenCalledWith('Перелік майна.xlsx');
     expect(result).toEqual({
       ok: true,
       value: { status: 'CREATED', filePath: '/home/documents/перелік.xlsx', rowCount: 3 },
     });
   });
 
-  it('surfaces a write failure from the use case as the channel result', async () => {
+  it('surfaces the refusals of the export as the channel result', async () => {
     const { handlers } = registerForTest(
       servicesWithInventoryExport({
-        describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 3 }),
         execute: async () => ({
           ok: false,
-          error: { code: 'EXPORT_WRITE_FAILURE', message: 'тека недоступна' },
+          error: { code: 'EXPORT_EMPTY_SELECTION', message: 'порожньо' },
         }),
       }),
-      true,
-      { chooseExportDestination: vi.fn(async () => '/home/перелік.xlsx') },
     );
 
-    const result = await handlers.get(ipcChannels.inventoryExportList)?.({} as IpcMainInvokeEvent, {
+    const result = await handlers.get(inventoryChannels.exportList.name)?.({} as IpcMainInvokeEvent, {
       query: '',
       holderScope: 'HOLDER',
     });
 
     expect(result).toEqual({
       ok: false,
-      error: { code: 'EXPORT_WRITE_FAILURE', message: 'тека недоступна' },
+      error: { code: 'EXPORT_EMPTY_SELECTION', message: 'порожньо' },
     });
+  });
+
+  it('returns a cancelled outcome without remembering a file', async () => {
+    const rememberExportedFile = vi.fn();
+    const { handlers } = registerForTest(
+      servicesWithInventoryExport({ execute: async () => ({ ok: true, value: { status: 'CANCELLED' } }) }),
+      true,
+      { rememberExportedFile },
+    );
+
+    const result = await handlers.get(inventoryChannels.exportList.name)?.({} as IpcMainInvokeEvent, {
+      query: '',
+      holderScope: 'HOLDER',
+    });
+
+    expect(result).toEqual({ ok: true, value: { status: 'CANCELLED' } });
+    expect(rememberExportedFile).not.toHaveBeenCalled();
   });
 
   it('remembers a written export so its notification button may open it', async () => {
     const rememberExportedFile = vi.fn();
     const { handlers } = registerForTest(
       servicesWithInventoryExport({
-        describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 3 }),
-        execute: async () => ({ ok: true as const, value: { rowCount: 3 } }),
+        execute: async () => ({
+          ok: true,
+          value: { status: 'CREATED', filePath: '/home/перелік.xlsx', rowCount: 3 },
+        }),
       }),
       true,
-      { chooseExportDestination: vi.fn(async () => '/home/перелік.xlsx'), rememberExportedFile },
+      { rememberExportedFile },
     );
 
-    await handlers.get(ipcChannels.inventoryExportList)?.({} as IpcMainInvokeEvent, {
+    await handlers.get(inventoryChannels.exportList.name)?.({} as IpcMainInvokeEvent, {
       query: '',
       holderScope: 'HOLDER',
     });
@@ -3807,17 +3795,16 @@ describe('inventory export channel', () => {
     const rememberExportedFile = vi.fn();
     const { handlers } = registerForTest(
       servicesWithInventoryExport({
-        describe: async () => ({ suggestedFileName: 'Перелік майна.xlsx', rowCount: 3 }),
         execute: async () => ({
           ok: false,
           error: { code: 'EXPORT_WRITE_FAILURE', message: 'тека недоступна' },
         }),
       }),
       true,
-      { chooseExportDestination: vi.fn(async () => '/home/перелік.xlsx'), rememberExportedFile },
+      { rememberExportedFile },
     );
 
-    await handlers.get(ipcChannels.inventoryExportList)?.({} as IpcMainInvokeEvent, {
+    await handlers.get(inventoryChannels.exportList.name)?.({} as IpcMainInvokeEvent, {
       query: '',
       holderScope: 'HOLDER',
     });
@@ -3830,7 +3817,7 @@ describe('inventory export channel', () => {
       openExportedFile: async () => ({ status: 'REVEALED' }),
     });
 
-    const result = await handlers.get(ipcChannels.inventoryOpenExport)?.({} as IpcMainInvokeEvent, {
+    const result = await handlers.get(inventoryChannels.openExport.name)?.({} as IpcMainInvokeEvent, {
       filePath: '/home/перелік.xlsx',
     });
 
@@ -3845,7 +3832,7 @@ describe('inventory export channel', () => {
       }),
     });
 
-    const result = await handlers.get(ipcChannels.inventoryOpenExport)?.({} as IpcMainInvokeEvent, {
+    const result = await handlers.get(inventoryChannels.openExport.name)?.({} as IpcMainInvokeEvent, {
       filePath: '/etc/passwd',
     });
 
@@ -3861,8 +3848,8 @@ describe('inventory export channel', () => {
 
 describe('inventory document link IPC', () => {
   it.each([
-    [ipcChannels.inventoryAttachDocument, 'attach'],
-    [ipcChannels.inventoryDetachDocument, 'detach'],
+    [inventoryChannels.attachDocument.name, 'attach'],
+    [inventoryChannels.detachDocument.name, 'detach'],
   ] as const)(
     '%s validates input and sender before forwarding the exact pair',
     async (channel, action) => {

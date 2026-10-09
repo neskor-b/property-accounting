@@ -5,20 +5,8 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import type {
-  InventoryCardDto,
-  InventoryExportOpenOutcomeDto,
-  InventoryExportOutcomeDto,
-  InventorySummaryDto,
-  PageDto,
-} from '../../../shared/contracts';
-import type {
-  InventoryCreateRequest,
-  InventoryUpdateRequest,
-  InventoryExportListRequest,
-  InventoryOpenExportRequest,
-  InventorySearchRequest,
-} from '../../../shared/schemas';
+import type { PageDto } from '../../../shared/contracts';
+import type { InventoryCardDto, InventoryCreateRequest, InventoryExportListRequest, InventoryExportOpenOutcomeDto, InventoryExportOutcomeDto, InventoryOpenExportRequest, InventorySearchRequest, InventorySummaryDto, InventoryUpdateRequest } from '../../../shared/inventory/contract';
 import { type SearchSelectOption, useSearchSelectSource } from '../../../renderer/lib/components';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateDocument } from '../../documents';
@@ -56,7 +44,7 @@ function inventoryCardOptions(inventoryId: string) {
     queryKey: inventoryKeys.detail(inventoryId),
     queryFn: (): Promise<InventoryCardDto | null> =>
       invokeAccountingApi(
-        () => window.accountingApi.inventory.getCard(inventoryId),
+        () => window.accountingApi.inventory.getCard({ id: inventoryId }),
         'Не вдалося завантажити картку майна',
       ),
     // A not-yet-chosen operation line carries `inventoryItemId === ''`, which the backend would
@@ -232,7 +220,7 @@ export function useInventoryUpdateMutation(inventoryId: string) {
   return useMutation({
     mutationFn: (request: InventoryUpdateRequest['request']) =>
       invokeAccountingApi(
-        () => window.accountingApi.inventory.update(inventoryId, request),
+        () => window.accountingApi.inventory.update({ id: inventoryId, request }),
         'Не вдалося зберегти зміни',
       ),
     onSuccess: async () =>
@@ -270,7 +258,7 @@ export function useInventoryArchiveMutation(inventoryId: string) {
   return useMutation({
     mutationFn: () =>
       invokeAccountingApi(
-        () => window.accountingApi.inventory.archive(inventoryId),
+        () => window.accountingApi.inventory.archive({ id: inventoryId }),
         'Не вдалося архівувати картку',
       ),
     onSuccess: async () =>

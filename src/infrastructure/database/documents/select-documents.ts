@@ -5,7 +5,7 @@ import type {
   LinkedOperationDto,
   LinkedOperationLineDto,
 } from '../../../shared/documents/contract';
-import { inventoryDocumentLinkPairs } from '../inventory-document-link-pairs';
+import { inventoryDocumentLinkPairs } from '../inventory/inventory-document-link-pairs';
 import { readTagsByRecord } from '../record-tags/sqlite-record-tag-reader';
 
 type DocumentRow = Omit<DocumentDto, 'isSigned' | 'tags'> & { readonly isSigned: number };

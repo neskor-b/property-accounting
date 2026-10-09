@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { Button, Form, Radio } from 'antd';
 import { useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
-import type { InventorySummaryDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import type { OperationPostRequest } from '../../../../shared/operations/contract';
 import { FormActions, FormSection, formFieldFor } from '../../../../renderer/lib/components';
 import { generateAccountingNumber } from '../../../../renderer/lib/generate-accounting-number';

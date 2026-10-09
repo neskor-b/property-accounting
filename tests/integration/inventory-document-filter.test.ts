@@ -2,7 +2,7 @@ import { createOperationCommands, createOperationFixture } from '../support/oper
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
+import { createInventory, searchInventory } from '../support/create-inventory';
 import { createDocuments } from '../support/create-documents';
 import { seedConfiguration } from '../support/seed-configuration';
 import { operationClock } from '../support/operation-clock';
@@ -28,7 +28,7 @@ function fixture() {
     now: () => new Date().toISOString(),
     today: () => '2026-10-05',
   };
-  const inventory = new SqliteInventoryRepository(sqlite, clock);
+  const inventory = createInventory(sqlite, clock);
   const operations = createOperationCommands(createOperationFixture(sqlite), operationClock);
   async function stock(cardId: string): Promise<void> {
     const holder = { locationId: 'loc-1', personId: null };
@@ -98,7 +98,7 @@ describe('inventory document filter', () => {
 
     expect(
       ids(
-        await inventory.search({
+        await searchInventory(inventory, {
           query: '',
           documentId: 'D1',
           state: 'ALL',
@@ -115,7 +115,7 @@ describe('inventory document filter', () => {
     operationLine('DRAFT', 'D2', 'A');
     manualLink('D2', 'A');
 
-    const page = await inventory.search({
+    const page = await searchInventory(inventory, {
       query: '',
       documentId: 'D2',
       state: 'ALL',
@@ -132,12 +132,12 @@ describe('inventory document filter', () => {
     manualLink('D1', 'A');
 
     expect(
-      (await inventory.search({ query: '', documentId: 'D3', state: 'ALL', limit: 200, offset: 0 }))
+      (await searchInventory(inventory, { query: '', documentId: 'D3', state: 'ALL', limit: 200, offset: 0 }))
         .total,
     ).toBe(0);
     expect(
       (
-        await inventory.search({
+        await searchInventory(inventory, {
           query: '',
           documentId: 'missing',
           state: 'ALL',
@@ -157,7 +157,7 @@ describe('inventory document filter', () => {
 
     expect(
       ids(
-        await inventory.search({
+        await searchInventory(inventory, {
           query: '',
           documentId: 'D1',
           locationId: 'loc-1',

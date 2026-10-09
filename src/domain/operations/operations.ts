@@ -1,4 +1,4 @@
-import type { Holder } from '../inventory';
+import type { Holder } from '../inventory/inventory';
 import type { MovementPrimitive } from './movement';
 
 export type OperationState = 'DRAFT' | 'POSTED';

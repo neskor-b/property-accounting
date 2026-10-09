@@ -1,3 +1,10 @@
+import {
+  createInventory,
+  inventoryCard,
+  inventoryExportRows,
+  searchInventory,
+  type TestInventory,
+} from '../support/create-inventory';
 import { createOperationCommands, createOperationFixture } from '../support/operation-fixture';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -6,18 +13,12 @@ import { join } from 'node:path';
 import type BetterSqlite3 from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import type {
-  CreateInventoryInput,
-  UpdateInventoryInput,
-} from '../../src/application/ports/catalog-repositories';
-import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
-import { formatServicePeriod } from '../../src/domain/inventory-service-term';
+  InventoryCreateRequest as CreateInventoryInput,
+  InventoryUpdateRequest,
+} from '../../src/shared/inventory/contract';
+import { formatServicePeriod } from '../../src/domain/inventory/inventory-service-term';
 import type { OperationDraft } from '../../src/domain/operations/operations';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import { SqliteInventoryRepository } from '../../src/infrastructure/database/sqlite-catalog-repositories';
-import { SqliteInventoryCardWriter } from '../../src/infrastructure/database/sqlite-inventory-card-writer';
-import { SqliteInventoryDocumentRepository } from '../../src/infrastructure/database/sqlite-inventory-document-repository';
-import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
-import { createReferences } from '../support/create-references';
 import { seedConfiguration } from '../support/seed-configuration';
 import { operationClock } from '../support/operation-clock';
 
@@ -51,7 +52,7 @@ function setup(cardDay = today) {
     INSERT INTO locations (id, name) VALUES ('loc-1', 'Склад'), ('loc-2', 'Підрозділ А');
     INSERT INTO responsible_people (id, name) VALUES ('person-petro', 'Петро');
   `);
-  const repository = new SqliteInventoryRepository(sqlite, {
+  const repository = createInventory(sqlite, {
     createId: randomUUID,
     now: () => new Date().toISOString(),
     today: () => cardDay,
@@ -111,8 +112,8 @@ function setup(cardDay = today) {
   return { sqlite, repository, addCard, post, storage, petro };
 }
 
-async function summaryOf(repository: SqliteInventoryRepository, id: string) {
-  const page = await repository.search({ query: '', ids: [id], state: 'ALL', limit: 1, offset: 0 });
+async function summaryOf(repository: TestInventory, id: string) {
+  const page = await searchInventory(repository, { query: '', ids: [id], state: 'ALL', limit: 1, offset: 0 });
   return page.items[0];
 }
 
@@ -161,7 +162,7 @@ describe('service state reads', () => {
       serviceState: { kind: 'STORED' },
       serviceStateText: 'на зберіганні',
     });
-    expect(await repository.getCard(id)).toMatchObject({
+    expect(await inventoryCard(repository, id)).toMatchObject({
       serviceState: { kind: 'STORED' },
       serviceStateText: 'на зберіганні',
     });
@@ -183,7 +184,7 @@ describe('service state reads', () => {
       serviceStateText: 'в експлуатації: 20 з 25 · найдовше: 7 днів',
     };
     expect(await summaryOf(base.repository, id)).toMatchObject(expected);
-    expect(await base.repository.getCard(id)).toMatchObject(expected);
+    expect(await inventoryCard(base.repository, id)).toMatchObject(expected);
   });
 
   it('a card whose every share is launched is in service from the oldest launch', async () => {
@@ -242,7 +243,7 @@ describe('card distribution by share', () => {
     const id = base.addCard();
     await launchTwenty(base, id);
 
-    const card = await base.repository.getCard(id);
+    const card = await inventoryCard(base.repository, id);
 
     expect(card?.holderDistribution).toEqual([
       {
@@ -287,7 +288,7 @@ describe('card distribution by share', () => {
     await base.post(id, { typeId: 'opening', date: '2026-01-01', quantityMilli: 2000 });
     await base.post(id, { typeId: 'commissioning', date: '2026-01-06', quantityMilli: 1000 });
 
-    const card = await base.repository.getCard(id);
+    const card = await inventoryCard(base.repository, id);
 
     expect(
       card?.holderDistribution.map((share) => [share.servedSince, share.servicePeriodText]),
@@ -302,7 +303,7 @@ describe('card distribution by share', () => {
     const id = base.addCard();
     await launchTwenty(base, id);
 
-    const [row] = await base.repository.listForExport({ query: '' });
+    const [row] = await inventoryExportRows(base.repository, { query: '' });
 
     expect(row?.holders.map((holder) => [holder.servedSince, holder.serviceText])).toEqual([
       [null, 'на зберіганні'],
@@ -333,7 +334,7 @@ describe('card distribution by share', () => {
       destination: base.petro,
     });
 
-    const card = await base.repository.getCard(id);
+    const card = await inventoryCard(base.repository, id);
     const byId = new Map(card?.operationHistory.map((entry) => [entry.id, entry]));
 
     expect(byId.get(received)).toMatchObject({
@@ -375,8 +376,8 @@ describe('service state filter', () => {
       ['PARTIAL', cards.partial],
       ['IN_SERVICE', cards.inService],
     ] as const) {
-      const page = await base.repository.search({ query: '', serviceState, limit: 50, offset: 0 });
-      const exported = await base.repository.listForExport({ query: '', serviceState });
+      const page = await searchInventory(base.repository, { query: '', serviceState, limit: 50, offset: 0 });
+      const exported = await inventoryExportRows(base.repository, { query: '', serviceState });
 
       expect(page.items.map((summary) => summary.id)).toEqual([id]);
       expect(page.total).toBe(1);
@@ -394,13 +395,13 @@ describe('service state filter', () => {
       await base.post(id, { typeId: 'commissioning', date: '2026-01-02' });
     }
 
-    const first = await base.repository.search({
+    const first = await searchInventory(base.repository, {
       query: '',
       serviceState: 'STORED',
       limit: 2,
       offset: 0,
     });
-    const second = await base.repository.search({
+    const second = await searchInventory(base.repository, {
       query: '',
       serviceState: 'STORED',
       limit: 2,
@@ -420,7 +421,7 @@ describe('service state filter', () => {
     const table = addCard('Стіл');
     await post(table, { typeId: 'opening', date: '2026-01-01' });
 
-    const page = await repository.search({
+    const page = await searchInventory(repository, {
       query: 'стілець',
       serviceState: 'STORED',
       limit: 50,
@@ -442,7 +443,7 @@ describe('category reads', () => {
       INSERT INTO inventory_item_categories (inventory_item_id, category_id) VALUES ('${categorized}', 'cat-1');
     `);
 
-    const all = await repository.search({ query: '', state: 'ALL', limit: 50, offset: 0 });
+    const all = await searchInventory(repository, { query: '', state: 'ALL', limit: 50, offset: 0 });
     expect(all.items.find((item) => item.id === categorized)).toMatchObject({
       categoryId: 'cat-1',
       categoryName: 'Меблі',
@@ -452,7 +453,7 @@ describe('category reads', () => {
       categoryName: null,
     });
 
-    const filtered = await repository.search({
+    const filtered = await searchInventory(repository, {
       query: '',
       categoryId: 'cat-1',
       state: 'ALL',
@@ -461,7 +462,7 @@ describe('category reads', () => {
     });
     expect(filtered.items.map((item) => item.id)).toEqual([categorized]);
 
-    const exported = await repository.listForExport({
+    const exported = await inventoryExportRows(repository, {
       query: '',
       categoryId: 'cat-1',
       state: 'ALL',
@@ -472,15 +473,7 @@ describe('category reads', () => {
 
 function createWriteServices() {
   const base = setup();
-  const system = { createId: randomUUID, now: () => new Date().toISOString() };
-  const inventory = new ManageInventory(
-    new SqliteTransactionRunner(base.sqlite),
-    new SqliteInventoryCardWriter(),
-    base.repository,
-    createReferences(base.sqlite).store,
-    system,
-    new SqliteInventoryDocumentRepository(),
-  );
+  const inventory = base.repository;
   base.sqlite.exec(`
     INSERT INTO inventory_categories (id, name) VALUES ('cat-1', 'Меблі'), ('cat-2', 'Техніка');
     INSERT INTO inventory_categories (id, name, is_active) VALUES ('cat-off', 'Застаріла', 0);
@@ -502,7 +495,7 @@ const create = (overrides: Partial<CreateInventoryInput> = {}): CreateInventoryI
   attachedDocumentId: null,
   ...overrides,
 });
-const update = (overrides: Partial<UpdateInventoryInput> = {}): UpdateInventoryInput => ({
+const update = (overrides: Partial<InventoryUpdateRequest['request']> = {}): InventoryUpdateRequest['request'] => ({
   ...details,
   categoryId: null,
   ...overrides,
@@ -518,7 +511,7 @@ describe('card writes with category', () => {
   it('creates a card with a category in one transaction', async () => {
     const { inventory } = createWriteServices();
 
-    const created = await inventory.create(create({ categoryId: 'cat-1' }));
+    const created = await inventory.commands.create(create({ categoryId: 'cat-1' }));
 
     expect(created).toMatchObject({
       ok: true,
@@ -529,7 +522,7 @@ describe('card writes with category', () => {
   it('refuses an unknown category', async () => {
     const { inventory, sqlite } = createWriteServices();
 
-    const created = await inventory.create(create({ categoryId: 'missing' }));
+    const created = await inventory.commands.create(create({ categoryId: 'missing' }));
 
     expect(created).toMatchObject({
       ok: false,
@@ -545,7 +538,7 @@ describe('card writes with category', () => {
   it('refuses a deactivated category newly chosen', async () => {
     const { inventory } = createWriteServices();
 
-    expect(await inventory.create(create({ categoryId: 'cat-off' }))).toMatchObject({
+    expect(await inventory.commands.create(create({ categoryId: 'cat-off' }))).toMatchObject({
       ok: false,
       error: { code: 'REFERENCE_INACTIVE', referenceType: 'INVENTORY_CATEGORY' },
     });
@@ -553,24 +546,21 @@ describe('card writes with category', () => {
 
   it('keeps a deactivated category already stored on the card', async () => {
     const { inventory, sqlite } = createWriteServices();
-    const created = await inventory.create(create({ categoryId: 'cat-1' }));
+    const created = await inventory.commands.create(create({ categoryId: 'cat-1' }));
     if (!created.ok) throw new Error('fixture');
     sqlite.exec("UPDATE inventory_categories SET is_active = 0 WHERE id = 'cat-1'");
 
-    const renamed = await inventory.update(
-      created.value.id,
-      update({ categoryId: 'cat-1', name: 'Шафа нова' }),
-    );
+    const renamed = await inventory.commands.update({ id: created.value.id, request: update({ categoryId: 'cat-1', name: 'Шафа нова' }) });
 
     expect(renamed).toMatchObject({ ok: true, value: { name: 'Шафа нова', categoryId: 'cat-1' } });
   });
 
   it('removes the category when the card is saved without one', async () => {
     const { inventory } = createWriteServices();
-    const created = await inventory.create(create({ categoryId: 'cat-1' }));
+    const created = await inventory.commands.create(create({ categoryId: 'cat-1' }));
     if (!created.ok) throw new Error('fixture');
 
-    expect(await inventory.update(created.value.id, update())).toMatchObject({
+    expect(await inventory.commands.update({ id: created.value.id, request: update() })).toMatchObject({
       ok: true,
       value: { categoryId: null, categoryName: null },
     });
@@ -578,11 +568,11 @@ describe('card writes with category', () => {
 
   it('refuses a taken inventory number, archived cards included', async () => {
     const { inventory, sqlite } = createWriteServices();
-    const first = await inventory.create(create());
+    const first = await inventory.commands.create(create());
     if (!first.ok) throw new Error('fixture');
     sqlite.prepare('UPDATE inventory_items SET is_active = 0 WHERE id = ?').run(first.value.id);
 
-    expect(await inventory.create(create())).toMatchObject({
+    expect(await inventory.commands.create(create())).toMatchObject({
       ok: false,
       error: { code: 'ACTIVE_INVENTORY_NUMBER_EXISTS' },
     });

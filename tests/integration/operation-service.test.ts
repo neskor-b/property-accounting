@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { allocateLineValue } from '../../src/domain/inventory';
+import { allocateLineValue } from '../../src/domain/inventory/inventory';
 import type { OperationDraft } from '../../src/domain/operations/operations';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteOperationJournal } from '../../src/infrastructure/database/operations/sqlite-operation-journal';

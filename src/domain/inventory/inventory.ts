@@ -1,5 +1,5 @@
-import { quantityScale, validateQuantityMilli, type QuantityError } from './quantity';
-import { err, ok, type Result } from './result';
+import { quantityScale, validateQuantityMilli, type QuantityError } from '../quantity';
+import { err, ok, type Result } from '../result';
 
 export type InventoryDetailsInput = {
   readonly inventoryNumber: string;

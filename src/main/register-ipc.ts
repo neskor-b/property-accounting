@@ -1,15 +1,12 @@
-import type { ManageInventoryDocuments } from '../application/use-cases/documents/manage-inventory-documents';
 import type { IpcMainInvokeEvent } from 'electron';
 import { z, type ZodType } from 'zod';
-import { CatalogQueryError } from '../application/ports/catalog-repositories';
-import type { ManageInventory } from '../application/use-cases/inventory/manage-inventory';
+import { CatalogQueryError } from '../application/ports/catalog-query-error';
 import type { OperationCommands } from '../application/operations/operation-commands';
 import type BetterSqlite3 from 'better-sqlite3';
 import type { ViewHome } from '../application/use-cases/home/view-home';
 import type { CreateBackup } from '../application/use-cases/data/create-backup';
 import type { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import type { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
-import type { ExportInventoryList } from '../application/use-cases/export/export-inventory-list';
 import type { OpenExportedFileOutcome } from './exported-files';
 import type { InflectTemplateValues } from '../application/use-cases/document-templates/inflect-template-values';
 import type { ManageDocumentTemplates } from '../application/use-cases/document-templates/manage-document-templates';
@@ -22,21 +19,12 @@ import type {
   BackupOutcomeDto,
   DatabaseLocationDto,
   DatabaseReplacementOutcomeDto,
-  InventoryExportOpenOutcomeDto,
-  InventoryExportOutcomeDto,
 } from '../shared/contracts';
 import type { PublicError, Result } from '../shared/ipc/result';
 import type { ChannelName } from '../shared/ipc/channel';
 import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
 import {
   dataCreateDatabaseRequestSchema,
-  identifierRequestSchema,
-  inventoryCreateRequestSchema,
-  inventoryDocumentLinkRequestSchema,
-  inventoryExportListRequestSchema,
-  inventoryOpenExportRequestSchema,
-  inventorySearchRequestSchema,
-  inventoryUpdateRequestSchema,
 } from '../shared/schemas';
 
 type ApplicationFailure = PublicError;
@@ -45,7 +33,6 @@ type ApplicationFailure = PublicError;
 export type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
 export type IpcServices = {
-  inventoryDocuments: Pick<ManageInventoryDocuments, 'attach' | 'detach'>;
   documentTemplates: Pick<
     ManageDocumentTemplates,
     | 'list'
@@ -64,8 +51,6 @@ export type IpcServices = {
     ManageGeneratedDocuments,
     'list' | 'getValues' | 'rename' | 'link' | 'unlink' | 'delete' | 'readFile'
   >;
-  inventory: Pick<ManageInventory, 'search' | 'getCard' | 'create' | 'update' | 'archive'>;
-  inventoryExport: Pick<ExportInventoryList, 'describe' | 'execute'>;
   data: {
     readonly rebuildBalances: OperationCommands<BetterSqlite3.Database>['rebuildBalances'];
     readonly createBackup: CreateBackup['execute'];
@@ -263,104 +248,13 @@ export function register<Request, Value>(
 }
 
 export function registerHandlers(input: RegisterIpcHandlersInput): void {
-  const {
-    inventory,
-    inventoryExport,
-    data,
-    home,
-  } = input.services;
+  const { data, home } = input.services;
   const command =
     (channel: IpcChannel) =>
     <Value>(value: ApplicationResult<Value>) =>
       publicResult({ result: value, diagnostics: input.diagnostics, channel });
 
   registerDocumentTemplateIpc(input);
-
-  register(input, {
-    channel: ipcChannels.inventoryAttachDocument,
-    schema: inventoryDocumentLinkRequestSchema,
-    invoke: (request) => input.services.inventoryDocuments.attach(request),
-    mapValue: command(ipcChannels.inventoryAttachDocument),
-  });
-  register(input, {
-    channel: ipcChannels.inventoryDetachDocument,
-    schema: inventoryDocumentLinkRequestSchema,
-    invoke: (request) => input.services.inventoryDocuments.detach(request),
-    mapValue: command(ipcChannels.inventoryDetachDocument),
-  });
-  register(input, {
-    channel: ipcChannels.inventorySearch,
-    schema: inventorySearchRequestSchema,
-    invoke: (request) => inventory.search(request),
-  });
-  register(input, {
-    channel: ipcChannels.inventoryGetCard,
-    schema: identifierRequestSchema,
-    invoke: ({ id }) => inventory.getCard(id),
-  });
-  register(input, {
-    channel: ipcChannels.inventoryCreate,
-    schema: inventoryCreateRequestSchema,
-    invoke: (request) => inventory.create(request),
-    mapValue: command(ipcChannels.inventoryCreate),
-  });
-  register(input, {
-    channel: ipcChannels.inventoryUpdate,
-    schema: inventoryUpdateRequestSchema,
-    invoke: ({ id, request }) => inventory.update(id, request),
-    mapValue: command(ipcChannels.inventoryUpdate),
-  });
-  register(input, {
-    channel: ipcChannels.inventoryArchive,
-    schema: identifierRequestSchema,
-    invoke: ({ id }) => inventory.archive(id),
-    mapValue: command(ipcChannels.inventoryArchive),
-  });
-  register(input, {
-    channel: ipcChannels.inventoryExportList,
-    schema: inventoryExportListRequestSchema,
-    invoke: async ({
-      holderScope,
-      ...filters
-    }): Promise<ApplicationResult<InventoryExportOutcomeDto>> => {
-      const description = await inventoryExport.describe({ filters });
-      // Authoritative check (decision 133 — the button in the renderer only gives quick feedback).
-      if (description.rowCount === 0) {
-        return {
-          ok: false,
-          error: {
-            code: 'EXPORT_EMPTY_SELECTION',
-            message: 'Немає майна для експорту за застосованими фільтрами',
-          },
-        };
-      }
-      const destinationPath = await input.chooseExportDestination(description.suggestedFileName);
-      if (destinationPath === null) {
-        return { ok: true, value: { status: 'CANCELLED' } };
-      }
-      const exported = await inventoryExport.execute({ filters, holderScope, destinationPath });
-      if (!exported.ok) {
-        return exported;
-      }
-      input.rememberExportedFile(destinationPath);
-      return {
-        ok: true,
-        value: { status: 'CREATED', filePath: destinationPath, rowCount: exported.value.rowCount },
-      };
-    },
-    mapValue: command(ipcChannels.inventoryExportList),
-  });
-  register(input, {
-    channel: ipcChannels.inventoryOpenExport,
-    schema: inventoryOpenExportRequestSchema,
-    invoke: async ({ filePath }): Promise<ApplicationResult<InventoryExportOpenOutcomeDto>> => {
-      const opened = await input.openExportedFile(filePath);
-      return opened.status === 'REFUSED'
-        ? { ok: false, error: { code: 'EXPORT_OPEN_FAILURE', message: opened.message } }
-        : { ok: true, value: { status: opened.status } };
-    },
-    mapValue: command(ipcChannels.inventoryOpenExport),
-  });
 
   register(input, {
     channel: ipcChannels.dataRebuildBalances,

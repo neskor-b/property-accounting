@@ -1,5 +1,5 @@
 import { Card, Col, Descriptions, Divider, Row, Statistic, Typography } from 'antd';
-import type { InventorySummaryDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
 import { formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/format-quantity';
 import { formatDateTime } from '../../../../renderer/lib/format-date';

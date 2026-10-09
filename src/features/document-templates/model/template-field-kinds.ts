@@ -1,10 +1,5 @@
-import type {
-  InflectedValueDto,
-  InflectionRequestDto,
-  InventorySummaryDto,
-  TemplateFieldCaseDto,
-  TemplateFieldKindDto,
-} from '../../../shared/contracts';
+import type { InflectedValueDto, InflectionRequestDto, TemplateFieldCaseDto, TemplateFieldKindDto } from '../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../shared/inventory/contract';
 import type { ReferenceKind } from '../../../shared/references/contract';
 import type { GrammaticalCase, TemplateFieldKind } from '../../../shared/schemas';
 import type { ResponsiblePersonDto } from '../../../shared/responsible-people/contract';

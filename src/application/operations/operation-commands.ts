@@ -1,4 +1,4 @@
-import type { BalanceDelta } from '../../domain/inventory';
+import type { BalanceDelta } from '../../domain/inventory/inventory';
 import { calculateDeltas } from '../../domain/operations/accounting';
 import {
   affectedBalanceKeys,

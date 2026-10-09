@@ -1,7 +1,7 @@
 import { Alert, Input, Modal, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
-import type { InventorySummaryDto } from '../../../../shared/contracts';
+import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import { useInventorySearchQuery } from '../../api/inventory-api';
 
 type Props = {

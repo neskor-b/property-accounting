@@ -2,10 +2,9 @@ import { createOperationCommands, createOperationFixture } from './operation-fix
 import { randomUUID } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import type BetterSqlite3 from 'better-sqlite3';
-import { ManageInventory } from '../../src/application/use-cases/inventory/manage-inventory';
 import { ResponsiblePeopleCommands } from '../../src/application/responsible-people/responsible-people-commands';
 import { addCalendarDays } from '../../src/domain/calendar-date';
-import type { Holder } from '../../src/domain/inventory';
+import type { Holder } from '../../src/domain/inventory/inventory';
 import type { MovementPrimitive } from '../../src/domain/operations/movement';
 import type { Result } from '../../src/domain/result';
 import { openDatabase } from '../../src/infrastructure/database/connection';
@@ -14,7 +13,7 @@ import { encodeBackupContainer } from '../../src/infrastructure/backup/backup-co
 import { SqliteLocationAssignmentWriter } from '../../src/infrastructure/database/locations/sqlite-location-assignment-writer';
 import { SqliteResponsiblePersonWriter } from '../../src/infrastructure/database/responsible-people/sqlite-responsible-person-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
-import { createManageInventory } from './create-manage-inventory';
+import { createInventory } from './create-inventory';
 import { createDocumentTypeCommands } from './document-type-commands';
 import { createOperationTypeCommands } from './operation-type-commands';
 import { createReferences } from './create-references';
@@ -74,7 +73,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
     createId: randomUUID,
     today: () => today,
   });
-  const inventory: ManageInventory<BetterSqlite3.Database> = createManageInventory(sqlite);
+  const inventory = createInventory(sqlite);
 
   const storageId = unwrap(
     await references.create({ kind: 'LOCATION', name: 'Склад' }),
@@ -142,7 +141,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
     categoryId: string | null;
   }): Promise<string> {
     return unwrap(
-      await inventory.create({
+      await inventory.commands.create({
         inventoryNumber: card.number,
         name: card.name,
         unit: 'шт.',

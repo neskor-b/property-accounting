@@ -1,4 +1,4 @@
-import type { InventoryCardDto } from '../../../shared/contracts';
+import type { InventoryCardDto } from '../../../shared/inventory/contract';
 
 type Share = InventoryCardDto['holderDistribution'][number];
 

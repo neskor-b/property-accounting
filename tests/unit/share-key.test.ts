@@ -10,7 +10,7 @@ import {
   sortedEligibleShares,
   takenShareValues,
 } from '../../src/features/operations/model/share-key';
-import type { InventorySummaryDto } from '../../src/shared/contracts';
+import type { InventorySummaryDto } from '../../src/shared/inventory/contract';
 import type { AvailableBalanceDto } from '../../src/shared/operations/contract';
 
 function line(inventoryItemId: string, servedSince: string): OperationLineInput {

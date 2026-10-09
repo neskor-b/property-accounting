@@ -1,11 +1,5 @@
-import type { OperationStateDto, BalanceCheckDto, BalanceHealthDto } from './operations/contract';
+import type { BalanceCheckDto, BalanceHealthDto } from './operations/contract';
 import type {
-  InventoryCreateRequest,
-  InventoryUpdateRequest,
-  InventoryDocumentLinkRequest,
-  InventoryExportListRequest,
-  InventoryOpenExportRequest,
-  InventorySearchRequest,
   GenerationValuesRequest,
   TemplateFieldKind,
   GrammaticalCase,
@@ -18,106 +12,6 @@ export type PageDto<Value> = {
   readonly total: number;
   readonly limit: number;
   readonly offset: number;
-};
-
-type ServiceTermPartsDto = {
-  readonly years: number;
-  readonly months: number;
-  readonly days: number;
-};
-
-/** Service state of a card by positive shares: `NONE` — no state, `STORED` — everything in
- * storage, `IN_SERVICE` — everything in service, `PARTIAL` — part of it (quantity in thousandths).
- * `since` and `term` — the earliest start. Dates are YYYY-MM-DD. */
-export type InventoryServiceStateDto =
-  | { readonly kind: 'NONE' }
-  | { readonly kind: 'STORED' }
-  | { readonly kind: 'IN_SERVICE'; readonly term: ServiceTermPartsDto; readonly since: string }
-  | {
-      readonly kind: 'PARTIAL';
-      readonly inServiceMilli: number;
-      readonly totalMilli: number;
-      readonly term: ServiceTermPartsDto;
-      readonly since: string;
-    };
-
-export type InventorySummaryDto = {
-  readonly id: string;
-  readonly inventoryNumber: string;
-  readonly name: string;
-  readonly unit: string;
-  readonly unitPriceMinor: number;
-  readonly bookId: string | null;
-  readonly bookName: string | null;
-  readonly categoryId: string | null;
-  readonly categoryName: string | null;
-  readonly sheet: string | null;
-  readonly isActive: boolean;
-  readonly serviceState: InventoryServiceStateDto;
-  readonly serviceStateText: string;
-  readonly totalQuantityMilli: number;
-  readonly totalValueMinor: number;
-  /** Balance within the applied holder filter (place and/or person); `null` when neither is
-   * applied. */
-  readonly holderQuantityMilli: number | null;
-  readonly holderValueMinor: number | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-};
-
-export type InventoryCardDto = InventorySummaryDto & {
-  /** One row per share: place, person, start. */
-  readonly holderDistribution: readonly {
-    readonly locationId: string;
-    readonly locationName: string;
-    readonly personId: string | null;
-    readonly personName: string | null;
-    /** Calendar date identifying the share; `null` — in storage. */
-    readonly servedSince: string | null;
-    readonly serviceText: string;
-    /** How long the share has been in service, e.g. «9 місяців»; `null` for a stored share. */
-    readonly servicePeriodText: string | null;
-    readonly quantityMilli: number;
-    readonly valueMinor: number;
-  }[];
-  readonly operationHistory: readonly InventoryOperationDto[];
-  readonly documents: readonly InventoryDocumentDto[];
-};
-
-export type InventoryOperationDto = {
-  readonly id: string;
-  readonly operationTypeId: string;
-  readonly operationTypeName: string;
-  readonly primitive: MovementPrimitive;
-  readonly state: OperationStateDto;
-  readonly operationDate: string;
-  readonly quantityMilli: number;
-  readonly documentId: string | null;
-  readonly documentNumber: string | null;
-  readonly documentTypeName: string | null;
-  readonly sourceLocationName: string | null;
-  readonly sourcePersonName: string | null;
-  readonly destinationLocationName: string | null;
-  readonly destinationPersonName: string | null;
-  /** Start date of the share on each side of the row; `null` — in storage or there is no party. */
-  readonly sourceServedSince: string | null;
-  readonly destinationServedSince: string | null;
-  readonly note: string | null;
-  readonly editedAt: string | null;
-};
-
-export type InventoryDocumentDto = {
-  readonly id: string;
-  readonly documentTypeId: string;
-  readonly documentTypeName: string;
-  readonly number: string | null;
-  readonly documentDate: string | null;
-  readonly statusId: string;
-  readonly statusName: string;
-  readonly isSigned: boolean;
-  readonly operationCount: number;
-  readonly isManuallyLinked: boolean;
-  readonly note: string | null;
 };
 
 export type HomeSummaryDto = {
@@ -186,15 +80,6 @@ export type BackupOutcomeDto =
       readonly createdAt: string;
       readonly schemaStamp: number;
     };
-
-export type InventoryExportOutcomeDto =
-  | { readonly status: 'CANCELLED' }
-  | { readonly status: 'CREATED'; readonly filePath: string; readonly rowCount: number };
-
-/** `REVEALED` — the system could not be asked to open the file, so it is shown in its folder. */
-export type InventoryExportOpenOutcomeDto = {
-  readonly status: 'OPENED' | 'REVEALED';
-};
 
 /** `emergencyCopy` — `null` when no copy preceded the new database (§10, decision 92). */
 export type DatabaseReplacementOutcomeDto =
@@ -384,20 +269,6 @@ export type LegacyAccountingApi = Readonly<{
     delete(id: string): Promise<Result<void>>;
     open(id: string): Promise<Result<OpenReadOnlyCopyOutcomeDto>>;
     saveAs(id: string): Promise<Result<{ readonly status: 'SAVED' | 'CANCELLED' }>>;
-  }>;
-  inventory: Readonly<{
-    attachDocument(request: InventoryDocumentLinkRequest): Promise<Result<void>>;
-    detachDocument(request: InventoryDocumentLinkRequest): Promise<Result<void>>;
-    search(request: InventorySearchRequest): Promise<Result<PageDto<InventorySummaryDto>>>;
-    getCard(id: string): Promise<Result<InventoryCardDto | null>>;
-    create(request: InventoryCreateRequest): Promise<Result<InventorySummaryDto>>;
-    update(
-      id: string,
-      request: InventoryUpdateRequest['request'],
-    ): Promise<Result<InventorySummaryDto>>;
-    archive(id: string): Promise<Result<void>>;
-    exportList(request: InventoryExportListRequest): Promise<Result<InventoryExportOutcomeDto>>;
-    openExport(request: InventoryOpenExportRequest): Promise<Result<InventoryExportOpenOutcomeDto>>;
   }>;
   data: Readonly<{
     rebuildBalances(): Promise<Result<BalanceCheckDto>>;

@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { err, ok, type Result } from '../../src/domain/result';
-import type { InventoryExportRow } from '../../src/application/ports/catalog-repositories';
 import type { DocumentQueries } from '../../src/application/documents/document-queries';
 import type { StorageFailure } from '../../src/application/storage-failure';
 import type { PageDto } from '../../src/shared/contracts';
@@ -8,11 +7,12 @@ import type { DocumentDto } from '../../src/shared/documents/contract';
 import type { ReferenceQuery } from '../../src/application/references/reference-query';
 import type { ReferenceDto, ReferenceKind } from '../../src/shared/references/contract';
 import type {
+  InventoryExportRow,
   SpreadsheetTable,
-  SpreadsheetWriteError,
   SpreadsheetWriter,
-} from '../../src/application/ports/spreadsheet-writer';
-import { ExportInventoryList } from '../../src/application/use-cases/export/export-inventory-list';
+  SpreadsheetWriteError,
+} from '../../src/application/inventory/ports';
+import { InventoryExport } from '../../src/application/inventory/inventory-export';
 
 // Built from local components, not an ISO/UTC string: the heading timestamp reads the machine's
 // local wall clock (this is a local single-user app), so the fixture must match on any CI timezone.
@@ -95,56 +95,83 @@ function buildRow(overrides: Partial<InventoryExportRow> = {}): InventoryExportR
   };
 }
 
-describe('ExportInventoryList.describe', () => {
-  it('names the file with just the date when no holder filter is applied', async () => {
-    const useCase = new ExportInventoryList(
-      { listForExport: async () => [buildRow()] },
-      new FakeReferenceQuery(),
+describe('InventoryExport — destination', () => {
+  async function suggestedNameFor(
+    filters: { query: string; personId?: string },
+    references = new FakeReferenceQuery(),
+  ) {
+    let suggested: string | null = null;
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([buildRow()]) },
+      references,
       new FakeSpreadsheetWriter(),
       new FakeDocumentQuery(),
       () => fixedNow,
     );
-
-    const description = await useCase.describe({ filters: { query: '' } });
-
-    expect(description).toEqual({
-      suggestedFileName: 'Перелік майна — 2026-09-22.xlsx',
-      rowCount: 1,
+    const result = await useCase.execute({
+      filters,
+      holderScope: 'HOLDER',
+      chooseDestination: async (name) => {
+        suggested = name;
+        return null;
+      },
     });
+    return { suggested, result };
+  }
+
+  it('names the file with just the date when no holder filter is applied', async () => {
+    expect((await suggestedNameFor({ query: '' })).suggested).toBe('Перелік майна — 2026-09-22.xlsx');
   });
 
   it("adds the resolved person's name under a person filter", async () => {
-    const useCase = new ExportInventoryList(
-      { listForExport: async () => [buildRow()] },
+    const { suggested } = await suggestedNameFor(
+      { query: '', personId: 'person-1' },
       new FakeReferenceQuery({ 'RESPONSIBLE_PERSON:person-1': reference('Бачурний А.М.') }),
-      new FakeSpreadsheetWriter(),
+    );
+    expect(suggested).toBe('Перелік майна — Бачурний А.М. — 2026-09-22.xlsx');
+  });
+
+  it('reports a cancelled dialog as an outcome and writes nothing', async () => {
+    const writer = new FakeSpreadsheetWriter();
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([buildRow()]) },
+      new FakeReferenceQuery(),
+      writer,
       new FakeDocumentQuery(),
       () => fixedNow,
     );
-
-    const description = await useCase.describe({
-      filters: { query: '', personId: 'person-1' },
+    const result = await useCase.execute({
+      filters: { query: '' },
+      holderScope: 'HOLDER',
+      chooseDestination: async () => null,
     });
-
-    expect(description.suggestedFileName).toBe('Перелік майна — Бачурний А.М. — 2026-09-22.xlsx');
+    expect(result).toEqual({ ok: true, value: { status: 'CANCELLED' } });
+    expect(writer.lastTable).toBeNull();
   });
 
-  it('counts an empty selection as zero rows instead of refusing', async () => {
-    const useCase = new ExportInventoryList(
-      { listForExport: async () => [] },
+  it('refuses an empty selection before asking for a destination', async () => {
+    const chooseDestination = vi.fn(async () => '/tmp/list.xlsx');
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([]) },
       new FakeReferenceQuery(),
       new FakeSpreadsheetWriter(),
       new FakeDocumentQuery(),
       () => fixedNow,
     );
-
-    const description = await useCase.describe({ filters: { query: '' } });
-
-    expect(description.rowCount).toBe(0);
+    const result = await useCase.execute({
+      filters: { query: '' },
+      holderScope: 'HOLDER',
+      chooseDestination,
+    });
+    expect(result).toEqual({
+      ok: false,
+      error: { code: 'EXPORT_EMPTY_SELECTION', message: expect.any(String) },
+    });
+    expect(chooseDestination).not.toHaveBeenCalled();
   });
 });
 
-describe('ExportInventoryList.execute', () => {
+describe('InventoryExport.execute', () => {
   const twoHolders = [
     {
       locationId: 'location-a',
@@ -172,8 +199,8 @@ describe('ExportInventoryList.execute', () => {
 
   it('refuses an empty selection without calling the writer', async () => {
     const writer = new FakeSpreadsheetWriter();
-    const useCase = new ExportInventoryList(
-      { listForExport: async () => [] },
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([]) },
       new FakeReferenceQuery(),
       writer,
       new FakeDocumentQuery(),
@@ -183,7 +210,7 @@ describe('ExportInventoryList.execute', () => {
     const result = await useCase.execute({
       filters: { query: '' },
       holderScope: 'HOLDER',
-      destinationPath: '/tmp/list.xlsx',
+      chooseDestination: async () => '/tmp/list.xlsx',
     });
 
     expect(result).toEqual({
@@ -200,8 +227,8 @@ describe('ExportInventoryList.execute', () => {
       holders: twoHolders,
     });
     const writer = new FakeSpreadsheetWriter();
-    const useCase = new ExportInventoryList(
-      { listForExport: async () => [row] },
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([row]) },
       new FakeReferenceQuery({ 'LOCATION:location-a': reference('Склад А') }),
       writer,
       new FakeDocumentQuery(),
@@ -211,10 +238,13 @@ describe('ExportInventoryList.execute', () => {
     const result = await useCase.execute({
       filters: { query: '', locationId: 'location-a' },
       holderScope: 'HOLDER',
-      destinationPath: '/tmp/list.xlsx',
+      chooseDestination: async () => '/tmp/list.xlsx',
     });
 
-    expect(result).toEqual({ ok: true, value: { rowCount: 1 } });
+    expect(result).toEqual({
+      ok: true,
+      value: { status: 'CREATED', filePath: '/tmp/list.xlsx', rowCount: 1 },
+    });
     // A breakdown of one is not a breakdown: one data row plus the summary, nothing else.
     expect(writer.lastTable?.rows).toHaveLength(2);
     const dataRow = writer.lastTable?.rows[0];
@@ -230,8 +260,8 @@ describe('ExportInventoryList.execute', () => {
   it('writes a position row with its own subtotal above one row per balance', async () => {
     const row = buildRow({ holders: twoHolders });
     const writer = new FakeSpreadsheetWriter();
-    const useCase = new ExportInventoryList(
-      { listForExport: async () => [row] },
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([row]) },
       new FakeReferenceQuery(),
       writer,
       new FakeDocumentQuery(),
@@ -241,7 +271,7 @@ describe('ExportInventoryList.execute', () => {
     await useCase.execute({
       filters: { query: '' },
       holderScope: 'TOTAL',
-      destinationPath: '/tmp/list.xlsx',
+      chooseDestination: async () => '/tmp/list.xlsx',
     });
 
     expect(writer.lastTable?.rows).toHaveLength(4);
@@ -300,8 +330,8 @@ describe('ExportInventoryList.execute', () => {
       ],
     });
     const writer = new FakeSpreadsheetWriter();
-    const useCase = new ExportInventoryList(
-      { listForExport: async () => [row] },
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([row]) },
       new FakeReferenceQuery(),
       writer,
       new FakeDocumentQuery(),
@@ -311,7 +341,7 @@ describe('ExportInventoryList.execute', () => {
     await useCase.execute({
       filters: { query: '' },
       holderScope: 'TOTAL',
-      destinationPath: '/tmp/list.xlsx',
+      chooseDestination: async () => '/tmp/list.xlsx',
     });
 
     const [, first, second] = writer.lastTable?.rows ?? [];
@@ -329,8 +359,8 @@ describe('ExportInventoryList.execute', () => {
       holders: [],
     });
     const writer = new FakeSpreadsheetWriter();
-    const useCase = new ExportInventoryList(
-      { listForExport: async () => [row] },
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([row]) },
       new FakeReferenceQuery(),
       writer,
       new FakeDocumentQuery(),
@@ -340,7 +370,7 @@ describe('ExportInventoryList.execute', () => {
     await useCase.execute({
       filters: { query: '', state: 'ALL' },
       holderScope: 'TOTAL',
-      destinationPath: '/tmp/list.xlsx',
+      chooseDestination: async () => '/tmp/list.xlsx',
     });
 
     // Dropping it would mean the "all cards" list stopped being a list of all cards.
@@ -353,12 +383,10 @@ describe('ExportInventoryList.execute', () => {
 
   it('never sums quantity across the file, only positions and value (decision 132)', async () => {
     const writer = new FakeSpreadsheetWriter();
-    const useCase = new ExportInventoryList(
+    const useCase = new InventoryExport(
       {
-        listForExport: async () => [
-          buildRow(),
-          buildRow({ id: 'inventory-2', inventoryNumber: '100002' }),
-        ],
+        listForExport: () =>
+          ok([buildRow(), buildRow({ id: 'inventory-2', inventoryNumber: '100002' })]),
       },
       new FakeReferenceQuery(),
       writer,
@@ -369,7 +397,7 @@ describe('ExportInventoryList.execute', () => {
     await useCase.execute({
       filters: { query: '' },
       holderScope: 'HOLDER',
-      destinationPath: '/tmp/list.xlsx',
+      chooseDestination: async () => '/tmp/list.xlsx',
     });
 
     const summaryRow = writer.lastTable?.rows[2];
@@ -380,8 +408,8 @@ describe('ExportInventoryList.execute', () => {
 
   it('always states which state subset the file represents, even the default', async () => {
     const writer = new FakeSpreadsheetWriter();
-    const useCase = new ExportInventoryList(
-      { listForExport: async () => [buildRow()] },
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([buildRow()]) },
       new FakeReferenceQuery(),
       writer,
       new FakeDocumentQuery(),
@@ -391,7 +419,7 @@ describe('ExportInventoryList.execute', () => {
     await useCase.execute({
       filters: { query: '' },
       holderScope: 'HOLDER',
-      destinationPath: '/tmp/list.xlsx',
+      chooseDestination: async () => '/tmp/list.xlsx',
     });
 
     expect(writer.lastTable?.heading).toEqual([
@@ -406,8 +434,8 @@ describe('ExportInventoryList.execute', () => {
       code: 'EXPORT_WRITE_FAILURE',
       message: 'тека недоступна',
     });
-    const useCase = new ExportInventoryList(
-      { listForExport: async () => [buildRow()] },
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([buildRow()]) },
       new FakeReferenceQuery(),
       new FakeSpreadsheetWriter(failure),
       new FakeDocumentQuery(),
@@ -417,7 +445,7 @@ describe('ExportInventoryList.execute', () => {
     const result = await useCase.execute({
       filters: { query: '' },
       holderScope: 'HOLDER',
-      destinationPath: '/tmp/list.xlsx',
+      chooseDestination: async () => '/tmp/list.xlsx',
     });
 
     expect(result).toEqual(failure);
@@ -425,8 +453,8 @@ describe('ExportInventoryList.execute', () => {
 
   it('adds category and term columns after the book column', async () => {
     const writer = new FakeSpreadsheetWriter();
-    const useCase = new ExportInventoryList(
-      { listForExport: async () => [buildRow()] },
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([buildRow()]) },
       new FakeReferenceQuery(),
       writer,
       new FakeDocumentQuery(),
@@ -436,7 +464,7 @@ describe('ExportInventoryList.execute', () => {
     await useCase.execute({
       filters: { query: '' },
       holderScope: 'HOLDER',
-      destinationPath: '/tmp/list.xlsx',
+      chooseDestination: async () => '/tmp/list.xlsx',
     });
 
     expect(writer.lastTable?.columns[3]?.title).toBe('Книга / Аркуш');
@@ -453,8 +481,8 @@ describe('ExportInventoryList.execute', () => {
     });
     const plain = buildRow({ id: 'inventory-2', inventoryNumber: '100002' });
     const writer = new FakeSpreadsheetWriter();
-    const useCase = new ExportInventoryList(
-      { listForExport: async () => [row, plain] },
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([row, plain]) },
       new FakeReferenceQuery(),
       writer,
       new FakeDocumentQuery(),
@@ -464,7 +492,7 @@ describe('ExportInventoryList.execute', () => {
     await useCase.execute({
       filters: { query: '' },
       holderScope: 'TOTAL',
-      destinationPath: '/tmp/list.xlsx',
+      chooseDestination: async () => '/tmp/list.xlsx',
     });
 
     const [position, first, second, single, summary] = writer.lastTable?.rows ?? [];
@@ -488,8 +516,8 @@ describe('ExportInventoryList.execute', () => {
 
   it('names the category filter in the heading', async () => {
     const writer = new FakeSpreadsheetWriter();
-    const useCase = new ExportInventoryList(
-      { listForExport: async () => [buildRow()] },
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([buildRow()]) },
       new FakeReferenceQuery({ 'INVENTORY_CATEGORY:category-1': reference('Меблі') }),
       writer,
       new FakeDocumentQuery(),
@@ -499,7 +527,7 @@ describe('ExportInventoryList.execute', () => {
     await useCase.execute({
       filters: { query: '', categoryId: 'category-1' },
       holderScope: 'HOLDER',
-      destinationPath: '/tmp/list.xlsx',
+      chooseDestination: async () => '/tmp/list.xlsx',
     });
 
     expect(writer.lastTable?.heading).toContain('Категорія: Меблі');
@@ -507,8 +535,8 @@ describe('ExportInventoryList.execute', () => {
 
   it('names the service state filter in the export heading', async () => {
     const writer = new FakeSpreadsheetWriter();
-    const useCase = new ExportInventoryList(
-      { listForExport: async () => [buildRow()] },
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([buildRow()]) },
       new FakeReferenceQuery(),
       writer,
       new FakeDocumentQuery(),
@@ -518,7 +546,7 @@ describe('ExportInventoryList.execute', () => {
     await useCase.execute({
       filters: { query: '', serviceState: 'PARTIAL' },
       holderScope: 'HOLDER',
-      destinationPath: '/tmp/list.xlsx',
+      chooseDestination: async () => '/tmp/list.xlsx',
     });
 
     expect(writer.lastTable?.heading).toEqual([
@@ -532,8 +560,8 @@ describe('ExportInventoryList.execute', () => {
   describe('document filter heading', () => {
     async function headingFor(documents: readonly Partial<DocumentDto>[]) {
       const writer = new FakeSpreadsheetWriter();
-      const useCase = new ExportInventoryList(
-        { listForExport: async () => [buildRow()] },
+      const useCase = new InventoryExport(
+        { listForExport: () => ok([buildRow()]) },
         new FakeReferenceQuery(),
         writer,
         new FakeDocumentQuery(documents),
@@ -542,7 +570,7 @@ describe('ExportInventoryList.execute', () => {
       await useCase.execute({
         filters: { query: '', documentId: 'document-1' },
         holderScope: 'HOLDER',
-        destinationPath: '/tmp/list.xlsx',
+        chooseDestination: async () => '/tmp/list.xlsx',
       });
       return writer.lastTable?.heading;
     }

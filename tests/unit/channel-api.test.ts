@@ -50,7 +50,7 @@ describe('generated channel API', () => {
   it('keeps the legacy namespaces next to the generated ones', () => {
     const { api } = createFixtureApi();
 
-    expect(Object.keys(api)).toContain('inventory');
+    expect(Object.keys(api)).toContain('home');
     expect(Object.keys(api)).toContain('fixture');
   });
 });

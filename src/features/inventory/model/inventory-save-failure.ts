@@ -7,7 +7,7 @@ import type { InventoryDetailsFormInput } from './inventory-form-schema';
 // is pinned to a field only when exactly one of the two was newly chosen; otherwise it falls
 // through to a toast, whose message names the reference.
 //
-// CATALOG_RECORD_NOT_FOUND is deliberately not mapped here: `ManageInventory` returns it both for
+// CATALOG_RECORD_NOT_FOUND is deliberately not mapped here: `InventoryCommands` returns it both for
 // "the book or category you selected no longer exists" and for "the inventory card itself no longer
 // exists", and the code alone cannot tell them apart. An unmapped code falls through to a generic
 // toast, which stays correct for both cases.

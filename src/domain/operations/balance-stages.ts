@@ -5,7 +5,7 @@
  * they produce the same numbers. Integers only.
  */
 
-import type { BalanceDelta, Holder } from '../inventory';
+import type { BalanceDelta, Holder } from '../inventory/inventory';
 import { err, ok, type Result } from '../result';
 import { calculateDeltas } from './accounting';
 import type { OperationLine, PostedMovement } from './operations';

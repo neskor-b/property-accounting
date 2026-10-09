@@ -5,7 +5,7 @@ import {
   formatShareService,
   summarizeService,
   type ServiceShare,
-} from '../../src/domain/inventory-service-term';
+} from '../../src/domain/inventory/inventory-service-term';
 
 const share = (quantityMilli: number, servedSince: string | null): ServiceShare => ({
   quantityMilli,
