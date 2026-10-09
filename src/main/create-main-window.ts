@@ -1,7 +1,7 @@
 import { BrowserWindow, screen, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { docxtemplaterDocumentationUrl } from '../shared/document-template-documentation';
+import { docxtemplaterDocumentationUrl } from '../shared/document-templates/document-template-documentation';
 
 const maximumWindowWidth = 1920;
 const maximumWindowHeight = 1200;

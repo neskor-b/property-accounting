@@ -70,9 +70,9 @@ CREATE TABLE IF NOT EXISTS document_template_field_cases (
 ### 3.6. Архітектура
 
 - **`domain/inflection/`** — чисті правила §3.2: розбір на слова, класифікація (ініціали, слово для відмінювання, незмінне), розпізнавання ПІБ, перенесення регістру, збирання назад. Жодного імпорту бібліотеки.
-- **Порт `application/ports/inflector.ts`** — `detectGender({ givenName, patronymicName })`, `inflectName({ gender, grammaticalCase, familyName, givenName, patronymicName })`. Відмінки й рід — доменні типи.
+- **Порт `application/document-templates/ports.ts`** — `detectGender({ givenName, patronymicName })`, `inflectName({ gender, grammaticalCase, familyName, givenName, patronymicName })`. Відмінки й рід — доменні типи.
 - **`infrastructure/inflection/shevchenko-inflector.ts`** — єдиний модуль, що імпортує `shevchenko`.
-- **Use case `InflectTemplateValues`** (`application/use-cases/document-templates/`, рівень 2) — пакет значень `{ text, grammaticalCase, as: 'PERSON_NAME' | 'PHRASE', gender: 'MASCULINE' | 'FEMININE' | null }` → `{ text, warning }` у тому самому порядку; `gender` має сенс лише для `PERSON_NAME`. Бази не торкається, транзакції немає.
+- **Use case `InflectTemplateValues`** (`application/document-templates/`, рівень 2) — пакет значень `{ text, grammaticalCase, as: 'PERSON_NAME' | 'PHRASE', gender: 'MASCULINE' | 'FEMININE' | null }` → `{ text, warning }` у тому самому порядку; `gender` має сенс лише для `PERSON_NAME`. Бази не торкається, транзакції немає.
 - **`ManageDocumentTemplates.setFieldCase`** — перевіряє, що поле існує й має тип з відмінком; `get` повертає `fieldCases`. `setFieldKind` скидає відмінок, якщо новий тип його не має.
 - **Канали:** `accounting:document-templates:inflect` (до 200 значень, текст до 500 символів), `accounting:document-templates:set-field-case`. `z.strictObject`, перевірка відправника, preload.
 - **Чому в `main`, а не в renderer:** правила відмінювання — те, що варто покривати автоматичними тестами, а renderer їх не має (`docs/architecture.md`). IPC-виклик локальний і дешевий; пакет закриває «Вибрати особу» одним запитом.

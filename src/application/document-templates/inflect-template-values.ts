@@ -1,32 +1,10 @@
-import {
-  applyLetterCase,
-  joinTokens,
-  recognizePersonName,
-  splitWords,
-  type GrammaticalCase,
-  type GrammaticalGender,
-  type IndirectCase,
-  type PersonNameParts,
-  type TextToken,
-} from '../../../domain/inflection';
-import { err, ok, type Result } from '../../../domain/result';
-import type { Inflector } from '../../ports/inflector';
+import type { InflectionRequestDto as InflectionRequest, InflectedValueDto as InflectedValue } from '../../shared/document-templates/contract';
+import type { TemplateFailure } from './failures';
+import { applyLetterCase, joinTokens, recognizePersonName, splitWords, type GrammaticalGender, type IndirectCase, type PersonNameParts, type TextToken } from '../../domain/inflection';
+import { err, ok, type Result } from '../../domain/result';
+import { InflectorError, type Inflector } from './ports';
 
-export type InflectionTarget = 'PERSON_NAME' | 'PHRASE';
-export type InflectionWarning = 'GENDER_UNKNOWN' | 'NAME_NOT_RECOGNIZED';
-export type InflectionRequest = {
-  text: string;
-  grammaticalCase: GrammaticalCase;
-  as: InflectionTarget;
-  gender: GrammaticalGender | null;
-};
-export type InflectedValue = { text: string; warning: InflectionWarning | null };
-export type InflectionFailure = {
-  code: 'INFLECTION_FAILED';
-  message: 'Не вдалося відмінити значення';
-};
-
-const inflectionFailed: InflectionFailure = {
+const inflectionFailed: Extract<TemplateFailure, { code: 'INFLECTION_FAILED' }> = {
   code: 'INFLECTION_FAILED',
   message: 'Не вдалося відмінити значення',
 };
@@ -37,13 +15,17 @@ export class InflectTemplateValues {
 
   public async inflect(
     requests: readonly InflectionRequest[],
-  ): Promise<Result<readonly InflectedValue[], InflectionFailure>> {
+  ): Promise<
+    Result<readonly InflectedValue[], Extract<TemplateFailure, { code: 'INFLECTION_FAILED' }>>
+  > {
     try {
       const values: InflectedValue[] = [];
       for (const request of requests) values.push(await this.inflectOne(request));
       return ok(values);
-    } catch {
-      return err(inflectionFailed);
+    } catch (error) {
+      // The adapter wraps every library failure in `InflectorError`; anything else is a defect.
+      if (error instanceof InflectorError) return err(inflectionFailed);
+      throw error;
     }
   }
 

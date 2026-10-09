@@ -24,8 +24,10 @@ import {
 import { useId, useState, type ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import type { DocumentTemplateDetailsDto } from '../../../../shared/contracts';
-import type { TemplateFieldKind } from '../../../../shared/schemas';
+import type {
+  DocumentTemplateDetailsDto,
+  TemplateFieldKind,
+} from '../../../../shared/document-templates/contract';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { useInventorySummariesQuery } from '../../../inventory';
 import { PreviewSubjects } from './PreviewSubjects';

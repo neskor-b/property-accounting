@@ -1,17 +1,17 @@
+import { DocumentTemplateQueries } from '../../src/application/document-templates/document-template-queries';
+import type { DocumentTemplateReader , DocxTemplateEngine ,
+  TemplateWriter,
+  GeneratedDocumentWriter,
+  StoredGeneratedDocument,
+  StoredTemplate,
+} from '../../src/application/document-templates/ports';
 import { describe, expect, it } from 'vitest';
 import { err, ok } from '../../src/domain/result';
 import type { TemplateTag } from '../../src/domain/document-templates';
-import type { DocxTemplateEngine } from '../../src/application/ports/docx-template-engine';
-import type {
-  DocumentTemplateRepository,
-  GeneratedDocumentRepository,
-  StoredGeneratedDocument,
-  StoredTemplate,
-} from '../../src/application/ports/document-template-repository';
 import type { TransactionRunner } from '../../src/application/ports/transaction-runner';
-import { ManageDocumentTemplates } from '../../src/application/use-cases/document-templates/manage-document-templates';
-import { GenerateDocument } from '../../src/application/use-cases/document-templates/generate-document';
-import { ManageGeneratedDocuments } from '../../src/application/use-cases/document-templates/manage-generated-documents';
+import { TemplateCommands } from '../../src/application/document-templates/template-commands';
+import { GenerateDocument } from '../../src/application/document-templates/generate-document';
+import { GeneratedDocumentCommands } from '../../src/application/document-templates/generated-document-commands';
 
 type Tx = { readonly token: true };
 const tx: Tx = { token: true };
@@ -47,43 +47,19 @@ function fixtures() {
   let rendered = ok(new Uint8Array([9, 8])) as ReturnType<DocxTemplateEngine['render']>;
   let renderData: Record<string, unknown> | null = null;
   let documentExists = true;
-  const templateRepo: DocumentTemplateRepository<Tx> = {
-    insert: ({ template }) => {
+  const templateRepo: TemplateWriter<Tx> = {
+    insert: (_transaction, { template }) => {
       const stored = { ...template, createdAt: 'now', updatedAt: 'now' };
       templates.set(stored.id, stored);
       return stored;
     },
-    find: ({ id }) => templates.get(id) ?? null,
-    findSummary: ({ id }) => {
-      const template = templates.get(id);
-      return template
-        ? {
-            id: template.id,
-            name: template.name,
-            sourceFileName: template.sourceFileName,
-            sourceSha256: template.sourceSha256,
-            createdAt: template.createdAt,
-            updatedAt: template.updatedAt,
-            generatedCount: 0,
-          }
-        : null;
-    },
-    list: () =>
-      [...templates.values()].map((template) => ({
-        id: template.id,
-        name: template.name,
-        sourceFileName: template.sourceFileName,
-        sourceSha256: template.sourceSha256,
-        sourceBytes: template.sourceBytes,
-        createdAt: template.createdAt,
-        updatedAt: template.updatedAt,
-        generatedCount: 0,
-      })),
-    rename: ({ id, name }) => {
+    find: (_transaction, { id }) => templates.get(id) ?? null,
+
+    rename: (_transaction, { id, name }) => {
       const template = templates.get(id);
       if (template) templates.set(id, { ...template, name });
     },
-    delete: ({ id }) => {
+    delete: (_transaction, { id }) => {
       templates.delete(id);
       for (const [key, document] of generated)
         if (document.templateId === id) generated.set(key, { ...document, templateId: null });
@@ -94,14 +70,14 @@ function fixtures() {
     listFieldCases: () => [],
     saveFieldCase: () => undefined,
     listRoles: () => [],
-    insertRole: ({ list, name }) => ({ id: 'role-1', list, name }),
+    insertRole: (_transaction, { list, name }) => ({ id: 'role-1', list, name }),
     renameRole: () => undefined,
     deleteRole: () => undefined,
     listFieldRoles: () => [],
     saveFieldRole: () => undefined,
   };
-  const generatedRepo: GeneratedDocumentRepository<Tx> = {
-    insert: ({ document }) => {
+  const generatedRepo: GeneratedDocumentWriter<Tx> = {
+    insert: (_transaction, { document }) => {
       const stored = {
         ...document,
         id: `generated-${generated.size + 1}`,
@@ -111,17 +87,16 @@ function fixtures() {
       generated.set(stored.id, stored);
       return stored;
     },
-    find: ({ id }) => generated.get(id) ?? null,
-    list: () => ({ items: [], total: 0 }),
-    rename: ({ id, title }) => {
+    find: (_transaction, { id }) => generated.get(id) ?? null,
+    rename: (_transaction, { id, title }) => {
       const document = generated.get(id);
       if (document) generated.set(id, { ...document, title });
     },
-    setDocument: ({ id, documentId }) => {
+    setDocument: (_transaction, { id, documentId }) => {
       const document = generated.get(id);
       if (document) generated.set(id, { ...document, documentId });
     },
-    delete: ({ id }) => {
+    delete: (_transaction, { id }) => {
       generated.delete(id);
     },
     documentExists: () => documentExists,
@@ -133,7 +108,45 @@ function fixtures() {
       return rendered;
     },
   };
+  const reader: DocumentTemplateReader = {
+    findTemplate: (id) => ok(templates.get(id) ?? null),
+    findGenerated: (id) => ok(generated.get(id) ?? null),
+    findSummary: (id) =>
+      ok(
+        (() => {
+          const template = templates.get(id);
+          return template
+            ? {
+                id: template.id,
+                name: template.name,
+                sourceFileName: template.sourceFileName,
+                sourceSha256: template.sourceSha256,
+                createdAt: template.createdAt,
+                updatedAt: template.updatedAt,
+                generatedCount: 0,
+              }
+            : null;
+        })(),
+      ),
+    listTemplates: () =>
+      ok(
+        [...templates.values()].map((template) => ({
+          id: template.id,
+          name: template.name,
+          sourceFileName: template.sourceFileName,
+          sourceSha256: template.sourceSha256,
+          sourceBytes: template.sourceBytes,
+          createdAt: template.createdAt,
+          updatedAt: template.updatedAt,
+          generatedCount: 0,
+        })),
+      ),
+    listGenerated: () => ok({ items: [], total: 0 }),
+    settings: () =>
+      ok({ listFieldKinds: [], listFieldCases: [], listRoles: [], listFieldRoles: [] }),
+  };
   return {
+    queries: new DocumentTemplateQueries(reader, engine),
     templates,
     generated,
     getRenderData: () => renderData,
@@ -146,9 +159,9 @@ function fixtures() {
     setDocumentExists: (value: boolean) => {
       documentExists = value;
     },
-    manage: new ManageDocumentTemplates(transactions, templateRepo, engine, identity),
+    manage: new TemplateCommands(transactions, templateRepo, engine, identity),
     generate: new GenerateDocument(transactions, templateRepo, generatedRepo, engine),
-    documents: new ManageGeneratedDocuments(transactions, templateRepo, generatedRepo, engine),
+    documents: new GeneratedDocumentCommands(transactions, generatedRepo),
   };
 }
 
@@ -199,7 +212,7 @@ describe('document template use cases', () => {
   it('get returns the form built from the stored file', async () => {
     const f = fixtures();
     f.templates.set('template-1', storedTemplate());
-    expect(await f.manage.get('template-1')).toMatchObject({
+    expect(await f.queries.getTemplate('template-1')).toMatchObject({
       ok: true,
       value: { form: { fields: ['ПІБ'], lists: [{ name: 'Позиції', columns: ['Назва'] }] } },
     });
@@ -208,7 +221,7 @@ describe('document template use cases', () => {
   it('list returns field and list names for each template', async () => {
     const f = fixtures();
     f.templates.set('template-1', storedTemplate());
-    expect(await f.manage.list()).toMatchObject({
+    expect(await f.queries.listTemplates()).toMatchObject({
       ok: true,
       value: [{ fieldNames: ['ПІБ', 'Позиції'] }],
     });
@@ -262,7 +275,7 @@ describe('document template use cases', () => {
     });
     expect(created.ok).toBe(true);
     expect(await f.manage.delete('template-1')).toMatchObject({ ok: true });
-    expect(await f.documents.getValues('generated-1')).toMatchObject({
+    expect(await f.queries.getValues('generated-1')).toMatchObject({
       ok: false,
       error: { code: 'TEMPLATE_NOT_FOUND' },
     });
@@ -283,7 +296,7 @@ describe('document template use cases', () => {
       createdAt: 'now',
       updatedAt: 'now',
     });
-    expect(await f.documents.getValues('generated-1')).toMatchObject({
+    expect(await f.queries.getValues('generated-1')).toMatchObject({
       ok: true,
       value: { values: { fields: { ПІБ: 'Так' } }, discardedLabels: ['Видалене'] },
     });
@@ -310,7 +323,7 @@ describe('document template use cases', () => {
       createdAt: 'now',
       updatedAt: 'now',
     });
-    expect(await f.documents.getValues('generated-1')).toMatchObject({
+    expect(await f.queries.getValues('generated-1')).toMatchObject({
       ok: false,
       error: { code: 'GENERATION_VALUES_INVALID' },
     });

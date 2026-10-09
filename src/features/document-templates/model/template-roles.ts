@@ -1,10 +1,10 @@
 import type {
   TemplateFieldCaseDto,
+  TemplateFieldKind,
   TemplateFieldKindDto,
   TemplateFieldRoleDto,
   TemplateRoleDto,
-} from '../../../shared/contracts';
-import type { TemplateFieldKind } from '../../../shared/schemas';
+} from '../../../shared/document-templates/contract';
 import {
   fieldCaseAt,
   fieldKindAt,

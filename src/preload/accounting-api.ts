@@ -10,10 +10,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
   const call = <Value>(channel: IpcChannel, request?: unknown): Promise<Value> =>
     invoke(channel, request) as Promise<Value>;
 
-
-
-
-
   const data: LegacyAccountingApi['data'] = Object.freeze({
     rebuildBalances: (): ReturnType<LegacyAccountingApi['data']['rebuildBalances']> =>
       call(ipcChannels.dataRebuildBalances),
@@ -41,40 +37,9 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
       >(ipcChannels.homeGetDashboard),
   });
 
-  const documentTemplateCapabilities = {
-    list: () => call(ipcChannels.documentTemplateList, {}),
-    get: (id) => call(ipcChannels.documentTemplateGet, { id }),
-    import: () => call(ipcChannels.documentTemplateImport, {}),
-    rename: (id, name) => call(ipcChannels.documentTemplateRename, { id, name }),
-    delete: (id) => call(ipcChannels.documentTemplateDelete, { id }),
-    openOriginal: (id) => call(ipcChannels.documentTemplateOpenOriginal, { id }),
-    setFieldKind: (request) => call(ipcChannels.documentTemplateSetFieldKind, request),
-    setFieldCase: (request) => call(ipcChannels.documentTemplateSetFieldCase, request),
-    inflect: (items) => call(ipcChannels.documentTemplateInflect, { items }),
-    createRole: (request) => call(ipcChannels.documentTemplateCreateRole, request),
-    renameRole: (request) => call(ipcChannels.documentTemplateRenameRole, request),
-    deleteRole: (request) => call(ipcChannels.documentTemplateDeleteRole, request),
-  } satisfies LegacyAccountingApi['documentTemplates'];
-  const documentTemplates: LegacyAccountingApi['documentTemplates'] = Object.freeze(
-    documentTemplateCapabilities,
-  );
-  const generatedDocuments: LegacyAccountingApi['generatedDocuments'] = Object.freeze({
-    generate: (request) => call(ipcChannels.generatedDocumentGenerate, request),
-    list: (request) => call(ipcChannels.generatedDocumentList, request),
-    getValues: (id) => call(ipcChannels.generatedDocumentGetValues, { id }),
-    rename: (id, title) => call(ipcChannels.generatedDocumentRename, { id, title }),
-    link: (id, documentId) => call(ipcChannels.generatedDocumentLink, { id, documentId }),
-    unlink: (id) => call(ipcChannels.generatedDocumentUnlink, { id }),
-    delete: (id) => call(ipcChannels.generatedDocumentDelete, { id }),
-    open: (id) => call(ipcChannels.generatedDocumentOpen, { id }),
-    saveAs: (id) => call(ipcChannels.generatedDocumentSaveAs, { id }),
-  });
-
   return Object.freeze({
     data,
     home,
-    documentTemplates,
-    generatedDocuments,
   });
 }
 

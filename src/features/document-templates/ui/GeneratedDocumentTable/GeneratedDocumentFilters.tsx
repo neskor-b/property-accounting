@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Select } from 'antd';
-import type { TemplateSummaryDto } from '../../../../shared/contracts';
+import type { TemplateSummaryDto } from '../../../../shared/document-templates/contract';
 import { FilterDrawer } from '../../../../renderer/lib/components';
 
 export function GeneratedDocumentFilters({

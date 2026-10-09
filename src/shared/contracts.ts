@@ -1,10 +1,5 @@
 import type { BalanceCheckDto, BalanceHealthDto } from './operations/contract';
-import type {
-  GenerationValuesRequest,
-  TemplateFieldKind,
-  GrammaticalCase,
-  MovementPrimitive,
-} from './schemas';
+import type { MovementPrimitive } from './schemas';
 import type { Result } from './ipc/result';
 
 export type PageDto<Value> = {
@@ -131,145 +126,11 @@ export type HomeDashboardDto = {
   readonly setupProgress: SetupProgressDto;
 };
 
-export type TemplateSummaryDto = {
-  readonly id: string;
-  readonly name: string;
-  readonly sourceFileName: string;
-  readonly sourceSha256: string;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly generatedCount: number;
-  readonly fieldNames: readonly string[];
-};
-export type TemplateFormDto = {
-  readonly fields: readonly string[];
-  readonly lists: readonly { readonly name: string; readonly columns: readonly string[] }[];
-};
-export type TemplateFieldKindDto = { readonly list: string | null; readonly name: string } & (
-  | { readonly kind: Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE'> }
-  | { readonly kind: 'PERSON_ATTRIBUTE'; readonly attributeId: string }
-);
-export type TemplateFieldCaseDto = {
-  readonly list: string | null;
-  readonly name: string;
-  readonly grammaticalCase: Exclude<GrammaticalCase, 'NOMINATIVE'>;
-};
-export type TemplateRoleDto = {
-  readonly id: string;
-  readonly list: string | null;
-  readonly name: string;
-};
-export type TemplateFieldRoleDto = {
-  readonly list: string | null;
-  readonly name: string;
-  readonly roleId: string;
-};
-export type TemplateFieldRoleChoiceDto =
-  { readonly roleId: string } | { readonly newRoleName: string };
-export type DocumentTemplateDetailsDto = {
-  readonly template: TemplateSummaryDto;
-  readonly form: TemplateFormDto;
-  readonly fieldKinds: readonly TemplateFieldKindDto[];
-  readonly fieldCases: readonly TemplateFieldCaseDto[];
-  readonly roles: readonly TemplateRoleDto[];
-  readonly fieldRoles: readonly TemplateFieldRoleDto[];
-};
-export type InflectedValueDto = {
-  readonly text: string;
-  readonly warning: 'GENDER_UNKNOWN' | 'NAME_NOT_RECOGNIZED' | null;
-};
-export type InflectionRequestDto = {
-  readonly text: string;
-  readonly grammaticalCase: GrammaticalCase;
-  readonly as: 'PERSON_NAME' | 'PHRASE';
-  readonly gender: 'MASCULINE' | 'FEMININE' | null;
-};
-export type GeneratedDocumentSummaryDto = {
-  readonly id: string;
-  readonly templateId: string | null;
-  readonly templateName: string;
-  readonly documentId: string | null;
-  readonly title: string;
-  readonly fileName: string;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly documentLabel: string | null;
-};
-export type GeneratedDocumentSearchRequest = {
-  readonly query: string;
-  readonly templateId?: string;
-  readonly documentId?: string;
-  readonly limit: number;
-  readonly offset: number;
-};
-export type GeneratedDocumentValuesDto = {
-  readonly templateId: string;
-  readonly values: GenerationValuesRequest;
-  readonly discardedLabels: readonly string[];
-};
-export type OpenReadOnlyCopyOutcomeDto = { readonly status: 'OPENED' | 'REVEALED' };
-
 /**
  * The renderer API namespaces not yet described by `defineChannel`; each feature migration removes
  * its namespaces from here and adds them to `accountingChannels` in the same commit.
  */
 export type LegacyAccountingApi = Readonly<{
-  documentTemplates: Readonly<{
-    list(): Promise<Result<readonly TemplateSummaryDto[]>>;
-    get(id: string): Promise<Result<DocumentTemplateDetailsDto>>;
-    import(): Promise<
-      Result<{ readonly status: 'CREATED'; readonly id: string } | { readonly status: 'CANCELLED' }>
-    >;
-    rename(id: string, name: string): Promise<Result<void>>;
-    delete(id: string): Promise<Result<void>>;
-    openOriginal(id: string): Promise<Result<OpenReadOnlyCopyOutcomeDto>>;
-    setFieldKind(request: {
-      readonly id: string;
-      readonly list: string | null;
-      readonly name: string;
-      readonly kind: TemplateFieldKind;
-      readonly attributeId: string | null;
-      readonly role: TemplateFieldRoleChoiceDto | null;
-    }): Promise<Result<void>>;
-    setFieldCase(request: {
-      readonly id: string;
-      readonly list: string | null;
-      readonly name: string;
-      readonly grammaticalCase: GrammaticalCase;
-    }): Promise<Result<void>>;
-    inflect(items: readonly InflectionRequestDto[]): Promise<Result<readonly InflectedValueDto[]>>;
-    createRole(request: {
-      readonly id: string;
-      readonly list: string | null;
-      readonly name: string;
-    }): Promise<Result<TemplateRoleDto>>;
-    renameRole(request: {
-      readonly id: string;
-      readonly roleId: string;
-      readonly name: string;
-    }): Promise<Result<void>>;
-    deleteRole(request: { readonly id: string; readonly roleId: string }): Promise<Result<void>>;
-  }>;
-  generatedDocuments: Readonly<{
-    generate(request: {
-      readonly templateId: string;
-      readonly values: GenerationValuesRequest;
-      readonly title: string;
-      readonly documentId: string | null;
-    }): Promise<Result<{ readonly id: string; readonly fileName: string }>>;
-    list(
-      request: GeneratedDocumentSearchRequest,
-    ): Promise<
-      Result<{ readonly items: readonly GeneratedDocumentSummaryDto[]; readonly total: number }>
-    >;
-    getValues(id: string): Promise<Result<GeneratedDocumentValuesDto>>;
-    rename(id: string, title: string): Promise<Result<void>>;
-    link(id: string, documentId: string): Promise<Result<void>>;
-    unlink(id: string): Promise<Result<void>>;
-    delete(id: string): Promise<Result<void>>;
-    open(id: string): Promise<Result<OpenReadOnlyCopyOutcomeDto>>;
-    saveAs(id: string): Promise<Result<{ readonly status: 'SAVED' | 'CANCELLED' }>>;
-  }>;
   data: Readonly<{
     rebuildBalances(): Promise<Result<BalanceCheckDto>>;
     getLocation(): Promise<Result<DatabaseLocationDto>>;

@@ -23,6 +23,11 @@ export type ModuleContext = {
     | 'chooseTemplateSource'
     | 'chooseGeneratedDestination'
   >;
+  /** Desktop file access the document-template channels need to open and save generated files. */
+  readonly fileAccess: Pick<RegisterIpcHandlersInput, 'openReadOnlyCopy' | 'writeFile'>;
   /** The files this session exported: what was written, and the only ones that may be opened. */
-  readonly exportedFiles: Pick<RegisterIpcHandlersInput, 'rememberExportedFile' | 'openExportedFile'>;
+  readonly exportedFiles: Pick<
+    RegisterIpcHandlersInput,
+    'rememberExportedFile' | 'openExportedFile'
+  >;
 };

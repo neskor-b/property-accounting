@@ -1,0 +1,167 @@
+import type { TemplateSummaryDto, GeneratedDocumentSummaryDto, GeneratedDocumentSearchRequest } from '../../shared/document-templates/contract';
+import type { StorageFailure } from '../storage-failure';
+import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting, TemplateFieldRoleSetting, TemplateMarkupError, TemplateRole, TemplateTag } from '../../domain/document-templates';
+import type { GrammaticalCase, GrammaticalGender, IndirectCase, PersonNameParts } from '../../domain/inflection';
+import type { Result } from '../../domain/result';
+
+export type StoredTemplate = {
+  id: string;
+  name: string;
+  sourceFileName: string;
+  sourceBytes: Uint8Array;
+  sourceSha256: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type TemplateSummary = Omit<TemplateSummaryDto, 'fieldNames'>;
+
+export type TemplateListSource = TemplateSummary & { sourceBytes: Uint8Array };
+
+/** Transaction-bound writes and stored state needed to validate template changes. */
+export interface TemplateWriter<Transaction> {
+  insert(
+    transaction: Transaction,
+    input: { template: Omit<StoredTemplate, 'createdAt' | 'updatedAt'> },
+  ): StoredTemplate;
+  find(transaction: Transaction, input: { id: string }): StoredTemplate | null;
+  rename(transaction: Transaction, input: { id: string; name: string }): void;
+  delete(transaction: Transaction, input: { id: string }): void;
+  listFieldKinds(
+    transaction: Transaction,
+    input: { templateId: string },
+  ): readonly TemplateFieldKindSetting[];
+  /** `attributeId` is set exactly when `kind` is `PERSON_ATTRIBUTE`; the other table's row for the address is removed. */
+  saveFieldKind(
+    transaction: Transaction,
+    input: {
+      templateId: string;
+      address: TemplateFieldAddress;
+      kind: TemplateFieldKind;
+      attributeId: string | null;
+    },
+  ): void;
+  /** Inactive attributes exist too: a bound field keeps working after its attribute is deactivated. */
+  personAttributeExists(transaction: Transaction, input: { attributeId: string }): boolean;
+  listFieldCases(
+    transaction: Transaction,
+    input: { templateId: string },
+  ): readonly TemplateFieldCaseSetting[];
+  saveFieldCase(
+    transaction: Transaction,
+    input: { templateId: string; address: TemplateFieldAddress; grammaticalCase: GrammaticalCase },
+  ): void;
+  /** In creation order. */
+  listRoles(transaction: Transaction, input: { templateId: string }): readonly TemplateRole[];
+  insertRole(
+    transaction: Transaction,
+    input: { templateId: string; list: string | null; name: string },
+  ): TemplateRole;
+  renameRole(transaction: Transaction, input: { roleId: string; name: string }): void;
+  /** The role's field bindings go with it. */
+  deleteRole(transaction: Transaction, input: { roleId: string }): void;
+  listFieldRoles(
+    transaction: Transaction,
+    input: { templateId: string },
+  ): readonly TemplateFieldRoleSetting[];
+  /** `null` removes the binding. */
+  saveFieldRole(
+    transaction: Transaction,
+    input: { templateId: string; address: TemplateFieldAddress; roleId: string | null },
+  ): void;
+}
+
+export type StoredGeneratedDocument = {
+  id: string;
+  templateId: string | null;
+  templateName: string;
+  documentId: string | null;
+  title: string;
+  fileName: string;
+  fileBytes: Uint8Array;
+  inputValuesJson: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type GeneratedDocumentSummary = GeneratedDocumentSummaryDto;
+export type GeneratedDocumentSearch = GeneratedDocumentSearchRequest;
+
+/** Transaction-bound generated files and metadata changes; never opens a transaction. */
+export interface GeneratedDocumentWriter<Transaction> {
+  insert(
+    transaction: Transaction,
+    input: { document: Omit<StoredGeneratedDocument, 'id' | 'createdAt' | 'updatedAt'> },
+  ): StoredGeneratedDocument;
+  find(transaction: Transaction, input: { id: string }): StoredGeneratedDocument | null;
+  rename(transaction: Transaction, input: { id: string; title: string }): void;
+  setDocument(transaction: Transaction, input: { id: string; documentId: string | null }): void;
+  delete(transaction: Transaction, input: { id: string }): void;
+  documentExists(transaction: Transaction, input: { documentId: string }): boolean;
+}
+
+export type TemplateSourceError = { code: 'TEMPLATE_SOURCE_UNREADABLE'; message: string };
+export type TemplateRenderError = { code: 'TEMPLATE_RENDER_FAILED'; message: string };
+
+export interface DocxTemplateEngine {
+  readTags(
+    bytes: Uint8Array,
+  ): Result<readonly TemplateTag[], TemplateSourceError | TemplateMarkupError>;
+  render(
+    templateBytes: Uint8Array,
+    data: Record<string, unknown>,
+  ): Result<Uint8Array, TemplateRenderError>;
+}
+
+/** What an `Inflector` rejects with when the library cannot inflect; any other error is a defect. */
+export class InflectorError extends Error {
+  public constructor(options?: { readonly cause: unknown }) {
+    super('The inflection library failed', options);
+    this.name = 'InflectorError';
+  }
+}
+
+export interface Inflector {
+  /** `null` when the library cannot tell the gender from the given and patronymic names. */
+  detectGender(input: {
+    givenName: string | null;
+    patronymicName: string | null;
+  }): Promise<GrammaticalGender | null>;
+  inflectName(
+    input: PersonNameParts & { gender: GrammaticalGender; grammaticalCase: IndirectCase },
+  ): Promise<PersonNameParts>;
+}
+
+/** Non-transactional stored records for template screens and file actions. */
+export interface DocumentTemplateReader {
+  findTemplate(
+    id: string,
+  ): Result<StoredTemplate | null, StorageFailure>;
+  findSummary(
+    id: string,
+  ): Result<TemplateSummary | null, StorageFailure>;
+  listTemplates(): Result<
+    readonly TemplateListSource[],
+    StorageFailure
+  >;
+  settings(
+    id: string,
+  ): Result<
+    {
+      listFieldKinds: readonly TemplateFieldKindSetting[];
+      listFieldCases: readonly TemplateFieldCaseSetting[];
+      listRoles: readonly TemplateRole[];
+      listFieldRoles: readonly TemplateFieldRoleSetting[];
+    },
+    StorageFailure
+  >;
+  findGenerated(
+    id: string,
+  ): Result<StoredGeneratedDocument | null, StorageFailure>;
+  listGenerated(
+    search: GeneratedDocumentSearch,
+  ): Result<
+    { items: readonly GeneratedDocumentSummary[]; total: number },
+    StorageFailure
+  >;
+}

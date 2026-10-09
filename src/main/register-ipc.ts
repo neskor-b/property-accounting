@@ -8,12 +8,6 @@ import type { CreateBackup } from '../application/use-cases/data/create-backup';
 import type { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import type { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
 import type { OpenExportedFileOutcome } from './exported-files';
-import type { InflectTemplateValues } from '../application/use-cases/document-templates/inflect-template-values';
-import type { ManageDocumentTemplates } from '../application/use-cases/document-templates/manage-document-templates';
-import type { ManageTemplateRoles } from '../application/use-cases/document-templates/manage-template-roles';
-import type { GenerateDocument } from '../application/use-cases/document-templates/generate-document';
-import type { ManageGeneratedDocuments } from '../application/use-cases/document-templates/manage-generated-documents';
-import { registerDocumentTemplateIpc } from './register-document-template-ipc';
 import type { Result as DomainResult } from '../domain/result';
 import type {
   BackupOutcomeDto,
@@ -23,9 +17,7 @@ import type {
 import type { PublicError, Result } from '../shared/ipc/result';
 import type { ChannelName } from '../shared/ipc/channel';
 import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
-import {
-  dataCreateDatabaseRequestSchema,
-} from '../shared/schemas';
+import { dataCreateDatabaseRequestSchema } from '../shared/schemas';
 
 type ApplicationFailure = PublicError;
 
@@ -33,24 +25,6 @@ type ApplicationFailure = PublicError;
 export type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
 export type IpcServices = {
-  documentTemplates: Pick<
-    ManageDocumentTemplates,
-    | 'list'
-    | 'get'
-    | 'import'
-    | 'rename'
-    | 'delete'
-    | 'readOriginal'
-    | 'setFieldKind'
-    | 'setFieldCase'
-  >;
-  templateRoles: Pick<ManageTemplateRoles, 'create' | 'rename' | 'delete'>;
-  inflectTemplateValues: Pick<InflectTemplateValues, 'inflect'>;
-  generateDocument: Pick<GenerateDocument, 'generate'>;
-  generatedDocuments: Pick<
-    ManageGeneratedDocuments,
-    'list' | 'getValues' | 'rename' | 'link' | 'unlink' | 'delete' | 'readFile'
-  >;
   data: {
     readonly rebuildBalances: OperationCommands<BetterSqlite3.Database>['rebuildBalances'];
     readonly createBackup: CreateBackup['execute'];
@@ -253,8 +227,6 @@ export function registerHandlers(input: RegisterIpcHandlersInput): void {
     (channel: IpcChannel) =>
     <Value>(value: ApplicationResult<Value>) =>
       publicResult({ result: value, diagnostics: input.diagnostics, channel });
-
-  registerDocumentTemplateIpc(input);
 
   register(input, {
     channel: ipcChannels.dataRebuildBalances,

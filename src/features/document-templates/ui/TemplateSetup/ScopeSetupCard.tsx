@@ -1,5 +1,5 @@
 import { Card, Typography } from 'antd';
-import type { DocumentTemplateDetailsDto } from '../../../../shared/contracts';
+import type { DocumentTemplateDetailsDto } from '../../../../shared/document-templates/contract';
 import type { TemplateFieldAddressDto } from '../../model/template-field-kinds';
 import type { TemplateScope } from '../../model/template-setup';
 import { FieldSetupTable } from './FieldSetupTable';

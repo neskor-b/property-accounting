@@ -1,4 +1,4 @@
-import type { TemplateFormDto } from '../../../shared/contracts';
+import type { TemplateFormDto } from '../../../shared/document-templates/contract';
 
 type WatchedGenerationValues = {
   readonly fields?: readonly ({ readonly value?: string } | undefined)[];

@@ -7,14 +7,12 @@ import {
 } from '@tanstack/react-query';
 import type {
   GeneratedDocumentSearchRequest,
-  InflectionRequestDto,
-  TemplateFieldRoleChoiceDto,
-} from '../../../shared/contracts';
-import type {
-  GrammaticalCase,
   GenerationValuesRequest,
+  GrammaticalCase,
+  InflectionRequestDto,
   TemplateFieldKind,
-} from '../../../shared/schemas';
+  TemplateFieldRoleChoiceDto,
+} from '../../../shared/document-templates/contract';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
 const templateKeys = {
@@ -37,7 +35,7 @@ export function useTemplateListQuery() {
       queryKey: templateKeys.list(),
       queryFn: () =>
         invokeAccountingApi(
-          () => window.accountingApi.documentTemplates.list(),
+          () => window.accountingApi.documentTemplates.list({}),
           'Не вдалося завантажити шаблони',
         ),
     }),
@@ -50,7 +48,7 @@ export function useTemplateQuery(id: string) {
       queryKey: templateKeys.detail(id),
       queryFn: () =>
         invokeAccountingApi(
-          () => window.accountingApi.documentTemplates.get(id),
+          () => window.accountingApi.documentTemplates.get({ id }),
           'Не вдалося завантажити шаблон',
         ),
     }),
@@ -62,7 +60,7 @@ export function useTemplateImportMutation() {
   return useMutation({
     mutationFn: () =>
       invokeAccountingApi(
-        () => window.accountingApi.documentTemplates.import(),
+        () => window.accountingApi.documentTemplates.import({}),
         'Не вдалося імпортувати шаблон',
       ),
     onSuccess: async (result) => {
@@ -78,7 +76,7 @@ export function useTemplateRenameMutation() {
   return useMutation({
     mutationFn: ({ id, name }: { readonly id: string; readonly name: string }) =>
       invokeAccountingApi(
-        () => window.accountingApi.documentTemplates.rename(id, name),
+        () => window.accountingApi.documentTemplates.rename({ id, name }),
         'Не вдалося перейменувати шаблон',
       ),
     onSuccess: async (_value, { id }) => {
@@ -96,7 +94,7 @@ export function useTemplateDeleteMutation() {
   return useMutation({
     mutationFn: (id: string) =>
       invokeAccountingApi(
-        () => window.accountingApi.documentTemplates.delete(id),
+        () => window.accountingApi.documentTemplates.delete({ id }),
         'Не вдалося видалити шаблон',
       ),
     onSuccess: async (_value, id) => {
@@ -113,7 +111,7 @@ export function useTemplateOpenOriginalMutation() {
   return useMutation({
     mutationFn: (id: string) =>
       invokeAccountingApi(
-        () => window.accountingApi.documentTemplates.openOriginal(id),
+        () => window.accountingApi.documentTemplates.openOriginal({ id }),
         'Не вдалося відкрити оригінал шаблону',
       ),
   });
@@ -208,7 +206,7 @@ export function useInflectMutation() {
   return useMutation({
     mutationFn: (items: readonly InflectionRequestDto[]) =>
       invokeAccountingApi(
-        () => window.accountingApi.documentTemplates.inflect(items),
+        () => window.accountingApi.documentTemplates.inflect({ items: [...items] }),
         'Не вдалося відмінити значення',
       ),
   });
@@ -221,7 +219,7 @@ export function useInflectionPreviewQuery(items: readonly InflectionRequestDto[]
       queryKey: [...templateKeys.all, 'inflection-preview', items] as const,
       queryFn: () =>
         invokeAccountingApi(
-          () => window.accountingApi.documentTemplates.inflect(items),
+          () => window.accountingApi.documentTemplates.inflect({ items: [...items] }),
           'Не вдалося відмінити значення',
         ),
       enabled: items.length > 0,
@@ -249,7 +247,7 @@ export function useGeneratedDocumentValuesQuery(id: string | undefined) {
       queryFn: () => {
         if (id === undefined) throw new Error('Ідентифікатор сформованого документа відсутній');
         return invokeAccountingApi(
-          () => window.accountingApi.generatedDocuments.getValues(id),
+          () => window.accountingApi.generatedDocuments.getValues({ id }),
           'Не вдалося завантажити значення документа',
         );
       },
@@ -289,7 +287,7 @@ export function useGeneratedDocumentRenameMutation() {
   return useMutation({
     mutationFn: ({ id, title }: { readonly id: string; readonly title: string }) =>
       invokeAccountingApi(
-        () => window.accountingApi.generatedDocuments.rename(id, title),
+        () => window.accountingApi.generatedDocuments.rename({ id, title }),
         'Не вдалося перейменувати документ',
       ),
     onSuccess: async () => invalidateGeneratedDocuments(queryClient),
@@ -301,7 +299,7 @@ export function useGeneratedDocumentLinkMutation() {
   return useMutation({
     mutationFn: ({ id, documentId }: { readonly id: string; readonly documentId: string }) =>
       invokeAccountingApi(
-        () => window.accountingApi.generatedDocuments.link(id, documentId),
+        () => window.accountingApi.generatedDocuments.link({ id, documentId }),
         'Не вдалося прив’язати файл до документа',
       ),
     onSuccess: async () => invalidateGeneratedDocuments(queryClient),
@@ -313,7 +311,7 @@ export function useGeneratedDocumentUnlinkMutation() {
   return useMutation({
     mutationFn: (id: string) =>
       invokeAccountingApi(
-        () => window.accountingApi.generatedDocuments.unlink(id),
+        () => window.accountingApi.generatedDocuments.unlink({ id }),
         'Не вдалося відв’язати файл від документа',
       ),
     onSuccess: async () => invalidateGeneratedDocuments(queryClient),
@@ -325,7 +323,7 @@ export function useGeneratedDocumentDeleteMutation() {
   return useMutation({
     mutationFn: (id: string) =>
       invokeAccountingApi(
-        () => window.accountingApi.generatedDocuments.delete(id),
+        () => window.accountingApi.generatedDocuments.delete({ id }),
         'Не вдалося видалити сформований документ',
       ),
     onSuccess: async (_value, id) => {
@@ -342,7 +340,7 @@ export function useGeneratedDocumentOpenMutation() {
   return useMutation({
     mutationFn: (id: string) =>
       invokeAccountingApi(
-        () => window.accountingApi.generatedDocuments.open(id),
+        () => window.accountingApi.generatedDocuments.open({ id }),
         'Не вдалося відкрити сформований документ',
       ),
   });
@@ -352,7 +350,7 @@ export function useGeneratedDocumentSaveAsMutation() {
   return useMutation({
     mutationFn: (id: string) =>
       invokeAccountingApi(
-        () => window.accountingApi.generatedDocuments.saveAs(id),
+        () => window.accountingApi.generatedDocuments.saveAs({ id }),
         'Не вдалося зберегти сформований документ',
       ),
   });

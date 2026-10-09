@@ -3,7 +3,7 @@ import {
   templateFieldKinds,
   hasTemplateField,
 } from '../../src/domain/document-templates/field-kind';
-import { templateFieldKindSchema } from '../../src/shared/schemas';
+import { templateFieldKindSchema } from '../../src/shared/document-templates/contract';
 import {
   buildTemplateForm,
   type TemplateForm,

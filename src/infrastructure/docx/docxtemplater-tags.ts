@@ -3,7 +3,7 @@ import InspectModule from 'docxtemplater/js/inspect-module';
 import PizZip from 'pizzip';
 import { err, ok, type Result } from '../../domain/result';
 import type { TemplateMarkupError, TemplateTag } from '../../domain/document-templates';
-import type { TemplateSourceError } from '../../application/ports/docx-template-engine';
+import type { TemplateSourceError } from '../../application/document-templates/ports';
 
 type StructuredTag = {
   type?: string;

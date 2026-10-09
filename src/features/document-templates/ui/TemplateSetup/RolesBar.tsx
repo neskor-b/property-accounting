@@ -2,7 +2,10 @@ import { CloseOutlined, PlusOutlined, UserOutlined } from '@ant-design/icons';
 import { App as AntdApp, Button, Flex, Popconfirm, Tag, Typography } from 'antd';
 import { useState } from 'react';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import type { TemplateFieldRoleDto, TemplateRoleDto } from '../../../../shared/contracts';
+import type {
+  TemplateFieldRoleDto,
+  TemplateRoleDto,
+} from '../../../../shared/document-templates/contract';
 import {
   useTemplateRoleDeleteMutation,
   useTemplateRoleRenameMutation,

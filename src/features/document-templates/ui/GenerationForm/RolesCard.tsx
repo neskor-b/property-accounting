@@ -5,7 +5,7 @@ import type {
   TemplateFieldCaseDto,
   TemplateFieldKindDto,
   TemplateFieldRoleDto,
-} from '../../../../shared/contracts';
+} from '../../../../shared/document-templates/contract';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
 import { fieldAttributeIdAt } from '../../model/template-field-kinds';
 import { fieldsOfSlot, roleFillHint, type FillSlot } from '../../model/template-roles';

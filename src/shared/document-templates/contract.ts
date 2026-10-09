@@ -1,0 +1,324 @@
+import { z } from 'zod';
+import { defineChannel } from '../ipc/channel';
+import { identifierSchema } from '../schemas';
+
+export type TemplateSummaryDto = {
+  readonly id: string;
+  readonly name: string;
+  readonly sourceFileName: string;
+  readonly sourceSha256: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly generatedCount: number;
+  readonly fieldNames: readonly string[];
+};
+export type TemplateFormDto = {
+  readonly fields: readonly string[];
+  readonly lists: readonly { readonly name: string; readonly columns: readonly string[] }[];
+};
+export type TemplateFieldKindDto = { readonly list: string | null; readonly name: string } & (
+  | { readonly kind: Exclude<TemplateFieldKind, 'TEXT' | 'PERSON_ATTRIBUTE'> }
+  | { readonly kind: 'PERSON_ATTRIBUTE'; readonly attributeId: string }
+);
+export type TemplateFieldCaseDto = {
+  readonly list: string | null;
+  readonly name: string;
+  readonly grammaticalCase: Exclude<GrammaticalCase, 'NOMINATIVE'>;
+};
+export type TemplateRoleDto = {
+  readonly id: string;
+  readonly list: string | null;
+  readonly name: string;
+};
+export type TemplateFieldRoleDto = {
+  readonly list: string | null;
+  readonly name: string;
+  readonly roleId: string;
+};
+export type TemplateFieldRoleChoiceDto =
+  { readonly roleId: string } | { readonly newRoleName: string };
+export type DocumentTemplateDetailsDto = {
+  readonly template: TemplateSummaryDto;
+  readonly form: TemplateFormDto;
+  readonly fieldKinds: readonly TemplateFieldKindDto[];
+  readonly fieldCases: readonly TemplateFieldCaseDto[];
+  readonly roles: readonly TemplateRoleDto[];
+  readonly fieldRoles: readonly TemplateFieldRoleDto[];
+};
+export type InflectedValueDto = {
+  readonly text: string;
+  readonly warning: 'GENDER_UNKNOWN' | 'NAME_NOT_RECOGNIZED' | null;
+};
+export type InflectionRequestDto = {
+  readonly text: string;
+  readonly grammaticalCase: GrammaticalCase;
+  readonly as: 'PERSON_NAME' | 'PHRASE';
+  readonly gender: 'MASCULINE' | 'FEMININE' | null;
+};
+export type GeneratedDocumentSummaryDto = {
+  readonly id: string;
+  readonly templateId: string | null;
+  readonly templateName: string;
+  readonly documentId: string | null;
+  readonly title: string;
+  readonly fileName: string;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+  readonly documentLabel: string | null;
+};
+export type GeneratedDocumentValuesDto = {
+  readonly templateId: string;
+  readonly values: { fields: Record<string, string>; lists: Record<string, Record<string, string>[]> };
+  readonly discardedLabels: readonly string[];
+};
+export type OpenReadOnlyCopyOutcomeDto = { readonly status: 'OPENED' | 'REVEALED' };
+
+const documentTemplateListRequestSchema = z.strictObject({});
+const documentTemplateGetRequestSchema = z.strictObject({ id: identifierSchema });
+const documentTemplateImportRequestSchema = z.strictObject({});
+const documentTemplateRenameRequestSchema = z.strictObject({
+  id: identifierSchema,
+  name: z.string(),
+});
+const documentTemplateDeleteRequestSchema = z.strictObject({ id: identifierSchema });
+const documentTemplateOpenOriginalRequestSchema = z.strictObject({ id: identifierSchema });
+export const templateFieldKindSchema = z.enum([
+  'TEXT',
+  'DATE',
+  'RESPONSIBLE_PERSON',
+  'LOCATION',
+  'ACCOUNTING_BOOK',
+  'DOCUMENT_REGISTER',
+  'INVENTORY_NAME',
+  'INVENTORY_NUMBER',
+  'INVENTORY_UNIT',
+  'INVENTORY_PRICE',
+  'INVENTORY_CATEGORY',
+  'INVENTORY_SERVICE_TERM',
+  'PERSON_ATTRIBUTE',
+]);
+export type TemplateFieldKind = z.infer<typeof templateFieldKindSchema>;
+export const grammaticalCaseSchema = z.enum([
+  'NOMINATIVE',
+  'GENITIVE',
+  'DATIVE',
+  'ACCUSATIVE',
+  'ABLATIVE',
+  'LOCATIVE',
+  'VOCATIVE',
+]);
+export type GrammaticalCase = z.infer<typeof grammaticalCaseSchema>;
+const documentTemplateSetFieldCaseRequestSchema = z.strictObject({
+  id: identifierSchema,
+  list: z.string().min(1).nullable(),
+  name: z.string().min(1),
+  grammaticalCase: grammaticalCaseSchema,
+});
+const documentTemplateInflectRequestSchema = z.strictObject({
+  items: z
+    .array(
+      z.strictObject({
+        text: z.string().max(500),
+        grammaticalCase: grammaticalCaseSchema,
+        as: z.enum(['PERSON_NAME', 'PHRASE']),
+        gender: z.enum(['MASCULINE', 'FEMININE']).nullable(),
+      }),
+    )
+    .min(1)
+    .max(200),
+});
+const documentTemplateSetFieldKindRequestSchema = z
+  .strictObject({
+    id: identifierSchema,
+    list: z.string().min(1).nullable(),
+    name: z.string().min(1),
+    kind: templateFieldKindSchema,
+    attributeId: identifierSchema.nullable(),
+    role: z
+      .union([
+        z.strictObject({ roleId: identifierSchema }),
+        z.strictObject({ newRoleName: z.string() }),
+      ])
+      .nullable(),
+  })
+  .superRefine((request, context) => {
+    // The attribute is required for, and only allowed with, a person attribute field.
+    if ((request.kind === 'PERSON_ATTRIBUTE') !== (request.attributeId !== null)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['attributeId'],
+        message: 'attributeId is set exactly for PERSON_ATTRIBUTE',
+      });
+    }
+    // A role is required for, and only allowed with, a person field.
+    const takesRole = request.kind === 'RESPONSIBLE_PERSON' || request.kind === 'PERSON_ATTRIBUTE';
+    if (takesRole !== (request.role !== null)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['role'],
+        message: 'role is set exactly for person kinds',
+      });
+    }
+  });
+const documentTemplateCreateRoleRequestSchema = z.strictObject({
+  id: identifierSchema,
+  list: z.string().min(1).nullable(),
+  name: z.string(),
+});
+const documentTemplateRenameRoleRequestSchema = z.strictObject({
+  id: identifierSchema,
+  roleId: identifierSchema,
+  name: z.string(),
+});
+const documentTemplateDeleteRoleRequestSchema = z.strictObject({
+  id: identifierSchema,
+  roleId: identifierSchema,
+});
+const isOwnRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+// z.record reconstructs its output and drops an own `__proto__` key. Keep the
+// validated input object so every literal Word tag survives the IPC boundary.
+const stringValuesSchema = z.custom<Record<string, string>>(
+  (value) => isOwnRecord(value) && Object.values(value).every((entry) => typeof entry === 'string'),
+);
+const listValuesSchema = z.custom<Record<string, Record<string, string>[]>>(
+  (value) =>
+    isOwnRecord(value) &&
+    Object.values(value).every(
+      (rows) =>
+        Array.isArray(rows) && rows.every((row) => stringValuesSchema.safeParse(row).success),
+    ),
+);
+const generationValuesSchema = z.strictObject({
+  fields: stringValuesSchema,
+  lists: listValuesSchema,
+});
+export type GenerationValuesRequest = z.infer<typeof generationValuesSchema>;
+const generatedDocumentGenerateRequestSchema = z.strictObject({
+  templateId: identifierSchema,
+  values: generationValuesSchema,
+  title: z.string(),
+  documentId: identifierSchema.nullable(),
+});
+const generatedDocumentListRequestSchema = z.strictObject({
+  query: z.string(),
+  templateId: identifierSchema.optional(),
+  documentId: identifierSchema.optional(),
+  limit: z.number().int().positive().max(200),
+  offset: z.number().int().nonnegative(),
+});
+const generatedDocumentGetValuesRequestSchema = z.strictObject({ id: identifierSchema });
+const generatedDocumentRenameRequestSchema = z.strictObject({
+  id: identifierSchema,
+  title: z.string(),
+});
+const generatedDocumentLinkRequestSchema = z.strictObject({
+  id: identifierSchema,
+  documentId: identifierSchema,
+});
+const generatedDocumentUnlinkRequestSchema = z.strictObject({ id: identifierSchema });
+const generatedDocumentDeleteRequestSchema = z.strictObject({ id: identifierSchema });
+const generatedDocumentOpenRequestSchema = z.strictObject({ id: identifierSchema });
+const generatedDocumentSaveAsRequestSchema = z.strictObject({ id: identifierSchema });
+
+export type GeneratedDocumentSearchRequest = z.infer<typeof generatedDocumentListRequestSchema>;
+
+/** The `documentTemplates` namespace of `AccountingApi`. */
+export const documentTemplatesChannels = {
+  list: defineChannel<readonly TemplateSummaryDto[]>()({
+    name: 'accounting:document-templates:list',
+    request: documentTemplateListRequestSchema,
+  }),
+  get: defineChannel<DocumentTemplateDetailsDto>()({
+    name: 'accounting:document-templates:get',
+    request: documentTemplateGetRequestSchema,
+  }),
+  import: defineChannel<
+    { readonly status: 'CREATED'; readonly id: string } | { readonly status: 'CANCELLED' }
+  >()({
+    name: 'accounting:document-templates:import',
+    request: documentTemplateImportRequestSchema,
+  }),
+  rename: defineChannel<void>()({
+    name: 'accounting:document-templates:rename',
+    request: documentTemplateRenameRequestSchema,
+  }),
+  delete: defineChannel<void>()({
+    name: 'accounting:document-templates:delete',
+    request: documentTemplateDeleteRequestSchema,
+  }),
+  openOriginal: defineChannel<OpenReadOnlyCopyOutcomeDto>()({
+    name: 'accounting:document-templates:open-original',
+    request: documentTemplateOpenOriginalRequestSchema,
+  }),
+  setFieldKind: defineChannel<void>()({
+    name: 'accounting:document-templates:set-field-kind',
+    request: documentTemplateSetFieldKindRequestSchema,
+  }),
+  setFieldCase: defineChannel<void>()({
+    name: 'accounting:document-templates:set-field-case',
+    request: documentTemplateSetFieldCaseRequestSchema,
+  }),
+  inflect: defineChannel<readonly InflectedValueDto[]>()({
+    name: 'accounting:document-templates:inflect',
+    request: documentTemplateInflectRequestSchema,
+  }),
+  createRole: defineChannel<TemplateRoleDto>()({
+    name: 'accounting:document-templates:create-role',
+    request: documentTemplateCreateRoleRequestSchema,
+  }),
+  renameRole: defineChannel<void>()({
+    name: 'accounting:document-templates:rename-role',
+    request: documentTemplateRenameRoleRequestSchema,
+  }),
+  deleteRole: defineChannel<void>()({
+    name: 'accounting:document-templates:delete-role',
+    request: documentTemplateDeleteRoleRequestSchema,
+  }),
+} as const;
+
+/** The `generatedDocuments` namespace of `AccountingApi`. */
+export const generatedDocumentsChannels = {
+  generate: defineChannel<{ readonly id: string; readonly fileName: string }>()({
+    name: 'accounting:generated-documents:generate',
+    request: generatedDocumentGenerateRequestSchema,
+  }),
+  list: defineChannel<{
+    readonly items: readonly GeneratedDocumentSummaryDto[];
+    readonly total: number;
+  }>()({
+    name: 'accounting:generated-documents:list',
+    request: generatedDocumentListRequestSchema,
+  }),
+  getValues: defineChannel<GeneratedDocumentValuesDto>()({
+    name: 'accounting:generated-documents:get-values',
+    request: generatedDocumentGetValuesRequestSchema,
+  }),
+  rename: defineChannel<void>()({
+    name: 'accounting:generated-documents:rename',
+    request: generatedDocumentRenameRequestSchema,
+  }),
+  link: defineChannel<void>()({
+    name: 'accounting:generated-documents:link',
+    request: generatedDocumentLinkRequestSchema,
+  }),
+  unlink: defineChannel<void>()({
+    name: 'accounting:generated-documents:unlink',
+    request: generatedDocumentUnlinkRequestSchema,
+  }),
+  delete: defineChannel<void>()({
+    name: 'accounting:generated-documents:delete',
+    request: generatedDocumentDeleteRequestSchema,
+  }),
+  open: defineChannel<OpenReadOnlyCopyOutcomeDto>()({
+    name: 'accounting:generated-documents:open',
+    request: generatedDocumentOpenRequestSchema,
+  }),
+  saveAs: defineChannel<{ readonly status: 'SAVED' | 'CANCELLED' }>()({
+    name: 'accounting:generated-documents:save-as',
+    request: generatedDocumentSaveAsRequestSchema,
+  }),
+} as const;

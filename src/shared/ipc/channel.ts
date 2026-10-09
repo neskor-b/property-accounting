@@ -28,7 +28,8 @@ export function defineChannel<Response>(): <Schema extends z.ZodType>(definition
 export type RequestOf<D> = D extends ChannelDefinition<infer S, unknown> ? z.input<S> : never;
 
 /** The request a main-process handler receives after parsing. */
-export type ParsedRequestOf<D> = D extends ChannelDefinition<infer S, unknown> ? z.output<S> : never;
+export type ParsedRequestOf<D> =
+  D extends ChannelDefinition<infer S, unknown> ? z.output<S> : never;
 
 /** The value of a successful response. */
 export type ResponseOf<D> = D extends ChannelDefinition<z.ZodType, infer R> ? R : never;

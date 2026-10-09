@@ -123,7 +123,7 @@ CREATE TABLE IF NOT EXISTS document_template_field_roles (
 ## 7. Архітектура
 
 - **domain/document-templates** — `template-role.ts`: валідація назви, вид ролі для типу поля (`roleKindForFieldKind`), перевірка прив'язки (вид, область), наслідок видалення ролі. Чисті функції.
-- **application/use-cases/document-templates** (рівень 2): `CreateTemplateRole`, `RenameTemplateRole`, `DeleteTemplateRole`; `SetTemplateFieldKind` приймає `roleId` або `newRoleName` (атомарне створення ролі з прив'язкою). Кожен use case — одна транзакція. Запит форми шаблону повертає ролі й прив'язки полів.
+- **application/document-templates** (рівень 2): `CreateTemplateRole`, `RenameTemplateRole`, `DeleteTemplateRole`; `SetTemplateFieldKind` приймає `roleId` або `newRoleName` (атомарне створення ролі з прив'язкою). Кожен use case — одна транзакція. Запит форми шаблону повертає ролі й прив'язки полів.
 - **infrastructure** — репозиторій ролей, доповнення на старті.
 - **IPC** — канали створення, перейменування, видалення ролі; розширений контракт типу поля. Кожен — власний контракт, `z.strictObject`, перевірка відправника.
 - **renderer**

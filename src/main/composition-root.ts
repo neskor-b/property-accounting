@@ -3,21 +3,12 @@ import { localCalendarDate } from '../infrastructure/local-calendar-date';
 import type BetterSqlite3 from 'better-sqlite3';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { ViewHome } from '../application/use-cases/home/view-home';
 import { CreateBackup } from '../application/use-cases/data/create-backup';
 import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
 import { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
-import { InflectTemplateValues } from '../application/use-cases/document-templates/inflect-template-values';
-import { ShevchenkoInflector } from '../infrastructure/inflection/shevchenko-inflector';
-import { ManageDocumentTemplates } from '../application/use-cases/document-templates/manage-document-templates';
-import { ManageTemplateRoles } from '../application/use-cases/document-templates/manage-template-roles';
-import { GenerateDocument } from '../application/use-cases/document-templates/generate-document';
-import { ManageGeneratedDocuments } from '../application/use-cases/document-templates/manage-generated-documents';
-import { SqliteDocumentTemplateRepository } from '../infrastructure/database/sqlite-document-template-repository';
-import { SqliteGeneratedDocumentRepository } from '../infrastructure/database/sqlite-generated-document-repository';
-import { DocxtemplaterTemplateEngine } from '../infrastructure/docx/docxtemplater-template-engine';
 import { createReadOnlyCopies } from './read-only-copies';
 import { createExportedFiles } from './exported-files';
 import type { DatabaseContext } from '../infrastructure/database/connection';
@@ -50,6 +41,10 @@ import {
   registerResponsiblePeopleIpc,
 } from './modules/responsible-people';
 import { registerDocumentsIpc, createDocumentsModule } from './modules/documents';
+import {
+  createDocumentTemplatesModule,
+  registerDocumentTemplatesIpc,
+} from './modules/document-templates';
 import { createInventoryModule, registerInventoryIpc } from './modules/inventory';
 import { createDocumentTypesModule, registerDocumentTypesIpc } from './modules/document-types';
 import { createOperationTypesModule, registerOperationTypesIpc } from './modules/operation-types';
@@ -122,38 +117,7 @@ export function createIpcServices(input: {
     ),
     snapshotGateway,
   );
-  const templateTransactions = new SqliteTransactionRunner(input.sqlite);
-  const templateRepository = new SqliteDocumentTemplateRepository();
-  const generatedRepository = new SqliteGeneratedDocumentRepository();
-  const templateEngine = new DocxtemplaterTemplateEngine();
   return {
-    documentTemplates: new ManageDocumentTemplates(
-      templateTransactions,
-      templateRepository,
-      templateEngine,
-      {
-        createId: randomUUID,
-        sha256: (bytes) => createHash('sha256').update(bytes).digest('hex'),
-      },
-    ),
-    templateRoles: new ManageTemplateRoles(
-      templateTransactions,
-      templateRepository,
-      templateEngine,
-    ),
-    inflectTemplateValues: new InflectTemplateValues(new ShevchenkoInflector()),
-    generateDocument: new GenerateDocument(
-      templateTransactions,
-      templateRepository,
-      generatedRepository,
-      templateEngine,
-    ),
-    generatedDocuments: new ManageGeneratedDocuments(
-      templateTransactions,
-      templateRepository,
-      generatedRepository,
-      templateEngine,
-    ),
     data: {
       rebuildBalances: operations.commands.rebuildBalances.bind(operations.commands),
       createBackup: createBackup.execute.bind(createBackup),
@@ -274,6 +238,10 @@ function registerApplicationHandlers(context: DatabaseContext): void {
       today: localCalendarDate,
     },
     dialogs,
+    fileAccess: {
+      openReadOnlyCopy: (source) => readOnlyCopies().open(source),
+      writeFile: (filePath, bytes) => writeFileSync(filePath, bytes),
+    },
     exportedFiles: {
       rememberExportedFile: exportedFiles.remember,
       openExportedFile: exportedFiles.open,
@@ -283,6 +251,7 @@ function registerApplicationHandlers(context: DatabaseContext): void {
   registerOperationsIpc(handle, createOperationsModule(moduleContext));
   registerDocumentsIpc(handle, createDocumentsModule(moduleContext));
   registerInventoryIpc(handle, createInventoryModule(moduleContext));
+  registerDocumentTemplatesIpc(handle, createDocumentTemplatesModule(moduleContext));
   registerDocumentTypesIpc(handle, createDocumentTypesModule(moduleContext));
   registerOperationTypesIpc(handle, createOperationTypesModule(moduleContext));
   registerLocationsIpc(handle, createLocationsModule(moduleContext));

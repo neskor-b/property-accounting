@@ -1,14 +1,16 @@
+import { DocumentTemplateQueries } from '../../src/application/document-templates/document-template-queries';
+import { SqliteDocumentTemplateReader } from '../../src/infrastructure/database/document-templates/sqlite-document-template-reader';
 import { createHash } from 'node:crypto';
 import BetterSqlite3 from 'better-sqlite3';
 import PizZip from 'pizzip';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ManageDocumentTemplates } from '../../src/application/use-cases/document-templates/manage-document-templates';
-import { ManageTemplateRoles } from '../../src/application/use-cases/document-templates/manage-template-roles';
-import { GenerateDocument } from '../../src/application/use-cases/document-templates/generate-document';
-import { ManageGeneratedDocuments } from '../../src/application/use-cases/document-templates/manage-generated-documents';
+import { TemplateCommands } from '../../src/application/document-templates/template-commands';
+import { TemplateRoleCommands } from '../../src/application/document-templates/template-role-commands';
+import { GenerateDocument } from '../../src/application/document-templates/generate-document';
+import { GeneratedDocumentCommands } from '../../src/application/document-templates/generated-document-commands';
 import { createSchema } from '../../src/infrastructure/database/create-schema';
-import { SqliteDocumentTemplateRepository } from '../../src/infrastructure/database/sqlite-document-template-repository';
-import { SqliteGeneratedDocumentRepository } from '../../src/infrastructure/database/sqlite-generated-document-repository';
+import { SqliteTemplateWriter } from '../../src/infrastructure/database/document-templates/sqlite-template-writer';
+import { SqliteGeneratedDocumentWriter } from '../../src/infrastructure/database/document-templates/sqlite-generated-document-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { DocxtemplaterTemplateEngine } from '../../src/infrastructure/docx/docxtemplater-template-engine';
 import { buildDocx, paragraph } from '../support/docx-fixture';
@@ -24,19 +26,20 @@ function flow() {
   sqlite.pragma('foreign_keys = ON');
   createSchema(sqlite);
   const transaction = new SqliteTransactionRunner(sqlite);
-  const templates = new SqliteDocumentTemplateRepository();
-  const generated = new SqliteGeneratedDocumentRepository();
+  const templates = new SqliteTemplateWriter();
+  const generated = new SqliteGeneratedDocumentWriter();
   const engine = new DocxtemplaterTemplateEngine();
-  const manage = new ManageDocumentTemplates(transaction, templates, engine, {
+  const manage = new TemplateCommands(transaction, templates, engine, {
     createId: () => 'template-1',
     sha256: (bytes) => createHash('sha256').update(bytes).digest('hex'),
   });
   return {
     sqlite,
     manage,
-    roles: new ManageTemplateRoles(transaction, templates, engine),
+    queries: new DocumentTemplateQueries(new SqliteDocumentTemplateReader(sqlite), engine),
+    roles: new TemplateRoleCommands(transaction, templates, engine),
     generate: new GenerateDocument(transaction, templates, generated, engine),
-    documents: new ManageGeneratedDocuments(transaction, templates, generated, engine),
+    documents: new GeneratedDocumentCommands(transaction, generated),
   };
 }
 
@@ -50,7 +53,7 @@ function attribute(f: ReturnType<typeof flow>, name: string): Promise<string> {
 }
 
 async function rolesOf(f: ReturnType<typeof flow>) {
-  const details = await f.manage.get('template-1');
+  const details = await f.queries.getTemplate('template-1');
   if (!details.ok) throw new Error('template missing');
   return details.value.roles;
 }
@@ -68,7 +71,7 @@ describe('document templates application flow', () => {
       ok: true,
       value: { id: 'template-1' },
     });
-    expect(await f.manage.get('template-1')).toMatchObject({
+    expect(await f.queries.getTemplate('template-1')).toMatchObject({
       ok: true,
       value: { form: { fields: ['ПІБ'], lists: [{ name: 'Рядки', columns: ['Назва'] }] } },
     });
@@ -83,7 +86,7 @@ describe('document templates application flow', () => {
     });
     expect(created).toMatchObject({ ok: true, value: { fileName: 'Новий акт.docx' } });
     if (!created.ok) return;
-    const file = await f.documents.readFile(created.value.id);
+    const file = await f.queries.readFile(created.value.id);
     expect(file.ok).toBe(true);
     if (!file.ok) return;
     const xml = new PizZip(file.value.bytes).file('word/document.xml')?.asText();
@@ -115,7 +118,7 @@ describe('document templates application flow', () => {
         paragraph('{/Рядки}'),
     );
     await f.manage.import({ fileName: 'Акт.docx', bytes: source });
-    const before = await f.manage.get('template-1');
+    const before = await f.queries.getTemplate('template-1');
     if (!before.ok) throw new Error('template missing');
 
     expect(
@@ -138,7 +141,7 @@ describe('document templates application flow', () => {
         role: null,
       }),
     ).toEqual({ ok: true, value: undefined });
-    const both = await f.manage.get('template-1');
+    const both = await f.queries.getTemplate('template-1');
     expect(both).toMatchObject({
       ok: true,
       value: {
@@ -157,7 +160,7 @@ describe('document templates application flow', () => {
       attributeId: null,
       role: null,
     });
-    const reset = await f.manage.get('template-1');
+    const reset = await f.queries.getTemplate('template-1');
     expect(reset).toMatchObject({
       ok: true,
       value: { fieldKinds: [{ list: 'Рядки', name: 'Назва', kind: 'INVENTORY_NAME' }] },
@@ -185,7 +188,7 @@ describe('document templates application flow', () => {
         grammaticalCase: 'DATIVE',
       }),
     ).toEqual({ ok: true, value: undefined });
-    expect(await f.manage.get('template-1')).toMatchObject({
+    expect(await f.queries.getTemplate('template-1')).toMatchObject({
       ok: true,
       value: { fieldCases: [{ list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' }] },
     });
@@ -196,7 +199,10 @@ describe('document templates application flow', () => {
       name: 'ПІБ',
       grammaticalCase: 'NOMINATIVE',
     });
-    expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: { fieldCases: [] } });
+    expect(await f.queries.getTemplate('template-1')).toMatchObject({
+      ok: true,
+      value: { fieldCases: [] },
+    });
   });
 
   it('rejects a case for a text field', async () => {
@@ -248,7 +254,10 @@ describe('document templates application flow', () => {
       attributeId: null,
       role: null,
     });
-    expect(await f.manage.get('template-1')).toMatchObject({ ok: true, value: { fieldCases: [] } });
+    expect(await f.queries.getTemplate('template-1')).toMatchObject({
+      ok: true,
+      value: { fieldCases: [] },
+    });
   });
 
   it('attribute field and regular kind are mutually exclusive', async () => {
@@ -279,7 +288,7 @@ describe('document templates application flow', () => {
       role: { newRoleName: 'Звання_кому' },
     });
     expect(kinds()).toEqual({ count: 0 });
-    expect(await f.manage.get('template-1')).toMatchObject({
+    expect(await f.queries.getTemplate('template-1')).toMatchObject({
       ok: true,
       value: { fieldKinds: [{ kind: 'PERSON_ATTRIBUTE', attributeId: rank }] },
     });
@@ -327,7 +336,7 @@ describe('document templates application flow', () => {
       attributeId: rank,
       role: { roleId: role.id },
     });
-    expect(await f.manage.get('template-1')).toMatchObject({
+    expect(await f.queries.getTemplate('template-1')).toMatchObject({
       ok: true,
       value: { fieldCases: [{ grammaticalCase: 'DATIVE' }] },
     });
@@ -371,7 +380,7 @@ describe('document templates application flow', () => {
     });
     f.sqlite.prepare('UPDATE responsible_person_attributes SET is_active = 0').run();
 
-    expect(await f.manage.get('template-1')).toMatchObject({
+    expect(await f.queries.getTemplate('template-1')).toMatchObject({
       ok: true,
       value: { fieldKinds: [{ kind: 'PERSON_ATTRIBUTE', attributeId: rank }] },
     });
@@ -482,7 +491,7 @@ describe('document templates application flow', () => {
         role: { roleId: created.value.id },
       });
 
-      expect(await f.manage.get('template-1')).toMatchObject({
+      expect(await f.queries.getTemplate('template-1')).toMatchObject({
         ok: true,
         value: {
           roles: [{ id: created.value.id, list: null, name: 'Здав' }],
@@ -663,7 +672,7 @@ describe('document templates application flow', () => {
         role: null,
       });
 
-      expect(await f.manage.get('template-1')).toMatchObject({
+      expect(await f.queries.getTemplate('template-1')).toMatchObject({
         ok: true,
         value: { fieldRoles: [], roles: [{ name: 'Здав' }] },
       });
@@ -751,7 +760,7 @@ describe('document templates application flow', () => {
         value: undefined,
       });
 
-      expect(await f.manage.get('template-1')).toMatchObject({
+      expect(await f.queries.getTemplate('template-1')).toMatchObject({
         ok: true,
         value: {
           roles: [{ name: 'Прийняв' }],

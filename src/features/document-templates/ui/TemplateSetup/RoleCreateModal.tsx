@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
-import type { TemplateRoleDto } from '../../../../shared/contracts';
+import type { TemplateRoleDto } from '../../../../shared/document-templates/contract';
 import { useTemplateRoleCreateMutation } from '../../api/document-template-api';
 
 const roleSchema = z.object({

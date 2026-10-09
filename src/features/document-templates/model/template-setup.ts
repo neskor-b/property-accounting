@@ -1,5 +1,9 @@
-import type { InflectionRequestDto, TemplateFormDto } from '../../../shared/contracts';
-import type { GrammaticalCase, TemplateFieldKind } from '../../../shared/schemas';
+import type {
+  GrammaticalCase,
+  InflectionRequestDto,
+  TemplateFieldKind,
+  TemplateFormDto,
+} from '../../../shared/document-templates/contract';
 import { fieldKindLabels, personFieldSetting, personNominative } from './template-field-kinds';
 import type { ResponsiblePersonDto } from '../../../shared/responsible-people/contract';
 

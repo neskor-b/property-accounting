@@ -3,7 +3,7 @@ import { App as AntdApp, Button, Dropdown, Empty, Popconfirm, Space, Table } fro
 import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { Link } from '@tanstack/react-router';
-import type { TemplateSummaryDto } from '../../../../shared/contracts';
+import type { TemplateSummaryDto } from '../../../../shared/document-templates/contract';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import {
   useTemplateDeleteMutation,

@@ -1,5 +1,5 @@
 import * as shevchenko from 'shevchenko';
-import type { Inflector } from '../../application/ports/inflector';
+import { InflectorError, type Inflector } from '../../application/document-templates/ports';
 import type { GrammaticalGender, IndirectCase, PersonNameParts } from '../../domain/inflection';
 
 const genders: Record<GrammaticalGender, shevchenko.GrammaticalGender> = {
@@ -16,6 +16,14 @@ const inflectIn = {
   VOCATIVE: shevchenko.inVocative,
 } satisfies Record<IndirectCase, unknown>;
 
+async function libraryCall<Value>(call: () => Promise<Value>): Promise<Value> {
+  try {
+    return await call();
+  } catch (error) {
+    throw new InflectorError({ cause: error });
+  }
+}
+
 /** The only module that imports `shevchenko`; absent name parts are never passed to it. */
 export class ShevchenkoInflector implements Inflector {
   async detectGender(input: {
@@ -23,10 +31,12 @@ export class ShevchenkoInflector implements Inflector {
     patronymicName: string | null;
   }): Promise<GrammaticalGender | null> {
     if (input.givenName === null && input.patronymicName === null) return null;
-    const detected = await shevchenko.detectGender({
-      ...(input.givenName === null ? {} : { givenName: input.givenName }),
-      ...(input.patronymicName === null ? {} : { patronymicName: input.patronymicName }),
-    });
+    const detected = await libraryCall(() =>
+      shevchenko.detectGender({
+        ...(input.givenName === null ? {} : { givenName: input.givenName }),
+        ...(input.patronymicName === null ? {} : { patronymicName: input.patronymicName }),
+      }),
+    );
     if (detected === shevchenko.GrammaticalGender.MASCULINE) return 'MASCULINE';
     if (detected === shevchenko.GrammaticalGender.FEMININE) return 'FEMININE';
     return null;
@@ -35,12 +45,14 @@ export class ShevchenkoInflector implements Inflector {
   async inflectName(
     input: PersonNameParts & { gender: GrammaticalGender; grammaticalCase: IndirectCase },
   ): Promise<PersonNameParts> {
-    const inflected = await inflectIn[input.grammaticalCase]({
-      gender: genders[input.gender],
-      familyName: input.familyName,
-      ...(input.givenName === null ? {} : { givenName: input.givenName }),
-      ...(input.patronymicName === null ? {} : { patronymicName: input.patronymicName }),
-    });
+    const inflected = await libraryCall(() =>
+      inflectIn[input.grammaticalCase]({
+        gender: genders[input.gender],
+        familyName: input.familyName,
+        ...(input.givenName === null ? {} : { givenName: input.givenName }),
+        ...(input.patronymicName === null ? {} : { patronymicName: input.patronymicName }),
+      }),
+    );
     return {
       familyName: inflected.familyName ?? input.familyName,
       givenName: input.givenName === null ? null : (inflected.givenName ?? input.givenName),

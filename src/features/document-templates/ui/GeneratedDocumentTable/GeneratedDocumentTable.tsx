@@ -4,7 +4,7 @@ import { MoreOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import type { MenuProps } from 'antd';
 import { Link } from '@tanstack/react-router';
-import type { GeneratedDocumentSummaryDto } from '../../../../shared/contracts';
+import type { GeneratedDocumentSummaryDto } from '../../../../shared/document-templates/contract';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import {
   useGeneratedDocumentDeleteMutation,

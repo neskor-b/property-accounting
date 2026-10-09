@@ -1,5 +1,5 @@
 import { Alert, Card, Collapse, Divider, Space, Steps, Table, Typography } from 'antd';
-import { docxtemplaterDocumentationUrl } from '../../../../shared/document-template-documentation';
+import { docxtemplaterDocumentationUrl } from '../../../../shared/document-templates/document-template-documentation';
 
 export function MarkupHelp() {
   return (

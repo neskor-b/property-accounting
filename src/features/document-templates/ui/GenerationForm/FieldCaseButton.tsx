@@ -1,6 +1,6 @@
 import { TranslationOutlined } from '@ant-design/icons';
 import { Button, Dropdown, Tooltip } from 'antd';
-import type { GrammaticalCase } from '../../../../shared/schemas';
+import type { GrammaticalCase } from '../../../../shared/document-templates/contract';
 import { grammaticalCaseLabels, grammaticalCases } from '../../model/template-field-kinds';
 
 type Props = {

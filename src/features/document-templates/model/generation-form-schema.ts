@@ -1,6 +1,8 @@
 import { z } from 'zod';
-import type { TemplateFormDto } from '../../../shared/contracts';
-import type { GenerationValuesRequest } from '../../../shared/schemas';
+import type {
+  GenerationValuesRequest,
+  TemplateFormDto,
+} from '../../../shared/document-templates/contract';
 
 // `source` is the nominative text an inflected value came from: switching the case again starts
 // from it, so repeated switches never inflect an already inflected text. It is form state only and

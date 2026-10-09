@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Inflector } from '../../src/application/ports/inflector';
-import { InflectTemplateValues } from '../../src/application/use-cases/document-templates/inflect-template-values';
+import { InflectorError, type Inflector } from '../../src/application/document-templates/ports';
+import { InflectTemplateValues } from '../../src/application/document-templates/inflect-template-values';
 import type { GrammaticalGender } from '../../src/domain/inflection';
 
 type NameCall = Parameters<Inflector['inflectName']>[0];
@@ -156,13 +156,21 @@ describe('InflectTemplateValues', () => {
     });
   });
 
-  it('turns an inflector exception into INFLECTION_FAILED', async () => {
+  it('turns an InflectorError into INFLECTION_FAILED', async () => {
     const result = await new InflectTemplateValues(
-      fakeInflector({ failWith: new Error('boom') }).inflector,
+      fakeInflector({ failWith: new InflectorError() }).inflector,
     ).inflect([{ text: 'солдат', grammaticalCase: 'DATIVE', as: 'PHRASE', gender: null }]);
     expect(result).toEqual({
       ok: false,
       error: { code: 'INFLECTION_FAILED', message: 'Не вдалося відмінити значення' },
     });
+  });
+
+  it('does not hide a programming error behind INFLECTION_FAILED', async () => {
+    await expect(
+      new InflectTemplateValues(
+        fakeInflector({ failWith: new TypeError('bug') }).inflector,
+      ).inflect([{ text: 'солдат', grammaticalCase: 'DATIVE', as: 'PHRASE', gender: null }]),
+    ).rejects.toThrow(TypeError);
   });
 });

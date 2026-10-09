@@ -1,15 +1,18 @@
+import {
+  documentTemplatesChannels,
+  generatedDocumentsChannels,
+} from '../../src/shared/document-templates/contract';
+import {
+  createDocumentTemplatesModule,
+  registerDocumentTemplatesIpc,
+  type DocumentTemplatesModule,
+} from '../../src/main/modules/document-templates';
 import { operationsChannels } from '../../src/shared/operations/contract';
 import type { RecordTagCommands } from '../../src/application/record-tags/record-tag-commands';
 import { inventoryChannels } from '../../src/shared/inventory/contract';
-import {
-  registerInventoryIpc,
-  type InventoryModule,
-} from '../../src/main/modules/inventory';
+import { registerInventoryIpc, type InventoryModule } from '../../src/main/modules/inventory';
 import { documentsChannels } from '../../src/shared/documents/contract';
-import {
-  registerDocumentsIpc,
-  type DocumentsModule,
-} from '../../src/main/modules/documents';
+import { registerDocumentsIpc, type DocumentsModule } from '../../src/main/modules/documents';
 import { documentTypesChannels } from '../../src/shared/document-types/contract';
 import {
   createDocumentTypesModule,
@@ -60,8 +63,7 @@ import {
   type IpcHandler,
   type IpcServices,
 } from '../../src/main/register-ipc';
-import {
-} from '../../src/shared/schemas';
+import {} from '../../src/shared/schemas';
 import {
   operationPostRequestSchema,
   type OperationPostRequest,
@@ -97,8 +99,12 @@ describe('typed IPC request schemas', () => {
     'accepts the service state filter %s',
     (serviceState) => {
       expect(
-        inventoryChannels.search.request.safeParse({ query: '', limit: 50, offset: 0, serviceState })
-          .success,
+        inventoryChannels.search.request.safeParse({
+          query: '',
+          limit: 50,
+          offset: 0,
+          serviceState,
+        }).success,
       ).toBe(true);
       expect(
         inventoryChannels.exportList.request.safeParse({
@@ -228,12 +234,12 @@ describe('document template IPC boundary', () => {
       publicResult({
         result: failure,
         diagnostics,
-        channel: ipcChannels.generatedDocumentGenerate,
+        channel: generatedDocumentsChannels.generate.name,
       }),
     ).toEqual(failure);
     expect(diagnostics.error).toHaveBeenCalledWith({
       code: 'TEMPLATE_RENDER_FAILED',
-      module: ipcChannels.generatedDocumentGenerate,
+      module: generatedDocumentsChannels.generate.name,
       error: expect.any(Error),
     });
     expect(diagnostics.error.mock.calls[0][0].error.message).toBe('TEMPLATE_RENDER_FAILED');
@@ -245,7 +251,7 @@ describe('document template IPC boundary', () => {
             throw new Error('log unavailable');
           },
         },
-        channel: ipcChannels.generatedDocumentGenerate,
+        channel: generatedDocumentsChannels.generate.name,
       }),
     ).toEqual(failure);
   });
@@ -256,11 +262,15 @@ describe('document template IPC boundary', () => {
     };
     const diagnostics = { error: vi.fn() };
     expect(
-      publicResult({ result: failure, diagnostics, channel: ipcChannels.documentTemplateInflect }),
+      publicResult({
+        result: failure,
+        diagnostics,
+        channel: documentTemplatesChannels.inflect.name,
+      }),
     ).toEqual(failure);
     expect(diagnostics.error).toHaveBeenCalledWith({
       code: 'INFLECTION_FAILED',
-      module: ipcChannels.documentTemplateInflect,
+      module: documentTemplatesChannels.inflect.name,
       error: expect.any(Error),
     });
   });
@@ -307,7 +317,7 @@ describe('document template IPC boundary', () => {
     const services = createStubIpcServices();
     const setFieldKind = vi.spyOn(services.documentTemplates, 'setFieldKind');
     const { handlers } = registerForTest(services);
-    const handler = handlers.get(ipcChannels.documentTemplateSetFieldKind);
+    const handler = handlers.get(documentTemplatesChannels.setFieldKind.name);
     const valid = {
       id: 't1',
       list: null,
@@ -361,7 +371,7 @@ describe('document template IPC boundary', () => {
     const rename = vi.spyOn(services.templateRoles, 'rename');
     const remove = vi.spyOn(services.templateRoles, 'delete');
     const { handlers } = registerForTest(services);
-    const createRole = handlers.get(ipcChannels.documentTemplateCreateRole);
+    const createRole = handlers.get(documentTemplatesChannels.createRole.name);
     const validCreate = { id: 't1', list: null, name: 'Здав' };
 
     for (const request of [
@@ -380,12 +390,12 @@ describe('document template IPC boundary', () => {
       { id: 't1', roleId: 'r1', name: 'Х', extra: 1 },
     ]) {
       expect(
-        await handlers.get(ipcChannels.documentTemplateRenameRole)?.({} as never, request),
+        await handlers.get(documentTemplatesChannels.renameRole.name)?.({} as never, request),
       ).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
     }
     for (const request of [{ id: 't1' }, { id: 't1', roleId: 'r1', extra: 1 }]) {
       expect(
-        await handlers.get(ipcChannels.documentTemplateDeleteRole)?.({} as never, request),
+        await handlers.get(documentTemplatesChannels.deleteRole.name)?.({} as never, request),
       ).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
     }
     expect([create, rename, remove].map((spy) => spy.mock.calls.length)).toEqual([0, 0, 0]);
@@ -395,7 +405,7 @@ describe('document template IPC boundary', () => {
     const services = createStubIpcServices();
     const setFieldCase = vi.spyOn(services.documentTemplates, 'setFieldCase');
     const { handlers } = registerForTest(services);
-    const handler = handlers.get(ipcChannels.documentTemplateSetFieldCase);
+    const handler = handlers.get(documentTemplatesChannels.setFieldCase.name);
     const valid = { id: 't1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' };
 
     for (const request of [
@@ -556,7 +566,7 @@ describe('document template IPC boundary', () => {
     const services = createStubIpcServices();
     const inflect = vi.spyOn(services.inflectTemplateValues, 'inflect');
     const { handlers } = registerForTest(services);
-    const handler = handlers.get(ipcChannels.documentTemplateInflect);
+    const handler = handlers.get(documentTemplatesChannels.inflect.name);
     const item = {
       text: 'Нескорожений',
       grammaticalCase: 'DATIVE',
@@ -589,38 +599,50 @@ describe('document template IPC boundary', () => {
   it('maps each trusted channel to its exact application method', async () => {
     const services = createStubIpcServices();
     const targets = [
-      [ipcChannels.documentTemplateList, {}, services.documentTemplates, 'list', []],
-      [ipcChannels.documentTemplateGet, { id: 't1' }, services.documentTemplates, 'get', ['t1']],
       [
-        ipcChannels.documentTemplateImport,
+        documentTemplatesChannels.list.name,
+        {},
+        services.documentTemplateQueries,
+        'listTemplates',
+        [],
+      ],
+      [
+        documentTemplatesChannels.get.name,
+        { id: 't1' },
+        services.documentTemplateQueries,
+        'getTemplate',
+        ['t1'],
+      ],
+      [
+        documentTemplatesChannels.import.name,
         {},
         services.documentTemplates,
         'import',
         [{ fileName: 'a.docx', bytes: new Uint8Array([1]) }],
       ],
       [
-        ipcChannels.documentTemplateRename,
+        documentTemplatesChannels.rename.name,
         { id: 't1', name: 'Нова' },
         services.documentTemplates,
         'rename',
         [{ id: 't1', name: 'Нова' }],
       ],
       [
-        ipcChannels.documentTemplateDelete,
+        documentTemplatesChannels.delete.name,
         { id: 't1' },
         services.documentTemplates,
         'delete',
         ['t1'],
       ],
       [
-        ipcChannels.documentTemplateOpenOriginal,
+        documentTemplatesChannels.openOriginal.name,
         { id: 't1' },
-        services.documentTemplates,
+        services.documentTemplateQueries,
         'readOriginal',
         ['t1'],
       ],
       [
-        ipcChannels.documentTemplateSetFieldKind,
+        documentTemplatesChannels.setFieldKind.name,
         { id: 't1', list: null, name: 'ПІБ', kind: 'DATE', attributeId: null, role: null },
         services.documentTemplates,
         'setFieldKind',
@@ -636,35 +658,35 @@ describe('document template IPC boundary', () => {
         ],
       ],
       [
-        ipcChannels.documentTemplateCreateRole,
+        documentTemplatesChannels.createRole.name,
         { id: 't1', list: null, name: 'Здав' },
         services.templateRoles,
         'create',
         [{ templateId: 't1', list: null, name: 'Здав' }],
       ],
       [
-        ipcChannels.documentTemplateRenameRole,
+        documentTemplatesChannels.renameRole.name,
         { id: 't1', roleId: 'r1', name: 'Прийняв' },
         services.templateRoles,
         'rename',
         [{ templateId: 't1', roleId: 'r1', name: 'Прийняв' }],
       ],
       [
-        ipcChannels.documentTemplateDeleteRole,
+        documentTemplatesChannels.deleteRole.name,
         { id: 't1', roleId: 'r1' },
         services.templateRoles,
         'delete',
         [{ templateId: 't1', roleId: 'r1' }],
       ],
       [
-        ipcChannels.documentTemplateSetFieldCase,
+        documentTemplatesChannels.setFieldCase.name,
         { id: 't1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' },
         services.documentTemplates,
         'setFieldCase',
         [{ templateId: 't1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' }],
       ],
       [
-        ipcChannels.documentTemplateInflect,
+        documentTemplatesChannels.inflect.name,
         {
           items: [
             { text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null },
@@ -675,65 +697,65 @@ describe('document template IPC boundary', () => {
         [[{ text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null }]],
       ],
       [
-        ipcChannels.generatedDocumentGenerate,
+        generatedDocumentsChannels.generate.name,
         { templateId: 't1', title: 'Нова', values: { fields: {}, lists: {} }, documentId: null },
         services.generateDocument,
         'generate',
         [{ templateId: 't1', title: 'Нова', values: { fields: {}, lists: {} }, documentId: null }],
       ],
       [
-        ipcChannels.generatedDocumentList,
+        generatedDocumentsChannels.list.name,
         { query: '', limit: 20, offset: 0 },
-        services.generatedDocuments,
-        'list',
+        services.documentTemplateQueries,
+        'listGenerated',
         [{ query: '', limit: 20, offset: 0 }],
       ],
       [
-        ipcChannels.generatedDocumentGetValues,
+        generatedDocumentsChannels.getValues.name,
         { id: 'g1' },
-        services.generatedDocuments,
+        services.documentTemplateQueries,
         'getValues',
         ['g1'],
       ],
       [
-        ipcChannels.generatedDocumentRename,
+        generatedDocumentsChannels.rename.name,
         { id: 'g1', title: 'Нова' },
         services.generatedDocuments,
         'rename',
         [{ id: 'g1', title: 'Нова' }],
       ],
       [
-        ipcChannels.generatedDocumentLink,
+        generatedDocumentsChannels.link.name,
         { id: 'g1', documentId: 'd1' },
         services.generatedDocuments,
         'link',
         [{ id: 'g1', documentId: 'd1' }],
       ],
       [
-        ipcChannels.generatedDocumentUnlink,
+        generatedDocumentsChannels.unlink.name,
         { id: 'g1' },
         services.generatedDocuments,
         'unlink',
         ['g1'],
       ],
       [
-        ipcChannels.generatedDocumentDelete,
+        generatedDocumentsChannels.delete.name,
         { id: 'g1' },
         services.generatedDocuments,
         'delete',
         ['g1'],
       ],
       [
-        ipcChannels.generatedDocumentOpen,
+        generatedDocumentsChannels.open.name,
         { id: 'g1' },
-        services.generatedDocuments,
+        services.documentTemplateQueries,
         'readFile',
         ['g1'],
       ],
       [
-        ipcChannels.generatedDocumentSaveAs,
+        generatedDocumentsChannels.saveAs.name,
         { id: 'g1' },
-        services.generatedDocuments,
+        services.documentTemplateQueries,
         'readFile',
         ['g1'],
       ],
@@ -769,7 +791,7 @@ describe('document template IPC boundary', () => {
     const { handlers } = registerForTest(services, true, {
       chooseTemplateSource: async () => null,
     });
-    expect(await handlers.get(ipcChannels.documentTemplateImport)?.({} as never, {})).toEqual({
+    expect(await handlers.get(documentTemplatesChannels.import.name)?.({} as never, {})).toEqual({
       ok: true,
       value: { status: 'CANCELLED' },
     });
@@ -782,7 +804,7 @@ describe('document template IPC boundary', () => {
         throw new Error('private path');
       },
     });
-    expect(await handlers.get(ipcChannels.documentTemplateImport)?.({} as never, {})).toEqual({
+    expect(await handlers.get(documentTemplatesChannels.import.name)?.({} as never, {})).toEqual({
       ok: false,
       error: { code: 'TEMPLATE_SOURCE_UNREADABLE', message: 'Не вдалося прочитати файл шаблону' },
     });
@@ -790,7 +812,7 @@ describe('document template IPC boundary', () => {
 
   it('cancels save-as without writing bytes or exposing a path', async () => {
     const services = createStubIpcServices();
-    services.generatedDocuments.readFile = async () => ({
+    services.documentTemplateQueries.readFile = async () => ({
       ok: true,
       value: { fileName: 'a.docx', bytes: new Uint8Array([1]) },
     });
@@ -800,14 +822,14 @@ describe('document template IPC boundary', () => {
       writeFile,
     });
     expect(
-      await handlers.get(ipcChannels.generatedDocumentSaveAs)?.({} as never, { id: 'g1' }),
+      await handlers.get(generatedDocumentsChannels.saveAs.name)?.({} as never, { id: 'g1' }),
     ).toEqual({ ok: true, value: { status: 'CANCELLED' } });
     expect(writeFile).not.toHaveBeenCalled();
   });
 
   it('saves the selected document and returns no path or bytes', async () => {
     const services = createStubIpcServices();
-    services.generatedDocuments.readFile = async () => ({
+    services.documentTemplateQueries.readFile = async () => ({
       ok: true,
       value: { fileName: 'a.docx', bytes: new Uint8Array([1]) },
     });
@@ -817,14 +839,14 @@ describe('document template IPC boundary', () => {
       writeFile,
     });
     expect(
-      await handlers.get(ipcChannels.generatedDocumentSaveAs)?.({} as never, { id: 'g1' }),
+      await handlers.get(generatedDocumentsChannels.saveAs.name)?.({} as never, { id: 'g1' }),
     ).toEqual({ ok: true, value: { status: 'SAVED' } });
     expect(writeFile).toHaveBeenCalledWith('/private/a.docx', new Uint8Array([1]));
   });
 
   it('returns a typed failure when saving the selected document fails', async () => {
     const services = createStubIpcServices();
-    services.generatedDocuments.readFile = async () => ({
+    services.documentTemplateQueries.readFile = async () => ({
       ok: true,
       value: { fileName: 'a.docx', bytes: new Uint8Array([1]) },
     });
@@ -835,7 +857,7 @@ describe('document template IPC boundary', () => {
       },
     });
     expect(
-      await handlers.get(ipcChannels.generatedDocumentSaveAs)?.({} as never, { id: 'g1' }),
+      await handlers.get(generatedDocumentsChannels.saveAs.name)?.({} as never, { id: 'g1' }),
     ).toEqual({
       ok: false,
       error: { code: 'STORAGE_FAILURE', message: 'Не вдалося зберегти файл документа' },
@@ -844,7 +866,7 @@ describe('document template IPC boundary', () => {
 
   it('returns a typed save failure when the destination dialog rejects without writing', async () => {
     const services = createStubIpcServices();
-    services.generatedDocuments.readFile = async () => ({
+    services.documentTemplateQueries.readFile = async () => ({
       ok: true,
       value: { fileName: 'a.docx', bytes: new Uint8Array([1]) },
     });
@@ -857,7 +879,7 @@ describe('document template IPC boundary', () => {
     });
 
     expect(
-      await handlers.get(ipcChannels.generatedDocumentSaveAs)?.({} as never, { id: 'g1' }),
+      await handlers.get(generatedDocumentsChannels.saveAs.name)?.({} as never, { id: 'g1' }),
     ).toEqual({
       ok: false,
       error: { code: 'STORAGE_FAILURE', message: 'Не вдалося зберегти файл документа' },
@@ -878,7 +900,7 @@ describe('document template IPC boundary', () => {
     const { handlers } = registerForTest(services, true, {
       chooseTemplateSource: async () => ({ fileName: 'a.docx', bytes: new Uint8Array([1]) }),
     });
-    expect(await handlers.get(ipcChannels.documentTemplateImport)?.({} as never, {})).toEqual({
+    expect(await handlers.get(documentTemplatesChannels.import.name)?.({} as never, {})).toEqual({
       ok: false,
       error: {
         code: 'TEMPLATE_MARKUP_INVALID',
@@ -891,7 +913,7 @@ describe('document template IPC boundary', () => {
   it('rejects extra properties inside generation values', async () => {
     const { handlers } = registerForTest(createStubIpcServices());
     expect(
-      await handlers.get(ipcChannels.generatedDocumentGenerate)?.({} as never, {
+      await handlers.get(generatedDocumentsChannels.generate.name)?.({} as never, {
         templateId: 't1',
         title: 'Назва',
         documentId: null,
@@ -909,6 +931,32 @@ describe('document template IPC boundary', () => {
         temporaryDirectory: tmpdir(),
         closeWorkingDatabase: () => database.close(),
       });
+      const templateModule = createDocumentTemplatesModule({
+        sqlite: database.sqlite,
+        transactions: new SqliteTransactionRunner(database.sqlite),
+        system: {
+          createId: randomUUID,
+          now: () => new Date().toISOString(),
+          today: () => '2026-10-09',
+        },
+        dialogs: {
+          chooseTemplateSource: async () => null,
+          chooseGeneratedDestination: async () => null,
+          chooseBackupDestination: async () => null,
+          chooseBackupSource: async () => null,
+          chooseExportDestination: async () => null,
+        },
+        fileAccess: { writeFile: vi.fn(), openReadOnlyCopy: async () => ({ status: 'OPENED' }) },
+      });
+      const templateServices = {
+        ...services,
+        documentTemplates: templateModule.templates,
+        documentTemplateQueries: templateModule.queries,
+        generatedDocuments: templateModule.generated,
+        generateDocument: templateModule.generation,
+        templateRoles: templateModule.roles,
+        inflectTemplateValues: templateModule.inflection,
+      };
       let source = buildDocx(
         paragraph('{__proto__}|{constructor}|{prototype}|{a.b}|{a[b]}|{ПІБ командира}') +
           paragraph('{#Повтори}') +
@@ -918,10 +966,10 @@ describe('document template IPC boundary', () => {
           paragraph('C:{__proto__}|{constructor}|{prototype}|{a.b}|{a[b]}|{Назва майна}') +
           paragraph('{/Рядки}'),
       );
-      const { handlers } = registerForTest(services, true, {
+      const { handlers } = registerForTest(templateServices, true, {
         chooseTemplateSource: async () => ({ fileName: 'literal.docx', bytes: source }),
       });
-      const imported = await handlers.get(ipcChannels.documentTemplateImport)?.({} as never, {});
+      const imported = await handlers.get(documentTemplatesChannels.import.name)?.({} as never, {});
       expect(imported).toMatchObject({ ok: true, value: { status: 'CREATED' } });
       const importedValue = imported?.ok
         ? (imported.value as { status: string; id: string })
@@ -951,16 +999,19 @@ describe('document template IPC boundary', () => {
           ],
         ],
       ]);
-      const generated = await handlers.get(ipcChannels.generatedDocumentGenerate)?.({} as never, {
-        templateId: importedValue.id,
-        title: 'Літеральні назви',
-        documentId: null,
-        values: { fields, lists },
-      });
+      const generated = await handlers.get(generatedDocumentsChannels.generate.name)?.(
+        {} as never,
+        {
+          templateId: importedValue.id,
+          title: 'Літеральні назви',
+          documentId: null,
+          values: { fields, lists },
+        },
+      );
       expect(generated).toMatchObject({ ok: true });
       const generatedValue = generated?.ok ? (generated.value as { id: string }) : null;
       if (!generatedValue) return;
-      const saved = await services.generatedDocuments.readFile(generatedValue.id);
+      const saved = await templateServices.documentTemplateQueries.readFile(generatedValue.id);
       expect(saved.ok).toBe(true);
       if (!saved.ok) return;
       const xml = new PizZip(saved.value.bytes).file('word/document.xml')?.asText() ?? '';
@@ -980,9 +1031,12 @@ describe('document template IPC boundary', () => {
         'СТІЛ',
       ])
         expect(xml).toContain(value);
-      const recalled = await handlers.get(ipcChannels.generatedDocumentGetValues)?.({} as never, {
-        id: generatedValue.id,
-      });
+      const recalled = await handlers.get(generatedDocumentsChannels.getValues.name)?.(
+        {} as never,
+        {
+          id: generatedValue.id,
+        },
+      );
       expect(recalled).toMatchObject({ ok: true, value: { discardedLabels: [] } });
       const recalledValue = recalled?.ok
         ? (recalled.value as {
@@ -1000,7 +1054,7 @@ describe('document template IPC boundary', () => {
       source = buildDocx(
         paragraph('{#__proto__}') + paragraph('R:{Назва}') + paragraph('{/__proto__}'),
       );
-      const secondImport = await handlers.get(ipcChannels.documentTemplateImport)?.(
+      const secondImport = await handlers.get(documentTemplatesChannels.import.name)?.(
         {} as never,
         {},
       );
@@ -1010,7 +1064,7 @@ describe('document template IPC boundary', () => {
         : null;
       if (secondImportValue?.status !== 'CREATED') return;
       const secondLists = Object.fromEntries([['__proto__', [{ Назва: 'LIST ROW' }]]]);
-      const secondGenerated = await handlers.get(ipcChannels.generatedDocumentGenerate)?.(
+      const secondGenerated = await handlers.get(generatedDocumentsChannels.generate.name)?.(
         {} as never,
         {
           templateId: secondImportValue.id,
@@ -1024,13 +1078,15 @@ describe('document template IPC boundary', () => {
         ? (secondGenerated.value as { id: string })
         : null;
       if (!secondGeneratedValue) return;
-      const secondFile = await services.generatedDocuments.readFile(secondGeneratedValue.id);
+      const secondFile = await templateServices.documentTemplateQueries.readFile(
+        secondGeneratedValue.id,
+      );
       expect(secondFile).toMatchObject({ ok: true });
       if (!secondFile.ok) return;
       expect(new PizZip(secondFile.value.bytes).file('word/document.xml')?.asText()).toContain(
         'LIST ROW',
       );
-      const secondRecall = await handlers.get(ipcChannels.generatedDocumentGetValues)?.(
+      const secondRecall = await handlers.get(generatedDocumentsChannels.getValues.name)?.(
         {} as never,
         { id: secondGeneratedValue.id },
       );
@@ -1054,8 +1110,8 @@ describe('preload accounting API', () => {
       'data',
       'home',
       'documentTemplates',
-      'generatedDocuments',
       'documents',
+      'generatedDocuments',
       'inventory',
       'documentTypes',
       'locations',
@@ -1358,12 +1414,14 @@ describe('preload accounting API', () => {
         },
       },
       {
-        invoke: () => api.operationTypes.rename({ operationTypeId: 'write-off', name: 'Акт списання' }),
+        invoke: () =>
+          api.operationTypes.rename({ operationTypeId: 'write-off', name: 'Акт списання' }),
         channel: operationTypesChannels.rename.name,
         request: { operationTypeId: 'write-off', name: 'Акт списання' },
       },
       {
-        invoke: () => api.operationTypes.setBasisDocumentRequired({
+        invoke: () =>
+          api.operationTypes.setBasisDocumentRequired({
             operationTypeId: 'receipt-external',
             required: false,
           }),
@@ -1621,33 +1679,33 @@ describe('preload accounting API', () => {
         request: undefined,
       },
       {
-        invoke: () => api.documentTemplates.list(),
-        channel: ipcChannels.documentTemplateList,
+        invoke: () => api.documentTemplates.list({}),
+        channel: documentTemplatesChannels.list.name,
         request: {},
       },
       {
-        invoke: () => api.documentTemplates.get('template-1'),
-        channel: ipcChannels.documentTemplateGet,
+        invoke: () => api.documentTemplates.get({ id: 'template-1' }),
+        channel: documentTemplatesChannels.get.name,
         request: { id: 'template-1' },
       },
       {
-        invoke: () => api.documentTemplates.import(),
-        channel: ipcChannels.documentTemplateImport,
+        invoke: () => api.documentTemplates.import({}),
+        channel: documentTemplatesChannels.import.name,
         request: {},
       },
       {
-        invoke: () => api.documentTemplates.rename('template-1', 'Нова назва'),
-        channel: ipcChannels.documentTemplateRename,
+        invoke: () => api.documentTemplates.rename({ id: 'template-1', name: 'Нова назва' }),
+        channel: documentTemplatesChannels.rename.name,
         request: { id: 'template-1', name: 'Нова назва' },
       },
       {
-        invoke: () => api.documentTemplates.delete('template-1'),
-        channel: ipcChannels.documentTemplateDelete,
+        invoke: () => api.documentTemplates.delete({ id: 'template-1' }),
+        channel: documentTemplatesChannels.delete.name,
         request: { id: 'template-1' },
       },
       {
-        invoke: () => api.documentTemplates.openOriginal('template-1'),
-        channel: ipcChannels.documentTemplateOpenOriginal,
+        invoke: () => api.documentTemplates.openOriginal({ id: 'template-1' }),
+        channel: documentTemplatesChannels.openOriginal.name,
         request: { id: 'template-1' },
       },
       {
@@ -1660,7 +1718,7 @@ describe('preload accounting API', () => {
             attributeId: null,
             role: null,
           }),
-        channel: ipcChannels.documentTemplateSetFieldKind,
+        channel: documentTemplatesChannels.setFieldKind.name,
         request: {
           id: 'template-1',
           list: null,
@@ -1673,18 +1731,18 @@ describe('preload accounting API', () => {
       {
         invoke: () =>
           api.documentTemplates.createRole({ id: 'template-1', list: null, name: 'Здав' }),
-        channel: ipcChannels.documentTemplateCreateRole,
+        channel: documentTemplatesChannels.createRole.name,
         request: { id: 'template-1', list: null, name: 'Здав' },
       },
       {
         invoke: () =>
           api.documentTemplates.renameRole({ id: 'template-1', roleId: 'r1', name: 'Прийняв' }),
-        channel: ipcChannels.documentTemplateRenameRole,
+        channel: documentTemplatesChannels.renameRole.name,
         request: { id: 'template-1', roleId: 'r1', name: 'Прийняв' },
       },
       {
         invoke: () => api.documentTemplates.deleteRole({ id: 'template-1', roleId: 'r1' }),
-        channel: ipcChannels.documentTemplateDeleteRole,
+        channel: documentTemplatesChannels.deleteRole.name,
         request: { id: 'template-1', roleId: 'r1' },
       },
       {
@@ -1774,15 +1832,17 @@ describe('preload accounting API', () => {
             name: 'ПІБ',
             grammaticalCase: 'DATIVE',
           }),
-        channel: ipcChannels.documentTemplateSetFieldCase,
+        channel: documentTemplatesChannels.setFieldCase.name,
         request: { id: 'template-1', list: null, name: 'ПІБ', grammaticalCase: 'DATIVE' },
       },
       {
         invoke: () =>
-          api.documentTemplates.inflect([
-            { text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null },
-          ]),
-        channel: ipcChannels.documentTemplateInflect,
+          api.documentTemplates.inflect({
+            items: [
+              { text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null },
+            ],
+          }),
+        channel: documentTemplatesChannels.inflect.name,
         request: {
           items: [
             { text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null },
@@ -1797,7 +1857,7 @@ describe('preload accounting API', () => {
             title: 'Документ',
             documentId: null,
           }),
-        channel: ipcChannels.generatedDocumentGenerate,
+        channel: generatedDocumentsChannels.generate.name,
         request: {
           templateId: 'template-1',
           values: { fields: {}, lists: {} },
@@ -1807,42 +1867,42 @@ describe('preload accounting API', () => {
       },
       {
         invoke: () => api.generatedDocuments.list({ query: '', limit: 20, offset: 0 }),
-        channel: ipcChannels.generatedDocumentList,
+        channel: generatedDocumentsChannels.list.name,
         request: { query: '', limit: 20, offset: 0 },
       },
       {
-        invoke: () => api.generatedDocuments.getValues('generated-1'),
-        channel: ipcChannels.generatedDocumentGetValues,
+        invoke: () => api.generatedDocuments.getValues({ id: 'generated-1' }),
+        channel: generatedDocumentsChannels.getValues.name,
         request: { id: 'generated-1' },
       },
       {
-        invoke: () => api.generatedDocuments.rename('generated-1', 'Назва'),
-        channel: ipcChannels.generatedDocumentRename,
+        invoke: () => api.generatedDocuments.rename({ id: 'generated-1', title: 'Назва' }),
+        channel: generatedDocumentsChannels.rename.name,
         request: { id: 'generated-1', title: 'Назва' },
       },
       {
-        invoke: () => api.generatedDocuments.link('generated-1', 'document-1'),
-        channel: ipcChannels.generatedDocumentLink,
+        invoke: () => api.generatedDocuments.link({ id: 'generated-1', documentId: 'document-1' }),
+        channel: generatedDocumentsChannels.link.name,
         request: { id: 'generated-1', documentId: 'document-1' },
       },
       {
-        invoke: () => api.generatedDocuments.unlink('generated-1'),
-        channel: ipcChannels.generatedDocumentUnlink,
+        invoke: () => api.generatedDocuments.unlink({ id: 'generated-1' }),
+        channel: generatedDocumentsChannels.unlink.name,
         request: { id: 'generated-1' },
       },
       {
-        invoke: () => api.generatedDocuments.delete('generated-1'),
-        channel: ipcChannels.generatedDocumentDelete,
+        invoke: () => api.generatedDocuments.delete({ id: 'generated-1' }),
+        channel: generatedDocumentsChannels.delete.name,
         request: { id: 'generated-1' },
       },
       {
-        invoke: () => api.generatedDocuments.open('generated-1'),
-        channel: ipcChannels.generatedDocumentOpen,
+        invoke: () => api.generatedDocuments.open({ id: 'generated-1' }),
+        channel: generatedDocumentsChannels.open.name,
         request: { id: 'generated-1' },
       },
       {
-        invoke: () => api.generatedDocuments.saveAs('generated-1'),
-        channel: ipcChannels.generatedDocumentSaveAs,
+        invoke: () => api.generatedDocuments.saveAs({ id: 'generated-1' }),
+        channel: generatedDocumentsChannels.saveAs.name,
         request: { id: 'generated-1' },
       },
     ];
@@ -1893,6 +1953,12 @@ type TestIpcServices = IpcServices & {
   inventoryQueries: InventoryModule['queries'];
   inventoryDocuments: InventoryModule['documents'];
   inventoryExport: InventoryModule['export'];
+  documentTemplates: DocumentTemplatesModule['templates'];
+  documentTemplateQueries: DocumentTemplatesModule['queries'];
+  templateRoles: DocumentTemplatesModule['roles'];
+  generateDocument: DocumentTemplatesModule['generation'];
+  inflectTemplateValues: DocumentTemplatesModule['inflection'];
+  generatedDocuments: DocumentTemplatesModule['generated'];
 };
 
 function createStubIpcServices(): TestIpcServices {
@@ -1906,13 +1972,18 @@ function createStubIpcServices(): TestIpcServices {
     error: { code: 'GENERATED_DOCUMENT_NOT_FOUND' as const, message: 'missing' },
   });
   return {
+    documentTemplateQueries: {
+      listTemplates: async () => ({ ok: true as const, value: [] }),
+      getTemplate: missingTemplate,
+      readOriginal: missingTemplate,
+      listGenerated: async () => ({ ok: true as const, value: { items: [], total: 0 } }),
+      readFile: missingGenerated,
+      getValues: missingGenerated,
+    },
     documentTemplates: {
-      list: async () => ({ ok: true as const, value: [] }),
-      get: missingTemplate,
       import: missingTemplate,
       rename: missingTemplate,
       delete: missingTemplate,
-      readOriginal: missingTemplate,
       setFieldKind: missingTemplate,
       setFieldCase: missingTemplate,
     },
@@ -1920,13 +1991,10 @@ function createStubIpcServices(): TestIpcServices {
     generateDocument: { generate: missingTemplate },
     inflectTemplateValues: { inflect: async () => ({ ok: true as const, value: [] }) },
     generatedDocuments: {
-      list: async () => ({ ok: true as const, value: { items: [], total: 0 } }),
       rename: missingGenerated,
       link: missingGenerated,
       unlink: missingGenerated,
       delete: missingGenerated,
-      readFile: missingGenerated,
-      getValues: missingGenerated,
     },
     inventoryDocuments: { attach: successfulVoid, detach: successfulVoid },
     inventory: {
@@ -2190,6 +2258,12 @@ function registerForTest(
         | 'inventoryQueries'
         | 'inventoryDocuments'
         | 'inventoryExport'
+        | 'documentTemplates'
+        | 'documentTemplateQueries'
+        | 'templateRoles'
+        | 'generateDocument'
+        | 'inflectTemplateValues'
+        | 'generatedDocuments'
       >
     >,
   trusted = true,
@@ -2231,6 +2305,30 @@ function registerForTest(
     openReadOnlyCopy: capabilities.openReadOnlyCopy ?? (async () => ({ status: 'OPENED' })),
   });
   const defaults = createStubIpcServices();
+  registerDocumentTemplatesIpc(
+    createHandle({
+      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+      isTrustedSender: () => trusted,
+      diagnostics,
+    }),
+    {
+      templates: services.documentTemplates ?? defaults.documentTemplates,
+      queries: services.documentTemplateQueries ?? defaults.documentTemplateQueries,
+      roles: services.templateRoles ?? defaults.templateRoles,
+      generation: services.generateDocument ?? defaults.generateDocument,
+      inflection: services.inflectTemplateValues ?? defaults.inflectTemplateValues,
+      generated: services.generatedDocuments ?? defaults.generatedDocuments,
+      desktop: {
+        chooseTemplateSource: capabilities.chooseTemplateSource ?? (async () => null),
+        chooseGeneratedDestination: capabilities.chooseGeneratedDestination ?? (async () => null),
+        chooseBackupDestination: capabilities.chooseBackupDestination ?? (async () => null),
+        chooseBackupSource: capabilities.chooseBackupSource ?? (async () => null),
+        chooseExportDestination: capabilities.chooseExportDestination ?? (async () => null),
+        writeFile: capabilities.writeFile ?? vi.fn(),
+        openReadOnlyCopy: capabilities.openReadOnlyCopy ?? (async () => ({ status: 'OPENED' })),
+      },
+    },
+  );
   registerOperationsIpc(
     createHandle({
       registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
@@ -2317,6 +2415,8 @@ describe('main-process IPC handlers', () => {
     expect([...handlers.keys()].sort()).toEqual(
       [
         ...Object.values(ipcChannels),
+        ...Object.values(documentTemplatesChannels).map((channel) => channel.name),
+        ...Object.values(generatedDocumentsChannels).map((channel) => channel.name),
         ...Object.values(operationsChannels).map((channel) => channel.name),
         ...Object.values(operationTypesChannels).map((channel) => channel.name),
         ...Object.values(documentTypesChannels).map((channel) => channel.name),
@@ -2383,11 +2483,14 @@ describe('main-process IPC handlers', () => {
   it('rejects an unknown field on a document type request', async () => {
     const { handlers } = registerForTest(createStubIpcServices());
 
-    const result = await handlers.get(documentTypesChannels.rename.name)?.({} as IpcMainInvokeEvent, {
-      documentTypeId: 'request',
-      name: 'Заява',
-      unexpected: true,
-    });
+    const result = await handlers.get(documentTypesChannels.rename.name)?.(
+      {} as IpcMainInvokeEvent,
+      {
+        documentTypeId: 'request',
+        name: 'Заява',
+        unexpected: true,
+      },
+    );
 
     expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
   });
@@ -2404,10 +2507,13 @@ describe('main-process IPC handlers', () => {
     });
     const { handlers } = registerForTest(services);
 
-    const result = await handlers.get(documentTypesChannels.rename.name)?.({} as IpcMainInvokeEvent, {
-      documentTypeId: 'no-such-type',
-      name: 'Заява',
-    });
+    const result = await handlers.get(documentTypesChannels.rename.name)?.(
+      {} as IpcMainInvokeEvent,
+      {
+        documentTypeId: 'no-such-type',
+        name: 'Заява',
+      },
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -2428,7 +2534,9 @@ describe('main-process IPC handlers', () => {
     services.documents.delete = remove;
     const { handlers } = registerForTest(services);
     expect(
-      await handlers.get(documentsChannels.delete.name)?.({} as IpcMainInvokeEvent, { id: 'doc-1' }),
+      await handlers.get(documentsChannels.delete.name)?.({} as IpcMainInvokeEvent, {
+        id: 'doc-1',
+      }),
     ).toEqual({ ok: true, value: undefined });
     expect(remove).toHaveBeenCalledExactlyOnceWith({ id: 'doc-1' });
   });
@@ -2460,7 +2568,9 @@ describe('main-process IPC handlers', () => {
     });
     const { handlers } = registerForTest(services);
     expect(
-      await handlers.get(documentsChannels.delete.name)?.({} as IpcMainInvokeEvent, { id: 'doc-1' }),
+      await handlers.get(documentsChannels.delete.name)?.({} as IpcMainInvokeEvent, {
+        id: 'doc-1',
+      }),
     ).toEqual({
       ok: false,
       error: {
@@ -3451,7 +3561,11 @@ describe('IPC composition', () => {
       const operationTypeModule = createOperationTypesModule({
         sqlite: database.sqlite,
         transactions: new SqliteTransactionRunner(database.sqlite),
-        system: { createId: randomUUID, now: () => new Date().toISOString(), today: () => '2026-08-13' },
+        system: {
+          createId: randomUUID,
+          now: () => new Date().toISOString(),
+          today: () => '2026-08-13',
+        },
       });
       const operationTypes = await operationTypeModule.queries.list({ includeInactive: false });
       expect(operationTypes).toMatchObject({ ok: true });
@@ -3493,7 +3607,11 @@ describe('IPC composition', () => {
       const documentTypeModule = createDocumentTypesModule({
         sqlite: database.sqlite,
         transactions: new SqliteTransactionRunner(database.sqlite),
-        system: { createId: randomUUID, now: () => new Date().toISOString(), today: () => '2026-08-13' },
+        system: {
+          createId: randomUUID,
+          now: () => new Date().toISOString(),
+          today: () => '2026-08-13',
+        },
       });
       await expect(
         documentTypeModule.commands.rename({
@@ -3505,7 +3623,10 @@ describe('IPC composition', () => {
         value: { id: 'write-off-act', name: 'Акт про списання майна' },
       });
       await expect(
-        documentTypeModule.queries.listStatuses({ documentTypeId: 'request', includeInactive: true }),
+        documentTypeModule.queries.listStatuses({
+          documentTypeId: 'request',
+          includeInactive: true,
+        }),
       ).resolves.toMatchObject({ ok: true });
       await expect(services.data.rebuildBalances()).resolves.toEqual({
         ok: true,
@@ -3696,29 +3817,30 @@ describe('data channels', () => {
 
 describe('inventory export channel', () => {
   it('hands the filters, the scope and the save dialog to the export and returns its result', async () => {
-    const execute = vi.fn(
-      async (input: Parameters<InventoryModule['export']['execute']>[0]) => {
-        await input.chooseDestination('Перелік майна.xlsx');
-        return {
-          ok: true as const,
-          value: {
-            status: 'CREATED' as const,
-            filePath: '/home/documents/перелік.xlsx',
-            rowCount: 3,
-          },
-        };
-      },
-    );
+    const execute = vi.fn(async (input: Parameters<InventoryModule['export']['execute']>[0]) => {
+      await input.chooseDestination('Перелік майна.xlsx');
+      return {
+        ok: true as const,
+        value: {
+          status: 'CREATED' as const,
+          filePath: '/home/documents/перелік.xlsx',
+          rowCount: 3,
+        },
+      };
+    });
     const chooseExportDestination = vi.fn(async () => '/home/documents/перелік.xlsx');
     const { handlers } = registerForTest(servicesWithInventoryExport({ execute }), true, {
       chooseExportDestination,
     });
 
-    const result = await handlers.get(inventoryChannels.exportList.name)?.({} as IpcMainInvokeEvent, {
-      query: '',
-      locationId: 'location-1',
-      holderScope: 'TOTAL',
-    });
+    const result = await handlers.get(inventoryChannels.exportList.name)?.(
+      {} as IpcMainInvokeEvent,
+      {
+        query: '',
+        locationId: 'location-1',
+        holderScope: 'TOTAL',
+      },
+    );
 
     expect(execute).toHaveBeenCalledWith({
       filters: { query: '', locationId: 'location-1' },
@@ -3742,10 +3864,13 @@ describe('inventory export channel', () => {
       }),
     );
 
-    const result = await handlers.get(inventoryChannels.exportList.name)?.({} as IpcMainInvokeEvent, {
-      query: '',
-      holderScope: 'HOLDER',
-    });
+    const result = await handlers.get(inventoryChannels.exportList.name)?.(
+      {} as IpcMainInvokeEvent,
+      {
+        query: '',
+        holderScope: 'HOLDER',
+      },
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -3756,15 +3881,20 @@ describe('inventory export channel', () => {
   it('returns a cancelled outcome without remembering a file', async () => {
     const rememberExportedFile = vi.fn();
     const { handlers } = registerForTest(
-      servicesWithInventoryExport({ execute: async () => ({ ok: true, value: { status: 'CANCELLED' } }) }),
+      servicesWithInventoryExport({
+        execute: async () => ({ ok: true, value: { status: 'CANCELLED' } }),
+      }),
       true,
       { rememberExportedFile },
     );
 
-    const result = await handlers.get(inventoryChannels.exportList.name)?.({} as IpcMainInvokeEvent, {
-      query: '',
-      holderScope: 'HOLDER',
-    });
+    const result = await handlers.get(inventoryChannels.exportList.name)?.(
+      {} as IpcMainInvokeEvent,
+      {
+        query: '',
+        holderScope: 'HOLDER',
+      },
+    );
 
     expect(result).toEqual({ ok: true, value: { status: 'CANCELLED' } });
     expect(rememberExportedFile).not.toHaveBeenCalled();
@@ -3817,9 +3947,12 @@ describe('inventory export channel', () => {
       openExportedFile: async () => ({ status: 'REVEALED' }),
     });
 
-    const result = await handlers.get(inventoryChannels.openExport.name)?.({} as IpcMainInvokeEvent, {
-      filePath: '/home/перелік.xlsx',
-    });
+    const result = await handlers.get(inventoryChannels.openExport.name)?.(
+      {} as IpcMainInvokeEvent,
+      {
+        filePath: '/home/перелік.xlsx',
+      },
+    );
 
     expect(result).toEqual({ ok: true, value: { status: 'REVEALED' } });
   });
@@ -3832,9 +3965,12 @@ describe('inventory export channel', () => {
       }),
     });
 
-    const result = await handlers.get(inventoryChannels.openExport.name)?.({} as IpcMainInvokeEvent, {
-      filePath: '/etc/passwd',
-    });
+    const result = await handlers.get(inventoryChannels.openExport.name)?.(
+      {} as IpcMainInvokeEvent,
+      {
+        filePath: '/etc/passwd',
+      },
+    );
 
     expect(result).toEqual({
       ok: false,

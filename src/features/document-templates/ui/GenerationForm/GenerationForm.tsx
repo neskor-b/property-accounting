@@ -2,13 +2,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { App as AntdApp, Form } from 'antd';
 import { useForm, useWatch } from 'react-hook-form';
 import type {
+  GenerationValuesRequest,
   TemplateFieldCaseDto,
   TemplateFieldKindDto,
   TemplateFieldRoleDto,
   TemplateFormDto,
   TemplateRoleDto,
-} from '../../../../shared/contracts';
-import type { GenerationValuesRequest } from '../../../../shared/schemas';
+} from '../../../../shared/document-templates/contract';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useGenerateDocumentMutation } from '../../api/document-template-api';
 import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt } from '../../model/template-field-kinds';

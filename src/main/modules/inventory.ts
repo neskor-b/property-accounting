@@ -17,7 +17,10 @@ import type { ModuleContext } from './module-context';
 
 /** What the `inventory` channels call: commands, reads, the export and the exported-file allowlist. */
 export type InventoryModule = {
-  readonly commands: Pick<InventoryCommands<BetterSqlite3.Database>, 'create' | 'update' | 'archive'>;
+  readonly commands: Pick<
+    InventoryCommands<BetterSqlite3.Database>,
+    'create' | 'update' | 'archive'
+  >;
   readonly documents: Pick<InventoryDocumentCommands<BetterSqlite3.Database>, 'attach' | 'detach'>;
   readonly queries: Pick<InventoryQueries, 'search' | 'getCard'>;
   readonly export: Pick<InventoryExport, 'execute'>;

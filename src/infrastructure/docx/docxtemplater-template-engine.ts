@@ -1,4 +1,4 @@
-import type { DocxTemplateEngine } from '../../application/ports/docx-template-engine';
+import type { DocxTemplateEngine } from '../../application/document-templates/ports';
 import { readTemplateTags } from './docxtemplater-tags';
 import { renderTemplate } from './docxtemplater-renderer';
 

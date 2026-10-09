@@ -1,22 +1,10 @@
-import {
-  buildRenderData,
-  buildTemplateForm,
-  validateGenerationValues,
-  type GenerationValues,
-} from '../../../domain/document-templates';
-import { err, ok, type Result } from '../../../domain/result';
-import type { DocxTemplateEngine } from '../../ports/docx-template-engine';
-import type {
-  DocumentTemplateRepository,
-  GeneratedDocumentRepository,
-} from '../../ports/document-template-repository';
-import type { TransactionRunner } from '../../ports/transaction-runner';
-import {
-  storageFailure,
-  templateNotFound,
-  validTitle,
-  type TemplateFailure,
-} from './manage-document-templates';
+import { storageFailure } from '../storage-failure';
+import type { TemplateFailure } from './failures';
+import { buildRenderData, buildTemplateForm, validateGenerationValues, type GenerationValues } from '../../domain/document-templates';
+import { err, ok, type Result } from '../../domain/result';
+import type { DocxTemplateEngine , TemplateWriter, GeneratedDocumentWriter } from './ports';
+import type { TransactionRunner } from '../ports/transaction-runner';
+import { templateNotFound, validTitle } from './template-commands';
 
 function fileNameForTitle(title: string): string {
   const encoder = new TextEncoder();
@@ -47,11 +35,12 @@ function fileNameForTitle(title: string): string {
   return `${baseName}.docx`;
 }
 
+/** Validates configured values and stores the generated document atomically. */
 export class GenerateDocument<Transaction = unknown> {
   public constructor(
     private readonly transactions: TransactionRunner<Transaction>,
-    private readonly templates: DocumentTemplateRepository<Transaction>,
-    private readonly generated: GeneratedDocumentRepository<Transaction>,
+    private readonly templates: TemplateWriter<Transaction>,
+    private readonly generated: GeneratedDocumentWriter<Transaction>,
     private readonly engine: DocxTemplateEngine,
   ) {}
 
@@ -61,18 +50,16 @@ export class GenerateDocument<Transaction = unknown> {
     title: string;
     documentId: string | null;
   }): Promise<Result<{ id: string; fileName: string }, TemplateFailure>> {
-    const title = input.title.trim();
-    if (!validTitle(title))
-      return Promise.resolve(
-        err({
-          code: 'GENERATED_DOCUMENT_TITLE_INVALID',
-          message: 'Назва документа має містити від 1 до 200 символів',
-        }),
-      );
     return this.transactions.run({
       persistenceFailure: storageFailure,
       work: (transaction) => {
-        const template = this.templates.find({ transaction, id: input.templateId });
+        const title = input.title.trim();
+        if (!validTitle(title))
+          return err({
+              code: 'GENERATED_DOCUMENT_TITLE_INVALID',
+              message: 'Назва документа має містити від 1 до 200 символів',
+            });
+        const template = this.templates.find(transaction, { id: input.templateId });
         if (!template) return err(templateNotFound);
         const tags = this.engine.readTags(template.sourceBytes);
         if (!tags.ok) return tags;
@@ -85,7 +72,7 @@ export class GenerateDocument<Transaction = unknown> {
         if (!rendered.ok) return rendered;
         if (
           input.documentId &&
-          !this.generated.documentExists({ transaction, documentId: input.documentId })
+          !this.generated.documentExists(transaction, { documentId: input.documentId })
         ) {
           return err({
             code: 'CATALOG_RECORD_NOT_FOUND',
@@ -95,8 +82,7 @@ export class GenerateDocument<Transaction = unknown> {
           });
         }
         const fileName = fileNameForTitle(title);
-        const stored = this.generated.insert({
-          transaction,
+        const stored = this.generated.insert(transaction, {
           document: {
             templateId: template.id,
             templateName: template.name,

@@ -3,7 +3,7 @@ import { AutoComplete, Button, Calendar, Flex, Input, Popover } from 'antd';
 import { useState } from 'react';
 import type { ControllerRenderProps } from 'react-hook-form';
 import type { ReferenceKind } from '../../../../shared/references/contract';
-import type { TemplateFieldKind } from '../../../../shared/schemas';
+import type { TemplateFieldKind } from '../../../../shared/document-templates/contract';
 import { useReferenceOptions } from '../../../references';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
 import { formatPrintDate, referenceKindOf } from '../../model/template-field-kinds';

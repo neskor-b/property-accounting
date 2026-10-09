@@ -1,5 +1,5 @@
 import { Button, Table, Typography } from 'antd';
-import type { DocumentTemplateDetailsDto } from '../../../../shared/contracts';
+import type { DocumentTemplateDetailsDto } from '../../../../shared/document-templates/contract';
 import { usePersonAttributesQuery } from '../../../responsible-people';
 import {
   fieldAttributeIdAt,

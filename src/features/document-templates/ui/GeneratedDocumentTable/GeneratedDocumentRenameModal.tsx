@@ -3,7 +3,7 @@ import { App as AntdApp, Form, Input, Modal } from 'antd';
 import { useId } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
-import type { GeneratedDocumentSummaryDto } from '../../../../shared/contracts';
+import type { GeneratedDocumentSummaryDto } from '../../../../shared/document-templates/contract';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useGeneratedDocumentRenameMutation } from '../../api/document-template-api';
 

@@ -1,7 +1,7 @@
 import Docxtemplater from 'docxtemplater';
 import PizZip from 'pizzip';
 import { err, ok, type Result } from '../../domain/result';
-import type { TemplateRenderError } from '../../application/ports/docx-template-engine';
+import type { TemplateRenderError } from '../../application/document-templates/ports';
 
 export function renderTemplate(
   templateBytes: Uint8Array,

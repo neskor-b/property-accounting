@@ -3,7 +3,7 @@ import { App as AntdApp, Form, Modal, Typography } from 'antd';
 import { useId } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
-import type { GeneratedDocumentSummaryDto } from '../../../../shared/contracts';
+import type { GeneratedDocumentSummaryDto } from '../../../../shared/document-templates/contract';
 import { SearchSelect } from '../../../../renderer/lib/components';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import { useDocumentOptionSource } from '../../../documents';
