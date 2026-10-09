@@ -2,7 +2,7 @@ import type { MenuProps } from 'antd';
 import { Button, Dropdown } from 'antd';
 import { DownOutlined, PlusOutlined } from '@ant-design/icons';
 import { useNavigate } from '@tanstack/react-router';
-import type { HomeQuickActionDto } from '../../../../shared/contracts';
+import type { HomeQuickActionDto } from '../../../../shared/home/contract';
 
 import { movementPrimitiveSchema } from '../../../../shared/schemas';
 import { primitiveLabel } from '../../../../renderer/lib/primitive-label';

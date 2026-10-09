@@ -1,15 +1,14 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { z, type ZodType } from 'zod';
-import { CatalogQueryError } from '../application/ports/catalog-query-error';
 
-import type { ViewHome } from '../application/use-cases/home/view-home';
+import type { HomeQueries } from '../application/home/home-queries';
 
 import type { OpenExportedFileOutcome } from './exported-files';
 import type { Result as DomainResult } from '../domain/result';
 
 import type { PublicError, Result } from '../shared/ipc/result';
 import type { ChannelName } from '../shared/ipc/channel';
-import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
+import { type IpcChannel } from '../shared/ipc/channels';
 
 type ApplicationFailure = PublicError;
 
@@ -17,7 +16,7 @@ type ApplicationFailure = PublicError;
 export type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
 export type IpcServices = {
-  home: Pick<ViewHome, 'execute'>;
+  home: Pick<HomeQueries, 'getDashboard'>;
 };
 
 export type IpcHandler = (event: IpcMainInvokeEvent, request: unknown) => Promise<Result<unknown>>;
@@ -109,6 +108,7 @@ export function publicResult<Value>(input: {
   }
   if (
     input.result.error.code === 'STORAGE_FAILURE' ||
+    input.result.error.code === 'CATALOG_VALUE_OVERFLOW' ||
     input.result.error.code === 'TEMPLATE_RENDER_FAILED' ||
     input.result.error.code === 'INFLECTION_FAILED'
   ) {
@@ -147,7 +147,7 @@ export function publicResult<Value>(input: {
 
 /**
  * Wraps a handler with the sender check and request validation, in that order. A thrown error
- * becomes `INTERNAL_ERROR` (or the `CatalogQueryError` code) and is recorded in diagnostics once.
+ * becomes `INTERNAL_ERROR` and is recorded in diagnostics once.
  */
 export function secureHandler<Schema extends ZodType, Value>(input: {
   readonly channel: ChannelName;
@@ -169,14 +169,6 @@ export function secureHandler<Schema extends ZodType, Value>(input: {
       const value = await input.invoke(request.data);
       return input.mapValue ? input.mapValue(value) : success(value);
     } catch (error) {
-      if (error instanceof CatalogQueryError) {
-        recordUnexpectedFailure(input.diagnostics, {
-          code: error.code,
-          module: input.channel,
-          error,
-        });
-        return failure({ code: error.code, message: error.message });
-      }
       recordUnexpectedFailure(input.diagnostics, {
         code: internalError.code,
         module: input.channel,
@@ -207,16 +199,6 @@ export function register<Request, Value>(
 }
 
 export function registerHandlers(input: RegisterIpcHandlersInput): void {
-  const { home } = input.services;
-  const command =
-    (channel: IpcChannel) =>
-    <Value>(value: ApplicationResult<Value>) =>
-      publicResult({ result: value, diagnostics: input.diagnostics, channel });
-
-  register(input, {
-    channel: ipcChannels.homeGetDashboard,
-    schema: z.undefined(),
-    invoke: () => home.execute(),
-    mapValue: command(ipcChannels.homeGetDashboard),
-  });
+  // The final feature migrated; Task 18 removes this legacy entry point.
+  void input;
 }

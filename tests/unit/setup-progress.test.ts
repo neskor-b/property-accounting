@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveSetupProgress } from '../../src/application/use-cases/home/setup-progress';
+import { resolveSetupProgress } from '../../src/application/home/setup-progress';
 
 const empty = {
   activeStatusCount: 0,

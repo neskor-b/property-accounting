@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { ViewHome } from '../../src/application/use-cases/home/view-home';
-import type { HomeDashboardContentDto } from '../../src/application/ports/home-query-repository';
+import { HomeQueries } from '../../src/application/home/home-queries';
+import type { HomeDashboardContentDto } from '../../src/shared/home/contract';
 import type { BalanceCheckDto } from '../../src/shared/operations/contract';
 
 const content: HomeDashboardContentDto = {
@@ -29,25 +29,28 @@ function viewHomeWith(
     | { ok: false; error: { code: 'INCONSISTENT_JOURNAL'; message: string; operationId: string } },
   counts = emptyCounts,
 ) {
-  return new ViewHome(
-    { getDashboardContent: async () => content, getConfigurationCounts: async () => counts },
+  return new HomeQueries(
+    {
+      getDashboardContent: async () => ({ ok: true, value: content }),
+      getConfigurationCounts: async () => ({ ok: true, value: counts }),
+    },
     { checkBalances: async () => check },
   );
 }
 
-describe('ViewHome', () => {
+describe('HomeQueries', () => {
   it('maps consistent and mismatch checks to health statuses', async () => {
     await expect(
       viewHomeWith({
         ok: true,
         value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
-      }).execute(),
+      }).getDashboard(),
     ).resolves.toMatchObject({ ok: true, value: { balanceHealth: { status: 'CONSISTENT' } } });
     await expect(
       viewHomeWith({
         ok: true,
         value: { wasConsistent: false, operationCount: 0, balanceCount: 0 },
-      }).execute(),
+      }).getDashboard(),
     ).resolves.toMatchObject({ ok: true, value: { balanceHealth: { status: 'MISMATCH' } } });
   });
 
@@ -59,7 +62,7 @@ describe('ViewHome', () => {
         message: 'Журнал операцій неможливо відтворити без від’ємного залишку',
         operationId: 'broken-operation',
       },
-    }).execute();
+    }).getDashboard();
     expect(result).toMatchObject({
       ok: true,
       value: {
@@ -75,7 +78,7 @@ describe('ViewHome', () => {
     const result = await viewHomeWith({
       ok: true,
       value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
-    }).execute();
+    }).getDashboard();
 
     expect(result).toMatchObject({
       ok: true,
@@ -102,7 +105,7 @@ describe('ViewHome', () => {
         activeOperationTypeCount: 6,
         activeLocationCount: 1,
       },
-    ).execute();
+    ).getDashboard();
 
     expect(result).toMatchObject({ ok: true, value: { setupProgress: { complete: true } } });
   });

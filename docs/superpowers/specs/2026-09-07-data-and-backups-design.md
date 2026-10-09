@@ -154,7 +154,7 @@ type DataIntegrityReportDto = {
 
 `ForeignKeyProblemDto` несе таблицю, `rowid`, батьківську таблицю й індекс обмеження. Перелік порушених звʼязків обмежений двадцятьма рядками з ознакою `hasMore` — той самий принцип bounded-переліку, що й нагадування головної (рішення 31).
 
-`BalanceHealthDto` — спільний union `CONSISTENT` / `MISMATCH` / `UNREPLAYABLE` з `shared/contracts.ts` (рішення 78); `ViewHome` переходить на нього замість власної копії.
+`BalanceHealthDto` — спільний union `CONSISTENT` / `MISMATCH` / `UNREPLAYABLE` з `shared/contracts.ts` (рішення 78); `HomeQueries` переходить на нього замість власної копії.
 
 ## Екран
 

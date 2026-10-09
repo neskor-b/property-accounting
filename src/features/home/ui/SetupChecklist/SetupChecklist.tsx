@@ -1,7 +1,7 @@
 import { Flex, Typography } from 'antd';
 import { CheckCircleFilled, RightOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
-import type { SetupProgressDto, SetupStepId } from '../../../../shared/contracts';
+import type { SetupProgressDto, SetupStepId } from '../../../../shared/home/contract';
 
 import styles from './SetupChecklist.module.css';
 

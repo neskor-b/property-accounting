@@ -1,6 +1,13 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import { allocateLineValue, type LineValueHolder } from '../../domain/inventory/inventory';
-import { CatalogQueryError } from '../../application/ports/catalog-query-error';
+import { allocateLineValue, type LineValueHolder } from '../../../domain/inventory/inventory';
+import {
+  readCatalogOrFailure,
+  readOrStorageFailure,
+  CatalogValueOverflowError,
+} from '../read-or-storage-failure';
+import type { Result } from '../../../domain/result';
+import type { HomeFailure } from '../../../application/home/failures';
+import type { HomeReader } from '../../../application/home/ports';
 import type {
   ConfigurationCountsDto,
   HomeDashboardContentDto,
@@ -9,8 +16,7 @@ import type {
   HomeOperationReminderDto,
   HomeReminderGroupDto,
   HomeValueDistributionDto,
-  HomeQueryRepository,
-} from '../../application/ports/home-query-repository';
+} from '../../../shared/home/contract';
 
 type BalanceRow = {
   readonly inventoryItemId: string;
@@ -32,20 +38,13 @@ type OperationReminderRow = HomeOperationReminderDto & {
 
 type OperationTypeRow = HomeDashboardContentDto['quickActions'][number];
 
-function catalogValueOverflow(): CatalogQueryError {
-  return new CatalogQueryError(
-    'CATALOG_VALUE_OVERFLOW',
-    'Облікове значення перевищує безпечний числовий діапазон',
-  );
-}
-
 function addSafe(total: bigint, next: number): bigint {
   if (!Number.isSafeInteger(next)) {
-    throw catalogValueOverflow();
+    throw new CatalogValueOverflowError();
   }
   const result = total + BigInt(next);
   if (result > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw catalogValueOverflow();
+    throw new CatalogValueOverflowError();
   }
   return result;
 }
@@ -83,22 +82,25 @@ function mapOperationReminder(row: OperationReminderRow): HomeOperationReminderD
   };
 }
 
-export class SqliteHomeQueries implements HomeQueryRepository {
+/** Reads home summaries and reminders; persistence refusals are values, defects propagate. */
+export class SqliteHomeReader implements HomeReader {
   public constructor(private readonly sqlite: BetterSqlite3.Database) {}
 
-  public async getDashboardContent(): Promise<HomeDashboardContentDto> {
-    try {
-      const balanceRows = this.readPositiveBalances();
-      const overview = this.buildOverview(balanceRows);
-      return {
-        summary: overview.summary,
-        valueByLocation: overview.valueByLocation,
-        valueByResponsiblePerson: overview.valueByResponsiblePerson,
-        reminders: {
-          unsignedDocuments: this.readDocumentReminders(`
+  public async getDashboardContent(): Promise<Result<HomeDashboardContentDto, HomeFailure>> {
+    return readCatalogOrFailure({
+      sqlite: this.sqlite,
+      read: () => {
+        const balanceRows = this.readPositiveBalances();
+        const overview = this.buildOverview(balanceRows);
+        return {
+          summary: overview.summary,
+          valueByLocation: overview.valueByLocation,
+          valueByResponsiblePerson: overview.valueByResponsiblePerson,
+          reminders: {
+            unsignedDocuments: this.readDocumentReminders(`
             documents.is_signed = 0
           `),
-          signedWithoutPostedOperation: this.readDocumentReminders(`
+            signedWithoutPostedOperation: this.readDocumentReminders(`
             documents.is_signed = 1
             AND document_types.causes_movement = 1
             AND NOT EXISTS (
@@ -107,7 +109,7 @@ export class SqliteHomeQueries implements HomeQueryRepository {
                 AND operations.state = 'POSTED'
             )
           `),
-          unfinishedDocuments: this.readDocumentReminders(`
+            unfinishedDocuments: this.readDocumentReminders(`
             EXISTS (
               SELECT 1
               FROM document_type_statuses current_status
@@ -116,37 +118,31 @@ export class SqliteHomeQueries implements HomeQueryRepository {
                 AND current_status.is_final = 0
             )
           `),
-          draftOperations: this.readOperationReminders(),
-        },
-        quickActions: this.readQuickActions(),
-      };
-    } catch (error) {
-      if (error instanceof CatalogQueryError) {
-        throw error;
-      }
-      throw new CatalogQueryError('STORAGE_FAILURE', 'Не вдалося завантажити головну сторінку');
-    }
+            draftOperations: this.readOperationReminders(),
+          },
+          quickActions: this.readQuickActions(),
+        };
+      },
+    });
   }
 
-  public async getConfigurationCounts(): Promise<ConfigurationCountsDto> {
-    try {
-      return this.sqlite
-        .prepare(
-          `
+  public async getConfigurationCounts(): Promise<Result<ConfigurationCountsDto, HomeFailure>> {
+    return readOrStorageFailure({
+      sqlite: this.sqlite,
+      read: () => {
+        return this.sqlite
+          .prepare(
+            `
         SELECT
           (SELECT COUNT(*) FROM statuses WHERE is_active = 1) AS activeStatusCount,
           (SELECT COUNT(*) FROM document_types WHERE is_active = 1) AS activeDocumentTypeCount,
           (SELECT COUNT(*) FROM operation_types WHERE is_active = 1) AS activeOperationTypeCount,
           (SELECT COUNT(*) FROM locations WHERE is_active = 1) AS activeLocationCount
       `,
-        )
-        .get() as ConfigurationCountsDto;
-    } catch {
-      throw new CatalogQueryError(
-        'STORAGE_FAILURE',
-        'Не вдалося прочитати стан налаштування обліку',
-      );
-    }
+          )
+          .get() as ConfigurationCountsDto;
+      },
+    });
   }
 
   private readPositiveBalances(): BalanceRow[] {
@@ -219,7 +215,7 @@ export class SqliteHomeQueries implements HomeQueryRepository {
     for (const [inventoryItemId, item] of byInventory.entries()) {
       const allocation = allocateLineValue({ unitPriceMinor: item.price, holders: item.holders });
       if (!allocation.ok) {
-        throw catalogValueOverflow();
+        throw new CatalogValueOverflowError();
       }
       for (const holder of allocation.value) {
         totalValueMinor = addSafe(totalValueMinor, holder.valueMinor);

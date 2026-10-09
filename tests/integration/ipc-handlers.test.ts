@@ -1,3 +1,5 @@
+import { homeChannels } from '../../src/shared/home/contract';
+import { registerHomeIpc } from '../../src/main/modules/home';
 import { dataChannels } from '../../src/shared/data/contract';
 import { registerDataIpc, type DataModule } from '../../src/main/modules/data';
 import {
@@ -62,7 +64,7 @@ import {
   removeRegisteredHandlers,
 } from '../../src/main/composition-root';
 import { applicationUrlFrom, configureWindowSecurity } from '../../src/main/create-main-window';
-import { CatalogQueryError } from '../../src/application/ports/catalog-query-error';
+
 import {
   registerHandlers,
   publicResult,
@@ -1681,7 +1683,7 @@ describe('preload accounting API', () => {
       },
       {
         invoke: () => api.home.getDashboard(),
-        channel: ipcChannels.homeGetDashboard,
+        channel: homeChannels.getDashboard.name,
         request: undefined,
       },
       {
@@ -2144,7 +2146,7 @@ function createStubIpcServices(): TestIpcServices {
       }),
     },
     home: {
-      execute: async () => ({
+      getDashboard: async () => ({
         ok: true,
         value: {
           summary: {
@@ -2313,6 +2315,14 @@ function registerForTest(
     openReadOnlyCopy: capabilities.openReadOnlyCopy ?? (async () => ({ status: 'OPENED' })),
   });
   const defaults = createStubIpcServices();
+  registerHomeIpc(
+    createHandle({
+      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+      isTrustedSender: () => trusted,
+      diagnostics,
+    }),
+    { queries: services.home },
+  );
   registerDataIpc(
     createHandle({
       registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
@@ -2443,6 +2453,7 @@ describe('main-process IPC handlers', () => {
     expect([...handlers.keys()].sort()).toEqual(
       [
         ...Object.values(ipcChannels),
+        ...Object.values(homeChannels).map((channel) => channel.name),
         ...Object.values(dataChannels).map((channel) => channel.name),
         ...Object.values(documentTemplatesChannels).map((channel) => channel.name),
         ...Object.values(generatedDocumentsChannels).map((channel) => channel.name),
@@ -3029,15 +3040,18 @@ describe('main-process IPC handlers', () => {
 
   it('diagnoses typed query failures without exposing exception details', async () => {
     const services = createStubIpcServices();
-    services.home.execute = async () => {
-      throw new CatalogQueryError(
-        'CATALOG_VALUE_OVERFLOW',
-        'Облікове значення перевищує безпечний діапазон',
-      );
+    services.home.getDashboard = async () => {
+      return {
+        ok: false,
+        error: {
+          code: 'CATALOG_VALUE_OVERFLOW',
+          message: 'Облікове значення перевищує безпечний діапазон',
+        },
+      };
     };
     const { handlers, diagnostics } = registerForTest(services);
 
-    const result = await handlers.get(ipcChannels.homeGetDashboard)?.({} as never, undefined);
+    const result = await handlers.get(homeChannels.getDashboard.name)?.({} as never, undefined);
 
     expect(result).toEqual({
       ok: false,
@@ -3049,8 +3063,8 @@ describe('main-process IPC handlers', () => {
     expect(result).not.toHaveProperty('error.stack');
     expect(diagnostics.error).toHaveBeenCalledWith({
       code: 'CATALOG_VALUE_OVERFLOW',
-      module: ipcChannels.homeGetDashboard,
-      error: expect.any(CatalogQueryError),
+      module: homeChannels.getDashboard.name,
+      error: expect.any(Error),
     });
   });
 

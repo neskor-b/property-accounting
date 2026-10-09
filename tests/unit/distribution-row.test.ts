@@ -3,7 +3,7 @@ import {
   filterDistributionRowsWithProperty,
   isDistributionParentRow,
 } from '../../src/features/home/model/distribution-row';
-import type { HomeDashboardDto } from '../../src/shared/contracts';
+import type { HomeDashboardDto } from '../../src/shared/home/contract';
 
 function location(
   referenceId: string,

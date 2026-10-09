@@ -1,21 +1,8 @@
-import type { ConfigurationCountsDto } from '../../ports/home-query-repository';
-
-/**
- * The accounting setup state is derived, with no state of its own (decision 95): a step
- * is done if the corresponding table has at least one active record. So after
- * the working database is replaced the progress returns by itself, with no separate code.
- */
-export type SetupStepId = 'statuses' | 'document-types' | 'operation-types' | 'locations';
-
-export type SetupStepDto = {
-  readonly id: SetupStepId;
-  readonly done: boolean;
-};
-
-export type SetupProgressDto = {
-  readonly complete: boolean;
-  readonly steps: readonly SetupStepDto[];
-};
+import type {
+  SetupProgressDto,
+  SetupStepDto,
+  ConfigurationCountsDto,
+} from '../../shared/home/contract';
 
 /**
  * The order of the steps is dictated not by presentation but by foreign keys: a document type route

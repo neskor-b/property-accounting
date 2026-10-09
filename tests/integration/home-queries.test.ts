@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import { SqliteHomeQueries } from '../../src/infrastructure/database/sqlite-home-queries';
+import { SqliteHomeReader } from '../../src/infrastructure/database/home/sqlite-home-reader';
 import { seedConfiguration } from '../support/seed-configuration';
 
 const contexts: DatabaseContext[] = [];
@@ -31,7 +31,10 @@ afterEach(() => {
 
 describe('home dashboard queries', () => {
   it('returns empty statistics and the configured quick actions', async () => {
-    const content = await new SqliteHomeQueries(openTestDatabase().sqlite).getDashboardContent();
+    const result = await new SqliteHomeReader(openTestDatabase().sqlite).getDashboardContent();
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.error.code);
+    const content = result.value;
 
     expect(content.summary).toEqual({
       positionCount: 0,
@@ -64,7 +67,10 @@ describe('home dashboard queries', () => {
         ('item-a', 'location-a', 'person-ivan', NULL, 1000);
     `);
 
-    const content = await new SqliteHomeQueries(context.sqlite).getDashboardContent();
+    const result = await new SqliteHomeReader(context.sqlite).getDashboardContent();
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.error.code);
+    const content = result.value;
 
     expect(content.summary).toMatchObject({ positionCount: 1, totalValueMinor: 400 });
     expect(content.valueByResponsiblePerson).toEqual([
@@ -87,7 +93,10 @@ describe('home dashboard queries', () => {
         ('item-b', 'location-a', 'person-a', 1000);
     `);
 
-    const content = await new SqliteHomeQueries(context.sqlite).getDashboardContent();
+    const result = await new SqliteHomeReader(context.sqlite).getDashboardContent();
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.error.code);
+    const content = result.value;
 
     expect(content.summary).toEqual({
       positionCount: 2,
@@ -132,7 +141,10 @@ describe('home dashboard queries', () => {
         );
     }
 
-    const content = await new SqliteHomeQueries(context.sqlite).getDashboardContent();
+    const result = await new SqliteHomeReader(context.sqlite).getDashboardContent();
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.error.code);
+    const content = result.value;
 
     expect(content.reminders.unsignedDocuments.totalCount).toBe(6);
     expect(content.reminders.unsignedDocuments.items).toHaveLength(5);
@@ -148,17 +160,21 @@ describe('home dashboard queries', () => {
   it('counts nothing on a database whose configuration was never filled', async () => {
     const context = openBareDatabase();
 
-    await expect(new SqliteHomeQueries(context.sqlite).getConfigurationCounts()).resolves.toEqual({
-      activeStatusCount: 0,
-      activeDocumentTypeCount: 0,
-      activeOperationTypeCount: 0,
-      activeLocationCount: 0,
+    await expect(new SqliteHomeReader(context.sqlite).getConfigurationCounts()).resolves.toEqual({
+      ok: true,
+      value: {
+        activeStatusCount: 0,
+        activeDocumentTypeCount: 0,
+        activeOperationTypeCount: 0,
+        activeLocationCount: 0,
+      },
     });
-    await expect(
-      new SqliteHomeQueries(context.sqlite).getDashboardContent(),
-    ).resolves.toMatchObject({
-      quickActions: [],
-    });
+    await expect(new SqliteHomeReader(context.sqlite).getDashboardContent()).resolves.toMatchObject(
+      {
+        ok: true,
+        value: { quickActions: [] },
+      },
+    );
   });
 
   it('counts only active configuration records', async () => {
@@ -168,11 +184,14 @@ describe('home dashboard queries', () => {
       UPDATE statuses SET is_active = 0 WHERE id = 'closed';
     `);
 
-    await expect(new SqliteHomeQueries(context.sqlite).getConfigurationCounts()).resolves.toEqual({
-      activeStatusCount: 3,
-      activeDocumentTypeCount: 6,
-      activeOperationTypeCount: 6,
-      activeLocationCount: 1,
+    await expect(new SqliteHomeReader(context.sqlite).getConfigurationCounts()).resolves.toEqual({
+      ok: true,
+      value: {
+        activeStatusCount: 3,
+        activeDocumentTypeCount: 6,
+        activeOperationTypeCount: 6,
+        activeLocationCount: 1,
+      },
     });
   });
 });

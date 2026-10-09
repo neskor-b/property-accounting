@@ -47,10 +47,9 @@ describe('generated channel API', () => {
     expect(Object.isFrozen(api.fixture)).toBe(true);
   });
 
-  it('keeps the legacy namespaces next to the generated ones', () => {
+  it('exposes only the namespaces of the supplied registry', () => {
     const { api } = createFixtureApi();
 
-    expect(Object.keys(api)).toContain('home');
-    expect(Object.keys(api)).toContain('fixture');
+    expect(Object.keys(api)).toEqual(['fixture']);
   });
 });

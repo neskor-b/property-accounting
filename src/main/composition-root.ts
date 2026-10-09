@@ -1,3 +1,4 @@
+import { createHomeModule, registerHomeIpc } from './modules/home';
 import { createDataModule, registerDataIpc } from './modules/data';
 import { createOperationsModule, registerOperationsIpc } from './modules/operations';
 import { localCalendarDate } from '../infrastructure/local-calendar-date';
@@ -6,12 +7,12 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { basename, dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { ViewHome } from '../application/use-cases/home/view-home';
+import { HomeQueries } from '../application/home/home-queries';
 
 import { createReadOnlyCopies } from './read-only-copies';
 import { createExportedFiles } from './exported-files';
 import type { DatabaseContext } from '../infrastructure/database/connection';
-import { SqliteHomeQueries } from '../infrastructure/database/sqlite-home-queries';
+import { SqliteHomeReader } from '../infrastructure/database/home/sqlite-home-reader';
 
 import { SqliteTransactionRunner } from '../infrastructure/database/sqlite-transaction-runner';
 
@@ -21,7 +22,7 @@ import {
 } from '../infrastructure/backup/backup-container';
 import { createDiagnosticsLogger } from '../infrastructure/logging';
 import { getDatabasePath } from '../infrastructure/paths';
-import { ipcChannels } from '../shared/ipc/channels';
+
 import { accountingChannelNames } from '../shared/ipc/registry';
 import { openStartupDatabase } from './startup-database';
 import {
@@ -97,12 +98,12 @@ export function createIpcServices(input: {
     system: { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
   });
   return {
-    home: new ViewHome(new SqliteHomeQueries(input.sqlite), operations.queries),
+    home: new HomeQueries(new SqliteHomeReader(input.sqlite), operations.queries),
   };
 }
 
 export function removeRegisteredHandlers(registrar: Pick<typeof ipcMain, 'removeHandler'>): void {
-  for (const channel of [...Object.values(ipcChannels), ...accountingChannelNames()]) {
+  for (const channel of accountingChannelNames()) {
     registrar.removeHandler(channel);
   }
 }
@@ -235,6 +236,7 @@ function registerApplicationHandlers(context: DatabaseContext): void {
   const handle = createHandle({ registrar: ipcMain, isTrustedSender, diagnostics });
   const operations = createOperationsModule(moduleContext);
   registerOperationsIpc(handle, operations);
+  registerHomeIpc(handle, createHomeModule(moduleContext));
   registerDataIpc(handle, createDataModule(moduleContext, { operations: operations.commands }));
   registerDocumentsIpc(handle, createDocumentsModule(moduleContext));
   registerInventoryIpc(handle, createInventoryModule(moduleContext));

@@ -1,5 +1,7 @@
-import type { MovementPrimitive } from '../../domain/operations/movement';
-
+import { z } from 'zod';
+import { defineChannel } from '../ipc/channel';
+import type { MovementPrimitive } from '../schemas';
+import type { BalanceHealthDto } from '../operations/contract';
 export type HomeSummaryDto = {
   readonly positionCount: number;
   readonly totalValueMinor: number;
@@ -71,7 +73,39 @@ export type ConfigurationCountsDto = {
   readonly activeLocationCount: number;
 };
 
-export interface HomeQueryRepository {
-  getDashboardContent(): Promise<HomeDashboardContentDto>;
-  getConfigurationCounts(): Promise<ConfigurationCountsDto>;
-}
+export type SetupStepId = 'statuses' | 'document-types' | 'operation-types' | 'locations';
+
+export type SetupStepDto = {
+  readonly id: SetupStepId;
+  readonly done: boolean;
+};
+
+export type SetupProgressDto = {
+  readonly complete: boolean;
+  readonly steps: readonly SetupStepDto[];
+};
+
+export type HomeDashboardDto = {
+  readonly summary: HomeSummaryDto;
+  readonly valueByLocation: readonly (HomeValueDistributionDto & {
+    readonly children: readonly HomeValueDistributionDto[];
+  })[];
+  readonly valueByResponsiblePerson: readonly HomeValueDistributionDto[];
+  readonly reminders: {
+    readonly unsignedDocuments: HomeReminderGroupDto<HomeDocumentReminderDto>;
+    readonly signedWithoutPostedOperation: HomeReminderGroupDto<HomeDocumentReminderDto>;
+    readonly unfinishedDocuments: HomeReminderGroupDto<HomeDocumentReminderDto>;
+    readonly draftOperations: HomeReminderGroupDto<HomeOperationReminderDto>;
+  };
+  readonly quickActions: readonly HomeQuickActionDto[];
+  readonly balanceHealth: BalanceHealthDto;
+  readonly setupProgress: SetupProgressDto;
+};
+
+/** Describes the home dashboard channel and its serializable screen response. */
+export const homeChannels = {
+  getDashboard: defineChannel<HomeDashboardDto>()({
+    name: 'accounting:home:get-dashboard',
+    request: z.undefined(),
+  }),
+} as const;

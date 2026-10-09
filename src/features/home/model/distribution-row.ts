@@ -1,4 +1,4 @@
-import type { HomeDashboardDto } from '../../../shared/contracts';
+import type { HomeDashboardDto } from '../../../shared/home/contract';
 
 export type DistributionRowLike = {
   readonly children?: readonly unknown[];

@@ -6,7 +6,7 @@ import type {
   HomeDashboardDto,
   HomeDocumentReminderDto,
   HomeOperationReminderDto,
-} from '../../../../shared/contracts';
+} from '../../../../shared/home/contract';
 
 import styles from './AttentionPanel.module.css';
 

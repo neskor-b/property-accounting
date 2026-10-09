@@ -108,17 +108,17 @@ Electron preload експонує один типізований метод `ac
 ```text
 accounting:home:get-dashboard
             │
-         ViewHome
+         HomeQueries
          ├── HomeQueryRepository
-         │     └── SqliteHomeQueries
+         │     └── SqliteHomeReader
          └── OperationQueries
                └── SqliteOperationRepository
 ```
 
 - `HomeQueryRepository.getDashboardContent()` читає зведення, розподіли, нагадування й мінімальні quick-action DTO.
-- `SqliteHomeQueries` має один публічний метод і сфокусовані приватні читання; не відтворює доменні сутності й не виконує N+1.
+- `SqliteHomeReader` має один публічний метод і сфокусовані приватні читання; не відтворює доменні сутності й не виконує N+1.
 - `OperationQueries.checkBalances()` повторно використовує наявні журнал, `replayPostedOperations` і читання `BalanceStore`; dashboard SQL не дублює три примітиви руху.
-- `ViewHome` поєднує два read-only результати у транспортний DTO й переводить очікувану неможливість replay у `UNREPLAYABLE`. Неочікувана помилка сховища лишається зовнішньою типізованою відмовою.
+- `HomeQueries` поєднує два read-only результати у транспортний DTO й переводить очікувану неможливість replay у `UNREPLAYABLE`. Неочікувана помилка сховища лишається зовнішньою типізованою відмовою.
 
 Один канал не означає один великий SQL. Кілька синхронних SQLite-запитів виконуються послідовно в main process без `await` між ними; в однокористувацькому однопроцесному застосунку інший запис не може вклинитися між цими кроками. Репозиторій не відкриває транзакцію читання.
 
@@ -229,7 +229,7 @@ Dashboard має один приватний TanStack Query key. `retry: false`;
 ### Автоматично
 
 - unit: алгоритм розподілу вартості, half-up, стабільний tie-break, нульова ціна, overflow;
-- integration `SqliteHomeQueries`: порожня база, KPI, повні розподіли, `Не закріплено`, сортування, нульова ціна, усі reminder-категорії, `causes_movement = false`, точний count і limit 5, порядок `created_at/id`;
+- integration `SqliteHomeReader`: порожня база, KPI, повні розподіли, `Не закріплено`, сортування, нульова ціна, усі reminder-категорії, `causes_movement = false`, точний count і limit 5, порядок `created_at/id`;
 - integration balance health: consistent, mismatch, unreplayable, read-only check, rebuild;
 - integration IPC/preload: новий метод, `undefined` schema, sender check, серіалізований DTO, стабільні відмови;
 - повний gate: `pnpm typecheck && pnpm lint && pnpm test`.
