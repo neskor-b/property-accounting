@@ -2,6 +2,7 @@ import { Empty, Table, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
 import type { HomeDashboardDto } from '../../../../shared/contracts';
+
 import { formatHomeSharePercent, getHomeSharePercent } from '../../model/home-share';
 import { isDistributionParentRow } from '../../model/distribution-row';
 import styles from './DistributionTable.module.css';

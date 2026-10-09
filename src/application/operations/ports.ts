@@ -10,6 +10,7 @@ import type {
   OperationSourcePeopleRequest,
 } from '../../shared/operations/contract';
 import type { PageDto } from '../../shared/contracts';
+
 import type { Holder } from '../../domain/inventory/inventory';
 import type { BalanceKey, BalanceSnapshot } from '../../domain/operations/balance-stages';
 import type { MovementPrimitive } from '../../domain/operations/movement';

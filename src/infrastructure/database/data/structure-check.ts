@@ -1,8 +1,5 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import type {
-  ForeignKeyProblemDto,
-  StructureCheckDto,
-} from '../../application/ports/database-maintenance';
+import type { ForeignKeyProblemDto, StructureCheckDto } from '../../../shared/data/contract';
 
 /**
  * The list limit is the same as in the home reminders: the report must fit on

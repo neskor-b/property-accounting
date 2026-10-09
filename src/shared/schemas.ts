@@ -22,12 +22,7 @@ export const recordTagsRequestSchema = z.strictObject({
   labels: z.array(z.string().max(200)).max(64),
 });
 
-export const dataCreateDatabaseRequestSchema = z.strictObject({
-  createBackup: z.boolean(),
-});
-
 export type IdentifierRequest = z.infer<typeof identifierRequestSchema>;
 export type RecordTagsRequest = z.infer<typeof recordTagsRequestSchema>;
-export type DataCreateDatabaseRequest = z.infer<typeof dataCreateDatabaseRequestSchema>;
 
 export type MovementPrimitive = z.infer<typeof movementPrimitiveSchema>;

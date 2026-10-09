@@ -1,4 +1,4 @@
-import type { DatabaseReplacementOutcomeDto } from '../../../shared/contracts';
+import type { DatabaseReplacementOutcomeDto } from '../../../shared/data/contract';
 import type { PublicError } from '../../../shared/ipc/result';
 
 /**

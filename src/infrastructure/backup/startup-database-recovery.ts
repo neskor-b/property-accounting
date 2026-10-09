@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { err, ok, type Result } from '../../domain/result';
 import { openDatabase } from '../database/connection';
 import { SCHEMA_STAMP } from '../database/create-schema';
-import { readStructureCheck } from '../database/structure-check';
+import { readStructureCheck } from '../database/data/structure-check';
 import { decodeBackupContainer } from './backup-container';
 
 export type StartupDatabaseSource =

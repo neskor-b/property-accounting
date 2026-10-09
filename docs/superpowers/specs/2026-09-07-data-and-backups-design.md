@@ -55,18 +55,18 @@
 
 `domain` не змінюється: нових облікових правил немає.
 
-`application/use-cases/data/*` додається до переліку Tier 2 у `docs/rules/backend.md` §2 — use case, порт, типізований `Result`, тести на правила, не на CRUD. Не Tier 1 (облікова арифметика не торкається), не Tier 3 (правил більше, ніж «назва непорожня»).
+`application/data/*` додається до переліку Tier 2 у `docs/rules/backend.md` §2 — use case, порт, типізований `Result`, тести на правила, не на CRUD. Не Tier 1 (облікова арифметика не торкається), не Tier 3 (правил більше, ніж «назва непорожня»).
 
 ### Нові модулі
 
 | Файл                                                        | Відповідальність                                                                                                                              |
 | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `application/ports/database-maintenance.ts`                 | `DatabaseSnapshotGateway`: `createSnapshot`, `verifySnapshot`, `sealSnapshot`, `discardSnapshot`. `DatabaseIntegrityChecks`: `checkStructure` |
-| `application/use-cases/data/create-backup.ts`               | `CreateBackup` — порядок кроків і гілки відмов                                                                                                |
-| `application/use-cases/data/check-data-integrity.ts`        | `CheckDataIntegrity` — `checkStructure()` плюс наявний `checkBalances()` в один звіт                                                          |
+| `application/data/ports.ts`                                 | `DatabaseSnapshotGateway`: `createSnapshot`, `verifySnapshot`, `sealSnapshot`, `discardSnapshot`. `DatabaseIntegrityChecks`: `checkStructure` |
+| `application/data/create-backup.ts`                         | `CreateBackup` — порядок кроків і гілки відмов                                                                                                |
+| `application/data/check-data-integrity.ts`                  | `CheckDataIntegrity` — `checkStructure()` плюс наявний `checkBalances()` в один звіт                                                          |
 | `infrastructure/backup/backup-container.ts`                 | Чистий кодек заголовка: `encodeBackupHeader`, `decodeBackupHeader`, Zod-схема, константи формату. Без I/O                                     |
 | `infrastructure/backup/sqlite-database-snapshot-gateway.ts` | `better-sqlite3 .backup()`, `node:fs`, `node:crypto`                                                                                          |
-| `infrastructure/database/sqlite-integrity-checks.ts`        | `PRAGMA integrity_check(20)`, `PRAGMA foreign_key_check`                                                                                      |
+| `infrastructure/database/data/sqlite-integrity-checks.ts`   | `PRAGMA integrity_check(20)`, `PRAGMA foreign_key_check`                                                                                      |
 
 Обидва методи порту повертають одну структуру `StructureCheckDto` — `pages` і `references` у формі, яку показує звіт: `verifySnapshot` застосовує її до знімка, `checkStructure` до робочої бази. Двох майже однакових типів для однієї перевірки не заводиться.
 
@@ -196,7 +196,7 @@ Backend, за політикою проєкту; renderer — TypeScript, ESLint
 ## Наслідки для документів
 
 - `docs/spec.md` — без змін: §8.6 і §10 уже описують цю поведінку, зріз їх не розширює.
-- `docs/rules/backend.md` §2 — до Tier 2 додається `application/use-cases/data/*`.
+- `docs/rules/backend.md` §2 — до Tier 2 додається `application/data/*`.
 - `docs/architecture.md` §5.1 — нові підрозділи під рішення 75–82.
 - `docs/status.md` — §2 рядок §8.6, §3 рядок «Дані й резервні копії», чек-ліст: 11 розділяється на 11a (виконано) і 11b; критерій §15.18 лишається невиконаним до 11b, бо вимагає й відновлення.
 

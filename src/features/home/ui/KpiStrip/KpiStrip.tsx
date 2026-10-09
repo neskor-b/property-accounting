@@ -1,6 +1,7 @@
 import { Statistic } from 'antd';
 import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
 import type { HomeDashboardDto } from '../../../../shared/contracts';
+
 import styles from './KpiStrip.module.css';
 
 type KpiStripProps = {

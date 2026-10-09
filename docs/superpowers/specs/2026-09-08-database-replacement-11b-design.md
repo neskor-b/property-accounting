@@ -56,7 +56,7 @@
 
 ### Порт
 
-`application/ports/database-maintenance.ts` доповнюється — не новим файлом: заміна робочої бази належить до того самого предмета, що знімок і перевірка структури.
+`application/data/ports.ts` доповнюється — не новим файлом: заміна робочої бази належить до того самого предмета, що знімок і перевірка структури.
 
 ```ts
 export type DatabaseCandidate = { readonly path: string };
@@ -80,7 +80,7 @@ export interface WorkingDatabaseReplacement {
 
 ### Use case
 
-`application/use-cases/data/replace-working-database.ts` — `ReplaceWorkingDatabase`, залежності: `WorkingDatabaseReplacement` і `DatabaseSnapshotGateway`. Порядок кроків і є правилом:
+`application/data/replace-working-database.ts` — `ReplaceWorkingDatabase`, залежності: `WorkingDatabaseReplacement` і `DatabaseSnapshotGateway`. Порядок кроків і є правилом:
 
 1. `prepareCandidate(source)` — для контейнера це декодування (`decodeBackupContainer`) і запис тіла в файл-кандидат; чотири причини відмови кодека відображаються один в один у чотири коди `RESTORE_*`. Для порожньої бази це створення схеми у файлі-кандидаті.
 2. `verifyCandidate` — структурна перевірка кандидата (сторінки, зовнішні ключі). Будь-яка проблема → `REPLACEMENT_CANDIDATE_CORRUPT`, кандидат прибирається, робоча база не торкана.

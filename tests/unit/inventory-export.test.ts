@@ -3,6 +3,7 @@ import { err, ok, type Result } from '../../src/domain/result';
 import type { DocumentQueries } from '../../src/application/documents/document-queries';
 import type { StorageFailure } from '../../src/application/storage-failure';
 import type { PageDto } from '../../src/shared/contracts';
+
 import type { DocumentDto } from '../../src/shared/documents/contract';
 import type { ReferenceQuery } from '../../src/application/references/reference-query';
 import type { ReferenceDto, ReferenceKind } from '../../src/shared/references/contract';
@@ -120,7 +121,9 @@ describe('InventoryExport — destination', () => {
   }
 
   it('names the file with just the date when no holder filter is applied', async () => {
-    expect((await suggestedNameFor({ query: '' })).suggested).toBe('Перелік майна — 2026-09-22.xlsx');
+    expect((await suggestedNameFor({ query: '' })).suggested).toBe(
+      'Перелік майна — 2026-09-22.xlsx',
+    );
   });
 
   it("adds the resolved person's name under a person filter", async () => {

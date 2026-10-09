@@ -1,9 +1,6 @@
-import { err, type Result } from '../../../domain/result';
-import type {
-  BackupReceipt,
-  DatabaseSnapshotGateway,
-  MaintenanceError,
-} from '../../ports/database-maintenance';
+import { err, type Result } from '../../domain/result';
+import type { BackupReceipt, DatabaseSnapshotGateway } from './ports';
+import type { DataFailure } from './failures';
 import { structureProblems } from './structure-problems';
 
 const SNAPSHOT_CORRUPT_MESSAGE =
@@ -19,7 +16,7 @@ export class CreateBackup {
 
   public async execute(input: {
     readonly destinationPath: string;
-  }): Promise<Result<BackupReceipt, MaintenanceError>> {
+  }): Promise<Result<BackupReceipt, DataFailure>> {
     const snapshot = await this.gateway.createSnapshot();
     if (!snapshot.ok) {
       return snapshot;

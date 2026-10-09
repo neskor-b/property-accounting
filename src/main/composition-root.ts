@@ -1,3 +1,4 @@
+import { createDataModule, registerDataIpc } from './modules/data';
 import { createOperationsModule, registerOperationsIpc } from './modules/operations';
 import { localCalendarDate } from '../infrastructure/local-calendar-date';
 import type BetterSqlite3 from 'better-sqlite3';
@@ -6,18 +7,14 @@ import { basename, dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { ViewHome } from '../application/use-cases/home/view-home';
-import { CreateBackup } from '../application/use-cases/data/create-backup';
-import { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
-import { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
+
 import { createReadOnlyCopies } from './read-only-copies';
 import { createExportedFiles } from './exported-files';
 import type { DatabaseContext } from '../infrastructure/database/connection';
 import { SqliteHomeQueries } from '../infrastructure/database/sqlite-home-queries';
-import { SqliteIntegrityChecks } from '../infrastructure/database/sqlite-integrity-checks';
+
 import { SqliteTransactionRunner } from '../infrastructure/database/sqlite-transaction-runner';
-import { SCHEMA_STAMP } from '../infrastructure/database/create-schema';
-import { SqliteDatabaseSnapshotGateway } from '../infrastructure/backup/sqlite-database-snapshot-gateway';
-import { SqliteWorkingDatabaseReplacement } from '../infrastructure/backup/sqlite-working-database-replacement';
+
 import {
   BACKUP_FILE_EXTENSION,
   defaultBackupFileName,
@@ -99,32 +96,7 @@ export function createIpcServices(input: {
     transactions: new SqliteTransactionRunner(input.sqlite),
     system: { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
   });
-  const snapshotGateway = new SqliteDatabaseSnapshotGateway(
-    input.sqlite,
-    input.temporaryDirectory,
-    SCHEMA_STAMP,
-  );
-  const createBackup = new CreateBackup(snapshotGateway);
-  const checkDataIntegrity = new CheckDataIntegrity(
-    new SqliteIntegrityChecks(input.sqlite),
-    operations.queries,
-  );
-  const replaceWorkingDatabase = new ReplaceWorkingDatabase(
-    new SqliteWorkingDatabaseReplacement(
-      input.databasePath,
-      SCHEMA_STAMP,
-      input.closeWorkingDatabase,
-    ),
-    snapshotGateway,
-  );
   return {
-    data: {
-      rebuildBalances: operations.commands.rebuildBalances.bind(operations.commands),
-      createBackup: createBackup.execute.bind(createBackup),
-      checkIntegrity: checkDataIntegrity.execute.bind(checkDataIntegrity),
-      databaseLocation: () => ({ path: input.databasePath }),
-      replaceWorkingDatabase: replaceWorkingDatabase.execute.bind(replaceWorkingDatabase),
-    },
     home: new ViewHome(new SqliteHomeQueries(input.sqlite), operations.queries),
   };
 }
@@ -242,13 +214,28 @@ function registerApplicationHandlers(context: DatabaseContext): void {
       openReadOnlyCopy: (source) => readOnlyCopies().open(source),
       writeFile: (filePath, bytes) => writeFileSync(filePath, bytes),
     },
+    workingDatabase: {
+      path: databasePath,
+      temporaryDirectory: app.getPath('temp'),
+      close: () => {
+        databaseContext?.close();
+        databaseContext = undefined;
+      },
+      reveal: () => shell.showItemInFolder(databasePath),
+      relaunch: () => {
+        app.relaunch();
+        app.quit();
+      },
+    },
     exportedFiles: {
       rememberExportedFile: exportedFiles.remember,
       openExportedFile: exportedFiles.open,
     },
   };
   const handle = createHandle({ registrar: ipcMain, isTrustedSender, diagnostics });
-  registerOperationsIpc(handle, createOperationsModule(moduleContext));
+  const operations = createOperationsModule(moduleContext);
+  registerOperationsIpc(handle, operations);
+  registerDataIpc(handle, createDataModule(moduleContext, { operations: operations.commands }));
   registerDocumentsIpc(handle, createDocumentsModule(moduleContext));
   registerInventoryIpc(handle, createInventoryModule(moduleContext));
   registerDocumentTemplatesIpc(handle, createDocumentTemplatesModule(moduleContext));

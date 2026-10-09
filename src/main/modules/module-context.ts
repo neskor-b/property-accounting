@@ -26,6 +26,13 @@ export type ModuleContext = {
   /** Desktop file access the document-template channels need to open and save generated files. */
   readonly fileAccess: Pick<RegisterIpcHandlersInput, 'openReadOnlyCopy' | 'writeFile'>;
   /** The files this session exported: what was written, and the only ones that may be opened. */
+  readonly workingDatabase: {
+    readonly path: string;
+    readonly temporaryDirectory: string;
+    readonly close: () => void;
+    readonly reveal: () => void;
+    readonly relaunch: () => void;
+  };
   readonly exportedFiles: Pick<
     RegisterIpcHandlersInput,
     'rememberExportedFile' | 'openExportedFile'

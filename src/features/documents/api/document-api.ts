@@ -7,7 +7,15 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import type { PageDto } from '../../../shared/contracts';
-import type { DocumentCardDto, DocumentCreateRequest, DocumentDetailsRequest, DocumentDto, DocumentSaveDto, DocumentSearchRequest } from '../../../shared/documents/contract';
+
+import type {
+  DocumentCardDto,
+  DocumentCreateRequest,
+  DocumentDetailsRequest,
+  DocumentDto,
+  DocumentSaveDto,
+  DocumentSearchRequest,
+} from '../../../shared/documents/contract';
 import {
   type SearchSelectOption,
   type SearchSelectPage,

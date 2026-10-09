@@ -4,13 +4,13 @@ import { dirname, join } from 'node:path';
 import { err, ok, type Result } from '../../domain/result';
 import type {
   DatabaseCandidate,
-  MaintenanceError,
   ReplacementSource,
-  StructureCheckDto,
   WorkingDatabaseReplacement,
-} from '../../application/ports/database-maintenance';
+} from '../../application/data/ports';
+import type { DataFailure } from '../../application/data/failures';
+import type { StructureCheckDto } from '../../shared/data/contract';
 import { openDatabase } from '../database/connection';
-import { readStructureCheck } from '../database/structure-check';
+import { readStructureCheck } from '../database/data/structure-check';
 import {
   BACKUP_FILE_EXTENSION,
   decodeBackupContainer,
@@ -21,11 +21,11 @@ const CANDIDATE_FILE_NAME = 'property-accounting.candidate.sqlite';
 const REPLACED_FILE_NAME = 'property-accounting.replaced.sqlite';
 const SIDECAR_SUFFIXES = ['-wal', '-shm'] as const;
 
-function storageFailure(): MaintenanceError {
+function storageFailure(): DataFailure {
   return { code: 'STORAGE_FAILURE', message: 'Не вдалося виконати операцію з даними' };
 }
 
-function interrupted(): MaintenanceError {
+function interrupted(): DataFailure {
   return {
     code: 'REPLACEMENT_INTERRUPTED',
     message:
@@ -34,7 +34,7 @@ function interrupted(): MaintenanceError {
 }
 
 /** Every codec failure reason has its own sentence: the user must know what to do next. */
-function decodeFailure(failure: BackupDecodeFailure): MaintenanceError {
+function decodeFailure(failure: BackupDecodeFailure): DataFailure {
   switch (failure.reason) {
     case 'NOT_A_BACKUP':
       return {
@@ -75,7 +75,7 @@ export class SqliteWorkingDatabaseReplacement implements WorkingDatabaseReplacem
 
   public async prepareCandidate(
     source: ReplacementSource,
-  ): Promise<Result<DatabaseCandidate, MaintenanceError>> {
+  ): Promise<Result<DatabaseCandidate, DataFailure>> {
     const path = this.pathBeside(CANDIDATE_FILE_NAME);
     this.removeWithSidecars(path);
 
@@ -111,7 +111,7 @@ export class SqliteWorkingDatabaseReplacement implements WorkingDatabaseReplacem
 
   public async verifyCandidate(
     candidate: DatabaseCandidate,
-  ): Promise<Result<StructureCheckDto, MaintenanceError>> {
+  ): Promise<Result<StructureCheckDto, DataFailure>> {
     let connection: BetterSqlite3.Database | undefined;
     try {
       connection = new BetterSqlite3(candidate.path, { readonly: true });
@@ -132,7 +132,7 @@ export class SqliteWorkingDatabaseReplacement implements WorkingDatabaseReplacem
 
   public async swapWorkingDatabase(
     candidate: DatabaseCandidate,
-  ): Promise<Result<null, MaintenanceError>> {
+  ): Promise<Result<null, DataFailure>> {
     const replacedPath = this.pathBeside(REPLACED_FILE_NAME);
     this.closeWorkingDatabase();
 

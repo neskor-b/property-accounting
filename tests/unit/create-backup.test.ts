@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CreateBackup } from '../../src/application/use-cases/data/create-backup';
-import type {
-  DatabaseSnapshot,
-  DatabaseSnapshotGateway,
-  StructureCheckDto,
-} from '../../src/application/ports/database-maintenance';
+import { CreateBackup } from '../../src/application/data/create-backup';
+import type { DatabaseSnapshot, DatabaseSnapshotGateway } from '../../src/application/data/ports';
+import type { StructureCheckDto } from '../../src/shared/data/contract';
 
 const snapshot: DatabaseSnapshot = {
   path: '/tmp/snapshot/accounting.sqlite',

@@ -1,16 +1,16 @@
 import BetterSqlite3 from 'better-sqlite3';
-import { err, ok, type Result } from '../../domain/result';
-import { maximumQuantityMilli } from '../../domain/quantity';
-import { isValidCalendarDate } from '../../domain/calendar-date';
+import { err, ok, type Result } from '../../../domain/result';
+import { maximumQuantityMilli } from '../../../domain/quantity';
+import { isValidCalendarDate } from '../../../domain/calendar-date';
 import type {
   ServiceDateTransitionError,
   ServiceDateTransitionReceipt,
   ServiceDateTransitionRepository,
-} from '../../application/ports/service-date-transition';
-import { replayPostedOperations } from '../../domain/operations/balance-stages';
-import { baselineSchema, serviceDateAccountingSchema } from './create-schema';
-import { SqliteOperationJournal } from './operations/sqlite-operation-journal';
-import { SqliteBalanceProjection } from './operations/sqlite-balance-projection';
+} from '../../../application/data/ports';
+import { replayPostedOperations } from '../../../domain/operations/balance-stages';
+import { baselineSchema, serviceDateAccountingSchema } from '../create-schema';
+import { SqliteOperationJournal } from '../operations/sqlite-operation-journal';
+import { SqliteBalanceProjection } from '../operations/sqlite-balance-projection';
 
 type LegacyLine = {
   id: string;

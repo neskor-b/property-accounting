@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ReplaceWorkingDatabase } from '../../src/application/use-cases/data/replace-working-database';
+import { ReplaceWorkingDatabase } from '../../src/application/data/replace-working-database';
 import type {
   DatabaseCandidate,
   DatabaseSnapshot,
   DatabaseSnapshotGateway,
-  StructureCheckDto,
   WorkingDatabaseReplacement,
-} from '../../src/application/ports/database-maintenance';
+} from '../../src/application/data/ports';
+import type { StructureCheckDto } from '../../src/shared/data/contract';
 
 const candidate: DatabaseCandidate = { path: '/data/property-accounting.candidate.sqlite' };
 const snapshot: DatabaseSnapshot = {

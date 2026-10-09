@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CheckDataIntegrity } from '../../src/application/use-cases/data/check-data-integrity';
-import type { StructureCheckDto } from '../../src/application/ports/database-maintenance';
+import { CheckDataIntegrity } from '../../src/application/data/check-data-integrity';
+import type { StructureCheckDto } from '../../src/shared/data/contract';
 
 const healthy: StructureCheckDto = { pages: { status: 'OK' }, references: { status: 'OK' } };
 const checkedAt = () => new Date('2026-09-07T09:00:00.000Z');

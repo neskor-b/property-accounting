@@ -7,6 +7,7 @@ import type {
   HomeDocumentReminderDto,
   HomeOperationReminderDto,
 } from '../../../../shared/contracts';
+
 import styles from './AttentionPanel.module.css';
 
 type Reminder = HomeDocumentReminderDto | HomeOperationReminderDto;

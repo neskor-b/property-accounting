@@ -1,6 +1,7 @@
 import type { InventoryDetailsInput } from '../../domain/inventory/inventory';
 import type { Result } from '../../domain/result';
 import type { PageDto } from '../../shared/contracts';
+
 import type {
   InventoryCardDto,
   InventoryExportListRequest,

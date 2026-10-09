@@ -1,5 +1,5 @@
 import { App as AntdApp, Alert, Button, Card, Descriptions, Flex, Tag, Typography } from 'antd';
-import type { DataIntegrityReportDto } from '../../../../shared/contracts';
+import type { DataIntegrityReportDto } from '../../../../shared/data/contract';
 import { InfoHint } from '../../../../renderer/lib/components';
 import { useBalanceRebuild } from '../../../../renderer/lib/balance-rebuild';
 import { useDataIntegrityQuery } from '../../api/data-api';

@@ -6,8 +6,8 @@ import { join } from 'node:path';
 import { createLegacySchema } from '../support/service-date-legacy-database';
 import { createSchema } from '../../src/infrastructure/database/create-schema';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
-import { SqliteServiceDateTransitionRepository } from '../../src/infrastructure/database/sqlite-service-date-transition';
-import { TransitionServiceDateShares } from '../../src/application/use-cases/data/transition-service-date-shares';
+import { SqliteServiceDateTransitionRepository } from '../../src/infrastructure/database/data/sqlite-service-date-transition';
+import { TransitionServiceDateShares } from '../../src/application/data/transition-service-date-shares';
 import { SqliteOperationJournal } from '../../src/infrastructure/database/operations/sqlite-operation-journal';
 import { transitionServiceDateSource } from '../maintenance/service-date-transition-source';
 import {

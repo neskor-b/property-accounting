@@ -1,4 +1,5 @@
 import type { LegacyAccountingApi } from '../shared/contracts';
+
 import type { ChannelName, ChannelRegistry, RegistryApi } from '../shared/ipc/channel';
 import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
 import { accountingChannels, type AccountingApi } from '../shared/ipc/registry';
@@ -10,24 +11,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
   const call = <Value>(channel: IpcChannel, request?: unknown): Promise<Value> =>
     invoke(channel, request) as Promise<Value>;
 
-  const data: LegacyAccountingApi['data'] = Object.freeze({
-    rebuildBalances: (): ReturnType<LegacyAccountingApi['data']['rebuildBalances']> =>
-      call(ipcChannels.dataRebuildBalances),
-    getLocation: (): ReturnType<LegacyAccountingApi['data']['getLocation']> =>
-      call(ipcChannels.dataGetLocation),
-    revealDatabase: (): ReturnType<LegacyAccountingApi['data']['revealDatabase']> =>
-      call(ipcChannels.dataRevealDatabase),
-    createBackup: (): ReturnType<LegacyAccountingApi['data']['createBackup']> =>
-      call(ipcChannels.dataCreateBackup),
-    checkIntegrity: (): ReturnType<LegacyAccountingApi['data']['checkIntegrity']> =>
-      call(ipcChannels.dataCheckIntegrity),
-    restoreBackup: (): ReturnType<LegacyAccountingApi['data']['restoreBackup']> =>
-      call(ipcChannels.dataRestoreBackup),
-    createDatabase: (createBackup): ReturnType<LegacyAccountingApi['data']['createDatabase']> =>
-      call(ipcChannels.dataCreateDatabase, { createBackup }),
-    relaunch: (): ReturnType<LegacyAccountingApi['data']['relaunch']> =>
-      call(ipcChannels.dataRelaunch),
-  });
   const home: LegacyAccountingApi['home'] = Object.freeze({
     getDashboard: () =>
       call<
@@ -38,7 +21,6 @@ function createLegacyAccountingApi(invoke: InvokeIpc): LegacyAccountingApi {
   });
 
   return Object.freeze({
-    data,
     home,
   });
 }

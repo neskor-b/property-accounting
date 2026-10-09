@@ -5,10 +5,10 @@ import { err, type Result } from '../../src/domain/result';
 import type {
   ServiceDateTransitionError,
   ServiceDateTransitionReceipt,
-} from '../../src/application/ports/service-date-transition';
-import { TransitionServiceDateShares } from '../../src/application/use-cases/data/transition-service-date-shares';
+} from '../../src/application/data/ports';
+import { TransitionServiceDateShares } from '../../src/application/data/transition-service-date-shares';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
-import { SqliteServiceDateTransitionRepository } from '../../src/infrastructure/database/sqlite-service-date-transition';
+import { SqliteServiceDateTransitionRepository } from '../../src/infrastructure/database/data/sqlite-service-date-transition';
 import { encodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
 import { SCHEMA_STAMP } from '../../src/infrastructure/database/create-schema';
 

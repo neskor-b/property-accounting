@@ -1,4 +1,4 @@
-import type { BalanceCheckDto, BalanceHealthDto } from './operations/contract';
+import type { BalanceHealthDto } from './operations/contract';
 import type { MovementPrimitive } from './schemas';
 import type { Result } from './ipc/result';
 
@@ -62,53 +62,6 @@ export type SetupProgressDto = {
   readonly steps: readonly SetupStepDto[];
 };
 
-export type DatabaseLocationDto = {
-  readonly path: string;
-};
-
-export type BackupOutcomeDto =
-  | { readonly status: 'CANCELLED' }
-  | {
-      readonly status: 'CREATED';
-      readonly path: string;
-      readonly byteLength: number;
-      readonly createdAt: string;
-      readonly schemaStamp: number;
-    };
-
-/** `emergencyCopy` — `null` when no copy preceded the new database (§10, decision 92). */
-export type DatabaseReplacementOutcomeDto =
-  | { readonly status: 'CANCELLED' }
-  | {
-      readonly status: 'REPLACED';
-      readonly emergencyCopy: {
-        readonly path: string;
-        readonly structure: 'VERIFIED' | 'CORRUPT';
-      } | null;
-    };
-
-export type ForeignKeyProblemDto = {
-  readonly table: string;
-  readonly rowId: number | null;
-  readonly parentTable: string;
-  readonly constraintIndex: number;
-};
-
-export type DataIntegrityReportDto = {
-  readonly checkedAt: string;
-  readonly pages:
-    | { readonly status: 'OK' }
-    | { readonly status: 'CORRUPT'; readonly problems: readonly string[] };
-  readonly references:
-    | { readonly status: 'OK' }
-    | {
-        readonly status: 'VIOLATED';
-        readonly problems: readonly ForeignKeyProblemDto[];
-        readonly hasMore: boolean;
-      };
-  readonly balances: BalanceHealthDto;
-};
-
 export type HomeDashboardDto = {
   readonly summary: HomeSummaryDto;
   readonly valueByLocation: readonly (HomeValueDistributionDto & {
@@ -131,16 +84,6 @@ export type HomeDashboardDto = {
  * its namespaces from here and adds them to `accountingChannels` in the same commit.
  */
 export type LegacyAccountingApi = Readonly<{
-  data: Readonly<{
-    rebuildBalances(): Promise<Result<BalanceCheckDto>>;
-    getLocation(): Promise<Result<DatabaseLocationDto>>;
-    revealDatabase(): Promise<Result<null>>;
-    createBackup(): Promise<Result<BackupOutcomeDto>>;
-    checkIntegrity(): Promise<Result<DataIntegrityReportDto>>;
-    restoreBackup(): Promise<Result<DatabaseReplacementOutcomeDto>>;
-    createDatabase(createBackup: boolean): Promise<Result<DatabaseReplacementOutcomeDto>>;
-    relaunch(): Promise<Result<null>>;
-  }>;
   home: Readonly<{
     getDashboard(): Promise<Result<HomeDashboardDto>>;
   }>;

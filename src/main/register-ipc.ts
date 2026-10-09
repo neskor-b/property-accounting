@@ -1,23 +1,15 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { z, type ZodType } from 'zod';
 import { CatalogQueryError } from '../application/ports/catalog-query-error';
-import type { OperationCommands } from '../application/operations/operation-commands';
-import type BetterSqlite3 from 'better-sqlite3';
+
 import type { ViewHome } from '../application/use-cases/home/view-home';
-import type { CreateBackup } from '../application/use-cases/data/create-backup';
-import type { CheckDataIntegrity } from '../application/use-cases/data/check-data-integrity';
-import type { ReplaceWorkingDatabase } from '../application/use-cases/data/replace-working-database';
+
 import type { OpenExportedFileOutcome } from './exported-files';
 import type { Result as DomainResult } from '../domain/result';
-import type {
-  BackupOutcomeDto,
-  DatabaseLocationDto,
-  DatabaseReplacementOutcomeDto,
-} from '../shared/contracts';
+
 import type { PublicError, Result } from '../shared/ipc/result';
 import type { ChannelName } from '../shared/ipc/channel';
 import { ipcChannels, type IpcChannel } from '../shared/ipc/channels';
-import { dataCreateDatabaseRequestSchema } from '../shared/schemas';
 
 type ApplicationFailure = PublicError;
 
@@ -25,13 +17,6 @@ type ApplicationFailure = PublicError;
 export type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
 
 export type IpcServices = {
-  data: {
-    readonly rebuildBalances: OperationCommands<BetterSqlite3.Database>['rebuildBalances'];
-    readonly createBackup: CreateBackup['execute'];
-    readonly checkIntegrity: CheckDataIntegrity['execute'];
-    readonly databaseLocation: () => DatabaseLocationDto;
-    readonly replaceWorkingDatabase: ReplaceWorkingDatabase['execute'];
-  };
   home: Pick<ViewHome, 'execute'>;
 };
 
@@ -222,94 +207,12 @@ export function register<Request, Value>(
 }
 
 export function registerHandlers(input: RegisterIpcHandlersInput): void {
-  const { data, home } = input.services;
+  const { home } = input.services;
   const command =
     (channel: IpcChannel) =>
     <Value>(value: ApplicationResult<Value>) =>
       publicResult({ result: value, diagnostics: input.diagnostics, channel });
 
-  register(input, {
-    channel: ipcChannels.dataRebuildBalances,
-    schema: z.undefined(),
-    invoke: () => data.rebuildBalances(),
-    mapValue: command(ipcChannels.dataRebuildBalances),
-  });
-  register(input, {
-    channel: ipcChannels.dataGetLocation,
-    schema: z.undefined(),
-    invoke: async () => data.databaseLocation(),
-  });
-  register(input, {
-    channel: ipcChannels.dataRevealDatabase,
-    schema: z.undefined(),
-    invoke: async () => {
-      input.revealDatabase();
-      return null;
-    },
-  });
-  register(input, {
-    channel: ipcChannels.dataCreateBackup,
-    schema: z.undefined(),
-    invoke: async (): Promise<ApplicationResult<BackupOutcomeDto>> => {
-      const destinationPath = await input.chooseBackupDestination();
-      if (destinationPath === null) {
-        return { ok: true, value: { status: 'CANCELLED' } };
-      }
-      const created = await data.createBackup({ destinationPath });
-      return created.ok ? { ok: true, value: { status: 'CREATED', ...created.value } } : created;
-    },
-    mapValue: command(ipcChannels.dataCreateBackup),
-  });
-  register(input, {
-    channel: ipcChannels.dataCheckIntegrity,
-    schema: z.undefined(),
-    invoke: () => data.checkIntegrity(),
-    mapValue: command(ipcChannels.dataCheckIntegrity),
-  });
-  register(input, {
-    channel: ipcChannels.dataRestoreBackup,
-    schema: z.undefined(),
-    invoke: async (): Promise<ApplicationResult<DatabaseReplacementOutcomeDto>> => {
-      const containerPath = await input.chooseBackupSource();
-      if (containerPath === null) {
-        return { ok: true, value: { status: 'CANCELLED' } };
-      }
-      const replaced = await data.replaceWorkingDatabase({
-        source: { kind: 'BACKUP_CONTAINER', containerPath },
-      });
-      return replaced.ok
-        ? { ok: true, value: { status: 'REPLACED', emergencyCopy: replaced.value.emergencyCopy } }
-        : replaced;
-    },
-    mapValue: command(ipcChannels.dataRestoreBackup),
-  });
-  register(input, {
-    channel: ipcChannels.dataCreateDatabase,
-    schema: dataCreateDatabaseRequestSchema,
-    invoke: async ({ createBackup }): Promise<ApplicationResult<DatabaseReplacementOutcomeDto>> => {
-      const emergencyCopyDestinationPath = createBackup
-        ? await input.chooseBackupDestination()
-        : null;
-      if (createBackup && emergencyCopyDestinationPath === null) {
-        return { ok: true, value: { status: 'CANCELLED' } };
-      }
-      const replaced = await data.replaceWorkingDatabase({
-        source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath },
-      });
-      return replaced.ok
-        ? { ok: true, value: { status: 'REPLACED', emergencyCopy: replaced.value.emergencyCopy } }
-        : replaced;
-    },
-    mapValue: command(ipcChannels.dataCreateDatabase),
-  });
-  register(input, {
-    channel: ipcChannels.dataRelaunch,
-    schema: z.undefined(),
-    invoke: async () => {
-      input.relaunchApplication();
-      return null;
-    },
-  });
   register(input, {
     channel: ipcChannels.homeGetDashboard,
     schema: z.undefined(),

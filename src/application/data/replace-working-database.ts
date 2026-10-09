@@ -1,12 +1,12 @@
-import { err, ok, type Result } from '../../../domain/result';
+import { err, ok, type Result } from '../../domain/result';
 import type {
   DatabaseSnapshotGateway,
-  EmergencyCopyDto,
-  MaintenanceError,
   ReplacementReceipt,
   ReplacementSource,
   WorkingDatabaseReplacement,
-} from '../../ports/database-maintenance';
+} from './ports';
+import type { DataFailure } from './failures';
+import type { EmergencyCopyDto } from '../../shared/data/contract';
 import { structureProblems } from './structure-problems';
 
 const CANDIDATE_CORRUPT_MESSAGE =
@@ -29,7 +29,7 @@ export class ReplaceWorkingDatabase {
 
   public async execute(input: {
     readonly source: ReplacementSource;
-  }): Promise<Result<ReplacementReceipt, MaintenanceError>> {
+  }): Promise<Result<ReplacementReceipt, DataFailure>> {
     const candidate = await this.replacement.prepareCandidate(input.source);
     if (!candidate.ok) {
       return candidate;
@@ -81,7 +81,7 @@ export class ReplaceWorkingDatabase {
    */
   private async captureEmergencyCopy(
     destinationPath: string,
-  ): Promise<Result<EmergencyCopyDto, MaintenanceError>> {
+  ): Promise<Result<EmergencyCopyDto, DataFailure>> {
     const snapshot = await this.snapshots.createSnapshot();
     if (!snapshot.ok) {
       return err({ code: 'EMERGENCY_COPY_FAILED', message: EMERGENCY_COPY_FAILED_MESSAGE });

@@ -1,20 +1,11 @@
-import type { BalanceHealthDto } from '../../../shared/operations/contract';
-import type { OperationReader } from '../../operations/ports';
-import { ok, type Result } from '../../../domain/result';
-import type {
-  DatabaseIntegrityChecks,
-  MaintenanceError,
-  StructureCheckDto,
-} from '../../ports/database-maintenance';
+import type { DataIntegrityReportDto } from '../../shared/data/contract';
 
-import { resolveBalanceHealth } from '../../operations/balance-health';
+import type { OperationReader } from '../operations/ports';
+import { ok, type Result } from '../../domain/result';
+import type { DatabaseIntegrityChecks } from './ports';
+import type { DataFailure } from './failures';
 
-export type DataIntegrityReportDto = {
-  readonly checkedAt: string;
-  readonly pages: StructureCheckDto['pages'];
-  readonly references: StructureCheckDto['references'];
-  readonly balances: BalanceHealthDto;
-};
+import { resolveBalanceHealth } from '../operations/balance-health';
 
 /**
  * Three levels of one question, "is the data intact": the file and pages, the links between
@@ -28,7 +19,7 @@ export class CheckDataIntegrity {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  public async execute(): Promise<Result<DataIntegrityReportDto, MaintenanceError>> {
+  public async execute(): Promise<Result<DataIntegrityReportDto, DataFailure>> {
     const structure = await this.checks.checkStructure();
     if (!structure.ok) {
       return structure;

@@ -6,6 +6,7 @@ import type {
   DocumentSearchRequest,
 } from '../../shared/documents/contract';
 import type { PageDto } from '../../shared/contracts';
+
 import type { StorageFailure } from '../storage-failure';
 
 /** A search whose page bounds `DocumentQueries` has already fixed. */

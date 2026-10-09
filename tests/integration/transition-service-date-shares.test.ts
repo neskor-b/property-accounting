@@ -1,12 +1,12 @@
 import BetterSqlite3 from 'better-sqlite3';
 import { describe, expect, it } from 'vitest';
-import { err, ok } from '../../../domain/result';
+import { err, ok } from '../../src/domain/result';
 import type {
   ServiceDateTransitionRepository,
   ServiceDateTransitionError,
-} from '../../ports/service-date-transition';
-import { SqliteTransactionRunner } from '../../../infrastructure/database/sqlite-transaction-runner';
-import { TransitionServiceDateShares } from './transition-service-date-shares';
+} from '../../src/application/data/ports';
+import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
+import { TransitionServiceDateShares } from '../../src/application/data/transition-service-date-shares';
 
 const rejected: ServiceDateTransitionError = {
   code: 'TRANSITION_VERIFICATION_FAILED',

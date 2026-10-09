@@ -6,20 +6,20 @@ import type {
   BackupReceipt,
   DatabaseSnapshot,
   DatabaseSnapshotGateway,
-  MaintenanceError,
-  StructureCheckDto,
-} from '../../application/ports/database-maintenance';
-import { readStructureCheck } from '../database/structure-check';
+} from '../../application/data/ports';
+import type { DataFailure } from '../../application/data/failures';
+import type { StructureCheckDto } from '../../shared/data/contract';
+import { readStructureCheck } from '../database/data/structure-check';
 import { encodeBackupContainer } from './backup-container';
 
 const SNAPSHOT_DIRECTORY_PREFIX = 'property-accounting-backup-';
 const SNAPSHOT_FILE_NAME = 'snapshot.sqlite';
 
-function storageFailure(): MaintenanceError {
+function storageFailure(): DataFailure {
   return { code: 'STORAGE_FAILURE', message: 'Не вдалося виконати операцію з даними' };
 }
 
-function destinationUnwritable(): MaintenanceError {
+function destinationUnwritable(): DataFailure {
   return {
     code: 'BACKUP_DESTINATION_UNWRITABLE',
     message:
@@ -40,7 +40,7 @@ export class SqliteDatabaseSnapshotGateway implements DatabaseSnapshotGateway {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  public async createSnapshot(): Promise<Result<DatabaseSnapshot, MaintenanceError>> {
+  public async createSnapshot(): Promise<Result<DatabaseSnapshot, DataFailure>> {
     try {
       const directory = mkdtempSync(join(this.temporaryDirectory, SNAPSHOT_DIRECTORY_PREFIX));
       const path = join(directory, SNAPSHOT_FILE_NAME);
@@ -53,7 +53,7 @@ export class SqliteDatabaseSnapshotGateway implements DatabaseSnapshotGateway {
 
   public async verifySnapshot(
     snapshot: DatabaseSnapshot,
-  ): Promise<Result<StructureCheckDto, MaintenanceError>> {
+  ): Promise<Result<StructureCheckDto, DataFailure>> {
     let connection: BetterSqlite3.Database | undefined;
     try {
       connection = new BetterSqlite3(snapshot.path, { readonly: true });
@@ -72,7 +72,7 @@ export class SqliteDatabaseSnapshotGateway implements DatabaseSnapshotGateway {
   public async sealSnapshot(input: {
     readonly snapshot: DatabaseSnapshot;
     readonly destinationPath: string;
-  }): Promise<Result<BackupReceipt, MaintenanceError>> {
+  }): Promise<Result<BackupReceipt, DataFailure>> {
     const partPath = `${input.destinationPath}.part`;
     const createdAt = this.now().toISOString();
     try {

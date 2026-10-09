@@ -3,11 +3,11 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { CreateBackup } from '../../src/application/use-cases/data/create-backup';
+import { CreateBackup } from '../../src/application/data/create-backup';
 import { decodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
 import { SqliteDatabaseSnapshotGateway } from '../../src/infrastructure/backup/sqlite-database-snapshot-gateway';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
-import { SqliteIntegrityChecks } from '../../src/infrastructure/database/sqlite-integrity-checks';
+import { SqliteIntegrityChecks } from '../../src/infrastructure/database/data/sqlite-integrity-checks';
 import { SCHEMA_STAMP } from '../../src/infrastructure/database/create-schema';
 
 const contexts: DatabaseContext[] = [];

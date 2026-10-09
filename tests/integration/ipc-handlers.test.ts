@@ -1,3 +1,5 @@
+import { dataChannels } from '../../src/shared/data/contract';
+import { registerDataIpc, type DataModule } from '../../src/main/modules/data';
 import {
   documentTemplatesChannels,
   generatedDocumentsChannels,
@@ -25,7 +27,11 @@ import {
   registerOperationTypesIpc,
   type OperationTypesModule,
 } from '../../src/main/modules/operation-types';
-import { registerOperationsIpc, type OperationsModule } from '../../src/main/modules/operations';
+import {
+  createOperationsModule,
+  registerOperationsIpc,
+  type OperationsModule,
+} from '../../src/main/modules/operations';
 import { describe, expect, it, vi } from 'vitest';
 import type { IpcMainInvokeEvent } from 'electron';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -63,7 +69,7 @@ import {
   type IpcHandler,
   type IpcServices,
 } from '../../src/main/register-ipc';
-import {} from '../../src/shared/schemas';
+
 import {
   operationPostRequestSchema,
   type OperationPostRequest,
@@ -1107,8 +1113,8 @@ describe('preload accounting API', () => {
     const api = createAccountingApi(async () => ({ ok: true, value: undefined }));
 
     expect(Object.keys(api)).toEqual([
-      'data',
       'home',
+      'data',
       'documentTemplates',
       'documents',
       'generatedDocuments',
@@ -1635,42 +1641,42 @@ describe('preload accounting API', () => {
       },
       {
         invoke: () => api.data.rebuildBalances(),
-        channel: ipcChannels.dataRebuildBalances,
+        channel: dataChannels.rebuildBalances.name,
         request: undefined,
       },
       {
         invoke: () => api.data.getLocation(),
-        channel: ipcChannels.dataGetLocation,
+        channel: dataChannels.getLocation.name,
         request: undefined,
       },
       {
         invoke: () => api.data.revealDatabase(),
-        channel: ipcChannels.dataRevealDatabase,
+        channel: dataChannels.revealDatabase.name,
         request: undefined,
       },
       {
         invoke: () => api.data.createBackup(),
-        channel: ipcChannels.dataCreateBackup,
+        channel: dataChannels.createBackup.name,
         request: undefined,
       },
       {
         invoke: () => api.data.checkIntegrity(),
-        channel: ipcChannels.dataCheckIntegrity,
+        channel: dataChannels.checkIntegrity.name,
         request: undefined,
       },
       {
         invoke: () => api.data.restoreBackup(),
-        channel: ipcChannels.dataRestoreBackup,
+        channel: dataChannels.restoreBackup.name,
         request: undefined,
       },
       {
-        invoke: () => api.data.createDatabase(false),
-        channel: ipcChannels.dataCreateDatabase,
+        invoke: () => api.data.createDatabase({ createBackup: false }),
+        channel: dataChannels.createDatabase.name,
         request: { createBackup: false },
       },
       {
         invoke: () => api.data.relaunch(),
-        channel: ipcChannels.dataRelaunch,
+        channel: dataChannels.relaunch.name,
         request: undefined,
       },
       {
@@ -1940,6 +1946,7 @@ const documentTypeStatusDto = {
 } as const;
 
 type TestIpcServices = IpcServices & {
+  data: DataModule['commands'] & DataModule['queries'];
   operations: OperationsModule['commands'];
   operationQueries: OperationsModule['queries'];
   operationTypes: OperationTypesModule['commands'];
@@ -2245,6 +2252,7 @@ function registerForTest(
     Partial<
       Pick<
         TestIpcServices,
+        | 'data'
         | 'operations'
         | 'operationQueries'
         | 'operationTypes'
@@ -2305,6 +2313,26 @@ function registerForTest(
     openReadOnlyCopy: capabilities.openReadOnlyCopy ?? (async () => ({ status: 'OPENED' })),
   });
   const defaults = createStubIpcServices();
+  registerDataIpc(
+    createHandle({
+      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+      isTrustedSender: () => trusted,
+      diagnostics,
+    }),
+    {
+      commands: services.data ?? defaults.data,
+      queries: services.data ?? defaults.data,
+      desktop: {
+        chooseBackupSource: capabilities.chooseBackupSource ?? (async () => null),
+        chooseBackupDestination: capabilities.chooseBackupDestination ?? (async () => null),
+        path: '/tmp/accounting.sqlite',
+        temporaryDirectory: tmpdir(),
+        close: vi.fn(),
+        reveal: capabilities.revealDatabase ?? vi.fn(),
+        relaunch: capabilities.relaunchApplication ?? vi.fn(),
+      },
+    },
+  );
   registerDocumentTemplatesIpc(
     createHandle({
       registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
@@ -2396,7 +2424,7 @@ function registerForTest(
   return { handlers, diagnostics };
 }
 
-function servicesWithData(overrides: Partial<IpcServices['data']>): TestIpcServices {
+function servicesWithData(overrides: Partial<TestIpcServices['data']>): TestIpcServices {
   const services = createStubIpcServices();
   return { ...services, data: { ...services.data, ...overrides } };
 }
@@ -2415,6 +2443,7 @@ describe('main-process IPC handlers', () => {
     expect([...handlers.keys()].sort()).toEqual(
       [
         ...Object.values(ipcChannels),
+        ...Object.values(dataChannels).map((channel) => channel.name),
         ...Object.values(documentTemplatesChannels).map((channel) => channel.name),
         ...Object.values(generatedDocumentsChannels).map((channel) => channel.name),
         ...Object.values(operationsChannels).map((channel) => channel.name),
@@ -3511,7 +3540,7 @@ describe('redacted diagnostics', () => {
 
       logger.error({
         code: 'INTERNAL_ERROR',
-        module: ipcChannels.dataRebuildBalances,
+        module: dataChannels.rebuildBalances.name,
         error: new Error('hidden'),
       });
 
@@ -3543,13 +3572,6 @@ describe('IPC composition', () => {
     const database = openDatabase(':memory:');
     seedConfiguration(database.sqlite);
     try {
-      const services = createIpcServices({
-        sqlite: database.sqlite,
-        databasePath: '/tmp/accounting.sqlite',
-        temporaryDirectory: tmpdir(),
-        closeWorkingDatabase: () => database.close(),
-      });
-
       await expect(
         searchInventory(createInventory(database.sqlite), { query: '' }),
       ).resolves.toEqual({
@@ -3628,7 +3650,17 @@ describe('IPC composition', () => {
           includeInactive: true,
         }),
       ).resolves.toMatchObject({ ok: true });
-      await expect(services.data.rebuildBalances()).resolves.toEqual({
+      await expect(
+        createOperationsModule({
+          sqlite: database.sqlite,
+          transactions: new SqliteTransactionRunner(database.sqlite),
+          system: {
+            createId: randomUUID,
+            now: () => new Date().toISOString(),
+            today: () => '2026-10-09',
+          },
+        }).commands.rebuildBalances(),
+      ).resolves.toEqual({
         ok: true,
         value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
       });
@@ -3644,7 +3676,7 @@ describe('data channels', () => {
       chooseBackupDestination: vi.fn(async () => null),
     });
 
-    const result = await handlers.get(ipcChannels.dataCreateBackup)?.(
+    const result = await handlers.get(dataChannels.createBackup.name)?.(
       {} as IpcMainInvokeEvent,
       undefined,
     );
@@ -3664,7 +3696,7 @@ describe('data channels', () => {
       chooseBackupDestination: vi.fn(async () => '/home/копія.pabak'),
     });
 
-    const result = await handlers.get(ipcChannels.dataCreateBackup)?.(
+    const result = await handlers.get(dataChannels.createBackup.name)?.(
       {} as IpcMainInvokeEvent,
       undefined,
     );
@@ -3676,12 +3708,12 @@ describe('data channels', () => {
   it('rejects a payload on every input-less data channel', async () => {
     const { handlers } = registerForTest(servicesWithData({}));
     const channels = [
-      ipcChannels.dataGetLocation,
-      ipcChannels.dataRevealDatabase,
-      ipcChannels.dataCreateBackup,
-      ipcChannels.dataCheckIntegrity,
-      ipcChannels.dataRestoreBackup,
-      ipcChannels.dataRelaunch,
+      dataChannels.getLocation.name,
+      dataChannels.revealDatabase.name,
+      dataChannels.createBackup.name,
+      dataChannels.checkIntegrity.name,
+      dataChannels.restoreBackup.name,
+      dataChannels.relaunch.name,
     ];
 
     for (const channel of channels) {
@@ -3699,9 +3731,12 @@ describe('data channels', () => {
   it('rejects an invalid createDatabase payload', async () => {
     const { handlers } = registerForTest(servicesWithData({}));
 
-    const result = await handlers.get(ipcChannels.dataCreateDatabase)?.({} as IpcMainInvokeEvent, {
-      createBackup: 'yes',
-    });
+    const result = await handlers.get(dataChannels.createDatabase.name)?.(
+      {} as IpcMainInvokeEvent,
+      {
+        createBackup: 'yes',
+      },
+    );
 
     expect(result).toEqual({
       ok: false,
@@ -3712,7 +3747,7 @@ describe('data channels', () => {
   it('rejects an untrusted sender on every data channel', async () => {
     const { handlers } = registerForTest(servicesWithData({}), false);
 
-    const result = await handlers.get(ipcChannels.dataCheckIntegrity)?.(
+    const result = await handlers.get(dataChannels.checkIntegrity.name)?.(
       {} as IpcMainInvokeEvent,
       undefined,
     );
@@ -3726,7 +3761,7 @@ describe('data channels', () => {
     });
 
     await expect(
-      handlers.get(ipcChannels.dataRestoreBackup)?.({} as never, undefined),
+      handlers.get(dataChannels.restoreBackup.name)?.({} as never, undefined),
     ).resolves.toEqual({ ok: true, value: { status: 'CANCELLED' } });
   });
 
@@ -3740,7 +3775,7 @@ describe('data channels', () => {
     });
 
     await expect(
-      handlers.get(ipcChannels.dataRestoreBackup)?.({} as never, undefined),
+      handlers.get(dataChannels.restoreBackup.name)?.({} as never, undefined),
     ).resolves.toEqual({
       ok: true,
       value: {
@@ -3766,16 +3801,16 @@ describe('data channels', () => {
     });
 
     await expect(
-      handlers.get(ipcChannels.dataCreateDatabase)?.({} as never, { createBackup: false }),
+      handlers.get(dataChannels.createDatabase.name)?.({} as never, { createBackup: false }),
     ).resolves.toEqual({ ok: true, value: { status: 'REPLACED', emergencyCopy: null } });
     expect(chooseBackupDestination).not.toHaveBeenCalled();
     expect(replaceWorkingDatabase).toHaveBeenCalledWith({
       source: { kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath: null },
     });
 
-    await expect(handlers.get(ipcChannels.dataRelaunch)?.({} as never, undefined)).resolves.toEqual(
-      { ok: true, value: null },
-    );
+    await expect(
+      handlers.get(dataChannels.relaunch.name)?.({} as never, undefined),
+    ).resolves.toEqual({ ok: true, value: null });
     expect(relaunchApplication).toHaveBeenCalledOnce();
   });
 
@@ -3786,7 +3821,7 @@ describe('data channels', () => {
     });
 
     await expect(
-      handlers.get(ipcChannels.dataCreateDatabase)?.({} as never, { createBackup: true }),
+      handlers.get(dataChannels.createDatabase.name)?.({} as never, { createBackup: true }),
     ).resolves.toEqual({ ok: true, value: { status: 'CANCELLED' } });
     expect(replaceWorkingDatabase).not.toHaveBeenCalled();
   });
@@ -3801,7 +3836,7 @@ describe('data channels', () => {
     });
 
     await expect(
-      handlers.get(ipcChannels.dataCreateDatabase)?.({} as never, { createBackup: true }),
+      handlers.get(dataChannels.createDatabase.name)?.({} as never, { createBackup: true }),
     ).resolves.toEqual({
       ok: true,
       value: {

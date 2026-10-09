@@ -1,5 +1,6 @@
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import type { HomeDashboardDto } from '../../../shared/contracts';
+
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
 const homeKeys = {

@@ -3,8 +3,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CreateBackup } from '../../src/application/use-cases/data/create-backup';
-import { ReplaceWorkingDatabase } from '../../src/application/use-cases/data/replace-working-database';
+import { CreateBackup } from '../../src/application/data/create-backup';
+import { ReplaceWorkingDatabase } from '../../src/application/data/replace-working-database';
 import { SqliteDatabaseSnapshotGateway } from '../../src/infrastructure/backup/sqlite-database-snapshot-gateway';
 import { SqliteWorkingDatabaseReplacement } from '../../src/infrastructure/backup/sqlite-working-database-replacement';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';

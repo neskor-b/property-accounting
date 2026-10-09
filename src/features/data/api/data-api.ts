@@ -4,7 +4,7 @@ import type {
   DataIntegrityReportDto,
   DatabaseLocationDto,
   DatabaseReplacementOutcomeDto,
-} from '../../../shared/contracts';
+} from '../../../shared/data/contract';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
 const dataKeys = {
@@ -61,7 +61,7 @@ export function useCreateDatabaseMutation() {
   return useMutation({
     mutationFn: (createBackup: boolean): Promise<DatabaseReplacementOutcomeDto> =>
       invokeAccountingApi(
-        () => window.accountingApi.data.createDatabase(createBackup),
+        () => window.accountingApi.data.createDatabase({ createBackup }),
         'Не вдалося створити нову базу',
       ),
   });

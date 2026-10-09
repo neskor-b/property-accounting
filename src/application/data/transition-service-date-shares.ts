@@ -1,10 +1,10 @@
-import { err, ok, type Result } from '../../../domain/result';
+import { err, ok, type Result } from '../../domain/result';
 import type {
   ServiceDateTransitionError,
   ServiceDateTransitionReceipt,
   ServiceDateTransitionRepository,
-} from '../../ports/service-date-transition';
-import type { TransactionRunner } from '../../ports/transaction-runner';
+} from './ports';
+import type { TransactionRunner } from '../ports/transaction-runner';
 
 class TransitionAborted extends Error {
   public constructor(public readonly failure: ServiceDateTransitionError) {

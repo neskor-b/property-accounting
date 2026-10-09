@@ -1,5 +1,6 @@
 import type { Result } from '../../domain/result';
 import type { PageDto } from '../../shared/contracts';
+
 import type {
   DocumentCardDto,
   DocumentDto,
@@ -33,9 +34,7 @@ export class DocumentQueries {
   public constructor(private readonly reader: DocumentReader) {}
 
   /** The page bounds are clamped to 1–200 (default 50); an empty `ids` or `documentTypeIds` selects nothing. */
-  public list(
-    query: DocumentSearchRequest,
-  ): Promise<Result<PageDto<DocumentDto>, StorageFailure>> {
+  public list(query: DocumentSearchRequest): Promise<Result<PageDto<DocumentDto>, StorageFailure>> {
     return Promise.resolve(this.reader.list(normalizeSearch(query)));
   }
 

@@ -1,4 +1,4 @@
-import type { StructureCheckDto } from '../../ports/database-maintenance';
+import type { StructureCheckDto } from '../../shared/data/contract';
 
 /**
  * One list of structure problems for two rules: sealing a copy
