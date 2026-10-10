@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { defineChannel } from '../ipc/channel';
-import type { PageDto } from '../contracts';
+import type { PageDto } from '../page';
 import type { OperationStateDto } from '../operations/contract';
-import { identifierRequestSchema, identifierSchema, type MovementPrimitive } from '../schemas';
+import { identifierRequestSchema, identifierSchema } from '../ipc/identifier';
+import { type MovementPrimitive } from '../operations/movement';
 
 const optionalTextSchema = z.string().nullable();
 const pageLimitSchema = z.number().int().positive().max(200).optional();
@@ -184,7 +185,6 @@ const inventoryUpdateRequestSchema = z.strictObject({
   id: identifierSchema,
   request: inventoryUpdateDetailsRequestSchema,
 });
-
 
 export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema>;
 export type InventoryExportListRequest = z.infer<typeof inventoryExportListRequestSchema>;

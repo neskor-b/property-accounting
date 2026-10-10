@@ -27,7 +27,7 @@ function toReference(row: ReferenceRow): ReferenceDto {
  * The reference catalogs in SQLite, one table per kind. Tier 3 (`docs/rules/backend.md` §2):
  * `ReferenceCommands` and `ReferenceQueries` call it directly, without a port. Writes run in the
  * command's transaction and let a storage error reach its runner; `list` turns a storage error into
- * `StorageFailure`; `get` serves the `ReferenceQuery` port and lets a storage error propagate.
+ * `StorageFailure`; `get` serves the `ReferenceQuery` port with the same failure boundary.
  */
 export class SqliteReferenceStore implements ReferenceQuery {
   public constructor(
@@ -56,11 +56,19 @@ export class SqliteReferenceStore implements ReferenceQuery {
     });
   }
 
-  public get(kind: ReferenceKind, id: string): Promise<ReferenceDto | null> {
-    const row = this.sqlite
-      .prepare(`SELECT ${referenceColumns} FROM ${referenceTables[kind]} WHERE id = ?`)
-      .get(id) as ReferenceRow | undefined;
-    return Promise.resolve(row ? toReference(row) : null);
+  public async get(
+    kind: ReferenceKind,
+    id: string,
+  ): Promise<Result<ReferenceDto | null, StorageFailure>> {
+    return readOrStorageFailure({
+      sqlite: this.sqlite,
+      read: () => {
+        const row = this.sqlite
+          .prepare(`SELECT ${referenceColumns} FROM ${referenceTables[kind]} WHERE id = ?`)
+          .get(id) as ReferenceRow | undefined;
+        return row ? toReference(row) : null;
+      },
+    });
   }
 
   /** Inserts an active record with a new id. */

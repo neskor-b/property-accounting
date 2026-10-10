@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ok, type Result } from '../../src/domain/result';
 import type { TagLabel } from '../../src/domain/record-tags/tags';
 import type { RecordTagTarget, RecordTagWriter } from '../../src/application/record-tags/ports';
-import type { TransactionRunner } from '../../src/application/ports/transaction-runner';
+import type { TransactionRunner } from '../../src/application/transaction-runner';
 import { RecordTagCommands } from '../../src/application/record-tags/record-tag-commands';
 
 type Transaction = { readonly id: 'transaction-1' };

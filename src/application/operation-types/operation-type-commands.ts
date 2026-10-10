@@ -4,7 +4,7 @@ import type {
   OperationTypeCreateRequest,
   OperationTypeDto,
 } from '../../shared/operation-types/contract';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
 import type { OperationTypeFailure } from './failures';
 import type { OperationTypeWriter } from './ports';

@@ -22,7 +22,7 @@ import {
   type ServiceStateFilter,
 } from '../../../domain/inventory/inventory-service-term';
 import { formatQuantityMilli } from '../../../domain/quantity';
-import type { PageDto } from '../../../shared/contracts';
+import type { PageDto } from '../../../shared/page';
 
 import type {
   InventoryCardDto,

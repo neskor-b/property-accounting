@@ -1,4 +1,4 @@
-import type { PageDto } from '../../../shared/contracts';
+import type { PageDto } from '../../../shared/page';
 
 import { readOrStorageFailure } from '../read-or-storage-failure';
 import { replayPostedOperations } from '../../../domain/operations/balance-stages';

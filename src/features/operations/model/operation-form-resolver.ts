@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { Resolver } from 'react-hook-form';
 import type { OperationTypeDto } from '../../../shared/operation-types/contract';
-import type { MovementPrimitive } from '../../../shared/schemas';
+import type { MovementPrimitive } from '../../../shared/operations/movement';
 import {
   buildOperationFormSchema,
   type OperationFormInput,

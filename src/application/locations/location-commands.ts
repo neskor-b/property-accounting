@@ -2,7 +2,7 @@ import { planLocationPeople } from '../../domain/locations/location-assignments'
 import { normalizeReferenceName } from '../../domain/reference-name';
 import { ok, type Result } from '../../domain/result';
 import type { LocationUpdateRequest } from '../../shared/locations/contract';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
 import type { LocationsFailure } from './failures';
 import type { LocationAssignmentWriter, LocationWriter } from './ports';

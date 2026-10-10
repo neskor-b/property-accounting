@@ -5,7 +5,7 @@
  */
 const quantityScale = 1000;
 const quantityFractionDigits = 3;
-// Mirrors `operationLineSchema` in `src/shared/schemas.ts`: a larger quantity is refused at the
+// Mirrors `operationLineSchema` in `src/shared/operations/contract.ts`: a larger quantity is refused at the
 // boundary anyway, and refusing it here keeps the message next to the field (§9).
 const maximumQuantityMilli = 1_000_000_000_000;
 const quantityLiteral = /^(\d+)(?:[.,](\d{1,3}))?$/u;

@@ -1,5 +1,5 @@
 import type { AvailableBalanceDto } from '../../../shared/operations/contract';
-import type { MovementPrimitive } from '../../../shared/schemas';
+import type { MovementPrimitive } from '../../../shared/operations/movement';
 
 // How the wizard reads a mechanism (share spec §3, §5.2): which holder fields it draws, which share
 // the line takes and which shares suit it. This is quick form feedback; the authoritative refusals

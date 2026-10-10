@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineChannel } from '../ipc/channel';
-import type { MovementPrimitive } from '../schemas';
+import type { MovementPrimitive } from '../operations/movement';
 import type { BalanceHealthDto } from '../operations/contract';
 export type HomeSummaryDto = {
   readonly positionCount: number;

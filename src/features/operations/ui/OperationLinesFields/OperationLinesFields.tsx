@@ -1,7 +1,7 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Form, Input, Tooltip, Typography } from 'antd';
 import { useController, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
-import type { MovementPrimitive } from '../../../../shared/schemas';
+import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { formFieldFor } from '../../../../renderer/lib/components';
 import { formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/format-quantity';
 import { InventoryItemSelect } from '../../../inventory';

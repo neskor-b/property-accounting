@@ -4,7 +4,7 @@ import { planPersonLocations } from '../../domain/locations/location-assignments
 import { planAttributeValues } from '../../domain/responsible-people/responsible-people';
 import { err, ok, type Result } from '../../domain/result';
 import type { LocationAssignmentWriter } from '../locations/ports';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
 import type { ResponsiblePeopleFailure } from './failures';
 import type { ResponsiblePersonWriter } from './ports';

@@ -1,6 +1,6 @@
 import { err, ok, type Result } from '../../domain/result';
 import type { InventoryDocumentLinkRequest } from '../../shared/inventory/contract';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
 import type { InventoryFailure } from './failures';
 import type { InventoryDocumentWriter } from './ports';

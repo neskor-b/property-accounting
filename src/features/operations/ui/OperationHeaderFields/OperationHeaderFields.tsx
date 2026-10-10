@@ -1,4 +1,4 @@
-import type { MovementPrimitive } from '../../../../shared/schemas';
+import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { operationTypesForPrimitive } from '../../model/operation-type-scope';
 import { Col, DatePicker, Input, Row, Select, Space, Typography } from 'antd';
 import { useFormContext, useWatch } from 'react-hook-form';

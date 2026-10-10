@@ -8,7 +8,10 @@ import { selectDocument } from './select-documents';
 export class SqliteDocumentWriter implements DocumentWriter<BetterSqlite3.Database> {
   public constructor(private readonly clock: { readonly now: () => string }) {}
 
-  public find(transaction: BetterSqlite3.Database, input: { readonly id: string }): DocumentDto | null {
+  public find(
+    transaction: BetterSqlite3.Database,
+    input: { readonly id: string },
+  ): DocumentDto | null {
     return selectDocument(transaction, input.id);
   }
 
@@ -22,38 +25,23 @@ export class SqliteDocumentWriter implements DocumentWriter<BetterSqlite3.Databa
     return row ? { isActive: row.isActive === 1 } : null;
   }
 
-  public isStatusAllowed(
+  public findStatusRoute(
     transaction: BetterSqlite3.Database,
-    input: {
-      readonly documentTypeId: string;
-      readonly statusId: string;
-      readonly retained: { readonly documentTypeId: string; readonly statusId: string } | null;
-    },
-  ): boolean {
-    return (
-      transaction
-        .prepare(
-          `SELECT 1
-           FROM document_type_statuses
-           JOIN document_types
-             ON document_types.id = document_type_statuses.document_type_id
-           JOIN statuses ON statuses.id = document_type_statuses.status_id
-           WHERE document_type_statuses.document_type_id = ?
-             AND document_type_statuses.status_id = ?
-             AND document_types.is_active = 1
-             AND (
-               statuses.is_active = 1
-               OR (? = document_type_statuses.document_type_id
-                   AND ? = document_type_statuses.status_id)
-             )`,
-        )
-        .get(
-          input.documentTypeId,
-          input.statusId,
-          input.retained?.documentTypeId ?? '',
-          input.retained?.statusId ?? '',
-        ) !== undefined
-    );
+    input: { readonly documentTypeId: string; readonly statusId: string },
+  ): { readonly typeActive: boolean; readonly statusActive: boolean } | null {
+    const row = transaction
+      .prepare(
+        `
+      SELECT document_types.is_active AS typeActive, statuses.is_active AS statusActive
+      FROM document_type_statuses
+      JOIN document_types ON document_types.id = document_type_statuses.document_type_id
+      JOIN statuses ON statuses.id = document_type_statuses.status_id
+      WHERE document_type_statuses.document_type_id = ? AND document_type_statuses.status_id = ?
+    `,
+      )
+      .get(input.documentTypeId, input.statusId) as
+      { typeActive: number; statusActive: number } | undefined;
+    return row ? { typeActive: row.typeActive === 1, statusActive: row.statusActive === 1 } : null;
   }
 
   public hasDuplicate(

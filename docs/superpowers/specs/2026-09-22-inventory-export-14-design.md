@@ -96,7 +96,7 @@ ORDER BY locations.name, responsible_people.name, balances.location_id
 
 ### Порт
 
-`src/application/ports/spreadsheet-writer.ts`:
+`src/application/inventory/ports.ts`:
 
 ```ts
 export type SpreadsheetCell =
@@ -186,7 +186,7 @@ listForExport(filters: InventoryFilters): Promise<readonly InventoryExportRow[]>
 
 Канал `accounting:inventory:export-list` (`ipcChannels.inventoryExportList`), схема — `z.strictObject` із фільтрами списку майна й `holderScope`.
 
-Хендлер у `register-ipc.ts` дзеркалить `dataCreateBackup`:
+Хендлер у `ipc/secure-handler.ts` дзеркалить `dataCreateBackup`:
 
 1. `exportInventory.describe({ filters })`;
 2. `rowCount === 0` → відмова `EXPORT_EMPTY_SELECTION` (кнопка вже неактивна, це авторитетна перевірка);

@@ -1,8 +1,18 @@
-import { buildTemplateForm, checkFieldRole, fieldKindHasCase, fieldKindTakesRole, hasTemplateField, roleNameTaken, templateRoleName, type TemplateFieldKind, type TemplateForm } from '../../domain/document-templates';
+import {
+  buildTemplateForm,
+  checkFieldRole,
+  fieldKindHasCase,
+  fieldKindTakesRole,
+  hasTemplateField,
+  roleNameTaken,
+  templateRoleName,
+  type TemplateFieldKind,
+  type TemplateForm,
+} from '../../domain/document-templates';
 import type { GrammaticalCase } from '../../domain/inflection';
 import { err, ok, type Result } from '../../domain/result';
-import type { DocxTemplateEngine , TemplateWriter } from './ports';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { DocxTemplateEngine, TemplateWriter } from './ports';
+import type { TransactionRunner } from '../transaction-runner';
 
 import { storageFailure } from '../storage-failure';
 import type { TemplateFailure } from './failures';
@@ -55,22 +65,22 @@ export class TemplateCommands<Transaction = unknown> {
       work: (transaction) => {
         if (!/\.docx$/i.test(input.fileName))
           return err({
-              code: 'TEMPLATE_SOURCE_NOT_DOCX',
-              message: 'Підтримуються лише файли .docx. Збережіть документ у Word як .docx',
-            });
+            code: 'TEMPLATE_SOURCE_NOT_DOCX',
+            message: 'Підтримуються лише файли .docx. Збережіть документ у Word як .docx',
+          });
         if (input.bytes.length > 10 * 1024 * 1024)
           return err({
-              code: 'TEMPLATE_SOURCE_TOO_LARGE',
-              message: 'Розмір шаблону перевищує 10 МБ',
-            });
+            code: 'TEMPLATE_SOURCE_TOO_LARGE',
+            message: 'Розмір шаблону перевищує 10 МБ',
+          });
         const form = this.readForm(input.bytes);
         if (!form.ok) return form;
         const name = input.fileName.slice(0, -5);
         if (!validTitle(name))
           return err({
-              code: 'TEMPLATE_NAME_INVALID',
-              message: 'Назва шаблону має містити від 1 до 200 символів',
-            });
+            code: 'TEMPLATE_NAME_INVALID',
+            message: 'Назва шаблону має містити від 1 до 200 символів',
+          });
         const id = this.identity.createId();
         this.repository.insert(transaction, {
           template: {
@@ -204,9 +214,9 @@ export class TemplateCommands<Transaction = unknown> {
         const name = input.name.trim();
         if (!validTitle(name))
           return err({
-              code: 'TEMPLATE_NAME_INVALID',
-              message: 'Назва шаблону має містити від 1 до 200 символів',
-            });
+            code: 'TEMPLATE_NAME_INVALID',
+            message: 'Назва шаблону має містити від 1 до 200 символів',
+          });
         if (!this.repository.find(transaction, { id: input.id })) return err(templateNotFound);
         this.repository.rename(transaction, { id: input.id, name });
         return ok(undefined);

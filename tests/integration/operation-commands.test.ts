@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { OperationCommands } from '../../src/application/operations/operation-commands';
-import type { TransactionRunner } from '../../src/application/ports/transaction-runner';
+import type { TransactionRunner } from '../../src/application/transaction-runner';
 import type { OperationDraft } from '../../src/domain/operations/operations';
 import type { Result } from '../../src/domain/result';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';

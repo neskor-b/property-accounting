@@ -1,5 +1,5 @@
 import type BetterSqlite3 from 'better-sqlite3';
-import type { TransactionRunner } from '../../application/ports/transaction-runner';
+import type { TransactionRunner } from '../../application/transaction-runner';
 import { err, type Result } from '../../domain/result';
 import { isStorageFailure } from './read-or-storage-failure';
 

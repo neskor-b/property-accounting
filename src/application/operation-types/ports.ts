@@ -1,5 +1,5 @@
 import type { Result } from '../../domain/result';
-import type { MovementPrimitive } from '../../shared/schemas';
+import type { MovementPrimitive } from '../../shared/operations/movement';
 import type { OperationTypeDto } from '../../shared/operation-types/contract';
 import type { StorageFailure } from '../storage-failure';
 import type { OperationTypeNotFound } from './failures';

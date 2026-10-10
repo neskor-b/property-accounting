@@ -8,7 +8,7 @@ import type {
   ReferenceKind,
   ReferenceUpdateRequest,
 } from '../../shared/references/contract';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
 import type { ReferencesFailure } from './failures';
 

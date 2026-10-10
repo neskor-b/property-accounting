@@ -1,6 +1,6 @@
 import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import type { AvailableBalanceDto } from '../../../../shared/operations/contract';
-import type { MovementPrimitive } from '../../../../shared/schemas';
+import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import type { SearchSelectEntry } from '../../../../renderer/lib/components';
 import { formatInventoryItemLabel } from '../../../inventory';
 import type { HolderShareGroup } from '../../api/operation-api';

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { PostedOperationDto } from '../../../shared/operations/contract';
-import { movementPrimitiveSchema } from '../../../shared/schemas';
+import { movementPrimitiveSchema } from '../../../shared/operations/movement';
 
 // Prefill of the wizard from an action on a share (share spec §5.1). Every field is optional and
 // falls to `undefined` on a corrupted URL: the wizard then simply opens empty.

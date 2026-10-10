@@ -1,6 +1,5 @@
 import { homeChannels } from '../home/contract';
 import { dataChannels } from '../data/contract';
-import type { LegacyAccountingApi } from '../contracts';
 import { inventoryChannels } from '../inventory/contract';
 import {
   documentTemplatesChannels,
@@ -41,17 +40,8 @@ export function accountingChannelNames(): readonly ChannelName[] {
   );
 }
 
-type GeneratedAccountingApi = RegistryApi<typeof accountingChannels>;
-
-type NamespaceInBothParts = keyof LegacyAccountingApi & keyof GeneratedAccountingApi;
-
-/**
- * The renderer's whole API: the legacy namespaces plus the generated ones. A namespace present in
- * both parts collapses the type to a marker naming it, so the build fails until one is removed.
- */
-export type AccountingApi = [NamespaceInBothParts] extends [never]
-  ? LegacyAccountingApi & GeneratedAccountingApi
-  : { readonly namespaceInBothParts: NamespaceInBothParts };
+/** The complete renderer API, derived solely from the accounting channel registry. */
+export type AccountingApi = RegistryApi<typeof accountingChannels>;
 
 declare global {
   interface Window {

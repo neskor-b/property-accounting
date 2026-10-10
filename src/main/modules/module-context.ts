@@ -1,6 +1,5 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import type { SqliteTransactionRunner } from '../../infrastructure/database/sqlite-transaction-runner';
-import type { RegisterIpcHandlersInput } from '../register-ipc';
 
 /**
  * What the composition root hands every feature module: the open database, the transaction runner
@@ -15,17 +14,20 @@ export type ModuleContext = {
     readonly now: () => string;
     readonly today: () => string;
   };
-  readonly dialogs: Pick<
-    RegisterIpcHandlersInput,
-    | 'chooseBackupDestination'
-    | 'chooseBackupSource'
-    | 'chooseExportDestination'
-    | 'chooseTemplateSource'
-    | 'chooseGeneratedDestination'
-  >;
-  /** Desktop file access the document-template channels need to open and save generated files. */
-  readonly fileAccess: Pick<RegisterIpcHandlersInput, 'openReadOnlyCopy' | 'writeFile'>;
-  /** The files this session exported: what was written, and the only ones that may be opened. */
+  readonly dialogs: {
+    readonly chooseBackupDestination: () => Promise<string | null>;
+    readonly chooseBackupSource: () => Promise<string | null>;
+    readonly chooseExportDestination: (suggestedFileName: string) => Promise<string | null>;
+    readonly chooseTemplateSource: () => Promise<{ fileName: string; bytes: Uint8Array } | null>;
+    readonly chooseGeneratedDestination: (suggestedFileName: string) => Promise<string | null>;
+  };
+  readonly fileAccess: {
+    readonly openReadOnlyCopy: (input: {
+      fileName: string;
+      bytes: Uint8Array;
+    }) => Promise<{ status: 'OPENED' | 'REVEALED' }>;
+    readonly writeFile: (path: string, bytes: Uint8Array) => void;
+  };
   readonly workingDatabase: {
     readonly path: string;
     readonly temporaryDirectory: string;
@@ -33,8 +35,10 @@ export type ModuleContext = {
     readonly reveal: () => void;
     readonly relaunch: () => void;
   };
-  readonly exportedFiles: Pick<
-    RegisterIpcHandlersInput,
-    'rememberExportedFile' | 'openExportedFile'
-  >;
+  readonly exportedFiles: {
+    readonly rememberExportedFile: (filePath: string) => void;
+    readonly openExportedFile: (
+      filePath: string,
+    ) => Promise<import('../exported-files').OpenExportedFileOutcome>;
+  };
 };

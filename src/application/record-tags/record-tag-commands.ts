@@ -1,6 +1,6 @@
 import { normalizeTagLabels } from '../../domain/record-tags/tags';
 import { err, ok, type Result } from '../../domain/result';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
 import type { RecordTagFailure } from './failures';
 import type { RecordTagTarget, RecordTagWriter } from './ports';

@@ -1,8 +1,5 @@
 import type { DocumentTypeRequirements } from '../../domain/document-types/document-types';
-import {
-  validateDocumentDetails,
-  validateDocumentInput,
-} from '../../domain/documents/documents';
+import { validateDocumentDetails, validateDocumentInput } from '../../domain/documents/documents';
 import { err, ok, type Result } from '../../domain/result';
 import type {
   DocumentCreateRequest,
@@ -12,7 +9,7 @@ import type {
   DocumentSaveDto,
 } from '../../shared/documents/contract';
 import type { DocumentTypeQuery } from '../document-types/ports';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
 import type { DocumentFailure } from './failures';
 import type { DocumentWriter } from './ports';
@@ -51,9 +48,7 @@ export class DocumentCommands<Transaction = unknown> {
   ) {}
 
   /** The status must belong to the type's route; a likely duplicate is saved with a warning. */
-  public create(
-    request: DocumentCreateRequest,
-  ): Promise<Result<DocumentSaveDto, DocumentFailure>> {
+  public create(request: DocumentCreateRequest): Promise<Result<DocumentSaveDto, DocumentFailure>> {
     return this.transactions.run<DocumentSaveDto, DocumentFailure>({
       persistenceFailure: storageFailure,
       work: (transaction) => {
@@ -61,10 +56,14 @@ export class DocumentCommands<Transaction = unknown> {
         if (!requirements.ok) return requirements;
         const validated = validateDocumentInput(request, requirements.value);
         if (!validated.ok) return validated;
-        const register = this.checkRegisterSelectable(transaction, validated.value.registerId, null);
+        const register = this.checkRegisterSelectable(
+          transaction,
+          validated.value.registerId,
+          null,
+        );
         if (!register.ok) return register;
         if (
-          !this.documents.isStatusAllowed(transaction, {
+          !this.isStatusAllowed(transaction, {
             documentTypeId: validated.value.documentTypeId,
             statusId: validated.value.statusId,
             retained: null,
@@ -111,7 +110,7 @@ export class DocumentCommands<Transaction = unknown> {
         // must still be admissible. A status deactivated after the fact is retained rather than
         // rejected: the clerk is editing requisites, not the status.
         if (
-          !this.documents.isStatusAllowed(transaction, {
+          !this.isStatusAllowed(transaction, {
             documentTypeId: validated.value.documentTypeId,
             statusId: previous.statusId,
             retained: { documentTypeId: previous.documentTypeId, statusId: previous.statusId },
@@ -146,7 +145,7 @@ export class DocumentCommands<Transaction = unknown> {
         const document = this.documents.find(transaction, { id: input.id });
         if (document === null) return err(documentNotFound(input.id));
         if (
-          !this.documents.isStatusAllowed(transaction, {
+          !this.isStatusAllowed(transaction, {
             documentTypeId: document.documentTypeId,
             statusId,
             retained: null,
@@ -229,6 +228,24 @@ export class DocumentCommands<Transaction = unknown> {
         return ok(undefined);
       },
     });
+  }
+
+  private isStatusAllowed(
+    transaction: Transaction,
+    input: {
+      readonly documentTypeId: string;
+      readonly statusId: string;
+      readonly retained: { readonly documentTypeId: string; readonly statusId: string } | null;
+    },
+  ): boolean {
+    const route = this.documents.findStatusRoute(transaction, input);
+    return (
+      route !== null &&
+      route.typeActive &&
+      (route.statusActive ||
+        (input.retained?.documentTypeId === input.documentTypeId &&
+          input.retained.statusId === input.statusId))
+    );
   }
 
   private requirementsOf(

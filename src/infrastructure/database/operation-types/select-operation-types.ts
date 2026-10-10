@@ -1,6 +1,6 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import type { OperationTypeDto } from '../../../shared/operation-types/contract';
-import type { MovementPrimitive } from '../../../shared/schemas';
+import type { MovementPrimitive } from '../../../shared/operations/movement';
 
 type OperationTypeRow = {
   readonly id: string;

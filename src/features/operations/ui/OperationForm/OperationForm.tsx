@@ -1,4 +1,4 @@
-import type { MovementPrimitive } from '../../../../shared/schemas';
+import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { resolveOperationPrimitive } from '../../model/operation-type-scope';
 import { operationFormResolver } from '../../model/operation-form-resolver';
 import { Button, Card, Flex, Form, Space } from 'antd';

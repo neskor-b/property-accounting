@@ -1,9 +1,14 @@
 import { storageFailure } from '../storage-failure';
 import type { TemplateFailure } from './failures';
-import { buildRenderData, buildTemplateForm, validateGenerationValues, type GenerationValues } from '../../domain/document-templates';
+import {
+  buildRenderData,
+  buildTemplateForm,
+  validateGenerationValues,
+  type GenerationValues,
+} from '../../domain/document-templates';
 import { err, ok, type Result } from '../../domain/result';
-import type { DocxTemplateEngine , TemplateWriter, GeneratedDocumentWriter } from './ports';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { DocxTemplateEngine, TemplateWriter, GeneratedDocumentWriter } from './ports';
+import type { TransactionRunner } from '../transaction-runner';
 import { templateNotFound, validTitle } from './template-commands';
 
 function fileNameForTitle(title: string): string {
@@ -56,9 +61,9 @@ export class GenerateDocument<Transaction = unknown> {
         const title = input.title.trim();
         if (!validTitle(title))
           return err({
-              code: 'GENERATED_DOCUMENT_TITLE_INVALID',
-              message: 'Назва документа має містити від 1 до 200 символів',
-            });
+            code: 'GENERATED_DOCUMENT_TITLE_INVALID',
+            message: 'Назва документа має містити від 1 до 200 символів',
+          });
         const template = this.templates.find(transaction, { id: input.templateId });
         if (!template) return err(templateNotFound);
         const tags = this.engine.readTags(template.sourceBytes);

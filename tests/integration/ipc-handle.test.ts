@@ -3,7 +3,7 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { z } from 'zod';
 import { err, ok } from '../../src/domain/result';
 import { createHandle } from '../../src/main/ipc/handle';
-import type { IpcHandler } from '../../src/main/register-ipc';
+import type { IpcHandler } from '../../src/main/ipc/secure-handler';
 import { defineChannel } from '../../src/shared/ipc/channel';
 
 const renameChannel = defineChannel<{ readonly id: string }>()({

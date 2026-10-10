@@ -1,5 +1,5 @@
 import { homeChannels } from '../../src/shared/home/contract';
-import { registerHomeIpc } from '../../src/main/modules/home';
+import { registerHomeIpc, createHomeModule, type HomeModule } from '../../src/main/modules/home';
 import { dataChannels } from '../../src/shared/data/contract';
 import { registerDataIpc, type DataModule } from '../../src/main/modules/data';
 import {
@@ -41,7 +41,6 @@ import { randomUUID } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createAccountingApi } from '../../src/preload/accounting-api';
-import { ipcChannels } from '../../src/shared/ipc/channels';
 import { accountingChannelNames } from '../../src/shared/ipc/registry';
 import { locationsChannels } from '../../src/shared/locations/contract';
 import { referencesChannels } from '../../src/shared/references/contract';
@@ -58,19 +57,10 @@ import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlit
 import { seedConfiguration } from '../support/seed-configuration';
 import PizZip from 'pizzip';
 import { buildDocx, paragraph } from '../support/docx-fixture';
-import {
-  createIpcServices,
-  isTrustedIpcSender,
-  removeRegisteredHandlers,
-} from '../../src/main/composition-root';
+import { isTrustedIpcSender, removeRegisteredHandlers } from '../../src/main/composition-root';
 import { applicationUrlFrom, configureWindowSecurity } from '../../src/main/create-main-window';
 
-import {
-  registerHandlers,
-  publicResult,
-  type IpcHandler,
-  type IpcServices,
-} from '../../src/main/register-ipc';
+import { publicResult, type IpcHandler } from '../../src/main/ipc/secure-handler';
 
 import {
   operationPostRequestSchema,
@@ -933,12 +923,7 @@ describe('document template IPC boundary', () => {
   it('preserves literal field, list, and cell names through generation, persistence, and getValues', async () => {
     const database = openDatabase(':memory:');
     try {
-      const services = createIpcServices({
-        sqlite: database.sqlite,
-        databasePath: ':memory:',
-        temporaryDirectory: tmpdir(),
-        closeWorkingDatabase: () => database.close(),
-      });
+      const services = { home: createHomeModule({ sqlite: database.sqlite }).queries };
       const templateModule = createDocumentTemplatesModule({
         sqlite: database.sqlite,
         transactions: new SqliteTransactionRunner(database.sqlite),
@@ -1919,9 +1904,7 @@ describe('preload accounting API', () => {
       await route.invoke();
     }
 
-    expect(routes).toHaveLength(
-      Object.values(ipcChannels).length + accountingChannelNames().length,
-    );
+    expect(routes).toHaveLength(accountingChannelNames().length);
     expect(invocations).toEqual(routes.map(({ channel, request }) => ({ channel, request })));
   });
 });
@@ -1947,7 +1930,8 @@ const documentTypeStatusDto = {
   isFinal: true,
 } as const;
 
-type TestIpcServices = IpcServices & {
+type TestIpcServices = {
+  home: HomeModule['queries'];
   data: DataModule['commands'] & DataModule['queries'];
   operations: OperationsModule['commands'];
   operationQueries: OperationsModule['queries'];
@@ -2250,7 +2234,7 @@ function registerReferencesForTest(trusted = true) {
 }
 
 function registerForTest(
-  services: IpcServices &
+  services: Pick<TestIpcServices, 'home'> &
     Partial<
       Pick<
         TestIpcServices,
@@ -2297,23 +2281,6 @@ function registerForTest(
 ) {
   const handlers = new Map<string, IpcHandler>();
   const diagnostics = capabilities.diagnostics ?? { error: vi.fn() };
-  registerHandlers({
-    registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
-    services,
-    isTrustedSender: () => trusted,
-    diagnostics,
-    chooseBackupDestination: capabilities.chooseBackupDestination ?? (async () => null),
-    chooseExportDestination: capabilities.chooseExportDestination ?? (async () => null),
-    revealDatabase: capabilities.revealDatabase ?? vi.fn(),
-    rememberExportedFile: capabilities.rememberExportedFile ?? vi.fn(),
-    openExportedFile: capabilities.openExportedFile ?? (async () => ({ status: 'OPENED' })),
-    chooseBackupSource: capabilities.chooseBackupSource ?? (async () => null),
-    relaunchApplication: capabilities.relaunchApplication ?? vi.fn(),
-    chooseTemplateSource: capabilities.chooseTemplateSource ?? (async () => null),
-    chooseGeneratedDestination: capabilities.chooseGeneratedDestination ?? (async () => null),
-    writeFile: capabilities.writeFile ?? vi.fn(),
-    openReadOnlyCopy: capabilities.openReadOnlyCopy ?? (async () => ({ status: 'OPENED' })),
-  });
   const defaults = createStubIpcServices();
   registerHomeIpc(
     createHandle({
@@ -2452,7 +2419,6 @@ describe('main-process IPC handlers', () => {
 
     expect([...handlers.keys()].sort()).toEqual(
       [
-        ...Object.values(ipcChannels),
         ...Object.values(homeChannels).map((channel) => channel.name),
         ...Object.values(dataChannels).map((channel) => channel.name),
         ...Object.values(documentTemplatesChannels).map((channel) => channel.name),
@@ -2561,12 +2527,13 @@ describe('main-process IPC handlers', () => {
     });
   });
 
-  it.each(['inventoryStartService', 'inventoryCancelService', 'inventoryAttachDocumentToMany'])(
-    'has no %s channel',
-    (name) => {
-      expect(Object.keys(ipcChannels)).not.toContain(name);
-    },
-  );
+  it.each([
+    'accounting:inventory:start-service',
+    'accounting:inventory:cancel-service',
+    'accounting:inventory:attach-document-many',
+  ])('has no %s channel', (name) => {
+    expect(accountingChannelNames()).not.toContain(name);
+  });
 
   it('deletes the requested document through its command channel', async () => {
     const services = createStubIpcServices();
@@ -3578,7 +3545,7 @@ describe('IPC composition', () => {
     });
 
     expect(removedChannels.sort()).toEqual(
-      [...Object.values(ipcChannels), ...accountingChannelNames()].sort(),
+      [...accountingChannelNames()].sort(),
     );
   });
 

@@ -90,7 +90,7 @@ export function inventoryFiltersFromParams(params: InventorySearchParams): Inven
 /** Converts route search params (plus a computed page offset) into the request shape the search
  * query sends over IPC. Sparse: an unset filter is omitted, never sent as `''`/`null`; `state` is
  * omitted for its default `'ACTIVE'` too, since the backend already defaults to it when absent
- * (`normalizeInventorySearch` in `src/application/use-cases/inventory/inventory-filters.ts`) — sending it explicitly would just be a second way to say
+ * (`normalizeInventoryFilters` in `src/application/inventory/inventory-filters.ts`) — sending it explicitly would just be a second way to say
  * the same thing. */
 export function inventorySearchRequestFrom(
   params: InventorySearchParams,

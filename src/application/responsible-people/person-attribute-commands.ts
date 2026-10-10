@@ -1,7 +1,7 @@
 import { normalizeAttributeName } from '../../domain/responsible-people/responsible-people';
 import { err, ok, type Result } from '../../domain/result';
 import type { PersonAttributeDto } from '../../shared/responsible-people/contract';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
 import type { PersonAttributeFailure } from './failures';
 import type { ResponsiblePersonWriter } from './ports';

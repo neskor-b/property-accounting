@@ -6,7 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import type { PageDto } from '../../../shared/contracts';
+import type { PageDto } from '../../../shared/page';
 
 import type {
   DocumentCardDto,

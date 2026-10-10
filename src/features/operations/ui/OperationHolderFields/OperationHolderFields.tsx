@@ -1,6 +1,6 @@
 import { Col, Flex, Form, Row, Typography } from 'antd';
 import { useController, useFormContext, useWatch } from 'react-hook-form';
-import type { MovementPrimitive } from '../../../../shared/schemas';
+import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { formFieldFor } from '../../../../renderer/lib/components';
 import { ReferenceSelect } from '../../../references';
 import { usePeopleAssignedToLocation } from '../../../responsible-people';

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { defineChannel } from '../ipc/channel';
-import { identifierSchema, movementPrimitiveSchema, type MovementPrimitive } from '../schemas';
+import { identifierSchema } from '../ipc/identifier';
+import { movementPrimitiveSchema, type MovementPrimitive } from '../operations/movement';
 
 /** A configurable operation type: a name bound to one of the five movement mechanisms. */
 export type OperationTypeDto = {

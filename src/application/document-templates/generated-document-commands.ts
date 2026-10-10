@@ -2,7 +2,7 @@ import { storageFailure } from '../storage-failure';
 import type { TemplateFailure } from './failures';
 import { err, ok, type Result } from '../../domain/result';
 import type { GeneratedDocumentWriter } from './ports';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { TransactionRunner } from '../transaction-runner';
 
 import { validTitle } from './template-commands';
 
@@ -25,9 +25,9 @@ export class GeneratedDocumentCommands<Transaction = unknown> {
         const title = input.title.trim();
         if (!validTitle(title))
           return err({
-              code: 'GENERATED_DOCUMENT_TITLE_INVALID',
-              message: 'Назва документа має містити від 1 до 200 символів',
-            });
+            code: 'GENERATED_DOCUMENT_TITLE_INVALID',
+            message: 'Назва документа має містити від 1 до 200 символів',
+          });
         if (!this.generated.find(transaction, { id: input.id })) return err(generatedNotFound);
         this.generated.rename(transaction, { id: input.id, title });
         return ok(undefined);

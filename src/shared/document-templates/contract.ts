@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineChannel } from '../ipc/channel';
-import { identifierSchema } from '../schemas';
+import { identifierSchema } from '../ipc/identifier';
 
 export type TemplateSummaryDto = {
   readonly id: string;
@@ -68,7 +68,10 @@ export type GeneratedDocumentSummaryDto = {
 };
 export type GeneratedDocumentValuesDto = {
   readonly templateId: string;
-  readonly values: { fields: Record<string, string>; lists: Record<string, Record<string, string>[]> };
+  readonly values: {
+    fields: Record<string, string>;
+    lists: Record<string, Record<string, string>[]>;
+  };
   readonly discardedLabels: readonly string[];
 };
 export type OpenReadOnlyCopyOutcomeDto = { readonly status: 'OPENED' | 'REVEALED' };

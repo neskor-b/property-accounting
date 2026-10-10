@@ -1,9 +1,10 @@
-import type { MovementPrimitive } from '../schemas';
+import type { MovementPrimitive } from './movement';
 import { z } from 'zod';
 import { isValidCalendarDate } from '../../domain/calendar-date';
 import { defineChannel } from '../ipc/channel';
-import { identifierSchema, identifierRequestSchema, recordTagsRequestSchema } from '../schemas';
-import type { PageDto } from '../contracts';
+import { identifierSchema, identifierRequestSchema } from '../ipc/identifier';
+import { recordTagsRequestSchema } from '../record-tags/contract';
+import type { PageDto } from '../page';
 
 const optionalTextSchema = z.string().nullable();
 const pageLimitSchema = z.number().int().positive().max(200).optional();

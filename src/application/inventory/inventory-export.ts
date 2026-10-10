@@ -1,6 +1,9 @@
 import { holderMatchesFilter } from '../../domain/inventory/inventory';
 import { err, ok, type Result } from '../../domain/result';
-import type { InventoryExportOutcomeDto, InventoryHolderDto } from '../../shared/inventory/contract';
+import type {
+  InventoryExportOutcomeDto,
+  InventoryHolderDto,
+} from '../../shared/inventory/contract';
 import type { DocumentDto } from '../../shared/documents/contract';
 import type { DocumentQueries } from '../documents/document-queries';
 import type { ReferenceQuery } from '../references/reference-query';
@@ -127,7 +130,9 @@ export class InventoryExport {
         message: 'Немає майна для експорту за застосованими фільтрами',
       });
     }
-    const destinationPath = await input.chooseDestination(await this.suggestFileName(filters));
+    const suggested = await this.suggestFileName(filters);
+    if (!suggested.ok) return suggested;
+    const destinationPath = await input.chooseDestination(suggested.value);
     if (destinationPath === null) {
       return ok({ status: 'CANCELLED' });
     }
@@ -138,28 +143,35 @@ export class InventoryExport {
     return ok({ status: 'CREATED', filePath: destinationPath, rowCount: rows.length });
   }
 
-  private async suggestFileName(filters: InventoryFilters): Promise<string> {
+  private async suggestFileName(
+    filters: InventoryFilters,
+  ): Promise<Result<string, InventoryFailure>> {
     const holderNames = await this.resolveHolderFilterNames(filters);
-    const suffix = holderNames.length > 0 ? ` — ${holderNames.join(', ')}` : '';
+    if (!holderNames.ok) return holderNames;
+    const suffix = holderNames.value.length > 0 ? ` — ${holderNames.value.join(', ')}` : '';
     const dateLabel = this.now().toISOString().slice(0, 10);
-    return `${sanitizeFileNameFragment(`Перелік майна${suffix}`)} — ${dateLabel}.xlsx`;
+    return ok(`${sanitizeFileNameFragment(`Перелік майна${suffix}`)} — ${dateLabel}.xlsx`);
   }
 
-  private async resolveHolderFilterNames(filters: InventoryFilters): Promise<readonly string[]> {
+  private async resolveHolderFilterNames(
+    filters: InventoryFilters,
+  ): Promise<Result<readonly string[], InventoryFailure>> {
     const names: string[] = [];
     if (filters.locationId) {
       const location = await this.references.get('LOCATION', filters.locationId);
-      if (location) {
-        names.push(location.name);
+      if (!location.ok) return location;
+      if (location.value) {
+        names.push(location.value.name);
       }
     }
     if (filters.personId) {
       const person = await this.references.get('RESPONSIBLE_PERSON', filters.personId);
-      if (person) {
-        names.push(person.name);
+      if (!person.ok) return person;
+      if (person.value) {
+        names.push(person.value.name);
       }
     }
-    return names;
+    return ok(names);
   }
 
   private async buildTable(
@@ -223,8 +235,9 @@ export class InventoryExport {
     const lines: string[] = ['Перелік майна'];
     if (filters.bookId) {
       const book = await this.references.get('ACCOUNTING_BOOK', filters.bookId);
-      if (book) {
-        lines.push(`Книга обліку: ${book.name}`);
+      if (!book.ok) return book;
+      if (book.value) {
+        lines.push(`Книга обліку: ${book.value.name}`);
       }
     }
     if (filters.sheet) {
@@ -232,20 +245,23 @@ export class InventoryExport {
     }
     if (filters.categoryId) {
       const category = await this.references.get('INVENTORY_CATEGORY', filters.categoryId);
-      if (category) {
-        lines.push(`Категорія: ${category.name}`);
+      if (!category.ok) return category;
+      if (category.value) {
+        lines.push(`Категорія: ${category.value.name}`);
       }
     }
     if (filters.locationId) {
       const location = await this.references.get('LOCATION', filters.locationId);
-      if (location) {
-        lines.push(`Місце зберігання: ${location.name}`);
+      if (!location.ok) return location;
+      if (location.value) {
+        lines.push(`Місце зберігання: ${location.value.name}`);
       }
     }
     if (filters.personId) {
       const person = await this.references.get('RESPONSIBLE_PERSON', filters.personId);
-      if (person) {
-        lines.push(`Відповідальна особа: ${person.name}`);
+      if (!person.ok) return person;
+      if (person.value) {
+        lines.push(`Відповідальна особа: ${person.value.name}`);
       }
     }
     if (filters.documentId) {

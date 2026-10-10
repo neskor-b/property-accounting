@@ -4,12 +4,15 @@ import type {
   OperationTypeWriter,
 } from '../../../application/operation-types/ports';
 import type { OperationTypeDto } from '../../../shared/operation-types/contract';
-import type { MovementPrimitive } from '../../../shared/schemas';
+import type { MovementPrimitive } from '../../../shared/operations/movement';
 import { selectOperationType } from './select-operation-types';
 
 /** SQLite `OperationTypeWriter`; `updated_at` is stamped by the database clock. */
 export class SqliteOperationTypeWriter implements OperationTypeWriter<BetterSqlite3.Database> {
-  public find(transaction: BetterSqlite3.Database, input: { readonly id: string }): OperationTypeDto | null {
+  public find(
+    transaction: BetterSqlite3.Database,
+    input: { readonly id: string },
+  ): OperationTypeDto | null {
     return selectOperationType(transaction, input.id);
   }
 

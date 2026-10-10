@@ -1,23 +1,15 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { z, type ZodType } from 'zod';
 
-import type { HomeQueries } from '../application/home/home-queries';
+import type { Result as DomainResult } from '../../domain/result';
 
-import type { OpenExportedFileOutcome } from './exported-files';
-import type { Result as DomainResult } from '../domain/result';
-
-import type { PublicError, Result } from '../shared/ipc/result';
-import type { ChannelName } from '../shared/ipc/channel';
-import { type IpcChannel } from '../shared/ipc/channels';
+import type { PublicError, Result } from '../../shared/ipc/result';
+import type { ChannelName } from '../../shared/ipc/channel';
 
 type ApplicationFailure = PublicError;
 
 /** What a main-process handler returns before `publicResult` turns it into the public shape. */
 export type ApplicationResult<Value> = DomainResult<Value, ApplicationFailure>;
-
-export type IpcServices = {
-  home: Pick<HomeQueries, 'getDashboard'>;
-};
 
 export type IpcHandler = (event: IpcMainInvokeEvent, request: unknown) => Promise<Result<unknown>>;
 
@@ -33,31 +25,11 @@ type Diagnostics = {
   }): void;
 };
 
-export type RegisterIpcHandlersInput = {
+/** Capabilities needed to register and secure a channel; business services live in feature modules. */
+export type SecureHandlerContext = {
   readonly registrar: IpcRegistrar;
-  readonly services: IpcServices;
   readonly isTrustedSender: (event: IpcMainInvokeEvent) => boolean;
   readonly diagnostics: Diagnostics;
-  /** The native dialog lives in `main`: a port with one implementation and no rule behind it would be noise. */
-  readonly chooseBackupDestination: () => Promise<string | null>;
-  /** Mirrors `chooseBackupDestination`, with the file name the use case has already given
-   * (decision 136 — the file name depends on the applied holder filter). */
-  readonly chooseExportDestination: (suggestedFileName: string) => Promise<string | null>;
-  readonly revealDatabase: () => void;
-  /** Remembers the export just written; the renderer may open only what is in here
-   * (`src/main/exported-files.ts` — why a set and not a path from the request). */
-  readonly rememberExportedFile: (filePath: string) => void;
-  readonly openExportedFile: (filePath: string) => Promise<OpenExportedFileOutcome>;
-  /** The native open dialog, mirroring `chooseBackupDestination` (decision 89). */
-  readonly chooseBackupSource: () => Promise<string | null>;
-  readonly relaunchApplication: () => void;
-  readonly chooseTemplateSource: () => Promise<{ fileName: string; bytes: Uint8Array } | null>;
-  readonly chooseGeneratedDestination: (suggestedFileName: string) => Promise<string | null>;
-  readonly writeFile: (path: string, bytes: Uint8Array) => void;
-  readonly openReadOnlyCopy: (input: {
-    fileName: string;
-    bytes: Uint8Array;
-  }) => Promise<{ status: 'OPENED' | 'REVEALED' }>;
 };
 
 const invalidRequest: PublicError = {
@@ -152,7 +124,7 @@ export function publicResult<Value>(input: {
 export function secureHandler<Schema extends ZodType, Value>(input: {
   readonly channel: ChannelName;
   readonly schema: Schema;
-  readonly isTrustedSender: RegisterIpcHandlersInput['isTrustedSender'];
+  readonly isTrustedSender: SecureHandlerContext['isTrustedSender'];
   readonly diagnostics: Diagnostics;
   readonly invoke: (request: z.output<Schema>) => Promise<Value>;
   readonly mapValue?: (value: Value) => Result<unknown>;
@@ -177,28 +149,4 @@ export function secureHandler<Schema extends ZodType, Value>(input: {
       return failure(internalError);
     }
   };
-}
-
-export function register<Request, Value>(
-  input: RegisterIpcHandlersInput,
-  definition: {
-    readonly channel: IpcChannel;
-    readonly schema: ZodType<Request>;
-    readonly invoke: (request: Request) => Promise<Value>;
-    readonly mapValue?: (value: Value) => Result<unknown>;
-  },
-): void {
-  input.registrar.handle(
-    definition.channel,
-    secureHandler({
-      ...definition,
-      isTrustedSender: input.isTrustedSender,
-      diagnostics: input.diagnostics,
-    }),
-  );
-}
-
-export function registerHandlers(input: RegisterIpcHandlersInput): void {
-  // The final feature migrated; Task 18 removes this legacy entry point.
-  void input;
 }

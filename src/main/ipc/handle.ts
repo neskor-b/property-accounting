@@ -4,8 +4,8 @@ import {
   publicResult,
   secureHandler,
   type ApplicationResult,
-  type RegisterIpcHandlersInput,
-} from '../register-ipc';
+  type SecureHandlerContext,
+} from './secure-handler';
 
 /**
  * Registers one handler for a described channel. The handler receives the parsed request and
@@ -22,9 +22,7 @@ export type Handle = <Schema extends z.ZodType, Response>(
  * typed failure passes through `publicResult`, and a thrown error becomes `INTERNAL_ERROR`,
  * recorded in diagnostics once.
  */
-export function createHandle(
-  context: Pick<RegisterIpcHandlersInput, 'registrar' | 'isTrustedSender' | 'diagnostics'>,
-): Handle {
+export function createHandle(context: SecureHandlerContext): Handle {
   return (channel, handler) => {
     context.registrar.handle(
       channel.name,

@@ -1,5 +1,5 @@
 import type { OperationTypeDto } from '../../../shared/operation-types/contract';
-import type { MovementPrimitive } from '../../../shared/schemas';
+import type { MovementPrimitive } from '../../../shared/operations/movement';
 
 /** A contextual action narrows types; ordinary creation and editing remain unrestricted. */
 export function operationTypesForPrimitive<T extends { readonly primitive: MovementPrimitive }>(

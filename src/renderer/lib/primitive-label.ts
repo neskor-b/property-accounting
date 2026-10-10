@@ -1,4 +1,4 @@
-import type { MovementPrimitive } from '../../shared/schemas';
+import type { MovementPrimitive } from '../../shared/operations/movement';
 
 /**
  * Ukrainian names, hints and menu grouping for the five movement mechanisms. The mechanism is a

@@ -2,17 +2,14 @@ import { createHomeModule, registerHomeIpc } from './modules/home';
 import { createDataModule, registerDataIpc } from './modules/data';
 import { createOperationsModule, registerOperationsIpc } from './modules/operations';
 import { localCalendarDate } from '../infrastructure/local-calendar-date';
-import type BetterSqlite3 from 'better-sqlite3';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
-import { HomeQueries } from '../application/home/home-queries';
 
 import { createReadOnlyCopies } from './read-only-copies';
 import { createExportedFiles } from './exported-files';
 import type { DatabaseContext } from '../infrastructure/database/connection';
-import { SqliteHomeReader } from '../infrastructure/database/home/sqlite-home-reader';
 
 import { SqliteTransactionRunner } from '../infrastructure/database/sqlite-transaction-runner';
 
@@ -30,7 +27,6 @@ import {
   isExpectedApplicationUrl,
   resolveApplicationUrl,
 } from './create-main-window';
-import { registerHandlers, type IpcServices } from './register-ipc';
 import { createHandle } from './ipc/handle';
 import type { ModuleContext } from './modules/module-context';
 import { createLocationsModule, registerLocationsIpc } from './modules/locations';
@@ -84,22 +80,6 @@ export function isTrustedIpcSender(input: {
     input.event.senderFrame === input.mainWindow.webContents.mainFrame &&
     isExpectedApplicationUrl(input.event.senderFrame.url, input.applicationUrl)
   );
-}
-
-export function createIpcServices(input: {
-  readonly sqlite: BetterSqlite3.Database;
-  readonly databasePath: string;
-  readonly temporaryDirectory: string;
-  readonly closeWorkingDatabase: () => void;
-}): IpcServices {
-  const operations = createOperationsModule({
-    sqlite: input.sqlite,
-    transactions: new SqliteTransactionRunner(input.sqlite),
-    system: { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
-  });
-  return {
-    home: new HomeQueries(new SqliteHomeReader(input.sqlite), operations.queries),
-  };
 }
 
 export function removeRegisteredHandlers(registrar: Pick<typeof ipcMain, 'removeHandler'>): void {
@@ -178,30 +158,6 @@ function registerApplicationHandlers(context: DatabaseContext): void {
     isTrustedIpcSender({ event, mainWindow, applicationUrl });
   const diagnostics = createDiagnosticsLogger({ directory: app.getPath('logs') });
   const dialogs = nativeDialogs();
-  registerHandlers({
-    registrar: ipcMain,
-    services: createIpcServices({
-      sqlite: context.sqlite,
-      databasePath,
-      temporaryDirectory: app.getPath('temp'),
-      closeWorkingDatabase: () => {
-        databaseContext?.close();
-        databaseContext = undefined;
-      },
-    }),
-    isTrustedSender,
-    diagnostics,
-    ...dialogs,
-    revealDatabase: () => shell.showItemInFolder(databasePath),
-    rememberExportedFile: exportedFiles.remember,
-    openExportedFile: exportedFiles.open,
-    relaunchApplication: () => {
-      app.relaunch();
-      app.quit();
-    },
-    writeFile: (filePath, bytes) => writeFileSync(filePath, bytes),
-    openReadOnlyCopy: (source) => readOnlyCopies().open(source),
-  });
   const moduleContext: ModuleContext = {
     sqlite: context.sqlite,
     transactions: new SqliteTransactionRunner(context.sqlite),

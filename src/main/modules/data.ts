@@ -10,7 +10,7 @@ import { SqliteWorkingDatabaseReplacement } from '../../infrastructure/backup/sq
 import { SCHEMA_STAMP } from '../../infrastructure/database/create-schema';
 import { ok } from '../../domain/result';
 import { dataChannels } from '../../shared/data/contract';
-import type { ApplicationResult } from '../register-ipc';
+import type { ApplicationResult } from '../ipc/secure-handler';
 import type { Handle } from '../ipc/handle';
 import type { ModuleContext } from './module-context';
 

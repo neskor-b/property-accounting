@@ -1,4 +1,4 @@
-import type { MovementPrimitive } from '../../../shared/schemas';
+import type { MovementPrimitive } from '../../../shared/operations/movement';
 
 /** One balance column of the lines table: which holder it shows, its title and its cell label. */
 export type BalanceSide = {

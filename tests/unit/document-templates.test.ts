@@ -1,5 +1,7 @@
 import { DocumentTemplateQueries } from '../../src/application/document-templates/document-template-queries';
-import type { DocumentTemplateReader , DocxTemplateEngine ,
+import type {
+  DocumentTemplateReader,
+  DocxTemplateEngine,
   TemplateWriter,
   GeneratedDocumentWriter,
   StoredGeneratedDocument,
@@ -8,7 +10,7 @@ import type { DocumentTemplateReader , DocxTemplateEngine ,
 import { describe, expect, it } from 'vitest';
 import { err, ok } from '../../src/domain/result';
 import type { TemplateTag } from '../../src/domain/document-templates';
-import type { TransactionRunner } from '../../src/application/ports/transaction-runner';
+import type { TransactionRunner } from '../../src/application/transaction-runner';
 import { TemplateCommands } from '../../src/application/document-templates/template-commands';
 import { GenerateDocument } from '../../src/application/document-templates/generate-document';
 import { GeneratedDocumentCommands } from '../../src/application/document-templates/generated-document-commands';

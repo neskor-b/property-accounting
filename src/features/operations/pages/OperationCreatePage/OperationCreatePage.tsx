@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { GuidanceAlert, LoadingState, Page } from '../../../../renderer/lib/components';
-import type { MovementPrimitive } from '../../../../shared/schemas';
+import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { primitiveLabel } from '../../../../renderer/lib/primitive-label';
 import type { OperationFormValues } from '../../model/operation-form-schema';
 import { operationPostRequest } from '../../model/operation-post-request';

@@ -1,5 +1,5 @@
 import type { Result } from '../../domain/result';
-import type { PageDto } from '../../shared/contracts';
+import type { PageDto } from '../../shared/page';
 
 import type {
   DocumentCardDto,

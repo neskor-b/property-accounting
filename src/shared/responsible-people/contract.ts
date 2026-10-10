@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineChannel } from '../ipc/channel';
-import { identifierSchema } from '../schemas';
+import { identifierSchema } from '../ipc/identifier';
 
 /** A person requisite as the settings screen and the person form list it, in display order. */
 export type PersonAttributeDto = {

@@ -1,6 +1,6 @@
 import { parseQuantityMilli } from '../../../renderer/lib/parse-quantity';
 import type { OperationPostRequest } from '../../../shared/operations/contract';
-import type { MovementPrimitive } from '../../../shared/schemas';
+import type { MovementPrimitive } from '../../../shared/operations/movement';
 import type { OperationFormValues } from './operation-form-schema';
 import {
   changesServiceState,

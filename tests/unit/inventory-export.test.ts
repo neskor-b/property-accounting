@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { err, ok, type Result } from '../../src/domain/result';
 import type { DocumentQueries } from '../../src/application/documents/document-queries';
 import type { StorageFailure } from '../../src/application/storage-failure';
-import type { PageDto } from '../../src/shared/contracts';
+import type { PageDto } from '../../src/shared/page';
 
 import type { DocumentDto } from '../../src/shared/documents/contract';
 import type { ReferenceQuery } from '../../src/application/references/reference-query';
@@ -22,8 +22,11 @@ const fixedNow = new Date(2026, 8, 22, 14, 32);
 class FakeReferenceQuery implements ReferenceQuery {
   public constructor(private readonly entries: Partial<Record<string, ReferenceDto>> = {}) {}
 
-  public async get(kind: ReferenceKind, id: string): Promise<ReferenceDto | null> {
-    return this.entries[`${kind}:${id}`] ?? null;
+  public async get(
+    kind: ReferenceKind,
+    id: string,
+  ): Promise<Result<ReferenceDto | null, StorageFailure>> {
+    return ok(this.entries[`${kind}:${id}`] ?? null);
   }
 }
 
@@ -97,6 +100,33 @@ function buildRow(overrides: Partial<InventoryExportRow> = {}): InventoryExportR
 }
 
 describe('InventoryExport — destination', () => {
+  it.each(['filename', 'heading'])(
+    'propagates reference storage failure during %s construction',
+    async (phase) => {
+      const failure = err({ code: 'STORAGE_FAILURE', message: 'Недоступне сховище' } as const);
+      const writer = new FakeSpreadsheetWriter();
+      const chooseDestination = vi.fn(async () => '/tmp/export.xlsx');
+      const useCase = new InventoryExport(
+        { listForExport: () => ok([buildRow()]) },
+        { get: async () => failure },
+        writer,
+        new FakeDocumentQuery(),
+      );
+      expect(
+        await useCase.execute({
+          filters:
+            phase === 'filename'
+              ? { query: '', locationId: 'location' }
+              : { query: '', bookId: 'book' },
+          holderScope: 'HOLDER',
+          chooseDestination,
+        }),
+      ).toEqual(failure);
+      expect(writer.lastTable).toBeNull();
+      expect(chooseDestination).toHaveBeenCalledTimes(phase === 'filename' ? 0 : 1);
+    },
+  );
+
   async function suggestedNameFor(
     filters: { query: string; personId?: string },
     references = new FakeReferenceQuery(),

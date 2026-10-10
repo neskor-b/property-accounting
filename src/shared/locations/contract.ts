@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineChannel } from '../ipc/channel';
-import { identifierSchema } from '../schemas';
+import { identifierSchema } from '../ipc/identifier';
 
 const locationUpdateRequestSchema = z.strictObject({
   id: identifierSchema,

@@ -5,7 +5,7 @@ import type {
   DocumentDto,
   DocumentSearchRequest,
 } from '../../shared/documents/contract';
-import type { PageDto } from '../../shared/contracts';
+import type { PageDto } from '../../shared/page';
 
 import type { StorageFailure } from '../storage-failure';
 
@@ -33,18 +33,11 @@ export interface DocumentWriter<Transaction> {
     transaction: Transaction,
     input: { readonly id: string },
   ): { readonly isActive: boolean } | null;
-  /**
-   * Whether the status belongs to the type's route and the type is active. A deactivated status is
-   * accepted only when it is the `retained` pair the document already has.
-   */
-  isStatusAllowed(
+  /** `null` when the status is absent from this type's route; activity is factual catalog state. */
+  findStatusRoute(
     transaction: Transaction,
-    input: {
-      readonly documentTypeId: string;
-      readonly statusId: string;
-      readonly retained: { readonly documentTypeId: string; readonly statusId: string } | null;
-    },
-  ): boolean;
+    input: { readonly documentTypeId: string; readonly statusId: string },
+  ): { readonly typeActive: boolean; readonly statusActive: boolean } | null;
   /** Same type, number and date as another document; a document without a number never matches. */
   hasDuplicate(
     transaction: Transaction,

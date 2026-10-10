@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { postingConsequences } from '../../src/features/operations/model/posting-consequences';
-import type { MovementPrimitive } from '../../src/shared/schemas';
+import type { MovementPrimitive } from '../../src/shared/operations/movement';
 
 const sourceBalances = [
   { inventoryItemId: 'item', servedSince: null, quantityMilli: 10000 },

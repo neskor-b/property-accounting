@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { defineChannel } from '../ipc/channel';
-import { identifierSchema } from '../schemas';
+import { identifierSchema } from '../ipc/identifier';
 
 /** A configurable document type with the fields a document of it must fill in. */
 export type DocumentTypeDto = {

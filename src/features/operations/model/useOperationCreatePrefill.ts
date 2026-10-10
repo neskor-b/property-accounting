@@ -1,7 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
 import { initialOperationTypeId } from './operation-type-scope';
-import type { MovementPrimitive } from '../../../shared/schemas';
+import type { MovementPrimitive } from '../../../shared/operations/movement';
 import { useOperationTypes } from '../../operation-types';
 import type { OperationFormInput } from './operation-form-schema';
 import { operationFormValuesFromSearch } from './operation-form-values';

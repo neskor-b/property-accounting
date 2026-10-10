@@ -1,9 +1,15 @@
 import { storageFailure } from '../storage-failure';
 import type { TemplateFailure } from './failures';
-import { buildTemplateForm, templateRoleName, roleNameTaken, type TemplateForm, type TemplateRole } from '../../domain/document-templates';
+import {
+  buildTemplateForm,
+  templateRoleName,
+  roleNameTaken,
+  type TemplateForm,
+  type TemplateRole,
+} from '../../domain/document-templates';
 import { err, ok, type Result } from '../../domain/result';
-import type { DocxTemplateEngine , TemplateWriter } from './ports';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { DocxTemplateEngine, TemplateWriter } from './ports';
+import type { TransactionRunner } from '../transaction-runner';
 import { templateNotFound } from './template-commands';
 
 const listNotFound: TemplateFailure = {

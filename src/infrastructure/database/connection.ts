@@ -15,13 +15,16 @@ function configureConnection(sqlite: BetterSqlite3.Database): void {
   sqlite.pragma(`busy_timeout = ${DATABASE_BUSY_TIMEOUT_MILLISECONDS}`);
 }
 
+/** Opens and initializes SQLite; a failed initialization closes the connection before propagating. */
 export function openDatabase(path: string): DatabaseContext {
   const sqlite = new BetterSqlite3(path);
 
+  let configured = false;
   try {
     configureConnection(sqlite);
     createSchema(sqlite);
 
+    configured = true;
     return {
       sqlite,
       close: () => {
@@ -30,8 +33,7 @@ export function openDatabase(path: string): DatabaseContext {
         }
       },
     };
-  } catch (error) {
-    sqlite.close();
-    throw error;
+  } finally {
+    if (!configured) sqlite.close();
   }
 }

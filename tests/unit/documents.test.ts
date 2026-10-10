@@ -10,7 +10,7 @@ import type {
   DocumentWriter,
 } from '../../src/application/documents/ports';
 import type { DocumentTypeQuery } from '../../src/application/document-types/ports';
-import type { TransactionRunner } from '../../src/application/ports/transaction-runner';
+import type { TransactionRunner } from '../../src/application/transaction-runner';
 import type { DocumentDto } from '../../src/shared/documents/contract';
 
 const everythingRequired: DocumentTypeRequirements = {
@@ -173,6 +173,7 @@ type WriterOverrides = {
   readonly operationCount?: number;
   readonly register?: { readonly isActive: boolean } | null;
   readonly statusAllowed?: boolean;
+  readonly statusActivity?: { readonly typeActive: boolean; readonly statusActive: boolean };
   readonly duplicate?: boolean;
   readonly linked?: boolean;
 };
@@ -182,7 +183,11 @@ function setup(overrides: WriterOverrides = {}) {
   const writer = {
     find: vi.fn(() => document),
     findRegister: vi.fn(() => (overrides.register === undefined ? null : overrides.register)),
-    isStatusAllowed: vi.fn(() => overrides.statusAllowed ?? true),
+    findStatusRoute: vi.fn(() =>
+      overrides.statusAllowed === false
+        ? null
+        : (overrides.statusActivity ?? { typeActive: true, statusActive: true }),
+    ),
     hasDuplicate: vi.fn(() => overrides.duplicate ?? false),
     countReferencingOperations: vi.fn(() => overrides.operationCount ?? 0),
     isLinked: vi.fn(() => overrides.linked ?? false),
@@ -274,8 +279,14 @@ describe('DocumentCommands register check (decision 4)', () => {
   it('refuses a newly chosen register that does not exist', async () => {
     const { commands } = setup({ register: null });
     expect(
-      await commands.update({ id: 'document', request: { ...details, registerId: 'register-new' } }),
-    ).toMatchObject({ ok: false, error: { code: 'CATALOG_RECORD_NOT_FOUND', recordType: 'DOCUMENT_REGISTER' } });
+      await commands.update({
+        id: 'document',
+        request: { ...details, registerId: 'register-new' },
+      }),
+    ).toMatchObject({
+      ok: false,
+      error: { code: 'CATALOG_RECORD_NOT_FOUND', recordType: 'DOCUMENT_REGISTER' },
+    });
   });
 
   it('keeps the register the document already has even if it was deactivated since', async () => {
@@ -291,6 +302,34 @@ describe('DocumentCommands register check (decision 4)', () => {
 });
 
 describe('DocumentCommands status and duplicates', () => {
+  it('retains an inactive status while editing unrelated requisites', async () => {
+    const { commands, writer } = setup({
+      statusActivity: { typeActive: true, statusActive: false },
+    });
+    expect(await commands.update({ id: 'document', request: details })).toMatchObject({ ok: true });
+    expect(writer.update).toHaveBeenCalledOnce();
+  });
+  it('refuses a newly selected inactive status before writing', async () => {
+    const { commands, writer } = setup({
+      statusActivity: { typeActive: true, statusActive: false },
+    });
+    expect(await commands.setStatus({ id: 'document', statusId: 'closed' })).toMatchObject({
+      ok: false,
+      error: { code: 'STATUS_NOT_ALLOWED_FOR_DOCUMENT_TYPE' },
+    });
+    expect(writer.setStatus).not.toHaveBeenCalled();
+  });
+  it('refuses an inactive type even when retaining its status', async () => {
+    const { commands, writer } = setup({
+      statusActivity: { typeActive: false, statusActive: false },
+    });
+    expect(await commands.update({ id: 'document', request: details })).toMatchObject({
+      ok: false,
+      error: { code: 'STATUS_NOT_ALLOWED_FOR_DOCUMENT_TYPE' },
+    });
+    expect(writer.update).not.toHaveBeenCalled();
+  });
+
   it('refuses a status outside the type route before writing', async () => {
     const { commands, writer } = setup({ statusAllowed: false });
     expect(

@@ -1,4 +1,4 @@
-import type { Result } from '../../domain/result';
+import type { Result } from '../domain/result';
 
 export interface TransactionRunner<Transaction> {
   run<Value, Failure>(input: {

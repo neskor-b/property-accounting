@@ -1,12 +1,9 @@
 import { z } from 'zod';
 import { defineChannel } from '../ipc/channel';
-import type { PageDto } from '../contracts';
+import type { PageDto } from '../page';
 import type { OperationStateDto } from '../operations/contract';
-import {
-  identifierRequestSchema,
-  identifierSchema,
-  recordTagsRequestSchema,
-} from '../schemas';
+import { identifierRequestSchema, identifierSchema } from '../ipc/identifier';
+import { recordTagsRequestSchema } from '../record-tags/contract';
 
 /** A document as the list and the card header show it. */
 export type DocumentDto = {

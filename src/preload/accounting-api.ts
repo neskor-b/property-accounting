@@ -1,15 +1,9 @@
-import type { LegacyAccountingApi } from '../shared/contracts';
-
 import type { ChannelName, ChannelRegistry, RegistryApi } from '../shared/ipc/channel';
 
 import { accountingChannels, type AccountingApi } from '../shared/ipc/registry';
 
 /** Sends one request over an accounting channel and resolves with main's public `Result`. */
 export type InvokeIpc = (channel: ChannelName, request?: unknown) => Promise<unknown>;
-
-function createLegacyAccountingApi(): LegacyAccountingApi {
-  return Object.freeze({});
-}
 
 function generateNamespaces<Registry extends ChannelRegistry>(
   invoke: InvokeIpc,
@@ -30,21 +24,15 @@ function generateNamespaces<Registry extends ChannelRegistry>(
   return Object.fromEntries(namespaces) as RegistryApi<Registry>;
 }
 
-/**
- * Builds the frozen renderer API: the legacy namespaces plus one generated namespace per entry of
- * `accountingChannels`. Tests pass their own registry as `channels`.
- */
+/** Builds a frozen namespace for each described channel group; custom registries support focused tests. */
 export function createAccountingApi(invoke: InvokeIpc): AccountingApi;
 export function createAccountingApi<Registry extends ChannelRegistry>(
   invoke: InvokeIpc,
   channels: Registry,
-): LegacyAccountingApi & RegistryApi<Registry>;
+): RegistryApi<Registry>;
 export function createAccountingApi(
   invoke: InvokeIpc,
   channels: ChannelRegistry = accountingChannels,
-): LegacyAccountingApi {
-  return Object.freeze({
-    ...createLegacyAccountingApi(),
-    ...generateNamespaces(invoke, channels),
-  });
+): RegistryApi<ChannelRegistry> {
+  return Object.freeze(generateNamespaces(invoke, channels));
 }

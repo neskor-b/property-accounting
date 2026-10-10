@@ -14,7 +14,7 @@ import { err, ok, type Result } from '../../domain/result';
 import type { DocumentTypeQuery } from '../document-types/ports';
 import type { BalanceCheckDto } from '../../shared/operations/contract';
 import type { OperationTypeQuery } from '../operation-types/ports';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
 import type { OperationFailure } from './failures';
 import { checkOperationReferences } from './operation-references';

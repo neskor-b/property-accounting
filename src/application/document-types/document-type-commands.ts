@@ -12,7 +12,7 @@ import type {
   DocumentTypeStatusFinalityRequest,
   DocumentTypeStatusRouteRequest,
 } from '../../shared/document-types/contract';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
 import type { DocumentTypeFailure } from './failures';
 import type { DocumentTypeWriter } from './ports';
@@ -102,7 +102,10 @@ export class DocumentTypeCommands<Transaction = unknown> {
     return this.runForType((transaction) => {
       const id = request.documentTypeId;
       if (this.documentTypes.find(transaction, { id }) === null) return err(notFound(id));
-      if (!request.causesMovement && this.documentTypes.hasPostedBasisOperations(transaction, { id })) {
+      if (
+        !request.causesMovement &&
+        this.documentTypes.hasPostedBasisOperations(transaction, { id })
+      ) {
         return err({
           code: 'DOCUMENT_TYPE_CAUSES_MOVEMENT_LOCKED',
           message:

@@ -1,6 +1,6 @@
 import { useFormContext, useWatch } from 'react-hook-form';
 import type { InventorySummaryDto } from '../../../shared/inventory/contract';
-import type { MovementPrimitive } from '../../../shared/schemas';
+import type { MovementPrimitive } from '../../../shared/operations/movement';
 import { parseQuantityMilli } from '../../../renderer/lib/parse-quantity';
 import { useQueryFailureNotice } from '../../../renderer/lib/notifications';
 import { formatInventoryItemLabel, useInventorySummariesQuery } from '../../inventory';

@@ -4,7 +4,7 @@ import type {
   ServiceDateTransitionReceipt,
   ServiceDateTransitionRepository,
 } from './ports';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { TransactionRunner } from '../transaction-runner';
 
 class TransitionAborted extends Error {
   public constructor(public readonly failure: ServiceDateTransitionError) {

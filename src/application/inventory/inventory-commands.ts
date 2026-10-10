@@ -5,7 +5,7 @@ import type {
   InventorySummaryDto,
   InventoryUpdateRequest,
 } from '../../shared/inventory/contract';
-import type { TransactionRunner } from '../ports/transaction-runner';
+import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
 import type { InventoryFailure } from './failures';
 import type {
@@ -52,7 +52,10 @@ export class InventoryCommands<Transaction = unknown> {
   public constructor(
     private readonly transactions: TransactionRunner<Transaction>,
     private readonly cards: InventoryCardWriter<Transaction>,
-    private readonly documents: Pick<InventoryDocumentWriter<Transaction>, 'documentExists' | 'attach'>,
+    private readonly documents: Pick<
+      InventoryDocumentWriter<Transaction>,
+      'documentExists' | 'attach'
+    >,
     private readonly reader: Pick<InventoryReader, 'search'>,
     private readonly system: { readonly createId: () => string; readonly now: () => string },
   ) {}
@@ -86,7 +89,10 @@ export class InventoryCommands<Transaction = unknown> {
           });
         }
         const documentId = request.attachedDocumentId;
-        if (documentId !== null && !this.documents.documentExists(transaction, { id: documentId })) {
+        if (
+          documentId !== null &&
+          !this.documents.documentExists(transaction, { id: documentId })
+        ) {
           return err({ code: 'DOCUMENT_NOT_FOUND', message: 'Документ не знайдено' });
         }
         this.cards.insert(transaction, { id, card, timestamp: this.system.now() });
