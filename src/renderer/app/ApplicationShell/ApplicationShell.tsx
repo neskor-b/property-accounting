@@ -6,6 +6,7 @@ import {
   InboxOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
+  QuestionCircleOutlined,
   SettingOutlined,
   SwapOutlined,
   ToolOutlined,
@@ -40,6 +41,7 @@ const navigationIcons: Record<string, ReactNode> = {
   tools: <ToolOutlined aria-hidden="true" />,
   settings: <SettingOutlined aria-hidden="true" />,
   data: <DatabaseOutlined aria-hidden="true" />,
+  help: <QuestionCircleOutlined aria-hidden="true" />,
 };
 
 function menuItems(items: readonly NavigationItem[]) {

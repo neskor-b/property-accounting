@@ -14,6 +14,7 @@ import { createSettingsRoutes } from '../../features/settings';
 import { createResponsiblePeopleRoutes } from '../../features/responsible-people';
 import { createDataRoutes } from '../../features/data';
 import { createToolsRoutes } from '../../features/tools';
+import { createHelpRoutes } from '../../features/help';
 import {
   createDocumentTemplateRoutes,
   DocumentGeneratedFilesSection,
@@ -33,6 +34,7 @@ export function createAppRouter(history: RouterHistory = createHashHistory()) {
     ...createResponsiblePeopleRoutes(rootRoute),
     ...createDataRoutes(rootRoute),
     ...createToolsRoutes(rootRoute),
+    ...createHelpRoutes(rootRoute),
     ...createDocumentTemplateRoutes(rootRoute),
   ]);
   return createRouter({
