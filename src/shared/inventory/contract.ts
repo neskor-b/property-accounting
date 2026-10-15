@@ -280,6 +280,14 @@ export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema
 export type InventoryExportListRequest = z.infer<typeof inventoryExportListRequestSchema>;
 export type InventoryAsOfSearchRequest = z.infer<typeof inventoryAsOfSearchRequestSchema>;
 export type InventoryAsOfExportRequest = z.infer<typeof inventoryAsOfExportRequestSchema>;
+/** A turnover statement request: the list's card and holder filters (no service state) and a period. */
+export type InventoryTurnoverRequest = Omit<
+  InventoryExportListRequest,
+  'holderScope' | 'serviceState'
+> & {
+  readonly from: string;
+  readonly to: string;
+};
 export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportRequestSchema>;
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;

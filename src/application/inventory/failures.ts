@@ -30,7 +30,10 @@ export type InventoryFailure =
         | 'EXPORT_EMPTY_SELECTION'
         | 'EXPORT_WRITE_FAILURE'
         | 'AS_OF_DATE_INVALID'
-        | 'AS_OF_DATE_IN_FUTURE';
+        | 'AS_OF_DATE_IN_FUTURE'
+        | 'TURNOVER_PERIOD_INVALID'
+        | 'TURNOVER_PERIOD_REVERSED'
+        | 'TURNOVER_PERIOD_IN_FUTURE';
       readonly message: string;
     }
   | RecordNotFound<'INVENTORY_ITEM'>
