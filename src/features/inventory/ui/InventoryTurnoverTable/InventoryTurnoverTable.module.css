@@ -1,3 +1,22 @@
-.cardTotalRow {
+.cardTotalRow > td {
   font-weight: 600;
+  background: var(--ant-color-fill-alter);
+}
+
+.cardTotalRow:hover > td {
+  background: var(--ant-color-fill-secondary) !important;
+}
+
+.line {
+  display: block;
+}
+
+.figure {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.holder {
+  padding-inline-start: 16px;
 }

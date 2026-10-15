@@ -16,9 +16,7 @@ type InventoryTurnoverTableProps = {
 
 const pageSize = 50;
 const missingValueLabel = '—';
-
-const valueText = (minor: number | null): string =>
-  minor === null ? missingValueLabel : formatHryvnia(minor);
+const figureColumnWidth = 130;
 
 type FigureColumn = {
   readonly title: string;
@@ -49,45 +47,96 @@ const figureColumns: readonly FigureColumn[] = [
   },
 ];
 
+// The quantity over its value in kopiykas-formatted hryvnias; an empty figure is one quiet dash
+// so the numbers that moved stand out. A negative quantity is the contradiction the note names.
+function FigureCell({
+  quantityMilli,
+  valueMinor,
+  unit,
+}: {
+  readonly quantityMilli: number;
+  readonly valueMinor: number | null;
+  readonly unit: string;
+}) {
+  if (quantityMilli === 0 && (valueMinor === 0 || valueMinor === null)) {
+    return <Typography.Text type="secondary">{missingValueLabel}</Typography.Text>;
+  }
+  return (
+    <>
+      <Typography.Text className={styles.figure} type={quantityMilli < 0 ? 'danger' : undefined}>
+        {formatQuantity(quantityMilli, unit)}
+      </Typography.Text>
+      <Typography.Text className={styles.figure} type="secondary">
+        {valueMinor === null ? missingValueLabel : formatHryvnia(valueMinor)}
+      </Typography.Text>
+    </>
+  );
+}
+
+function CardCell({ row }: { readonly row: TurnoverTableRow }) {
+  if (row.kind === 'HOLDER') {
+    return null;
+  }
+  return (
+    <>
+      <span className={styles.line}>{row.name}</span>
+      <Typography.Text className={styles.line} type="secondary">
+        {row.inventoryNumber} · {row.unit}
+      </Typography.Text>
+    </>
+  );
+}
+
+function HolderCell({ row }: { readonly row: TurnoverTableRow }) {
+  return (
+    <div className={row.kind === 'HOLDER' ? styles.holder : undefined}>
+      {row.kind === 'CARD_TOTAL' ? (
+        <Typography.Text type="secondary">Усього по номеру</Typography.Text>
+      ) : (
+        <>
+          <span className={styles.line}>{row.locationName}</span>
+          <Typography.Text className={styles.line} type="secondary">
+            {row.personName}
+          </Typography.Text>
+        </>
+      )}
+      {row.hasContradiction ? <Tag color="warning">Суперечливі дати операцій</Tag> : null}
+    </div>
+  );
+}
+
 function buildColumns(): ColumnsType<TurnoverTableRow> {
   return [
-    { title: 'Найменування', key: 'name', render: (_: unknown, row) => row.name },
     {
-      title: 'Інвентарний номер',
-      key: 'inventoryNumber',
-      render: (_: unknown, row) => row.inventoryNumber,
+      title: 'Майно',
+      key: 'card',
+      width: 240,
+      render: (_: unknown, row) => <CardCell row={row} />,
     },
-    { title: 'Місце зберігання', key: 'location', render: (_: unknown, row) => row.locationName },
-    { title: 'Відповідальна особа', key: 'person', render: (_: unknown, row) => row.personName },
+    {
+      title: 'Місце зберігання, відповідальна особа',
+      key: 'holder',
+      width: 220,
+      render: (_: unknown, row) => <HolderCell row={row} />,
+    },
     ...figureColumns.map((column) => ({
       title: column.title,
       key: column.title,
-      children: [
-        {
-          title: 'Кількість',
-          key: `${column.title}:quantity`,
-          align: 'right' as const,
-          render: (_: unknown, row: TurnoverTableRow) =>
-            formatQuantity(column.quantity(row), row.unit),
-        },
-        {
-          title: 'Сума',
-          key: `${column.title}:value`,
-          align: 'right' as const,
-          render: (_: unknown, row: TurnoverTableRow) => valueText(column.value(row)),
-        },
-      ],
+      width: figureColumnWidth,
+      align: 'right' as const,
+      render: (_: unknown, row: TurnoverTableRow) => (
+        <FigureCell
+          quantityMilli={column.quantity(row)}
+          valueMinor={column.value(row)}
+          unit={row.unit}
+        />
+      ),
     })),
-    {
-      title: 'Примітка',
-      key: 'note',
-      render: (_: unknown, row) =>
-        row.hasContradiction ? <Tag color="warning">Суперечливі дати операцій</Tag> : null,
-    },
   ];
 }
 
-// Renders the flattened statement; the totals row counts positions and sums the four money
+// Renders the flattened statement: one two-line cell per period figure (quantity over value), the
+// card and its holder on the left. The totals row counts positions and sums the four money
 // columns, never a quantity across cards.
 export function InventoryTurnoverTable({
   rows,
@@ -99,14 +148,12 @@ export function InventoryTurnoverTable({
   return (
     <Table<TurnoverTableRow>
       rowKey="key"
-      size="small"
-      bordered
       loading={loading}
       dataSource={[...rows]}
       columns={buildColumns()}
       rowClassName={(row) => (row.kind === 'CARD_TOTAL' ? styles.cardTotalRow : '')}
       pagination={{ pageSize, showSizeChanger: false, hideOnSinglePage: true }}
-      scroll={{ x: 'max-content' }}
+      scroll={{ x: 240 + 220 + figureColumnWidth * figureColumns.length }}
       locale={{
         emptyText: (
           <Empty description="За цей період немає руху майна">
@@ -116,30 +163,23 @@ export function InventoryTurnoverTable({
       }}
       summary={() =>
         rows.length === 0 ? null : (
-          <Table.Summary fixed>
-            <Table.Summary.Row>
-              <Table.Summary.Cell index={0} colSpan={4}>
-                <Typography.Text strong>Разом: {totals.positionCount} поз.</Typography.Text>
+          <Table.Summary.Row>
+            <Table.Summary.Cell index={0} colSpan={2}>
+              <Typography.Text strong>Разом: {totals.positionCount} поз.</Typography.Text>
+            </Table.Summary.Cell>
+            {[
+              totals.openingValueMinor,
+              totals.receivedValueMinor,
+              totals.issuedValueMinor,
+              totals.closingValueMinor,
+            ].map((valueMinor, index) => (
+              <Table.Summary.Cell key={figureColumns[index]?.title} index={index + 1} align="right">
+                <Typography.Text className={styles.figure} strong>
+                  {formatHryvnia(valueMinor)}
+                </Typography.Text>
               </Table.Summary.Cell>
-              <Table.Summary.Cell index={1} />
-              <Table.Summary.Cell index={2} align="right">
-                <Typography.Text strong>{formatHryvnia(totals.openingValueMinor)}</Typography.Text>
-              </Table.Summary.Cell>
-              <Table.Summary.Cell index={3} />
-              <Table.Summary.Cell index={4} align="right">
-                <Typography.Text strong>{formatHryvnia(totals.receivedValueMinor)}</Typography.Text>
-              </Table.Summary.Cell>
-              <Table.Summary.Cell index={5} />
-              <Table.Summary.Cell index={6} align="right">
-                <Typography.Text strong>{formatHryvnia(totals.issuedValueMinor)}</Typography.Text>
-              </Table.Summary.Cell>
-              <Table.Summary.Cell index={7} />
-              <Table.Summary.Cell index={8} align="right">
-                <Typography.Text strong>{formatHryvnia(totals.closingValueMinor)}</Typography.Text>
-              </Table.Summary.Cell>
-              <Table.Summary.Cell index={9} />
-            </Table.Summary.Row>
-          </Table.Summary>
+            ))}
+          </Table.Summary.Row>
         )
       }
     />
