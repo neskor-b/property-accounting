@@ -235,7 +235,26 @@ export class SqliteOperationJournal implements OperationJournal<Database> {
          ORDER BY posted_at, id`,
       )
       .all() as { id: string }[];
+    return this.findAll(transaction, operationIds);
+  }
 
+  /** Posted operations dated on or before `operationDate` (`YYYY-MM-DD`), in posting order. */
+  public readPostedUpTo(transaction: Database, operationDate: string): OperationRecord[] {
+    const operationIds = transaction
+      .prepare(
+        `SELECT id
+         FROM operations
+         WHERE state = 'POSTED' AND operation_date <= ?
+         ORDER BY posted_at, id`,
+      )
+      .all(operationDate) as { id: string }[];
+    return this.findAll(transaction, operationIds);
+  }
+
+  private findAll(
+    transaction: Database,
+    operationIds: readonly { readonly id: string }[],
+  ): OperationRecord[] {
     return operationIds.map(({ id }) => {
       const operation = this.find(transaction, id);
       if (!operation) {

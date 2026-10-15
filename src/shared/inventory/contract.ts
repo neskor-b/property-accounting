@@ -121,6 +121,23 @@ export type InventoryExportOpenOutcomeDto = {
   readonly status: 'OPENED' | 'REVEALED';
 };
 
+/** A share whose balance on the date came out negative, because an operation was entered with a
+ * date earlier than the receipt it depends on. `quantityMilli` is negative. */
+export type InventoryAsOfContradictionDto = {
+  readonly inventoryItemId: string;
+  readonly inventoryNumber: string;
+  readonly name: string;
+  readonly locationName: string;
+  readonly personName: string | null;
+  readonly servedSince: string | null;
+  readonly quantityMilli: number;
+};
+
+/** A page of the catalog as of a date, plus the shares the date's journal left negative. */
+export type InventoryAsOfPageDto = PageDto<InventorySummaryDto> & {
+  readonly contradictions: readonly InventoryAsOfContradictionDto[];
+};
+
 const inventoryDocumentLinkRequestSchema = z.strictObject({
   inventoryItemId: identifierSchema,
   documentId: identifierSchema,
