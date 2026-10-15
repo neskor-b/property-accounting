@@ -1,0 +1,1 @@
+export { createLabelsRoutes } from './routes';

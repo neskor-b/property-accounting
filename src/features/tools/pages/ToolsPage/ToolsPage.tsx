@@ -1,6 +1,7 @@
 import {
   FileTextOutlined,
   HistoryOutlined,
+  QrcodeOutlined,
   SafetyCertificateOutlined,
   TableOutlined,
 } from '@ant-design/icons';
@@ -24,7 +25,7 @@ const tools = [
   {
     title: 'Оборотна відомість',
     description:
-      'Залишок на початок, надійшло, вибуло й залишок на кінець за період для звітів бухгалтерії, з експортом у XLSX',
+      'Залишок на початок, надійшло, вибуло й залишок на кінець за період з експортом у XLSX',
     to: '/tools/turnover',
     icon: TableOutlined,
   },
@@ -34,6 +35,13 @@ const tools = [
       'Дрібні проблеми наповнення: картки без категорії чи ціни, схожі назви, особи без залишків, невикористані записи довідників',
     to: '/tools/data-quality',
     icon: SafetyCertificateOutlined,
+  },
+  {
+    title: 'Етикетки',
+    description:
+      'PDF-аркуш з QR-кодом або штрихкодом для наклеювання на майно; у QR можна закодувати обрані реквізити картки',
+    to: '/tools/labels',
+    icon: QrcodeOutlined,
   },
 ] as const;
 
