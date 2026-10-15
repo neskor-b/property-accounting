@@ -1,0 +1,493 @@
+import { describe, expect, it } from 'vitest';
+import type { ImportCell } from '../../src/domain/excel-import/import-cell';
+import {
+  emptyMapping,
+  type ColumnMapping,
+  type FieldSource,
+} from '../../src/domain/excel-import/import-fields';
+import type {
+  ExistingCardPolicy,
+  ImportDecisions,
+} from '../../src/domain/excel-import/import-problems';
+import { resolveImport } from '../../src/domain/excel-import/resolve-import';
+import type {
+  MatchableCard,
+  StatementCatalog,
+} from '../../src/domain/excel-import/statement-matching';
+import type { ValueOverride } from '../../src/domain/excel-import/statement-rows';
+
+const column = (index: number): FieldSource => ({ kind: 'COLUMN', column: index });
+
+const mapping: ColumnMapping = {
+  ...emptyMapping,
+  INVENTORY_NUMBER: column(0),
+  NAME: column(1),
+  UNIT: column(2),
+  PRICE: column(3),
+  QUANTITY: column(4),
+  LOCATION: column(5),
+  PERSON: column(6),
+};
+
+function registryCard(
+  id: string,
+  inventoryNumber: string,
+  name: string,
+  overrides: Partial<MatchableCard> = {},
+): MatchableCard {
+  return {
+    id,
+    inventoryNumber,
+    name,
+    unit: 'шт.',
+    unitPriceMinor: 10000,
+    isActive: true,
+    origin: 'REGISTRY',
+    firstRow: null,
+    ...overrides,
+  };
+}
+
+const baseCatalog: StatementCatalog = {
+  cards: [],
+  holders: [],
+  references: {
+    LOCATION: [{ id: 'loc-1', name: 'Склад', isActive: true }],
+    PERSON: [{ id: 'p-1', name: 'Іваненко', isActive: true }],
+    BOOK: [],
+    CATEGORY: [],
+  },
+};
+
+const noDecisions: ImportDecisions = { rows: [], references: [] };
+
+type Options = {
+  catalog?: StatementCatalog;
+  decisions?: ImportDecisions;
+  overrides?: ValueOverride[];
+  policy?: ExistingCardPolicy;
+};
+
+function resolve(lines: ImportCell[][], options: Options = {}) {
+  return resolveImport({
+    rows: lines.map((cells, position) => ({ row: position + 2, cells })),
+    mapping,
+    catalog: options.catalog ?? baseCatalog,
+    decisions: options.decisions ?? noDecisions,
+    overrides: options.overrides ?? [],
+    existingCardPolicy: options.policy ?? 'SKIP',
+  });
+}
+
+/** A valid row: number, name «Шолом», unit, price 100,00, quantity, place «Склад», no person. */
+const row = (number: string, quantity: ImportCell = 1, price: ImportCell = 100): ImportCell[] => [
+  number,
+  'Шолом',
+  'шт.',
+  price,
+  quantity,
+  'Склад',
+  '',
+];
+
+const catalogWith = (cards: MatchableCard[], holders: StatementCatalog['holders'] = []) => ({
+  ...baseCatalog,
+  cards,
+  holders,
+});
+
+describe('resolveImport — new cards', () => {
+  it('plans one card and one receipt for a clean row', () => {
+    const result = resolve([['INV-1', 'Шолом', 'шт.', '1 234,50', 3, 'Склад', 'Іваненко']]);
+    expect(result.plan.newCards).toEqual([
+      {
+        inventoryNumber: 'INV-1',
+        name: 'Шолом',
+        unit: 'шт.',
+        unitPriceMinor: 123450,
+        sheet: null,
+        book: null,
+        category: null,
+      },
+    ]);
+    expect(result.plan.receipts).toEqual([
+      {
+        location: { kind: 'EXISTING', id: 'loc-1' },
+        person: { kind: 'EXISTING', id: 'p-1' },
+        lines: [{ card: { kind: 'NEW', index: 0 }, quantityMilli: 3000 }],
+      },
+    ]);
+    expect(result.totals).toMatchObject({
+      rowsRead: 1,
+      rowsImported: 1,
+      rowsSkipped: 0,
+      newCards: 1,
+      receipts: 1,
+    });
+    expect(result.problems).toEqual([]);
+  });
+
+  it('sums repeated rows of the same card and holder', () => {
+    const result = resolve([row('INV-1', 2), row('INV-1', 3)]);
+    expect(result.plan.newCards).toHaveLength(1);
+    expect(result.plan.receipts[0]?.lines).toEqual([
+      { card: { kind: 'NEW', index: 0 }, quantityMilli: 5000 },
+    ]);
+    expect(result.totals.rowsMerged).toBe(1);
+  });
+
+  it('gathers cards of one place and person into one receipt', () => {
+    const result = resolve([row('INV-1'), row('INV-2')]);
+    expect(result.plan.receipts).toHaveLength(1);
+    expect(result.plan.receipts[0]?.lines).toHaveLength(2);
+  });
+
+  it('creates one generated-number card for rows without a number that share a key', () => {
+    const result = resolve([
+      ['', 'Аптечка', 'шт.', 50, 1, 'Склад', ''],
+      ['', 'аптечка', 'шт.', 50, 2, 'Склад', ''],
+    ]);
+    expect(result.plan.newCards).toHaveLength(1);
+    expect(result.plan.newCards[0]?.inventoryNumber).toBeNull();
+    expect(result.plan.receipts[0]?.lines[0]?.quantityMilli).toBe(3000);
+    expect(result.totals.generatedNumbers).toBe(1);
+  });
+});
+
+describe('resolveImport — conflicts inside the file', () => {
+  it('reports the same number with another price and skips the row by default', () => {
+    const result = resolve([row('INV-1', 1, 100), row('INV-1', 1, 200)]);
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toMatchObject({
+      kind: 'CONFLICTS_WITH_EARLIER_ROW',
+      row: 3,
+      earlierRow: 2,
+      effective: { kind: 'SKIP' },
+    });
+    expect(result.plan.newCards).toHaveLength(1);
+    expect(result.totals.rowsSkipped).toBe(1);
+  });
+
+  it('takes the first row’s details when the user says so', () => {
+    const result = resolve([row('INV-1', 1, 100), row('INV-1', 4, 200)], {
+      decisions: {
+        rows: [
+          { row: 3, problem: 'CONFLICTS_WITH_EARLIER_ROW', action: { kind: 'USE_FIRST_ROW' } },
+        ],
+        references: [],
+      },
+    });
+    expect(result.plan.receipts[0]?.lines[0]?.quantityMilli).toBe(5000);
+    expect(result.totals.rowsSkipped).toBe(0);
+    expect(result.rejectedDecisions.rows).toEqual([]);
+  });
+
+  it('warns about different numbers with the same name, unit and price and keeps both', () => {
+    const result = resolve([row('INV-1', 2), row('INV-2', 3)]);
+    expect(result.problems[0]).toMatchObject({
+      kind: 'POSSIBLE_DUPLICATE',
+      row: 3,
+      candidates: ['INV-1'],
+      effective: { kind: 'CREATE_NEW_CARD' },
+    });
+    expect(result.plan.newCards).toHaveLength(2);
+    expect(result.totals.possibleDuplicates).toBe(1);
+  });
+
+  it('merges a possible duplicate when the user picks the other card', () => {
+    const result = resolve([row('INV-1', 2), row('INV-2', 3)], {
+      decisions: {
+        rows: [
+          {
+            row: 3,
+            problem: 'POSSIBLE_DUPLICATE',
+            action: { kind: 'USE_CARD', inventoryNumber: 'INV-1' },
+          },
+        ],
+        references: [],
+      },
+    });
+    expect(result.plan.newCards).toHaveLength(1);
+    expect(result.plan.receipts[0]?.lines[0]?.quantityMilli).toBe(5000);
+  });
+});
+
+describe('resolveImport — cards already in the registry', () => {
+  const existing = registryCard('c1', 'INV-1', 'Шолом');
+
+  it('skips them by default so a repeated import changes nothing', () => {
+    const result = resolve([row('INV-1', 5)], { catalog: catalogWith([existing]) });
+    expect(result.problems[0]).toMatchObject({
+      kind: 'EXISTING_CARD',
+      inventoryNumber: 'INV-1',
+      fileQuantityMilli: 5000,
+      registryQuantityMilli: 0,
+      storageQuantityMilli: 0,
+      setToFileDeltaMilli: 5000,
+      setToFileBlocked: false,
+      detailsDiffer: null,
+      effective: { kind: 'SKIP' },
+    });
+    expect(result.plan.receipts).toEqual([]);
+    expect(result.plan.writeOffs).toEqual([]);
+    expect(result.plan.newCards).toEqual([]);
+    expect(result.totals).toMatchObject({ rowsImported: 0, rowsSkipped: 1 });
+  });
+
+  const holder = (quantityMilli: number, storageQuantityMilli = quantityMilli) => ({
+    cardId: 'c1',
+    locationId: 'loc-1',
+    personId: null,
+    quantityMilli,
+    storageQuantityMilli,
+  });
+
+  it('receives only the difference when the file has more, never the whole file quantity', () => {
+    const result = resolve([row('INV-1', 20)], {
+      catalog: catalogWith([existing], [holder(10000)]),
+      policy: 'SET_TO_FILE',
+    });
+    expect(result.problems[0]).toMatchObject({
+      fileQuantityMilli: 20000,
+      registryQuantityMilli: 10000,
+      setToFileDeltaMilli: 10000,
+    });
+    expect(result.plan.receipts[0]?.lines).toEqual([
+      { card: { kind: 'EXISTING', id: 'c1' }, quantityMilli: 10000 },
+    ]);
+    expect(result.plan.writeOffs).toEqual([]);
+    expect(result.totals.existingCardsIncreased).toBe(1);
+  });
+
+  it('writes the difference off storage when the file has less', () => {
+    const result = resolve([row('INV-1', 3)], {
+      catalog: catalogWith([existing], [holder(4000)]),
+      policy: 'SET_TO_FILE',
+    });
+    expect(result.plan.receipts).toEqual([]);
+    expect(result.plan.writeOffs).toEqual([
+      {
+        location: { kind: 'EXISTING', id: 'loc-1' },
+        person: null,
+        lines: [{ card: { kind: 'EXISTING', id: 'c1' }, quantityMilli: 1000 }],
+      },
+    ]);
+    expect(result.totals).toMatchObject({ existingCardsDecreased: 1, writeOffs: 1 });
+  });
+
+  it('refuses a decrease that would reach into shares in service', () => {
+    const result = resolve([row('INV-1', 1)], {
+      catalog: catalogWith([existing], [holder(4000, 1000)]),
+      policy: 'SET_TO_FILE',
+    });
+    expect(result.problems[0]).toMatchObject({
+      setToFileDeltaMilli: -3000,
+      storageQuantityMilli: 1000,
+      setToFileBlocked: true,
+    });
+    expect(result.plan.writeOffs).toEqual([]);
+    expect(result.totals.rowsSkipped).toBe(1);
+  });
+
+  it('changes nothing when the file and the registry agree', () => {
+    const result = resolve([row('INV-1', 4)], {
+      catalog: catalogWith([existing], [holder(4000)]),
+      policy: 'SET_TO_FILE',
+    });
+    expect(result.problems[0]).toMatchObject({ setToFileDeltaMilli: 0 });
+    expect(result.plan.receipts).toEqual([]);
+    expect(result.plan.writeOffs).toEqual([]);
+  });
+
+  it('follows a per-row decision over the file policy', () => {
+    const decisions: ImportDecisions = {
+      rows: [{ row: 2, problem: 'EXISTING_CARD', action: { kind: 'SET_TO_FILE' } }],
+      references: [],
+    };
+    const result = resolve([row('INV-1', 10)], {
+      catalog: catalogWith([existing], [holder(4000)]),
+      decisions,
+    });
+    expect(result.plan.receipts[0]?.lines[0]?.quantityMilli).toBe(6000);
+    expect(result.rejectedDecisions.rows).toEqual([]);
+  });
+
+  it('shows the details that differ from the card and never changes the card', () => {
+    const result = resolve([row('INV-1', 1, 200)], {
+      catalog: catalogWith([existing]),
+      policy: 'SET_TO_FILE',
+    });
+    expect(result.problems[0]).toMatchObject({
+      kind: 'EXISTING_CARD',
+      detailsDiffer: {
+        file: { name: 'Шолом', unit: 'шт.', unitPriceMinor: 20000 },
+        registry: { name: 'Шолом', unit: 'шт.', unitPriceMinor: 10000 },
+      },
+    });
+    expect(result.plan.newCards).toEqual([]);
+  });
+
+  it('sums repeated rows of one registry card and holder before comparing with the registry', () => {
+    const result = resolve([row('INV-1', 2), row('INV-1', 3)], {
+      catalog: catalogWith([existing]),
+      policy: 'SET_TO_FILE',
+    });
+    expect(result.problems).toHaveLength(1);
+    expect(result.problems[0]).toMatchObject({ rows: [2, 3], fileQuantityMilli: 5000 });
+    expect(result.plan.receipts[0]?.lines[0]?.quantityMilli).toBe(5000);
+  });
+
+  it('refuses an archived card', () => {
+    const archived = registryCard('c1', 'INV-1', 'Шолом', { isActive: false });
+    const result = resolve([row('INV-1')], { catalog: catalogWith([archived]) });
+    expect(result.problems[0]).toMatchObject({
+      kind: 'ARCHIVED_CARD',
+      effective: { kind: 'SKIP' },
+    });
+    expect(result.plan.receipts).toEqual([]);
+  });
+
+  it('reports a row without a number that fits several cards, then follows the user’s choice', () => {
+    const cards = [
+      registryCard('c1', 'INV-1', 'Аптечка', { unitPriceMinor: 5000 }),
+      registryCard('c2', 'INV-2', 'Аптечка', { unitPriceMinor: 5000 }),
+    ];
+    const line: ImportCell[] = ['', 'Аптечка', 'шт.', 50, 1, 'Склад', ''];
+    const skipped = resolve([line], { catalog: catalogWith(cards) });
+    expect(skipped.problems[0]).toMatchObject({
+      kind: 'AMBIGUOUS_CARD',
+      candidates: ['INV-1', 'INV-2'],
+      effective: { kind: 'SKIP' },
+    });
+
+    const chosen = resolve([line], {
+      catalog: catalogWith(cards),
+      decisions: {
+        rows: [
+          {
+            row: 2,
+            problem: 'AMBIGUOUS_CARD',
+            action: { kind: 'USE_CARD', inventoryNumber: 'INV-2' },
+          },
+          { row: 2, problem: 'EXISTING_CARD', action: { kind: 'SET_TO_FILE' } },
+        ],
+        references: [],
+      },
+    });
+    expect(chosen.plan.receipts[0]?.lines).toEqual([
+      { card: { kind: 'EXISTING', id: 'c2' }, quantityMilli: 1000 },
+    ]);
+  });
+});
+
+describe('resolveImport — values', () => {
+  it('names the fields a row lacks and lets an override fill them', () => {
+    const lines = [['INV-1', 'Шолом', 'шт.', 100, '', 'Склад', '']];
+    const missing = resolve(lines);
+    expect(missing.problems[0]).toMatchObject({
+      kind: 'MISSING_VALUE',
+      fields: ['QUANTITY'],
+      effective: { kind: 'SKIP' },
+    });
+    const fixed = resolve(lines, { overrides: [{ row: 2, field: 'QUANTITY', value: '4' }] });
+    expect(fixed.problems).toEqual([]);
+    expect(fixed.plan.receipts[0]?.lines[0]?.quantityMilli).toBe(4000);
+  });
+
+  it('refuses a price that does not fit kopiykas and a quantity of zero', () => {
+    const result = resolve([row('INV-1', 1, '12,345'), row('INV-2', 0)]);
+    expect(result.problems[0]).toMatchObject({
+      kind: 'INVALID_NUMBER',
+      failures: [{ field: 'PRICE', text: '12,345', reason: 'DECIMALS' }],
+    });
+    expect(result.problems[1]).toMatchObject({
+      kind: 'INVALID_NUMBER',
+      failures: [{ field: 'QUANTITY', text: '0', reason: 'NOT_POSITIVE' }],
+    });
+    expect(result.totals.rowsSkipped).toBe(2);
+  });
+
+  it('ignores blank rows', () => {
+    const result = resolve([row('INV-1'), ['', '', '', '', '', '', '']]);
+    expect(result.totals.rowsRead).toBe(1);
+  });
+});
+
+describe('resolveImport — places and people', () => {
+  const unknownPlace: ImportCell[] = ['INV-1', 'Шолом', 'шт.', 100, 1, 'Новий склад', ''];
+
+  it('plans to create an unknown place and reports it', () => {
+    const result = resolve([unknownPlace]);
+    expect(result.referenceProblems).toEqual([
+      {
+        field: 'LOCATION',
+        name: 'Новий склад',
+        foldedName: 'новий склад',
+        rowCount: 1,
+        effective: { kind: 'CREATE' },
+      },
+    ]);
+    expect(result.plan.newReferences).toEqual([{ field: 'LOCATION', name: 'Новий склад' }]);
+    expect(result.plan.receipts[0]?.location).toEqual({ kind: 'NEW', index: 0 });
+  });
+
+  it('skips the rows of a place the user chose to skip, creating nothing', () => {
+    const result = resolve([unknownPlace], {
+      decisions: {
+        rows: [],
+        references: [{ field: 'LOCATION', name: 'новий склад', action: { kind: 'SKIP_ROWS' } }],
+      },
+    });
+    expect(result.totals.rowsSkipped).toBe(1);
+    expect(result.plan.newReferences).toEqual([]);
+    expect(result.plan.receipts).toEqual([]);
+  });
+
+  it('uses the existing place the user names instead of creating one', () => {
+    const result = resolve([unknownPlace], {
+      decisions: {
+        rows: [],
+        references: [
+          { field: 'LOCATION', name: 'новий склад', action: { kind: 'USE_EXISTING', id: 'loc-1' } },
+        ],
+      },
+    });
+    expect(result.plan.newReferences).toEqual([]);
+    expect(result.plan.receipts[0]?.location).toEqual({ kind: 'EXISTING', id: 'loc-1' });
+  });
+
+  it('creates nothing for a place only a skipped row used', () => {
+    const result = resolve([['INV-1', 'Шолом', 'шт.', 100, '', 'Новий склад', '']]);
+    expect(result.problems[0]?.kind).toBe('MISSING_VALUE');
+    expect(result.plan.newReferences).toEqual([]);
+  });
+});
+
+describe('resolveImport — decisions that no longer apply', () => {
+  it('rejects a decision for a row or problem that does not exist', () => {
+    const result = resolve([row('INV-1')], {
+      decisions: {
+        rows: [
+          { row: 99, problem: 'MISSING_VALUE', action: { kind: 'SKIP' } },
+          { row: 2, problem: 'EXISTING_CARD', action: { kind: 'SET_TO_FILE' } },
+        ],
+        references: [{ field: 'PERSON', name: 'ніхто', action: { kind: 'CREATE' } }],
+      },
+    });
+    expect(result.rejectedDecisions).toEqual({
+      rows: [99, 2],
+      references: [{ field: 'PERSON', name: 'ніхто' }],
+    });
+  });
+
+  it('rejects an action the problem does not offer', () => {
+    const result = resolve([row('INV-1', 1, 100), row('INV-1', 1, 200)], {
+      decisions: {
+        rows: [{ row: 3, problem: 'CONFLICTS_WITH_EARLIER_ROW', action: { kind: 'SET_TO_FILE' } }],
+        references: [],
+      },
+    });
+    expect(result.rejectedDecisions.rows).toEqual([3]);
+    expect(result.problems[0]).toMatchObject({ effective: { kind: 'SKIP' } });
+  });
+});
