@@ -26,9 +26,9 @@ describe('labels generate request', () => {
 
   it('rejects unknown keys at every level', () => {
     expect(parse({ ...valid, extra: 1 }).success).toBe(false);
-    expect(
-      parse({ ...valid, cards: [{ inventoryItemId: id, copies: 1, extra: 1 }] }).success,
-    ).toBe(false);
+    expect(parse({ ...valid, cards: [{ inventoryItemId: id, copies: 1, extra: 1 }] }).success).toBe(
+      false,
+    );
     expect(parse({ ...valid, code: { kind: 'BARCODE', fields: ['NAME'] } }).success).toBe(false);
   });
 
