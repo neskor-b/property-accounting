@@ -13,7 +13,10 @@ import type {
   SpreadsheetWriter,
   SpreadsheetWriteError,
 } from '../../src/application/inventory/ports';
-import { InventoryExport } from '../../src/application/inventory/inventory-export';
+import {
+  InventoryExport,
+  type InventoryExportEdition,
+} from '../../src/application/inventory/inventory-export';
 
 // Built from local components, not an ISO/UTC string: the heading timestamp reads the machine's
 // local wall clock (this is a local single-user app), so the fixture must match on any CI timezone.
@@ -634,5 +637,43 @@ describe('InventoryExport.execute', () => {
 
       expect(heading?.some((line) => line.startsWith('Документ:'))).toBe(false);
     });
+  });
+});
+
+describe('InventoryExport — edition', () => {
+  it('takes the title, sheet name, file name and closing heading lines from its edition', async () => {
+    const edition: InventoryExportEdition = {
+      title: 'Залишки на дату',
+      sheetName: 'Залишки на дату',
+      fileName: () => 'Залишки на 2026-10-05.xlsx',
+      closingLines: () => ['Станом на 2026-10-05'],
+    };
+    const writer = new FakeSpreadsheetWriter();
+    let suggested: string | null = null;
+    const useCase = new InventoryExport(
+      { listForExport: () => ok([buildRow()]) },
+      new FakeReferenceQuery(),
+      writer,
+      new FakeDocumentQuery(),
+      () => fixedNow,
+      edition,
+    );
+
+    await useCase.execute({
+      filters: { query: '' },
+      holderScope: 'HOLDER',
+      chooseDestination: async (name) => {
+        suggested = name;
+        return '/tmp/out.xlsx';
+      },
+    });
+
+    expect(suggested).toBe('Залишки на 2026-10-05.xlsx');
+    expect(writer.lastTable?.sheetName).toBe('Залишки на дату');
+    expect(writer.lastTable?.heading).toEqual([
+      'Залишки на дату',
+      'Стан: активні',
+      'Станом на 2026-10-05',
+    ]);
   });
 });
