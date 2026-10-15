@@ -257,3 +257,29 @@ export function replayPostedOperations(
 
   return ok(balances);
 }
+
+/**
+ * The net balance every share holds after the given posted operations: each operation's
+ * historical deltas summed per share, with no ordering and no sufficiency check. Operations
+ * entered with back dates can leave a share negative; this returns it as is and the caller
+ * decides how to show it. Shares that net to zero are dropped.
+ */
+export function netBalancesOf(
+  operations: readonly RecordedMovement[],
+): Result<BalanceSnapshot[], InconsistentJournalError | BalanceQuantityRangeError> {
+  const deltas: BalanceDelta[] = [];
+  for (const operation of operations) {
+    const operationDeltas = historicalOperationDeltas(operation);
+    if (!operationDeltas.ok) return operationDeltas;
+    for (const delta of operationDeltas.value) {
+      deltas.push(delta);
+    }
+  }
+  const grouped = groupDeltas(deltas);
+  if (!grouped.ok) return grouped;
+  return ok(
+    grouped.value
+      .filter((delta) => delta.quantityDeltaMilli !== 0)
+      .map((delta) => ({ ...keyOf(delta), quantityMilli: delta.quantityDeltaMilli })),
+  );
+}
