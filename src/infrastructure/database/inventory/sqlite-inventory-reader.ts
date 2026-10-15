@@ -37,12 +37,16 @@ import { localCalendarDate } from '../../local-calendar-date';
 import { CatalogValueOverflowError, readCatalogOrFailure } from '../read-or-storage-failure';
 import { inventoryDocumentLinkPairs } from './inventory-document-link-pairs';
 
-type CatalogSystem = {
+export type CatalogSystem = {
   readonly createId: () => string;
   readonly now: () => string;
   /** Local calendar date `YYYY-MM-DD` the service term is counted up to. */
   readonly today: () => string;
 };
+
+/** The table the reader's selection, totals and holder rows read: the live projection, or the
+ * connection-scoped snapshot `SqliteInventoryAsOfReader` fills for one date. */
+export type BalancesTable = 'balances' | 'balances_as_of';
 
 type InventoryRow = Omit<
   InventorySummaryDto,
@@ -87,7 +91,7 @@ function inventoryOrderBy(sort: InventorySearchRequest['sort']): string {
   ].join(', ');
 }
 
-const defaultSystem: CatalogSystem = {
+export const defaultSystem: CatalogSystem = {
   createId: randomUUID,
   now: () => new Date().toISOString(),
   today: localCalendarDate,
@@ -138,6 +142,7 @@ export class SqliteInventoryReader implements InventoryReader {
   public constructor(
     private readonly sqlite: BetterSqlite3.Database,
     private readonly system: CatalogSystem = defaultSystem,
+    private readonly balances: BalancesTable = 'balances',
   ) {
     this.sqlite.function('catalog_casefold', { deterministic: true }, (value: unknown) =>
       value === null ? null : String(value).toLocaleLowerCase('uk-UA'),
@@ -151,7 +156,8 @@ export class SqliteInventoryReader implements InventoryReader {
 
   /** Columns and joins `search` and `listForExport` both select — only `WHERE`, `GROUP BY`,
    * ordering and pagination differ between a page of the catalog and the whole filtered export. */
-  private readonly inventoryRowSelect = `
+  private get inventoryRowSelect(): string {
+    return `
     SELECT
       inventory_items.id,
       inventory_items.inventory_number AS inventoryNumber,
@@ -168,7 +174,7 @@ export class SqliteInventoryReader implements InventoryReader {
       inventory_items.updated_at AS updatedAt,
       catalog_safe_sum(balances.quantity_milli) AS totalQuantityMilli
     FROM inventory_items
-    LEFT JOIN balances
+    LEFT JOIN ${this.balances} AS balances
       ON balances.inventory_item_id = inventory_items.id
     LEFT JOIN accounting_books
       ON accounting_books.id = inventory_items.book_id
@@ -177,6 +183,7 @@ export class SqliteInventoryReader implements InventoryReader {
     LEFT JOIN inventory_categories
       ON inventory_categories.id = inventory_item_categories.category_id
   `;
+  }
 
   public search(query: InventoryListQuery) {
     return readCatalogOrFailure<PageDto<InventorySummaryDto>>({
@@ -266,7 +273,7 @@ export class SqliteInventoryReader implements InventoryReader {
           `SELECT balances.inventory_item_id AS inventoryItemId,
                   balances.quantity_milli AS quantityMilli,
                   balances.served_since AS servedSince
-           FROM balances
+           FROM ${this.balances} AS balances
            WHERE balances.inventory_item_id IN (SELECT value FROM json_each(?))
              AND balances.quantity_milli > 0`,
         )
@@ -384,6 +391,10 @@ export class SqliteInventoryReader implements InventoryReader {
     } else if (state === 'ARCHIVED') {
       clauses.push('inventory_items.is_active = 0');
     }
+    if (this.balances !== 'balances') {
+      // A card with no share on the date is not part of that date's selection.
+      clauses.push(`inventory_items.id IN (SELECT inventory_item_id FROM ${this.balances})`);
+    }
     if (query.query.length > 0) {
       clauses.push(`(
         catalog_casefold(inventory_items.inventory_number) LIKE catalog_casefold(?)
@@ -429,7 +440,7 @@ export class SqliteInventoryReader implements InventoryReader {
         holderConditions.push('balances.responsible_person_id = ?');
         holderParameters.push(query.personId);
       }
-      clauses.push(`EXISTS (SELECT 1 FROM balances WHERE ${holderConditions.join(' AND ')})`);
+      clauses.push(`EXISTS (SELECT 1 FROM ${this.balances} AS balances WHERE ${holderConditions.join(' AND ')})`);
       parameters.push(...holderParameters);
     }
     if (query.documentId) {
@@ -463,7 +474,7 @@ export class SqliteInventoryReader implements InventoryReader {
            responsible_people.name AS personName,
            balances.served_since AS servedSince,
            balances.quantity_milli AS quantityMilli
-         FROM balances
+         FROM ${this.balances} AS balances
          JOIN locations ON locations.id = balances.location_id
          LEFT JOIN responsible_people
            ON responsible_people.id = balances.responsible_person_id
