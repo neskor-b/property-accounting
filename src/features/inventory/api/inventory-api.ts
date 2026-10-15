@@ -18,6 +18,8 @@ import type {
   InventoryExportOpenOutcomeDto,
   InventoryExportOutcomeDto,
   InventoryOpenExportRequest,
+  InventoryTurnoverDto,
+  InventoryTurnoverRequest,
   InventorySearchRequest,
   InventorySummaryDto,
   InventoryUpdateRequest,
@@ -89,6 +91,23 @@ function inventoryAsOfSearchOptions(parameters: InventoryAsOfSearchRequest) {
 /** Keeps the previous result while the next date, page or filter loads, as the live list does. */
 export function useInventoryAsOfSearchQuery(parameters: InventoryAsOfSearchRequest) {
   return useQuery({ ...inventoryAsOfSearchOptions(parameters), placeholderData: keepPreviousData });
+}
+
+function inventoryTurnoverOptions(parameters: InventoryTurnoverRequest) {
+  return queryOptions({
+    // Under `lists()`, so every mutation that changes balances refreshes the statement too.
+    queryKey: [...inventoryKeys.lists(), 'turnover', parameters] as const,
+    queryFn: (): Promise<InventoryTurnoverDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.searchTurnover(parameters),
+        'Не вдалося завантажити оборотну відомість',
+      ),
+  });
+}
+
+/** Keeps the previous result while the next period or filter loads. */
+export function useInventoryTurnoverQuery(parameters: InventoryTurnoverRequest) {
+  return useQuery({ ...inventoryTurnoverOptions(parameters), placeholderData: keepPreviousData });
 }
 
 export function useInventoryCardQuery(inventoryId: string) {
@@ -281,6 +300,16 @@ export function useExportInventoryAsOfMutation() {
       invokeAccountingApi(
         () => window.accountingApi.inventory.exportAsOf(request),
         'Не вдалося експортувати залишки на дату',
+      ),
+  });
+}
+
+export function useExportInventoryTurnoverMutation() {
+  return useMutation({
+    mutationFn: (request: InventoryTurnoverRequest): Promise<InventoryExportOutcomeDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.exportTurnover(request),
+        'Не вдалося експортувати оборотну відомість',
       ),
   });
 }

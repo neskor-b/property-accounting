@@ -138,6 +138,54 @@ export type InventoryAsOfPageDto = PageDto<InventorySummaryDto> & {
   readonly contradictions: readonly InventoryAsOfContradictionDto[];
 };
 
+/** Quantities and values of one holder, one card or the whole statement over a period. A `null`
+ * opening or closing value means the balance is negative (operations entered with back dates)
+ * and is not valued. */
+export type InventoryTurnoverFiguresDto = {
+  readonly openingMilli: number;
+  readonly receivedMilli: number;
+  readonly issuedMilli: number;
+  readonly closingMilli: number;
+  readonly openingValueMinor: number | null;
+  readonly receivedValueMinor: number;
+  readonly issuedValueMinor: number;
+  readonly closingValueMinor: number | null;
+};
+
+/** One holder (place and person) of a card with its turnover. */
+export type InventoryTurnoverHolderDto = InventoryTurnoverFiguresDto & {
+  readonly locationId: string;
+  readonly locationName: string;
+  readonly personId: string | null;
+  readonly personName: string | null;
+  readonly hasContradiction: boolean;
+};
+
+/** A card with its shown holders; `figures` sums them, counting a missing value as zero. */
+export type InventoryTurnoverItemDto = {
+  readonly inventoryItemId: string;
+  readonly inventoryNumber: string;
+  readonly name: string;
+  readonly unit: string;
+  readonly unitPriceMinor: number;
+  readonly figures: InventoryTurnoverFiguresDto;
+  readonly hasContradiction: boolean;
+  readonly holders: readonly InventoryTurnoverHolderDto[];
+};
+
+/** The turnover statement of a period. Quantities never sum across cards: `totals` has money. */
+export type InventoryTurnoverDto = {
+  readonly items: readonly InventoryTurnoverItemDto[];
+  readonly totals: {
+    readonly positionCount: number;
+    readonly openingValueMinor: number;
+    readonly receivedValueMinor: number;
+    readonly issuedValueMinor: number;
+    readonly closingValueMinor: number;
+  };
+  readonly hasContradiction: boolean;
+};
+
 const inventoryDocumentLinkRequestSchema = z.strictObject({
   inventoryItemId: identifierSchema,
   documentId: identifierSchema,
@@ -201,6 +249,23 @@ const inventoryAsOfExportRequestSchema = inventoryExportListRequestSchema.extend
   asOf: asOfDateSchema,
 });
 
+const turnoverDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+// A real calendar date, start <= end and "not after today" are application rules: main answers
+// them with `TURNOVER_PERIOD_*`; the schema only fixes the wire format. No service-state filter:
+// a period has no single service state.
+const inventoryTurnoverRequestSchema = z.strictObject({
+  query: z.string(),
+  bookId: identifierSchema.optional(),
+  categoryId: identifierSchema.optional(),
+  sheet: z.string().optional(),
+  locationId: identifierSchema.optional(),
+  personId: identifierSchema.optional(),
+  documentId: identifierSchema.optional(),
+  state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
+  from: turnoverDateSchema,
+  to: turnoverDateSchema,
+});
+
 const inventoryOpenExportRequestSchema = z.strictObject({
   filePath: z.string().min(1),
 });
@@ -232,6 +297,7 @@ export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema
 export type InventoryExportListRequest = z.infer<typeof inventoryExportListRequestSchema>;
 export type InventoryAsOfSearchRequest = z.infer<typeof inventoryAsOfSearchRequestSchema>;
 export type InventoryAsOfExportRequest = z.infer<typeof inventoryAsOfExportRequestSchema>;
+export type InventoryTurnoverRequest = z.infer<typeof inventoryTurnoverRequestSchema>;
 export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportRequestSchema>;
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
@@ -279,6 +345,14 @@ export const inventoryChannels = {
   exportAsOf: defineChannel<InventoryExportOutcomeDto>()({
     name: 'accounting:inventory:export-as-of',
     request: inventoryAsOfExportRequestSchema,
+  }),
+  searchTurnover: defineChannel<InventoryTurnoverDto>()({
+    name: 'accounting:inventory:search-turnover',
+    request: inventoryTurnoverRequestSchema,
+  }),
+  exportTurnover: defineChannel<InventoryExportOutcomeDto>()({
+    name: 'accounting:inventory:export-turnover',
+    request: inventoryTurnoverRequestSchema,
   }),
   openExport: defineChannel<InventoryExportOpenOutcomeDto>()({
     name: 'accounting:inventory:open-export',

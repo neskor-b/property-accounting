@@ -1,6 +1,8 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { useInventoryAsOfSearchQuery } from '../api/inventory-api';
 import {
+  clearedFilterValues,
+  filtersAfterClearing,
   inventoryFilterPatch,
   inventoryFiltersFromParams,
   inventorySearchRequestFrom,
@@ -11,17 +13,6 @@ import type { InventorySort } from './useInventorySearch';
 
 const asOfRoute = getRouteApi('/tools/inventory-as-of');
 const inventoryPageSize = 20;
-
-const unsetFilterValues: InventoryFilterValues = {
-  bookId: null,
-  categoryId: null,
-  sheet: '',
-  locationId: null,
-  personId: null,
-  documentId: null,
-  state: 'ACTIVE',
-  serviceState: null,
-};
 
 function todayCalendarDate(): string {
   const now = new Date();
@@ -48,11 +39,7 @@ export function useInventoryAsOfSearch() {
   }
 
   function clearFilter(key: keyof InventoryFilterValues): void {
-    if (key === 'bookId') {
-      applyFilters({ ...filters, bookId: null, sheet: '' });
-      return;
-    }
-    applyFilters({ ...filters, [key]: unsetFilterValues[key] });
+    applyFilters(filtersAfterClearing(filters, key));
   }
 
   return {
@@ -67,7 +54,7 @@ export function useInventoryAsOfSearch() {
     filters,
     applyFilters,
     clearFilter,
-    clearFilters: () => applyFilters(unsetFilterValues),
+    clearFilters: () => applyFilters(clearedFilterValues),
     hasAppliedFilters: Boolean(
       params.bookId ||
       params.categoryId ||

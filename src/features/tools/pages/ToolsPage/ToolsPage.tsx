@@ -1,4 +1,4 @@
-import { FileTextOutlined, HistoryOutlined } from '@ant-design/icons';
+import { FileTextOutlined, HistoryOutlined, TableOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { Page } from '../../../../renderer/lib/components';
 import styles from './ToolsPage.module.css';
@@ -15,6 +15,13 @@ const tools = [
     description: 'Що було в особи чи на місці зберігання станом на обрану дату, з експортом у XLSX',
     to: '/tools/inventory-as-of',
     icon: HistoryOutlined,
+  },
+  {
+    title: 'Оборотна відомість',
+    description:
+      'Залишок на початок, надійшло, вибуло й залишок на кінець за період для звітів бухгалтерії, з експортом у XLSX',
+    to: '/tools/turnover',
+    icon: TableOutlined,
   },
 ] as const;
 

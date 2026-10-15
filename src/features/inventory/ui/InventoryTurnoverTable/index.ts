@@ -1,0 +1,1 @@
+export { InventoryTurnoverTable } from './InventoryTurnoverTable';
