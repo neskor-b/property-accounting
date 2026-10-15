@@ -1,3 +1,4 @@
+import { createDataQualityModule, registerDataQualityIpc } from './modules/data-quality';
 import { createHomeModule, registerHomeIpc } from './modules/home';
 import { createDataModule, registerDataIpc } from './modules/data';
 import { createOperationsModule, registerOperationsIpc } from './modules/operations';
@@ -202,6 +203,7 @@ function registerApplicationHandlers(context: DatabaseContext): void {
   registerLocationsIpc(handle, createLocationsModule(moduleContext));
   registerResponsiblePeopleIpc(handle, createResponsiblePeopleModule(moduleContext));
   registerReferencesIpc(handle, createReferencesModule(moduleContext));
+  registerDataQualityIpc(handle, createDataQualityModule(moduleContext));
   handlersRegistered = true;
 }
 
