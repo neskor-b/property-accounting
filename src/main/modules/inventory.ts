@@ -1,6 +1,13 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import { DocumentQueries } from '../../application/documents/document-queries';
-import { InventoryAsOfExport, InventoryAsOfQueries } from '../../application/inventory/inventory-as-of';
+import {
+  InventoryAsOfExport,
+  InventoryAsOfQueries,
+} from '../../application/inventory/inventory-as-of';
+import {
+  InventoryTurnoverExport,
+  InventoryTurnoverQueries,
+} from '../../application/inventory/inventory-turnover';
 import { InventoryCommands } from '../../application/inventory/inventory-commands';
 import { InventoryDocumentCommands } from '../../application/inventory/inventory-document-commands';
 import { InventoryExport } from '../../application/inventory/inventory-export';
@@ -8,6 +15,7 @@ import { InventoryQueries } from '../../application/inventory/inventory-queries'
 import { err, ok } from '../../domain/result';
 import { SqliteDocumentReader } from '../../infrastructure/database/documents/sqlite-document-reader';
 import { SqliteInventoryAsOfReader } from '../../infrastructure/database/inventory/sqlite-inventory-as-of-reader';
+import { SqliteInventoryTurnoverReader } from '../../infrastructure/database/inventory/sqlite-inventory-turnover-reader';
 import { SqliteInventoryCardWriter } from '../../infrastructure/database/inventory/sqlite-inventory-card-writer';
 import { SqliteInventoryDocumentWriter } from '../../infrastructure/database/inventory/sqlite-inventory-document-writer';
 import { SqliteInventoryReader } from '../../infrastructure/database/inventory/sqlite-inventory-reader';
@@ -28,6 +36,8 @@ export type InventoryModule = {
   readonly export: Pick<InventoryExport, 'execute'>;
   readonly asOfQueries: Pick<InventoryAsOfQueries, 'search'>;
   readonly asOfExport: Pick<InventoryAsOfExport, 'execute'>;
+  readonly turnoverQueries: Pick<InventoryTurnoverQueries, 'search'>;
+  readonly turnoverExport: Pick<InventoryTurnoverExport, 'execute'>;
   readonly files: Pick<
     ModuleContext['dialogs'] & ModuleContext['exportedFiles'],
     'chooseExportDestination' | 'rememberExportedFile' | 'openExportedFile'
@@ -41,6 +51,7 @@ export function createInventoryModule(
   const reader = new SqliteInventoryReader(context.sqlite);
   const documentWriter = new SqliteInventoryDocumentWriter();
   const asOfReader = new SqliteInventoryAsOfReader(context.sqlite);
+  const turnoverReader = new SqliteInventoryTurnoverReader(context.sqlite);
   return {
     commands: new InventoryCommands(
       context.transactions,
@@ -60,6 +71,14 @@ export function createInventoryModule(
     asOfQueries: new InventoryAsOfQueries(asOfReader, context.system.today),
     asOfExport: new InventoryAsOfExport(
       asOfReader,
+      new SqliteReferenceStore(context.sqlite, context.system),
+      new XlsxSpreadsheetWriter(),
+      new DocumentQueries(new SqliteDocumentReader(context.sqlite)),
+      context.system.today,
+    ),
+    turnoverQueries: new InventoryTurnoverQueries(turnoverReader, context.system.today),
+    turnoverExport: new InventoryTurnoverExport(
+      turnoverReader,
       new SqliteReferenceStore(context.sqlite, context.system),
       new XlsxSpreadsheetWriter(),
       new DocumentQueries(new SqliteDocumentReader(context.sqlite)),
@@ -99,6 +118,17 @@ export function registerInventoryIpc(handle: Handle, module: InventoryModule): v
       asOf,
       filters,
       holderScope,
+      chooseDestination: module.files.chooseExportDestination,
+    });
+    if (exported.ok && exported.value.status === 'CREATED') {
+      module.files.rememberExportedFile(exported.value.filePath);
+    }
+    return exported;
+  });
+  handle(inventoryChannels.searchTurnover, (request) => module.turnoverQueries.search(request));
+  handle(inventoryChannels.exportTurnover, async (request) => {
+    const exported = await module.turnoverExport.execute({
+      request,
       chooseDestination: module.files.chooseExportDestination,
     });
     if (exported.ok && exported.value.status === 'CREATED') {

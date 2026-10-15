@@ -144,6 +144,44 @@ describe('typed IPC request schemas', () => {
     ).toBe(false);
   });
 
+  it('accepts a turnover search and export and rejects a malformed date, a service state or an unknown key', () => {
+    const period = { from: '2026-03-01', to: '2026-03-31' };
+    expect(
+      inventoryChannels.searchTurnover.request.safeParse({ query: '', ...period }).success,
+    ).toBe(true);
+    expect(
+      inventoryChannels.exportTurnover.request.safeParse({
+        query: '',
+        ...period,
+        locationId: 'loc-1',
+      }).success,
+    ).toBe(true);
+    expect(
+      inventoryChannels.searchTurnover.request.safeParse({
+        query: '',
+        from: '01.03.2026',
+        to: '2026-03-31',
+      }).success,
+    ).toBe(false);
+    expect(
+      inventoryChannels.searchTurnover.request.safeParse({ query: '', from: '2026-03-01' }).success,
+    ).toBe(false);
+    expect(
+      inventoryChannels.searchTurnover.request.safeParse({
+        query: '',
+        ...period,
+        serviceState: 'STORED',
+      }).success,
+    ).toBe(false);
+    expect(
+      inventoryChannels.exportTurnover.request.safeParse({
+        query: '',
+        ...period,
+        unexpectedPrivilege: 'ipcRenderer',
+      }).success,
+    ).toBe(false);
+  });
+
   it('rejects the withdrawn service state filter', () => {
     expect(
       inventoryChannels.search.request.safeParse({
@@ -1154,6 +1192,8 @@ describe('preload accounting API', () => {
       'exportList',
       'searchAsOf',
       'exportAsOf',
+      'searchTurnover',
+      'exportTurnover',
       'openExport',
     ]);
     expect(Object.keys(api.operations)).toEqual([
@@ -1364,6 +1404,18 @@ describe('preload accounting API', () => {
           api.inventory.exportAsOf({ query: '', asOf: '2026-03-10', holderScope: 'HOLDER' }),
         channel: inventoryChannels.exportAsOf.name,
         request: { query: '', asOf: '2026-03-10', holderScope: 'HOLDER' },
+      },
+      {
+        invoke: () =>
+          api.inventory.searchTurnover({ query: '', from: '2026-03-01', to: '2026-03-31' }),
+        channel: inventoryChannels.searchTurnover.name,
+        request: { query: '', from: '2026-03-01', to: '2026-03-31' },
+      },
+      {
+        invoke: () =>
+          api.inventory.exportTurnover({ query: '', from: '2026-03-01', to: '2026-03-31' }),
+        channel: inventoryChannels.exportTurnover.name,
+        request: { query: '', from: '2026-03-01', to: '2026-03-31' },
       },
       {
         invoke: () => api.inventory.openExport({ filePath: '/tmp/export.xlsx' }),
@@ -1990,6 +2042,7 @@ type TestIpcServices = {
   inventoryDocuments: InventoryModule['documents'];
   inventoryExport: InventoryModule['export'];
   inventoryAsOfExport: InventoryModule['asOfExport'];
+  inventoryTurnoverExport: InventoryModule['turnoverExport'];
   documentTemplates: DocumentTemplatesModule['templates'];
   documentTemplateQueries: DocumentTemplatesModule['queries'];
   templateRoles: DocumentTemplatesModule['roles'];
@@ -2059,6 +2112,12 @@ function createStubIpcServices(): TestIpcServices {
       execute: async () => ({
         ok: true,
         value: { status: 'CREATED', filePath: '/home/залишки.xlsx', rowCount: 1 },
+      }),
+    },
+    inventoryTurnoverExport: {
+      execute: async () => ({
+        ok: true,
+        value: { status: 'CREATED', filePath: '/home/turnover.xlsx', rowCount: 1 },
       }),
     },
     operations: {
@@ -2303,6 +2362,7 @@ function registerForTest(
         | 'inventoryDocuments'
         | 'inventoryExport'
         | 'inventoryAsOfExport'
+        | 'inventoryTurnoverExport'
         | 'documentTemplates'
         | 'documentTemplateQueries'
         | 'templateRoles'
@@ -2437,6 +2497,23 @@ function registerForTest(
         }),
       },
       asOfExport: services.inventoryAsOfExport ?? defaults.inventoryAsOfExport,
+      turnoverQueries: {
+        search: async () => ({
+          ok: true,
+          value: {
+            items: [],
+            totals: {
+              positionCount: 0,
+              openingValueMinor: 0,
+              receivedValueMinor: 0,
+              issuedValueMinor: 0,
+              closingValueMinor: 0,
+            },
+            hasContradiction: false,
+          },
+        }),
+      },
+      turnoverExport: services.inventoryTurnoverExport ?? defaults.inventoryTurnoverExport,
       files: {
         chooseExportDestination: capabilities.chooseExportDestination ?? (async () => null),
         rememberExportedFile: capabilities.rememberExportedFile ?? vi.fn(),
@@ -3602,9 +3679,7 @@ describe('IPC composition', () => {
       removeHandler: (channel) => removedChannels.push(channel),
     });
 
-    expect(removedChannels.sort()).toEqual(
-      [...accountingChannelNames()].sort(),
-    );
+    expect(removedChannels.sort()).toEqual([...accountingChannelNames()].sort());
   });
 
   it('wires real SQLite adapters into application capabilities', async () => {
@@ -3929,13 +4004,15 @@ describe('inventory export channel', () => {
   });
 
   it('passes the date and filters of an as-of export to its use case and remembers the file', async () => {
-    const execute = vi.fn(async (input: { chooseDestination: (name: string) => Promise<string | null> }) => {
-      await input.chooseDestination('Залишки на 10.03.2026.xlsx');
-      return {
-        ok: true as const,
-        value: { status: 'CREATED' as const, filePath: '/home/залишки.xlsx', rowCount: 2 },
-      };
-    });
+    const execute = vi.fn(
+      async (input: { chooseDestination: (name: string) => Promise<string | null> }) => {
+        await input.chooseDestination('Залишки на 10.03.2026.xlsx');
+        return {
+          ok: true as const,
+          value: { status: 'CREATED' as const, filePath: '/home/залишки.xlsx', rowCount: 2 },
+        };
+      },
+    );
     const chooseExportDestination = vi.fn(async () => '/home/залишки.xlsx');
     const rememberExportedFile = vi.fn();
     const { handlers } = registerForTest(
@@ -3960,6 +4037,41 @@ describe('inventory export channel', () => {
     expect(result).toEqual({
       ok: true,
       value: { status: 'CREATED', filePath: '/home/залишки.xlsx', rowCount: 2 },
+    });
+  });
+
+  it('passes the period and filters of a turnover export to its use case and remembers the file', async () => {
+    const execute = vi.fn(
+      async (input: { chooseDestination: (name: string) => Promise<string | null> }) => {
+        await input.chooseDestination('turnover.xlsx');
+        return {
+          ok: true as const,
+          value: { status: 'CREATED' as const, filePath: '/home/turnover.xlsx', rowCount: 2 },
+        };
+      },
+    );
+    const chooseExportDestination = vi.fn(async () => '/home/turnover.xlsx');
+    const rememberExportedFile = vi.fn();
+    const { handlers } = registerForTest(
+      { ...createStubIpcServices(), inventoryTurnoverExport: { execute } },
+      true,
+      { chooseExportDestination, rememberExportedFile },
+    );
+
+    const result = await handlers.get(inventoryChannels.exportTurnover.name)?.(
+      {} as IpcMainInvokeEvent,
+      { query: '', personId: 'person-1', from: '2026-03-01', to: '2026-03-31' },
+    );
+
+    expect(execute).toHaveBeenCalledWith({
+      request: { query: '', personId: 'person-1', from: '2026-03-01', to: '2026-03-31' },
+      chooseDestination: chooseExportDestination,
+    });
+    expect(chooseExportDestination).toHaveBeenCalledWith('turnover.xlsx');
+    expect(rememberExportedFile).toHaveBeenCalledWith('/home/turnover.xlsx');
+    expect(result).toEqual({
+      ok: true,
+      value: { status: 'CREATED', filePath: '/home/turnover.xlsx', rowCount: 2 },
     });
   });
 

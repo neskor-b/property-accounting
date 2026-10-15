@@ -249,6 +249,23 @@ const inventoryAsOfExportRequestSchema = inventoryExportListRequestSchema.extend
   asOf: asOfDateSchema,
 });
 
+const turnoverDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+// A real calendar date, start <= end and "not after today" are application rules: main answers
+// them with `TURNOVER_PERIOD_*`; the schema only fixes the wire format. No service-state filter:
+// a period has no single service state.
+const inventoryTurnoverRequestSchema = z.strictObject({
+  query: z.string(),
+  bookId: identifierSchema.optional(),
+  categoryId: identifierSchema.optional(),
+  sheet: z.string().optional(),
+  locationId: identifierSchema.optional(),
+  personId: identifierSchema.optional(),
+  documentId: identifierSchema.optional(),
+  state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
+  from: turnoverDateSchema,
+  to: turnoverDateSchema,
+});
+
 const inventoryOpenExportRequestSchema = z.strictObject({
   filePath: z.string().min(1),
 });
@@ -280,14 +297,7 @@ export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema
 export type InventoryExportListRequest = z.infer<typeof inventoryExportListRequestSchema>;
 export type InventoryAsOfSearchRequest = z.infer<typeof inventoryAsOfSearchRequestSchema>;
 export type InventoryAsOfExportRequest = z.infer<typeof inventoryAsOfExportRequestSchema>;
-/** A turnover statement request: the list's card and holder filters (no service state) and a period. */
-export type InventoryTurnoverRequest = Omit<
-  InventoryExportListRequest,
-  'holderScope' | 'serviceState'
-> & {
-  readonly from: string;
-  readonly to: string;
-};
+export type InventoryTurnoverRequest = z.infer<typeof inventoryTurnoverRequestSchema>;
 export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportRequestSchema>;
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
@@ -335,6 +345,14 @@ export const inventoryChannels = {
   exportAsOf: defineChannel<InventoryExportOutcomeDto>()({
     name: 'accounting:inventory:export-as-of',
     request: inventoryAsOfExportRequestSchema,
+  }),
+  searchTurnover: defineChannel<InventoryTurnoverDto>()({
+    name: 'accounting:inventory:search-turnover',
+    request: inventoryTurnoverRequestSchema,
+  }),
+  exportTurnover: defineChannel<InventoryExportOutcomeDto>()({
+    name: 'accounting:inventory:export-turnover',
+    request: inventoryTurnoverRequestSchema,
   }),
   openExport: defineChannel<InventoryExportOpenOutcomeDto>()({
     name: 'accounting:inventory:open-export',
