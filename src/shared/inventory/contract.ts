@@ -220,6 +220,7 @@ const inventoryUpdateRequestSchema = z.strictObject({
 
 export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema>;
 export type InventoryExportListRequest = z.infer<typeof inventoryExportListRequestSchema>;
+export type InventoryAsOfSearchRequest = InventorySearchRequest & { readonly asOf: string };
 export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportRequestSchema>;
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;

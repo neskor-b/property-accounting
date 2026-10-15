@@ -11,9 +11,9 @@ import type { InventoryFailure } from './failures';
 import { normalizeInventoryFilters } from './inventory-filters';
 import type {
   InventoryExportRow,
+  InventoryAsOfReadFailure,
   InventoryFilters,
   InventoryHolderScope,
-  InventoryReader,
   SpreadsheetCell,
   SpreadsheetRow,
   SpreadsheetTable,
@@ -125,7 +125,11 @@ export const inventoryListEdition: InventoryExportEdition = {
  */
 export class InventoryExport {
   public constructor(
-    private readonly reader: Pick<InventoryReader, 'listForExport'>,
+    private readonly reader: {
+      listForExport(
+        filters: InventoryFilters,
+      ): Result<readonly InventoryExportRow[], InventoryAsOfReadFailure>;
+    },
     private readonly references: ReferenceQuery,
     private readonly writer: SpreadsheetWriter,
     private readonly documents: Pick<DocumentQueries, 'list'>,
