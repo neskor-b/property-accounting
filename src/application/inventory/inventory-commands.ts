@@ -71,38 +71,46 @@ export class InventoryCommands<Transaction = unknown> {
     const id = this.system.createId();
     const written = await this.transactions.run<void, InventoryFailure>({
       persistenceFailure: storageFailure,
-      work: (transaction) => {
-        const validation = validateInventoryDetails(request);
-        if (!validation.ok) return validation;
-        const card: InventoryCardRecord = { ...validation.value, categoryId: request.categoryId };
-        const selectable = this.checkSelectable(transaction, { card, stored: null });
-        if (!selectable.ok) return selectable;
-        if (
-          this.cards.inventoryNumberTaken(transaction, {
-            inventoryNumber: card.inventoryNumber,
-            exceptId: null,
-          })
-        ) {
-          return err({
-            code: 'ACTIVE_INVENTORY_NUMBER_EXISTS',
-            message: 'Активна картка з таким інвентарним номером уже існує',
-          });
-        }
-        const documentId = request.attachedDocumentId;
-        if (
-          documentId !== null &&
-          !this.documents.documentExists(transaction, { id: documentId })
-        ) {
-          return err({ code: 'DOCUMENT_NOT_FOUND', message: 'Документ не знайдено' });
-        }
-        this.cards.insert(transaction, { id, card, timestamp: this.system.now() });
-        if (documentId !== null) {
-          this.documents.attach(transaction, { inventoryItemId: id, documentId });
-        }
-        return ok(undefined);
-      },
+      work: (transaction) => this.createInTransaction(transaction, { id, request }),
     });
     return written.ok ? this.readSummary(id) : written;
+  }
+
+  /**
+   * `create` inside a transaction the caller owns, for a business operation that creates several
+   * cards at once. Every check runs before the first write; a returned failure does not roll the
+   * transaction back, so the caller rolls it back when the operation spans more than this card.
+   */
+  public createInTransaction(
+    transaction: Transaction,
+    input: { readonly id: string; readonly request: InventoryCreateRequest },
+  ): Result<void, InventoryFailure> {
+    const { id, request } = input;
+    const validation = validateInventoryDetails(request);
+    if (!validation.ok) return validation;
+    const card: InventoryCardRecord = { ...validation.value, categoryId: request.categoryId };
+    const selectable = this.checkSelectable(transaction, { card, stored: null });
+    if (!selectable.ok) return selectable;
+    if (
+      this.cards.inventoryNumberTaken(transaction, {
+        inventoryNumber: card.inventoryNumber,
+        exceptId: null,
+      })
+    ) {
+      return err({
+        code: 'ACTIVE_INVENTORY_NUMBER_EXISTS',
+        message: 'Активна картка з таким інвентарним номером уже існує',
+      });
+    }
+    const documentId = request.attachedDocumentId;
+    if (documentId !== null && !this.documents.documentExists(transaction, { id: documentId })) {
+      return err({ code: 'DOCUMENT_NOT_FOUND', message: 'Документ не знайдено' });
+    }
+    this.cards.insert(transaction, { id, card, timestamp: this.system.now() });
+    if (documentId !== null) {
+      this.documents.attach(transaction, { inventoryItemId: id, documentId });
+    }
+    return ok(undefined);
   }
 
   public async update(

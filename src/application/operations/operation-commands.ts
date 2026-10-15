@@ -135,12 +135,21 @@ export class OperationCommands<Transaction> {
 
   /** Stores a new draft, or a posted operation together with its balance effect. */
   public post(draft: OperationDraft): Promise<Result<OperationRecord, OperationFailure>> {
+    return this.run((transaction) => this.postWithin(transaction, draft));
+  }
+
+  /**
+   * `post` inside a transaction the caller owns, for a business operation that posts several
+   * operations at once. A returned failure does not roll the transaction back; the caller does.
+   */
+  public postWithin(
+    transaction: Transaction,
+    draft: OperationDraft,
+  ): Result<OperationRecord, OperationFailure> {
     const operationId = this.system.createId();
-    return this.run((transaction) => {
-      const deltas = this.prepare(operationId, draft);
-      if (!deltas.ok) return deltas;
-      return this.postInTransaction(transaction, { operationId, draft, deltas: deltas.value });
-    });
+    const deltas = this.prepare(operationId, draft);
+    if (!deltas.ok) return deltas;
+    return this.postInTransaction(transaction, { operationId, draft, deltas: deltas.value });
   }
 
   /**
