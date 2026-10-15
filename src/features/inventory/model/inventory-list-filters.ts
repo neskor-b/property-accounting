@@ -96,25 +96,45 @@ export function inventoryFiltersFromParams(
   };
 }
 
+/** The filter part of every request that reads the list: sparse, an unset filter is omitted, never
+ * sent as `''`/`null`; `state` is omitted for its default `'ACTIVE'` too, since the backend
+ * already defaults to it when absent (`normalizeInventoryFilters` in
+ * `src/application/inventory/inventory-filters.ts`) — sending it explicitly would just be a second
+ * way to say the same thing. The list, its export and the card picker all build it here. */
+export function inventoryFilterRequestFields(
+  filters: InventoryFilterValues,
+): Pick<
+  InventoryExportListRequest,
+  | 'bookId'
+  | 'categoryId'
+  | 'sheet'
+  | 'locationId'
+  | 'personId'
+  | 'documentId'
+  | 'state'
+  | 'serviceState'
+> {
+  return {
+    ...(filters.bookId ? { bookId: filters.bookId } : {}),
+    ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+    ...(filters.sheet ? { sheet: filters.sheet } : {}),
+    ...(filters.locationId ? { locationId: filters.locationId } : {}),
+    ...(filters.personId ? { personId: filters.personId } : {}),
+    ...(filters.documentId ? { documentId: filters.documentId } : {}),
+    ...(filters.state !== 'ACTIVE' ? { state: filters.state } : {}),
+    ...(filters.serviceState ? { serviceState: filters.serviceState } : {}),
+  };
+}
+
 /** Converts route search params (plus a computed page offset) into the request shape the search
- * query sends over IPC. Sparse: an unset filter is omitted, never sent as `''`/`null`; `state` is
- * omitted for its default `'ACTIVE'` too, since the backend already defaults to it when absent
- * (`normalizeInventoryFilters` in `src/application/inventory/inventory-filters.ts`) — sending it explicitly would just be a second way to say
- * the same thing. */
+ * query sends over IPC. */
 export function inventorySearchRequestFrom(
   params: InventorySearchParams,
   offset: number,
 ): InventorySearchRequest {
   return {
     query: params.query,
-    ...(params.bookId ? { bookId: params.bookId } : {}),
-    ...(params.categoryId ? { categoryId: params.categoryId } : {}),
-    ...(params.sheet ? { sheet: params.sheet } : {}),
-    ...(params.locationId ? { locationId: params.locationId } : {}),
-    ...(params.personId ? { personId: params.personId } : {}),
-    ...(params.documentId ? { documentId: params.documentId } : {}),
-    ...(params.state !== 'ACTIVE' ? { state: params.state } : {}),
-    ...(params.serviceState ? { serviceState: params.serviceState } : {}),
+    ...inventoryFilterRequestFields(inventoryFiltersFromParams(params)),
     ...(params.sortKey ? { sort: { key: params.sortKey, direction: params.sortDirection } } : {}),
     limit: inventoryPageSize,
     offset,
@@ -132,14 +152,7 @@ export function inventoryExportListRequestFrom(
 ): InventoryExportListRequest {
   return {
     query,
-    ...(filters.bookId ? { bookId: filters.bookId } : {}),
-    ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
-    ...(filters.sheet ? { sheet: filters.sheet } : {}),
-    ...(filters.locationId ? { locationId: filters.locationId } : {}),
-    ...(filters.personId ? { personId: filters.personId } : {}),
-    ...(filters.documentId ? { documentId: filters.documentId } : {}),
-    ...(filters.state !== 'ACTIVE' ? { state: filters.state } : {}),
-    ...(filters.serviceState ? { serviceState: filters.serviceState } : {}),
+    ...inventoryFilterRequestFields(filters),
     holderScope,
   };
 }
@@ -183,6 +196,13 @@ export const clearedFilterValues: InventoryFilterValues = {
   state: 'ACTIVE',
   serviceState: null,
 };
+
+/** Whether any filter differs from its cleared value; `true` means chips are on screen. */
+export function hasAppliedFilters(filters: InventoryFilterValues): boolean {
+  return (Object.keys(clearedFilterValues) as (keyof InventoryFilterValues)[]).some(
+    (key) => filters[key] !== clearedFilterValues[key],
+  );
+}
 
 /** The filters after clearing exactly one of them; clearing the book also clears its sheet, as
  * the apply path does. */

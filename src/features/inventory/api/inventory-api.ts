@@ -181,21 +181,19 @@ export function useHolderInventoryLoader() {
     );
 }
 
-/** Every active card matching `query`, read in pages of the IPC limit, for «Вибрати все майно». */
-export function useActiveInventoryLoader() {
+/** Every card matching `request` (its paging is ignored), read in pages of the IPC limit, for
+ * «Вибрати все майно». */
+export function useMatchingInventoryLoader() {
   const queryClient = useQueryClient();
-  return async (query: string): Promise<readonly InventorySummaryDto[]> => {
+  return async (
+    request: Omit<InventorySearchRequest, 'limit' | 'offset'>,
+  ): Promise<readonly InventorySummaryDto[]> => {
     const pageLimit = 200;
     const cards: InventorySummaryDto[] = [];
     let total = 0;
     do {
       const page = await queryClient.fetchQuery({
-        ...inventorySearchOptions({
-          query,
-          limit: pageLimit,
-          offset: cards.length,
-          state: 'ACTIVE',
-        }),
+        ...inventorySearchOptions({ ...request, limit: pageLimit, offset: cards.length }),
         staleTime: 0,
       });
       cards.push(...page.items);

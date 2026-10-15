@@ -4,6 +4,7 @@ import { useInventorySearchQuery } from '../api/inventory-api';
 import {
   clearedFilterValues,
   filtersAfterClearing,
+  hasAppliedFilters,
   inventoryFilterPatch,
   inventoryFiltersFromParams,
   inventorySearchRequestFrom,
@@ -101,16 +102,7 @@ export function useInventorySearch() {
     applyFilters,
     clearFilter,
     clearFilters,
-    hasAppliedFilters: Boolean(
-      bookId ||
-      categoryId ||
-      sheet ||
-      locationId ||
-      personId ||
-      documentId ||
-      serviceState ||
-      state !== 'ACTIVE',
-    ),
+    hasAppliedFilters: hasAppliedFilters(filters),
     holderScope,
     setHolderScope,
     sort: sortKey ? { key: sortKey, direction: sortDirection } : null,
