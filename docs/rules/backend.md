@@ -45,6 +45,7 @@ A feature owns one or more `AccountingApi` namespaces, and a namespace belongs t
 | `inventory`                                                                                | `inventory` (with export and attached documents)                                          |
 | `data-quality`                                                                             | `dataQuality`                                                                             |
 | `labels`                                                                                   | `labels`                                                                                  |
+| `excel-import`                                                                             | `excelImport`                                                                             |
 | `document-templates`                                                                       | `documentTemplates`, `generatedDocuments`                                                 |
 | `record-tags`                                                                              | none; tag channels sit in `operations` and `documents`, handlers call `RecordTagCommands` |
 
