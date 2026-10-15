@@ -33,7 +33,13 @@ export class PdfLabelSheetWriter implements LabelSheetWriter {
         }
         return { svg, captionNumber: label.captionNumber, captionName: label.captionName };
       });
-      const bytes = await this.printHtmlToPdf(buildLabelSheetHtml({ labels }));
+      const bytes = await this.printHtmlToPdf(
+        buildLabelSheetHtml({
+          layout: input.sheet.layout,
+          startCell: input.sheet.startCell,
+          labels,
+        }),
+      );
       this.writeFile(input.destinationPath, bytes);
       return ok(undefined);
     } catch (error) {

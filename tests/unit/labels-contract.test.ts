@@ -15,6 +15,8 @@ function parse(request: unknown) {
 const valid = {
   cards: [{ inventoryItemId: id, copies: 1 }],
   fields: ['INVENTORY_NUMBER', 'NAME'],
+  layout: 'STANDARD',
+  startCell: 1,
 };
 
 describe('labels generate request', () => {
@@ -64,6 +66,18 @@ describe('labels generate request', () => {
     expect(parse({ ...valid, fields: [] }).success).toBe(false);
     expect(parse({ ...valid, fields: ['NAME', 'NAME'] }).success).toBe(false);
     expect(parse({ ...valid, fields: ['PHONE'] }).success).toBe(false);
+  });
+
+  it("accepts only known layouts and a start cell within the layout's sheet", () => {
+    expect(parse({ ...valid, layout: 'HUGE' }).success).toBe(false);
+    expect(parse({ ...valid, layout: 'STANDARD', startCell: 14 }).success).toBe(true);
+    expect(parse({ ...valid, layout: 'STANDARD', startCell: 15 }).success).toBe(false);
+    expect(parse({ ...valid, layout: 'SMALL', startCell: 18 }).success).toBe(true);
+    expect(parse({ ...valid, layout: 'LARGE', startCell: 5 }).success).toBe(true);
+    expect(parse({ ...valid, layout: 'LARGE', startCell: 6 }).success).toBe(false);
+    for (const startCell of [0, -1, 1.5]) {
+      expect(parse({ ...valid, startCell }).success).toBe(false);
+    }
   });
 
   it('titles every QR field', () => {
