@@ -1,0 +1,1 @@
+export { createDataQualityRoutes } from './routes';
