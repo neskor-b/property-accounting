@@ -4,10 +4,10 @@ import type {
   InventoryExportOutcomeDto,
   InventoryHolderDto,
 } from '../../shared/inventory/contract';
-import type { DocumentDto } from '../../shared/documents/contract';
 import type { DocumentQueries } from '../documents/document-queries';
 import type { ReferenceQuery } from '../references/reference-query';
 import type { InventoryFailure } from './failures';
+import { describeInventoryFilters, holderFilterSuffix } from './inventory-export-heading';
 import { normalizeInventoryFilters } from './inventory-filters';
 import type {
   InventoryExportRow,
@@ -34,18 +34,6 @@ const columns: SpreadsheetTable['columns'] = [
   { title: 'Місце зберігання', width: 24 },
   { title: 'Відповідальна особа', width: 24 },
 ];
-
-const stateHeadingLabels = {
-  ACTIVE: 'активні',
-  ARCHIVED: 'архівні',
-  ALL: 'усі',
-} as const;
-
-const serviceStateHeadingLabels = {
-  STORED: 'на зберіганні',
-  PARTIAL: 'частково в експлуатації',
-  IN_SERVICE: 'в експлуатації',
-} as const;
 
 function text(value: string): SpreadsheetCell {
   return { kind: 'TEXT', value };
@@ -82,14 +70,6 @@ type ExportLine = {
   readonly quantityMilli: number;
   readonly valueMinor: number;
 };
-
-/** The same label the document field and the filter chip show (§8.2). */
-function documentHeadingLabel(
-  document: Pick<DocumentDto, 'documentTypeName' | 'number' | 'documentDate'>,
-): string {
-  const label = `${document.documentTypeName} · ${document.number ?? 'Без номера'}`;
-  return document.documentDate ? `${label} · ${document.documentDate}` : label;
-}
 
 export function sanitizeFileNameFragment(value: string): string {
   return value.replace(/[\\/:*?"<>|]/g, ' ').trim();
@@ -173,31 +153,9 @@ export class InventoryExport {
   private async suggestFileName(
     filters: InventoryFilters,
   ): Promise<Result<string, InventoryFailure>> {
-    const holderNames = await this.resolveHolderFilterNames(filters);
-    if (!holderNames.ok) return holderNames;
-    const suffix = holderNames.value.length > 0 ? ` — ${holderNames.value.join(', ')}` : '';
-    return ok(this.edition.fileName({ holderSuffix: suffix, now: this.now() }));
-  }
-
-  private async resolveHolderFilterNames(
-    filters: InventoryFilters,
-  ): Promise<Result<readonly string[], InventoryFailure>> {
-    const names: string[] = [];
-    if (filters.locationId) {
-      const location = await this.references.get('LOCATION', filters.locationId);
-      if (!location.ok) return location;
-      if (location.value) {
-        names.push(location.value.name);
-      }
-    }
-    if (filters.personId) {
-      const person = await this.references.get('RESPONSIBLE_PERSON', filters.personId);
-      if (!person.ok) return person;
-      if (person.value) {
-        names.push(person.value.name);
-      }
-    }
-    return ok(names);
+    const suffix = await holderFilterSuffix(filters, this.references);
+    if (!suffix.ok) return suffix;
+    return ok(this.edition.fileName({ holderSuffix: suffix.value, now: this.now() }));
   }
 
   private async buildTable(
@@ -258,57 +216,13 @@ export class InventoryExport {
   private async buildHeading(
     filters: InventoryFilters,
   ): Promise<Result<readonly string[], InventoryFailure>> {
-    const lines: string[] = [this.edition.title];
-    if (filters.bookId) {
-      const book = await this.references.get('ACCOUNTING_BOOK', filters.bookId);
-      if (!book.ok) return book;
-      if (book.value) {
-        lines.push(`Книга обліку: ${book.value.name}`);
-      }
-    }
-    if (filters.sheet) {
-      lines.push(`Аркуш: ${filters.sheet}`);
-    }
-    if (filters.categoryId) {
-      const category = await this.references.get('INVENTORY_CATEGORY', filters.categoryId);
-      if (!category.ok) return category;
-      if (category.value) {
-        lines.push(`Категорія: ${category.value.name}`);
-      }
-    }
-    if (filters.locationId) {
-      const location = await this.references.get('LOCATION', filters.locationId);
-      if (!location.ok) return location;
-      if (location.value) {
-        lines.push(`Місце зберігання: ${location.value.name}`);
-      }
-    }
-    if (filters.personId) {
-      const person = await this.references.get('RESPONSIBLE_PERSON', filters.personId);
-      if (!person.ok) return person;
-      if (person.value) {
-        lines.push(`Відповідальна особа: ${person.value.name}`);
-      }
-    }
-    if (filters.documentId) {
-      const page = await this.documents.list({
-        query: '',
-        ids: [filters.documentId],
-        limit: 1,
-        offset: 0,
-      });
-      if (!page.ok) return page;
-      const document = page.value.items[0];
-      if (document) {
-        lines.push(`Документ: ${documentHeadingLabel(document)}`);
-      }
-    }
-    lines.push(`Стан: ${stateHeadingLabels[filters.state ?? 'ACTIVE']}`);
-    if (filters.serviceState) {
-      lines.push(`Експлуатація: ${serviceStateHeadingLabels[filters.serviceState]}`);
-    }
-    lines.push(...this.edition.closingLines(this.now()));
-    return ok(lines);
+    const described = await describeInventoryFilters({
+      filters,
+      references: this.references,
+      documents: this.documents,
+    });
+    if (!described.ok) return described;
+    return ok([this.edition.title, ...described.value, ...this.edition.closingLines(this.now())]);
   }
 
   private displayedQuantityMilli(

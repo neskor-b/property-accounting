@@ -15,6 +15,7 @@ import {
   sanitizeFileNameFragment,
   type InventoryExportEdition,
 } from './inventory-export';
+import { formatDateLabel } from './inventory-export-heading';
 import { normalizeInventoryFilters, normalizeInventorySearch } from './inventory-filters';
 import type {
   InventoryAsOfReader,
@@ -38,11 +39,6 @@ function checkAsOfDate(asOf: string, today: string): Result<string, InventoryFai
     });
   }
   return ok(asOf);
-}
-
-function formatDateLabel(calendarDate: string): string {
-  const [year, month, day] = calendarDate.split('-');
-  return `${day}.${month}.${year}`;
 }
 
 /** Screen reads of the catalog as of a date; never writes. */
