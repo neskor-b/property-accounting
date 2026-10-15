@@ -15,6 +15,7 @@ import { createResponsiblePeopleRoutes } from '../../features/responsible-people
 import { createDataRoutes } from '../../features/data';
 import { createToolsRoutes } from '../../features/tools';
 import { createDataQualityRoutes } from '../../features/data-quality';
+import { createLabelsRoutes } from '../../features/labels';
 import { createHelpRoutes } from '../../features/help';
 import {
   createDocumentTemplateRoutes,
@@ -36,6 +37,7 @@ export function createAppRouter(history: RouterHistory = createHashHistory()) {
     ...createDataRoutes(rootRoute),
     ...createToolsRoutes(rootRoute),
     ...createDataQualityRoutes(rootRoute),
+    ...createLabelsRoutes(rootRoute),
     ...createHelpRoutes(rootRoute),
     ...createDocumentTemplateRoutes(rootRoute),
   ]);

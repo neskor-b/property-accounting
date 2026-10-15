@@ -37,9 +37,13 @@ export const labelQrFieldTitles: Readonly<Record<LabelQrField, string>> = {
 export const labelGrids = ['3x8', '2x5', '4x12'] as const;
 export type LabelGrid = (typeof labelGrids)[number];
 
+/** Copies of one card and labels in one PDF; the screen repeats both for fast feedback. */
+export const maxLabelCopies = 100;
+export const maxLabelsPerSheet = 500;
+
 const labelCardSchema = z.strictObject({
   inventoryItemId: identifierSchema,
-  copies: z.number().int().min(1).max(100),
+  copies: z.number().int().min(1).max(maxLabelCopies),
 });
 
 const labelCodeSchema = z.discriminatedUnion('kind', [
@@ -57,7 +61,7 @@ const labelsGenerateRequestSchema = z.strictObject({
   cards: z
     .array(labelCardSchema)
     .min(1)
-    .max(500)
+    .max(maxLabelsPerSheet)
     .refine((cards) => new Set(cards.map((card) => card.inventoryItemId)).size === cards.length),
   code: labelCodeSchema,
   grid: z.enum(labelGrids),

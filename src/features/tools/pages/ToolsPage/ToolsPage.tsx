@@ -1,6 +1,7 @@
 import {
   FileTextOutlined,
   HistoryOutlined,
+  QrcodeOutlined,
   SafetyCertificateOutlined,
   TableOutlined,
 } from '@ant-design/icons';
@@ -34,6 +35,13 @@ const tools = [
       'Дрібні проблеми наповнення: картки без категорії чи ціни, схожі назви, особи без залишків, невикористані записи довідників',
     to: '/tools/data-quality',
     icon: SafetyCertificateOutlined,
+  },
+  {
+    title: 'Етикетки',
+    description:
+      'PDF-аркуш з QR-кодом або штрихкодом для наклеювання на майно; у QR можна закодувати обрані реквізити картки',
+    to: '/tools/labels',
+    icon: QrcodeOutlined,
   },
 ] as const;
 

@@ -6,14 +6,15 @@
  */
 import { err, ok, type Result } from '../../domain/result';
 import type { InventorySummaryDto } from '../../shared/inventory/contract';
-import type { LabelsGenerateOutcomeDto, LabelsGenerateRequest } from '../../shared/labels/contract';
+import {
+  maxLabelsPerSheet,
+  type LabelsGenerateOutcomeDto,
+  type LabelsGenerateRequest,
+} from '../../shared/labels/contract';
 import type { InventoryReader } from '../inventory/ports';
 import type { LabelFailure } from './failures';
 import { buildLabelSpec, type LabelSpec } from './label-content';
 import type { LabelSheetWriter } from './ports';
-
-/** One PDF holds at most this many labels. */
-export const maxLabelsPerSheet = 500;
 
 /** The id filter of a catalog search takes at most this many ids. */
 const searchChunkSize = 200;
