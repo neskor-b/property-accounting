@@ -13,7 +13,11 @@ import type {
 } from '../../../shared/inventory/contract';
 import { SqliteOperationJournal } from '../operations/sqlite-operation-journal';
 import { readCatalogOrFailure } from '../read-or-storage-failure';
-import { defaultSystem, SqliteInventoryReader, type CatalogSystem } from './sqlite-inventory-reader';
+import {
+  defaultSystem,
+  SqliteInventoryReader,
+  type CatalogSystem,
+} from './sqlite-inventory-reader';
 
 /** What one read sees: the reader over the date's snapshot and the shares that netted negative. */
 type DateSnapshot = {

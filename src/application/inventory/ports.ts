@@ -120,9 +120,7 @@ export interface InventoryReader {
 /** What a read as of a date can fail with: storage, an overflowing total, or a journal that
  * cannot be turned into balances. */
 export type InventoryAsOfReadFailure =
-  | InventoryReadFailure
-  | InconsistentJournalError
-  | BalanceQuantityRangeError;
+  InventoryReadFailure | InconsistentJournalError | BalanceQuantityRangeError;
 
 /**
  * The catalog as of a date: the same selection, filters and holder totals as `InventoryReader`,
