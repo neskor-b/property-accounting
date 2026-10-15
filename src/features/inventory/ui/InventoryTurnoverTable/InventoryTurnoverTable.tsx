@@ -1,4 +1,5 @@
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
+import { Link } from '@tanstack/react-router';
 import { Button, Empty, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
@@ -78,7 +79,15 @@ function IdentityCell({ row }: { readonly row: TurnoverTreeRow }) {
   const holderCount = row.children?.length ?? 0;
   return (
     <span className={styles.identity}>
-      <span className={styles.name}>{row.label}</span>
+      <span className={styles.name}>
+        {isCard ? (
+          <Link to="/inventory/$inventoryId" params={{ inventoryId: row.inventoryItemId }}>
+            {row.label}
+          </Link>
+        ) : (
+          row.label
+        )}
+      </span>
       <span className={styles.meta}>
         {isCard ? `${row.inventoryNumber} · ${row.unit}` : row.holderLabel}
       </span>

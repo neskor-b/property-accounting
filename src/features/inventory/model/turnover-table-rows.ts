@@ -12,6 +12,8 @@ import type {
 export type TurnoverTreeRow = {
   readonly key: string;
   readonly kind: 'CARD' | 'HOLDER';
+  /** The card the row belongs to; a card row's name opens it. */
+  readonly inventoryItemId: string;
   /** The card's name, or the holder's place. */
   readonly label: string;
   readonly inventoryNumber: string;
@@ -35,6 +37,7 @@ export function turnoverTreeRows(items: readonly InventoryTurnoverItemDto[]): Tu
     const card = {
       key: item.inventoryItemId,
       kind: 'CARD' as const,
+      inventoryItemId: item.inventoryItemId,
       label: item.name,
       inventoryNumber: item.inventoryNumber,
       unit: item.unit,
@@ -55,6 +58,7 @@ export function turnoverTreeRows(items: readonly InventoryTurnoverItemDto[]): Tu
       children: item.holders.map((holder): TurnoverTreeRow => ({
         key: `${item.inventoryItemId}:${holder.locationId}:${holder.personId ?? ''}`,
         kind: 'HOLDER',
+        inventoryItemId: item.inventoryItemId,
         label: holder.locationName,
         inventoryNumber: item.inventoryNumber,
         unit: item.unit,
