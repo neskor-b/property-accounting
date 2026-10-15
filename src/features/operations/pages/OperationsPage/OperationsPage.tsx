@@ -50,7 +50,7 @@ export function OperationsPage() {
         ) : (
           <OperationTable
             operations={journal.data?.items ?? []}
-            loading={journal.isLoading}
+            loading={journal.isFetching}
             page={page}
             pageSize={pageSize}
             total={journal.data?.total ?? 0}

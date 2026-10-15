@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   type QueryClient,
   queryOptions,
   useMutation,
@@ -64,8 +65,10 @@ function inventoryCardOptions(inventoryId: string) {
   });
 }
 
+/** While the next page, sort or filter loads, `data` keeps the previous result, so the table
+ * dims its rows under a spinner instead of collapsing to an empty state. */
 export function useInventorySearchQuery(parameters: InventorySearchParameters) {
-  return useQuery(inventorySearchOptions(parameters));
+  return useQuery({ ...inventorySearchOptions(parameters), placeholderData: keepPreviousData });
 }
 
 export function useInventoryCardQuery(inventoryId: string) {

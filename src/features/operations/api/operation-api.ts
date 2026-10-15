@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   type QueryClient,
   queryOptions,
   skipToken,
@@ -47,9 +48,11 @@ const operationKeys = {
 
 type ShareHolder = { readonly locationId: string; readonly personId: string | null };
 
+/** While the next page or filter loads, `data` keeps the previous result, so the table dims its
+ * rows under a spinner instead of collapsing to an empty state. */
 export function useOperationJournalQuery(parameters: OperationJournalRequest) {
-  return useQuery(
-    queryOptions({
+  return useQuery({
+    ...queryOptions({
       queryKey: operationKeys.list(parameters),
       queryFn: (): Promise<PageDto<OperationJournalRowDto>> =>
         invokeAccountingApi(
@@ -57,7 +60,8 @@ export function useOperationJournalQuery(parameters: OperationJournalRequest) {
           'Не вдалося завантажити журнал операцій',
         ),
     }),
-  );
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useOperationCardQuery(operationId: string) {

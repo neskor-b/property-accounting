@@ -56,7 +56,7 @@ export function DocumentsPage() {
         ) : (
           <DocumentTable
             documents={search.data?.items ?? []}
-            loading={search.isLoading}
+            loading={search.isFetching}
             page={page}
             pageSize={pageSize}
             total={search.data?.total ?? 0}

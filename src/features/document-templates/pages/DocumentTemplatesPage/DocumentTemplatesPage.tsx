@@ -106,7 +106,7 @@ export function DocumentTemplatesPage() {
       ) : (
         <GeneratedDocumentTable
           documents={generated.search.data?.items ?? []}
-          loading={generated.search.isLoading}
+          loading={generated.search.isFetching}
           page={generated.page}
           pageSize={generated.pageSize}
           total={generated.search.data?.total ?? 0}

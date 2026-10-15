@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   queryOptions,
   useMutation,
   useQuery,
@@ -227,9 +228,11 @@ export function useInflectionPreviewQuery(items: readonly InflectionRequestDto[]
   );
 }
 
+/** While the next page or filter loads, `data` keeps the previous result, so the table dims its
+ * rows under a spinner instead of collapsing to an empty state. */
 export function useGeneratedDocumentListQuery(request: GeneratedDocumentSearchRequest) {
-  return useQuery(
-    queryOptions({
+  return useQuery({
+    ...queryOptions({
       queryKey: generatedKeys.list(request),
       queryFn: () =>
         invokeAccountingApi(
@@ -237,7 +240,8 @@ export function useGeneratedDocumentListQuery(request: GeneratedDocumentSearchRe
           'Не вдалося завантажити сформовані документи',
         ),
     }),
-  );
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useGeneratedDocumentValuesQuery(id: string | undefined) {

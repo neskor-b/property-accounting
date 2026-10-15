@@ -1,5 +1,6 @@
 import { invalidateInventoryCards } from '../../inventory';
 import {
+  keepPreviousData,
   type QueryClient,
   queryOptions,
   useMutation,
@@ -43,9 +44,11 @@ const documentKeys = {
   summary: (documentId: string) => [...documentKeys.summaries(), documentId] as const,
 };
 
+/** While the next page or filter loads, `data` keeps the previous result, so the table dims its
+ * rows under a spinner instead of collapsing to an empty state. */
 export function useDocumentSearchQuery(parameters: DocumentSearchParameters) {
-  return useQuery(
-    queryOptions({
+  return useQuery({
+    ...queryOptions({
       queryKey: documentKeys.list(parameters),
       queryFn: (): Promise<PageDto<DocumentDto>> =>
         invokeAccountingApi(
@@ -53,7 +56,8 @@ export function useDocumentSearchQuery(parameters: DocumentSearchParameters) {
           'Не вдалося завантажити документи',
         ),
     }),
-  );
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useDocumentCardQuery(documentId: string) {
