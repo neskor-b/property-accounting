@@ -1,0 +1,13 @@
+.hint {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.cluster {
+  margin-top: 12px;
+}
+
+.list {
+  margin: 4px 0 0;
+  padding-inline-start: 20px;
+}

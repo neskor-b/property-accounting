@@ -1,4 +1,9 @@
 import { homeChannels } from '../../src/shared/home/contract';
+import { dataQualityChannels } from '../../src/shared/data-quality/contract';
+import {
+  registerDataQualityIpc,
+  type DataQualityModule,
+} from '../../src/main/modules/data-quality';
 import { registerHomeIpc, createHomeModule, type HomeModule } from '../../src/main/modules/home';
 import { dataChannels } from '../../src/shared/data/contract';
 import { registerDataIpc, type DataModule } from '../../src/main/modules/data';
@@ -1180,6 +1185,7 @@ describe('preload accounting API', () => {
       'operationTypes',
       'responsiblePeople',
       'references',
+      'dataQuality',
     ]);
     expect(Object.keys(api.inventory)).toEqual([
       'attachDocument',
@@ -1251,6 +1257,7 @@ describe('preload accounting API', () => {
       'relaunch',
     ]);
     expect(Object.keys(api.home)).toEqual(['getDashboard']);
+    expect(Object.keys(api.dataQuality)).toEqual(['report']);
     expect(Object.keys(api.documentTemplates)).toEqual([
       'list',
       'get',
@@ -1767,6 +1774,11 @@ describe('preload accounting API', () => {
         request: undefined,
       },
       {
+        invoke: () => api.dataQuality.report(),
+        channel: dataQualityChannels.report.name,
+        request: undefined,
+      },
+      {
         invoke: () => api.documentTemplates.list({}),
         channel: documentTemplatesChannels.list.name,
         request: {},
@@ -2027,6 +2039,7 @@ const documentTypeStatusDto = {
 
 type TestIpcServices = {
   home: HomeModule['queries'];
+  dataQuality: DataQualityModule['queries'];
   data: DataModule['commands'] & DataModule['queries'];
   operations: OperationsModule['commands'];
   operationQueries: OperationsModule['queries'];
@@ -2238,6 +2251,12 @@ function createStubIpcServices(): TestIpcServices {
         },
       }),
     },
+    dataQuality: {
+      report: async () => ({
+        ok: true,
+        value: { checkedAt: '2026-10-16T09:30:00.000Z', groups: [] },
+      }),
+    },
     home: {
       getDashboard: async () => ({
         ok: true,
@@ -2363,6 +2382,7 @@ function registerForTest(
         | 'inventoryExport'
         | 'inventoryAsOfExport'
         | 'inventoryTurnoverExport'
+        | 'dataQuality'
         | 'documentTemplates'
         | 'documentTemplateQueries'
         | 'templateRoles'
@@ -2400,6 +2420,14 @@ function registerForTest(
       diagnostics,
     }),
     { queries: services.home },
+  );
+  registerDataQualityIpc(
+    createHandle({
+      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+      isTrustedSender: () => trusted,
+      diagnostics,
+    }),
+    { queries: services.dataQuality ?? defaults.dataQuality },
   );
   registerDataIpc(
     createHandle({
@@ -2549,12 +2577,27 @@ function servicesWithInventoryExport(
 }
 
 describe('main-process IPC handlers', () => {
+  it('answers the data quality report without a request', async () => {
+    const { handlers } = registerForTest(createStubIpcServices());
+
+    const result = await handlers.get(dataQualityChannels.report.name)?.(
+      {} as IpcMainInvokeEvent,
+      undefined,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      value: { checkedAt: '2026-10-16T09:30:00.000Z', groups: [] },
+    });
+  });
+
   it('registers exactly the typed channel allowlist', () => {
     const { handlers } = registerForTest(createStubIpcServices());
 
     expect([...handlers.keys()].sort()).toEqual(
       [
         ...Object.values(homeChannels).map((channel) => channel.name),
+        ...Object.values(dataQualityChannels).map((channel) => channel.name),
         ...Object.values(dataChannels).map((channel) => channel.name),
         ...Object.values(documentTemplatesChannels).map((channel) => channel.name),
         ...Object.values(generatedDocumentsChannels).map((channel) => channel.name),

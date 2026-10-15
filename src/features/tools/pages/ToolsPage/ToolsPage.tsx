@@ -1,4 +1,9 @@
-import { FileTextOutlined, HistoryOutlined, TableOutlined } from '@ant-design/icons';
+import {
+  FileTextOutlined,
+  HistoryOutlined,
+  SafetyCertificateOutlined,
+  TableOutlined,
+} from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { Page } from '../../../../renderer/lib/components';
 import styles from './ToolsPage.module.css';
@@ -22,6 +27,13 @@ const tools = [
       'Залишок на початок, надійшло, вибуло й залишок на кінець за період для звітів бухгалтерії, з експортом у XLSX',
     to: '/tools/turnover',
     icon: TableOutlined,
+  },
+  {
+    title: 'Перевірка даних',
+    description:
+      'Дрібні проблеми наповнення: картки без категорії чи ціни, схожі назви, особи без залишків, невикористані записи довідників',
+    to: '/tools/data-quality',
+    icon: SafetyCertificateOutlined,
   },
 ] as const;
 
