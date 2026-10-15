@@ -1,6 +1,7 @@
 import { homeChannels } from '../../src/shared/home/contract';
 import { dataQualityChannels } from '../../src/shared/data-quality/contract';
 import { labelsChannels } from '../../src/shared/labels/contract';
+import { excelImportChannels } from '../../src/shared/excel-import/contract';
 import { registerLabelsIpc, type LabelsModule } from '../../src/main/modules/labels';
 import {
   registerDataQualityIpc,
@@ -1177,6 +1178,34 @@ const labelsRequest = {
   layout: 'STANDARD' as const,
 };
 
+const excelImportSource = { filePath: '/tmp/a.xlsx', sheet: 'Аркуш1', headerRow: 1 };
+const excelImportMapping = {
+  INVENTORY_NUMBER: { kind: 'NONE' as const },
+  NAME: { kind: 'COLUMN' as const, column: 0 },
+  UNIT: { kind: 'COLUMN' as const, column: 1 },
+  PRICE: { kind: 'COLUMN' as const, column: 2 },
+  QUANTITY: { kind: 'COLUMN' as const, column: 3 },
+  LOCATION: { kind: 'FIXED' as const, value: 'Склад' },
+  PERSON: { kind: 'NONE' as const },
+  BOOK: { kind: 'NONE' as const },
+  SHEET: { kind: 'NONE' as const },
+  CATEGORY: { kind: 'NONE' as const },
+};
+const excelImportRequest = {
+  source: excelImportSource,
+  mapping: excelImportMapping,
+  parameters: {
+    operationTypeId: 'type-1',
+    operationDate: '2026-10-15',
+    basisDocumentId: null,
+    existingCardPolicy: 'SKIP' as const,
+    writeOffOperationTypeId: null,
+    writeOffBasisDocumentId: null,
+  },
+  decisions: { rows: [], references: [] },
+  overrides: [],
+};
+
 describe('preload accounting API', () => {
   it('exposes only frozen AccountingApi capabilities', () => {
     const api = createAccountingApi(async () => ({ ok: true, value: undefined }));
@@ -1196,6 +1225,7 @@ describe('preload accounting API', () => {
       'references',
       'dataQuality',
       'labels',
+      'excelImport',
     ]);
     expect(Object.keys(api.inventory)).toEqual([
       'attachDocument',
@@ -1269,6 +1299,7 @@ describe('preload accounting API', () => {
     expect(Object.keys(api.home)).toEqual(['getDashboard']);
     expect(Object.keys(api.dataQuality)).toEqual(['report']);
     expect(Object.keys(api.labels)).toEqual(['generate']);
+    expect(Object.keys(api.excelImport)).toEqual(['inspect', 'reconcile', 'preview', 'commit']);
     expect(Object.keys(api.documentTemplates)).toEqual([
       'list',
       'get',
@@ -1793,6 +1824,27 @@ describe('preload accounting API', () => {
         invoke: () => api.labels.generate(labelsRequest),
         channel: labelsChannels.generate.name,
         request: labelsRequest,
+      },
+      {
+        invoke: () => api.excelImport.inspect({ filePath: null, sheet: null, headerRow: null }),
+        channel: excelImportChannels.inspect.name,
+        request: { filePath: null, sheet: null, headerRow: null },
+      },
+      {
+        invoke: () =>
+          api.excelImport.reconcile({ source: excelImportSource, mapping: excelImportMapping }),
+        channel: excelImportChannels.reconcile.name,
+        request: { source: excelImportSource, mapping: excelImportMapping },
+      },
+      {
+        invoke: () => api.excelImport.preview(excelImportRequest),
+        channel: excelImportChannels.preview.name,
+        request: excelImportRequest,
+      },
+      {
+        invoke: () => api.excelImport.commit(excelImportRequest),
+        channel: excelImportChannels.commit.name,
+        request: excelImportRequest,
       },
       {
         invoke: () => api.documentTemplates.list({}),

@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest';
+import { excelImportChannels } from '../../src/shared/excel-import/contract';
+
+const column = (index: number) => ({ kind: 'COLUMN' as const, column: index });
+const none = { kind: 'NONE' as const };
+
+const mapping = {
+  INVENTORY_NUMBER: column(0),
+  NAME: column(1),
+  UNIT: column(2),
+  PRICE: column(3),
+  QUANTITY: column(4),
+  LOCATION: { kind: 'FIXED' as const, value: 'Склад' },
+  PERSON: none,
+  BOOK: none,
+  SHEET: none,
+  CATEGORY: none,
+};
+const source = { filePath: '/tmp/a.xlsx', sheet: 'Аркуш1', headerRow: 1 };
+const parameters = {
+  operationTypeId: 'type-1',
+  operationDate: '2026-10-15',
+  basisDocumentId: null,
+  existingCardPolicy: 'SKIP' as const,
+  writeOffOperationTypeId: null,
+  writeOffBasisDocumentId: null,
+};
+const importRequest = {
+  source,
+  mapping,
+  parameters,
+  decisions: { rows: [], references: [] },
+  overrides: [],
+};
+
+describe('excelImport channels', () => {
+  it('accepts a file dialog request and a re-read request', () => {
+    const { request } = excelImportChannels.inspect;
+    expect(request.safeParse({ filePath: null, sheet: null, headerRow: null }).success).toBe(true);
+    expect(request.safeParse({ filePath: '/a.xlsx', sheet: 'А', headerRow: 3 }).success).toBe(true);
+  });
+
+  it('accepts a reconciliation that maps only a quantity and a name', () => {
+    const reconcile = {
+      source,
+      mapping: { ...mapping, INVENTORY_NUMBER: none, UNIT: none, PRICE: none, LOCATION: none },
+    };
+    expect(excelImportChannels.reconcile.request.safeParse(reconcile).success).toBe(true);
+  });
+
+  it('accepts a complete import request on preview and commit', () => {
+    expect(excelImportChannels.preview.request.safeParse(importRequest).success).toBe(true);
+    expect(excelImportChannels.commit.request.safeParse(importRequest).success).toBe(true);
+  });
+
+  it('rejects unknown keys', () => {
+    expect(
+      excelImportChannels.preview.request.safeParse({ ...importRequest, extra: 1 }).success,
+    ).toBe(false);
+    expect(
+      excelImportChannels.inspect.request.safeParse({
+        filePath: null,
+        sheet: null,
+        headerRow: null,
+        extra: 1,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('rejects a mapping that lacks what the tool needs', () => {
+    const withoutQuantity = { ...importRequest, mapping: { ...mapping, QUANTITY: none } };
+    expect(excelImportChannels.commit.request.safeParse(withoutQuantity).success).toBe(false);
+    const noIdentity = {
+      source,
+      mapping: { ...mapping, INVENTORY_NUMBER: none, NAME: none },
+    };
+    expect(excelImportChannels.reconcile.request.safeParse(noIdentity).success).toBe(false);
+  });
+
+  it('allows one fixed value only for the place and the person', () => {
+    const fixedName = {
+      ...importRequest,
+      mapping: { ...mapping, NAME: { kind: 'FIXED' as const, value: 'X' } },
+    };
+    expect(excelImportChannels.preview.request.safeParse(fixedName).success).toBe(false);
+  });
+
+  it('rejects a heading row beyond the limit, a bad date and an unknown policy', () => {
+    const farHeader = { ...importRequest, source: { ...source, headerRow: 16 } };
+    const badDate = { ...importRequest, parameters: { ...parameters, operationDate: '2026-02-30' } };
+    const badPolicy = {
+      ...importRequest,
+      parameters: { ...parameters, existingCardPolicy: 'ADD_QUANTITY' },
+    };
+    for (const request of [farHeader, badDate, badPolicy]) {
+      expect(excelImportChannels.preview.request.safeParse(request).success).toBe(false);
+    }
+  });
+
+  it('rejects a USE_CARD decision without a number', () => {
+    const decision = { row: 2, problem: 'AMBIGUOUS_CARD', action: { kind: 'USE_CARD' } };
+    const request = { ...importRequest, decisions: { rows: [decision], references: [] } };
+    expect(excelImportChannels.preview.request.safeParse(request).success).toBe(false);
+  });
+
+  it('names its channels under one prefix', () => {
+    expect(Object.values(excelImportChannels).map((channel) => channel.name)).toEqual([
+      'accounting:excel-import:inspect',
+      'accounting:excel-import:reconcile',
+      'accounting:excel-import:preview',
+      'accounting:excel-import:commit',
+    ]);
+  });
+});
