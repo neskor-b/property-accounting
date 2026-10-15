@@ -10,8 +10,8 @@ const label = (suffix: string) => ({
 
 const many = (count: number) => Array.from({ length: count }, (_, index) => label(String(index)));
 
-function build(layout: LabelLayout, count: number, startCell = 1): string {
-  return buildLabelSheetHtml({ layout, startCell, labels: many(count) });
+function build(layout: LabelLayout, count: number): string {
+  return buildLabelSheetHtml({ layout, labels: many(count) });
 }
 
 function pages(html: string): number {
@@ -58,24 +58,6 @@ describe('buildLabelSheetHtml', () => {
     expect(cutLines(build('LARGE', 1))).toBe(5);
   });
 
-  it('leaves the cells before the start cell empty and shifts the labels', () => {
-    const html = build('STANDARD', 2, 4);
-    expect(html.split('<div class="label"></div>').length - 1).toBe(3);
-    expect(html.split('class="text"').length - 1).toBe(2);
-  });
-
-  it('moves labels that no longer fit the first sheet to a second one', () => {
-    expect(pages(build('STANDARD', 2, 14))).toBe(2);
-    expect(pages(build('STANDARD', 1, 14))).toBe(1);
-  });
-
-  it('draws no cut lines over rows that precede the first label', () => {
-    // Start at cell 3 = row 2 of 2 columns: rows 0 and 1 stay unmarked, 1 row is cut.
-    const html = build('STANDARD', 1, 5);
-    expect(cutLines(html)).toBe(7);
-    expect(html).not.toContain('top:22.5mm;width:210mm');
-  });
-
   it('puts the text zone before the QR in each strip', () => {
     const html = build('STANDARD', 1);
     expect(html.indexOf('class="text"')).toBeLessThan(html.indexOf('class="qr"'));
@@ -84,7 +66,6 @@ describe('buildLabelSheetHtml', () => {
   it('escapes captions', () => {
     const html = buildLabelSheetHtml({
       layout: 'STANDARD',
-      startCell: 1,
       labels: [{ svg: '<svg></svg>', captionNumber: 'A&B', captionName: '<b>"x"</b>' }],
     });
     expect(html).toContain('A&amp;B');

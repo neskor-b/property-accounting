@@ -1,6 +1,6 @@
 /**
  * The `labels` namespace: one channel that builds a PDF sheet of inventory labels. `cards` name
- * the cards and how many copies of each; `fields` say what the QR code on a label carries; `layout` picks the strip size and `startCell` the first free cell of the first sheet (1-based, so a partly used sheet can be printed again).
+ * the cards and how many copies of each; `fields` say what the QR code on a label carries; `layout` picks the strip size.
  * Both main and the renderer read the QR field list and its titles from here, so the checkbox
  * text and the line prefix inside the code cannot drift apart.
  */
@@ -101,23 +101,18 @@ const labelCardSchema = z.strictObject({
   copies: z.number().int().min(1).max(maxLabelCopies),
 });
 
-const labelsGenerateRequestSchema = z
-  .strictObject({
-    cards: z
-      .array(labelCardSchema)
-      .min(1)
-      .max(maxLabelsPerSheet)
-      .refine((cards) => new Set(cards.map((card) => card.inventoryItemId)).size === cards.length),
-    fields: z
-      .array(z.enum(labelQrFields))
-      .min(1)
-      .refine((fields) => new Set(fields).size === fields.length),
-    layout: z.enum(labelLayouts),
-    startCell: z.number().int().min(1),
-  })
-  .refine((request) => request.startCell <= labelsPerSheet(request.layout), {
-    path: ['startCell'],
-  });
+const labelsGenerateRequestSchema = z.strictObject({
+  cards: z
+    .array(labelCardSchema)
+    .min(1)
+    .max(maxLabelsPerSheet)
+    .refine((cards) => new Set(cards.map((card) => card.inventoryItemId)).size === cards.length),
+  fields: z
+    .array(z.enum(labelQrFields))
+    .min(1)
+    .refine((fields) => new Set(fields).size === fields.length),
+  layout: z.enum(labelLayouts),
+});
 
 export type LabelsGenerateRequest = z.infer<typeof labelsGenerateRequestSchema>;
 

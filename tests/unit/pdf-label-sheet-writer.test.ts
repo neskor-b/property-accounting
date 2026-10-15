@@ -4,7 +4,6 @@ import type { LabelSheet } from '../../src/application/labels/ports';
 
 const sheet: LabelSheet = {
   layout: 'STANDARD',
-  startCell: 1,
   labels: [{ payload: 'Найменування: Стілець', captionNumber: 'N-1', captionName: 'Стілець' }],
 };
 

@@ -1,6 +1,5 @@
-import { Checkbox, InputNumber, Select } from 'antd';
-import { useFormContext, useWatch } from 'react-hook-form';
-import { formFieldFor, InfoHint } from '../../../../renderer/lib/components';
+import { Checkbox, Select } from 'antd';
+import { formFieldFor } from '../../../../renderer/lib/components';
 import {
   labelLayouts,
   labelQrFields,
@@ -18,12 +17,8 @@ const layoutTitles: Readonly<Record<LabelLayout, string>> = {
   LARGE: 'Крупна — QR 44 мм',
 };
 
-/** What the QR code carries, how big the strips are and where on the first sheet printing starts. */
+/** What the QR code carries and how big the strips are. */
 export function LabelSettings() {
-  const { setValue, getValues } = useFormContext<LabelFormValues>();
-  const layout = useWatch<LabelFormValues, 'layout'>({ name: 'layout' });
-  const capacity = labelsPerSheet(layout);
-
   return (
     <>
       <Field name="fields" id="label-fields" label="Що кодувати">
@@ -47,33 +42,6 @@ export function LabelSettings() {
               value,
               label: `${layoutTitles[value]} (${labelsPerSheet(value)} на аркуші)`,
             }))}
-            onChange={(value: LabelLayout) => {
-              field.onChange(value);
-              if (getValues('startCell') > labelsPerSheet(value)) setValue('startCell', 1);
-            }}
-          />
-        )}
-      </Field>
-      <Field
-        name="startCell"
-        id="label-start-cell"
-        label={
-          <>
-            Почати з клітинки №{' '}
-            <InfoHint text="Номер клітинки на першому аркуші, з якої почнеться друк. Якщо аркуш уже частково використано, вкажіть першу вільну клітинку: заповнені місця залишаться порожніми, а лінії різання не пройдуть над уже використаними рядками. Клітинки рахуються зліва направо, зверху вниз." />
-          </>
-        }
-      >
-        {(field) => (
-          <InputNumber
-            id="label-start-cell"
-            min={1}
-            max={capacity}
-            precision={0}
-            value={field.value}
-            onChange={(value) => field.onChange(value ?? 0)}
-            onBlur={field.onBlur}
-            addonAfter={`із ${capacity}`}
           />
         )}
       </Field>

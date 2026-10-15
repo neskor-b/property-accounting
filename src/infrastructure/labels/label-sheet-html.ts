@@ -2,10 +2,8 @@
  * The printable page for a label sheet: A4 sections of strips, each a text zone (number and name)
  * beside a square QR zone; the layout fixes their size and count. Cut lines are drawn across the
  * whole used area instead of around each label, so a guillotine needs a few straight cuts, and
- * the QR zone's edge is one of those lines. `startCell` leaves the first cells of the first sheet
- * empty, for a sheet that was printed on before; rows above the first label get no cut lines.
- * Nothing here is interactive — the page is printed once and discarded — so a strict content
- * security policy forbids scripts and remote loads.
+ * the QR zone's edge is one of those lines. Nothing here is interactive — the page is printed
+ * once and discarded — so a strict content security policy forbids scripts and remote loads.
  */
 import { labelLayoutSpecs, labelsPerSheet, type LabelLayout } from '../../shared/labels/contract';
 
@@ -27,8 +25,7 @@ function escapeHtml(text: string): string {
     .replaceAll('"', '&quot;');
 }
 
-function labelHtml(label: PrintableLabel | null): string {
-  if (label === null) return '<div class="label"></div>';
+function labelHtml(label: PrintableLabel): string {
   return (
     '<div class="label">' +
     '<div class="text">' +
@@ -40,19 +37,15 @@ function labelHtml(label: PrintableLabel | null): string {
   );
 }
 
-/** Full-length lines over rows `firstRow..lastRow`: row borders, column borders and QR edges. */
-function cutLinesHtml(
-  layout: LabelLayout,
-  rows: { readonly first: number; readonly last: number },
-): string {
-  const { columns, rows: sheetRows, stripWidth, stripHeight } = labelLayoutSpecs[layout];
+/** Full-length lines over the first `usedRows` rows: row borders, column borders and QR edges. */
+function cutLinesHtml(layout: LabelLayout, usedRows: number): string {
+  const { columns, rows, stripWidth, stripHeight } = labelLayoutSpecs[layout];
   const marginLeft = (pageWidth - columns * stripWidth) / 2;
-  const marginTop = (pageHeight - sheetRows * stripHeight) / 2;
-  const top = marginTop + rows.first * stripHeight;
-  const height = (rows.last - rows.first + 1) * stripHeight;
-  const horizontal = Array.from({ length: rows.last - rows.first + 2 }, (_, index) => {
-    const y = top + index * stripHeight;
-    return `<i class="cut" style="left:0;top:${y}mm;width:${pageWidth}mm;height:0;border-top-width:${lineWidth}mm"></i>`;
+  const marginTop = (pageHeight - rows * stripHeight) / 2;
+  const height = usedRows * stripHeight;
+  const horizontal = Array.from({ length: usedRows + 1 }, (_, row) => {
+    const top = marginTop + row * stripHeight;
+    return `<i class="cut" style="left:0;top:${top}mm;width:${pageWidth}mm;height:0;border-top-width:${lineWidth}mm"></i>`;
   });
   const verticalXs = Array.from({ length: columns }, (_, column) => {
     const left = marginLeft + column * stripWidth;
@@ -61,14 +54,13 @@ function cutLinesHtml(
   verticalXs.push(marginLeft + columns * stripWidth);
   const vertical = verticalXs.map(
     (left) =>
-      `<i class="cut" style="left:${left}mm;top:${top}mm;width:0;height:${height}mm;border-left-width:${lineWidth}mm"></i>`,
+      `<i class="cut" style="left:${left}mm;top:${marginTop}mm;width:0;height:${height}mm;border-left-width:${lineWidth}mm"></i>`,
   );
   return [...horizontal, ...vertical].join('');
 }
 
 export function buildLabelSheetHtml(input: {
   readonly layout: LabelLayout;
-  readonly startCell: number;
   readonly labels: readonly PrintableLabel[];
 }): string {
   const spec = labelLayoutSpecs[input.layout];
@@ -76,18 +68,10 @@ export function buildLabelSheetHtml(input: {
   const perPage = labelsPerSheet(input.layout);
   const marginLeft = (pageWidth - columns * stripWidth) / 2;
   const marginTop = (pageHeight - rows * stripHeight) / 2;
-  const slots: (PrintableLabel | null)[] = [
-    ...Array.from({ length: input.startCell - 1 }, () => null),
-    ...input.labels,
-  ];
   const pages: string[] = [];
-  for (let start = 0; start < slots.length; start += perPage) {
-    const onPage = slots.slice(start, start + perPage);
-    const firstLabel = onPage.findIndex((slot) => slot !== null);
-    const cuts = cutLinesHtml(input.layout, {
-      first: Math.floor(firstLabel / columns),
-      last: Math.ceil(onPage.length / columns) - 1,
-    });
+  for (let start = 0; start < input.labels.length; start += perPage) {
+    const onPage = input.labels.slice(start, start + perPage);
+    const cuts = cutLinesHtml(input.layout, Math.ceil(onPage.length / columns));
     pages.push(
       `<section class="page">${cuts}<div class="strips">${onPage.map(labelHtml).join('')}</div></section>`,
     );

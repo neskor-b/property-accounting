@@ -36,7 +36,6 @@ export class PdfLabelSheetWriter implements LabelSheetWriter {
       const bytes = await this.printHtmlToPdf(
         buildLabelSheetHtml({
           layout: input.sheet.layout,
-          startCell: input.sheet.startCell,
           labels,
         }),
       );

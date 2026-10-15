@@ -1175,7 +1175,6 @@ const labelsRequest = {
   cards: [{ inventoryItemId: 'card-1', copies: 2 }],
   fields: ['INVENTORY_NUMBER' as const, 'NAME' as const],
   layout: 'STANDARD' as const,
-  startCell: 1,
 };
 
 describe('preload accounting API', () => {

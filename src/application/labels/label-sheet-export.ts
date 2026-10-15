@@ -65,7 +65,7 @@ export class LabelSheetExport {
     if (destinationPath === null) return ok({ status: 'CANCELLED' });
     const written = await this.writer.write({
       destinationPath,
-      sheet: { layout: request.layout, startCell: request.startCell, labels },
+      sheet: { layout: request.layout, labels },
     });
     if (!written.ok) return written;
     return ok({ status: 'CREATED', filePath: destinationPath, labelCount: labels.length });

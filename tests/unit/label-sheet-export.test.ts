@@ -68,7 +68,6 @@ function request(
     cards,
     fields: ['INVENTORY_NUMBER', 'NAME'],
     layout: 'STANDARD',
-    startCell: 1,
     ...overrides,
   };
 }
