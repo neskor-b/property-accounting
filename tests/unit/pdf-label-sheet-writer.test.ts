@@ -3,8 +3,6 @@ import { PdfLabelSheetWriter } from '../../src/infrastructure/labels/pdf-label-s
 import type { LabelSheet } from '../../src/application/labels/ports';
 
 const sheet: LabelSheet = {
-  codeKind: 'QR',
-  grid: '3x8',
   labels: [{ payload: 'Найменування: Стілець', captionNumber: 'N-1', captionName: 'Стілець' }],
 };
 

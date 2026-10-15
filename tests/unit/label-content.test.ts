@@ -28,12 +28,8 @@ function card(overrides: Partial<InventorySummaryDto> = {}): InventorySummaryDto
   };
 }
 
-function qr(fields: readonly LabelQrField[]) {
-  return { kind: 'QR' as const, fields: [...fields] };
-}
-
 function payloadOf(overrides: Partial<InventorySummaryDto>, fields: readonly LabelQrField[]) {
-  const result = buildLabelSpec(card(overrides), qr(fields));
+  const result = buildLabelSpec(card(overrides), fields);
   if (!result.ok) throw new Error(result.error.code);
   return result.value.payload;
 }
@@ -101,7 +97,7 @@ describe('QR label content', () => {
   });
 
   it('keeps the caption independent of the chosen fields', () => {
-    const result = buildLabelSpec(card(), qr(['UNIT']));
+    const result = buildLabelSpec(card(), ['UNIT']);
     expect(result.ok && result.value.captionNumber).toBe('INV-001');
     expect(result.ok && result.value.captionName).toBe('Стілець');
   });
@@ -109,11 +105,10 @@ describe('QR label content', () => {
   it('accepts a payload of exactly the limit and refuses one byte more, naming the card', () => {
     const prefixBytes = new TextEncoder().encode('Найменування: ').length;
     const atLimit = card({ name: 'a'.repeat(maxQrPayloadBytes - prefixBytes) });
-    expect(buildLabelSpec(atLimit, qr(['NAME'])).ok).toBe(true);
-    const over = buildLabelSpec(
-      card({ name: 'a'.repeat(maxQrPayloadBytes - prefixBytes + 1) }),
-      qr(['NAME']),
-    );
+    expect(buildLabelSpec(atLimit, ['NAME']).ok).toBe(true);
+    const over = buildLabelSpec(card({ name: 'a'.repeat(maxQrPayloadBytes - prefixBytes + 1) }), [
+      'NAME',
+    ]);
     expect(over.ok).toBe(false);
     if (!over.ok) {
       expect(over.error.code).toBe('LABEL_QR_TOO_LONG');
@@ -122,23 +117,7 @@ describe('QR label content', () => {
   });
 
   it('counts UTF-8 bytes, not characters', () => {
-    const result = buildLabelSpec(card({ name: 'я'.repeat(600) }), qr(['NAME']));
+    const result = buildLabelSpec(card({ name: 'я'.repeat(600) }), ['NAME']);
     expect(result.ok).toBe(false);
-  });
-});
-
-describe('barcode label content', () => {
-  it('encodes only the inventory number', () => {
-    const result = buildLabelSpec(card(), { kind: 'BARCODE' });
-    expect(result.ok && result.value.payload).toBe('INV-001');
-  });
-
-  it('refuses a number that Code 128 cannot encode, naming the card', () => {
-    const result = buildLabelSpec(card({ inventoryNumber: 'ІНВ-1' }), { kind: 'BARCODE' });
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.code).toBe('LABEL_BARCODE_NOT_ASCII');
-      expect(result.error.message).toContain('ІНВ-1');
-    }
   });
 });

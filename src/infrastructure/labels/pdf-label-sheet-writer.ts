@@ -9,7 +9,7 @@ import type {
   LabelSheetWriter,
   LabelWriteFailure,
 } from '../../application/labels/ports';
-import { renderCodeSvg } from './label-code-svg';
+import { renderQrSvg } from './label-qr-svg';
 import { buildLabelSheetHtml } from './label-sheet-html';
 
 export class PdfLabelSheetWriter implements LabelSheetWriter {
@@ -28,14 +28,12 @@ export class PdfLabelSheetWriter implements LabelSheetWriter {
       const labels = input.sheet.labels.map((label) => {
         let svg = drawn.get(label.payload);
         if (svg === undefined) {
-          svg = renderCodeSvg(input.sheet.codeKind, label.payload);
+          svg = renderQrSvg(label.payload);
           drawn.set(label.payload, svg);
         }
         return { svg, captionNumber: label.captionNumber, captionName: label.captionName };
       });
-      const bytes = await this.printHtmlToPdf(
-        buildLabelSheetHtml({ grid: input.sheet.grid, labels }),
-      );
+      const bytes = await this.printHtmlToPdf(buildLabelSheetHtml({ labels }));
       this.writeFile(input.destinationPath, bytes);
       return ok(undefined);
     } catch (error) {

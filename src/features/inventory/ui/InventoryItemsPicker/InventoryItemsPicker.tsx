@@ -1,8 +1,9 @@
-import { Alert, Input, Modal, Table } from 'antd';
+import { Alert, Button, Input, Modal, Space, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
+import { useFailureToast } from '../../../../renderer/lib/notifications';
 import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
-import { useInventorySearchQuery } from '../../api/inventory-api';
+import { useActiveInventoryLoader, useInventorySearchQuery } from '../../api/inventory-api';
 
 type Props = {
   readonly open: boolean;
@@ -11,6 +12,10 @@ type Props = {
 };
 
 const pageSize = 20;
+
+// The modal never exceeds the window: the room left for the table body is the window height minus
+// the modal's own chrome (margins, title, search, table header, pagination, footer).
+const tableBodyMaxHeight = 'calc(100vh - 380px)';
 
 const columns: ColumnsType<InventorySummaryDto> = [
   { title: 'Інвентарний номер', dataIndex: 'inventoryNumber', width: 180 },
@@ -34,6 +39,23 @@ function PickerModal({ onCancel, onPick }: Omit<Props, 'open'>) {
     state: 'ACTIVE',
   });
 
+  const loadAllActive = useActiveInventoryLoader();
+  const failureToast = useFailureToast();
+  const [isChoosingAll, setChoosingAll] = useState(false);
+
+  // Takes everything the current search matches, not just the visible page.
+  async function chooseAll(): Promise<void> {
+    setChoosingAll(true);
+    try {
+      const all = await loadAllActive(query);
+      setChosen(new Map([...chosen, ...all.map((item) => [item.id, item] as const)]));
+    } catch (error) {
+      failureToast('Не вдалося завантажити майно')(error);
+    } finally {
+      setChoosingAll(false);
+    }
+  }
+
   function toggle(items: readonly InventorySummaryDto[], selected: boolean): void {
     const next = new Map(chosen);
     for (const item of items) {
@@ -48,6 +70,7 @@ function PickerModal({ onCancel, onPick }: Omit<Props, 'open'>) {
       open
       title="Додати майно"
       width={760}
+      centered
       okText={`Додати (${chosen.size})`}
       cancelText="Скасувати"
       okButtonProps={{ disabled: chosen.size === 0 }}
@@ -55,17 +78,25 @@ function PickerModal({ onCancel, onPick }: Omit<Props, 'open'>) {
       onCancel={onCancel}
       destroyOnHidden
     >
-      <Input.Search
-        aria-label="Пошук майна"
-        placeholder="Пошук за назвою або інвентарним номером"
-        allowClear
-        autoFocus
-        onSearch={(value) => {
-          setQuery(value.trim());
-          setPage(1);
-        }}
-        style={{ marginBottom: 12 }}
-      />
+      <Space.Compact style={{ width: '100%', marginBottom: 12 }}>
+        <Input.Search
+          aria-label="Пошук майна"
+          placeholder="Пошук за назвою або інвентарним номером"
+          allowClear
+          autoFocus
+          onSearch={(value) => {
+            setQuery(value.trim());
+            setPage(1);
+          }}
+        />
+        <Button
+          loading={isChoosingAll}
+          disabled={!search.data?.total}
+          onClick={() => void chooseAll()}
+        >
+          Вибрати все майно ({search.data?.total ?? 0})
+        </Button>
+      </Space.Compact>
       {search.isError ? (
         <Alert
           type="error"
@@ -86,6 +117,8 @@ function PickerModal({ onCancel, onPick }: Omit<Props, 'open'>) {
           onSelect: (item, selected) => toggle([item], selected),
           onSelectAll: (selected, _rows, changed) => toggle(changed, selected),
         }}
+        sticky
+        scroll={{ y: tableBodyMaxHeight }}
         pagination={{
           current: page,
           pageSize,

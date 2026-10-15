@@ -1,6 +1,6 @@
 /**
  * The `labels` namespace: one channel that builds a PDF sheet of inventory labels. `cards` name
- * the cards and how many copies of each; `code` says what the code on a label carries.
+ * the cards and how many copies of each; `fields` say what the QR code on a label carries.
  * Both main and the renderer read the QR field list and its titles from here, so the checkbox
  * text and the line prefix inside the code cannot drift apart.
  */
@@ -33,10 +33,6 @@ export const labelQrFieldTitles: Readonly<Record<LabelQrField, string>> = {
   SERVICE_STATE: 'Експлуатація',
 };
 
-/** Columns × rows of labels on an A4 sheet. */
-export const labelGrids = ['3x8', '2x5', '4x12'] as const;
-export type LabelGrid = (typeof labelGrids)[number];
-
 /** Copies of one card and labels in one PDF; the screen repeats both for fast feedback. */
 export const maxLabelCopies = 100;
 export const maxLabelsPerSheet = 500;
@@ -46,29 +42,19 @@ const labelCardSchema = z.strictObject({
   copies: z.number().int().min(1).max(maxLabelCopies),
 });
 
-const labelCodeSchema = z.discriminatedUnion('kind', [
-  z.strictObject({
-    kind: z.literal('QR'),
-    fields: z
-      .array(z.enum(labelQrFields))
-      .min(1)
-      .refine((fields) => new Set(fields).size === fields.length),
-  }),
-  z.strictObject({ kind: z.literal('BARCODE') }),
-]);
-
 const labelsGenerateRequestSchema = z.strictObject({
   cards: z
     .array(labelCardSchema)
     .min(1)
     .max(maxLabelsPerSheet)
     .refine((cards) => new Set(cards.map((card) => card.inventoryItemId)).size === cards.length),
-  code: labelCodeSchema,
-  grid: z.enum(labelGrids),
+  fields: z
+    .array(z.enum(labelQrFields))
+    .min(1)
+    .refine((fields) => new Set(fields).size === fields.length),
 });
 
 export type LabelsGenerateRequest = z.infer<typeof labelsGenerateRequestSchema>;
-export type LabelCodeRequest = LabelsGenerateRequest['code'];
 
 /** `CANCELLED` — the save dialog was dismissed; nothing was written and it is not a failure. */
 export type LabelsGenerateOutcomeDto =

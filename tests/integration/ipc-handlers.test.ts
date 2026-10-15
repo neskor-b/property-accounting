@@ -1173,8 +1173,7 @@ describe('document template IPC boundary', () => {
 
 const labelsRequest = {
   cards: [{ inventoryItemId: 'card-1', copies: 2 }],
-  code: { kind: 'QR' as const, fields: ['INVENTORY_NUMBER' as const, 'NAME' as const] },
-  grid: '3x8' as const,
+  fields: ['INVENTORY_NUMBER' as const, 'NAME' as const],
 };
 
 describe('preload accounting API', () => {

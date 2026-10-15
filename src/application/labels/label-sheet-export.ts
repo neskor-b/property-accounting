@@ -1,6 +1,6 @@
 /**
  * Builds a PDF sheet of labels for chosen cards. Everything that can be refused — an empty or
- * oversized selection, a missing card, a code that cannot hold its content — is refused before
+ * oversized selection, a missing card, a QR that cannot hold its content — is refused before
  * the caller is asked for a destination. Reads only; nothing in the database changes.
  * A dismissed save dialog is `CANCELLED`, not a failure.
  */
@@ -57,7 +57,7 @@ export class LabelSheetExport {
           message: 'Картку майна не знайдено; оновіть вибір і повторіть',
         });
       }
-      const spec = buildLabelSpec(card, request.code);
+      const spec = buildLabelSpec(card, request.fields);
       if (!spec.ok) return spec;
       for (let copy = 0; copy < requested.copies; copy += 1) labels.push(spec.value);
     }
@@ -65,7 +65,7 @@ export class LabelSheetExport {
     if (destinationPath === null) return ok({ status: 'CANCELLED' });
     const written = await this.writer.write({
       destinationPath,
-      sheet: { codeKind: request.code.kind, grid: request.grid, labels },
+      sheet: { labels },
     });
     if (!written.ok) return written;
     return ok({ status: 'CREATED', filePath: destinationPath, labelCount: labels.length });

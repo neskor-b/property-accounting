@@ -14,14 +14,12 @@ function parse(request: unknown) {
 
 const valid = {
   cards: [{ inventoryItemId: id, copies: 1 }],
-  code: { kind: 'QR', fields: ['INVENTORY_NUMBER', 'NAME'] },
-  grid: '3x8',
+  fields: ['INVENTORY_NUMBER', 'NAME'],
 };
 
 describe('labels generate request', () => {
-  it('accepts a QR request and a barcode request', () => {
+  it('accepts a request with cards and QR fields', () => {
     expect(parse(valid).success).toBe(true);
-    expect(parse({ ...valid, code: { kind: 'BARCODE' } }).success).toBe(true);
   });
 
   it('rejects unknown keys at every level', () => {
@@ -29,7 +27,8 @@ describe('labels generate request', () => {
     expect(parse({ ...valid, cards: [{ inventoryItemId: id, copies: 1, extra: 1 }] }).success).toBe(
       false,
     );
-    expect(parse({ ...valid, code: { kind: 'BARCODE', fields: ['NAME'] } }).success).toBe(false);
+    expect(parse({ ...valid, grid: '3x8' }).success).toBe(false);
+    expect(parse({ ...valid, code: { kind: 'QR' } }).success).toBe(false);
   });
 
   it('bounds copies to 1..100 integers', () => {
@@ -62,14 +61,9 @@ describe('labels generate request', () => {
   });
 
   it('requires a non-empty, duplicate-free QR field list of known fields', () => {
-    expect(parse({ ...valid, code: { kind: 'QR', fields: [] } }).success).toBe(false);
-    expect(parse({ ...valid, code: { kind: 'QR', fields: ['NAME', 'NAME'] } }).success).toBe(false);
-    expect(parse({ ...valid, code: { kind: 'QR', fields: ['PHONE'] } }).success).toBe(false);
-  });
-
-  it('accepts only the three grids', () => {
-    expect(parse({ ...valid, grid: '5x5' }).success).toBe(false);
-    expect(parse({ ...valid, grid: '4x12' }).success).toBe(true);
+    expect(parse({ ...valid, fields: [] }).success).toBe(false);
+    expect(parse({ ...valid, fields: ['NAME', 'NAME'] }).success).toBe(false);
+    expect(parse({ ...valid, fields: ['PHONE'] }).success).toBe(false);
   });
 
   it('titles every QR field', () => {

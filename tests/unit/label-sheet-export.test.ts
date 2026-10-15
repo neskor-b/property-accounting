@@ -66,8 +66,7 @@ function request(
 ): LabelsGenerateRequest {
   return {
     cards,
-    code: { kind: 'QR', fields: ['INVENTORY_NUMBER', 'NAME'] },
-    grid: '3x8',
+    fields: ['INVENTORY_NUMBER', 'NAME'],
     ...overrides,
   };
 }
@@ -95,8 +94,6 @@ describe('LabelSheetExport', () => {
     expect(result).toEqual(ok({ status: 'CREATED', filePath: '/tmp/out.pdf', labelCount: 3 }));
     expect(sheets).toHaveLength(1);
     expect(sheets[0].destinationPath).toBe('/tmp/out.pdf');
-    expect(sheets[0].sheet.grid).toBe('3x8');
-    expect(sheets[0].sheet.codeKind).toBe('QR');
     expect(sheets[0].sheet.labels.map((label) => label.captionNumber)).toEqual([
       'N-b',
       'N-a',
@@ -195,14 +192,14 @@ describe('LabelSheetExport', () => {
   });
 
   it('fails on a content error before the dialog, naming the card', async () => {
-    const { useCase } = build([card('a', { inventoryNumber: 'ІНВ-1' })]);
+    const { useCase } = build([card('a', { name: 'я'.repeat(600) })]);
     const choose = vi.fn(async () => '/x.pdf');
     const result = await useCase.execute({
-      request: request({ code: { kind: 'BARCODE' } }),
+      request: request({ fields: ['NAME'] }),
       chooseDestination: choose,
     });
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.code).toBe('LABEL_BARCODE_NOT_ASCII');
+    if (!result.ok) expect(result.error.code).toBe('LABEL_QR_TOO_LONG');
     expect(choose).not.toHaveBeenCalled();
   });
 

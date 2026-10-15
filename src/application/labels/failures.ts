@@ -10,7 +10,6 @@ export type LabelFailure =
         | 'LABELS_TOO_MANY'
         | 'LABEL_CARD_NOT_FOUND'
         | 'LABEL_QR_TOO_LONG'
-        | 'LABEL_BARCODE_NOT_ASCII'
         | 'LABEL_WRITE_FAILURE';
       readonly message: string;
     };

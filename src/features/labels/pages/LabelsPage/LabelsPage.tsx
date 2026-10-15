@@ -11,7 +11,7 @@ export function LabelsPage() {
     <Page
       backTo="/tools"
       title="Етикетки"
-      subtitle="PDF-аркуш A4 з QR-кодом або штрихкодом для наклеювання на майно"
+      subtitle="PDF-аркуш A4 зі смужками «номер, назва, QR» для вирізання й наклеювання на майно"
       actions={
         <Button
           type="primary"

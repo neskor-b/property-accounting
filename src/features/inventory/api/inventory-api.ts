@@ -181,6 +181,31 @@ export function useHolderInventoryLoader() {
     );
 }
 
+/** Every active card matching `query`, read in pages of the IPC limit, for «Вибрати все майно». */
+export function useActiveInventoryLoader() {
+  const queryClient = useQueryClient();
+  return async (query: string): Promise<readonly InventorySummaryDto[]> => {
+    const pageLimit = 200;
+    const cards: InventorySummaryDto[] = [];
+    let total = 0;
+    do {
+      const page = await queryClient.fetchQuery({
+        ...inventorySearchOptions({
+          query,
+          limit: pageLimit,
+          offset: cards.length,
+          state: 'ACTIVE',
+        }),
+        staleTime: 0,
+      });
+      cards.push(...page.items);
+      total = page.total;
+      if (page.items.length === 0) break;
+    } while (cards.length < total);
+    return cards;
+  };
+}
+
 /** The same summary on demand, for a choice that needs the whole card at once, not just the identifier. */
 export function useInventorySummariesLoader() {
   const queryClient = useQueryClient();

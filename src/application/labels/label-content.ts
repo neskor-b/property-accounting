@@ -1,17 +1,11 @@
 /**
- * What one label says. A QR code carries the chosen card fields as «Назва: значення» lines in the
- * canonical field order; a barcode carries the inventory number alone. The caption printed under
- * the code is always the number and the name, so a label stays readable without a phone.
- * Fails with `LABEL_QR_TOO_LONG` or `LABEL_BARCODE_NOT_ASCII`, both naming the card, before any
- * rendering: the limits are the spec's, not whatever the barcode library happens to tolerate.
+ * What one label says. The QR code carries the chosen card fields as «Назва: значення» lines in
+ * the canonical field order; the caption printed beside it is always the number and the name, so
+ * a label stays readable without a phone. Fails with `LABEL_QR_TOO_LONG`, naming the card, before
+ * any rendering: the limit is the spec's, not whatever the QR library happens to tolerate.
  */
 import { err, ok, type Result } from '../../domain/result';
-import {
-  labelQrFields,
-  labelQrFieldTitles,
-  type LabelCodeRequest,
-  type LabelQrField,
-} from '../../shared/labels/contract';
+import { labelQrFields, labelQrFieldTitles, type LabelQrField } from '../../shared/labels/contract';
 import type { InventorySummaryDto } from '../../shared/inventory/contract';
 import type { LabelFailure } from './failures';
 
@@ -21,10 +15,9 @@ export type LabelSpec = {
   readonly captionName: string;
 };
 
-/** A QR of this many UTF-8 bytes still scans reliably at the smallest grid. */
+/** A QR of this many UTF-8 bytes still scans reliably at the printed size. */
 export const maxQrPayloadBytes = 1000;
 
-const code128Characters = /^[\x20-\x7E]+$/;
 const utf8 = new TextEncoder();
 
 function groupThousands(digits: string): string {
@@ -70,24 +63,14 @@ function qrPayload(card: InventorySummaryDto, chosen: readonly LabelQrField[]): 
 
 export function buildLabelSpec(
   card: InventorySummaryDto,
-  code: LabelCodeRequest,
+  fields: readonly LabelQrField[],
 ): Result<LabelSpec, LabelFailure> {
-  const caption = { captionNumber: card.inventoryNumber, captionName: card.name };
-  if (code.kind === 'BARCODE') {
-    if (!code128Characters.test(card.inventoryNumber)) {
-      return err({
-        code: 'LABEL_BARCODE_NOT_ASCII',
-        message: `Номер «${card.inventoryNumber}» містить символи, яких не вміщує штрихкод; оберіть QR-код`,
-      });
-    }
-    return ok({ payload: card.inventoryNumber, ...caption });
-  }
-  const payload = qrPayload(card, code.fields);
+  const payload = qrPayload(card, fields);
   if (utf8.encode(payload).length > maxQrPayloadBytes) {
     return err({
       code: 'LABEL_QR_TOO_LONG',
       message: `Дані картки «${card.inventoryNumber}» завеликі для QR-коду; зніміть частину реквізитів`,
     });
   }
-  return ok({ payload, ...caption });
+  return ok({ payload, captionNumber: card.inventoryNumber, captionName: card.name });
 }
