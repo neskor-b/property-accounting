@@ -5,6 +5,7 @@ import type {
   InventoryFilters,
   InventoryListQuery,
   InventoryReader,
+  InventoryTurnoverCard,
 } from '../../../application/inventory/ports';
 import {
   allocateLineValue,
@@ -245,6 +246,42 @@ export class SqliteInventoryReader implements InventoryReader {
     });
   }
 
+  /**
+   * The cards the card-level filters select — search text, book and sheet, category, document and
+   * state — in inventory-number order, with no balance condition: a card with nothing left may
+   * still have turned over in a period. Holder and service filters are not read. A storage error
+   * is thrown; the caller wraps the read.
+   */
+  public cardsMatching(
+    filters: Pick<
+      InventorySearchRequest,
+      'query' | 'bookId' | 'categoryId' | 'sheet' | 'documentId' | 'state'
+    >,
+  ): InventoryTurnoverCard[] {
+    // Only the card-level fields are passed on: a caller's holder filters must not reach the
+    // balance condition `buildInventoryFilter` would add for them.
+    const { where, parameters } = this.buildInventoryFilter({
+      query: filters.query,
+      bookId: filters.bookId,
+      categoryId: filters.categoryId,
+      sheet: filters.sheet,
+      documentId: filters.documentId,
+      state: filters.state,
+    });
+    return this.sqlite
+      .prepare(
+        `SELECT inventory_items.id AS id,
+                inventory_items.inventory_number AS inventoryNumber,
+                inventory_items.name AS name,
+                inventory_items.unit AS unit,
+                inventory_items.unit_price_minor AS unitPriceMinor
+         FROM inventory_items
+         ${where}
+         ORDER BY inventory_items.inventory_number, inventory_items.id`,
+      )
+      .all(...parameters) as InventoryTurnoverCard[];
+  }
+
   public getCard(id: string) {
     return readCatalogOrFailure<InventoryCardDto | null>({
       sqlite: this.sqlite,
@@ -440,7 +477,9 @@ export class SqliteInventoryReader implements InventoryReader {
         holderConditions.push('balances.responsible_person_id = ?');
         holderParameters.push(query.personId);
       }
-      clauses.push(`EXISTS (SELECT 1 FROM ${this.balances} AS balances WHERE ${holderConditions.join(' AND ')})`);
+      clauses.push(
+        `EXISTS (SELECT 1 FROM ${this.balances} AS balances WHERE ${holderConditions.join(' AND ')})`,
+      );
       parameters.push(...holderParameters);
     }
     if (query.documentId) {

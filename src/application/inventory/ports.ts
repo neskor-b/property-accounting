@@ -13,6 +13,7 @@ import type {
   InventoryExportListRequest,
   InventoryHolderDto,
   InventorySearchRequest,
+  InventoryTurnoverDto,
   InventorySummaryDto,
 } from '../../shared/inventory/contract';
 import type { InventoryReadFailure } from './failures';
@@ -141,6 +142,32 @@ export interface InventoryAsOfReader {
     filters: Pick<InventoryFilters, 'locationId' | 'personId'>,
     asOf: string,
   ): Result<readonly InventoryAsOfContradictionDto[], InventoryAsOfReadFailure>;
+}
+
+/** The card-level and holder filters of a turnover statement; there is no service-state filter. */
+export type InventoryTurnoverFilters = Omit<InventoryFilters, 'serviceState'>;
+
+/** Calendar dates `YYYY-MM-DD`, both inclusive. */
+export type InventoryTurnoverPeriod = { readonly from: string; readonly to: string };
+
+/** What a statement needs of a card besides its turnover. */
+export type InventoryTurnoverCard = {
+  readonly id: string;
+  readonly inventoryNumber: string;
+  readonly name: string;
+  readonly unit: string;
+  readonly unitPriceMinor: number;
+};
+
+/**
+ * The turnover of a period from the journal. Cards are selected by the card-level filters
+ * exactly as the list selects them; the place and person filters select holder rows, not cards.
+ */
+export interface InventoryTurnoverReader {
+  statement(input: {
+    readonly filters: InventoryTurnoverFilters;
+    readonly period: InventoryTurnoverPeriod;
+  }): Result<InventoryTurnoverDto, InventoryAsOfReadFailure>;
 }
 
 /**

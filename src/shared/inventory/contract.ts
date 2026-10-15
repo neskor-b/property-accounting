@@ -138,6 +138,54 @@ export type InventoryAsOfPageDto = PageDto<InventorySummaryDto> & {
   readonly contradictions: readonly InventoryAsOfContradictionDto[];
 };
 
+/** Quantities and values of one holder, one card or the whole statement over a period. A `null`
+ * opening or closing value means the balance is negative (operations entered with back dates)
+ * and is not valued. */
+export type InventoryTurnoverFiguresDto = {
+  readonly openingMilli: number;
+  readonly receivedMilli: number;
+  readonly issuedMilli: number;
+  readonly closingMilli: number;
+  readonly openingValueMinor: number | null;
+  readonly receivedValueMinor: number;
+  readonly issuedValueMinor: number;
+  readonly closingValueMinor: number | null;
+};
+
+/** One holder (place and person) of a card with its turnover. */
+export type InventoryTurnoverHolderDto = InventoryTurnoverFiguresDto & {
+  readonly locationId: string;
+  readonly locationName: string;
+  readonly personId: string | null;
+  readonly personName: string | null;
+  readonly hasContradiction: boolean;
+};
+
+/** A card with its shown holders; `figures` sums them, counting a missing value as zero. */
+export type InventoryTurnoverItemDto = {
+  readonly inventoryItemId: string;
+  readonly inventoryNumber: string;
+  readonly name: string;
+  readonly unit: string;
+  readonly unitPriceMinor: number;
+  readonly figures: InventoryTurnoverFiguresDto;
+  readonly hasContradiction: boolean;
+  readonly holders: readonly InventoryTurnoverHolderDto[];
+};
+
+/** The turnover statement of a period. Quantities never sum across cards: `totals` has money. */
+export type InventoryTurnoverDto = {
+  readonly items: readonly InventoryTurnoverItemDto[];
+  readonly totals: {
+    readonly positionCount: number;
+    readonly openingValueMinor: number;
+    readonly receivedValueMinor: number;
+    readonly issuedValueMinor: number;
+    readonly closingValueMinor: number;
+  };
+  readonly hasContradiction: boolean;
+};
+
 const inventoryDocumentLinkRequestSchema = z.strictObject({
   inventoryItemId: identifierSchema,
   documentId: identifierSchema,
