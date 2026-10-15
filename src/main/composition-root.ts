@@ -1,5 +1,6 @@
 import { createDataQualityModule, registerDataQualityIpc } from './modules/data-quality';
 import { createHomeModule, registerHomeIpc } from './modules/home';
+import { createExcelImportModule, registerExcelImportIpc } from './modules/excel-import';
 import { createLabelsModule, registerLabelsIpc } from './modules/labels';
 import { createDataModule, registerDataIpc } from './modules/data';
 import { createOperationsModule, registerOperationsIpc } from './modules/operations';
@@ -182,6 +183,17 @@ function nativeDialogs(): ModuleContext['dialogs'] {
       });
       return chosen.canceled || !chosen.filePath ? null : chosen.filePath;
     },
+    chooseImportSource: async () => {
+      if (mainWindow === undefined) return null;
+      const chosen = await dialog.showOpenDialog(mainWindow, {
+        title: 'Обрати відомість',
+        properties: ['openFile'],
+        filters: [{ name: 'Книга Excel', extensions: ['xlsx'] }],
+      });
+      return chosen.canceled || chosen.filePaths.length === 0
+        ? null
+        : (chosen.filePaths[0] ?? null);
+    },
   };
 }
 
@@ -234,7 +246,8 @@ function registerApplicationHandlers(context: DatabaseContext): void {
   registerHomeIpc(handle, createHomeModule(moduleContext));
   registerDataIpc(handle, createDataModule(moduleContext, { operations: operations.commands }));
   registerDocumentsIpc(handle, createDocumentsModule(moduleContext));
-  registerInventoryIpc(handle, createInventoryModule(moduleContext));
+  const inventory = createInventoryModule(moduleContext);
+  registerInventoryIpc(handle, inventory);
   registerDocumentTemplatesIpc(handle, createDocumentTemplatesModule(moduleContext));
   registerDocumentTypesIpc(handle, createDocumentTypesModule(moduleContext));
   registerOperationTypesIpc(handle, createOperationTypesModule(moduleContext));
@@ -243,6 +256,13 @@ function registerApplicationHandlers(context: DatabaseContext): void {
   registerReferencesIpc(handle, createReferencesModule(moduleContext));
   registerDataQualityIpc(handle, createDataQualityModule(moduleContext));
   registerLabelsIpc(handle, createLabelsModule(moduleContext));
+  registerExcelImportIpc(
+    handle,
+    createExcelImportModule(moduleContext, {
+      inventory: inventory.commands,
+      operations: operations.commands,
+    }),
+  );
   handlersRegistered = true;
 }
 

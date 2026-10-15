@@ -21,6 +21,8 @@ export type ModuleContext = {
     readonly chooseTemplateSource: () => Promise<{ fileName: string; bytes: Uint8Array } | null>;
     readonly chooseGeneratedDestination: (suggestedFileName: string) => Promise<string | null>;
     readonly chooseLabelsDestination: (suggestedFileName: string) => Promise<string | null>;
+    /** The path of the statement the user picked, or `null` when the dialog was dismissed. */
+    readonly chooseImportSource: () => Promise<string | null>;
   };
   readonly fileAccess: {
     readonly openReadOnlyCopy: (input: {

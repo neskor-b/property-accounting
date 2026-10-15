@@ -2,6 +2,10 @@ import { homeChannels } from '../../src/shared/home/contract';
 import { dataQualityChannels } from '../../src/shared/data-quality/contract';
 import { labelsChannels } from '../../src/shared/labels/contract';
 import { excelImportChannels } from '../../src/shared/excel-import/contract';
+import {
+  registerExcelImportIpc,
+  type ExcelImportModule,
+} from '../../src/main/modules/excel-import';
 import { registerLabelsIpc, type LabelsModule } from '../../src/main/modules/labels';
 import {
   registerDataQualityIpc,
@@ -1012,6 +1016,7 @@ describe('document template IPC boundary', () => {
           chooseTemplateSource: async () => null,
           chooseGeneratedDestination: async () => null,
           chooseLabelsDestination: async () => null,
+          chooseImportSource: async () => null,
           chooseBackupDestination: async () => null,
           chooseBackupSource: async () => null,
           chooseExportDestination: async () => null,
@@ -2179,6 +2184,10 @@ function createStubIpcServices(): TestIpcServices {
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
       archive: successfulVoid,
+      createInTransaction: () => ({
+        ok: false,
+        error: { code: 'STORAGE_FAILURE', message: 'failure' },
+      }),
     },
     inventoryQueries: {
       search: async () => ({ ok: true, value: { items: [], total: 0, limit: 50, offset: 0 } }),
@@ -2208,6 +2217,10 @@ function createStubIpcServices(): TestIpcServices {
         value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
       }),
       post: async () => ({
+        ok: false,
+        error: { code: 'STORAGE_FAILURE', message: 'failure' },
+      }),
+      postWithin: () => ({
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
@@ -2517,6 +2530,20 @@ function registerForTest(
       },
     },
   );
+  registerExcelImportIpc(
+    createHandle({
+      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+      isTrustedSender: () => trusted,
+      diagnostics,
+    }),
+    {
+      inspection: { inspect: vi.fn() },
+      reconciliation: { reconcile: vi.fn() },
+      preview: { preview: vi.fn() },
+      commands: { commit: vi.fn() },
+      files: { chooseSource: async () => null, isChosen: () => false, remember: vi.fn() },
+    } as unknown as ExcelImportModule,
+  );
   registerDataIpc(
     createHandle({
       registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
@@ -2554,6 +2581,7 @@ function registerForTest(
         chooseTemplateSource: capabilities.chooseTemplateSource ?? (async () => null),
         chooseGeneratedDestination: capabilities.chooseGeneratedDestination ?? (async () => null),
         chooseLabelsDestination: capabilities.chooseLabelsDestination ?? (async () => null),
+        chooseImportSource: async () => null,
         chooseBackupDestination: capabilities.chooseBackupDestination ?? (async () => null),
         chooseBackupSource: capabilities.chooseBackupSource ?? (async () => null),
         chooseExportDestination: capabilities.chooseExportDestination ?? (async () => null),
@@ -2778,6 +2806,7 @@ describe('main-process IPC handlers', () => {
         ...Object.values(homeChannels).map((channel) => channel.name),
         ...Object.values(dataQualityChannels).map((channel) => channel.name),
         ...Object.values(labelsChannels).map((channel) => channel.name),
+        ...Object.values(excelImportChannels).map((channel) => channel.name),
         ...Object.values(dataChannels).map((channel) => channel.name),
         ...Object.values(documentTemplatesChannels).map((channel) => channel.name),
         ...Object.values(generatedDocumentsChannels).map((channel) => channel.name),

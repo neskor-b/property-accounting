@@ -17,7 +17,13 @@ import type { ModuleContext } from './module-context';
 export type OperationsModule = {
   readonly commands: Pick<
     OperationCommands<BetterSqlite3.Database>,
-    'post' | 'update' | 'deleteDraft' | 'deletePosted' | 'setBasisDocument' | 'rebuildBalances'
+    | 'post'
+    | 'postWithin'
+    | 'update'
+    | 'deleteDraft'
+    | 'deletePosted'
+    | 'setBasisDocument'
+    | 'rebuildBalances'
   >;
   readonly queries: Pick<
     OperationQueries,
