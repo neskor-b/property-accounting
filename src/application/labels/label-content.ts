@@ -31,11 +31,10 @@ function groupThousands(digits: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 }
 
-/** `123450` → `1 234,50 грн`; integer arithmetic only. */
+/** `123450` → `1 234,50 грн`; the digits are split as text, so no arithmetic touches the money. */
 function formatPrice(minor: number): string {
-  const kopiykas = minor % 100;
-  const hryvnias = (minor - kopiykas) / 100;
-  return `${groupThousands(String(hryvnias))},${String(kopiykas).padStart(2, '0')} грн`;
+  const digits = String(minor).padStart(3, '0');
+  return `${groupThousands(digits.slice(0, -2))},${digits.slice(-2)} грн`;
 }
 
 function fieldValue(card: InventorySummaryDto, field: LabelQrField): string | null {
