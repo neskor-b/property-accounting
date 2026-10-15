@@ -516,6 +516,7 @@ export class SqliteInventoryReader implements InventoryReader {
     });
   }
 
+  // The card groups consecutive rows by the month of operation_date, so that date leads the order.
   private readOperationHistory(inventoryId: string): InventoryOperationDto[] {
     return this.sqlite
       .prepare(
@@ -555,7 +556,7 @@ export class SqliteInventoryReader implements InventoryReader {
          LEFT JOIN responsible_people AS destination_people
            ON destination_people.id = operations.destination_person_id
          WHERE operation_lines.inventory_item_id = ?
-         ORDER BY operations.created_at DESC, operations.id DESC`,
+         ORDER BY operations.operation_date DESC, operations.created_at DESC, operations.id DESC`,
       )
       .all(inventoryId) as InventoryOperationDto[];
   }

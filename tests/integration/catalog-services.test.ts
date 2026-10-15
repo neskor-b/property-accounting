@@ -657,6 +657,36 @@ describe('inventory catalog service', () => {
     });
   });
 
+  it('orders inventory operation history by operation date, not by entry time', async () => {
+    const context = openTestDatabase();
+    seedInventoryCard(context);
+    context.sqlite.exec(`
+      INSERT INTO operations (
+        id, operation_type_id, state, operation_date, document_id,
+        source_location_id, source_person_id,
+        destination_location_id, destination_person_id,
+        posted_at, created_at, updated_at
+      ) VALUES (
+        'operation-backdated', 'receipt-external', 'POSTED', '2026-08-09', NULL,
+        NULL, NULL, 'location-a', 'person-a',
+        '2026-08-12T10:00:00.000Z',
+        '2026-08-12T10:00:00.000Z', '2026-08-12T10:00:00.000Z'
+      );
+      INSERT INTO operation_lines
+        (id, operation_id, inventory_item_id, quantity_milli, created_at)
+      VALUES
+        ('line-backdated', 'operation-backdated', 'inventory-main', 1000, '2026-08-12T10:00:00.000Z');
+    `);
+
+    const card = await inventoryCard(createInventoryService(context), 'inventory-main');
+
+    expect(card?.operationHistory.map(({ id }) => id)).toEqual([
+      'operation-b',
+      'operation-a',
+      'operation-backdated',
+    ]);
+  });
+
   it('includes signature state and linked operation count in inventory documents', async () => {
     const context = openTestDatabase();
     seedInventoryCard(context);
