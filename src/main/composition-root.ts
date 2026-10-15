@@ -1,12 +1,13 @@
 import { createDataQualityModule, registerDataQualityIpc } from './modules/data-quality';
 import { createHomeModule, registerHomeIpc } from './modules/home';
+import { createLabelsModule, registerLabelsIpc } from './modules/labels';
 import { createDataModule, registerDataIpc } from './modules/data';
 import { createOperationsModule, registerOperationsIpc } from './modules/operations';
 import { localCalendarDate } from '../infrastructure/local-calendar-date';
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { app, dialog, ipcMain, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, shell, type IpcMainInvokeEvent } from 'electron';
 
 import { createReadOnlyCopies } from './read-only-copies';
 import { createExportedFiles } from './exported-files';
@@ -89,6 +90,33 @@ export function removeRegisteredHandlers(registrar: Pick<typeof ipcMain, 'remove
   }
 }
 
+// Chromium makes the PDF; the page is a temporary file because a data: URL cannot hold a
+// 500-label sheet. The window has no scripts and no privileges and lives only for this call.
+async function printHtmlToPdf(html: string): Promise<Uint8Array> {
+  const pagePath = join(app.getPath('temp'), `property-accounting-labels-${randomUUID()}.html`);
+  writeFileSync(pagePath, html, 'utf8');
+  const printWindow = new BrowserWindow({
+    show: false,
+    webPreferences: {
+      sandbox: true,
+      javascript: false,
+      nodeIntegration: false,
+      contextIsolation: true,
+    },
+  });
+  try {
+    await printWindow.loadFile(pagePath);
+    return await printWindow.webContents.printToPDF({
+      pageSize: 'A4',
+      printBackground: true,
+      preferCSSPageSize: true,
+    });
+  } finally {
+    printWindow.destroy();
+    rmSync(pagePath, { force: true });
+  }
+}
+
 // The native dialogs feature modules may open, each parented to the current main window.
 function nativeDialogs(): ModuleContext['dialogs'] {
   return {
@@ -145,6 +173,15 @@ function nativeDialogs(): ModuleContext['dialogs'] {
       });
       return chosen.canceled || !chosen.filePath ? null : chosen.filePath;
     },
+    chooseLabelsDestination: async (suggestedFileName) => {
+      if (mainWindow === undefined) return null;
+      const chosen = await dialog.showSaveDialog(mainWindow, {
+        title: 'Зберегти етикетки',
+        defaultPath: join(app.getPath('documents'), suggestedFileName),
+        filters: [{ name: 'Документ PDF', extensions: ['pdf'] }],
+      });
+      return chosen.canceled || !chosen.filePath ? null : chosen.filePath;
+    },
   };
 }
 
@@ -189,6 +226,7 @@ function registerApplicationHandlers(context: DatabaseContext): void {
       rememberExportedFile: exportedFiles.remember,
       openExportedFile: exportedFiles.open,
     },
+    printing: { printHtmlToPdf },
   };
   const handle = createHandle({ registrar: ipcMain, isTrustedSender, diagnostics });
   const operations = createOperationsModule(moduleContext);
@@ -204,6 +242,7 @@ function registerApplicationHandlers(context: DatabaseContext): void {
   registerResponsiblePeopleIpc(handle, createResponsiblePeopleModule(moduleContext));
   registerReferencesIpc(handle, createReferencesModule(moduleContext));
   registerDataQualityIpc(handle, createDataQualityModule(moduleContext));
+  registerLabelsIpc(handle, createLabelsModule(moduleContext));
   handlersRegistered = true;
 }
 

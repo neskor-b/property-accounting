@@ -20,6 +20,7 @@ export type ModuleContext = {
     readonly chooseExportDestination: (suggestedFileName: string) => Promise<string | null>;
     readonly chooseTemplateSource: () => Promise<{ fileName: string; bytes: Uint8Array } | null>;
     readonly chooseGeneratedDestination: (suggestedFileName: string) => Promise<string | null>;
+    readonly chooseLabelsDestination: (suggestedFileName: string) => Promise<string | null>;
   };
   readonly fileAccess: {
     readonly openReadOnlyCopy: (input: {
@@ -40,5 +41,9 @@ export type ModuleContext = {
     readonly openExportedFile: (
       filePath: string,
     ) => Promise<import('../exported-files').OpenExportedFileOutcome>;
+  };
+  /** Prints a self-contained HTML page to PDF bytes with the embedded Chromium; no network, no scripts. */
+  readonly printing: {
+    readonly printHtmlToPdf: (html: string) => Promise<Uint8Array>;
   };
 };

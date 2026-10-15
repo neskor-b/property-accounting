@@ -1,5 +1,7 @@
 import { homeChannels } from '../../src/shared/home/contract';
 import { dataQualityChannels } from '../../src/shared/data-quality/contract';
+import { labelsChannels } from '../../src/shared/labels/contract';
+import { registerLabelsIpc, type LabelsModule } from '../../src/main/modules/labels';
 import {
   registerDataQualityIpc,
   type DataQualityModule,
@@ -1008,6 +1010,7 @@ describe('document template IPC boundary', () => {
         dialogs: {
           chooseTemplateSource: async () => null,
           chooseGeneratedDestination: async () => null,
+          chooseLabelsDestination: async () => null,
           chooseBackupDestination: async () => null,
           chooseBackupSource: async () => null,
           chooseExportDestination: async () => null,
@@ -1168,6 +1171,12 @@ describe('document template IPC boundary', () => {
   });
 });
 
+const labelsRequest = {
+  cards: [{ inventoryItemId: 'card-1', copies: 2 }],
+  code: { kind: 'QR' as const, fields: ['INVENTORY_NUMBER' as const, 'NAME' as const] },
+  grid: '3x8' as const,
+};
+
 describe('preload accounting API', () => {
   it('exposes only frozen AccountingApi capabilities', () => {
     const api = createAccountingApi(async () => ({ ok: true, value: undefined }));
@@ -1186,6 +1195,7 @@ describe('preload accounting API', () => {
       'responsiblePeople',
       'references',
       'dataQuality',
+      'labels',
     ]);
     expect(Object.keys(api.inventory)).toEqual([
       'attachDocument',
@@ -1258,6 +1268,7 @@ describe('preload accounting API', () => {
     ]);
     expect(Object.keys(api.home)).toEqual(['getDashboard']);
     expect(Object.keys(api.dataQuality)).toEqual(['report']);
+    expect(Object.keys(api.labels)).toEqual(['generate']);
     expect(Object.keys(api.documentTemplates)).toEqual([
       'list',
       'get',
@@ -1779,6 +1790,11 @@ describe('preload accounting API', () => {
         request: undefined,
       },
       {
+        invoke: () => api.labels.generate(labelsRequest),
+        channel: labelsChannels.generate.name,
+        request: labelsRequest,
+      },
+      {
         invoke: () => api.documentTemplates.list({}),
         channel: documentTemplatesChannels.list.name,
         request: {},
@@ -2040,6 +2056,7 @@ const documentTypeStatusDto = {
 type TestIpcServices = {
   home: HomeModule['queries'];
   dataQuality: DataQualityModule['queries'];
+  labels: LabelsModule['export'];
   data: DataModule['commands'] & DataModule['queries'];
   operations: OperationsModule['commands'];
   operationQueries: OperationsModule['queries'];
@@ -2257,6 +2274,9 @@ function createStubIpcServices(): TestIpcServices {
         value: { checkedAt: '2026-10-16T09:30:00.000Z', groups: [] },
       }),
     },
+    labels: {
+      execute: async () => ({ ok: true, value: { status: 'CANCELLED' } }),
+    },
     home: {
       getDashboard: async () => ({
         ok: true,
@@ -2367,6 +2387,7 @@ function registerForTest(
       Pick<
         TestIpcServices,
         | 'data'
+        | 'labels'
         | 'operations'
         | 'operationQueries'
         | 'operationTypes'
@@ -2403,6 +2424,7 @@ function registerForTest(
     readonly openExportedFile?: (filePath: string) => Promise<OpenExportedFileOutcome>;
     readonly chooseTemplateSource?: () => Promise<{ fileName: string; bytes: Uint8Array } | null>;
     readonly chooseGeneratedDestination?: (suggestedFileName: string) => Promise<string | null>;
+    readonly chooseLabelsDestination?: (suggestedFileName: string) => Promise<string | null>;
     readonly writeFile?: (path: string, bytes: Uint8Array) => void;
     readonly openReadOnlyCopy?: (source: {
       fileName: string;
@@ -2428,6 +2450,20 @@ function registerForTest(
       diagnostics,
     }),
     { queries: services.dataQuality ?? defaults.dataQuality },
+  );
+  registerLabelsIpc(
+    createHandle({
+      registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+      isTrustedSender: () => trusted,
+      diagnostics,
+    }),
+    {
+      export: services.labels ?? defaults.labels,
+      files: {
+        chooseDestination: capabilities.chooseLabelsDestination ?? (async () => null),
+        rememberExportedFile: capabilities.rememberExportedFile ?? vi.fn(),
+      },
+    },
   );
   registerDataIpc(
     createHandle({
@@ -2465,6 +2501,7 @@ function registerForTest(
       desktop: {
         chooseTemplateSource: capabilities.chooseTemplateSource ?? (async () => null),
         chooseGeneratedDestination: capabilities.chooseGeneratedDestination ?? (async () => null),
+        chooseLabelsDestination: capabilities.chooseLabelsDestination ?? (async () => null),
         chooseBackupDestination: capabilities.chooseBackupDestination ?? (async () => null),
         chooseBackupSource: capabilities.chooseBackupSource ?? (async () => null),
         chooseExportDestination: capabilities.chooseExportDestination ?? (async () => null),
@@ -2591,6 +2628,96 @@ describe('main-process IPC handlers', () => {
     });
   });
 
+  describe('labels generate', () => {
+    it('passes the request and the destination dialog to the export and remembers the file', async () => {
+      const execute = vi.fn(
+        async (input: { chooseDestination: (name: string) => Promise<string | null> }) => {
+          await input.chooseDestination('Етикетки 15.10.2026.pdf');
+          return {
+            ok: true as const,
+            value: { status: 'CREATED' as const, filePath: '/home/етикетки.pdf', labelCount: 2 },
+          };
+        },
+      );
+      const chooseLabelsDestination = vi.fn(async () => '/home/етикетки.pdf');
+      const rememberExportedFile = vi.fn();
+      const { handlers } = registerForTest(
+        { ...createStubIpcServices(), labels: { execute } },
+        true,
+        { chooseLabelsDestination, rememberExportedFile },
+      );
+
+      const result = await handlers.get(labelsChannels.generate.name)?.(
+        {} as IpcMainInvokeEvent,
+        labelsRequest,
+      );
+
+      expect(execute).toHaveBeenCalledWith({
+        request: labelsRequest,
+        chooseDestination: chooseLabelsDestination,
+      });
+      expect(chooseLabelsDestination).toHaveBeenCalledWith('Етикетки 15.10.2026.pdf');
+      expect(rememberExportedFile).toHaveBeenCalledWith('/home/етикетки.pdf');
+      expect(result).toEqual({
+        ok: true,
+        value: { status: 'CREATED', filePath: '/home/етикетки.pdf', labelCount: 2 },
+      });
+    });
+
+    it('does not remember anything when the dialog was dismissed', async () => {
+      const rememberExportedFile = vi.fn();
+      const { handlers } = registerForTest(createStubIpcServices(), true, { rememberExportedFile });
+
+      const result = await handlers.get(labelsChannels.generate.name)?.(
+        {} as IpcMainInvokeEvent,
+        labelsRequest,
+      );
+
+      expect(result).toEqual({ ok: true, value: { status: 'CANCELLED' } });
+      expect(rememberExportedFile).not.toHaveBeenCalled();
+    });
+
+    it('surfaces a refusal of the export as the channel result', async () => {
+      const refusal = {
+        ok: false as const,
+        error: { code: 'LABEL_QR_TOO_LONG' as const, message: 'завеликі для QR-коду' },
+      };
+      const { handlers } = registerForTest({
+        ...createStubIpcServices(),
+        labels: { execute: async () => refusal },
+      });
+
+      const result = await handlers.get(labelsChannels.generate.name)?.(
+        {} as IpcMainInvokeEvent,
+        labelsRequest,
+      );
+
+      expect(result).toEqual(refusal);
+    });
+
+    it('rejects an unknown key and an untrusted sender before the export runs', async () => {
+      const execute = vi.fn();
+      const services = { ...createStubIpcServices(), labels: { execute } };
+
+      const strict = registerForTest(services);
+      expect(
+        await strict.handlers.get(labelsChannels.generate.name)?.({} as IpcMainInvokeEvent, {
+          ...labelsRequest,
+          extra: true,
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+
+      const untrusted = registerForTest(services, false);
+      expect(
+        await untrusted.handlers.get(labelsChannels.generate.name)?.(
+          {} as IpcMainInvokeEvent,
+          labelsRequest,
+        ),
+      ).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED_IPC_SENDER' } });
+      expect(execute).not.toHaveBeenCalled();
+    });
+  });
+
   it('registers exactly the typed channel allowlist', () => {
     const { handlers } = registerForTest(createStubIpcServices());
 
@@ -2598,6 +2725,7 @@ describe('main-process IPC handlers', () => {
       [
         ...Object.values(homeChannels).map((channel) => channel.name),
         ...Object.values(dataQualityChannels).map((channel) => channel.name),
+        ...Object.values(labelsChannels).map((channel) => channel.name),
         ...Object.values(dataChannels).map((channel) => channel.name),
         ...Object.values(documentTemplatesChannels).map((channel) => channel.name),
         ...Object.values(generatedDocumentsChannels).map((channel) => channel.name),
