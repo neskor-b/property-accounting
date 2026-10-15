@@ -1,7 +1,9 @@
 import { type AnyRoute, createRoute } from '@tanstack/react-router';
 import type { NavigationItem } from '../../renderer/lib/navigation-item';
+import { inventoryAsOfSearchParamsSchema } from './model/inventory-as-of-search-params';
 import { inventoryCardSearchParamsSchema } from './model/inventory-card-search-params';
 import { inventorySearchParamsSchema } from './model/inventory-search-params';
+import { InventoryAsOfPage } from './pages/InventoryAsOfPage';
 import { InventoryCardPage } from './pages/InventoryCardPage';
 import { InventoryCreatePage } from './pages/InventoryCreatePage';
 import { InventoryPage } from './pages/InventoryPage';
@@ -35,5 +37,13 @@ export function createInventoryRoutes<TParent extends AnyRoute>(parentRoute: TPa
     component: InventoryCardPage,
   });
 
-  return [listRoute, createCardRoute, cardRoute] as const;
+  const asOfRoute = createRoute({
+    getParentRoute: () => parentRoute,
+    path: '/tools/inventory-as-of',
+    validateSearch: inventoryAsOfSearchParamsSchema,
+    staticData: { sectionKey: 'tools', screenLabel: 'Залишки на дату' },
+    component: InventoryAsOfPage,
+  });
+
+  return [listRoute, createCardRoute, cardRoute, asOfRoute] as const;
 }

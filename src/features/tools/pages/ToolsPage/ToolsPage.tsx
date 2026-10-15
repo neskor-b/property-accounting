@@ -1,4 +1,4 @@
-import { FileTextOutlined } from '@ant-design/icons';
+import { FileTextOutlined, HistoryOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { Page } from '../../../../renderer/lib/components';
 import styles from './ToolsPage.module.css';
@@ -9,6 +9,12 @@ const tools = [
     description: 'Створюйте документи за готовими шаблонами, заповнюючи зручну форму',
     to: '/tools/document-templates',
     icon: FileTextOutlined,
+  },
+  {
+    title: 'Залишки на дату',
+    description: 'Що було в особи чи на місці зберігання станом на обрану дату, з експортом у XLSX',
+    to: '/tools/inventory-as-of',
+    icon: HistoryOutlined,
   },
 ] as const;
 

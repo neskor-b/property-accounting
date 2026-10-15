@@ -1,4 +1,8 @@
 import type { InventoryDetailsValidationError } from '../../domain/inventory/inventory';
+import type {
+  BalanceQuantityRangeError,
+  InconsistentJournalError,
+} from '../../domain/operations/balance-stages';
 import type { ReferenceInactiveError } from '../references/reference-query';
 import type { CatalogValueOverflow, StorageFailure } from '../storage-failure';
 
@@ -16,13 +20,17 @@ export type InventoryReadFailure = StorageFailure | CatalogValueOverflow;
 export type InventoryFailure =
   | InventoryReadFailure
   | InventoryDetailsValidationError
+  | InconsistentJournalError
+  | BalanceQuantityRangeError
   | {
       readonly code:
         | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
         | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
         | 'DOCUMENT_NOT_FOUND'
         | 'EXPORT_EMPTY_SELECTION'
-        | 'EXPORT_WRITE_FAILURE';
+        | 'EXPORT_WRITE_FAILURE'
+        | 'AS_OF_DATE_INVALID'
+        | 'AS_OF_DATE_IN_FUTURE';
       readonly message: string;
     }
   | RecordNotFound<'INVENTORY_ITEM'>

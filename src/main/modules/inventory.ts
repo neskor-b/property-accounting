@@ -1,11 +1,13 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import { DocumentQueries } from '../../application/documents/document-queries';
+import { InventoryAsOfExport, InventoryAsOfQueries } from '../../application/inventory/inventory-as-of';
 import { InventoryCommands } from '../../application/inventory/inventory-commands';
 import { InventoryDocumentCommands } from '../../application/inventory/inventory-document-commands';
 import { InventoryExport } from '../../application/inventory/inventory-export';
 import { InventoryQueries } from '../../application/inventory/inventory-queries';
 import { err, ok } from '../../domain/result';
 import { SqliteDocumentReader } from '../../infrastructure/database/documents/sqlite-document-reader';
+import { SqliteInventoryAsOfReader } from '../../infrastructure/database/inventory/sqlite-inventory-as-of-reader';
 import { SqliteInventoryCardWriter } from '../../infrastructure/database/inventory/sqlite-inventory-card-writer';
 import { SqliteInventoryDocumentWriter } from '../../infrastructure/database/inventory/sqlite-inventory-document-writer';
 import { SqliteInventoryReader } from '../../infrastructure/database/inventory/sqlite-inventory-reader';
@@ -24,6 +26,8 @@ export type InventoryModule = {
   readonly documents: Pick<InventoryDocumentCommands<BetterSqlite3.Database>, 'attach' | 'detach'>;
   readonly queries: Pick<InventoryQueries, 'search' | 'getCard'>;
   readonly export: Pick<InventoryExport, 'execute'>;
+  readonly asOfQueries: Pick<InventoryAsOfQueries, 'search'>;
+  readonly asOfExport: Pick<InventoryAsOfExport, 'execute'>;
   readonly files: Pick<
     ModuleContext['dialogs'] & ModuleContext['exportedFiles'],
     'chooseExportDestination' | 'rememberExportedFile' | 'openExportedFile'
@@ -36,6 +40,7 @@ export function createInventoryModule(
 ): InventoryModule {
   const reader = new SqliteInventoryReader(context.sqlite);
   const documentWriter = new SqliteInventoryDocumentWriter();
+  const asOfReader = new SqliteInventoryAsOfReader(context.sqlite);
   return {
     commands: new InventoryCommands(
       context.transactions,
@@ -51,6 +56,14 @@ export function createInventoryModule(
       new SqliteReferenceStore(context.sqlite, context.system),
       new XlsxSpreadsheetWriter(),
       new DocumentQueries(new SqliteDocumentReader(context.sqlite)),
+    ),
+    asOfQueries: new InventoryAsOfQueries(asOfReader, context.system.today),
+    asOfExport: new InventoryAsOfExport(
+      asOfReader,
+      new SqliteReferenceStore(context.sqlite, context.system),
+      new XlsxSpreadsheetWriter(),
+      new DocumentQueries(new SqliteDocumentReader(context.sqlite)),
+      context.system.today,
     ),
     files: {
       chooseExportDestination: context.dialogs.chooseExportDestination,
@@ -71,6 +84,19 @@ export function registerInventoryIpc(handle: Handle, module: InventoryModule): v
   handle(inventoryChannels.archive, (request) => module.commands.archive(request));
   handle(inventoryChannels.exportList, async ({ holderScope, ...filters }) => {
     const exported = await module.export.execute({
+      filters,
+      holderScope,
+      chooseDestination: module.files.chooseExportDestination,
+    });
+    if (exported.ok && exported.value.status === 'CREATED') {
+      module.files.rememberExportedFile(exported.value.filePath);
+    }
+    return exported;
+  });
+  handle(inventoryChannels.searchAsOf, (request) => module.asOfQueries.search(request));
+  handle(inventoryChannels.exportAsOf, async ({ asOf, holderScope, ...filters }) => {
+    const exported = await module.asOfExport.execute({
+      asOf,
       filters,
       holderScope,
       chooseDestination: module.files.chooseExportDestination,

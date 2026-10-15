@@ -11,9 +11,9 @@ import type { InventoryFailure } from './failures';
 import { normalizeInventoryFilters } from './inventory-filters';
 import type {
   InventoryExportRow,
+  InventoryAsOfReadFailure,
   InventoryFilters,
   InventoryHolderScope,
-  InventoryReader,
   SpreadsheetCell,
   SpreadsheetRow,
   SpreadsheetTable,
@@ -91,23 +91,50 @@ function documentHeadingLabel(
   return document.documentDate ? `${label} · ${document.documentDate}` : label;
 }
 
-function sanitizeFileNameFragment(value: string): string {
+export function sanitizeFileNameFragment(value: string): string {
   return value.replace(/[\\/:*?"<>|]/g, ' ').trim();
 }
+
+/**
+ * What distinguishes one export from another over the same table: the first heading line, the
+ * sheet name, the suggested file name and the heading lines that close the filter lines.
+ * `holderSuffix` is « — <holder names>» or empty.
+ */
+export type InventoryExportEdition = {
+  readonly title: string;
+  readonly sheetName: string;
+  readonly fileName: (input: { readonly holderSuffix: string; readonly now: Date }) => string;
+  readonly closingLines: (now: Date) => readonly string[];
+};
+
+/** The edition of the catalog list: today's date in the file name, a generated-at closing line. */
+export const inventoryListEdition: InventoryExportEdition = {
+  title: 'Перелік майна',
+  sheetName: 'Перелік майна',
+  fileName: ({ holderSuffix, now }) =>
+    `${sanitizeFileNameFragment(`Перелік майна${holderSuffix}`)} — ${now.toISOString().slice(0, 10)}.xlsx`,
+  closingLines: (now) => [`Станом на ${formatHeadingTimestamp(now)}`],
+};
 
 /**
  * Reads the inventory catalog through `InventoryReader.listForExport` — the exact selection
  * `search` would page through, under the same filter normalization — and writes it to a spreadsheet
  * via the format-agnostic `SpreadsheetWriter` port (decision 129). One entry point: the selection is
  * checked before the caller is asked for a destination, so an empty selection never opens a dialog.
+ * The `edition` names the title, file name and closing heading lines; the table is the same.
  */
 export class InventoryExport {
   public constructor(
-    private readonly reader: Pick<InventoryReader, 'listForExport'>,
+    private readonly reader: {
+      listForExport(
+        filters: InventoryFilters,
+      ): Result<readonly InventoryExportRow[], InventoryAsOfReadFailure>;
+    },
     private readonly references: ReferenceQuery,
     private readonly writer: SpreadsheetWriter,
     private readonly documents: Pick<DocumentQueries, 'list'>,
     private readonly now: () => Date = () => new Date(),
+    private readonly edition: InventoryExportEdition = inventoryListEdition,
   ) {}
 
   /**
@@ -149,8 +176,7 @@ export class InventoryExport {
     const holderNames = await this.resolveHolderFilterNames(filters);
     if (!holderNames.ok) return holderNames;
     const suffix = holderNames.value.length > 0 ? ` — ${holderNames.value.join(', ')}` : '';
-    const dateLabel = this.now().toISOString().slice(0, 10);
-    return ok(`${sanitizeFileNameFragment(`Перелік майна${suffix}`)} — ${dateLabel}.xlsx`);
+    return ok(this.edition.fileName({ holderSuffix: suffix, now: this.now() }));
   }
 
   private async resolveHolderFilterNames(
@@ -222,7 +248,7 @@ export class InventoryExport {
       ],
     };
     return ok({
-      sheetName: 'Перелік майна',
+      sheetName: this.edition.sheetName,
       heading: heading.value,
       columns,
       rows: [...dataRows, summaryRow],
@@ -232,7 +258,7 @@ export class InventoryExport {
   private async buildHeading(
     filters: InventoryFilters,
   ): Promise<Result<readonly string[], InventoryFailure>> {
-    const lines: string[] = ['Перелік майна'];
+    const lines: string[] = [this.edition.title];
     if (filters.bookId) {
       const book = await this.references.get('ACCOUNTING_BOOK', filters.bookId);
       if (!book.ok) return book;
@@ -281,7 +307,7 @@ export class InventoryExport {
     if (filters.serviceState) {
       lines.push(`Експлуатація: ${serviceStateHeadingLabels[filters.serviceState]}`);
     }
-    lines.push(`Станом на ${formatHeadingTimestamp(this.now())}`);
+    lines.push(...this.edition.closingLines(this.now()));
     return ok(lines);
   }
 

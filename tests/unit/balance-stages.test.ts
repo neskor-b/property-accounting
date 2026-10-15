@@ -4,7 +4,9 @@ import {
   invertDeltas,
   affectedBalanceKeys,
   applyBalanceStages,
+  netBalancesOf,
   replayPostedOperations,
+  type RecordedMovement,
 } from '../../src/domain/operations/balance-stages';
 import type { OperationRecord } from '../../src/application/operations/ports';
 import { calculateDeltas } from '../../src/domain/operations/accounting';
@@ -244,4 +246,71 @@ it('replays and reverses safe historical sums above the editable line maximum', 
       lines: [{ ...outgoing.lines[0], quantityMilli: 1_200_000_000_000 }],
     }),
   ).toMatchObject({ ok: false, error: { code: 'QUANTITY_TOO_LARGE' } });
+});
+
+describe('net balances of posted operations', () => {
+  const holderA = { locationId: 'warehouse', personId: null };
+
+  function movement(
+    id: string,
+    primitive: RecordedMovement['primitive'],
+    operationDate: string,
+    quantityMilli: number,
+  ): RecordedMovement {
+    return {
+      id,
+      primitive,
+      operationDate,
+      source: primitive === 'INCOMING' ? null : holderA,
+      destination: primitive === 'OUTGOING' ? null : holderA,
+      lines: [{ inventoryItemId: 'inventory-a', quantityMilli, servedSince: null }],
+    };
+  }
+
+  const share = (servedSince: string | null, quantityMilli: number) => ({
+    inventoryItemId: 'inventory-a',
+    holder: holderA,
+    servedSince,
+    quantityMilli,
+  });
+
+  it('sums receipts and write-offs without regard to their order', () => {
+    const receipt = movement('receipt', 'INCOMING', '2026-01-01', 5000);
+    const writeOff = movement('write-off', 'OUTGOING', '2026-02-01', 2000);
+
+    expect(netBalancesOf([receipt, writeOff])).toEqual({ ok: true, value: [share(null, 3000)] });
+    expect(netBalancesOf([writeOff, receipt])).toEqual({ ok: true, value: [share(null, 3000)] });
+  });
+
+  it('keeps a negative share when a write-off is dated before any receipt', () => {
+    const writeOff = movement('write-off', 'OUTGOING', '2026-02-01', 2000);
+
+    expect(netBalancesOf([writeOff])).toEqual({ ok: true, value: [share(null, -2000)] });
+  });
+
+  it('drops a share that nets to zero', () => {
+    const receipt = movement('receipt', 'INCOMING', '2026-01-01', 1000);
+    const writeOff = movement('write-off', 'OUTGOING', '2026-01-02', 1000);
+
+    expect(netBalancesOf([receipt, writeOff])).toEqual({ ok: true, value: [] });
+  });
+
+  it('splits a share into storage and a dated service share on commissioning', () => {
+    const receipt = movement('receipt', 'INCOMING', '2026-01-01', 3000);
+    const commissioning = movement('commission', 'COMMISSION', '2026-03-01', 1000);
+
+    expect(netBalancesOf([receipt, commissioning])).toEqual({
+      ok: true,
+      value: [share(null, 2000), share('2026-03-01', 1000)],
+    });
+  });
+
+  it('refuses a movement without lines as an inconsistent journal', () => {
+    const empty = { ...movement('empty', 'INCOMING', '2026-01-01', 1000), lines: [] };
+
+    expect(netBalancesOf([empty])).toMatchObject({
+      ok: false,
+      error: { code: 'INCONSISTENT_JOURNAL', operationId: 'empty' },
+    });
+  });
 });

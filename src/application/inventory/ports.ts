@@ -1,8 +1,14 @@
 import type { InventoryDetailsInput } from '../../domain/inventory/inventory';
+import type {
+  BalanceQuantityRangeError,
+  InconsistentJournalError,
+} from '../../domain/operations/balance-stages';
 import type { Result } from '../../domain/result';
 import type { PageDto } from '../../shared/page';
 
 import type {
+  InventoryAsOfContradictionDto,
+  InventoryAsOfPageDto,
   InventoryCardDto,
   InventoryExportListRequest,
   InventoryHolderDto,
@@ -109,6 +115,32 @@ export interface InventoryReader {
   listForExport(
     filters: InventoryFilters,
   ): Result<readonly InventoryExportRow[], InventoryReadFailure>;
+}
+
+/** What a read as of a date can fail with: storage, an overflowing total, or a journal that
+ * cannot be turned into balances. */
+export type InventoryAsOfReadFailure =
+  InventoryReadFailure | InconsistentJournalError | BalanceQuantityRangeError;
+
+/**
+ * The catalog as of a date: the same selection, filters and holder totals as `InventoryReader`,
+ * over the balances the journal's posted operations dated up to `asOf` (inclusive) net to. Shares
+ * that net to a negative quantity are not part of the selection; `contradictions` names them.
+ */
+export interface InventoryAsOfReader {
+  search(
+    query: InventoryListQuery,
+    asOf: string,
+  ): Result<InventoryAsOfPageDto, InventoryAsOfReadFailure>;
+  listForExport(
+    filters: InventoryFilters,
+    asOf: string,
+  ): Result<readonly InventoryExportRow[], InventoryAsOfReadFailure>;
+  /** Narrowed only by the holder filters, never by the card filters. */
+  contradictions(
+    filters: Pick<InventoryFilters, 'locationId' | 'personId'>,
+    asOf: string,
+  ): Result<readonly InventoryAsOfContradictionDto[], InventoryAsOfReadFailure>;
 }
 
 /**

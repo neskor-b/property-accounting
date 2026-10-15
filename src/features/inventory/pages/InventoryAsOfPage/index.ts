@@ -1,0 +1,1 @@
+export { InventoryAsOfPage } from './InventoryAsOfPage';

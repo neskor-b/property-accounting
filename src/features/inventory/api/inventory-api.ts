@@ -9,6 +9,9 @@ import {
 import type { PageDto } from '../../../shared/page';
 
 import type {
+  InventoryAsOfExportRequest,
+  InventoryAsOfPageDto,
+  InventoryAsOfSearchRequest,
   InventoryCardDto,
   InventoryCreateRequest,
   InventoryExportListRequest,
@@ -69,6 +72,23 @@ function inventoryCardOptions(inventoryId: string) {
  * dims its rows under a spinner instead of collapsing to an empty state. */
 export function useInventorySearchQuery(parameters: InventorySearchParameters) {
   return useQuery({ ...inventorySearchOptions(parameters), placeholderData: keepPreviousData });
+}
+
+function inventoryAsOfSearchOptions(parameters: InventoryAsOfSearchRequest) {
+  return queryOptions({
+    // Under `lists()`, so every mutation that changes balances refreshes the as-of screen too.
+    queryKey: [...inventoryKeys.lists(), 'as-of', parameters] as const,
+    queryFn: (): Promise<InventoryAsOfPageDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.searchAsOf(parameters),
+        'Не вдалося завантажити залишки на дату',
+      ),
+  });
+}
+
+/** Keeps the previous result while the next date, page or filter loads, as the live list does. */
+export function useInventoryAsOfSearchQuery(parameters: InventoryAsOfSearchRequest) {
+  return useQuery({ ...inventoryAsOfSearchOptions(parameters), placeholderData: keepPreviousData });
 }
 
 export function useInventoryCardQuery(inventoryId: string) {
@@ -251,6 +271,16 @@ export function useExportInventoryListMutation() {
       invokeAccountingApi(
         () => window.accountingApi.inventory.exportList(request),
         'Не вдалося експортувати перелік майна',
+      ),
+  });
+}
+
+export function useExportInventoryAsOfMutation() {
+  return useMutation({
+    mutationFn: (request: InventoryAsOfExportRequest): Promise<InventoryExportOutcomeDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.exportAsOf(request),
+        'Не вдалося експортувати залишки на дату',
       ),
   });
 }
