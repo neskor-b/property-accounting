@@ -1,4 +1,4 @@
-import { Alert, Button, InputNumber, Space, Table } from 'antd';
+import { Alert, Button, InputNumber, Popconfirm, Space, Table } from 'antd';
 import { useState } from 'react';
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { formFieldFor } from '../../../../renderer/lib/components';
@@ -38,7 +38,18 @@ export function LabelCards() {
   return (
     <Space orientation="vertical" size="small" style={{ width: '100%' }}>
       <Space style={{ justifyContent: 'space-between', width: '100%' }}>
-        <Button onClick={() => setPickerOpen(true)}>Додати майно</Button>
+        <Space>
+          <Button onClick={() => setPickerOpen(true)}>Додати майно</Button>
+          <Popconfirm
+            title="Прибрати все майно з таблиці?"
+            okText="Прибрати все"
+            cancelText="Скасувати"
+            disabled={fields.length === 0}
+            onConfirm={() => remove()}
+          >
+            <Button disabled={fields.length === 0}>Прибрати все</Button>
+          </Popconfirm>
+        </Space>
         <span>Етикеток: {labelCount}</span>
       </Space>
       {labelCount > maxLabelsPerSheet ? (
