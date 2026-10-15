@@ -1,6 +1,8 @@
 import {
+  DiffOutlined,
   FileTextOutlined,
   HistoryOutlined,
+  ImportOutlined,
   QrcodeOutlined,
   SafetyCertificateOutlined,
   TableOutlined,
@@ -42,6 +44,20 @@ const tools = [
       'PDF-аркуш з QR-кодом або штрихкодом для наклеювання на майно; у QR можна закодувати обрані реквізити картки',
     to: '/tools/labels',
     icon: QrcodeOutlined,
+  },
+  {
+    title: 'Звірка з відомістю',
+    description:
+      'Порівняйте зовнішню відомість Excel з обліком: що збігається, де різниця, які номери лише у файлі',
+    to: '/tools/excel-reconcile',
+    icon: DiffOutlined,
+  },
+  {
+    title: 'Імпорт з Excel',
+    description:
+      'Створіть картки й надходження з таблиці довільної форми: співставлення колонок, звірка й узгодження проблем перед записом',
+    to: '/tools/excel-import',
+    icon: ImportOutlined,
   },
 ] as const;
 

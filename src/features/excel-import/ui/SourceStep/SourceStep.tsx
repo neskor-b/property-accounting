@@ -1,4 +1,5 @@
 import { Alert, Button, Flex, InputNumber, Select, Table, Typography } from 'antd';
+import { useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { formFieldFor } from '../../../../renderer/lib/components';
 import {
@@ -38,6 +39,15 @@ export function SourceStep({ mode, source }: SourceStepProps) {
   const { file, isOpening, chooseFile, changeSheet, changeHeaderRow, reread } = source;
   const mapping = useWatch<ImportFormValues, 'mapping'>({ name: 'mapping' });
   const gaps = missingMappings(mapping, mode);
+  // Typing is local; only blur or Enter commits, because every commit re-reads the file.
+  const [headerRowDraft, setHeaderRowDraft] = useState<number | null>(null);
+
+  async function commitHeaderRow(committed: number): Promise<void> {
+    if (headerRowDraft === null) return;
+    const draft = headerRowDraft;
+    if (draft !== committed) await changeHeaderRow(draft);
+    setHeaderRowDraft(null);
+  }
 
   return (
     <Flex vertical gap={16}>
@@ -81,10 +91,10 @@ export function SourceStep({ mode, source }: SourceStepProps) {
                   min={1}
                   max={15}
                   precision={0}
-                  value={field.value}
-                  onChange={(value) => {
-                    if (value !== null) void changeHeaderRow(value);
-                  }}
+                  value={headerRowDraft ?? field.value}
+                  onChange={(value) => setHeaderRowDraft(value)}
+                  onBlur={() => void commitHeaderRow(field.value)}
+                  onPressEnter={() => void commitHeaderRow(field.value)}
                 />
               )}
             </Field>

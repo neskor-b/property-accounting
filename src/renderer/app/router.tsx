@@ -16,6 +16,7 @@ import { createDataRoutes } from '../../features/data';
 import { createToolsRoutes } from '../../features/tools';
 import { createDataQualityRoutes } from '../../features/data-quality';
 import { createLabelsRoutes } from '../../features/labels';
+import { createExcelImportRoutes } from '../../features/excel-import';
 import { createHelpRoutes } from '../../features/help';
 import {
   createDocumentTemplateRoutes,
@@ -38,6 +39,7 @@ export function createAppRouter(history: RouterHistory = createHashHistory()) {
     ...createToolsRoutes(rootRoute),
     ...createDataQualityRoutes(rootRoute),
     ...createLabelsRoutes(rootRoute),
+    ...createExcelImportRoutes(rootRoute),
     ...createHelpRoutes(rootRoute),
     ...createDocumentTemplateRoutes(rootRoute),
   ]);

@@ -1,0 +1,154 @@
+import { DatePicker, Flex, Radio, Select } from 'antd';
+import dayjs from 'dayjs';
+import { useWatch } from 'react-hook-form';
+import { formFieldFor, GuidanceAlert } from '../../../../renderer/lib/components';
+import { BasisDocumentSelect } from '../../../documents';
+import { useOperationTypes } from '../../../operation-types';
+import type { ImportFormValues } from '../../model/import-form';
+
+const Field = formFieldFor<ImportFormValues>();
+
+type ImportSettingsProps = {
+  /** The review plans a technical write-off, so a write-off type is needed. */
+  readonly needsWriteOff: boolean;
+  /** The registry has no card yet, so there is no policy to choose. */
+  readonly registryIsEmpty: boolean;
+};
+
+/**
+ * The import's file-wide parameters: the receipt type, date and basis document, the policy for
+ * cards already in the registry, and — only when the review plans one — the write-off type.
+ */
+export function ImportSettings({ needsWriteOff, registryIsEmpty }: ImportSettingsProps) {
+  const types = useOperationTypes();
+  const parameters = useWatch<ImportFormValues, 'parameters'>({ name: 'parameters' });
+  const active = (types.data ?? []).filter((type) => type.isActive);
+  const receiptType = active.find((type) => type.id === parameters.operationTypeId);
+  const writeOffType = active.find((type) => type.id === parameters.writeOffOperationTypeId);
+  const receiptTypes = active.filter((type) => type.primitive === 'INCOMING');
+  const writeOffTypes = active.filter((type) => type.primitive === 'OUTGOING');
+
+  return (
+    <Flex vertical gap={12}>
+      {receiptTypes.length === 0 ? (
+        <GuidanceAlert title="Немає активного типу операції «Надходження». Створіть його в налаштуваннях обліку." />
+      ) : null}
+      <Field
+        name="parameters.operationTypeId"
+        id="import-operation-type"
+        label="Тип операції надходження"
+        required
+      >
+        {(field) => (
+          <Select
+            id="import-operation-type"
+            value={field.value === '' ? undefined : field.value}
+            options={receiptTypes.map((type) => ({ value: type.id, label: type.name }))}
+            onChange={field.onChange}
+            placeholder="Оберіть тип"
+            style={{ maxWidth: 420 }}
+          />
+        )}
+      </Field>
+      <Field
+        name="parameters.operationDate"
+        id="import-operation-date"
+        label="Дата операції"
+        required
+      >
+        {(field) => (
+          <DatePicker
+            id="import-operation-date"
+            format="DD.MM.YYYY"
+            allowClear={false}
+            value={dayjs(field.value)}
+            onChange={(value) => {
+              if (value !== null) field.onChange(value.format('YYYY-MM-DD'));
+            }}
+          />
+        )}
+      </Field>
+      {receiptType !== undefined && receiptType.allowedDocumentTypeIds.length > 0 ? (
+        <Field
+          name="parameters.basisDocumentId"
+          id="import-basis-document"
+          label="Документ-підстава"
+          required={receiptType.basisDocumentRequired}
+        >
+          {(field) => (
+            <BasisDocumentSelect
+              id="import-basis-document"
+              label="Документ-підстава"
+              allowedDocumentTypeIds={receiptType.allowedDocumentTypeIds}
+              value={field.value}
+              onChange={field.onChange}
+              onBlur={field.onBlur}
+            />
+          )}
+        </Field>
+      ) : null}
+
+      {registryIsEmpty ? null : (
+        <Field
+          name="parameters.existingCardPolicy"
+          id="import-policy"
+          label="Картки, що вже є в обліку"
+        >
+          {(field) => (
+            <Radio.Group
+              id="import-policy"
+              value={field.value}
+              onChange={(event) => field.onChange(event.target.value)}
+              options={[
+                { value: 'SKIP', label: 'Залишити як в обліку' },
+                { value: 'SET_TO_FILE', label: 'Привести до файла' },
+              ]}
+            />
+          )}
+        </Field>
+      )}
+
+      {needsWriteOff ? (
+        <>
+          <GuidanceAlert title="Приведення до файла списує різницю зі зберігання технічною операцією. Оберіть її тип." />
+          <Field
+            name="parameters.writeOffOperationTypeId"
+            id="import-write-off-type"
+            label="Тип операції списання"
+            required
+          >
+            {(field) => (
+              <Select
+                id="import-write-off-type"
+                value={field.value === '' ? undefined : field.value}
+                options={writeOffTypes.map((type) => ({ value: type.id, label: type.name }))}
+                onChange={field.onChange}
+                placeholder="Оберіть тип"
+                style={{ maxWidth: 420 }}
+              />
+            )}
+          </Field>
+          {writeOffType !== undefined && writeOffType.allowedDocumentTypeIds.length > 0 ? (
+            <Field
+              name="parameters.writeOffBasisDocumentId"
+              id="import-write-off-document"
+              label="Документ-підстава списання"
+              required={writeOffType.basisDocumentRequired}
+            >
+              {(field) => (
+                <BasisDocumentSelect
+                  id="import-write-off-document"
+                  label="Документ-підстава списання"
+                  allowedDocumentTypeIds={writeOffType.allowedDocumentTypeIds}
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                />
+              )}
+            </Field>
+          ) : null}
+        </>
+      ) : null}
+    </Flex>
+  );
+}

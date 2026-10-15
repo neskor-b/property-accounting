@@ -16,7 +16,6 @@ import type {
   ReconcileResult,
 } from '../../../shared/excel-import/contract';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
-import { invalidateHome } from '../../home';
 import { invalidateAllInventory } from '../../inventory';
 import { invalidateAvailableBalances, invalidateOperations } from '../../operations';
 import { invalidateReferenceOptions } from '../../references';
@@ -34,8 +33,9 @@ const excelImportKeys = {
 };
 
 /**
- * Opens the file dialog (a `null` path) or re-reads the chosen file. Re-reading refreshes every
- * preview: the file on disk may have changed under the same request.
+ * Opens the file dialog (a `null` path) or re-reads the chosen file. A successful read refreshes
+ * every excel-import query, the registry check included: the file on disk may have changed under
+ * the same request.
  */
 export function useInspectFileMutation() {
   const queryClient = useQueryClient();
@@ -106,7 +106,7 @@ export function useRegistryIsEmptyQuery() {
   );
 }
 
-/** Writes the import; owns every cache it changes: cards, balances, journal, books and the dashboard. */
+/** Writes the import; owns every cache it changes: cards, balances, journal (the dashboard follows it) and references. */
 export function useCommitImportMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -121,7 +121,6 @@ export function useCommitImportMutation() {
         invalidateAllInventory(queryClient),
         invalidateOperations(queryClient),
         invalidateAvailableBalances(queryClient),
-        invalidateHome(queryClient),
         invalidateReferenceOptions(queryClient, 'LOCATION'),
         invalidateReferenceOptions(queryClient, 'RESPONSIBLE_PERSON'),
         invalidateReferenceOptions(queryClient, 'ACCOUNTING_BOOK'),
