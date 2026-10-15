@@ -2,6 +2,7 @@ import { homeChannels } from '../home/contract';
 import { dataQualityChannels } from '../data-quality/contract';
 import { dataChannels } from '../data/contract';
 import { inventoryChannels } from '../inventory/contract';
+import { labelsChannels } from '../labels/contract';
 import {
   documentTemplatesChannels,
   generatedDocumentsChannels,
@@ -33,6 +34,7 @@ export const accountingChannels = {
   responsiblePeople: responsiblePeopleChannels,
   references: referencesChannels,
   dataQuality: dataQualityChannels,
+  labels: labelsChannels,
 } as const satisfies ChannelRegistry;
 
 /** Every channel name in `accountingChannels`, for code that must touch each registered channel. */

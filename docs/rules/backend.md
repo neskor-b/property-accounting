@@ -44,6 +44,7 @@ A feature owns one or more `AccountingApi` namespaces, and a namespace belongs t
 | `operation-types`, `document-types`                                                        | `operationTypes`, `documentTypes`                                                         |
 | `inventory`                                                                                | `inventory` (with export and attached documents)                                          |
 | `data-quality`                                                                             | `dataQuality`                                                                             |
+| `labels`                                                                                   | `labels`                                                                                  |
 | `document-templates`                                                                       | `documentTemplates`, `generatedDocuments`                                                 |
 | `record-tags`                                                                              | none; tag channels sit in `operations` and `documents`, handlers call `RecordTagCommands` |
 
