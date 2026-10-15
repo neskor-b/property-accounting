@@ -23,7 +23,12 @@ import type { ReconcileResult } from '../../domain/excel-import/reconcile-statem
 import { defineChannel } from '../ipc/channel';
 import { identifierSchema } from '../ipc/identifier';
 
-export { importFields, missingMappings, referenceFields } from '../../domain/excel-import/import-fields';
+export {
+  emptyMapping,
+  importFields,
+  missingMappings,
+  referenceFields,
+} from '../../domain/excel-import/import-fields';
 export type {
   ColumnMapping,
   FieldSource,
