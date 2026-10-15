@@ -1,4 +1,4 @@
-import { Button, Card } from 'antd';
+import { Button, Card, Divider } from 'antd';
 import { FormProvider } from 'react-hook-form';
 import { Page } from '../../../../renderer/lib/components';
 import { useLabelForm } from '../../model/useLabelForm';
@@ -26,6 +26,7 @@ export function LabelsPage() {
       <FormProvider {...form}>
         <Card>
           <LabelSettings />
+          <Divider style={{ margin: '20px 0' }} />
           <LabelCards />
         </Card>
       </FormProvider>
