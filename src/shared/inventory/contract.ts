@@ -191,6 +191,16 @@ const inventoryExportListRequestSchema = z.strictObject({
   holderScope: z.enum(['HOLDER', 'TOTAL']),
 });
 
+const asOfDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+// A real calendar date and "not after today" are application rules: main answers them with
+// `AS_OF_DATE_INVALID` / `AS_OF_DATE_IN_FUTURE`; the schema only fixes the wire format.
+const inventoryAsOfSearchRequestSchema = inventorySearchRequestSchema.extend({
+  asOf: asOfDateSchema,
+});
+const inventoryAsOfExportRequestSchema = inventoryExportListRequestSchema.extend({
+  asOf: asOfDateSchema,
+});
+
 const inventoryOpenExportRequestSchema = z.strictObject({
   filePath: z.string().min(1),
 });
@@ -220,7 +230,8 @@ const inventoryUpdateRequestSchema = z.strictObject({
 
 export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema>;
 export type InventoryExportListRequest = z.infer<typeof inventoryExportListRequestSchema>;
-export type InventoryAsOfSearchRequest = InventorySearchRequest & { readonly asOf: string };
+export type InventoryAsOfSearchRequest = z.infer<typeof inventoryAsOfSearchRequestSchema>;
+export type InventoryAsOfExportRequest = z.infer<typeof inventoryAsOfExportRequestSchema>;
 export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportRequestSchema>;
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
@@ -260,6 +271,14 @@ export const inventoryChannels = {
   exportList: defineChannel<InventoryExportOutcomeDto>()({
     name: 'accounting:inventory:export-list',
     request: inventoryExportListRequestSchema,
+  }),
+  searchAsOf: defineChannel<InventoryAsOfPageDto>()({
+    name: 'accounting:inventory:search-as-of',
+    request: inventoryAsOfSearchRequestSchema,
+  }),
+  exportAsOf: defineChannel<InventoryExportOutcomeDto>()({
+    name: 'accounting:inventory:export-as-of',
+    request: inventoryAsOfExportRequestSchema,
   }),
   openExport: defineChannel<InventoryExportOpenOutcomeDto>()({
     name: 'accounting:inventory:open-export',

@@ -114,6 +114,36 @@ describe('typed IPC request schemas', () => {
     },
   );
 
+  it('accepts a dated search and export and rejects a malformed date or an unknown key', () => {
+    expect(
+      inventoryChannels.searchAsOf.request.safeParse({
+        query: '',
+        asOf: '2026-03-10',
+        limit: 50,
+        offset: 0,
+      }).success,
+    ).toBe(true);
+    expect(
+      inventoryChannels.exportAsOf.request.safeParse({
+        query: '',
+        asOf: '2026-03-10',
+        holderScope: 'HOLDER',
+      }).success,
+    ).toBe(true);
+    expect(
+      inventoryChannels.searchAsOf.request.safeParse({ query: '', asOf: '10.03.2026' }).success,
+    ).toBe(false);
+    expect(inventoryChannels.searchAsOf.request.safeParse({ query: '' }).success).toBe(false);
+    expect(
+      inventoryChannels.exportAsOf.request.safeParse({
+        query: '',
+        asOf: '2026-03-10',
+        holderScope: 'HOLDER',
+        unexpectedPrivilege: 'ipcRenderer',
+      }).success,
+    ).toBe(false);
+  });
+
   it('rejects the withdrawn service state filter', () => {
     expect(
       inventoryChannels.search.request.safeParse({
@@ -1122,6 +1152,8 @@ describe('preload accounting API', () => {
       'update',
       'archive',
       'exportList',
+      'searchAsOf',
+      'exportAsOf',
       'openExport',
     ]);
     expect(Object.keys(api.operations)).toEqual([
@@ -1321,6 +1353,17 @@ describe('preload accounting API', () => {
         invoke: () => api.inventory.exportList({ query: '', holderScope: 'HOLDER' }),
         channel: inventoryChannels.exportList.name,
         request: { query: '', holderScope: 'HOLDER' },
+      },
+      {
+        invoke: () => api.inventory.searchAsOf({ query: '', asOf: '2026-03-10' }),
+        channel: inventoryChannels.searchAsOf.name,
+        request: { query: '', asOf: '2026-03-10' },
+      },
+      {
+        invoke: () =>
+          api.inventory.exportAsOf({ query: '', asOf: '2026-03-10', holderScope: 'HOLDER' }),
+        channel: inventoryChannels.exportAsOf.name,
+        request: { query: '', asOf: '2026-03-10', holderScope: 'HOLDER' },
       },
       {
         invoke: () => api.inventory.openExport({ filePath: '/tmp/export.xlsx' }),
@@ -1946,6 +1989,7 @@ type TestIpcServices = {
   inventoryQueries: InventoryModule['queries'];
   inventoryDocuments: InventoryModule['documents'];
   inventoryExport: InventoryModule['export'];
+  inventoryAsOfExport: InventoryModule['asOfExport'];
   documentTemplates: DocumentTemplatesModule['templates'];
   documentTemplateQueries: DocumentTemplatesModule['queries'];
   templateRoles: DocumentTemplatesModule['roles'];
@@ -2009,6 +2053,12 @@ function createStubIpcServices(): TestIpcServices {
       execute: async () => ({
         ok: true,
         value: { status: 'CREATED', filePath: '/home/перелік.xlsx', rowCount: 1 },
+      }),
+    },
+    inventoryAsOfExport: {
+      execute: async () => ({
+        ok: true,
+        value: { status: 'CREATED', filePath: '/home/залишки.xlsx', rowCount: 1 },
       }),
     },
     operations: {
@@ -2252,6 +2302,7 @@ function registerForTest(
         | 'inventoryQueries'
         | 'inventoryDocuments'
         | 'inventoryExport'
+        | 'inventoryAsOfExport'
         | 'documentTemplates'
         | 'documentTemplateQueries'
         | 'templateRoles'
@@ -2379,6 +2430,13 @@ function registerForTest(
       queries: services.inventoryQueries ?? defaults.inventoryQueries,
       documents: services.inventoryDocuments ?? defaults.inventoryDocuments,
       export: services.inventoryExport ?? defaults.inventoryExport,
+      asOfQueries: {
+        search: async () => ({
+          ok: true,
+          value: { items: [], total: 0, limit: 50, offset: 0, contradictions: [] },
+        }),
+      },
+      asOfExport: services.inventoryAsOfExport ?? defaults.inventoryAsOfExport,
       files: {
         chooseExportDestination: capabilities.chooseExportDestination ?? (async () => null),
         rememberExportedFile: capabilities.rememberExportedFile ?? vi.fn(),
@@ -3867,6 +3925,41 @@ describe('inventory export channel', () => {
     expect(result).toEqual({
       ok: true,
       value: { status: 'CREATED', filePath: '/home/documents/перелік.xlsx', rowCount: 3 },
+    });
+  });
+
+  it('passes the date and filters of an as-of export to its use case and remembers the file', async () => {
+    const execute = vi.fn(async (input: { chooseDestination: (name: string) => Promise<string | null> }) => {
+      await input.chooseDestination('Залишки на 10.03.2026.xlsx');
+      return {
+        ok: true as const,
+        value: { status: 'CREATED' as const, filePath: '/home/залишки.xlsx', rowCount: 2 },
+      };
+    });
+    const chooseExportDestination = vi.fn(async () => '/home/залишки.xlsx');
+    const rememberExportedFile = vi.fn();
+    const { handlers } = registerForTest(
+      { ...createStubIpcServices(), inventoryAsOfExport: { execute } },
+      true,
+      { chooseExportDestination, rememberExportedFile },
+    );
+
+    const result = await handlers.get(inventoryChannels.exportAsOf.name)?.(
+      {} as IpcMainInvokeEvent,
+      { query: '', personId: 'person-1', asOf: '2026-03-10', holderScope: 'HOLDER' },
+    );
+
+    expect(execute).toHaveBeenCalledWith({
+      asOf: '2026-03-10',
+      filters: { query: '', personId: 'person-1' },
+      holderScope: 'HOLDER',
+      chooseDestination: chooseExportDestination,
+    });
+    expect(chooseExportDestination).toHaveBeenCalledWith('Залишки на 10.03.2026.xlsx');
+    expect(rememberExportedFile).toHaveBeenCalledWith('/home/залишки.xlsx');
+    expect(result).toEqual({
+      ok: true,
+      value: { status: 'CREATED', filePath: '/home/залишки.xlsx', rowCount: 2 },
     });
   });
 
