@@ -19,8 +19,9 @@ type InventoryFilterChipsProps = {
   readonly filters: InventoryFilterValues;
   readonly clearFilter: (key: keyof InventoryFilterValues) => void;
   readonly clearFilters: () => void;
-  readonly holderScope: InventoryHolderScope;
-  readonly onHolderScopeChange: (scope: InventoryHolderScope) => void;
+  /** Both or neither: a screen with no choice between a holder's and a card's balance omits them. */
+  readonly holderScope?: InventoryHolderScope;
+  readonly onHolderScopeChange?: (scope: InventoryHolderScope) => void;
 };
 
 export function InventoryFilterChips({
@@ -45,9 +46,12 @@ export function InventoryFilterChips({
     personName: (personId) => persons.data?.find((person) => person.id === personId)?.name,
     documentName: () => (document.isMissing ? 'не знайдено' : document.label),
   });
-  const holderFilterApplied = hasAppliedHolderFilter(filters);
+  const scopeSwitchShown =
+    hasAppliedHolderFilter(filters) &&
+    holderScope !== undefined &&
+    onHolderScopeChange !== undefined;
 
-  if (chips.length === 0 && !holderFilterApplied) {
+  if (chips.length === 0 && !scopeSwitchShown) {
     return null;
   }
 
@@ -63,11 +67,11 @@ export function InventoryFilterChips({
         }))}
         onClearAll={clearFilters}
       />
-      {holderFilterApplied && (
+      {scopeSwitchShown && (
         <Segmented
           aria-label="Кількість і вартість — тримача чи всієї картки"
           value={holderScope}
-          onChange={(value) => onHolderScopeChange(value as InventoryHolderScope)}
+          onChange={(value) => onHolderScopeChange?.(value as InventoryHolderScope)}
           options={[...holderScopeOptions]}
           style={{ alignSelf: 'center' }}
         />

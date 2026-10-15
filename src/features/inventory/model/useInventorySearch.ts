@@ -2,6 +2,8 @@ import type { InventorySortKey } from '../../../shared/inventory/contract';
 import { getRouteApi } from '@tanstack/react-router';
 import { useInventorySearchQuery } from '../api/inventory-api';
 import {
+  clearedFilterValues,
+  filtersAfterClearing,
   inventoryFilterPatch,
   inventoryFiltersFromParams,
   inventorySearchRequestFrom,
@@ -18,17 +20,6 @@ export type InventorySort = {
 
 const inventoryListRoute = getRouteApi('/inventory');
 const inventoryPageSize = 20;
-
-const unsetFilterValues: InventoryFilterValues = {
-  bookId: null,
-  categoryId: null,
-  sheet: '',
-  locationId: null,
-  personId: null,
-  documentId: null,
-  state: 'ACTIVE',
-  serviceState: null,
-};
 
 export function useInventorySearch() {
   const {
@@ -71,17 +62,13 @@ export function useInventorySearch() {
   }
 
   /** Clears exactly one applied filter. Clearing `bookId` also clears `sheet`, through the same
-   * `inventoryFilterPatch` rule the Apply path uses. */
+   * rule the Apply path uses. */
   function clearFilter(key: keyof InventoryFilterValues): void {
-    if (key === 'bookId') {
-      applyFilters({ ...filters, bookId: null, sheet: '' });
-      return;
-    }
-    applyFilters({ ...filters, [key]: unsetFilterValues[key] });
+    applyFilters(filtersAfterClearing(filters, key));
   }
 
   function clearFilters(): void {
-    applyFilters(unsetFilterValues);
+    applyFilters(clearedFilterValues);
   }
 
   /** Switches which balance the list's quantity/value columns show. Display only (14a design,

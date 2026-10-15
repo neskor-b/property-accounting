@@ -77,7 +77,13 @@ const stateLabels = {
 } as const satisfies Partial<Record<InventoryFilterValues['state'], string>>;
 
 /** Converts the route's raw search params into the typed filter-values shape the filters UI reads. */
-export function inventoryFiltersFromParams(params: InventorySearchParams): InventoryFilterValues {
+export function inventoryFiltersFromParams(
+  params: Pick<
+    InventorySearchParams,
+    'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'documentId' | 'state'
+  > &
+    Partial<Pick<InventorySearchParams, 'serviceState'>>,
+): InventoryFilterValues {
   return {
     bookId: params.bookId ?? null,
     categoryId: params.categoryId ?? null,
@@ -164,6 +170,29 @@ export function inventoryFilterPatch(draft: InventoryFilterValues): InventoryFil
     state: draft.state,
     serviceState: draft.serviceState ?? undefined,
   };
+}
+
+/** Every filter unset: the state a screen returns to on «Скинути фільтри». */
+export const clearedFilterValues: InventoryFilterValues = {
+  bookId: null,
+  categoryId: null,
+  sheet: '',
+  locationId: null,
+  personId: null,
+  documentId: null,
+  state: 'ACTIVE',
+  serviceState: null,
+};
+
+/** The filters after clearing exactly one of them; clearing the book also clears its sheet, as
+ * the apply path does. */
+export function filtersAfterClearing(
+  filters: InventoryFilterValues,
+  key: keyof InventoryFilterValues,
+): InventoryFilterValues {
+  return key === 'bookId'
+    ? { ...filters, bookId: null, sheet: '' }
+    : { ...filters, [key]: clearedFilterValues[key] };
 }
 
 /** One chip per applied, non-default filter, in a fixed, stable order. A filter whose id-based

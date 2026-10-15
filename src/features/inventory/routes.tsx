@@ -1,9 +1,11 @@
 import { type AnyRoute, createRoute } from '@tanstack/react-router';
 import type { NavigationItem } from '../../renderer/lib/navigation-item';
 import { inventoryAsOfSearchParamsSchema } from './model/inventory-as-of-search-params';
+import { inventoryTurnoverSearchParamsSchema } from './model/inventory-turnover-search-params';
 import { inventoryCardSearchParamsSchema } from './model/inventory-card-search-params';
 import { inventorySearchParamsSchema } from './model/inventory-search-params';
 import { InventoryAsOfPage } from './pages/InventoryAsOfPage';
+import { InventoryTurnoverPage } from './pages/InventoryTurnoverPage';
 import { InventoryCardPage } from './pages/InventoryCardPage';
 import { InventoryCreatePage } from './pages/InventoryCreatePage';
 import { InventoryPage } from './pages/InventoryPage';
@@ -45,5 +47,13 @@ export function createInventoryRoutes<TParent extends AnyRoute>(parentRoute: TPa
     component: InventoryAsOfPage,
   });
 
-  return [listRoute, createCardRoute, cardRoute, asOfRoute] as const;
+  const turnoverRoute = createRoute({
+    getParentRoute: () => parentRoute,
+    path: '/tools/turnover',
+    validateSearch: inventoryTurnoverSearchParamsSchema,
+    staticData: { sectionKey: 'tools', screenLabel: 'Оборотна відомість' },
+    component: InventoryTurnoverPage,
+  });
+
+  return [listRoute, createCardRoute, cardRoute, asOfRoute, turnoverRoute] as const;
 }

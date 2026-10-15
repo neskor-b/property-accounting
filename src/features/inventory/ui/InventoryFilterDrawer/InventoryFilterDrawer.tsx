@@ -27,9 +27,15 @@ const serviceStateOptions = (
 type InventoryFilterDrawerProps = {
   readonly filters: InventoryFilterValues;
   readonly onApply: (next: InventoryFilterValues) => void;
+  /** A statement over a period has no single service state, so its screen turns the field off. */
+  readonly withServiceState?: boolean;
 };
 
-export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawerProps) {
+export function InventoryFilterDrawer({
+  filters,
+  onApply,
+  withServiceState = true,
+}: InventoryFilterDrawerProps) {
   const [draft, setDraft] = useState<InventoryFilterValues>(filters);
   const books = useReferenceOptions('ACCOUNTING_BOOK');
   const categories = useReferenceOptions('INVENTORY_CATEGORY');
@@ -164,16 +170,18 @@ export function InventoryFilterDrawer({ filters, onApply }: InventoryFilterDrawe
           options={stateOptions}
           onChange={(value) => setDraft({ ...draft, state: value })}
         />
-        <Select
-          aria-label="Експлуатація"
-          allowClear
-          placeholder="Експлуатація"
-          style={fieldWidth}
-          value={draft.serviceState}
-          virtual={false}
-          options={serviceStateOptions}
-          onChange={(value) => setDraft({ ...draft, serviceState: value ?? null })}
-        />
+        {withServiceState && (
+          <Select
+            aria-label="Експлуатація"
+            allowClear
+            placeholder="Експлуатація"
+            style={fieldWidth}
+            value={draft.serviceState}
+            virtual={false}
+            options={serviceStateOptions}
+            onChange={(value) => setDraft({ ...draft, serviceState: value ?? null })}
+          />
+        )}
         <SearchSelect
           id="inventory-filter-document"
           label="Документ"
