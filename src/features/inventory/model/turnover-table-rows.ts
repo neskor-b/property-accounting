@@ -4,67 +4,64 @@ import type {
   InventoryTurnoverItemDto,
 } from '../../../shared/inventory/contract';
 
-/** One line of the on-screen statement: a card standing on one holder, a card's subtotal with its
- * holders listed below, or one of those holders. */
-export type TurnoverTableRow = {
+/**
+ * One row of the on-screen statement tree: a card, with its holders as children when it stands
+ * on more than one, or a holder under such a card. A card on a single holder is a leaf that names
+ * that holder itself.
+ */
+export type TurnoverTreeRow = {
   readonly key: string;
-  readonly kind: 'CARD' | 'CARD_TOTAL' | 'HOLDER';
+  readonly kind: 'CARD' | 'HOLDER';
+  /** The card's name, or the holder's place. */
+  readonly label: string;
   readonly inventoryNumber: string;
-  readonly name: string;
   readonly unit: string;
-  readonly locationName: string;
-  readonly personName: string;
+  /** The holder's person, or the whole holder («Склад · Бачурний») of a single-holder card. */
+  readonly holderLabel: string | null;
   readonly figures: InventoryTurnoverFiguresDto;
   readonly hasContradiction: boolean;
+  readonly children?: TurnoverTreeRow[];
 };
 
 const unassignedPersonLabel = 'Не закріплено';
 
-function holderLabels(holder: InventoryTurnoverHolderDto) {
-  return {
-    locationName: holder.locationName,
-    personName: holder.personName ?? unassignedPersonLabel,
-  };
+function personLabel(holder: InventoryTurnoverHolderDto): string {
+  return holder.personName ?? unassignedPersonLabel;
 }
 
-/** Flattens the statement the way the file lays it out: one row for a single holder, otherwise a
- * subtotal row and a row per holder. */
-export function turnoverTableRows(items: readonly InventoryTurnoverItemDto[]): TurnoverTableRow[] {
-  return items.flatMap((item): TurnoverTableRow[] => {
-    const card = { inventoryNumber: item.inventoryNumber, name: item.name, unit: item.unit };
+/** The statement as the tree the screen shows: one row per card, holders below a card on several. */
+export function turnoverTreeRows(items: readonly InventoryTurnoverItemDto[]): TurnoverTreeRow[] {
+  return items.map((item): TurnoverTreeRow => {
+    const card = {
+      key: item.inventoryItemId,
+      kind: 'CARD' as const,
+      label: item.name,
+      inventoryNumber: item.inventoryNumber,
+      unit: item.unit,
+      figures: item.figures,
+      hasContradiction: item.hasContradiction,
+    };
     const [only] = item.holders;
     if (item.holders.length === 1 && only !== undefined) {
-      return [
-        {
-          key: item.inventoryItemId,
-          kind: 'CARD',
-          ...card,
-          ...holderLabels(only),
-          figures: only,
-          hasContradiction: only.hasContradiction,
-        },
-      ];
-    }
-    return [
-      {
-        key: item.inventoryItemId,
-        kind: 'CARD_TOTAL',
+      return {
         ...card,
-        locationName: '',
-        personName: '',
-        figures: item.figures,
-        hasContradiction: item.hasContradiction,
-      },
-      ...item.holders.map((holder): TurnoverTableRow => ({
+        holderLabel: `${only.locationName} · ${personLabel(only)}`,
+        figures: only,
+      };
+    }
+    return {
+      ...card,
+      holderLabel: null,
+      children: item.holders.map((holder): TurnoverTreeRow => ({
         key: `${item.inventoryItemId}:${holder.locationId}:${holder.personId ?? ''}`,
         kind: 'HOLDER',
-        inventoryNumber: '',
-        name: '',
+        label: holder.locationName,
+        inventoryNumber: item.inventoryNumber,
         unit: item.unit,
-        ...holderLabels(holder),
+        holderLabel: personLabel(holder),
         figures: holder,
         hasContradiction: holder.hasContradiction,
       })),
-    ];
+    };
   });
 }

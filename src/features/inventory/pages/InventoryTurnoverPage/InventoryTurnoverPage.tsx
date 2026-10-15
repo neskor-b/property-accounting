@@ -7,7 +7,7 @@ import {
   useOpenInventoryExportMutation,
 } from '../../api/inventory-api';
 import { inventoryTurnoverRequestFrom } from '../../model/inventory-turnover-request';
-import { turnoverTableRows } from '../../model/turnover-table-rows';
+import { turnoverTreeRows } from '../../model/turnover-table-rows';
 import { useInventoryTurnoverSearch } from '../../model/useInventoryTurnoverSearch';
 import { InventoryFilterChips } from '../../ui/InventoryFilterChips';
 import { InventoryFilterDrawer } from '../../ui/InventoryFilterDrawer';
@@ -139,7 +139,7 @@ export function InventoryTurnoverPage() {
           <Alert type="error" showIcon title={searchErrorMessage(turnover.error)} />
         ) : (
           <InventoryTurnoverTable
-            rows={turnoverTableRows(turnover.data?.items ?? [])}
+            rows={turnoverTreeRows(turnover.data?.items ?? [])}
             totals={
               turnover.data?.totals ?? {
                 positionCount: 0,

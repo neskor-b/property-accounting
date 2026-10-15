@@ -1,13 +1,15 @@
+import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import { Button, Empty, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
+import { useState } from 'react';
 import type { InventoryTurnoverDto } from '../../../../shared/inventory/contract';
 import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
-import { formatQuantity } from '../../../../renderer/lib/format-quantity';
-import type { TurnoverTableRow } from '../../model/turnover-table-rows';
+import { formatQuantityNumber } from '../../../../renderer/lib/format-quantity';
+import type { TurnoverTreeRow } from '../../model/turnover-table-rows';
 import styles from './InventoryTurnoverTable.module.css';
 
 type InventoryTurnoverTableProps = {
-  readonly rows: readonly TurnoverTableRow[];
+  readonly rows: readonly TurnoverTreeRow[];
   readonly totals: InventoryTurnoverDto['totals'];
   readonly loading: boolean;
   readonly hasAppliedFilters: boolean;
@@ -16,12 +18,12 @@ type InventoryTurnoverTableProps = {
 
 const pageSize = 50;
 const missingValueLabel = '—';
-const figureColumnWidth = 130;
+const figureColumnWidth = 150;
 
 type FigureColumn = {
   readonly title: string;
-  readonly quantity: (row: TurnoverTableRow) => number;
-  readonly value: (row: TurnoverTableRow) => number | null;
+  readonly quantity: (row: TurnoverTreeRow) => number;
+  readonly value: (row: TurnoverTreeRow) => number | null;
 };
 
 const figureColumns: readonly FigureColumn[] = [
@@ -47,96 +49,72 @@ const figureColumns: readonly FigureColumn[] = [
   },
 ];
 
-// The quantity over its value in kopiykas-formatted hryvnias; an empty figure is one quiet dash
-// so the numbers that moved stand out. A negative quantity is the contradiction the note names.
+// The quantity over its value in hryvnias; an empty figure is one quiet dash so the numbers that
+// moved stand out. A negative quantity is the contradiction the row's tag names.
 function FigureCell({
   quantityMilli,
   valueMinor,
-  unit,
 }: {
   readonly quantityMilli: number;
   readonly valueMinor: number | null;
-  readonly unit: string;
 }) {
   if (quantityMilli === 0 && (valueMinor === 0 || valueMinor === null)) {
-    return <Typography.Text type="secondary">{missingValueLabel}</Typography.Text>;
+    return <span className={`${styles.figure} ${styles.mutedFigure}`}>{missingValueLabel}</span>;
   }
   return (
     <>
-      <Typography.Text className={styles.figure} type={quantityMilli < 0 ? 'danger' : undefined}>
-        {formatQuantity(quantityMilli, unit)}
-      </Typography.Text>
-      <Typography.Text className={styles.figure} type="secondary">
+      <span className={`${styles.figure} ${quantityMilli < 0 ? styles.negative : ''}`}>
+        {formatQuantityNumber(quantityMilli)}
+      </span>
+      <span className={`${styles.figure} ${styles.value}`}>
         {valueMinor === null ? missingValueLabel : formatHryvnia(valueMinor)}
-      </Typography.Text>
+      </span>
     </>
   );
 }
 
-function CardCell({ row }: { readonly row: TurnoverTableRow }) {
-  if (row.kind === 'HOLDER') {
-    return null;
-  }
+function IdentityCell({ row }: { readonly row: TurnoverTreeRow }) {
+  const isCard = row.kind === 'CARD';
+  const holderCount = row.children?.length ?? 0;
   return (
-    <>
-      <span className={styles.line}>{row.name}</span>
-      <Typography.Text className={styles.line} type="secondary">
-        {row.inventoryNumber} · {row.unit}
-      </Typography.Text>
-    </>
-  );
-}
-
-function HolderCell({ row }: { readonly row: TurnoverTableRow }) {
-  return (
-    <div className={row.kind === 'HOLDER' ? styles.holder : undefined}>
-      {row.kind === 'CARD_TOTAL' ? (
-        <Typography.Text type="secondary">Усього по номеру</Typography.Text>
-      ) : (
-        <>
-          <span className={styles.line}>{row.locationName}</span>
-          <Typography.Text className={styles.line} type="secondary">
-            {row.personName}
-          </Typography.Text>
-        </>
-      )}
+    <span className={styles.identity}>
+      <span className={styles.name}>{row.label}</span>
+      <span className={styles.meta}>
+        {isCard ? `${row.inventoryNumber} · ${row.unit}` : row.holderLabel}
+      </span>
+      {isCard && row.holderLabel !== null ? (
+        <span className={styles.meta}>{row.holderLabel}</span>
+      ) : null}
+      {isCard && holderCount > 0 ? (
+        <span className={styles.meta}>Тримачів: {holderCount}</span>
+      ) : null}
       {row.hasContradiction ? <Tag color="warning">Суперечливі дати операцій</Tag> : null}
-    </div>
+    </span>
   );
 }
 
-function buildColumns(): ColumnsType<TurnoverTableRow> {
+function buildColumns(): ColumnsType<TurnoverTreeRow> {
   return [
     {
-      title: 'Майно',
-      key: 'card',
-      width: 240,
-      render: (_: unknown, row) => <CardCell row={row} />,
-    },
-    {
-      title: 'Місце зберігання, відповідальна особа',
-      key: 'holder',
-      width: 220,
-      render: (_: unknown, row) => <HolderCell row={row} />,
+      title: 'Майно / місце зберігання / відповідальна особа',
+      key: 'identity',
+      render: (_: unknown, row) => <IdentityCell row={row} />,
     },
     ...figureColumns.map((column) => ({
       title: column.title,
       key: column.title,
       width: figureColumnWidth,
       align: 'right' as const,
-      render: (_: unknown, row: TurnoverTableRow) => (
-        <FigureCell
-          quantityMilli={column.quantity(row)}
-          valueMinor={column.value(row)}
-          unit={row.unit}
-        />
+      render: (_: unknown, row: TurnoverTreeRow) => (
+        <FigureCell quantityMilli={column.quantity(row)} valueMinor={column.value(row)} />
       ),
     })),
   ];
 }
 
-// Renders the flattened statement: one two-line cell per period figure (quantity over value), the
-// card and its holder on the left. The totals row counts positions and sums the four money
+// The statement as a tree, as the card's distribution is: a tinted row per card with its holders
+// below it, quantity over value in four figure columns. Cards start collapsed, so the card row's
+// own figures are the first thing read. The totals row counts positions and sums the four money
 // columns, never a quantity across cards.
 export function InventoryTurnoverTable({
   rows,
@@ -145,43 +123,95 @@ export function InventoryTurnoverTable({
   hasAppliedFilters,
   onClearFilters,
 }: InventoryTurnoverTableProps) {
+  const [expandedKeys, setExpandedKeys] = useState<readonly string[]>([]);
+  const parentKeys = rows.filter((row) => row.children !== undefined).map((row) => row.key);
+
   return (
-    <Table<TurnoverTableRow>
-      rowKey="key"
-      loading={loading}
-      dataSource={[...rows]}
-      columns={buildColumns()}
-      rowClassName={(row) => (row.kind === 'CARD_TOTAL' ? styles.cardTotalRow : '')}
-      pagination={{ pageSize, showSizeChanger: false, hideOnSinglePage: true }}
-      scroll={{ x: 240 + 220 + figureColumnWidth * figureColumns.length }}
-      locale={{
-        emptyText: (
-          <Empty description="За цей період немає руху майна">
-            {hasAppliedFilters ? <Button onClick={onClearFilters}>Скинути фільтри</Button> : null}
-          </Empty>
-        ),
-      }}
-      summary={() =>
-        rows.length === 0 ? null : (
-          <Table.Summary.Row>
-            <Table.Summary.Cell index={0} colSpan={2}>
-              <Typography.Text strong>Разом: {totals.positionCount} поз.</Typography.Text>
-            </Table.Summary.Cell>
-            {[
-              totals.openingValueMinor,
-              totals.receivedValueMinor,
-              totals.issuedValueMinor,
-              totals.closingValueMinor,
-            ].map((valueMinor, index) => (
-              <Table.Summary.Cell key={figureColumns[index]?.title} index={index + 1} align="right">
-                <Typography.Text className={styles.figure} strong>
-                  {formatHryvnia(valueMinor)}
-                </Typography.Text>
+    <div className={styles.tableContainer}>
+      {parentKeys.length > 0 ? (
+        <div className={styles.toolbar}>
+          <Button
+            type="link"
+            size="small"
+            onClick={() => setExpandedKeys(expandedKeys.length > 0 ? [] : parentKeys)}
+          >
+            {expandedKeys.length > 0 ? 'Згорнути все' : 'Розгорнути все'}
+          </Button>
+        </div>
+      ) : null}
+      <Table<TurnoverTreeRow>
+        rowKey="key"
+        columns={buildColumns()}
+        dataSource={[...rows]}
+        loading={loading}
+        size="small"
+        tableLayout="fixed"
+        pagination={{ pageSize, showSizeChanger: false, hideOnSinglePage: true }}
+        styles={{
+          header: {
+            cell: {
+              padding: '12px 16px',
+              color: 'var(--ant-color-text-secondary)',
+              fontSize: 12,
+              fontWeight: 500,
+            },
+          },
+          body: { cell: { padding: '8px 16px', verticalAlign: 'middle' } },
+        }}
+        scroll={{ x: 360 + figureColumnWidth * figureColumns.length }}
+        rowClassName={(row) => (row.kind === 'CARD' ? styles.cardRow : '')}
+        locale={{
+          emptyText: (
+            <Empty description="За цей період немає руху майна">
+              {hasAppliedFilters ? <Button onClick={onClearFilters}>Скинути фільтри</Button> : null}
+            </Empty>
+          ),
+        }}
+        expandable={{
+          expandedRowKeys: [...expandedKeys],
+          indentSize: 28,
+          onExpandedRowsChange: (keys) => setExpandedKeys(keys.map(String)),
+          expandIcon: ({ expanded, expandable, record, onExpand }) =>
+            expandable ? (
+              <button
+                type="button"
+                className={styles.expandButton}
+                aria-expanded={expanded}
+                aria-label={`${expanded ? 'Згорнути' : 'Розгорнути'} тримачів: ${record.label}`}
+                onClick={(event) => onExpand(record, event)}
+              >
+                {expanded ? <DownOutlined /> : <RightOutlined />}
+              </button>
+            ) : (
+              <span className={styles.expandSpacer} />
+            ),
+        }}
+        summary={() =>
+          rows.length === 0 ? null : (
+            <Table.Summary.Row>
+              <Table.Summary.Cell index={0}>
+                <Typography.Text strong>Разом: {totals.positionCount} поз.</Typography.Text>
               </Table.Summary.Cell>
-            ))}
-          </Table.Summary.Row>
-        )
-      }
-    />
+              {[
+                totals.openingValueMinor,
+                totals.receivedValueMinor,
+                totals.issuedValueMinor,
+                totals.closingValueMinor,
+              ].map((valueMinor, index) => (
+                <Table.Summary.Cell
+                  key={figureColumns[index]?.title}
+                  index={index + 1}
+                  align="right"
+                >
+                  <Typography.Text className={styles.figure} strong>
+                    {formatHryvnia(valueMinor)}
+                  </Typography.Text>
+                </Table.Summary.Cell>
+              ))}
+            </Table.Summary.Row>
+          )
+        }
+      />
+    </div>
   );
 }

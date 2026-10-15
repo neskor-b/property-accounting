@@ -1,14 +1,44 @@
-.cardTotalRow > td {
-  font-weight: 600;
+.tableContainer {
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--ant-color-bg-container);
+}
+
+.toolbar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+}
+
+.cardRow > * {
   background: var(--ant-color-fill-alter);
+  font-weight: 600;
+  border-top: 1px solid var(--ant-color-border-secondary);
 }
 
-.cardTotalRow:hover > td {
-  background: var(--ant-color-fill-secondary) !important;
+.cardRow:first-child > * {
+  border-top: 0;
 }
 
-.line {
-  display: block;
+.identity {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 12px;
+  max-width: calc(100% - 60px);
+  vertical-align: middle;
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .figure {
@@ -17,6 +47,47 @@
   white-space: nowrap;
 }
 
-.holder {
-  padding-inline-start: 16px;
+.value {
+  color: var(--ant-color-text-secondary);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.mutedFigure {
+  color: var(--ant-color-text-tertiary);
+}
+
+.negative {
+  color: var(--ant-color-error);
+}
+
+.expandButton,
+.expandSpacer {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+
+.expandButton {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ant-color-text-secondary);
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.expandButton:hover {
+  background: var(--ant-color-fill-secondary);
+  color: var(--ant-color-primary);
+}
+
+.expandButton:focus-visible {
+  outline: 2px solid var(--ant-color-primary);
+  outline-offset: 2px;
 }
