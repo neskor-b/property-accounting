@@ -70,8 +70,8 @@ html, body { margin: 0; padding: 0; font-family: sans-serif; }
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; border: 0.1mm dashed #bbb;
 }
-.code { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; justify-content: center; }
-.code svg { max-width: 100%; max-height: 100%; }
+.code { flex: 1 1 0; min-height: 0; width: 100%; overflow: hidden; }
+.code svg { display: block; width: 100%; height: 100%; }
 .number { font-size: 8pt; font-weight: bold; }
 .name {
   font-size: 7pt; max-width: 100%;
