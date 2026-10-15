@@ -146,6 +146,7 @@ export function InventoryTurnoverTable({
         loading={loading}
         size="small"
         tableLayout="fixed"
+        sticky
         pagination={{ pageSize, showSizeChanger: false, hideOnSinglePage: true }}
         styles={{
           header: {
