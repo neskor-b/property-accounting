@@ -4,6 +4,7 @@ import { useWatch } from 'react-hook-form';
 import { formFieldFor, GuidanceAlert } from '../../../../renderer/lib/components';
 import { BasisDocumentSelect } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
+import { useRegistryIsEmptyQuery } from '../../api/excel-import-api';
 import type { ImportFormValues } from '../../model/import-form';
 
 const Field = formFieldFor<ImportFormValues>();
@@ -11,15 +12,14 @@ const Field = formFieldFor<ImportFormValues>();
 type ImportSettingsProps = {
   /** The review plans a technical write-off, so a write-off type is needed. */
   readonly needsWriteOff: boolean;
-  /** The registry has no card yet, so there is no policy to choose. */
-  readonly registryIsEmpty: boolean;
 };
 
 /**
  * The import's file-wide parameters: the receipt type, date and basis document, the policy for
  * cards already in the registry, and — only when the review plans one — the write-off type.
  */
-export function ImportSettings({ needsWriteOff, registryIsEmpty }: ImportSettingsProps) {
+export function ImportSettings({ needsWriteOff }: ImportSettingsProps) {
+  const registryIsEmpty = useRegistryIsEmptyQuery().data === true;
   const types = useOperationTypes();
   const parameters = useWatch<ImportFormValues, 'parameters'>({ name: 'parameters' });
   const active = (types.data ?? []).filter((type) => type.isActive);

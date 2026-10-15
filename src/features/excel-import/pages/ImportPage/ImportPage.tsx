@@ -15,6 +15,7 @@ import {
   reconcileRequestOf,
   type ImportFormValues,
 } from '../../model/import-form';
+import { useOperationTypes } from '../../../operation-types';
 import { useImportFlow } from '../../model/useImportFlow';
 import { useImportFormValues } from '../../model/useImportFormValues';
 import { useStatementSource } from '../../model/useStatementSource';
@@ -45,6 +46,7 @@ function ImportScreen() {
   // built from these values, so the screen and the query never disagree.
   const values = useImportFormValues();
   const commit = useCommitImportMutation();
+  const operationTypes = useOperationTypes();
 
   const columnsReady =
     source.file !== undefined && missingMappings(values.mapping, 'IMPORT').length === 0;
@@ -69,9 +71,18 @@ function ImportScreen() {
   // while a changed request is recomputed, and that result must not enable the import.
   const reviewReady = flow.state.step === 'SETTINGS' && !review.isPlaceholderData;
   const needsWriteOff = (review.data?.totals.writeOffs ?? 0) > 0;
-  const parametersReady =
-    values.parameters.operationTypeId !== '' &&
-    (!needsWriteOff || values.parameters.writeOffOperationTypeId !== '');
+  const { parameters } = values;
+  const typeOf = (id: string) => operationTypes.data?.find((type) => type.id === id);
+  const receiptType = typeOf(parameters.operationTypeId);
+  const writeOffType = typeOf(parameters.writeOffOperationTypeId);
+  const receiptReady =
+    receiptType !== undefined &&
+    (!receiptType.basisDocumentRequired || parameters.basisDocumentId !== '');
+  const writeOffReady =
+    !needsWriteOff ||
+    (writeOffType !== undefined &&
+      (!writeOffType.basisDocumentRequired || parameters.writeOffBasisDocumentId !== ''));
+  const parametersReady = receiptReady && writeOffReady;
   const nothingToWrite =
     !reviewReady ||
     review.data === undefined ||
@@ -156,10 +167,7 @@ function ImportScreen() {
       {flow.state.step === 'SETTINGS' ? (
         <Flex vertical gap={16}>
           <Card title="Параметри імпорту">
-            <ImportSettings
-              needsWriteOff={needsWriteOff}
-              registryIsEmpty={flow.registryIsEmpty.data === true}
-            />
+            <ImportSettings needsWriteOff={needsWriteOff} />
           </Card>
           <Card title="Перегляд і узгодження">
             <QueryState

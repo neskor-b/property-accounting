@@ -1,8 +1,6 @@
 import { useState } from 'react';
-import { useWatch } from 'react-hook-form';
 import type { ImportCommitDto } from '../../../shared/excel-import/contract';
 import { useRegistryIsEmptyQuery } from '../api/excel-import-api';
-import type { ImportFormValues } from './import-form';
 
 /** The import's steps; the result travels with the last one. */
 export type ImportStep =
@@ -18,12 +16,10 @@ export type ImportStep =
 export function useImportFlow() {
   const registryIsEmpty = useRegistryIsEmptyQuery();
   const [state, setState] = useState<ImportStep>({ step: 'COLUMNS' });
-  const filePath = useWatch<ImportFormValues, 'filePath'>({ name: 'filePath' });
 
   return {
     state,
     registryIsEmpty,
-    hasFile: filePath !== '',
     toColumns: () => setState({ step: 'COLUMNS' }),
     afterColumns: () =>
       setState({ step: registryIsEmpty.data === true ? 'SETTINGS' : 'RECONCILE' }),

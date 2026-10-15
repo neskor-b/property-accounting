@@ -115,6 +115,8 @@ export function useCommitImportMutation() {
         () => window.accountingApi.excelImport.commit(request),
         'Не вдалося виконати імпорт',
       ),
+    // A refused commit (decisions gone stale) leaves the screen with an old review.
+    onError: () => queryClient.invalidateQueries({ queryKey: excelImportKeys.previews() }),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: excelImportKeys.all }),

@@ -1,7 +1,7 @@
 import { Button, Card, Flex } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import { FormProvider, useForm, useFormContext, useWatch } from 'react-hook-form';
+import { FormProvider, useForm } from 'react-hook-form';
 import { EmptyState, LoadingState, Page, QueryState } from '../../../../renderer/lib/components';
 import { useQueryFailureNotice } from '../../../../renderer/lib/notifications';
 import {
@@ -14,6 +14,7 @@ import {
   reconcileRequestOf,
   type ImportFormValues,
 } from '../../model/import-form';
+import { useImportFormValues } from '../../model/useImportFormValues';
 import { useStatementSource } from '../../model/useStatementSource';
 import { ReconcileResultView } from '../../ui/ReconcileResultView';
 import { SourceStep } from '../../ui/SourceStep';
@@ -31,16 +32,20 @@ export function ReconcilePage() {
 function ReconcileScreen() {
   const registryIsEmpty = useRegistryIsEmptyQuery();
   const source = useStatementSource();
-  const { getValues } = useFormContext<ImportFormValues>();
-  const mapping = useWatch<ImportFormValues, 'mapping'>({ name: 'mapping' });
+  const values = useImportFormValues();
+  const currentRequest = reconcileRequestOf(values);
   const [requested, setRequested] = useState<ExcelReconcileRequest | null>(null);
-  const reconciliation = useReconcileQuery(requested);
+  // The result belongs to the inputs it was asked for; any later change of file, sheet, heading
+  // row or mapping makes it stale, and a stale result is neither shown nor refetched.
+  const isCurrent =
+    requested !== null && JSON.stringify(requested) === JSON.stringify(currentRequest);
+  const reconciliation = useReconcileQuery(isCurrent ? requested : null);
   useQueryFailureNotice(reconciliation.error, {
     key: 'excel-import:reconcile',
     message: 'Не вдалося звірити файл з обліком',
   });
   const canReconcile =
-    source.file !== undefined && missingMappings(mapping, 'RECONCILE').length === 0;
+    source.file !== undefined && missingMappings(values.mapping, 'RECONCILE').length === 0;
 
   return (
     <Page
@@ -52,8 +57,8 @@ function ReconcileScreen() {
           <Button
             type="primary"
             disabled={!canReconcile}
-            loading={reconciliation.isFetching}
-            onClick={() => setRequested(reconcileRequestOf(getValues()))}
+            loading={isCurrent && reconciliation.isFetching}
+            onClick={() => setRequested(currentRequest)}
           >
             Звірити
           </Button>
@@ -80,7 +85,7 @@ function ReconcileScreen() {
               <Card>
                 <SourceStep mode="RECONCILE" source={source} />
               </Card>
-              {requested === null ? null : reconciliation.isLoading ? (
+              {!isCurrent ? null : reconciliation.isLoading ? (
                 <LoadingState description="Звіряємо…" />
               ) : reconciliation.data === undefined ? null : (
                 <Card title="Результат звірки">

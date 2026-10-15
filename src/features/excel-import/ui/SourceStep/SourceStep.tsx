@@ -45,8 +45,8 @@ export function SourceStep({ mode, source }: SourceStepProps) {
   async function commitHeaderRow(committed: number): Promise<void> {
     if (headerRowDraft === null) return;
     const draft = headerRowDraft;
-    if (draft !== committed) await changeHeaderRow(draft);
     setHeaderRowDraft(null);
+    if (draft !== committed) await changeHeaderRow(draft);
   }
 
   return (

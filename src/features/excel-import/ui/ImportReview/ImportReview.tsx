@@ -9,7 +9,6 @@ import type {
 } from '../../../../shared/excel-import/contract';
 import { problemCopy, referenceFieldCopy } from '../../lib/excel-import-copy';
 import {
-  noDecisions,
   withReferenceDecision,
   withRowDecision,
   type ImportFormValues,
@@ -54,6 +53,9 @@ function describe(problem: RowProblem): string {
   }
 }
 
+const changesAny = (problems: readonly RowProblem[], kind: 'SKIP' | 'SET_TO_FILE'): boolean =>
+  problems.some((problem) => problem.effective.kind !== kind);
+
 type ImportReviewProps = { readonly review: ImportPreviewDto };
 
 /**
@@ -69,21 +71,11 @@ export function ImportReview({ review }: ImportReviewProps) {
     .map((kind) => ({ kind, problems: review.problems.filter((problem) => problem.kind === kind) }))
     .filter((group) => group.problems.length > 0);
 
-  function skipAll(problems: readonly RowProblem[]): void {
+  /** Writes `kind` for every problem it would change; a decision equal to the current one is noise. */
+  function applyToAll(problems: readonly RowProblem[], kind: 'SKIP' | 'SET_TO_FILE'): void {
     let decisions = getValues('decisions');
     for (const problem of problems) {
-      decisions = withRowDecision(decisions, {
-        row: problem.row,
-        problem: problem.kind,
-        action: { kind: 'SKIP' },
-      });
-    }
-    setValue('decisions', decisions);
-  }
-
-  function setAllToFile(problems: readonly RowProblem[], kind: 'SKIP' | 'SET_TO_FILE'): void {
-    let decisions = getValues('decisions');
-    for (const problem of problems) {
+      if (problem.effective.kind === kind) continue;
       decisions = withRowDecision(decisions, {
         row: problem.row,
         problem: problem.kind,
@@ -91,6 +83,21 @@ export function ImportReview({ review }: ImportReviewProps) {
       });
     }
     setValue('decisions', decisions);
+  }
+
+  /** Drops only the decisions the review rejected; every other one stays. */
+  function dropRejectedDecisions(): void {
+    const { rows, references } = review.rejectedDecisions;
+    const decisions = getValues('decisions');
+    setValue('decisions', {
+      rows: decisions.rows.filter((decision) => !rows.includes(decision.row)),
+      references: decisions.references.filter(
+        (decision) =>
+          !references.some(
+            (rejected) => rejected.field === decision.field && rejected.name === decision.name,
+          ),
+      ),
+    });
   }
 
   return (
@@ -122,11 +129,11 @@ export function ImportReview({ review }: ImportReviewProps) {
         <Alert
           type="warning"
           showIcon
-          title="Частина рішень більше не діє"
-          description="Файл чи облік змінилися. Імпорт не запуститься, доки ви не скинете рішення."
+          title="Частина рішень більше не потрібна"
+          description="Вони стосуються рядків, які змінилися. Імпорт не запуститься, доки ви не приберете ці рішення."
           action={
-            <Button size="small" onClick={() => setValue('decisions', noDecisions)}>
-              Скинути рішення
+            <Button size="small" onClick={dropRejectedDecisions}>
+              Прибрати ці рішення
             </Button>
           }
         />
@@ -198,15 +205,21 @@ export function ImportReview({ review }: ImportReviewProps) {
             <Flex gap={8}>
               {kind === 'EXISTING_CARD' ? (
                 <>
-                  <Button size="small" onClick={() => setAllToFile(problems, 'SKIP')}>
-                    Залишити всі як в обліку
-                  </Button>
-                  <Button size="small" onClick={() => setAllToFile(problems, 'SET_TO_FILE')}>
-                    Привести всі до файла
-                  </Button>
+                  {changesAny(problems, 'SKIP') ? (
+                    <Button size="small" onClick={() => applyToAll(problems, 'SKIP')}>
+                      Залишити всі як в обліку
+                    </Button>
+                  ) : null}
+                  {changesAny(problems, 'SET_TO_FILE') ? (
+                    <Button size="small" onClick={() => applyToAll(problems, 'SET_TO_FILE')}>
+                      Привести всі до файла
+                    </Button>
+                  ) : null}
                 </>
-              ) : problems.every((problem) => problem.actions.includes('SKIP')) ? (
-                <Button size="small" onClick={() => skipAll(problems)}>
+              ) : kind !== 'INVALID_NUMBER' &&
+                problems.every((problem) => problem.actions.includes('SKIP')) &&
+                changesAny(problems, 'SKIP') ? (
+                <Button size="small" onClick={() => applyToAll(problems, 'SKIP')}>
                   Пропустити всі в групі
                 </Button>
               ) : null}
