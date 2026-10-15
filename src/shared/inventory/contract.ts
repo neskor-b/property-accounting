@@ -129,6 +129,17 @@ export type InventoryDocumentLinkRequest = z.infer<typeof inventoryDocumentLinkR
 
 const serviceStateFilterSchema = z.enum(['STORED', 'PARTIAL', 'IN_SERVICE']);
 
+/** Columns of the catalog list that can order it. `QUANTITY` and `VALUE` order by the card's
+ * total, not by a holder's share. */
+const inventorySortKeySchema = z.enum([
+  'NAME',
+  'NUMBER',
+  'BOOK',
+  'QUANTITY',
+  'UNIT_PRICE',
+  'VALUE',
+]);
+
 const inventorySearchRequestSchema = z.strictObject({
   query: z.string(),
   // The same limit as in `operationAvailableBalancesRequestSchema`: the operation wizard resolves
@@ -144,6 +155,10 @@ const inventorySearchRequestSchema = z.strictObject({
   documentId: identifierSchema.optional(),
   state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
   serviceState: serviceStateFilterSchema.optional(),
+  // Absent — by inventory number.
+  sort: z
+    .strictObject({ key: inventorySortKeySchema, direction: z.enum(['ASC', 'DESC']) })
+    .optional(),
 });
 
 const inventoryExportListRequestSchema = z.strictObject({
@@ -191,6 +206,7 @@ export type InventoryExportListRequest = z.infer<typeof inventoryExportListReque
 export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportRequestSchema>;
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
+export type InventorySortKey = z.infer<typeof inventorySortKeySchema>;
 export type InventoryServiceStateFilter = z.infer<typeof serviceStateFilterSchema>;
 
 /** The `inventory` namespace of `AccountingApi`. */

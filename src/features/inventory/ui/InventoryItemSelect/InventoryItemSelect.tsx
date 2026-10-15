@@ -1,4 +1,7 @@
-import type { InventorySearchRequest, InventorySummaryDto } from '../../../../shared/inventory/contract';
+import type {
+  InventorySearchRequest,
+  InventorySummaryDto,
+} from '../../../../shared/inventory/contract';
 import { Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { SearchSelect } from '../../../../renderer/lib/components';

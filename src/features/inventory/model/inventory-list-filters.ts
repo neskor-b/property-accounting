@@ -1,4 +1,7 @@
-import type { InventoryExportListRequest, InventorySearchRequest } from '../../../shared/inventory/contract';
+import type {
+  InventoryExportListRequest,
+  InventorySearchRequest,
+} from '../../../shared/inventory/contract';
 import type { InventorySearchParams } from './inventory-search-params';
 
 // This module keeps its own page-size constant private (an implementation detail of
@@ -106,6 +109,7 @@ export function inventorySearchRequestFrom(
     ...(params.documentId ? { documentId: params.documentId } : {}),
     ...(params.state !== 'ACTIVE' ? { state: params.state } : {}),
     ...(params.serviceState ? { serviceState: params.serviceState } : {}),
+    ...(params.sortKey ? { sort: { key: params.sortKey, direction: params.sortDirection } } : {}),
     limit: inventoryPageSize,
     offset,
   };

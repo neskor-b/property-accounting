@@ -37,6 +37,8 @@ export function InventoryPage() {
     search,
     setHolderScope,
     setPage,
+    setSort,
+    sort,
   } = useInventorySearch();
   const exportInventoryList = useExportInventoryListMutation();
   const openInventoryExport = useOpenInventoryExportMutation();
@@ -124,6 +126,8 @@ export function InventoryPage() {
             pageSize={pageSize}
             total={search.data?.total ?? 0}
             onPageChange={setPage}
+            sort={sort}
+            onSortChange={setSort}
             hasQuery={query !== ''}
             hasAppliedFilters={hasAppliedFilters}
             onClearFilters={clearFilters}

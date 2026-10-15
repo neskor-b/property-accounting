@@ -30,6 +30,7 @@ import type {
   InventoryHolderDto,
   InventoryOperationDto,
   InventorySearchRequest,
+  InventorySortKey,
   InventorySummaryDto,
 } from '../../../shared/inventory/contract';
 import { localCalendarDate } from '../../local-calendar-date';
@@ -64,6 +65,27 @@ type InventoryDocumentRow = Omit<InventoryDocumentDto, 'isSigned' | 'isManuallyL
   readonly isSigned: number;
   readonly isManuallyLinked: number;
 };
+
+/** `ORDER BY` terms per sort key. Text is case-folded by the same function the search uses; the
+ * value is ordered by price × quantity, which is monotone with the rounded line total. */
+const inventorySortTerms = {
+  NAME: ['catalog_casefold(inventory_items.name)'],
+  NUMBER: ['inventory_items.inventory_number'],
+  BOOK: ['catalog_casefold(accounting_books.name)', 'catalog_casefold(inventory_items.sheet)'],
+  QUANTITY: ['totalQuantityMilli'],
+  UNIT_PRICE: ['inventory_items.unit_price_minor'],
+  VALUE: ['inventory_items.unit_price_minor * totalQuantityMilli'],
+} as const satisfies Record<InventorySortKey, readonly string[]>;
+
+function inventoryOrderBy(sort: InventorySearchRequest['sort']): string {
+  const direction = sort?.direction === 'DESC' ? 'DESC' : 'ASC';
+  const terms = sort ? inventorySortTerms[sort.key] : [];
+  return [
+    ...terms.map((term) => `${term} ${direction}`),
+    'inventory_items.inventory_number',
+    'inventory_items.id',
+  ].join(', ');
+}
 
 const defaultSystem: CatalogSystem = {
   createId: randomUUID,
@@ -169,7 +191,7 @@ export class SqliteInventoryReader implements InventoryReader {
             `${this.inventoryRowSelect}
              ${where}
              GROUP BY inventory_items.id
-             ORDER BY inventory_items.inventory_number, inventory_items.id
+             ORDER BY ${inventoryOrderBy(query.sort)}
              LIMIT ? OFFSET ?`,
           )
           .all(...parameters, query.limit, query.offset) as InventoryRow[];

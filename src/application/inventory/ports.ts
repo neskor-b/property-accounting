@@ -22,7 +22,7 @@ export type InventoryListQuery = InventorySearchRequest & {
  * The whole filtered selection: `InventorySearchRequest` without pagination or the point-lookup
  * `ids` filter. An export reads the selection, never a page or a specific set of cards.
  */
-export type InventoryFilters = Omit<InventorySearchRequest, 'limit' | 'offset' | 'ids'>;
+export type InventoryFilters = Omit<InventorySearchRequest, 'limit' | 'offset' | 'ids' | 'sort'>;
 
 /** Which balance an export shows once a holder filter is applied: the holder's or the card's total. */
 export type InventoryHolderScope = InventoryExportListRequest['holderScope'];

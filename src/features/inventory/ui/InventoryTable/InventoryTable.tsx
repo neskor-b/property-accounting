@@ -6,6 +6,7 @@ import type { InventorySummaryDto } from '../../../../shared/inventory/contract'
 import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
 import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { useReferenceOptions } from '../../../references';
+import type { InventorySort } from '../../model/useInventorySearch';
 import {
   describeHolderScope,
   type InventoryFilterValues,
@@ -19,6 +20,8 @@ type InventoryTableProps = {
   readonly pageSize: number;
   readonly total: number;
   readonly onPageChange: (page: number) => void;
+  readonly sort: InventorySort | null;
+  readonly onSortChange: (sort: InventorySort | null) => void;
   readonly hasQuery: boolean;
   readonly hasAppliedFilters: boolean;
   readonly onClearFilters: () => void;
@@ -54,16 +57,48 @@ function displayedValueMinor(inventory: InventorySummaryDto, scope: InventoryHol
     : inventory.totalValueMinor;
 }
 
+const sortKeyByColumn = {
+  name: 'NAME',
+  inventoryNumber: 'NUMBER',
+  book: 'BOOK',
+  quantity: 'QUANTITY',
+  unitPrice: 'UNIT_PRICE',
+  value: 'VALUE',
+} as const satisfies Record<string, InventorySort['key']>;
+
+type SortableColumn = keyof typeof sortKeyByColumn;
+
+function isSortableColumn(columnKey: unknown): columnKey is SortableColumn {
+  return typeof columnKey === 'string' && columnKey in sortKeyByColumn;
+}
+
+/** The server orders the whole list (`sorter: true`); the arrow shows the route's sort. */
+function sortColumn(column: SortableColumn, sort: InventorySort | null) {
+  return {
+    key: column,
+    sorter: true,
+    sortOrder:
+      sort?.key === sortKeyByColumn[column]
+        ? sort.direction === 'ASC'
+          ? 'ascend'
+          : 'descend'
+        : null,
+  } as const;
+}
+
 function buildColumns(
   scopeLabel: string | null,
   holderScope: InventoryHolderScope,
+  sort: InventorySort | null,
 ): ColumnsType<InventorySummaryDto> {
   const suffix = scopeLabel ? ` (${scopeLabel})` : '';
+  // The server orders by the card's total, so while a holder's own share is shown the quantity
+  // and value columns would sort by a number they do not display.
+  const totalsShown = !scopeLabel || holderScope === 'TOTAL';
   return [
     {
       title: 'Найменування',
-      dataIndex: 'name',
-      sorter: (left, right) => left.name.localeCompare(right.name),
+      ...sortColumn('name', sort),
       render: (_: unknown, inventory) => (
         <>
           {inventory.name}
@@ -77,9 +112,8 @@ function buildColumns(
     },
     {
       title: 'Інвентарний номер',
-      dataIndex: 'inventoryNumber',
-      sorter: (left, right) => left.inventoryNumber.localeCompare(right.inventoryNumber),
-      render: (inventoryNumber: string) => (
+      ...sortColumn('inventoryNumber', sort),
+      render: (_: unknown, { inventoryNumber }) => (
         <Typography.Text copyable={{ tooltips: `Скопіювати інвентарний номер ${inventoryNumber}` }}>
           {inventoryNumber}
         </Typography.Text>
@@ -94,19 +128,23 @@ function buildColumns(
       // long book name still wraps — the floor is sized for the everyday «№7 / 12», not for every
       // possible name.
       minWidth: 100,
+      ...sortColumn('book', sort),
       render: (inventory) => `${inventory.bookName || '—'} / ${inventory.sheet || '—'}`,
     },
     {
       title: `Кількість${suffix}`,
+      ...(totalsShown ? sortColumn('quantity', sort) : { key: 'quantity' }),
       render: (_, inventory) =>
         formatQuantity(displayedQuantityMilli(inventory, holderScope), inventory.unit),
     },
     {
       title: 'Ціна за одиницю',
+      ...sortColumn('unitPrice', sort),
       render: (_, inventory) => formatHryvnia(inventory.unitPriceMinor),
     },
     {
       title: `Загальна вартість${suffix}`,
+      ...(totalsShown ? sortColumn('value', sort) : { key: 'value' }),
       render: (_, inventory) => formatHryvnia(displayedValueMinor(inventory, holderScope)),
     },
   ];
@@ -119,6 +157,8 @@ export function InventoryTable({
   pageSize,
   total,
   onPageChange,
+  sort,
+  onSortChange,
   hasQuery,
   hasAppliedFilters,
   onClearFilters,
@@ -133,7 +173,7 @@ export function InventoryTable({
       locations.data?.find((location) => location.id === locationId)?.name,
     personName: (personId) => persons.data?.find((person) => person.id === personId)?.name,
   });
-  const columns = buildColumns(scopeLabel, holderScope);
+  const columns = buildColumns(scopeLabel, holderScope, sort);
   const navigate = useNavigate();
 
   function openInventoryCard(inventoryId: string): void {
@@ -192,6 +232,19 @@ export function InventoryTable({
         ),
       }}
       onRow={onRow}
+      onChange={(_pagination, _filters, sorter, extra) => {
+        if (extra.action !== 'sort' || Array.isArray(sorter)) {
+          return;
+        }
+        onSortChange(
+          isSortableColumn(sorter.columnKey) && sorter.order
+            ? {
+                key: sortKeyByColumn[sorter.columnKey],
+                direction: sorter.order === 'ascend' ? 'ASC' : 'DESC',
+              }
+            : null,
+        );
+      }}
       pagination={{
         current: page,
         pageSize,
