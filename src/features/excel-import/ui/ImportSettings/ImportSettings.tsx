@@ -3,7 +3,7 @@ import dayjs from 'dayjs';
 import { useWatch } from 'react-hook-form';
 import { formFieldFor, GuidanceAlert } from '../../../../renderer/lib/components';
 import { BasisDocumentSelect } from '../../../documents';
-import { useOperationTypes } from '../../../operation-types';
+import { OperationTypeQuickCreate, useOperationTypes } from '../../../operation-types';
 import { useRegistryIsEmptyQuery } from '../../api/excel-import-api';
 import type { ImportFormValues } from '../../model/import-form';
 
@@ -31,7 +31,7 @@ export function ImportSettings({ needsWriteOff }: ImportSettingsProps) {
   return (
     <Flex vertical gap={12}>
       {receiptTypes.length === 0 ? (
-        <GuidanceAlert title="Немає активного типу операції «Надходження». Створіть його в налаштуваннях обліку." />
+        <GuidanceAlert title="Немає активного типу операції «Надходження». Створіть його кнопкою «Створити тип» біля вибору." />
       ) : null}
       <Field
         name="parameters.operationTypeId"
@@ -40,14 +40,20 @@ export function ImportSettings({ needsWriteOff }: ImportSettingsProps) {
         required
       >
         {(field) => (
-          <Select
-            id="import-operation-type"
-            value={field.value === '' ? undefined : field.value}
-            options={receiptTypes.map((type) => ({ value: type.id, label: type.name }))}
-            onChange={field.onChange}
-            placeholder="Оберіть тип"
-            style={{ maxWidth: 420 }}
-          />
+          <Flex gap={8}>
+            <Select
+              id="import-operation-type"
+              value={field.value === '' ? undefined : field.value}
+              options={receiptTypes.map((type) => ({ value: type.id, label: type.name }))}
+              onChange={field.onChange}
+              placeholder="Оберіть тип"
+              style={{ width: 420, maxWidth: '100%' }}
+            />
+            <OperationTypeQuickCreate
+              primitive="INCOMING"
+              onCreated={(created) => field.onChange(created.id)}
+            />
+          </Flex>
         )}
       </Field>
       <Field
@@ -118,14 +124,20 @@ export function ImportSettings({ needsWriteOff }: ImportSettingsProps) {
             required
           >
             {(field) => (
-              <Select
-                id="import-write-off-type"
-                value={field.value === '' ? undefined : field.value}
-                options={writeOffTypes.map((type) => ({ value: type.id, label: type.name }))}
-                onChange={field.onChange}
-                placeholder="Оберіть тип"
-                style={{ maxWidth: 420 }}
-              />
+              <Flex gap={8}>
+                <Select
+                  id="import-write-off-type"
+                  value={field.value === '' ? undefined : field.value}
+                  options={writeOffTypes.map((type) => ({ value: type.id, label: type.name }))}
+                  onChange={field.onChange}
+                  placeholder="Оберіть тип"
+                  style={{ width: 420, maxWidth: '100%' }}
+                />
+                <OperationTypeQuickCreate
+                  primitive="OUTGOING"
+                  onCreated={(created) => field.onChange(created.id)}
+                />
+              </Flex>
             )}
           </Field>
           {writeOffType !== undefined && writeOffType.allowedDocumentTypeIds.length > 0 ? (

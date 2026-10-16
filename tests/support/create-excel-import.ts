@@ -8,6 +8,7 @@ import {
   SqliteExcelImportReader,
   SqliteExcelImportWriter,
 } from '../../src/infrastructure/database/excel-import/sqlite-excel-import';
+import { SqliteLocationAssignmentWriter } from '../../src/infrastructure/database/locations/sqlite-location-assignment-writer';
 import { SqliteOperationTypeReader } from '../../src/infrastructure/database/operation-types/sqlite-operation-type-reader';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { createInventory } from './create-inventory';
@@ -29,6 +30,7 @@ export function createExcelImport(
       cards: createInventory(sqlite).commands,
       operations: createOperationCommands(createOperationFixture(sqlite)),
       operationTypes: new SqliteOperationTypeReader(sqlite),
+      assignments: new SqliteLocationAssignmentWriter(),
       system: {
         createId: randomUUID,
         createInventoryNumber: () => `GEN-INV-TEST-${++generated}`,

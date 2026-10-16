@@ -150,6 +150,29 @@ describe('ExcelImportCommands.commit — new cards', () => {
     expect(price.p).toBe(123450);
   });
 
+  it('links a person created by the import to the place it was imported under', async () => {
+    const { sqlite, importer } = await fixture();
+    const { commands } = importer(
+      ['INV-1', 'Шолом', 'шт.', 100, 1, 'Підрозділ А', 'Іваненко'],
+      ['INV-2', 'Каска', 'шт.', 100, 1, 'Підрозділ Б', 'Іваненко'],
+      ['INV-3', 'Маска', 'шт.', 100, 1, 'Склад', ''],
+    );
+
+    await commands.commit(request());
+
+    const pairs = sqlite
+      .prepare(
+        `SELECT l.name AS place, p.name AS person FROM location_person_assignments a
+         JOIN locations l ON l.id = a.location_id
+         JOIN responsible_people p ON p.id = a.person_id ORDER BY l.name`,
+      )
+      .all();
+    expect(pairs).toEqual([
+      { place: 'Підрозділ А', person: 'Іваненко' },
+      { place: 'Підрозділ Б', person: 'Іваненко' },
+    ]);
+  });
+
   it('generates a number for a card the file gave none and sums its duplicate rows', async () => {
     const { sqlite, importer } = await fixture();
     const { commands } = importer(

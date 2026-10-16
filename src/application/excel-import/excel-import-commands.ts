@@ -13,6 +13,7 @@ import type { OperationDraft } from '../../domain/operations/operations';
 import { err, ok, type Result } from '../../domain/result';
 import type { ExcelImportRequest, ImportCommitDto } from '../../shared/excel-import/contract';
 import type { InventoryCommands } from '../inventory/inventory-commands';
+import type { LocationAssignmentWriter } from '../locations/ports';
 import type { OperationCommands } from '../operations/operation-commands';
 import type { OperationTypeQuery } from '../operation-types/ports';
 import { storageFailure } from '../storage-failure';
@@ -47,6 +48,10 @@ export class ExcelImportCommands<Transaction> {
       readonly cards: Pick<InventoryCommands<Transaction>, 'createInTransaction'>;
       readonly operations: Pick<OperationCommands<Transaction>, 'postWithin'>;
       readonly operationTypes: OperationTypeQuery;
+      readonly assignments: Pick<
+        LocationAssignmentWriter<Transaction>,
+        'listLocationIdsOfPerson' | 'replaceLocationsOfPerson'
+      >;
       readonly system: {
         readonly createId: () => string;
         readonly createInventoryNumber: () => string;
@@ -127,7 +132,7 @@ export class ExcelImportCommands<Transaction> {
 
   /** Every check has passed; a refusal from here on rolls the whole transaction back. */
   private apply(transaction: Transaction, request: ExcelImportRequest, plan: ImportPlan): void {
-    const { writer, cards, operations, system } = this.dependencies;
+    const { writer, cards, operations, assignments, system } = this.dependencies;
     const { parameters } = request;
     const referenceIds = plan.newReferences.map((reference) =>
       writer.insertReference(transaction, reference),
@@ -169,6 +174,25 @@ export class ExcelImportCommands<Transaction> {
       const posted = operations.postWithin(transaction, draft);
       if (!posted.ok) throw new ImportRollback(posted.error);
     };
+
+    // A record the import created has no assignments yet, so the pair it was imported under is the
+    // first one (decision 56). A pair of two existing records is configuration the import leaves alone.
+    const newLocationsOfPerson = new Map<string, Set<string>>();
+    for (const receipt of plan.receipts) {
+      if (receipt.person === null) continue;
+      if (receipt.location.kind === 'EXISTING' && receipt.person.kind === 'EXISTING') continue;
+      const personId = idOf(receipt.person, referenceIds);
+      const locations = newLocationsOfPerson.get(personId) ?? new Set<string>();
+      locations.add(idOf(receipt.location, referenceIds));
+      newLocationsOfPerson.set(personId, locations);
+    }
+    for (const [personId, locationIds] of newLocationsOfPerson) {
+      const current = assignments.listLocationIdsOfPerson(transaction, { personId });
+      assignments.replaceLocationsOfPerson(transaction, {
+        personId,
+        locationIds: [...new Set([...current, ...locationIds])],
+      });
+    }
 
     for (const writeOff of plan.writeOffs) {
       post({

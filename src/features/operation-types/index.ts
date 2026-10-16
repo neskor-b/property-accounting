@@ -6,3 +6,6 @@ export { useOperationTypes } from './api/operation-type-api';
 
 // The settings tab that edits operation types.
 export { OperationTypeSection } from './ui/OperationTypeSection';
+
+// A button with its dialog that creates a type of one mechanism without leaving the caller's screen.
+export { OperationTypeQuickCreate } from './ui/OperationTypeQuickCreate';

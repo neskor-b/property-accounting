@@ -19,6 +19,8 @@ export type OperationTypeCreateValues = z.infer<typeof schema>;
 
 type OperationTypeCreateModalProps = {
   readonly open: boolean;
+  /** When set, the mechanism is preselected and cannot be changed. */
+  readonly fixedPrimitive?: OperationTypeCreateValues['primitive'];
   readonly confirmLoading: boolean;
   readonly onSubmit: (values: OperationTypeCreateValues) => Promise<void>;
   readonly onCancel: () => void;
@@ -34,6 +36,7 @@ const primitiveOptions = primitiveGroups.map((group) => ({
 
 export function OperationTypeCreateModal({
   open,
+  fixedPrimitive,
   confirmLoading,
   onSubmit,
   onCancel,
@@ -41,7 +44,7 @@ export function OperationTypeCreateModal({
   const { notification } = AntdApp.useApp();
   const { control, handleSubmit, formState, setError } = useForm<OperationTypeCreateValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', primitive: 'INCOMING', basisDocumentRequired: false },
+    defaultValues: { name: '', primitive: fixedPrimitive ?? 'INCOMING', basisDocumentRequired: false },
   });
 
   async function submit(values: OperationTypeCreateValues): Promise<void> {
@@ -92,6 +95,7 @@ export function OperationTypeCreateModal({
                   id="operation-type-primitive"
                   value={field.value}
                   onChange={field.onChange}
+                  disabled={fixedPrimitive !== undefined}
                   options={primitiveOptions}
                 />
                 <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>

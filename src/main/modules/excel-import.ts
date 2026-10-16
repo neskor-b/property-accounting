@@ -10,6 +10,7 @@ import {
   SqliteExcelImportReader,
   SqliteExcelImportWriter,
 } from '../../infrastructure/database/excel-import/sqlite-excel-import';
+import { SqliteLocationAssignmentWriter } from '../../infrastructure/database/locations/sqlite-location-assignment-writer';
 import { SqliteOperationTypeReader } from '../../infrastructure/database/operation-types/sqlite-operation-type-reader';
 import { SqliteReferenceStore } from '../../infrastructure/database/references/sqlite-reference-store';
 import { createGeneratedInventoryNumber } from '../../infrastructure/excel-import/generated-inventory-number';
@@ -59,6 +60,7 @@ export function createExcelImportModule(
       cards: collaborators.inventory,
       operations: collaborators.operations,
       operationTypes: new SqliteOperationTypeReader(context.sqlite),
+      assignments: new SqliteLocationAssignmentWriter(),
       system: {
         createId: context.system.createId,
         createInventoryNumber: createGeneratedInventoryNumber,
