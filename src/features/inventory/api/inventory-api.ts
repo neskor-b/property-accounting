@@ -160,16 +160,14 @@ type HolderInventoryPage = {
 };
 
 /**
- * Active cards with a positive balance at the holder, on demand, for the operation wizard: the action «Додати
- * всі частки на зберіганні» takes the first page of 200 cards (the same limit as in the available-balances
- * query that these identifiers go to next), while the share picker field uses search
- * pages.
+ * One search page of the active cards with a positive balance at the holder, on demand, for the
+ * operation wizard's share field.
  */
 export function useHolderInventoryLoader() {
   const queryClient = useQueryClient();
   return (
     holder: { readonly locationId: string; readonly personId: string | null },
-    page: HolderInventoryPage = { query: '', limit: 200, offset: 0 },
+    page: HolderInventoryPage,
   ) =>
     queryClient.fetchQuery(
       inventorySearchOptions({
@@ -182,7 +180,7 @@ export function useHolderInventoryLoader() {
 }
 
 /** Every card matching `request` (its paging is ignored), read in pages of the IPC limit, for
- * «Вибрати все майно». */
+ * «Вибрати все майно» and the operation wizard's «Додати все майно…». */
 export function useMatchingInventoryLoader() {
   const queryClient = useQueryClient();
   return async (

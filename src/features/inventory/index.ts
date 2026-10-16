@@ -14,6 +14,7 @@ export {
 // summary that the property picker uses, not with the full card (see architecture.md
 // §5.1, «Доступний залишок — один запит на тримача»).
 export { useInventorySummariesLoader, useInventorySummariesQuery } from './api/inventory-api';
-// The wizard action «Додати всі частки на зберіганні» takes all cards of the holder (share spec §5.2).
-export { useHolderInventoryLoader } from './api/inventory-api';
+// The wizard's share field reads the holder's cards page by page; its «Додати все майно…» action
+// reads all of them (spec §8.3).
+export { useHolderInventoryLoader, useMatchingInventoryLoader } from './api/inventory-api';
 export { formatInventoryItemLabel } from './lib/formatInventoryItemLabel';

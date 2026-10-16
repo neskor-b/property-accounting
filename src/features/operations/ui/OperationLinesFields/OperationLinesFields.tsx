@@ -1,5 +1,5 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
-import { Button, Form, Input, Tooltip, Typography } from 'antd';
+import { Button, Flex, Form, Input, Tooltip, Typography } from 'antd';
 import { useController, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { formFieldFor } from '../../../../renderer/lib/components';
@@ -13,6 +13,7 @@ import type { PostingConsequence } from '../../model/posting-consequences';
 import { takenShareValues } from '../../model/share-key';
 import { useLineConsequences, type BalancePreview } from '../../model/useBalancePreview';
 import { OperationLineShareSelect } from '../OperationLineShareSelect';
+import { AddHolderSharesButton } from './AddHolderSharesButton';
 import styles from './OperationLinesFields.module.css';
 
 const Field = formFieldFor<OperationFormInput>();
@@ -32,7 +33,7 @@ function gridClassName(balanceSides: readonly BalanceSide[]): string {
  */
 export function OperationLinesFields({ primitive, preview }: OperationLinesFieldsProps) {
   const { control } = useFormContext<OperationFormInput>();
-  const { fields, append, remove } = useFieldArray({ control, name: 'lines' });
+  const { fields, append, remove, replace } = useFieldArray({ control, name: 'lines' });
   const { balanceSides, quantityColumn } = mechanismTexts(primitive);
 
   return (
@@ -62,16 +63,19 @@ export function OperationLinesFields({ primitive, preview }: OperationLinesField
           onRemove={() => remove(index)}
         />
       ))}
-      <div className={styles.footer}>
+      <Flex className={styles.footer} gap={8}>
         <Button
           type="dashed"
-          block
+          className={styles.addLine}
           icon={<PlusOutlined aria-hidden="true" />}
           onClick={() => append(emptyOperationLine)}
         >
           Додати майно
         </Button>
-      </div>
+        {primitive !== null ? (
+          <AddHolderSharesButton primitive={primitive} onAdded={replace} />
+        ) : null}
+      </Flex>
     </div>
   );
 }

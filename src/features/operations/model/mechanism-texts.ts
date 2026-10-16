@@ -29,6 +29,8 @@ export type MechanismTexts = {
   readonly noEligibleShareMessage: string | null;
   /** The line field's notice when the holder has nothing this mechanism can take. */
   readonly emptyHolderMessage: string;
+  /** The action that adds every share the mechanism can take from the holder; `null` without a source holder. */
+  readonly addAllSharesAction: string | null;
 };
 
 const movementTexts = {
@@ -51,6 +53,7 @@ const movementTexts = {
     'Цього майна немає у вибраного джерела. Виберіть інше майно або змініть джерело.',
   noEligibleShareMessage: null,
   emptyHolderMessage: 'У вибраного джерела немає доступного майна.',
+  addAllSharesAction: 'Додати все майно джерела',
 } satisfies Omit<MechanismTexts, 'balanceSides'>;
 
 const serviceStateTexts = {
@@ -70,6 +73,7 @@ const serviceStateTexts = {
 const table: Readonly<Record<MovementPrimitive, MechanismTexts>> = {
   INCOMING: {
     ...movementTexts,
+    addAllSharesAction: null,
     balanceSides: [{ holder: 'DESTINATION', columnTitle: 'Залишок', cellLabel: 'Залишок:' }],
   },
   TRANSFER: {
@@ -98,6 +102,7 @@ const table: Readonly<Record<MovementPrimitive, MechanismTexts>> = {
     noEligibleShareMessage:
       'У вибраному місці та відповідальної особи немає цього майна на зберіганні',
     emptyHolderMessage: 'У вибраного тримача немає майна на зберіганні.',
+    addAllSharesAction: 'Додати все майно на зберіганні',
     balanceSides: [
       { holder: 'SOURCE', columnTitle: 'На зберіганні', cellLabel: 'На зберіганні:' },
       { holder: 'DESTINATION', columnTitle: 'Нове введення', cellLabel: 'Нове введення:' },
@@ -116,6 +121,7 @@ const table: Readonly<Record<MovementPrimitive, MechanismTexts>> = {
     noEligibleShareMessage:
       'У вибраному місці та відповідальної особи немає цього майна в експлуатації',
     emptyHolderMessage: 'У вибраного тримача немає майна в експлуатації.',
+    addAllSharesAction: 'Додати все майно в експлуатації',
     balanceSides: [
       { holder: 'SOURCE', columnTitle: 'У введенні', cellLabel: 'У введенні:' },
       { holder: 'DESTINATION', columnTitle: 'На зберіганні', cellLabel: 'На зберіганні:' },
@@ -123,7 +129,11 @@ const table: Readonly<Record<MovementPrimitive, MechanismTexts>> = {
   },
 };
 
-const noMechanismTexts: MechanismTexts = { ...movementTexts, balanceSides: [] };
+const noMechanismTexts: MechanismTexts = {
+  ...movementTexts,
+  addAllSharesAction: null,
+  balanceSides: [],
+};
 
 /**
  * Every user-facing text that depends on the movement mechanism, in one exhaustive table.
