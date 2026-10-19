@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   templateFieldKinds,
   hasTemplateField,
+  fillsFromOperationLine,
 } from '../../src/domain/document-templates/field-kind';
 import { templateFieldKindSchema } from '../../src/shared/document-templates/contract';
 import {
@@ -169,5 +170,15 @@ describe('hasTemplateField', () => {
 describe('templateFieldKinds', () => {
   it('matches the kinds accepted at the IPC boundary', () => {
     expect(templateFieldKindSchema.options).toEqual([...templateFieldKinds]);
+  });
+});
+
+describe('fillsFromOperationLine', () => {
+  it('fills inventory and operation quantity kinds from an operation line only', () => {
+    expect(
+      (['INVENTORY_NAME', 'OPERATION_QUANTITY', 'LOCATION', 'TEXT'] as const).map(
+        fillsFromOperationLine,
+      ),
+    ).toEqual([true, true, false, false]);
   });
 });

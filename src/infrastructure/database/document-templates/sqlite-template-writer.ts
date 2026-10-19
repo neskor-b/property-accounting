@@ -1,7 +1,20 @@
-import { templateFind, templateListFieldKinds, templateListFieldCases, templateListRoles, templateListFieldRoles } from './sqlite-template-records';
+import {
+  templateFind,
+  templateListFieldKinds,
+  templateListFieldCases,
+  templateListRoles,
+  templateListFieldRoles,
+} from './sqlite-template-records';
 import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
-import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting, TemplateFieldRoleSetting, TemplateRole } from '../../../domain/document-templates';
+import type {
+  TemplateFieldAddress,
+  TemplateFieldCaseSetting,
+  TemplateFieldKind,
+  TemplateFieldKindSetting,
+  TemplateFieldRoleSetting,
+  TemplateRole,
+} from '../../../domain/document-templates';
 import type { GrammaticalCase } from '../../../domain/inflection';
 import type { TemplateWriter, StoredTemplate } from '../../../application/document-templates/ports';
 
@@ -86,7 +99,20 @@ export class SqliteTemplateWriter implements TemplateWriter<BetterSqlite3.Databa
         'DELETE FROM document_template_inventory_attribute_fields WHERE template_id = ? AND list_name = ? AND field_name = ?',
       )
       .run(templateId, listName, address.name);
+    transaction
+      .prepare(
+        'DELETE FROM document_template_operation_quantity_fields WHERE template_id = ? AND list_name = ? AND field_name = ?',
+      )
+      .run(templateId, listName, address.name);
     if (kind === 'TEXT') return;
+    if (kind === 'OPERATION_QUANTITY') {
+      transaction
+        .prepare(
+          'INSERT INTO document_template_operation_quantity_fields (template_id, list_name, field_name) VALUES (?, ?, ?)',
+        )
+        .run(templateId, listName, address.name);
+      return;
+    }
     if (kind === 'INVENTORY_CATEGORY' || kind === 'INVENTORY_SERVICE_TERM') {
       transaction
         .prepare(

@@ -33,7 +33,9 @@ export const fieldTypeOptions = [
 
 export function fieldTypeOf(kind: TemplateFieldKind): FieldTypeChoice {
   if (kind === 'RESPONSIBLE_PERSON' || kind === 'PERSON_ATTRIBUTE') return 'PERSON';
-  return kind.startsWith('INVENTORY_') ? 'INVENTORY' : (kind as FieldTypeChoice);
+  return kind.startsWith('INVENTORY_') || kind === 'OPERATION_QUANTITY'
+    ? 'INVENTORY'
+    : (kind as FieldTypeChoice);
 }
 
 // What a field becomes when its type is chosen: «Що підставити» starts at the full name or the item name.
@@ -49,6 +51,7 @@ export const inventorySubstituteKinds = [
   'INVENTORY_PRICE',
   'INVENTORY_CATEGORY',
   'INVENTORY_SERVICE_TERM',
+  'OPERATION_QUANTITY',
 ] as const;
 
 export const inventorySubstituteLabels: Record<(typeof inventorySubstituteKinds)[number], string> =
@@ -59,6 +62,7 @@ export const inventorySubstituteLabels: Record<(typeof inventorySubstituteKinds)
     INVENTORY_PRICE: 'Ціна',
     INVENTORY_CATEGORY: 'Категорія',
     INVENTORY_SERVICE_TERM: 'Строк експлуатації',
+    OPERATION_QUANTITY: 'Кількість в операції',
   };
 
 const attributeKeyPrefix = 'attribute:';

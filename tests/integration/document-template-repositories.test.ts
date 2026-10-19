@@ -212,6 +212,50 @@ describe('document template repositories', () => {
     ]);
   });
 
+  it('stores and lists an operation quantity column kind', () => {
+    const sqlite = database();
+    const repository = new SqliteTemplateWriter(system);
+    const templateId = addTemplate(sqlite);
+    repository.saveFieldKind(sqlite, {
+      templateId,
+      address: { list: 'Позиції', name: 'Кількість' },
+      kind: 'OPERATION_QUANTITY',
+      attributeId: null,
+    });
+
+    expect(repository.listFieldKinds(sqlite, { templateId })).toContainEqual({
+      list: 'Позиції',
+      name: 'Кількість',
+      kind: 'OPERATION_QUANTITY',
+    });
+  });
+
+  it('replacing the operation quantity kind removes its row', () => {
+    const sqlite = database();
+    const repository = new SqliteTemplateWriter(system);
+    const templateId = addTemplate(sqlite);
+    const address = { list: 'Позиції', name: 'Кількість' };
+    repository.saveFieldKind(sqlite, {
+      templateId,
+      address,
+      kind: 'OPERATION_QUANTITY',
+      attributeId: null,
+    });
+    repository.saveFieldKind(sqlite, {
+      templateId,
+      address,
+      kind: 'INVENTORY_NAME',
+      attributeId: null,
+    });
+
+    expect(repository.listFieldKinds(sqlite, { templateId })).toEqual([
+      { ...address, kind: 'INVENTORY_NAME' },
+    ]);
+    expect(
+      sqlite.prepare('SELECT COUNT(*) AS n FROM document_template_operation_quantity_fields').get(),
+    ).toEqual({ n: 0 });
+  });
+
   it('replaces a stored kind and removes it when saving TEXT', () => {
     const sqlite = database();
     const repository = new SqliteTemplateWriter(system);

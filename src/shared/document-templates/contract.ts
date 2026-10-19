@@ -98,6 +98,7 @@ export const templateFieldKindSchema = z.enum([
   'INVENTORY_PRICE',
   'INVENTORY_CATEGORY',
   'INVENTORY_SERVICE_TERM',
+  'OPERATION_QUANTITY',
   'PERSON_ATTRIBUTE',
 ]);
 export type TemplateFieldKind = z.infer<typeof templateFieldKindSchema>;

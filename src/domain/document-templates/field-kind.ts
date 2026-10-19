@@ -14,6 +14,7 @@ export const templateFieldKinds = [
   'INVENTORY_PRICE',
   'INVENTORY_CATEGORY',
   'INVENTORY_SERVICE_TERM',
+  'OPERATION_QUANTITY',
   'PERSON_ATTRIBUTE',
 ] as const;
 
@@ -34,6 +35,11 @@ export type TemplateFieldCaseSetting = TemplateFieldAddress & { grammaticalCase:
 
 export function fieldKindHasCase(kind: TemplateFieldKind): boolean {
   return kind === 'RESPONSIBLE_PERSON' || kind === 'PERSON_ATTRIBUTE';
+}
+
+/** Whether a field of this kind takes its value from a line of the operation a document is made from. */
+export function fillsFromOperationLine(kind: TemplateFieldKind): boolean {
+  return kind.startsWith('INVENTORY_') || kind === 'OPERATION_QUANTITY';
 }
 
 export function hasTemplateField(form: TemplateForm, address: TemplateFieldAddress): boolean {

@@ -1,8 +1,17 @@
-
 import type BetterSqlite3 from 'better-sqlite3';
-import type { TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting, TemplateFieldRoleSetting, TemplateRole } from '../../../domain/document-templates';
+import type {
+  TemplateFieldCaseSetting,
+  TemplateFieldKind,
+  TemplateFieldKindSetting,
+  TemplateFieldRoleSetting,
+  TemplateRole,
+} from '../../../domain/document-templates';
 
-import type { StoredTemplate, TemplateListSource, TemplateSummary } from '../../../application/document-templates/ports';
+import type {
+  StoredTemplate,
+  TemplateListSource,
+  TemplateSummary,
+} from '../../../application/document-templates/ports';
 
 const templateColumns = `
   id, name, source_file_name AS sourceFileName, source_bytes AS sourceBytes,
@@ -67,9 +76,12 @@ export function templateListFieldKinds(
       SELECT list_name, field_name,
         CASE attribute WHEN 'CATEGORY' THEN 'INVENTORY_CATEGORY' ELSE 'INVENTORY_SERVICE_TERM' END, NULL
         FROM document_template_inventory_attribute_fields WHERE template_id = ?
+      UNION ALL
+      SELECT list_name, field_name, 'OPERATION_QUANTITY', NULL
+        FROM document_template_operation_quantity_fields WHERE template_id = ?
       ORDER BY listName, name`,
     )
-    .all(input.templateId, input.templateId, input.templateId) as {
+    .all(input.templateId, input.templateId, input.templateId, input.templateId) as {
     listName: string;
     name: string;
     kind: TemplateFieldKind;

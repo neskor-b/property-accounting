@@ -25,6 +25,7 @@ export const fieldKindLabels: Record<TemplateFieldKind, string> = {
   INVENTORY_PRICE: 'Майно: ціна',
   INVENTORY_CATEGORY: 'Майно: категорія',
   INVENTORY_SERVICE_TERM: 'Майно: строк експлуатації',
+  OPERATION_QUANTITY: 'Майно: кількість в операції',
   PERSON_ATTRIBUTE: 'Особа: реквізит',
 };
 
@@ -40,6 +41,7 @@ export const fieldKindGroups: readonly (readonly TemplateFieldKind[])[] = [
     'INVENTORY_PRICE',
     'INVENTORY_CATEGORY',
     'INVENTORY_SERVICE_TERM',
+    'OPERATION_QUANTITY',
   ],
 ];
 
