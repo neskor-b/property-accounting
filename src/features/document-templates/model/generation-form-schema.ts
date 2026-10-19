@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { fillSlots } from './template-roles';
 import type {
   GenerationValuesRequest,
+  DocumentTemplateDetailsDto,
   TemplateFormDto,
 } from '../../../shared/document-templates/contract';
 
@@ -117,18 +119,22 @@ export function emptyCell(): GenerationCell {
 // A row nobody has touched: "Додати кілька" fills such rows at the end of a list before it adds new ones.
 export function isBlankRow(row: GenerationRow): boolean {
   return (
-    row.cells.every((cell) => cell.value.trim() === '') && Object.keys(row.rolePicks).length === 0
+    row.cells.every((cell) => cell.value.trim() === '') &&
+    Object.values(row.rolePicks).every((pick) => (pick ?? '') === '')
   );
 }
 
+/** Creates a complete RHF baseline, including empty picks for every registered role. */
 export function initialGenerationFormValues(
-  form: TemplateFormDto,
-  templateName: string,
+  template: DocumentTemplateDetailsDto,
   initialValues?: GenerationValuesRequest,
 ): GenerationFormValues {
+  const { form } = template;
+  const picksFor = (list: string | null, fields: readonly string[]) =>
+    Object.fromEntries(fillSlots({ ...template, list, fields }).map((slot) => [slot.key, '']));
   return {
-    title: `${templateName} — ${new Intl.DateTimeFormat('uk-UA').format(new Date())}`,
-    rolePicks: {},
+    title: `${template.template.name} — ${new Intl.DateTimeFormat('uk-UA').format(new Date())}`,
+    rolePicks: picksFor(null, form.fields),
     autofill: { operationId: null, choices: {} },
     fields: form.fields.map((name) => ({
       ...emptyCell(),
@@ -141,7 +147,7 @@ export function initialGenerationFormValues(
       return {
         rows: rows.map((row) => ({
           cells: list.columns.map((column) => ({ ...emptyCell(), value: ownValue(row, column) })),
-          rolePicks: {},
+          rolePicks: picksFor(list.name, list.columns),
           fromOperation: false,
         })),
       };

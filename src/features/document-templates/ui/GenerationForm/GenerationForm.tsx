@@ -54,13 +54,12 @@ type Props = {
 export function GenerationForm({ template, start, onGenerated }: Props) {
   const { form, fieldKinds, fieldCases, roles, fieldRoles } = template;
   const templateId = template.template.id;
-  const templateName = template.template.name;
   const initialValues = start.kind === 'REPEAT' ? start.values : undefined;
   const documentId = start.kind === 'DOCUMENT' ? start.documentId : null;
   const methods = useForm<GenerationFormValues, unknown, GenerationFormSubmitValues>({
     resolver: zodResolver(buildGenerationSchema(form)),
     // defaultValues, not values: re-fetching the template after a kind change must not reset typed input.
-    defaultValues: initialGenerationFormValues(form, templateName, initialValues),
+    defaultValues: initialGenerationFormValues(template, initialValues),
   });
 
   return (
@@ -96,11 +95,14 @@ function GenerationFormContent({
   const { roles, fieldRoles, fieldKinds } = settings;
   const { notification } = AntdApp.useApp();
   const generate = useGenerateDocumentMutation();
-  const { control, handleSubmit, setError, setValue, getValues } = useFormContext<
-    GenerationFormValues,
-    unknown,
-    GenerationFormSubmitValues
-  >();
+  const {
+    control,
+    handleSubmit,
+    setError,
+    setValue,
+    getValues,
+    formState: { isReady },
+  } = useFormContext<GenerationFormValues, unknown, GenerationFormSubmitValues>();
   const { isDirty } = useFormState({ control });
   const inflection = useGenerationInflection({ getValues, setValue });
   const rolePick = useRolePick({
@@ -133,9 +135,10 @@ function GenerationFormContent({
     if (first === undefined || isDirty || autofill.application.status !== 'undecided') return;
     void autofill.selectOperation(first.id);
   });
+  // Cached operations can arrive on mount; child writes wait for RHF subscriptions to be ready.
   useEffect(() => {
-    if (source.data !== undefined) applyDefaultSource(source.data);
-  }, [source.data]);
+    if (isReady && source.data !== undefined) applyDefaultSource(source.data);
+  }, [isReady, source.data]);
 
   async function submit(values: GenerationFormSubmitValues): Promise<void> {
     if (autofill.application.status === 'applying') return;
