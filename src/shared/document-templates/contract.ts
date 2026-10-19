@@ -104,6 +104,8 @@ export type AutofillOperationDto = {
   readonly primitive: MovementPrimitive;
   readonly state: OperationStateDto;
   readonly operationDate: string;
+  /** ISO timestamp; tells apart operations of the same type, date and state. */
+  readonly createdAt: string;
   readonly holders: readonly AutofillHolderDto[];
   readonly lines: readonly AutofillLineDto[];
   readonly roles: readonly ({ readonly roleId: string } & ResolvedTargetDto<HolderSideDto>)[];

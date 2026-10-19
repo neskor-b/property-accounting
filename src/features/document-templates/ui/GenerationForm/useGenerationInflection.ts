@@ -58,6 +58,12 @@ type Form = {
   readonly setValue: UseFormSetValue<GenerationFormValues>;
 };
 
+type Claim = {
+  readonly ticket: number;
+  readonly before: GenerationCell;
+  readonly previousMark: boolean;
+};
+
 type Change = {
   readonly cell: CellTarget;
   readonly base: string;
@@ -115,24 +121,30 @@ export function useGenerationInflection({ getValues, setValue }: Form) {
   }
 
   // Marks the cell's origin at once, so a change of source made while the text is inflected sees
-  // where the cell is going, and remembers it as it is now to detect a later edit.
-  function claim(change: Change): { readonly ticket: number; readonly before: GenerationCell } {
+  // where the cell is going, and remembers it as it is now to detect a later edit. `previousMark`
+  // is restored when the request fails, so a failed fill never relabels the text the cell keeps.
+  function claim(change: Change): Claim {
     const { path } = change.cell;
+    const previousMark = getValues(`${path}.fromOperation`);
     setValue(`${path}.fromOperation`, change.fromOperation, { shouldDirty: true });
     claims.current.last += 1;
     claims.current.byPath.set(path, claims.current.last);
-    return { ticket: claims.current.last, before: { ...getValues(path) } };
+    return { ticket: claims.current.last, before: { ...getValues(path) }, previousMark };
   }
 
-  function stillClaimed(path: CellPath, claimed: { ticket: number; before: GenerationCell }) {
+  function stillClaimed(path: CellPath, claimed: Claim) {
     return (
       claims.current.byPath.get(path) === claimed.ticket &&
       sameCell(getValues(path), claimed.before)
     );
   }
 
-  // One request for every change; a nominative text and an empty one need none.
-  async function inflectChanges(changes: readonly Change[]): Promise<FillOutcome> {
+  // One request for every change; a nominative text and an empty one need none. A failure is a
+  // toast unless the caller reports it itself (`failureReport: 'CALLER'`), so it is said once.
+  async function inflectChanges(
+    changes: readonly Change[],
+    failureReport: 'TOAST' | 'CALLER',
+  ): Promise<FillOutcome> {
     const pending = changes.filter(
       (change) => change.base.trim() !== '' && change.cell.grammaticalCase !== 'NOMINATIVE',
     );
@@ -170,11 +182,15 @@ export function useGenerationInflection({ getValues, setValue }: Form) {
       warnings.forEach((warning) => void message.warning(warning));
       return { failed: [] };
     } catch (error) {
-      notification.error(failureNotification(error, 'Не вдалося відмінити значення'));
-      const failed = pending
-        .filter((change, position) => stillClaimed(change.cell.path, claimed[position]))
-        .map((change) => change.cell.path);
-      failed.forEach((path) => claims.current.byPath.delete(path));
+      if (failureReport === 'TOAST')
+        notification.error(failureNotification(error, 'Не вдалося відмінити значення'));
+      const failed = pending.flatMap((change, position) => {
+        const { path } = change.cell;
+        if (!stillClaimed(path, claimed[position])) return [];
+        claims.current.byPath.delete(path);
+        setValue(`${path}.fromOperation`, claimed[position].previousMark, { shouldDirty: true });
+        return [path];
+      });
       return { failed };
     }
   }
@@ -195,9 +211,11 @@ export function useGenerationInflection({ getValues, setValue }: Form) {
             fromOperation: current.fromOperation,
           };
         }),
+        'TOAST',
       );
     },
-    // Fills every given cell of one role with what the subject gives it, each in the case of its field.
+    // Fills every given cell of one role with what the subject gives it, each in the case of its
+    // field. A failure of a manual pick is a toast; one of the operation is only in the outcome.
     fillRole(input: FillRoleInput): Promise<FillOutcome> {
       const { subject } = input;
       const fromOperation = input.origin === 'OPERATION';
@@ -228,6 +246,8 @@ export function useGenerationInflection({ getValues, setValue }: Form) {
             },
           ];
         }),
+        // The operation's fill reports its failed cells through the autofill state instead.
+        fromOperation ? 'CALLER' : 'TOAST',
       );
     },
     // Writes one cell as given, dropping any inflection still on its way to it.

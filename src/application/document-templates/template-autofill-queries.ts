@@ -163,6 +163,7 @@ export class TemplateAutofillQueries {
         primitive: operation.primitive,
         state: operation.state,
         operationDate: operation.operationDate,
+        createdAt: operation.createdAt,
         holders: holdersOf(operation, peopleById),
         lines: operation.lines.map((line) => {
           const item = cards.value.get(line.inventoryItemId);

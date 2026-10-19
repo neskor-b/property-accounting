@@ -2,18 +2,15 @@ import {
   ArrowDownOutlined,
   ArrowUpOutlined,
   DeleteOutlined,
+  EditOutlined,
   PlusOutlined,
 } from '@ant-design/icons';
 import { Button, Card, Flex, Table, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
-import { Controller, useFieldArray, useWatch, type Control } from 'react-hook-form';
+import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
-import type {
-  TemplateFieldCaseDto,
-  TemplateFieldKindDto,
-  TemplateFieldRoleDto,
-} from '../../../../shared/document-templates/contract';
+import type { TemplateFormDto } from '../../../../shared/document-templates/contract';
 import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import { InventoryItemsPicker } from '../../../inventory';
 import {
@@ -22,6 +19,7 @@ import {
   type GenerationFormValues,
   type GenerationRow,
 } from '../../model/generation-form-schema';
+import { operationRowsNotice, type TemplateSettings } from '../../model/operation-autofill';
 import {
   fieldAttributeIdAt,
   fieldCaseAt,
@@ -29,23 +27,18 @@ import {
   inventoryValue,
   isInventoryKind,
 } from '../../model/template-field-kinds';
-import { fillSlotKeyOf, type FillSlot } from '../../model/template-roles';
+import { fillSlotKeyOf, fillSlots, type FillSlot } from '../../model/template-roles';
 import { FieldCaseButton } from './FieldCaseButton';
+import { OperationValueTag } from './OperationValueTag';
 import { RolePicker } from './RolePicker';
 import { TemplateValueInput } from './TemplateValueInput';
 import type { FieldInflection, RoleSubject } from './useGenerationInflection';
 import styles from './GenerationForm.module.css';
 
 type Props = {
-  readonly control: Control<GenerationFormValues>;
   readonly listIndex: number;
-  readonly name: string;
-  readonly columns: readonly string[];
-  readonly fieldKinds: readonly TemplateFieldKindDto[];
-  readonly fieldCases: readonly TemplateFieldCaseDto[];
-  // The person roles of this list, and its inventory card when it has inventory columns.
-  readonly slots: readonly FillSlot[];
-  readonly fieldRoles: readonly TemplateFieldRoleDto[];
+  readonly list: TemplateFormDto['lists'][number];
+  readonly settings: TemplateSettings;
   readonly onApplyCase: (columnIndex: number, column: FieldInflection) => Promise<void>;
   readonly onPickSlot: (input: {
     readonly rowIndex: number;
@@ -55,20 +48,16 @@ type Props = {
   }) => void;
 };
 
+const manualRowText = 'Рядок з ручними правками, не з поточної операції';
+
 const rowForms = { one: 'рядок', few: 'рядки', many: 'рядків', other: 'рядка' } as const;
 
-export function GenerationListTable({
-  control,
-  listIndex,
-  name,
-  columns,
-  fieldKinds,
-  fieldCases,
-  slots,
-  fieldRoles,
-  onApplyCase,
-  onPickSlot,
-}: Props) {
+export function GenerationListTable({ listIndex, list, settings, onApplyCase, onPickSlot }: Props) {
+  const { name, columns } = list;
+  const { roles, fieldKinds, fieldCases, fieldRoles } = settings;
+  const { control } = useFormContext<GenerationFormValues>();
+  // The person roles of this list, and its inventory card when it has inventory columns.
+  const slots = fillSlots({ roles, fieldRoles, fieldKinds, list: name, fields: columns });
   const {
     fields: rows,
     append,
@@ -81,6 +70,18 @@ export function GenerationListTable({
   });
   const currentRows = useWatch({ control, name: `lists.${listIndex}.rows` });
   const [pickingItems, setPickingItems] = useState(false);
+  const kinds = columns.map((column) => fieldKindAt(fieldKinds, { list: name, name: column }));
+  const notice = operationRowsNotice({ columns, kinds, rows: currentRows ?? [] });
+  // While the list holds rows of the current source, a row kept with hand edits is marked apart.
+  const keptRow = (rowIndex: number): boolean => {
+    const row = currentRows?.[rowIndex];
+    return (
+      notice.count !== null &&
+      row !== undefined &&
+      !row.fromOperation &&
+      row.cells.some((cell) => cell.value.trim() !== '')
+    );
+  };
 
   // A list with inventory columns takes rows straight from inventory cards.
   const itemsSlot = slots.find((slot) => slot.kind === 'INVENTORY') ?? null;
@@ -120,9 +121,25 @@ export function GenerationListTable({
     {
       title: '№',
       key: 'number',
-      width: 44,
+      width: 60,
       align: 'right',
-      render: (_value, _row, rowIndex) => <span className={styles.rowNumber}>{rowIndex + 1}</span>,
+      render: (_value, _row, rowIndex) => (
+        <span className={styles.rowNumber}>
+          {keptRow(rowIndex) ? (
+            <Tooltip title={manualRowText} trigger={['hover', 'focus']}>
+              <span
+                className={styles.originMark}
+                role="img"
+                aria-label={manualRowText}
+                tabIndex={0}
+              >
+                <EditOutlined aria-hidden="true" />
+              </span>
+            </Tooltip>
+          ) : null}
+          {rowIndex + 1}
+        </span>
+      ),
     },
     ...slots.map((slot) => ({
       title: slot.name,
@@ -179,18 +196,26 @@ export function GenerationListTable({
                 ? 140
                 : 180,
         render: (_value: unknown, _row: (typeof rows)[number], rowIndex: number) => (
-          <Controller
-            name={`lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}.value`}
-            control={control}
-            render={({ field }) => (
-              <TemplateValueInput
-                kind={kind}
-                variant="filled"
-                ariaLabel={`${name}, рядок ${rowIndex + 1}, ${column}`}
-                field={field}
+          <div className={styles.markedCell}>
+            <div className={styles.cellInput}>
+              <Controller
+                name={`lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}.value`}
+                control={control}
+                render={({ field }) => (
+                  <TemplateValueInput
+                    kind={kind}
+                    variant="filled"
+                    ariaLabel={`${name}, рядок ${rowIndex + 1}, ${column}`}
+                    field={field}
+                  />
+                )}
               />
-            )}
-          />
+            </div>
+            <OperationValueTag
+              path={`lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}`}
+              variant="mark"
+            />
+          </div>
         ),
       };
     }),
@@ -247,6 +272,9 @@ export function GenerationListTable({
       className={styles.card}
     >
       <Flex vertical gap="small">
+        {notice.count !== null ? (
+          <Typography.Text type="secondary">{notice.count}</Typography.Text>
+        ) : null}
         <Table
           rowKey="id"
           size="small"
@@ -259,6 +287,11 @@ export function GenerationListTable({
             x: tableColumns.reduce((width, column) => width + Number(column.width ?? 220), 0),
           }}
         />
+        {notice.gaps.map((gap) => (
+          <Typography.Text key={gap} type="warning">
+            {gap}
+          </Typography.Text>
+        ))}
         <Flex gap="small">
           <Button
             type="dashed"

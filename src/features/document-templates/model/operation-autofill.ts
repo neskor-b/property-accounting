@@ -1,5 +1,5 @@
-import { formatDate } from '../../../renderer/lib/format-date';
-import { formatQuantityNumber } from '../../../renderer/lib/format-quantity';
+import { formatDate, formatDateTime } from '../../../renderer/lib/format-date';
+import { formatQuantity, formatQuantityNumber } from '../../../renderer/lib/format-quantity';
 import { formatUkrainianCount } from '../../../renderer/lib/format-ukrainian-count';
 import type {
   AutofillHolderDto,
@@ -72,6 +72,34 @@ export function operationOptionLabel(operation: AutofillOperationDto): string {
   return `${operation.operationTypeName} · ${formatDate(operation.operationDate)} · ${operationStateLabels[operation.state]} — доступно для заповнення: ${filled + choose} з ${total}`;
 }
 
+/**
+ * The label of every operation in the source choice, by operation id. Operations with the same
+ * type, date and state also name their sides and their creation time, so no two options read the
+ * same; internal ids are never shown.
+ */
+export function operationOptionLabels(
+  operations: readonly AutofillOperationDto[],
+): ReadonlyMap<string, string> {
+  const lookAlike = (operation: AutofillOperationDto) =>
+    `${operation.operationTypeId}|${operation.operationDate}|${operation.state}`;
+  const counts = new Map<string, number>();
+  for (const operation of operations)
+    counts.set(lookAlike(operation), (counts.get(lookAlike(operation)) ?? 0) + 1);
+  return new Map(
+    operations.map((operation) => {
+      const label = operationOptionLabel(operation);
+      if ((counts.get(lookAlike(operation)) ?? 0) < 2) return [operation.id, label];
+      const sides = operation.holders
+        .map((holder) =>
+          holderOptionLabel({ primitive: operation.primitive, holder, withPerson: true }),
+        )
+        .join('; ');
+      const created = `створено ${formatDateTime(operation.createdAt)}`;
+      return [operation.id, [label, sides, created].filter((part) => part !== '').join(' · ')];
+    }),
+  );
+}
+
 /** «Звідки: Петренко П. П. · Склад №2» for a role, «Куди: 1 рота» for a location field. */
 export function holderOptionLabel(input: {
   primitive: MovementPrimitive;
@@ -85,14 +113,75 @@ export function holderOptionLabel(input: {
     : `${side}: ${holder.locationName}`;
 }
 
-export const missingExplanations: Readonly<
-  Record<'ROLE' | 'LOCATION' | 'INVENTORY' | 'LIST', string>
-> = {
+/** Why a target the operation cannot fill stays empty: a neutral hint, not an error. */
+export const missingExplanations: Readonly<Record<OperationTarget['kind'], string>> = {
   ROLE: 'В операції не вказано відповідальну особу.',
   LOCATION: 'В операції не вказано місце зберігання.',
+  DATE: 'В операції не вказано дату.',
   INVENTORY: 'В операції не вказано майно.',
   LIST: 'В операції немає майна.',
 };
+
+const targetQuestions: Readonly<Record<OperationTarget['kind'], (label: string) => string>> = {
+  ROLE: (label) => `${label} — чия особа?`,
+  LOCATION: (label) => `${label} — яке місце підставити?`,
+  DATE: (label) => `${label} — яку дату підставити?`,
+  INVENTORY: () => 'Майно — який рядок операції підставити?',
+  LIST: (label) => label,
+};
+
+/** The visible label of a target's choice: «Здав — чия особа?», «Дата акта — яку дату підставити?». */
+export function targetQuestion(target: OperationTarget): string {
+  return targetQuestions[target.kind](target.label);
+}
+
+/**
+ * How one option of a target reads: the side and its holder («Звідки: Петренко П. П. · Склад №2»),
+ * the date source with its value even when both dates are equal, or the operation line's card; a
+ * card that stands in several lines adds the line number and its quantity with the unit.
+ */
+export function targetOptionLabel(input: {
+  target: OperationTarget;
+  option: string;
+  operation: AutofillOperationDto;
+  documentDate: string | null;
+}): string {
+  const { target, option, operation } = input;
+  switch (target.kind) {
+    case 'ROLE':
+    case 'LOCATION': {
+      const holder = operation.holders.find((candidate) => candidate.side === option);
+      if (holder !== undefined)
+        return holderOptionLabel({
+          primitive: operation.primitive,
+          holder,
+          withPerson: target.kind === 'ROLE',
+        });
+      return isHolderSide(option)
+        ? (holderSideLabels[operation.primitive][option] ?? option)
+        : option;
+    }
+    case 'DATE': {
+      if (!isDateSource(option)) return option;
+      const date = option === 'DOCUMENT_DATE' ? input.documentDate : operation.operationDate;
+      return `${dateSourceLabels[option]} · ${date === null ? 'не вказано' : formatDate(date)}`;
+    }
+    case 'INVENTORY': {
+      const index = operation.lines.findIndex((line) => line.lineId === option);
+      if (index < 0) return 'Рядок операції недоступний';
+      const { item, quantityMilli } = operation.lines[index];
+      const card = `${item.name} · інв. № ${item.inventoryNumber}`;
+      const repeated = operation.lines.some(
+        (line, position) => position !== index && line.item.id === item.id,
+      );
+      return repeated
+        ? `${card} · рядок ${index + 1} · ${formatQuantity(quantityMilli, item.unit)}`
+        : card;
+    }
+    case 'LIST':
+      return target.label;
+  }
+}
 
 /** Whether an operation line gives this kind a text: inventory card columns and the line quantity. */
 function fillsFromOperationLine(kind: TemplateFieldKind): boolean {
@@ -169,23 +258,39 @@ export function rowsOfOperation(input: {
 }
 
 const rowsOfOperationForms = { one: 'рядка', few: 'рядків', many: 'рядків', other: 'рядка' };
+const shownRowNumbers = 10;
 
-/** ['Рядків з операції: 24', 'У 3 рядків не заповнено «Категорія»'] — rows with fromOperation, inventory columns only. */
+/** What a list says about its operation rows: the count above the table, the gaps below it. */
+export type OperationRowsNotice = {
+  /** «Рядків з операції: 24»; `null` while the list holds no row of the current source. */
+  readonly count: string | null;
+  /** One line per inventory column with empty cells in rows of the source, naming those rows by
+   * the numbers the table shows them under. */
+  readonly gaps: readonly string[];
+};
+
+/** The notice of one list: only rows of the current source count, and only inventory columns gap. */
 export function operationRowsNotice(input: {
   columns: readonly string[];
   kinds: readonly TemplateFieldKind[];
   rows: readonly GenerationRow[];
-}): readonly string[] {
-  const rows = input.rows.filter((row) => row.fromOperation);
-  if (rows.length === 0) return [];
-  const gaps = input.columns.flatMap((column, index) => {
-    if (!isInventoryKind(input.kinds[index])) return [];
-    const empty = rows.filter((row) => (row.cells[index]?.value ?? '').trim() === '').length;
-    return empty === 0
-      ? []
-      : [`У ${formatUkrainianCount(empty, rowsOfOperationForms)} не заповнено «${column}»`];
+}): OperationRowsNotice {
+  const numbers = input.rows.flatMap((row, index) => (row.fromOperation ? [index + 1] : []));
+  if (numbers.length === 0) return { count: null, gaps: [] };
+  const gaps = input.columns.flatMap((column, columnIndex) => {
+    if (!isInventoryKind(input.kinds[columnIndex])) return [];
+    const empty = numbers.filter(
+      (number) => (input.rows[number - 1].cells[columnIndex]?.value ?? '').trim() === '',
+    );
+    if (empty.length === 0) return [];
+    const shown = empty.slice(0, shownRowNumbers).join(', ');
+    const more = empty.length > shownRowNumbers ? ', …' : '';
+    const where = empty.length === 1 ? `рядок ${shown}` : `рядки ${shown}${more}`;
+    return [
+      `У ${formatUkrainianCount(empty.length, rowsOfOperationForms)} не заповнено «${column}» (${where})`,
+    ];
   });
-  return [`Рядків з операції: ${rows.length}`, ...gaps];
+  return { count: `Рядків з операції: ${numbers.length}`, gaps };
 }
 
 /** A field outside lists that a target fills, with what decides its text. */
@@ -348,13 +453,17 @@ export type TargetFill = {
   readonly emptyPaths: readonly `fields.${number}`[];
 };
 
+/** The part of the form a target's fill depends on; `listsFromOperation` says, per list, whether
+ * it holds a row of the current source. */
+export type TargetFillValues = Pick<GenerationFormValues, 'fields' | 'rolePicks'> & {
+  readonly listsFromOperation: readonly boolean[];
+};
+
 /** How far a target is filled by the current form values; computed, never stored. */
-export function targetFill(target: OperationTarget, values: GenerationFormValues): TargetFill {
+export function targetFill(target: OperationTarget, values: TargetFillValues): TargetFill {
   if (target.kind === 'LIST') {
-    const rows = values.lists[target.listIndex]?.rows ?? [];
-    if (rows.some((row) => row.fromOperation)) return { origin: 'OPERATION', emptyPaths: [] };
-    const typed = rows.some((row) => row.cells.some(isFilled));
-    return { origin: typed ? 'MANUAL' : 'NONE', emptyPaths: [] };
+    const fromOperation = values.listsFromOperation[target.listIndex] ?? false;
+    return { origin: fromOperation ? 'OPERATION' : 'NONE', emptyPaths: [] };
   }
   const cellAt = (cell: TargetCell): GenerationCell => values.fields[cell.index];
   const cells = target.cells.map(cellAt);
@@ -368,6 +477,15 @@ export function targetFill(target: OperationTarget, values: GenerationFormValues
   if (pickedByHand || cells.some((cell) => isFilled(cell) && !isOperationValue(cell)))
     return { origin: 'MANUAL', emptyPaths };
   return { origin: cells.some(isFilled) ? 'OPERATION' : 'NONE', emptyPaths };
+}
+
+/** Whether the form holds a text the current source did not put there: typed, kept or picked by hand. */
+export function hasManualValues(values: Pick<GenerationFormValues, 'fields' | 'lists'>): boolean {
+  const manual = (cell: GenerationCell) => isFilled(cell) && !isOperationValue(cell);
+  return (
+    values.fields.some(manual) ||
+    values.lists.some((list) => list.rows.some((row) => row.cells.some(manual)))
+  );
 }
 
 const isHolderSide = (option: string): option is HolderSideDto =>

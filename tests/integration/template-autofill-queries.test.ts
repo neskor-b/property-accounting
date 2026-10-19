@@ -192,6 +192,7 @@ describe('TemplateAutofillQueries.forDocument', () => {
       primitive: 'OUTGOING',
       state: 'POSTED',
       operationDate: '2026-10-02',
+      createdAt: '2026-10-10T10:00:01.000Z',
       holders: [
         {
           side: 'SOURCE',
@@ -219,6 +220,7 @@ describe('TemplateAutofillQueries.forDocument', () => {
     expect(transfer).toMatchObject({
       primitive: 'TRANSFER',
       state: 'DRAFT',
+      createdAt: '2026-10-10T10:00:02.000Z',
       holders: [
         { side: 'SOURCE', locationName: 'Склад', person: null },
         { side: 'DESTINATION', locationName: 'Підрозділ', person: null },

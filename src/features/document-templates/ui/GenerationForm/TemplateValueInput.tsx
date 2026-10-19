@@ -60,9 +60,8 @@ function ReferenceValueInput({
     <AutoComplete
       id={id}
       options={options}
-      value={field.value}
-      onChange={field.onChange}
-      onBlur={field.onBlur}
+      // The whole field, ref included, so the form can move focus here as to any other value.
+      {...field}
       filterOption={(input, option) =>
         option?.value.toLowerCase().includes(input.toLowerCase()) ?? false
       }

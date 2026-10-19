@@ -1,22 +1,31 @@
 import { Button, Card, Form, Input, Progress, Typography } from 'antd';
 import { useId } from 'react';
-import { Controller, type Control, type FieldError } from 'react-hook-form';
-import type { GenerationCompleteness } from '../../model/generation-completeness';
+import { Controller, useFormContext, useFormState, useWatch } from 'react-hook-form';
+import type { TemplateFormDto } from '../../../../shared/document-templates/contract';
+import { generationCompleteness } from '../../model/generation-completeness';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
 import styles from './GenerationForm.module.css';
 
+/** What keeps «Сформувати» busy: the request itself, or a source still being applied. */
+export type GenerationBusy = 'GENERATING' | 'APPLYING' | null;
+
 type Props = {
-  readonly control: Control<GenerationFormValues>;
-  readonly titleError: FieldError | undefined;
-  readonly completeness: GenerationCompleteness;
-  readonly isGenerating: boolean;
+  readonly form: TemplateFormDto;
+  readonly busy: GenerationBusy;
 };
 
-export function GenerationSummary({ control, titleError, completeness, isGenerating }: Props) {
+export function GenerationSummary({ form, busy }: Props) {
   const id = useId();
+  const { control } = useFormContext<GenerationFormValues>();
+  const titleError = useFormState({ control, name: 'title' }).errors.title;
+  const completeness = useWatch({
+    control,
+    compute: (values) => generationCompleteness(form, values),
+  });
   const filled = completeness.total - completeness.unfilled.length;
   const percent = completeness.total === 0 ? 100 : Math.round((filled / completeness.total) * 100);
   const isComplete = completeness.unfilled.length === 0;
+  const counter = `Заповнені поля: ${filled} із ${completeness.total}`;
 
   return (
     <Card size="small" title="Документ" className={styles.card}>
@@ -40,17 +49,14 @@ export function GenerationSummary({ control, titleError, completeness, isGenerat
         {completeness.total > 0 ? (
           <div>
             <div className={styles.progressHead}>
-              <Typography.Text>Заповнено</Typography.Text>
-              <Typography.Text type="secondary">
-                {filled} з {completeness.total}
-              </Typography.Text>
+              <Typography.Text>{counter}</Typography.Text>
             </div>
             <Progress
               percent={percent}
               showInfo={false}
               size="small"
               status={isComplete ? 'success' : 'normal'}
-              aria-label={`Заповнено ${filled} з ${completeness.total}`}
+              aria-label={counter}
             />
             {isComplete ? (
               <Typography.Text type="success">Усі поля заповнено</Typography.Text>
@@ -71,9 +77,21 @@ export function GenerationSummary({ control, titleError, completeness, isGenerat
           </div>
         ) : null}
 
-        <Button type="primary" htmlType="submit" size="large" block loading={isGenerating}>
+        <Button
+          type="primary"
+          htmlType="submit"
+          size="large"
+          block
+          loading={busy !== null}
+          aria-describedby={busy === 'APPLYING' ? `${id}-busy` : undefined}
+        >
           Сформувати
         </Button>
+        {busy === 'APPLYING' ? (
+          <Typography.Text id={`${id}-busy`} type="secondary">
+            Заповнення з операції…
+          </Typography.Text>
+        ) : null}
       </div>
     </Card>
   );

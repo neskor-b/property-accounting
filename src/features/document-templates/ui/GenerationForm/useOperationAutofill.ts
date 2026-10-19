@@ -32,8 +32,8 @@ import type { GenerationInflection } from './useGenerationInflection';
 /**
  * Where applying a source stands. `undecided` until the user (or the first default) picks an
  * operation or the manual mode, so a late or repeated read of the operations never applies one by
- * itself; `failed` names the fields whose operation text could not be inflected and must be checked.
- * Generating waits only while `applying`.
+ * itself; `failed` names the fields whose operation text could not be inflected and are still
+ * empty, so they must be checked. Generating waits only while `applying`.
  */
 export type AutofillApplication =
   | { readonly status: 'undecided' }
@@ -41,10 +41,16 @@ export type AutofillApplication =
   | { readonly status: 'applying' }
   | { readonly status: 'failed'; readonly fieldsToCheck: readonly string[] };
 
-type FieldsTarget = Exclude<OperationTarget, { readonly kind: 'LIST' }>;
-type TargetOutcome = { readonly key: AutofillTargetKey; readonly fieldsToCheck: readonly string[] };
+// What the hook keeps: a failure by the indexes of the fields outside lists it left empty.
+type ApplicationState =
+  | Exclude<AutofillApplication, { readonly status: 'failed' }>
+  | { readonly status: 'failed'; readonly fieldIndexes: readonly number[] };
 
-const settledTarget = (key: AutofillTargetKey): TargetOutcome => ({ key, fieldsToCheck: [] });
+type FieldsTarget = Exclude<OperationTarget, { readonly kind: 'LIST' }>;
+type TargetOutcome = { readonly key: AutofillTargetKey; readonly fieldIndexes: readonly number[] };
+type TargetJob = { readonly target: FieldsTarget; readonly option: string };
+
+const settledTarget = (key: AutofillTargetKey): TargetOutcome => ({ key, fieldIndexes: [] });
 
 /**
  * Fills the generation form from one operation of its document (specification §8.8 «Заповнення з
@@ -70,13 +76,21 @@ export function useOperationAutofill(input: {
   const { fieldKinds, fieldRoles } = settings;
   const { control, getValues, setValue } = useFormContext<GenerationFormValues>();
   const operationId = useWatch({ control, name: 'autofill.operationId' });
-  const [application, setApplication] = useState<AutofillApplication>({ status: 'undecided' });
+  // Re-renders only when a field outside lists turns empty or filled, for `fieldsToCheck`.
+  const emptyFields = useWatch({
+    control,
+    name: 'fields',
+    compute: (fields) => fields.map((cell) => cell.value.trim() === ''),
+  });
+  // Hook-local: a remounted form starts `undecided` again. The caller's default applies only to a
+  // form that is not dirty and has no operation, so a remount never applies a source twice.
+  const [state, setState] = useState<ApplicationState>({ status: 'undecided' });
   const [savedChoicesRevealed, setSavedChoicesRevealed] = useState(false);
   // One applying session per source choice; a choice of one target joins the current session.
   const session = useRef({
     id: 0,
     pending: 0,
-    failures: new Map<AutofillTargetKey, readonly string[]>(),
+    failures: new Map<AutofillTargetKey, readonly number[]>(),
   });
 
   // An answer arriving after the form closed must not report into it.
@@ -100,22 +114,33 @@ export function useOperationAutofill(input: {
     return current.id;
   }
 
-  async function settle(id: number, fills: readonly Promise<TargetOutcome>[]): Promise<void> {
+  // Fills the targets and reports the session's outcome once nothing of it is pending. A fill
+  // that throws counts as a failure of all its fields, so the state never stays `applying`.
+  async function settle(
+    id: number,
+    jobs: readonly TargetJob[],
+    operation: AutofillOperationDto,
+  ): Promise<void> {
     const current = session.current;
     current.pending += 1;
-    setApplication({ status: 'applying' });
-    const outcomes = await Promise.all(fills);
+    setState({ status: 'applying' });
+    const results = await Promise.allSettled(
+      jobs.map((job) => fillTarget(job.target, job.option, operation)),
+    );
     if (current.id !== id) return;
     current.pending -= 1;
-    for (const { key, fieldsToCheck } of outcomes) {
-      if (fieldsToCheck.length === 0) current.failures.delete(key);
-      else current.failures.set(key, fieldsToCheck);
-    }
+    results.forEach((result, position) => {
+      const { target } = jobs[position];
+      const fieldIndexes =
+        result.status === 'fulfilled'
+          ? result.value.fieldIndexes
+          : target.cells.map((cell) => cell.index);
+      if (fieldIndexes.length === 0) current.failures.delete(target.key);
+      else current.failures.set(target.key, fieldIndexes);
+    });
     if (current.pending > 0) return;
-    const fieldsToCheck = [...new Set([...current.failures.values()].flat())];
-    setApplication(
-      fieldsToCheck.length > 0 ? { status: 'failed', fieldsToCheck } : { status: 'idle' },
-    );
+    const fieldIndexes = [...new Set([...current.failures.values()].flat())];
+    setState(fieldIndexes.length > 0 ? { status: 'failed', fieldIndexes } : { status: 'idle' });
   }
 
   // Clears the operation's values outside lists: all of them, or only those of one target.
@@ -161,10 +186,8 @@ export function useOperationAutofill(input: {
     });
   }
 
-  function fieldNames(paths: readonly string[], target: FieldsTarget): readonly string[] {
-    return target.cells
-      .filter((cell) => paths.includes(cell.path))
-      .map((cell) => form.fields[cell.index]);
+  function failedIndexes(paths: readonly string[], target: FieldsTarget): readonly number[] {
+    return target.cells.filter((cell) => paths.includes(cell.path)).map((cell) => cell.index);
   }
 
   // Fills the free cells of one target with its option. A target whose pick was made by hand is
@@ -193,7 +216,7 @@ export function useOperationAutofill(input: {
           subject: { kind: 'PERSON', person },
           origin: 'OPERATION',
         });
-        return { key: target.key, fieldsToCheck: fieldNames(outcome.failed, target) };
+        return { key: target.key, fieldIndexes: failedIndexes(outcome.failed, target) };
       }
       case 'LOCATION': {
         if (holder !== undefined)
@@ -241,10 +264,7 @@ export function useOperationAutofill(input: {
       Object.fromEntries(resolved.map(({ target, option }) => [target.key, option])),
       { shouldDirty: true },
     );
-    await settle(
-      id,
-      resolved.map(({ target, option }) => fillTarget(target, option, operation)),
-    );
+    await settle(id, resolved, operation);
   }
 
   async function choose(key: AutofillTargetKey, option: string): Promise<void> {
@@ -262,7 +282,7 @@ export function useOperationAutofill(input: {
       },
     );
     clearFields(target);
-    await settle(session.current.id, [fillTarget(target, option, selected)]);
+    await settle(session.current.id, [{ target, option }], selected);
   }
 
   // The caller has confirmed «Заповнити вручну?».
@@ -273,8 +293,20 @@ export function useOperationAutofill(input: {
     rewriteLists(null);
     setValue('autofill.operationId', null, { shouldDirty: true });
     setValue('autofill.choices', {}, { shouldDirty: true });
-    setApplication({ status: 'idle' });
+    setState({ status: 'idle' });
   }
+
+  // A failure names only the fields still empty; once they are all filled it is over.
+  const fieldsToCheck =
+    state.status === 'failed'
+      ? state.fieldIndexes.filter((index) => emptyFields[index]).map((index) => form.fields[index])
+      : [];
+  const application: AutofillApplication =
+    state.status !== 'failed'
+      ? state
+      : fieldsToCheck.length > 0
+        ? { status: 'failed', fieldsToCheck }
+        : { status: 'idle' };
 
   return {
     selected,
@@ -286,3 +318,5 @@ export function useOperationAutofill(input: {
     revealSavedChoices: () => setSavedChoicesRevealed(true),
   };
 }
+
+export type OperationAutofill = ReturnType<typeof useOperationAutofill>;

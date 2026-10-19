@@ -1,40 +1,26 @@
 import { Card, Flex, Form, Tag, Typography } from 'antd';
 import { useId } from 'react';
-import { Controller, type Control } from 'react-hook-form';
-import type {
-  TemplateFieldCaseDto,
-  TemplateFieldKindDto,
-  TemplateFieldRoleDto,
-  TemplateRoleDto,
-} from '../../../../shared/document-templates/contract';
+import { Controller, useFormContext } from 'react-hook-form';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
+import type { TemplateSettings } from '../../model/operation-autofill';
 import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt } from '../../model/template-field-kinds';
 import { fillSlotKeyOf, fillSlots } from '../../model/template-roles';
 import { FieldCaseButton } from './FieldCaseButton';
+import { OperationValueTag } from './OperationValueTag';
 import { TemplateValueInput } from './TemplateValueInput';
 import type { FieldInflection } from './useGenerationInflection';
 import styles from './GenerationForm.module.css';
 
 type Props = {
-  readonly control: Control<GenerationFormValues>;
   readonly fields: readonly string[];
-  readonly fieldKinds: readonly TemplateFieldKindDto[];
-  readonly fieldCases: readonly TemplateFieldCaseDto[];
-  readonly roles: readonly TemplateRoleDto[];
-  readonly fieldRoles: readonly TemplateFieldRoleDto[];
+  readonly settings: TemplateSettings;
   readonly onApplyCase: (index: number, field: FieldInflection) => Promise<void>;
 };
 
-export function GenerationFieldsCard({
-  control,
-  fields,
-  fieldKinds,
-  fieldCases,
-  roles,
-  fieldRoles,
-  onApplyCase,
-}: Props) {
+export function GenerationFieldsCard({ fields, settings, onApplyCase }: Props) {
   const id = useId();
+  const { control } = useFormContext<GenerationFormValues>();
+  const { fieldKinds, fieldCases, roles, fieldRoles } = settings;
   const slots = fillSlots({ roles, fieldRoles, fieldKinds, list: null, fields });
 
   return (
@@ -60,6 +46,7 @@ export function GenerationFieldsCard({
                 <Flex align="center" gap={4}>
                   {name}
                   {slot ? <Tag style={{ marginInlineEnd: 0 }}>{slot.name}</Tag> : null}
+                  <OperationValueTag path={`fields.${index}`} />
                   {kind === 'TEXT' ? (
                     <FieldCaseButton
                       fieldName={name}
