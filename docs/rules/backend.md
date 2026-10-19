@@ -71,7 +71,7 @@ The business specification splits the system in two, and the code preserves that
 - A type's primitive is immutable once an operation has been posted with it, otherwise historical balances stop reconciling.
 - Never generate DDL at runtime. Never create tables or columns from user input.
 - Configuration is referenced, never copied: renaming a type or a status shows everywhere, including on documents created earlier. No configuration snapshot in the first iteration.
-- The schema is a single baseline DDL in `src/infrastructure/database/create-schema.ts`. No migration chain until the first release: new databases use the current baseline; incompatible databases are refused without conversion.
+- The schema is a baseline DDL in `src/infrastructure/database/create-schema.ts` for new databases plus a forward migration chain in `schema-migrations.ts` from `OLDEST_MIGRATABLE_STAMP`. Databases outside that range are refused without conversion (§7).
 - The `is_signed` flag warns. It never blocks posting an operation or changing a status.
 
 ## 2. Tiers of rigor
@@ -129,9 +129,9 @@ The single most important structural fact about this system: it is a journal wit
 
 The backup is the whole database and travels between machines and versions, so schema versioning is a correctness concern.
 
-- Once the first release ships, every schema change is a forward migration and an applied migration is never edited.
+- Every schema change is a new forward migration step together with the same change to the baseline DDL; an applied step is never edited. A test proves the chain and the baseline produce the same schema.
 - The database stores its schema version; the backup carries it.
-- Restore refuses a backup whose schema version is newer than the application.
+- Restore migrates a backup whose schema version is older but supported, and refuses a newer or unsupported one.
 - A migration that can lose data says so and requires explicit confirmation.
 
 ## 8. Numbers
