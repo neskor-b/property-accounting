@@ -28,5 +28,9 @@ export type TemplateFailure =
       code: 'TEMPLATE_FIELD_CASE_NOT_APPLICABLE';
       message: 'Для цього типу поля відмінок не задається';
     }
+  | {
+      code: 'GENERATION_SOURCE_INVALID';
+      message: 'Операцію-джерело не знайдено серед операцій документа';
+    }
   | { code: 'PERSON_ATTRIBUTE_NOT_FOUND'; message: 'Реквізит не знайдено' }
   | { code: 'CATALOG_RECORD_NOT_FOUND'; message: string; recordType: 'DOCUMENT'; recordId: string };

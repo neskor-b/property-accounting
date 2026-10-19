@@ -1,6 +1,6 @@
 import type { TemplateSummaryDto, GeneratedDocumentSummaryDto, GeneratedDocumentSearchRequest } from '../../shared/document-templates/contract';
 import type { StorageFailure } from '../storage-failure';
-import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting, TemplateFieldRoleSetting, TemplateMarkupError, TemplateRole, TemplateTag } from '../../domain/document-templates';
+import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting, TemplateFieldRoleSetting, GenerationSource, TemplateMarkupError, TemplateRole, TemplateTag } from '../../domain/document-templates';
 import type { GrammaticalCase, GrammaticalGender, IndirectCase, PersonNameParts } from '../../domain/inflection';
 import type { Result } from '../../domain/result';
 import type { MovementPrimitive } from '../../domain/operations/movement';
@@ -204,4 +204,22 @@ export interface TemplateAutofillReader {
     templateId: string;
     documentId: string;
   }): Result<string | null, StorageFailure>;
+}
+
+/** Transaction-bound remembered choices and the source operation of a generated file; never opens a transaction. */
+export interface TemplateAutofillWriter<Transaction> {
+  /** `null` — there is no such operation. */
+  findOperation(
+    transaction: Transaction,
+    input: { operationId: string },
+  ): { operationTypeId: string; documentId: string | null } | null;
+  /** Inserts or replaces the choice of each role and field for this template and operation type. */
+  saveChoices(
+    transaction: Transaction,
+    input: { templateId: string; operationTypeId: string; source: GenerationSource },
+  ): void;
+  recordSourceOperation(
+    transaction: Transaction,
+    input: { generatedDocumentId: string; operationId: string },
+  ): void;
 }

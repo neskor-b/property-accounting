@@ -12,6 +12,7 @@ import { InflectTemplateValues } from '../../application/document-templates/infl
 import { TemplateCommands } from '../../application/document-templates/template-commands';
 import { TemplateRoleCommands } from '../../application/document-templates/template-role-commands';
 import { SqliteGeneratedDocumentWriter } from '../../infrastructure/database/document-templates/sqlite-generated-document-writer';
+import { SqliteTemplateAutofillWriter } from '../../infrastructure/database/document-templates/sqlite-template-autofill-writer';
 import { SqliteTemplateWriter } from '../../infrastructure/database/document-templates/sqlite-template-writer';
 import { DocxtemplaterTemplateEngine } from '../../infrastructure/docx/docxtemplater-template-engine';
 import { ShevchenkoInflector } from '../../infrastructure/inflection/shevchenko-inflector';
@@ -75,7 +76,13 @@ export function createDocumentTemplatesModule(
     }),
     roles: new TemplateRoleCommands(context.transactions, templates, engine),
     inflection: new InflectTemplateValues(new ShevchenkoInflector()),
-    generation: new GenerateDocument(context.transactions, templates, generated, engine),
+    generation: new GenerateDocument(
+      context.transactions,
+      templates,
+      generated,
+      new SqliteTemplateAutofillWriter(),
+      engine,
+    ),
     generated: new GeneratedDocumentCommands(context.transactions, generated),
     queries: new DocumentTemplateQueries(new SqliteDocumentTemplateReader(context.sqlite), engine),
     autofill: new TemplateAutofillQueries(

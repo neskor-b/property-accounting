@@ -1,13 +1,21 @@
 import { storageFailure } from '../storage-failure';
 import type { TemplateFailure } from './failures';
 import {
+  autofillTargetsOf,
   buildRenderData,
+  checkGenerationSource,
   buildTemplateForm,
   validateGenerationValues,
+  type GenerationSource,
   type GenerationValues,
 } from '../../domain/document-templates';
 import { err, ok, type Result } from '../../domain/result';
-import type { DocxTemplateEngine, TemplateWriter, GeneratedDocumentWriter } from './ports';
+import type {
+  DocxTemplateEngine,
+  TemplateWriter,
+  GeneratedDocumentWriter,
+  TemplateAutofillWriter,
+} from './ports';
 import type { TransactionRunner } from '../transaction-runner';
 import { templateNotFound, validTitle } from './template-commands';
 
@@ -40,12 +48,18 @@ function fileNameForTitle(title: string): string {
   return `${baseName}.docx`;
 }
 
-/** Validates configured values and stores the generated document atomically. */
+/**
+ * Validates configured values and stores the generated document atomically. A non-null `source`
+ * must be an operation of the same document whose choices fit the template; it is refused with
+ * `GENERATION_SOURCE_INVALID` before anything is written, otherwise its choices are remembered
+ * per operation type and the operation is recorded with the file.
+ */
 export class GenerateDocument<Transaction = unknown> {
   public constructor(
     private readonly transactions: TransactionRunner<Transaction>,
     private readonly templates: TemplateWriter<Transaction>,
     private readonly generated: GeneratedDocumentWriter<Transaction>,
+    private readonly autofill: TemplateAutofillWriter<Transaction>,
     private readonly engine: DocxTemplateEngine,
   ) {}
 
@@ -54,6 +68,7 @@ export class GenerateDocument<Transaction = unknown> {
     values: GenerationValues;
     title: string;
     documentId: string | null;
+    source: GenerationSource | null;
   }): Promise<Result<{ id: string; fileName: string }, TemplateFailure>> {
     return this.transactions.run({
       persistenceFailure: storageFailure,
@@ -86,6 +101,26 @@ export class GenerateDocument<Transaction = unknown> {
             recordId: input.documentId,
           });
         }
+        const sourceOperation = input.source
+          ? this.autofill.findOperation(transaction, { operationId: input.source.operationId })
+          : null;
+        if (input.source) {
+          const targets = autofillTargetsOf({
+            form: form.value,
+            fieldKinds: this.templates.listFieldKinds(transaction, { templateId: template.id }),
+            roles: this.templates.listRoles(transaction, { templateId: template.id }),
+          });
+          if (
+            !sourceOperation ||
+            input.documentId === null ||
+            sourceOperation.documentId !== input.documentId ||
+            !checkGenerationSource({ targets, source: input.source })
+          )
+            return err({
+              code: 'GENERATION_SOURCE_INVALID',
+              message: 'Операцію-джерело не знайдено серед операцій документа',
+            });
+        }
         const fileName = fileNameForTitle(title);
         const stored = this.generated.insert(transaction, {
           document: {
@@ -98,6 +133,17 @@ export class GenerateDocument<Transaction = unknown> {
             inputValuesJson: JSON.stringify(input.values),
           },
         });
+        if (input.source && sourceOperation) {
+          this.autofill.saveChoices(transaction, {
+            templateId: template.id,
+            operationTypeId: sourceOperation.operationTypeId,
+            source: input.source,
+          });
+          this.autofill.recordSourceOperation(transaction, {
+            generatedDocumentId: stored.id,
+            operationId: input.source.operationId,
+          });
+        }
         return ok({ id: stored.id, fileName });
       },
     });

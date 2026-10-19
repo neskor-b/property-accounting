@@ -10,10 +10,12 @@ import { GenerateDocument } from '../../src/application/document-templates/gener
 import { GeneratedDocumentCommands } from '../../src/application/document-templates/generated-document-commands';
 import { createSchema } from '../../src/infrastructure/database/create-schema';
 import { SqliteTemplateWriter } from '../../src/infrastructure/database/document-templates/sqlite-template-writer';
+import { SqliteTemplateAutofillWriter } from '../../src/infrastructure/database/document-templates/sqlite-template-autofill-writer';
 import { SqliteGeneratedDocumentWriter } from '../../src/infrastructure/database/document-templates/sqlite-generated-document-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { DocxtemplaterTemplateEngine } from '../../src/infrastructure/docx/docxtemplater-template-engine';
 import { buildDocx, paragraph } from '../support/docx-fixture';
+import { seedConfiguration } from '../support/seed-configuration';
 
 const opened: BetterSqlite3.Database[] = [];
 afterEach(() => {
@@ -29,8 +31,9 @@ function flow() {
   const templates = new SqliteTemplateWriter();
   const generated = new SqliteGeneratedDocumentWriter();
   const engine = new DocxtemplaterTemplateEngine();
+  let templateSequence = 0;
   const manage = new TemplateCommands(transaction, templates, engine, {
-    createId: () => 'template-1',
+    createId: () => `template-${(templateSequence += 1)}`,
     sha256: (bytes) => createHash('sha256').update(bytes).digest('hex'),
   });
   return {
@@ -38,7 +41,13 @@ function flow() {
     manage,
     queries: new DocumentTemplateQueries(new SqliteDocumentTemplateReader(sqlite), engine),
     roles: new TemplateRoleCommands(transaction, templates, engine),
-    generate: new GenerateDocument(transaction, templates, generated, engine),
+    generate: new GenerateDocument(
+      transaction,
+      templates,
+      generated,
+      new SqliteTemplateAutofillWriter(),
+      engine,
+    ),
     documents: new GeneratedDocumentCommands(transaction, generated),
   };
 }
@@ -79,6 +88,7 @@ describe('document templates application flow', () => {
       templateId: 'template-1',
       title: 'Новий акт',
       documentId: null,
+      source: null,
       values: {
         fields: { ПІБ: 'Марія' },
         lists: { Рядки: [{ Назва: 'Стіл' }, { Назва: 'Лампа' }] },
@@ -786,5 +796,246 @@ describe('document templates application flow', () => {
         await f.roles.create({ templateId: 'missing', list: null, name: 'Здав' }),
       ).toMatchObject({ ok: false, error: { code: 'TEMPLATE_NOT_FOUND' } });
     });
+  });
+});
+
+describe('GenerateDocument with a source operation', () => {
+  const D = 'doc-d';
+  const emptyValues = { fields: { Склад: 'Склад' }, lists: {} };
+
+  async function importTemplate(f: ReturnType<typeof flow>, name: string): Promise<string> {
+    const imported = await f.manage.import({
+      fileName: `${name}.docx`,
+      bytes: buildDocx(paragraph('Здав: {Здав}') + paragraph('Місце: {Склад}')),
+    });
+    if (!imported.ok) throw new Error(imported.error.code);
+    const id = imported.value.id;
+    for (const setting of [
+      { list: null, name: 'Здав', kind: 'RESPONSIBLE_PERSON', role: { newRoleName: 'Здав' } },
+      { list: null, name: 'Склад', kind: 'LOCATION', role: null },
+    ] as const) {
+      const saved = await f.manage.setFieldKind({ templateId: id, attributeId: null, ...setting });
+      if (!saved.ok) throw new Error(saved.error.code);
+    }
+    return id;
+  }
+
+  async function prepared() {
+    const f = flow();
+    seedConfiguration(f.sqlite);
+    f.sqlite.exec(`
+      INSERT INTO documents (id, document_type_id, status_id)
+      VALUES ('${D}', 'demand-invoice', 'drafted'), ('doc-e', 'demand-invoice', 'drafted');
+      INSERT INTO locations (id, name) VALUES ('loc-a', 'А'), ('loc-b', 'Б');
+    `);
+    const templateId = await importTemplate(f, 'Акт');
+    const roleId = roleOf(f, templateId);
+    const operation = (id: string, documentId: string | null, typeId = 'issue-to-unit') =>
+      f.sqlite
+        .prepare(
+          `INSERT INTO operations (id, operation_type_id, state, operation_date, document_id, source_location_id, destination_location_id)
+           VALUES (?, ?, 'DRAFT', '2026-10-01', ?, 'loc-a', 'loc-b')`,
+        )
+        .run(id, typeId, documentId);
+    operation('op-transfer', D);
+    return { f, templateId, roleId, operation };
+  }
+
+  function roleOf(f: ReturnType<typeof flow>, templateId: string): string {
+    return (
+      f.sqlite
+        .prepare('SELECT id FROM document_template_roles WHERE template_id = ?')
+        .get(templateId) as { id: string }
+    ).id;
+  }
+
+  const rows = (f: ReturnType<typeof flow>, table: string) =>
+    f.sqlite.prepare(`SELECT * FROM ${table}`).all();
+  const count = (f: ReturnType<typeof flow>, table: string) =>
+    (f.sqlite.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as { count: number }).count;
+  const invalid = {
+    ok: false,
+    error: {
+      code: 'GENERATION_SOURCE_INVALID',
+      message: 'Операцію-джерело не знайдено серед операцій документа',
+    },
+  };
+  const noChoices = { roleSides: [], fieldSources: [] };
+
+  it('stores the file, the chosen sides and the source operation in one transaction', async () => {
+    const { f, templateId, roleId } = await prepared();
+    const result = await f.generate.generate({
+      templateId,
+      values: emptyValues,
+      title: 'Накладна',
+      documentId: D,
+      source: {
+        operationId: 'op-transfer',
+        roleSides: [{ roleId, side: 'SOURCE' }],
+        fieldSources: [{ field: 'Склад', source: 'DESTINATION' }],
+      },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(rows(f, 'document_template_role_sides')).toEqual([
+      { role_id: roleId, operation_type_id: 'issue-to-unit', side: 'SOURCE' },
+    ]);
+    expect(rows(f, 'document_template_field_sources')).toEqual([
+      {
+        template_id: templateId,
+        operation_type_id: 'issue-to-unit',
+        field_name: 'Склад',
+        source: 'DESTINATION',
+      },
+    ]);
+    expect(rows(f, 'generated_document_operations')).toEqual([
+      { generated_document_id: result.value.id, operation_id: 'op-transfer' },
+    ]);
+  });
+
+  it('refuses a source operation that is not the basis of the document and writes nothing', async () => {
+    const { f, templateId, operation } = await prepared();
+    operation('op-elsewhere', 'doc-e');
+    const result = await f.generate.generate({
+      templateId,
+      values: emptyValues,
+      title: 'Накладна',
+      documentId: D,
+      source: { operationId: 'op-elsewhere', ...noChoices },
+    });
+    expect(result).toEqual(invalid);
+    expect(count(f, 'generated_documents')).toBe(0);
+    expect(count(f, 'document_template_role_sides')).toBe(0);
+    expect(count(f, 'generated_document_operations')).toBe(0);
+  });
+
+  it('refuses a source without a document', async () => {
+    const { f, templateId } = await prepared();
+    const result = await f.generate.generate({
+      templateId,
+      values: emptyValues,
+      title: 'Накладна',
+      documentId: null,
+      source: { operationId: 'op-transfer', ...noChoices },
+    });
+    expect(result).toEqual(invalid);
+    expect(count(f, 'generated_documents')).toBe(0);
+  });
+
+  it('refuses a deleted source operation and writes nothing', async () => {
+    const { f, templateId } = await prepared();
+    f.sqlite.prepare('DELETE FROM operations WHERE id = ?').run('op-transfer');
+    const result = await f.generate.generate({
+      templateId,
+      values: emptyValues,
+      title: 'Накладна',
+      documentId: D,
+      source: { operationId: 'op-transfer', ...noChoices },
+    });
+    expect(result).toEqual(invalid);
+    expect(count(f, 'generated_documents')).toBe(0);
+    expect(count(f, 'generated_document_operations')).toBe(0);
+  });
+
+  it('refuses a side for a role of another template', async () => {
+    const { f, templateId } = await prepared();
+    const otherTemplateId = await importTemplate(f, 'Інший');
+    const result = await f.generate.generate({
+      templateId,
+      values: emptyValues,
+      title: 'Накладна',
+      documentId: D,
+      source: {
+        operationId: 'op-transfer',
+        roleSides: [{ roleId: roleOf(f, otherTemplateId), side: 'SOURCE' }],
+        fieldSources: [],
+      },
+    });
+    expect(result).toEqual(invalid);
+    expect(count(f, 'generated_documents')).toBe(0);
+    expect(count(f, 'document_template_role_sides')).toBe(0);
+  });
+
+  it('replaces an earlier choice for the same template and operation type', async () => {
+    const { f, templateId, roleId } = await prepared();
+    const generate = (side: 'SOURCE' | 'DESTINATION', source: 'SOURCE' | 'DESTINATION') =>
+      f.generate.generate({
+        templateId,
+        values: emptyValues,
+        title: 'Накладна',
+        documentId: D,
+        source: {
+          operationId: 'op-transfer',
+          roleSides: [{ roleId, side }],
+          fieldSources: [{ field: 'Склад', source }],
+        },
+      });
+    expect((await generate('SOURCE', 'SOURCE')).ok).toBe(true);
+    expect((await generate('DESTINATION', 'DESTINATION')).ok).toBe(true);
+    expect(rows(f, 'document_template_role_sides')).toEqual([
+      { role_id: roleId, operation_type_id: 'issue-to-unit', side: 'DESTINATION' },
+    ]);
+    expect(rows(f, 'document_template_field_sources')).toMatchObject([{ source: 'DESTINATION' }]);
+    expect(count(f, 'generated_documents')).toBe(2);
+    expect(count(f, 'generated_document_operations')).toBe(2);
+  });
+
+  it('keeps the last of duplicate entries for one role', async () => {
+    const { f, templateId, roleId } = await prepared();
+    const result = await f.generate.generate({
+      templateId,
+      values: emptyValues,
+      title: 'Накладна',
+      documentId: D,
+      source: {
+        operationId: 'op-transfer',
+        roleSides: [
+          { roleId, side: 'SOURCE' },
+          { roleId, side: 'DESTINATION' },
+        ],
+        fieldSources: [],
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(rows(f, 'document_template_role_sides')).toMatchObject([{ side: 'DESTINATION' }]);
+  });
+
+  it('drops the choices with the template and the source link with the operation', async () => {
+    const { f, templateId, roleId } = await prepared();
+    const result = await f.generate.generate({
+      templateId,
+      values: emptyValues,
+      title: 'Накладна',
+      documentId: D,
+      source: {
+        operationId: 'op-transfer',
+        roleSides: [{ roleId, side: 'SOURCE' }],
+        fieldSources: [{ field: 'Склад', source: 'SOURCE' }],
+      },
+    });
+    expect(result.ok).toBe(true);
+    f.sqlite.prepare('DELETE FROM operations WHERE id = ?').run('op-transfer');
+    expect(count(f, 'generated_document_operations')).toBe(0);
+    expect(count(f, 'generated_documents')).toBe(1);
+    f.sqlite.prepare('UPDATE generated_documents SET template_id = NULL').run();
+    f.sqlite.prepare('DELETE FROM document_templates WHERE id = ?').run(templateId);
+    expect(count(f, 'document_template_role_sides')).toBe(0);
+    expect(count(f, 'document_template_field_sources')).toBe(0);
+  });
+
+  it('generates as before without a source', async () => {
+    const { f, templateId } = await prepared();
+    const result = await f.generate.generate({
+      templateId,
+      values: emptyValues,
+      title: 'Накладна',
+      documentId: D,
+      source: null,
+    });
+    expect(result.ok).toBe(true);
+    expect(count(f, 'generated_documents')).toBe(1);
+    expect(count(f, 'generated_document_operations')).toBe(0);
+    expect(count(f, 'document_template_role_sides')).toBe(0);
+    expect(count(f, 'document_template_field_sources')).toBe(0);
   });
 });

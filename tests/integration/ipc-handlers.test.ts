@@ -784,10 +784,32 @@ describe('document template IPC boundary', () => {
       ],
       [
         generatedDocumentsChannels.generate.name,
-        { templateId: 't1', title: 'Нова', values: { fields: {}, lists: {} }, documentId: null },
+        {
+          templateId: 't1',
+          title: 'Нова',
+          values: { fields: {}, lists: {} },
+          documentId: 'd1',
+          source: {
+            operationId: 'o1',
+            roleSides: [{ roleId: 'r1', side: 'SOURCE' }],
+            fieldSources: [{ field: 'Склад', source: 'OPERATION_DATE' }],
+          },
+        },
         services.generateDocument,
         'generate',
-        [{ templateId: 't1', title: 'Нова', values: { fields: {}, lists: {} }, documentId: null }],
+        [
+          {
+            templateId: 't1',
+            title: 'Нова',
+            values: { fields: {}, lists: {} },
+            documentId: 'd1',
+            source: {
+              operationId: 'o1',
+              roleSides: [{ roleId: 'r1', side: 'SOURCE' }],
+              fieldSources: [{ field: 'Склад', source: 'OPERATION_DATE' }],
+            },
+          },
+        ],
       ],
       [
         generatedDocumentsChannels.list.name,
@@ -1003,6 +1025,7 @@ describe('document template IPC boundary', () => {
         templateId: 't1',
         title: 'Назва',
         documentId: null,
+        source: null,
         values: { fields: {}, lists: {}, path: '/private' },
       }),
     ).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
@@ -1088,6 +1111,7 @@ describe('document template IPC boundary', () => {
           templateId: importedValue.id,
           title: 'Літеральні назви',
           documentId: null,
+          source: null,
           values: { fields, lists },
         },
       );
@@ -1153,6 +1177,7 @@ describe('document template IPC boundary', () => {
           templateId: secondImportValue.id,
           title: 'Список',
           documentId: null,
+          source: null,
           values: { fields: {}, lists: secondLists },
         },
       );
@@ -2044,6 +2069,7 @@ describe('preload accounting API', () => {
             values: { fields: {}, lists: {} },
             title: 'Документ',
             documentId: null,
+            source: null,
           }),
         channel: generatedDocumentsChannels.generate.name,
         request: {
@@ -2051,6 +2077,7 @@ describe('preload accounting API', () => {
           values: { fields: {}, lists: {} },
           title: 'Документ',
           documentId: null,
+          source: null,
         },
       },
       {

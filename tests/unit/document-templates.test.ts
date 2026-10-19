@@ -4,6 +4,7 @@ import type {
   DocxTemplateEngine,
   TemplateWriter,
   GeneratedDocumentWriter,
+  TemplateAutofillWriter,
   StoredGeneratedDocument,
   StoredTemplate,
 } from '../../src/application/document-templates/ports';
@@ -103,6 +104,11 @@ function fixtures() {
     },
     documentExists: () => documentExists,
   };
+  const autofillWriter: TemplateAutofillWriter<Tx> = {
+    findOperation: () => null,
+    saveChoices: () => undefined,
+    recordSourceOperation: () => undefined,
+  };
   const engine: DocxTemplateEngine = {
     readTags: () => tags,
     render: (_bytes, data) => {
@@ -162,7 +168,13 @@ function fixtures() {
       documentExists = value;
     },
     manage: new TemplateCommands(transactions, templateRepo, engine, identity),
-    generate: new GenerateDocument(transactions, templateRepo, generatedRepo, engine),
+    generate: new GenerateDocument(
+      transactions,
+      templateRepo,
+      generatedRepo,
+      autofillWriter,
+      engine,
+    ),
     documents: new GeneratedDocumentCommands(transactions, generatedRepo),
   };
 }
@@ -235,6 +247,7 @@ describe('document template use cases', () => {
     const values = { fields: { ПІБ: 'Марія' }, lists: { Позиції: [{ Назва: 'Стіл' }] } };
     expect(
       await f.generate.generate({
+        source: null,
         templateId: 'template-1',
         values,
         title: 'Звіт/один',
@@ -254,6 +267,7 @@ describe('document template use cases', () => {
     f.templates.set('template-1', storedTemplate());
     expect(
       await f.generate.generate({
+        source: null,
         templateId: 'template-1',
         values: { fields: { Видалене: 'x' }, lists: {} },
         title: 'Звіт',
@@ -270,6 +284,7 @@ describe('document template use cases', () => {
     const f = fixtures();
     f.templates.set('template-1', storedTemplate());
     const created = await f.generate.generate({
+      source: null,
       templateId: 'template-1',
       values: { fields: {}, lists: {} },
       title: 'Звіт',
@@ -337,6 +352,7 @@ describe('document template use cases', () => {
     f.setRendered(err({ code: 'TEMPLATE_RENDER_FAILED', message: 'Помилка шаблону' }));
     expect(
       await f.generate.generate({
+        source: null,
         templateId: 'template-1',
         values: { fields: {}, lists: {} },
         title: 'Звіт',
@@ -352,6 +368,7 @@ describe('document template use cases', () => {
     f.setDocumentExists(false);
     expect(
       await f.generate.generate({
+        source: null,
         templateId: 'template-1',
         values: { fields: {}, lists: {} },
         title: 'Звіт',
@@ -373,6 +390,7 @@ describe('document template use cases', () => {
     f.templates.set('template-1', storedTemplate());
     expect(
       await f.generate.generate({
+        source: null,
         templateId: 'template-1',
         values: { fields: {}, lists: {} },
         title,
@@ -389,6 +407,7 @@ describe('document template use cases', () => {
     const f = fixtures();
     f.templates.set('template-1', storedTemplate());
     const result = await f.generate.generate({
+      source: null,
       templateId: 'template-1',
       values: { fields: {}, lists: {} },
       title,

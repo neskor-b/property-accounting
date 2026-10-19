@@ -171,6 +171,7 @@ export function GenerationForm({
         title: values.title,
         values: toGenerationValues(form, values),
         documentId,
+        source: null,
       });
       onGenerated(result);
     } catch (error) {

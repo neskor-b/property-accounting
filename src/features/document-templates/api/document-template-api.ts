@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 import type {
   GeneratedDocumentSearchRequest,
+  GenerationSourceRequest,
   GenerationValuesRequest,
   GrammaticalCase,
   InflectionRequestDto,
@@ -272,6 +273,7 @@ export function useGenerateDocumentMutation() {
       readonly values: GenerationValuesRequest;
       readonly title: string;
       readonly documentId: string | null;
+      readonly source: GenerationSourceRequest | null;
     }) =>
       invokeAccountingApi(
         () => window.accountingApi.generatedDocuments.generate(request),

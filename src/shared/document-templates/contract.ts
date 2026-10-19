@@ -247,11 +247,26 @@ const generationValuesSchema = z.strictObject({
   lists: listValuesSchema,
 });
 export type GenerationValuesRequest = z.infer<typeof generationValuesSchema>;
+const holderSideSchema = z.enum(['SOURCE', 'DESTINATION']);
+const generationSourceSchema = z.strictObject({
+  operationId: identifierSchema,
+  roleSides: z.array(z.strictObject({ roleId: identifierSchema, side: holderSideSchema })).max(100),
+  fieldSources: z
+    .array(
+      z.strictObject({
+        field: z.string().min(1).max(500),
+        source: z.enum(['SOURCE', 'DESTINATION', 'OPERATION_DATE', 'DOCUMENT_DATE']),
+      }),
+    )
+    .max(100),
+});
+export type GenerationSourceRequest = z.infer<typeof generationSourceSchema>;
 const generatedDocumentGenerateRequestSchema = z.strictObject({
   templateId: identifierSchema,
   values: generationValuesSchema,
   title: z.string(),
   documentId: identifierSchema.nullable(),
+  source: generationSourceSchema.nullable(),
 });
 const generatedDocumentListRequestSchema = z.strictObject({
   query: z.string(),
