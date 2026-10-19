@@ -171,25 +171,4 @@ export class SqliteTemplateAutofillReader implements TemplateAutofillReader {
         }[],
     });
   }
-
-  public lastSourceOperation(input: { templateId: string; documentId: string }) {
-    return readOrStorageFailure({
-      sqlite: this.sqlite,
-      read: () => {
-        const row = this.sqlite
-          .prepare(
-            `SELECT links.operation_id AS operationId
-             FROM generated_documents AS files
-             LEFT JOIN generated_document_operations AS links
-               ON links.generated_document_id = files.id
-             WHERE files.template_id = ? AND files.document_id = ?
-             ORDER BY files.created_at DESC, files.id DESC
-             LIMIT 1`,
-          )
-          .get(input.templateId, input.documentId) as
-          { readonly operationId: string | null } | undefined;
-        return row?.operationId ?? null;
-      },
-    });
-  }
 }

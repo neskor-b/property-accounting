@@ -248,7 +248,7 @@ describe('rankAutofillOperations', () => {
     coverage: AutofillCoverage,
   ) => ({ id, operationDate, createdAt, coverage });
 
-  it('ranks the preferred operation first, then coverage, date and creation', () => {
+  it('ranks by newest operation date and then creation regardless of coverage', () => {
     const operations = [
       op('old-full', '2026-01-01', '2026-01-01T10', cov(3, 2)),
       op('new-low', '2026-05-01', '2026-05-01T10', cov(1, 0)),
@@ -256,21 +256,20 @@ describe('rankAutofillOperations', () => {
       op('same-date-early', '2026-03-01', '2026-03-01T09', cov(1, 1)),
       op('later-date', '2026-04-01', '2026-04-01T08', cov(2, 0)),
     ];
-    expect(rankAutofillOperations(operations, null).map((o) => o.id)).toEqual([
-      'old-full',
+    expect(rankAutofillOperations(operations).map((o) => o.id)).toEqual([
+      'new-low',
       'later-date',
       'same-date-late',
       'same-date-early',
-      'new-low',
+      'old-full',
     ]);
-    expect(rankAutofillOperations(operations, 'new-low').map((o) => o.id)[0]).toBe('new-low');
   });
-  it('ignores a preferred id that is not among the operations and keeps the input intact', () => {
+  it('keeps equal timestamps stable and the input intact', () => {
     const operations = [
       op('a', '2026-01-01', '1', cov(1, 0)),
       op('b', '2026-01-01', '1', cov(2, 0)),
     ];
-    expect(rankAutofillOperations(operations, 'zzz').map((o) => o.id)).toEqual(['b', 'a']);
+    expect(rankAutofillOperations(operations).map((o) => o.id)).toEqual(['a', 'b']);
     expect(operations.map((o) => o.id)).toEqual(['a', 'b']);
   });
 });

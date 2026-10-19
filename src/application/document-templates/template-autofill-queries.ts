@@ -101,8 +101,7 @@ export class TemplateAutofillQueries {
   ) {}
 
   /**
-   * Ranked: the operation of the newest file of this template for this document first, then by
-   * coverage. Fails with `TEMPLATE_NOT_FOUND` or `CATALOG_RECORD_NOT_FOUND` for the document.
+   * Ranked by newest operation date, then newest creation. Fails with `TEMPLATE_NOT_FOUND` or `CATALOG_RECORD_NOT_FOUND` for the document.
    */
   public async forDocument(input: {
     templateId: string;
@@ -131,8 +130,6 @@ export class TemplateAutofillQueries {
 
     const saved = this.autofill.savedChoices({ templateId: input.templateId });
     if (!saved.ok) return saved;
-    const lastSource = this.autofill.lastSourceOperation(input);
-    if (!lastSource.ok) return lastSource;
     const cards = this.readCards(operations);
     if (!cards.ok) return cards;
     const people = this.people.listPeople({ includeInactive: true });
@@ -183,7 +180,7 @@ export class TemplateAutofillQueries {
     });
     return ok({
       documentDate,
-      operations: rankAutofillOperations(resolved, lastSource.value).map((entry) => entry.dto),
+      operations: rankAutofillOperations(resolved).map((entry) => entry.dto),
     });
   }
 

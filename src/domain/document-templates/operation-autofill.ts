@@ -189,21 +189,14 @@ export function resolveOperationAutofill(input: {
   };
 }
 
-/** Preferred operation first, then most targets filled or choosable, then newest by date and creation. */
+/** Newest operation date first, then newest creation; equal timestamps retain their order. */
 export function rankAutofillOperations<
   T extends {
-    readonly id: string;
     readonly operationDate: string;
     readonly createdAt: string;
-    readonly coverage: AutofillCoverage;
   },
->(operations: readonly T[], preferredId: string | null): readonly T[] {
-  const reachable = (operation: T): number => operation.coverage.filled + operation.coverage.choose;
+>(operations: readonly T[]): readonly T[] {
   return [...operations].sort((a, b) => {
-    if (preferredId !== null && (a.id === preferredId) !== (b.id === preferredId)) {
-      return a.id === preferredId ? -1 : 1;
-    }
-    if (reachable(a) !== reachable(b)) return reachable(b) - reachable(a);
     if (a.operationDate !== b.operationDate) return a.operationDate < b.operationDate ? 1 : -1;
     if (a.createdAt !== b.createdAt) return a.createdAt < b.createdAt ? 1 : -1;
     return 0;

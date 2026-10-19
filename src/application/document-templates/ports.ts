@@ -206,11 +206,6 @@ export interface TemplateAutofillReader {
     readonly { operationTypeId: string; kind: 'ROLE' | 'FIELD'; target: string; value: string }[],
     StorageFailure
   >;
-  /** The operation of the newest file of this template for this document, if both still exist. */
-  lastSourceOperation(input: {
-    templateId: string;
-    documentId: string;
-  }): Result<string | null, StorageFailure>;
 }
 
 /** Transaction-bound remembered choices and the source operation of a generated file; never opens a transaction. */

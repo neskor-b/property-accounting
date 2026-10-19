@@ -156,7 +156,7 @@ const store = (personId: string | null): Holder => ({ locationId: 'loc-store', p
 const unit = (personId: string | null): Holder => ({ locationId: 'loc-unit', personId });
 
 describe('TemplateAutofillQueries.forDocument', () => {
-  it('returns the operations of the document ranked by coverage with targets, holders and line items', async () => {
+  it('returns the operations of the document ranked newest first with targets, holders and line items', async () => {
     const { queries, roleId, operation } = await fixture();
     const outgoingId = operation({
       typeId: 'write-off',
@@ -184,8 +184,8 @@ describe('TemplateAutofillQueries.forDocument', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.documentDate).toBe('2026-10-01');
-    expect(result.value.operations.map((entry) => entry.id)).toEqual([outgoingId, transferId]);
-    const [outgoing, transfer] = result.value.operations;
+    expect(result.value.operations.map((entry) => entry.id)).toEqual([transferId, outgoingId]);
+    const [transfer, outgoing] = result.value.operations;
     expect(outgoing).toMatchObject({
       operationTypeId: 'write-off',
       operationTypeName: 'Списання',
@@ -231,7 +231,7 @@ describe('TemplateAutofillQueries.forDocument', () => {
     });
   });
 
-  it('puts the operation of the last generated file of this template and document first', async () => {
+  it('ignores the last generated source and puts the newest operation first', async () => {
     const { queries, operation, generatedFile } = await fixture();
     const outgoingId = operation({
       typeId: 'write-off',
@@ -255,8 +255,8 @@ describe('TemplateAutofillQueries.forDocument', () => {
     const result = await queries.forDocument({ templateId, documentId });
 
     expect(result.ok && result.value.operations.map((entry) => entry.id)).toEqual([
-      transferId,
       outgoingId,
+      transferId,
     ]);
   });
 
