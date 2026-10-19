@@ -25,7 +25,7 @@ describe('seedDemoDatabase', () => {
     const databasePath = join(directory, 'demo.sqlite');
     await seedDemoDatabase({ databasePath, today: '2026-10-06' });
     const decoded = decodeBackupContainer(readFileSync(`${databasePath}.pabak`), {
-      schemaStamp: SCHEMA_STAMP,
+      supportsSchemaStamp: (stamp) => stamp === SCHEMA_STAMP,
     });
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) throw new Error(decoded.error.reason);

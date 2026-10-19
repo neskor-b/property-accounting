@@ -68,7 +68,7 @@ function decodeFailure(failure: BackupDecodeFailure): DataFailure {
 export class SqliteWorkingDatabaseReplacement implements WorkingDatabaseReplacement {
   public constructor(
     private readonly databasePath: string,
-    private readonly schemaStamp: number,
+    private readonly supportsSchemaStamp: (stamp: number) => boolean,
     private readonly closeWorkingDatabase: () => void,
     private readonly now: () => Date = () => new Date(),
   ) {}
@@ -96,16 +96,29 @@ export class SqliteWorkingDatabaseReplacement implements WorkingDatabaseReplacem
       return err(storageFailure());
     }
 
-    const decoded = decodeBackupContainer(container, { schemaStamp: this.schemaStamp });
+    const decoded = decodeBackupContainer(container, {
+      supportsSchemaStamp: this.supportsSchemaStamp,
+    });
     if (!decoded.ok) {
       return err(decodeFailure(decoded.error));
     }
 
     try {
       writeFileSync(path, decoded.value.body);
-      return ok({ path });
     } catch {
       return err(storageFailure());
+    }
+
+    // Opening applies the forward migrations; a body that cannot be migrated is a schema mismatch.
+    try {
+      openDatabase(path).close();
+      this.removeSidecars(path);
+      return ok({ path });
+    } catch {
+      this.removeWithSidecars(path);
+      return err(
+        decodeFailure({ reason: 'SCHEMA_MISMATCH', schemaStamp: decoded.value.header.schemaStamp }),
+      );
     }
   }
 

@@ -6,9 +6,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CreateBackup } from '../../src/application/data/create-backup';
 import { ReplaceWorkingDatabase } from '../../src/application/data/replace-working-database';
 import { SqliteDatabaseSnapshotGateway } from '../../src/infrastructure/backup/sqlite-database-snapshot-gateway';
+import { encodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
 import { SqliteWorkingDatabaseReplacement } from '../../src/infrastructure/backup/sqlite-working-database-replacement';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SCHEMA_STAMP } from '../../src/infrastructure/database/create-schema';
+import { isSupportedSchemaStamp } from '../../src/infrastructure/database/schema-migrations';
+import { createSchema5Database } from '../support/schema-5-database';
 
 const contexts: DatabaseContext[] = [];
 const directories: string[] = [];
@@ -42,7 +45,7 @@ function replacementFor(input: { readonly context: DatabaseContext; readonly pat
   const closeWorkingDatabase = vi.fn(() => input.context.close());
   const replacement = new SqliteWorkingDatabaseReplacement(
     input.path,
-    SCHEMA_STAMP,
+    isSupportedSchemaStamp,
     closeWorkingDatabase,
     () => new Date('2026-09-08T09:00:00.000Z'),
   );
@@ -180,7 +183,7 @@ describe('working database replacement', () => {
     const target = openWorkingDatabase();
     const replacement = new SqliteWorkingDatabaseReplacement(
       target.path,
-      SCHEMA_STAMP + 1,
+      (stamp) => stamp === SCHEMA_STAMP + 1,
       () => target.context.close(),
       () => new Date('2026-09-08T09:00:00.000Z'),
     );
@@ -191,5 +194,40 @@ describe('working database replacement', () => {
     ).execute({ source: { kind: 'BACKUP_CONTAINER', containerPath: container } });
 
     expect(result).toMatchObject({ ok: false, error: { code: 'RESTORE_SCHEMA_MISMATCH' } });
+  });
+
+  it('migrates a stamp-5 backup in the candidate before it is verified', async () => {
+    const directory = temporaryDirectory('stamp-5');
+    const sourcePath = join(directory, 'old.sqlite');
+    const old = new BetterSqlite3(sourcePath);
+    createSchema5Database(old);
+    old.close();
+    const containerPath = join(directory, 'old.pabak');
+    writeFileSync(
+      containerPath,
+      encodeBackupContainer({
+        schemaStamp: 5,
+        createdAt: '2026-10-19',
+        body: readFileSync(sourcePath),
+      }),
+    );
+    const target = openWorkingDatabase();
+    const { replacement } = replacementFor(target);
+
+    const candidate = await replacement.prepareCandidate({
+      kind: 'BACKUP_CONTAINER',
+      containerPath,
+    });
+
+    expect(candidate.ok).toBe(true);
+    if (!candidate.ok) return;
+    const migrated = new BetterSqlite3(candidate.value.path, { readonly: true });
+    try {
+      expect(
+        migrated.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get(),
+      ).toEqual({ value: String(SCHEMA_STAMP) });
+    } finally {
+      migrated.close();
+    }
   });
 });

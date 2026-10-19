@@ -15,7 +15,7 @@ function container(): Buffer {
 
 describe('backup container', () => {
   it('round-trips the body and the header', () => {
-    const decoded = decodeBackupContainer(container(), { schemaStamp: 2 });
+    const decoded = decodeBackupContainer(container(), { supportsSchemaStamp: (stamp) => stamp === 2 });
 
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) return;
@@ -30,7 +30,7 @@ describe('backup container', () => {
   });
 
   it('refuses a file that is not a backup', () => {
-    expect(decodeBackupContainer(Buffer.from('що завгодно', 'utf8'), { schemaStamp: 2 })).toEqual({
+    expect(decodeBackupContainer(Buffer.from('що завгодно', 'utf8'), { supportsSchemaStamp: (stamp) => stamp === 2 })).toEqual({
       ok: false,
       error: { reason: 'NOT_A_BACKUP' },
     });
@@ -48,7 +48,7 @@ describe('backup container', () => {
       body,
     ]);
 
-    expect(decodeBackupContainer(newer, { schemaStamp: 2 })).toEqual({
+    expect(decodeBackupContainer(newer, { supportsSchemaStamp: (stamp) => stamp === 2 })).toEqual({
       ok: false,
       error: { reason: 'FORMAT_TOO_NEW', formatVersion: BACKUP_FORMAT_VERSION + 1 },
     });
@@ -58,7 +58,7 @@ describe('backup container', () => {
     const whole = container();
 
     expect(
-      decodeBackupContainer(whole.subarray(0, whole.byteLength - 4), { schemaStamp: 2 }),
+      decodeBackupContainer(whole.subarray(0, whole.byteLength - 4), { supportsSchemaStamp: (stamp) => stamp === 2 }),
     ).toEqual({ ok: false, error: { reason: 'CHECKSUM_MISMATCH' } });
   });
 
@@ -66,14 +66,14 @@ describe('backup container', () => {
     const edited = Buffer.from(container());
     edited[edited.byteLength - 1] ^= 0xff;
 
-    expect(decodeBackupContainer(edited, { schemaStamp: 2 })).toEqual({
+    expect(decodeBackupContainer(edited, { supportsSchemaStamp: (stamp) => stamp === 2 })).toEqual({
       ok: false,
       error: { reason: 'CHECKSUM_MISMATCH' },
     });
   });
 
   it('refuses a backup made against another schema', () => {
-    expect(decodeBackupContainer(container(), { schemaStamp: 3 })).toEqual({
+    expect(decodeBackupContainer(container(), { supportsSchemaStamp: (stamp) => stamp === 3 })).toEqual({
       ok: false,
       error: { reason: 'SCHEMA_MISMATCH', schemaStamp: 2 },
     });
@@ -82,7 +82,7 @@ describe('backup container', () => {
   it('refuses a header longer than the bounded prefix', () => {
     const oversized = Buffer.concat([Buffer.from(' '.repeat(9 * 1024), 'utf8'), container()]);
 
-    expect(decodeBackupContainer(oversized, { schemaStamp: 2 })).toEqual({
+    expect(decodeBackupContainer(oversized, { supportsSchemaStamp: (stamp) => stamp === 2 })).toEqual({
       ok: false,
       error: { reason: 'NOT_A_BACKUP' },
     });
@@ -94,5 +94,19 @@ describe('default backup file name', () => {
     expect(defaultBackupFileName(new Date('2026-09-07T21:30:00.000Z'))).toBe(
       'property-accounting-2026-09-07.pabak',
     );
+  });
+
+  it('accepts a container of an older supported stamp', () => {
+    const older = encodeBackupContainer({ schemaStamp: 5, createdAt, body });
+    expect(
+      decodeBackupContainer(older, { supportsSchemaStamp: (stamp) => stamp >= 5 && stamp <= 6 }).ok,
+    ).toBe(true);
+  });
+  it('refuses a container of an unsupported stamp with SCHEMA_MISMATCH', () => {
+    const older = encodeBackupContainer({ schemaStamp: 4, createdAt, body });
+    expect(decodeBackupContainer(older, { supportsSchemaStamp: (stamp) => stamp >= 5 })).toEqual({
+      ok: false,
+      error: { reason: 'SCHEMA_MISMATCH', schemaStamp: 4 },
+    });
   });
 });

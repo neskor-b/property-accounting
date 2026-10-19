@@ -5,6 +5,7 @@ import * as fs from 'node:fs';
 import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCHEMA_STAMP } from '../../src/infrastructure/database/create-schema';
+import { createSchema5Database } from '../support/schema-5-database';
 import { openDatabase } from '../../src/infrastructure/database/connection';
 import { recoverStartupDatabase } from '../../src/infrastructure/backup/startup-database-recovery';
 import { encodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
@@ -232,5 +233,56 @@ describe('startup database recovery', () => {
       }).ok,
     ).toBe(true);
     openDatabase(path).close();
+  });
+
+  function stampOf(path: string): string | undefined {
+    const sqlite = new BetterSqlite3(path, { readonly: true });
+    try {
+      const row = sqlite
+        .prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'")
+        .get() as { value: string } | undefined;
+      return row?.value;
+    } finally {
+      sqlite.close();
+    }
+  }
+
+  function stamp5File(directory: string): string {
+    const sourcePath = join(directory, 'stamp-5.sqlite');
+    const sqlite = new BetterSqlite3(sourcePath);
+    createSchema5Database(sqlite);
+    sqlite.close();
+    return sourcePath;
+  }
+
+  it('opens a stamp-5 backup container and stores it migrated', () => {
+    const { path, directory } = fixture();
+    const backupPath = join(directory, 'stamp-5.pabak');
+    writeFileSync(
+      backupPath,
+      encodeBackupContainer({
+        schemaStamp: 5,
+        createdAt: '2026-10-19',
+        body: readFileSync(stamp5File(directory)),
+      }),
+    );
+    const result = recoverStartupDatabase({
+      databasePath: path,
+      source: { kind: 'BACKUP_CONTAINER', path: backupPath },
+    });
+    expect(result.ok).toBe(true);
+    expect(stampOf(path)).toBe(String(SCHEMA_STAMP));
+  });
+
+  it('opens a stamp-5 SQLite file, stores it migrated and leaves the chosen file at stamp 5', () => {
+    const { path, directory } = fixture();
+    const sourcePath = stamp5File(directory);
+    const result = recoverStartupDatabase({
+      databasePath: path,
+      source: { kind: 'SQLITE_DATABASE', path: sourcePath },
+    });
+    expect(result.ok).toBe(true);
+    expect(stampOf(path)).toBe(String(SCHEMA_STAMP));
+    expect(stampOf(sourcePath)).toBe('5');
   });
 });

@@ -64,7 +64,7 @@ describe('backup creation', () => {
     });
 
     const decoded = decodeBackupContainer(readFileSync(destination), {
-      schemaStamp: SCHEMA_STAMP,
+      supportsSchemaStamp: (stamp) => stamp === SCHEMA_STAMP,
     });
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) return;

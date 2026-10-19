@@ -8,6 +8,7 @@ import { SqliteOperationReader } from '../../infrastructure/database/operations/
 import { SqliteDatabaseSnapshotGateway } from '../../infrastructure/backup/sqlite-database-snapshot-gateway';
 import { SqliteWorkingDatabaseReplacement } from '../../infrastructure/backup/sqlite-working-database-replacement';
 import { SCHEMA_STAMP } from '../../infrastructure/database/create-schema';
+import { isSupportedSchemaStamp } from '../../infrastructure/database/schema-migrations';
 import { ok } from '../../domain/result';
 import { dataChannels } from '../../shared/data/contract';
 import type { ApplicationResult } from '../ipc/secure-handler';
@@ -51,7 +52,7 @@ export function createDataModule(
     new SqliteOperationReader(context.sqlite),
   );
   const replacement = new ReplaceWorkingDatabase(
-    new SqliteWorkingDatabaseReplacement(working.path, SCHEMA_STAMP, working.close),
+    new SqliteWorkingDatabaseReplacement(working.path, isSupportedSchemaStamp, working.close),
     snapshots,
   );
   return {

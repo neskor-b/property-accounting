@@ -332,7 +332,7 @@ describe('controlled service-date transition', () => {
     ).toMatchObject({ ok: true });
     expect(readFileSync(source)).toEqual(before);
     expect(readFileSync(`${source}-wal`)).toEqual(wal);
-    const sealed = decodeBackupContainer(readFileSync(output), { schemaStamp: 5 });
+    const sealed = decodeBackupContainer(readFileSync(output), { supportsSchemaStamp: (stamp) => stamp === 5 });
     expect(sealed.ok).toBe(true);
     if (!sealed.ok) throw new Error('Missing sealed backup');
     const bodyPath = join(directory, 'verified.sqlite');
@@ -343,7 +343,7 @@ describe('controlled service-date transition', () => {
     expect(
       decodeBackupContainer(
         encodeBackupContainer({ body: sqlite.serialize(), createdAt: 'now', schemaStamp: 4 }),
-        { schemaStamp: 5 },
+        { supportsSchemaStamp: (stamp) => stamp === 5 },
       ),
     ).toMatchObject({ ok: false, error: { reason: 'SCHEMA_MISMATCH' } });
   });
