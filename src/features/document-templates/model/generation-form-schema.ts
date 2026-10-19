@@ -34,6 +34,16 @@ export type InflectionSource = z.infer<typeof inflectionSourceSchema>;
 /** Where one text input of the form lives: a field outside lists or a cell of a list row. */
 export type CellPath = `fields.${number}` | `lists.${number}.rows.${number}.cells.${number}`;
 
+/** The RHF address of a field outside lists. */
+export const fieldCellPath = (index: number): `fields.${number}` => `fields.${index}`;
+
+/** The RHF address of a cell in a list row; indexes describe its current position only. */
+export const listCellPath = (
+  list: number,
+  row: number,
+  column: number,
+): `lists.${number}.rows.${number}.cells.${number}` => `lists.${list}.rows.${row}.cells.${column}`;
+
 // Text the user typed or kept from a saved document: anything but what the last pick put there.
 export function hasManualText(cell: {
   readonly value: string;

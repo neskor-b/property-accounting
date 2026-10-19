@@ -106,6 +106,21 @@ export function fieldAttributeIdAt(
   return setting?.kind === 'PERSON_ATTRIBUTE' ? setting.attributeId : null;
 }
 
+/** The field's fill and inflection settings, including defaults for unconfigured fields. */
+export function fieldInflectionAt(
+  settings: {
+    readonly fieldKinds: readonly TemplateFieldKindDto[];
+    readonly fieldCases: readonly TemplateFieldCaseDto[];
+  },
+  address: TemplateFieldAddressDto,
+) {
+  return {
+    kind: fieldKindAt(settings.fieldKinds, address),
+    attributeId: fieldAttributeIdAt(settings.fieldKinds, address),
+    grammaticalCase: fieldCaseAt(settings.fieldCases, address),
+  };
+}
+
 export type PersonFieldSetting =
   | { readonly kind: 'RESPONSIBLE_PERSON' }
   | { readonly kind: 'PERSON_ATTRIBUTE'; readonly attributeId: string };

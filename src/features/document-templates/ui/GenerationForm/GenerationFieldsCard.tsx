@@ -1,9 +1,9 @@
 import { Card, Flex, Form, Tag, Typography } from 'antd';
 import { useId } from 'react';
 import { Controller, useFormContext } from 'react-hook-form';
-import type { GenerationFormValues } from '../../model/generation-form-schema';
+import { fieldCellPath, type GenerationFormValues } from '../../model/generation-form-schema';
 import type { TemplateSettings } from '../../model/operation-autofill';
-import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt } from '../../model/template-field-kinds';
+import { fieldInflectionAt } from '../../model/template-field-kinds';
 import { fillSlotKeyOf, fillSlots } from '../../model/template-roles';
 import { FieldCaseButton } from './FieldCaseButton';
 import { OperationValueTag } from './OperationValueTag';
@@ -20,7 +20,7 @@ type Props = {
 export function GenerationFieldsCard({ fields, settings, onApplyCase }: Props) {
   const id = useId();
   const { control } = useFormContext<GenerationFormValues>();
-  const { fieldKinds, fieldCases, roles, fieldRoles } = settings;
+  const { fieldKinds, roles, fieldRoles } = settings;
   const slots = fillSlots({ roles, fieldRoles, fieldKinds, list: null, fields });
 
   return (
@@ -33,10 +33,8 @@ export function GenerationFieldsCard({ fields, settings, onApplyCase }: Props) {
       <div className={styles.fieldGrid}>
         {fields.map((name, index) => {
           const address = { list: null, name };
-          const kind = fieldKindAt(fieldKinds, address);
-          const grammaticalCase = fieldCaseAt(fieldCases, address);
-          const attributeId = fieldAttributeIdAt(fieldKinds, address);
-          const inflection: FieldInflection = { kind, attributeId, grammaticalCase };
+          const inflection = fieldInflectionAt(settings, address);
+          const { kind } = inflection;
           const slotKey = fillSlotKeyOf({ fieldRoles, fieldKinds, list: null, name });
           const slot = slots.find((candidate) => candidate.key === slotKey);
           return (
@@ -46,7 +44,7 @@ export function GenerationFieldsCard({ fields, settings, onApplyCase }: Props) {
                 <Flex align="center" gap={4}>
                   {name}
                   {slot ? <Tag style={{ marginInlineEnd: 0 }}>{slot.name}</Tag> : null}
-                  <OperationValueTag path={`fields.${index}`} />
+                  <OperationValueTag path={fieldCellPath(index)} />
                   {kind === 'TEXT' ? (
                     <FieldCaseButton
                       fieldName={name}

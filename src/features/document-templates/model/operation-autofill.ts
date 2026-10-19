@@ -16,14 +16,14 @@ import type {
 import type { MovementPrimitive } from '../../../shared/operations/movement';
 import {
   emptyCell,
+  fieldCellPath,
   isOperationValue,
   type GenerationCell,
   type GenerationFormValues,
   type GenerationRow,
 } from './generation-form-schema';
 import {
-  fieldAttributeIdAt,
-  fieldCaseAt,
+  fieldInflectionAt,
   fieldKindAt,
   inventoryValue,
   isInventoryKind,
@@ -340,7 +340,7 @@ function cellsOutsideLists(input: {
   settings: TemplateSettings;
   includes: (name: string, kind: TemplateFieldKind) => boolean;
 }): readonly TargetCell[] {
-  const { fieldKinds, fieldCases } = input.settings;
+  const { fieldKinds } = input.settings;
   return input.form.fields.flatMap((name, index) => {
     const address = { list: null, name };
     const kind = fieldKindAt(fieldKinds, address);
@@ -348,10 +348,8 @@ function cellsOutsideLists(input: {
     return [
       {
         index,
-        path: `fields.${index}` as const,
-        kind,
-        attributeId: fieldAttributeIdAt(fieldKinds, address),
-        grammaticalCase: fieldCaseAt(fieldCases, address),
+        path: fieldCellPath(index),
+        ...fieldInflectionAt(input.settings, address),
       },
     ];
   });

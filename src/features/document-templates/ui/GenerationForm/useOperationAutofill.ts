@@ -70,7 +70,10 @@ export function useOperationAutofill(input: {
   readonly form: TemplateFormDto;
   readonly settings: TemplateSettings;
   readonly autofill: TemplateAutofillDto | undefined;
-  readonly inflection: Pick<GenerationInflection, 'fillRole' | 'writeCell' | 'writeRows'>;
+  readonly inflection: Pick<
+    GenerationInflection,
+    'fillRole' | 'writeCell' | 'writeRows' | 'cancelPending'
+  >;
 }) {
   const { form, settings, autofill, inflection } = input;
   const { fieldKinds, fieldRoles } = settings;
@@ -176,6 +179,7 @@ export function useOperationAutofill(input: {
       const slotKeys = list.columns.map((column) =>
         fillSlotKeyOf({ fieldRoles, fieldKinds, list: list.name, name: column }),
       );
+      inflection.cancelPending(listIndex);
       const rows = getValues(`lists.${listIndex}.rows`);
       const lines = operation?.lists.some(
         (target) => target.list === list.name && target.status === 'FILLED',

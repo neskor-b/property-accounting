@@ -119,15 +119,10 @@ export function TemplateGeneratePage() {
           ) : null}
           <GenerationForm
             key={`${templateId}:${from ?? ''}`}
-            form={template.data.form}
-            fieldKinds={template.data.fieldKinds}
-            fieldCases={template.data.fieldCases}
-            roles={template.data.roles}
-            fieldRoles={template.data.fieldRoles}
-            templateId={templateId}
-            templateName={template.data.template.name}
-            initialValues={previous.data?.values}
-            documentId={null}
+            template={template.data}
+            start={
+              previous.data ? { kind: 'REPEAT', values: previous.data.values } : { kind: 'MANUAL' }
+            }
             onGenerated={onGenerated}
           />
         </Flex>

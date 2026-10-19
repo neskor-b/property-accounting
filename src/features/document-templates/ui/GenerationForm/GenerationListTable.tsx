@@ -15,6 +15,7 @@ import type { InventorySummaryDto } from '../../../../shared/inventory/contract'
 import { InventoryItemsPicker } from '../../../inventory';
 import {
   emptyCell,
+  listCellPath,
   isBlankRow,
   type GenerationFormValues,
   type GenerationRow,
@@ -22,7 +23,7 @@ import {
 import { operationRowsNotice, type TemplateSettings } from '../../model/operation-autofill';
 import {
   fieldAttributeIdAt,
-  fieldCaseAt,
+  fieldInflectionAt,
   fieldKindAt,
   inventoryValue,
   isInventoryKind,
@@ -39,6 +40,7 @@ type Props = {
   readonly listIndex: number;
   readonly list: TemplateFormDto['lists'][number];
   readonly settings: TemplateSettings;
+  readonly onBeforeRowsChange: () => void;
   readonly onApplyCase: (columnIndex: number, column: FieldInflection) => Promise<void>;
   readonly onPickSlot: (input: {
     readonly rowIndex: number;
@@ -52,10 +54,17 @@ const manualRowText = 'Рядок з ручними правками, не з п
 
 const rowForms = { one: 'рядок', few: 'рядки', many: 'рядків', other: 'рядка' } as const;
 
-export function GenerationListTable({ listIndex, list, settings, onApplyCase, onPickSlot }: Props) {
+export function GenerationListTable({
+  listIndex,
+  list,
+  settings,
+  onApplyCase,
+  onPickSlot,
+  onBeforeRowsChange,
+}: Props) {
   const { name, columns } = list;
-  const { roles, fieldKinds, fieldCases, fieldRoles } = settings;
-  const { control } = useFormContext<GenerationFormValues>();
+  const { roles, fieldKinds, fieldRoles } = settings;
+  const { control, getValues } = useFormContext<GenerationFormValues>();
   // The person roles of this list, and its inventory card when it has inventory columns.
   const slots = fillSlots({ roles, fieldRoles, fieldKinds, list: name, fields: columns });
   const {
@@ -111,7 +120,8 @@ export function GenerationListTable({ listIndex, list, settings, onApplyCase, on
   function addItems(items: readonly InventorySummaryDto[]): void {
     setPickingItems(false);
     if (itemsSlot === null) return;
-    const existing = currentRows ?? [];
+    onBeforeRowsChange();
+    const existing = getValues(`lists.${listIndex}.rows`);
     let kept = existing.length;
     while (kept > 0 && isBlankRow(existing[kept - 1])) kept -= 1;
     replace([...existing.slice(0, kept), ...items.map((item) => rowFromItem(itemsSlot, item))]);
@@ -168,10 +178,8 @@ export function GenerationListTable({ listIndex, list, settings, onApplyCase, on
     })),
     ...columns.map((column, columnIndex) => {
       const address = { list: name, name: column };
-      const kind = fieldKindAt(fieldKinds, address);
-      const grammaticalCase = fieldCaseAt(fieldCases, address);
-      const attributeId = fieldAttributeIdAt(fieldKinds, address);
-      const inflection: FieldInflection = { kind, attributeId, grammaticalCase };
+      const inflection = fieldInflectionAt(settings, address);
+      const { kind } = inflection;
       return {
         title: (
           <Flex align="center" gap={2}>
@@ -212,7 +220,7 @@ export function GenerationListTable({ listIndex, list, settings, onApplyCase, on
               />
             </div>
             <OperationValueTag
-              path={`lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}`}
+              path={listCellPath(listIndex, rowIndex, columnIndex)}
               variant="mark"
             />
           </div>
@@ -232,7 +240,10 @@ export function GenerationListTable({ listIndex, list, settings, onApplyCase, on
               icon={<ArrowUpOutlined aria-hidden="true" />}
               aria-label={`Перемістити рядок ${rowIndex + 1} вище`}
               disabled={rowIndex === 0}
-              onClick={() => move(rowIndex, rowIndex - 1)}
+              onClick={() => {
+                onBeforeRowsChange();
+                move(rowIndex, rowIndex - 1);
+              }}
             />
           </Tooltip>
           <Tooltip title="Нижче">
@@ -242,7 +253,10 @@ export function GenerationListTable({ listIndex, list, settings, onApplyCase, on
               icon={<ArrowDownOutlined aria-hidden="true" />}
               aria-label={`Перемістити рядок ${rowIndex + 1} нижче`}
               disabled={rowIndex === rows.length - 1}
-              onClick={() => move(rowIndex, rowIndex + 1)}
+              onClick={() => {
+                onBeforeRowsChange();
+                move(rowIndex, rowIndex + 1);
+              }}
             />
           </Tooltip>
           <Tooltip title="Прибрати">
@@ -252,7 +266,10 @@ export function GenerationListTable({ listIndex, list, settings, onApplyCase, on
               danger
               icon={<DeleteOutlined aria-hidden="true" />}
               aria-label={`Прибрати рядок ${rowIndex + 1}`}
-              onClick={() => remove(rowIndex)}
+              onClick={() => {
+                onBeforeRowsChange();
+                remove(rowIndex);
+              }}
             />
           </Tooltip>
         </Flex>

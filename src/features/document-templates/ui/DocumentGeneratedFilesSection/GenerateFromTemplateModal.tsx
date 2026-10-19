@@ -37,14 +37,8 @@ export function GenerateFromTemplateModal({ documentId, templateId, onClose, onG
       ) : null}
       {template.data ? (
         <GenerationForm
-          form={template.data.form}
-          fieldKinds={template.data.fieldKinds}
-          fieldCases={template.data.fieldCases}
-          roles={template.data.roles}
-          fieldRoles={template.data.fieldRoles}
-          templateId={templateId}
-          templateName={template.data.template.name}
-          documentId={documentId}
+          template={template.data}
+          start={{ kind: 'DOCUMENT', documentId }}
           onGenerated={onGenerated}
         />
       ) : null}

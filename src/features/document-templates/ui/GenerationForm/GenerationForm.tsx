@@ -3,25 +3,22 @@ import { App as AntdApp, Form } from 'antd';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { FormProvider, useForm, useFormContext, useFormState } from 'react-hook-form';
 import type {
+  DocumentTemplateDetailsDto,
   GenerationValuesRequest,
   TemplateAutofillDto,
-  TemplateFieldCaseDto,
-  TemplateFieldKindDto,
-  TemplateFieldRoleDto,
   TemplateFormDto,
-  TemplateRoleDto,
 } from '../../../../shared/document-templates/contract';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import {
   useGenerateDocumentMutation,
   useTemplateAutofillQuery,
 } from '../../api/document-template-api';
-import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt } from '../../model/template-field-kinds';
-import { fillSlotKeyOf, fillSlots, type FillSlot } from '../../model/template-roles';
+import { fillSlots } from '../../model/template-roles';
 import { toGenerationSource, type TemplateSettings } from '../../model/operation-autofill';
 import {
   buildGenerationSchema,
   initialGenerationFormValues,
+  fieldCellPath,
   toGenerationValues,
   type GenerationFormSubmitValues,
   type GenerationFormValues,
@@ -31,46 +28,35 @@ import { AutofillSourceBar, type SourceRejection } from './AutofillSourceBar';
 import { GenerationFieldsCard } from './GenerationFieldsCard';
 import { RolesCard } from './RolesCard';
 import { useRolePick } from './useRolePick';
-import {
-  useGenerationInflection,
-  type FieldInflection,
-  type RoleSubject,
-} from './useGenerationInflection';
+import { useGenerationInflection } from './useGenerationInflection';
 import { useOperationAutofill } from './useOperationAutofill';
 import { GenerationListTable } from './GenerationListTable';
 import { GenerationSummary } from './GenerationSummary';
 import styles from './GenerationForm.module.css';
 
+/** The initial intent of one generation session; repeating never autofills from an operation. */
+type GenerationStart =
+  | { readonly kind: 'MANUAL' }
+  | { readonly kind: 'REPEAT'; readonly values: GenerationValuesRequest }
+  | { readonly kind: 'DOCUMENT'; readonly documentId: string };
+
 type Props = {
-  readonly form: TemplateFormDto;
-  readonly fieldKinds: readonly TemplateFieldKindDto[];
-  readonly fieldCases: readonly TemplateFieldCaseDto[];
-  readonly roles: readonly TemplateRoleDto[];
-  readonly fieldRoles: readonly TemplateFieldRoleDto[];
-  readonly templateId: string;
-  readonly templateName: string;
-  readonly initialValues?: GenerationValuesRequest;
-  readonly documentId: string | null;
+  readonly template: DocumentTemplateDetailsDto;
+  readonly start: GenerationStart;
   readonly onGenerated: (result: { readonly id: string; readonly fileName: string }) => void;
 };
 
 /**
  * The form that generates a document from a template. It owns the form state and puts it under a
- * `FormProvider`; with a `documentId` the form is filled from that document's operations
+ * `FormProvider`; a DOCUMENT start fills it from that document's operations
  * (specification §8.8), without one it is filled by hand only.
  */
-export function GenerationForm({
-  form,
-  fieldKinds,
-  fieldCases,
-  roles,
-  fieldRoles,
-  templateId,
-  templateName,
-  initialValues,
-  documentId,
-  onGenerated,
-}: Props) {
+export function GenerationForm({ template, start, onGenerated }: Props) {
+  const { form, fieldKinds, fieldCases, roles, fieldRoles } = template;
+  const templateId = template.template.id;
+  const templateName = template.template.name;
+  const initialValues = start.kind === 'REPEAT' ? start.values : undefined;
+  const documentId = start.kind === 'DOCUMENT' ? start.documentId : null;
   const methods = useForm<GenerationFormValues, unknown, GenerationFormSubmitValues>({
     resolver: zodResolver(buildGenerationSchema(form)),
     // defaultValues, not values: re-fetching the template after a kind change must not reset typed input.
@@ -107,7 +93,7 @@ function GenerationFormContent({
   documentId,
   onGenerated,
 }: ContentProps) {
-  const { roles, fieldRoles, fieldKinds, fieldCases } = settings;
+  const { roles, fieldRoles, fieldKinds } = settings;
   const { notification } = AntdApp.useApp();
   const generate = useGenerateDocumentMutation();
   const { control, handleSubmit, setError, setValue, getValues } = useFormContext<
@@ -117,7 +103,14 @@ function GenerationFormContent({
   >();
   const { isDirty } = useFormState({ control });
   const inflection = useGenerationInflection({ getValues, setValue });
-  const pickRole = useRolePick({ getValues, setValue, fillRole: inflection.fillRole });
+  const rolePick = useRolePick({
+    getValues,
+    setValue,
+    form,
+    settings,
+    fillRole: inflection.fillRole,
+    applyCase: inflection.applyCase,
+  });
   const source = useTemplateAutofillQuery({ templateId, documentId });
   const autofill = useOperationAutofill({ form, settings, autofill: source.data, inflection });
   const [rejection, setRejection] = useState<SourceRejection | null>(null);
@@ -143,89 +136,6 @@ function GenerationFormContent({
   useEffect(() => {
     if (source.data !== undefined) applyDefaultSource(source.data);
   }, [source.data]);
-
-  // The path of a cell; the field knows how it is inflected, the form knows where it lives.
-  const fieldCell = (index: number, field: FieldInflection) => ({
-    ...field,
-    path: `fields.${index}` as const,
-  });
-  const listCell = (
-    listIndex: number,
-    rowIndex: number,
-    columnIndex: number,
-    column: FieldInflection,
-  ) => ({ ...column, path: `lists.${listIndex}.rows.${rowIndex}.cells.${columnIndex}` as const });
-
-  // The cells of the fields outside lists that one slot fills.
-  function slotFieldCells(slotKey: string) {
-    return form.fields.flatMap((name, index) => {
-      const address = { list: null, name };
-      if (fillSlotKeyOf({ fieldRoles, fieldKinds, list: null, name }) !== slotKey) return [];
-      return [
-        fieldCell(index, {
-          kind: fieldKindAt(fieldKinds, address),
-          attributeId: fieldAttributeIdAt(fieldKinds, address),
-          grammaticalCase: fieldCaseAt(fieldCases, address),
-        }),
-      ];
-    });
-  }
-
-  function pickFieldsSlot(input: {
-    readonly slot: FillSlot;
-    readonly subject: RoleSubject;
-    readonly subjectId: string;
-  }): void {
-    void pickRole({
-      ...input,
-      cells: slotFieldCells(input.slot.key),
-      picksPath: `rolePicks.${input.slot.key}`,
-    });
-  }
-
-  function pickRowSlot(
-    listIndex: number,
-    input: {
-      readonly rowIndex: number;
-      readonly slot: FillSlot;
-      readonly subject: RoleSubject;
-      readonly subjectId: string;
-    },
-  ): void {
-    const { name, columns } = form.lists[listIndex];
-    const cells = columns.flatMap((column, columnIndex) => {
-      const address = { list: name, name: column };
-      if (fillSlotKeyOf({ fieldRoles, fieldKinds, list: name, name: column }) !== input.slot.key)
-        return [];
-      return [
-        listCell(listIndex, input.rowIndex, columnIndex, {
-          kind: fieldKindAt(fieldKinds, address),
-          attributeId: fieldAttributeIdAt(fieldKinds, address),
-          grammaticalCase: fieldCaseAt(fieldCases, address),
-        }),
-      ];
-    });
-    void pickRole({
-      slot: input.slot,
-      subject: input.subject,
-      subjectId: input.subjectId,
-      cells,
-      picksPath: `lists.${listIndex}.rows.${input.rowIndex}.rolePicks.${input.slot.key}`,
-    });
-  }
-
-  function applyColumnCase(
-    listIndex: number,
-    columnIndex: number,
-    column: FieldInflection,
-  ): Promise<void> {
-    const rowCount = getValues(`lists.${listIndex}.rows`).length;
-    return inflection.applyCase(
-      Array.from({ length: rowCount }, (_, rowIndex) =>
-        listCell(listIndex, rowIndex, columnIndex, column),
-      ),
-    );
-  }
 
   async function submit(values: GenerationFormSubmitValues): Promise<void> {
     if (autofill.application.status === 'applying') return;
@@ -279,14 +189,16 @@ function GenerationFormContent({
               slots={slotsOutsideLists}
               fields={form.fields}
               settings={settings}
-              onPick={pickFieldsSlot}
+              onPick={(pick) => void rolePick.pickFieldsSlot(pick)}
             />
           ) : null}
           {form.fields.length > 0 ? (
             <GenerationFieldsCard
               fields={form.fields}
               settings={settings}
-              onApplyCase={(index, field) => inflection.applyCase([fieldCell(index, field)])}
+              onApplyCase={(index, field) =>
+                inflection.applyCase([{ ...field, path: fieldCellPath(index) }])
+              }
             />
           ) : null}
         </div>
@@ -309,8 +221,11 @@ function GenerationFormContent({
               listIndex={index}
               list={list}
               settings={settings}
-              onPickSlot={(pick) => pickRowSlot(index, pick)}
-              onApplyCase={(columnIndex, column) => applyColumnCase(index, columnIndex, column)}
+              onPickSlot={(pick) => void rolePick.pickRowSlot(index, pick)}
+              onBeforeRowsChange={() => inflection.cancelPending(index)}
+              onApplyCase={(columnIndex, column) =>
+                rolePick.applyColumnCase(index, columnIndex, column)
+              }
             />
           ))}
         </div>

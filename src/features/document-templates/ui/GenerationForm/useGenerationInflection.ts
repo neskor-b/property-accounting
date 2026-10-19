@@ -1,5 +1,5 @@
 import { App as AntdApp } from 'antd';
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import type { UseFormGetValues, UseFormSetValue } from 'react-hook-form';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
 import type {
@@ -59,7 +59,6 @@ type Form = {
 };
 
 type Claim = {
-  readonly ticket: number;
   readonly before: GenerationCell;
   readonly previousMark: boolean;
 };
@@ -83,8 +82,9 @@ function nominativeOf(value: {
     : { text: value.value, gender: null };
 }
 
-function sameCell(left: GenerationCell, right: GenerationCell): boolean {
+function sameCell(left: GenerationCell | undefined, right: GenerationCell): boolean {
   return (
+    left !== undefined &&
     left.value === right.value &&
     left.fromOperation === right.fromOperation &&
     left.source?.base === right.source?.base &&
@@ -111,7 +111,33 @@ export function useGenerationInflection({ getValues, setValue }: Form) {
   const { message, notification } = AntdApp.useApp();
   const inflect = useInflectMutation();
   // The request that owns each cell's next text; per form, never shared between forms.
-  const claims = useRef({ last: 0, byPath: new Map<CellPath, number>() });
+  const claims = useRef({ mounted: false, byPath: new Map<CellPath, Claim>() });
+
+  useEffect(() => {
+    const current = claims.current;
+    current.mounted = true;
+    return () => {
+      current.mounted = false;
+    };
+  }, []);
+
+  // Release only this request's claim; a later request at the same address owns its own mark.
+  function release(path: CellPath, claimed: Claim): boolean {
+    if (!claims.current.mounted || claims.current.byPath.get(path) !== claimed) return false;
+    const unchanged = sameCell(getValues(path), claimed.before);
+    if (unchanged) setValue(`${path}.fromOperation`, claimed.previousMark, { shouldDirty: true });
+    claims.current.byPath.delete(path);
+    return unchanged;
+  }
+
+  function cancelPending(listIndex: number): void {
+    const prefix = `lists.${listIndex}.`;
+    let cancelled = false;
+    for (const [path, claimed] of claims.current.byPath) {
+      if (path.startsWith(prefix)) cancelled = release(path, claimed) || cancelled;
+    }
+    if (cancelled) void message.warning('Заповнення скасовано зміною списку. Перевірте значення.');
+  }
 
   function put(path: CellPath, cell: GenerationCell): void {
     claims.current.byPath.delete(path);
@@ -125,16 +151,20 @@ export function useGenerationInflection({ getValues, setValue }: Form) {
   // is restored when the request fails, so a failed fill never relabels the text the cell keeps.
   function claim(change: Change): Claim {
     const { path } = change.cell;
+    // A newer request must inherit the cell's settled origin, not the previous request's mark.
+    const previousClaim = claims.current.byPath.get(path);
+    if (previousClaim !== undefined) release(path, previousClaim);
     const previousMark = getValues(`${path}.fromOperation`);
     setValue(`${path}.fromOperation`, change.fromOperation, { shouldDirty: true });
-    claims.current.last += 1;
-    claims.current.byPath.set(path, claims.current.last);
-    return { ticket: claims.current.last, before: { ...getValues(path) }, previousMark };
+    const claimed = { before: { ...getValues(path) }, previousMark };
+    claims.current.byPath.set(path, claimed);
+    return claimed;
   }
 
   function stillClaimed(path: CellPath, claimed: Claim) {
     return (
-      claims.current.byPath.get(path) === claimed.ticket &&
+      claims.current.mounted &&
+      claims.current.byPath.get(path) === claimed &&
       sameCell(getValues(path), claimed.before)
     );
   }
@@ -182,15 +212,11 @@ export function useGenerationInflection({ getValues, setValue }: Form) {
       warnings.forEach((warning) => void message.warning(warning));
       return { failed: [] };
     } catch (error) {
-      if (failureReport === 'TOAST')
+      const failed = pending.flatMap((change, position) =>
+        release(change.cell.path, claimed[position]) ? [change.cell.path] : [],
+      );
+      if (failureReport === 'TOAST' && failed.length > 0)
         notification.error(failureNotification(error, 'Не вдалося відмінити значення'));
-      const failed = pending.flatMap((change, position) => {
-        const { path } = change.cell;
-        if (!stillClaimed(path, claimed[position])) return [];
-        claims.current.byPath.delete(path);
-        setValue(`${path}.fromOperation`, claimed[position].previousMark, { shouldDirty: true });
-        return [path];
-      });
       return { failed };
     }
   }
@@ -252,13 +278,12 @@ export function useGenerationInflection({ getValues, setValue }: Form) {
     },
     // Writes one cell as given, dropping any inflection still on its way to it.
     writeCell: put,
+    // Cancel before reading rows that will be retained or structurally changed.
+    cancelPending,
     // Replaces the rows of a list; inflections on their way to any of its cells are dropped, since
     // a row index may now name another row.
     writeRows(listIndex: number, rows: readonly GenerationRow[]): void {
-      const prefix = `lists.${listIndex}.`;
-      for (const path of claims.current.byPath.keys()) {
-        if (path.startsWith(prefix)) claims.current.byPath.delete(path);
-      }
+      cancelPending(listIndex);
       setValue(`lists.${listIndex}.rows`, [...rows], { shouldDirty: true });
     },
     isInflecting: inflect.isPending,
