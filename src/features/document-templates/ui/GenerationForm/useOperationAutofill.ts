@@ -87,17 +87,22 @@ export function useOperationAutofill(input: {
   const [state, setState] = useState<ApplicationState>({ status: 'undecided' });
   const [savedChoicesRevealed, setSavedChoicesRevealed] = useState(false);
   // One applying session per source choice; a choice of one target joins the current session.
+  // `id` only tells a superseded session apart; `mounted` says whether reporting is still wanted.
   const session = useRef({
     id: 0,
     pending: 0,
     failures: new Map<AutofillTargetKey, readonly number[]>(),
+    mounted: false,
   });
 
-  // An answer arriving after the form closed must not report into it.
+  // An answer arriving after the form closed must not report into it. Setting the flag in setup
+  // (not bumping `id` in cleanup) survives StrictMode's setup, cleanup, setup: the session started
+  // by the first setup still settles out of `applying`.
   useEffect(() => {
     const current = session.current;
+    current.mounted = true;
     return () => {
-      current.id += 1;
+      current.mounted = false;
     };
   }, []);
 
@@ -127,7 +132,7 @@ export function useOperationAutofill(input: {
     const results = await Promise.allSettled(
       jobs.map((job) => fillTarget(job.target, job.option, operation)),
     );
-    if (current.id !== id) return;
+    if (current.id !== id || !current.mounted) return;
     current.pending -= 1;
     results.forEach((result, position) => {
       const { target } = jobs[position];

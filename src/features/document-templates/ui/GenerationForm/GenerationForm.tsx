@@ -229,6 +229,8 @@ function GenerationFormContent({
 
   async function submit(values: GenerationFormSubmitValues): Promise<void> {
     if (autofill.application.status === 'applying') return;
+    // A repeated refusal mounts its message anew, so a resubmit never fails without one.
+    setRejection(null);
     try {
       const result = await generate.mutateAsync({
         templateId,
@@ -262,6 +264,7 @@ function GenerationFormContent({
             source={source}
             autofill={autofill}
             rejection={rejection}
+            onRejectionSettled={() => setRejection(null)}
           />
         ) : null}
         <AutofillAttentionCard

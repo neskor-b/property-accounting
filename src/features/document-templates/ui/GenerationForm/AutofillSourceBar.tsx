@@ -29,6 +29,8 @@ type Props = {
   readonly source: UseQueryResult<TemplateAutofillDto>;
   readonly autofill: OperationAutofill;
   readonly rejection: SourceRejection | null;
+  // The user chose a source again after a refusal: the refusal no longer applies.
+  readonly onRejectionSettled: () => void;
 };
 
 // The option of the manual mode; operation ids are UUIDs, so it never names an operation.
@@ -44,7 +46,14 @@ const blockForms = { one: 'блока', few: 'блоків', many: 'блоків
  * Not shown when the document has no operations. Runs under the form's `FormProvider`; the source
  * query and the autofill hook come from the form, which owns them once.
  */
-export function AutofillSourceBar({ form, settings, source, autofill, rejection }: Props) {
+export function AutofillSourceBar({
+  form,
+  settings,
+  source,
+  autofill,
+  rejection,
+  onRejectionSettled,
+}: Props) {
   const id = useId();
   const { modal } = AntdApp.useApp();
   const { control, getValues } = useFormContext<GenerationFormValues>();
@@ -54,6 +63,7 @@ export function AutofillSourceBar({ form, settings, source, autofill, rejection 
   const [changedOverEdits, setChangedOverEdits] = useState(false);
   const { selected, application } = autofill;
   const operations = source.data?.operations ?? [];
+  const rejected = rejection !== null && rejection.operationId === operationId;
 
   function confirmManual(): Promise<boolean> {
     return new Promise((resolve) => {
@@ -75,6 +85,7 @@ export function AutofillSourceBar({ form, settings, source, autofill, rejection 
       values.fields.some((cell) => isOperationValue(cell) && cell.value.trim() !== '') ||
       values.lists.some((list) => list.rows.some(rowHasOperationValues));
     if (holdsOperation && !(await confirmManual())) return;
+    onRejectionSettled();
     setChangedOverEdits(false);
     autofill.fillManually();
   }
@@ -84,7 +95,9 @@ export function AutofillSourceBar({ form, settings, source, autofill, rejection 
       void chooseManual();
       return;
     }
-    if (value === selected?.id) return;
+    // After a refusal the same operation may be applied again, as it reads after a refresh.
+    if (value === selected?.id && !rejected) return;
+    onRejectionSettled();
     setChangedOverEdits(selected !== null && hasManualValues(getValues()));
     void autofill.selectOperation(value);
   }
@@ -120,7 +133,8 @@ export function AutofillSourceBar({ form, settings, source, autofill, rejection 
       />
     );
 
-  if (operations.length === 0) return null;
+  // A refusal stays on screen with its way out even when no operation is left to choose.
+  if (operations.length === 0 && !rejected) return null;
 
   const labels = operationOptionLabels(operations);
   const value =
@@ -133,7 +147,6 @@ export function AutofillSourceBar({ form, settings, source, autofill, rejection 
   const changeable = fills.some(
     ({ target }) => target.kind !== 'LIST' && target.resolution.options.length > 0,
   );
-  const rejected = rejection !== null && rejection.operationId === operationId;
 
   return (
     <Card size="small" className={`${styles.card} ${styles.wide}`}>
