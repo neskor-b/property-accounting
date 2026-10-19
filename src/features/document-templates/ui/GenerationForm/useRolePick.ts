@@ -3,15 +3,17 @@ import type { UseFormGetValues, UseFormSetValue } from 'react-hook-form';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import type { FillSlot } from '../../model/template-roles';
 import { hasManualText, type GenerationFormValues } from '../../model/generation-form-schema';
-import type { CellTarget, RoleSubject } from './useGenerationInflection';
+import type {
+  CellTarget,
+  FillOutcome,
+  FillRoleInput,
+  RoleSubject,
+} from './useGenerationInflection';
 
 type Form = {
   readonly getValues: UseFormGetValues<GenerationFormValues>;
   readonly setValue: UseFormSetValue<GenerationFormValues>;
-  readonly fillRole: (input: {
-    readonly cells: readonly CellTarget[];
-    readonly subject: RoleSubject;
-  }) => Promise<void>;
+  readonly fillRole: (input: FillRoleInput) => Promise<FillOutcome>;
 };
 
 export type RolePicksPath =
@@ -50,6 +52,6 @@ export function useRolePick({ getValues, setValue, fillRole }: Form) {
     const manualCount = input.cells.filter((cell) => hasManualText(getValues(cell.path))).length;
     if (manualCount > 0 && !(await confirmOverwrite({ slot: input.slot, manualCount }))) return;
     setValue(input.picksPath, input.subjectId, { shouldDirty: true });
-    await fillRole({ cells: input.cells, subject: input.subject });
+    await fillRole({ cells: input.cells, subject: input.subject, origin: 'MANUAL' });
   };
 }

@@ -5,13 +5,16 @@ import {
   useQuery,
   useQueryClient,
   type QueryClient,
+  type UseQueryResult,
 } from '@tanstack/react-query';
 import type {
   GeneratedDocumentSearchRequest,
+  GenerationSourceRequest,
   GenerationValuesRequest,
   GrammaticalCase,
   InflectionRequestDto,
   TemplateFieldKind,
+  TemplateAutofillDto,
   TemplateFieldRoleChoiceDto,
 } from '../../../shared/document-templates/contract';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
@@ -21,6 +24,9 @@ const templateKeys = {
   list: () => [...templateKeys.all, 'list'] as const,
   details: () => [...templateKeys.all, 'detail'] as const,
   detail: (id: string) => [...templateKeys.details(), id] as const,
+  autofills: () => [...templateKeys.all, 'autofill'] as const,
+  autofill: (templateId: string, documentId: string | null) =>
+    [...templateKeys.autofills(), templateId, documentId] as const,
 };
 
 const generatedKeys = {
@@ -52,6 +58,28 @@ export function useTemplateQuery(id: string) {
           () => window.accountingApi.documentTemplates.get({ id }),
           'Не вдалося завантажити шаблон',
         ),
+    }),
+  );
+}
+
+/** The operations a document is the basis of, ranked, as sources to fill a template from. Idle
+ * without a document: a form opened from «Інструменти» is filled by hand. */
+export function useTemplateAutofillQuery(input: {
+  readonly templateId: string;
+  readonly documentId: string | null;
+}): UseQueryResult<TemplateAutofillDto> {
+  const { templateId, documentId } = input;
+  return useQuery(
+    queryOptions({
+      queryKey: templateKeys.autofill(templateId, documentId),
+      queryFn: () => {
+        if (documentId === null) throw new Error('Документ-підстава відсутній');
+        return invokeAccountingApi(
+          () => window.accountingApi.documentTemplates.autofill({ templateId, documentId }),
+          'Не вдалося завантажити операції документа',
+        );
+      },
+      enabled: documentId !== null,
     }),
   );
 }
@@ -272,15 +300,18 @@ export function useGenerateDocumentMutation() {
       readonly values: GenerationValuesRequest;
       readonly title: string;
       readonly documentId: string | null;
+      readonly source: GenerationSourceRequest | null;
     }) =>
       invokeAccountingApi(
         () => window.accountingApi.generatedDocuments.generate(request),
         'Не вдалося сформувати документ',
       ),
     onSuccess: async () => {
+      // A generation remembers the chosen sides and the source operation, which rank the next autofill.
       await Promise.all([
         invalidateGeneratedDocuments(queryClient),
         queryClient.invalidateQueries({ queryKey: templateKeys.list() }),
+        queryClient.invalidateQueries({ queryKey: templateKeys.autofills() }),
       ]);
     },
   });

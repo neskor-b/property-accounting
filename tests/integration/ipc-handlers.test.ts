@@ -352,7 +352,7 @@ describe('document template IPC boundary', () => {
       error: expect.any(Error),
     });
   });
-  it('registers all 21 document channels and rejects unknown input or untrusted senders', async () => {
+  it('registers all 22 document channels and rejects unknown input or untrusted senders', async () => {
     const expected = [
       'accounting:document-templates:list',
       'accounting:document-templates:get',
@@ -366,6 +366,7 @@ describe('document template IPC boundary', () => {
       'accounting:document-templates:create-role',
       'accounting:document-templates:rename-role',
       'accounting:document-templates:delete-role',
+      'accounting:document-templates:autofill',
       'accounting:generated-documents:generate',
       'accounting:generated-documents:list',
       'accounting:generated-documents:get-values',
@@ -775,11 +776,40 @@ describe('document template IPC boundary', () => {
         [[{ text: 'Нескорожений', grammaticalCase: 'DATIVE', as: 'PERSON_NAME', gender: null }]],
       ],
       [
+        documentTemplatesChannels.autofill.name,
+        { templateId: 't1', documentId: 'd1' },
+        services.templateAutofill,
+        'forDocument',
+        [{ templateId: 't1', documentId: 'd1' }],
+      ],
+      [
         generatedDocumentsChannels.generate.name,
-        { templateId: 't1', title: 'Нова', values: { fields: {}, lists: {} }, documentId: null },
+        {
+          templateId: 't1',
+          title: 'Нова',
+          values: { fields: {}, lists: {} },
+          documentId: 'd1',
+          source: {
+            operationId: 'o1',
+            roleSides: [{ roleId: 'r1', side: 'SOURCE' }],
+            fieldSources: [{ field: 'Склад', source: 'OPERATION_DATE' }],
+          },
+        },
         services.generateDocument,
         'generate',
-        [{ templateId: 't1', title: 'Нова', values: { fields: {}, lists: {} }, documentId: null }],
+        [
+          {
+            templateId: 't1',
+            title: 'Нова',
+            values: { fields: {}, lists: {} },
+            documentId: 'd1',
+            source: {
+              operationId: 'o1',
+              roleSides: [{ roleId: 'r1', side: 'SOURCE' }],
+              fieldSources: [{ field: 'Склад', source: 'OPERATION_DATE' }],
+            },
+          },
+        ],
       ],
       [
         generatedDocumentsChannels.list.name,
@@ -995,6 +1025,7 @@ describe('document template IPC boundary', () => {
         templateId: 't1',
         title: 'Назва',
         documentId: null,
+        source: null,
         values: { fields: {}, lists: {}, path: '/private' },
       }),
     ).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
@@ -1080,6 +1111,7 @@ describe('document template IPC boundary', () => {
           templateId: importedValue.id,
           title: 'Літеральні назви',
           documentId: null,
+          source: null,
           values: { fields, lists },
         },
       );
@@ -1145,6 +1177,7 @@ describe('document template IPC boundary', () => {
           templateId: secondImportValue.id,
           title: 'Список',
           documentId: null,
+          source: null,
           values: { fields: {}, lists: secondLists },
         },
       );
@@ -1318,6 +1351,7 @@ describe('preload accounting API', () => {
       'createRole',
       'renameRole',
       'deleteRole',
+      'autofill',
     ]);
     expect(Object.keys(api.responsiblePeople)).toEqual([
       'listAttributes',
@@ -1919,6 +1953,12 @@ describe('preload accounting API', () => {
         request: { id: 'template-1', roleId: 'r1' },
       },
       {
+        invoke: () =>
+          api.documentTemplates.autofill({ templateId: 'template-1', documentId: 'document-1' }),
+        channel: documentTemplatesChannels.autofill.name,
+        request: { templateId: 'template-1', documentId: 'document-1' },
+      },
+      {
         invoke: () => api.responsiblePeople.listAttributes({}),
         channel: responsiblePeopleChannels.listAttributes.name,
         request: {},
@@ -2029,6 +2069,7 @@ describe('preload accounting API', () => {
             values: { fields: {}, lists: {} },
             title: 'Документ',
             documentId: null,
+            source: null,
           }),
         channel: generatedDocumentsChannels.generate.name,
         request: {
@@ -2036,6 +2077,7 @@ describe('preload accounting API', () => {
           values: { fields: {}, lists: {} },
           title: 'Документ',
           documentId: null,
+          source: null,
         },
       },
       {
@@ -2132,6 +2174,7 @@ type TestIpcServices = {
   inventoryTurnoverExport: InventoryModule['turnoverExport'];
   documentTemplates: DocumentTemplatesModule['templates'];
   documentTemplateQueries: DocumentTemplatesModule['queries'];
+  templateAutofill: DocumentTemplatesModule['autofill'];
   templateRoles: DocumentTemplatesModule['roles'];
   generateDocument: DocumentTemplatesModule['generation'];
   inflectTemplateValues: DocumentTemplatesModule['inflection'];
@@ -2165,6 +2208,7 @@ function createStubIpcServices(): TestIpcServices {
       setFieldCase: missingTemplate,
     },
     templateRoles: { create: missingTemplate, rename: missingTemplate, delete: missingTemplate },
+    templateAutofill: { forDocument: missingTemplate },
     generateDocument: { generate: missingTemplate },
     inflectTemplateValues: { inflect: async () => ({ ok: true as const, value: [] }) },
     generatedDocuments: {
@@ -2471,6 +2515,7 @@ function registerForTest(
         | 'dataQuality'
         | 'documentTemplates'
         | 'documentTemplateQueries'
+        | 'templateAutofill'
         | 'templateRoles'
         | 'generateDocument'
         | 'inflectTemplateValues'
@@ -2573,6 +2618,7 @@ function registerForTest(
     {
       templates: services.documentTemplates ?? defaults.documentTemplates,
       queries: services.documentTemplateQueries ?? defaults.documentTemplateQueries,
+      autofill: services.templateAutofill ?? defaults.templateAutofill,
       roles: services.templateRoles ?? defaults.templateRoles,
       generation: services.generateDocument ?? defaults.generateDocument,
       inflection: services.inflectTemplateValues ?? defaults.inflectTemplateValues,

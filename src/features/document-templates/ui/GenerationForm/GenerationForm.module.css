@@ -33,6 +33,64 @@
   border-radius: 12px;
 }
 
+/* The source and the attention card span the grid above the fields. */
+.wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.sourceStatus {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+/* Long operation and option names wrap in an open list. */
+.optionText {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.attentionRows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.attentionRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 16px;
+}
+
+.attentionChoice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.markedCell {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+.cellInput {
+  flex: 1;
+  min-width: 0;
+}
+
+.originMark {
+  display: inline-flex;
+  flex: none;
+  padding: 6px 2px;
+  color: var(--ant-color-text-tertiary);
+  cursor: default;
+}
+
 .fieldGrid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -40,6 +98,9 @@
 }
 
 .rowNumber {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   color: var(--ant-color-text-secondary);
   font-variant-numeric: tabular-nums;
 }
@@ -87,6 +148,10 @@
 
 @container (max-width: 680px) {
   .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .attentionRow {
     grid-template-columns: minmax(0, 1fr);
   }
 

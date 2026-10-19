@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { defineChannel } from '../ipc/channel';
 import { identifierSchema } from '../ipc/identifier';
+import type { InventorySummaryDto } from '../inventory/contract';
+import type { OperationStateDto } from '../operations/contract';
+import type { MovementPrimitive } from '../operations/movement';
+import type { ResponsiblePersonDto } from '../responsible-people/contract';
 
 export type TemplateSummaryDto = {
   readonly id: string;
@@ -74,6 +78,50 @@ export type GeneratedDocumentValuesDto = {
   };
   readonly discardedLabels: readonly string[];
 };
+export type HolderSideDto = 'SOURCE' | 'DESTINATION';
+export type DateSourceDto = 'OPERATION_DATE' | 'DOCUMENT_DATE';
+type ResolvedTargetDto<Option> = {
+  readonly status: 'FILLED' | 'CHOOSE' | 'MISSING';
+  readonly options: readonly Option[];
+  readonly chosen: Option | null;
+  readonly fromSavedChoice: boolean;
+};
+export type AutofillHolderDto = {
+  readonly side: HolderSideDto;
+  readonly locationId: string;
+  readonly locationName: string;
+  readonly person: ResponsiblePersonDto | null;
+};
+export type AutofillLineDto = {
+  readonly lineId: string;
+  readonly item: InventorySummaryDto;
+  readonly quantityMilli: number;
+};
+export type AutofillOperationDto = {
+  readonly id: string;
+  readonly operationTypeId: string;
+  readonly operationTypeName: string;
+  readonly primitive: MovementPrimitive;
+  readonly state: OperationStateDto;
+  readonly operationDate: string;
+  /** ISO timestamp; tells apart operations of the same type, date and state. */
+  readonly createdAt: string;
+  readonly holders: readonly AutofillHolderDto[];
+  readonly lines: readonly AutofillLineDto[];
+  readonly roles: readonly ({ readonly roleId: string } & ResolvedTargetDto<HolderSideDto>)[];
+  readonly locationFields: readonly ({
+    readonly name: string;
+  } & ResolvedTargetDto<HolderSideDto>)[];
+  readonly dateFields: readonly ({ readonly name: string } & ResolvedTargetDto<DateSourceDto>)[];
+  readonly inventory: ResolvedTargetDto<string> | null;
+  readonly lists: readonly { readonly list: string; readonly status: 'FILLED' | 'MISSING' }[];
+  readonly coverage: { readonly filled: number; readonly choose: number; readonly total: number };
+};
+/** Ranked: the default operation first. Empty when the document is no operation's basis. */
+export type TemplateAutofillDto = {
+  readonly documentDate: string | null;
+  readonly operations: readonly AutofillOperationDto[];
+};
 export type OpenReadOnlyCopyOutcomeDto = { readonly status: 'OPENED' | 'REVEALED' };
 
 const documentTemplateListRequestSchema = z.strictObject({});
@@ -98,6 +146,7 @@ export const templateFieldKindSchema = z.enum([
   'INVENTORY_PRICE',
   'INVENTORY_CATEGORY',
   'INVENTORY_SERVICE_TERM',
+  'OPERATION_QUANTITY',
   'PERSON_ATTRIBUTE',
 ]);
 export type TemplateFieldKind = z.infer<typeof templateFieldKindSchema>;
@@ -200,11 +249,26 @@ const generationValuesSchema = z.strictObject({
   lists: listValuesSchema,
 });
 export type GenerationValuesRequest = z.infer<typeof generationValuesSchema>;
+const holderSideSchema = z.enum(['SOURCE', 'DESTINATION']);
+const generationSourceSchema = z.strictObject({
+  operationId: identifierSchema,
+  roleSides: z.array(z.strictObject({ roleId: identifierSchema, side: holderSideSchema })).max(100),
+  fieldSources: z
+    .array(
+      z.strictObject({
+        field: z.string().min(1).max(500),
+        source: z.enum(['SOURCE', 'DESTINATION', 'OPERATION_DATE', 'DOCUMENT_DATE']),
+      }),
+    )
+    .max(100),
+});
+export type GenerationSourceRequest = z.infer<typeof generationSourceSchema>;
 const generatedDocumentGenerateRequestSchema = z.strictObject({
   templateId: identifierSchema,
   values: generationValuesSchema,
   title: z.string(),
   documentId: identifierSchema.nullable(),
+  source: generationSourceSchema.nullable(),
 });
 const generatedDocumentListRequestSchema = z.strictObject({
   query: z.string(),
@@ -280,6 +344,10 @@ export const documentTemplatesChannels = {
   deleteRole: defineChannel<void>()({
     name: 'accounting:document-templates:delete-role',
     request: documentTemplateDeleteRoleRequestSchema,
+  }),
+  autofill: defineChannel<TemplateAutofillDto>()({
+    name: 'accounting:document-templates:autofill',
+    request: z.strictObject({ templateId: identifierSchema, documentId: identifierSchema }),
   }),
 } as const;
 

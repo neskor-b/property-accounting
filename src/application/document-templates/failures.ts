@@ -1,11 +1,16 @@
-import type { GenerationValuesError, TemplateMarkupError, TemplateRoleFailure } from '../../domain/document-templates';
+import type {
+  GenerationValuesError,
+  TemplateMarkupError,
+  TemplateRoleFailure,
+} from '../../domain/document-templates';
 import type { TemplateSourceError, TemplateRenderError } from './ports';
-import type { StorageFailure } from '../storage-failure';
+import type { CatalogValueOverflow, StorageFailure } from '../storage-failure';
 
 /** Expected refusals of template setup and generation; unexpected defects propagate to IPC. */
 export type TemplateFailure =
   | { code: 'INFLECTION_FAILED'; message: 'Не вдалося відмінити значення' }
   | StorageFailure
+  | CatalogValueOverflow
   | TemplateSourceError
   | TemplateMarkupError
   | TemplateRenderError
@@ -26,6 +31,10 @@ export type TemplateFailure =
   | {
       code: 'TEMPLATE_FIELD_CASE_NOT_APPLICABLE';
       message: 'Для цього типу поля відмінок не задається';
+    }
+  | {
+      code: 'GENERATION_SOURCE_INVALID';
+      message: 'Операцію-джерело не знайдено серед операцій документа';
     }
   | { code: 'PERSON_ATTRIBUTE_NOT_FOUND'; message: 'Реквізит не знайдено' }
   | { code: 'CATALOG_RECORD_NOT_FOUND'; message: string; recordType: 'DOCUMENT'; recordId: string };

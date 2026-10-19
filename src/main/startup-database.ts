@@ -3,6 +3,7 @@ import {
   recoverStartupDatabase,
   type StartupDatabaseSource,
 } from '../infrastructure/backup/startup-database-recovery';
+import { preserveBeforeSchemaMigration } from '../infrastructure/database/schema-migration-copy';
 import { databaseOpenFailureMessage } from './database-open-failure';
 
 export interface StartupDatabaseDialogs {
@@ -17,6 +18,7 @@ export function openStartupDatabase(
 ): DatabaseContext | undefined {
   let failureMessage: string;
   try {
+    preserveBeforeSchemaMigration({ databasePath: path, now: new Date() });
     return openDatabase(path);
   } catch (error) {
     failureMessage = databaseOpenFailureMessage(error, path);

@@ -137,7 +137,8 @@ export function FieldSetupEditor({
       source: fieldTypeOf(kind),
       roleId: fieldRoleIdAt(details.fieldRoles, address),
       personValue: personSubstituteKey(kind, fieldAttributeIdAt(details.fieldKinds, address)),
-      inventoryKind: isInventoryKind(kind) ? kind : 'INVENTORY_NAME',
+      inventoryKind:
+        isInventoryKind(kind) || kind === 'OPERATION_QUANTITY' ? kind : 'INVENTORY_NAME',
       grammaticalCase: fieldCaseAt(details.fieldCases, address),
     },
   });
@@ -160,7 +161,7 @@ export function FieldSetupEditor({
       : null;
   const inflected = useInflectionPreviewQuery(preview?.request ? [preview.request] : []);
   const example =
-    values.source === 'INVENTORY' && previewItem
+    values.source === 'INVENTORY' && previewItem && values.inventoryKind !== 'OPERATION_QUANTITY'
       ? inventoryValue(previewItem, values.inventoryKind)
       : preview?.request
         ? inflected.data?.[0]?.text
@@ -368,7 +369,11 @@ export function FieldSetupEditor({
             className={styles.settings}
             label="Дані майна"
             htmlFor={`${id}-inventory`}
-            help="Усі поля майна в цьому блоці заповнюються з однієї картки майна."
+            help={
+              values.inventoryKind === 'OPERATION_QUANTITY'
+                ? 'Заповнюється з операції документа. У ручній формі — звичайний текст.'
+                : 'Усі поля майна в цьому блоці заповнюються з однієї картки майна.'
+            }
           >
             <Controller
               name="inventoryKind"

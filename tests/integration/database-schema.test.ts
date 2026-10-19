@@ -251,13 +251,17 @@ describe('database schema', () => {
       'document_template_field_cases',
       'document_template_field_kinds',
       'document_template_field_roles',
+      'document_template_field_sources',
       'document_template_inventory_attribute_fields',
+      'document_template_operation_quantity_fields',
       'document_template_person_attribute_fields',
+      'document_template_role_sides',
       'document_template_roles',
       'document_templates',
       'document_type_statuses',
       'document_types',
       'documents',
+      'generated_document_operations',
       'generated_documents',
       'inventory_categories',
       'inventory_document_links',
@@ -745,7 +749,7 @@ describe('baseline schema', () => {
       INSERT INTO legacy_records VALUES ('retained', 'original');
     `);
     const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
-    expect(SCHEMA_STAMP).toBe(5);
+    expect(SCHEMA_STAMP).toBe(6);
     expect(() => createSchema(sqlite)).toThrow(/несумісн/);
     expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(
       schema,

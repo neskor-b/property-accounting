@@ -1,8 +1,13 @@
 import type BetterSqlite3 from 'better-sqlite3';
+import {
+  isSupportedSchemaStamp,
+  migrateSchema,
+  readSchemaStamp,
+  schemaMigrations,
+  STAMP_KEY,
+} from './schema-migrations';
 
-export const SCHEMA_STAMP = 5;
-
-const STAMP_KEY = 'schema_stamp';
+export const SCHEMA_STAMP = 6;
 
 const inventoryDocumentLinkTables = `
   CREATE TABLE IF NOT EXISTS inventory_document_links (
@@ -253,6 +258,39 @@ export const serviceDateAccountingSchema = `
 
 `;
 
+/**
+ * Template autofill from an operation: which quantity fields come from the operation, which side
+ * of an operation type a role takes, where a field's value comes from, and which operation a
+ * generated document was made from.
+ */
+const operationAutofillTables = `
+  CREATE TABLE IF NOT EXISTS document_template_operation_quantity_fields (
+    template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
+    list_name TEXT NOT NULL,
+    field_name TEXT NOT NULL,
+    PRIMARY KEY (template_id, list_name, field_name)
+  );
+  CREATE TABLE IF NOT EXISTS document_template_role_sides (
+    role_id TEXT NOT NULL REFERENCES document_template_roles(id) ON DELETE CASCADE,
+    operation_type_id TEXT NOT NULL REFERENCES operation_types(id),
+    side TEXT NOT NULL CHECK (side IN ('SOURCE', 'DESTINATION')),
+    PRIMARY KEY (role_id, operation_type_id)
+  );
+  CREATE TABLE IF NOT EXISTS document_template_field_sources (
+    template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
+    operation_type_id TEXT NOT NULL REFERENCES operation_types(id),
+    field_name TEXT NOT NULL,
+    source TEXT NOT NULL CHECK (source IN ('SOURCE', 'DESTINATION', 'OPERATION_DATE', 'DOCUMENT_DATE')),
+    PRIMARY KEY (template_id, operation_type_id, field_name)
+  );
+  CREATE TABLE IF NOT EXISTS generated_document_operations (
+    generated_document_id TEXT PRIMARY KEY NOT NULL REFERENCES generated_documents(id) ON DELETE CASCADE,
+    operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE
+  );
+  CREATE INDEX IF NOT EXISTS generated_document_operations_by_operation
+    ON generated_document_operations(operation_id);
+`;
+
 /** Complete canonical schema, also used to validate isolated transition candidates without opening a transaction. */
 export const baselineSchema = `
   CREATE TABLE IF NOT EXISTS app_metadata (
@@ -450,18 +488,13 @@ export const baselineSchema = `
   ${responsiblePersonAttributeTables}
   ${documentTemplateTables}
   ${locationPersonAssignmentTables}
+  ${operationAutofillTables}
 `;
 
-function readStamp(sqlite: BetterSqlite3.Database): number | null {
-  const row = sqlite.prepare('SELECT value FROM app_metadata WHERE key = ?').get(STAMP_KEY) as
-    { value: string } | undefined;
-  return row ? Number(row.value) : null;
-}
-
 /**
- * The application has not shipped, so there is no migration chain: the schema
- * is created once in its final shape. The stamp is a compatibility marker for
- * backups, not a version counter.
+ * Creates the schema on a new database, and migrates a database whose stamp lies between
+ * `OLDEST_MIGRATABLE_STAMP` and the current one (`schema-migrations.ts`). Any other stamp is
+ * refused with an error. A database that already has the current stamp is left untouched.
  */
 export function createSchema(sqlite: BetterSqlite3.Database): void {
   sqlite.exec(`
@@ -471,11 +504,15 @@ export function createSchema(sqlite: BetterSqlite3.Database): void {
     );
   `);
 
-  const stamp = readStamp(sqlite);
-  if (stamp !== null && stamp !== SCHEMA_STAMP) {
-    throw new Error('База даних несумісна з цією версією застосунку. Створіть нову базу.');
-  }
+  const stamp = readSchemaStamp(sqlite);
   if (stamp === SCHEMA_STAMP) {
+    return;
+  }
+  if (stamp !== null) {
+    if (!isSupportedSchemaStamp(stamp)) {
+      throw new Error('База даних несумісна з цією версією застосунку. Створіть нову базу.');
+    }
+    migrateSchema(sqlite, schemaMigrations);
     return;
   }
 

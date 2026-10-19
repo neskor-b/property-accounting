@@ -1,12 +1,8 @@
 import { Card, Form, Typography } from 'antd';
 import { useId } from 'react';
-import { Controller, type Control } from 'react-hook-form';
-import type {
-  TemplateFieldCaseDto,
-  TemplateFieldKindDto,
-  TemplateFieldRoleDto,
-} from '../../../../shared/document-templates/contract';
+import { Controller, useFormContext } from 'react-hook-form';
 import type { GenerationFormValues } from '../../model/generation-form-schema';
+import type { TemplateSettings } from '../../model/operation-autofill';
 import { fieldAttributeIdAt } from '../../model/template-field-kinds';
 import { fieldsOfSlot, roleFillHint, type FillSlot } from '../../model/template-roles';
 import { RolePicker } from './RolePicker';
@@ -14,13 +10,10 @@ import type { RoleSubject } from './useGenerationInflection';
 import styles from './GenerationForm.module.css';
 
 type Props = {
-  readonly control: Control<GenerationFormValues>;
   // The slots of the fields outside lists, and those fields.
   readonly slots: readonly FillSlot[];
   readonly fields: readonly string[];
-  readonly fieldRoles: readonly TemplateFieldRoleDto[];
-  readonly fieldKinds: readonly TemplateFieldKindDto[];
-  readonly fieldCases: readonly TemplateFieldCaseDto[];
+  readonly settings: TemplateSettings;
   readonly onPick: (input: {
     readonly slot: FillSlot;
     readonly subject: RoleSubject;
@@ -28,16 +21,10 @@ type Props = {
   }) => void;
 };
 
-export function RolesCard({
-  control,
-  slots,
-  fields,
-  fieldRoles,
-  fieldKinds,
-  fieldCases,
-  onPick,
-}: Props) {
+export function RolesCard({ slots, fields, settings, onPick }: Props) {
   const id = useId();
+  const { control } = useFormContext<GenerationFormValues>();
+  const { fieldRoles, fieldKinds, fieldCases } = settings;
 
   return (
     <Card size="small" title="Особи та майно" className={styles.card}>

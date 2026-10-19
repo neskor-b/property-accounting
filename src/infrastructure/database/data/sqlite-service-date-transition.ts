@@ -8,7 +8,8 @@ import type {
   ServiceDateTransitionRepository,
 } from '../../../application/data/ports';
 import { replayPostedOperations } from '../../../domain/operations/balance-stages';
-import { baselineSchema, serviceDateAccountingSchema } from '../create-schema';
+import { serviceDateAccountingSchema } from '../create-schema';
+import { schema5Baseline } from '../schema-5-baseline';
 import { SqliteOperationJournal } from '../operations/sqlite-operation-journal';
 import { SqliteBalanceProjection } from '../operations/sqlite-balance-projection';
 
@@ -73,7 +74,13 @@ function schemaMatches(sqlite: BetterSqlite3.Database, version: 'LEGACY' | 'CURR
   const canonical = new BetterSqlite3(':memory:');
   try {
     // Only the independent scratch connection receives DDL; the candidate is read without changes.
-    canonical.exec(baselineSchema);
+    canonical.exec(`
+      CREATE TABLE IF NOT EXISTS app_metadata (
+        key TEXT PRIMARY KEY NOT NULL,
+        value TEXT NOT NULL
+      );
+    `);
+    canonical.exec(schema5Baseline);
     const expected = schemaObjects(canonical)
       .filter(
         (object) => version === 'CURRENT' || object.tbl_name !== 'operation_line_service_origins',

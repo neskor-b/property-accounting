@@ -1,0 +1,88 @@
+/**
+ * Forward schema migrations. `schemaMigrations` lists one step per stamp, starting at
+ * `OLDEST_MIGRATABLE_STAMP`; `migrateSchema` applies the steps a database still needs, each step
+ * and its stamp bump in one transaction, and throws when a step fails (the database then keeps its
+ * previous stamp and schema). An applied step is never edited: a schema change adds a step and
+ * the same change to the baseline DDL in `create-schema.ts`.
+ */
+import type BetterSqlite3 from 'better-sqlite3';
+
+export const STAMP_KEY = 'schema_stamp';
+
+export const OLDEST_MIGRATABLE_STAMP = 5;
+
+export type SchemaMigration = {
+  /** The stamp this step upgrades from; it leaves the database at `from + 1`. */
+  readonly from: number;
+  readonly sql: string;
+};
+
+export const schemaMigrations: readonly SchemaMigration[] = [
+  {
+    from: 5,
+    sql: `
+      CREATE TABLE document_template_operation_quantity_fields (
+        template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
+        list_name TEXT NOT NULL,
+        field_name TEXT NOT NULL,
+        PRIMARY KEY (template_id, list_name, field_name)
+      );
+      CREATE TABLE document_template_role_sides (
+        role_id TEXT NOT NULL REFERENCES document_template_roles(id) ON DELETE CASCADE,
+        operation_type_id TEXT NOT NULL REFERENCES operation_types(id),
+        side TEXT NOT NULL CHECK (side IN ('SOURCE', 'DESTINATION')),
+        PRIMARY KEY (role_id, operation_type_id)
+      );
+      CREATE TABLE document_template_field_sources (
+        template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
+        operation_type_id TEXT NOT NULL REFERENCES operation_types(id),
+        field_name TEXT NOT NULL,
+        source TEXT NOT NULL CHECK (source IN ('SOURCE', 'DESTINATION', 'OPERATION_DATE', 'DOCUMENT_DATE')),
+        PRIMARY KEY (template_id, operation_type_id, field_name)
+      );
+      CREATE TABLE generated_document_operations (
+        generated_document_id TEXT PRIMARY KEY NOT NULL REFERENCES generated_documents(id) ON DELETE CASCADE,
+        operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE
+      );
+      CREATE INDEX generated_document_operations_by_operation
+        ON generated_document_operations(operation_id);
+    `,
+  },
+];
+
+/** Whether a stamp is within the chain: the oldest migratable one up to the current one. */
+export function isSupportedSchemaStamp(stamp: number): boolean {
+  return (
+    Number.isInteger(stamp) &&
+    stamp >= OLDEST_MIGRATABLE_STAMP &&
+    stamp <= OLDEST_MIGRATABLE_STAMP + schemaMigrations.length
+  );
+}
+
+/** The stored schema stamp, or `null` when the database has none (a database not yet created). */
+export function readSchemaStamp(sqlite: BetterSqlite3.Database): number | null {
+  const row = sqlite.prepare('SELECT value FROM app_metadata WHERE key = ?').get(STAMP_KEY) as
+    { value: string } | undefined;
+  return row ? Number(row.value) : null;
+}
+
+/**
+ * Applies, in order, every step whose `from` equals the current stamp until none matches. The
+ * database must already have a stamp. A failing step rolls back and rethrows.
+ */
+export function migrateSchema(
+  sqlite: BetterSqlite3.Database,
+  steps: readonly SchemaMigration[],
+): void {
+  for (;;) {
+    const stamp = readSchemaStamp(sqlite);
+    const step = steps.find((candidate) => candidate.from === stamp);
+    if (step === undefined) return;
+    sqlite.transaction(() => {
+      sqlite.exec(step.sql);
+      sqlite
+        .prepare('UPDATE app_metadata SET value = ? WHERE key = ?')
+        .run(String(step.from + 1), STAMP_KEY);
+    })();
+  }
+}

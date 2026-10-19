@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import { err, ok, type Result } from '../../domain/result';
 import { openDatabase } from '../database/connection';
 import { SCHEMA_STAMP } from '../database/create-schema';
+import { isSupportedSchemaStamp, readSchemaStamp } from '../database/schema-migrations';
 import { readStructureCheck } from '../database/data/structure-check';
 import { decodeBackupContainer } from './backup-container';
 
@@ -18,13 +19,12 @@ type RecoveryFailure = {
 };
 type RecoveryResult = Result<{ readonly preservedPath: string }, RecoveryFailure>;
 
-function verifyDatabase(path: string): boolean {
+/** Whether the file has a stamp `accepts` allows and passes the structure check. */
+function verifyDatabase(path: string, accepts: (stamp: number) => boolean): boolean {
   const sqlite = new BetterSqlite3(path, { readonly: true, fileMustExist: true });
   try {
-    const stamp = sqlite
-      .prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'")
-      .get() as { value: string } | undefined;
-    if (stamp?.value !== String(SCHEMA_STAMP)) return false;
+    const stamp = readSchemaStamp(sqlite);
+    if (stamp === null || !accepts(stamp)) return false;
     const check = readStructureCheck(sqlite);
     return check.pages.status === 'OK' && check.references.status === 'OK';
   } finally {
@@ -88,15 +88,17 @@ function replaceStartupDatabase(
       openDatabase(candidatePath).close();
     } else if (input.source.kind === 'BACKUP_CONTAINER') {
       const decoded = decodeBackupContainer(readFileSync(input.source.path), {
-        schemaStamp: SCHEMA_STAMP,
+        supportsSchemaStamp: isSupportedSchemaStamp,
       });
       if (!decoded.ok) return incompatible();
       writeFileSync(candidatePath, decoded.value.body, { flag: 'wx' });
+      openDatabase(candidatePath).close();
     } else {
-      if (!verifyDatabase(input.source.path)) return incompatible();
+      if (!verifyDatabase(input.source.path, isSupportedSchemaStamp)) return incompatible();
       snapshotDatabase(input.source.path, candidatePath);
+      openDatabase(candidatePath).close();
     }
-    if (!verifyDatabase(candidatePath)) return incompatible();
+    if (!verifyDatabase(candidatePath, (stamp) => stamp === SCHEMA_STAMP)) return incompatible();
 
     // Keep the original SQLite file together with WAL/SHM: an incompatible schema
     // cannot be safely packed through the current schema's backup use case.

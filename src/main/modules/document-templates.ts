@@ -1,5 +1,9 @@
 import { DocumentTemplateQueries } from '../../application/document-templates/document-template-queries';
 import { SqliteDocumentTemplateReader } from '../../infrastructure/database/document-templates/sqlite-document-template-reader';
+import { TemplateAutofillQueries } from '../../application/document-templates/template-autofill-queries';
+import { SqliteTemplateAutofillReader } from '../../infrastructure/database/document-templates/sqlite-template-autofill-reader';
+import { SqliteInventoryReader } from '../../infrastructure/database/inventory/sqlite-inventory-reader';
+import { SqliteResponsiblePeopleReader } from '../../infrastructure/database/responsible-people/sqlite-responsible-people-reader';
 import { createHash } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
 import { GenerateDocument } from '../../application/document-templates/generate-document';
@@ -8,6 +12,7 @@ import { InflectTemplateValues } from '../../application/document-templates/infl
 import { TemplateCommands } from '../../application/document-templates/template-commands';
 import { TemplateRoleCommands } from '../../application/document-templates/template-role-commands';
 import { SqliteGeneratedDocumentWriter } from '../../infrastructure/database/document-templates/sqlite-generated-document-writer';
+import { SqliteTemplateAutofillWriter } from '../../infrastructure/database/document-templates/sqlite-template-autofill-writer';
 import { SqliteTemplateWriter } from '../../infrastructure/database/document-templates/sqlite-template-writer';
 import { DocxtemplaterTemplateEngine } from '../../infrastructure/docx/docxtemplater-template-engine';
 import { ShevchenkoInflector } from '../../infrastructure/inflection/shevchenko-inflector';
@@ -53,6 +58,7 @@ export type DocumentTemplatesModule = {
     DocumentTemplateQueries,
     'listTemplates' | 'getTemplate' | 'readOriginal' | 'listGenerated' | 'getValues' | 'readFile'
   >;
+  readonly autofill: Pick<TemplateAutofillQueries, 'forDocument'>;
   readonly desktop: ModuleContext['dialogs'] & ModuleContext['fileAccess'];
 };
 
@@ -70,9 +76,22 @@ export function createDocumentTemplatesModule(
     }),
     roles: new TemplateRoleCommands(context.transactions, templates, engine),
     inflection: new InflectTemplateValues(new ShevchenkoInflector()),
-    generation: new GenerateDocument(context.transactions, templates, generated, engine),
+    generation: new GenerateDocument(
+      context.transactions,
+      templates,
+      generated,
+      new SqliteTemplateAutofillWriter(),
+      engine,
+    ),
     generated: new GeneratedDocumentCommands(context.transactions, generated),
     queries: new DocumentTemplateQueries(new SqliteDocumentTemplateReader(context.sqlite), engine),
+    autofill: new TemplateAutofillQueries(
+      new SqliteDocumentTemplateReader(context.sqlite),
+      new SqliteTemplateAutofillReader(context.sqlite),
+      new SqliteInventoryReader(context.sqlite),
+      new SqliteResponsiblePeopleReader(context.sqlite),
+      engine,
+    ),
     desktop: { ...context.dialogs, ...context.fileAccess },
   };
 }
@@ -123,6 +142,7 @@ export function registerDocumentTemplatesIpc(
     module.roles.delete({ templateId: id, roleId }),
   );
   handle(documentTemplatesChannels.inflect, ({ items }) => module.inflection.inflect(items));
+  handle(documentTemplatesChannels.autofill, (request) => module.autofill.forDocument(request));
 
   handle(generatedDocumentsChannels.generate, (request) => module.generation.generate(request));
   handle(generatedDocumentsChannels.list, (request) => module.queries.listGenerated(request));

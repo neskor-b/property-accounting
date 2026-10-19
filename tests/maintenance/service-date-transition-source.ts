@@ -10,7 +10,6 @@ import { TransitionServiceDateShares } from '../../src/application/data/transiti
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { SqliteServiceDateTransitionRepository } from '../../src/infrastructure/database/data/sqlite-service-date-transition';
 import { encodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
-import { SCHEMA_STAMP } from '../../src/infrastructure/database/create-schema';
 
 /** Online-snapshots a readonly SQLite source (including WAL) into a fresh private candidate.
  * Publishes a sealed .pabak only after transaction, integrity, references, replay and holder totals pass.
@@ -50,7 +49,7 @@ export async function transitionServiceDateSource(input: {
     writeFileSync(
       sealedPath,
       encodeBackupContainer({
-        schemaStamp: SCHEMA_STAMP,
+        schemaStamp: 5,
         createdAt: new Date().toISOString(),
         body,
       }),

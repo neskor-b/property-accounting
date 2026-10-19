@@ -69,7 +69,7 @@ export function encodeBackupContainer(input: {
  */
 export function decodeBackupContainer(
   container: Buffer,
-  expected: { readonly schemaStamp: number },
+  expected: { readonly supportsSchemaStamp: (stamp: number) => boolean },
 ): Result<{ readonly header: BackupHeader; readonly body: Buffer }, BackupDecodeFailure> {
   const terminator = container
     .subarray(0, Math.min(container.byteLength, MAXIMUM_HEADER_BYTES))
@@ -90,7 +90,7 @@ export function decodeBackupContainer(
   if (body.byteLength !== header.byteLength || checksumOf(body) !== header.checksum.value) {
     return err({ reason: 'CHECKSUM_MISMATCH' });
   }
-  if (header.schemaStamp !== expected.schemaStamp) {
+  if (!expected.supportsSchemaStamp(header.schemaStamp)) {
     return err({ reason: 'SCHEMA_MISMATCH', schemaStamp: header.schemaStamp });
   }
 
