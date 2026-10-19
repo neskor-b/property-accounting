@@ -19,9 +19,10 @@ const origins: Readonly<
   EDITED: { text: 'змінено вручну', color: 'gold', Icon: EditOutlined },
 };
 
-// An empty operation value (a person without the attribute) shows nothing: there is no value to label.
-function originOf(cell: GenerationCell): CellOrigin | null {
-  if (cell.value.trim() === '') return null;
+// A field-array removal notifies existing watchers before their cells unmount.
+// Missing cells and empty operation values have no origin to display.
+function originOf(cell: GenerationCell | undefined): CellOrigin | null {
+  if (cell === undefined || cell.value.trim() === '') return null;
   if (isOperationValue(cell)) return 'OPERATION';
   return cell.fromOperation && hasManualText(cell) ? 'EDITED' : null;
 }
