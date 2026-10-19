@@ -14,5 +14,10 @@
       "Read(//tmp/**)"
     ],
     "deny": ["Read(./.env)", "Read(./.env.*)", "Bash(rm -rf*)"]
-  }
+  },
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "includeCoAuthoredBy": false
 }

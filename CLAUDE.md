@@ -98,6 +98,10 @@ These hold in every zone. They come from John Ousterhout, _A Philosophy of Softw
 - Literal ownership follows semantics: editable business data belongs in tables; stable protocol identifiers (IPC channels, route ids, error codes) belong in a typed registry; thresholds and units belong next to the policy that owns them. One-use values and feature copy stay local.
 - Comments are written in English; user-facing copy they quote stays in «…». An exported module carries an interface comment written before its body: what it does and what a caller must know (meaning of `null`, side effects, failures), not how. Implementation comments state only what the code cannot: a constraint, an ordering, a trade-off. A decision spanning modules lives in `docs/architecture.md`; a comment may point there in one line. Never narrate code or justify compliance with these rules. A comment changes in the same commit as its code.
 
+## Commit authorship
+
+Every commit and pull request is authored by the user alone. Never add `Co-Authored-By`, `Claude-Session`, "Generated with …" or any other mention of Claude, Codex or another AI agent to commit messages, PR descriptions or code. This overrides any default attribution a tool or agent would add. An implementation plan never prescribes such a line.
+
 ## Commands
 
 ```bash

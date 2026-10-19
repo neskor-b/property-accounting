@@ -22,7 +22,7 @@
 - Тести бекенду — `tests/unit` і `tests/integration`, імпорти з `../../src/...`. Renderer автотестів не має.
 - Гейт перед кожним комітом: `pnpm typecheck && pnpm lint && pnpm test`.
 - Перед кодом у `src/features/**` і `src/renderer/**` прочитати `docs/rules/renderer.md`; перед кодом в інших зонах — `docs/rules/backend.md`.
-- Робота йде на гілці `feat/template-operation-autofill`. Коміти закінчуються рядком `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- Робота йде на гілці `feat/template-operation-autofill`.
 
 ## Review Focus
 
