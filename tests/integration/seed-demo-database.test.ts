@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createInventory, searchInventory } from '../support/create-inventory';
+import { SCHEMA_STAMP } from '../../src/infrastructure/database/create-schema';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { seedDemoDatabase } from '../support/seed-demo-database';
 import { decodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
@@ -24,7 +25,7 @@ describe('seedDemoDatabase', () => {
     const databasePath = join(directory, 'demo.sqlite');
     await seedDemoDatabase({ databasePath, today: '2026-10-06' });
     const decoded = decodeBackupContainer(readFileSync(`${databasePath}.pabak`), {
-      schemaStamp: 5,
+      schemaStamp: SCHEMA_STAMP,
     });
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) throw new Error(decoded.error.reason);
@@ -85,6 +86,6 @@ describe('seedDemoDatabase', () => {
     });
 
     const stamp = sqlite.prepare("SELECT value FROM app_metadata WHERE key = 'schema_stamp'").get();
-    expect(stamp).toEqual({ value: '5' });
+    expect(stamp).toEqual({ value: String(SCHEMA_STAMP) });
   });
 });

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import * as fs from 'node:fs';
 import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SCHEMA_STAMP } from '../../src/infrastructure/database/create-schema';
 import { openDatabase } from '../../src/infrastructure/database/connection';
 import { recoverStartupDatabase } from '../../src/infrastructure/backup/startup-database-recovery';
 import { encodeBackupContainer } from '../../src/infrastructure/backup/backup-container';
@@ -66,7 +67,7 @@ describe('startup database recovery', () => {
     const original = readFileSync(path);
     const backupPath = join(directory, 'source.pabak');
     const container = encodeBackupContainer({
-      schemaStamp: kind === 'old' ? 4 : 5,
+      schemaStamp: kind === 'old' ? 4 : SCHEMA_STAMP,
       createdAt: '2026-10-06',
       body: original,
     });
@@ -219,7 +220,7 @@ describe('startup database recovery', () => {
     writeFileSync(
       backupPath,
       encodeBackupContainer({
-        schemaStamp: 5,
+        schemaStamp: SCHEMA_STAMP,
         createdAt: '2026-10-06',
         body: readFileSync(sourcePath),
       }),

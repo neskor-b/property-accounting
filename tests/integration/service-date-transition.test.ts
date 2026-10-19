@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLegacySchema } from '../support/service-date-legacy-database';
-import { createSchema } from '../../src/infrastructure/database/create-schema';
+import { createSchema5Database } from '../support/schema-5-database';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { SqliteServiceDateTransitionRepository } from '../../src/infrastructure/database/data/sqlite-service-date-transition';
 import { TransitionServiceDateShares } from '../../src/application/data/transition-service-date-shares';
@@ -119,7 +119,7 @@ describe('controlled service-date transition', () => {
     ).toEqual(posted);
     expect(rows(sqlite, 'documents')).toEqual(documents);
     const fresh = database();
-    createSchema(fresh);
+    createSchema5Database(fresh);
     expect(schema(sqlite)).toEqual(schema(fresh));
   });
   it('duplicate draft dates merge preserving origins and both launch deletion protections', async () => {
@@ -259,7 +259,7 @@ describe('controlled service-date transition', () => {
   });
   it('current schema returns ALREADY_CURRENT without writes', async () => {
     const sqlite = database();
-    createSchema(sqlite);
+    createSchema5Database(sqlite);
     const before = sqlite.serialize();
     expect(await execute(sqlite)).toEqual({
       ok: true,
@@ -274,7 +274,7 @@ describe('controlled service-date transition', () => {
       const source = join(directory, 'missing-table.sqlite');
       const output = join(directory, 'refused.pabak');
       const sqlite = version === 'LEGACY' ? legacy(source) : database(source);
-      if (version === 'CURRENT') createSchema(sqlite);
+      if (version === 'CURRENT') createSchema5Database(sqlite);
       sqlite.exec('DROP TABLE document_template_field_cases');
       const candidateBefore = sqlite.serialize();
       expect(await execute(sqlite)).toMatchObject({
