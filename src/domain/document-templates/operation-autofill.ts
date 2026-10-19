@@ -29,6 +29,10 @@ export type AutofillTargets = {
   readonly lists: readonly string[];
 };
 
+/**
+ * Lists the blocks of a template form that an operation can fill. `roleIds` follow the order of
+ * the `roles` the caller passes; fields and lists follow form order.
+ */
 export function autofillTargetsOf(input: {
   form: TemplateForm;
   fieldKinds: readonly TemplateFieldKindSetting[];
@@ -72,7 +76,7 @@ export type SavedAutofillChoices = {
   readonly fieldSources: ReadonlyMap<string, HolderSide | DateSource>;
 };
 export type AutofillStatus = 'FILLED' | 'CHOOSE' | 'MISSING';
-export type ResolvedTarget<Option> = {
+type ResolvedTarget<Option> = {
   readonly status: AutofillStatus;
   readonly options: readonly Option[];
   readonly chosen: Option | null;
@@ -118,6 +122,10 @@ function savedSide(
   return sides.find((side) => side === saved);
 }
 
+/**
+ * Resolves every target against one operation and the saved choices; pure. `roles` in the result
+ * follow the order of `targets.roleIds`; the other targets keep the order of `targets`.
+ */
 export function resolveOperationAutofill(input: {
   targets: AutofillTargets;
   operation: AutofillOperation;

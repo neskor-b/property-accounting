@@ -15,7 +15,9 @@ function container(): Buffer {
 
 describe('backup container', () => {
   it('round-trips the body and the header', () => {
-    const decoded = decodeBackupContainer(container(), { supportsSchemaStamp: (stamp) => stamp === 2 });
+    const decoded = decodeBackupContainer(container(), {
+      supportsSchemaStamp: (stamp) => stamp === 2,
+    });
 
     expect(decoded.ok).toBe(true);
     if (!decoded.ok) return;
@@ -30,7 +32,11 @@ describe('backup container', () => {
   });
 
   it('refuses a file that is not a backup', () => {
-    expect(decodeBackupContainer(Buffer.from('що завгодно', 'utf8'), { supportsSchemaStamp: (stamp) => stamp === 2 })).toEqual({
+    expect(
+      decodeBackupContainer(Buffer.from('що завгодно', 'utf8'), {
+        supportsSchemaStamp: (stamp) => stamp === 2,
+      }),
+    ).toEqual({
       ok: false,
       error: { reason: 'NOT_A_BACKUP' },
     });
@@ -58,7 +64,9 @@ describe('backup container', () => {
     const whole = container();
 
     expect(
-      decodeBackupContainer(whole.subarray(0, whole.byteLength - 4), { supportsSchemaStamp: (stamp) => stamp === 2 }),
+      decodeBackupContainer(whole.subarray(0, whole.byteLength - 4), {
+        supportsSchemaStamp: (stamp) => stamp === 2,
+      }),
     ).toEqual({ ok: false, error: { reason: 'CHECKSUM_MISMATCH' } });
   });
 
@@ -73,7 +81,9 @@ describe('backup container', () => {
   });
 
   it('refuses a backup made against another schema', () => {
-    expect(decodeBackupContainer(container(), { supportsSchemaStamp: (stamp) => stamp === 3 })).toEqual({
+    expect(
+      decodeBackupContainer(container(), { supportsSchemaStamp: (stamp) => stamp === 3 }),
+    ).toEqual({
       ok: false,
       error: { reason: 'SCHEMA_MISMATCH', schemaStamp: 2 },
     });
@@ -82,7 +92,9 @@ describe('backup container', () => {
   it('refuses a header longer than the bounded prefix', () => {
     const oversized = Buffer.concat([Buffer.from(' '.repeat(9 * 1024), 'utf8'), container()]);
 
-    expect(decodeBackupContainer(oversized, { supportsSchemaStamp: (stamp) => stamp === 2 })).toEqual({
+    expect(
+      decodeBackupContainer(oversized, { supportsSchemaStamp: (stamp) => stamp === 2 }),
+    ).toEqual({
       ok: false,
       error: { reason: 'NOT_A_BACKUP' },
     });

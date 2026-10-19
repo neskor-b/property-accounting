@@ -1,7 +1,26 @@
-import type { TemplateSummaryDto, GeneratedDocumentSummaryDto, GeneratedDocumentSearchRequest } from '../../shared/document-templates/contract';
+import type {
+  TemplateSummaryDto,
+  GeneratedDocumentSummaryDto,
+  GeneratedDocumentSearchRequest,
+} from '../../shared/document-templates/contract';
 import type { StorageFailure } from '../storage-failure';
-import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting, TemplateFieldRoleSetting, GenerationSource, TemplateMarkupError, TemplateRole, TemplateTag } from '../../domain/document-templates';
-import type { GrammaticalCase, GrammaticalGender, IndirectCase, PersonNameParts } from '../../domain/inflection';
+import type {
+  TemplateFieldAddress,
+  TemplateFieldCaseSetting,
+  TemplateFieldKind,
+  TemplateFieldKindSetting,
+  TemplateFieldRoleSetting,
+  GenerationSource,
+  TemplateMarkupError,
+  TemplateRole,
+  TemplateTag,
+} from '../../domain/document-templates';
+import type {
+  GrammaticalCase,
+  GrammaticalGender,
+  IndirectCase,
+  PersonNameParts,
+} from '../../domain/inflection';
 import type { Result } from '../../domain/result';
 import type { MovementPrimitive } from '../../domain/operations/movement';
 
@@ -135,19 +154,10 @@ export interface Inflector {
 
 /** Non-transactional stored records for template screens and file actions. */
 export interface DocumentTemplateReader {
-  findTemplate(
-    id: string,
-  ): Result<StoredTemplate | null, StorageFailure>;
-  findSummary(
-    id: string,
-  ): Result<TemplateSummary | null, StorageFailure>;
-  listTemplates(): Result<
-    readonly TemplateListSource[],
-    StorageFailure
-  >;
-  settings(
-    id: string,
-  ): Result<
+  findTemplate(id: string): Result<StoredTemplate | null, StorageFailure>;
+  findSummary(id: string): Result<TemplateSummary | null, StorageFailure>;
+  listTemplates(): Result<readonly TemplateListSource[], StorageFailure>;
+  settings(id: string): Result<
     {
       listFieldKinds: readonly TemplateFieldKindSetting[];
       listFieldCases: readonly TemplateFieldCaseSetting[];
@@ -156,18 +166,14 @@ export interface DocumentTemplateReader {
     },
     StorageFailure
   >;
-  findGenerated(
-    id: string,
-  ): Result<StoredGeneratedDocument | null, StorageFailure>;
+  findGenerated(id: string): Result<StoredGeneratedDocument | null, StorageFailure>;
   listGenerated(
     search: GeneratedDocumentSearch,
-  ): Result<
-    { items: readonly GeneratedDocumentSummary[]; total: number },
-    StorageFailure
-  >;
+  ): Result<{ items: readonly GeneratedDocumentSummary[]; total: number }, StorageFailure>;
 }
 
 type AutofillHolderRecord = { locationId: string; locationName: string; personId: string | null };
+/** One movement operation of a document as the autofill reads it; `source` and `destination` depend on the mechanism. */
 export type AutofillOperationRecord = {
   id: string;
   operationTypeId: string;
@@ -193,6 +199,7 @@ export interface TemplateAutofillReader {
     { documentDate: string | null; operations: readonly AutofillOperationRecord[] } | null,
     StorageFailure
   >;
+  /** The remembered side of each role and source of each field of this template, per operation type. */
   savedChoices(input: {
     templateId: string;
   }): Result<
@@ -218,6 +225,7 @@ export interface TemplateAutofillWriter<Transaction> {
     transaction: Transaction,
     input: { templateId: string; operationTypeId: string; source: GenerationSource },
   ): void;
+  /** Links a newly stored generated file to the operation it was filled from. */
   recordSourceOperation(
     transaction: Transaction,
     input: { generatedDocumentId: string; operationId: string },

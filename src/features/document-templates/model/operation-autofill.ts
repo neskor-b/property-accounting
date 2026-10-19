@@ -45,7 +45,7 @@ export type AutofillTargetKey =
   `role:${string}` | `location:${string}` | `date:${string}` | 'inventory' | `list:${string}`;
 
 /** The sides an operation's mechanism has, named as the operation wizard names them. */
-export const holderSideLabels: Readonly<
+const holderSideLabels: Readonly<
   Record<MovementPrimitive, Readonly<Partial<Record<HolderSideDto, string>>>>
 > = {
   INCOMING: { DESTINATION: 'Надходить до' },
@@ -55,7 +55,7 @@ export const holderSideLabels: Readonly<
   DECOMMISSION: { SOURCE: 'Тримач' },
 };
 
-export const dateSourceLabels: Readonly<Record<DateSourceDto, string>> = {
+const dateSourceLabels: Readonly<Record<DateSourceDto, string>> = {
   OPERATION_DATE: 'Дата операції',
   DOCUMENT_DATE: 'Дата документа',
 };
@@ -67,7 +67,7 @@ const operationStateLabels: Readonly<Record<AutofillOperationDto['state'], strin
 
 /** «Видача в підрозділ · 12.10.2026 · Проведена — доступно для заповнення: 5 з 6» (specification
  * §8.8 «Подання автозаповнення»); the reachable count is the targets filled or offering a choice. */
-export function operationOptionLabel(operation: AutofillOperationDto): string {
+function operationOptionLabel(operation: AutofillOperationDto): string {
   const { filled, choose, total } = operation.coverage;
   return `${operation.operationTypeName} · ${formatDate(operation.operationDate)} · ${operationStateLabels[operation.state]} — доступно для заповнення: ${filled + choose} з ${total}`;
 }
@@ -101,7 +101,7 @@ export function operationOptionLabels(
 }
 
 /** «Звідки: Петренко П. П. · Склад №2» for a role, «Куди: 1 рота» for a location field. */
-export function holderOptionLabel(input: {
+function holderOptionLabel(input: {
   primitive: MovementPrimitive;
   holder: AutofillHolderDto;
   withPerson: boolean;
@@ -261,7 +261,7 @@ const rowsOfOperationForms = { one: 'рядка', few: 'рядків', many: 'р
 const shownRowNumbers = 10;
 
 /** What a list says about its operation rows: the count above the table, the gaps below it. */
-export type OperationRowsNotice = {
+type OperationRowsNotice = {
   /** «Рядків з операції: 24»; `null` while the list holds no row of the current source. */
   readonly count: string | null;
   /** One line per inventory column with empty cells in rows of the source, naming those rows by
@@ -294,7 +294,7 @@ export function operationRowsNotice(input: {
 }
 
 /** A field outside lists that a target fills, with what decides its text. */
-export type TargetCell = {
+type TargetCell = {
   readonly index: number;
   readonly path: `fields.${number}`;
   readonly kind: TemplateFieldKind;
@@ -455,7 +455,7 @@ export type TargetFill = {
 
 /** The part of the form a target's fill depends on; `listsFromOperation` says, per list, whether
  * it holds a row of the current source. */
-export type TargetFillValues = Pick<GenerationFormValues, 'fields' | 'rolePicks'> & {
+type TargetFillValues = Pick<GenerationFormValues, 'fields' | 'rolePicks'> & {
   readonly listsFromOperation: readonly boolean[];
 };
 

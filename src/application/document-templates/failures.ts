@@ -1,4 +1,8 @@
-import type { GenerationValuesError, TemplateMarkupError, TemplateRoleFailure } from '../../domain/document-templates';
+import type {
+  GenerationValuesError,
+  TemplateMarkupError,
+  TemplateRoleFailure,
+} from '../../domain/document-templates';
 import type { TemplateSourceError, TemplateRenderError } from './ports';
 import type { CatalogValueOverflow, StorageFailure } from '../storage-failure';
 

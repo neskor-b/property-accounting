@@ -101,10 +101,11 @@ export class GenerateDocument<Transaction = unknown> {
             recordId: input.documentId,
           });
         }
-        const sourceOperation = input.source
-          ? this.autofill.findOperation(transaction, { operationId: input.source.operationId })
-          : null;
+        let validSource: { operationTypeId: string; source: GenerationSource } | null = null;
         if (input.source) {
+          const sourceOperation = this.autofill.findOperation(transaction, {
+            operationId: input.source.operationId,
+          });
           const targets = autofillTargetsOf({
             form: form.value,
             fieldKinds: this.templates.listFieldKinds(transaction, { templateId: template.id }),
@@ -120,6 +121,7 @@ export class GenerateDocument<Transaction = unknown> {
               code: 'GENERATION_SOURCE_INVALID',
               message: 'Операцію-джерело не знайдено серед операцій документа',
             });
+          validSource = { operationTypeId: sourceOperation.operationTypeId, source: input.source };
         }
         const fileName = fileNameForTitle(title);
         const stored = this.generated.insert(transaction, {
@@ -133,15 +135,15 @@ export class GenerateDocument<Transaction = unknown> {
             inputValuesJson: JSON.stringify(input.values),
           },
         });
-        if (input.source && sourceOperation) {
+        if (validSource) {
           this.autofill.saveChoices(transaction, {
             templateId: template.id,
-            operationTypeId: sourceOperation.operationTypeId,
-            source: input.source,
+            operationTypeId: validSource.operationTypeId,
+            source: validSource.source,
           });
           this.autofill.recordSourceOperation(transaction, {
             generatedDocumentId: stored.id,
-            operationId: input.source.operationId,
+            operationId: validSource.source.operationId,
           });
         }
         return ok({ id: stored.id, fileName });
