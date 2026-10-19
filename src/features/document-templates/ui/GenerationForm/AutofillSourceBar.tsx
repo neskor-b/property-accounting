@@ -198,12 +198,6 @@ export function AutofillSourceBar({
               <Typography.Text type="secondary">Заповнення з операції…</Typography.Text>
             </Flex>
           ) : null}
-          {application.status === 'undecided' && isDirty ? (
-            <Typography.Text>
-              Ви вже почали заповнювати форму, тому операцію не підставлено автоматично. Оберіть
-              джерело, щоб підставити її дані.
-            </Typography.Text>
-          ) : null}
           {changedOverEdits && selected !== null ? (
             <Typography.Text>
               Операцію змінено. Ручні правки збережено — перевірте їх відповідність новій операції.
