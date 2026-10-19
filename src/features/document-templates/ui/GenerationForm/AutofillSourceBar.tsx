@@ -101,7 +101,7 @@ export function AutofillSourceBar({
     void autofill.selectOperation(value);
   }
 
-  if (source.isLoading)
+  if (source.isLoading || (source.isFetching && application.status === 'undecided'))
     return (
       <div className={styles.wide} role="status">
         <Flex align="center" gap="small">

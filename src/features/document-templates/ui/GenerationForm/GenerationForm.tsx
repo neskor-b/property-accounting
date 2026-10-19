@@ -135,10 +135,11 @@ function GenerationFormContent({
     if (first === undefined || isDirty || autofill.application.status !== 'undecided') return;
     void autofill.selectOperation(first.id);
   });
-  // Cached operations can arrive on mount; child writes wait for RHF subscriptions to be ready.
+  // A new session waits for the current read: cached operations may predate a document edit.
+  // Child writes also wait for RHF subscriptions to be ready.
   useEffect(() => {
-    if (isReady && source.data !== undefined) applyDefaultSource(source.data);
-  }, [isReady, source.data]);
+    if (isReady && source.isSuccess && !source.isFetching) applyDefaultSource(source.data);
+  }, [isReady, source.data, source.isSuccess, source.isFetching]);
 
   async function submit(values: GenerationFormSubmitValues): Promise<void> {
     if (autofill.application.status === 'applying') return;

@@ -124,6 +124,13 @@ export function isBlankRow(row: GenerationRow): boolean {
   );
 }
 
+/** Empty values for every role registered in one scope, before any picker mounts. */
+export function emptyRolePicks(keys: readonly (string | null)[]): Record<string, string> {
+  return Object.fromEntries(
+    keys.filter((key): key is string => key !== null).map((key) => [key, '']),
+  );
+}
+
 /** Creates a complete RHF baseline, including empty picks for every registered role. */
 export function initialGenerationFormValues(
   template: DocumentTemplateDetailsDto,
@@ -131,7 +138,7 @@ export function initialGenerationFormValues(
 ): GenerationFormValues {
   const { form } = template;
   const picksFor = (list: string | null, fields: readonly string[]) =>
-    Object.fromEntries(fillSlots({ ...template, list, fields }).map((slot) => [slot.key, '']));
+    emptyRolePicks(fillSlots({ ...template, list, fields }).map((slot) => slot.key));
   return {
     title: `${template.template.name} — ${new Intl.DateTimeFormat('uk-UA').format(new Date())}`,
     rolePicks: picksFor(null, form.fields),

@@ -190,7 +190,7 @@ export function useOperationAutofill(input: {
       const kept = rows.flatMap((row) => rowWithoutOperationValues(row, slotKeys) ?? []);
       let end = kept.length;
       while (lines.length > 0 && end > 0 && isBlankRow(kept[end - 1])) end -= 1;
-      const added: readonly GenerationRow[] = rowsOfOperation({ kinds, lines });
+      const added: readonly GenerationRow[] = rowsOfOperation({ kinds, lines, slotKeys });
       inflection.writeRows(listIndex, [...kept.slice(0, end), ...added]);
     });
   }

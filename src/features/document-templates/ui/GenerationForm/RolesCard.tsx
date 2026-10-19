@@ -48,6 +48,7 @@ export function RolesCard({ slots, fields, settings, onPick }: Props) {
               <Controller
                 name={`rolePicks.${slot.key}`}
                 control={control}
+                defaultValue=""
                 render={({ field }) => (
                   <RolePicker
                     id={`${id}-${slot.key}`}

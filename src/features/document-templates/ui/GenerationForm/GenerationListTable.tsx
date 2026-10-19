@@ -15,6 +15,7 @@ import type { InventorySummaryDto } from '../../../../shared/inventory/contract'
 import { InventoryItemsPicker } from '../../../inventory';
 import {
   emptyCell,
+  emptyRolePicks,
   listCellPath,
   isBlankRow,
   type GenerationFormValues,
@@ -112,7 +113,10 @@ export function GenerationListTable({
           fromOperation: false,
         };
       }),
-      rolePicks: { [slot.key]: item.id },
+      rolePicks: {
+        ...emptyRolePicks(slots.map((candidate) => candidate.key)),
+        [slot.key]: item.id,
+      },
       fromOperation: false,
     };
   }
@@ -159,6 +163,7 @@ export function GenerationListTable({
         <Controller
           name={`lists.${listIndex}.rows.${rowIndex}.rolePicks.${slot.key}`}
           control={control}
+          defaultValue=""
           render={({ field }) => (
             <RolePicker
               ariaLabel={`${name}, рядок ${rowIndex + 1}, «${slot.name}»`}
@@ -315,7 +320,11 @@ export function GenerationListTable({
             block
             icon={<PlusOutlined aria-hidden="true" />}
             onClick={() =>
-              append({ cells: columns.map(() => emptyCell()), rolePicks: {}, fromOperation: false })
+              append({
+                cells: columns.map(() => emptyCell()),
+                rolePicks: emptyRolePicks(slots.map((slot) => slot.key)),
+                fromOperation: false,
+              })
             }
           >
             Додати рядок

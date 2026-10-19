@@ -16,6 +16,8 @@ import type {
 import type { MovementPrimitive } from '../../../shared/operations/movement';
 import {
   emptyCell,
+  emptyRolePicks,
+  isBlankRow,
   fieldCellPath,
   isOperationValue,
   type GenerationCell,
@@ -238,21 +240,25 @@ export function rowWithoutOperationValues(
   slotKeys: readonly (string | null)[],
 ): GenerationRow | null {
   const cleared = withoutOperationValues({ cells: row.cells, rolePicks: row.rolePicks, slotKeys });
-  if (row.fromOperation && !cleared.cells.some(isFilled)) return null;
-  return { cells: [...cleared.cells], rolePicks: cleared.rolePicks, fromOperation: false };
+  const kept = { cells: [...cleared.cells], rolePicks: cleared.rolePicks, fromOperation: false };
+  return row.fromOperation && isBlankRow(kept) ? null : kept;
 }
 
 /** A row for every operation line, in the operation's order; a card in several lines gives several rows. */
 export function rowsOfOperation(input: {
   kinds: readonly TemplateFieldKind[];
   lines: readonly AutofillLineDto[];
+  slotKeys: readonly (string | null)[];
 }): readonly GenerationRow[] {
   return input.lines.map((line) => ({
     cells: input.kinds.map((kind) => {
       const value = lineValue(line, kind);
       return value === null ? emptyCell() : operationCell(value);
     }),
-    rolePicks: { inventory: line.item.id },
+    rolePicks: {
+      ...emptyRolePicks(input.slotKeys),
+      ...(input.slotKeys.includes('inventory') ? { inventory: line.item.id } : {}),
+    },
     fromOperation: true,
   }));
 }
