@@ -1,11 +1,12 @@
 import type { GenerationValuesError, TemplateMarkupError, TemplateRoleFailure } from '../../domain/document-templates';
 import type { TemplateSourceError, TemplateRenderError } from './ports';
-import type { StorageFailure } from '../storage-failure';
+import type { CatalogValueOverflow, StorageFailure } from '../storage-failure';
 
 /** Expected refusals of template setup and generation; unexpected defects propagate to IPC. */
 export type TemplateFailure =
   | { code: 'INFLECTION_FAILED'; message: 'Не вдалося відмінити значення' }
   | StorageFailure
+  | CatalogValueOverflow
   | TemplateSourceError
   | TemplateMarkupError
   | TemplateRenderError

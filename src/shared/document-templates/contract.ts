@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { defineChannel } from '../ipc/channel';
 import { identifierSchema } from '../ipc/identifier';
+import type { InventorySummaryDto } from '../inventory/contract';
+import type { OperationStateDto } from '../operations/contract';
+import type { MovementPrimitive } from '../operations/movement';
+import type { ResponsiblePersonDto } from '../responsible-people/contract';
 
 export type TemplateSummaryDto = {
   readonly id: string;
@@ -73,6 +77,48 @@ export type GeneratedDocumentValuesDto = {
     lists: Record<string, Record<string, string>[]>;
   };
   readonly discardedLabels: readonly string[];
+};
+export type HolderSideDto = 'SOURCE' | 'DESTINATION';
+export type DateSourceDto = 'OPERATION_DATE' | 'DOCUMENT_DATE';
+type ResolvedTargetDto<Option> = {
+  readonly status: 'FILLED' | 'CHOOSE' | 'MISSING';
+  readonly options: readonly Option[];
+  readonly chosen: Option | null;
+  readonly fromSavedChoice: boolean;
+};
+export type AutofillHolderDto = {
+  readonly side: HolderSideDto;
+  readonly locationId: string;
+  readonly locationName: string;
+  readonly person: ResponsiblePersonDto | null;
+};
+export type AutofillLineDto = {
+  readonly lineId: string;
+  readonly item: InventorySummaryDto;
+  readonly quantityMilli: number;
+};
+export type AutofillOperationDto = {
+  readonly id: string;
+  readonly operationTypeId: string;
+  readonly operationTypeName: string;
+  readonly primitive: MovementPrimitive;
+  readonly state: OperationStateDto;
+  readonly operationDate: string;
+  readonly holders: readonly AutofillHolderDto[];
+  readonly lines: readonly AutofillLineDto[];
+  readonly roles: readonly ({ readonly roleId: string } & ResolvedTargetDto<HolderSideDto>)[];
+  readonly locationFields: readonly ({
+    readonly name: string;
+  } & ResolvedTargetDto<HolderSideDto>)[];
+  readonly dateFields: readonly ({ readonly name: string } & ResolvedTargetDto<DateSourceDto>)[];
+  readonly inventory: ResolvedTargetDto<string> | null;
+  readonly lists: readonly { readonly list: string; readonly status: 'FILLED' | 'MISSING' }[];
+  readonly coverage: { readonly filled: number; readonly choose: number; readonly total: number };
+};
+/** Ranked: the default operation first. Empty when the document is no operation's basis. */
+export type TemplateAutofillDto = {
+  readonly documentDate: string | null;
+  readonly operations: readonly AutofillOperationDto[];
 };
 export type OpenReadOnlyCopyOutcomeDto = { readonly status: 'OPENED' | 'REVEALED' };
 
@@ -281,6 +327,10 @@ export const documentTemplatesChannels = {
   deleteRole: defineChannel<void>()({
     name: 'accounting:document-templates:delete-role',
     request: documentTemplateDeleteRoleRequestSchema,
+  }),
+  autofill: defineChannel<TemplateAutofillDto>()({
+    name: 'accounting:document-templates:autofill',
+    request: z.strictObject({ templateId: identifierSchema, documentId: identifierSchema }),
   }),
 } as const;
 

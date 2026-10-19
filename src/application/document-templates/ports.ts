@@ -3,6 +3,7 @@ import type { StorageFailure } from '../storage-failure';
 import type { TemplateFieldAddress, TemplateFieldCaseSetting, TemplateFieldKind, TemplateFieldKindSetting, TemplateFieldRoleSetting, TemplateMarkupError, TemplateRole, TemplateTag } from '../../domain/document-templates';
 import type { GrammaticalCase, GrammaticalGender, IndirectCase, PersonNameParts } from '../../domain/inflection';
 import type { Result } from '../../domain/result';
+import type { MovementPrimitive } from '../../domain/operations/movement';
 
 export type StoredTemplate = {
   id: string;
@@ -164,4 +165,43 @@ export interface DocumentTemplateReader {
     { items: readonly GeneratedDocumentSummary[]; total: number },
     StorageFailure
   >;
+}
+
+type AutofillHolderRecord = { locationId: string; locationName: string; personId: string | null };
+export type AutofillOperationRecord = {
+  id: string;
+  operationTypeId: string;
+  operationTypeName: string;
+  primitive: MovementPrimitive;
+  state: 'DRAFT' | 'POSTED';
+  operationDate: string;
+  createdAt: string;
+  /** The one holder of a state mechanism. */
+  source: AutofillHolderRecord | null;
+  /** `null` for a state mechanism. */
+  destination: AutofillHolderRecord | null;
+  /** Ordered by creation, then id. */
+  lines: readonly { id: string; inventoryItemId: string; quantityMilli: number }[];
+};
+
+/** What filling a template from the operations of a document reads; never writes. */
+export interface TemplateAutofillReader {
+  /** `null` — there is no such document. */
+  documentSources(
+    documentId: string,
+  ): Result<
+    { documentDate: string | null; operations: readonly AutofillOperationRecord[] } | null,
+    StorageFailure
+  >;
+  savedChoices(input: {
+    templateId: string;
+  }): Result<
+    readonly { operationTypeId: string; kind: 'ROLE' | 'FIELD'; target: string; value: string }[],
+    StorageFailure
+  >;
+  /** The operation of the newest file of this template for this document, if both still exist. */
+  lastSourceOperation(input: {
+    templateId: string;
+    documentId: string;
+  }): Result<string | null, StorageFailure>;
 }
