@@ -17,6 +17,7 @@ import type {
 import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import { InventoryItemsPicker } from '../../../inventory';
 import {
+  emptyCell,
   isBlankRow,
   type GenerationFormValues,
   type GenerationRow,
@@ -93,11 +94,16 @@ export function GenerationListTable({
     return {
       cells: columns.map((column) => {
         const kind = fieldKindAt(fieldKinds, { list: name, name: column });
-        if (!isInventoryKind(kind)) return { value: '', source: null };
+        if (!isInventoryKind(kind)) return emptyCell();
         const value = inventoryValue(item, kind);
-        return { value, source: { base: value, result: value, gender: null } };
+        return {
+          value,
+          source: { base: value, result: value, gender: null },
+          fromOperation: false,
+        };
       }),
       rolePicks: { [slot.key]: item.id },
+      fromOperation: false,
     };
   }
 
@@ -259,7 +265,7 @@ export function GenerationListTable({
             block
             icon={<PlusOutlined aria-hidden="true" />}
             onClick={() =>
-              append({ cells: columns.map(() => ({ value: '', source: null })), rolePicks: {} })
+              append({ cells: columns.map(() => emptyCell()), rolePicks: {}, fromOperation: false })
             }
           >
             Додати рядок

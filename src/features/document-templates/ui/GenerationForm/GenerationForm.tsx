@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { App as AntdApp, Form } from 'antd';
-import { useForm, useWatch } from 'react-hook-form';
+import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import type {
   GenerationValuesRequest,
   TemplateFieldCaseDto,
@@ -14,6 +14,7 @@ import { useGenerateDocumentMutation } from '../../api/document-template-api';
 import { fieldAttributeIdAt, fieldCaseAt, fieldKindAt } from '../../model/template-field-kinds';
 import { fillSlotKeyOf, fillSlots, type FillSlot } from '../../model/template-roles';
 import { generationCompleteness } from '../../model/generation-completeness';
+import { toGenerationSource, type TemplateSettings } from '../../model/operation-autofill';
 import {
   buildGenerationSchema,
   initialGenerationFormValues,
@@ -61,15 +62,13 @@ export function GenerationForm({
   const { notification } = AntdApp.useApp();
   const generate = useGenerateDocumentMutation();
   const schema = buildGenerationSchema(form);
-  const { control, handleSubmit, formState, setError, setValue, getValues } = useForm<
-    GenerationFormValues,
-    unknown,
-    GenerationFormSubmitValues
-  >({
+  const methods = useForm<GenerationFormValues, unknown, GenerationFormSubmitValues>({
     resolver: zodResolver(schema),
     // defaultValues, not values: re-fetching the template after a kind change must not reset typed input.
     defaultValues: initialGenerationFormValues(form, templateName, initialValues),
   });
+  const { control, handleSubmit, formState, setError, setValue, getValues } = methods;
+  const settings: TemplateSettings = { fieldKinds, fieldCases, roles, fieldRoles };
   const inflection = useGenerationInflection({ getValues, setValue });
   const pickRole = useRolePick({ getValues, setValue, fillRole: inflection.fillRole });
   const completeness = generationCompleteness(form, useWatch({ control }));
@@ -171,7 +170,7 @@ export function GenerationForm({
         title: values.title,
         values: toGenerationValues(form, values),
         documentId,
-        source: null,
+        source: toGenerationSource({ form, settings, values }),
       });
       onGenerated(result);
     } catch (error) {
@@ -185,64 +184,66 @@ export function GenerationForm({
   }
 
   return (
-    <Form layout="vertical" onFinish={handleSubmit(submit)} className={styles.root}>
-      <div className={styles.layout}>
-        <div className={styles.main}>
-          {slotsOutsideLists.length > 0 ? (
-            <RolesCard
+    <FormProvider {...methods}>
+      <Form layout="vertical" onFinish={handleSubmit(submit)} className={styles.root}>
+        <div className={styles.layout}>
+          <div className={styles.main}>
+            {slotsOutsideLists.length > 0 ? (
+              <RolesCard
+                control={control}
+                slots={slotsOutsideLists}
+                fields={form.fields}
+                fieldRoles={fieldRoles}
+                fieldKinds={fieldKinds}
+                fieldCases={fieldCases}
+                onPick={pickFieldsSlot}
+              />
+            ) : null}
+            {form.fields.length > 0 ? (
+              <GenerationFieldsCard
+                control={control}
+                fields={form.fields}
+                fieldKinds={fieldKinds}
+                fieldCases={fieldCases}
+                roles={roles}
+                fieldRoles={fieldRoles}
+                onApplyCase={(index, field) => inflection.applyCase([fieldCell(index, field)])}
+              />
+            ) : null}
+          </div>
+          <aside className={styles.aside} aria-label="Документ">
+            <GenerationSummary
               control={control}
-              slots={slotsOutsideLists}
-              fields={form.fields}
-              fieldRoles={fieldRoles}
-              fieldKinds={fieldKinds}
-              fieldCases={fieldCases}
-              onPick={pickFieldsSlot}
+              titleError={formState.errors.title}
+              completeness={completeness}
+              isGenerating={generate.isPending}
             />
-          ) : null}
-          {form.fields.length > 0 ? (
-            <GenerationFieldsCard
-              control={control}
-              fields={form.fields}
-              fieldKinds={fieldKinds}
-              fieldCases={fieldCases}
-              roles={roles}
-              fieldRoles={fieldRoles}
-              onApplyCase={(index, field) => inflection.applyCase([fieldCell(index, field)])}
-            />
-          ) : null}
+          </aside>
+          <div className={styles.lists}>
+            {form.lists.map((list, index) => (
+              <GenerationListTable
+                key={index}
+                control={control}
+                listIndex={index}
+                name={list.name}
+                columns={list.columns}
+                fieldKinds={fieldKinds}
+                fieldCases={fieldCases}
+                slots={fillSlots({
+                  roles,
+                  fieldRoles,
+                  fieldKinds,
+                  list: list.name,
+                  fields: list.columns,
+                })}
+                fieldRoles={fieldRoles}
+                onPickSlot={(pick) => pickRowSlot(index, pick)}
+                onApplyCase={(columnIndex, column) => applyColumnCase(index, columnIndex, column)}
+              />
+            ))}
+          </div>
         </div>
-        <aside className={styles.aside} aria-label="Документ">
-          <GenerationSummary
-            control={control}
-            titleError={formState.errors.title}
-            completeness={completeness}
-            isGenerating={generate.isPending}
-          />
-        </aside>
-        <div className={styles.lists}>
-          {form.lists.map((list, index) => (
-            <GenerationListTable
-              key={index}
-              control={control}
-              listIndex={index}
-              name={list.name}
-              columns={list.columns}
-              fieldKinds={fieldKinds}
-              fieldCases={fieldCases}
-              slots={fillSlots({
-                roles,
-                fieldRoles,
-                fieldKinds,
-                list: list.name,
-                fields: list.columns,
-              })}
-              fieldRoles={fieldRoles}
-              onPickSlot={(pick) => pickRowSlot(index, pick)}
-              onApplyCase={(columnIndex, column) => applyColumnCase(index, columnIndex, column)}
-            />
-          ))}
-        </div>
-      </div>
-    </Form>
+      </Form>
+    </FormProvider>
   );
 }
