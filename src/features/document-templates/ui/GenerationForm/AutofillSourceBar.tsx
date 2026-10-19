@@ -1,7 +1,7 @@
 import { Alert, App as AntdApp, Button, Card, Flex, Form, Select, Spin, Typography } from 'antd';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useId, useState } from 'react';
-import { useFormContext, useFormState, useWatch } from 'react-hook-form';
+import { useFormContext, useWatch } from 'react-hook-form';
 import { InfoHint } from '../../../../renderer/lib/components';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import type {
@@ -57,7 +57,6 @@ export function AutofillSourceBar({
   const id = useId();
   const { modal } = AntdApp.useApp();
   const { control, getValues } = useFormContext<GenerationFormValues>();
-  const { isDirty } = useFormState({ control });
   const operationId = useWatch({ control, name: 'autofill.operationId' });
   const fills = useTargetFills({ form, settings, operation: autofill.selected });
   const [changedOverEdits, setChangedOverEdits] = useState(false);
