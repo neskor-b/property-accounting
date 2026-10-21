@@ -1,3 +1,4 @@
+import { catalogTableProps, type CatalogPagination } from '../../../../renderer/lib/catalog-table';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Button, Dropdown, Empty, Flex, Popconfirm, Table, Tag, Typography } from 'antd';
 import { MoreOutlined } from '@ant-design/icons';
@@ -19,10 +20,11 @@ import { DocumentTypeCreateModal } from '../DocumentTypeCreateModal';
 
 type DocumentTypeSectionProps = {
   readonly query: string;
+  readonly pagination: CatalogPagination;
   readonly searchField: ReactNode;
 };
 
-export function DocumentTypeSection({ query, searchField }: DocumentTypeSectionProps) {
+export function DocumentTypeSection({ query, searchField, pagination }: DocumentTypeSectionProps) {
   const toastFailure = useFailureToast();
   const catalog = useDocumentTypes(true);
   const creation = useCreateDocumentType();
@@ -139,7 +141,7 @@ export function DocumentTypeSection({ query, searchField }: DocumentTypeSectionP
         rowKey="id"
         columns={columns}
         dataSource={visibleRows}
-        pagination={false}
+        {...catalogTableProps(pagination)}
         locale={{
           emptyText: isSearchMiss ? (
             <Empty

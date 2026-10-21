@@ -10,7 +10,7 @@ import { toSettingsTab } from '../../model/settings-tab';
 import { useSettingsSearch } from '../../model/useSettingsSearch';
 
 export function SettingsPage() {
-  const { tab, query, enteredQuery, setEnteredQuery, selectTab } = useSettingsSearch();
+  const { tab, query, pagination, enteredQuery, setEnteredQuery, selectTab } = useSettingsSearch();
 
   // A person is searched by full name, the other lists by name: it is the only thing that identifies a record (§8).
   const searchLabel = tab === 'persons' ? 'Пошук за ПІБ' : 'Пошук за назвою';
@@ -43,12 +43,24 @@ export function SettingsPage() {
           {
             key: 'operation-types',
             label: 'Типи операцій',
-            children: <OperationTypeSection query={query} searchField={searchField} />,
+            children: (
+              <OperationTypeSection
+                query={query}
+                pagination={pagination}
+                searchField={searchField}
+              />
+            ),
           },
           {
             key: 'document-types',
             label: 'Типи документів',
-            children: <DocumentTypeSection query={query} searchField={searchField} />,
+            children: (
+              <DocumentTypeSection
+                query={query}
+                pagination={pagination}
+                searchField={searchField}
+              />
+            ),
           },
           ...settingsReferenceSections.map((section) => ({
             key: section.tab,
@@ -57,11 +69,16 @@ export function SettingsPage() {
             // See architecture.md, "Відповідальні особи з реквізитами — власна фіча, відмінювання — у `main`".
             children:
               section.kind === 'RESPONSIBLE_PERSON' ? (
-                <ResponsiblePeopleSection query={query} searchField={searchField} />
+                <ResponsiblePeopleSection
+                  query={query}
+                  pagination={pagination}
+                  searchField={searchField}
+                />
               ) : (
                 <ReferenceSection
                   kind={section.kind}
                   query={query}
+                  pagination={pagination}
                   searchField={searchField}
                   renderName={
                     section.kind === 'LOCATION'

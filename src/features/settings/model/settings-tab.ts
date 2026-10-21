@@ -23,6 +23,11 @@ export type SettingsTab = z.infer<typeof settingsTabSchema>;
 export const settingsSearchParamsSchema = z.object({
   tab: settingsTabSchema.catch('operation-types').default('operation-types'),
   query: z.string().catch('').default(''),
+  page: z.number().int().positive().catch(1).default(1),
+  pageSize: z
+    .union([z.literal(10), z.literal(20), z.literal(50), z.literal(100)])
+    .catch(20)
+    .default(20),
 });
 
 export type SettingsSearchParams = z.infer<typeof settingsSearchParamsSchema>;
