@@ -119,12 +119,13 @@ export function OperationLinesFields({ primitive, ref }: OperationLinesFieldsPro
           <AddHolderSharesButton primitive={primitive} onAdded={replace} />
         ) : null}
         <Button
-          danger
+          color="orange"
+          variant="outlined"
           icon={<DeleteOutlined aria-hidden="true" />}
           disabled={!hasEnteredLines}
           onClick={() => replace([emptyOperationLine])}
         >
-          Прибрати все майно
+          Очистити список
         </Button>
       </Flex>
     </div>
