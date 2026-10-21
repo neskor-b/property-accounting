@@ -137,62 +137,64 @@ function ImportScreen() {
       subtitle="Картки й надходження з відомості довільної форми зі звіркою й узгодженням перед записом"
       actions={actions}
     >
-      <Steps
-        size="small"
-        current={stepIndex[flow.state.step]}
-        items={[
-          { title: 'Файл і колонки' },
-          { title: 'Звірка' },
-          { title: 'Налаштування й узгодження' },
-          { title: 'Результат' },
-        ]}
-      />
-
-      {flow.state.step === 'COLUMNS' ? (
-        <Card>
-          <SourceStep mode="IMPORT" source={source} />
-        </Card>
-      ) : null}
-
-      {flow.state.step === 'RECONCILE' ? (
-        <Card title="Звірка файла з обліком">
-          {reconciliation.isLoading ? (
-            <LoadingState description="Звіряємо…" />
-          ) : reconciliation.data === undefined ? null : (
-            <ReconcileResultView result={reconciliation.data} />
-          )}
-        </Card>
-      ) : null}
-
-      {flow.state.step === 'SETTINGS' ? (
-        <Flex vertical gap={16}>
-          <Card title="Параметри імпорту">
-            <ImportSettings needsWriteOff={needsWriteOff} />
-          </Card>
-          <Card title="Перегляд і узгодження">
-            <QueryState
-              query={{ data: review.data, isLoading: review.isLoading, isError: review.isError }}
-              loading="Готуємо перегляд…"
-              failed="Не вдалося підготувати перегляд імпорту"
-            >
-              {(preview) => <ImportReview review={preview} />}
-            </QueryState>
-          </Card>
-        </Flex>
-      ) : null}
-
-      {flow.state.step === 'DONE' ? (
-        <Result
-          status="success"
-          title="Імпорт завершено"
-          subTitle={`Нових карток: ${flow.state.result.newCards}; надходжень: ${flow.state.result.receipts}; технічних списань: ${flow.state.result.writeOffs}; пропущено рядків: ${flow.state.result.rowsSkipped}`}
-          extra={
-            <Button type="primary" onClick={() => void navigate({ to: '/inventory' })}>
-              До списку майна
-            </Button>
-          }
+      <Flex vertical gap={16}>
+        <Steps
+          size="small"
+          current={stepIndex[flow.state.step]}
+          items={[
+            { title: 'Файл і колонки' },
+            { title: 'Звірка' },
+            { title: 'Налаштування й узгодження' },
+            { title: 'Результат' },
+          ]}
         />
-      ) : null}
+
+        {flow.state.step === 'COLUMNS' ? (
+          <Card>
+            <SourceStep mode="IMPORT" source={source} />
+          </Card>
+        ) : null}
+
+        {flow.state.step === 'RECONCILE' ? (
+          <Card title="Звірка файла з обліком">
+            {reconciliation.isLoading ? (
+              <LoadingState description="Звіряємо…" />
+            ) : reconciliation.data === undefined ? null : (
+              <ReconcileResultView result={reconciliation.data} />
+            )}
+          </Card>
+        ) : null}
+
+        {flow.state.step === 'SETTINGS' ? (
+          <Flex vertical gap={16}>
+            <Card title="Параметри імпорту">
+              <ImportSettings needsWriteOff={needsWriteOff} />
+            </Card>
+            <Card title="Перегляд і узгодження">
+              <QueryState
+                query={{ data: review.data, isLoading: review.isLoading, isError: review.isError }}
+                loading="Готуємо перегляд…"
+                failed="Не вдалося підготувати перегляд імпорту"
+              >
+                {(preview) => <ImportReview review={preview} />}
+              </QueryState>
+            </Card>
+          </Flex>
+        ) : null}
+
+        {flow.state.step === 'DONE' ? (
+          <Result
+            status="success"
+            title="Імпорт завершено"
+            subTitle={`Нових карток: ${flow.state.result.newCards}; надходжень: ${flow.state.result.receipts}; технічних списань: ${flow.state.result.writeOffs}; пропущено рядків: ${flow.state.result.rowsSkipped}`}
+            extra={
+              <Button type="primary" onClick={() => void navigate({ to: '/inventory' })}>
+                До списку майна
+              </Button>
+            }
+          />
+        ) : null}
+      </Flex>
     </Page>
   );
 }

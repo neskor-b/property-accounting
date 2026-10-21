@@ -148,7 +148,8 @@ export function ImportReview({ review }: ImportReviewProps) {
           </Typography.Text>
           <Table<ReferenceProblem>
             size="small"
-            pagination={false}
+            pagination={{ hideOnSinglePage: true }}
+            scroll={{ y: 'calc(100vh - 380px)' }}
             rowKey={(problem) => `${problem.field}:${problem.foldedName}`}
             dataSource={[...review.referenceProblems]}
             columns={[
@@ -228,7 +229,8 @@ export function ImportReview({ review }: ImportReviewProps) {
           <Typography.Text type="secondary">{problemCopy[kind].hint}</Typography.Text>
           <Table<RowProblem>
             size="small"
-            pagination={{ pageSize: 20, hideOnSinglePage: true }}
+            pagination={{ hideOnSinglePage: false }}
+            scroll={{ y: 'calc(100vh - 380px)' }}
             rowKey={(problem) => `${problem.row}:${problem.kind}`}
             dataSource={[...problems]}
             columns={[

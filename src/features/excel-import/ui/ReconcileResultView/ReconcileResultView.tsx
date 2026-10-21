@@ -43,7 +43,8 @@ export function ReconcileResultView({ result }: { readonly result: ReconcileResu
 
       <Table<ReconcileLine>
         size="small"
-        pagination={{ pageSize: 50, hideOnSinglePage: true }}
+        pagination={{ hideOnSinglePage: false }}
+        scroll={{ y: 'calc(100vh - 380px)' }}
         rowKey={(line, index) => `${line.inventoryNumber}|${line.holder?.location ?? ''}|${index}`}
         dataSource={[...result.lines]}
         columns={[
