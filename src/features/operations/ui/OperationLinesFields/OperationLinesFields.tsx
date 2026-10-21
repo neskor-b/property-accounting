@@ -59,6 +59,12 @@ export function OperationLinesFields({ primitive, ref }: OperationLinesFieldsPro
   const { balanceSides, quantityColumn } = mechanismTexts(primitive);
   // Subscribed here, below the form's own render, so a keystroke in a quantity never reaches it.
   const preview = useBalancePreview(primitive);
+  // A boolean, so only the change between «has lines» and «none» re-renders, not a keystroke.
+  const hasEnteredLines = useWatch({
+    control,
+    name: 'lines',
+    compute: (lines) => lines.length > 1 || lines.some((line) => line.inventoryItemId !== ''),
+  });
   const listRef = useRef<LongListHandle>(null);
 
   useImperativeHandle(ref, () => ({
@@ -112,6 +118,14 @@ export function OperationLinesFields({ primitive, ref }: OperationLinesFieldsPro
         {primitive !== null ? (
           <AddHolderSharesButton primitive={primitive} onAdded={replace} />
         ) : null}
+        <Button
+          danger
+          icon={<DeleteOutlined aria-hidden="true" />}
+          disabled={!hasEnteredLines}
+          onClick={() => replace([emptyOperationLine])}
+        >
+          Прибрати все майно
+        </Button>
       </Flex>
     </div>
   );
