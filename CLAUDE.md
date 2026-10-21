@@ -21,23 +21,24 @@ Read the specification before changing application behaviour. Treat it and the a
 
 ## Stack — who owns what
 
-| Concern                      | Tool                               | Rule                                                              |
-| ---------------------------- | ---------------------------------- | ----------------------------------------------------------------- |
-| Desktop shell                | Electron                           | Privileged work never happens in renderer                         |
-| Language                     | TypeScript                         |                                                                   |
-| UI                           | React 19                           | `ref` is a prop; no `forwardRef`                                  |
-| Components                   | Ant Design 6 + `@ant-design/icons` | Presentation only. Never owns form state                          |
-| Styling                      | Theme tokens, then CSS Modules     | No preprocessor. Never a selector on `.ant-*`                     |
-| Async/IPC state              | TanStack Query                     | Single `QueryClient` in the renderer composition root             |
-| Routing, filters, pagination | TanStack Router                    | Hash history. Browser history breaks under `file://`              |
-| Form state                   | React Hook Form                    | Sole form engine                                                  |
-| Validation                   | Zod                                | Via `@hookform/resolvers/zod`; also validates route search params |
-| Persistence                  | SQLite (`better-sqlite3`)          | Raw SQL. No ORM                                                   |
-| Tests                        | Vitest (backend only)              |                                                                   |
+| Concern                      | Tool                                                  | Rule                                                              |
+| ---------------------------- | ----------------------------------------------------- | ----------------------------------------------------------------- |
+| Desktop shell                | Electron                                              | Privileged work never happens in renderer                         |
+| Language                     | TypeScript                                            |                                                                   |
+| UI                           | React 19                                              | `ref` is a prop; no `forwardRef`                                  |
+| Components                   | Ant Design 6 + `@ant-design/icons`                    | Presentation only. Never owns form state                          |
+| Styling                      | Theme tokens, then CSS Modules                        | No preprocessor. Never a selector on `.ant-*`                     |
+| Async/IPC state              | TanStack Query                                        | Single `QueryClient` in the renderer composition root             |
+| Routing, filters, pagination | TanStack Router                                       | Hash history. Browser history breaks under `file://`              |
+| Form state                   | React Hook Form                                       | Sole form engine                                                  |
+| Validation                   | Zod                                                   | Via `@hookform/resolvers/zod`; also validates route search params |
+| Persistence                  | SQLite (`better-sqlite3`)                             | Raw SQL. No ORM                                                   |
+| Long lists                   | `@tanstack/react-virtual`, Ant Design `Table virtual` | Only above the `long-list` threshold                              |
+| Tests                        | Vitest (backend only)                                 |                                                                   |
 
 Licences: MIT and Unlicense only. Anything else needs written approval recorded in the spec or plan.
 
-Do not add: a hooks grab-bag such as `react-use` (write the hook locally in `src/renderer/lib`), a decimal arithmetic library, a second UI kit, a custom form engine, schema validator, query cache, router, table primitives, a CSS preprocessor, or a CSS-in-JS runtime. Do not add a package to replace a trivial standard API — `Intl.NumberFormat`, `URL`, `AbortController`, `crypto` cover their cases.
+Do not add: a hooks grab-bag such as `react-use` (write the hook locally in `src/renderer/lib`), a decimal arithmetic library, a second UI kit, a custom form engine, schema validator, query cache, router, table primitives, a CSS preprocessor, or a CSS-in-JS runtime (the long-list virtualizer is the one approved exception, spec decision 71). Do not add a package to replace a trivial standard API — `Intl.NumberFormat`, `URL`, `AbortController`, `crypto` cover their cases.
 
 ## Non-negotiable
 
