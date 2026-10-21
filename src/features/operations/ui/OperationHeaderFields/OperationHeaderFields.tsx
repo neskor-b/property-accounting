@@ -44,6 +44,7 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
               <>
                 <Select
                   id="operation-type"
+                  ref={field.ref}
                   aria-label="Тип операції"
                   allowClear
                   placeholder="Не вказано"
@@ -96,6 +97,7 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
             {(field) => (
               <DatePicker
                 id="operation-date"
+                ref={field.ref}
                 value={field.value ? dayjs(field.value, 'YYYY-MM-DD') : null}
                 onChange={(date) => field.onChange(date ? date.format('YYYY-MM-DD') : '')}
                 onBlur={field.onBlur}
