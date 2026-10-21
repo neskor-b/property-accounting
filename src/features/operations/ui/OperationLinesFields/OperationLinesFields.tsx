@@ -1,27 +1,48 @@
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Flex, Form, Input, Tooltip, Typography } from 'antd';
-import { useController, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
+import { type Ref, useImperativeHandle, useRef } from 'react';
+import {
+  type FieldErrors,
+  useController,
+  useFieldArray,
+  useFormContext,
+  useWatch,
+} from 'react-hook-form';
 import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { formFieldFor } from '../../../../renderer/lib/components';
 import { formatQuantity, formatQuantityNumber } from '../../../../renderer/lib/format-quantity';
+import { LongList, type LongListHandle } from '../../../../renderer/lib/long-list';
 import { InventoryItemSelect } from '../../../inventory';
 import { lineShares, type PreviewSide } from '../../model/balance-preview';
+import { firstLineErrorTarget, operationLineElementId } from '../../model/line-error-target';
 import { mechanismTexts, type BalanceSide } from '../../model/mechanism-texts';
 import { changesServiceState, takesFromSource } from '../../model/mechanism-sides';
 import { emptyOperationLine, type OperationFormInput } from '../../model/operation-form-schema';
 import type { PostingConsequence } from '../../model/posting-consequences';
 import { takenShareValues } from '../../model/share-key';
-import { useLineConsequences, type BalancePreview } from '../../model/useBalancePreview';
+import {
+  useBalancePreview,
+  useLineConsequences,
+  type BalancePreview,
+} from '../../model/useBalancePreview';
 import { OperationLineShareSelect } from '../OperationLineShareSelect';
 import { AddHolderSharesButton } from './AddHolderSharesButton';
 import styles from './OperationLinesFields.module.css';
 
 const Field = formFieldFor<OperationFormInput>();
 
+/** What the form calls after a rejected submit to bring the first invalid line into view. */
+export type OperationLinesHandle = {
+  revealFirstError(errors: FieldErrors<OperationFormInput>): void;
+};
+
 type OperationLinesFieldsProps = {
   readonly primitive: MovementPrimitive | null;
-  readonly preview: BalancePreview;
+  readonly ref?: Ref<OperationLinesHandle>;
 };
+
+// A line is one grid row with a one-line field; the measured height replaces this once rendered.
+const ESTIMATED_LINE_HEIGHT = 74;
 
 function gridClassName(balanceSides: readonly BalanceSide[]): string {
   return `${styles.grid} ${balanceSides.length > 0 ? styles.withBalances : ''}`;
@@ -29,12 +50,23 @@ function gridClassName(balanceSides: readonly BalanceSide[]): string {
 
 /**
  * The operation's line rows, added and removed through `useFieldArray`. Reads the surrounding
- * `FormProvider`; `preview` is the form's one balance preview.
+ * `FormProvider` and owns the form's one balance preview. Above the long-list threshold only the
+ * visible rows are mounted; `ref.revealFirstError` scrolls a rejected line into view.
  */
-export function OperationLinesFields({ primitive, preview }: OperationLinesFieldsProps) {
+export function OperationLinesFields({ primitive, ref }: OperationLinesFieldsProps) {
   const { control } = useFormContext<OperationFormInput>();
   const { fields, append, remove, replace } = useFieldArray({ control, name: 'lines' });
   const { balanceSides, quantityColumn } = mechanismTexts(primitive);
+  // Subscribed here, below the form's own render, so a keystroke in a quantity never reaches it.
+  const preview = useBalancePreview(primitive);
+  const listRef = useRef<LongListHandle>(null);
+
+  useImperativeHandle(ref, () => ({
+    revealFirstError(errors) {
+      const target = firstLineErrorTarget(errors);
+      if (target !== null) listRef.current?.revealRow(target.index, target.elementId);
+    },
+  }));
 
   return (
     <div className={styles.lines}>
@@ -53,16 +85,21 @@ export function OperationLinesFields({ primitive, preview }: OperationLinesField
           </span>
         ) : null}
       </div>
-      {fields.map((field, index) => (
-        <OperationLineRow
-          key={field.id}
-          index={index}
-          primitive={primitive}
-          preview={preview}
-          canRemove={fields.length > 1}
-          onRemove={() => remove(index)}
-        />
-      ))}
+      <LongList
+        ref={listRef}
+        count={fields.length}
+        getRowKey={(index) => fields[index].id}
+        estimateRowHeight={ESTIMATED_LINE_HEIGHT}
+        renderRow={(index) => (
+          <OperationLineRow
+            index={index}
+            primitive={primitive}
+            preview={preview}
+            canRemove={fields.length > 1}
+            onRemove={() => remove(index)}
+          />
+        )}
+      />
       <Flex className={styles.footer} gap={8}>
         <Button
           type="dashed"
@@ -138,7 +175,7 @@ function OperationLineRow({
       <div className={styles.item}>
         {takesFromSource(primitive) ? (
           <OperationLineShareSelect
-            id={`operation-line-${index}-inventory`}
+            id={operationLineElementId(index, 'inventory')}
             primitive={primitive}
             // Until a place is chosen the line has no holder to take a share from.
             holder={
@@ -167,7 +204,7 @@ function OperationLineRow({
             style={{ marginBottom: 0 }}
           >
             <InventoryItemSelect
-              id={`operation-line-${index}-inventory`}
+              id={operationLineElementId(index, 'inventory')}
               label="Майно"
               value={itemField.value}
               selectedItem={summary}
@@ -227,14 +264,14 @@ function LineQuantityPreview({ index, primitive, preview, unit }: LineQuantityPr
     <>
       <Field
         name={`lines.${index}.quantity`}
-        id={`operation-line-${index}-quantity`}
+        id={operationLineElementId(index, 'quantity')}
         extraError={shortageError}
         spacing="none"
         className={styles.quantity}
       >
         {(field) => (
           <Input
-            id={`operation-line-${index}-quantity`}
+            id={operationLineElementId(index, 'quantity')}
             aria-label={texts.quantityAriaLabel}
             inputMode="decimal"
             placeholder="0"
