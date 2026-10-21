@@ -1,3 +1,4 @@
+import { catalogTableProps, type CatalogPagination } from '../../../../renderer/lib/catalog-table';
 import {
   App as AntdApp,
   Button,
@@ -31,6 +32,7 @@ import { formatDateTime } from '../../../../renderer/lib/format-date';
 type ReferenceSectionProps = {
   readonly kind: ReferenceKind;
   readonly query: string;
+  readonly pagination: CatalogPagination;
   readonly searchField: ReactNode;
   // The content of the «Назва» cell when the record has its own card: the card address is known by the consumer, not by this section.
   readonly renderName?: (record: ReferenceDto) => ReactNode;
@@ -42,7 +44,13 @@ type NameModalState =
   { readonly mode: 'create' } | { readonly mode: 'rename'; readonly record: ReferenceDto };
 
 /** Edits one catalog; creating a location opens its card to complete assignments. */
-export function ReferenceSection({ kind, query, searchField, renderName }: ReferenceSectionProps) {
+export function ReferenceSection({
+  kind,
+  query,
+  searchField,
+  renderName,
+  pagination,
+}: ReferenceSectionProps) {
   const navigate = useNavigate();
   const { notification } = AntdApp.useApp();
   const copy = referenceCopy[kind];
@@ -187,7 +195,7 @@ export function ReferenceSection({ kind, query, searchField, renderName }: Refer
         rowKey="id"
         columns={columns}
         dataSource={visibleRows}
-        pagination={false}
+        {...catalogTableProps(pagination)}
         locale={{
           emptyText: isSearchMiss ? (
             <Empty

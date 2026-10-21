@@ -1,21 +1,34 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { useRouteSearchText } from '../../../renderer/lib/use-route-search-text';
-import { type SettingsTab } from './settings-tab';
+import { settingsSearchParamsSchema, type SettingsTab } from './settings-tab';
 
 const settingsRoute = getRouteApi('/settings');
 
 export function useSettingsSearch() {
-  const { tab, query } = settingsRoute.useSearch();
+  const { tab, query, page, pageSize } = settingsRoute.useSearch();
   const navigate = settingsRoute.useNavigate();
   const { text: enteredQuery, setText: setEnteredQuery } = useRouteSearchText({
     routeText: query,
     commit: (text) => {
-      navigate({ search: (current) => ({ ...current, query: text }) });
+      navigate({ search: (current) => ({ ...current, query: text, page: 1 }) });
     },
   });
 
   return {
     tab,
+    pagination: {
+      current: page,
+      pageSize,
+      onChange: (nextPage: number, nextPageSize: number) => {
+        void navigate({
+          search: (current) => ({
+            ...current,
+            page: nextPageSize === pageSize ? nextPage : 1,
+            pageSize: settingsSearchParamsSchema.shape.pageSize.parse(nextPageSize),
+          }),
+        });
+      },
+    },
     query,
     enteredQuery,
     setEnteredQuery,
@@ -23,7 +36,7 @@ export function useSettingsSearch() {
     // a different selection, so switching the tab resets it.
     selectTab: (nextTab: SettingsTab) => {
       setEnteredQuery('');
-      navigate({ search: (current) => ({ ...current, tab: nextTab, query: '' }) });
+      navigate({ search: (current) => ({ ...current, tab: nextTab, query: '', page: 1 }) });
     },
   };
 }

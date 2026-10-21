@@ -1,3 +1,4 @@
+import { catalogTableProps, type CatalogPagination } from '../../../../renderer/lib/catalog-table';
 import { MoreOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from '@tanstack/react-router';
 import {
@@ -30,10 +31,15 @@ const copy = referenceCopy.RESPONSIBLE_PERSON;
 
 type ResponsiblePeopleSectionProps = {
   readonly query: string;
+  readonly pagination: CatalogPagination;
   readonly searchField: ReactNode;
 };
 
-export function ResponsiblePeopleSection({ query, searchField }: ResponsiblePeopleSectionProps) {
+export function ResponsiblePeopleSection({
+  query,
+  searchField,
+  pagination,
+}: ResponsiblePeopleSectionProps) {
   const { notification } = AntdApp.useApp();
   const people = useResponsiblePeopleQuery({ includeInactive: true });
   const attributes = usePersonAttributesQuery();
@@ -171,7 +177,7 @@ export function ResponsiblePeopleSection({ query, searchField }: ResponsiblePeop
         rowKey="id"
         columns={columns}
         dataSource={visibleRows}
-        pagination={false}
+        {...catalogTableProps(pagination)}
         locale={{
           emptyText: isSearchMiss ? (
             <Empty

@@ -1,3 +1,4 @@
+import { catalogTableProps, type CatalogPagination } from '../../../../renderer/lib/catalog-table';
 import { Button, Empty, Flex, Table, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import type { OperationTypeDto } from '../../../../shared/operation-types/contract';
@@ -18,10 +19,15 @@ import { operationTypeColumns } from './operation-type-columns';
 
 type OperationTypeSectionProps = {
   readonly query: string;
+  readonly pagination: CatalogPagination;
   readonly searchField: ReactNode;
 };
 
-export function OperationTypeSection({ query, searchField }: OperationTypeSectionProps) {
+export function OperationTypeSection({
+  query,
+  searchField,
+  pagination,
+}: OperationTypeSectionProps) {
   const catalog = useOperationTypes(true);
   const creation = useCreateOperationType();
   const rename = useRenameOperationType();
@@ -81,7 +87,7 @@ export function OperationTypeSection({ query, searchField }: OperationTypeSectio
         rowKey="id"
         columns={columns}
         dataSource={visibleRows}
-        pagination={false}
+        {...catalogTableProps(pagination)}
         locale={{
           emptyText: isSearchMiss ? (
             <Empty
