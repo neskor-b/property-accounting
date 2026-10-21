@@ -25,6 +25,7 @@ import {
 import { PersonAttributesModal } from '../PersonAttributesModal';
 import { formatDateTime } from '../../../../renderer/lib/format-date';
 import type { ResponsiblePersonDto } from '../../../../shared/responsible-people/contract';
+import { longTableProps } from '../../../../renderer/lib/long-list';
 
 const copy = referenceCopy.RESPONSIBLE_PERSON;
 
@@ -172,6 +173,7 @@ export function ResponsiblePeopleSection({ query, searchField }: ResponsiblePeop
         columns={columns}
         dataSource={visibleRows}
         pagination={false}
+        {...longTableProps({ rowCount: visibleRows.length })}
         locale={{
           emptyText: isSearchMiss ? (
             <Empty

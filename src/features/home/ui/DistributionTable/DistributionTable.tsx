@@ -6,6 +6,7 @@ import type { HomeDashboardDto } from '../../../../shared/home/contract';
 import { formatHomeSharePercent, getHomeSharePercent } from '../../model/home-share';
 import { isDistributionParentRow } from '../../model/distribution-row';
 import styles from './DistributionTable.module.css';
+import { longTableProps } from '../../../../renderer/lib/long-list';
 
 type DistributionRow = HomeDashboardDto['valueByLocation'][number]['children'][number] & {
   readonly children?: readonly DistributionRow[];
@@ -26,6 +27,7 @@ export function DistributionTable({ rows, totalValueMinor }: DistributionTablePr
     <Table
       size="small"
       pagination={false}
+      {...longTableProps({ rowCount: rows.length })}
       styles={{ section: { border: 0 } }}
       rowKey={(item) =>
         `${'children' in item ? 'location' : 'person'}:${item.referenceId ?? 'unassigned'}`

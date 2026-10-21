@@ -26,6 +26,7 @@ import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import styles from './InventoryCardTabs.module.css';
 import { formatDate } from '../../../../renderer/lib/format-date';
+import { longTableProps } from '../../../../renderer/lib/long-list';
 
 type InventoryDocumentsTabProps = {
   readonly inventoryItemId: string;
@@ -203,6 +204,7 @@ export function InventoryDocumentsTab({
                 pagination={false}
                 columns={columns}
                 dataSource={group.documents}
+                {...longTableProps({ rowCount: group.documents.length })}
                 expandable={{
                   expandRowByClick: false,
                   rowExpandable: (document) =>

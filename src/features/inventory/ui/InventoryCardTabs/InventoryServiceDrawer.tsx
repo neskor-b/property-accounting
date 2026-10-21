@@ -10,6 +10,7 @@ import {
 } from '../../model/buildInventoryAllocationRows';
 import styles from './InventoryCardTabs.module.css';
 import { formatDate } from '../../../../renderer/lib/format-date';
+import { longTableProps } from '../../../../renderer/lib/long-list';
 
 type InventoryServiceDrawerProps = {
   readonly inventoryItemId: string;
@@ -103,7 +104,7 @@ export function InventoryServiceDrawer({
             dataSource={shares}
             columns={columns}
             tableLayout="fixed"
-            scroll={{ x: 380 }}
+            {...longTableProps({ rowCount: shares.length, scrollX: 380 })}
             locale={{ emptyText: 'Майна в експлуатації немає' }}
           />
         </div>

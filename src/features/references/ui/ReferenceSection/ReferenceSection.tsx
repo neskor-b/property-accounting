@@ -27,6 +27,7 @@ import { failureNotification, publicErrorOf } from '../../../../renderer/lib/inv
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 import { formatDateTime } from '../../../../renderer/lib/format-date';
+import { longTableProps } from '../../../../renderer/lib/long-list';
 
 type ReferenceSectionProps = {
   readonly kind: ReferenceKind;
@@ -188,6 +189,7 @@ export function ReferenceSection({ kind, query, searchField, renderName }: Refer
         columns={columns}
         dataSource={visibleRows}
         pagination={false}
+        {...longTableProps({ rowCount: visibleRows.length })}
         locale={{
           emptyText: isSearchMiss ? (
             <Empty

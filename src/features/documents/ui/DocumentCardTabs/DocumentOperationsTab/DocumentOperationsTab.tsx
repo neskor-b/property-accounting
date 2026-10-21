@@ -2,9 +2,14 @@ import { Link } from '@tanstack/react-router';
 import { Empty, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { formatQuantity } from '../../../../../renderer/lib/format-quantity';
-import type { DocumentCardDto, LinkedOperationDto, LinkedOperationLineDto } from '../../../../../shared/documents/contract';
+import type {
+  DocumentCardDto,
+  LinkedOperationDto,
+  LinkedOperationLineDto,
+} from '../../../../../shared/documents/contract';
 import styles from './DocumentOperationsTab.module.css';
 import { formatDate } from '../../../../../renderer/lib/format-date';
+import { longTableProps } from '../../../../../renderer/lib/long-list';
 
 interface DocumentOperationsTabProps {
   document: DocumentCardDto;
@@ -16,7 +21,6 @@ interface DocumentOperationsTabProps {
  * operations. A longer list scrolls the table, not the page.
  */
 const SCROLLING_FROM_OPERATION_COUNT = 12;
-const SCROLLING_BODY_HEIGHT = 420;
 
 const lineColumns: ColumnsType<LinkedOperationLineDto> = [
   {
@@ -103,11 +107,10 @@ export function DocumentOperationsTab({ document }: DocumentOperationsTabProps) 
       pagination={false}
       columns={operationColumns}
       dataSource={[...operations]}
-      scroll={
-        operations.length > SCROLLING_FROM_OPERATION_COUNT
-          ? { y: SCROLLING_BODY_HEIGHT }
-          : undefined
-      }
+      {...longTableProps({
+        rowCount: operations.length,
+        scrollFromRowCount: SCROLLING_FROM_OPERATION_COUNT,
+      })}
       expandable={{
         expandRowByClick: false,
         expandedRowRender: (operation) => (
@@ -117,6 +120,7 @@ export function DocumentOperationsTab({ document }: DocumentOperationsTabProps) 
             pagination={false}
             columns={lineColumns}
             dataSource={[...operation.lines]}
+            {...longTableProps({ rowCount: operation.lines.length })}
           />
         ),
       }}

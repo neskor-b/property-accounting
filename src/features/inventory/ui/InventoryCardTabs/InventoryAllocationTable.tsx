@@ -19,6 +19,7 @@ import {
 import { shareActionsFor, type ShareActionEntry } from '../../model/allocation-share-actions';
 import styles from './InventoryAllocation.module.css';
 import { formatDate } from '../../../../renderer/lib/format-date';
+import { longTableProps } from '../../../../renderer/lib/long-list';
 
 type InventoryAllocationTableProps = {
   readonly inventoryItemId: string;
@@ -199,8 +200,12 @@ export function InventoryAllocationTable({
           },
           body: { cell: { padding: '8px 16px', verticalAlign: 'middle' } },
         }}
-        virtual={visibleCount > 100}
-        scroll={{ x: 1000, ...(visibleCount > 12 ? { y: 560 } : {}) }}
+        {...longTableProps({
+          rowCount: visibleCount,
+          scrollX: 1000,
+          scrollFromRowCount: 12,
+          bodyHeight: 560,
+        })}
         rowClassName={(row) =>
           row.kind === 'location'
             ? styles.locationRow

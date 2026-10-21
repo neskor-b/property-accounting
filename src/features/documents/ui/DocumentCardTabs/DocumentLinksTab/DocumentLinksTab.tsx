@@ -12,6 +12,7 @@ import {
 } from '../../../api/document-api';
 import styles from './DocumentLinksTab.module.css';
 import { formatDate } from '../../../../../renderer/lib/format-date';
+import { longTableProps } from '../../../../../renderer/lib/long-list';
 
 interface DocumentLinksTabProps {
   document: DocumentCardDto;
@@ -144,7 +145,7 @@ export function DocumentLinksTab({ document }: DocumentLinksTabProps) {
         columns={columns}
         dataSource={[...document.linkedDocuments]}
         pagination={false}
-        scroll={{ x: 900 }}
+        {...longTableProps({ rowCount: document.linkedDocuments.length, scrollX: 900 })}
         locale={{
           emptyText: (
             <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Пов’язаних документів немає" />

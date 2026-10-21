@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { Empty, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { ResponsiblePersonDto } from '../../../../shared/responsible-people/contract';
+import { longTableProps } from '../../../../renderer/lib/long-list';
 
 type Props = {
   readonly people: readonly ResponsiblePersonDto[];
@@ -31,6 +32,7 @@ export function LocationAssignedPeople({ people }: Props) {
       columns={columns}
       dataSource={people}
       pagination={false}
+      {...longTableProps({ rowCount: people.length })}
       locale={{
         emptyText: (
           <Empty

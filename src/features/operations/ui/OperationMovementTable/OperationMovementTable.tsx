@@ -9,6 +9,7 @@ import { formatShareState } from '../../lib/format-share';
 import { mechanismTexts } from '../../model/mechanism-texts';
 import { changesServiceState } from '../../model/mechanism-sides';
 import styles from './OperationMovementTable.module.css';
+import { longTableProps } from '../../../../renderer/lib/long-list';
 
 /** A side of a movement as the card shows it: the place and the responsible person. */
 export type OperationMovementSide = {
@@ -30,7 +31,6 @@ type OperationMovementTableProps = {
  * rest of the card.
  */
 const SCROLLING_FROM_LINE_COUNT = 12;
-const SCROLLING_BODY_HEIGHT = 420;
 
 function SideHeading({
   label,
@@ -195,7 +195,10 @@ export function OperationMovementTable({
           destination: hasDestination ? destination : null,
         })}
         dataSource={lines.map((line, cardRowIndex) => ({ ...line, cardRowIndex }))}
-        scroll={lines.length > SCROLLING_FROM_LINE_COUNT ? { y: SCROLLING_BODY_HEIGHT } : undefined}
+        {...longTableProps({
+          rowCount: lines.length,
+          scrollFromRowCount: SCROLLING_FROM_LINE_COUNT,
+        })}
       />
 
       <Typography.Text type="secondary" className={styles.explanation}>
