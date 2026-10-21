@@ -1,0 +1,51 @@
+name: Windows Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Windows installer
+        run: npm run make
+
+      - name: Publish to GitHub Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "windows-build-${{ github.run_number }}"
+
+          $files = @(
+            Get-ChildItem "out/make" -Recurse -File |
+              Where-Object { $_.Extension -eq ".exe" } |
+              Select-Object -ExpandProperty FullName
+          )
+
+          if ($files.Count -eq 0) {
+            throw "No Windows EXE found in out/make"
+          }
+
+          gh release create $tag `
+            --target "$env:GITHUB_SHA" `
+            --title "Windows Build $tag" `
+            --notes "Automated Windows build" `
+            --prerelease `
+            @files
