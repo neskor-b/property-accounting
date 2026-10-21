@@ -36,6 +36,7 @@ import { RolePicker } from './RolePicker';
 import { TemplateValueInput } from './TemplateValueInput';
 import type { FieldInflection, RoleSubject } from './useGenerationInflection';
 import styles from './GenerationForm.module.css';
+import { longTableProps } from '../../../../renderer/lib/long-list';
 
 type Props = {
   readonly listIndex: number;
@@ -305,9 +306,10 @@ export function GenerationListTable({
           pagination={false}
           tableLayout="fixed"
           locale={{ emptyText: 'Рядків ще немає' }}
-          scroll={{
-            x: tableColumns.reduce((width, column) => width + Number(column.width ?? 220), 0),
-          }}
+          {...longTableProps({
+            rowCount: rows.length,
+            scrollX: tableColumns.reduce((width, column) => width + Number(column.width ?? 220), 0),
+          })}
         />
         {notice.gaps.map((gap) => (
           <Typography.Text key={gap} type="warning">
