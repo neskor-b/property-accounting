@@ -7,6 +7,7 @@ import type {
   UnusedReferenceKind,
 } from '../../../../shared/data-quality/contract';
 import { dataQualityGroupTexts, groupProblemCount } from '../../model/data-quality-groups';
+import { LongList } from '../../../../renderer/lib/long-list';
 import { DataQualityTargetLink } from '../DataQualityTargetLink';
 import styles from './DataQualityGroups.module.css';
 
@@ -24,6 +25,10 @@ function kindLabel(target: DataQualityTargetDto): string | null {
   return null;
 }
 
+// Rows of the two list shapes in estimated heights: a link line, and a cluster of a title and its cards.
+const TARGET_ROW_HEIGHT = 28;
+const CLUSTER_ROW_HEIGHT = 80;
+
 function GroupContent({ group }: { readonly group: DataQualityGroupDto }) {
   return (
     <>
@@ -31,29 +36,49 @@ function GroupContent({ group }: { readonly group: DataQualityGroupDto }) {
         {dataQualityGroupTexts[group.code].hint}
       </Typography.Text>
       {group.code === 'SIMILAR_CARD_NAMES' ? (
-        group.clusters.map((cluster) => (
-          <section key={cluster[0]?.inventoryItemId} className={styles.cluster}>
-            <Typography.Text strong>{cluster[0]?.name}</Typography.Text>
-            <ul className={styles.list}>
-              {cluster.map((card) => (
-                <li key={card.inventoryItemId}>
-                  <DataQualityTargetLink target={card} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))
+        <div role="list" className={styles.clusters}>
+          <LongList
+            count={group.clusters.length}
+            getRowKey={(index) => group.clusters[index]?.[0]?.inventoryItemId ?? String(index)}
+            estimateRowHeight={CLUSTER_ROW_HEIGHT}
+            renderRow={(index) => {
+              const cluster = group.clusters[index] ?? [];
+              return (
+                <section role="listitem" className={styles.cluster}>
+                  <Typography.Text strong>{cluster[0]?.name}</Typography.Text>
+                  <ul className={styles.list}>
+                    {cluster.map((card) => (
+                      <li key={card.inventoryItemId}>
+                        <DataQualityTargetLink target={card} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            }}
+          />
+        </div>
       ) : (
-        <ul className={styles.list}>
-          {group.items.map((target) => (
-            <li key={JSON.stringify(target)}>
-              {kindLabel(target) !== null ? (
-                <Typography.Text type="secondary">{kindLabel(target)}: </Typography.Text>
-              ) : null}
-              <DataQualityTargetLink target={target} />
-            </li>
-          ))}
-        </ul>
+        <div role="list" className={styles.list}>
+          <LongList
+            count={group.items.length}
+            getRowKey={(index) => JSON.stringify(group.items[index])}
+            estimateRowHeight={TARGET_ROW_HEIGHT}
+            renderRow={(index) => {
+              const target = group.items[index];
+              if (target === undefined) return null;
+              const label = kindLabel(target);
+              return (
+                <div role="listitem" className={styles.item}>
+                  {label !== null ? (
+                    <Typography.Text type="secondary">{label}: </Typography.Text>
+                  ) : null}
+                  <DataQualityTargetLink target={target} />
+                </div>
+              );
+            }}
+          />
+        </div>
       )}
     </>
   );

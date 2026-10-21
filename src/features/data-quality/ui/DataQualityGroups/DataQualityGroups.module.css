@@ -3,11 +3,21 @@
   margin-bottom: 8px;
 }
 
+/* Padding, not margin: a virtualized row is positioned by its measured height, which excludes margins. */
 .cluster {
-  margin-top: 12px;
+  padding-top: 12px;
+}
+
+.clusters {
+  margin: 4px 0 0;
 }
 
 .list {
   margin: 4px 0 0;
   padding-inline-start: 20px;
+}
+
+.item {
+  display: list-item;
+  list-style: disc;
 }
