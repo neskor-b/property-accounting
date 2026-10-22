@@ -16,11 +16,12 @@ export const importFields = [
   'BOOK',
   'SHEET',
   'CATEGORY',
+  'SOURCE',
 ] as const;
 export type ImportField = (typeof importFields)[number];
 
 /** The reference books a name in a file may point to. */
-export const referenceFields = ['LOCATION', 'PERSON', 'BOOK', 'CATEGORY'] as const;
+export const referenceFields = ['LOCATION', 'PERSON', 'BOOK', 'CATEGORY', 'SOURCE'] as const;
 export type ReferenceField = (typeof referenceFields)[number];
 
 export type CatalogReference = {
@@ -50,10 +51,11 @@ export const emptyMapping: ColumnMapping = {
   BOOK: none,
   SHEET: none,
   CATEGORY: none,
+  SOURCE: none,
 };
 
 /** The only fields that may carry one fixed value for the whole file. */
-export const fixedValueFields: readonly ImportField[] = ['LOCATION', 'PERSON'];
+export const fixedValueFields: readonly ImportField[] = ['LOCATION', 'PERSON', 'SOURCE'];
 
 export type ImportMode = 'RECONCILE' | 'IMPORT';
 
@@ -120,6 +122,7 @@ const headingSynonyms: Readonly<Record<ImportField, readonly string[]>> = {
   BOOK: ['книга обліку', 'книга', 'книга №', '№ книги', 'book'],
   SHEET: ['аркуш', 'аркуш книги', 'лист', 'sheet'],
   CATEGORY: ['категорія', 'кат.', 'category'],
+  SOURCE: ['джерело надходження', 'джерело', 'source'],
 };
 
 function headingKey(text: string): string {
@@ -156,5 +159,6 @@ export function suggestMapping(headers: readonly string[]): ColumnMapping {
     BOOK: pick('BOOK'),
     SHEET: pick('SHEET'),
     CATEGORY: pick('CATEGORY'),
+    SOURCE: pick('SOURCE'),
   };
 }

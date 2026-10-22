@@ -15,6 +15,7 @@ const mapping = {
   BOOK: none,
   SHEET: none,
   CATEGORY: none,
+  SOURCE: none,
 };
 const source = { filePath: '/tmp/a.xlsx', sheet: 'Аркуш1', headerRow: 1 };
 const parameters = {
@@ -75,6 +76,22 @@ describe('excelImport channels', () => {
       mapping: { ...mapping, INVENTORY_NUMBER: none, NAME: none },
     };
     expect(excelImportChannels.reconcile.request.safeParse(noIdentity).success).toBe(false);
+  });
+
+  it('accepts one fixed source for the whole file', () => {
+    const fixedSource = {
+      ...importRequest,
+      mapping: {
+        ...mapping,
+        SOURCE: { kind: 'FIXED' as const, value: 'Гуманітарна допомога' },
+      },
+    };
+    expect(excelImportChannels.preview.request.safeParse(fixedSource).success).toBe(true);
+    const fixedCategory = {
+      ...importRequest,
+      mapping: { ...mapping, CATEGORY: { kind: 'FIXED' as const, value: 'Меблі' } },
+    };
+    expect(excelImportChannels.preview.request.safeParse(fixedCategory).success).toBe(false);
   });
 
   it('allows one fixed value only for the place and the person', () => {

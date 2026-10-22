@@ -29,6 +29,7 @@ const mapping = {
   BOOK: none,
   SHEET: none,
   CATEGORY: none,
+  SOURCE: none,
 };
 const heading: ImportCell[] = ['Інв. №', 'Назва', 'Од.', 'Ціна', 'Кількість', 'Місце', 'Особа'];
 
@@ -115,6 +116,34 @@ const quantityOf = (sqlite: BetterSqlite3.Database, inventoryNumber: string): nu
       )
       .get(inventoryNumber) as { q: number }
   ).q;
+
+describe('ExcelImportCommands.commit — source', () => {
+  it('writes the source onto created cards and creates an unknown source', async () => {
+    const { sqlite, importer } = await fixture();
+    const { commands } = importer(['INV-1', 'Шолом', 'шт.', 100, 1, 'Склад', '', 'Закупівля']);
+    const withSource = request(
+      {},
+      {
+        mapping: { ...mapping, SOURCE: column(7) },
+      },
+    );
+
+    const result = await commands.commit(withSource);
+
+    expect(result.ok).toBe(true);
+    expect(count(sqlite, 'inventory_sources')).toBe(1);
+    expect(
+      sqlite
+        .prepare(
+          `SELECT inventory_sources.name AS name FROM inventory_items
+           JOIN inventory_item_sources ON inventory_item_sources.inventory_item_id = inventory_items.id
+           JOIN inventory_sources ON inventory_sources.id = inventory_item_sources.source_id
+           WHERE inventory_items.inventory_number = 'INV-1'`,
+        )
+        .get(),
+    ).toEqual({ name: 'Закупівля' });
+  });
+});
 
 describe('ExcelImportCommands.commit — new cards', () => {
   it('creates the cards, the unknown place and person, and one receipt per holder', async () => {

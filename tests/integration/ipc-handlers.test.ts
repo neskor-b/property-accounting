@@ -1240,6 +1240,7 @@ const excelImportMapping = {
   BOOK: { kind: 'NONE' as const },
   SHEET: { kind: 'NONE' as const },
   CATEGORY: { kind: 'NONE' as const },
+  SOURCE: { kind: 'NONE' as const },
 };
 const excelImportRequest = {
   source: excelImportSource,

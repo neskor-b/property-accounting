@@ -72,6 +72,7 @@ type NewCardDraft = {
   readonly sheet: string | null;
   readonly book: ResolvedReference | null;
   readonly category: ResolvedReference | null;
+  readonly source: ResolvedReference | null;
 };
 
 type ExistingGroup = {
@@ -213,6 +214,8 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
     if (book.failed) return null;
     const category = referenceOf(row, 'CATEGORY');
     if (category.failed) return null;
+    const source = referenceOf(row, 'SOURCE');
+    if (source.failed) return null;
     const position = newCards.length;
     newCards.push({
       inventoryNumber: number === '' ? null : number,
@@ -220,6 +223,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
       sheet: row.values.SHEET === '' ? null : row.values.SHEET,
       book: book.target,
       category: category.target,
+      source: source.target,
     });
     if (number !== '') {
       const id = `file:${position}`;
@@ -512,6 +516,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
     sheet: draft.sheet,
     book: settle(draft.book),
     category: settle(draft.category),
+    source: settle(draft.source),
   }));
   const plannedReceipts = planned(buckets.RECEIPT);
   const plannedWriteOffs = planned(buckets.WRITE_OFF);

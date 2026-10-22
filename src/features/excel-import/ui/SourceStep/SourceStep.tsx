@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { formFieldFor } from '../../../../renderer/lib/components';
 import {
+  fixedValueFields,
   importFields,
   importFieldTitles,
   missingMappings,
@@ -143,7 +144,7 @@ export function SourceStep({ mode, source }: SourceStepProps) {
                     headers={file.headers}
                     value={controller.value}
                     onChange={controller.onChange}
-                    allowFixed={field === 'LOCATION' || field === 'PERSON'}
+                    allowFixed={fixedValueFields.includes(field)}
                   />
                 )}
               </Field>

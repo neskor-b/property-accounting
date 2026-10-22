@@ -54,6 +54,15 @@ describe('isHolderLevel', () => {
 });
 
 describe('suggestMapping', () => {
+  it('recognizes a source column', () => {
+    for (const heading of ['Джерело надходження', 'Джерело', 'source']) {
+      expect(suggestMapping(['Найменування', heading]).SOURCE).toEqual({
+        kind: 'COLUMN',
+        column: 1,
+      });
+    }
+  });
+
   it('maps columns by their headings, ignoring case and punctuation', () => {
     const mapping = suggestMapping([
       '№ п/п',

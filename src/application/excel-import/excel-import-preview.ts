@@ -45,6 +45,7 @@ export class ExcelImportPreview {
         PERSON: choicesOf('PERSON'),
         BOOK: choicesOf('BOOK'),
         CATEGORY: choicesOf('CATEGORY'),
+        SOURCE: choicesOf('SOURCE'),
       },
     });
   }

@@ -154,7 +154,7 @@ export class ExcelImportCommands<Transaction> {
           bookId: optionalIdOf(card.book, referenceIds),
           sheet: card.sheet,
           categoryId: optionalIdOf(card.category, referenceIds),
-          sourceId: null,
+          sourceId: optionalIdOf(card.source, referenceIds),
           attachedDocumentId: null,
         },
       });

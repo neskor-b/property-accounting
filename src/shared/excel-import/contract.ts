@@ -25,6 +25,7 @@ import { identifierSchema } from '../ipc/identifier';
 
 export {
   emptyMapping,
+  fixedValueFields,
   importFields,
   missingMappings,
   referenceFields,
@@ -76,6 +77,7 @@ export const importFieldTitles: Readonly<Record<ImportField, string>> = {
   BOOK: 'Книга обліку',
   SHEET: 'Аркуш',
   CATEGORY: 'Категорія',
+  SOURCE: 'Джерело надходження',
 };
 
 const filePathSchema = z.string().min(1).max(1024);
@@ -99,6 +101,7 @@ const mappingShape = z.strictObject({
   BOOK: fieldSourceSchema,
   SHEET: fieldSourceSchema,
   CATEGORY: fieldSourceSchema,
+  SOURCE: fieldSourceSchema,
 });
 
 /** A mapping that gives the tool what it needs and uses one fixed value only where allowed. */
@@ -109,7 +112,7 @@ function mappingFor(mode: ImportMode) {
         context.addIssue({
           code: 'custom',
           path: [field],
-          message: 'Одне значення на весь файл можливе лише для місця й особи',
+          message: 'Одне значення на весь файл можливе лише для місця, особи й джерела',
         });
       }
     }

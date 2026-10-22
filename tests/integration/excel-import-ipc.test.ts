@@ -26,6 +26,7 @@ const mapping = {
   BOOK: none,
   SHEET: none,
   CATEGORY: none,
+  SOURCE: none,
 };
 const sourceOf = (filePath: string) => ({ filePath, sheet: 'Аркуш', headerRow: 1 });
 const importRequestOf = (filePath: string) => ({

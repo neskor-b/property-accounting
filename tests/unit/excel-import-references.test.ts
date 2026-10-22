@@ -10,6 +10,7 @@ const lists = {
   PERSON: [] satisfies CatalogReference[],
   BOOK: [] satisfies CatalogReference[],
   CATEGORY: [] satisfies CatalogReference[],
+  SOURCE: [] satisfies CatalogReference[],
 };
 
 describe('ReferenceResolver', () => {

@@ -49,6 +49,7 @@ const catalog: StatementCatalog = {
     PERSON: [{ id: 'p1', name: 'Іваненко', isActive: true }],
     BOOK: [],
     CATEGORY: [],
+    SOURCE: [],
   },
 };
 
