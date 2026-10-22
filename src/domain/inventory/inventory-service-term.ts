@@ -46,6 +46,11 @@ function pluralize(count: number, forms: PluralForms): string {
   return category === 'few' ? forms.few : forms.many;
 }
 
+/** Years, months and days as full words separated by spaces; an empty duration reads «0 днів». */
+export function formatServiceDuration(term: CalendarDuration): string {
+  return formatDuration(term);
+}
+
 function formatDuration(term: CalendarDuration, separator = ' '): string {
   const texts = (['years', 'months', 'days'] as const)
     .filter((unit) => term[unit] > 0)
@@ -72,7 +77,8 @@ function formatCompactDuration(term: CalendarDuration): string {
   return texts.length > 0 ? texts.join(' ') : '0 днів';
 }
 
-function formatDate(calendarDate: string): string {
+/** A calendar date as `дд.мм.рррр`. */
+export function formatServiceDate(calendarDate: string): string {
   const [year, month, day] = calendarDate.split('-');
   return `${day}.${month}.${year}`;
 }
@@ -113,7 +119,7 @@ export function summarizeService(input: {
 export function formatShareService(servedSince: string | null, today: string): string {
   return servedSince === null
     ? 'на зберіганні'
-    : `в експлуатації з ${formatDate(servedSince)} · ${formatDuration(calendarDifference(servedSince, today))}`;
+    : `в експлуатації з ${formatServiceDate(servedSince)} · ${formatDuration(calendarDifference(servedSince, today))}`;
 }
 
 // The domain has no quantity formatter; the caller supplies the one it already uses.
