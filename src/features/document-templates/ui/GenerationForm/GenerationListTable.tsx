@@ -9,10 +9,11 @@ import { Button, Card, Flex, Table, Tooltip, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form';
+import { formatQuantityNumber } from '../../../../renderer/lib/format-quantity';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import type { TemplateFormDto } from '../../../../shared/document-templates/contract';
 import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
-import { InventoryItemsPicker } from '../../../inventory';
+import { InventoryItemsPicker, type InventoryItemsPick } from '../../../inventory';
 import {
   emptyCell,
   emptyRolePicks,
@@ -102,18 +103,28 @@ export function GenerationListTable({
       (column) => fillSlotKeyOf({ fieldRoles, fieldKinds, list: name, name: column }) === slotKey,
     );
 
-  function rowFromItem(slot: FillSlot, item: InventorySummaryDto): GenerationRow {
+  function rowFromItem(input: {
+    slot: FillSlot;
+    item: InventorySummaryDto;
+    quantityMilli: number | null;
+  }): GenerationRow {
+    const { slot, item, quantityMilli } = input;
+    const textCell = (value: string) => ({
+      value,
+      source: { base: value, result: value, gender: null },
+      fromOperation: false,
+    });
     return {
       cells: columns.map((column) => {
         const kind = fieldKindAt(fieldKinds, { list: name, name: column });
+        if (kind === 'OPERATION_QUANTITY') {
+          return quantityMilli === null
+            ? emptyCell()
+            : textCell(formatQuantityNumber(quantityMilli));
+        }
         if (!isInventoryKind(kind)) return emptyCell();
         // A card alone names no share: its service start and term stay empty until a share is picked.
-        const value = inventoryValue({ item, service: null }, kind);
-        return {
-          value,
-          source: { base: value, result: value, gender: null },
-          fromOperation: false,
-        };
+        return textCell(inventoryValue({ item, service: null }, kind));
       }),
       rolePicks: {
         ...emptyRolePicks(slots.map((candidate) => candidate.key)),
@@ -124,14 +135,23 @@ export function GenerationListTable({
     };
   }
 
-  function addItems(items: readonly InventorySummaryDto[]): void {
+  function addItems(items: readonly InventorySummaryDto[], pick: InventoryItemsPick): void {
     setPickingItems(false);
     if (itemsSlot === null) return;
     onBeforeRowsChange();
     const existing = getValues(`lists.${listIndex}.rows`);
     let kept = existing.length;
     while (kept > 0 && isBlankRow(existing[kept - 1])) kept -= 1;
-    replace([...existing.slice(0, kept), ...items.map((item) => rowFromItem(itemsSlot, item))]);
+    replace([
+      ...existing.slice(0, kept),
+      ...items.map((item) =>
+        rowFromItem({
+          slot: itemsSlot,
+          item,
+          quantityMilli: pick.fillsHolderQuantity ? item.holderQuantityMilli : null,
+        }),
+      ),
+    ]);
   }
 
   const tableColumns: ColumnsType<(typeof rows)[number]> = [
@@ -349,6 +369,7 @@ export function GenerationListTable({
         open={pickingItems}
         onCancel={() => setPickingItems(false)}
         onPick={addItems}
+        offersHolderQuantity
       />
     </Card>
   );

@@ -46,16 +46,12 @@ const columns: ColumnsType<InventorySummaryDto> = [
 
 // Many cards at once, with search and the same filters as the property list; the choice survives
 // paging, a new search and changed filters. Filters are ephemeral here: they are not in the route.
-// With `offersHolderQuantity` and a place or person filter applied, the footer shows «Заповнити
-// кількість»; `onPick` then reports `fillsHolderQuantity` so the caller may use each card's
+// With `offersHolderQuantity` and a place or person filter applied, the footer offers a fill-quantity
+// checkbox; `onPick` then reports `fillsHolderQuantity` so the caller may use each card's
 // `holderQuantityMilli` (the holder under whose filter the card was chosen).
 export function InventoryItemsPicker({ open, onCancel, onPick, offersHolderQuantity }: Props) {
   return open ? (
-    <PickerModal
-      onCancel={onCancel}
-      onPick={onPick}
-      offersHolderQuantity={offersHolderQuantity}
-    />
+    <PickerModal onCancel={onCancel} onPick={onPick} offersHolderQuantity={offersHolderQuantity} />
   ) : null;
 }
 
