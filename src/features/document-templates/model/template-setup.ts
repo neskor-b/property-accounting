@@ -50,6 +50,7 @@ export const inventorySubstituteKinds = [
   'INVENTORY_UNIT',
   'INVENTORY_PRICE',
   'INVENTORY_CATEGORY',
+  'INVENTORY_SERVICE_START',
   'INVENTORY_SERVICE_TERM',
   'OPERATION_QUANTITY',
 ] as const;
@@ -61,7 +62,8 @@ export const inventorySubstituteLabels: Record<(typeof inventorySubstituteKinds)
     INVENTORY_UNIT: 'Одиниця виміру',
     INVENTORY_PRICE: 'Ціна',
     INVENTORY_CATEGORY: 'Категорія',
-    INVENTORY_SERVICE_TERM: 'Строк експлуатації',
+    INVENTORY_SERVICE_START: 'Експлуатація: початок',
+    INVENTORY_SERVICE_TERM: 'Експлуатація: термін',
     OPERATION_QUANTITY: 'Кількість в операції',
   };
 

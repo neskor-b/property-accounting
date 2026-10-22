@@ -103,6 +103,64 @@ describe('schema migrations', () => {
     expect(sqlite.pragma('foreign_key_check')).toEqual([]);
   });
 
+  it('migrates a stamp-6 database keeping its bindings and generated documents', () => {
+    createSchema5Database(sqlite);
+    migrateSchema(
+      sqlite,
+      schemaMigrations.filter((step) => step.from === 5),
+    );
+    expect(readSchemaStamp(sqlite)).toBe(6);
+    sqlite.exec(`
+      INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256,
+        created_at, updated_at)
+        VALUES ('tpl-1', 'Акт', 'act.docx', x'00FF0D0A', 'sha', '2026-01-01', '2026-01-01');
+      INSERT INTO document_template_inventory_attribute_fields
+        (template_id, list_name, field_name, attribute)
+        VALUES ('tpl-1', '', 'Категорія', 'CATEGORY'),
+               ('tpl-1', '', 'Строк', 'SERVICE_TERM'),
+               ('tpl-1', 'Позиції', 'Строк', 'SERVICE_TERM');
+      INSERT INTO generated_documents (id, template_id, template_name, title, file_name,
+        file_bytes, input_values, created_at, updated_at)
+        VALUES ('gen-1', 'tpl-1', 'Акт', 'Акт 1', 'act.docx', x'0A0B', '{"Строк":"1 рік"}',
+          '2026-01-02', '2026-01-02');
+    `);
+    const attributeRows = () =>
+      sqlite
+        .prepare(
+          'SELECT template_id, list_name, field_name, attribute FROM document_template_inventory_attribute_fields ORDER BY list_name, field_name',
+        )
+        .all();
+    const documentRows = () =>
+      sqlite
+        .prepare('SELECT hex(file_bytes) AS bytes, input_values FROM generated_documents; ')
+        .all();
+    const templateBytes = () =>
+      sqlite.prepare('SELECT hex(source_bytes) AS bytes FROM document_templates').all();
+    const before = {
+      attributes: attributeRows(),
+      documents: documentRows(),
+      template: templateBytes(),
+    };
+
+    createSchema(sqlite);
+
+    expect(readSchemaStamp(sqlite)).toBe(SCHEMA_STAMP);
+    expect(SCHEMA_STAMP).toBe(7);
+    expect({
+      attributes: attributeRows(),
+      documents: documentRows(),
+      template: templateBytes(),
+    }).toEqual(before);
+    expect(sqlite.pragma('foreign_key_check')).toEqual([]);
+    sqlite
+      .prepare(
+        "INSERT INTO document_template_inventory_attribute_fields (template_id, list_name, field_name, attribute) VALUES ('tpl-1', '', 'Початок', 'SERVICE_START')",
+      )
+      .run();
+    sqlite.prepare("DELETE FROM document_templates WHERE id = 'tpl-1'").run();
+    expect(attributeRows()).toEqual([]);
+  });
+
   it('leaves the stamp and the schema unchanged when a step fails', () => {
     createSchema5Database(sqlite);
     const before = normalizedSchema(sqlite);
@@ -125,6 +183,6 @@ describe('schema migrations', () => {
   });
 
   it('supports exactly the stamps the chain brings to the current schema', () => {
-    expect([4, 5, 6, 7].map(isSupportedSchemaStamp)).toEqual([false, true, true, false]);
+    expect([4, 5, 6, 7, 8].map(isSupportedSchemaStamp)).toEqual([false, true, true, true, false]);
   });
 });

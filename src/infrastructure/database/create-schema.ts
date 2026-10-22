@@ -7,7 +7,7 @@ import {
   STAMP_KEY,
 } from './schema-migrations';
 
-export const SCHEMA_STAMP = 6;
+export const SCHEMA_STAMP = 7;
 
 const inventoryDocumentLinkTables = `
   CREATE TABLE IF NOT EXISTS inventory_document_links (
@@ -168,7 +168,7 @@ const documentTemplateTables = `
     template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
     list_name TEXT NOT NULL,
     field_name TEXT NOT NULL,
-    attribute TEXT NOT NULL CHECK (attribute IN ('CATEGORY', 'SERVICE_TERM')),
+    attribute TEXT NOT NULL CHECK (attribute IN ('CATEGORY', 'SERVICE_START', 'SERVICE_TERM')),
     PRIMARY KEY (template_id, list_name, field_name)
   );
 

@@ -48,6 +48,26 @@ export const schemaMigrations: readonly SchemaMigration[] = [
         ON generated_document_operations(operation_id);
     `,
   },
+  {
+    from: 6,
+    sql: `
+      CREATE TABLE document_template_inventory_attribute_fields_old AS
+        SELECT template_id, list_name, field_name, attribute
+        FROM document_template_inventory_attribute_fields;
+      DROP TABLE document_template_inventory_attribute_fields;
+      CREATE TABLE document_template_inventory_attribute_fields (
+        template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
+        list_name TEXT NOT NULL,
+        field_name TEXT NOT NULL,
+        attribute TEXT NOT NULL CHECK (attribute IN ('CATEGORY', 'SERVICE_START', 'SERVICE_TERM')),
+        PRIMARY KEY (template_id, list_name, field_name)
+      );
+      INSERT INTO document_template_inventory_attribute_fields
+        SELECT template_id, list_name, field_name, attribute
+        FROM document_template_inventory_attribute_fields_old;
+      DROP TABLE document_template_inventory_attribute_fields_old;
+    `,
+  },
 ];
 
 /** Whether a stamp is within the chain: the oldest migratable one up to the current one. */

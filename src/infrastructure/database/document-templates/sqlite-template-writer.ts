@@ -24,6 +24,13 @@ const defaultSystem: RepositorySystem = {
   now: () => new Date().toISOString(),
 };
 
+/** The kinds kept in `document_template_inventory_attribute_fields` and their stored attribute. */
+const inventoryAttributeOfKind: Partial<Record<TemplateFieldKind, string>> = {
+  INVENTORY_CATEGORY: 'CATEGORY',
+  INVENTORY_SERVICE_START: 'SERVICE_START',
+  INVENTORY_SERVICE_TERM: 'SERVICE_TERM',
+};
+
 /** Stores template changes using only the caller-owned SQLite transaction. */
 export class SqliteTemplateWriter implements TemplateWriter<BetterSqlite3.Database> {
   public constructor(private readonly system: RepositorySystem = defaultSystem) {}
@@ -113,17 +120,13 @@ export class SqliteTemplateWriter implements TemplateWriter<BetterSqlite3.Databa
         .run(templateId, listName, address.name);
       return;
     }
-    if (kind === 'INVENTORY_CATEGORY' || kind === 'INVENTORY_SERVICE_TERM') {
+    const inventoryAttribute = inventoryAttributeOfKind[kind];
+    if (inventoryAttribute !== undefined) {
       transaction
         .prepare(
           'INSERT INTO document_template_inventory_attribute_fields (template_id, list_name, field_name, attribute) VALUES (?, ?, ?, ?)',
         )
-        .run(
-          templateId,
-          listName,
-          address.name,
-          kind === 'INVENTORY_CATEGORY' ? 'CATEGORY' : 'SERVICE_TERM',
-        );
+        .run(templateId, listName, address.name, inventoryAttribute);
       return;
     }
     if (kind === 'PERSON_ATTRIBUTE') {

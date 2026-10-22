@@ -24,7 +24,8 @@ export const fieldKindLabels: Record<TemplateFieldKind, string> = {
   INVENTORY_UNIT: 'Майно: одиниця виміру',
   INVENTORY_PRICE: 'Майно: ціна',
   INVENTORY_CATEGORY: 'Майно: категорія',
-  INVENTORY_SERVICE_TERM: 'Майно: строк експлуатації',
+  INVENTORY_SERVICE_START: 'Експлуатація: початок',
+  INVENTORY_SERVICE_TERM: 'Експлуатація: термін',
   OPERATION_QUANTITY: 'Майно: кількість в операції',
   PERSON_ATTRIBUTE: 'Особа: реквізит',
 };
@@ -40,6 +41,7 @@ export const fieldKindGroups: readonly (readonly TemplateFieldKind[])[] = [
     'INVENTORY_UNIT',
     'INVENTORY_PRICE',
     'INVENTORY_CATEGORY',
+    'INVENTORY_SERVICE_START',
     'INVENTORY_SERVICE_TERM',
     'OPERATION_QUANTITY',
   ],
@@ -209,7 +211,9 @@ export function inventoryValue(item: InventorySummaryDto, kind: InventoryFieldKi
       return formatPrintPrice(item.unitPriceMinor);
     case 'INVENTORY_CATEGORY':
       return item.categoryName ?? '';
+    case 'INVENTORY_SERVICE_START':
     case 'INVENTORY_SERVICE_TERM':
-      return item.serviceStateText;
+      // The share's own dates arrive with the operation line or the chosen share (Task 5).
+      return '';
   }
 }

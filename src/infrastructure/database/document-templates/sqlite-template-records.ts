@@ -74,7 +74,11 @@ export function templateListFieldKinds(
         FROM document_template_person_attribute_fields WHERE template_id = ?
       UNION ALL
       SELECT list_name, field_name,
-        CASE attribute WHEN 'CATEGORY' THEN 'INVENTORY_CATEGORY' ELSE 'INVENTORY_SERVICE_TERM' END, NULL
+        CASE attribute
+          WHEN 'CATEGORY' THEN 'INVENTORY_CATEGORY'
+          WHEN 'SERVICE_START' THEN 'INVENTORY_SERVICE_START'
+          WHEN 'SERVICE_TERM' THEN 'INVENTORY_SERVICE_TERM'
+        END, NULL
         FROM document_template_inventory_attribute_fields WHERE template_id = ?
       UNION ALL
       SELECT list_name, field_name, 'OPERATION_QUANTITY', NULL
