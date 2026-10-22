@@ -372,15 +372,6 @@ export function FieldSetupEditor({
           </Typography.Paragraph>
         ) : null}
       </Form>
-      {exampleField ? <FieldExample field={exampleField} /> : null}
-      {saveError ? (
-        <Alert
-          type="error"
-          title="Не всі зміни застосовано"
-          description="Частину налаштувань могло бути збережено. Повторіть застосування, щоб завершити налаштування поля."
-          style={{ marginBottom: 16 }}
-        />
-      ) : null}
       {values.source === 'PERSON' && roles.length > 0 && !formState.isSubmitting ? (
         <Collapse
           ghost
@@ -399,6 +390,15 @@ export function FieldSetupEditor({
               ),
             },
           ]}
+        />
+      ) : null}
+      {exampleField ? <FieldExample field={exampleField} /> : null}
+      {saveError ? (
+        <Alert
+          type="error"
+          title="Не всі зміни застосовано"
+          description="Частину налаштувань могло бути збережено. Повторіть застосування, щоб завершити налаштування поля."
+          style={{ marginBottom: 16 }}
         />
       ) : null}
       {creating ? (
