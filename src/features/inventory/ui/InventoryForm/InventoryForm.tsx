@@ -47,6 +47,7 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
         inventoryDetailsFailureField(code, {
           bookId: values.bookId !== null && values.bookId !== inventory.bookId,
           categoryId: values.categoryId !== null && values.categoryId !== inventory.categoryId,
+          sourceId: values.sourceId !== null && values.sourceId !== inventory.sourceId,
         }),
       );
     }

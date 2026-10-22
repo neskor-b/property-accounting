@@ -52,6 +52,7 @@ export function useInventoryTurnoverSearch() {
     hasAppliedFilters: Boolean(
       params.bookId ||
       params.categoryId ||
+      params.sourceId ||
       params.sheet ||
       params.locationId ||
       params.personId ||

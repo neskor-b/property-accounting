@@ -90,6 +90,7 @@ export function InventoryCreateForm({
           inventoryCreateFailureField(code, {
             bookId: values.bookId !== '',
             categoryId: values.categoryId !== '',
+            sourceId: values.sourceId !== '',
           }),
         );
         return;
