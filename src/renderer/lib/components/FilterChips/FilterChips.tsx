@@ -21,6 +21,7 @@ export function FilterChips({ chips, onClearAll }: FilterChipsProps) {
         <Tag
           key={chip.key}
           closable
+          variant="outlined"
           onClose={chip.onRemove}
           closeIcon={<CloseOutlined aria-label="Видалити" />}
         >
