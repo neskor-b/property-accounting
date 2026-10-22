@@ -61,6 +61,13 @@ export async function describeInventoryFilters(input: {
       lines.push(`Категорія: ${category.value.name}`);
     }
   }
+  if (filters.sourceId) {
+    const source = await references.get('INVENTORY_SOURCE', filters.sourceId);
+    if (!source.ok) return source;
+    if (source.value) {
+      lines.push(`Джерело: ${source.value.name}`);
+    }
+  }
   if (filters.locationId) {
     const location = await references.get('LOCATION', filters.locationId);
     if (!location.ok) return location;

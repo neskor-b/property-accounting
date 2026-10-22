@@ -93,6 +93,28 @@ const holderOf = (item: InventoryTurnoverDto['items'][number] | undefined, locat
   item?.holders.find((holder) => holder.locationId === locationId);
 
 describe('inventory turnover statement', () => {
+  it('filters the statement by source', () => {
+    const { sqlite, reader, post, warehouse } = fixture();
+    sqlite.exec(`
+      INSERT INTO inventory_sources (id, name) VALUES ('src-1', 'Гуманітарна допомога');
+      INSERT INTO inventory_item_sources (inventory_item_id, source_id) VALUES ('A', 'src-1');
+    `);
+    post({
+      type: 'opening',
+      date: '2026-01-01',
+      source: null,
+      destination: warehouse,
+      lines: [
+        { item: 'A', quantityMilli: 5000 },
+        { item: 'B', quantityMilli: 1000 },
+      ],
+    });
+
+    const result = statement(reader, march, { sourceId: 'src-1' });
+
+    expect(result.items.map((item) => item.inventoryItemId)).toEqual(['A']);
+  });
+
   it('shows opening, received, issued and closing per holder with their values', () => {
     const { reader, post, warehouse, unit } = fixture();
     post({

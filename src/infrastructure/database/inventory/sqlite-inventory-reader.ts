@@ -262,7 +262,7 @@ export class SqliteInventoryReader implements InventoryReader {
   public cardsMatching(
     filters: Pick<
       InventorySearchRequest,
-      'query' | 'bookId' | 'categoryId' | 'sheet' | 'documentId' | 'state'
+      'query' | 'bookId' | 'categoryId' | 'sourceId' | 'sheet' | 'documentId' | 'state'
     >,
   ): InventoryTurnoverCard[] {
     // Only the card-level fields are passed on: a caller's holder filters must not reach the
@@ -271,6 +271,7 @@ export class SqliteInventoryReader implements InventoryReader {
       query: filters.query,
       bookId: filters.bookId,
       categoryId: filters.categoryId,
+      sourceId: filters.sourceId,
       sheet: filters.sheet,
       documentId: filters.documentId,
       state: filters.state,
@@ -376,6 +377,7 @@ export class SqliteInventoryReader implements InventoryReader {
       | 'ids'
       | 'bookId'
       | 'categoryId'
+      | 'sourceId'
       | 'sheet'
       | 'locationId'
       | 'personId'
@@ -451,6 +453,7 @@ export class SqliteInventoryReader implements InventoryReader {
       | 'ids'
       | 'bookId'
       | 'categoryId'
+      | 'sourceId'
       | 'sheet'
       | 'locationId'
       | 'personId'
@@ -494,6 +497,12 @@ export class SqliteInventoryReader implements InventoryReader {
         'inventory_items.id IN (SELECT inventory_item_id FROM inventory_item_categories WHERE category_id = ?)',
       );
       parameters.push(query.categoryId);
+    }
+    if (query.sourceId) {
+      clauses.push(
+        'inventory_items.id IN (SELECT inventory_item_id FROM inventory_item_sources WHERE source_id = ?)',
+      );
+      parameters.push(query.sourceId);
     }
     if (query.sheet) {
       clauses.push('catalog_casefold(inventory_items.sheet) = catalog_casefold(?)');

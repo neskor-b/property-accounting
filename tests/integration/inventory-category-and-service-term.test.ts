@@ -487,6 +487,40 @@ describe('category reads', () => {
   });
 });
 
+describe('source filter', () => {
+  it('filters by source and combines it with the category', async () => {
+    const { sqlite, repository, addCard } = setup();
+    const both = addCard('Шафа');
+    const sourceOnly = addCard('Стілець');
+    const neither = addCard('Лампа');
+    sqlite.exec(`
+      INSERT INTO inventory_categories (id, name) VALUES ('cat-1', 'Меблі');
+      INSERT INTO inventory_sources (id, name) VALUES ('src-1', 'Гуманітарна допомога');
+      INSERT INTO inventory_item_categories (inventory_item_id, category_id) VALUES ('${both}', 'cat-1');
+      INSERT INTO inventory_item_sources (inventory_item_id, source_id)
+        VALUES ('${both}', 'src-1'), ('${sourceOnly}', 'src-1');
+    `);
+    const page = { query: '', state: 'ALL', limit: 50, offset: 0 } as const;
+
+    const bySource = await searchInventory(repository, { ...page, sourceId: 'src-1' });
+    const byBoth = await searchInventory(repository, {
+      ...page,
+      sourceId: 'src-1',
+      categoryId: 'cat-1',
+    });
+    const exported = await inventoryExportRows(repository, {
+      query: '',
+      sourceId: 'src-1',
+      state: 'ALL',
+    });
+
+    expect(bySource.items.map((item) => item.id).sort()).toEqual([both, sourceOnly].sort());
+    expect(bySource.items.map((item) => item.id)).not.toContain(neither);
+    expect(byBoth.items.map((item) => item.id)).toEqual([both]);
+    expect(exported.map((item) => item.id).sort()).toEqual([both, sourceOnly].sort());
+  });
+});
+
 function createWriteServices() {
   const base = setup();
   const inventory = base.repository;
