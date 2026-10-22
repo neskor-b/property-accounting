@@ -12,6 +12,7 @@ function setup() {
       return ok({ items: [], total: 0, limit: query.limit, offset: query.offset });
     },
     getCard: () => ok(null),
+    getShares: () => ok([]),
     listForExport: () => ok([]),
   });
   return { queries, recorded };

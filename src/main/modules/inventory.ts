@@ -32,7 +32,7 @@ export type InventoryModule = {
     'create' | 'update' | 'archive' | 'createInTransaction'
   >;
   readonly documents: Pick<InventoryDocumentCommands<BetterSqlite3.Database>, 'attach' | 'detach'>;
-  readonly queries: Pick<InventoryQueries, 'search' | 'getCard'>;
+  readonly queries: Pick<InventoryQueries, 'search' | 'getCard' | 'getShares'>;
   readonly export: Pick<InventoryExport, 'execute'>;
   readonly asOfQueries: Pick<InventoryAsOfQueries, 'search'>;
   readonly asOfExport: Pick<InventoryAsOfExport, 'execute'>;
@@ -98,6 +98,7 @@ export function registerInventoryIpc(handle: Handle, module: InventoryModule): v
   handle(inventoryChannels.detachDocument, (request) => module.documents.detach(request));
   handle(inventoryChannels.search, (request) => module.queries.search(request));
   handle(inventoryChannels.getCard, ({ id }) => module.queries.getCard(id));
+  handle(inventoryChannels.getShares, (request) => module.queries.getShares(request));
   handle(inventoryChannels.create, (request) => module.commands.create(request));
   handle(inventoryChannels.update, (request) => module.commands.update(request));
   handle(inventoryChannels.archive, (request) => module.commands.archive(request));

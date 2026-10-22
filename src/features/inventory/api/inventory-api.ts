@@ -21,10 +21,17 @@ import type {
   InventoryTurnoverDto,
   InventoryTurnoverRequest,
   InventorySearchRequest,
+  InventoryShareDto,
   InventorySummaryDto,
   InventoryUpdateRequest,
 } from '../../../shared/inventory/contract';
-import { type SearchSelectOption, useSearchSelectSource } from '../../../renderer/lib/components';
+import {
+  type SearchSelectEntry,
+  type SearchSelectOption,
+  type SearchSelectPage,
+  type SearchSelectPageRequest,
+  useSearchSelectSource,
+} from '../../../renderer/lib/components';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateDocument } from '../../documents';
 import { invalidateHome } from '../../home';
@@ -38,6 +45,9 @@ const inventoryKeys = {
   // Deliberately under `lists()`: the existing `invalidateInventory` invalidates exactly this level, so
   // the field pages are refreshed by the same call as the list table.
   options: () => [...inventoryKeys.lists(), 'options'] as const,
+  // Under `lists()` as well: shares change with every posted operation.
+  shares: (inventoryItemIds: readonly string[]) =>
+    [...inventoryKeys.lists(), 'shares', inventoryItemIds] as const,
   details: () => [...inventoryKeys.all, 'detail'] as const,
   detail: (inventoryId: string) => [...inventoryKeys.details(), inventoryId] as const,
   summaries: () => [...inventoryKeys.all, 'summary'] as const,
@@ -207,6 +217,104 @@ export function useInventorySummariesLoader() {
   const queryClient = useQueryClient();
   return (inventoryItemIds: readonly string[]) =>
     queryClient.fetchQuery(inventorySummariesOptions(inventoryItemIds));
+}
+
+function inventorySharesOptions(inventoryItemIds: readonly string[]) {
+  const uniqueIds = uniqueInventoryItemIds(inventoryItemIds);
+  return queryOptions({
+    queryKey: inventoryKeys.shares(uniqueIds),
+    queryFn: async (): Promise<readonly InventoryShareDto[]> => {
+      const shares: InventoryShareDto[] = [];
+      // The channel takes at most 200 identifiers.
+      for (let offset = 0; offset < uniqueIds.length; offset += 200) {
+        shares.push(
+          ...(await invokeAccountingApi(
+            () =>
+              window.accountingApi.inventory.getShares({
+                inventoryItemIds: uniqueIds.slice(offset, offset + 200),
+              }),
+            'Не вдалося завантажити частки майна',
+          )),
+        );
+      }
+      return shares;
+    },
+  });
+}
+
+/** The current shares of the given cards on demand; a card holding nothing has none. */
+export function useInventorySharesLoader() {
+  const queryClient = useQueryClient();
+  return (inventoryItemIds: readonly string[]) =>
+    inventoryItemIds.length === 0
+      ? Promise.resolve([])
+      : queryClient.fetchQuery(inventorySharesOptions(inventoryItemIds));
+}
+
+/** A card of a search page with its current shares; only cards that hold something are listed. */
+export type InventoryCardShares = {
+  readonly card: InventorySummaryDto;
+  readonly shares: readonly InventoryShareDto[];
+};
+
+/**
+ * One page of the share picker: the next cards of the search, then their shares in one read. The
+ * cursor advances by the cards read, so a page whose cards hold nothing does not end the search;
+ * the page is read again from the new cursor until it lists a card or the catalog ends.
+ */
+async function fetchInventoryShareSearchPage(
+  request: SearchSelectPageRequest,
+): Promise<SearchSelectPage<InventoryCardShares>> {
+  let cursor = request.offset;
+  for (;;) {
+    const page = await invokeAccountingApi(
+      () =>
+        window.accountingApi.inventory.search({
+          query: request.query,
+          limit: request.limit,
+          offset: cursor,
+          state: 'ACTIVE',
+        }),
+      'Не вдалося завантажити майно',
+    );
+    cursor += page.items.length;
+    const isLastPage = page.items.length === 0 || cursor >= page.total;
+    const shares =
+      page.items.length === 0
+        ? []
+        : await invokeAccountingApi(
+            () =>
+              window.accountingApi.inventory.getShares({
+                inventoryItemIds: page.items.map((card) => card.id),
+              }),
+            'Не вдалося завантажити частки майна',
+          );
+    const items = page.items
+      .map((card) => ({
+        card,
+        shares: shares.filter((share) => share.inventoryItemId === card.id),
+      }))
+      .filter((entry) => entry.shares.length > 0);
+    if (items.length > 0 || isLastPage) {
+      return { items, total: page.total, nextOffset: isLastPage ? null : cursor };
+    }
+  }
+}
+
+/** The source of a field that picks one share of any active card holding something. */
+export function useInventoryShareSource(parameters: {
+  readonly selectedValue: string;
+  readonly retainedOption: SearchSelectOption | null;
+  readonly toEntry: (entry: InventoryCardShares) => SearchSelectEntry;
+}) {
+  return useSearchSelectSource<InventoryCardShares>({
+    optionsQueryKey: [...inventoryKeys.options(), 'shares'],
+    // A chosen share the search no longer lists is kept to name the closed field only.
+    selection: { kind: 'provided', option: parameters.retainedOption, error: null },
+    fetchPage: fetchInventoryShareSearchPage,
+    toOption: parameters.toEntry,
+    selectedValue: parameters.selectedValue,
+  });
 }
 
 export function useInventoryOptionSource(parameters: {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { defineChannel } from '../ipc/channel';
+import { isValidCalendarDate } from '../../domain/calendar-date';
 import { identifierSchema } from '../ipc/identifier';
 import type { InventorySummaryDto } from '../inventory/contract';
 import type { OperationStateDto } from '../operations/contract';
@@ -130,6 +131,11 @@ export type TemplateAutofillDto = {
   /** The calendar day the service terms were counted to. */
   readonly asOf: string;
   readonly operations: readonly AutofillOperationDto[];
+};
+/** The texts of each requested start date, in request order, counted to the same `asOf` day. */
+export type ServiceValuesDto = {
+  readonly asOf: string;
+  readonly values: readonly ShareServiceDto[];
 };
 export type OpenReadOnlyCopyOutcomeDto = { readonly status: 'OPENED' | 'REVEALED' };
 
@@ -358,6 +364,12 @@ export const documentTemplatesChannels = {
   autofill: defineChannel<TemplateAutofillDto>()({
     name: 'accounting:document-templates:autofill',
     request: z.strictObject({ templateId: identifierSchema, documentId: identifierSchema }),
+  }),
+  serviceValues: defineChannel<ServiceValuesDto>()({
+    name: 'accounting:document-templates:service-values',
+    request: z.strictObject({
+      dates: z.array(z.string().refine(isValidCalendarDate).nullable()).min(1).max(200),
+    }),
   }),
 } as const;
 

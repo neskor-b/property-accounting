@@ -352,7 +352,7 @@ describe('document template IPC boundary', () => {
       error: expect.any(Error),
     });
   });
-  it('registers all 22 document channels and rejects unknown input or untrusted senders', async () => {
+  it('registers all 23 document channels and rejects unknown input or untrusted senders', async () => {
     const expected = [
       'accounting:document-templates:list',
       'accounting:document-templates:get',
@@ -367,6 +367,7 @@ describe('document template IPC boundary', () => {
       'accounting:document-templates:rename-role',
       'accounting:document-templates:delete-role',
       'accounting:document-templates:autofill',
+      'accounting:document-templates:service-values',
       'accounting:generated-documents:generate',
       'accounting:generated-documents:list',
       'accounting:generated-documents:get-values',
@@ -781,6 +782,13 @@ describe('document template IPC boundary', () => {
         services.templateAutofill,
         'forDocument',
         [{ templateId: 't1', documentId: 'd1' }],
+      ],
+      [
+        documentTemplatesChannels.serviceValues.name,
+        { dates: ['2024-07-17', null] },
+        services.templateServiceValues,
+        'values',
+        [{ dates: ['2024-07-17', null] }],
       ],
       [
         generatedDocumentsChannels.generate.name,
@@ -1270,6 +1278,7 @@ describe('preload accounting API', () => {
       'detachDocument',
       'search',
       'getCard',
+      'getShares',
       'create',
       'update',
       'archive',
@@ -1352,6 +1361,7 @@ describe('preload accounting API', () => {
       'renameRole',
       'deleteRole',
       'autofill',
+      'serviceValues',
     ]);
     expect(Object.keys(api.responsiblePeople)).toEqual([
       'listAttributes',
@@ -1443,6 +1453,11 @@ describe('preload accounting API', () => {
         invoke: () => api.inventory.getCard({ id: 'inventory-1' }),
         channel: inventoryChannels.getCard.name,
         request: { id: 'inventory-1' },
+      },
+      {
+        invoke: () => api.inventory.getShares({ inventoryItemIds: ['inventory-1'] }),
+        channel: inventoryChannels.getShares.name,
+        request: { inventoryItemIds: ['inventory-1'] },
       },
       {
         invoke: () => api.inventory.create(inventoryCreateRequest),
@@ -1959,6 +1974,11 @@ describe('preload accounting API', () => {
         request: { templateId: 'template-1', documentId: 'document-1' },
       },
       {
+        invoke: () => api.documentTemplates.serviceValues({ dates: ['2024-07-17', null] }),
+        channel: documentTemplatesChannels.serviceValues.name,
+        request: { dates: ['2024-07-17', null] },
+      },
+      {
         invoke: () => api.responsiblePeople.listAttributes({}),
         channel: responsiblePeopleChannels.listAttributes.name,
         request: {},
@@ -2175,6 +2195,7 @@ type TestIpcServices = {
   documentTemplates: DocumentTemplatesModule['templates'];
   documentTemplateQueries: DocumentTemplatesModule['queries'];
   templateAutofill: DocumentTemplatesModule['autofill'];
+  templateServiceValues: DocumentTemplatesModule['serviceValues'];
   templateRoles: DocumentTemplatesModule['roles'];
   generateDocument: DocumentTemplatesModule['generation'];
   inflectTemplateValues: DocumentTemplatesModule['inflection'];
@@ -2209,6 +2230,9 @@ function createStubIpcServices(): TestIpcServices {
     },
     templateRoles: { create: missingTemplate, rename: missingTemplate, delete: missingTemplate },
     templateAutofill: { forDocument: missingTemplate },
+    templateServiceValues: {
+      values: async () => ({ ok: true as const, value: { asOf: '2026-10-22', values: [] } }),
+    },
     generateDocument: { generate: missingTemplate },
     inflectTemplateValues: { inflect: async () => ({ ok: true as const, value: [] }) },
     generatedDocuments: {
@@ -2236,6 +2260,7 @@ function createStubIpcServices(): TestIpcServices {
     inventoryQueries: {
       search: async () => ({ ok: true, value: { items: [], total: 0, limit: 50, offset: 0 } }),
       getCard: async () => ({ ok: true, value: null }),
+      getShares: async () => ({ ok: true, value: [] }),
     },
     inventoryExport: {
       execute: async () => ({
@@ -2516,6 +2541,7 @@ function registerForTest(
         | 'documentTemplates'
         | 'documentTemplateQueries'
         | 'templateAutofill'
+        | 'templateServiceValues'
         | 'templateRoles'
         | 'generateDocument'
         | 'inflectTemplateValues'
@@ -2619,6 +2645,7 @@ function registerForTest(
       templates: services.documentTemplates ?? defaults.documentTemplates,
       queries: services.documentTemplateQueries ?? defaults.documentTemplateQueries,
       autofill: services.templateAutofill ?? defaults.templateAutofill,
+      serviceValues: services.templateServiceValues ?? defaults.templateServiceValues,
       roles: services.templateRoles ?? defaults.templateRoles,
       generation: services.generateDocument ?? defaults.generateDocument,
       inflection: services.inflectTemplateValues ?? defaults.inflectTemplateValues,
@@ -3362,6 +3389,36 @@ describe('main-process IPC handlers', () => {
       },
     });
     expect(services.inventoryQueries.search).not.toHaveBeenCalled();
+  });
+
+  it('checks the sender and the request of the get-shares channel before reading shares', async () => {
+    const services = createStubIpcServices();
+    services.inventoryQueries.getShares = vi.fn(services.inventoryQueries.getShares);
+    const trusted = registerForTest(services);
+    const untrusted = registerForTest(services, false);
+    const channel = inventoryChannels.getShares.name;
+
+    expect(
+      await untrusted.handlers.get(channel)?.({} as never, { inventoryItemIds: ['inventory-1'] }),
+    ).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED_IPC_SENDER' } });
+    for (const request of [
+      { inventoryItemIds: [] },
+      { inventoryItemIds: ['a', 'a'] },
+      { inventoryItemIds: ['a'], unexpectedPrivilege: true },
+    ]) {
+      expect(await trusted.handlers.get(channel)?.({} as never, request)).toMatchObject({
+        ok: false,
+        error: { code: 'INVALID_REQUEST' },
+      });
+    }
+    expect(services.inventoryQueries.getShares).not.toHaveBeenCalled();
+
+    expect(
+      await trusted.handlers.get(channel)?.({} as never, { inventoryItemIds: ['inventory-1'] }),
+    ).toEqual({ ok: true, value: [] });
+    expect(services.inventoryQueries.getShares).toHaveBeenCalledWith({
+      inventoryItemIds: ['inventory-1'],
+    });
   });
 
   it('returns serializable query values and removes application error details', async () => {

@@ -29,6 +29,7 @@ import type {
   InventoryCardDto,
   InventoryDocumentDto,
   InventoryHolderDto,
+  InventoryShareDto,
   InventoryOperationDto,
   InventorySearchRequest,
   InventorySortKey,
@@ -297,6 +298,31 @@ export class SqliteInventoryReader implements InventoryReader {
           operationHistory: this.readOperationHistory(id),
           documents: this.readDocuments(id),
         };
+      },
+    });
+  }
+
+  public getShares(inventoryItemIds: readonly string[]) {
+    return readCatalogOrFailure<readonly InventoryShareDto[]>({
+      sqlite: this.sqlite,
+      read: () => {
+        const holdersByItem = this.readBalanceRowsByItem(inventoryItemIds);
+        const prices = new Map(
+          (
+            this.sqlite
+              .prepare(
+                `SELECT id, unit_price_minor AS unitPriceMinor FROM inventory_items
+                 WHERE id IN (${[...holdersByItem.keys()].map(() => '?').join(', ')})`,
+              )
+              .all(...holdersByItem.keys()) as { id: string; unitPriceMinor: number }[]
+          ).map((row) => [row.id, row.unitPriceMinor]),
+        );
+        return inventoryItemIds.flatMap((inventoryItemId) =>
+          this.allocateHolderValues(
+            holdersByItem.get(inventoryItemId) ?? [],
+            prices.get(inventoryItemId) ?? 0,
+          ).map((share) => ({ inventoryItemId, ...share })),
+        );
       },
     });
   }

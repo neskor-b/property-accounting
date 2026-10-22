@@ -1,6 +1,7 @@
 import { DocumentTemplateQueries } from '../../application/document-templates/document-template-queries';
 import { SqliteDocumentTemplateReader } from '../../infrastructure/database/document-templates/sqlite-document-template-reader';
 import { TemplateAutofillQueries } from '../../application/document-templates/template-autofill-queries';
+import { TemplateServiceQueries } from '../../application/document-templates/template-service-queries';
 import { SqliteTemplateAutofillReader } from '../../infrastructure/database/document-templates/sqlite-template-autofill-reader';
 import { SqliteInventoryReader } from '../../infrastructure/database/inventory/sqlite-inventory-reader';
 import { SqliteResponsiblePeopleReader } from '../../infrastructure/database/responsible-people/sqlite-responsible-people-reader';
@@ -59,6 +60,7 @@ export type DocumentTemplatesModule = {
     'listTemplates' | 'getTemplate' | 'readOriginal' | 'listGenerated' | 'getValues' | 'readFile'
   >;
   readonly autofill: Pick<TemplateAutofillQueries, 'forDocument'>;
+  readonly serviceValues: Pick<TemplateServiceQueries, 'values'>;
   readonly desktop: ModuleContext['dialogs'] & ModuleContext['fileAccess'];
 };
 
@@ -93,6 +95,7 @@ export function createDocumentTemplatesModule(
       engine,
       context.system.today,
     ),
+    serviceValues: new TemplateServiceQueries(context.system.today),
     desktop: { ...context.dialogs, ...context.fileAccess },
   };
 }
@@ -144,6 +147,9 @@ export function registerDocumentTemplatesIpc(
   );
   handle(documentTemplatesChannels.inflect, ({ items }) => module.inflection.inflect(items));
   handle(documentTemplatesChannels.autofill, (request) => module.autofill.forDocument(request));
+  handle(documentTemplatesChannels.serviceValues, (request) =>
+    module.serviceValues.values(request),
+  );
 
   handle(generatedDocumentsChannels.generate, (request) => module.generation.generate(request));
   handle(generatedDocumentsChannels.list, (request) => module.queries.listGenerated(request));
