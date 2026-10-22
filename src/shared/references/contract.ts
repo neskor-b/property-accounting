@@ -9,6 +9,7 @@ const referenceKindSchema = z.enum([
   'ACCOUNTING_BOOK',
   'DOCUMENT_REGISTER',
   'INVENTORY_CATEGORY',
+  'INVENTORY_SOURCE',
 ]);
 
 /** Which reference catalog a record belongs to; each kind is one table of the same shape. */

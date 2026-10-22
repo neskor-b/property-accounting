@@ -79,4 +79,13 @@ export const referenceCopy: Readonly<Record<ReferenceKind, ReferenceCopy>> = {
     deactivateConfirm,
     hint: 'Категорія групує картки майна: за нею фільтрують список і експорт.',
   },
+  INVENTORY_SOURCE: {
+    tabLabel: 'Джерела надходження',
+    sectionTitle: 'Джерела надходження',
+    createLabel: 'Додати джерело',
+    renameLabel: 'Перейменувати джерело',
+    emptyMessage: 'Джерел надходження ще немає',
+    deactivateConfirm,
+    hint: 'Джерело надходження показує, звідки майно прийшло в облік: за ним фільтрують список і експорт.',
+  },
 };

@@ -7,7 +7,7 @@ import {
   STAMP_KEY,
 } from './schema-migrations';
 
-export const SCHEMA_STAMP = 7;
+export const SCHEMA_STAMP = 8;
 
 const inventoryDocumentLinkTables = `
   CREATE TABLE IF NOT EXISTS inventory_document_links (
@@ -20,7 +20,7 @@ const inventoryDocumentLinkTables = `
     ON inventory_document_links(document_id);
 `;
 
-/** The inventory category is a separate card attribute; a missing row means "no category". */
+/** Category and source are separate card attributes; a missing row means "no category" / "no source". */
 const inventoryAttributeTables = `
   CREATE TABLE IF NOT EXISTS inventory_categories (
     id TEXT PRIMARY KEY NOT NULL,
@@ -37,6 +37,22 @@ const inventoryAttributeTables = `
 
   CREATE INDEX IF NOT EXISTS inventory_item_categories_category_idx
     ON inventory_item_categories(category_id);
+
+  CREATE TABLE IF NOT EXISTS inventory_sources (
+    id TEXT PRIMARY KEY NOT NULL,
+    name TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS inventory_item_sources (
+    inventory_item_id TEXT PRIMARY KEY NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
+    source_id TEXT NOT NULL REFERENCES inventory_sources(id)
+  );
+
+  CREATE INDEX IF NOT EXISTS inventory_item_sources_source_idx
+    ON inventory_item_sources(source_id);
 `;
 
 const operationHistoryIndexes = `
