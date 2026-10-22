@@ -84,6 +84,21 @@ export function useTemplateServiceValuesLoader() {
     });
 }
 
+/** The same texts as a query, for the example of a field in the template setup. */
+export function useTemplateServiceValuesQuery(dates: readonly (string | null)[]) {
+  return useQuery(
+    queryOptions({
+      queryKey: templateKeys.serviceValues(dates),
+      queryFn: () =>
+        invokeAccountingApi(
+          () => window.accountingApi.documentTemplates.serviceValues({ dates: [...dates] }),
+          'Не вдалося обчислити строк експлуатації',
+        ),
+      enabled: dates.length > 0,
+    }),
+  );
+}
+
 /** The operations a document is the basis of, ranked, as sources to fill a template from. Idle
  * without a document: a form opened from «Інструменти» is filled by hand. */
 export function useTemplateAutofillQuery(input: {

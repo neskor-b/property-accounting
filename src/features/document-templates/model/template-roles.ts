@@ -11,6 +11,7 @@ import {
   fieldKindHasCase,
   grammaticalCaseLabels,
   isInventoryKind,
+  isShareServiceKind,
   type TemplateFieldAddressDto,
 } from './template-field-kinds';
 
@@ -45,16 +46,19 @@ export function fieldKindTakesRole(kind: TemplateFieldKind): boolean {
   return kind === 'RESPONSIBLE_PERSON' || kind === 'PERSON_ATTRIBUTE';
 }
 
-// One picker on the generation form: a person role, or the one inventory card that all inventory
-// fields of a scope (outside lists, or a row of a list) are filled from.
+// One picker on the generation form: a person role, or the one inventory card (or share of a card)
+// that all inventory fields of a scope (outside lists, or a row of a list) are filled from. The
+// pick of a CARD slot is a card id; a scope with a service start or term field has a SHARE slot, and
+// its pick is an `inventoryShareChoiceKey`.
 export type FillSlot = {
   readonly key: string;
   readonly name: string;
-  readonly kind: 'PERSON' | 'INVENTORY';
-};
+} & (
+  { readonly kind: 'PERSON' } | { readonly kind: 'INVENTORY'; readonly selection: 'CARD' | 'SHARE' }
+);
 
 // Role ids are UUIDs, so this key never meets one in the same picks record.
-const inventorySlot: FillSlot = { key: 'inventory', name: 'Майно', kind: 'INVENTORY' };
+const inventorySlotKey = 'inventory';
 
 type ScopeFields = {
   readonly roles: readonly TemplateRoleDto[];
@@ -68,7 +72,7 @@ export function fillSlotKeyOf(
   input: Omit<ScopeFields, 'roles' | 'fields'> & { readonly name: string },
 ): string | null {
   const address = { list: input.list, name: input.name };
-  if (isInventoryKind(fieldKindAt(input.fieldKinds, address))) return inventorySlot.key;
+  if (isInventoryKind(fieldKindAt(input.fieldKinds, address))) return inventorySlotKey;
   return fieldRoleIdAt(input.fieldRoles, address);
 }
 
@@ -78,10 +82,21 @@ export function fillSlots(input: ScopeFields): readonly FillSlot[] {
     name: role.name,
     kind: 'PERSON',
   }));
-  const hasInventory = input.fields.some((name) =>
-    isInventoryKind(fieldKindAt(input.fieldKinds, { list: input.list, name })),
+  const kinds = input.fields.map((name) =>
+    fieldKindAt(input.fieldKinds, { list: input.list, name }),
   );
-  return hasInventory ? [...people, inventorySlot] : people;
+  if (!kinds.some(isInventoryKind)) return people;
+  const selection = kinds.some(isShareServiceKind) ? 'SHARE' : 'CARD';
+  return [
+    ...people,
+    { key: inventorySlotKey, name: 'Майно', kind: 'INVENTORY', selection } satisfies FillSlot,
+  ];
+}
+
+/** How the inventory slot of a scope is picked; `null` when the scope has no inventory field. */
+export function inventorySelectionOf(input: ScopeFields): 'CARD' | 'SHARE' | null {
+  const slot = fillSlots(input).find((candidate) => candidate.kind === 'INVENTORY');
+  return slot?.kind === 'INVENTORY' ? slot.selection : null;
 }
 
 export function fieldsOfSlot(

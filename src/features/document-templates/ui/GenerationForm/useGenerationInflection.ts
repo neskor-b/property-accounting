@@ -5,6 +5,7 @@ import { failureNotification } from '../../../../renderer/lib/invoke-accounting-
 import type {
   GrammaticalCase,
   InflectionRequestDto,
+  ShareServiceDto,
   TemplateFieldKind,
 } from '../../../../shared/document-templates/contract';
 import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
@@ -39,7 +40,12 @@ export type FieldInflection = Omit<CellTarget, 'path'>;
 // What a picked role gives its fields: a person gives names and attributes, an inventory card its own columns.
 export type RoleSubject =
   | { readonly kind: 'PERSON'; readonly person: ResponsiblePersonDto }
-  | { readonly kind: 'INVENTORY'; readonly item: InventorySummaryDto };
+  | {
+      readonly kind: 'INVENTORY';
+      readonly item: InventorySummaryDto;
+      // The picked share's service texts; `null` when only the card is known.
+      readonly service: ShareServiceDto | null;
+    };
 
 /** Who asked for a fill: the chosen operation marks its cells `fromOperation`, a picker does not. */
 export type FillOrigin = 'OPERATION' | 'MANUAL';
@@ -248,7 +254,7 @@ export function useGenerationInflection({ getValues, setValue }: Form) {
       if (subject.kind === 'INVENTORY') {
         for (const cell of input.cells) {
           if (!isInventoryKind(cell.kind)) continue;
-          const value = inventoryValue(subject.item, cell.kind);
+          const value = inventoryValue(subject, cell.kind);
           put(cell.path, {
             value,
             source: { base: value, result: value, gender: null },

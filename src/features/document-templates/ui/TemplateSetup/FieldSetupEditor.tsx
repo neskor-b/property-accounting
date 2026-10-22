@@ -29,13 +29,14 @@ import type {
   TemplateFieldKind,
 } from '../../../../shared/document-templates/contract';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import { useInventorySummariesQuery } from '../../../inventory';
+import { parseInventoryShareChoiceKey, useInventorySummariesQuery } from '../../../inventory';
 import { PreviewSubjects } from './PreviewSubjects';
 import { usePersonAttributesQuery, useResponsiblePeopleQuery } from '../../../responsible-people';
 import {
   useInflectionPreviewQuery,
   useTemplateFieldCaseMutation,
   useTemplateFieldKindMutation,
+  useTemplateServiceValuesQuery,
 } from '../../api/document-template-api';
 import {
   fieldAttributeIdAt,
@@ -45,6 +46,7 @@ import {
   grammaticalCases,
   inventoryValue,
   isInventoryKind,
+  isShareServiceKind,
   type TemplateFieldAddressDto,
 } from '../../model/template-field-kinds';
 import { fieldRoleIdAt, rolesInScope } from '../../model/template-roles';
@@ -118,14 +120,14 @@ export function FieldSetupEditor({
   const attributes = usePersonAttributesQuery();
   const people = useResponsiblePeopleQuery({ includeInactive: false });
   const [personId, setPersonId] = useState<string | null>(null);
-  const [itemId, setItemId] = useState('');
-  const summaries = useInventorySummariesQuery(itemId === '' ? [] : [itemId]);
+  // The example's card, or its share for the service start and term; each kind keeps its own pick.
+  const [cardId, setCardId] = useState('');
+  const [shareKey, setShareKey] = useState('');
   const alphabetical = [...(people.data ?? [])].sort((a, b) =>
     a.name.localeCompare(b.name, 'uk-UA'),
   );
   const previewPerson =
     alphabetical.find((person) => person.id === personId) ?? alphabetical[0] ?? null;
-  const previewItem = summaries.data?.find((item) => item.id === itemId) ?? null;
   const setKind = useTemplateFieldKindMutation(templateId);
   const setCase = useTemplateFieldCaseMutation(templateId);
   const [creating, setCreating] = useState(false);
@@ -147,6 +149,16 @@ export function FieldSetupEditor({
     name: ['source', 'roleId', 'personValue', 'inventoryKind', 'grammaticalCase'],
   });
   const values = { source, roleId, personValue, inventoryKind, grammaticalCase };
+  const previewSelection = isShareServiceKind(values.inventoryKind) ? 'SHARE' : 'CARD';
+  const previewChoice =
+    previewSelection === 'SHARE' ? parseInventoryShareChoiceKey(shareKey) : null;
+  const previewCardId =
+    previewChoice?.inventoryItemId ?? (previewSelection === 'CARD' ? cardId : '');
+  const summaries = useInventorySummariesQuery(previewCardId === '' ? [] : [previewCardId]);
+  const previewItem = summaries.data?.find((item) => item.id === previewCardId) ?? null;
+  const previewService = useTemplateServiceValuesQuery(
+    previewChoice === null ? [] : [previewChoice.servedSince],
+  ).data?.values[0];
   const isDirty = formState.isDirty;
   const roles = rolesInScope(details.roles, address.list);
   const selectedRole = roles.find((role) => role.id === values.roleId);
@@ -162,7 +174,7 @@ export function FieldSetupEditor({
   const inflected = useInflectionPreviewQuery(preview?.request ? [preview.request] : []);
   const example =
     values.source === 'INVENTORY' && previewItem && values.inventoryKind !== 'OPERATION_QUANTITY'
-      ? inventoryValue(previewItem, values.inventoryKind)
+      ? inventoryValue({ item: previewItem, service: previewService ?? null }, values.inventoryKind)
       : preview?.request
         ? inflected.data?.[0]?.text
         : preview?.nominative;
@@ -431,10 +443,13 @@ export function FieldSetupEditor({
                   source={values.source}
                   person={previewPerson}
                   onPersonChange={(person) => setPersonId(person.id)}
-                  itemId={itemId}
-                  item={previewItem}
-                  itemError={summaries.error}
-                  onItemChange={setItemId}
+                  inventory={{
+                    selection: previewSelection,
+                    value: previewSelection === 'SHARE' ? shareKey : cardId,
+                    item: previewItem,
+                    error: summaries.error,
+                    onChange: previewSelection === 'SHARE' ? setShareKey : setCardId,
+                  }}
                 />
               ),
             },

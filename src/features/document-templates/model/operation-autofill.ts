@@ -14,6 +14,7 @@ import type {
   TemplateFormDto,
 } from '../../../shared/document-templates/contract';
 import type { MovementPrimitive } from '../../../shared/operations/movement';
+import { inventoryShareChoiceKey } from '../../inventory';
 import {
   emptyCell,
   emptyRolePicks,
@@ -29,6 +30,7 @@ import {
   fieldKindAt,
   inventoryValue,
   isInventoryKind,
+  isShareServiceKind,
 } from './template-field-kinds';
 import { fillSlotKeyOf } from './template-roles';
 
@@ -176,8 +178,9 @@ export function targetOptionLabel(input: {
       const repeated = operation.lines.some(
         (line, position) => position !== index && line.item.id === item.id,
       );
+      const start = operation.lines[index].service.servedSince;
       return repeated
-        ? `${card} · рядок ${index + 1} · ${formatQuantity(quantityMilli, item.unit)}`
+        ? `${card} · рядок ${index + 1}${start === null ? '' : ` · з ${formatDate(start)}`} · ${formatQuantity(quantityMilli, item.unit)}`
         : card;
     }
     case 'LIST':
@@ -193,7 +196,30 @@ function fillsFromOperationLine(kind: TemplateFieldKind): boolean {
 /** What one operation line puts into a column of the kind; `null` for a kind a line does not fill. */
 export function lineValue(line: AutofillLineDto, kind: TemplateFieldKind): string | null {
   if (kind === 'OPERATION_QUANTITY') return formatQuantityNumber(line.quantityMilli);
-  return isInventoryKind(kind) ? inventoryValue(line.item, kind) : null;
+  return isInventoryKind(kind) ? inventoryValue(line, kind) : null;
+}
+
+/**
+ * What an inventory slot holds once an operation line fills it: the card id of a CARD slot, or the
+ * key of the share the line concerns for a SHARE slot. The share lies with the holder the operation
+ * takes from, or the one it delivers to when it only receives. `''` when the operation names no holder.
+ */
+export function linePick(input: {
+  readonly selection: 'CARD' | 'SHARE';
+  readonly line: AutofillLineDto;
+  readonly holders: readonly AutofillHolderDto[];
+}): string {
+  const { line } = input;
+  if (input.selection === 'CARD') return line.item.id;
+  const holder = input.holders.find((candidate) => candidate.side === 'SOURCE') ?? input.holders[0];
+  return holder === undefined
+    ? ''
+    : inventoryShareChoiceKey({
+        inventoryItemId: line.item.id,
+        locationId: holder.locationId,
+        personId: holder.person?.id ?? null,
+        servedSince: line.service.servedSince,
+      });
 }
 
 /** A cell holding a text the operation gave it, marked so a later edit reads as «змінено вручну». */
@@ -248,7 +274,10 @@ export function rowWithoutOperationValues(
 export function rowsOfOperation(input: {
   kinds: readonly TemplateFieldKind[];
   lines: readonly AutofillLineDto[];
+  holders: readonly AutofillHolderDto[];
   slotKeys: readonly (string | null)[];
+  /** How the list's inventory slot is picked; `null` when the list has none. */
+  inventorySelection: 'CARD' | 'SHARE' | null;
 }): readonly GenerationRow[] {
   return input.lines.map((line) => ({
     cells: input.kinds.map((kind) => {
@@ -257,7 +286,15 @@ export function rowsOfOperation(input: {
     }),
     rolePicks: {
       ...emptyRolePicks(input.slotKeys),
-      ...(input.slotKeys.includes('inventory') ? { inventory: line.item.id } : {}),
+      ...(input.inventorySelection === null
+        ? {}
+        : {
+            inventory: linePick({
+              selection: input.inventorySelection,
+              line,
+              holders: input.holders,
+            }),
+          }),
     },
     fromOperation: true,
   }));
@@ -284,7 +321,9 @@ export function operationRowsNotice(input: {
   const numbers = input.rows.flatMap((row, index) => (row.fromOperation ? [index + 1] : []));
   if (numbers.length === 0) return { count: null, gaps: [] };
   const gaps = input.columns.flatMap((column, columnIndex) => {
-    if (!isInventoryKind(input.kinds[columnIndex])) return [];
+    // A share in storage has no start or term, so those two columns are not a gap when empty.
+    if (!isInventoryKind(input.kinds[columnIndex]) || isShareServiceKind(input.kinds[columnIndex]))
+      return [];
     const empty = numbers.filter(
       (number) => (input.rows[number - 1].cells[columnIndex]?.value ?? '').trim() === '',
     );

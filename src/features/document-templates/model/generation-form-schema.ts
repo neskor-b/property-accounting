@@ -21,7 +21,7 @@ const cellSchema = z.object({
   source: inflectionSourceSchema.nullable(),
   fromOperation: z.boolean(),
 });
-// Who was picked for each role (role id → person or inventory card id). Form state only, like `source`:
+// Who was picked for each role (role id → person id; the inventory slot → card id or share key). Form state only, like `source`:
 // it decides nothing in the document and never reaches `toGenerationValues`.
 const rolePicksSchema = z.record(z.string(), z.string());
 // The operation the form is filled from and the option chosen for each target (target key → side,

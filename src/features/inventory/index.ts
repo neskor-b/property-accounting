@@ -18,3 +18,22 @@ export { useInventorySummariesLoader, useInventorySummariesQuery } from './api/i
 // reads all of them (spec §8.3).
 export { useHolderInventoryLoader, useMatchingInventoryLoader } from './api/inventory-api';
 export { formatInventoryItemLabel } from './lib/formatInventoryItemLabel';
+// The one field that picks a share of a card: the operation wizard adapts it to its mechanism,
+// document templates use it to choose any share, with the pieces the wizard's own entries draw.
+export {
+  CardOptionContent,
+  InventoryShareSelect,
+  SelectedShareContent,
+  selectedShareContent,
+  selectedShareLabel,
+  ShareOptionContent,
+  useInventoryShareSource,
+} from './ui/InventoryShareSelect';
+export { formatShareOption, formatShareState } from './lib/format-share';
+export {
+  inventoryShareChoiceKey,
+  parseInventoryShareChoiceKey,
+  type InventoryShareChoice,
+} from './model/inventory-share-choice';
+// A share picked by hand gets its service texts on demand; its card shares are read in one batch.
+export { useInventorySharesLoader } from './api/inventory-api';

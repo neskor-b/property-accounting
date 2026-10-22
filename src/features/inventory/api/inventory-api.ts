@@ -251,6 +251,14 @@ export function useInventorySharesLoader() {
       : queryClient.fetchQuery(inventorySharesOptions(inventoryItemIds));
 }
 
+/** The current shares of the given cards as a query, for the label of a chosen share. */
+export function useInventorySharesQuery(inventoryItemIds: readonly string[]) {
+  return useQuery({
+    ...inventorySharesOptions(inventoryItemIds),
+    enabled: uniqueInventoryItemIds(inventoryItemIds).length > 0,
+  });
+}
+
 /** A card of a search page with its current shares; only cards that hold something are listed. */
 export type InventoryCardShares = {
   readonly card: InventorySummaryDto;
@@ -302,15 +310,20 @@ async function fetchInventoryShareSearchPage(
 }
 
 /** The source of a field that picks one share of any active card holding something. */
-export function useInventoryShareSource(parameters: {
+export function useInventoryShareOptionSource(parameters: {
   readonly selectedValue: string;
   readonly retainedOption: SearchSelectOption | null;
+  readonly selectedError: Error | null;
   readonly toEntry: (entry: InventoryCardShares) => SearchSelectEntry;
 }) {
   return useSearchSelectSource<InventoryCardShares>({
     optionsQueryKey: [...inventoryKeys.options(), 'shares'],
     // A chosen share the search no longer lists is kept to name the closed field only.
-    selection: { kind: 'provided', option: parameters.retainedOption, error: null },
+    selection: {
+      kind: 'provided',
+      option: parameters.retainedOption,
+      error: parameters.selectedError,
+    },
     fetchPage: fetchInventoryShareSearchPage,
     toOption: parameters.toEntry,
     selectedValue: parameters.selectedValue,

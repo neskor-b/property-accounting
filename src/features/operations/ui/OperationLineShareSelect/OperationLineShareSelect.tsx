@@ -3,8 +3,13 @@ import { useEffect, useEffectEvent } from 'react';
 import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import type { AvailableBalanceDto } from '../../../../shared/operations/contract';
 import type { MovementPrimitive } from '../../../../shared/operations/movement';
-import { SearchSelect, type SearchSelectOption } from '../../../../renderer/lib/components';
-import { formatInventoryItemLabel } from '../../../inventory';
+import type { SearchSelectOption } from '../../../../renderer/lib/components';
+import {
+  formatInventoryItemLabel,
+  InventoryShareSelect,
+  selectedShareContent,
+  selectedShareLabel,
+} from '../../../inventory';
 import { useHolderShareOptionSource } from '../../api/operation-api';
 import { mechanismTexts } from '../../model/mechanism-texts';
 import { UNSELECTED_SHARE } from '../../model/mechanism-sides';
@@ -15,7 +20,7 @@ import {
   shareValue,
   sortedEligibleShares,
 } from '../../model/share-key';
-import { selectedShareContent, selectedShareLabel, shareEntry } from './share-options';
+import { shareEntry } from './share-options';
 
 type ShareLine = { readonly inventoryItemId: string; readonly servedSince: string };
 
@@ -133,21 +138,21 @@ function HolderShareSelect({
 
   return (
     <Form.Item validateStatus={message ? 'error' : ''} help={message} style={{ marginBottom: 0 }}>
-      <SearchSelect
+      <InventoryShareSelect
         id={id}
         label="Майно"
-        popupWidth={560}
-        placeholder="Не вказано"
+        selection={{ value, disabled: false }}
         source={source}
-        value={value}
         onChange={(next) => onChange(parseShareValue(next))}
         onBlur={onBlur}
-        emptyNotice={
-          <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4 }}>
-            {texts.emptyHolderMessage}
-          </Typography.Text>
-        }
-        popupAction={null}
+        feedback={{
+          placeholder: 'Не вказано',
+          emptyNotice: (
+            <Typography.Text type="secondary" style={{ display: 'block', marginTop: 4 }}>
+              {texts.emptyHolderMessage}
+            </Typography.Text>
+          ),
+        }}
       />
     </Form.Item>
   );

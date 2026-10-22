@@ -5,6 +5,7 @@ import type {
   TemplateFieldCaseDto,
   TemplateFieldKind,
   TemplateFieldKindDto,
+  ShareServiceDto,
 } from '../../../shared/document-templates/contract';
 import type { InventorySummaryDto } from '../../../shared/inventory/contract';
 import type { ReferenceKind } from '../../../shared/references/contract';
@@ -199,7 +200,19 @@ export function formatPrintPrice(minorUnits: number): string {
   return `${printWholeFormat.format(Number(padded.slice(0, -2)))},${padded.slice(-2)}`;
 }
 
-export function inventoryValue(item: InventorySummaryDto, kind: InventoryFieldKind): string {
+/** The kinds that read the service of one share, not the card: the start date and the elapsed term. */
+export function isShareServiceKind(kind: TemplateFieldKind): boolean {
+  return kind === 'INVENTORY_SERVICE_START' || kind === 'INVENTORY_SERVICE_TERM';
+}
+
+/** What an inventory field gets from a card and the share picked for it; `service` is `null` until a share is chosen. */
+export type InventorySubject = {
+  readonly item: InventorySummaryDto;
+  readonly service: ShareServiceDto | null;
+};
+
+export function inventoryValue(subject: InventorySubject, kind: InventoryFieldKind): string {
+  const { item, service } = subject;
   switch (kind) {
     case 'INVENTORY_NAME':
       return item.name;
@@ -212,8 +225,8 @@ export function inventoryValue(item: InventorySummaryDto, kind: InventoryFieldKi
     case 'INVENTORY_CATEGORY':
       return item.categoryName ?? '';
     case 'INVENTORY_SERVICE_START':
+      return service?.start ?? '';
     case 'INVENTORY_SERVICE_TERM':
-      // The share's own dates arrive with the operation line or the chosen share (Task 5).
-      return '';
+      return service?.term ?? '';
   }
 }

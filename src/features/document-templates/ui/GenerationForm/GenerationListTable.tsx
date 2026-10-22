@@ -107,7 +107,8 @@ export function GenerationListTable({
       cells: columns.map((column) => {
         const kind = fieldKindAt(fieldKinds, { list: name, name: column });
         if (!isInventoryKind(kind)) return emptyCell();
-        const value = inventoryValue(item, kind);
+        // A card alone names no share: its service start and term stay empty until a share is picked.
+        const value = inventoryValue({ item, service: null }, kind);
         return {
           value,
           source: { base: value, result: value, gender: null },
@@ -116,7 +117,8 @@ export function GenerationListTable({
       }),
       rolePicks: {
         ...emptyRolePicks(slots.map((candidate) => candidate.key)),
-        [slot.key]: item.id,
+        // A card of «Додати кілька» names no share, so a share slot waits for the user's choice.
+        [slot.key]: slot.kind === 'INVENTORY' && slot.selection === 'SHARE' ? '' : item.id,
       },
       fromOperation: false,
     };
