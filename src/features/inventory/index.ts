@@ -35,5 +35,3 @@ export {
   parseInventoryShareChoiceKey,
   type InventoryShareChoice,
 } from './model/inventory-share-choice';
-// A share picked by hand gets its service texts on demand; its card shares are read in one batch.
-export { useInventorySharesLoader } from './api/inventory-api';

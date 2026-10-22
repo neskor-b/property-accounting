@@ -242,15 +242,6 @@ function inventorySharesOptions(inventoryItemIds: readonly string[]) {
   });
 }
 
-/** The current shares of the given cards on demand; a card holding nothing has none. */
-export function useInventorySharesLoader() {
-  const queryClient = useQueryClient();
-  return (inventoryItemIds: readonly string[]) =>
-    inventoryItemIds.length === 0
-      ? Promise.resolve([])
-      : queryClient.fetchQuery(inventorySharesOptions(inventoryItemIds));
-}
-
 /** The current shares of the given cards as a query, for the label of a chosen share. */
 export function useInventorySharesQuery(inventoryItemIds: readonly string[]) {
   return useQuery({

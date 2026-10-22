@@ -48,10 +48,3 @@ export function parseInventoryShareChoiceKey(key: string): InventoryShareChoice 
   if (!isNullableText(personId) || !isNullableText(servedSince)) return null;
   return { inventoryItemId, locationId, personId, servedSince };
 }
-
-export function isSameInventoryShare(
-  left: InventoryShareChoice,
-  right: InventoryShareChoice,
-): boolean {
-  return inventoryShareChoiceKey(left) === inventoryShareChoiceKey(right);
-}
