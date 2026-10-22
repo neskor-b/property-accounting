@@ -3,7 +3,7 @@ export { createInventoryRoutes, inventoryNavigationItem } from './routes';
 // «`InventoryItemSelect` — поле майна у фічі майна».
 export { InventoryItemSelect } from './ui/InventoryItemSelect';
 // The same for picking many cards at once: the document generation form adds list rows from them.
-export { InventoryItemsPicker } from './ui/InventoryItemsPicker';
+export { InventoryItemsPicker, type InventoryItemsPick } from './ui/InventoryItemsPicker';
 // Deleting a posted operation changes the balances and the history of the cards of its lines.
 export {
   invalidateAllInventory,

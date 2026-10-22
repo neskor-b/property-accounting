@@ -1,4 +1,4 @@
-import { Alert, Button, Flex, Input, Modal, Table } from 'antd';
+import { Alert, Button, Checkbox, Flex, Input, Modal, Table, Tooltip } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
@@ -8,16 +8,26 @@ import {
   clearedFilterValues,
   filtersAfterClearing,
   hasAppliedFilters,
+  hasAppliedHolderFilter,
   inventoryFilterRequestFields,
   type InventoryFilterValues,
 } from '../../model/inventory-list-filters';
 import { InventoryFilterChips } from '../InventoryFilterChips/InventoryFilterChips';
 import { InventoryFilterDrawer } from '../InventoryFilterDrawer/InventoryFilterDrawer';
 
+/** What the user asked for alongside the chosen cards. */
+export type InventoryItemsPick = {
+  /** True only when the holder filter is applied and «Заповнити кількість» is checked:
+   * each item's `holderQuantityMilli` is then the quantity to fill. */
+  readonly fillsHolderQuantity: boolean;
+};
+
 type Props = {
   readonly open: boolean;
   readonly onCancel: () => void;
-  readonly onPick: (items: readonly InventorySummaryDto[]) => void;
+  readonly onPick: (items: readonly InventorySummaryDto[], pick: InventoryItemsPick) => void;
+  /** Offers «Заповнити кількість» while a place or person filter is applied. */
+  readonly offersHolderQuantity?: boolean;
 };
 
 const pageSize = 20;
@@ -36,11 +46,20 @@ const columns: ColumnsType<InventorySummaryDto> = [
 
 // Many cards at once, with search and the same filters as the property list; the choice survives
 // paging, a new search and changed filters. Filters are ephemeral here: they are not in the route.
-export function InventoryItemsPicker({ open, onCancel, onPick }: Props) {
-  return open ? <PickerModal onCancel={onCancel} onPick={onPick} /> : null;
+// With `offersHolderQuantity` and a place or person filter applied, the footer shows «Заповнити
+// кількість»; `onPick` then reports `fillsHolderQuantity` so the caller may use each card's
+// `holderQuantityMilli` (the holder under whose filter the card was chosen).
+export function InventoryItemsPicker({ open, onCancel, onPick, offersHolderQuantity }: Props) {
+  return open ? (
+    <PickerModal
+      onCancel={onCancel}
+      onPick={onPick}
+      offersHolderQuantity={offersHolderQuantity}
+    />
+  ) : null;
 }
 
-function PickerModal({ onCancel, onPick }: Omit<Props, 'open'>) {
+function PickerModal({ onCancel, onPick, offersHolderQuantity }: Omit<Props, 'open'>) {
   const [query, setQuery] = useState('');
   const [filters, setFilters] = useState<InventoryFilterValues>(clearedFilterValues);
   const [page, setPage] = useState(1);
@@ -55,6 +74,8 @@ function PickerModal({ onCancel, onPick }: Omit<Props, 'open'>) {
   const failureToast = useFailureToast();
   const [isChoosingAll, setChoosingAll] = useState(false);
   const chipsShown = hasAppliedFilters(filters);
+  const [fillsQuantity, setFillsQuantity] = useState(false);
+  const quantityOffered = offersHolderQuantity === true && hasAppliedHolderFilter(filters);
 
   function applyFilters(next: InventoryFilterValues): void {
     setFilters(next);
@@ -92,8 +113,30 @@ function PickerModal({ onCancel, onPick }: Omit<Props, 'open'>) {
       okText={`Додати (${chosen.size})`}
       cancelText="Скасувати"
       okButtonProps={{ disabled: chosen.size === 0 }}
-      onOk={() => onPick([...chosen.values()])}
+      onOk={() =>
+        onPick([...chosen.values()], { fillsHolderQuantity: quantityOffered && fillsQuantity })
+      }
       onCancel={onCancel}
+      footer={(_, { OkBtn, CancelBtn }) => (
+        <Flex justify="space-between" align="center">
+          {quantityOffered ? (
+            <Tooltip title="Підставити в рядки кількість майна у вибраного місця та особи">
+              <Checkbox
+                checked={fillsQuantity}
+                onChange={(event) => setFillsQuantity(event.target.checked)}
+              >
+                Заповнити кількість
+              </Checkbox>
+            </Tooltip>
+          ) : (
+            <span />
+          )}
+          <Flex gap="small">
+            <CancelBtn />
+            <OkBtn />
+          </Flex>
+        </Flex>
+      )}
       destroyOnHidden
     >
       <Flex gap="small" style={{ marginBottom: 12 }}>

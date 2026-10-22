@@ -1,1 +1,1 @@
-export { InventoryItemsPicker } from './InventoryItemsPicker';
+export { InventoryItemsPicker, type InventoryItemsPick } from './InventoryItemsPicker';
