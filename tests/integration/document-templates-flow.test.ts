@@ -5,6 +5,7 @@ import BetterSqlite3 from 'better-sqlite3';
 import PizZip from 'pizzip';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TemplateCommands } from '../../src/application/document-templates/template-commands';
+import { TemplateServiceQueries } from '../../src/application/document-templates/template-service-queries';
 import { TemplateRoleCommands } from '../../src/application/document-templates/template-role-commands';
 import { GenerateDocument } from '../../src/application/document-templates/generate-document';
 import { GeneratedDocumentCommands } from '../../src/application/document-templates/generated-document-commands';
@@ -1037,5 +1038,91 @@ describe('GenerateDocument with a source operation', () => {
     expect(count(f, 'generated_document_operations')).toBe(0);
     expect(count(f, 'document_template_role_sides')).toBe(0);
     expect(count(f, 'document_template_field_sources')).toBe(0);
+  });
+});
+
+describe('share service fields in a generated document', () => {
+  const today = '2026-10-22';
+
+  async function templateWithServiceFields(f: ReturnType<typeof flow>) {
+    await f.manage.import({
+      fileName: 'Акт.docx',
+      bytes: buildDocx(paragraph('Початок: {Початок}') + paragraph('Термін: {Термін}')),
+    });
+    for (const [name, kind] of [
+      ['Початок', 'INVENTORY_SERVICE_START'],
+      ['Термін', 'INVENTORY_SERVICE_TERM'],
+    ] as const) {
+      expect(
+        await f.manage.setFieldKind({
+          templateId: 'template-1',
+          list: null,
+          name,
+          kind,
+          attributeId: null,
+          role: null,
+        }),
+      ).toEqual({ ok: true, value: undefined });
+    }
+  }
+
+  async function generateFor(f: ReturnType<typeof flow>, servedSince: string | null) {
+    const service = await new TemplateServiceQueries(() => today).values({ dates: [servedSince] });
+    if (!service.ok) throw new Error('service values');
+    const { start, term } = service.value.values[0];
+    const created = await f.generate.generate({
+      templateId: 'template-1',
+      title: 'Акт',
+      documentId: null,
+      source: null,
+      values: { fields: { Початок: start, Термін: term }, lists: {} },
+    });
+    if (!created.ok) throw new Error(created.error.code);
+    return created.value.id;
+  }
+
+  it('writes the start and the term of a share into the file and keeps them when settings change', async () => {
+    const f = flow();
+    await templateWithServiceFields(f);
+    const id = await generateFor(f, '2024-07-17');
+
+    const file = await f.queries.readFile(id);
+    if (!file.ok) throw new Error('file missing');
+    const xml = new PizZip(file.value.bytes).file('word/document.xml')?.asText();
+    expect(xml).toContain('17.07.2024');
+    expect(xml).toContain('2 роки 3 місяці 5 днів');
+    const valuesBefore = await f.queries.getValues(id);
+
+    for (const name of ['Початок', 'Термін']) {
+      await f.manage.setFieldKind({
+        templateId: 'template-1',
+        list: null,
+        name,
+        kind: 'TEXT',
+        attributeId: null,
+        role: null,
+      });
+    }
+
+    const fileAfter = await f.queries.readFile(id);
+    if (!fileAfter.ok) throw new Error('file missing');
+    expect(Buffer.from(fileAfter.value.bytes).equals(Buffer.from(file.value.bytes))).toBe(true);
+    expect(await f.queries.getValues(id)).toEqual(valuesBefore);
+    expect(valuesBefore).toMatchObject({
+      ok: true,
+      value: { values: { fields: { Початок: '17.07.2024', Термін: '2 роки 3 місяці 5 днів' } } },
+    });
+  });
+
+  it('generates with two empty texts for a share in storage', async () => {
+    const f = flow();
+    await templateWithServiceFields(f);
+
+    const id = await generateFor(f, null);
+
+    expect(await f.queries.getValues(id)).toMatchObject({
+      ok: true,
+      value: { values: { fields: { Початок: '', Термін: '' } } },
+    });
   });
 });
