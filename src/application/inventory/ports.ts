@@ -10,6 +10,7 @@ import type {
   InventoryAsOfContradictionDto,
   InventoryAsOfPageDto,
   InventoryCardDto,
+  InventoryShareDto,
   InventoryExportListRequest,
   InventoryHolderDto,
   InventorySearchRequest,
@@ -109,6 +110,13 @@ export interface InventoryReader {
   search(query: InventoryListQuery): Result<PageDto<InventorySummaryDto>, InventoryReadFailure>;
   /** `null` in the value — there is no such card. */
   getCard(id: string): Result<InventoryCardDto | null, InventoryReadFailure>;
+  /**
+   * The current shares (positive balances) of the given cards in one read, without any history.
+   * A card that is unknown or holds nothing contributes no share.
+   */
+  getShares(
+    inventoryItemIds: readonly string[],
+  ): Result<readonly InventoryShareDto[], InventoryReadFailure>;
   /**
    * The whole filtered selection, unpaginated. It shares `search`'s filter and holder-total
    * semantics exactly, so the file and the list never disagree on what «under this filter» means.

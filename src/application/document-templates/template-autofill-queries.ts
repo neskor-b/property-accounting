@@ -1,8 +1,10 @@
 import {
   autofillTargetsOf,
   buildTemplateForm,
+  operationServiceStart,
   rankAutofillOperations,
   resolveOperationAutofill,
+  shareServiceValues,
   type DateSource,
   type HolderSide,
   type SavedAutofillChoices,
@@ -98,6 +100,7 @@ export class TemplateAutofillQueries {
     private readonly inventory: InventoryReader,
     private readonly people: ResponsiblePeopleReader,
     private readonly engine: DocxTemplateEngine,
+    private readonly today: () => string,
   ) {}
 
   /**
@@ -126,7 +129,8 @@ export class TemplateAutofillQueries {
         recordId: input.documentId,
       });
     const { documentDate, operations } = sources.value;
-    if (operations.length === 0) return ok({ documentDate, operations: [] });
+    const asOf = this.today();
+    if (operations.length === 0) return ok({ documentDate, asOf, operations: [] });
 
     const saved = this.autofill.savedChoices({ templateId: input.templateId });
     if (!saved.ok) return saved;
@@ -166,7 +170,17 @@ export class TemplateAutofillQueries {
           const item = cards.value.get(line.inventoryItemId);
           // operation_lines.inventory_item_id is a foreign key and the search reads every state.
           if (!item) throw new Error(`Inventory card ${line.inventoryItemId} was not read`);
-          return { lineId: line.id, item, quantityMilli: line.quantityMilli };
+          const servedSince = operationServiceStart({
+            primitive: operation.primitive,
+            operationDate: operation.operationDate,
+            servedSince: line.servedSince,
+          });
+          return {
+            lineId: line.id,
+            item,
+            quantityMilli: line.quantityMilli,
+            service: { servedSince, ...shareServiceValues({ servedSince, today: asOf }) },
+          };
         }),
         ...autofill,
       };
@@ -180,6 +194,7 @@ export class TemplateAutofillQueries {
     });
     return ok({
       documentDate,
+      asOf,
       operations: rankAutofillOperations(resolved).map((entry) => entry.dto),
     });
   }

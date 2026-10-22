@@ -4,6 +4,7 @@ import type { PageDto } from '../../shared/page';
 import type {
   InventoryCardDto,
   InventorySearchRequest,
+  InventoryShareDto,
   InventorySummaryDto,
 } from '../../shared/inventory/contract';
 import type { InventoryReadFailure } from './failures';
@@ -24,5 +25,12 @@ export class InventoryQueries {
   /** `null` in the value — there is no such card. */
   public getCard(id: string): Promise<Result<InventoryCardDto | null, InventoryReadFailure>> {
     return Promise.resolve(this.reader.getCard(id));
+  }
+
+  /** The current shares of the cards, grouped by nothing; a card without a positive balance has none. */
+  public getShares(input: {
+    readonly inventoryItemIds: readonly string[];
+  }): Promise<Result<readonly InventoryShareDto[], InventoryReadFailure>> {
+    return Promise.resolve(this.reader.getShares(input.inventoryItemIds));
   }
 }

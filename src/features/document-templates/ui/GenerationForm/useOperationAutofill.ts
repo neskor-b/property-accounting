@@ -13,6 +13,7 @@ import {
 } from '../../model/generation-form-schema';
 import {
   isManualPick,
+  linePick,
   lineValue,
   operationCell,
   operationTargets,
@@ -26,7 +27,7 @@ import {
   type TemplateSettings,
 } from '../../model/operation-autofill';
 import { fieldKindAt, isInventoryKind } from '../../model/template-field-kinds';
-import { fillSlotKeyOf } from '../../model/template-roles';
+import { fillSlotKeyOf, inventorySelectionOf } from '../../model/template-roles';
 import type { GenerationInflection } from './useGenerationInflection';
 
 /**
@@ -190,7 +191,17 @@ export function useOperationAutofill(input: {
       const kept = rows.flatMap((row) => rowWithoutOperationValues(row, slotKeys) ?? []);
       let end = kept.length;
       while (lines.length > 0 && end > 0 && isBlankRow(kept[end - 1])) end -= 1;
-      const added: readonly GenerationRow[] = rowsOfOperation({ kinds, lines, slotKeys });
+      const added: readonly GenerationRow[] = rowsOfOperation({
+        kinds,
+        lines,
+        holders: operation?.holders ?? [],
+        slotKeys,
+        inventorySelection: inventorySelectionOf({
+          ...settings,
+          list: list.name,
+          fields: list.columns,
+        }),
+      });
       inflection.writeRows(listIndex, [...kept.slice(0, end), ...added]);
     });
   }
@@ -247,8 +258,13 @@ export function useOperationAutofill(input: {
           const value = lineValue(line, cell.kind);
           if (value !== null) inflection.writeCell(cell.path, operationCell(value));
         }
-        if (free.some((cell) => isInventoryKind(cell.kind)))
-          setValue(`rolePicks.${target.slotKey}`, line.item.id, { shouldDirty: true });
+        const selection = inventorySelectionOf({ ...settings, list: null, fields: form.fields });
+        if (selection !== null && free.some((cell) => isInventoryKind(cell.kind)))
+          setValue(
+            `rolePicks.${target.slotKey}`,
+            linePick({ selection, line, holders: operation.holders }),
+            { shouldDirty: true },
+          );
         return settledTarget(target.key);
       }
     }

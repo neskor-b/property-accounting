@@ -1,10 +1,23 @@
 import { Form, Typography } from 'antd';
 import { useId, useState } from 'react';
 import type { GrammaticalCase } from '../../../../shared/document-templates/contract';
-import { InventoryItemSelect, useInventorySummariesQuery } from '../../../inventory';
+import {
+  InventoryItemSelect,
+  InventoryShareSelect,
+  parseInventoryShareChoiceKey,
+  useInventoryShareSource,
+  useInventorySummariesQuery,
+} from '../../../inventory';
 import { PersonSelect, useResponsiblePeopleQuery } from '../../../responsible-people';
-import { useInflectionPreviewQuery } from '../../api/document-template-api';
-import { inventoryValue, type InventoryFieldKind } from '../../model/template-field-kinds';
+import {
+  useInflectionPreviewQuery,
+  useTemplateServiceValuesQuery,
+} from '../../api/document-template-api';
+import {
+  inventoryValue,
+  isShareServiceKind,
+  type InventoryFieldKind,
+} from '../../model/template-field-kinds';
 import { personPreview, type personSubstituteSetting } from '../../model/template-setup';
 import styles from './FieldExample.module.css';
 
@@ -29,9 +42,15 @@ type Outcome =
 export function FieldExample({ field }: { readonly field: ExampleField }) {
   const subjectId = useId();
   const [personId, setPersonId] = useState<string | null>(null);
-  const [itemId, setItemId] = useState('');
+  // A card, or a share for the service start and term; each keeps its own pick.
+  const [cardId, setCardId] = useState('');
+  const [shareKey, setShareKey] = useState('');
   const people = useResponsiblePeopleQuery({ includeInactive: false });
+  const shareSelection = field.source === 'INVENTORY' && isShareServiceKind(field.inventoryKind);
+  const choice = shareSelection ? parseInventoryShareChoiceKey(shareKey) : null;
+  const itemId = choice?.inventoryItemId ?? (shareSelection ? '' : cardId);
   const summaries = useInventorySummariesQuery(itemId === '' ? [] : [itemId]);
+  const service = useTemplateServiceValuesQuery(choice === null ? [] : [choice.servedSince]);
   const alphabetical = [...(people.data ?? [])].sort((a, b) =>
     a.name.localeCompare(b.name, 'uk-UA'),
   );
@@ -46,8 +65,19 @@ export function FieldExample({ field }: { readonly field: ExampleField }) {
   function outcome(): Outcome {
     if (field.source === 'INVENTORY') {
       return item
-        ? { status: 'ready', text: inventoryValue(item, field.inventoryKind) }
-        : { status: 'empty', hint: 'Оберіть майно, щоб побачити приклад.' };
+        ? {
+            status: 'ready',
+            text: inventoryValue(
+              { item, service: service.data?.values[0] ?? null },
+              field.inventoryKind,
+            ),
+          }
+        : {
+            status: 'empty',
+            hint: shareSelection
+              ? 'Оберіть майно та частку, щоб побачити приклад.'
+              : 'Оберіть майно, щоб побачити приклад.',
+          };
     }
     if (!preview) return { status: 'empty', hint: 'Немає особи для прикладу.' };
     if (!preview.request) return { status: 'ready', text: preview.nominative };
@@ -61,7 +91,13 @@ export function FieldExample({ field }: { readonly field: ExampleField }) {
     <section className={styles.example} aria-label="Приклад значення">
       <Form layout="vertical" className={styles.subject}>
         <Form.Item
-          label={field.source === 'PERSON' ? 'Особа для прикладу' : 'Майно для прикладу'}
+          label={
+            field.source === 'PERSON'
+              ? 'Особа для прикладу'
+              : shareSelection
+                ? 'Майно та частка для прикладу'
+                : 'Майно для прикладу'
+          }
           htmlFor={subjectId}
           style={{ marginBottom: 0 }}
         >
@@ -72,14 +108,16 @@ export function FieldExample({ field }: { readonly field: ExampleField }) {
               onChange={(next) => setPersonId(next.id)}
               attributeIds={[]}
             />
+          ) : shareSelection ? (
+            <ExampleShareSelect id={subjectId} value={shareKey} onChange={setShareKey} />
           ) : (
             <InventoryItemSelect
               id={subjectId}
               label="Майно для прикладу"
-              value={itemId}
+              value={cardId}
               selectedItem={item}
-              selectedItemError={itemId === '' ? null : summaries.error}
-              onChange={setItemId}
+              selectedItemError={cardId === '' ? null : summaries.error}
+              onChange={setCardId}
               onBlur={() => undefined}
             />
           )}
@@ -94,11 +132,41 @@ export function FieldExample({ field }: { readonly field: ExampleField }) {
         ) : result.status === 'loading' ? (
           <Typography.Text type="secondary">Оновлення прикладу…</Typography.Text>
         ) : result.status === 'failed' ? (
-          <Typography.Text type="warning">Не вдалося отримати приклад відмінювання.</Typography.Text>
+          <Typography.Text type="warning">
+            Не вдалося отримати приклад відмінювання.
+          </Typography.Text>
         ) : (
           <Typography.Text type="secondary">{result.hint}</Typography.Text>
         )}
       </div>
     </section>
+  );
+}
+
+function ExampleShareSelect({
+  id,
+  value,
+  onChange,
+}: {
+  readonly id: string;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+}) {
+  const source = useInventoryShareSource(value);
+  return (
+    <InventoryShareSelect
+      id={id}
+      label="Майно та частка для прикладу"
+      selection={{ value, disabled: false }}
+      source={source}
+      onChange={onChange}
+      onBlur={() => undefined}
+      feedback={{
+        placeholder: 'Оберіть майно та частку',
+        emptyNotice: (
+          <Typography.Text type="secondary">Майна із залишком ще немає.</Typography.Text>
+        ),
+      }}
+    />
   );
 }

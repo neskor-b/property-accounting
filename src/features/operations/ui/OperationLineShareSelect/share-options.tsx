@@ -1,36 +1,21 @@
-import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
-import type { AvailableBalanceDto } from '../../../../shared/operations/contract';
 import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import type { SearchSelectEntry } from '../../../../renderer/lib/components';
-import { formatInventoryItemLabel } from '../../../inventory';
+import {
+  CardOptionContent,
+  formatInventoryItemLabel,
+  formatShareOption,
+  formatShareState,
+  selectedShareContent,
+  selectedShareLabel,
+  ShareOptionContent,
+} from '../../../inventory';
 import type { HolderShareGroup } from '../../api/operation-api';
 import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
-import { formatShareOption, formatShareState } from '../../lib/format-share';
 import { shareValue, sortedEligibleShares } from '../../model/share-key';
-import { CardOptionContent, SelectedShareContent, ShareOptionContent } from './ShareOptionContent';
 
 const takenNote = 'уже в операції';
 const takenSuffix = ` · ${takenNote}`;
-
-/** The label of a closed field: the card and the share state, because the state alone without a card names nothing. */
-export function selectedShareLabel(
-  summary: InventorySummaryDto,
-  share: AvailableBalanceDto,
-): string {
-  return `${formatInventoryItemLabel(summary)} · ${formatShareState(share.servedSince)}`;
-}
-
-/** The same for a closed field: the card as text, the state as a label on the right. */
-export function selectedShareContent(summary: InventorySummaryDto, share: AvailableBalanceDto) {
-  return (
-    <SelectedShareContent
-      cardLabel={formatInventoryItemLabel(summary)}
-      state={share.servedSince === null ? 'storage' : 'service'}
-      text={formatShareState(share.servedSince)}
-    />
-  );
-}
 
 /**
  * One field entry: a card with a single share in storage is an ordinary option, as for property with no

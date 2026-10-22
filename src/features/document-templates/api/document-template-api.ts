@@ -15,6 +15,7 @@ import type {
   InflectionRequestDto,
   TemplateFieldKind,
   TemplateAutofillDto,
+  ServiceValuesDto,
   TemplateFieldRoleChoiceDto,
 } from '../../../shared/document-templates/contract';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
@@ -27,6 +28,8 @@ const templateKeys = {
   autofills: () => [...templateKeys.all, 'autofill'] as const,
   autofill: (templateId: string, documentId: string | null) =>
     [...templateKeys.autofills(), templateId, documentId] as const,
+  serviceValues: (dates: readonly (string | null)[]) =>
+    [...templateKeys.all, 'service-values', dates] as const,
 };
 
 const generatedKeys = {
@@ -58,6 +61,40 @@ export function useTemplateQuery(id: string) {
           () => window.accountingApi.documentTemplates.get({ id }),
           'Не вдалося завантажити шаблон',
         ),
+    }),
+  );
+}
+
+/**
+ * The «Експлуатація: початок» and «Експлуатація: термін» texts of the given share dates, on demand
+ * and never cached: the terms depend on the current day, which the backend reads.
+ */
+export function useTemplateServiceValuesLoader() {
+  const queryClient = useQueryClient();
+  return (dates: readonly (string | null)[]): Promise<ServiceValuesDto> =>
+    queryClient.fetchQuery({
+      queryKey: templateKeys.serviceValues(dates),
+      queryFn: () =>
+        invokeAccountingApi(
+          () => window.accountingApi.documentTemplates.serviceValues({ dates: [...dates] }),
+          'Не вдалося обчислити строк експлуатації',
+        ),
+      staleTime: 0,
+      gcTime: 0,
+    });
+}
+
+/** The same texts as a query, for the example of a field in the template setup. */
+export function useTemplateServiceValuesQuery(dates: readonly (string | null)[]) {
+  return useQuery(
+    queryOptions({
+      queryKey: templateKeys.serviceValues(dates),
+      queryFn: () =>
+        invokeAccountingApi(
+          () => window.accountingApi.documentTemplates.serviceValues({ dates: [...dates] }),
+          'Не вдалося обчислити строк експлуатації',
+        ),
+      enabled: dates.length > 0,
     }),
   );
 }

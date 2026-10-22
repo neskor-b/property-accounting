@@ -5,7 +5,7 @@ import type { ColumnsType } from 'antd/es/table';
 import type { OperationCardLineDto } from '../../../../shared/operations/contract';
 import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { formatQuantity } from '../../../../renderer/lib/format-quantity';
-import { formatShareState } from '../../lib/format-share';
+import { formatShareState } from '../../../inventory';
 import { mechanismTexts } from '../../model/mechanism-texts';
 import { changesServiceState } from '../../model/mechanism-sides';
 import styles from './OperationMovementTable.module.css';

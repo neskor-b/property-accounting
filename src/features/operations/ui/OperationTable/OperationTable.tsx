@@ -4,7 +4,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import { TagChips } from '../../../../renderer/lib/components';
 import type { OperationJournalRowDto } from '../../../../shared/operations/contract';
-import { formatShareState } from '../../lib/format-share';
+import { formatShareState } from '../../../inventory';
 import { formatDate } from '../../../../renderer/lib/format-date';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 

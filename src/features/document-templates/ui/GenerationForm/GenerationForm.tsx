@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { App as AntdApp, Form } from 'antd';
+import { Alert, App as AntdApp, Button, Form } from 'antd';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { FormProvider, useForm, useFormContext, useFormState } from 'react-hook-form';
 import type {
@@ -30,6 +30,7 @@ import { RolesCard } from './RolesCard';
 import { useRolePick } from './useRolePick';
 import { useGenerationInflection } from './useGenerationInflection';
 import { useOperationAutofill } from './useOperationAutofill';
+import { useServiceTermRefresh } from './useServiceTermRefresh';
 import { GenerationListTable } from './GenerationListTable';
 import { GenerationSummary } from './GenerationSummary';
 import styles from './GenerationForm.module.css';
@@ -115,6 +116,12 @@ function GenerationFormContent({
   });
   const source = useTemplateAutofillQuery({ templateId, documentId });
   const autofill = useOperationAutofill({ form, settings, autofill: source.data, inflection });
+  const termRefresh = useServiceTermRefresh({
+    form,
+    settings,
+    getValues,
+    writeCell: inflection.writeCell,
+  });
   const [rejection, setRejection] = useState<SourceRejection | null>(null);
   // The default source is considered once, on the first answer: a refetch, a retry after the
   // user started typing, or a return from the manual mode never applies it by itself.
@@ -145,13 +152,16 @@ function GenerationFormContent({
     if (autofill.application.status === 'applying') return;
     // A repeated refusal mounts its message anew, so a resubmit never fails without one.
     setRejection(null);
+    // The terms are counted to the day of the request, which may be later than the pick.
+    if (!(await termRefresh.refresh())) return;
+    const current = getValues();
     try {
       const result = await generate.mutateAsync({
         templateId,
         title: values.title,
-        values: toGenerationValues(form, values),
+        values: toGenerationValues(form, current),
         documentId,
-        source: toGenerationSource({ form, settings, values }),
+        source: toGenerationSource({ form, settings, values: current }),
       });
       onGenerated(result);
     } catch (error) {
@@ -170,6 +180,15 @@ function GenerationFormContent({
 
   return (
     <Form layout="vertical" onFinish={handleSubmit(submit)} className={styles.root}>
+      {termRefresh.failed ? (
+        <Alert
+          type="error"
+          showIcon
+          title="Не вдалося уточнити строк експлуатації"
+          description="Документ не сформовано, введені значення збережено. Спробуйте ще раз."
+          action={<Button onClick={() => void handleSubmit(submit)()}>Повторити</Button>}
+        />
+      ) : null}
       <div className={styles.layout}>
         {documentId !== null ? (
           <AutofillSourceBar

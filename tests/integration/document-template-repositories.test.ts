@@ -331,6 +331,82 @@ describe('document template repositories', () => {
     ]);
   });
 
+  it('round-trips the share service start and term kinds outside and inside a list', () => {
+    const sqlite = database();
+    const repository = new SqliteTemplateWriter(system);
+    const templateId = addTemplate(sqlite);
+    for (const list of [null, 'Позиції']) {
+      repository.saveFieldKind(sqlite, {
+        templateId,
+        address: { list, name: 'Початок' },
+        kind: 'INVENTORY_SERVICE_START',
+        attributeId: null,
+      });
+      repository.saveFieldKind(sqlite, {
+        templateId,
+        address: { list, name: 'Строк' },
+        kind: 'INVENTORY_SERVICE_TERM',
+        attributeId: null,
+      });
+    }
+
+    expect(repository.listFieldKinds(sqlite, { templateId })).toEqual([
+      { list: null, name: 'Початок', kind: 'INVENTORY_SERVICE_START' },
+      { list: null, name: 'Строк', kind: 'INVENTORY_SERVICE_TERM' },
+      { list: 'Позиції', name: 'Початок', kind: 'INVENTORY_SERVICE_START' },
+      { list: 'Позиції', name: 'Строк', kind: 'INVENTORY_SERVICE_TERM' },
+    ]);
+  });
+
+  it('switching a field from start to term to text keeps only the last binding', () => {
+    const sqlite = database();
+    const repository = new SqliteTemplateWriter(system);
+    const templateId = addTemplate(sqlite);
+    const address = { list: null, name: 'Початок' };
+    const attributes = () =>
+      sqlite
+        .prepare('SELECT attribute FROM document_template_inventory_attribute_fields')
+        .all() as { attribute: string }[];
+
+    repository.saveFieldKind(sqlite, {
+      templateId,
+      address,
+      kind: 'INVENTORY_SERVICE_START',
+      attributeId: null,
+    });
+    expect(attributes()).toEqual([{ attribute: 'SERVICE_START' }]);
+
+    repository.saveFieldKind(sqlite, {
+      templateId,
+      address,
+      kind: 'INVENTORY_SERVICE_TERM',
+      attributeId: null,
+    });
+    expect(attributes()).toEqual([{ attribute: 'SERVICE_TERM' }]);
+
+    repository.saveFieldKind(sqlite, { templateId, address, kind: 'TEXT', attributeId: null });
+    expect(attributes()).toEqual([]);
+  });
+
+  it('deleting a template removes its share service bindings', () => {
+    const sqlite = database();
+    const repository = new SqliteTemplateWriter(system);
+    const templateId = addTemplate(sqlite);
+    repository.saveFieldKind(sqlite, {
+      templateId,
+      address: { list: null, name: 'Початок' },
+      kind: 'INVENTORY_SERVICE_START',
+      attributeId: null,
+    });
+    sqlite.prepare('DELETE FROM document_templates WHERE id = ?').run(templateId);
+
+    expect(
+      sqlite
+        .prepare('SELECT COUNT(*) AS total FROM document_template_inventory_attribute_fields')
+        .get(),
+    ).toEqual({ total: 0 });
+  });
+
   it('switching a field away from an inventory attribute kind removes its row', () => {
     const sqlite = database();
     const repository = new SqliteTemplateWriter(system);

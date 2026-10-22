@@ -69,6 +69,9 @@ export type InventoryHolderDto = {
   readonly valueMinor: number;
 };
 
+/** One current share of a card; the holder fields identify it, `inventoryItemId` names its card. */
+export type InventoryShareDto = { readonly inventoryItemId: string } & InventoryHolderDto;
+
 export type InventoryCardDto = InventorySummaryDto & {
   /** One row per share: place, person, start. */
   readonly holderDistribution: readonly InventoryHolderDto[];
@@ -293,6 +296,14 @@ const inventoryUpdateRequestSchema = z.strictObject({
   request: inventoryUpdateDetailsRequestSchema,
 });
 
+const inventoryGetSharesRequestSchema = z.strictObject({
+  inventoryItemIds: z
+    .array(identifierSchema)
+    .min(1)
+    .max(200)
+    .refine((ids) => new Set(ids).size === ids.length, 'Ідентифікатори майна мають бути унікальними'),
+});
+
 export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema>;
 export type InventoryExportListRequest = z.infer<typeof inventoryExportListRequestSchema>;
 export type InventoryAsOfSearchRequest = z.infer<typeof inventoryAsOfSearchRequestSchema>;
@@ -321,6 +332,10 @@ export const inventoryChannels = {
   getCard: defineChannel<InventoryCardDto | null>()({
     name: 'accounting:inventory:get-card',
     request: identifierRequestSchema,
+  }),
+  getShares: defineChannel<readonly InventoryShareDto[]>()({
+    name: 'accounting:inventory:get-shares',
+    request: inventoryGetSharesRequestSchema,
   }),
   create: defineChannel<InventorySummaryDto>()({
     name: 'accounting:inventory:create',

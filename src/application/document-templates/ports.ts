@@ -187,7 +187,13 @@ export type AutofillOperationRecord = {
   /** `null` for a state mechanism. */
   destination: AutofillHolderRecord | null;
   /** Ordered by creation, then id. */
-  lines: readonly { id: string; inventoryItemId: string; quantityMilli: number }[];
+  lines: readonly {
+    id: string;
+    inventoryItemId: string;
+    quantityMilli: number;
+    /** The service date recorded on the line; `null` for a share kept in storage. */
+    servedSince: string | null;
+  }[];
 };
 
 /** What filling a template from the operations of a document reads; never writes. */

@@ -5,6 +5,7 @@ import type {
   TemplateFieldCaseDto,
   TemplateFieldKind,
   TemplateFieldKindDto,
+  ShareServiceDto,
 } from '../../../shared/document-templates/contract';
 import type { InventorySummaryDto } from '../../../shared/inventory/contract';
 import type { ReferenceKind } from '../../../shared/references/contract';
@@ -24,7 +25,8 @@ export const fieldKindLabels: Record<TemplateFieldKind, string> = {
   INVENTORY_UNIT: 'Майно: одиниця виміру',
   INVENTORY_PRICE: 'Майно: ціна',
   INVENTORY_CATEGORY: 'Майно: категорія',
-  INVENTORY_SERVICE_TERM: 'Майно: строк експлуатації',
+  INVENTORY_SERVICE_START: 'Експлуатація: початок',
+  INVENTORY_SERVICE_TERM: 'Експлуатація: термін',
   OPERATION_QUANTITY: 'Майно: кількість в операції',
   PERSON_ATTRIBUTE: 'Особа: реквізит',
 };
@@ -40,6 +42,7 @@ export const fieldKindGroups: readonly (readonly TemplateFieldKind[])[] = [
     'INVENTORY_UNIT',
     'INVENTORY_PRICE',
     'INVENTORY_CATEGORY',
+    'INVENTORY_SERVICE_START',
     'INVENTORY_SERVICE_TERM',
     'OPERATION_QUANTITY',
   ],
@@ -197,7 +200,19 @@ export function formatPrintPrice(minorUnits: number): string {
   return `${printWholeFormat.format(Number(padded.slice(0, -2)))},${padded.slice(-2)}`;
 }
 
-export function inventoryValue(item: InventorySummaryDto, kind: InventoryFieldKind): string {
+/** The kinds that read the service of one share, not the card: the start date and the elapsed term. */
+export function isShareServiceKind(kind: TemplateFieldKind): boolean {
+  return kind === 'INVENTORY_SERVICE_START' || kind === 'INVENTORY_SERVICE_TERM';
+}
+
+/** What an inventory field gets from a card and the share picked for it; `service` is `null` until a share is chosen. */
+export type InventorySubject = {
+  readonly item: InventorySummaryDto;
+  readonly service: ShareServiceDto | null;
+};
+
+export function inventoryValue(subject: InventorySubject, kind: InventoryFieldKind): string {
+  const { item, service } = subject;
   switch (kind) {
     case 'INVENTORY_NAME':
       return item.name;
@@ -209,7 +224,9 @@ export function inventoryValue(item: InventorySummaryDto, kind: InventoryFieldKi
       return formatPrintPrice(item.unitPriceMinor);
     case 'INVENTORY_CATEGORY':
       return item.categoryName ?? '';
+    case 'INVENTORY_SERVICE_START':
+      return service?.start ?? '';
     case 'INVENTORY_SERVICE_TERM':
-      return item.serviceStateText;
+      return service?.term ?? '';
   }
 }

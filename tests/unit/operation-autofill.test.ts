@@ -233,6 +233,27 @@ describe('autofillTargetsOf', () => {
       lists: [],
     });
   });
+
+  it('counts the share service fields as inventory fields outside and inside a list', () => {
+    const targets = autofillTargetsOf({
+      form: {
+        fields: ['Початок'],
+        lists: [{ name: 'Рядки', columns: ['Термін'] }],
+      },
+      fieldKinds: [
+        { list: null, name: 'Початок', kind: 'INVENTORY_SERVICE_START' },
+        { list: 'Рядки', name: 'Термін', kind: 'INVENTORY_SERVICE_TERM' },
+      ],
+      roles: [],
+    });
+    expect(targets).toEqual({
+      roleIds: [],
+      locationFields: [],
+      dateFields: [],
+      hasInventoryFields: true,
+      lists: ['Рядки'],
+    });
+  });
 });
 
 describe('rankAutofillOperations', () => {

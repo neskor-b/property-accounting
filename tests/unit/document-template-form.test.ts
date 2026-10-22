@@ -176,9 +176,16 @@ describe('templateFieldKinds', () => {
 describe('fillsFromOperationLine', () => {
   it('fills inventory and operation quantity kinds from an operation line only', () => {
     expect(
-      (['INVENTORY_NAME', 'OPERATION_QUANTITY', 'LOCATION', 'TEXT'] as const).map(
-        fillsFromOperationLine,
-      ),
-    ).toEqual([true, true, false, false]);
+      (
+        [
+          'INVENTORY_NAME',
+          'INVENTORY_SERVICE_START',
+          'INVENTORY_SERVICE_TERM',
+          'OPERATION_QUANTITY',
+          'LOCATION',
+          'TEXT',
+        ] as const
+      ).map(fillsFromOperationLine),
+    ).toEqual([true, true, true, true, false, false]);
   });
 });

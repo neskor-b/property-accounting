@@ -544,7 +544,7 @@ describe('database schema', () => {
     ).toThrow();
   });
 
-  describe('schema version 6', () => {
+  describe('schema version 7', () => {
     it('leaves every configuration table empty for the user to fill', () => {
       const context = openBareDatabase();
       const countOf = (table: string) =>
@@ -749,7 +749,7 @@ describe('baseline schema', () => {
       INSERT INTO legacy_records VALUES ('retained', 'original');
     `);
     const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
-    expect(SCHEMA_STAMP).toBe(6);
+    expect(SCHEMA_STAMP).toBe(7);
     expect(() => createSchema(sqlite)).toThrow(/несумісн/);
     expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(
       schema,
