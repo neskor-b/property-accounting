@@ -3,6 +3,8 @@ import { appLayoutTopic, gettingStartedChapter } from './chapters/getting-starte
 import { dailyWorkChapter } from './chapters/daily-work';
 import { accountingSetupChapter } from './chapters/accounting-setup';
 import { dataChapter } from './chapters/data-and-backups';
+import { templatesChapter } from './chapters/templates';
+import { excelChapter } from './chapters/excel';
 import { toolsChapter } from './chapters/tools';
 
 export const helpChapters: readonly HelpChapter[] = [
@@ -10,6 +12,8 @@ export const helpChapters: readonly HelpChapter[] = [
   dailyWorkChapter,
   accountingSetupChapter,
   dataChapter,
+  templatesChapter,
+  excelChapter,
   toolsChapter,
 ];
 

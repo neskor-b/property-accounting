@@ -26,7 +26,10 @@ export function HelpPage() {
   const topic = findHelpTopic(topicId);
 
   return (
-    <Page title="Довідка" subtitle="Короткі інструкції: оберіть розділ, і знайдіть потрібну дію">
+    <Page
+      title="Довідка"
+      subtitle="Покрокові інструкції та приклади: оберіть розділ і потрібну дію"
+    >
       <div className={styles.layout}>
         <nav className={styles.contents} aria-label="Зміст довідки">
           <Menu
