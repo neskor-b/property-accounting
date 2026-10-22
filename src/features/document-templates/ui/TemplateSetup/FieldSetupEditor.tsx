@@ -29,11 +29,8 @@ import type {
   TemplateFieldKind,
 } from '../../../../shared/document-templates/contract';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import { useInventorySummariesQuery } from '../../../inventory';
-import { PreviewSubjects } from './PreviewSubjects';
-import { usePersonAttributesQuery, useResponsiblePeopleQuery } from '../../../responsible-people';
+import { usePersonAttributesQuery } from '../../../responsible-people';
 import {
-  useInflectionPreviewQuery,
   useTemplateFieldCaseMutation,
   useTemplateFieldKindMutation,
 } from '../../api/document-template-api';
@@ -43,7 +40,6 @@ import {
   fieldKindAt,
   grammaticalCaseLabels,
   grammaticalCases,
-  inventoryValue,
   isInventoryKind,
   type TemplateFieldAddressDto,
 } from '../../model/template-field-kinds';
@@ -54,11 +50,11 @@ import {
   inventorySubstituteKinds,
   inventorySubstituteLabels,
   kindOfFieldType,
-  personPreview,
   personSubstituteKey,
   personSubstituteSetting,
   type FieldTypeChoice,
 } from '../../model/template-setup';
+import { FieldExample, type ExampleField } from './FieldExample';
 import { RoleCreateModal } from './RoleCreateModal';
 import { RolesBar } from './RolesBar';
 import styles from './FieldSetupEditor.module.css';
@@ -116,16 +112,6 @@ export function FieldSetupEditor({
   const id = useId();
   const { notification, modal } = AntdApp.useApp();
   const attributes = usePersonAttributesQuery();
-  const people = useResponsiblePeopleQuery({ includeInactive: false });
-  const [personId, setPersonId] = useState<string | null>(null);
-  const [itemId, setItemId] = useState('');
-  const summaries = useInventorySummariesQuery(itemId === '' ? [] : [itemId]);
-  const alphabetical = [...(people.data ?? [])].sort((a, b) =>
-    a.name.localeCompare(b.name, 'uk-UA'),
-  );
-  const previewPerson =
-    alphabetical.find((person) => person.id === personId) ?? alphabetical[0] ?? null;
-  const previewItem = summaries.data?.find((item) => item.id === itemId) ?? null;
   const setKind = useTemplateFieldKindMutation(templateId);
   const setCase = useTemplateFieldCaseMutation(templateId);
   const [creating, setCreating] = useState(false);
@@ -151,21 +137,14 @@ export function FieldSetupEditor({
   const roles = rolesInScope(details.roles, address.list);
   const selectedRole = roles.find((role) => role.id === values.roleId);
   const personSetting = personSubstituteSetting(values.personValue);
-  const preview =
-    values.source === 'PERSON' && previewPerson
-      ? personPreview({
-          person: previewPerson,
-          ...personSetting,
-          grammaticalCase: values.grammaticalCase,
-        })
-      : null;
-  const inflected = useInflectionPreviewQuery(preview?.request ? [preview.request] : []);
-  const example =
-    values.source === 'INVENTORY' && previewItem && values.inventoryKind !== 'OPERATION_QUANTITY'
-      ? inventoryValue(previewItem, values.inventoryKind)
-      : preview?.request
-        ? inflected.data?.[0]?.text
-        : preview?.nominative;
+  // Only a person with a chosen participant and an inventory card field have a sample to show;
+  // the operation quantity comes from the document's operation.
+  const exampleField: ExampleField | null =
+    source === 'PERSON' && selectedRole
+      ? { source, personSetting, grammaticalCase }
+      : source === 'INVENTORY' && inventoryKind !== 'OPERATION_QUANTITY'
+        ? { source, inventoryKind }
+        : null;
 
   function close(): void {
     if (formState.isSubmitting) return;
@@ -365,16 +344,7 @@ export function FieldSetupEditor({
           </div>
         ) : null}
         {values.source === 'INVENTORY' ? (
-          <Form.Item
-            className={styles.settings}
-            label="Дані майна"
-            htmlFor={`${id}-inventory`}
-            help={
-              values.inventoryKind === 'OPERATION_QUANTITY'
-                ? 'Заповнюється з операції документа. У ручній формі — звичайний текст.'
-                : 'Усі поля майна в цьому блоці заповнюються з однієї картки майна.'
-            }
-          >
+          <Form.Item className={styles.settings} label="Дані майна" htmlFor={`${id}-inventory`}>
             <Controller
               name="inventoryKind"
               control={control}
@@ -402,45 +372,7 @@ export function FieldSetupEditor({
           </Typography.Paragraph>
         ) : null}
       </Form>
-      {(values.source === 'PERSON' && selectedRole) || values.source === 'INVENTORY' ? (
-        <Alert
-          type={inflected.isError ? 'warning' : 'info'}
-          className={styles.example}
-          showIcon
-          title="Так виглядатиме значення"
-          description={
-            inflected.isError
-              ? 'Не вдалося отримати приклад відмінювання.'
-              : inflected.isFetching
-                ? 'Оновлення прикладу…'
-                : example || 'Оберіть дані в блоці «Перевірити на прикладі» нижче.'
-          }
-          style={{ marginBottom: 16 }}
-        />
-      ) : null}
-      {values.source === 'PERSON' || values.source === 'INVENTORY' ? (
-        <Collapse
-          ghost
-          className={styles.disclosure}
-          items={[
-            {
-              key: 'preview',
-              label: 'Перевірити на прикладі',
-              children: (
-                <PreviewSubjects
-                  source={values.source}
-                  person={previewPerson}
-                  onPersonChange={(person) => setPersonId(person.id)}
-                  itemId={itemId}
-                  item={previewItem}
-                  itemError={summaries.error}
-                  onItemChange={setItemId}
-                />
-              ),
-            },
-          ]}
-        />
-      ) : null}
+      {exampleField ? <FieldExample field={exampleField} /> : null}
       {saveError ? (
         <Alert
           type="error"

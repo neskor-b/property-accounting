@@ -1,0 +1,30 @@
+.example {
+  margin-bottom: 12px;
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-fill-quaternary);
+  overflow: hidden;
+}
+
+.subject {
+  padding: 16px 20px;
+}
+
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 20px;
+  border-top: 1px solid var(--ant-color-border-secondary);
+  background: var(--ant-color-primary-bg);
+  overflow-wrap: anywhere;
+}
+
+.caption {
+  font-size: var(--ant-font-size-sm);
+}
+
+.value {
+  font-size: var(--ant-font-size-lg);
+  font-weight: 600;
+}
