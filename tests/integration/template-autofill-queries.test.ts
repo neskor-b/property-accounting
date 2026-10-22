@@ -19,6 +19,7 @@ afterEach(() => contexts.splice(0).forEach((context) => context.close()));
 const templateId = 'template-1';
 const documentId = 'doc-d';
 const lonelyDocumentId = 'doc-lonely';
+const today = '2026-10-22';
 
 type Holder = { readonly locationId: string; readonly personId: string | null };
 
@@ -29,7 +30,9 @@ async function fixture() {
   seedConfiguration(sqlite);
   sqlite.exec(`
     INSERT INTO operation_types (id, name, primitive, basis_document_required)
-    VALUES ('transfer-b', 'Передача між складами', 'TRANSFER', 0);
+    VALUES ('transfer-b', 'Передача між складами', 'TRANSFER', 0),
+           ('commission', 'Введення в експлуатацію', 'COMMISSION', 0),
+           ('decommission', 'Повернення на зберігання', 'DECOMMISSION', 0);
     INSERT INTO locations (id, name) VALUES ('loc-store', 'Склад'), ('loc-unit', 'Підрозділ');
     INSERT INTO responsible_people (id, name) VALUES ('person-a', 'Іваненко'), ('person-b', 'Петренко');
     INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
@@ -79,7 +82,11 @@ async function fixture() {
     readonly date: string;
     readonly source: Holder | null;
     readonly destination: Holder | null;
-    readonly lines: readonly { readonly itemId: string; readonly quantityMilli: number }[];
+    readonly lines: readonly {
+      readonly itemId: string;
+      readonly quantityMilli: number;
+      readonly servedSince?: string;
+    }[];
     readonly document?: string;
   }): string {
     const id = randomUUID();
@@ -108,8 +115,9 @@ async function fixture() {
         createdAt,
       );
     const insertLine = sqlite.prepare(
-      `INSERT INTO operation_lines (id, operation_id, inventory_item_id, quantity_milli, created_at)
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO operation_lines (
+         id, operation_id, inventory_item_id, quantity_milli, served_since, created_at
+       ) VALUES (?, ?, ?, ?, ?, ?)`,
     );
     input.lines.forEach((line, index) =>
       insertLine.run(
@@ -117,6 +125,7 @@ async function fixture() {
         id,
         line.itemId,
         line.quantityMilli,
+        line.servedSince ?? null,
         createdAt,
       ),
     );
@@ -148,6 +157,7 @@ async function fixture() {
     new SqliteInventoryReader(sqlite),
     new SqliteResponsiblePeopleReader(sqlite),
     engine,
+    () => today,
   );
   return { sqlite, queries, roleId, operation, generatedFile };
 }
@@ -264,7 +274,7 @@ describe('TemplateAutofillQueries.forDocument', () => {
     const { queries } = await fixture();
     expect(await queries.forDocument({ templateId, documentId: lonelyDocumentId })).toEqual({
       ok: true,
-      value: { documentDate: null, operations: [] },
+      value: { documentDate: null, asOf: today, operations: [] },
     });
   });
 
@@ -396,5 +406,141 @@ describe('TemplateAutofillQueries.forDocument', () => {
       ok: false,
       error: { code: 'STORAGE_FAILURE' },
     });
+  });
+});
+
+describe('TemplateAutofillQueries.forDocument line service', () => {
+  async function serviceOf(input: Parameters<Awaited<ReturnType<typeof fixture>>['operation']>[0]) {
+    const { queries, operation } = await fixture();
+    operation(input);
+    const result = await queries.forDocument({ templateId, documentId });
+    if (!result.ok) throw new Error(result.error.code);
+    return result.value.operations[0].lines.map((line) => line.service);
+  }
+
+  it('reads the day of the answer once for the whole response', async () => {
+    const { queries, operation } = await fixture();
+    operation({
+      typeId: 'write-off',
+      state: 'POSTED',
+      date: '2026-10-02',
+      source: store('person-a'),
+      destination: null,
+      lines: [{ itemId: 'item-1', quantityMilli: 1000, servedSince: '2024-07-17' }],
+    });
+    const result = await queries.forDocument({ templateId, documentId });
+    expect(result.ok && result.value.asOf).toBe(today);
+  });
+
+  it('keeps two shares of one card with different dates apart, each with its own texts', async () => {
+    const { queries, operation } = await fixture();
+    operation({
+      typeId: 'write-off',
+      state: 'POSTED',
+      date: '2026-10-02',
+      source: store('person-a'),
+      destination: null,
+      lines: [
+        { itemId: 'item-1', quantityMilli: 1000, servedSince: '2024-07-17' },
+        { itemId: 'item-1', quantityMilli: 1000, servedSince: '2026-10-22' },
+        { itemId: 'item-1', quantityMilli: 1000 },
+      ],
+    });
+    const result = await queries.forDocument({ templateId, documentId });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const { lines } = result.value.operations[0];
+    expect(new Set(lines.map((line) => line.lineId)).size).toBe(3);
+    expect(lines.map((line) => line.service)).toEqual([
+      { servedSince: '2024-07-17', start: '17.07.2024', term: '2 роки 3 місяці 5 днів' },
+      { servedSince: '2026-10-22', start: '22.10.2026', term: '0 днів' },
+      { servedSince: null, start: '', term: '' },
+    ]);
+  });
+
+  it('starts a commissioned share on the operation date', async () => {
+    expect(
+      await serviceOf({
+        typeId: 'commission',
+        state: 'POSTED',
+        date: '2026-10-05',
+        source: store('person-a'),
+        destination: null,
+        lines: [{ itemId: 'item-1', quantityMilli: 1000 }],
+      }),
+    ).toEqual([{ servedSince: '2026-10-05', start: '05.10.2026', term: '17 днів' }]);
+  });
+
+  it('keeps the date of the share a decommission returns to storage', async () => {
+    expect(
+      await serviceOf({
+        typeId: 'decommission',
+        state: 'POSTED',
+        date: '2026-10-05',
+        source: store('person-a'),
+        destination: null,
+        lines: [{ itemId: 'item-1', quantityMilli: 1000, servedSince: '2024-07-17' }],
+      }),
+    ).toEqual([{ servedSince: '2024-07-17', start: '17.07.2024', term: '2 роки 3 місяці 5 днів' }]);
+  });
+
+  it('reads two empty texts for a share kept in storage', async () => {
+    expect(
+      await serviceOf({
+        typeId: 'write-off',
+        state: 'POSTED',
+        date: '2026-10-02',
+        source: store('person-a'),
+        destination: null,
+        lines: [{ itemId: 'item-1', quantityMilli: 1000 }],
+      }),
+    ).toEqual([{ servedSince: null, start: '', term: '' }]);
+  });
+
+  it('carries the line date of an incoming share', async () => {
+    expect(
+      await serviceOf({
+        typeId: 'receipt-external',
+        state: 'POSTED',
+        date: '2026-10-02',
+        source: null,
+        destination: store('person-a'),
+        lines: [{ itemId: 'item-1', quantityMilli: 1000, servedSince: '2025-01-05' }],
+      }),
+    ).toEqual([
+      { servedSince: '2025-01-05', start: '05.01.2025', term: '1 рік 9 місяців 17 днів' },
+    ]);
+  });
+
+  it('keeps the date of a share a posted transfer moved away entirely', async () => {
+    const { queries, operation, sqlite } = await fixture();
+    operation({
+      typeId: 'issue-to-unit',
+      state: 'POSTED',
+      date: '2026-10-02',
+      source: store('person-a'),
+      destination: unit('person-b'),
+      lines: [{ itemId: 'item-1', quantityMilli: 1000, servedSince: '2024-07-17' }],
+    });
+    expect(sqlite.prepare('SELECT COUNT(*) AS total FROM balances').get()).toEqual({ total: 0 });
+    const result = await queries.forDocument({ templateId, documentId });
+    expect(result.ok && result.value.operations[0].lines[0].service).toEqual({
+      servedSince: '2024-07-17',
+      start: '17.07.2024',
+      term: '2 роки 3 місяці 5 днів',
+    });
+  });
+
+  it('reads 0 днів for a draft commission dated after today', async () => {
+    expect(
+      await serviceOf({
+        typeId: 'commission',
+        state: 'DRAFT',
+        date: '2026-12-01',
+        source: store('person-a'),
+        destination: null,
+        lines: [{ itemId: 'item-1', quantityMilli: 1000 }],
+      }),
+    ).toEqual([{ servedSince: '2026-12-01', start: '01.12.2026', term: '0 днів' }]);
   });
 });

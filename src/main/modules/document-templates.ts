@@ -91,6 +91,7 @@ export function createDocumentTemplatesModule(
       new SqliteInventoryReader(context.sqlite),
       new SqliteResponsiblePeopleReader(context.sqlite),
       engine,
+      context.system.today,
     ),
     desktop: { ...context.dialogs, ...context.fileAccess },
   };

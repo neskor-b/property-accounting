@@ -27,6 +27,7 @@ type LineRow = {
   readonly operationId: string;
   readonly inventoryItemId: string;
   readonly quantityMilli: number;
+  readonly servedSince: string | null;
 };
 
 const isStateMechanism: Readonly<Record<MovementPrimitive, boolean>> = {
@@ -114,7 +115,8 @@ export class SqliteTemplateAutofillReader implements TemplateAutofillReader {
             `SELECT id,
                     operation_id AS operationId,
                     inventory_item_id AS inventoryItemId,
-                    quantity_milli AS quantityMilli
+                    quantity_milli AS quantityMilli,
+                    served_since AS servedSince
              FROM operation_lines
              WHERE operation_id IN (SELECT value FROM json_each(?))
              ORDER BY created_at, id`,
@@ -132,10 +134,11 @@ export class SqliteTemplateAutofillReader implements TemplateAutofillReader {
             toRecord(
               operation,
               (linesByOperation.get(operation.id) ?? []).map(
-                ({ id, inventoryItemId, quantityMilli }) => ({
+                ({ id, inventoryItemId, quantityMilli, servedSince }) => ({
                   id,
                   inventoryItemId,
                   quantityMilli,
+                  servedSince,
                 }),
               ),
             ),
