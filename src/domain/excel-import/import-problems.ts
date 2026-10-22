@@ -175,6 +175,7 @@ export type NewCard = {
   readonly sheet: string | null;
   readonly book: PlannedRef | null;
   readonly category: PlannedRef | null;
+  readonly source: PlannedRef | null;
 };
 
 export type ReceiptLine = { readonly card: PlannedRef; readonly quantityMilli: number };

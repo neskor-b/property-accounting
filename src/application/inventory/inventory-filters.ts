@@ -33,6 +33,7 @@ export function normalizeInventoryFilters(filters: InventoryFilters): InventoryF
     query: normalized.query,
     bookId: normalized.bookId,
     categoryId: normalized.categoryId,
+    sourceId: normalized.sourceId,
     sheet: normalized.sheet,
     locationId: normalized.locationId,
     personId: normalized.personId,

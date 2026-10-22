@@ -29,6 +29,7 @@ const emptyCatalog: StatementCatalog = {
     PERSON: [],
     BOOK: [],
     CATEGORY: [],
+    SOURCE: [],
   },
 };
 const existingCard: MatchableCard = {
@@ -142,6 +143,7 @@ const importMapping = {
   BOOK: none,
   SHEET: none,
   CATEGORY: none,
+  SOURCE: none,
 };
 const statement = sheet('Аркуш', [
   ['Інв. №', 'Назва', 'Од.', 'Ціна', 'Кількість', 'Місце'],

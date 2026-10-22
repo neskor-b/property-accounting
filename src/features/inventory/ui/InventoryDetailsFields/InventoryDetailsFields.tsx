@@ -11,7 +11,7 @@ type InventoryDetailsFieldsProps = {
 };
 
 /**
- * The seven requisites the card's edit form and the creation form both show (§4.1), already split
+ * The eight requisites the card's edit form and the creation form both show (§4.1), already split
  * into their two sections. Reads the surrounding `FormProvider`.
  */
 export function InventoryDetailsFields({ onGenerateInventoryNumber }: InventoryDetailsFieldsProps) {
@@ -99,7 +99,7 @@ export function InventoryDetailsFields({ onGenerateInventoryNumber }: InventoryD
           </Col>
         </Row>
         <Row gutter={16}>
-          <Col span={16}>
+          <Col span={12}>
             <Field name="categoryId" id="inventory-category-id" label="Категорія">
               {(field) => (
                 <ReferenceSelect
@@ -108,6 +108,22 @@ export function InventoryDetailsFields({ onGenerateInventoryNumber }: InventoryD
                   label="Категорія"
                   createLabel="Створити категорію"
                   emptyMessage="Категорій майна ще немає"
+                  value={field.value}
+                  onChange={field.onChange}
+                  onBlur={field.onBlur}
+                />
+              )}
+            </Field>
+          </Col>
+          <Col span={12}>
+            <Field name="sourceId" id="inventory-source-id" label="Джерело надходження">
+              {(field) => (
+                <ReferenceSelect
+                  kind="INVENTORY_SOURCE"
+                  id="inventory-source-id"
+                  label="Джерело надходження"
+                  createLabel="Створити джерело"
+                  emptyMessage="Джерел надходження ще немає"
                   value={field.value}
                   onChange={field.onChange}
                   onBlur={field.onBlur}

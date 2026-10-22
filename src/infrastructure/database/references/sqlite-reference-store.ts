@@ -14,6 +14,7 @@ const referenceTables: Record<ReferenceKind, string> = {
   ACCOUNTING_BOOK: 'accounting_books',
   DOCUMENT_REGISTER: 'document_registers',
   INVENTORY_CATEGORY: 'inventory_categories',
+  INVENTORY_SOURCE: 'inventory_sources',
 };
 
 const referenceColumns = `id, name, is_active AS isActive,

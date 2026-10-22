@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// The eight sections of §8.5 in the spec order: two type constructors, then six catalogs. The default
+// The nine sections of §8.5 in the spec order: two type constructors, then seven catalogs. The default
 // tab is `operation-types`, the first section of the §8.5 list. The screen already has both constructor
 // tabs, `operation-types` and `document-types`, each with its own panel.
 export const settingsTabSchema = z.enum([
@@ -11,6 +11,7 @@ export const settingsTabSchema = z.enum([
   'statuses',
   'books',
   'categories',
+  'sources',
   'registers',
 ]);
 

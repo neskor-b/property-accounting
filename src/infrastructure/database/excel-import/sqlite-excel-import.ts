@@ -17,6 +17,7 @@ const referenceTables: Readonly<Record<ReferenceField, string>> = {
   PERSON: 'responsible_people',
   BOOK: 'accounting_books',
   CATEGORY: 'inventory_categories',
+  SOURCE: 'inventory_sources',
 };
 
 const referenceKinds: Readonly<Record<ReferenceField, ReferenceKind>> = {
@@ -24,6 +25,7 @@ const referenceKinds: Readonly<Record<ReferenceField, ReferenceKind>> = {
   PERSON: 'RESPONSIBLE_PERSON',
   BOOK: 'ACCOUNTING_BOOK',
   CATEGORY: 'INVENTORY_CATEGORY',
+  SOURCE: 'INVENTORY_SOURCE',
 };
 
 type CardRow = Omit<MatchableCard, 'isActive' | 'origin' | 'firstRow'> & { isActive: number };
@@ -80,6 +82,7 @@ export function readImportCatalog(database: BetterSqlite3.Database): StatementCa
       PERSON: readReferences(database, 'PERSON'),
       BOOK: readReferences(database, 'BOOK'),
       CATEGORY: readReferences(database, 'CATEGORY'),
+      SOURCE: readReferences(database, 'SOURCE'),
     },
   };
 }

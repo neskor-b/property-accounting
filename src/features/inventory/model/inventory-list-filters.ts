@@ -28,6 +28,7 @@ export const serviceStateLabels = {
 export type InventoryFilterValues = {
   readonly bookId: string | null;
   readonly categoryId: string | null;
+  readonly sourceId: string | null;
   readonly sheet: string;
   readonly locationId: string | null;
   readonly personId: string | null;
@@ -41,6 +42,7 @@ export type InventoryFilterPatch = Pick<
   InventorySearchParams,
   | 'bookId'
   | 'categoryId'
+  | 'sourceId'
   | 'sheet'
   | 'locationId'
   | 'personId'
@@ -65,6 +67,7 @@ export type InventoryHolderScope = 'HOLDER' | 'TOTAL';
 export type InventoryFilterChipNames = {
   readonly bookName: (bookId: string) => string | undefined;
   readonly categoryName: (categoryId: string) => string | undefined;
+  readonly sourceName: (sourceId: string) => string | undefined;
   readonly locationName: (locationId: string) => string | undefined;
   readonly personName: (personId: string) => string | undefined;
   /** A document that no longer exists still gets a chip, so the filter can be removed (§8.7). */
@@ -80,13 +83,21 @@ const stateLabels = {
 export function inventoryFiltersFromParams(
   params: Pick<
     InventorySearchParams,
-    'bookId' | 'categoryId' | 'sheet' | 'locationId' | 'personId' | 'documentId' | 'state'
+    | 'bookId'
+    | 'categoryId'
+    | 'sourceId'
+    | 'sheet'
+    | 'locationId'
+    | 'personId'
+    | 'documentId'
+    | 'state'
   > &
     Partial<Pick<InventorySearchParams, 'serviceState'>>,
 ): InventoryFilterValues {
   return {
     bookId: params.bookId ?? null,
     categoryId: params.categoryId ?? null,
+    sourceId: params.sourceId ?? null,
     sheet: params.sheet ?? '',
     locationId: params.locationId ?? null,
     personId: params.personId ?? null,
@@ -107,6 +118,7 @@ export function inventoryFilterRequestFields(
   InventoryExportListRequest,
   | 'bookId'
   | 'categoryId'
+  | 'sourceId'
   | 'sheet'
   | 'locationId'
   | 'personId'
@@ -117,6 +129,7 @@ export function inventoryFilterRequestFields(
   return {
     ...(filters.bookId ? { bookId: filters.bookId } : {}),
     ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+    ...(filters.sourceId ? { sourceId: filters.sourceId } : {}),
     ...(filters.sheet ? { sheet: filters.sheet } : {}),
     ...(filters.locationId ? { locationId: filters.locationId } : {}),
     ...(filters.personId ? { personId: filters.personId } : {}),
@@ -176,6 +189,7 @@ export function inventoryFilterPatch(draft: InventoryFilterValues): InventoryFil
   return {
     bookId,
     categoryId: normalizedFilterValue(draft.categoryId),
+    sourceId: normalizedFilterValue(draft.sourceId),
     sheet: bookId === undefined ? undefined : normalizedFilterValue(draft.sheet),
     locationId: normalizedFilterValue(draft.locationId),
     personId: normalizedFilterValue(draft.personId),
@@ -189,6 +203,7 @@ export function inventoryFilterPatch(draft: InventoryFilterValues): InventoryFil
 export const clearedFilterValues: InventoryFilterValues = {
   bookId: null,
   categoryId: null,
+  sourceId: null,
   sheet: '',
   locationId: null,
   personId: null,
@@ -235,6 +250,13 @@ export function inventoryFilterChips(
     const name = names.categoryName(filters.categoryId);
     if (name !== undefined) {
       chips.push({ key: 'categoryId', label: `Категорія: ${name}` });
+    }
+  }
+
+  if (filters.sourceId !== null) {
+    const name = names.sourceName(filters.sourceId);
+    if (name !== undefined) {
+      chips.push({ key: 'sourceId', label: `Джерело: ${name}` });
     }
   }
 

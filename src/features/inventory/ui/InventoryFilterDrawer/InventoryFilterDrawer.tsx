@@ -39,6 +39,7 @@ export function InventoryFilterDrawer({
   const [draft, setDraft] = useState<InventoryFilterValues>(filters);
   const books = useReferenceOptions('ACCOUNTING_BOOK');
   const categories = useReferenceOptions('INVENTORY_CATEGORY');
+  const sources = useReferenceOptions('INVENTORY_SOURCE');
   const locations = useReferenceOptions('LOCATION');
   const persons = useReferenceOptions('RESPONSIBLE_PERSON');
   // Ephemeral, like the draft: it only narrows the document field's own options and is never
@@ -58,6 +59,10 @@ export function InventoryFilterDrawer({
   useQueryFailureNotice(categories.error, {
     key: 'inventory-filter-categories-error',
     message: 'Не вдалося завантажити категорії майна',
+  });
+  useQueryFailureNotice(sources.error, {
+    key: 'inventory-filter-sources-error',
+    message: 'Не вдалося завантажити джерела надходження',
   });
   useQueryFailureNotice(locations.error, {
     key: 'inventory-filter-locations-error',
@@ -129,6 +134,22 @@ export function InventoryFilterDrawer({
             label: category.name,
           }))}
           onChange={(value) => setDraft({ ...draft, categoryId: value ?? null })}
+        />
+        <Select
+          aria-label="Джерело"
+          showSearch={{ optionFilterProp: 'label' }}
+          allowClear
+          placeholder="Джерело"
+          style={fieldWidth}
+          loading={sources.isLoading}
+          disabled={sources.isError}
+          value={draft.sourceId}
+          // Deactivated sources stay selectable for the same reason as the book field above.
+          options={(sources.data ?? []).map((source) => ({
+            value: source.id,
+            label: source.name,
+          }))}
+          onChange={(value) => setDraft({ ...draft, sourceId: value ?? null })}
         />
         <Select
           aria-label="Місце зберігання"

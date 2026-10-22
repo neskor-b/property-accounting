@@ -68,6 +68,26 @@ export const schemaMigrations: readonly SchemaMigration[] = [
       DROP TABLE document_template_inventory_attribute_fields_old;
     `,
   },
+  {
+    from: 7,
+    sql: `
+      CREATE TABLE inventory_sources (
+        id TEXT PRIMARY KEY NOT NULL,
+        name TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      );
+
+      CREATE TABLE inventory_item_sources (
+        inventory_item_id TEXT PRIMARY KEY NOT NULL REFERENCES inventory_items(id) ON DELETE CASCADE,
+        source_id TEXT NOT NULL REFERENCES inventory_sources(id)
+      );
+
+      CREATE INDEX inventory_item_sources_source_idx
+        ON inventory_item_sources(source_id);
+    `,
+  },
 ];
 
 /** Whether a stamp is within the chain: the oldest migratable one up to the current one. */

@@ -221,6 +221,7 @@ describe('typed IPC request schemas', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
+      sourceId: null,
     };
 
     expect(inventoryChannels.create.request.safeParse(request).success).toBe(false);
@@ -238,6 +239,7 @@ describe('typed IPC request schemas', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
       serviceTermChange: { kind: 'KEEP' },
     });
@@ -256,6 +258,7 @@ describe('typed IPC request schemas', () => {
         bookId: null,
         sheet: '9',
         categoryId: 'category-1',
+        sourceId: null,
       },
     };
 
@@ -275,6 +278,7 @@ describe('typed IPC request schemas', () => {
           bookId: null,
           sheet: null,
           categoryId: null,
+          sourceId: null,
           serviceTermChange,
         },
       });
@@ -1236,6 +1240,7 @@ const excelImportMapping = {
   BOOK: { kind: 'NONE' as const },
   SHEET: { kind: 'NONE' as const },
   CATEGORY: { kind: 'NONE' as const },
+  SOURCE: { kind: 'NONE' as const },
 };
 const excelImportRequest = {
   source: excelImportSource,
@@ -1418,6 +1423,7 @@ describe('preload accounting API', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     } as const;
     const inventoryUpdateRequest = {
@@ -1428,6 +1434,7 @@ describe('preload accounting API', () => {
       bookId: 'B-1',
       sheet: 'S-1',
       categoryId: null,
+      sourceId: null,
     } as const;
     const documentDetailsRequest = {
       documentTypeId: 'type-1',
@@ -3279,6 +3286,7 @@ describe('main-process IPC handlers', () => {
       bookId: 'B-2',
       sheet: 'S-2',
       categoryId: null,
+      sourceId: null,
     };
 
     const result = await handlers.get(inventoryChannels.update.name)?.({} as never, {
@@ -3317,6 +3325,7 @@ describe('main-process IPC handlers', () => {
         bookId: null,
         sheet: null,
         categoryId: null,
+        sourceId: null,
       },
     });
 
@@ -3537,6 +3546,7 @@ describe('main-process IPC handlers', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     });
 
@@ -3570,6 +3580,7 @@ describe('main-process IPC handlers', () => {
         bookId: null,
         sheet: null,
         categoryId: null,
+        sourceId: null,
         attachedDocumentId: null,
       }),
     ).resolves.toEqual({

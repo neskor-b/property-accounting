@@ -14,6 +14,7 @@ export const inventoryTurnoverSearchParamsSchema = inventorySearchParamsSchema
     query: true,
     bookId: true,
     categoryId: true,
+    sourceId: true,
     sheet: true,
     locationId: true,
     personId: true,

@@ -14,6 +14,7 @@ export function inventoryTurnoverRequestFrom(input: {
     query,
     ...(filters.bookId ? { bookId: filters.bookId } : {}),
     ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
+    ...(filters.sourceId ? { sourceId: filters.sourceId } : {}),
     ...(filters.sheet ? { sheet: filters.sheet } : {}),
     ...(filters.locationId ? { locationId: filters.locationId } : {}),
     ...(filters.personId ? { personId: filters.personId } : {}),

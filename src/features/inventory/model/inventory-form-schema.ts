@@ -47,7 +47,7 @@ function minorUnitsToHryvniaText(minorUnits: number): string {
   return `${value.slice(0, -2)}.${value.slice(-2)}`;
 }
 
-/** The seven requisites both the creation form and the card's edit form show. */
+/** The eight requisites both the creation form and the card's edit form show. */
 export const inventoryDetailsFormSchema = z.strictObject({
   inventoryNumber: z.string().trim().min(1, 'Вкажіть інвентарний номер'),
   name: z.string().trim().min(1, 'Вкажіть найменування'),
@@ -55,6 +55,7 @@ export const inventoryDetailsFormSchema = z.strictObject({
   unitPrice: z.string().transform(validateHryvniaText),
   bookId: z.string().transform(blankTextToNull),
   categoryId: z.string().transform(blankTextToNull),
+  sourceId: z.string().transform(blankTextToNull),
   sheet: z.string().transform(blankTextToNull),
 });
 
@@ -70,6 +71,7 @@ export function inventoryDetailsFormDefaults(inventory: {
   readonly unitPriceMinor: number;
   readonly bookId: string | null;
   readonly categoryId: string | null;
+  readonly sourceId: string | null;
   readonly sheet: string | null;
 }): InventoryDetailsFormInput {
   return {
@@ -79,6 +81,7 @@ export function inventoryDetailsFormDefaults(inventory: {
     unitPrice: minorUnitsToHryvniaText(inventory.unitPriceMinor),
     bookId: inventory.bookId ?? '',
     categoryId: inventory.categoryId ?? '',
+    sourceId: inventory.sourceId ?? '',
     sheet: inventory.sheet ?? '',
   };
 }

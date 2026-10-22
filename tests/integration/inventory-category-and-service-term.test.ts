@@ -113,7 +113,13 @@ function setup(cardDay = today) {
 }
 
 async function summaryOf(repository: TestInventory, id: string) {
-  const page = await searchInventory(repository, { query: '', ids: [id], state: 'ALL', limit: 1, offset: 0 });
+  const page = await searchInventory(repository, {
+    query: '',
+    ids: [id],
+    state: 'ALL',
+    limit: 1,
+    offset: 0,
+  });
   return page.items[0];
 }
 
@@ -376,7 +382,12 @@ describe('service state filter', () => {
       ['PARTIAL', cards.partial],
       ['IN_SERVICE', cards.inService],
     ] as const) {
-      const page = await searchInventory(base.repository, { query: '', serviceState, limit: 50, offset: 0 });
+      const page = await searchInventory(base.repository, {
+        query: '',
+        serviceState,
+        limit: 50,
+        offset: 0,
+      });
       const exported = await inventoryExportRows(base.repository, { query: '', serviceState });
 
       expect(page.items.map((summary) => summary.id)).toEqual([id]);
@@ -443,7 +454,12 @@ describe('category reads', () => {
       INSERT INTO inventory_item_categories (inventory_item_id, category_id) VALUES ('${categorized}', 'cat-1');
     `);
 
-    const all = await searchInventory(repository, { query: '', state: 'ALL', limit: 50, offset: 0 });
+    const all = await searchInventory(repository, {
+      query: '',
+      state: 'ALL',
+      limit: 50,
+      offset: 0,
+    });
     expect(all.items.find((item) => item.id === categorized)).toMatchObject({
       categoryId: 'cat-1',
       categoryName: 'Меблі',
@@ -471,12 +487,48 @@ describe('category reads', () => {
   });
 });
 
+describe('source filter', () => {
+  it('filters by source and combines it with the category', async () => {
+    const { sqlite, repository, addCard } = setup();
+    const both = addCard('Шафа');
+    const sourceOnly = addCard('Стілець');
+    const neither = addCard('Лампа');
+    sqlite.exec(`
+      INSERT INTO inventory_categories (id, name) VALUES ('cat-1', 'Меблі');
+      INSERT INTO inventory_sources (id, name) VALUES ('src-1', 'Гуманітарна допомога');
+      INSERT INTO inventory_item_categories (inventory_item_id, category_id) VALUES ('${both}', 'cat-1');
+      INSERT INTO inventory_item_sources (inventory_item_id, source_id)
+        VALUES ('${both}', 'src-1'), ('${sourceOnly}', 'src-1');
+    `);
+    const page = { query: '', state: 'ALL', limit: 50, offset: 0 } as const;
+
+    const bySource = await searchInventory(repository, { ...page, sourceId: 'src-1' });
+    const byBoth = await searchInventory(repository, {
+      ...page,
+      sourceId: 'src-1',
+      categoryId: 'cat-1',
+    });
+    const exported = await inventoryExportRows(repository, {
+      query: '',
+      sourceId: 'src-1',
+      state: 'ALL',
+    });
+
+    expect(bySource.items.map((item) => item.id).sort()).toEqual([both, sourceOnly].sort());
+    expect(bySource.items.map((item) => item.id)).not.toContain(neither);
+    expect(byBoth.items.map((item) => item.id)).toEqual([both]);
+    expect(exported.map((item) => item.id).sort()).toEqual([both, sourceOnly].sort());
+  });
+});
+
 function createWriteServices() {
   const base = setup();
   const inventory = base.repository;
   base.sqlite.exec(`
     INSERT INTO inventory_categories (id, name) VALUES ('cat-1', 'Меблі'), ('cat-2', 'Техніка');
     INSERT INTO inventory_categories (id, name, is_active) VALUES ('cat-off', 'Застаріла', 0);
+    INSERT INTO inventory_sources (id, name) VALUES ('src-1', 'Гуманітарна допомога');
+    INSERT INTO inventory_sources (id, name, is_active) VALUES ('src-off', 'Закрите', 0);
   `);
   return { ...base, inventory };
 }
@@ -492,12 +544,16 @@ const details = {
 const create = (overrides: Partial<CreateInventoryInput> = {}): CreateInventoryInput => ({
   ...details,
   categoryId: null,
+  sourceId: null,
   attachedDocumentId: null,
   ...overrides,
 });
-const update = (overrides: Partial<InventoryUpdateRequest['request']> = {}): InventoryUpdateRequest['request'] => ({
+const update = (
+  overrides: Partial<InventoryUpdateRequest['request']> = {},
+): InventoryUpdateRequest['request'] => ({
   ...details,
   categoryId: null,
+  sourceId: null,
   ...overrides,
 });
 
@@ -550,7 +606,10 @@ describe('card writes with category', () => {
     if (!created.ok) throw new Error('fixture');
     sqlite.exec("UPDATE inventory_categories SET is_active = 0 WHERE id = 'cat-1'");
 
-    const renamed = await inventory.commands.update({ id: created.value.id, request: update({ categoryId: 'cat-1', name: 'Шафа нова' }) });
+    const renamed = await inventory.commands.update({
+      id: created.value.id,
+      request: update({ categoryId: 'cat-1', name: 'Шафа нова' }),
+    });
 
     expect(renamed).toMatchObject({ ok: true, value: { name: 'Шафа нова', categoryId: 'cat-1' } });
   });
@@ -560,7 +619,9 @@ describe('card writes with category', () => {
     const created = await inventory.commands.create(create({ categoryId: 'cat-1' }));
     if (!created.ok) throw new Error('fixture');
 
-    expect(await inventory.commands.update({ id: created.value.id, request: update() })).toMatchObject({
+    expect(
+      await inventory.commands.update({ id: created.value.id, request: update() }),
+    ).toMatchObject({
       ok: true,
       value: { categoryId: null, categoryName: null },
     });
@@ -577,5 +638,84 @@ describe('card writes with category', () => {
       error: { code: 'ACTIVE_INVENTORY_NUMBER_EXISTS' },
     });
     expect(cardCount(sqlite)).toBe(1);
+  });
+});
+
+describe('card writes with source', () => {
+  it('creates a card with a source', async () => {
+    const { inventory } = createWriteServices();
+
+    const created = await inventory.commands.create(create({ sourceId: 'src-1' }));
+
+    expect(created).toMatchObject({
+      ok: true,
+      value: { sourceId: 'src-1', sourceName: 'Гуманітарна допомога' },
+    });
+  });
+
+  it('refuses an unknown source', async () => {
+    const { inventory, sqlite } = createWriteServices();
+
+    const created = await inventory.commands.create(create({ sourceId: 'missing' }));
+
+    expect(created).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CATALOG_RECORD_NOT_FOUND',
+        recordType: 'INVENTORY_SOURCE',
+        recordId: 'missing',
+      },
+    });
+    expect(cardCount(sqlite)).toBe(0);
+  });
+
+  it('refuses a deactivated source newly chosen', async () => {
+    const { inventory } = createWriteServices();
+
+    expect(await inventory.commands.create(create({ sourceId: 'src-off' }))).toMatchObject({
+      ok: false,
+      error: { code: 'REFERENCE_INACTIVE', referenceType: 'INVENTORY_SOURCE' },
+    });
+  });
+
+  it('keeps a deactivated source already stored on the card', async () => {
+    const { inventory, sqlite } = createWriteServices();
+    const created = await inventory.commands.create(create({ sourceId: 'src-1' }));
+    if (!created.ok) throw new Error('fixture');
+    sqlite.exec("UPDATE inventory_sources SET is_active = 0 WHERE id = 'src-1'");
+
+    const renamed = await inventory.commands.update({
+      id: created.value.id,
+      request: update({ sourceId: 'src-1', name: 'Шафа нова' }),
+    });
+
+    expect(renamed).toMatchObject({ ok: true, value: { name: 'Шафа нова', sourceId: 'src-1' } });
+  });
+
+  it('removes the source when the card is saved without one', async () => {
+    const { inventory } = createWriteServices();
+    const created = await inventory.commands.create(create({ sourceId: 'src-1' }));
+    if (!created.ok) throw new Error('fixture');
+
+    expect(
+      await inventory.commands.update({ id: created.value.id, request: update() }),
+    ).toMatchObject({ ok: true, value: { sourceId: null, sourceName: null } });
+  });
+
+  it('reads no source for a card without one', async () => {
+    const { repository, addCard } = createWriteServices();
+    const plain = addCard('Стілець');
+
+    const all = await searchInventory(repository, {
+      query: '',
+      state: 'ALL',
+      limit: 50,
+      offset: 0,
+    });
+
+    expect(all.items.find((item) => item.id === plain)).toMatchObject({
+      sourceId: null,
+      sourceName: null,
+    });
   });
 });

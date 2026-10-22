@@ -149,6 +149,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
         bookId: null,
         sheet: null,
         categoryId: card.categoryId,
+        sourceId: null,
         attachedDocumentId: null,
       }),
       `card ${card.number}`,

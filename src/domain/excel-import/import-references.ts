@@ -1,5 +1,5 @@
 /**
- * Resolves the names a file puts in its place, person, book and category columns. A name finds
+ * Resolves the names a file puts in its place, person, book, category and source columns. A name finds
  * the active record of the same folded name; an unknown one is planned for creation unless the
  * user decided otherwise. Creation is only planned here (`PENDING`): whether a name is really
  * created depends on which rows finally import, which `resolveImport` settles.

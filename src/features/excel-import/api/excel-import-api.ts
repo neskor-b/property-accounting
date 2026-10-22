@@ -127,6 +127,7 @@ export function useCommitImportMutation() {
         invalidateReferenceOptions(queryClient, 'RESPONSIBLE_PERSON'),
         invalidateReferenceOptions(queryClient, 'ACCOUNTING_BOOK'),
         invalidateReferenceOptions(queryClient, 'INVENTORY_CATEGORY'),
+        invalidateReferenceOptions(queryClient, 'INVENTORY_SOURCE'),
       ]);
     },
   });

@@ -103,6 +103,24 @@ describe('schema migrations', () => {
     expect(sqlite.pragma('foreign_key_check')).toEqual([]);
   });
 
+  it('migrates a stamp-7 database adding empty source tables and keeping every card', () => {
+    createSchema5Database(sqlite);
+    migrateSchema(
+      sqlite,
+      schemaMigrations.filter((step) => step.from < 7),
+    );
+    expect(readSchemaStamp(sqlite)).toBe(7);
+    sqlite.exec(`INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor,
+      is_active, created_at, updated_at) VALUES ('item-1', 'INV-1', 'Шафа', 'шт', 100, 1, 'x', 'x');`);
+    migrateSchema(sqlite, schemaMigrations);
+    expect(readSchemaStamp(sqlite)).toBe(8);
+    expect(sqlite.prepare('SELECT COUNT(*) AS c FROM inventory_sources').get()).toEqual({ c: 0 });
+    expect(sqlite.prepare('SELECT COUNT(*) AS c FROM inventory_item_sources').get()).toEqual({
+      c: 0,
+    });
+    expect(sqlite.prepare('SELECT COUNT(*) AS c FROM inventory_items').get()).toEqual({ c: 1 });
+  });
+
   it('migrates a stamp-6 database keeping its bindings and generated documents', () => {
     createSchema5Database(sqlite);
     migrateSchema(
@@ -145,7 +163,7 @@ describe('schema migrations', () => {
     createSchema(sqlite);
 
     expect(readSchemaStamp(sqlite)).toBe(SCHEMA_STAMP);
-    expect(SCHEMA_STAMP).toBe(7);
+    expect(SCHEMA_STAMP).toBe(8);
     expect({
       attributes: attributeRows(),
       documents: documentRows(),
@@ -183,6 +201,13 @@ describe('schema migrations', () => {
   });
 
   it('supports exactly the stamps the chain brings to the current schema', () => {
-    expect([4, 5, 6, 7, 8].map(isSupportedSchemaStamp)).toEqual([false, true, true, true, false]);
+    expect([4, 5, 6, 7, 8, 9].map(isSupportedSchemaStamp)).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+    ]);
   });
 });

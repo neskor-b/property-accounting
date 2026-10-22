@@ -27,6 +27,7 @@ const create = (overrides: Partial<CreateInventoryInput> = {}): CreateInventoryI
   bookId: null,
   sheet: null,
   categoryId: null,
+  sourceId: null,
   attachedDocumentId: null,
   ...overrides,
 });

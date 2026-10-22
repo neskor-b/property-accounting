@@ -56,12 +56,14 @@ const baseCatalog: StatementCatalog = {
     PERSON: [{ id: 'p-1', name: 'Іваненко', isActive: true }],
     BOOK: [],
     CATEGORY: [],
+    SOURCE: [],
   },
 };
 
 const noDecisions: ImportDecisions = { rows: [], references: [] };
 
 type Options = {
+  mapping?: ColumnMapping;
   catalog?: StatementCatalog;
   decisions?: ImportDecisions;
   overrides?: ValueOverride[];
@@ -71,7 +73,7 @@ type Options = {
 function resolve(lines: ImportCell[][], options: Options = {}) {
   return resolveImport({
     rows: lines.map((cells, position) => ({ row: position + 2, cells })),
-    mapping,
+    mapping: options.mapping ?? mapping,
     catalog: options.catalog ?? baseCatalog,
     decisions: options.decisions ?? noDecisions,
     overrides: options.overrides ?? [],
@@ -108,6 +110,7 @@ describe('resolveImport — new cards', () => {
         sheet: null,
         book: null,
         category: null,
+        source: null,
       },
     ]);
     expect(result.plan.receipts).toEqual([
@@ -489,5 +492,51 @@ describe('resolveImport — decisions that no longer apply', () => {
     });
     expect(result.rejectedDecisions.rows).toEqual([3]);
     expect(result.problems[0]).toMatchObject({ effective: { kind: 'SKIP' } });
+  });
+});
+
+describe('resolveImport — source', () => {
+  const sourceMapping: ColumnMapping = { ...mapping, SOURCE: column(7) };
+  const sourceRow = (number: string, source: string): ImportCell[] => [...row(number), source];
+
+  it('plans a card with a known source', () => {
+    const catalog = {
+      ...baseCatalog,
+      references: {
+        ...baseCatalog.references,
+        SOURCE: [{ id: 'src-1', name: 'Гуманітарна допомога', isActive: true }],
+      },
+    };
+
+    const result = resolve([sourceRow('INV-1', 'Гуманітарна допомога')], {
+      mapping: sourceMapping,
+      catalog,
+    });
+
+    expect(result.plan.newCards[0]?.source).toEqual({ kind: 'EXISTING', id: 'src-1' });
+    expect(result.problems).toEqual([]);
+  });
+
+  it('plans one unknown source for a fixed value', () => {
+    const result = resolve(
+      [row('INV-1'), row('INV-2'), row('INV-3')],
+      { mapping: { ...mapping, SOURCE: { kind: 'FIXED', value: 'Нове джерело' } } },
+    );
+
+    expect(result.referenceProblems).toEqual([
+      {
+        field: 'SOURCE',
+        name: 'Нове джерело',
+        foldedName: 'нове джерело',
+        rowCount: 3,
+        effective: { kind: 'CREATE' },
+      },
+    ]);
+    expect(result.plan.newReferences).toEqual([{ field: 'SOURCE', name: 'Нове джерело' }]);
+    expect(result.plan.newCards.map((card) => card.source)).toEqual([
+      { kind: 'NEW', index: 0 },
+      { kind: 'NEW', index: 0 },
+      { kind: 'NEW', index: 0 },
+    ]);
   });
 });

@@ -6,6 +6,7 @@ export const inventorySearchParamsSchema = z.object({
   query: z.string().catch('').default(''),
   bookId: z.string().optional().catch(undefined),
   categoryId: z.string().optional().catch(undefined),
+  sourceId: z.string().optional().catch(undefined),
   sheet: z.string().optional().catch(undefined),
   locationId: z.string().optional().catch(undefined),
   personId: z.string().optional().catch(undefined),

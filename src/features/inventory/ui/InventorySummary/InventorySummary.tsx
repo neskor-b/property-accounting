@@ -83,6 +83,11 @@ export function InventorySummary({ inventory }: InventorySummaryProps) {
             children: inventory.categoryName ?? '—',
           },
           {
+            key: 'source',
+            label: 'Джерело надходження',
+            children: inventory.sourceName ?? '—',
+          },
+          {
             key: 'createdAt',
             label: 'Створено',
             children: formatDateTime(inventory.createdAt),

@@ -40,6 +40,8 @@ export type InventorySummaryDto = {
   readonly bookName: string | null;
   readonly categoryId: string | null;
   readonly categoryName: string | null;
+  readonly sourceId: string | null;
+  readonly sourceName: string | null;
   readonly sheet: string | null;
   readonly isActive: boolean;
   readonly serviceState: InventoryServiceStateDto;
@@ -217,6 +219,7 @@ const inventorySearchRequestSchema = z.strictObject({
   offset: pageOffsetSchema,
   bookId: identifierSchema.optional(),
   categoryId: identifierSchema.optional(),
+  sourceId: identifierSchema.optional(),
   sheet: z.string().optional(),
   locationId: identifierSchema.optional(),
   personId: identifierSchema.nullable().optional(),
@@ -233,6 +236,7 @@ const inventoryExportListRequestSchema = z.strictObject({
   query: z.string(),
   bookId: identifierSchema.optional(),
   categoryId: identifierSchema.optional(),
+  sourceId: identifierSchema.optional(),
   sheet: z.string().optional(),
   locationId: identifierSchema.optional(),
   personId: identifierSchema.optional(),
@@ -260,6 +264,7 @@ const inventoryTurnoverRequestSchema = z.strictObject({
   query: z.string(),
   bookId: identifierSchema.optional(),
   categoryId: identifierSchema.optional(),
+  sourceId: identifierSchema.optional(),
   sheet: z.string().optional(),
   locationId: identifierSchema.optional(),
   personId: identifierSchema.optional(),
@@ -284,11 +289,13 @@ const inventoryDetailsRequestSchema = z.strictObject({
 
 const inventoryCreateRequestSchema = inventoryDetailsRequestSchema.extend({
   categoryId: identifierSchema.nullable(),
+  sourceId: identifierSchema.nullable(),
   attachedDocumentId: identifierSchema.nullable(),
 });
 
 const inventoryUpdateDetailsRequestSchema = inventoryDetailsRequestSchema.extend({
   categoryId: identifierSchema.nullable(),
+  sourceId: identifierSchema.nullable(),
 });
 
 const inventoryUpdateRequestSchema = z.strictObject({
@@ -301,7 +308,10 @@ const inventoryGetSharesRequestSchema = z.strictObject({
     .array(identifierSchema)
     .min(1)
     .max(200)
-    .refine((ids) => new Set(ids).size === ids.length, 'Ідентифікатори майна мають бути унікальними'),
+    .refine(
+      (ids) => new Set(ids).size === ids.length,
+      'Ідентифікатори майна мають бути унікальними',
+    ),
 });
 
 export type InventorySearchRequest = z.infer<typeof inventorySearchRequestSchema>;

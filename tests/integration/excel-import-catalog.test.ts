@@ -37,6 +37,7 @@ async function stockCard(
     bookId: null,
     sheet: null,
     categoryId: null,
+    sourceId: null,
     attachedDocumentId: null,
   });
   if (!card.ok) throw new Error(card.error.code);

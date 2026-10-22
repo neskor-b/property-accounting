@@ -95,7 +95,7 @@ export const accountingSetupChapter: HelpChapter = {
     },
     {
       id: 'catalogs',
-      title: 'Довідники: статуси, книги, категорії, журнали',
+      title: 'Довідники: статуси, книги, категорії, джерела, журнали',
       when: 'У формі не вистачає значення зі списку.',
       steps: [
         {
@@ -117,6 +117,13 @@ export const accountingSetupChapter: HelpChapter = {
           open: {
             label: 'Відкрити «Категорії майна»',
             link: { to: '/settings', search: { tab: 'categories' } },
+          },
+        },
+        {
+          text: 'Джерела надходження: вкладка «Джерела надходження», кнопка «Додати джерело».',
+          open: {
+            label: 'Відкрити «Джерела надходження»',
+            link: { to: '/settings', search: { tab: 'sources' } },
           },
         },
         {

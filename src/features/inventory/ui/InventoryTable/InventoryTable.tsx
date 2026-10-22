@@ -132,6 +132,11 @@ function buildColumns(
       render: (inventory) => `${inventory.bookName || '—'} / ${inventory.sheet || '—'}`,
     },
     {
+      title: 'Джерело',
+      key: 'source',
+      render: (inventory) => inventory.sourceName || '—',
+    },
+    {
       title: `Кількість${suffix}`,
       ...(totalsShown ? sortColumn('quantity', sort) : { key: 'quantity' }),
       render: (_, inventory) =>

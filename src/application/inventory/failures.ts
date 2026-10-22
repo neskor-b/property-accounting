@@ -39,6 +39,7 @@ export type InventoryFailure =
   | RecordNotFound<'INVENTORY_ITEM'>
   | RecordNotFound<'ACCOUNTING_BOOK'>
   | RecordNotFound<'INVENTORY_CATEGORY'>
+  | RecordNotFound<'INVENTORY_SOURCE'>
   /** A document link names a card or a document that is gone; the message says which. */
   | { readonly code: 'CATALOG_RECORD_NOT_FOUND'; readonly message: string }
   | ReferenceInactiveError;

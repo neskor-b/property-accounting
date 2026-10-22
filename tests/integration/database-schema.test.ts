@@ -66,6 +66,8 @@ function seedInactiveActiveFlagRows(context: DatabaseContext): void {
       VALUES ('register-active-flag', 'Журнал', 0);
     INSERT INTO inventory_categories (id, name, is_active)
       VALUES ('category-active-flag', 'Меблі', 0);
+    INSERT INTO inventory_sources (id, name, is_active)
+      VALUES ('source-active-flag', 'Гуманітарна допомога', 0);
     INSERT INTO responsible_person_attributes (id, name, name_folded, sort_order, is_active, created_at, updated_at)
       VALUES ('attribute-active-flag', 'Звання', 'звання', 1, 0, 'now', 'now');
   `);
@@ -266,7 +268,9 @@ describe('database schema', () => {
       'inventory_categories',
       'inventory_document_links',
       'inventory_item_categories',
+      'inventory_item_sources',
       'inventory_items',
+      'inventory_sources',
       'location_person_assignments',
       'locations',
       'operation_line_service_origins',
@@ -749,7 +753,7 @@ describe('baseline schema', () => {
       INSERT INTO legacy_records VALUES ('retained', 'original');
     `);
     const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
-    expect(SCHEMA_STAMP).toBe(7);
+    expect(SCHEMA_STAMP).toBe(8);
     expect(() => createSchema(sqlite)).toThrow(/несумісн/);
     expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(
       schema,

@@ -61,6 +61,8 @@ function exportRow(): InventoryExportRow {
     bookName: null,
     categoryId: null,
     categoryName: null,
+    sourceId: null,
+    sourceName: null,
     sheet: null,
     isActive: true,
     serviceState: { kind: 'NONE' },
