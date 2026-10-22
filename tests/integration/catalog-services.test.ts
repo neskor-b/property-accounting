@@ -767,6 +767,7 @@ describe('inventory catalog service', () => {
         bookId: 'book-12',
         sheet: '34',
         categoryId: null,
+        sourceId: null,
       },
     });
     const after = await inventoryCard(inventory, 'inventory-main');
@@ -834,6 +835,7 @@ describe('inventory catalog service', () => {
         sheet: 'changed-sheet',
         ...override,
         categoryId: null,
+        sourceId: null,
       },
     });
 
@@ -857,6 +859,7 @@ describe('inventory catalog service', () => {
         bookId: null,
         sheet: null,
         categoryId: null,
+        sourceId: null,
       },
     });
     expect(conflict).toMatchObject({
@@ -874,6 +877,7 @@ describe('inventory catalog service', () => {
         bookId: 'book-7',
         sheet: '19',
         categoryId: null,
+        sourceId: null,
       },
     });
     expect(retained).toMatchObject({
@@ -910,6 +914,7 @@ describe('inventory catalog service', () => {
       bookId: null,
       sheet: '2',
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     });
     if (!created.ok) {
@@ -926,6 +931,7 @@ describe('inventory catalog service', () => {
         bookId: null,
         sheet: '25',
         categoryId: null,
+        sourceId: null,
       },
     });
     const duplicate = await inventory.commands.create({
@@ -936,6 +942,7 @@ describe('inventory catalog service', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     });
     const archived = await inventory.commands.archive({ id: created.value.id });
@@ -947,6 +954,7 @@ describe('inventory catalog service', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     });
     const page = await searchInventory(inventory, { query: '', limit: 500 });
@@ -1037,6 +1045,7 @@ describe('inventory catalog service', () => {
       bookId: book.value.id,
       sheet: '3',
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     });
     if (!created.ok) {
@@ -1066,6 +1075,7 @@ describe('inventory catalog service', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     });
 
@@ -1087,6 +1097,7 @@ describe('inventory catalog service', () => {
       bookId: 'no-such-book',
       sheet: null,
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     });
 
@@ -1124,6 +1135,7 @@ describe('inventory catalog service', () => {
       bookId: book.value.id,
       sheet: null,
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     });
 
@@ -1155,6 +1167,7 @@ describe('inventory catalog service', () => {
       bookId: book.value.id,
       sheet: null,
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     });
     if (!created.ok) {
@@ -1172,6 +1185,7 @@ describe('inventory catalog service', () => {
         bookId: book.value.id,
         sheet: '5',
         categoryId: null,
+        sourceId: null,
       },
     });
 
@@ -1210,6 +1224,7 @@ describe('inventory catalog service', () => {
       bookId: originalBook.value.id,
       sheet: null,
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     });
     if (!created.ok) {
@@ -1226,6 +1241,7 @@ describe('inventory catalog service', () => {
         bookId: otherBook.value.id,
         sheet: null,
         categoryId: null,
+        sourceId: null,
       },
     });
 
@@ -1334,6 +1350,7 @@ describe('reference catalog service', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     });
     if (!location.ok || !firstPerson.ok || !secondPerson.ok || !inventoryItem.ok) {
@@ -1445,6 +1462,7 @@ describe('reference catalog service', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     });
     if (!location.ok || !person.ok || !documentType.ok || !status.ok || !inventoryItem.ok) {
@@ -2196,6 +2214,7 @@ describe('document catalog service', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     });
     if (!documentType.ok || !status.ok || !location.ok || !inventoryItem.ok) {
@@ -3238,6 +3257,7 @@ describe('catalog failure boundaries', () => {
       bookId: null,
       sheet: null,
       categoryId: null,
+      sourceId: null,
       attachedDocumentId: null,
     });
     const documentFailure = await documents.commands.create(

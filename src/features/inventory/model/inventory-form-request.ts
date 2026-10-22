@@ -13,6 +13,7 @@ function inventoryDetailsRequest(values: InventoryDetailsFormValues) {
     unitPriceMinor: values.unitPrice,
     bookId: values.bookId,
     categoryId: values.categoryId,
+    sourceId: null,
     sheet: values.sheet,
   };
 }

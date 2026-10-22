@@ -55,6 +55,8 @@ it('returns STORAGE_FAILURE through IPC when export storage closes in the destin
             bookName: 'Book',
             categoryId: null,
             categoryName: null,
+            sourceId: null,
+            sourceName: null,
             sheet: null,
             isActive: true,
             serviceState: { kind: 'NONE' },

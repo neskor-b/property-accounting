@@ -75,6 +75,8 @@ function buildRow(overrides: Partial<InventoryExportRow> = {}): InventoryExportR
     bookName: null,
     categoryId: null,
     categoryName: null,
+    sourceId: null,
+    sourceName: null,
     sheet: null,
     isActive: true,
     serviceState: { kind: 'NONE' },
@@ -512,6 +514,8 @@ describe('InventoryExport.execute', () => {
     const row = buildRow({
       categoryId: 'category-1',
       categoryName: 'Меблі',
+      sourceId: null,
+      sourceName: null,
       serviceStateText: 'в експлуатації: 20 з 25 · найдовше: 7 днів',
       holders: twoHolders,
     });

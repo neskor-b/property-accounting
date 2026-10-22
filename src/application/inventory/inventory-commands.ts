@@ -35,6 +35,12 @@ const inventoryCategory: SelectableReference = {
   inactiveMessage: 'Категорію майна деактивовано',
 };
 
+const inventorySource: SelectableReference = {
+  kind: 'INVENTORY_SOURCE',
+  notFoundMessage: 'Джерело надходження не знайдено',
+  inactiveMessage: 'Джерело надходження деактивовано',
+};
+
 function cardNotFound(id: string): InventoryFailure {
   return {
     code: 'CATALOG_RECORD_NOT_FOUND',
@@ -88,7 +94,11 @@ export class InventoryCommands<Transaction = unknown> {
     const { id, request } = input;
     const validation = validateInventoryDetails(request);
     if (!validation.ok) return validation;
-    const card: InventoryCardRecord = { ...validation.value, categoryId: request.categoryId };
+    const card: InventoryCardRecord = {
+      ...validation.value,
+      categoryId: request.categoryId,
+      sourceId: request.sourceId,
+    };
     const selectable = this.checkSelectable(transaction, { card, stored: null });
     if (!selectable.ok) return selectable;
     if (
@@ -127,6 +137,7 @@ export class InventoryCommands<Transaction = unknown> {
         const card: InventoryCardRecord = {
           ...validation.value,
           categoryId: input.request.categoryId,
+          sourceId: input.request.sourceId,
         };
         const selectable = this.checkSelectable(transaction, { card, stored });
         if (!selectable.ok) return selectable;
@@ -188,13 +199,17 @@ export class InventoryCommands<Transaction = unknown> {
   /**
    * A reference already stored on the card is never revalidated: decision 4 keeps a deactivated
    * book on a card that already had it, so editing an unrelated field never fails because someone
-   * deactivated the book later. The same holds for the category. Only a newly chosen value —
+   * deactivated the book later. The same holds for the category and the source. Only a newly chosen value —
    * different from what is already stored — is checked for existence and activity.
    */
   private checkSelectable(
     transaction: Transaction,
     input: {
-      readonly card: { readonly bookId: string | null; readonly categoryId: string | null };
+      readonly card: {
+        readonly bookId: string | null;
+        readonly categoryId: string | null;
+        readonly sourceId: string | null;
+      };
       readonly stored: StoredInventoryCard | null;
     },
   ): Result<void, InventoryFailure> {
@@ -204,10 +219,16 @@ export class InventoryCommands<Transaction = unknown> {
       storedId: input.stored?.bookId ?? null,
     });
     if (!book.ok) return book;
-    return this.checkReference(transaction, {
+    const category = this.checkReference(transaction, {
       reference: inventoryCategory,
       id: input.card.categoryId,
       storedId: input.stored?.categoryId ?? null,
+    });
+    if (!category.ok) return category;
+    return this.checkReference(transaction, {
+      reference: inventorySource,
+      id: input.card.sourceId,
+      storedId: input.stored?.sourceId ?? null,
     });
   }
 

@@ -43,21 +43,25 @@ export type InventoryExportRow = InventorySummaryDto & {
   readonly holders: readonly InventoryHolderDto[];
 };
 
-/** The reference books a card may name; both are checked when newly chosen. */
-export type CardReferenceKind = 'ACCOUNTING_BOOK' | 'INVENTORY_CATEGORY';
+/** The reference books a card may name; each is checked when newly chosen. */
+export type CardReferenceKind = 'ACCOUNTING_BOOK' | 'INVENTORY_CATEGORY' | 'INVENTORY_SOURCE';
 
-/** A card's own data: requisites plus category. */
-export type InventoryCardRecord = InventoryDetailsInput & { readonly categoryId: string | null };
+/** A card's own data: requisites plus category and source. */
+export type InventoryCardRecord = InventoryDetailsInput & {
+  readonly categoryId: string | null;
+  readonly sourceId: string | null;
+};
 
 /** What a command needs to know about a stored card before it changes it. */
 export type StoredInventoryCard = {
   readonly bookId: string | null;
   readonly categoryId: string | null;
+  readonly sourceId: string | null;
   readonly totalQuantityMilli: number;
 };
 
 /**
- * Every write of a card's own data — requisites, category and the archive flag — takes the
+ * Every write of a card's own data — requisites, category, source and the archive flag — takes the
  * transaction its command opened, so one business operation is one commit. Its reads serve the
  * checks inside that transaction.
  */

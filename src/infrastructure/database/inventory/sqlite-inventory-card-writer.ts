@@ -21,9 +21,23 @@ function writeCategory(
   }
 }
 
+function writeSource(
+  transaction: BetterSqlite3.Database,
+  id: string,
+  sourceId: string | null,
+): void {
+  transaction.prepare('DELETE FROM inventory_item_sources WHERE inventory_item_id = ?').run(id);
+  if (sourceId !== null) {
+    transaction
+      .prepare('INSERT INTO inventory_item_sources (inventory_item_id, source_id) VALUES (?, ?)')
+      .run(id, sourceId);
+  }
+}
+
 const referenceTables = {
   ACCOUNTING_BOOK: 'accounting_books',
   INVENTORY_CATEGORY: 'inventory_categories',
+  INVENTORY_SOURCE: 'inventory_sources',
 } as const satisfies Record<CardReferenceKind, string>;
 
 /** SQLite `InventoryCardWriter`; the caller supplies every timestamp. */
@@ -63,6 +77,7 @@ export class SqliteInventoryCardWriter implements InventoryCardWriter<BetterSqli
         input.timestamp,
       );
     writeCategory(transaction, input.id, card.categoryId);
+    writeSource(transaction, input.id, card.sourceId);
   }
 
   public update(
@@ -91,6 +106,7 @@ export class SqliteInventoryCardWriter implements InventoryCardWriter<BetterSqli
       return false;
     }
     writeCategory(transaction, input.id, card.categoryId);
+    writeSource(transaction, input.id, card.sourceId);
     return true;
   }
 
@@ -104,6 +120,8 @@ export class SqliteInventoryCardWriter implements InventoryCardWriter<BetterSqli
            inventory_items.book_id AS bookId,
            (SELECT category_id FROM inventory_item_categories
              WHERE inventory_item_id = inventory_items.id) AS categoryId,
+           (SELECT source_id FROM inventory_item_sources
+             WHERE inventory_item_id = inventory_items.id) AS sourceId,
            (SELECT COALESCE(SUM(quantity_milli), 0) FROM balances
              WHERE inventory_item_id = inventory_items.id) AS totalQuantityMilli
          FROM inventory_items

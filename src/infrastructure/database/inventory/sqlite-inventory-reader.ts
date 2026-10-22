@@ -170,6 +170,8 @@ export class SqliteInventoryReader implements InventoryReader {
       accounting_books.name AS bookName,
       inventory_item_categories.category_id AS categoryId,
       inventory_categories.name AS categoryName,
+      inventory_item_sources.source_id AS sourceId,
+      inventory_sources.name AS sourceName,
       inventory_items.sheet,
       inventory_items.is_active AS isActive,
       inventory_items.created_at AS createdAt,
@@ -184,6 +186,10 @@ export class SqliteInventoryReader implements InventoryReader {
       ON inventory_item_categories.inventory_item_id = inventory_items.id
     LEFT JOIN inventory_categories
       ON inventory_categories.id = inventory_item_categories.category_id
+    LEFT JOIN inventory_item_sources
+      ON inventory_item_sources.inventory_item_id = inventory_items.id
+    LEFT JOIN inventory_sources
+      ON inventory_sources.id = inventory_item_sources.source_id
   `;
   }
 
@@ -410,6 +416,8 @@ export class SqliteInventoryReader implements InventoryReader {
            accounting_books.name AS bookName,
            inventory_item_categories.category_id AS categoryId,
            inventory_categories.name AS categoryName,
+           inventory_item_sources.source_id AS sourceId,
+           inventory_sources.name AS sourceName,
            inventory_items.sheet,
            inventory_items.is_active AS isActive,
            inventory_items.created_at AS createdAt,
@@ -422,6 +430,10 @@ export class SqliteInventoryReader implements InventoryReader {
            ON inventory_item_categories.inventory_item_id = inventory_items.id
          LEFT JOIN inventory_categories
            ON inventory_categories.id = inventory_item_categories.category_id
+         LEFT JOIN inventory_item_sources
+           ON inventory_item_sources.inventory_item_id = inventory_items.id
+         LEFT JOIN inventory_sources
+           ON inventory_sources.id = inventory_item_sources.source_id
          WHERE inventory_items.id = ?
          GROUP BY inventory_items.id`,
       )
