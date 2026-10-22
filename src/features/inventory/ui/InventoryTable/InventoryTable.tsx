@@ -254,6 +254,7 @@ export function InventoryTable({
         current: page,
         pageSize,
         total,
+        showTotal: (count, [from, to]) => `Позиції: ${from}–${to} із ${count}`,
         showSizeChanger: false,
         onChange: onPageChange,
       }}
