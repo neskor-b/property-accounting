@@ -76,7 +76,7 @@ const inventoryKeys = {
 
 - Keys stay **private to the feature**. The public API is the hooks plus one narrow `invalidateX(queryClient, id)` function. Never export raw key arrays; never import another feature's keys or invalidate a key you do not own.
 - Declare queries with `queryOptions()` so options and key travel together and stay typed.
-- `retry: false`. No refetch on focus or reconnect. Correctness comes from explicit, targeted invalidation — never a bare `invalidateQueries()`.
+- `retry: false`, `networkMode: 'always'` (queries and mutations). No refetch on focus or reconnect. Correctness comes from explicit, targeted invalidation — never a bare `invalidateQueries()`.
 - No optimistic updates for accounting mutations: balances, links and admissibility are decided by the transactional use case.
 - The feature's `api` adapter is the only place that touches `window.accountingApi`. It converts `Result` into a value or a typed renderer error. Components never inspect a transport response.
 - Do not copy a query DTO into component state. Use it to `reset` a form on load or after a successful save.
