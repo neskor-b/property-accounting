@@ -25,6 +25,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Діагностика встановлення
+        shell: pwsh
+        run: |
+          'once','wrappy','inflight','inherits','glob','minimatch' | ForEach-Object { "$_ : $(Test-Path node_modules/$_)" }
+          Select-String -Path node_modules/.modules.yaml -Pattern '^skipped' -Context 0,40
+
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
