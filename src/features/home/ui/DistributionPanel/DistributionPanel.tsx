@@ -46,6 +46,8 @@ export function DistributionPanel({
   const table = () => onSelectionChange({ view: 'TABLE' });
   const fallback = (
     <Alert
+      role="group"
+      aria-live="off"
       type="warning"
       title="Не вдалося показати графік"
       action={
@@ -116,6 +118,8 @@ export function DistributionPanel({
         <>
           {overview.summary.totalValueMinor === 0 && (
             <Alert
+              role="group"
+              aria-live="off"
               type="info"
               title="Залишки є, їхня вартість — 0 грн"
               action={

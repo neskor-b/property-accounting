@@ -22,6 +22,8 @@ export function HomeSectionState<T>({
       <Skeleton active paragraph={{ rows: 3 }} />
     ) : (
       <Alert
+        role="group"
+        aria-live="off"
         type="error"
         title={`Не вдалося завантажити ${label}`}
         action={<Button onClick={() => void query.refetch()}>Повторити</Button>}
@@ -31,6 +33,8 @@ export function HomeSectionState<T>({
     <Flex vertical gap="middle">
       {query.isError && (
         <Alert
+          role="group"
+          aria-live="off"
           type="warning"
           title={`${label}: попередні дані не оновлено`}
           action={<Button onClick={() => void query.refetch()}>Повторити</Button>}

@@ -57,13 +57,14 @@ export function useCreateReference(kind: ReferenceKind) {
       // it still gets the entry directly from the mutation's return value (§8.7); this only keeps
       // the rest of the screen in sync.
       void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
+      void invalidateHome(queryClient);
     },
   });
 }
 
 // Renaming a catalog record (the `update` channel is an operation that is precisely a rename, the hook name
 // reflects this action, not the channel name). Invalidation, as in useCreateReference, targets only
-// this catalog kind.
+// this catalog kind and home groups that name its records.
 export function useRenameReference(kind: ReferenceKind) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -74,10 +75,7 @@ export function useRenameReference(kind: ReferenceKind) {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
-      // LOCATION and STATUS feed the setup progress on the home screen; RESPONSIBLE_PERSON is not
-      // part of it, but is needed there for the cost distribution by responsible people.
-      if (kind === 'LOCATION' || kind === 'RESPONSIBLE_PERSON' || kind === 'STATUS')
-        void invalidateHome(queryClient);
+      void invalidateHome(queryClient);
     },
   });
 }
@@ -94,13 +92,7 @@ export function useDeactivateReference(kind: ReferenceKind) {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
-      // Mirrors `useRenameReference`: LOCATION and STATUS are part of the setup progress
-      // on the home screen, so the disappearance of the last active record must return the step to the unfinished ones;
-      // RESPONSIBLE_PERSON is invalidated for the same reason as above: the cost distribution
-      // by responsible people, not the setup progress.
-      if (kind === 'LOCATION' || kind === 'RESPONSIBLE_PERSON' || kind === 'STATUS') {
-        void invalidateHome(queryClient);
-      }
+      void invalidateHome(queryClient);
     },
   });
 }

@@ -28,6 +28,7 @@ export type HomeOperationReminderDto = {
   readonly operationId: string;
   readonly operationTypeName: string;
   readonly operationDate: string;
+  readonly documentId: string | null;
   readonly documentNumber: string | null;
   readonly documentTypeName: string | null;
 };
@@ -117,5 +118,4 @@ export type HomeRemindersDto = {
 export type HomeRecentOperationDto = HomeOperationReminderDto & {
   readonly createdAt: string;
   readonly state: 'DRAFT' | 'POSTED';
-  readonly documentId: string | null;
 };

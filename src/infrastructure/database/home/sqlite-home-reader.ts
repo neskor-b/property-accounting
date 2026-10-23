@@ -40,6 +40,7 @@ function mapOperationReminder(row: OperationReminderRow): HomeOperationReminderD
     operationId: row.operationId,
     operationTypeName: row.operationTypeName,
     operationDate: row.operationDate,
+    documentId: row.documentId,
     documentNumber: row.documentNumber,
     documentTypeName: row.documentTypeName,
   };
@@ -178,6 +179,7 @@ export class SqliteHomeReader implements HomeReader {
         operations.id AS operationId,
         operation_types.name AS operationTypeName,
         operations.operation_date AS operationDate,
+        operations.document_id AS documentId,
         documents.number AS documentNumber,
         document_types.name AS documentTypeName,
         COUNT(*) OVER() AS totalCount

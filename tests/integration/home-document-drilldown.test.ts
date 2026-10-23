@@ -23,6 +23,9 @@ it('selects exactly the documents counted by each overlapping reminder category'
   `);
   const reminders = await new SqliteHomeReader(sqlite).getReminders();
   if (!reminders.ok) throw new Error(reminders.error.code);
+  expect(reminders.value.draftOperations.items).toEqual([
+    expect.objectContaining({ operationId: 'draft', documentId: 'draft', documentTypeName: 'Рух' }),
+  ]);
   const reader = new SqliteDocumentReader(sqlite);
   for (const [attention, category] of [
     ['UNSIGNED', 'unsignedDocuments'],

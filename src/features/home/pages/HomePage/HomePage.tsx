@@ -44,6 +44,8 @@ export function HomePage() {
         )}
         {!confirmed && (
           <Alert
+            role="group"
+            aria-live="off"
             type="warning"
             title="Зведення та аналітика непідтверджені"
             description={

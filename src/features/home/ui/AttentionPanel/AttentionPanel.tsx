@@ -117,8 +117,26 @@ export function AttentionPanel({
                           ? formatDate(row.operationDate)
                           : row.documentDate
                             ? formatDate(row.documentDate)
-                            : '—',
+                            : 'Не зазначено',
                     },
+                    ...(key === 'DRAFTS'
+                      ? [
+                          {
+                            title: 'Документ-підстава',
+                            render: (_: unknown, row: Reminder) =>
+                              'operationId' in row && row.documentId ? (
+                                <Link
+                                  to="/documents/$documentId"
+                                  params={{ documentId: row.documentId }}
+                                >
+                                  {row.documentTypeName} · {row.documentNumber ?? 'Без номера'}
+                                </Link>
+                              ) : (
+                                'Без документа'
+                              ),
+                          },
+                        ]
+                      : []),
                     {
                       title: 'Стан',
                       render: (_, row) => ('operationId' in row ? 'Чернетка' : row.statusName),

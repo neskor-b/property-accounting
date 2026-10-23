@@ -18,7 +18,7 @@ export function useHomeDashboard() {
   const reminders = useHomeRemindersQuery();
   const recent = useHomeRecentOperationsQuery();
   const health = useHomeBalanceHealthQuery();
-  const [announcement, setAnnouncement] = useState('');
+  const [announcement, setAnnouncement] = useState({ text: '', at: 0 });
   const distribution = overview.data?.distributions.find(
     ({ dimension }) => dimension === selection.dimension,
   );
@@ -43,7 +43,7 @@ export function useHomeDashboard() {
         replace: true,
         search: (current) => ({ ...current, view: normalizedView, page: normalizedPage }),
       }).then(() => {
-        if (notice) setAnnouncement(notice);
+        if (notice) setAnnouncement({ text: notice, at: Date.now() });
       });
     }
   }, [normalizedView, normalizedPage, selection.view, selection.page, navigate, notice]);
@@ -55,6 +55,12 @@ export function useHomeDashboard() {
   ]
     .filter(Boolean)
     .join(', ');
+  const latestErrorAt = Math.max(
+    overview.errorUpdatedAt,
+    reminders.errorUpdatedAt,
+    recent.errorUpdatedAt,
+    health.errorUpdatedAt,
+  );
   function onSelectionChange(patch: Partial<HomeSelection>): void {
     if (patch.attention && reminders.data) {
       const groups = {
@@ -69,7 +75,10 @@ export function useHomeDashboard() {
         UNFINISHED: 'Без завершального статусу',
         DRAFTS: 'Чернетки операцій',
       };
-      setAnnouncement(`${labels[patch.attention]}: ${groups[patch.attention].totalCount} записів.`);
+      setAnnouncement({
+        text: `${labels[patch.attention]}: ${groups[patch.attention].totalCount} записів.`,
+        at: Date.now(),
+      });
     }
     void navigate({
       search: (current) => ({
@@ -89,7 +98,10 @@ export function useHomeDashboard() {
     health,
     selection,
     onSelectionChange,
-    announcement: failedSections ? `Не вдалося оновити: ${failedSections}.` : announcement,
+    announcement:
+      failedSections && latestErrorAt > announcement.at
+        ? `Не вдалося оновити: ${failedSections}.`
+        : announcement.text,
     distribution,
     presentation,
   };
