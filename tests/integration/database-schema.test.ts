@@ -100,7 +100,14 @@ describe('database schema', () => {
     ]);
   });
   it('places the database in the injected Electron user-data directory', () => {
-    expect(getDatabasePath('/var/app-data')).toBe('/var/app-data/property-accounting.sqlite');
+    const userDataPath =
+      process.platform === 'win32' ? 'C:\\Users\\Test User\\AppData' : '/var/app-data';
+    const expectedPath =
+      process.platform === 'win32'
+        ? 'C:\\Users\\Test User\\AppData\\property-accounting.sqlite'
+        : '/var/app-data/property-accounting.sqlite';
+
+    expect(getDatabasePath(userDataPath)).toBe(expectedPath);
   });
 
   it('stores inventory numbers as text and rejects duplicate active numbers', () => {

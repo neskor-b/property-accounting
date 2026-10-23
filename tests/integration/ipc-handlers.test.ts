@@ -3735,11 +3735,16 @@ describe('Electron window trust boundary', () => {
     ).toBe('http://127.0.0.1:5173/');
     expect(
       applicationUrlFrom({
-        rendererDirectory: '/Applications/Property Accounting/resources/app/.vite/build',
+        rendererDirectory:
+          process.platform === 'win32'
+            ? 'C:\\Applications\\Property Accounting\\resources\\app\\.vite\\build'
+            : '/Applications/Property Accounting/resources/app/.vite/build',
         rendererName: 'main_window',
       }),
     ).toBe(
-      'file:///Applications/Property%20Accounting/resources/app/.vite/renderer/main_window/index.html',
+      process.platform === 'win32'
+        ? 'file:///C:/Applications/Property%20Accounting/resources/app/.vite/renderer/main_window/index.html'
+        : 'file:///Applications/Property%20Accounting/resources/app/.vite/renderer/main_window/index.html',
     );
     expect(() =>
       applicationUrlFrom({
