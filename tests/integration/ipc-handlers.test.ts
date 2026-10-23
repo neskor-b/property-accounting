@@ -2586,7 +2586,7 @@ function registerForTest(
     readonly chooseBackupSource?: () => Promise<string | null>;
     readonly relaunchApplication?: () => void;
     readonly rememberExportedFile?: (filePath: string) => void;
-    readonly diagnostics?: { readonly error: ReturnType<typeof vi.fn> };
+    readonly diagnostics?: { readonly error: ReturnType<typeof vi.fn<() => void>> };
     readonly openExportedFile?: (filePath: string) => Promise<OpenExportedFileOutcome>;
     readonly chooseTemplateSource?: () => Promise<{ fileName: string; bytes: Uint8Array } | null>;
     readonly chooseGeneratedDestination?: (suggestedFileName: string) => Promise<string | null>;

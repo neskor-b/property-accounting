@@ -198,7 +198,7 @@ export function useMatchingInventoryLoader() {
   ): Promise<readonly InventorySummaryDto[]> => {
     const pageLimit = 200;
     const cards: InventorySummaryDto[] = [];
-    let total = 0;
+    let total: number;
     do {
       const page = await queryClient.fetchQuery({
         ...inventorySearchOptions({ ...request, limit: pageLimit, offset: cards.length }),

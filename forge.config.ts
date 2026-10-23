@@ -6,13 +6,27 @@ import { AutoUnpackNativesPlugin } from '@electron-forge/plugin-auto-unpack-nati
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
 import { FuseV1Options, FuseVersion } from '@electron/fuses';
+import { createRequire } from 'node:module';
+
+const { generateNotices } = createRequire(import.meta.url)(
+  './tools/generate-third-party-notices.cjs',
+);
 
 const runtimeDependencyPaths = ['/node_modules/better-sqlite3', '/node_modules/node-addon-api'];
 
 const config: ForgeConfig = {
+  hooks: {
+    prePackage: async () => {
+      generateNotices(process.cwd());
+    },
+  },
   packagerConfig: {
     asar: true,
-    extraResource: ['assets/chart-third-party-notices.txt'],
+    extraResource: [
+      'assets/third-party-notices.txt',
+      'node_modules/electron/dist/LICENSE',
+      'node_modules/electron/dist/LICENSES.chromium.html',
+    ],
     icon: 'assets/app-icon',
     ignore: (file) => {
       if (!file) {

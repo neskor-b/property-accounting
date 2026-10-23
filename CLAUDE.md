@@ -36,7 +36,7 @@ Read the specification before changing application behaviour. Treat it and the a
 | Long lists                   | `@tanstack/react-virtual`, Ant Design `Table virtual` | Only above the `long-list` threshold                              |
 | Tests                        | Vitest (backend only)                                 |                                                                   |
 
-Licences: MIT and Unlicense only. Anything else needs written approval recorded in the spec or plan.
+Licences: MIT and Unlicense by default, with the narrow existing-tree exceptions recorded in `docs/spec.md` §1.4. Anything else needs written approval recorded in the spec or plan.
 
 Do not add: a hooks grab-bag such as `react-use` (write the hook locally in `src/renderer/lib`), a decimal arithmetic library, a second UI kit, a custom form engine, schema validator, query cache, router, table primitives, a CSS preprocessor, or a CSS-in-JS runtime (the long-list virtualizer is the one approved exception, spec decision 71). Do not add a package to replace a trivial standard API — `Intl.NumberFormat`, `URL`, `AbortController`, `crypto` cover their cases.
 

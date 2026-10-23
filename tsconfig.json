@@ -13,6 +13,6 @@
     "forceConsistentCasingInFileNames": true,
     "useDefineForClassFields": true
   },
-  "include": ["src", "tests", "*.ts", "forge.env.d.ts"],
+  "include": ["src", "tests", "*.ts", "*.mts", "forge.env.d.ts"],
   "exclude": ["node_modules", ".vite", "out", "test-results"]
 }
