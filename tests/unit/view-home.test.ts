@@ -1,19 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { HomeQueries } from '../../src/application/home/home-queries';
-import type { HomeDashboardContentDto } from '../../src/shared/home/contract';
+import type { HomeOverviewDto, HomeRemindersDto } from '../../src/shared/home/contract';
 import type { BalanceCheckDto } from '../../src/shared/operations/contract';
 
-const content: HomeDashboardContentDto = {
+const content: Omit<HomeOverviewDto, 'setupProgress'> = {
   summary: { positionCount: 0, totalValueMinor: 0, locationCount: 0, responsiblePersonCount: 0 },
-  valueByLocation: [],
-  valueByResponsiblePerson: [],
-  reminders: {
-    unsignedDocuments: { totalCount: 0, items: [] },
-    signedWithoutPostedOperation: { totalCount: 0, items: [] },
-    unfinishedDocuments: { totalCount: 0, items: [] },
-    draftOperations: { totalCount: 0, items: [] },
-  },
+  distributions: [],
   quickActions: [],
+};
+const reminders: HomeRemindersDto = {
+  unsignedDocuments: { totalCount: 0, items: [] },
+  signedWithoutPostedOperation: { totalCount: 0, items: [] },
+  unfinishedDocuments: { totalCount: 0, items: [] },
+  draftOperations: { totalCount: 0, items: [] },
 };
 
 const emptyCounts = {
@@ -35,9 +34,8 @@ function viewHomeWith(
         ok: true,
         value: { summary: content.summary, distributions: [], quickActions: [] },
       }),
-      getReminders: async () => ({ ok: true, value: content.reminders }),
+      getReminders: async () => ({ ok: true, value: reminders }),
       getRecentOperations: async () => ({ ok: true, value: [] }),
-      getDashboardContent: async () => ({ ok: true, value: content }),
       getConfigurationCounts: async () => ({ ok: true, value: counts }),
     },
     { checkBalances: async () => check },
@@ -50,14 +48,14 @@ describe('HomeQueries', () => {
       viewHomeWith({
         ok: true,
         value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
-      }).getDashboard(),
-    ).resolves.toMatchObject({ ok: true, value: { balanceHealth: { status: 'CONSISTENT' } } });
+      }).getBalanceHealth(),
+    ).resolves.toMatchObject({ ok: true, value: { status: 'CONSISTENT' } });
     await expect(
       viewHomeWith({
         ok: true,
         value: { wasConsistent: false, operationCount: 0, balanceCount: 0 },
-      }).getDashboard(),
-    ).resolves.toMatchObject({ ok: true, value: { balanceHealth: { status: 'MISMATCH' } } });
+      }).getBalanceHealth(),
+    ).resolves.toMatchObject({ ok: true, value: { status: 'MISMATCH' } });
   });
 
   it('shows an unreplayable journal as a readable health state', async () => {
@@ -68,14 +66,12 @@ describe('HomeQueries', () => {
         message: 'Журнал операцій неможливо відтворити без від’ємного залишку',
         operationId: 'broken-operation',
       },
-    }).getDashboard();
+    }).getBalanceHealth();
     expect(result).toMatchObject({
       ok: true,
       value: {
-        balanceHealth: {
-          status: 'UNREPLAYABLE',
-          message: 'Журнал операцій неможливо відтворити без від’ємного залишку',
-        },
+        status: 'UNREPLAYABLE',
+        message: 'Журнал операцій неможливо відтворити без від’ємного залишку',
       },
     });
   });
@@ -84,7 +80,7 @@ describe('HomeQueries', () => {
     const result = await viewHomeWith({
       ok: true,
       value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
-    }).getDashboard();
+    }).getOverview();
 
     expect(result).toMatchObject({
       ok: true,
@@ -111,7 +107,7 @@ describe('HomeQueries', () => {
         activeOperationTypeCount: 6,
         activeLocationCount: 1,
       },
-    ).getDashboard();
+    ).getOverview();
 
     expect(result).toMatchObject({ ok: true, value: { setupProgress: { complete: true } } });
   });
@@ -120,13 +116,12 @@ describe('HomeQueries', () => {
 it('keeps overview available when the independent balance-health read fails', async () => {
   const queries = new HomeQueries(
     {
-      getDashboardContent: async () => ({ ok: true, value: content }),
       getConfigurationCounts: async () => ({ ok: true, value: emptyCounts }),
       getOverview: async () => ({
         ok: true,
         value: { summary: content.summary, distributions: [], quickActions: [] },
       }),
-      getReminders: async () => ({ ok: true, value: content.reminders }),
+      getReminders: async () => ({ ok: true, value: reminders }),
       getRecentOperations: async () => ({ ok: true, value: [] }),
     },
     {

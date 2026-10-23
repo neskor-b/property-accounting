@@ -1,22 +1,27 @@
-import { App as AntdApp, Alert, Button, Typography } from 'antd';
-import { AlertState, Page } from '../../../../renderer/lib/components';
+import { App as AntdApp, Alert, Button, Card, Flex, Typography } from 'antd';
+import { Link } from '@tanstack/react-router';
+import { Page } from '../../../../renderer/lib/components';
 import { useBalanceRebuild } from '../../../../renderer/lib/balance-rebuild';
 import { failureNotification } from '../../../../renderer/lib/invoke-accounting-api';
-import { useHomeDashboardQuery } from '../../api/home-api';
-import { filterDistributionRowsWithProperty } from '../../model/distribution-row';
+import { useHomeDashboard } from '../../model/useHomeDashboard';
+import { HomeSectionState } from '../../ui/HomeSectionState';
+import { HomeQuickActions } from '../../ui/HomeQuickActions';
 import { AttentionPanel } from '../../ui/AttentionPanel';
-import { CreateOperationMenu } from '../../ui/CreateOperationMenu';
-import { DistributionTable } from '../../ui/DistributionTable';
-import { HomeDashboardSkeleton } from '../../ui/HomeDashboardSkeleton';
+import { DistributionPanel } from '../../ui/DistributionPanel';
+import { RecentOperations } from '../../ui/RecentOperations';
+import { HomeTools } from '../../ui/HomeTools';
 import { KpiStrip } from '../../ui/KpiStrip';
 import { SetupChecklist } from '../../ui/SetupChecklist';
-import styles from './HomePage.module.css';
 
+/** Composes independent dashboard sections; journal health qualifies figures without hiding work. */
 export function HomePage() {
+  const dashboard = useHomeDashboard();
   const { notification } = AntdApp.useApp();
-  const query = useHomeDashboardQuery();
   const rebuild = useBalanceRebuild();
-
+  const confirmed =
+    !dashboard.health.isError &&
+    !dashboard.health.isFetching &&
+    dashboard.health.data?.status === 'CONSISTENT';
   async function rebuildBalances(): Promise<void> {
     try {
       await rebuild.rebuild();
@@ -25,71 +30,87 @@ export function HomePage() {
       notification.error(failureNotification(error, 'Не вдалося відновити залишки'));
     }
   }
-
-  if (query.isLoading) return <HomeDashboardSkeleton />;
-  if (query.isError || !query.data) {
-    return <AlertState description="Не вдалося завантажити головну сторінку" />;
-  }
-
-  const dashboard = query.data;
-
   return (
     <Page
       title="Головна"
-      subtitle="Огляд обліку, стан залишків, місць зберігання та швидких операцій"
-      actions={<CreateOperationMenu quickActions={dashboard.quickActions} />}
+      actions={<HomeQuickActions actions={dashboard.overview.data?.quickActions ?? []} />}
     >
-      <div className={styles.body}>
-        {!dashboard.setupProgress.complete && <SetupChecklist progress={dashboard.setupProgress} />}
-
-        {dashboard.balanceHealth.status === 'MISMATCH' && (
+      <Flex vertical gap="large">
+        <div role="status" aria-live="polite" aria-atomic="true">
+          <Typography.Text>{dashboard.announcement}</Typography.Text>
+        </div>
+        {dashboard.overview.data && !dashboard.overview.data.setupProgress.complete && (
+          <SetupChecklist progress={dashboard.overview.data.setupProgress} />
+        )}
+        {!confirmed && (
           <Alert
             type="warning"
-            showIcon
-            message="Залишки не відповідають журналу операцій"
+            title="Зведення та аналітика непідтверджені"
+            description={
+              dashboard.health.data?.status === 'UNREPLAYABLE'
+                ? dashboard.health.data.message
+                : 'Потрібна успішна перевірка відповідності залишків журналу.'
+            }
             action={
-              <Button onClick={() => void rebuildBalances()} loading={rebuild.isPending}>
-                Відновити залишки
-              </Button>
+              dashboard.health.data?.status === 'MISMATCH' ? (
+                <Button loading={rebuild.isPending} onClick={() => void rebuildBalances()}>
+                  Відновити залишки
+                </Button>
+              ) : (
+                <Button
+                  loading={dashboard.health.isFetching}
+                  onClick={() => void dashboard.health.refetch()}
+                >
+                  Перевірити журнал
+                </Button>
+              )
             }
           />
         )}
-        {dashboard.balanceHealth.status === 'UNREPLAYABLE' && (
-          <Alert type="warning" showIcon message={dashboard.balanceHealth.message} />
-        )}
-        <KpiStrip summary={dashboard.summary} />
-
-        <div className={styles.contentGrid}>
-          <section aria-labelledby="distribution-title">
-            <div className={styles.sectionHeading}>
-              <Typography.Title id="distribution-title" level={4} className={styles.sectionTitle}>
-                Детальний розподіл
-              </Typography.Title>
-              <Typography.Text type="secondary">
-                Місця зберігання та відповідальні особи
-              </Typography.Text>
-            </div>
-            <div className={styles.surface}>
-              <DistributionTable
-                rows={filterDistributionRowsWithProperty(dashboard.valueByLocation)}
-                totalValueMinor={dashboard.summary.totalValueMinor}
+        <Card title="Зведення">
+          <HomeSectionState query={dashboard.overview} label="огляд">
+            {(overview) => <KpiStrip summary={overview.summary} />}
+          </HomeSectionState>
+        </Card>
+        <Card title="Потребує завершення">
+          <HomeSectionState query={dashboard.reminders} label="нагадування">
+            {(reminders) => (
+              <AttentionPanel
+                reminders={reminders}
+                activeCategory={dashboard.selection.attention}
+                onCategoryChange={(attention) => dashboard.onSelectionChange({ attention })}
               />
-            </div>
-          </section>
-
-          <section aria-labelledby="attention-title">
-            <div className={styles.sectionHeading}>
-              <Typography.Title id="attention-title" level={4} className={styles.sectionTitle}>
-                Потребує уваги
-              </Typography.Title>
-              <Typography.Text type="secondary">Незавершені документи й операції</Typography.Text>
-            </div>
-            <div className={styles.surface}>
-              <AttentionPanel reminders={dashboard.reminders} />
-            </div>
-          </section>
-        </div>
-      </div>
+            )}
+          </HomeSectionState>
+        </Card>
+        <Card title="Структура залишків">
+          <HomeSectionState query={dashboard.overview} label="структуру залишків">
+            {(overview) => (
+              <Flex vertical gap="middle">
+                <DistributionPanel
+                  overview={overview}
+                  selection={dashboard.selection}
+                  onSelectionChange={dashboard.onSelectionChange}
+                />
+                {overview.summary.positionCount === 0 && (
+                  <Flex gap="middle" wrap>
+                    <Link to="/inventory/new">Додати перше майно</Link>
+                    <Link to="/tools/excel-import">Імпорт з Excel</Link>
+                  </Flex>
+                )}
+              </Flex>
+            )}
+          </HomeSectionState>
+        </Card>
+        <Card title="Останні внесені операції">
+          <HomeSectionState query={dashboard.recent} label="останні операції">
+            {(operations) => <RecentOperations operations={operations} />}
+          </HomeSectionState>
+        </Card>
+        <Card title="Інструменти">
+          <HomeTools />
+        </Card>
+      </Flex>
     </Page>
   );
 }

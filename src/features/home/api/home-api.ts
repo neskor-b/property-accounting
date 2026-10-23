@@ -1,26 +1,66 @@
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
-import type { HomeDashboardDto } from '../../../shared/home/contract';
-
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
 const homeKeys = {
   all: ['home'] as const,
-  dashboard: () => [...homeKeys.all, 'dashboard'] as const,
+  overview: ['home', 'overview'] as const,
+  reminders: ['home', 'reminders'] as const,
+  recent: ['home', 'recent'] as const,
+  health: ['home', 'health'] as const,
 };
-
-export function useHomeDashboardQuery() {
+/** Summary and distributions share one snapshot; other sections remain independent. */
+export function useHomeOverviewQuery() {
   return useQuery(
     queryOptions({
-      queryKey: homeKeys.dashboard(),
-      queryFn: (): Promise<HomeDashboardDto> =>
+      queryKey: homeKeys.overview,
+      queryFn: () =>
         invokeAccountingApi(
-          () => window.accountingApi.home.getDashboard(),
-          'Не вдалося завантажити головну сторінку',
+          () => window.accountingApi.home.getOverview({}),
+          'Не вдалося завантажити огляд',
         ),
     }),
   );
 }
-
+/** Reminder failure never hides stock figures. */
+export function useHomeRemindersQuery() {
+  return useQuery(
+    queryOptions({
+      queryKey: homeKeys.reminders,
+      queryFn: () =>
+        invokeAccountingApi(
+          () => window.accountingApi.home.getReminders({}),
+          'Не вдалося завантажити нагадування',
+        ),
+    }),
+  );
+}
+/** Recent entries are a separate, creation-ordered read. */
+export function useHomeRecentOperationsQuery() {
+  return useQuery(
+    queryOptions({
+      queryKey: homeKeys.recent,
+      queryFn: () =>
+        invokeAccountingApi(
+          () => window.accountingApi.home.getRecentOperations({}),
+          'Не вдалося завантажити останні операції',
+        ),
+    }),
+  );
+}
+/** Journal health confirms figures only after a successful current check. */
+export function useHomeBalanceHealthQuery() {
+  return useQuery(
+    queryOptions({
+      queryKey: homeKeys.health,
+      queryFn: () =>
+        invokeAccountingApi(
+          () => window.accountingApi.home.getBalanceHealth({}),
+          'Не вдалося перевірити стан журналу',
+        ),
+    }),
+  );
+}
+/** Invalidates all home sections after a mutation owned by another feature. */
 export async function invalidateHome(queryClient: QueryClient): Promise<void> {
   await queryClient.invalidateQueries({ queryKey: homeKeys.all });
 }

@@ -2,7 +2,7 @@
   "name": "property-accounting",
   "productName": "AssetLedger",
   "version": "1.0.0",
-  "description": "Локальний AssetLedger",
+  "description": "\u041b\u043e\u043a\u0430\u043b\u044c\u043d\u0438\u0439 AssetLedger",
   "main": ".vite/build/main.js",
   "private": true,
   "scripts": {
@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run tests/unit tests/integration --passWithNoTests",
     "seed": "vitest run --config vitest.seed.config.ts",
-    "transition:service-date-shares": "vitest run --config vitest.service-date-transition.config.ts"
+    "transition:service-date-shares": "vitest run --config vitest.service-date-transition.config.ts",
+    "notices:charts": "node tools/generate-chart-notices.cjs"
   },
   "keywords": [],
   "author": {
@@ -59,6 +60,7 @@
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.2",
+    "@ant-design/plots": "2.6.7",
     "@hookform/resolvers": "^5.7.1",
     "@tanstack/react-query": "^5.101.4",
     "@tanstack/react-router": "^1.170.29",

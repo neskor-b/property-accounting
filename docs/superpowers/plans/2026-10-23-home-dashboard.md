@@ -22,6 +22,10 @@
 - Перед кожним commit: `pnpm typecheck`, `pnpm lint`, `pnpm test`; усі три успішні. Коміти лише від імені користувача, без AI attribution.
 - Перед виконанням перевірити стан checkout і застосувати using-git-worktrees за потреби ізоляції; зберегти вже змінені spec/status. Після завершення перенести факти в status/architecture, виконаний план видалити за правилами репозиторію.
 
+## Approved chart dependency exception
+
+User approval: 23.10.2026. Use `@ant-design/plots` 2.6.7, the statistical chart package of Ant Design Charts. ISC, BSD-3-Clause and 0BSD are approved only within its locked transitive dependency tree, including MIT AND ISC for `@antv/vendor`. Preserve copyright and licence notices in distributed resources. This does not permit graph packages or styled-components. Re-audit on chart-version or dependency-resolution changes. `@antv/g2-extension-plot` 0.2.2 omits npm licence metadata; its upstream repository LICENSE is MIT.
+
 ## Review Focus
 
 1. Картка має зберігання й кілька дат експлуатації у двох тримачів: вартість розподілів збігається до копійки, переходи відбирають правильну частку — задачі 1–2.

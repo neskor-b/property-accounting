@@ -31,7 +31,7 @@ afterEach(() => {
 
 describe('home dashboard queries', () => {
   it('returns empty statistics and the configured quick actions', async () => {
-    const result = await new SqliteHomeReader(openTestDatabase().sqlite).getDashboardContent();
+    const result = await new SqliteHomeReader(openTestDatabase().sqlite).getOverview();
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error(result.error.code);
     const content = result.value;
@@ -42,14 +42,8 @@ describe('home dashboard queries', () => {
       locationCount: 0,
       responsiblePersonCount: 0,
     });
-    expect(content.valueByLocation).toEqual([]);
-    expect(content.valueByResponsiblePerson).toEqual([]);
-    expect(content.reminders).toEqual({
-      unsignedDocuments: { totalCount: 0, items: [] },
-      signedWithoutPostedOperation: { totalCount: 0, items: [] },
-      unfinishedDocuments: { totalCount: 0, items: [] },
-      draftOperations: { totalCount: 0, items: [] },
-    });
+    expect(content.distributions).toHaveLength(6);
+    expect(content.distributions.every(({ groups }) => groups.length === 0)).toBe(true);
     expect(content.quickActions).toHaveLength(6);
   });
 
@@ -67,13 +61,23 @@ describe('home dashboard queries', () => {
         ('item-a', 'location-a', 'person-ivan', NULL, 1000);
     `);
 
-    const result = await new SqliteHomeReader(context.sqlite).getDashboardContent();
+    const result = await new SqliteHomeReader(context.sqlite).getOverview();
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error(result.error.code);
     const content = result.value;
 
     expect(content.summary).toMatchObject({ positionCount: 1, totalValueMinor: 400 });
-    expect(content.valueByResponsiblePerson).toEqual([
+    expect(
+      content.distributions
+        .find(({ dimension }) => dimension === 'PERSON')
+        ?.groups.map(({ referenceId, name, valueMinor, positionCount }) => ({
+          referenceId,
+          name,
+          valueMinor,
+          positionCount,
+        }))
+        .sort((a, b) => b.valueMinor - a.valueMinor),
+    ).toEqual([
       { referenceId: 'person-petro', name: 'Петро', valueMinor: 300, positionCount: 1 },
       { referenceId: 'person-ivan', name: 'Іван', valueMinor: 100, positionCount: 1 },
     ]);
@@ -93,7 +97,7 @@ describe('home dashboard queries', () => {
         ('item-b', 'location-a', 'person-a', 1000);
     `);
 
-    const result = await new SqliteHomeReader(context.sqlite).getDashboardContent();
+    const result = await new SqliteHomeReader(context.sqlite).getOverview();
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error(result.error.code);
     const content = result.value;
@@ -104,17 +108,26 @@ describe('home dashboard queries', () => {
       locationCount: 2,
       responsiblePersonCount: 1,
     });
-    expect(content.valueByResponsiblePerson).toEqual([
+    expect(
+      content.distributions
+        .find(({ dimension }) => dimension === 'PERSON')
+        ?.groups.map(({ referenceId, name, valueMinor, positionCount }) => ({
+          referenceId,
+          name,
+          valueMinor,
+          positionCount,
+        }))
+        .sort((a, b) => b.valueMinor - a.valueMinor),
+    ).toEqual([
       { referenceId: 'person-a', name: 'Олена', valueMinor: 101, positionCount: 2 },
       { referenceId: null, name: 'Не закріплено', valueMinor: 0, positionCount: 1 },
     ]);
-    expect(content.valueByLocation.map((item) => item.valueMinor)).toEqual([101, 0]);
-    expect(content.valueByLocation[0]?.children).toEqual([
-      { referenceId: 'person-a', name: 'Олена', valueMinor: 101, positionCount: 2 },
-    ]);
-    expect(content.valueByLocation[1]?.children).toEqual([
-      { referenceId: null, name: 'Не закріплено', valueMinor: 0, positionCount: 1 },
-    ]);
+    expect(
+      content.distributions
+        .find(({ dimension }) => dimension === 'LOCATION')
+        ?.groups.map((row) => row.valueMinor)
+        .sort((a, b) => b - a),
+    ).toEqual([101, 0]);
   });
 
   it('limits reminder groups to five while preserving total count and creation order', async () => {
@@ -141,14 +154,14 @@ describe('home dashboard queries', () => {
         );
     }
 
-    const result = await new SqliteHomeReader(context.sqlite).getDashboardContent();
+    const result = await new SqliteHomeReader(context.sqlite).getReminders();
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error(result.error.code);
     const content = result.value;
 
-    expect(content.reminders.unsignedDocuments.totalCount).toBe(6);
-    expect(content.reminders.unsignedDocuments.items).toHaveLength(5);
-    expect(content.reminders.unsignedDocuments.items.map((item) => item.documentId)).toEqual([
+    expect(content.unsignedDocuments.totalCount).toBe(6);
+    expect(content.unsignedDocuments.items).toHaveLength(5);
+    expect(content.unsignedDocuments.items.map((item) => item.documentId)).toEqual([
       'unsigned-5',
       'unsigned-4',
       'unsigned-3',
@@ -169,12 +182,10 @@ describe('home dashboard queries', () => {
         activeLocationCount: 0,
       },
     });
-    await expect(new SqliteHomeReader(context.sqlite).getDashboardContent()).resolves.toMatchObject(
-      {
-        ok: true,
-        value: { quickActions: [] },
-      },
-    );
+    await expect(new SqliteHomeReader(context.sqlite).getOverview()).resolves.toMatchObject({
+      ok: true,
+      value: { quickActions: [] },
+    });
   });
 
   it('counts only active configuration records', async () => {

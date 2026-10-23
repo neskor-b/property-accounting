@@ -1353,7 +1353,6 @@ describe('preload accounting API', () => {
       'getReminders',
       'getRecentOperations',
       'getBalanceHealth',
-      'getDashboard',
     ]);
     expect(Object.keys(api.dataQuality)).toEqual(['report']);
     expect(Object.keys(api.labels)).toEqual(['generate']);
@@ -1896,11 +1895,6 @@ describe('preload accounting API', () => {
         invoke: () => api.home.getBalanceHealth({}),
         channel: homeChannels.getBalanceHealth.name,
         request: {},
-      },
-      {
-        invoke: () => api.home.getDashboard(),
-        channel: homeChannels.getDashboard.name,
-        request: undefined,
       },
       {
         invoke: () => api.dataQuality.report(),
@@ -2470,28 +2464,6 @@ function createStubIpcServices(): TestIpcServices {
       }),
       getRecentOperations: async () => ({ ok: true, value: [] }),
       getBalanceHealth: async () => ({ ok: true, value: { status: 'CONSISTENT' } }),
-      getDashboard: async () => ({
-        ok: true,
-        value: {
-          summary: {
-            positionCount: 0,
-            totalValueMinor: 0,
-            locationCount: 0,
-            responsiblePersonCount: 0,
-          },
-          valueByLocation: [],
-          valueByResponsiblePerson: [],
-          reminders: {
-            unsignedDocuments: { totalCount: 0, items: [] },
-            signedWithoutPostedOperation: { totalCount: 0, items: [] },
-            unfinishedDocuments: { totalCount: 0, items: [] },
-            draftOperations: { totalCount: 0, items: [] },
-          },
-          quickActions: [],
-          balanceHealth: { status: 'CONSISTENT' },
-          setupProgress: { complete: true, steps: [] },
-        },
-      }),
     },
     operationQueries: {
       checkBalances: async () => ({
@@ -3557,7 +3529,7 @@ describe('main-process IPC handlers', () => {
 
   it('diagnoses typed query failures without exposing exception details', async () => {
     const services = createStubIpcServices();
-    services.home.getDashboard = async () => {
+    services.home.getOverview = async () => {
       return {
         ok: false,
         error: {
@@ -3568,7 +3540,7 @@ describe('main-process IPC handlers', () => {
     };
     const { handlers, diagnostics } = registerForTest(services);
 
-    const result = await handlers.get(homeChannels.getDashboard.name)?.({} as never, undefined);
+    const result = await handlers.get(homeChannels.getOverview.name)?.({} as never, {});
 
     expect(result).toEqual({
       ok: false,
@@ -3580,7 +3552,7 @@ describe('main-process IPC handlers', () => {
     expect(result).not.toHaveProperty('error.stack');
     expect(diagnostics.error).toHaveBeenCalledWith({
       code: 'CATALOG_VALUE_OVERFLOW',
-      module: homeChannels.getDashboard.name,
+      module: homeChannels.getOverview.name,
       error: expect.any(Error),
     });
   });

@@ -1,12 +1,7 @@
 import { documentAttentionPredicate } from '../documents/document-attention-predicate';
 import { aggregateHomeBalances, type HomeBalanceRow } from './aggregate-home-balances';
 import type BetterSqlite3 from 'better-sqlite3';
-import { allocateLineValue, type LineValueHolder } from '../../../domain/inventory/inventory';
-import {
-  readCatalogOrFailure,
-  readOrStorageFailure,
-  CatalogValueOverflowError,
-} from '../read-or-storage-failure';
+import { readCatalogOrFailure, readOrStorageFailure } from '../read-or-storage-failure';
 import type { Result } from '../../../domain/result';
 import type { HomeFailure } from '../../../application/home/failures';
 import type { HomeReader } from '../../../application/home/ports';
@@ -15,23 +10,10 @@ import type {
   HomeRemindersDto,
   HomeRecentOperationDto,
   ConfigurationCountsDto,
-  HomeDashboardContentDto,
   HomeDocumentReminderDto,
-  HomeLocationDistributionDto,
   HomeOperationReminderDto,
   HomeReminderGroupDto,
-  HomeValueDistributionDto,
 } from '../../../shared/home/contract';
-
-type BalanceRow = {
-  readonly inventoryItemId: string;
-  readonly unitPriceMinor: number;
-  readonly locationId: string;
-  readonly locationName: string;
-  readonly personId: string | null;
-  readonly personName: string | null;
-  readonly quantityMilli: number;
-};
 
 type DocumentReminderRow = HomeDocumentReminderDto & {
   readonly totalCount: number;
@@ -41,31 +23,7 @@ type OperationReminderRow = HomeOperationReminderDto & {
   readonly totalCount: number;
 };
 
-type OperationTypeRow = HomeDashboardContentDto['quickActions'][number];
-
-function addSafe(total: bigint, next: number): bigint {
-  if (!Number.isSafeInteger(next)) {
-    throw new CatalogValueOverflowError();
-  }
-  const result = total + BigInt(next);
-  if (result > BigInt(Number.MAX_SAFE_INTEGER)) {
-    throw new CatalogValueOverflowError();
-  }
-  return result;
-}
-
-function distributionComparator(
-  left: HomeValueDistributionDto,
-  right: HomeValueDistributionDto,
-): number {
-  if (left.valueMinor !== right.valueMinor) {
-    return right.valueMinor - left.valueMinor;
-  }
-  const nameOrder = left.name.localeCompare(right.name, 'uk-UA');
-  return nameOrder !== 0
-    ? nameOrder
-    : (left.referenceId ?? '').localeCompare(right.referenceId ?? '');
-}
+type OperationTypeRow = HomeOverviewDto['quickActions'][number];
 
 function mapDocumentReminder(row: DocumentReminderRow): HomeDocumentReminderDto {
   return {
@@ -90,23 +48,6 @@ function mapOperationReminder(row: OperationReminderRow): HomeOperationReminderD
 /** Reads home summaries and reminders; persistence refusals are values, defects propagate. */
 export class SqliteHomeReader implements HomeReader {
   public constructor(private readonly sqlite: BetterSqlite3.Database) {}
-
-  public async getDashboardContent(): Promise<Result<HomeDashboardContentDto, HomeFailure>> {
-    return readCatalogOrFailure({
-      sqlite: this.sqlite,
-      read: () => {
-        const balanceRows = this.readPositiveBalances();
-        const overview = this.buildOverview(balanceRows);
-        return {
-          summary: overview.summary,
-          valueByLocation: overview.valueByLocation,
-          valueByResponsiblePerson: overview.valueByResponsiblePerson,
-          reminders: this.readReminders(),
-          quickActions: this.readQuickActions(),
-        };
-      },
-    });
-  }
 
   /** Reads reminder categories without touching balances or journal health. */
   public async getReminders(): Promise<Result<HomeRemindersDto, HomeFailure>> {
@@ -201,156 +142,6 @@ export class SqliteHomeReader implements HomeReader {
           .get() as ConfigurationCountsDto;
       },
     });
-  }
-
-  private readPositiveBalances(): BalanceRow[] {
-    return this.sqlite
-      .prepare(
-        `
-      SELECT
-        balances.inventory_item_id AS inventoryItemId,
-        inventory_items.unit_price_minor AS unitPriceMinor,
-        balances.location_id AS locationId,
-        locations.name AS locationName,
-        balances.responsible_person_id AS personId,
-        responsible_people.name AS personName,
-        balances.quantity_milli AS quantityMilli
-      FROM balances
-      JOIN inventory_items ON inventory_items.id = balances.inventory_item_id
-      JOIN locations ON locations.id = balances.location_id
-      LEFT JOIN responsible_people
-        ON responsible_people.id = balances.responsible_person_id
-      WHERE balances.quantity_milli > 0
-    `,
-      )
-      .all() as BalanceRow[];
-  }
-
-  private buildOverview(rows: readonly BalanceRow[]): {
-    readonly summary: HomeDashboardContentDto['summary'];
-    readonly valueByLocation: readonly HomeLocationDistributionDto[];
-    readonly valueByResponsiblePerson: readonly HomeValueDistributionDto[];
-  } {
-    const byInventory = new Map<string, { price: number; holders: LineValueHolder[] }>();
-    const namesByHolder = new Map<string, { id: string | null; name: string }>();
-    const locationValues = new Map<string, HomeValueDistributionDto>();
-    const personValues = new Map<string, HomeValueDistributionDto>();
-    const peopleByLocation = new Map<string, Map<string, HomeValueDistributionDto>>();
-    const positionIdsByLocation = new Map<string, Set<string>>();
-    const positionIdsByPerson = new Map<string, Set<string>>();
-    const positionIdsByLocationPerson = new Map<string, Set<string>>();
-    const positionIds = new Set<string>();
-    const locationIds = new Set<string>();
-    const personIds = new Set<string>();
-
-    for (const row of rows) {
-      let item = byInventory.get(row.inventoryItemId);
-      if (!item) {
-        item = { price: row.unitPriceMinor, holders: [] };
-        byInventory.set(row.inventoryItemId, item);
-      }
-      item.holders.push({
-        locationId: row.locationId,
-        personId: row.personId,
-        quantityMilli: row.quantityMilli,
-      });
-      positionIds.add(row.inventoryItemId);
-      locationIds.add(row.locationId);
-      if (row.personId !== null) {
-        personIds.add(row.personId);
-      }
-      namesByHolder.set(`location:${row.locationId}`, {
-        id: row.locationId,
-        name: row.locationName,
-      });
-      namesByHolder.set(`person:${row.personId ?? ''}`, {
-        id: row.personId,
-        name: row.personName ?? 'Не закріплено',
-      });
-    }
-
-    let totalValueMinor = 0n;
-    for (const [inventoryItemId, item] of byInventory.entries()) {
-      const allocation = allocateLineValue({ unitPriceMinor: item.price, holders: item.holders });
-      if (!allocation.ok) {
-        throw new CatalogValueOverflowError();
-      }
-      for (const holder of allocation.value) {
-        totalValueMinor = addSafe(totalValueMinor, holder.valueMinor);
-        const locationName =
-          namesByHolder.get(`location:${holder.locationId}`)?.name ?? holder.locationId;
-        const location = locationValues.get(holder.locationId);
-        locationValues.set(holder.locationId, {
-          referenceId: holder.locationId,
-          name: locationName,
-          valueMinor: (location?.valueMinor ?? 0) + holder.valueMinor,
-          positionCount: location?.positionCount ?? 0,
-        });
-        const locationPositions = positionIdsByLocation.get(holder.locationId) ?? new Set<string>();
-        locationPositions.add(inventoryItemId);
-        positionIdsByLocation.set(holder.locationId, locationPositions);
-        let locationPeople = peopleByLocation.get(holder.locationId);
-        if (!locationPeople) {
-          locationPeople = new Map();
-          peopleByLocation.set(holder.locationId, locationPeople);
-        }
-        const personKey = holder.personId ?? '';
-        const personName = namesByHolder.get(`person:${personKey}`)?.name ?? 'Не закріплено';
-        const person = personValues.get(personKey);
-        personValues.set(personKey, {
-          referenceId: holder.personId,
-          name: personName,
-          valueMinor: (person?.valueMinor ?? 0) + holder.valueMinor,
-          positionCount: person?.positionCount ?? 0,
-        });
-        const personPositions = positionIdsByPerson.get(personKey) ?? new Set<string>();
-        personPositions.add(inventoryItemId);
-        positionIdsByPerson.set(personKey, personPositions);
-        const locationPerson = locationPeople.get(personKey);
-        locationPeople.set(personKey, {
-          referenceId: holder.personId,
-          name: personName,
-          valueMinor: (locationPerson?.valueMinor ?? 0) + holder.valueMinor,
-          positionCount: locationPerson?.positionCount ?? 0,
-        });
-        const locationPersonKey = `${holder.locationId}:${personKey}`;
-        const locationPersonPositions =
-          positionIdsByLocationPerson.get(locationPersonKey) ?? new Set<string>();
-        locationPersonPositions.add(inventoryItemId);
-        positionIdsByLocationPerson.set(locationPersonKey, locationPersonPositions);
-      }
-    }
-
-    const valueByLocation = [...locationValues.values()]
-      .map((location) => ({
-        ...location,
-        positionCount: positionIdsByLocation.get(location.referenceId ?? '')?.size ?? 0,
-        children: [...(peopleByLocation.get(location.referenceId ?? '')?.entries() ?? [])]
-          .map(([personKey, person]) => ({
-            ...person,
-            positionCount:
-              positionIdsByLocationPerson.get(`${location.referenceId ?? ''}:${personKey}`)?.size ??
-              0,
-          }))
-          .sort(distributionComparator),
-      }))
-      .sort(distributionComparator);
-    const valueByResponsiblePerson = [...personValues.values()]
-      .map((person) => ({
-        ...person,
-        positionCount: positionIdsByPerson.get(person.referenceId ?? '')?.size ?? 0,
-      }))
-      .sort(distributionComparator);
-    return {
-      summary: {
-        positionCount: positionIds.size,
-        totalValueMinor: Number(totalValueMinor),
-        locationCount: locationIds.size,
-        responsiblePersonCount: personIds.size,
-      },
-      valueByLocation,
-      valueByResponsiblePerson,
-    };
   }
 
   private readDocumentReminders(predicate: string): HomeReminderGroupDto<HomeDocumentReminderDto> {

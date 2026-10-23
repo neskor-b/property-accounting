@@ -1,0 +1,96 @@
+import { getRouteApi } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
+import {
+  useHomeOverviewQuery,
+  useHomeRemindersQuery,
+  useHomeRecentOperationsQuery,
+  useHomeBalanceHealthQuery,
+} from '../api/home-api';
+import type { HomeSelection } from './home-search-params';
+import { getDistributionPresentation } from './distribution-presentation';
+
+const homeRoute = getRouteApi('/');
+/** Owns route selection, independent queries, and the single contextual live announcement. */
+export function useHomeDashboard() {
+  const selection = homeRoute.useSearch();
+  const navigate = homeRoute.useNavigate();
+  const overview = useHomeOverviewQuery();
+  const reminders = useHomeRemindersQuery();
+  const recent = useHomeRecentOperationsQuery();
+  const health = useHomeBalanceHealthQuery();
+  const [announcement, setAnnouncement] = useState('');
+  const distribution = overview.data?.distributions.find(
+    ({ dimension }) => dimension === selection.dimension,
+  );
+  const presentation = distribution
+    ? getDistributionPresentation({
+        distribution,
+        ...selection,
+        totalValueMinor: overview.data?.summary.totalValueMinor ?? 0,
+      })
+    : undefined;
+  const normalizedView = presentation?.effectiveView;
+  const normalizedPage = presentation?.page;
+  const notice = presentation?.notice;
+  // The authoritative query may make a persisted page or donut choice invalid.
+  useEffect(() => {
+    if (
+      normalizedView &&
+      normalizedPage &&
+      (normalizedView !== selection.view || normalizedPage !== selection.page)
+    ) {
+      void navigate({
+        replace: true,
+        search: (current) => ({ ...current, view: normalizedView, page: normalizedPage }),
+      }).then(() => {
+        if (notice) setAnnouncement(notice);
+      });
+    }
+  }, [normalizedView, normalizedPage, selection.view, selection.page, navigate, notice]);
+  const failedSections = [
+    overview.isError && 'огляд',
+    reminders.isError && 'нагадування',
+    recent.isError && 'останні операції',
+    health.isError && 'стан журналу',
+  ]
+    .filter(Boolean)
+    .join(', ');
+  function onSelectionChange(patch: Partial<HomeSelection>): void {
+    if (patch.attention && reminders.data) {
+      const groups = {
+        UNSIGNED: reminders.data.unsignedDocuments,
+        SIGNED_WITHOUT_POSTING: reminders.data.signedWithoutPostedOperation,
+        UNFINISHED: reminders.data.unfinishedDocuments,
+        DRAFTS: reminders.data.draftOperations,
+      };
+      const labels = {
+        UNSIGNED: 'Без підпису',
+        SIGNED_WITHOUT_POSTING: 'Підписано без проведення',
+        UNFINISHED: 'Без завершального статусу',
+        DRAFTS: 'Чернетки операцій',
+      };
+      setAnnouncement(`${labels[patch.attention]}: ${groups[patch.attention].totalCount} записів.`);
+    }
+    void navigate({
+      search: (current) => ({
+        ...current,
+        ...patch,
+        ...(patch.dimension &&
+        patch.dimension !== ('dimension' in current ? current.dimension : 'SOURCE')
+          ? { page: 1 }
+          : {}),
+      }),
+    });
+  }
+  return {
+    overview,
+    reminders,
+    recent,
+    health,
+    selection,
+    onSelectionChange,
+    announcement: failedSections ? `Не вдалося оновити: ${failedSections}.` : announcement,
+    distribution,
+    presentation,
+  };
+}

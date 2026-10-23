@@ -9,7 +9,7 @@ describe('home read failures', () => {
     createSchema(sqlite);
     const reader = new SqliteHomeReader(sqlite);
     sqlite.close();
-    await expect(reader.getDashboardContent()).resolves.toMatchObject({
+    await expect(reader.getOverview()).resolves.toMatchObject({
       ok: false,
       error: { code: 'STORAGE_FAILURE' },
     });
@@ -34,7 +34,7 @@ describe('home read failures', () => {
       vi.spyOn(sqlite, 'prepare').mockImplementation(() => {
         throw new TypeError('home bug');
       });
-      await expect(new SqliteHomeReader(sqlite).getDashboardContent()).rejects.toThrow(TypeError);
+      await expect(new SqliteHomeReader(sqlite).getOverview()).rejects.toThrow(TypeError);
     } finally {
       sqlite.close();
     }

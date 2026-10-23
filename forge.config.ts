@@ -12,6 +12,7 @@ const runtimeDependencyPaths = ['/node_modules/better-sqlite3', '/node_modules/n
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    extraResource: ['assets/chart-third-party-notices.txt'],
     icon: 'assets/app-icon',
     ignore: (file) => {
       if (!file) {

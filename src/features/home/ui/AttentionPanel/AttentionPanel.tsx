@@ -1,117 +1,144 @@
-import type { CollapseProps } from 'antd';
-import { Badge, Collapse, Flex, Typography } from 'antd';
+import { Badge, Empty, Flex, Grid, Table, Tabs, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import { formatDate } from '../../../../renderer/lib/format-date';
 import type {
-  HomeDashboardDto,
+  HomeRemindersDto,
   HomeDocumentReminderDto,
   HomeOperationReminderDto,
 } from '../../../../shared/home/contract';
+import type { HomeSelection } from '../../model/home-search-params';
 
-import styles from './AttentionPanel.module.css';
-
+type Category = NonNullable<HomeSelection['attention']>;
 type Reminder = HomeDocumentReminderDto | HomeOperationReminderDto;
-
-type ReminderGroup = {
-  readonly totalCount: number;
-  readonly items: readonly Reminder[];
+const categories: Record<
+  Category,
+  { readonly field: keyof HomeRemindersDto; readonly title: string }
+> = {
+  UNSIGNED: { field: 'unsignedDocuments', title: 'Без підпису' },
+  SIGNED_WITHOUT_POSTING: {
+    field: 'signedWithoutPostedOperation',
+    title: 'Підписано без проведення',
+  },
+  UNFINISHED: { field: 'unfinishedDocuments', title: 'Без завершального статусу' },
+  DRAFTS: { field: 'draftOperations', title: 'Чернетки операцій' },
 };
-
-type AttentionPanelProps = {
-  readonly reminders: HomeDashboardDto['reminders'];
-};
-
-function ReminderRow({ item }: { readonly item: Reminder }) {
-  const operation = 'operationId' in item;
-  return (
-    <Flex vertical gap={2}>
-      <Link
-        to={operation ? '/operations/$operationId' : '/documents/$documentId'}
-        params={operation ? { operationId: item.operationId } : { documentId: item.documentId }}
-      >
-        {operation
-          ? `${item.operationTypeName} · ${formatDate(item.operationDate)}`
-          : `${item.documentTypeName} · ${item.number ?? 'Без номера'}`}
-      </Link>
-      <Typography.Text type="secondary">
-        {operation ? (item.documentTypeName ?? 'Без документа') : item.statusName}
-      </Typography.Text>
-    </Flex>
-  );
-}
-
-function ReminderContent({ group }: { readonly group: ReminderGroup }) {
-  if (group.items.length === 0) {
-    return <Typography.Text type="secondary">Немає записів</Typography.Text>;
-  }
-
+/** Four always-visible counts are independent reminders, not an additive total. */
+export function AttentionPanel({
+  reminders,
+  activeCategory,
+  onCategoryChange,
+}: {
+  readonly reminders: HomeRemindersDto;
+  readonly activeCategory: HomeSelection['attention'];
+  readonly onCategoryChange: (category: Category) => void;
+}) {
+  const screens = Grid.useBreakpoint();
+  const keys = Object.keys(categories) as Category[];
+  const active =
+    activeCategory ??
+    keys.find((key) => reminders[categories[key].field].totalCount > 0) ??
+    'UNSIGNED';
+  const allClear = keys.every((key) => reminders[categories[key].field].totalCount === 0);
   return (
     <Flex vertical gap="small">
-      {group.items.map((item) => (
-        <ReminderRow key={'operationId' in item ? item.operationId : item.documentId} item={item} />
-      ))}
-      {group.totalCount > group.items.length && (
-        <Typography.Text type="secondary">
-          Показано {group.items.length} із {group.totalCount}
-        </Typography.Text>
-      )}
+      {allClear && <Typography.Text>Усе опрацьовано</Typography.Text>}
+      <Tabs
+        activeKey={active}
+        onChange={(key) => onCategoryChange(key as Category)}
+        tabPlacement={screens.xl ? 'top' : 'start'}
+        items={keys.map((key) => {
+          const category = categories[key];
+          const group = reminders[category.field];
+          return {
+            key,
+            label: (
+              <Flex gap="small" align="center" wrap>
+                <span>
+                  {key === 'SIGNED_WITHOUT_POSTING' ? (
+                    <>
+                      Підписано
+                      <br />
+                      без проведення
+                    </>
+                  ) : key === 'UNFINISHED' ? (
+                    <>
+                      Без завершального
+                      <br />
+                      статусу
+                    </>
+                  ) : (
+                    category.title
+                  )}
+                </span>
+                <Badge
+                  count={group.totalCount}
+                  overflowCount={Number.MAX_SAFE_INTEGER}
+                  showZero
+                  color="var(--ant-color-text-secondary)"
+                />
+              </Flex>
+            ),
+            children: (
+              <Flex vertical gap="small">
+                <Table<Reminder>
+                  size="small"
+                  pagination={false}
+                  dataSource={[...group.items]}
+                  rowKey={(row) => ('operationId' in row ? row.operationId : row.documentId)}
+                  locale={{
+                    emptyText: (
+                      <Empty
+                        description="У цій категорії немає записів"
+                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                      />
+                    ),
+                  }}
+                  columns={[
+                    {
+                      title: 'Запис',
+                      render: (_, row) =>
+                        'operationId' in row ? (
+                          <Link
+                            to="/operations/$operationId"
+                            params={{ operationId: row.operationId }}
+                          >
+                            {row.operationTypeName}
+                          </Link>
+                        ) : (
+                          <Link to="/documents/$documentId" params={{ documentId: row.documentId }}>
+                            {row.documentTypeName} · {row.number ?? 'Без номера'}
+                          </Link>
+                        ),
+                    },
+                    {
+                      title: 'Дата',
+                      render: (_, row) =>
+                        'operationId' in row
+                          ? formatDate(row.operationDate)
+                          : row.documentDate
+                            ? formatDate(row.documentDate)
+                            : '—',
+                    },
+                    {
+                      title: 'Стан',
+                      render: (_, row) => ('operationId' in row ? 'Чернетка' : row.statusName),
+                    },
+                  ]}
+                />
+                {key === 'DRAFTS' ? (
+                  <Link to="/operations" search={{ state: 'DRAFT', page: 1 }}>
+                    Переглянути всі ({group.totalCount})
+                  </Link>
+                ) : (
+                  <Link to="/documents" search={{ attention: key, page: 1, query: '' }}>
+                    Переглянути всі ({group.totalCount})
+                  </Link>
+                )}
+              </Flex>
+            ),
+          };
+        })}
+      />
     </Flex>
-  );
-}
-
-/**
- * Collapsible groups of documents and operations that need follow-up, each with
- * its count; shows an all-clear note when every group is empty.
- */
-export function AttentionPanel({ reminders }: AttentionPanelProps) {
-  const groups: readonly { key: string; title: string; group: ReminderGroup }[] = [
-    { key: 'unsigned', title: 'Непідписані документи', group: reminders.unsignedDocuments },
-    {
-      key: 'unposted',
-      title: 'Підписані без проведення',
-      group: reminders.signedWithoutPostedOperation,
-    },
-    { key: 'unfinished', title: 'Без завершального статусу', group: reminders.unfinishedDocuments },
-    { key: 'drafts', title: 'Чернетки операцій', group: reminders.draftOperations },
-  ];
-  const totalAttention = groups.reduce((total, item) => total + item.group.totalCount, 0);
-
-  if (totalAttention === 0) {
-    return (
-      <div className={styles.allClear}>
-        <Badge status="success" />
-        <Typography.Text>Усе опрацьовано</Typography.Text>
-      </div>
-    );
-  }
-
-  const items: CollapseProps['items'] = groups.map(({ key, title, group }, index) => ({
-    key,
-    className: index < groups.length - 1 ? styles.divided : undefined,
-    collapsible: group.totalCount === 0 ? 'disabled' : undefined,
-    label: (
-      <Flex justify="space-between" align="center" gap="small">
-        <Typography.Text>{title}</Typography.Text>
-        <Badge
-          count={group.totalCount}
-          showZero
-          color={
-            group.totalCount > 0 ? 'var(--ant-color-warning)' : 'var(--ant-color-text-quaternary)'
-          }
-        />
-      </Flex>
-    ),
-    children: <ReminderContent group={group} />,
-  }));
-
-  return (
-    <Collapse
-      bordered={false}
-      items={items}
-      styles={{
-        header: { alignItems: 'center', padding: '15px 16px' },
-        body: { padding: '0 16px 16px' },
-      }}
-    />
   );
 }

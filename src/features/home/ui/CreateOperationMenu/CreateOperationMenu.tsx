@@ -48,7 +48,7 @@ export function CreateOperationMenu({ quickActions }: CreateOperationMenuProps) 
       trigger={['click']}
       disabled={quickActions.length === 0}
     >
-      <Button type="primary" icon={<PlusOutlined />}>
+      <Button icon={<PlusOutlined />}>
         Створити операцію <DownOutlined />
       </Button>
     </Dropdown>

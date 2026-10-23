@@ -1,54 +1,22 @@
-import { Statistic } from 'antd';
+import { Col, Row, Statistic } from 'antd';
 import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
-import type { HomeDashboardDto } from '../../../../shared/home/contract';
-
-import styles from './KpiStrip.module.css';
-
-type KpiStripProps = {
-  readonly summary: HomeDashboardDto['summary'];
-};
-
-const numberContentStyle = { fontVariantNumeric: 'tabular-nums' } as const;
-
-const primaryContentStyle = {
-  ...numberContentStyle,
-  color: 'var(--ant-color-primary)',
-  fontSize: 30,
-  fontWeight: 650,
-} as const;
-
-/** Four headline figures of the stock summary; total value is emphasised. */
-export function KpiStrip({ summary }: KpiStripProps) {
+import type { HomeSummaryDto } from '../../../../shared/home/contract';
+/** Four stock figures use the application theme and standard statistic presentation. */
+export function KpiStrip({ summary }: { readonly summary: HomeSummaryDto }) {
   return (
-    <div className={styles.strip}>
-      <div className={`${styles.item} ${styles.primary}`}>
-        <Statistic
-          title="Загальна вартість"
-          value={formatHryvnia(summary.totalValueMinor)}
-          styles={{ content: primaryContentStyle }}
-        />
-      </div>
-      <div className={styles.item}>
-        <Statistic
-          title="Позицій із залишком"
-          value={summary.positionCount}
-          styles={{ content: numberContentStyle }}
-        />
-      </div>
-      <div className={styles.item}>
-        <Statistic
-          title="Місць зберігання"
-          value={summary.locationCount}
-          styles={{ content: numberContentStyle }}
-        />
-      </div>
-      <div className={styles.item}>
-        <Statistic
-          title="Відповідальних осіб"
-          value={summary.responsiblePersonCount}
-          styles={{ content: numberContentStyle }}
-        />
-      </div>
-    </div>
+    <Row gutter={[24, 16]}>
+      <Col xs={24} sm={12} xl={6}>
+        <Statistic title="Загальна вартість" value={formatHryvnia(summary.totalValueMinor)} />
+      </Col>
+      <Col xs={24} sm={12} xl={6}>
+        <Statistic title="Позицій із залишком" value={summary.positionCount} />
+      </Col>
+      <Col xs={24} sm={12} xl={6}>
+        <Statistic title="Місць зберігання" value={summary.locationCount} />
+      </Col>
+      <Col xs={24} sm={12} xl={6}>
+        <Statistic title="Відповідальних осіб" value={summary.responsiblePersonCount} />
+      </Col>
+    </Row>
   );
 }

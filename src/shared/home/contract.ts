@@ -16,10 +16,6 @@ export type HomeValueDistributionDto = {
   readonly positionCount: number;
 };
 
-export type HomeLocationDistributionDto = HomeValueDistributionDto & {
-  readonly children: readonly HomeValueDistributionDto[];
-};
-
 export type HomeDocumentReminderDto = {
   readonly documentId: string;
   readonly documentTypeName: string;
@@ -47,19 +43,6 @@ export type HomeQuickActionDto = {
   readonly primitive: MovementPrimitive;
 };
 
-export type HomeDashboardContentDto = {
-  readonly summary: HomeSummaryDto;
-  readonly valueByLocation: readonly HomeLocationDistributionDto[];
-  readonly valueByResponsiblePerson: readonly HomeValueDistributionDto[];
-  readonly reminders: {
-    readonly unsignedDocuments: HomeReminderGroupDto<HomeDocumentReminderDto>;
-    readonly signedWithoutPostedOperation: HomeReminderGroupDto<HomeDocumentReminderDto>;
-    readonly unfinishedDocuments: HomeReminderGroupDto<HomeDocumentReminderDto>;
-    readonly draftOperations: HomeReminderGroupDto<HomeOperationReminderDto>;
-  };
-  readonly quickActions: readonly HomeQuickActionDto[];
-};
-
 /**
  * Counts of the tables without which accounting cannot start. Read by the same
  * home facade, because the only screen that shows them is the home screen (decision 97).
@@ -85,23 +68,6 @@ export type SetupProgressDto = {
   readonly steps: readonly SetupStepDto[];
 };
 
-export type HomeDashboardDto = {
-  readonly summary: HomeSummaryDto;
-  readonly valueByLocation: readonly (HomeValueDistributionDto & {
-    readonly children: readonly HomeValueDistributionDto[];
-  })[];
-  readonly valueByResponsiblePerson: readonly HomeValueDistributionDto[];
-  readonly reminders: {
-    readonly unsignedDocuments: HomeReminderGroupDto<HomeDocumentReminderDto>;
-    readonly signedWithoutPostedOperation: HomeReminderGroupDto<HomeDocumentReminderDto>;
-    readonly unfinishedDocuments: HomeReminderGroupDto<HomeDocumentReminderDto>;
-    readonly draftOperations: HomeReminderGroupDto<HomeOperationReminderDto>;
-  };
-  readonly quickActions: readonly HomeQuickActionDto[];
-  readonly balanceHealth: BalanceHealthDto;
-  readonly setupProgress: SetupProgressDto;
-};
-
 /** Describes the home dashboard channel and its serializable screen response. */
 export const homeChannels = {
   getOverview: defineChannel<HomeOverviewDto>()({
@@ -119,10 +85,6 @@ export const homeChannels = {
   getBalanceHealth: defineChannel<BalanceHealthDto>()({
     name: 'accounting:home:get-balance-health',
     request: z.strictObject({}),
-  }),
-  getDashboard: defineChannel<HomeDashboardDto>()({
-    name: 'accounting:home:get-dashboard',
-    request: z.undefined(),
   }),
 } as const;
 
@@ -145,7 +107,12 @@ export type HomeOverviewDto = {
 };
 
 /** Independent reminder categories may overlap and must never be summed. */
-export type HomeRemindersDto = HomeDashboardContentDto['reminders'];
+export type HomeRemindersDto = {
+  readonly unsignedDocuments: HomeReminderGroupDto<HomeDocumentReminderDto>;
+  readonly signedWithoutPostedOperation: HomeReminderGroupDto<HomeDocumentReminderDto>;
+  readonly unfinishedDocuments: HomeReminderGroupDto<HomeDocumentReminderDto>;
+  readonly draftOperations: HomeReminderGroupDto<HomeOperationReminderDto>;
+};
 /** Recent entries are ordered by creation, not their business date or last edit. */
 export type HomeRecentOperationDto = HomeOperationReminderDto & {
   readonly createdAt: string;
