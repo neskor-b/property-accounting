@@ -13,6 +13,16 @@ describe('home read failures', () => {
       ok: false,
       error: { code: 'STORAGE_FAILURE' },
     });
+    for (const read of [
+      () => reader.getOverview(),
+      () => reader.getReminders(),
+      () => reader.getRecentOperations(),
+    ]) {
+      await expect(read()).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'STORAGE_FAILURE' },
+      });
+    }
     await expect(reader.getConfigurationCounts()).resolves.toMatchObject({
       ok: false,
       error: { code: 'STORAGE_FAILURE' },

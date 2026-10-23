@@ -31,6 +31,12 @@ function viewHomeWith(
 ) {
   return new HomeQueries(
     {
+      getOverview: async () => ({
+        ok: true,
+        value: { summary: content.summary, distributions: [], quickActions: [] },
+      }),
+      getReminders: async () => ({ ok: true, value: content.reminders }),
+      getRecentOperations: async () => ({ ok: true, value: [] }),
       getDashboardContent: async () => ({ ok: true, value: content }),
       getConfigurationCounts: async () => ({ ok: true, value: counts }),
     },
@@ -108,5 +114,34 @@ describe('HomeQueries', () => {
     ).getDashboard();
 
     expect(result).toMatchObject({ ok: true, value: { setupProgress: { complete: true } } });
+  });
+});
+
+it('keeps overview available when the independent balance-health read fails', async () => {
+  const queries = new HomeQueries(
+    {
+      getDashboardContent: async () => ({ ok: true, value: content }),
+      getConfigurationCounts: async () => ({ ok: true, value: emptyCounts }),
+      getOverview: async () => ({
+        ok: true,
+        value: { summary: content.summary, distributions: [], quickActions: [] },
+      }),
+      getReminders: async () => ({ ok: true, value: content.reminders }),
+      getRecentOperations: async () => ({ ok: true, value: [] }),
+    },
+    {
+      checkBalances: async () => ({
+        ok: false,
+        error: { code: 'STORAGE_FAILURE', message: 'Недоступно' },
+      }),
+    },
+  );
+  await expect(queries.getOverview()).resolves.toMatchObject({
+    ok: true,
+    value: { summary: content.summary },
+  });
+  await expect(queries.getBalanceHealth()).resolves.toMatchObject({
+    ok: false,
+    error: { code: 'STORAGE_FAILURE' },
   });
 });

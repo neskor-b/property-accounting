@@ -1,3 +1,4 @@
+import { aggregateHomeBalances, type HomeBalanceRow } from './aggregate-home-balances';
 import type BetterSqlite3 from 'better-sqlite3';
 import { allocateLineValue, type LineValueHolder } from '../../../domain/inventory/inventory';
 import {
@@ -9,6 +10,9 @@ import type { Result } from '../../../domain/result';
 import type { HomeFailure } from '../../../application/home/failures';
 import type { HomeReader } from '../../../application/home/ports';
 import type {
+  HomeOverviewDto,
+  HomeRemindersDto,
+  HomeRecentOperationDto,
   ConfigurationCountsDto,
   HomeDashboardContentDto,
   HomeDocumentReminderDto,
@@ -96,11 +100,49 @@ export class SqliteHomeReader implements HomeReader {
           summary: overview.summary,
           valueByLocation: overview.valueByLocation,
           valueByResponsiblePerson: overview.valueByResponsiblePerson,
-          reminders: {
-            unsignedDocuments: this.readDocumentReminders(`
+          reminders: this.readReminders(),
+          quickActions: this.readQuickActions(),
+        };
+      },
+    });
+  }
+
+  /** Reads reminder categories without touching balances or journal health. */
+  public async getReminders(): Promise<Result<HomeRemindersDto, HomeFailure>> {
+    return readOrStorageFailure({ sqlite: this.sqlite, read: () => this.readReminders() });
+  }
+
+  /** Reads the latest ten entries with linked document identities in one query. */
+  public async getRecentOperations(): Promise<
+    Result<readonly HomeRecentOperationDto[], HomeFailure>
+  > {
+    return readOrStorageFailure({
+      sqlite: this.sqlite,
+      read: () =>
+        this.sqlite
+          .prepare(
+            `
+        SELECT operations.id AS operationId, operation_types.name AS operationTypeName,
+          operations.operation_date AS operationDate, operations.created_at AS createdAt,
+          operations.state, operations.document_id AS documentId,
+          documents.number AS documentNumber, document_types.name AS documentTypeName
+        FROM operations
+        JOIN operation_types ON operation_types.id = operations.operation_type_id
+        LEFT JOIN documents ON documents.id = operations.document_id
+        LEFT JOIN document_types ON document_types.id = documents.document_type_id
+        ORDER BY operations.created_at DESC, operations.id DESC LIMIT 10
+      `,
+          )
+          .all() as HomeRecentOperationDto[],
+    });
+  }
+
+  private readReminders(): HomeRemindersDto {
+    return {
+      unsignedDocuments: this.readDocumentReminders(`
             documents.is_signed = 0
           `),
-            signedWithoutPostedOperation: this.readDocumentReminders(`
+      signedWithoutPostedOperation: this.readDocumentReminders(`
             documents.is_signed = 1
             AND document_types.causes_movement = 1
             AND NOT EXISTS (
@@ -109,7 +151,7 @@ export class SqliteHomeReader implements HomeReader {
                 AND operations.state = 'POSTED'
             )
           `),
-            unfinishedDocuments: this.readDocumentReminders(`
+      unfinishedDocuments: this.readDocumentReminders(`
             EXISTS (
               SELECT 1
               FROM document_type_statuses current_status
@@ -118,10 +160,41 @@ export class SqliteHomeReader implements HomeReader {
                 AND current_status.is_final = 0
             )
           `),
-            draftOperations: this.readOperationReminders(),
-          },
-          quickActions: this.readQuickActions(),
-        };
+      draftOperations: this.readOperationReminders(),
+    };
+  }
+
+  /** Reads current balances independently of reminders and journal health. */
+  public async getOverview(): Promise<Result<Omit<HomeOverviewDto, 'setupProgress'>, HomeFailure>> {
+    return readCatalogOrFailure({
+      sqlite: this.sqlite,
+      read: () => {
+        const rows = this.sqlite
+          .prepare(
+            `
+          SELECT balances.inventory_item_id AS inventoryItemId,
+            inventory_items.unit_price_minor AS unitPriceMinor,
+            balances.location_id AS locationId, locations.name AS locationName,
+            balances.responsible_person_id AS personId, responsible_people.name AS personName,
+            balances.served_since AS servedSince, balances.quantity_milli AS quantityMilli,
+            inventory_items.book_id AS bookId, accounting_books.name AS bookName,
+            inventory_item_sources.source_id AS sourceId, inventory_sources.name AS sourceName,
+            inventory_item_categories.category_id AS categoryId, inventory_categories.name AS categoryName
+          FROM balances
+          JOIN inventory_items ON inventory_items.id = balances.inventory_item_id
+          JOIN locations ON locations.id = balances.location_id
+          LEFT JOIN responsible_people ON responsible_people.id = balances.responsible_person_id
+          LEFT JOIN accounting_books ON accounting_books.id = inventory_items.book_id
+          LEFT JOIN inventory_item_sources ON inventory_item_sources.inventory_item_id = inventory_items.id
+          LEFT JOIN inventory_sources ON inventory_sources.id = inventory_item_sources.source_id
+          LEFT JOIN inventory_item_categories ON inventory_item_categories.inventory_item_id = inventory_items.id
+          LEFT JOIN inventory_categories ON inventory_categories.id = inventory_item_categories.category_id
+          WHERE balances.quantity_milli > 0
+          ORDER BY locations.name, responsible_people.name, balances.location_id, balances.served_since
+        `,
+          )
+          .all() as HomeBalanceRow[];
+        return { ...aggregateHomeBalances(rows), quickActions: this.readQuickActions() };
       },
     });
   }

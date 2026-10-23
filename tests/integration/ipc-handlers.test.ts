@@ -1348,7 +1348,13 @@ describe('preload accounting API', () => {
       'createDatabase',
       'relaunch',
     ]);
-    expect(Object.keys(api.home)).toEqual(['getDashboard']);
+    expect(Object.keys(api.home)).toEqual([
+      'getOverview',
+      'getReminders',
+      'getRecentOperations',
+      'getBalanceHealth',
+      'getDashboard',
+    ]);
     expect(Object.keys(api.dataQuality)).toEqual(['report']);
     expect(Object.keys(api.labels)).toEqual(['generate']);
     expect(Object.keys(api.excelImport)).toEqual(['inspect', 'reconcile', 'preview', 'commit']);
@@ -1870,6 +1876,26 @@ describe('preload accounting API', () => {
         invoke: () => api.data.relaunch(),
         channel: dataChannels.relaunch.name,
         request: undefined,
+      },
+      {
+        invoke: () => api.home.getOverview({}),
+        channel: homeChannels.getOverview.name,
+        request: {},
+      },
+      {
+        invoke: () => api.home.getReminders({}),
+        channel: homeChannels.getReminders.name,
+        request: {},
+      },
+      {
+        invoke: () => api.home.getRecentOperations({}),
+        channel: homeChannels.getRecentOperations.name,
+        request: {},
+      },
+      {
+        invoke: () => api.home.getBalanceHealth({}),
+        channel: homeChannels.getBalanceHealth.name,
+        request: {},
       },
       {
         invoke: () => api.home.getDashboard(),
@@ -2419,6 +2445,31 @@ function createStubIpcServices(): TestIpcServices {
       execute: async () => ({ ok: true, value: { status: 'CANCELLED' } }),
     },
     home: {
+      getOverview: async () => ({
+        ok: true,
+        value: {
+          summary: {
+            positionCount: 0,
+            totalValueMinor: 0,
+            locationCount: 0,
+            responsiblePersonCount: 0,
+          },
+          distributions: [],
+          quickActions: [],
+          setupProgress: { complete: true, steps: [] },
+        },
+      }),
+      getReminders: async () => ({
+        ok: true,
+        value: {
+          unsignedDocuments: { totalCount: 0, items: [] },
+          signedWithoutPostedOperation: { totalCount: 0, items: [] },
+          unfinishedDocuments: { totalCount: 0, items: [] },
+          draftOperations: { totalCount: 0, items: [] },
+        },
+      }),
+      getRecentOperations: async () => ({ ok: true, value: [] }),
+      getBalanceHealth: async () => ({ ok: true, value: { status: 'CONSISTENT' } }),
       getDashboard: async () => ({
         ok: true,
         value: {
@@ -4742,4 +4793,38 @@ it('accepts an explicit null servedSince at IPC', () => {
       lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
     }).success,
   ).toBe(true);
+});
+
+it('validates and sender-checks each independent home read', async () => {
+  const database = openDatabase(':memory:');
+  try {
+    for (const trusted of [true, false]) {
+      const handlers = new Map<string, IpcHandler>();
+      registerHomeIpc(
+        createHandle({
+          registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
+          isTrustedSender: () => trusted,
+          diagnostics: { error: vi.fn() },
+        }),
+        createHomeModule({ sqlite: database.sqlite }),
+      );
+      for (const suffix of [
+        'get-overview',
+        'get-reminders',
+        'get-recent-operations',
+        'get-balance-health',
+      ]) {
+        const handler = handlers.get(`accounting:home:${suffix}`);
+        expect(handler).toBeTypeOf('function');
+        if (!handler) throw new Error('Missing home handler');
+        const invalid = await handler({} as never, { extra: true });
+        expect(invalid).toMatchObject({ ok: false });
+        const result = await handler({} as never, {});
+        expect(result).toMatchObject({ ok: trusted });
+        expect(JSON.parse(JSON.stringify(result))).toEqual(result);
+      }
+    }
+  } finally {
+    database.close();
+  }
 });

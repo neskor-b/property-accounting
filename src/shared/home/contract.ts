@@ -104,8 +104,51 @@ export type HomeDashboardDto = {
 
 /** Describes the home dashboard channel and its serializable screen response. */
 export const homeChannels = {
+  getOverview: defineChannel<HomeOverviewDto>()({
+    name: 'accounting:home:get-overview',
+    request: z.strictObject({}),
+  }),
+  getReminders: defineChannel<HomeRemindersDto>()({
+    name: 'accounting:home:get-reminders',
+    request: z.strictObject({}),
+  }),
+  getRecentOperations: defineChannel<readonly HomeRecentOperationDto[]>()({
+    name: 'accounting:home:get-recent-operations',
+    request: z.strictObject({}),
+  }),
+  getBalanceHealth: defineChannel<BalanceHealthDto>()({
+    name: 'accounting:home:get-balance-health',
+    request: z.strictObject({}),
+  }),
   getDashboard: defineChannel<HomeDashboardDto>()({
     name: 'accounting:home:get-dashboard',
     request: z.undefined(),
   }),
 } as const;
+
+/** Six current-balance dimensions; group keys are stable within a dimension. */
+export type HomeDistributionDimension =
+  'SOURCE' | 'CATEGORY' | 'BOOK' | 'LOCATION' | 'PERSON' | 'SERVICE';
+/** A distinct-position group with exactly allocated integer money. */
+export type HomeDistributionRowDto = HomeValueDistributionDto & { readonly key: string };
+/** All positive-balance groups for one dimension, including zero-valued groups. */
+export type HomeDistributionDto = {
+  readonly dimension: HomeDistributionDimension;
+  readonly groups: readonly HomeDistributionRowDto[];
+};
+/** Summary and distributions are read together to keep their totals consistent. */
+export type HomeOverviewDto = {
+  readonly summary: HomeSummaryDto;
+  readonly distributions: readonly HomeDistributionDto[];
+  readonly quickActions: readonly HomeQuickActionDto[];
+  readonly setupProgress: SetupProgressDto;
+};
+
+/** Independent reminder categories may overlap and must never be summed. */
+export type HomeRemindersDto = HomeDashboardContentDto['reminders'];
+/** Recent entries are ordered by creation, not their business date or last edit. */
+export type HomeRecentOperationDto = HomeOperationReminderDto & {
+  readonly createdAt: string;
+  readonly state: 'DRAFT' | 'POSTED';
+  readonly documentId: string | null;
+};

@@ -6,7 +6,12 @@ import type { Handle } from '../ipc/handle';
 import type { ModuleContext } from './module-context';
 
 /** The ready home screen query, with no write command or desktop capability. */
-export type HomeModule = { readonly queries: Pick<HomeQueries, 'getDashboard'> };
+export type HomeModule = {
+  readonly queries: Pick<
+    HomeQueries,
+    'getDashboard' | 'getOverview' | 'getReminders' | 'getRecentOperations' | 'getBalanceHealth'
+  >;
+};
 
 /** Wires home content and journal health to their independent read adapters. */
 export function createHomeModule(context: Pick<ModuleContext, 'sqlite'>): HomeModule {
@@ -18,7 +23,11 @@ export function createHomeModule(context: Pick<ModuleContext, 'sqlite'>): HomeMo
   };
 }
 
-/** Registers the one typed home screen channel. */
+/** Registers independently validated home reads. */
 export function registerHomeIpc(handle: Handle, module: HomeModule): void {
+  handle(homeChannels.getOverview, () => module.queries.getOverview());
+  handle(homeChannels.getReminders, () => module.queries.getReminders());
+  handle(homeChannels.getRecentOperations, () => module.queries.getRecentOperations());
+  handle(homeChannels.getBalanceHealth, () => module.queries.getBalanceHealth());
   handle(homeChannels.getDashboard, () => module.queries.getDashboard());
 }
