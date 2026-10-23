@@ -730,3 +730,36 @@ describe('InventoryExport — edition', () => {
     ]);
   });
 });
+
+it('names missing references and positive service shares in the export heading', async () => {
+  const writer = new FakeSpreadsheetWriter();
+  const useCase = new InventoryExport(
+    { listForExport: () => ok([buildRow()]) },
+    new FakeReferenceQuery(),
+    writer,
+    new FakeDocumentQuery(),
+  );
+  await useCase.execute({
+    filters: {
+      query: '',
+      bookId: null,
+      categoryId: null,
+      sourceId: null,
+      personId: null,
+      positiveBalanceOnly: true,
+      balanceServiceState: 'STORED',
+    },
+    holderScope: 'TOTAL',
+    chooseDestination: async () => '/tmp/export.xlsx',
+  });
+  expect(writer.lastTable?.heading).toEqual(
+    expect.arrayContaining([
+      'Книга обліку: не зазначено',
+      'Категорія: не зазначено',
+      'Джерело: не зазначено',
+      'Відповідальна особа: не закріплено',
+      'Лише позитивний залишок',
+      'Частка: на зберіганні',
+    ]),
+  );
+});

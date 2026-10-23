@@ -13,22 +13,19 @@ export const serviceStateLabels = {
   IN_SERVICE: 'в експлуатації',
 } as const satisfies Record<InventoryServiceStateFilter, string>;
 
-/**
- * Typed, UI-friendly mirror of the filter fields in `InventorySearchParams`. An unset id filter is
- * `null` (never `undefined`) so a controlled Ant Design `Select` always has a defined value;
- * `sheet` is `''` for the same reason, matching a controlled text input. `state` is always one of
- * the three concrete enum values — it has no "unset" concept the way the id filters do.
- */
+/** Route filters mirrored for the drawer: undefined means any reference, null means missing. */
 export type InventoryFilterValues = {
-  readonly bookId: string | null;
-  readonly categoryId: string | null;
-  readonly sourceId: string | null;
+  readonly bookId: string | null | undefined;
+  readonly categoryId: string | null | undefined;
+  readonly sourceId: string | null | undefined;
   readonly sheet: string;
   readonly locationId: string | null;
-  readonly personId: string | null;
+  readonly personId: string | null | undefined;
   readonly documentId: string | null;
   readonly state: 'ACTIVE' | 'ARCHIVED' | 'ALL';
   readonly serviceState: InventoryServiceStateFilter | null;
+  readonly positiveBalanceOnly?: true;
+  readonly balanceServiceState?: 'STORED' | 'IN_SERVICE';
 };
 
 /** The subset of `InventorySearchParams` that `inventoryFilterPatch` writes back to the route. */
@@ -43,6 +40,8 @@ export type InventoryFilterPatch = Pick<
   | 'documentId'
   | 'state'
   | 'serviceState'
+  | 'positiveBalanceOnly'
+  | 'balanceServiceState'
 >;
 
 export type InventoryFilterChip = {
@@ -86,18 +85,22 @@ export function inventoryFiltersFromParams(
     | 'documentId'
     | 'state'
   > &
-    Partial<Pick<InventorySearchParams, 'serviceState'>>,
+    Partial<
+      Pick<InventorySearchParams, 'serviceState' | 'positiveBalanceOnly' | 'balanceServiceState'>
+    >,
 ): InventoryFilterValues {
   return {
-    bookId: params.bookId ?? null,
-    categoryId: params.categoryId ?? null,
-    sourceId: params.sourceId ?? null,
+    bookId: params.bookId,
+    categoryId: params.categoryId,
+    sourceId: params.sourceId,
     sheet: params.sheet ?? '',
     locationId: params.locationId ?? null,
-    personId: params.personId ?? null,
+    personId: params.personId,
     documentId: params.documentId ?? null,
     state: params.state,
     serviceState: params.serviceState ?? null,
+    positiveBalanceOnly: params.positiveBalanceOnly,
+    balanceServiceState: params.balanceServiceState,
   };
 }
 
@@ -119,16 +122,20 @@ export function inventoryFilterRequestFields(
   | 'documentId'
   | 'state'
   | 'serviceState'
+  | 'positiveBalanceOnly'
+  | 'balanceServiceState'
 > {
   return {
-    ...(filters.bookId ? { bookId: filters.bookId } : {}),
-    ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
-    ...(filters.sourceId ? { sourceId: filters.sourceId } : {}),
+    ...(filters.bookId !== undefined ? { bookId: filters.bookId } : {}),
+    ...(filters.categoryId !== undefined ? { categoryId: filters.categoryId } : {}),
+    ...(filters.sourceId !== undefined ? { sourceId: filters.sourceId } : {}),
     ...(filters.sheet ? { sheet: filters.sheet } : {}),
     ...(filters.locationId ? { locationId: filters.locationId } : {}),
-    ...(filters.personId ? { personId: filters.personId } : {}),
+    ...(filters.personId !== undefined ? { personId: filters.personId } : {}),
     ...(filters.documentId ? { documentId: filters.documentId } : {}),
     ...(filters.state !== 'ACTIVE' ? { state: filters.state } : {}),
+    positiveBalanceOnly: filters.positiveBalanceOnly,
+    balanceServiceState: filters.balanceServiceState,
     ...(filters.serviceState ? { serviceState: filters.serviceState } : {}),
   };
 }
@@ -177,32 +184,36 @@ function normalizedFilterValue(value: string | null): string | undefined {
  * See architecture.md, "Фільтр аркуша — точний збіг, перевірений у застосунковій зоні".
  */
 export function inventoryFilterPatch(draft: InventoryFilterValues): InventoryFilterPatch {
-  const bookId = normalizedFilterValue(draft.bookId);
+  const bookId = draft.bookId === '' ? undefined : draft.bookId;
 
   return {
     bookId,
-    categoryId: normalizedFilterValue(draft.categoryId),
-    sourceId: normalizedFilterValue(draft.sourceId),
-    sheet: bookId === undefined ? undefined : normalizedFilterValue(draft.sheet),
+    categoryId: draft.categoryId === '' ? undefined : draft.categoryId,
+    sourceId: draft.sourceId === '' ? undefined : draft.sourceId,
+    sheet: !bookId ? undefined : normalizedFilterValue(draft.sheet),
     locationId: normalizedFilterValue(draft.locationId),
-    personId: normalizedFilterValue(draft.personId),
+    personId: draft.personId === '' ? undefined : draft.personId,
     documentId: normalizedFilterValue(draft.documentId),
     state: draft.state,
     serviceState: draft.serviceState ?? undefined,
+    positiveBalanceOnly: draft.positiveBalanceOnly,
+    balanceServiceState: draft.balanceServiceState,
   };
 }
 
 /** Every filter unset: the state a screen returns to on «Скинути фільтри». */
 export const clearedFilterValues: InventoryFilterValues = {
-  bookId: null,
-  categoryId: null,
-  sourceId: null,
+  bookId: undefined,
+  categoryId: undefined,
+  sourceId: undefined,
   sheet: '',
   locationId: null,
-  personId: null,
+  personId: undefined,
   documentId: null,
   state: 'ACTIVE',
   serviceState: null,
+  positiveBalanceOnly: undefined,
+  balanceServiceState: undefined,
 };
 
 /** Whether any filter differs from its cleared value; `true` means chips are on screen. */
@@ -219,7 +230,7 @@ export function filtersAfterClearing(
   key: keyof InventoryFilterValues,
 ): InventoryFilterValues {
   return key === 'bookId'
-    ? { ...filters, bookId: null, sheet: '' }
+    ? { ...filters, bookId: undefined, sheet: '' }
     : { ...filters, [key]: clearedFilterValues[key] };
 }
 
@@ -232,21 +243,21 @@ export function inventoryFilterChips(
 ): readonly InventoryFilterChip[] {
   const chips: InventoryFilterChip[] = [];
 
-  if (filters.bookId !== null) {
+  if (typeof filters.bookId === 'string') {
     const name = names.bookName(filters.bookId);
     if (name !== undefined) {
       chips.push({ key: 'bookId', label: `Книга: ${name}` });
     }
   }
 
-  if (filters.categoryId !== null) {
+  if (typeof filters.categoryId === 'string') {
     const name = names.categoryName(filters.categoryId);
     if (name !== undefined) {
       chips.push({ key: 'categoryId', label: `Категорія: ${name}` });
     }
   }
 
-  if (filters.sourceId !== null) {
+  if (typeof filters.sourceId === 'string') {
     const name = names.sourceName(filters.sourceId);
     if (name !== undefined) {
       chips.push({ key: 'sourceId', label: `Джерело: ${name}` });
@@ -264,7 +275,7 @@ export function inventoryFilterChips(
     }
   }
 
-  if (filters.personId !== null) {
+  if (typeof filters.personId === 'string') {
     const name = names.personName(filters.personId);
     if (name !== undefined) {
       chips.push({ key: 'personId', label: `Особа: ${name}` });
@@ -289,13 +300,28 @@ export function inventoryFilterChips(
     }
   }
 
+  for (const [key, label] of [
+    ['bookId', 'Книга: не зазначено'],
+    ['categoryId', 'Категорія: не зазначено'],
+    ['sourceId', 'Джерело: не зазначено'],
+    ['personId', 'Особа: не закріплено'],
+  ] as const) {
+    if (filters[key] === null) chips.push({ key, label });
+  }
+  if (filters.positiveBalanceOnly)
+    chips.push({ key: 'positiveBalanceOnly', label: 'Лише позитивний залишок' });
+  if (filters.balanceServiceState)
+    chips.push({
+      key: 'balanceServiceState',
+      label: `Частка: ${serviceStateLabels[filters.balanceServiceState]}`,
+    });
   return chips;
 }
 
 /** A location and/or a person filter narrows the list to a holder's balance. The backend fills `holderQuantityMilli`/`holderValueMinor` under exactly
  * this same condition, so this is also the switch's visibility rule. */
 export function hasAppliedHolderFilter(filters: InventoryFilterValues): boolean {
-  return filters.locationId !== null || filters.personId !== null;
+  return filters.locationId !== null || filters.personId !== undefined;
 }
 
 /** Names the balance a "Кількість"/«Загальна вартість» column currently shows, for the column
@@ -321,11 +347,12 @@ export function describeHolderScope(
       holderNames.push(name);
     }
   }
-  if (filters.personId !== null) {
+  if (typeof filters.personId === 'string') {
     const name = names.personName(filters.personId);
     if (name !== undefined) {
       holderNames.push(name);
     }
   }
+  if (filters.personId === null) holderNames.push('не закріплено');
   return holderNames.length > 0 ? holderNames.join(', ') : null;
 }

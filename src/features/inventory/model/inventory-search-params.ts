@@ -4,14 +4,16 @@ import { z } from 'zod';
 // so a component may navigate to this screen without knowing its filters.
 export const inventorySearchParamsSchema = z.object({
   query: z.string().catch('').default(''),
-  bookId: z.string().optional().catch(undefined),
-  categoryId: z.string().optional().catch(undefined),
-  sourceId: z.string().optional().catch(undefined),
+  bookId: z.string().nullable().optional().catch(undefined),
+  categoryId: z.string().nullable().optional().catch(undefined),
+  sourceId: z.string().nullable().optional().catch(undefined),
   sheet: z.string().optional().catch(undefined),
   locationId: z.string().optional().catch(undefined),
-  personId: z.string().optional().catch(undefined),
+  personId: z.string().nullable().optional().catch(undefined),
   documentId: z.string().optional().catch(undefined),
   serviceState: z.enum(['STORED', 'PARTIAL', 'IN_SERVICE']).optional().catch(undefined),
+  positiveBalanceOnly: z.literal(true).optional().catch(undefined),
+  balanceServiceState: z.enum(['STORED', 'IN_SERVICE']).optional().catch(undefined),
   // Always a concrete value, never `.optional()`: the default "active" state shows no chip, yet
   // every read compares against it.
   state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).catch('ACTIVE').default('ACTIVE'),

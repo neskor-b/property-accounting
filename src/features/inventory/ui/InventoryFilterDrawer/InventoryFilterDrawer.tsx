@@ -1,4 +1,4 @@
-import { Input, Select, Space, Typography } from 'antd';
+import { Checkbox, Input, Select, Space, Typography } from 'antd';
 import { useState } from 'react';
 import { FilterDrawer, SearchSelect } from '../../../../renderer/lib/components';
 import { DocumentTypeTabs } from '../DocumentTypeTabs/DocumentTypeTabs';
@@ -102,13 +102,18 @@ export function InventoryFilterDrawer({
           style={fieldWidth}
           loading={books.isLoading}
           disabled={books.isError}
-          value={draft.bookId}
+          value={draft.bookId === null ? 'MISSING' : draft.bookId}
           // Every book is selectable here, deactivated ones included: a book can be retired while
           // its inventory remains, and that inventory must stay findable. This is the filter's own,
           // deliberately different treatment from a form's select, which disables an inactive entry
           // instead.
-          options={(books.data ?? []).map((book) => ({ value: book.id, label: book.name }))}
-          onChange={(value) => setDraft({ ...draft, bookId: value ?? null, sheet: '' })}
+          options={[
+            ...(withServiceState ? [{ value: 'MISSING', label: 'Не зазначено' }] : []),
+            ...(books.data ?? []).map((book) => ({ value: book.id, label: book.name })),
+          ]}
+          onChange={(value) =>
+            setDraft({ ...draft, bookId: value === 'MISSING' ? null : value, sheet: '' })
+          }
         />
         {draft.bookId && (
           <Input
@@ -127,13 +132,18 @@ export function InventoryFilterDrawer({
           style={fieldWidth}
           loading={categories.isLoading}
           disabled={categories.isError}
-          value={draft.categoryId}
+          value={draft.categoryId === null ? 'MISSING' : draft.categoryId}
           // Deactivated categories stay selectable for the same reason as the book field above.
-          options={(categories.data ?? []).map((category) => ({
-            value: category.id,
-            label: category.name,
-          }))}
-          onChange={(value) => setDraft({ ...draft, categoryId: value ?? null })}
+          options={[
+            ...(withServiceState ? [{ value: 'MISSING', label: 'Не зазначено' }] : []),
+            ...(categories.data ?? []).map((category) => ({
+              value: category.id,
+              label: category.name,
+            })),
+          ]}
+          onChange={(value) =>
+            setDraft({ ...draft, categoryId: value === 'MISSING' ? null : value })
+          }
         />
         <Select
           aria-label="Джерело"
@@ -143,13 +153,16 @@ export function InventoryFilterDrawer({
           style={fieldWidth}
           loading={sources.isLoading}
           disabled={sources.isError}
-          value={draft.sourceId}
+          value={draft.sourceId === null ? 'MISSING' : draft.sourceId}
           // Deactivated sources stay selectable for the same reason as the book field above.
-          options={(sources.data ?? []).map((source) => ({
-            value: source.id,
-            label: source.name,
-          }))}
-          onChange={(value) => setDraft({ ...draft, sourceId: value ?? null })}
+          options={[
+            ...(withServiceState ? [{ value: 'MISSING', label: 'Не зазначено' }] : []),
+            ...(sources.data ?? []).map((source) => ({
+              value: source.id,
+              label: source.name,
+            })),
+          ]}
+          onChange={(value) => setDraft({ ...draft, sourceId: value === 'MISSING' ? null : value })}
         />
         <Select
           aria-label="Місце зберігання"
@@ -175,11 +188,14 @@ export function InventoryFilterDrawer({
           style={fieldWidth}
           loading={persons.isLoading}
           disabled={persons.isError}
-          value={draft.personId}
+          value={draft.personId === null ? 'MISSING' : draft.personId}
           // Deactivated responsible persons stay selectable for the same reason as the book field
           // above.
-          options={(persons.data ?? []).map((person) => ({ value: person.id, label: person.name }))}
-          onChange={(value) => setDraft({ ...draft, personId: value ?? null })}
+          options={[
+            ...(withServiceState ? [{ value: 'MISSING', label: 'Не закріплено' }] : []),
+            ...(persons.data ?? []).map((person) => ({ value: person.id, label: person.name })),
+          ]}
+          onChange={(value) => setDraft({ ...draft, personId: value === 'MISSING' ? null : value })}
         />
         <Select
           aria-label="Стан"
@@ -202,6 +218,30 @@ export function InventoryFilterDrawer({
             options={serviceStateOptions}
             onChange={(value) => setDraft({ ...draft, serviceState: value ?? null })}
           />
+        )}
+        {withServiceState && (
+          <>
+            <Checkbox
+              checked={draft.positiveBalanceOnly === true}
+              onChange={(event) =>
+                setDraft({ ...draft, positiveBalanceOnly: event.target.checked ? true : undefined })
+              }
+            >
+              Лише позитивний залишок
+            </Checkbox>
+            <Select
+              aria-label="Стан частки залишку"
+              placeholder="Стан частки залишку"
+              allowClear
+              style={fieldWidth}
+              value={draft.balanceServiceState}
+              options={['STORED', 'IN_SERVICE'].map((value) => ({
+                value,
+                label: serviceStateLabels[value as 'STORED' | 'IN_SERVICE'],
+              }))}
+              onChange={(value) => setDraft({ ...draft, balanceServiceState: value })}
+            />
+          </>
         )}
         <SearchSelect
           id="inventory-filter-document"

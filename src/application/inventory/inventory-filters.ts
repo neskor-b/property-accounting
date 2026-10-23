@@ -40,5 +40,7 @@ export function normalizeInventoryFilters(filters: InventoryFilters): InventoryF
     documentId: normalized.documentId,
     state: normalized.state,
     serviceState: normalized.serviceState,
+    positiveBalanceOnly: normalized.positiveBalanceOnly,
+    balanceServiceState: normalized.balanceServiceState,
   };
 }

@@ -95,6 +95,17 @@ export async function describeInventoryFilters(input: {
       lines.push(`Документ: ${documentHeadingLabel(document)}`);
     }
   }
+  for (const [key, label] of [
+    ['bookId', 'Книга обліку: не зазначено'],
+    ['categoryId', 'Категорія: не зазначено'],
+    ['sourceId', 'Джерело: не зазначено'],
+    ['personId', 'Відповідальна особа: не закріплено'],
+  ] as const) {
+    if (filters[key] === null) lines.push(label);
+  }
+  if (filters.positiveBalanceOnly) lines.push('Лише позитивний залишок');
+  if (filters.balanceServiceState)
+    lines.push(`Частка: ${serviceStateHeadingLabels[filters.balanceServiceState]}`);
   lines.push(`Стан: ${stateHeadingLabels[filters.state ?? 'ACTIVE']}`);
   if (filters.serviceState) {
     lines.push(`Експлуатація: ${serviceStateHeadingLabels[filters.serviceState]}`);
@@ -122,5 +133,6 @@ export async function holderFilterSuffix(
       names.push(person.value.name);
     }
   }
+  if (filters.personId === null) names.push('не закріплено');
   return ok(names.length > 0 ? ` — ${names.join(', ')}` : '');
 }

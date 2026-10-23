@@ -217,15 +217,17 @@ const inventorySearchRequestSchema = z.strictObject({
   ids: z.array(identifierSchema).max(200).optional(),
   limit: pageLimitSchema,
   offset: pageOffsetSchema,
-  bookId: identifierSchema.optional(),
-  categoryId: identifierSchema.optional(),
-  sourceId: identifierSchema.optional(),
+  bookId: identifierSchema.nullable().optional(),
+  categoryId: identifierSchema.nullable().optional(),
+  sourceId: identifierSchema.nullable().optional(),
   sheet: z.string().optional(),
   locationId: identifierSchema.optional(),
   personId: identifierSchema.nullable().optional(),
   documentId: identifierSchema.optional(),
   state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
   serviceState: serviceStateFilterSchema.optional(),
+  positiveBalanceOnly: z.literal(true).optional(),
+  balanceServiceState: z.enum(['STORED', 'IN_SERVICE']).optional(),
   // Absent — by inventory number.
   sort: z
     .strictObject({ key: inventorySortKeySchema, direction: z.enum(['ASC', 'DESC']) })
@@ -234,15 +236,17 @@ const inventorySearchRequestSchema = z.strictObject({
 
 const inventoryExportListRequestSchema = z.strictObject({
   query: z.string(),
-  bookId: identifierSchema.optional(),
-  categoryId: identifierSchema.optional(),
-  sourceId: identifierSchema.optional(),
+  bookId: identifierSchema.nullable().optional(),
+  categoryId: identifierSchema.nullable().optional(),
+  sourceId: identifierSchema.nullable().optional(),
   sheet: z.string().optional(),
   locationId: identifierSchema.optional(),
-  personId: identifierSchema.optional(),
+  personId: identifierSchema.nullable().optional(),
   documentId: identifierSchema.optional(),
   state: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).optional(),
   serviceState: serviceStateFilterSchema.optional(),
+  positiveBalanceOnly: z.literal(true).optional(),
+  balanceServiceState: z.enum(['STORED', 'IN_SERVICE']).optional(),
   holderScope: z.enum(['HOLDER', 'TOTAL']),
 });
 

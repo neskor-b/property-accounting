@@ -459,6 +459,8 @@ export class SqliteInventoryReader implements InventoryReader {
       | 'personId'
       | 'documentId'
       | 'state'
+      | 'positiveBalanceOnly'
+      | 'balanceServiceState'
     >,
   ): { readonly where: string; readonly parameters: unknown[] } {
     const parameters: unknown[] = [];
@@ -488,17 +490,27 @@ export class SqliteInventoryReader implements InventoryReader {
       );
       parameters.push(...query.ids);
     }
-    if (query.bookId) {
+    if (query.bookId === null) {
+      clauses.push('inventory_items.book_id IS NULL');
+    } else if (query.bookId !== undefined) {
       clauses.push('inventory_items.book_id = ?');
       parameters.push(query.bookId);
     }
-    if (query.categoryId) {
+    if (query.categoryId === null) {
+      clauses.push(
+        'NOT EXISTS (SELECT 1 FROM inventory_item_categories WHERE inventory_item_categories.inventory_item_id = inventory_items.id)',
+      );
+    } else if (query.categoryId !== undefined) {
       clauses.push(
         'inventory_items.id IN (SELECT inventory_item_id FROM inventory_item_categories WHERE category_id = ?)',
       );
       parameters.push(query.categoryId);
     }
-    if (query.sourceId) {
+    if (query.sourceId === null) {
+      clauses.push(
+        'NOT EXISTS (SELECT 1 FROM inventory_item_sources WHERE inventory_item_sources.inventory_item_id = inventory_items.id)',
+      );
+    } else if (query.sourceId !== undefined) {
       clauses.push(
         'inventory_items.id IN (SELECT inventory_item_id FROM inventory_item_sources WHERE source_id = ?)',
       );
@@ -508,7 +520,12 @@ export class SqliteInventoryReader implements InventoryReader {
       clauses.push('catalog_casefold(inventory_items.sheet) = catalog_casefold(?)');
       parameters.push(query.sheet);
     }
-    if (query.locationId || query.personId !== undefined) {
+    if (
+      query.locationId ||
+      query.personId !== undefined ||
+      query.positiveBalanceOnly ||
+      query.balanceServiceState
+    ) {
       const holderConditions: string[] = [
         'balances.inventory_item_id = inventory_items.id',
         'balances.quantity_milli > 0',
@@ -517,6 +534,13 @@ export class SqliteInventoryReader implements InventoryReader {
       if (query.locationId) {
         holderConditions.push('balances.location_id = ?');
         holderParameters.push(query.locationId);
+      }
+      if (query.balanceServiceState) {
+        holderConditions.push(
+          query.balanceServiceState === 'STORED'
+            ? 'balances.served_since IS NULL'
+            : 'balances.served_since IS NOT NULL',
+        );
       }
       if (query.personId === null) {
         holderConditions.push('balances.responsible_person_id IS NULL');
