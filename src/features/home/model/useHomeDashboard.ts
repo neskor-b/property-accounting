@@ -86,9 +86,8 @@ export function useHomeDashboard() {
       search: (current) => ({
         ...current,
         ...patch,
-        ...(patch.dimension === 'LOCATION' ? { view: 'TABLE' as const } : {}),
         ...(patch.dimension &&
-        patch.dimension !== ('dimension' in current ? current.dimension : 'SOURCE')
+        patch.dimension !== ('dimension' in current ? current.dimension : 'LOCATION')
           ? { page: 1 }
           : {}),
       }),

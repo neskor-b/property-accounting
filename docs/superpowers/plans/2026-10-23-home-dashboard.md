@@ -123,7 +123,7 @@ type HomeRecentOperationDto = HomeOperationReminderDto & {
 
 **Files:** home routes/api/model/pages з карти, існуючі KpiStrip, SetupChecklist, HomeDashboardSkeleton; нові HomeSectionState, HomeQuickActions; `package.json`, `pnpm-lock.yaml`.
 
-**Interfaces:** `homeSearchParamsSchema`: dimension SOURCE, metric VALUE/POSITIONS (VALUE), view BAR/DONUT/TABLE (BAR), page positive int (1), attention UNSIGNED/SIGNED_WITHOUT_POSTING/UNFINISHED/DRAFTS optional. `useHomeDashboard()` повертає незалежні query results, нормалізований route selection та локальні обробники зміни вибору. API hooks: `useHomeOverviewQuery`, `useHomeRemindersQuery`, `useHomeRecentOperationsQuery`, `useHomeBalanceHealthQuery`; `invalidateHome(QueryClient): Promise<void>` зберігається.
+**Interfaces:** `homeSearchParamsSchema`: dimension LOCATION, metric VALUE/POSITIONS (VALUE), view BAR/DONUT/TABLE (BAR), page positive int (1), attention UNSIGNED/SIGNED_WITHOUT_POSTING/UNFINISHED/DRAFTS optional. `useHomeDashboard()` повертає незалежні query results, нормалізований route selection та локальні обробники зміни вибору. API hooks: `useHomeOverviewQuery`, `useHomeRemindersQuery`, `useHomeRecentOperationsQuery`, `useHomeBalanceHealthQuery`; `invalidateHome(QueryClient): Promise<void>` зберігається.
 
 - [ ] Перевірити сумісну версію Charts з React 19/Vite та ліцензії, встановити точну версію; перевірити dev і packaged/offline графік до розширення його можливостей. Залежності не оновлювати масово.
 - [ ] Реалізувати route validation `.catch(...).default(...)`, функціональні route updates. Відсутнє attention означає auto-first-nonempty; явний вибір не змінювати через refetch. Сторінку, що стала завеликою після зміни даних, обмежувати останньою доступною.

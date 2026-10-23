@@ -4,8 +4,8 @@ import { z } from 'zod';
 export const homeSearchParamsSchema = z.object({
   dimension: z
     .enum(['SOURCE', 'CATEGORY', 'BOOK', 'LOCATION', 'PERSON', 'SERVICE'])
-    .catch('SOURCE')
-    .default('SOURCE'),
+    .catch('LOCATION')
+    .default('LOCATION'),
   metric: z.enum(['VALUE', 'POSITIONS']).catch('VALUE').default('VALUE'),
   view: z.enum(['BAR', 'DONUT', 'TABLE']).catch('BAR').default('BAR'),
   page: z.number().int().positive().catch(1).default(1),
