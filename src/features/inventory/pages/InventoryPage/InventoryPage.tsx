@@ -1,4 +1,4 @@
-import { Alert, App as AntdApp, Button, Flex, Space } from 'antd';
+import { Alert, App as AntdApp, Button, Flex, Space, Typography } from 'antd';
 import { Link, useLinkProps } from '@tanstack/react-router';
 import { failureNotification, RendererError } from '../../../../renderer/lib/invoke-accounting-api';
 import { ColumnPicker, Page, RouteSearchField } from '../../../../renderer/lib/components';
@@ -25,6 +25,7 @@ export function InventoryPage() {
   const createLinkProps = useLinkProps({ to: '/inventory/new' });
   const { notification } = AntdApp.useApp();
   const {
+    allInventory,
     applyFilters,
     clearFilter,
     clearFilters,
@@ -43,6 +44,7 @@ export function InventoryPage() {
   } = useInventorySearch();
   const exportInventoryList = useExportInventoryListMutation();
   const openInventoryExport = useOpenInventoryExportMutation();
+  const isSelectionRestricted = query !== '' || hasAppliedFilters;
   const isListEmpty = (search.data?.total ?? 0) === 0;
 
   /** Opens the file itself; if the system has nothing to open it with, shows it in the folder, and that is also a success. */
@@ -124,6 +126,28 @@ export function InventoryPage() {
           <Alert type="error" showIcon title={inventorySearchErrorMessage(search.error)} />
         ) : (
           <InventoryTable
+            footer={
+              <Flex gap="large" align="center" wrap="wrap" role="status" aria-live="polite">
+                <Typography.Text>
+                  {isSelectionRestricted ? 'За пошуком і фільтрами: ' : 'Усього позицій: '}
+                  <Typography.Text strong>
+                    {search.isFetching ? '…' : (search.data?.total ?? 0).toLocaleString('uk-UA')}
+                  </Typography.Text>
+                </Typography.Text>
+                {isSelectionRestricted && (
+                  <Typography.Text type="secondary">
+                    Усього позицій:{' '}
+                    <Typography.Text strong>
+                      {allInventory.isError
+                        ? 'Не вдалося завантажити'
+                        : allInventory.isFetching
+                          ? '…'
+                          : (allInventory.data?.total ?? 0).toLocaleString('uk-UA')}
+                    </Typography.Text>
+                  </Typography.Text>
+                )}
+              </Flex>
+            }
             items={search.data?.items ?? []}
             loading={search.isFetching}
             page={page}

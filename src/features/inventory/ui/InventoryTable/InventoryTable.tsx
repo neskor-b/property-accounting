@@ -28,6 +28,7 @@ type InventoryTableProps = {
   readonly hasAppliedFilters: boolean;
   readonly onClearFilters: () => void;
   readonly emptyAction?: ReactNode;
+  readonly footer?: ReactNode;
   readonly filters: InventoryFilterValues;
   readonly holderScope: InventoryHolderScope;
 };
@@ -170,6 +171,7 @@ export function InventoryTable({
   hasAppliedFilters,
   onClearFilters,
   emptyAction,
+  footer,
   filters,
   holderScope,
 }: InventoryTableProps) {
@@ -222,6 +224,7 @@ export function InventoryTable({
 
   return (
     <Table
+      footer={footer === undefined ? undefined : () => footer}
       rowKey="id"
       columns={columns}
       dataSource={items}

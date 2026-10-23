@@ -95,7 +95,10 @@ export function useInventorySearch() {
   const offset = (page - 1) * inventoryPageSize;
   const search = useInventorySearchQuery(inventorySearchRequestFrom(params, offset));
 
+  const allInventory = useInventorySearchQuery({ query: '', state: 'ALL', limit: 1, offset: 0 });
+
   return {
+    allInventory,
     query,
     /** Writes the search text committed by the list's search field and returns to page 1. */
     commitQuery: (text: string) =>
