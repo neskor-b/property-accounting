@@ -67,6 +67,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "fflate": "0.8.3",
     "globals": "16.5.0",
+    "once": "1.4.0",
     "prettier": "^3.9.10",
     "typescript": "~5.9.3",
     "vite": "8.3.5",

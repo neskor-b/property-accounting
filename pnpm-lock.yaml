@@ -140,6 +140,9 @@ importers:
       globals:
         specifier: 16.5.0
         version: 16.5.0
+      once:
+        specifier: 1.4.0
+        version: 1.4.0
       prettier:
         specifier: ^3.9.10
         version: 3.9.10
@@ -7167,7 +7170,6 @@ snapshots:
   once@1.4.0:
     dependencies:
       wrappy: 1.0.2
-    optional: true
 
   onetime@5.1.2:
     dependencies:
