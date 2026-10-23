@@ -3,7 +3,7 @@ import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api
 
 const homeKeys = {
   all: ['home'] as const,
-  overview: ['home', 'overview'] as const,
+  overview: ['home', 'overview', 'location-tree'] as const,
   reminders: ['home', 'reminders'] as const,
   recent: ['home', 'recent'] as const,
   health: ['home', 'health'] as const,

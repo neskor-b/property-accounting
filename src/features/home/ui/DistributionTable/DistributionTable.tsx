@@ -1,59 +1,24 @@
 import { Table } from 'antd';
+import { useState, type Key } from 'react';
 import { Link } from '@tanstack/react-router';
 import type {
   HomeDistributionDimension,
   HomeDistributionRowDto,
 } from '../../../../shared/home/contract';
 import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
+import { longTableProps } from '../../../../renderer/lib/long-list';
 import {
   distributionInventorySearch,
   formatDistributionShare,
 } from '../../model/distribution-presentation';
-/** People are scoped to this place; their links retain both sides of the holder filter. */
-function LocationPeople({
-  location,
-  totalValueMinor,
-}: {
-  readonly location: HomeDistributionRowDto;
-  readonly totalValueMinor: number;
-}) {
-  return (
-    <Table
-      size="small"
-      rowKey="key"
-      dataSource={[...(location.people ?? [])]}
-      pagination={{
-        pageSize: 10,
-        showSizeChanger: false,
-        showTotal: (total) => `Усього осіб: ${total}`,
-      }}
-      columns={[
-        {
-          title: 'Відповідальна особа',
-          render: (_, person) => (
-            <Link
-              to="/inventory"
-              search={{
-                ...distributionInventorySearch('PERSON', person),
-                locationId: location.referenceId ?? undefined,
-              }}
-            >
-              {person.name}
-            </Link>
-          ),
-        },
-        { title: 'Позиції', dataIndex: 'positionCount' },
-        { title: 'Вартість', render: (_, person) => formatHryvnia(person.valueMinor) },
-        {
-          title: 'Частка вартості',
-          render: (_, person) => formatDistributionShare(person.valueMinor, totalValueMinor),
-        },
-      ]}
-    />
-  );
-}
 
-/** Full keyboard-accessible alternative to the chart, using the same global value denominator. */
+type DistributionTreeRow = Omit<HomeDistributionRowDto, 'children'> & {
+  readonly kind: 'GROUP' | 'PERSON';
+  readonly locationId?: string;
+  readonly children?: readonly DistributionTreeRow[];
+};
+
+/** Uses the same location/person tree as the original home table, with scoped child links. */
 export function DistributionTable({
   groups,
   dimension,
@@ -67,18 +32,40 @@ export function DistributionTable({
   readonly page: number;
   readonly onPageChange: (page: number) => void;
 }) {
+  const [expandedKeys, setExpandedKeys] = useState<readonly Key[]>([]);
+  const rows: DistributionTreeRow[] = groups.map((group) => ({
+    ...group,
+    kind: 'GROUP',
+    children:
+      dimension === 'LOCATION'
+        ? (group.children ?? []).map((person) => ({
+            ...person,
+            kind: 'PERSON',
+            locationId: group.referenceId ?? undefined,
+            key: JSON.stringify([group.key, person.key]),
+          }))
+        : undefined,
+  }));
+  const visibleRowCount = rows
+    .slice((page - 1) * 10, page * 10)
+    .reduce(
+      (count, row) =>
+        count + 1 + (expandedKeys.includes(row.key) ? (row.children?.length ?? 0) : 0),
+      0,
+    );
   return (
-    <Table<HomeDistributionRowDto>
+    <Table<DistributionTreeRow>
       size="small"
       rowKey="key"
-      dataSource={[...groups]}
+      dataSource={rows}
+      {...longTableProps({ rowCount: visibleRowCount })}
       expandable={
         dimension === 'LOCATION'
           ? {
-              rowExpandable: (location) => (location.people?.length ?? 0) > 0,
-              expandedRowRender: (location) => (
-                <LocationPeople location={location} totalValueMinor={totalValueMinor} />
-              ),
+              childrenColumnName: 'children',
+              expandedRowKeys: expandedKeys,
+              onExpandedRowsChange: setExpandedKeys,
+              rowExpandable: (row) => row.kind === 'GROUP' && (row.children?.length ?? 0) > 0,
             }
           : undefined
       }
@@ -91,18 +78,25 @@ export function DistributionTable({
       }}
       columns={[
         {
-          title: 'Назва',
-          render: (_, group) => (
-            <Link to="/inventory" search={distributionInventorySearch(dimension, group)}>
-              {group.name}
+          title: dimension === 'LOCATION' ? 'Місце / відповідальна особа' : 'Назва',
+          render: (_, row) => (
+            <Link
+              to="/inventory"
+              search={
+                row.kind === 'PERSON'
+                  ? { ...distributionInventorySearch('PERSON', row), locationId: row.locationId }
+                  : distributionInventorySearch(dimension, row)
+              }
+            >
+              {row.name}
             </Link>
           ),
         },
         { title: 'Позиції', dataIndex: 'positionCount' },
-        { title: 'Вартість', render: (_, group) => formatHryvnia(group.valueMinor) },
+        { title: 'Вартість', render: (_, row) => formatHryvnia(row.valueMinor) },
         {
           title: 'Частка вартості',
-          render: (_, group) => formatDistributionShare(group.valueMinor, totalValueMinor),
+          render: (_, row) => formatDistributionShare(row.valueMinor, totalValueMinor),
         },
       ]}
     />

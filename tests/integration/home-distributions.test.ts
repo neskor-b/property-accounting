@@ -48,14 +48,14 @@ it('reconciles six distributions across service shares and retains zero-price po
     );
   }
   const warehouseA = locationDistribution?.groups.find(({ referenceId }) => referenceId === 'a');
-  expect(warehouseA?.people).toEqual(
+  expect(warehouseA?.children).toEqual(
     expect.arrayContaining([
       { key: 'p', referenceId: 'p', name: 'Петро', valueMinor: 1, positionCount: 1 },
       { key: 'MISSING', referenceId: null, name: 'Не закріплено', valueMinor: 0, positionCount: 1 },
     ]),
   );
   for (const location of locationDistribution?.groups ?? []) {
-    expect(location.people?.reduce((sum, person) => sum + person.valueMinor, 0)).toBe(
+    expect(location.children?.reduce((sum, person) => sum + person.valueMinor, 0)).toBe(
       location.valueMinor,
     );
   }

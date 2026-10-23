@@ -96,7 +96,7 @@ export type HomeDistributionDimension =
 export type HomeDistributionRowDto = HomeValueDistributionDto & {
   readonly key: string;
   /** Only location groups contain the positive-balance people within that location. */
-  readonly people?: readonly (HomeValueDistributionDto & { readonly key: string })[];
+  readonly children?: readonly (HomeValueDistributionDto & { readonly key: string })[];
 };
 /** All positive-balance groups for one dimension, including zero-valued groups. */
 export type HomeDistributionDto = {

@@ -136,7 +136,7 @@ export function aggregateHomeBalances(
         dimension === 'LOCATION'
           ? {
               ...row,
-              people: [...(peopleByLocation.get(row.key)?.values() ?? [])].map(
+              children: [...(peopleByLocation.get(row.key)?.values() ?? [])].map(
                 ({ row: person }) => person,
               ),
             }

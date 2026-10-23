@@ -41,7 +41,7 @@ export function getDistributionPresentation(input: {
     value(b) - value(a) || a.name.localeCompare(b.name, 'uk-UA') || a.key.localeCompare(b.key);
   const sortedGroups = input.distribution.groups
     .map((group) =>
-      group.people ? { ...group, people: [...group.people].sort(compareGroups) } : group,
+      group.children ? { ...group, children: [...group.children].sort(compareGroups) } : group,
     )
     .sort(compareGroups);
   const positiveGroups = sortedGroups.filter((row) => value(row) > 0);

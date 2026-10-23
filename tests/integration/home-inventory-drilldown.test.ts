@@ -56,8 +56,8 @@ it('matches every home group to the exact positive-balance selection and export'
   }
   const locations = home.value.distributions.find(({ dimension }) => dimension === 'LOCATION');
   for (const location of locations?.groups ?? []) {
-    expect(location.people?.length).toBeGreaterThan(0);
-    for (const person of location.people ?? []) {
+    expect(location.children?.length).toBeGreaterThan(0);
+    for (const person of location.children ?? []) {
       const filters = {
         query: '',
         state: 'ALL' as const,
