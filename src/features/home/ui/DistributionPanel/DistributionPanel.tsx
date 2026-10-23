@@ -13,6 +13,7 @@ import {
 import { lazy, Suspense, useState } from 'react';
 import type { HomeOverviewDto, HomeDistributionDimension } from '../../../../shared/home/contract';
 import type { HomeSelection } from '../../model/home-search-params';
+import styles from './DistributionPanel.module.css';
 import {
   dimensionLabels,
   getDistributionPresentation,
@@ -72,6 +73,7 @@ export function DistributionPanel({
           Групувати за{' '}
           <Select
             aria-label="Групувати за"
+            className={styles.dimensionSelect}
             value={selection.dimension}
             onChange={(dimension) => onSelectionChange({ dimension })}
             options={(Object.keys(dimensionLabels) as HomeDistributionDimension[]).map((value) => ({
