@@ -29,7 +29,7 @@ export function useInventoryAsOfSearch() {
   const filters = inventoryFiltersFromParams(params);
   const offset = (params.page - 1) * inventoryPageSize;
   const search = useInventoryAsOfSearchQuery({
-    ...inventorySearchRequestFrom(params, offset),
+    ...inventorySearchRequestFrom(params, { offset, limit: inventoryPageSize }),
     asOf,
   });
 

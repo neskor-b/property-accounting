@@ -1,6 +1,7 @@
 import type { InventorySortKey } from '../../../shared/inventory/contract';
 import { getRouteApi } from '@tanstack/react-router';
 import { useInventorySearchQuery } from '../api/inventory-api';
+import { useInventoryPageSize } from './inventory-page-size';
 import {
   clearedFilterValues,
   filtersAfterClearing,
@@ -20,7 +21,6 @@ export type InventorySort = {
 };
 
 const inventoryListRoute = getRouteApi('/inventory');
-const inventoryPageSize = 20;
 
 export function useInventorySearch() {
   const {
@@ -40,6 +40,7 @@ export function useInventorySearch() {
     sortDirection,
   } = inventoryListRoute.useSearch();
   const navigate = inventoryListRoute.useNavigate();
+  const { pageSize, setPageSize } = useInventoryPageSize();
   const params = {
     query,
     page,
@@ -92,8 +93,10 @@ export function useInventorySearch() {
     });
   }
 
-  const offset = (page - 1) * inventoryPageSize;
-  const search = useInventorySearchQuery(inventorySearchRequestFrom(params, offset));
+  const offset = (page - 1) * pageSize;
+  const search = useInventorySearchQuery(
+    inventorySearchRequestFrom(params, { offset, limit: pageSize }),
+  );
 
   const allInventory = useInventorySearchQuery({ query: '', state: 'ALL', limit: 1, offset: 0 });
 
@@ -115,7 +118,11 @@ export function useInventorySearch() {
     page,
     setPage: (nextPage: number) =>
       navigate({ search: (current) => ({ ...current, page: nextPage }) }),
-    pageSize: inventoryPageSize,
+    pageSize,
+    onPageSizeChange: (nextPageSize: number) => {
+      navigate({ search: (current) => ({ ...current, page: 1 }), replace: true });
+      setPageSize(nextPageSize);
+    },
     search,
   };
 }

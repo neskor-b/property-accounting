@@ -4,12 +4,6 @@ import type {
 } from '../../../shared/inventory/contract';
 import type { InventorySearchParams } from './inventory-search-params';
 
-// This module keeps its own page-size constant private (an implementation detail of
-// `inventorySearchRequestFrom`'s `limit`); `useInventorySearch` independently needs the same
-// number for offset math and for the `pageSize` it hands to the table, so it keeps its own copy
-// rather than reaching into this module's internals (mirrors documents' equivalent pair).
-const inventoryPageSize = 20;
-
 export type InventoryServiceStateFilter = NonNullable<InventorySearchRequest['serviceState']>;
 
 /** Shared by the drawer's options and the applied chip, so both name a state the same way. */
@@ -139,18 +133,17 @@ export function inventoryFilterRequestFields(
   };
 }
 
-/** Converts route search params (plus a computed page offset) into the request shape the search
+/** Converts route search params and page bounds into the request shape the search
  * query sends over IPC. */
 export function inventorySearchRequestFrom(
   params: InventorySearchParams,
-  offset: number,
+  pagination: { readonly offset: number; readonly limit: number },
 ): InventorySearchRequest {
   return {
     query: params.query,
     ...inventoryFilterRequestFields(inventoryFiltersFromParams(params)),
     ...(params.sortKey ? { sort: { key: params.sortKey, direction: params.sortDirection } } : {}),
-    limit: inventoryPageSize,
-    offset,
+    ...pagination,
   };
 }
 

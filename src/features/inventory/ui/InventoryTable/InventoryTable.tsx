@@ -1,5 +1,5 @@
 import type { KeyboardEvent, MouseEvent, ReactNode } from 'react';
-import { Button, Empty, Table, Tag, Typography } from 'antd';
+import { Button, Empty, Select, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
@@ -8,6 +8,7 @@ import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { useVisibleColumns } from '../../../../renderer/lib/use-column-visibility';
 import { useReferenceOptions } from '../../../references';
 import type { InventorySort } from '../../model/useInventorySearch';
+import { inventoryPageSizes } from '../../model/inventory-page-size';
 import {
   describeHolderScope,
   type InventoryFilterValues,
@@ -20,6 +21,7 @@ type InventoryTableProps = {
   readonly loading: boolean;
   readonly page: number;
   readonly pageSize: number;
+  readonly onPageSizeChange?: (pageSize: number) => void;
   readonly total: number;
   readonly onPageChange: (page: number) => void;
   readonly sort: InventorySort | null;
@@ -163,6 +165,7 @@ export function InventoryTable({
   loading,
   page,
   pageSize,
+  onPageSizeChange,
   total,
   onPageChange,
   sort,
@@ -259,9 +262,27 @@ export function InventoryTable({
         current: page,
         pageSize,
         total,
-        showTotal: (count, [from, to]) => `Позиції: ${from}–${to} із ${count}`,
+        showTotal: onPageSizeChange
+          ? () => (
+              <Select
+                aria-label="Кількість рядків на сторінці"
+                value={pageSize}
+                options={inventoryPageSizes.map((size) => ({
+                  value: size,
+                  label: `${size} / сторінку`,
+                }))}
+                onChange={onPageSizeChange}
+              />
+            )
+          : (count, [from, to]) => `Позиції: ${from}–${to} із ${count}`,
         showSizeChanger: false,
-        onChange: onPageChange,
+        onChange: (nextPage, nextPageSize) => {
+          if (nextPageSize !== pageSize && onPageSizeChange) {
+            onPageSizeChange(nextPageSize);
+          } else {
+            onPageChange(nextPage);
+          }
+        },
       }}
     />
   );

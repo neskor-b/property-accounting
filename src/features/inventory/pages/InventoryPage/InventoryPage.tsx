@@ -35,6 +35,7 @@ export function InventoryPage() {
     holderScope,
     page,
     pageSize,
+    onPageSizeChange,
     query,
     search,
     setHolderScope,
@@ -152,6 +153,7 @@ export function InventoryPage() {
             loading={search.isFetching}
             page={page}
             pageSize={pageSize}
+            onPageSizeChange={onPageSizeChange}
             total={search.data?.total ?? 0}
             onPageChange={setPage}
             sort={sort}
