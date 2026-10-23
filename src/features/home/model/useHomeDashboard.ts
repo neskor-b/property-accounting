@@ -41,6 +41,7 @@ export function useHomeDashboard() {
     ) {
       void navigate({
         replace: true,
+        resetScroll: false,
         search: (current) => ({ ...current, view: normalizedView, page: normalizedPage }),
       }).then(() => {
         if (notice) setAnnouncement({ text: notice, at: Date.now() });
@@ -81,9 +82,11 @@ export function useHomeDashboard() {
       });
     }
     void navigate({
+      resetScroll: false,
       search: (current) => ({
         ...current,
         ...patch,
+        ...(patch.dimension === 'LOCATION' ? { view: 'TABLE' as const } : {}),
         ...(patch.dimension &&
         patch.dimension !== ('dimension' in current ? current.dimension : 'SOURCE')
           ? { page: 1 }

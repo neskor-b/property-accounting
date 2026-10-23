@@ -29,6 +29,35 @@ type Group = {
   positions: Set<string>;
 };
 
+function addGroupShare(
+  groups: Map<string, Group>,
+  share: {
+    readonly key: string;
+    readonly referenceId: string | null;
+    readonly name: string;
+    readonly valueMinor: number;
+    readonly inventoryItemId: string;
+  },
+): void {
+  const group = groups.get(share.key) ?? {
+    row: {
+      key: share.key,
+      referenceId: share.referenceId,
+      name: share.name,
+      valueMinor: 0,
+      positionCount: 0,
+    },
+    positions: new Set<string>(),
+  };
+  group.positions.add(share.inventoryItemId);
+  group.row = {
+    ...group.row,
+    valueMinor: group.row.valueMinor + share.valueMinor,
+    positionCount: group.positions.size,
+  };
+  groups.set(share.key, group);
+}
+
 /** Allocates each card's full value once, then folds shares into six reconciled dimensions. */
 export function aggregateHomeBalances(
   rows: readonly HomeBalanceRow[],
@@ -51,6 +80,7 @@ export function aggregateHomeBalances(
     PERSON: new Map(),
     SERVICE: new Map(),
   };
+  const peopleByLocation = new Map<string, Map<string, Group>>();
   let total = 0n;
   for (const shares of byInventory.values()) {
     const allocated = allocateLineValue({
@@ -74,18 +104,23 @@ export function aggregateHomeBalances(
       for (const dimension of Object.keys(dimensions) as HomeDistributionDimension[]) {
         const [referenceId, name] = references[dimension];
         const key = dimension === 'SERVICE' ? service : (referenceId ?? 'MISSING');
-        const group = dimensions[dimension].get(key) ?? {
-          row: { key, referenceId, name, valueMinor: 0, positionCount: 0 },
-          positions: new Set<string>(),
-        };
-        group.positions.add(share.inventoryItemId);
-        group.row = {
-          ...group.row,
-          valueMinor: group.row.valueMinor + valueMinor,
-          positionCount: group.positions.size,
-        };
-        dimensions[dimension].set(key, group);
+        addGroupShare(dimensions[dimension], {
+          key,
+          referenceId,
+          name,
+          valueMinor,
+          inventoryItemId: share.inventoryItemId,
+        });
       }
+      const locationPeople = peopleByLocation.get(share.locationId) ?? new Map<string, Group>();
+      addGroupShare(locationPeople, {
+        key: share.personId ?? 'MISSING',
+        referenceId: share.personId,
+        name: share.personName ?? 'Не закріплено',
+        valueMinor,
+        inventoryItemId: share.inventoryItemId,
+      });
+      peopleByLocation.set(share.locationId, locationPeople);
     });
   }
   return {
@@ -97,7 +132,16 @@ export function aggregateHomeBalances(
     },
     distributions: (Object.keys(dimensions) as HomeDistributionDimension[]).map((dimension) => ({
       dimension,
-      groups: [...dimensions[dimension].values()].map(({ row }) => row),
+      groups: [...dimensions[dimension].values()].map(({ row }) =>
+        dimension === 'LOCATION'
+          ? {
+              ...row,
+              people: [...(peopleByLocation.get(row.key)?.values() ?? [])].map(
+                ({ row: person }) => person,
+              ),
+            }
+          : row,
+      ),
     })),
   };
 }
