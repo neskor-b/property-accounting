@@ -1,12 +1,13 @@
 import { Alert, App as AntdApp, Button, Flex, Space } from 'antd';
 import { Link, useLinkProps } from '@tanstack/react-router';
 import { failureNotification, RendererError } from '../../../../renderer/lib/invoke-accounting-api';
-import { Page, RouteSearchField } from '../../../../renderer/lib/components';
+import { ColumnPicker, Page, RouteSearchField } from '../../../../renderer/lib/components';
 import {
   useExportInventoryListMutation,
   useOpenInventoryExportMutation,
 } from '../../api/inventory-api';
 import { inventoryExportListRequestFrom } from '../../model/inventory-list-filters';
+import { inventoryColumnChoices, inventoryTableId } from '../../model/inventory-table-columns';
 import { useInventorySearch } from '../../model/useInventorySearch';
 import { InventoryFilterChips } from '../../ui/InventoryFilterChips';
 import { InventoryFilterDrawer } from '../../ui/InventoryFilterDrawer';
@@ -105,7 +106,10 @@ export function InventoryPage() {
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <Flex gap="middle" align="center" justify="space-between">
           <RouteSearchField label={searchFieldLabel} routeText={query} onCommit={commitQuery} />
-          <InventoryFilterDrawer filters={filters} onApply={applyFilters} />
+          <Flex gap="small">
+            <ColumnPicker tableId={inventoryTableId} columns={inventoryColumnChoices} />
+            <InventoryFilterDrawer filters={filters} onApply={applyFilters} />
+          </Flex>
         </Flex>
 
         <InventoryFilterChips

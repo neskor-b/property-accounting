@@ -5,6 +5,7 @@ import { useNavigate } from '@tanstack/react-router';
 import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
 import { formatQuantity } from '../../../../renderer/lib/format-quantity';
+import { useVisibleColumns } from '../../../../renderer/lib/use-column-visibility';
 import { useReferenceOptions } from '../../../references';
 import type { InventorySort } from '../../model/useInventorySearch';
 import {
@@ -12,6 +13,7 @@ import {
   type InventoryFilterValues,
   type InventoryHolderScope,
 } from '../../model/inventory-list-filters';
+import { inventoryColumnLabels, inventoryTableId } from '../../model/inventory-table-columns';
 
 type InventoryTableProps = {
   readonly items: readonly InventorySummaryDto[];
@@ -97,7 +99,7 @@ function buildColumns(
   const totalsShown = !scopeLabel || holderScope === 'TOTAL';
   return [
     {
-      title: 'Найменування',
+      title: inventoryColumnLabels.name,
       ...sortColumn('name', sort),
       render: (_: unknown, inventory) => (
         <>
@@ -111,7 +113,7 @@ function buildColumns(
       ),
     },
     {
-      title: 'Інвентарний номер',
+      title: inventoryColumnLabels.inventoryNumber,
       ...sortColumn('inventoryNumber', sort),
       render: (_: unknown, { inventoryNumber }) => (
         <Typography.Text copyable={{ tooltips: `Скопіювати інвентарний номер ${inventoryNumber}` }}>
@@ -120,7 +122,7 @@ function buildColumns(
       ),
     },
     {
-      title: 'Книга',
+      title: inventoryColumnLabels.book,
       // The header is one short word, so automatic layout squeezes this column until the sheet
       // number wraps onto a second line and the pair stops reading as one value. `minWidth` (not
       // `width`) keeps the column flexible: rc-table applies it only under `table-layout: auto`,
@@ -132,23 +134,23 @@ function buildColumns(
       render: (inventory) => `${inventory.bookName || '—'} / ${inventory.sheet || '—'}`,
     },
     {
-      title: 'Джерело',
+      title: inventoryColumnLabels.source,
       key: 'source',
       render: (inventory) => inventory.sourceName || '—',
     },
     {
-      title: `Кількість${suffix}`,
+      title: `${inventoryColumnLabels.quantity}${suffix}`,
       ...(totalsShown ? sortColumn('quantity', sort) : { key: 'quantity' }),
       render: (_, inventory) =>
         formatQuantity(displayedQuantityMilli(inventory, holderScope), inventory.unit),
     },
     {
-      title: 'Ціна за одиницю',
+      title: inventoryColumnLabels.unitPrice,
       ...sortColumn('unitPrice', sort),
       render: (_, inventory) => formatHryvnia(inventory.unitPriceMinor),
     },
     {
-      title: `Загальна вартість${suffix}`,
+      title: `${inventoryColumnLabels.value}${suffix}`,
       ...(totalsShown ? sortColumn('value', sort) : { key: 'value' }),
       render: (_, inventory) => formatHryvnia(displayedValueMinor(inventory, holderScope)),
     },
@@ -178,7 +180,7 @@ export function InventoryTable({
       locations.data?.find((location) => location.id === locationId)?.name,
     personName: (personId) => persons.data?.find((person) => person.id === personId)?.name,
   });
-  const columns = buildColumns(scopeLabel, holderScope, sort);
+  const columns = useVisibleColumns(inventoryTableId, buildColumns(scopeLabel, holderScope, sort));
   const navigate = useNavigate();
 
   function openInventoryCard(inventoryId: string): void {
