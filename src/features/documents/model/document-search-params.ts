@@ -12,6 +12,10 @@ export const documentSearchParamsSchema = z.object({
   dateFrom: optionalFilterText(),
   dateTo: optionalFilterText(),
   completion: z.enum(['UNFINISHED', 'FINAL']).optional().catch(undefined),
+  attention: z
+    .enum(['UNSIGNED', 'SIGNED_WITHOUT_POSTING', 'UNFINISHED'])
+    .optional()
+    .catch(undefined),
   page: z.coerce.number().int().positive().catch(1).default(1),
 });
 

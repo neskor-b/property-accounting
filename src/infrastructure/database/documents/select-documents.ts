@@ -1,5 +1,7 @@
+import { documentAttentionPredicate } from './document-attention-predicate';
 import type BetterSqlite3 from 'better-sqlite3';
 import type {
+  DocumentAttentionFilter,
   DocumentCardDto,
   DocumentDto,
   LinkedOperationDto,
@@ -57,6 +59,7 @@ export type DocumentPageFilter = {
   readonly dateFrom?: string;
   readonly dateTo?: string;
   readonly completion?: 'UNFINISHED' | 'FINAL';
+  readonly attention?: DocumentAttentionFilter;
   readonly limit: number;
   readonly offset: number;
 };
@@ -118,6 +121,7 @@ export function selectDocumentPage(
     clauses.push('document_type_statuses.is_final = ?');
     parameters.push(filter.completion === 'FINAL' ? 1 : 0);
   }
+  if (filter.attention) clauses.push(documentAttentionPredicate(filter.attention));
   const where = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
   const total = sqlite
     .prepare(

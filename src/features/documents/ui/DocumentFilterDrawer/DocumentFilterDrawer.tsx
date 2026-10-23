@@ -1,3 +1,5 @@
+import { attentionLabels } from '../../model/document-list-filters';
+import type { DocumentAttentionFilter } from '../../../../shared/documents/contract';
 import { DatePicker, Select, Space } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
@@ -136,6 +138,18 @@ export function DocumentFilterDrawer({ filters, onApply }: DocumentFilterDrawerP
             { value: 'FINAL', label: 'Завершено' },
           ]}
           onChange={(value) => setDraft({ ...draft, completion: value ?? null })}
+        />
+        <Select
+          aria-label="Потребує завершення"
+          placeholder="Потребує завершення"
+          allowClear
+          style={fieldWidth}
+          value={draft.attention}
+          options={(Object.keys(attentionLabels) as DocumentAttentionFilter[]).map((value) => ({
+            value,
+            label: attentionLabels[value],
+          }))}
+          onChange={(value) => setDraft({ ...draft, attention: value })}
         />
       </Space>
     </FilterDrawer>

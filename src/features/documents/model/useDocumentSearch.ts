@@ -23,6 +23,7 @@ const unsetFilterValues: DocumentFilterValues = {
   dateFrom: '',
   dateTo: '',
   completion: null,
+  attention: undefined,
 };
 
 function withField<Key extends keyof DocumentFilterValues>(
@@ -34,8 +35,17 @@ function withField<Key extends keyof DocumentFilterValues>(
 }
 
 export function useDocumentSearch() {
-  const { query, page, documentTypeId, statusId, registerId, dateFrom, dateTo, completion } =
-    documentsRoute.useSearch();
+  const {
+    query,
+    page,
+    documentTypeId,
+    statusId,
+    registerId,
+    dateFrom,
+    dateTo,
+    completion,
+    attention,
+  } = documentsRoute.useSearch();
   const navigate = documentsRoute.useNavigate();
   const params = {
     query,
@@ -46,6 +56,7 @@ export function useDocumentSearch() {
     dateFrom,
     dateTo,
     completion,
+    attention,
   };
   const filters = documentFiltersFromParams(params);
 
@@ -82,7 +93,7 @@ export function useDocumentSearch() {
     applyFilters,
     clearFilter,
     hasAppliedFilters: Boolean(
-      documentTypeId || statusId || registerId || dateFrom || dateTo || completion,
+      documentTypeId || statusId || registerId || dateFrom || dateTo || completion || attention,
     ),
     clearFilters,
     page,

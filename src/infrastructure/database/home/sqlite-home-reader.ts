@@ -1,3 +1,4 @@
+import { documentAttentionPredicate } from '../documents/document-attention-predicate';
 import { aggregateHomeBalances, type HomeBalanceRow } from './aggregate-home-balances';
 import type BetterSqlite3 from 'better-sqlite3';
 import { allocateLineValue, type LineValueHolder } from '../../../domain/inventory/inventory';
@@ -139,27 +140,11 @@ export class SqliteHomeReader implements HomeReader {
 
   private readReminders(): HomeRemindersDto {
     return {
-      unsignedDocuments: this.readDocumentReminders(`
-            documents.is_signed = 0
-          `),
-      signedWithoutPostedOperation: this.readDocumentReminders(`
-            documents.is_signed = 1
-            AND document_types.causes_movement = 1
-            AND NOT EXISTS (
-              SELECT 1 FROM operations
-              WHERE operations.document_id = documents.id
-                AND operations.state = 'POSTED'
-            )
-          `),
-      unfinishedDocuments: this.readDocumentReminders(`
-            EXISTS (
-              SELECT 1
-              FROM document_type_statuses current_status
-              WHERE current_status.document_type_id = documents.document_type_id
-                AND current_status.status_id = documents.status_id
-                AND current_status.is_final = 0
-            )
-          `),
+      unsignedDocuments: this.readDocumentReminders(documentAttentionPredicate('UNSIGNED')),
+      signedWithoutPostedOperation: this.readDocumentReminders(
+        documentAttentionPredicate('SIGNED_WITHOUT_POSTING'),
+      ),
+      unfinishedDocuments: this.readDocumentReminders(documentAttentionPredicate('UNFINISHED')),
       draftOperations: this.readOperationReminders(),
     };
   }

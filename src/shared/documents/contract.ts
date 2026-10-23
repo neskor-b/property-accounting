@@ -63,6 +63,9 @@ export type DocumentSaveDto = {
   }[];
 };
 
+/** Overlapping reminder categories supported by the document registry. */
+export type DocumentAttentionFilter = 'UNSIGNED' | 'SIGNED_WITHOUT_POSTING' | 'UNFINISHED';
+
 const optionalTextSchema = z.string().nullable();
 
 const documentSearchRequestSchema = z.strictObject({
@@ -79,6 +82,7 @@ const documentSearchRequestSchema = z.strictObject({
   dateFrom: z.string().optional(),
   dateTo: z.string().optional(),
   completion: z.enum(['UNFINISHED', 'FINAL']).optional(),
+  attention: z.enum(['UNSIGNED', 'SIGNED_WITHOUT_POSTING', 'UNFINISHED']).optional(),
   limit: z.number().int().positive().max(200).optional(),
   offset: z.number().int().nonnegative().optional(),
 });

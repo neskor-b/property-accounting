@@ -1,3 +1,4 @@
+import type { DocumentAttentionFilter } from '../../../shared/documents/contract';
 import type { DocumentSearchParameters } from '../api/document-api';
 import type { DocumentSearchParams } from './document-search-params';
 
@@ -14,13 +15,14 @@ export type DocumentFilterValues = {
   readonly registerId: string | null;
   readonly dateFrom: string;
   readonly dateTo: string;
+  readonly attention?: DocumentAttentionFilter;
   readonly completion: 'UNFINISHED' | 'FINAL' | null;
 };
 
 /** The subset of `DocumentSearchParams` that `documentFilterPatch` writes back to the route. */
 export type DocumentFilterPatch = Pick<
   DocumentSearchParams,
-  'documentTypeId' | 'statusId' | 'registerId' | 'dateFrom' | 'dateTo' | 'completion'
+  'documentTypeId' | 'statusId' | 'registerId' | 'dateFrom' | 'dateTo' | 'completion' | 'attention'
 >;
 
 export type DocumentFilterChip = {
@@ -37,6 +39,13 @@ export type DocumentFilterChipNames = {
   readonly registerName: (registerId: string) => string | undefined;
 };
 
+/** Names the same reminder category in the drawer and its removable chip. */
+export const attentionLabels: Record<DocumentAttentionFilter, string> = {
+  UNSIGNED: 'Без підпису',
+  SIGNED_WITHOUT_POSTING: 'Підписано без проведення',
+  UNFINISHED: 'Без завершального статусу',
+};
+
 const completionLabels = {
   UNFINISHED: 'Не завершено',
   FINAL: 'Завершено',
@@ -51,6 +60,7 @@ export function documentFiltersFromParams(params: DocumentSearchParams): Documen
     dateFrom: params.dateFrom ?? '',
     dateTo: params.dateTo ?? '',
     completion: params.completion ?? null,
+    attention: params.attention,
   };
 }
 
@@ -67,6 +77,7 @@ export function documentSearchRequestFrom(
     ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
     ...(params.dateTo ? { dateTo: params.dateTo } : {}),
     ...(params.completion ? { completion: params.completion } : {}),
+    attention: params.attention,
     limit: documentsPageSize,
     offset,
   };
@@ -110,6 +121,7 @@ export function documentFilterPatch(draft: DocumentFilterValues): DocumentFilter
     dateFrom: normalizedFilterValue(draft.dateFrom),
     dateTo: normalizedFilterValue(draft.dateTo),
     completion: draft.completion ?? undefined,
+    attention: draft.attention,
   };
 }
 
@@ -160,5 +172,10 @@ export function documentFilterChips(
     });
   }
 
+  if (filters.attention)
+    chips.push({
+      key: 'attention',
+      label: `Потребує завершення: ${attentionLabels[filters.attention]}`,
+    });
   return chips;
 }
