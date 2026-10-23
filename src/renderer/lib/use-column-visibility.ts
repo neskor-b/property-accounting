@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import type { ColumnsType } from 'antd/es/table';
+import type { TableColumns } from './table-columns';
 
 /**
  * Which columns of one table the user has hidden, remembered between launches in `localStorage`
- * under `tableId`. The picker and the table both call this hook with the same id and stay in step
+ * under the table's id. The picker and the table both call this hook with the same table and stay in step
  * without a prop between them. Only hidden keys are stored, so a column added later shows up.
  */
 
@@ -27,7 +28,7 @@ function parseHiddenKeys(stored: string | null): ReadonlySet<string> {
   }
 }
 
-export function useColumnVisibility(tableId: string) {
+export function useColumnVisibility({ tableId }: TableColumns) {
   const storageKey = STORAGE_PREFIX + tableId;
   const stored = useSyncExternalStore(subscribe, () => window.localStorage.getItem(storageKey));
   const hiddenKeys = parseHiddenKeys(stored);
@@ -59,16 +60,23 @@ export function useColumnVisibility(tableId: string) {
 }
 
 /**
- * `columns` without the ones the user hid for `tableId`. Every column needs a `key`. If the stored
- * choice would leave nothing, all columns are returned: an empty table is never a valid choice.
+ * `columns` without the ones in `hiddenKeys`. Every column needs a `key`. If the choice would
+ * leave nothing, all columns are returned: an empty table is never a valid choice.
  */
-export function useVisibleColumns<TRecord>(
-  tableId: string,
+function withoutHiddenColumns<TRecord>(
   columns: ColumnsType<TRecord>,
+  hiddenKeys: ReadonlySet<string>,
 ): ColumnsType<TRecord> {
-  const { hiddenKeys } = useColumnVisibility(tableId);
   const visible = columns.filter(
     (column) => column.key === undefined || !hiddenKeys.has(String(column.key)),
   );
   return visible.length > 0 ? visible : columns;
+}
+
+/** `columns` without the ones the user hid for `table`; see `withoutHiddenColumns`. */
+export function useVisibleColumns<TRecord>(
+  table: TableColumns,
+  columns: ColumnsType<TRecord>,
+): ColumnsType<TRecord> {
+  return withoutHiddenColumns(columns, useColumnVisibility(table).hiddenKeys);
 }

@@ -4,6 +4,8 @@ import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import type { DocumentDto } from '../../../../shared/documents/contract';
 import { TagChips } from '../../../../renderer/lib/components';
+import { useVisibleColumns } from '../../../../renderer/lib/use-column-visibility';
+import { documentColumns } from '../../model/document-table-columns';
 
 type DocumentTableProps = {
   readonly documents: readonly DocumentDto[];
@@ -19,21 +21,34 @@ type DocumentTableProps = {
 };
 
 const columns: ColumnsType<DocumentDto> = [
-  { title: 'Номер', dataIndex: 'number', render: (value: string | null) => value ?? '—' },
-  { title: 'Тип', dataIndex: 'documentTypeName' },
   {
-    title: 'Дата документа',
+    key: 'number',
+    title: documentColumns.labels.number,
+    dataIndex: 'number',
+    render: (value: string | null) => value ?? '—',
+  },
+  { key: 'type', title: documentColumns.labels.type, dataIndex: 'documentTypeName' },
+  {
+    key: 'date',
+    title: documentColumns.labels.date,
     dataIndex: 'documentDate',
     render: (value: string | null) => value ?? '—',
   },
-  { title: 'Статус', dataIndex: 'statusName' },
+  { key: 'status', title: documentColumns.labels.status, dataIndex: 'statusName' },
   {
-    title: 'Позначки',
+    key: 'tags',
+    title: documentColumns.labels.tags,
     render: (_: unknown, document: DocumentDto) => <TagChips labels={document.tags} />,
   },
-  { title: 'Журнал', dataIndex: 'registerName', render: (value: string | null) => value ?? '—' },
   {
-    title: 'Підписано',
+    key: 'register',
+    title: documentColumns.labels.register,
+    dataIndex: 'registerName',
+    render: (value: string | null) => value ?? '—',
+  },
+  {
+    key: 'signed',
+    title: documentColumns.labels.signed,
     render: (_: unknown, document: DocumentDto) =>
       document.isSigned ? (
         <Tag color="green" aria-label="Документ підписано">
@@ -60,6 +75,7 @@ export function DocumentTable({
   emptyAction,
 }: DocumentTableProps) {
   const navigate = useNavigate();
+  const visibleColumns = useVisibleColumns(documentColumns, columns);
 
   function openDocumentCard(documentId: string): void {
     navigate({ to: '/documents/$documentId', params: { documentId } });
@@ -96,7 +112,7 @@ export function DocumentTable({
   return (
     <Table
       rowKey="id"
-      columns={columns}
+      columns={visibleColumns}
       dataSource={documents}
       loading={{ spinning: loading, description: 'Завантаження документів…' }}
       locale={{

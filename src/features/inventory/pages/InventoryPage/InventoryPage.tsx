@@ -7,7 +7,7 @@ import {
   useOpenInventoryExportMutation,
 } from '../../api/inventory-api';
 import { inventoryExportListRequestFrom } from '../../model/inventory-list-filters';
-import { inventoryColumnChoices, inventoryTableId } from '../../model/inventory-table-columns';
+import { inventoryColumns } from '../../model/inventory-table-columns';
 import { useInventorySearch } from '../../model/useInventorySearch';
 import { InventoryFilterChips } from '../../ui/InventoryFilterChips';
 import { InventoryFilterDrawer } from '../../ui/InventoryFilterDrawer';
@@ -107,7 +107,7 @@ export function InventoryPage() {
         <Flex gap="middle" align="center" justify="space-between">
           <RouteSearchField label={searchFieldLabel} routeText={query} onCommit={commitQuery} />
           <Flex gap="small">
-            <ColumnPicker tableId={inventoryTableId} columns={inventoryColumnChoices} />
+            <ColumnPicker table={inventoryColumns} />
             <InventoryFilterDrawer filters={filters} onApply={applyFilters} />
           </Flex>
         </Flex>

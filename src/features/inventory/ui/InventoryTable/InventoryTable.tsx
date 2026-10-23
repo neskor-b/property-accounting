@@ -13,7 +13,7 @@ import {
   type InventoryFilterValues,
   type InventoryHolderScope,
 } from '../../model/inventory-list-filters';
-import { inventoryColumnLabels, inventoryTableId } from '../../model/inventory-table-columns';
+import { inventoryColumns } from '../../model/inventory-table-columns';
 
 type InventoryTableProps = {
   readonly items: readonly InventorySummaryDto[];
@@ -99,7 +99,7 @@ function buildColumns(
   const totalsShown = !scopeLabel || holderScope === 'TOTAL';
   return [
     {
-      title: inventoryColumnLabels.name,
+      title: inventoryColumns.labels.name,
       ...sortColumn('name', sort),
       render: (_: unknown, inventory) => (
         <>
@@ -113,7 +113,7 @@ function buildColumns(
       ),
     },
     {
-      title: inventoryColumnLabels.inventoryNumber,
+      title: inventoryColumns.labels.inventoryNumber,
       ...sortColumn('inventoryNumber', sort),
       render: (_: unknown, { inventoryNumber }) => (
         <Typography.Text copyable={{ tooltips: `Скопіювати інвентарний номер ${inventoryNumber}` }}>
@@ -122,7 +122,7 @@ function buildColumns(
       ),
     },
     {
-      title: inventoryColumnLabels.book,
+      title: inventoryColumns.labels.book,
       // The header is one short word, so automatic layout squeezes this column until the sheet
       // number wraps onto a second line and the pair stops reading as one value. `minWidth` (not
       // `width`) keeps the column flexible: rc-table applies it only under `table-layout: auto`,
@@ -134,23 +134,23 @@ function buildColumns(
       render: (inventory) => `${inventory.bookName || '—'} / ${inventory.sheet || '—'}`,
     },
     {
-      title: inventoryColumnLabels.source,
+      title: inventoryColumns.labels.source,
       key: 'source',
       render: (inventory) => inventory.sourceName || '—',
     },
     {
-      title: `${inventoryColumnLabels.quantity}${suffix}`,
+      title: `${inventoryColumns.labels.quantity}${suffix}`,
       ...(totalsShown ? sortColumn('quantity', sort) : { key: 'quantity' }),
       render: (_, inventory) =>
         formatQuantity(displayedQuantityMilli(inventory, holderScope), inventory.unit),
     },
     {
-      title: inventoryColumnLabels.unitPrice,
+      title: inventoryColumns.labels.unitPrice,
       ...sortColumn('unitPrice', sort),
       render: (_, inventory) => formatHryvnia(inventory.unitPriceMinor),
     },
     {
-      title: `${inventoryColumnLabels.value}${suffix}`,
+      title: `${inventoryColumns.labels.value}${suffix}`,
       ...(totalsShown ? sortColumn('value', sort) : { key: 'value' }),
       render: (_, inventory) => formatHryvnia(displayedValueMinor(inventory, holderScope)),
     },
@@ -180,7 +180,7 @@ export function InventoryTable({
       locations.data?.find((location) => location.id === locationId)?.name,
     personName: (personId) => persons.data?.find((person) => person.id === personId)?.name,
   });
-  const columns = useVisibleColumns(inventoryTableId, buildColumns(scopeLabel, holderScope, sort));
+  const columns = useVisibleColumns(inventoryColumns, buildColumns(scopeLabel, holderScope, sort));
   const navigate = useNavigate();
 
   function openInventoryCard(inventoryId: string): void {

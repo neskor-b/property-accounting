@@ -1,10 +1,7 @@
-import type { ColumnChoice } from '../../../renderer/lib/components';
+import { defineTableColumns } from '../../../renderer/lib/table-columns';
 
-/** Identifies the inventory list for the remembered choice of visible columns. */
-export const inventoryTableId = 'inventory.list';
-
-/** Column header text, one per column key; the table adds the holder-scope suffix itself. */
-export const inventoryColumnLabels = {
+/** Column keys and header text of the inventory list; the table adds the holder-scope suffix. */
+export const inventoryColumns = defineTableColumns('inventory.list', {
   name: 'Найменування',
   inventoryNumber: 'Інвентарний номер',
   book: 'Книга',
@@ -12,8 +9,4 @@ export const inventoryColumnLabels = {
   quantity: 'Кількість',
   unitPrice: 'Ціна за одиницю',
   value: 'Загальна вартість',
-} as const;
-
-export const inventoryColumnChoices: readonly ColumnChoice[] = Object.entries(
-  inventoryColumnLabels,
-).map(([key, label]) => ({ key, label }));
+});

@@ -1,25 +1,21 @@
 import { Button, Checkbox, Flex, Popover } from 'antd';
 import { TableOutlined } from '@ant-design/icons';
+import type { TableColumns } from '../../table-columns';
 import { useColumnVisibility } from '../../use-column-visibility';
 
-export type ColumnChoice = {
-  readonly key: string;
-  readonly label: string;
-};
-
 type ColumnPickerProps = {
-  readonly tableId: string;
-  readonly columns: readonly ColumnChoice[];
+  readonly table: TableColumns;
 };
 
 /**
- * A «Колонки» button with a checkbox per column of the table `tableId`. It carries no layout of
- * its own: the screen places it wherever it belongs. The table applies the choice through
- * `useVisibleColumns` with the same `tableId`; the last visible column cannot be unchecked.
+ * A «Колонки» button with a checkbox per column listed in `table`. It carries no layout of its
+ * own: the screen places it wherever it belongs. The table applies the choice through
+ * `useVisibleColumns` with the same `table`; the last visible column cannot be unchecked.
  */
-export function ColumnPicker({ tableId, columns }: ColumnPickerProps) {
-  const { hiddenKeys, setColumnShown, showAllColumns } = useColumnVisibility(tableId);
-  const shownCount = columns.filter((column) => !hiddenKeys.has(column.key)).length;
+export function ColumnPicker({ table }: ColumnPickerProps) {
+  const { hiddenKeys, setColumnShown, showAllColumns } = useColumnVisibility(table);
+  const choices = Object.entries(table.labels);
+  const shownCount = choices.filter(([key]) => !hiddenKeys.has(key)).length;
 
   return (
     <Popover
@@ -27,16 +23,16 @@ export function ColumnPicker({ tableId, columns }: ColumnPickerProps) {
       placement="bottomRight"
       content={
         <Flex vertical gap="small">
-          {columns.map((column) => {
-            const shown = !hiddenKeys.has(column.key);
+          {choices.map(([key, label]) => {
+            const shown = !hiddenKeys.has(key);
             return (
               <Checkbox
-                key={column.key}
+                key={key}
                 checked={shown}
                 disabled={shown && shownCount === 1}
-                onChange={(event) => setColumnShown(column.key, event.target.checked)}
+                onChange={(event) => setColumnShown(key, event.target.checked)}
               >
-                {column.label}
+                {label}
               </Checkbox>
             );
           })}

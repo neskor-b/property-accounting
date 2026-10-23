@@ -1,11 +1,12 @@
 import { Alert, Button, Flex, Space } from 'antd';
 import { Link, useLinkProps } from '@tanstack/react-router';
 import { RendererError } from '../../../../renderer/lib/invoke-accounting-api';
+import { documentColumns } from '../../model/document-table-columns';
 import { useDocumentSearch } from '../../model/useDocumentSearch';
 import { DocumentFilterChips } from '../../ui/DocumentFilterChips';
 import { DocumentFilterDrawer } from '../../ui/DocumentFilterDrawer';
 import { DocumentTable } from '../../ui/DocumentTable';
-import { Page, RouteSearchField } from '../../../../renderer/lib/components';
+import { ColumnPicker, Page, RouteSearchField } from '../../../../renderer/lib/components';
 
 const searchFieldLabel = 'Номер документа або номер запису в журналі';
 
@@ -42,7 +43,10 @@ export function DocumentsPage() {
       <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
         <Flex gap="middle" align="center" justify="space-between">
           <RouteSearchField label={searchFieldLabel} routeText={query} onCommit={commitQuery} />
-          <DocumentFilterDrawer filters={filters} onApply={applyFilters} />
+          <Flex gap="small">
+            <ColumnPicker table={documentColumns} />
+            <DocumentFilterDrawer filters={filters} onApply={applyFilters} />
+          </Flex>
         </Flex>
 
         <DocumentFilterChips

@@ -7,6 +7,8 @@ import type { OperationJournalRowDto } from '../../../../shared/operations/contr
 import { formatShareState } from '../../../inventory';
 import { formatDate } from '../../../../renderer/lib/format-date';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
+import { useVisibleColumns } from '../../../../renderer/lib/use-column-visibility';
+import { operationColumns } from '../../model/operation-table-columns';
 
 type OperationTableProps = {
   readonly operations: readonly OperationJournalRowDto[];
@@ -62,14 +64,21 @@ function movementLabel(operation: OperationJournalRowDto): string {
 
 const columns: ColumnsType<OperationJournalRowDto> = [
   {
-    title: 'Дата',
+    key: 'date',
+    title: operationColumns.labels.date,
     dataIndex: 'operationDate',
     width: 112,
     render: (date: string) => formatDate(date),
   },
-  { title: 'Тип операції', dataIndex: 'operationTypeName', width: 170 },
   {
-    title: 'Стан',
+    key: 'type',
+    title: operationColumns.labels.type,
+    dataIndex: 'operationTypeName',
+    width: 170,
+  },
+  {
+    key: 'state',
+    title: operationColumns.labels.state,
     width: 112,
     render: (_: unknown, operation) =>
       operation.state === 'POSTED' ? (
@@ -83,21 +92,25 @@ const columns: ColumnsType<OperationJournalRowDto> = [
       ),
   },
   {
-    title: 'Позначки',
+    key: 'tags',
+    title: operationColumns.labels.tags,
     render: (_: unknown, operation: OperationJournalRowDto) => <TagChips labels={operation.tags} />,
   },
   {
-    title: 'Документ-підстава',
+    key: 'document',
+    title: operationColumns.labels.document,
     width: 196,
     render: (_: unknown, operation) => documentLabel(operation),
   },
   {
-    title: 'Рух / зміна стану',
+    key: 'movement',
+    title: operationColumns.labels.movement,
     width: 288,
     render: (_: unknown, operation) => movementLabel(operation),
   },
   {
-    title: 'Позиції',
+    key: 'lineCount',
+    title: operationColumns.labels.lineCount,
     width: 112,
     render: (_: unknown, operation) => formatUkrainianCount(operation.lineCount, positionForms),
   },
@@ -115,6 +128,7 @@ export function OperationTable({
   emptyAction,
 }: OperationTableProps) {
   const navigate = useNavigate();
+  const visibleColumns = useVisibleColumns(operationColumns, columns);
 
   function openOperationCard(operationId: string): void {
     navigate({ to: '/operations/$operationId', params: { operationId } });
@@ -149,7 +163,7 @@ export function OperationTable({
   return (
     <Table
       rowKey="id"
-      columns={columns}
+      columns={visibleColumns}
       dataSource={operations}
       loading={{ spinning: loading, description: 'Завантаження журналу операцій…' }}
       locale={{
