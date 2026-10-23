@@ -210,7 +210,7 @@ describe('controlled service-date transition', () => {
       ok: false,
       error: { code: 'TRANSITION_SOURCE_INVALID' },
     });
-    expect(sqlite.serialize()).toEqual(before);
+    expect(sqlite.serialize().equals(before)).toBe(true);
   });
   it('draft overflow rolls back every schema and journal change', async () => {
     const sqlite = legacy();
@@ -223,7 +223,7 @@ describe('controlled service-date transition', () => {
       ok: false,
       error: { code: 'TRANSITION_QUANTITY_OVERFLOW' },
     });
-    expect(sqlite.serialize()).toEqual(before);
+    expect(sqlite.serialize().equals(before)).toBe(true);
   });
   it('verification refuses missing merged provenance and rolls back the complete transition', async () => {
     const sqlite = legacy();
@@ -245,7 +245,7 @@ describe('controlled service-date transition', () => {
         new DamagedOrigins(),
       ).execute(),
     ).toMatchObject({ ok: false, error: { code: 'TRANSITION_VERIFICATION_FAILED' } });
-    expect(sqlite.serialize()).toEqual(before);
+    expect(sqlite.serialize().equals(before)).toBe(true);
   });
   it('holder total mismatch rolls back conversion', async () => {
     const sqlite = legacy();
@@ -255,7 +255,7 @@ describe('controlled service-date transition', () => {
       ok: false,
       error: { code: 'TRANSITION_VERIFICATION_FAILED' },
     });
-    expect(sqlite.serialize()).toEqual(before);
+    expect(sqlite.serialize().equals(before)).toBe(true);
   });
   it('current schema returns ALREADY_CURRENT without writes', async () => {
     const sqlite = database();
@@ -265,7 +265,7 @@ describe('controlled service-date transition', () => {
       ok: true,
       value: { status: 'ALREADY_CURRENT', operationCount: 0, balanceCount: 0 },
     });
-    expect(sqlite.serialize()).toEqual(before);
+    expect(sqlite.serialize().equals(before)).toBe(true);
   });
   it.each(['LEGACY', 'CURRENT'] as const)(
     'refuses a %s source missing a required unrelated table without publishing output',
@@ -281,13 +281,13 @@ describe('controlled service-date transition', () => {
         ok: false,
         error: { code: 'TRANSITION_SCHEMA_UNSUPPORTED' },
       });
-      expect(sqlite.serialize()).toEqual(candidateBefore);
+      expect(sqlite.serialize().equals(candidateBefore)).toBe(true);
       sqlite.close();
       const sourceBefore = readFileSync(source);
       expect(
         await transitionServiceDateSource({ sourcePath: source, outputPath: output }),
       ).toMatchObject({ ok: false, error: { code: 'TRANSITION_SCHEMA_UNSUPPORTED' } });
-      expect(readFileSync(source)).toEqual(sourceBefore);
+      expect(readFileSync(source).equals(sourceBefore)).toBe(true);
       expect(() => readFileSync(output)).toThrow();
     },
   );
@@ -307,7 +307,7 @@ describe('controlled service-date transition', () => {
         new MissingRequiredTable(),
       ).execute(),
     ).toMatchObject({ ok: false, error: { code: 'TRANSITION_VERIFICATION_FAILED' } });
-    expect(sqlite.serialize()).toEqual(before);
+    expect(sqlite.serialize().equals(before)).toBe(true);
   });
   it('unsupported schema is refused', async () => {
     const sqlite = legacy();
@@ -330,8 +330,8 @@ describe('controlled service-date transition', () => {
     expect(
       await transitionServiceDateSource({ sourcePath: source, outputPath: output }),
     ).toMatchObject({ ok: true });
-    expect(readFileSync(source)).toEqual(before);
-    expect(readFileSync(`${source}-wal`)).toEqual(wal);
+    expect(readFileSync(source).equals(before)).toBe(true);
+    expect(readFileSync(`${source}-wal`).equals(wal)).toBe(true);
     const sealed = decodeBackupContainer(readFileSync(output), {
       supportsSchemaStamp: (stamp) => stamp === 5,
     });
@@ -360,7 +360,7 @@ describe('controlled service-date transition', () => {
     expect(
       await transitionServiceDateSource({ sourcePath: source, outputPath: output }),
     ).toMatchObject({ ok: false, error: { code: 'TRANSITION_SOURCE_INVALID' } });
-    expect(readFileSync(source)).toEqual(before);
+    expect(readFileSync(source).equals(before)).toBe(true);
     expect(() => readFileSync(output)).toThrow();
   });
   it('never overwrites an existing output', async () => {
@@ -413,12 +413,12 @@ it('refuses above-limit editable draft sums with rollback and no sealed output',
     ok: false,
     error: { code: 'TRANSITION_QUANTITY_OVERFLOW' },
   });
-  expect(sqlite.serialize()).toEqual(candidateBefore);
+  expect(sqlite.serialize().equals(candidateBefore)).toBe(true);
   sqlite.close();
   const sourceBefore = readFileSync(source);
   expect(
     await transitionServiceDateSource({ sourcePath: source, outputPath: output }),
   ).toMatchObject({ ok: false, error: { code: 'TRANSITION_QUANTITY_OVERFLOW' } });
-  expect(readFileSync(source)).toEqual(sourceBefore);
+  expect(readFileSync(source).equals(sourceBefore)).toBe(true);
   expect(() => readFileSync(output)).toThrow();
 });
