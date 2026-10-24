@@ -64,16 +64,19 @@ export function BalanceAnalyticsPanel({
             <RelationshipPanel
               overview={overview}
               selection={selection}
-              presentation={relationshipPresentation}
-              isError={relationships.isError}
-              isFetching={relationships.isFetching}
-              refetch={relationships.refetch}
-              onDimensionChange={onRelationshipDimensionChange}
-              onSwap={onSwapRelationshipDimensions}
-              onSortChange={(relationshipSort: HomeRelationshipSort) =>
-                onSelectionChange({ relationshipSort })
-              }
-              onPageChange={(relationshipPage) => onSelectionChange({ relationshipPage })}
+              request={{
+                presentation: relationshipPresentation,
+                isError: relationships.isError,
+                isFetching: relationships.isFetching,
+                refetch: relationships.refetch,
+              }}
+              actions={{
+                onDimensionChange: onRelationshipDimensionChange,
+                onSwap: onSwapRelationshipDimensions,
+                onSortChange: (relationshipSort: HomeRelationshipSort) =>
+                  onSelectionChange({ relationshipSort }),
+                onPageChange: (relationshipPage) => onSelectionChange({ relationshipPage }),
+              }}
             />
           ),
         },

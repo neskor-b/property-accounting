@@ -8,6 +8,17 @@ const homeDimensionSearchSchema = z.enum([
   'PERSON',
   'SERVICE',
 ]);
+const invalidRelationshipDimension = 'INVALID_RELATIONSHIP_DIMENSION' as const;
+const relationshipDimensionSearchSchema = z
+  .unknown()
+  .optional()
+  .transform((value) => {
+    if (value === undefined) {
+      return undefined;
+    }
+    const parsed = homeDimensionSearchSchema.safeParse(value);
+    return parsed.success ? parsed.data : invalidRelationshipDimension;
+  });
 
 /** Home choices belong to history; malformed links fall back to the initial view. */
 export const homeSearchParamsSchema = z
@@ -20,8 +31,8 @@ export const homeSearchParamsSchema = z
     metric: z.enum(['VALUE', 'POSITIONS']).catch('VALUE').default('VALUE'),
     view: z.enum(['BAR', 'DONUT', 'TABLE']).catch('BAR').default('BAR'),
     page: z.number().int().positive().catch(1).default(1),
-    relationshipPrimary: homeDimensionSearchSchema.catch('SOURCE').default('SOURCE'),
-    relationshipSecondary: homeDimensionSearchSchema.catch('PERSON').default('PERSON'),
+    relationshipPrimary: relationshipDimensionSearchSchema,
+    relationshipSecondary: relationshipDimensionSearchSchema,
     relationshipSort: z
       .enum(['RELATIONS', 'POSITIONS', 'VALUE'])
       .catch('RELATIONS')
@@ -32,14 +43,18 @@ export const homeSearchParamsSchema = z
       .optional()
       .catch(undefined),
   })
-  .transform((selection) =>
-    selection.relationshipPrimary === selection.relationshipSecondary
+  .transform((selection) => {
+    const relationshipPrimary = selection.relationshipPrimary ?? 'SOURCE';
+    const relationshipSecondary = selection.relationshipSecondary ?? 'PERSON';
+    return relationshipPrimary === invalidRelationshipDimension ||
+      relationshipSecondary === invalidRelationshipDimension ||
+      relationshipPrimary === relationshipSecondary
       ? {
           ...selection,
           relationshipPrimary: 'SOURCE' as const,
           relationshipSecondary: 'PERSON' as const,
         }
-      : selection,
-  );
+      : { ...selection, relationshipPrimary, relationshipSecondary };
+  });
 /** Validated route choices, without any server or component state. */
 export type HomeSelection = z.infer<typeof homeSearchParamsSchema>;

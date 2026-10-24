@@ -15,27 +15,14 @@ type RelationshipPresentation = {
   readonly page: number;
 };
 
-const dimensions = Object.keys(dimensionLabels) as HomeDistributionDimension[];
-
-/** Owns the controls and local request states for the selected relationship pair. */
-export function RelationshipPanel({
-  overview,
-  selection,
-  presentation,
-  isError,
-  isFetching,
-  refetch,
-  onDimensionChange,
-  onSwap,
-  onSortChange,
-  onPageChange,
-}: {
-  readonly overview: HomeOverviewDto;
-  readonly selection: HomeSelection;
+type RelationshipRequestState = {
   readonly presentation: RelationshipPresentation | undefined;
   readonly isError: boolean;
   readonly isFetching: boolean;
   readonly refetch: () => unknown;
+};
+
+type RelationshipActions = {
   readonly onDimensionChange: (
     slot: 'PRIMARY' | 'SECONDARY',
     dimension: HomeDistributionDimension,
@@ -43,12 +30,32 @@ export function RelationshipPanel({
   readonly onSwap: () => void;
   readonly onSortChange: (sort: HomeRelationshipSort) => void;
   readonly onPageChange: (page: number) => void;
+};
+
+const dimensions = Object.keys(dimensionLabels) as HomeDistributionDimension[];
+const relationshipOptions = dimensions.map((value) => ({
+  value,
+  label: dimensionLabels[value],
+}));
+
+/** Owns the controls and local request states for the selected relationship pair. */
+export function RelationshipPanel({
+  overview,
+  selection,
+  request,
+  actions,
+}: {
+  readonly overview: HomeOverviewDto;
+  readonly selection: HomeSelection;
+  readonly request: RelationshipRequestState;
+  readonly actions: RelationshipActions;
 }) {
+  const { presentation, isError, isFetching, refetch } = request;
+  const { onDimensionChange, onSwap, onSortChange, onPageChange } = actions;
   const optionsFor = (disabled: HomeDistributionDimension) =>
-    dimensions.map((value) => ({
-      value,
-      label: dimensionLabels[value],
-      disabled: value === disabled,
+    relationshipOptions.map((option) => ({
+      ...option,
+      disabled: option.value === disabled,
     }));
   return (
     <Flex vertical gap="middle">
@@ -58,7 +65,7 @@ export function RelationshipPanel({
           <Select
             aria-label="Основний вимір"
             value={selection.relationshipPrimary}
-            options={optionsFor(selection.relationshipSecondary)}
+            options={relationshipOptions}
             onChange={(dimension) => onDimensionChange('PRIMARY', dimension)}
             style={{ minWidth: 220 }}
           />
@@ -108,11 +115,13 @@ export function RelationshipPanel({
           <RelationshipTable
             key={`${selection.relationshipPrimary}:${selection.relationshipSecondary}`}
             groups={presentation.sortedGroups}
-            primaryDimension={selection.relationshipPrimary}
-            secondaryDimension={selection.relationshipSecondary}
+            selection={{
+              primaryDimension: selection.relationshipPrimary,
+              secondaryDimension: selection.relationshipSecondary,
+              sort: selection.relationshipSort,
+              page: presentation.page,
+            }}
             totalValueMinor={overview.summary.totalValueMinor}
-            sort={selection.relationshipSort}
-            page={presentation.page}
             loading={isFetching}
             onSortChange={onSortChange}
             onPageChange={onPageChange}

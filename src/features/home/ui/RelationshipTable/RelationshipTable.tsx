@@ -22,6 +22,13 @@ type RelationshipTableRow = {
   readonly children?: readonly RelationshipTableRow[];
 };
 
+type RelationshipTableSelection = {
+  readonly primaryDimension: HomeDistributionDimension;
+  readonly secondaryDimension: HomeDistributionDimension;
+  readonly sort: HomeRelationshipSort;
+  readonly page: number;
+};
+
 function isRelationshipSort(value: unknown): value is HomeRelationshipSort {
   return value === 'RELATIONS' || value === 'POSITIONS' || value === 'VALUE';
 }
@@ -29,25 +36,20 @@ function isRelationshipSort(value: unknown): value is HomeRelationshipSort {
 /** Renders exact two-dimensional intersections as standard Ant Design tree data. */
 export function RelationshipTable({
   groups,
-  primaryDimension,
-  secondaryDimension,
+  selection,
   totalValueMinor,
-  sort,
-  page,
   loading,
   onSortChange,
   onPageChange,
 }: {
   readonly groups: readonly HomeRelationshipGroupDto[];
-  readonly primaryDimension: HomeDistributionDimension;
-  readonly secondaryDimension: HomeDistributionDimension;
+  readonly selection: RelationshipTableSelection;
   readonly totalValueMinor: number;
-  readonly sort: HomeRelationshipSort;
-  readonly page: number;
   readonly loading: boolean;
   readonly onSortChange: (sort: HomeRelationshipSort) => void;
   readonly onPageChange: (page: number) => void;
 }) {
+  const { primaryDimension, secondaryDimension, sort, page } = selection;
   const [expandedKeys, setExpandedKeys] = useState<readonly Key[]>([]);
   const rows: readonly RelationshipTableRow[] = groups.map((group) => {
     const primarySelection = {
