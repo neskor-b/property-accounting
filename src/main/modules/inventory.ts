@@ -32,11 +32,11 @@ export type InventoryModule = {
     'create' | 'update' | 'archive' | 'createInTransaction'
   >;
   readonly documents: Pick<InventoryDocumentCommands<BetterSqlite3.Database>, 'attach' | 'detach'>;
-  readonly queries: Pick<InventoryQueries, 'search' | 'getCard' | 'getShares'>;
+  readonly queries: Pick<InventoryQueries, 'search' | 'getCard' | 'getShares' | 'filterOptions'>;
   readonly export: Pick<InventoryExport, 'execute'>;
-  readonly asOfQueries: Pick<InventoryAsOfQueries, 'search'>;
+  readonly asOfQueries: Pick<InventoryAsOfQueries, 'search' | 'filterOptions'>;
   readonly asOfExport: Pick<InventoryAsOfExport, 'execute'>;
-  readonly turnoverQueries: Pick<InventoryTurnoverQueries, 'search'>;
+  readonly turnoverQueries: Pick<InventoryTurnoverQueries, 'search' | 'filterOptions'>;
   readonly turnoverExport: Pick<InventoryTurnoverExport, 'execute'>;
   readonly files: Pick<
     ModuleContext['dialogs'] & ModuleContext['exportedFiles'],
@@ -113,6 +113,7 @@ export function registerInventoryIpc(handle: Handle, module: InventoryModule): v
     }
     return exported;
   });
+  handle(inventoryChannels.filterOptions, (request) => module.queries.filterOptions(request));
   handle(inventoryChannels.searchAsOf, (request) => module.asOfQueries.search(request));
   handle(inventoryChannels.exportAsOf, async ({ asOf, holderScope, ...filters }) => {
     const exported = await module.asOfExport.execute({
@@ -126,6 +127,9 @@ export function registerInventoryIpc(handle: Handle, module: InventoryModule): v
     }
     return exported;
   });
+  handle(inventoryChannels.filterOptionsAsOf, (request) =>
+    module.asOfQueries.filterOptions(request),
+  );
   handle(inventoryChannels.searchTurnover, (request) => module.turnoverQueries.search(request));
   handle(inventoryChannels.exportTurnover, async (request) => {
     const exported = await module.turnoverExport.execute({
@@ -137,6 +141,9 @@ export function registerInventoryIpc(handle: Handle, module: InventoryModule): v
     }
     return exported;
   });
+  handle(inventoryChannels.filterOptionsTurnover, (request) =>
+    module.turnoverQueries.filterOptions(request),
+  );
   handle(inventoryChannels.openExport, async ({ filePath }) => {
     const opened = await module.files.openExportedFile(filePath);
     return opened.status === 'REFUSED'

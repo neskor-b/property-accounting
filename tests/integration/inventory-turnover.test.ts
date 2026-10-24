@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { normalizeInventorySearch } from '../../src/application/inventory/inventory-filters';
+import { InventoryTurnoverQueries } from '../../src/application/inventory/inventory-turnover';
 import type {
   InventoryTurnoverFilters,
   InventoryTurnoverPeriod,
@@ -569,5 +570,20 @@ describe('filter options', () => {
         }
       }
     }
+  });
+});
+
+describe('InventoryTurnoverQueries.filterOptions', () => {
+  it('a reversed period fails before any read', async () => {
+    const { reader } = fixture();
+    const queries = new InventoryTurnoverQueries(reader, () => '2026-10-05');
+
+    const result = await queries.filterOptions({
+      query: '',
+      from: '2026-03-31',
+      to: '2026-03-01',
+    });
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'TURNOVER_PERIOD_REVERSED' } });
   });
 });

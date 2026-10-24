@@ -6,6 +6,8 @@ import type {
   InventoryAsOfPageDto,
   InventoryAsOfSearchRequest,
   InventoryExportOutcomeDto,
+  InventoryFilterOptionsAsOfRequest,
+  InventoryFilterOptionsDto,
 } from '../../shared/inventory/contract';
 import type { DocumentQueries } from '../documents/document-queries';
 import type { ReferenceQuery } from '../references/reference-query';
@@ -59,6 +61,16 @@ export class InventoryAsOfQueries {
     if (!date.ok) return date;
     const { asOf, ...search } = request;
     return this.reader.search(normalizeInventorySearch(search), asOf);
+  }
+
+  /** `InventoryQueries.filterOptions` over the balances the date's journal nets to. `AS_OF_DATE_INVALID` and `AS_OF_DATE_IN_FUTURE` come before any read. */
+  public async filterOptions(
+    request: InventoryFilterOptionsAsOfRequest,
+  ): Promise<Result<InventoryFilterOptionsDto, InventoryFailure>> {
+    const date = checkAsOfDate(request.asOf, this.today());
+    if (!date.ok) return date;
+    const { asOf, ...filters } = request;
+    return this.reader.filterOptions(normalizeInventoryFilters(filters), asOf);
   }
 }
 

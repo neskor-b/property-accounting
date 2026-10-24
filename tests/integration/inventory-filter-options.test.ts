@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
+import { InventoryAsOfQueries } from '../../src/application/inventory/inventory-as-of';
 import type { InventoryFilters } from '../../src/application/inventory/ports';
 import { SqliteInventoryAsOfReader } from '../../src/infrastructure/database/inventory/sqlite-inventory-as-of-reader';
 import { createInventory, searchInventory, type TestInventory } from '../support/create-inventory';
@@ -80,7 +81,7 @@ function narrowedToOption(
   referenceId: string | null,
 ): InventorySearchRequest {
   const field = searchFieldOf[dimension];
-  const value = dimension === 'LOCATION' ? referenceId ?? undefined : referenceId;
+  const value = dimension === 'LOCATION' ? (referenceId ?? undefined) : referenceId;
   return { ...filters, [field]: value, limit: 200, offset: 0 } as InventorySearchRequest;
 }
 
@@ -156,9 +157,7 @@ describe('inventory filter options', () => {
       const result = options(inventory, filters);
       for (const dimension of ['BOOK', 'CATEGORY', 'SOURCE', 'LOCATION', 'PERSON'] as const) {
         for (const option of result[dimension]) {
-          expect(option.cardCount, `${dimension}/${String(option.referenceId)}`).toBeGreaterThan(
-            0,
-          );
+          expect(option.cardCount, `${dimension}/${String(option.referenceId)}`).toBeGreaterThan(0);
           const page = await searchInventory(
             inventory,
             narrowedToOption(filters, dimension, option.referenceId),
@@ -244,5 +243,29 @@ describe('inventory filter options as of a date', () => {
 
     expect(before.value.LOCATION).toEqual([{ referenceId: 'loc-1', cardCount: 1 }]);
     expect(after.value.LOCATION).toEqual([{ referenceId: 'loc-2', cardCount: 1 }]);
+  });
+});
+
+describe('InventoryAsOfQueries.filterOptions', () => {
+  it('an as-of request with a future date fails before any read', async () => {
+    const context = openDatabase(':memory:');
+    contexts.push(context);
+    const reader = new SqliteInventoryAsOfReader(context.sqlite);
+    const queries = new InventoryAsOfQueries(reader, () => '2026-10-05');
+
+    const result = await queries.filterOptions({ query: '', asOf: '2026-10-06' });
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'AS_OF_DATE_IN_FUTURE' } });
+  });
+
+  it('an as-of request with a date that is not on the calendar fails before any read', async () => {
+    const context = openDatabase(':memory:');
+    contexts.push(context);
+    const reader = new SqliteInventoryAsOfReader(context.sqlite);
+    const queries = new InventoryAsOfQueries(reader, () => '2026-10-05');
+
+    const result = await queries.filterOptions({ query: '', asOf: '2026-02-30' });
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'AS_OF_DATE_INVALID' } });
   });
 });
