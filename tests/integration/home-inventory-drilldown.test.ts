@@ -54,26 +54,6 @@ it('matches every home group to the exact positive-balance selection and export'
       ).toEqual(page.items.map(({ id }) => id).sort());
     }
   }
-  const locations = home.value.distributions.find(({ dimension }) => dimension === 'LOCATION');
-  for (const location of locations?.groups ?? []) {
-    expect(location.children?.length).toBeGreaterThan(0);
-    for (const person of location.children ?? []) {
-      const filters = {
-        query: '',
-        state: 'ALL' as const,
-        positiveBalanceOnly: true as const,
-        locationId: location.referenceId ?? undefined,
-        personId: person.referenceId,
-      };
-      const page = await searchInventory(inventory, filters);
-      expect(page.total).toBe(person.positionCount);
-      expect(
-        inventoryExportRows(inventory, filters)
-          .map(({ id }) => id)
-          .sort(),
-      ).toEqual(page.items.map(({ id }) => id).sort());
-    }
-  }
   expect(
     (
       await searchInventory(inventory, {

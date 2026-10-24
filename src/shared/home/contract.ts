@@ -92,6 +92,24 @@ export const homeChannels = {
 /** Six current-balance dimensions; group keys are stable within a dimension. */
 export type HomeDistributionDimension =
   'SOURCE' | 'CATEGORY' | 'BOOK' | 'LOCATION' | 'PERSON' | 'SERVICE';
+/** One secondary group inside a current-balance relationship. */
+export type HomeRelationshipChildDto = HomeValueDistributionDto & {
+  readonly key: string;
+  readonly isMissing: boolean;
+};
+/** One primary group and its exact secondary current-balance intersections. */
+export type HomeRelationshipGroupDto = HomeValueDistributionDto & {
+  readonly key: string;
+  readonly isMissing: boolean;
+  readonly relatedCount: number;
+  readonly children: readonly HomeRelationshipChildDto[];
+};
+/** One ordered pair of current-balance dimensions. */
+export type HomeRelationshipsDto = {
+  readonly primaryDimension: HomeDistributionDimension;
+  readonly secondaryDimension: HomeDistributionDimension;
+  readonly groups: readonly HomeRelationshipGroupDto[];
+};
 /** A distinct-position group with exactly allocated integer money. */
 export type HomeDistributionRowDto = HomeValueDistributionDto & {
   readonly key: string;

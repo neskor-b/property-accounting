@@ -1,5 +1,6 @@
 import { documentAttentionPredicate } from '../documents/document-attention-predicate';
-import { aggregateHomeBalances, type HomeBalanceRow } from './aggregate-home-balances';
+import { aggregateHomeBalances } from './aggregate-home-balances';
+import type { HomeBalanceRow } from './home-balance-row';
 import type BetterSqlite3 from 'better-sqlite3';
 import { readCatalogOrFailure, readOrStorageFailure } from '../read-or-storage-failure';
 import type { Result } from '../../../domain/result';
