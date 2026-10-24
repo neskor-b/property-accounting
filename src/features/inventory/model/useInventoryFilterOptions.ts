@@ -45,8 +45,9 @@ function filterOptionsRequestFrom(input: SettledFilterInput): InventoryFilterOpt
  * Settles `draft` and `selection` for 250 ms before requesting a count, so typing in the panel
  * does not fire one per keystroke. While `isOpen` is `false`, no request is made and `counts` is
  * `undefined`. `error` is the query's transport failure, if any — the caller decides how to show
- * it (a toast via `useQueryFailureNotice`, typically), while `counts` keeps the previous result in
- * the meantime so option groups do not flicker.
+ * it (a toast via `useQueryFailureNotice`, typically). `counts` keeps the previous result while a
+ * request is pending so option groups do not flicker, but becomes `undefined` after a failure so
+ * the caller falls back to the complete flat reference catalog instead of stale count groups.
  */
 export function useInventoryFilterOptions(input: {
   readonly selection: InventoryFilterSelection;
@@ -67,5 +68,5 @@ export function useInventoryFilterOptions(input: {
   );
 
   const { data, error } = useInventoryFilterOptionsQuery(request);
-  return { counts: data, error };
+  return { counts: request !== null && error === null ? data : undefined, error };
 }

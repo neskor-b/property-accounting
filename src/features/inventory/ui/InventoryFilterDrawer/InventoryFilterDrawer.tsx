@@ -59,15 +59,16 @@ function toAntdOptions(options: FilterSelectOptions): AntdFilterOptions {
 
 type DimensionField = 'bookId' | 'categoryId' | 'sourceId' | 'locationId' | 'personId';
 
-/** One reference-backed field's draft key, catalog query and missing-reference label — the one
+/** One reference-backed field's draft key, catalog query and missing-reference behavior — the one
  * place the dimension → field/catalog/label mapping is written, shared by every field's options,
- * displayed value and (book aside) change handler. `missingLabel === null` also means this field
- * has no `'MISSING'` sentinel value — `LOCATION`, and every field once `TURNOVER` turns it off. */
+ * displayed value and (book aside) change handler. `missingLabel === null` means this field has no
+ * `'MISSING'` sentinel value; `clearedValue` independently preserves the route model's unset value. */
 type DimensionConfig = {
   readonly field: DimensionField;
   readonly ariaLabel: string;
   readonly reference: ReturnType<typeof useReferenceOptions>;
   readonly missingLabel: string | null;
+  readonly clearedValue: null | undefined;
 };
 
 function selectedValue(config: DimensionConfig, draft: InventoryFilterValues): string | undefined {
@@ -76,12 +77,20 @@ function selectedValue(config: DimensionConfig, draft: InventoryFilterValues): s
   return raw === null ? 'MISSING' : raw;
 }
 
-function withDimensionValue(
-  draft: InventoryFilterValues,
-  config: DimensionConfig,
-  value: string | undefined,
-): InventoryFilterValues {
-  const next = config.missingLabel === null ? (value ?? null) : value === 'MISSING' ? null : value;
+function withDimensionValue(input: {
+  readonly draft: InventoryFilterValues;
+  readonly config: DimensionConfig;
+  readonly value: string | undefined;
+}): InventoryFilterValues {
+  const { draft, config, value } = input;
+  const next =
+    value === undefined
+      ? config.clearedValue
+      : value === 'MISSING'
+        ? config.missingLabel === null
+          ? config.clearedValue
+          : null
+        : value;
   // `config.field` is only known at runtime, so TypeScript cannot check it against the specific
   // field's own type; `selectedValue` and the branch above are what keep `next` valid for it.
   return { ...draft, [config.field]: next } as InventoryFilterValues;
@@ -123,30 +132,35 @@ export function InventoryFilterDrawer({ filters, onApply, selection }: Inventory
       ariaLabel: 'Книга обліку',
       reference: books,
       missingLabel: showsServiceState ? 'Не зазначено' : null,
+      clearedValue: undefined,
     },
     CATEGORY: {
       field: 'categoryId',
       ariaLabel: 'Категорія',
       reference: categories,
       missingLabel: showsServiceState ? 'Не зазначено' : null,
+      clearedValue: undefined,
     },
     SOURCE: {
       field: 'sourceId',
       ariaLabel: 'Джерело',
       reference: sources,
       missingLabel: showsServiceState ? 'Не зазначено' : null,
+      clearedValue: undefined,
     },
     LOCATION: {
       field: 'locationId',
       ariaLabel: 'Місце зберігання',
       reference: locations,
       missingLabel: null,
+      clearedValue: null,
     },
     PERSON: {
       field: 'personId',
       ariaLabel: 'Відповідальна особа',
       reference: persons,
       missingLabel: showsServiceState ? 'Не закріплено' : null,
+      clearedValue: undefined,
     },
   };
 
@@ -232,7 +246,10 @@ export function InventoryFilterDrawer({ filters, onApply, selection }: Inventory
           options={optionsFor('BOOK')}
           // Special, unlike the other reference fields: picking a book also resets the sheet.
           onChange={(value) =>
-            setDraft({ ...withDimensionValue(draft, dimensionConfigs.BOOK, value), sheet: '' })
+            setDraft({
+              ...withDimensionValue({ draft, config: dimensionConfigs.BOOK, value }),
+              sheet: '',
+            })
           }
         />
         {draft.bookId && (
@@ -256,7 +273,7 @@ export function InventoryFilterDrawer({ filters, onApply, selection }: Inventory
           // Deactivated categories stay selectable for the same reason as the book field above.
           options={optionsFor('CATEGORY')}
           onChange={(value) =>
-            setDraft(withDimensionValue(draft, dimensionConfigs.CATEGORY, value))
+            setDraft(withDimensionValue({ draft, config: dimensionConfigs.CATEGORY, value }))
           }
         />
         <Select
@@ -270,7 +287,9 @@ export function InventoryFilterDrawer({ filters, onApply, selection }: Inventory
           value={selectedValue(dimensionConfigs.SOURCE, draft)}
           // Deactivated sources stay selectable for the same reason as the book field above.
           options={optionsFor('SOURCE')}
-          onChange={(value) => setDraft(withDimensionValue(draft, dimensionConfigs.SOURCE, value))}
+          onChange={(value) =>
+            setDraft(withDimensionValue({ draft, config: dimensionConfigs.SOURCE, value }))
+          }
         />
         <Select
           aria-label={dimensionConfigs.LOCATION.ariaLabel}
@@ -284,7 +303,7 @@ export function InventoryFilterDrawer({ filters, onApply, selection }: Inventory
           // Deactivated locations stay selectable for the same reason as the book field above.
           options={optionsFor('LOCATION')}
           onChange={(value) =>
-            setDraft(withDimensionValue(draft, dimensionConfigs.LOCATION, value))
+            setDraft(withDimensionValue({ draft, config: dimensionConfigs.LOCATION, value }))
           }
         />
         <Select
@@ -299,7 +318,9 @@ export function InventoryFilterDrawer({ filters, onApply, selection }: Inventory
           // Deactivated responsible persons stay selectable for the same reason as the book field
           // above.
           options={optionsFor('PERSON')}
-          onChange={(value) => setDraft(withDimensionValue(draft, dimensionConfigs.PERSON, value))}
+          onChange={(value) =>
+            setDraft(withDimensionValue({ draft, config: dimensionConfigs.PERSON, value }))
+          }
         />
         <Select
           aria-label="Стан"
