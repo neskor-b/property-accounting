@@ -28,6 +28,7 @@ export const accountingSetupChapter: HelpChapter = {
       ],
       screenshots: [
         {
+          id: 'settings-operation-types',
           src: settingsOperationTypes,
           alt: 'Вкладка «Типи операцій» з кнопкою «Створити тип операції».',
         },
@@ -73,7 +74,11 @@ export const accountingSetupChapter: HelpChapter = {
         { text: 'Введіть назву й збережіть.' },
       ],
       screenshots: [
-        { src: settingsLocations, alt: 'Вкладка «Місця зберігання» з кнопкою «Додати місце».' },
+        {
+          id: 'settings-locations',
+          src: settingsLocations,
+          alt: 'Вкладка «Місця зберігання» з кнопкою «Додати місце».',
+        },
       ],
       result: 'Місце доступне у формах операцій. Непотрібне місце не видаляють, а деактивують.',
     },

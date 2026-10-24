@@ -1,7 +1,8 @@
 import { ArrowRightOutlined } from '@ant-design/icons';
-import { Image, Typography } from 'antd';
+import { Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import type { HelpTopic } from '../../model/help-topic';
+import { AnnotatedHelpScreenshot } from '../AnnotatedHelpScreenshot';
 import styles from './HelpTopicView.module.css';
 
 type HelpTopicViewProps = {
@@ -38,10 +39,7 @@ export function HelpTopicView({ topic }: HelpTopicViewProps) {
       </section>
 
       {topic.screenshots?.map((screenshot) => (
-        <figure key={screenshot.src} className={styles.figure}>
-          <Image src={screenshot.src} alt={screenshot.alt} />
-          <figcaption className={styles.caption}>{screenshot.alt}</figcaption>
-        </figure>
+        <AnnotatedHelpScreenshot key={screenshot.id} screenshot={screenshot} />
       ))}
 
       <section className={styles.section}>
