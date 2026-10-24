@@ -13,8 +13,10 @@ import {
   type TurnoverStatement,
 } from '../../../domain/inventory/turnover';
 import type { BalanceSnapshot } from '../../../domain/operations/balance-stages';
-import { err, ok, type Result } from '../../../domain/result';
+import { ok, type Result } from '../../../domain/result';
 import type {
+  InventoryFilterOptionDto,
+  InventoryFilterOptionsDto,
   InventoryTurnoverDto,
   InventoryTurnoverFiguresDto,
   InventoryTurnoverHolderDto,
@@ -78,6 +80,57 @@ function sumFigures(rows: readonly InventoryTurnoverFiguresDto[]): InventoryTurn
   };
 }
 
+/** The two card-level reference dimensions `cardCountsByAttribute` groups, and the two holder
+ * dimensions grouped from the statement's own rows — the five fields `filterOptions` answers. */
+type TurnoverReferenceDimension = 'BOOK' | 'CATEGORY' | 'SOURCE';
+type TurnoverHolderDimension = 'LOCATION' | 'PERSON';
+
+/** A card-level filter dropped for its own dimension before `cardsMatching` runs — the turnover
+ * equivalent of `dropOwnFilter` in `sqlite-inventory-reader.ts`, scoped to the fields this reader
+ * passes to `cardsMatching` (location and person are not card-level, so they are never dropped
+ * here). */
+const dropOwnCardFilter: Record<
+  TurnoverReferenceDimension,
+  (filters: InventoryTurnoverFilters) => InventoryTurnoverFilters
+> = {
+  BOOK: (filters) => ({ ...filters, bookId: undefined, sheet: undefined }),
+  CATEGORY: (filters) => ({ ...filters, categoryId: undefined }),
+  SOURCE: (filters) => ({ ...filters, sourceId: undefined }),
+};
+
+/** Whether a statement's holder row belongs to the selection a location/person filter names — the
+ * one predicate `itemOf` and `filterOptions` both apply, so counting a field's options and
+ * building the statement never disagree on what a holder filter means. */
+function holderRowMatches(
+  row: HolderTurnover,
+  filters: Pick<InventoryTurnoverFilters, 'locationId' | 'personId'>,
+): boolean {
+  return (
+    (!filters.locationId || row.holder.locationId === filters.locationId) &&
+    (filters.personId === undefined ||
+      (filters.personId === null
+        ? row.holder.personId === null
+        : row.holder.personId === filters.personId))
+  );
+}
+
+/** The statement's holder rows grouped by card once, so neither `itemOf` nor `filterOptions`
+ * filters the whole array again for every card. */
+function groupHoldersByItem(
+  rows: readonly HolderTurnover[],
+): Map<string, readonly HolderTurnover[]> {
+  const byItem = new Map<string, HolderTurnover[]>();
+  for (const row of rows) {
+    const existing = byItem.get(row.inventoryItemId);
+    if (existing) {
+      existing.push(row);
+    } else {
+      byItem.set(row.inventoryItemId, [row]);
+    }
+  }
+  return byItem;
+}
+
 /**
  * SQLite `InventoryTurnoverReader`: the journal's posted operations up to the end of the period
  * go through `turnoverOf`; cards come from the same filter code as the list, the holder filters
@@ -100,27 +153,61 @@ export class SqliteInventoryTurnoverReader implements InventoryTurnoverReader {
     return read.value;
   }
 
-  private build(
-    filters: InventoryTurnoverFilters,
+  /**
+   * How many cards each occurring value of book, category, source, location or person would
+   * leave in this same period's result, that field's own filter excluded — `filterOptions`'
+   * turnover equivalent. `turnoverOf` runs once and every dimension counts over its holder rows;
+   * `referenceId === null` never reaches the response, since the turnover screen has no "not
+   * named" option for any of the five fields.
+   */
+  public filterOptions(input: {
+    readonly filters: InventoryTurnoverFilters;
+    readonly period: InventoryTurnoverPeriod;
+  }): Result<InventoryFilterOptionsDto, InventoryAsOfReadFailure> {
+    const read = readCatalogOrFailure({
+      sqlite: this.sqlite,
+      read: () => this.buildFilterOptions(input.filters, input.period),
+    });
+    if (!read.ok) return read;
+    return read.value;
+  }
+
+  /** The period's turnover, built once for `build` and `buildFilterOptions` alike — a statement's
+   * journal read never runs twice for one call. */
+  private readTurnover(
     period: InventoryTurnoverPeriod,
-  ): Result<InventoryTurnoverDto, InventoryAsOfReadFailure> {
+  ): Result<TurnoverStatement, InventoryAsOfReadFailure> {
     const journal = new SqliteOperationJournal({
       createId: () => {
         throw new Error('A turnover read cannot create ids');
       },
     });
-    const turnover = turnoverOf({
+    return turnoverOf({
       operations: journal.readPostedUpTo(this.sqlite, period.to),
       periodStart: period.from,
       periodEnd: period.to,
     });
-    if (!turnover.ok) return err(turnover.error);
+  }
+
+  private build(
+    filters: InventoryTurnoverFilters,
+    period: InventoryTurnoverPeriod,
+  ): Result<InventoryTurnoverDto, InventoryAsOfReadFailure> {
+    const turnover = this.readTurnover(period);
+    if (!turnover.ok) return turnover;
 
     const cards = new SqliteInventoryReader(this.sqlite).cardsMatching(filters);
+    const holdersByItem = groupHoldersByItem(turnover.value.holders);
     const names = this.holderNames(turnover.value.holders);
     const items: InventoryTurnoverItemDto[] = [];
     for (const card of cards) {
-      const item = this.itemOf(card, turnover.value, filters, names);
+      const item = this.itemOf(
+        card,
+        turnover.value,
+        holdersByItem.get(card.id) ?? [],
+        filters,
+        names,
+      );
       if (item !== null) items.push(item);
     }
     const figures = sumFigures(items.map((item) => item.figures));
@@ -137,21 +224,86 @@ export class SqliteInventoryTurnoverReader implements InventoryTurnoverReader {
     });
   }
 
+  private buildFilterOptions(
+    filters: InventoryTurnoverFilters,
+    period: InventoryTurnoverPeriod,
+  ): Result<InventoryFilterOptionsDto, InventoryAsOfReadFailure> {
+    const turnover = this.readTurnover(period);
+    if (!turnover.ok) return turnover;
+
+    const holdersByItem = groupHoldersByItem(turnover.value.holders);
+    const cardReader = new SqliteInventoryReader(this.sqlite);
+    return ok({
+      BOOK: this.referenceCounts('BOOK', filters, holdersByItem, cardReader),
+      CATEGORY: this.referenceCounts('CATEGORY', filters, holdersByItem, cardReader),
+      SOURCE: this.referenceCounts('SOURCE', filters, holdersByItem, cardReader),
+      LOCATION: this.holderCounts('LOCATION', filters, holdersByItem, cardReader),
+      PERSON: this.holderCounts('PERSON', filters, holdersByItem, cardReader),
+    });
+  }
+
+  /** BOOK/CATEGORY/SOURCE: the cards `cardsMatching` selects without this dimension's own filter,
+   * kept to the ones with at least one holder row the full (location and person) filters admit —
+   * book/category/source never change which holder rows exist — then grouped by
+   * `cardCountsByAttribute`, the same count the live list uses. A card with no value for the
+   * dimension groups under `referenceId: null`, which is dropped: the turnover screen never offers
+   * a missing value. */
+  private referenceCounts(
+    dimension: TurnoverReferenceDimension,
+    filters: InventoryTurnoverFilters,
+    holdersByItem: Map<string, readonly HolderTurnover[]>,
+    cardReader: SqliteInventoryReader,
+  ): readonly InventoryFilterOptionDto[] {
+    const candidates = cardReader.cardsMatching(dropOwnCardFilter[dimension](filters));
+    const matchingIds = candidates
+      .filter((card) =>
+        (holdersByItem.get(card.id) ?? []).some((row) => holderRowMatches(row, filters)),
+      )
+      .map((card) => card.id);
+    return cardReader
+      .cardCountsByAttribute({ dimension, inventoryItemIds: matchingIds })
+      .filter((option) => option.referenceId !== null);
+  }
+
+  /** LOCATION/PERSON: the cards `cardsMatching` selects under the full card-level filters (a
+   * holder filter never narrows `cardsMatching`'s own selection), grouped by the holder rows that
+   * satisfy every holder condition except this dimension's own — the same drop `holderRowMatches`
+   * already describes, never a second predicate that happens to agree with it. A row with no
+   * person is never grouped under a visible `null` bucket. */
+  private holderCounts(
+    dimension: TurnoverHolderDimension,
+    filters: InventoryTurnoverFilters,
+    holdersByItem: Map<string, readonly HolderTurnover[]>,
+    cardReader: SqliteInventoryReader,
+  ): readonly InventoryFilterOptionDto[] {
+    const candidates = cardReader.cardsMatching(filters);
+    const narrowed: Pick<InventoryTurnoverFilters, 'locationId' | 'personId'> =
+      dimension === 'LOCATION' ? { personId: filters.personId } : { locationId: filters.locationId };
+    const cardIdsByReference = new Map<string, Set<string>>();
+    for (const card of candidates) {
+      for (const row of holdersByItem.get(card.id) ?? []) {
+        if (!holderRowMatches(row, narrowed)) continue;
+        const referenceId = dimension === 'LOCATION' ? row.holder.locationId : row.holder.personId;
+        if (referenceId === null) continue;
+        const cardIds = cardIdsByReference.get(referenceId) ?? new Set<string>();
+        cardIds.add(card.id);
+        cardIdsByReference.set(referenceId, cardIds);
+      }
+    }
+    return [...cardIdsByReference.entries()].map(([referenceId, cardIds]) => ({
+      referenceId,
+      cardCount: cardIds.size,
+    }));
+  }
+
   private itemOf(
     card: InventoryTurnoverCard,
     statement: TurnoverStatement,
+    holderRows: readonly HolderTurnover[],
     filters: InventoryTurnoverFilters,
     names: Map<string, HolderNames>,
   ): InventoryTurnoverItemDto | null {
-    const rows = statement.holders.filter(
-      (row) =>
-        row.inventoryItemId === card.id &&
-        (!filters.locationId || row.holder.locationId === filters.locationId) &&
-        (filters.personId === undefined ||
-          (filters.personId === null
-            ? row.holder.personId === null
-            : row.holder.personId === filters.personId)),
-    );
+    const rows = holderRows.filter((row) => holderRowMatches(row, filters));
     if (rows.length === 0) return null;
     const openingValues = allocatedValueByHolder(
       statement.openingShares.filter((share) => share.inventoryItemId === card.id),

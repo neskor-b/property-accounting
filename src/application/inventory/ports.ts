@@ -192,6 +192,16 @@ export interface InventoryTurnoverReader {
     readonly filters: InventoryTurnoverFilters;
     readonly period: InventoryTurnoverPeriod;
   }): Result<InventoryTurnoverDto, InventoryAsOfReadFailure>;
+  /**
+   * `InventoryReader.filterOptions` over one period's statement: how many cards each occurring
+   * value of book, category, source, location or person would leave in that period's result, that
+   * field's own filter excluded. A value with no card — `referenceId === null` included — is left
+   * out; the turnover screen has no «Не зазначено» / «Не закріплено» option.
+   */
+  filterOptions(input: {
+    readonly filters: InventoryTurnoverFilters;
+    readonly period: InventoryTurnoverPeriod;
+  }): Result<InventoryFilterOptionsDto, InventoryAsOfReadFailure>;
 }
 
 /**
