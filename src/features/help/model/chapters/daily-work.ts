@@ -5,10 +5,18 @@ import homeRelationships from '../../screenshots/home-relationships.png';
 import inventoryList from '../../screenshots/inventory-list.png';
 import inventoryNew from '../../screenshots/inventory-new.png';
 import inventoryCard from '../../screenshots/inventory-card.png';
+import inventoryEdit from '../../screenshots/inventory-edit.png';
 import operationNew from '../../screenshots/operation-new.png';
 import operationsList from '../../screenshots/operations-list.png';
+import operationsFilters from '../../screenshots/operations-filters.png';
+import operationShareSelect from '../../screenshots/operation-share-select.png';
+import operationBulk from '../../screenshots/operation-bulk.png';
+import operationDraft from '../../screenshots/operation-draft.png';
 import operationCard from '../../screenshots/operation-card.png';
+import documentsList from '../../screenshots/documents-list.png';
+import documentsFilters from '../../screenshots/documents-filters.png';
 import documentsNew from '../../screenshots/documents-new.png';
+import documentCard from '../../screenshots/document-card.png';
 import type { HelpChapter } from '../help-topic';
 
 export const dailyWorkChapter: HelpChapter = {
@@ -135,7 +143,17 @@ export const dailyWorkChapter: HelpChapter = {
         },
       ],
       screenshots: [
-        { id: 'inventory-new', src: inventoryNew, alt: 'Форма «Створення майна».' },
+        {
+          id: 'inventory-new',
+          src: inventoryNew,
+          alt: 'Форма створення майна з ідентифікацією, обліковими реквізитами та вибором способу початку обліку.',
+          callouts: [
+            { step: 2, x: 58, y: 24 },
+            { step: 3, x: 68, y: 48 },
+            { step: 4, x: 70, y: 66 },
+            { step: 5, x: 72, y: 87 },
+          ],
+        },
       ],
       result:
         'Відкрилася нова картка майна. Номер після створення не втрачається, навіть якщо картку заархівувати.',
@@ -166,6 +184,11 @@ export const dailyWorkChapter: HelpChapter = {
           id: 'inventory-card',
           src: inventoryCard,
           alt: 'Картка майна: вкладки «Розподіл», «Історія операцій», «Документи» та «Редагувати реквізити».',
+          callouts: [
+            { step: 2, x: 62, y: 23 },
+            { step: 3, x: 62, y: 73 },
+            { step: 4, x: 47, y: 57 },
+          ],
         },
       ],
       result:
@@ -182,6 +205,17 @@ export const dailyWorkChapter: HelpChapter = {
         },
         { text: 'Збережіть зміни.' },
       ],
+      screenshots: [
+        {
+          id: 'inventory-edit',
+          src: inventoryEdit,
+          alt: 'Вкладка редагування реквізитів картки майна з полями номера, назви, одиниці виміру та ціни.',
+          callouts: [
+            { step: 1, x: 57, y: 57 },
+            { step: 2, x: 70, y: 80 },
+          ],
+        },
+      ],
       result: 'Реквізити оновлено. Кількість і залишки не змінюються: їх змінюють лише операції.',
       pitfalls: [
         'Якщо збереження не вдалось, введені значення лишаються у формі: виправте помилку й збережіть ще раз.',
@@ -194,6 +228,14 @@ export const dailyWorkChapter: HelpChapter = {
       steps: [
         { text: 'Відкрийте картку майна.' },
         { text: 'Натисніть «Дії» → «Архівувати» й підтвердьте.' },
+      ],
+      screenshots: [
+        {
+          id: 'inventory-card-actions',
+          src: inventoryCard,
+          alt: 'Картка майна з меню «Дії» у правому верхньому куті.',
+          callouts: [{ step: 2, x: 95, y: 9 }],
+        },
       ],
       result:
         'Картка стала архівною: вона зникла з форм створення операцій, але лишилась у пошуку й історії.',
@@ -228,7 +270,13 @@ export const dailyWorkChapter: HelpChapter = {
         {
           id: 'operation-new',
           src: operationNew,
-          alt: 'Форма «Створення операції» з обраним типом «Видача».',
+          alt: 'Форма створення операції «Видача» з основними даними, напрямком руху та початком переліку майна.',
+          callouts: [
+            { step: 2, x: 61, y: 28 },
+            { step: 3, x: 60, y: 40 },
+            { step: 4, x: 62, y: 76 },
+            { step: 5, x: 45, y: 98 },
+          ],
         },
       ],
       result:
@@ -281,16 +329,28 @@ export const dailyWorkChapter: HelpChapter = {
           text: 'У полі «Майно» знайдіть номер або найменування. Якщо придатних часток кілька, розгорніть групу картки й виберіть потрібний стан та дату введення. Праворуч показано доступну кількість саме цієї частки.',
         },
         {
-          text: 'Приклад: у тримача є 4 шт. на зберіганні та 6 шт. в експлуатації з 01.09.2026. Для передачі 2 шт. із введення виберіть «в експлуатації з 01.09.2026» і введіть 2.',
+          text: 'На прикладі нижче бронежилет має дві окремі частки по 10 шт. із різними датами введення. Для руху з конкретного введення виберіть рядок із потрібною датою, а потім введіть кількість.',
         },
         {
-          text: 'Перевірте прогноз: у джерела для вибраного введення 6 → 4. В отримувача відповідна частка збільшиться на 2 й збереже дату 01.09.2026. Частка 4 шт. на зберіганні не зміниться.',
+          text: 'Перевірте прогноз «було → після»: змінитися має лише вибрана частка. В отримувача вона збереже стан і дату введення, а інші частки цієї картки не зміняться.',
         },
         {
           text: 'Щоб взяти майно з іншої частки того самого номера, додайте ще один рядок і оберіть іншу частку. Уже вибрана частка позначена «уже в операції» й вдруге не додається.',
         },
         {
           text: 'Перед проведенням перевірте всі рядки. Якщо відкрили стару чернетку, переконайтеся, що її частки досі доступні: інші проведені операції могли змінити залишки.',
+        },
+      ],
+      screenshots: [
+        {
+          id: 'operation-share-select',
+          src: operationShareSelect,
+          alt: 'Форма видачі з вибраним джерелом і відкритим списком двох часток бронежилета з різними датами введення.',
+          callouts: [
+            { step: 1, x: 40, y: 61 },
+            { step: 2, x: 52, y: 90 },
+            { step: 3, x: 55, y: 96 },
+          ],
         },
       ],
       result:
@@ -360,6 +420,19 @@ export const dailyWorkChapter: HelpChapter = {
           text: 'За потреби почати список заново використайте «Прибрати все майно»: дія одразу замінює всі рядки одним порожнім. Після остаточної перевірки збережіть чернетку або проведіть операцію.',
         },
       ],
+      screenshots: [
+        {
+          id: 'operation-bulk',
+          src: operationBulk,
+          alt: 'Форма видачі після масового додавання двох позицій джерела з кількостями та прогнозом залишків.',
+          callouts: [
+            { step: 2, x: 77, y: 96 },
+            { step: 3, x: 46, y: 86 },
+            { step: 4, x: 84, y: 86 },
+            { step: 5, x: 63, y: 91 },
+          ],
+        },
+      ],
       result: 'Форма заповнена частками вибраного тримача; облік зміниться лише після проведення.',
       pitfalls: [
         'Масове додавання бере всю доступну кількість, а не умовну одну одиницю на картку.',
@@ -386,7 +459,27 @@ export const dailyWorkChapter: HelpChapter = {
         {
           id: 'operations-list',
           src: operationsList,
-          alt: 'Журнал операцій. Фільтр «Стан» відбирає чернетки.',
+          alt: 'Журнал операцій із чернеткою у верхньому рядку та кнопкою «Фільтри».',
+          callouts: [
+            { step: 1, x: 94, y: 10 },
+            { step: 1, x: 47, y: 32 },
+          ],
+        },
+        {
+          id: 'operations-filters',
+          src: operationsFilters,
+          alt: 'Панель фільтрів журналу операцій за типом, станом і діапазоном дат.',
+          callouts: [{ step: 1, x: 89, y: 18 }],
+        },
+        {
+          id: 'operation-draft',
+          src: operationDraft,
+          alt: 'Картка чернетки з діями «Редагувати», «Провести операцію» та «Видалити чернетку».',
+          callouts: [
+            { step: 2, x: 80, y: 10 },
+            { step: 3, x: 91, y: 10 },
+            { step: 4, x: 91, y: 93 },
+          ],
         },
       ],
       result: 'Проведена операція змінила залишки. Видалена чернетка зникла, облік не змінився.',
@@ -410,6 +503,11 @@ export const dailyWorkChapter: HelpChapter = {
           id: 'operation-card',
           src: operationCard,
           alt: 'Картка проведеної операції: кнопок «Редагувати» і «Видалити» немає, є «Позначка».',
+          callouts: [
+            { step: 1, x: 58, y: 43 },
+            { step: 2, x: 91, y: 9 },
+            { step: 3, x: 27, y: 18 },
+          ],
         },
       ],
       result:
@@ -432,7 +530,23 @@ export const dailyWorkChapter: HelpChapter = {
         { text: 'Натисніть «Створити документ».' },
       ],
       screenshots: [
-        { id: 'document-new', src: documentsNew, alt: 'Форма «Створення документа».' },
+        {
+          id: 'documents-list-create',
+          src: documentsList,
+          alt: 'Перелік документів із пошуком, кнопками колонок і фільтрів та дією «Створити документ».',
+          callouts: [{ step: 1, x: 91, y: 10 }],
+        },
+        {
+          id: 'document-new',
+          src: documentsNew,
+          alt: 'Форма створення документа з типом, номером, датою та реквізитами реєстрації.',
+          callouts: [
+            { step: 2, x: 60, y: 24 },
+            { step: 3, x: 72, y: 35 },
+            { step: 4, x: 66, y: 65 },
+            { step: 5, x: 89, y: 86 },
+          ],
+        },
       ],
       result:
         'Відкрилася картка документа. Її можна пов’язати з операціями, а також призначити статус.',
@@ -444,14 +558,52 @@ export const dailyWorkChapter: HelpChapter = {
       when: 'Документ пройшов наступний крок або його підписали.',
       steps: [
         {
-          text: 'Відкрийте картку документа з переліку.',
+          text: 'Відкрийте «Документи». Знайдіть картку за номером документа або номером запису в журналі.',
           open: { label: 'Відкрити «Документи»', link: { to: '/documents' } },
         },
-        { text: 'У полі «Статус документа» оберіть наступний крок маршруту.' },
-        { text: 'У блоці «Підписання» увімкніть перемикач «Підписано», коли документ підписано.' },
+        {
+          text: 'Для точного відбору натисніть «Фільтри»: можна поєднати тип, статус, журнал, дати, завершеність і конкретну категорію «Потребує завершення». Статус з’являється після вибору типу документа. Натисніть «Застосувати».',
+        },
+        { text: 'Відкрийте потрібний рядок у списку.' },
+        {
+          text: 'У полі «Статус документа» оберіть наступний крок маршруту. Позначка «Завершальний» означає, що для цього типу маршрут завершено.',
+        },
+        {
+          text: 'У блоці «Підписання» увімкніть перемикач «Підписано» лише після фактичного підписання документа.',
+        },
+        {
+          text: 'Нагадування незалежні: підпис прибирає «Без підпису», завершальний статус — «Без завершального статусу». «Підписано без проведення» зникне тільки після проведення хоча б однієї операції з цим документом-підставою; це видно на вкладці «Операції».',
+        },
+      ],
+      screenshots: [
+        {
+          id: 'documents-list',
+          src: documentsList,
+          alt: 'Перелік документів із пошуком за номером документа або запису в журналі.',
+          callouts: [
+            { step: 1, x: 43, y: 18 },
+            { step: 3, x: 54, y: 33 },
+          ],
+        },
+        {
+          id: 'documents-filters',
+          src: documentsFilters,
+          alt: 'Фільтри документів за типом, журналом, датами, завершеністю та потребою завершення.',
+          callouts: [{ step: 2, x: 88, y: 24 }],
+        },
+        {
+          id: 'document-card',
+          src: documentCard,
+          alt: 'Картка підписаного документа із завершальним статусом та вкладкою пов’язаних операцій.',
+          callouts: [
+            { step: 4, x: 39, y: 39 },
+            { step: 5, x: 74, y: 39 },
+            { step: 6, x: 48, y: 56 },
+          ],
+        },
       ],
       result:
-        'Документ зникає з нагадувань «Потребує уваги» на «Головній», щойно він підписаний і має завершальний статус.',
+        'Статус і підпис відображають фактичний стан документа, а кожна категорія в «Потребує завершення» зникає лише після своєї дії.',
     },
     {
       id: 'attach-document',
@@ -464,6 +616,23 @@ export const dailyWorkChapter: HelpChapter = {
         },
         { text: 'Поле показує лише документи типів, дозволених для цього типу операції.' },
         { text: 'Збережіть чернетку або проведіть операцію.' },
+      ],
+      screenshots: [
+        {
+          id: 'operation-document-link',
+          src: operationNew,
+          alt: 'Форма операції з полем «Документ-підстава» та посиланням на налаштування допустимих підстав.',
+          callouts: [
+            { step: 1, x: 60, y: 40 },
+            { step: 2, x: 60, y: 43 },
+          ],
+        },
+        {
+          id: 'document-linked-operations',
+          src: documentCard,
+          alt: 'Картка документа з вкладкою «Операції», де видно пов’язані облікові операції.',
+          callouts: [{ step: 3, x: 48, y: 56 }],
+        },
       ],
       result: 'Документ видно на картці операції, а операцію — на картці документа.',
       pitfalls: [
