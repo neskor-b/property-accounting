@@ -14,6 +14,7 @@ import { SqliteLocationAssignmentWriter } from '../../src/infrastructure/databas
 import { SqliteResponsiblePersonWriter } from '../../src/infrastructure/database/responsible-people/sqlite-responsible-person-writer';
 import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import { createInventory } from './create-inventory';
+import { createDocuments } from './create-documents';
 import { createDocumentTypeCommands } from './document-type-commands';
 import { createOperationTypeCommands } from './operation-type-commands';
 import { createReferences } from './create-references';
@@ -25,7 +26,6 @@ function unwrap<Value>(result: Result<Value, { code: string }>, step: string): V
 }
 
 const QUANTITY_UNIT = 1000;
-const HUNDRED_HRYVNIAS_MINOR = 10_000;
 
 /**
  * A developer's demo database: the real use cases build it, so every invariant the application
@@ -59,6 +59,8 @@ export async function seedDemoDatabase(input: {
 async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): Promise<void> {
   const { sqlite, today } = input;
   const weekAgo = addCalendarDays(today, -7);
+  const threeDaysAgo = addCalendarDays(today, -3);
+  const twoDaysAgo = addCalendarDays(today, -2);
   const references = createReferences(sqlite).commands;
   const transactions = new SqliteTransactionRunner(sqlite);
   const people = new ResponsiblePeopleCommands(
@@ -68,6 +70,11 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
     randomUUID,
   );
   const documentTypes = createDocumentTypeCommands(sqlite);
+  const documents = createDocuments(sqlite, {
+    createId: randomUUID,
+    now: () => `${today}T09:00:00.000Z`,
+    today: () => today,
+  });
   const operationTypes = createOperationTypeCommands(sqlite);
   const operations = createOperationCommands(createOperationFixture(sqlite), {
     createId: randomUUID,
@@ -75,47 +82,146 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
   });
   const inventory = createInventory(sqlite);
 
-  const storageId = unwrap(
-    await references.create({ kind: 'LOCATION', name: 'Склад' }),
-    'location',
+  const mainStorageId = unwrap(
+    await references.create({ kind: 'LOCATION', name: 'Основний склад' }),
+    'main location',
   ).id;
-  const unitId = unwrap(
-    await references.create({ kind: 'LOCATION', name: 'Підрозділ А' }),
-    'location',
+  const medicalPointId = unwrap(
+    await references.create({ kind: 'LOCATION', name: 'Медичний пункт' }),
+    'medical location',
   ).id;
-  const petroId = unwrap(
+  const classroomId = unwrap(
+    await references.create({ kind: 'LOCATION', name: 'Навчальний клас' }),
+    'training location',
+  ).id;
+  const olenaId = unwrap(
     await people.create({
-      name: 'Петро',
+      name: 'Олена Коваль',
       gender: null,
       attributeValues: [],
-      locationIds: [unitId],
+      locationIds: [mainStorageId, classroomId],
     }),
-    'person',
+    'person Olena',
   ).id;
-  const ivanId = unwrap(
-    await people.create({ name: 'Іван', gender: null, attributeValues: [], locationIds: [unitId] }),
-    'person',
+  const andriiId = unwrap(
+    await people.create({
+      name: 'Андрій Бондар',
+      gender: null,
+      attributeValues: [],
+      locationIds: [medicalPointId, classroomId],
+    }),
+    'person Andrii',
   ).id;
+
+  const books = new Map<string, string>();
+  for (const name of ['Книга №1', 'Книга №2']) {
+    books.set(
+      name,
+      unwrap(await references.create({ kind: 'ACCOUNTING_BOOK', name }), `book ${name}`).id,
+    );
+  }
   const categories = new Map<string, string>();
-  for (const name of ['I', 'II', 'III']) {
+  for (const name of ['Засоби захисту', 'Медицина', 'Обладнання']) {
     categories.set(
       name,
       unwrap(await references.create({ kind: 'INVENTORY_CATEGORY', name }), 'category').id,
     );
   }
+  const sources = new Map<string, string>();
+  for (const name of ['Закупівля', 'Благодійна допомога']) {
+    sources.set(
+      name,
+      unwrap(await references.create({ kind: 'INVENTORY_SOURCE', name }), `source ${name}`).id,
+    );
+  }
 
-  unwrap(
+  const statuses = new Map<string, string>();
+  for (const name of ['Оформлено', 'Підписано', 'Закрито']) {
+    statuses.set(
+      name,
+      unwrap(await references.create({ kind: 'STATUS', name }), `status ${name}`).id,
+    );
+  }
+  const registerId = unwrap(
+    await references.create({ kind: 'DOCUMENT_REGISTER', name: 'Журнал актів' }),
+    'document register',
+  ).id;
+
+  const actTypeId = unwrap(
     await documentTypes.create({
-      name: 'Акт',
+      name: 'Акт приймання-передачі',
       causesMovement: true,
       requirements: {
-        requiresNumber: false,
-        requiresDocumentDate: false,
+        requiresNumber: true,
+        requiresDocumentDate: true,
+        requiresRegister: true,
+        requiresRegisterEntryNumber: true,
+      },
+    }),
+    'movement document type',
+  ).id;
+  const orderTypeId = unwrap(
+    await documentTypes.create({
+      name: 'Наказ',
+      causesMovement: false,
+      requirements: {
+        requiresNumber: true,
+        requiresDocumentDate: true,
         requiresRegister: false,
         requiresRegisterEntryNumber: false,
       },
     }),
-    'document type',
+    'order document type',
+  ).id;
+  const statusRoute = ['Оформлено', 'Підписано', 'Закрито'].map(
+    (name) => statuses.get(name) ?? '',
+  );
+  for (const documentTypeId of [actTypeId, orderTypeId]) {
+    unwrap(
+      await documentTypes.replaceStatusRoute({ documentTypeId, statusIds: statusRoute }),
+      `status route ${documentTypeId}`,
+    );
+    unwrap(
+      await documentTypes.setStatusFinality({
+        documentTypeId,
+        statusId: statuses.get('Закрито') ?? '',
+        isFinal: true,
+      }),
+      `final status ${documentTypeId}`,
+    );
+  }
+
+  unwrap(
+    await documents.commands.create({
+      documentTypeId: orderTypeId,
+      number: '7',
+      documentDate: threeDaysAgo,
+      statusId: statuses.get('Оформлено') ?? '',
+      registerId: null,
+      registerEntryNumber: null,
+      registeredOn: null,
+      isSigned: false,
+      note: 'Підготовка навчального майна',
+    }),
+    'order document',
+  );
+  const signedAct = unwrap(
+    await documents.commands.create({
+      documentTypeId: actTypeId,
+      number: '12',
+      documentDate: twoDaysAgo,
+      statusId: statuses.get('Закрито') ?? '',
+      registerId,
+      registerEntryNumber: '12',
+      registeredOn: twoDaysAgo,
+      isSigned: false,
+      note: 'Передача майна між підрозділами',
+    }),
+    'act document',
+  );
+  unwrap(
+    await documents.commands.setSigned({ id: signedAct.document.id, isSigned: true }),
+    'sign act document',
   );
   const typeIds = new Map<string, string>();
   const mechanisms: readonly (readonly [string, MovementPrimitive])[] = [
@@ -138,18 +244,23 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
   async function createCard(card: {
     number: string;
     name: string;
+    unit: string;
+    priceMinor: number;
+    bookId: string | null;
+    sheet: string | null;
     categoryId: string | null;
+    sourceId: string | null;
   }): Promise<string> {
     return unwrap(
       await inventory.commands.create({
         inventoryNumber: card.number,
         name: card.name,
-        unit: 'шт.',
-        unitPriceMinor: HUNDRED_HRYVNIAS_MINOR,
-        bookId: null,
-        sheet: null,
+        unit: card.unit,
+        unitPriceMinor: card.priceMinor,
+        bookId: card.bookId,
+        sheet: card.sheet,
         categoryId: card.categoryId,
-        sourceId: null,
+        sourceId: card.sourceId,
         attachedDocumentId: null,
       }),
       `card ${card.number}`,
@@ -158,18 +269,69 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
   const vestId = await createCard({
     number: '1001',
     name: 'Бронежилет',
-    categoryId: categories.get('II') ?? null,
+    unit: 'шт.',
+    priceMinor: 850_000,
+    bookId: books.get('Книга №1') ?? null,
+    sheet: '12',
+    categoryId: categories.get('Засоби захисту') ?? null,
+    sourceId: sources.get('Закупівля') ?? null,
   });
   const helmetId = await createCard({
     number: '1002',
     name: 'Шолом',
-    categoryId: categories.get('I') ?? null,
+    unit: 'шт.',
+    priceMinor: 420_000,
+    bookId: books.get('Книга №1') ?? null,
+    sheet: '13',
+    categoryId: categories.get('Засоби захисту') ?? null,
+    sourceId: sources.get('Благодійна допомога') ?? null,
   });
-  const medkitId = await createCard({ number: '1003', name: 'Аптечка', categoryId: null });
+  const medkitId = await createCard({
+    number: '1003',
+    name: 'Аптечка тактична',
+    unit: 'компл.',
+    priceMinor: 175_000,
+    bookId: books.get('Книга №2') ?? null,
+    sheet: '5',
+    categoryId: categories.get('Медицина') ?? null,
+    sourceId: sources.get('Закупівля') ?? null,
+  });
+  const radioId = await createCard({
+    number: '1004',
+    name: 'Радіостанція',
+    unit: 'шт.',
+    priceMinor: 630_000,
+    bookId: books.get('Книга №2') ?? null,
+    sheet: '8',
+    categoryId: categories.get('Обладнання') ?? null,
+    sourceId: sources.get('Благодійна допомога') ?? null,
+  });
+  const generatorId = await createCard({
+    number: '1005',
+    name: 'Генератор',
+    unit: 'шт.',
+    priceMinor: 2_450_000,
+    bookId: books.get('Книга №1') ?? null,
+    sheet: '21',
+    categoryId: categories.get('Обладнання') ?? null,
+    sourceId: sources.get('Закупівля') ?? null,
+  });
+  const laptopId = await createCard({
+    number: '1006',
+    name: 'Ноутбук',
+    unit: 'шт.',
+    priceMinor: 3_200_000,
+    bookId: null,
+    sheet: null,
+    categoryId: null,
+    sourceId: null,
+  });
 
-  const storage: Holder = { locationId: storageId, personId: null };
-  const petro: Holder = { locationId: unitId, personId: petroId };
-  const ivan: Holder = { locationId: unitId, personId: ivanId };
+  const mainStorage: Holder = { locationId: mainStorageId, personId: null };
+  const olenaStorage: Holder = { locationId: mainStorageId, personId: olenaId };
+  const andriiMedical: Holder = { locationId: medicalPointId, personId: andriiId };
+  const andriiClassroom: Holder = { locationId: classroomId, personId: andriiId };
+  const classroomStorage: Holder = { locationId: classroomId, personId: null };
 
   async function post(movement: {
     mechanism: string;
@@ -211,11 +373,34 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
       destination: holder,
     });
 
-  await receive(vestId, 20, petro);
-  await receive(vestId, 5, storage);
-  await commission(vestId, 10, petro, weekAgo);
-  await commission(vestId, 10, petro, today);
-  await receive(helmetId, 20, storage);
-  await receive(medkitId, 12, ivan);
-  await commission(medkitId, 12, ivan, today);
+  await receive(vestId, 20, olenaStorage);
+  await receive(vestId, 5, mainStorage);
+  await commission(vestId, 10, olenaStorage, weekAgo);
+  await commission(vestId, 10, olenaStorage, today);
+  await receive(helmetId, 20, mainStorage);
+  await receive(medkitId, 12, andriiMedical);
+  await commission(medkitId, 8, andriiMedical, today);
+  await receive(radioId, 8, andriiClassroom);
+  await receive(generatorId, 2, classroomStorage);
+  await receive(laptopId, 4, olenaStorage);
+
+  unwrap(
+    await operations.post({
+      operationTypeId: typeIds.get('Видача') ?? '',
+      state: 'DRAFT',
+      operationDate: today,
+      note: 'Чернетка переміщення до навчального класу',
+      documentId: null,
+      source: mainStorage,
+      destination: classroomStorage,
+      lines: [
+        {
+          inventoryItemId: helmetId,
+          quantityMilli: 2 * QUANTITY_UNIT,
+          servedSince: null,
+        },
+      ],
+    }),
+    'draft transfer',
+  );
 }
