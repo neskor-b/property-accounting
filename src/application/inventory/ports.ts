@@ -12,6 +12,7 @@ import type {
   InventoryCardDto,
   InventoryShareDto,
   InventoryExportListRequest,
+  InventoryFilterOptionsDto,
   InventoryHolderDto,
   InventorySearchRequest,
   InventoryTurnoverDto,
@@ -128,6 +129,12 @@ export interface InventoryReader {
   listForExport(
     filters: InventoryFilters,
   ): Result<readonly InventoryExportRow[], InventoryReadFailure>;
+  /**
+   * How many cards each occurring value of each reference-backed field (book, category, source,
+   * location, person) would leave in this same selection, that field's own filter excluded. The
+   * filter panel narrows its own options to what the list would actually show.
+   */
+  filterOptions(filters: InventoryFilters): Result<InventoryFilterOptionsDto, InventoryReadFailure>;
 }
 
 /** What a read as of a date can fail with: storage, an overflowing total, or a journal that
@@ -154,6 +161,11 @@ export interface InventoryAsOfReader {
     filters: Pick<InventoryFilters, 'locationId' | 'personId'>,
     asOf: string,
   ): Result<readonly InventoryAsOfContradictionDto[], InventoryAsOfReadFailure>;
+  /** `InventoryReader.filterOptions` over the balances the date's journal nets to. */
+  filterOptions(
+    filters: InventoryFilters,
+    asOf: string,
+  ): Result<InventoryFilterOptionsDto, InventoryAsOfReadFailure>;
 }
 
 /** The card-level and holder filters of a turnover statement; there is no service-state filter. */

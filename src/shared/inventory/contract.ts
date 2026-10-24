@@ -191,6 +191,22 @@ export type InventoryTurnoverDto = {
   readonly hasContradiction: boolean;
 };
 
+/** The five reference-backed fields of the inventory filter panel. */
+export type InventoryFilterDimension = 'BOOK' | 'CATEGORY' | 'SOURCE' | 'LOCATION' | 'PERSON';
+
+/** `referenceId: null` — «Не зазначено» / «Не закріплено»; only values with cards are sent. */
+export type InventoryFilterOptionDto = {
+  readonly referenceId: string | null;
+  readonly cardCount: number;
+};
+
+/** How many cards each occurring value of each field would leave in the current selection, that
+ * field's own filter excluded (and, for `BOOK`, `sheet` too — decision 36). A value with no card
+ * is left out: the renderer treats a reference absent here as absent from the selection. */
+export type InventoryFilterOptionsDto = Readonly<
+  Record<InventoryFilterDimension, readonly InventoryFilterOptionDto[]>
+>;
+
 const inventoryDocumentLinkRequestSchema = z.strictObject({
   inventoryItemId: identifierSchema,
   documentId: identifierSchema,

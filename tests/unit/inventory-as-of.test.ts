@@ -46,6 +46,8 @@ function fakeReader(
       calls.push({ method: 'contradictions', asOf });
       return ok(input.contradictions ?? []);
     },
+    filterOptions: () =>
+      ok({ BOOK: [], CATEGORY: [], SOURCE: [], LOCATION: [], PERSON: [] }),
   };
   return reader;
 }
