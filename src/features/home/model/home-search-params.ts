@@ -44,14 +44,14 @@ export const homeSearchParamsSchema = z
       .catch(undefined),
   })
   .transform((selection) => {
-    const relationshipPrimary = selection.relationshipPrimary ?? 'SOURCE';
+    const relationshipPrimary = selection.relationshipPrimary ?? 'LOCATION';
     const relationshipSecondary = selection.relationshipSecondary ?? 'PERSON';
     return relationshipPrimary === invalidRelationshipDimension ||
       relationshipSecondary === invalidRelationshipDimension ||
       relationshipPrimary === relationshipSecondary
       ? {
           ...selection,
-          relationshipPrimary: 'SOURCE' as const,
+          relationshipPrimary: 'LOCATION' as const,
           relationshipSecondary: 'PERSON' as const,
         }
       : { ...selection, relationshipPrimary, relationshipSecondary };

@@ -422,13 +422,13 @@ Extract the route's current inline six-value enum to a local `homeDimensionSearc
 
 ```ts
 analyticsMode: z.enum(['DISTRIBUTION', 'RELATIONSHIPS']).catch('DISTRIBUTION').default('DISTRIBUTION'),
-relationshipPrimary: homeDimensionSearchSchema.catch('SOURCE').default('SOURCE'),
+relationshipPrimary: homeDimensionSearchSchema.catch('LOCATION').default('LOCATION'),
 relationshipSecondary: homeDimensionSearchSchema.catch('PERSON').default('PERSON'),
 relationshipSort: z.enum(['RELATIONS', 'POSITIONS', 'VALUE']).catch('RELATIONS').default('RELATIONS'),
 relationshipPage: z.number().int().positive().catch(1).default(1),
 ```
 
-Use one final schema transform so equal relationship dimensions normalize together to `SOURCE` and `PERSON`; preserve the existing distribution defaults and `attention` behavior.
+Use one final schema transform so equal relationship dimensions normalize together to `LOCATION` and `PERSON`; preserve the existing distribution defaults and `attention` behavior.
 
 - [ ] **Step 2: Add the pair-keyed lazy TanStack query**
 
@@ -491,7 +491,7 @@ Expected: both PASS; do not add renderer tests.
 
 Run: `pnpm start`
 
-Verify: direct URLs with malformed values use defaults; equal dimensions normalize to `SOURCE → PERSON`; choosing the other field's value swaps immediately; the swap button handler transposes once; relationship sort/dimension changes reset only relationship page; Back/Forward restores both modes; Distribution choices remain untouched. Stop the app after the checks.
+Verify: direct URLs with malformed values use defaults; equal dimensions normalize to `LOCATION → PERSON`; choosing the other field's value swaps immediately; the swap button handler transposes once; relationship sort/dimension changes reset only relationship page; Back/Forward restores both modes; Distribution choices remain untouched. Stop the app after the checks.
 
 - [ ] **Step 7: Commit the renderer model slice**
 
@@ -630,7 +630,7 @@ Change the home topic in `daily-work.ts` to explain `Розподіл`, `Зв'я
 
 Run: `pnpm start`
 
-Verify every manual item from the design spec: mode state retention, default `SOURCE → PERSON`, collision swap, transpose, missing-value counts, exact link totals, former `LOCATION → PERSON` scenario, Back/Forward sorting and pages, keyboard operation, 1024 px layout, empty/zero/long-name/error states, and unchanged distribution bars/donut/table/pagination. Confirm the updated help topic and screenshot render correctly. Stop the app after the pass.
+Verify every manual item from the design spec: mode state retention, default `LOCATION → PERSON`, collision swap, transpose, missing-value counts, exact link totals, the `LOCATION → PERSON` scenario, Back/Forward sorting and pages, keyboard operation, 1024 px layout, empty/zero/long-name/error states, and unchanged distribution bars/donut/table/pagination. Confirm the updated help topic and screenshot render correctly. Stop the app after the pass.
 
 - [ ] **Step 6: Run final automated verification and inspect the diff**
 
