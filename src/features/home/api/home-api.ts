@@ -1,9 +1,17 @@
 import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
+import type { HomeRelationshipsRequest } from '../../../shared/home/contract';
 
 const homeKeys = {
   all: ['home'] as const,
   overview: ['home', 'overview', 'location-tree'] as const,
+  relationships: (request: HomeRelationshipsRequest) =>
+    [
+      ...homeKeys.all,
+      'relationships',
+      request.primaryDimension,
+      request.secondaryDimension,
+    ] as const,
   reminders: ['home', 'reminders'] as const,
   recent: ['home', 'recent'] as const,
   health: ['home', 'health'] as const,
@@ -18,6 +26,20 @@ export function useHomeOverviewQuery() {
           () => window.accountingApi.home.getOverview({}),
           'Не вдалося завантажити огляд',
         ),
+    }),
+  );
+}
+/** Loads exactly one relationship pair only while its analytics mode is active. */
+export function useHomeRelationshipsQuery(request: HomeRelationshipsRequest, enabled: boolean) {
+  return useQuery(
+    queryOptions({
+      queryKey: homeKeys.relationships(request),
+      queryFn: () =>
+        invokeAccountingApi(
+          () => window.accountingApi.home.getRelationships(request),
+          "Не вдалося завантажити зв'язки залишків",
+        ),
+      enabled,
     }),
   );
 }
