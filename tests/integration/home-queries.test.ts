@@ -186,6 +186,15 @@ describe('home dashboard queries', () => {
       ok: true,
       value: { quickActions: [] },
     });
+    await expect(
+      new SqliteHomeReader(context.sqlite).getRelationships({
+        primaryDimension: 'SOURCE',
+        secondaryDimension: 'PERSON',
+      }),
+    ).resolves.toEqual({
+      ok: true,
+      value: { primaryDimension: 'SOURCE', secondaryDimension: 'PERSON', groups: [] },
+    });
   });
 
   it('counts only active configuration records', async () => {

@@ -1402,6 +1402,7 @@ describe('preload accounting API', () => {
     ]);
     expect(Object.keys(api.home)).toEqual([
       'getOverview',
+      'getRelationships',
       'getReminders',
       'getRecentOperations',
       'getBalanceHealth',
@@ -1948,6 +1949,15 @@ describe('preload accounting API', () => {
         invoke: () => api.home.getOverview({}),
         channel: homeChannels.getOverview.name,
         request: {},
+      },
+      {
+        invoke: () =>
+          api.home.getRelationships({
+            primaryDimension: 'SOURCE',
+            secondaryDimension: 'PERSON',
+          }),
+        channel: homeChannels.getRelationships.name,
+        request: { primaryDimension: 'SOURCE', secondaryDimension: 'PERSON' },
       },
       {
         invoke: () => api.home.getReminders({}),
@@ -2525,6 +2535,7 @@ function createStubIpcServices(): TestIpcServices {
           setupProgress: { complete: true, steps: [] },
         },
       }),
+      getRelationships: async (request) => ({ ok: true, value: { ...request, groups: [] } }),
       getReminders: async () => ({
         ok: true,
         value: {
@@ -4880,6 +4891,28 @@ it('validates and sender-checks each independent home read', async () => {
         expect(result).toMatchObject({ ok: trusted });
         expect(JSON.parse(JSON.stringify(result))).toEqual(result);
       }
+      const relationshipHandler = handlers.get(homeChannels.getRelationships.name);
+      expect(relationshipHandler).toBeTypeOf('function');
+      if (!relationshipHandler) throw new Error('Missing home relationship handler');
+      expect(
+        await relationshipHandler({} as never, {
+          primaryDimension: 'SOURCE',
+          secondaryDimension: 'PERSON',
+        }),
+      ).toMatchObject({ ok: trusted });
+      expect(
+        await relationshipHandler({} as never, {
+          primaryDimension: 'SOURCE',
+          secondaryDimension: 'SOURCE',
+        }),
+      ).toMatchObject({ ok: false });
+      expect(
+        await relationshipHandler({} as never, {
+          primaryDimension: 'SOURCE',
+          secondaryDimension: 'PERSON',
+          extra: true,
+        }),
+      ).toMatchObject({ ok: false });
     }
   } finally {
     database.close();

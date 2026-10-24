@@ -1,6 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { HomeQueries } from '../../src/application/home/home-queries';
-import type { HomeOverviewDto, HomeRemindersDto } from '../../src/shared/home/contract';
+import type {
+  HomeOverviewDto,
+  HomeRelationshipsRequest,
+  HomeRemindersDto,
+} from '../../src/shared/home/contract';
 import type { BalanceCheckDto } from '../../src/shared/operations/contract';
 
 const content: Omit<HomeOverviewDto, 'setupProgress'> = {
@@ -22,6 +26,11 @@ const emptyCounts = {
   activeLocationCount: 0,
 };
 
+const getRelationships = vi.fn(async (request: HomeRelationshipsRequest) => ({
+  ok: true as const,
+  value: { ...request, groups: [] },
+}));
+
 function viewHomeWith(
   check:
     | { ok: true; value: BalanceCheckDto }
@@ -36,6 +45,7 @@ function viewHomeWith(
       }),
       getReminders: async () => ({ ok: true, value: reminders }),
       getRecentOperations: async () => ({ ok: true, value: [] }),
+      getRelationships,
       getConfigurationCounts: async () => ({ ok: true, value: counts }),
     },
     { checkBalances: async () => check },
@@ -111,6 +121,25 @@ describe('HomeQueries', () => {
 
     expect(result).toMatchObject({ ok: true, value: { setupProgress: { complete: true } } });
   });
+
+  it('delegates one selected relationship pair without composing overview data', async () => {
+    getRelationships.mockClear();
+    const queries = viewHomeWith({
+      ok: true,
+      value: { wasConsistent: true, operationCount: 0, balanceCount: 0 },
+    });
+
+    await expect(
+      queries.getRelationships({ primaryDimension: 'SOURCE', secondaryDimension: 'PERSON' }),
+    ).resolves.toEqual({
+      ok: true,
+      value: { primaryDimension: 'SOURCE', secondaryDimension: 'PERSON', groups: [] },
+    });
+    expect(getRelationships).toHaveBeenCalledWith({
+      primaryDimension: 'SOURCE',
+      secondaryDimension: 'PERSON',
+    });
+  });
 });
 
 it('keeps overview available when the independent balance-health read fails', async () => {
@@ -123,6 +152,7 @@ it('keeps overview available when the independent balance-health read fails', as
       }),
       getReminders: async () => ({ ok: true, value: reminders }),
       getRecentOperations: async () => ({ ok: true, value: [] }),
+      getRelationships,
     },
     {
       checkBalances: async () => ({

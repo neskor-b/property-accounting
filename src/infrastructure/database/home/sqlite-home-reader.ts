@@ -1,5 +1,6 @@
 import { documentAttentionPredicate } from '../documents/document-attention-predicate';
 import { aggregateHomeBalances } from './aggregate-home-balances';
+import { aggregateHomeRelationships } from './aggregate-home-relationships';
 import type { HomeBalanceRow } from './home-balance-row';
 import type BetterSqlite3 from 'better-sqlite3';
 import { readCatalogOrFailure, readOrStorageFailure } from '../read-or-storage-failure';
@@ -8,6 +9,8 @@ import type { HomeFailure } from '../../../application/home/failures';
 import type { HomeReader } from '../../../application/home/ports';
 import type {
   HomeOverviewDto,
+  HomeRelationshipsDto,
+  HomeRelationshipsRequest,
   HomeRemindersDto,
   HomeRecentOperationDto,
   ConfigurationCountsDto,
@@ -97,9 +100,31 @@ export class SqliteHomeReader implements HomeReader {
     return readCatalogOrFailure({
       sqlite: this.sqlite,
       read: () => {
-        const rows = this.sqlite
-          .prepare(
-            `
+        const rows = this.readPositiveBalanceRows();
+        return { ...aggregateHomeBalances(rows), quickActions: this.readQuickActions() };
+      },
+    });
+  }
+
+  /** Reads one selected relationship pair without composing other home sections. */
+  public async getRelationships(
+    request: HomeRelationshipsRequest,
+  ): Promise<Result<HomeRelationshipsDto, HomeFailure>> {
+    return readCatalogOrFailure({
+      sqlite: this.sqlite,
+      read: () =>
+        aggregateHomeRelationships(
+          this.readPositiveBalanceRows(),
+          request.primaryDimension,
+          request.secondaryDimension,
+        ),
+    });
+  }
+
+  private readPositiveBalanceRows(): readonly HomeBalanceRow[] {
+    return this.sqlite
+      .prepare(
+        `
           SELECT balances.inventory_item_id AS inventoryItemId,
             inventory_items.unit_price_minor AS unitPriceMinor,
             balances.location_id AS locationId, locations.name AS locationName,
@@ -120,11 +145,8 @@ export class SqliteHomeReader implements HomeReader {
           WHERE balances.quantity_milli > 0
           ORDER BY locations.name, responsible_people.name, balances.location_id, balances.served_since
         `,
-          )
-          .all() as HomeBalanceRow[];
-        return { ...aggregateHomeBalances(rows), quickActions: this.readQuickActions() };
-      },
-    });
+      )
+      .all() as HomeBalanceRow[];
   }
 
   public async getConfigurationCounts(): Promise<Result<ConfigurationCountsDto, HomeFailure>> {

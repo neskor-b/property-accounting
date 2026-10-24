@@ -69,11 +69,58 @@ export type SetupProgressDto = {
   readonly steps: readonly SetupStepDto[];
 };
 
+/** Closed set of current-balance dimensions shared by contracts and read models. */
+export const homeDistributionDimensionSchema = z.enum([
+  'SOURCE',
+  'CATEGORY',
+  'BOOK',
+  'LOCATION',
+  'PERSON',
+  'SERVICE',
+]);
+
+export type HomeDistributionDimension = z.infer<typeof homeDistributionDimensionSchema>;
+
+/** One secondary group inside a current-balance relationship. */
+export type HomeRelationshipChildDto = HomeValueDistributionDto & {
+  readonly key: string;
+  readonly isMissing: boolean;
+};
+
+/** One primary group and its exact secondary current-balance intersections. */
+export type HomeRelationshipGroupDto = HomeValueDistributionDto & {
+  readonly key: string;
+  readonly isMissing: boolean;
+  readonly relatedCount: number;
+  readonly children: readonly HomeRelationshipChildDto[];
+};
+
+/** One ordered pair of current-balance dimensions. */
+export type HomeRelationshipsDto = {
+  readonly primaryDimension: HomeDistributionDimension;
+  readonly secondaryDimension: HomeDistributionDimension;
+  readonly groups: readonly HomeRelationshipGroupDto[];
+};
+
+/** Strict pair request; the two analytical dimensions must differ. */
+export const homeRelationshipsRequestSchema = z
+  .strictObject({
+    primaryDimension: homeDistributionDimensionSchema,
+    secondaryDimension: homeDistributionDimensionSchema,
+  })
+  .refine((value) => value.primaryDimension !== value.secondaryDimension);
+
+export type HomeRelationshipsRequest = z.infer<typeof homeRelationshipsRequestSchema>;
+
 /** Describes the home dashboard channel and its serializable screen response. */
 export const homeChannels = {
   getOverview: defineChannel<HomeOverviewDto>()({
     name: 'accounting:home:get-overview',
     request: z.strictObject({}),
+  }),
+  getRelationships: defineChannel<HomeRelationshipsDto>()({
+    name: 'accounting:home:get-relationships',
+    request: homeRelationshipsRequestSchema,
   }),
   getReminders: defineChannel<HomeRemindersDto>()({
     name: 'accounting:home:get-reminders',
@@ -89,27 +136,6 @@ export const homeChannels = {
   }),
 } as const;
 
-/** Six current-balance dimensions; group keys are stable within a dimension. */
-export type HomeDistributionDimension =
-  'SOURCE' | 'CATEGORY' | 'BOOK' | 'LOCATION' | 'PERSON' | 'SERVICE';
-/** One secondary group inside a current-balance relationship. */
-export type HomeRelationshipChildDto = HomeValueDistributionDto & {
-  readonly key: string;
-  readonly isMissing: boolean;
-};
-/** One primary group and its exact secondary current-balance intersections. */
-export type HomeRelationshipGroupDto = HomeValueDistributionDto & {
-  readonly key: string;
-  readonly isMissing: boolean;
-  readonly relatedCount: number;
-  readonly children: readonly HomeRelationshipChildDto[];
-};
-/** One ordered pair of current-balance dimensions. */
-export type HomeRelationshipsDto = {
-  readonly primaryDimension: HomeDistributionDimension;
-  readonly secondaryDimension: HomeDistributionDimension;
-  readonly groups: readonly HomeRelationshipGroupDto[];
-};
 /** A distinct-position group with exactly allocated integer money. */
 export type HomeDistributionRowDto = HomeValueDistributionDto & {
   readonly key: string;

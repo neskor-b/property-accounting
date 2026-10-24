@@ -9,7 +9,11 @@ import type { ModuleContext } from './module-context';
 export type HomeModule = {
   readonly queries: Pick<
     HomeQueries,
-    'getOverview' | 'getReminders' | 'getRecentOperations' | 'getBalanceHealth'
+    | 'getOverview'
+    | 'getRelationships'
+    | 'getReminders'
+    | 'getRecentOperations'
+    | 'getBalanceHealth'
   >;
 };
 
@@ -26,6 +30,7 @@ export function createHomeModule(context: Pick<ModuleContext, 'sqlite'>): HomeMo
 /** Registers independently validated home reads. */
 export function registerHomeIpc(handle: Handle, module: HomeModule): void {
   handle(homeChannels.getOverview, () => module.queries.getOverview());
+  handle(homeChannels.getRelationships, (request) => module.queries.getRelationships(request));
   handle(homeChannels.getReminders, () => module.queries.getReminders());
   handle(homeChannels.getRecentOperations, () => module.queries.getRecentOperations());
   handle(homeChannels.getBalanceHealth, () => module.queries.getBalanceHealth());

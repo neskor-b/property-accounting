@@ -15,6 +15,8 @@ describe('home read failures', () => {
     });
     for (const read of [
       () => reader.getOverview(),
+      () =>
+        reader.getRelationships({ primaryDimension: 'SOURCE', secondaryDimension: 'PERSON' }),
       () => reader.getReminders(),
       () => reader.getRecentOperations(),
     ]) {
@@ -35,6 +37,12 @@ describe('home read failures', () => {
         throw new TypeError('home bug');
       });
       await expect(new SqliteHomeReader(sqlite).getOverview()).rejects.toThrow(TypeError);
+      await expect(
+        new SqliteHomeReader(sqlite).getRelationships({
+          primaryDimension: 'SOURCE',
+          secondaryDimension: 'PERSON',
+        }),
+      ).rejects.toThrow(TypeError);
     } finally {
       sqlite.close();
     }

@@ -1,6 +1,8 @@
 import type { BalanceHealthDto } from '../../shared/operations/contract';
 import type {
   HomeOverviewDto,
+  HomeRelationshipsDto,
+  HomeRelationshipsRequest,
   HomeRemindersDto,
   HomeRecentOperationDto,
 } from '../../shared/home/contract';
@@ -32,6 +34,12 @@ export class HomeQueries {
 
   public getReminders(): Promise<Result<HomeRemindersDto, HomeFailure>> {
     return this.homeQueries.getReminders();
+  }
+
+  public getRelationships(
+    request: HomeRelationshipsRequest,
+  ): Promise<Result<HomeRelationshipsDto, HomeFailure>> {
+    return this.homeQueries.getRelationships(request);
   }
 
   public getRecentOperations(): Promise<Result<readonly HomeRecentOperationDto[], HomeFailure>> {
