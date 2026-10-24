@@ -1,3 +1,8 @@
+import generatedDocuments from '../../screenshots/generated-documents.png';
+import templateGenerate from '../../screenshots/template-generate.png';
+import templateMarkup from '../../screenshots/template-markup.png';
+import templateSetup from '../../screenshots/template-setup.png';
+import toolsTemplates from '../../screenshots/tools-templates.png';
 import type { HelpChapter } from '../help-topic';
 
 /** User guides for preparing, configuring and generating DOCX templates; no accounting writes. */
@@ -35,6 +40,26 @@ export const templatesChapter: HelpChapter = {
           text: 'Коли пробний результат правильний, налаштуйте джерела полів для вибору осіб, майна й автоматичного заповнення з операції.',
         },
       ],
+      screenshots: [
+        {
+          id: 'template-import-list',
+          src: toolsTemplates,
+          alt: 'Список шаблонів із готовим навчальним шаблоном, його полями та кнопкою створення документа.',
+          callouts: [
+            { step: 3, x: 44, y: 33 },
+            { step: 4, x: 90, y: 18 },
+          ],
+        },
+        {
+          id: 'template-import-fields',
+          src: templateMarkup,
+          alt: 'Розпізнані основні поля та список «Позиції» після імпорту Word-шаблону.',
+          callouts: [
+            { step: 3, x: 55, y: 35 },
+            { step: 6, x: 62, y: 43 },
+          ],
+        },
+      ],
       result:
         'В обліку збережено шаблон і перший сформований DOCX. Формування файла саме по собі не створює операцію й не змінює залишки.',
       pitfalls: [
@@ -62,6 +87,18 @@ export const templatesChapter: HelpChapter = {
         },
         {
           text: 'У налаштуваннях призначте колонкам джерела: найменуванню — дані майна, кількості — «Майно: кількість в операції», якщо документ формуватиметься з операції.',
+        },
+      ],
+      screenshots: [
+        {
+          id: 'template-markup-fields',
+          src: templateMarkup,
+          alt: 'Поля Word-шаблону, де окремо показані основні мітки та колонки повторюваного списку.',
+          callouts: [
+            { step: 1, x: 47, y: 37 },
+            { step: 4, x: 58, y: 69 },
+            { step: 5, x: 75, y: 83 },
+          ],
         },
       ],
       result:
@@ -100,6 +137,24 @@ export const templatesChapter: HelpChapter = {
           text: 'Натисніть «Застосувати» для кожного зміненого поля, а наприкінці — «Завершити налаштування».',
         },
       ],
+      screenshots: [
+        {
+          id: 'template-field-source',
+          src: templateSetup,
+          alt: 'Панель налаштування поля «Дата акта» з вибором джерела значення.',
+          callouts: [{ step: 2, x: 82, y: 29 }],
+        },
+        {
+          id: 'template-fields-overview',
+          src: templateMarkup,
+          alt: 'Огляд основних полів документа і колонок списку перед завершенням налаштування.',
+          callouts: [
+            { step: 1, x: 56, y: 35 },
+            { step: 5, x: 68, y: 70 },
+            { step: 7, x: 91, y: 10 },
+          ],
+        },
+      ],
       result:
         'Шаблон пам’ятає джерела й відмінки. Під час формування вибір учасника заповнює всі його поля, а вибір майна — всі відповідні реквізити.',
       pitfalls: [
@@ -132,6 +187,23 @@ export const templatesChapter: HelpChapter = {
         },
         {
           text: 'Перевірте підставлені тексти перед формуванням: початок виглядає як «17.07.2024», термін — як «2 роки 3 місяці 5 днів». За потреби відредагуйте текст.',
+        },
+      ],
+      screenshots: [
+        {
+          id: 'template-service-source',
+          src: templateSetup,
+          alt: 'Панель вибору джерела поля, де для реквізитів експлуатації потрібно обрати «Майно».',
+          callouts: [{ step: 2, x: 81, y: 40 }],
+        },
+        {
+          id: 'template-service-form',
+          src: templateGenerate,
+          alt: 'Форма документа з вибраним майном і заповненими колонками списку.',
+          callouts: [
+            { step: 3, x: 34, y: 85 },
+            { step: 6, x: 72, y: 55 },
+          ],
         },
       ],
       result:
@@ -173,6 +245,27 @@ export const templatesChapter: HelpChapter = {
           text: 'Перегляньте підсумок заповнених полів, задайте зрозумілу назву файла й сформуйте документ. Відкрийте готовий DOCX для перевірки оформлення.',
         },
       ],
+      screenshots: [
+        {
+          id: 'template-manual-form',
+          src: templateGenerate,
+          alt: 'Заповнена форма навчального документа з учасником, полями, списком майна та підсумком готовності.',
+          callouts: [
+            { step: 2, x: 34, y: 28 },
+            { step: 3, x: 49, y: 55 },
+            { step: 4, x: 73, y: 94 },
+            { step: 6, x: 87, y: 45 },
+          ],
+        },
+        {
+          id: 'template-manual-result',
+          src: generatedDocuments,
+          alt: 'Вкладка «Сформовані документи» з готовим DOCX і кнопками «Відкрити» та «Зберегти як…».',
+          callouts: [
+            { step: 6, x: 88, y: 13 },
+          ],
+        },
+      ],
       result:
         'Файл і введені тексти збережено на вкладці «Сформовані документи». Їх можна відкрити або зберегти окремим файлом.',
       pitfalls: [
@@ -207,6 +300,18 @@ export const templatesChapter: HelpChapter = {
         },
         {
           text: 'Наступного разу за повідомлення «Використано попередній вибір сторін і дат» натисніть «Переглянути й змінити», якщо потрібне інше зіставлення.',
+        },
+      ],
+      screenshots: [
+        {
+          id: 'template-operation-form',
+          src: templateGenerate,
+          alt: 'Форма документа після заповнення полів, учасників і списку майна.',
+          callouts: [
+            { step: 3, x: 35, y: 28 },
+            { step: 4, x: 64, y: 85 },
+            { step: 6, x: 87, y: 45 },
+          ],
         },
       ],
       result:
@@ -244,6 +349,19 @@ export const templatesChapter: HelpChapter = {
         },
         {
           text: 'Якщо файл прив’язано помилково, оберіть «Відв’язати». Для видалення самого файла використайте «Видалити» й перевірте підтвердження.',
+        },
+      ],
+      screenshots: [
+        {
+          id: 'template-generated-files',
+          src: generatedDocuments,
+          alt: 'Архів сформованих документів із пошуком, фільтрами, меню дій та кнопками відкриття і збереження.',
+          callouts: [
+            { step: 1, x: 44, y: 26 },
+            { step: 2, x: 88, y: 13 },
+            { step: 3, x: 94, y: 39 },
+            { step: 4, x: 94, y: 39 },
+          ],
         },
       ],
       result:

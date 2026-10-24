@@ -1,3 +1,8 @@
+import excelProblems from '../../screenshots/excel-problems.png';
+import excelReconcile from '../../screenshots/excel-reconcile.png';
+import excelResult from '../../screenshots/excel-result.png';
+import excelSettings from '../../screenshots/excel-settings.png';
+import excelSource from '../../screenshots/excel-source.png';
 import type { HelpChapter } from '../help-topic';
 
 /** User guides for read-only reconciliation and reviewed Excel imports, including balance policies. */
@@ -30,6 +35,18 @@ export const excelChapter: HelpChapter = {
         },
         {
           text: 'Перевірте числа: ціна має до двох знаків після коми, кількість — до трьох і більша за нуль. Якщо виправили вихідний файл, збережіть його в Excel і натисніть «Перечитати файл».',
+        },
+      ],
+      screenshots: [
+        {
+          id: 'excel-source-setup',
+          src: excelSource,
+          alt: 'Навчальна відомість Excel: вибір аркуша, рядка заголовків, попередній перегляд і зіставлення колонок.',
+          callouts: [
+            { step: 4, x: 48, y: 26 },
+            { step: 5, x: 61, y: 84 },
+            { step: 7, x: 58, y: 67 },
+          ],
         },
       ],
       result:
@@ -77,6 +94,27 @@ export const excelChapter: HelpChapter = {
           text: 'Виправте вихідну відомість або з’ясуйте причини розбіжностей. Для змін в обліку використайте належні операції або окремий інструмент імпорту.',
         },
       ],
+      screenshots: [
+        {
+          id: 'excel-reconcile-source',
+          src: excelSource,
+          alt: 'Вибрана відомість і зіставлені колонки перед запуском звірки.',
+          callouts: [
+            { step: 1, x: 53, y: 27 },
+            { step: 2, x: 61, y: 84 },
+          ],
+        },
+        {
+          id: 'excel-reconcile-result',
+          src: excelReconcile,
+          alt: 'Результат звірки з підсумком і рядками «Збігається», «В обліку більше» та «Лише у файлі».',
+          callouts: [
+            { step: 3, x: 58, y: 25 },
+            { step: 4, x: 48, y: 48 },
+            { step: 6, x: 88, y: 96 },
+          ],
+        },
+      ],
       result:
         'Є перелік збігів і розбіжностей. Звірка лише читає дані: ні карток, ні операцій вона не створює.',
       pitfalls: [
@@ -122,6 +160,33 @@ export const excelChapter: HelpChapter = {
           text: 'На екрані «Імпорт завершено» звірте фактичні підсумки й перейдіть «До списку майна». Перевірте кілька карток, їхні розподіли та створені операції.',
         },
       ],
+      screenshots: [
+        {
+          id: 'excel-import-settings',
+          src: excelSettings,
+          alt: 'Крок «Налаштування й узгодження» з типом і датою операції, політикою для наявних карток та підсумком імпорту.',
+          callouts: [
+            { step: 3, x: 55, y: 31 },
+            { step: 4, x: 48, y: 48 },
+            { step: 6, x: 62, y: 76 },
+          ],
+        },
+        {
+          id: 'excel-import-review',
+          src: excelProblems,
+          alt: 'Узгодження невідомих назв і дій для карток, які вже є в обліку.',
+          callouts: [
+            { step: 5, x: 59, y: 52 },
+            { step: 6, x: 73, y: 77 },
+          ],
+        },
+        {
+          id: 'excel-import-result',
+          src: excelResult,
+          alt: 'Фінальний крок майстра з повідомленням «Імпорт завершено» і фактичними підсумками.',
+          callouts: [{ step: 7, x: 59, y: 52 }],
+        },
+      ],
       result:
         'Нові картки й проведені надходження записано. Імпорт створює надходження на зберігання; введення в експлуатацію оформлюйте окремою операцією.',
       pitfalls: [
@@ -159,6 +224,27 @@ export const excelChapter: HelpChapter = {
           text: 'Якщо кількості однакові, руху не буде. Якщо всі рядки не потребують руху або пропущені, імпортувати нічого й кнопка буде недоступна.',
         },
       ],
+      screenshots: [
+        {
+          id: 'excel-import-policy-settings',
+          src: excelSettings,
+          alt: 'Перемикач між політиками «Залишити як в обліку» та «Привести до файла».',
+          callouts: [
+            { step: 2, x: 52, y: 48 },
+            { step: 3, x: 58, y: 72 },
+            { step: 4, x: 58, y: 72 },
+          ],
+        },
+        {
+          id: 'excel-import-policy-rows',
+          src: excelProblems,
+          alt: 'Рядки наявних карток з поясненням різниці та окремою дією для кожної позиції.',
+          callouts: [
+            { step: 6, x: 82, y: 91 },
+            { step: 7, x: 57, y: 75 },
+          ],
+        },
+      ],
       result:
         'Підсумок точно показує, які залишки збільшаться чи зменшаться. Після імпорту змінюється лише погоджена різниця.',
       pitfalls: [
@@ -192,6 +278,18 @@ export const excelChapter: HelpChapter = {
         },
         {
           text: 'Перед імпортом перевірте «Пропущено рядків» і підсумки рухів. Успішний імпорт означає запис погоджених рядків, а не обов’язково всіх рядків файла.',
+        },
+      ],
+      screenshots: [
+        {
+          id: 'excel-import-problem-groups',
+          src: excelProblems,
+          alt: 'Групи «Невідомі назви» та «Картка вже є в обліку» з діями для кожного випадку.',
+          callouts: [
+            { step: 2, x: 73, y: 48 },
+            { step: 3, x: 58, y: 86 },
+            { step: 7, x: 59, y: 24 },
+          ],
         },
       ],
       result:
