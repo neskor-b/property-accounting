@@ -115,7 +115,11 @@ export function InventoryAsOfPage() {
             />
             <RouteSearchField label={searchFieldLabel} routeText={query} onCommit={commitQuery} />
           </Flex>
-          <InventoryFilterDrawer filters={filters} onApply={applyFilters} />
+          <InventoryFilterDrawer
+            filters={filters}
+            onApply={applyFilters}
+            selection={{ query, context: { kind: 'AS_OF', asOf } }}
+          />
         </Flex>
 
         <InventoryFilterChips

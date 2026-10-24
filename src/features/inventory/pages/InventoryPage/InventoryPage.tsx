@@ -111,7 +111,11 @@ export function InventoryPage() {
           <RouteSearchField label={searchFieldLabel} routeText={query} onCommit={commitQuery} />
           <Flex gap="small">
             <ColumnPicker table={inventoryColumns} />
-            <InventoryFilterDrawer filters={filters} onApply={applyFilters} />
+            <InventoryFilterDrawer
+              filters={filters}
+              onApply={applyFilters}
+              selection={{ query, context: { kind: 'CURRENT' } }}
+            />
           </Flex>
         </Flex>
 

@@ -116,7 +116,7 @@ export function InventoryTurnoverPage() {
           <InventoryFilterDrawer
             filters={filters}
             onApply={applyFilters}
-            withServiceState={false}
+            selection={{ query, context: { kind: 'TURNOVER', from, to } }}
           />
         </Flex>
 
