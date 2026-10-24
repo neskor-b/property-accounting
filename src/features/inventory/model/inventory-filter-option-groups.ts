@@ -1,5 +1,3 @@
-import { createElement, type ReactNode } from 'react';
-import { Typography } from 'antd';
 import type { InventoryFilterOptionDto } from '../../../shared/inventory/contract';
 import type { ReferenceDto } from '../../../shared/references/contract';
 
@@ -7,12 +5,14 @@ import type { ReferenceDto } from '../../../shared/references/contract';
  * uses for an unset book/category/source/person. */
 const missingOptionValue = 'MISSING';
 
-/** One selectable value of a filter field's `Select`. `label` is what renders — plain text in the
- * counted group, a muted node in the uncounted one — so `searchText` carries the plain name
- * `showSearch`'s `optionFilterProp` must point at instead of `label`. */
+/** One selectable value of a filter field's `Select`, as plain data. `label` is the plain text to
+ * show; `muted` marks an entry the current selection leaves no cards for — the caller building
+ * `Select`'s `options` decides how to render that (e.g. wrapping `label` in `Typography.Text`).
+ * `searchText` carries the plain name `showSearch`'s `optionFilterProp` must point at. */
 export type InventoryFilterSelectOption = {
   readonly value: string;
-  readonly label: ReactNode;
+  readonly label: string;
+  readonly muted: boolean;
   readonly searchText: string;
 };
 
@@ -24,7 +24,7 @@ export type FilterSelectOptions = readonly (
 )[];
 
 function referenceOption(value: string, name: string): InventoryFilterSelectOption {
-  return { value, label: name, searchText: name };
+  return { value, label: name, muted: false, searchText: name };
 }
 
 /**
@@ -64,13 +64,14 @@ export function groupFilterOptions(input: {
   function place(value: string, name: string, referenceId: string | null): void {
     const cardCount = cardCountByReferenceId.get(referenceId) ?? 0;
     if (cardCount > 0) {
-      inSelection.push({ value, label: `${name} (${cardCount})`, searchText: name });
-    } else {
-      rest.push({
+      inSelection.push({
         value,
-        label: createElement(Typography.Text, { type: 'secondary' }, name),
+        label: `${name} (${cardCount})`,
+        muted: false,
         searchText: name,
       });
+    } else {
+      rest.push({ value, label: name, muted: true, searchText: name });
     }
   }
 
