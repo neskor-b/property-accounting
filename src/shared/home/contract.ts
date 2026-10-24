@@ -139,8 +139,6 @@ export const homeChannels = {
 /** A distinct-position group with exactly allocated integer money. */
 export type HomeDistributionRowDto = HomeValueDistributionDto & {
   readonly key: string;
-  /** Only location groups contain the positive-balance people within that location. */
-  readonly children?: readonly (HomeValueDistributionDto & { readonly key: string })[];
 };
 /** All positive-balance groups for one dimension, including zero-valued groups. */
 export type HomeDistributionDto = {

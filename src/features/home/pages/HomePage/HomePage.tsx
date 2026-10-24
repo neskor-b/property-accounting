@@ -7,7 +7,7 @@ import { useHomeDashboard } from '../../model/useHomeDashboard';
 import { HomeSectionState } from '../../ui/HomeSectionState';
 import { HomeQuickActions } from '../../ui/HomeQuickActions';
 import { AttentionPanel } from '../../ui/AttentionPanel';
-import { DistributionPanel } from '../../ui/DistributionPanel';
+import { BalanceAnalyticsPanel } from '../../ui/BalanceAnalyticsPanel';
 import { RecentOperations } from '../../ui/RecentOperations';
 import { HomeTools } from '../../ui/HomeTools';
 import { KpiStrip } from '../../ui/KpiStrip';
@@ -85,14 +85,18 @@ export function HomePage() {
             )}
           </HomeSectionState>
         </Card>
-        <Card title="Структура залишків">
-          <HomeSectionState query={dashboard.overview} label="структуру залишків">
+        <Card title="Аналітика залишків">
+          <HomeSectionState query={dashboard.overview} label="аналітику залишків">
             {(overview) => (
               <Flex vertical gap="middle">
-                <DistributionPanel
+                <BalanceAnalyticsPanel
                   overview={overview}
                   selection={dashboard.selection}
+                  relationships={dashboard.relationships}
+                  relationshipPresentation={dashboard.relationshipPresentation}
                   onSelectionChange={dashboard.onSelectionChange}
+                  onRelationshipDimensionChange={dashboard.onRelationshipDimensionChange}
+                  onSwapRelationshipDimensions={dashboard.swapRelationshipDimensions}
                 />
                 {overview.summary.positionCount === 0 && (
                   <Flex gap="middle" wrap>

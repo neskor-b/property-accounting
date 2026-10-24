@@ -13,7 +13,6 @@ import {
 import { lazy, Suspense, useState } from 'react';
 import type { HomeOverviewDto, HomeDistributionDimension } from '../../../../shared/home/contract';
 import type { HomeSelection } from '../../model/home-search-params';
-import styles from './DistributionPanel.module.css';
 import {
   dimensionLabels,
   getDistributionPresentation,
@@ -68,12 +67,11 @@ export function DistributionPanel({
   );
   return (
     <Flex vertical gap="middle">
-      <Space wrap>
+      <Flex wrap gap="middle">
         <label>
           Групувати за{' '}
           <Select
             aria-label="Групувати за"
-            className={styles.dimensionSelect}
             value={selection.dimension}
             onChange={(dimension) => onSelectionChange({ dimension })}
             options={(Object.keys(dimensionLabels) as HomeDistributionDimension[]).map((value) => ({
@@ -107,7 +105,7 @@ export function DistributionPanel({
             ]}
           />
         </label>
-      </Space>
+      </Flex>
       <Typography.Text type="secondary">
         Поточний склад залишків; редагування реквізитів або ціни змінює розподіл.
       </Typography.Text>

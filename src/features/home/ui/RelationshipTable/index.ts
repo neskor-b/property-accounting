@@ -1,0 +1,1 @@
+export { RelationshipTable } from './RelationshipTable';

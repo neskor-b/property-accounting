@@ -38,11 +38,7 @@ export function getDistributionPresentation(input: {
     input.metric === 'VALUE' ? row.valueMinor : row.positionCount;
   const compareGroups = (a: HomeDistributionRowDto, b: HomeDistributionRowDto) =>
     value(b) - value(a) || a.name.localeCompare(b.name, 'uk-UA') || a.key.localeCompare(b.key);
-  const sortedGroups = input.distribution.groups
-    .map((group) =>
-      group.children ? { ...group, children: [...group.children].sort(compareGroups) } : group,
-    )
-    .sort(compareGroups);
+  const sortedGroups = [...input.distribution.groups].sort(compareGroups);
   const positiveGroups = sortedGroups.filter((row) => value(row) > 0);
   const overlapping =
     input.metric === 'POSITIONS' && hasOverlappingPositions(input.distribution.dimension);

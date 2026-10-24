@@ -1,5 +1,4 @@
 import { Table } from 'antd';
-import { useState, type Key } from 'react';
 import { Link } from '@tanstack/react-router';
 import type {
   HomeDistributionDimension,
@@ -10,13 +9,7 @@ import { longTableProps } from '../../../../renderer/lib/long-list';
 import { formatDistributionShare } from '../../model/distribution-presentation';
 import { homeInventorySearch } from '../../model/home-inventory-search';
 
-type DistributionTreeRow = Omit<HomeDistributionRowDto, 'children'> & {
-  readonly kind: 'GROUP' | 'PERSON';
-  readonly locationId?: string;
-  readonly children?: readonly DistributionTreeRow[];
-};
-
-/** Uses the same location/person tree as the original home table, with scoped child links. */
+/** Shows one-dimensional balance groups with exact positive-balance drill-downs. */
 export function DistributionTable({
   groups,
   dimension,
@@ -30,43 +23,12 @@ export function DistributionTable({
   readonly page: number;
   readonly onPageChange: (page: number) => void;
 }) {
-  const [expandedKeys, setExpandedKeys] = useState<readonly Key[]>([]);
-  const rows: DistributionTreeRow[] = groups.map((group) => ({
-    ...group,
-    kind: 'GROUP',
-    children:
-      dimension === 'LOCATION'
-        ? (group.children ?? []).map((person) => ({
-            ...person,
-            kind: 'PERSON',
-            locationId: group.referenceId ?? undefined,
-            key: JSON.stringify([group.key, person.key]),
-          }))
-        : undefined,
-  }));
-  const visibleRowCount = rows
-    .slice((page - 1) * 10, page * 10)
-    .reduce(
-      (count, row) =>
-        count + 1 + (expandedKeys.includes(row.key) ? (row.children?.length ?? 0) : 0),
-      0,
-    );
   return (
-    <Table<DistributionTreeRow>
+    <Table<HomeDistributionRowDto>
       size="small"
       rowKey="key"
-      dataSource={rows}
-      {...longTableProps({ rowCount: visibleRowCount })}
-      expandable={
-        dimension === 'LOCATION'
-          ? {
-              childrenColumnName: 'children',
-              expandedRowKeys: expandedKeys,
-              onExpandedRowsChange: setExpandedKeys,
-              rowExpandable: (row) => row.kind === 'GROUP' && (row.children?.length ?? 0) > 0,
-            }
-          : undefined
-      }
+      dataSource={groups}
+      {...longTableProps({ rowCount: Math.min(10, groups.length) })}
       pagination={{
         current: page,
         pageSize: 10,
@@ -76,24 +38,13 @@ export function DistributionTable({
       }}
       columns={[
         {
-          title: dimension === 'LOCATION' ? 'Місце / відповідальна особа' : 'Назва',
+          title: 'Назва',
           render: (_, row) => (
             <Link
               to="/inventory"
-              search={
-                row.kind === 'PERSON'
-                  ? homeInventorySearch([
-                      {
-                        dimension: 'LOCATION',
-                        key: row.locationId ?? '',
-                        referenceId: row.locationId ?? null,
-                      },
-                      { dimension: 'PERSON', key: row.key, referenceId: row.referenceId },
-                    ])
-                  : homeInventorySearch([
-                      { dimension, key: row.key, referenceId: row.referenceId },
-                    ])
-              }
+              search={homeInventorySearch([
+                { dimension, key: row.key, referenceId: row.referenceId },
+              ])}
             >
               {row.name}
             </Link>

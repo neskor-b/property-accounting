@@ -47,8 +47,6 @@ it('reconciles six distributions across service shares and retains zero-price po
         .reduce((sum, share) => sum + share.valueMinor, 0) ?? 0,
     );
   }
-  const warehouseA = locationDistribution?.groups.find(({ referenceId }) => referenceId === 'a');
-  expect(warehouseA?.children).toBeUndefined();
   expect(result.value.distributions.map(({ dimension }) => dimension)).toEqual([
     'SOURCE',
     'CATEGORY',
