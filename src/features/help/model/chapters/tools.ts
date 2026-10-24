@@ -1,3 +1,9 @@
+import dataQuality from '../../screenshots/data-quality.png';
+import inventoryAsOf from '../../screenshots/inventory-as-of.png';
+import labels from '../../screenshots/labels.png';
+import labelsPicker from '../../screenshots/labels-picker.png';
+import tools from '../../screenshots/tools.png';
+import turnover from '../../screenshots/turnover.png';
 import type { HelpChapter } from '../help-topic';
 
 export const toolsChapter: HelpChapter = {
@@ -24,6 +30,24 @@ export const toolsChapter: HelpChapter = {
         },
         {
           text: 'Перегляньте рядки та застосовані фільтри. Щоб зберегти результат у XLSX, натисніть «Експортувати» й оберіть файл.',
+        },
+      ],
+      screenshots: [
+        {
+          id: 'tools-catalog',
+          src: tools,
+          alt: 'Каталог інструментів із картками звітів, перевірки даних, етикеток, звірки та імпорту.',
+          callouts: [{ step: 1, x: 59, y: 31 }],
+        },
+        {
+          id: 'inventory-as-of-report',
+          src: inventoryAsOf,
+          alt: 'Звіт «Залишки на дату» з датою, пошуком, фільтрами, таблицею та експортом.',
+          callouts: [
+            { step: 2, x: 36, y: 19 },
+            { step: 3, x: 65, y: 45 },
+            { step: 4, x: 92, y: 10 },
+          ],
         },
       ],
       result:
@@ -58,6 +82,19 @@ export const toolsChapter: HelpChapter = {
           text: 'Порівнюйте рядки одного номера й тримача: зміна стану всередині тримача обороту не дає. У звіт входять лише проведені операції; операції заднім числом можуть змінити попередні періоди.',
         },
         { text: 'Перевірте період і фільтри та натисніть «Експортувати», щоб зберегти XLSX.' },
+      ],
+      screenshots: [
+        {
+          id: 'turnover-report',
+          src: turnover,
+          alt: 'Оборотна відомість із періодом, фільтрами та колонками початкового залишку, надходжень, вибуття і кінцевого залишку.',
+          callouts: [
+            { step: 2, x: 32, y: 24 },
+            { step: 3, x: 73, y: 36 },
+            { step: 5, x: 30, y: 44 },
+            { step: 6, x: 26, y: 16 },
+          ],
+        },
       ],
       result:
         'Таблиця показує обороти кожного номера по тримачах; файл XLSX містить ту саму таблицю з періодом у шапці.',
@@ -94,6 +131,21 @@ export const toolsChapter: HelpChapter = {
         },
         { text: 'Після виправлення поверніться й натисніть «Перевірити знову».' },
       ],
+      screenshots: [
+        {
+          id: 'data-quality-report',
+          src: dataQuality,
+          alt: 'Перевірка даних із загальною кількістю зауважень і групами проблем.',
+          callouts: [
+            { step: 1, x: 28, y: 16 },
+            { step: 2, x: 53, y: 40 },
+            { step: 3, x: 53, y: 40 },
+            { step: 4, x: 53, y: 53 },
+            { step: 5, x: 53, y: 64 },
+            { step: 6, x: 28, y: 16 },
+          ],
+        },
+      ],
       result:
         'Виправлений рядок зникає зі списку, а зведення вгорі показує, скільки зауважень лишилося.',
       pitfalls: [
@@ -126,6 +178,27 @@ export const toolsChapter: HelpChapter = {
         },
         {
           text: 'Натисніть «Сформувати PDF» і оберіть, куди зберегти файл. Відкрийте PDF, надрукуйте пробний аркуш A4 у масштабі 100 % / «Фактичний розмір» і перевірте сканування телефоном перед друком усієї партії.',
+        },
+      ],
+      screenshots: [
+        {
+          id: 'labels-picker',
+          src: labelsPicker,
+          alt: 'Вікно вибору майна для етикеток із пошуком, фільтрами, масовим вибором і таблицею карток.',
+          callouts: [
+            { step: 3, x: 59, y: 26 },
+          ],
+        },
+        {
+          id: 'labels-settings',
+          src: labels,
+          alt: 'Налаштування QR-полів, розміру етикетки, кількості копій і список вибраного майна.',
+          callouts: [
+            { step: 2, x: 51, y: 25 },
+            { step: 3, x: 91, y: 44 },
+            { step: 4, x: 43, y: 50 },
+            { step: 5, x: 92, y: 10 },
+          ],
         },
       ],
       result:
