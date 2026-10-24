@@ -7,10 +7,8 @@ import type {
 } from '../../../../shared/home/contract';
 import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
 import { longTableProps } from '../../../../renderer/lib/long-list';
-import {
-  distributionInventorySearch,
-  formatDistributionShare,
-} from '../../model/distribution-presentation';
+import { formatDistributionShare } from '../../model/distribution-presentation';
+import { homeInventorySearch } from '../../model/home-inventory-search';
 
 type DistributionTreeRow = Omit<HomeDistributionRowDto, 'children'> & {
   readonly kind: 'GROUP' | 'PERSON';
@@ -84,8 +82,17 @@ export function DistributionTable({
               to="/inventory"
               search={
                 row.kind === 'PERSON'
-                  ? { ...distributionInventorySearch('PERSON', row), locationId: row.locationId }
-                  : distributionInventorySearch(dimension, row)
+                  ? homeInventorySearch([
+                      {
+                        dimension: 'LOCATION',
+                        key: row.locationId ?? '',
+                        referenceId: row.locationId ?? null,
+                      },
+                      { dimension: 'PERSON', key: row.key, referenceId: row.referenceId },
+                    ])
+                  : homeInventorySearch([
+                      { dimension, key: row.key, referenceId: row.referenceId },
+                    ])
               }
             >
               {row.name}

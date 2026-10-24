@@ -3,7 +3,6 @@ import type {
   HomeDistributionDto,
   HomeDistributionRowDto,
 } from '../../../shared/home/contract';
-import type { InventorySearchRequest } from '../../../shared/inventory/contract';
 import type { HomeSelection } from './home-search-params';
 
 /** The dimension label is shared by selection controls and accessible chart titles. */
@@ -68,25 +67,4 @@ export function getDistributionPresentation(input: {
     zeroGroupCount: sortedGroups.length - positiveGroups.length,
     donutAvailable,
   };
-}
-/** Exact registry selection for a single group; no inherited list filters or paging. */
-export function distributionInventorySearch(
-  dimension: HomeDistributionDimension,
-  group: HomeDistributionRowDto,
-): InventorySearchRequest & { readonly page: number } {
-  const common = { query: '', state: 'ALL' as const, positiveBalanceOnly: true as const, page: 1 };
-  switch (dimension) {
-    case 'SOURCE':
-      return { ...common, sourceId: group.referenceId };
-    case 'CATEGORY':
-      return { ...common, categoryId: group.referenceId };
-    case 'BOOK':
-      return { ...common, bookId: group.referenceId };
-    case 'LOCATION':
-      return { ...common, locationId: group.referenceId ?? undefined };
-    case 'PERSON':
-      return { ...common, personId: group.referenceId };
-    case 'SERVICE':
-      return { ...common, balanceServiceState: group.key === 'STORED' ? 'STORED' : 'IN_SERVICE' };
-  }
 }

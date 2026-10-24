@@ -8,11 +8,8 @@ import type {
   HomeDistributionRowDto,
 } from '../../../../shared/home/contract';
 import type { HomeSelection } from '../../model/home-search-params';
-import {
-  dimensionLabels,
-  distributionInventorySearch,
-  formatDistributionShare,
-} from '../../model/distribution-presentation';
+import { dimensionLabels, formatDistributionShare } from '../../model/distribution-presentation';
+import { homeInventorySearch } from '../../model/home-inventory-search';
 import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
 
 function subscribeMotion(onChange: () => void): () => void {
@@ -123,7 +120,12 @@ export default function DistributionChart({
     plot.chart.on('element:click', (event: { data?: { data?: { key?: string } } }) => {
       const group = groups.find((row) => row.key === event.data?.data?.key);
       if (group)
-        void navigate({ to: '/inventory', search: distributionInventorySearch(dimension, group) });
+        void navigate({
+          to: '/inventory',
+          search: homeInventorySearch([
+            { dimension, key: group.key, referenceId: group.referenceId },
+          ]),
+        });
     });
     try {
       plot.render();
