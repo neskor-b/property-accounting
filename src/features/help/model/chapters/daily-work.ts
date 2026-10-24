@@ -37,6 +37,7 @@ export const dailyWorkChapter: HelpChapter = {
       ],
       screenshots: [
         {
+          id: 'home-dashboard',
           src: home,
           alt: 'Екран «Головна» зі зведенням, нагадуваннями та аналітикою залишків.',
         },
@@ -57,7 +58,11 @@ export const dailyWorkChapter: HelpChapter = {
         { text: 'Клікніть рядок у таблиці, щоб відкрити картку.' },
       ],
       screenshots: [
-        { src: inventoryList, alt: 'Перелік майна з пошуковим рядком і кнопкою «Фільтри».' },
+        {
+          id: 'inventory-list',
+          src: inventoryList,
+          alt: 'Перелік майна з пошуковим рядком і кнопкою «Фільтри».',
+        },
       ],
       result:
         'Відкрилася картка з кількістю, вартістю, розподілом по місцях, історією й документами.',
@@ -87,7 +92,9 @@ export const dailyWorkChapter: HelpChapter = {
           text: 'Натисніть «Зберегти картку» (або «Зберегти чернетку» / «Зберегти й провести» для варіанта з початковим залишком).',
         },
       ],
-      screenshots: [{ src: inventoryNew, alt: 'Форма «Створення майна».' }],
+      screenshots: [
+        { id: 'inventory-new', src: inventoryNew, alt: 'Форма «Створення майна».' },
+      ],
       result:
         'Відкрилася нова картка майна. Номер після створення не втрачається, навіть якщо картку заархівувати.',
       pitfalls: [
@@ -114,6 +121,7 @@ export const dailyWorkChapter: HelpChapter = {
       ],
       screenshots: [
         {
+          id: 'inventory-card',
           src: inventoryCard,
           alt: 'Картка майна: вкладки «Розподіл», «Історія операцій», «Документи» та «Редагувати реквізити».',
         },
@@ -175,7 +183,11 @@ export const dailyWorkChapter: HelpChapter = {
         },
       ],
       screenshots: [
-        { src: operationNew, alt: 'Форма «Створення операції» з обраним типом «Видача».' },
+        {
+          id: 'operation-new',
+          src: operationNew,
+          alt: 'Форма «Створення операції» з обраним типом «Видача».',
+        },
       ],
       result:
         'Відкрилася картка операції. Проведена операція показує залишок «До операції» і «Після операції».',
@@ -329,7 +341,11 @@ export const dailyWorkChapter: HelpChapter = {
         },
       ],
       screenshots: [
-        { src: operationsList, alt: 'Журнал операцій. Фільтр «Стан» відбирає чернетки.' },
+        {
+          id: 'operations-list',
+          src: operationsList,
+          alt: 'Журнал операцій. Фільтр «Стан» відбирає чернетки.',
+        },
       ],
       result: 'Проведена операція змінила залишки. Видалена чернетка зникла, облік не змінився.',
     },
@@ -349,6 +365,7 @@ export const dailyWorkChapter: HelpChapter = {
       ],
       screenshots: [
         {
+          id: 'operation-card',
           src: operationCard,
           alt: 'Картка проведеної операції: кнопок «Редагувати» і «Видалити» немає, є «Позначка».',
         },
@@ -372,7 +389,9 @@ export const dailyWorkChapter: HelpChapter = {
         },
         { text: 'Натисніть «Створити документ».' },
       ],
-      screenshots: [{ src: documentsNew, alt: 'Форма «Створення документа».' }],
+      screenshots: [
+        { id: 'document-new', src: documentsNew, alt: 'Форма «Створення документа».' },
+      ],
       result:
         'Відкрилася картка документа. Її можна пов’язати з операціями, а також призначити статус.',
       pitfalls: ['Список типів порожній, доки типи документів не створено в налаштуваннях обліку.'],

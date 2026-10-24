@@ -48,16 +48,6 @@
   white-space: nowrap;
 }
 
-.figure {
-  margin: 0;
-}
-
-.caption {
-  margin-top: 8px;
-  color: var(--ant-color-text-secondary);
-  font-size: 13px;
-}
-
 .pitfalls {
   margin: 0;
   padding-left: 22px;

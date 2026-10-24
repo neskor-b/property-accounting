@@ -1,4 +1,4 @@
-import type { HelpChapter, HelpTopic } from './help-topic';
+import { validateHelpChapters, type HelpChapter, type HelpTopic } from './help-topic';
 import { appLayoutTopic, gettingStartedChapter } from './chapters/getting-started';
 import { dailyWorkChapter } from './chapters/daily-work';
 import { accountingSetupChapter } from './chapters/accounting-setup';
@@ -7,7 +7,7 @@ import { templatesChapter } from './chapters/templates';
 import { excelChapter } from './chapters/excel';
 import { toolsChapter } from './chapters/tools';
 
-export const helpChapters: readonly HelpChapter[] = [
+export const helpChapters: readonly HelpChapter[] = validateHelpChapters([
   gettingStartedChapter,
   dailyWorkChapter,
   accountingSetupChapter,
@@ -15,7 +15,7 @@ export const helpChapters: readonly HelpChapter[] = [
   templatesChapter,
   excelChapter,
   toolsChapter,
-];
+]);
 
 /** The topic with this id; the first topic of the first chapter when the id is unknown or empty. */
 export function findHelpTopic(topicId: string): HelpTopic {

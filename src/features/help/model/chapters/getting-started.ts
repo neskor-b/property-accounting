@@ -24,7 +24,16 @@ export const appLayoutTopic: HelpTopic = {
     { text: 'Кнопка внизу меню згортає його до значків.' },
   ],
   screenshots: [
-    { src: inventoryList, alt: 'Меню ліворуч, стрілки історії вгорі та сторінка «Майно».' },
+    {
+      id: 'app-shell',
+      src: inventoryList,
+      alt: 'Меню ліворуч, стрілки історії вгорі та сторінка «Майно».',
+      callouts: [
+        { step: 1, x: 9, y: 27 },
+        { step: 2, x: 21, y: 3 },
+        { step: 5, x: 9, y: 97 },
+      ],
+    },
   ],
   result: 'Ви знаєте, де меню, як повернутися назад і що клікати, щоб перейти до картки.',
 };
@@ -72,7 +81,11 @@ export const gettingStartedChapter: HelpChapter = {
         },
       ],
       screenshots: [
-        { src: home, alt: 'Чек-ліст «Налаштуйте облік» на «Головній» (на порожній базі).' },
+        {
+          id: 'home-setup',
+          src: home,
+          alt: 'Чек-ліст «Налаштуйте облік» на «Головній» (на порожній базі).',
+        },
       ],
       result:
         'Чек-ліст на «Головній» зникає, коли виконано останній крок. Тепер можна заводити майно й операції.',
@@ -98,6 +111,7 @@ export const gettingStartedChapter: HelpChapter = {
       ],
       screenshots: [
         {
+          id: 'inventory-filters',
           src: inventoryFilters,
           alt: 'Панель «Фільтри» у розділі «Майно»: оберіть значення й натисніть «Застосувати».',
         },
