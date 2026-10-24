@@ -28,6 +28,9 @@ import type { PageDto } from '../../../shared/page';
 import type {
   InventoryCardDto,
   InventoryDocumentDto,
+  InventoryFilterDimension,
+  InventoryFilterOptionDto,
+  InventoryFilterOptionsDto,
   InventoryHolderDto,
   InventoryShareDto,
   InventoryOperationDto,
@@ -82,6 +85,54 @@ const inventorySortTerms = {
   UNIT_PRICE: ['inventory_items.unit_price_minor'],
   VALUE: ['inventory_items.unit_price_minor * totalQuantityMilli'],
 } as const satisfies Record<InventorySortKey, readonly string[]>;
+
+type ReferenceDimension = 'BOOK' | 'CATEGORY' | 'SOURCE';
+type HolderDimension = 'LOCATION' | 'PERSON';
+
+/** `LEFT JOIN` and grouping column for each card-level reference attribute: `BOOK` lives
+ * directly on `inventory_items`, `CATEGORY` and `SOURCE` through their link table. Shared by
+ * `filterOptions` (candidates from the selection's own `WHERE`) and `cardCountsByAttribute`
+ * (candidates named by id), so the two counting paths never diverge. */
+const attributeReferenceColumns: Record<
+  ReferenceDimension,
+  { readonly column: string; readonly join: string }
+> = {
+  BOOK: { column: 'inventory_items.book_id', join: '' },
+  CATEGORY: {
+    column: 'inventory_item_categories.category_id',
+    join:
+      'LEFT JOIN inventory_item_categories ON inventory_item_categories.inventory_item_id = inventory_items.id',
+  },
+  SOURCE: {
+    column: 'inventory_item_sources.source_id',
+    join:
+      'LEFT JOIN inventory_item_sources ON inventory_item_sources.inventory_item_id = inventory_items.id',
+  },
+};
+
+/** Which balance column `filterOptions` groups a holder dimension's shares by. */
+const holderReferenceColumns: Record<HolderDimension, string> = {
+  LOCATION: 'balances.location_id',
+  PERSON: 'balances.responsible_person_id',
+};
+
+/** A field is never narrowed by its own filter: before counting one dimension's options, its own
+ * filter is dropped — `BOOK` also drops `sheet` (decision 36), since a sheet means nothing
+ * without a chosen book. One Record, so a new dimension never needs a new conditional. */
+const dropOwnFilter: Record<
+  InventoryFilterDimension,
+  (filters: InventoryFilters) => InventoryFilters
+> = {
+  BOOK: (filters) => ({ ...filters, bookId: undefined, sheet: undefined }),
+  CATEGORY: (filters) => ({ ...filters, categoryId: undefined }),
+  SOURCE: (filters) => ({ ...filters, sourceId: undefined }),
+  LOCATION: (filters) => ({ ...filters, locationId: undefined }),
+  PERSON: (filters) => ({ ...filters, personId: undefined }),
+};
+
+function isReferenceDimension(dimension: InventoryFilterDimension): dimension is ReferenceDimension {
+  return dimension === 'BOOK' || dimension === 'CATEGORY' || dimension === 'SOURCE';
+}
 
 function inventoryOrderBy(sort: InventorySearchRequest['sort']): string {
   const direction = sort?.direction === 'DESC' ? 'DESC' : 'ASC';
@@ -254,6 +305,43 @@ export class SqliteInventoryReader implements InventoryReader {
   }
 
   /**
+   * How many cards each occurring value of each reference-backed field (book, category, source,
+   * location, person) would leave in this same selection, that field's own filter excluded (and,
+   * for `BOOK`, `sheet` too — decision 36). A value with no card is left out. `serviceState`
+   * routes through `selectInventory`'s two-step read, so the counts and the list it narrows never
+   * disagree on what a service-state filter means.
+   */
+  public filterOptions(filters: InventoryFilters) {
+    return readCatalogOrFailure<InventoryFilterOptionsDto>({
+      sqlite: this.sqlite,
+      read: () => ({
+        BOOK: this.optionsFor('BOOK', filters),
+        CATEGORY: this.optionsFor('CATEGORY', filters),
+        SOURCE: this.optionsFor('SOURCE', filters),
+        LOCATION: this.optionsFor('LOCATION', filters),
+        PERSON: this.optionsFor('PERSON', filters),
+      }),
+    });
+  }
+
+  /**
+   * Card counts of one card-level attribute (book, category or source) among exactly the given
+   * cards — the same grouping `filterOptions` runs over its own selection, reused by the turnover
+   * statement over `cardsMatching`'s selection. A storage error is thrown; the caller wraps the
+   * read.
+   */
+  public cardCountsByAttribute(input: {
+    readonly dimension: ReferenceDimension;
+    readonly inventoryItemIds: readonly string[];
+  }): InventoryFilterOptionDto[] {
+    return this.attributeCounts(
+      input.dimension,
+      'WHERE inventory_items.id IN (SELECT value FROM json_each(?))',
+      [JSON.stringify(input.inventoryItemIds)],
+    );
+  }
+
+  /**
    * The cards the card-level filters select — search text, book and sheet, category, document and
    * state — in inventory-number order, with no balance condition: a card with nothing left may
    * still have turned over in a period. Holder and service filters are not read. A storage error
@@ -384,6 +472,8 @@ export class SqliteInventoryReader implements InventoryReader {
       | 'documentId'
       | 'state'
       | 'serviceState'
+      | 'positiveBalanceOnly'
+      | 'balanceServiceState'
     >,
   ): { readonly where: string; readonly parameters: unknown[] } {
     const filter = this.buildInventoryFilter(query);
@@ -526,32 +616,16 @@ export class SqliteInventoryReader implements InventoryReader {
       query.positiveBalanceOnly ||
       query.balanceServiceState
     ) {
-      const holderConditions: string[] = [
+      const holder = this.holderShareConditions(query);
+      const holderConditions = [
         'balances.inventory_item_id = inventory_items.id',
         'balances.quantity_milli > 0',
+        ...holder.conditions,
       ];
-      const holderParameters: unknown[] = [];
-      if (query.locationId) {
-        holderConditions.push('balances.location_id = ?');
-        holderParameters.push(query.locationId);
-      }
-      if (query.balanceServiceState) {
-        holderConditions.push(
-          query.balanceServiceState === 'STORED'
-            ? 'balances.served_since IS NULL'
-            : 'balances.served_since IS NOT NULL',
-        );
-      }
-      if (query.personId === null) {
-        holderConditions.push('balances.responsible_person_id IS NULL');
-      } else if (query.personId !== undefined) {
-        holderConditions.push('balances.responsible_person_id = ?');
-        holderParameters.push(query.personId);
-      }
       clauses.push(
         `EXISTS (SELECT 1 FROM ${this.balances} AS balances WHERE ${holderConditions.join(' AND ')})`,
       );
-      parameters.push(...holderParameters);
+      parameters.push(...holder.parameters);
     }
     if (query.documentId) {
       clauses.push(
@@ -563,6 +637,96 @@ export class SqliteInventoryReader implements InventoryReader {
       where: clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '',
       parameters,
     };
+  }
+
+  /** The place, holder and storage-state conditions over a `balances` row aliased `balances` —
+   * everything a holder filter means except "belongs to this card" and "is positive", which the
+   * two callers (the `EXISTS` check above and a `filterOptions` count) add themselves. */
+  private holderShareConditions(
+    query: Pick<InventorySearchRequest, 'locationId' | 'personId' | 'balanceServiceState'>,
+  ): { readonly conditions: readonly string[]; readonly parameters: readonly unknown[] } {
+    const conditions: string[] = [];
+    const parameters: unknown[] = [];
+    if (query.locationId) {
+      conditions.push('balances.location_id = ?');
+      parameters.push(query.locationId);
+    }
+    if (query.balanceServiceState) {
+      conditions.push(
+        query.balanceServiceState === 'STORED'
+          ? 'balances.served_since IS NULL'
+          : 'balances.served_since IS NOT NULL',
+      );
+    }
+    if (query.personId === null) {
+      conditions.push('balances.responsible_person_id IS NULL');
+    } else if (query.personId !== undefined) {
+      conditions.push('balances.responsible_person_id = ?');
+      parameters.push(query.personId);
+    }
+    return { conditions, parameters };
+  }
+
+  /** One dimension's options: its own filter dropped, then counted over the selection that
+   * leaves — `selectInventory`, not `buildInventoryFilter` directly, so a `serviceState` filter
+   * (derived from the journal, never a SQL condition) narrows the candidates the same way it
+   * narrows the list. */
+  private optionsFor(
+    dimension: InventoryFilterDimension,
+    filters: InventoryFilters,
+  ): readonly InventoryFilterOptionDto[] {
+    const narrowed = dropOwnFilter[dimension](filters);
+    const { where, parameters } = this.selectInventory(narrowed);
+    if (isReferenceDimension(dimension)) {
+      return this.attributeCounts(dimension, where, parameters);
+    }
+    return this.holderAttributeCounts(dimension, narrowed, where, parameters);
+  }
+
+  /** Card counts of a book, category or source among the cards `where`/`parameters` select —
+   * zero-count values never reach the `GROUP BY`, since a group with no row cannot exist. */
+  private attributeCounts(
+    dimension: ReferenceDimension,
+    where: string,
+    parameters: readonly unknown[],
+  ): InventoryFilterOptionDto[] {
+    const { column, join } = attributeReferenceColumns[dimension];
+    return this.sqlite
+      .prepare(
+        `SELECT ${column} AS referenceId, COUNT(DISTINCT inventory_items.id) AS cardCount
+         FROM inventory_items
+         ${join}
+         ${where}
+         GROUP BY ${column}`,
+      )
+      .all(...parameters) as InventoryFilterOptionDto[];
+  }
+
+  /** Card counts of a location or person: shares of the cards `where`/`parameters` select, kept
+   * to the holder conditions that are not this dimension's own — a card with shares in two places
+   * counts under both. Join parameters precede the selection's own. */
+  private holderAttributeCounts(
+    dimension: HolderDimension,
+    narrowed: Pick<InventorySearchRequest, 'locationId' | 'personId' | 'balanceServiceState'>,
+    where: string,
+    parameters: readonly unknown[],
+  ): InventoryFilterOptionDto[] {
+    const holder = this.holderShareConditions(narrowed);
+    const joinConditions = [
+      'balances.inventory_item_id = inventory_items.id',
+      'balances.quantity_milli > 0',
+      ...holder.conditions,
+    ].join(' AND ');
+    return this.sqlite
+      .prepare(
+        `SELECT ${holderReferenceColumns[dimension]} AS referenceId,
+                COUNT(DISTINCT inventory_items.id) AS cardCount
+         FROM inventory_items
+         JOIN ${this.balances} AS balances ON ${joinConditions}
+         ${where}
+         GROUP BY ${holderReferenceColumns[dimension]}`,
+      )
+      .all(...holder.parameters, ...parameters) as InventoryFilterOptionDto[];
   }
 
   /** Balance rows for one or many cards, grouped by card id. The single reader behind both the

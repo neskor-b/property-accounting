@@ -2,6 +2,7 @@ import { isValidCalendarDate } from '../../domain/calendar-date';
 import { err, ok, type Result } from '../../domain/result';
 import type {
   InventoryExportOutcomeDto,
+  InventoryFilterOptionsDto,
   InventoryTurnoverDto,
   InventoryTurnoverRequest,
 } from '../../shared/inventory/contract';
@@ -89,6 +90,15 @@ export class InventoryTurnoverQueries {
     const period = checkPeriod(request, this.today());
     if (!period.ok) return period;
     return this.reader.statement({ filters: filtersOf(request), period: period.value });
+  }
+
+  /** `InventoryQueries.filterOptions` over one period's statement. `TURNOVER_PERIOD_*` come before any read. */
+  public async filterOptions(
+    request: InventoryTurnoverRequest,
+  ): Promise<Result<InventoryFilterOptionsDto, InventoryFailure>> {
+    const period = checkPeriod(request, this.today());
+    if (!period.ok) return period;
+    return this.reader.filterOptions({ filters: filtersOf(request), period: period.value });
   }
 }
 

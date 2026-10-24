@@ -57,6 +57,10 @@ export class SqliteInventoryAsOfReader implements InventoryAsOfReader {
     );
   }
 
+  public filterOptions(filters: InventoryFilters, asOf: string) {
+    return this.readAsOf(asOf, ({ reader }) => reader.filterOptions(filters));
+  }
+
   private readAsOf<Value>(
     asOf: string,
     read: (snapshot: DateSnapshot) => Result<Value, InventoryAsOfReadFailure>,

@@ -14,6 +14,8 @@ function setup() {
     getCard: () => ok(null),
     getShares: () => ok([]),
     listForExport: () => ok([]),
+    filterOptions: () =>
+      ok({ BOOK: [], CATEGORY: [], SOURCE: [], LOCATION: [], PERSON: [] }),
   });
   return { queries, recorded };
 }

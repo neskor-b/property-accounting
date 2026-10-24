@@ -124,6 +124,8 @@ function fakeReader(statement: InventoryTurnoverDto = emptyStatement) {
       calls.push(input);
       return ok(statement);
     },
+    filterOptions: () =>
+      ok({ BOOK: [], CATEGORY: [], SOURCE: [], LOCATION: [], PERSON: [] }),
   };
   return reader;
 }

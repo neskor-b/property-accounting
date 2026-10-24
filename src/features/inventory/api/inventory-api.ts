@@ -2,6 +2,7 @@ import {
   keepPreviousData,
   type QueryClient,
   queryOptions,
+  skipToken,
   useMutation,
   useQuery,
   useQueryClient,
@@ -17,6 +18,9 @@ import type {
   InventoryExportListRequest,
   InventoryExportOpenOutcomeDto,
   InventoryExportOutcomeDto,
+  InventoryFilterOptionsAsOfRequest,
+  InventoryFilterOptionsDto,
+  InventoryFilterOptionsRequest,
   InventoryOpenExportRequest,
   InventoryTurnoverDto,
   InventoryTurnoverRequest,
@@ -118,6 +122,56 @@ function inventoryTurnoverOptions(parameters: InventoryTurnoverRequest) {
 /** Keeps the previous result while the next period or filter loads. */
 export function useInventoryTurnoverQuery(parameters: InventoryTurnoverRequest) {
   return useQuery({ ...inventoryTurnoverOptions(parameters), placeholderData: keepPreviousData });
+}
+
+/** Which of the three screens' own selection rule a filter-options count follows: the catalog's
+ * current balances, a date's balances, or a period's turnover. */
+export type InventoryFilterOptionsQueryRequest =
+  | { readonly kind: 'CURRENT'; readonly request: InventoryFilterOptionsRequest }
+  | { readonly kind: 'AS_OF'; readonly request: InventoryFilterOptionsAsOfRequest }
+  | { readonly kind: 'TURNOVER'; readonly request: InventoryTurnoverRequest };
+
+function fetchInventoryFilterOptions(
+  request: InventoryFilterOptionsQueryRequest,
+): Promise<InventoryFilterOptionsDto> {
+  const failureMessage = 'Не вдалося порахувати варіанти фільтрів';
+  switch (request.kind) {
+    case 'CURRENT':
+      return invokeAccountingApi(
+        () => window.accountingApi.inventory.filterOptions(request.request),
+        failureMessage,
+      );
+    case 'AS_OF':
+      return invokeAccountingApi(
+        () => window.accountingApi.inventory.filterOptionsAsOf(request.request),
+        failureMessage,
+      );
+    case 'TURNOVER':
+      return invokeAccountingApi(
+        () => window.accountingApi.inventory.filterOptionsTurnover(request.request),
+        failureMessage,
+      );
+  }
+}
+
+function inventoryFilterOptionsOptions(request: InventoryFilterOptionsQueryRequest | null) {
+  return queryOptions({
+    // Under `lists()`, so every mutation that changes balances refreshes the filter panel too.
+    queryKey: [...inventoryKeys.lists(), 'filter-options', request] as const,
+    queryFn: request === null ? skipToken : () => fetchInventoryFilterOptions(request),
+    enabled: request !== null,
+  });
+}
+
+/** How many cards each value of the five reference-backed filter fields would leave under one of
+ * the three screens' own selection rule. `null` means the filter panel is closed or its draft has
+ * not settled yet, so no request is made. Keeps the previous result while the next draft's count
+ * loads, so the panel's option groups do not flicker between keystrokes. */
+export function useInventoryFilterOptionsQuery(request: InventoryFilterOptionsQueryRequest | null) {
+  return useQuery({
+    ...inventoryFilterOptionsOptions(request),
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useInventoryCardQuery(inventoryId: string) {

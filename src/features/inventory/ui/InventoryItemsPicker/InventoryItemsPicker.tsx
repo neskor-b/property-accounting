@@ -146,7 +146,11 @@ function PickerModal({ onCancel, onPick, offersHolderQuantity }: Omit<Props, 'op
             setPage(1);
           }}
         />
-        <InventoryFilterDrawer filters={filters} onApply={applyFilters} />
+        <InventoryFilterDrawer
+          filters={filters}
+          onApply={applyFilters}
+          selection={{ query, context: { kind: 'CURRENT' } }}
+        />
         <Button
           loading={isChoosingAll}
           disabled={!search.data?.total}

@@ -191,6 +191,22 @@ export type InventoryTurnoverDto = {
   readonly hasContradiction: boolean;
 };
 
+/** The five reference-backed fields of the inventory filter panel. */
+export type InventoryFilterDimension = 'BOOK' | 'CATEGORY' | 'SOURCE' | 'LOCATION' | 'PERSON';
+
+/** `referenceId: null` — «Не зазначено» / «Не закріплено»; only values with cards are sent. */
+export type InventoryFilterOptionDto = {
+  readonly referenceId: string | null;
+  readonly cardCount: number;
+};
+
+/** How many cards each occurring value of each field would leave in the current selection, that
+ * field's own filter excluded (and, for `BOOK`, `sheet` too — decision 36). A value with no card
+ * is left out: the renderer treats a reference absent here as absent from the selection. */
+export type InventoryFilterOptionsDto = Readonly<
+  Record<InventoryFilterDimension, readonly InventoryFilterOptionDto[]>
+>;
+
 const inventoryDocumentLinkRequestSchema = z.strictObject({
   inventoryItemId: identifierSchema,
   documentId: identifierSchema,
@@ -278,6 +294,15 @@ const inventoryTurnoverRequestSchema = z.strictObject({
   to: turnoverDateSchema,
 });
 
+// The list's own filters, without the page bounds, the point-lookup `ids` filter, the sort order
+// or `holderScope`: `InventoryQueries.filterOptions` narrows by the same selection the list reads.
+const inventoryFilterOptionsRequestSchema = inventoryExportListRequestSchema.omit({
+  holderScope: true,
+});
+const inventoryFilterOptionsAsOfRequestSchema = inventoryFilterOptionsRequestSchema.extend({
+  asOf: asOfDateSchema,
+});
+
 const inventoryOpenExportRequestSchema = z.strictObject({
   filePath: z.string().min(1),
 });
@@ -323,6 +348,10 @@ export type InventoryExportListRequest = z.infer<typeof inventoryExportListReque
 export type InventoryAsOfSearchRequest = z.infer<typeof inventoryAsOfSearchRequestSchema>;
 export type InventoryAsOfExportRequest = z.infer<typeof inventoryAsOfExportRequestSchema>;
 export type InventoryTurnoverRequest = z.infer<typeof inventoryTurnoverRequestSchema>;
+export type InventoryFilterOptionsRequest = z.infer<typeof inventoryFilterOptionsRequestSchema>;
+export type InventoryFilterOptionsAsOfRequest = z.infer<
+  typeof inventoryFilterOptionsAsOfRequestSchema
+>;
 export type InventoryOpenExportRequest = z.infer<typeof inventoryOpenExportRequestSchema>;
 export type InventoryCreateRequest = z.infer<typeof inventoryCreateRequestSchema>;
 export type InventoryUpdateRequest = z.infer<typeof inventoryUpdateRequestSchema>;
@@ -367,6 +396,10 @@ export const inventoryChannels = {
     name: 'accounting:inventory:export-list',
     request: inventoryExportListRequestSchema,
   }),
+  filterOptions: defineChannel<InventoryFilterOptionsDto>()({
+    name: 'accounting:inventory:filter-options',
+    request: inventoryFilterOptionsRequestSchema,
+  }),
   searchAsOf: defineChannel<InventoryAsOfPageDto>()({
     name: 'accounting:inventory:search-as-of',
     request: inventoryAsOfSearchRequestSchema,
@@ -375,12 +408,20 @@ export const inventoryChannels = {
     name: 'accounting:inventory:export-as-of',
     request: inventoryAsOfExportRequestSchema,
   }),
+  filterOptionsAsOf: defineChannel<InventoryFilterOptionsDto>()({
+    name: 'accounting:inventory:filter-options-as-of',
+    request: inventoryFilterOptionsAsOfRequestSchema,
+  }),
   searchTurnover: defineChannel<InventoryTurnoverDto>()({
     name: 'accounting:inventory:search-turnover',
     request: inventoryTurnoverRequestSchema,
   }),
   exportTurnover: defineChannel<InventoryExportOutcomeDto>()({
     name: 'accounting:inventory:export-turnover',
+    request: inventoryTurnoverRequestSchema,
+  }),
+  filterOptionsTurnover: defineChannel<InventoryFilterOptionsDto>()({
+    name: 'accounting:inventory:filter-options-turnover',
     request: inventoryTurnoverRequestSchema,
   }),
   openExport: defineChannel<InventoryExportOpenOutcomeDto>()({

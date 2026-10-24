@@ -1,11 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
 import { normalizeInventorySearch } from '../../src/application/inventory/inventory-filters';
-import type { InventoryTurnoverFilters } from '../../src/application/inventory/ports';
+import { InventoryTurnoverQueries } from '../../src/application/inventory/inventory-turnover';
+import type {
+  InventoryTurnoverFilters,
+  InventoryTurnoverPeriod,
+} from '../../src/application/inventory/ports';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteInventoryAsOfReader } from '../../src/infrastructure/database/inventory/sqlite-inventory-as-of-reader';
 import { SqliteInventoryTurnoverReader } from '../../src/infrastructure/database/inventory/sqlite-inventory-turnover-reader';
-import type { InventoryTurnoverDto } from '../../src/shared/inventory/contract';
+import type {
+  InventoryFilterDimension,
+  InventoryTurnoverDto,
+} from '../../src/shared/inventory/contract';
 import { seedConfiguration } from '../support/seed-configuration';
 
 const contexts: DatabaseContext[] = [];
@@ -91,6 +98,28 @@ function statement(
 
 const holderOf = (item: InventoryTurnoverDto['items'][number] | undefined, locationId: string) =>
   item?.holders.find((holder) => holder.locationId === locationId);
+
+function filterOptions(
+  reader: SqliteInventoryTurnoverReader,
+  period: InventoryTurnoverPeriod,
+  filters: Partial<InventoryTurnoverFilters> = {},
+) {
+  const result = reader.filterOptions({
+    filters: { query: '', state: 'ALL', ...filters },
+    period,
+  });
+  if (!result.ok) throw new Error(result.error.code);
+  return result.value;
+}
+
+/** The field a filter option narrows the statement by — the same key name the request uses. */
+const turnoverFieldOf: Record<InventoryFilterDimension, keyof InventoryTurnoverFilters> = {
+  BOOK: 'bookId',
+  CATEGORY: 'categoryId',
+  SOURCE: 'sourceId',
+  LOCATION: 'locationId',
+  PERSON: 'personId',
+};
 
 describe('inventory turnover statement', () => {
   it('filters the statement by source', () => {
@@ -404,5 +433,157 @@ describe('inventory turnover statement', () => {
         error: { code: 'INCONSISTENT_JOURNAL' },
       },
     );
+  });
+});
+
+describe('filter options', () => {
+  it('a holder that moved only within the period is counted', () => {
+    const { reader, post, warehouse } = fixture();
+    const branch = { locationId: 'loc-2', personId: null };
+    post({
+      type: 'opening',
+      date: '2026-01-01',
+      source: null,
+      destination: warehouse,
+      lines: [{ item: 'A', quantityMilli: 5000 }],
+    });
+    post({
+      type: 'issue-to-unit',
+      date: '2026-03-05',
+      source: warehouse,
+      destination: branch,
+      lines: [{ item: 'A', quantityMilli: 2000 }],
+    });
+
+    const options = filterOptions(reader, march);
+
+    expect(
+      [...options.LOCATION].sort((left, right) =>
+        (left.referenceId ?? '').localeCompare(right.referenceId ?? ''),
+      ),
+    ).toEqual([
+      { referenceId: 'loc-1', cardCount: 1 },
+      { referenceId: 'loc-2', cardCount: 1 },
+    ]);
+  });
+
+  it('a holder untouched before and after the period with zero balance is not counted', () => {
+    const { reader, post, warehouse } = fixture();
+    post({
+      type: 'opening',
+      date: '2026-01-01',
+      source: null,
+      destination: warehouse,
+      lines: [{ item: 'B', quantityMilli: 1000 }],
+    });
+    post({
+      type: 'write-off',
+      date: '2026-02-01',
+      source: warehouse,
+      destination: null,
+      lines: [{ item: 'B', quantityMilli: 1000 }],
+    });
+
+    const options = filterOptions(reader, march);
+
+    expect(options.LOCATION).toEqual([]);
+  });
+
+  it('turnover never offers a missing value', () => {
+    const { reader, post, warehouse } = fixture();
+    post({
+      type: 'opening',
+      date: '2026-03-02',
+      source: null,
+      destination: warehouse,
+      lines: [{ item: 'A', quantityMilli: 1000 }],
+    });
+
+    const options = filterOptions(reader, march);
+
+    expect(options.PERSON.some((option) => option.referenceId === null)).toBe(false);
+    expect(options.BOOK.some((option) => option.referenceId === null)).toBe(false);
+  });
+
+  it('every option count equals the statement position count', () => {
+    const { sqlite, reader, post, warehouse, unit } = fixture();
+    sqlite.exec(`
+      INSERT INTO accounting_books (id, name) VALUES ('book-1', 'Книга 1');
+      UPDATE inventory_items SET book_id = 'book-1' WHERE id = 'A';
+      INSERT INTO inventory_categories (id, name) VALUES ('cat-1', 'Категорія 1');
+      INSERT INTO inventory_item_categories (inventory_item_id, category_id) VALUES ('B', 'cat-1');
+      INSERT INTO inventory_sources (id, name) VALUES ('src-1', 'Джерело 1');
+      INSERT INTO inventory_item_sources (inventory_item_id, source_id) VALUES ('C', 'src-1');
+    `);
+    post({
+      type: 'opening',
+      date: '2026-03-02',
+      source: null,
+      destination: warehouse,
+      lines: [{ item: 'A', quantityMilli: 3000 }],
+    });
+    post({
+      type: 'issue-to-unit',
+      date: '2026-03-05',
+      source: warehouse,
+      destination: unit,
+      lines: [{ item: 'A', quantityMilli: 1000 }],
+    });
+    post({
+      type: 'opening',
+      date: '2026-03-03',
+      source: null,
+      destination: warehouse,
+      lines: [{ item: 'B', quantityMilli: 2000 }],
+    });
+    post({
+      type: 'opening',
+      date: '2026-03-04',
+      source: null,
+      destination: unit,
+      lines: [{ item: 'C', quantityMilli: 500 }],
+    });
+
+    const filterVariants: Partial<InventoryTurnoverFilters>[] = [{}, { locationId: 'loc-2' }];
+    const dimensions: readonly InventoryFilterDimension[] = [
+      'BOOK',
+      'CATEGORY',
+      'SOURCE',
+      'LOCATION',
+      'PERSON',
+    ];
+
+    for (const variant of filterVariants) {
+      const filters: Partial<InventoryTurnoverFilters> = { ...variant };
+      const result = filterOptions(reader, march, filters);
+      for (const dimension of dimensions) {
+        for (const option of result[dimension]) {
+          const narrowed = {
+            ...filters,
+            [turnoverFieldOf[dimension]]: option.referenceId,
+          } as Partial<InventoryTurnoverFilters>;
+          const narrowedStatement = statement(reader, march, narrowed);
+          expect(
+            narrowedStatement.totals.positionCount,
+            `${dimension}/${String(option.referenceId)}`,
+          ).toBe(option.cardCount);
+        }
+      }
+    }
+  });
+});
+
+describe('InventoryTurnoverQueries.filterOptions', () => {
+  it('a reversed period fails before any read', async () => {
+    const { reader } = fixture();
+    const queries = new InventoryTurnoverQueries(reader, () => '2026-10-05');
+
+    const result = await queries.filterOptions({
+      query: '',
+      from: '2026-03-31',
+      to: '2026-03-01',
+    });
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'TURNOVER_PERIOD_REVERSED' } });
   });
 });

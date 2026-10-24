@@ -194,6 +194,55 @@ describe('typed IPC request schemas', () => {
     ).toBe(false);
   });
 
+  it('accepts a list filter-options request and rejects a page bound or holder scope', () => {
+    expect(
+      inventoryChannels.filterOptions.request.safeParse({
+        query: '',
+        locationId: 'loc-1',
+        personId: null,
+      }).success,
+    ).toBe(true);
+    expect(
+      inventoryChannels.filterOptions.request.safeParse({ query: '', limit: 20 }).success,
+    ).toBe(false);
+    expect(
+      inventoryChannels.filterOptions.request.safeParse({ query: '', holderScope: 'HOLDER' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('requires asOf on a dated filter-options request and rejects a malformed date', () => {
+    expect(inventoryChannels.filterOptionsAsOf.request.safeParse({ query: '' }).success).toBe(
+      false,
+    );
+    expect(
+      inventoryChannels.filterOptionsAsOf.request.safeParse({ query: '', asOf: '01.10.2026' })
+        .success,
+    ).toBe(false);
+    expect(
+      inventoryChannels.filterOptionsAsOf.request.safeParse({ query: '', asOf: '2026-10-01' })
+        .success,
+    ).toBe(true);
+  });
+
+  it('rejects a turnover filter-options request carrying a service state', () => {
+    expect(
+      inventoryChannels.filterOptionsTurnover.request.safeParse({
+        query: '',
+        from: '2026-03-01',
+        to: '2026-03-31',
+        serviceState: 'STORED',
+      }).success,
+    ).toBe(false);
+    expect(
+      inventoryChannels.filterOptionsTurnover.request.safeParse({
+        query: '',
+        from: '2026-03-01',
+        to: '2026-03-31',
+      }).success,
+    ).toBe(true);
+  });
+
   it('rejects the withdrawn service state filter', () => {
     expect(
       inventoryChannels.search.request.safeParse({
@@ -1288,10 +1337,13 @@ describe('preload accounting API', () => {
       'update',
       'archive',
       'exportList',
+      'filterOptions',
       'searchAsOf',
       'exportAsOf',
+      'filterOptionsAsOf',
       'searchTurnover',
       'exportTurnover',
+      'filterOptionsTurnover',
       'openExport',
     ]);
     expect(Object.keys(api.operations)).toEqual([
@@ -1510,6 +1562,11 @@ describe('preload accounting API', () => {
         request: { query: '', holderScope: 'HOLDER' },
       },
       {
+        invoke: () => api.inventory.filterOptions({ query: '' }),
+        channel: inventoryChannels.filterOptions.name,
+        request: { query: '' },
+      },
+      {
         invoke: () => api.inventory.searchAsOf({ query: '', asOf: '2026-03-10' }),
         channel: inventoryChannels.searchAsOf.name,
         request: { query: '', asOf: '2026-03-10' },
@@ -1521,6 +1578,11 @@ describe('preload accounting API', () => {
         request: { query: '', asOf: '2026-03-10', holderScope: 'HOLDER' },
       },
       {
+        invoke: () => api.inventory.filterOptionsAsOf({ query: '', asOf: '2026-03-10' }),
+        channel: inventoryChannels.filterOptionsAsOf.name,
+        request: { query: '', asOf: '2026-03-10' },
+      },
+      {
         invoke: () =>
           api.inventory.searchTurnover({ query: '', from: '2026-03-01', to: '2026-03-31' }),
         channel: inventoryChannels.searchTurnover.name,
@@ -1530,6 +1592,12 @@ describe('preload accounting API', () => {
         invoke: () =>
           api.inventory.exportTurnover({ query: '', from: '2026-03-01', to: '2026-03-31' }),
         channel: inventoryChannels.exportTurnover.name,
+        request: { query: '', from: '2026-03-01', to: '2026-03-31' },
+      },
+      {
+        invoke: () =>
+          api.inventory.filterOptionsTurnover({ query: '', from: '2026-03-01', to: '2026-03-31' }),
+        channel: inventoryChannels.filterOptionsTurnover.name,
         request: { query: '', from: '2026-03-01', to: '2026-03-31' },
       },
       {
@@ -2288,6 +2356,10 @@ function createStubIpcServices(): TestIpcServices {
       search: async () => ({ ok: true, value: { items: [], total: 0, limit: 50, offset: 0 } }),
       getCard: async () => ({ ok: true, value: null }),
       getShares: async () => ({ ok: true, value: [] }),
+      filterOptions: async () => ({
+        ok: true,
+        value: { BOOK: [], CATEGORY: [], SOURCE: [], LOCATION: [], PERSON: [] },
+      }),
     },
     inventoryExport: {
       execute: async () => ({
@@ -2743,6 +2815,10 @@ function registerForTest(
           ok: true,
           value: { items: [], total: 0, limit: 50, offset: 0, contradictions: [] },
         }),
+        filterOptions: async () => ({
+          ok: true,
+          value: { BOOK: [], CATEGORY: [], SOURCE: [], LOCATION: [], PERSON: [] },
+        }),
       },
       asOfExport: services.inventoryAsOfExport ?? defaults.inventoryAsOfExport,
       turnoverQueries: {
@@ -2759,6 +2835,10 @@ function registerForTest(
             },
             hasContradiction: false,
           },
+        }),
+        filterOptions: async () => ({
+          ok: true,
+          value: { BOOK: [], CATEGORY: [], SOURCE: [], LOCATION: [], PERSON: [] },
         }),
       },
       turnoverExport: services.inventoryTurnoverExport ?? defaults.inventoryTurnoverExport,
