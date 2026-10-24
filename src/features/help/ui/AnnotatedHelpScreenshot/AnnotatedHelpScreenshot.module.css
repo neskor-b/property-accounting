@@ -42,7 +42,6 @@
   min-width: 28px;
   height: 28px;
   padding: 0 7px;
-  transform: translate(-50%, -50%);
   place-items: center;
   border: 2px solid var(--ant-color-bg-container);
   border-radius: 50%;
@@ -51,6 +50,32 @@
   color: var(--ant-color-text-light-solid);
   font-weight: 600;
   line-height: 1;
+}
+
+.callout::after {
+  position: absolute;
+  left: 50%;
+  width: 2px;
+  height: 10px;
+  background: var(--ant-color-primary);
+  content: '';
+  transform: translateX(-50%);
+}
+
+.calloutAbove {
+  transform: translate(-50%, calc(-100% - 10px));
+}
+
+.calloutAbove::after {
+  top: 100%;
+}
+
+.calloutBelow {
+  transform: translate(-50%, 10px);
+}
+
+.calloutBelow::after {
+  bottom: 100%;
 }
 
 .caption {

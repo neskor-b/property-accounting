@@ -15,7 +15,9 @@ function ScreenshotSurface({ screenshot }: AnnotatedHelpScreenshotProps) {
         {screenshot.callouts?.map((callout) => (
           <span
             key={`${callout.step}:${callout.x}:${callout.y}`}
-            className={styles.callout}
+            className={`${styles.callout} ${
+              callout.y < 14 ? styles.calloutBelow : styles.calloutAbove
+            }`}
             style={{ left: `${callout.x}%`, top: `${callout.y}%` }}
           >
             {callout.step}
@@ -52,6 +54,7 @@ export function AnnotatedHelpScreenshot({ screenshot }: AnnotatedHelpScreenshotP
       <Modal
         open={open}
         title={screenshot.alt}
+        closable={{ 'aria-label': 'Закрити' }}
         footer={null}
         width="min(1200px, calc(100vw - 48px))"
         onCancel={() => setOpen(false)}
