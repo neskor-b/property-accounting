@@ -154,18 +154,10 @@ export function InventoryTurnoverTable({
         dataSource={[...rows]}
         loading={loading}
         size="small"
+        showHeader={false}
         tableLayout="fixed"
-        sticky
         pagination={{ pageSize, showSizeChanger: false, hideOnSinglePage: true }}
         styles={{
-          header: {
-            cell: {
-              padding: '12px 16px',
-              color: 'var(--ant-color-text-secondary)',
-              fontSize: 12,
-              fontWeight: 500,
-            },
-          },
           body: { cell: { padding: '8px 16px', verticalAlign: 'middle' } },
         }}
         scroll={{ x: 360 + figureColumnWidth * figureColumns.length }}

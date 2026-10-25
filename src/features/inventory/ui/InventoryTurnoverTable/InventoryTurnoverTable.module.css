@@ -1,9 +1,7 @@
 .tableContainer {
   border: 1px solid var(--ant-color-border-secondary);
   border-radius: 8px;
-  /* `clip`, not `hidden`: it rounds the corners without becoming a scroll container, so the
-     table's sticky header still sticks to the window. */
-  overflow: clip;
+  overflow: hidden;
   background: var(--ant-color-bg-container);
 }
 
