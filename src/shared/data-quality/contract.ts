@@ -3,7 +3,9 @@ import { defineChannel } from '../ipc/channel';
 
 /** The closed set of checks, in the order the screen lists them. */
 export type DataQualityGroupCode =
+  | 'CARD_WITHOUT_ACCOUNTING_BOOK'
   | 'CARD_WITHOUT_CATEGORY'
+  | 'CARD_WITHOUT_SOURCE'
   | 'CARD_WITHOUT_PRICE'
   | 'SIMILAR_CARD_NAMES'
   | 'PERSON_WITHOUT_BALANCE'

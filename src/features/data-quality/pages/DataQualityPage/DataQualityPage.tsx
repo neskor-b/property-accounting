@@ -14,7 +14,7 @@ export function DataQualityPage() {
       stickyHeader
       backTo="/tools"
       title="Перевірка даних"
-      subtitle="Дрібні проблеми наповнення: картки без категорії чи ціни, схожі назви, особи без залишків, невикористані записи довідників"
+      subtitle="Дрібні проблеми наповнення: картки з незаповненими атрибутами чи без ціни, схожі назви, особи без залишків, невикористані записи довідників"
       actions={
         <Button loading={report.isFetching} onClick={() => void report.refetch()}>
           Перевірити знову

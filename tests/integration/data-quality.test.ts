@@ -41,19 +41,34 @@ function itemsOf(reader: SqliteDataQualityReader, code: string) {
 }
 
 describe('data quality reader', () => {
-  it('returns the five groups, empty, in a fixed order on an empty database', () => {
+  it('returns the seven groups, empty, in a fixed order on an empty database', () => {
     const { reader } = fixture();
 
     expect(reader.groups()).toEqual({
       ok: true,
       value: [
+        { code: 'CARD_WITHOUT_ACCOUNTING_BOOK', items: [] },
         { code: 'CARD_WITHOUT_CATEGORY', items: [] },
+        { code: 'CARD_WITHOUT_SOURCE', items: [] },
         { code: 'CARD_WITHOUT_PRICE', items: [] },
         { code: 'SIMILAR_CARD_NAMES', clusters: [] },
         { code: 'PERSON_WITHOUT_BALANCE', items: [] },
         { code: 'UNUSED_REFERENCE', items: [] },
       ],
     });
+  });
+
+  it('lists active cards with no accounting book and leaves out assigned and archived ones', () => {
+    const { sqlite, reader, card } = fixture();
+    sqlite.exec(`INSERT INTO accounting_books (id, name) VALUES ('book', 'Книга №1')`);
+    card('a', 'N-A', 'Без книги');
+    card('b', 'N-B', 'З книгою');
+    card('c', 'N-C', 'Архівна', { active: false });
+    sqlite.exec(`UPDATE inventory_items SET book_id = 'book' WHERE id = 'b'`);
+
+    expect(itemsOf(reader, 'CARD_WITHOUT_ACCOUNTING_BOOK')).toEqual([
+      { kind: 'CARD', inventoryItemId: 'a', inventoryNumber: 'N-A', name: 'Без книги' },
+    ]);
   });
 
   it('lists active cards with no category and leaves out categorized and archived ones', () => {
@@ -68,6 +83,21 @@ describe('data quality reader', () => {
 
     expect(itemsOf(reader, 'CARD_WITHOUT_CATEGORY')).toEqual([
       { kind: 'CARD', inventoryItemId: 'a', inventoryNumber: 'N-A', name: 'Без категорії' },
+    ]);
+  });
+
+  it('lists active cards with no source and leaves out assigned and archived ones', () => {
+    const { sqlite, reader, card } = fixture();
+    sqlite.exec(`INSERT INTO inventory_sources (id, name) VALUES ('source', 'Закупівля')`);
+    card('a', 'N-A', 'Без джерела');
+    card('b', 'N-B', 'З джерелом');
+    card('c', 'N-C', 'Архівна', { active: false });
+    sqlite.exec(
+      `INSERT INTO inventory_item_sources (inventory_item_id, source_id) VALUES ('b', 'source')`,
+    );
+
+    expect(itemsOf(reader, 'CARD_WITHOUT_SOURCE')).toEqual([
+      { kind: 'CARD', inventoryItemId: 'a', inventoryNumber: 'N-A', name: 'Без джерела' },
     ]);
   });
 

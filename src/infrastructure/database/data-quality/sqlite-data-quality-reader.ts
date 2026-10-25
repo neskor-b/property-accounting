@@ -52,7 +52,7 @@ const byName = (left: { readonly name: string }, right: { readonly name: string 
 const toCard = (row: CardRow): DataQualityCardDto => ({ kind: 'CARD', ...row });
 
 /**
- * SQLite `DataQualityReader`: five read-only checks over active cards and active catalog records.
+ * SQLite `DataQualityReader`: seven read-only checks over active cards and active catalog records.
  * It writes nothing and opens no transaction; a storage error becomes `StorageFailure`.
  */
 export class SqliteDataQualityReader implements DataQualityReader {
@@ -62,13 +62,27 @@ export class SqliteDataQualityReader implements DataQualityReader {
     return readOrStorageFailure({
       sqlite: this.sqlite,
       read: (): readonly DataQualityGroupDto[] => [
+        { code: 'CARD_WITHOUT_ACCOUNTING_BOOK', items: this.cardsWithoutAccountingBook() },
         { code: 'CARD_WITHOUT_CATEGORY', items: this.cardsWithoutCategory() },
+        { code: 'CARD_WITHOUT_SOURCE', items: this.cardsWithoutSource() },
         { code: 'CARD_WITHOUT_PRICE', items: this.cardsWithoutPrice() },
         { code: 'SIMILAR_CARD_NAMES', clusters: this.similarNameClusters() },
         { code: 'PERSON_WITHOUT_BALANCE', items: this.peopleWithoutBalance() },
         { code: 'UNUSED_REFERENCE', items: this.unusedReferences() },
       ],
     });
+  }
+
+  private cardsWithoutAccountingBook(): DataQualityTargetDto[] {
+    return (
+      this.sqlite
+        .prepare(
+          `${cardSelect}
+           WHERE inventory_items.is_active = 1 AND inventory_items.book_id IS NULL
+           ORDER BY inventory_items.inventory_number, inventory_items.id`,
+        )
+        .all() as CardRow[]
+    ).map(toCard);
   }
 
   private cardsWithoutCategory(): DataQualityTargetDto[] {
@@ -80,6 +94,21 @@ export class SqliteDataQualityReader implements DataQualityReader {
              AND NOT EXISTS (
                SELECT 1 FROM inventory_item_categories
                WHERE inventory_item_categories.inventory_item_id = inventory_items.id)
+           ORDER BY inventory_items.inventory_number, inventory_items.id`,
+        )
+        .all() as CardRow[]
+    ).map(toCard);
+  }
+
+  private cardsWithoutSource(): DataQualityTargetDto[] {
+    return (
+      this.sqlite
+        .prepare(
+          `${cardSelect}
+           WHERE inventory_items.is_active = 1
+             AND NOT EXISTS (
+               SELECT 1 FROM inventory_item_sources
+               WHERE inventory_item_sources.inventory_item_id = inventory_items.id)
            ORDER BY inventory_items.inventory_number, inventory_items.id`,
         )
         .all() as CardRow[]
