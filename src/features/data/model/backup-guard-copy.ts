@@ -3,8 +3,9 @@ import type { BackupGuardReason, ExcelImportScale } from './backup-guard';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The confirm and cancel buttons read the same for every reason. */
+/** The confirm button reads the same for every reason. */
 export const BACKUP_GUARD_ACCEPT_LABEL = 'Так, обрати місце';
+/** The cancel button reads the same for every reason; it never runs the action. */
 export const BACKUP_GUARD_CANCEL_LABEL = 'Скасувати';
 
 /**

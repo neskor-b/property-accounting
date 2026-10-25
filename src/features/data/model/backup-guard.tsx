@@ -91,6 +91,10 @@ export type BackupGuardCapability = {
   readonly guard: (request: BackupGuardRequest) => Promise<BackupGuardOutcome>;
 };
 
+/**
+ * Carries `BackupGuardProvider`'s capability; `null` means no provider is mounted. Components read
+ * it through `useBackupGuard`.
+ */
 export const BackupGuardContext = createContext<BackupGuardCapability | null>(null);
 
 /**
