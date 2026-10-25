@@ -90,13 +90,21 @@ describe('document template repositories', () => {
     addGenerated(sqlite, { templateId: id, templateName: 'Акт', title: 'Перший' });
     addGenerated(sqlite, { templateId: id, templateName: 'Акт', title: 'Другий' });
 
-    expect(templateList(sqlite)).toEqual([
-      expect.objectContaining({
-        id,
-        sourceBytes: new Uint8Array([0, 255, 13, 10]),
-        generatedCount: 2,
-      }),
-    ]);
+    const templates = templateList(sqlite);
+    expect(templates).toHaveLength(2);
+    expect(templates).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: 'Навчальний приклад шаблону',
+          generatedCount: 0,
+        }),
+        expect.objectContaining({
+          id,
+          sourceBytes: new Uint8Array([0, 255, 13, 10]),
+          generatedCount: 2,
+        }),
+      ]),
+    );
   });
 
   it('reads one template summary without source bytes', () => {

@@ -6,6 +6,7 @@ import {
   schemaMigrations,
   STAMP_KEY,
 } from './schema-migrations';
+import { seedBuiltInExampleTemplate } from './document-templates/seed-built-in-example-template';
 
 export const SCHEMA_STAMP = 8;
 
@@ -534,6 +535,7 @@ export function createSchema(sqlite: BetterSqlite3.Database): void {
 
   sqlite.transaction(() => {
     sqlite.exec(baselineSchema);
+    seedBuiltInExampleTemplate(sqlite);
     sqlite
       .prepare('INSERT INTO app_metadata (key, value) VALUES (?, ?)')
       .run(STAMP_KEY, String(SCHEMA_STAMP));

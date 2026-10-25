@@ -14,7 +14,7 @@
 
 - Seed exactly one template only while creating a database with no schema stamp; reopening or migrating a database never recreates it.
 - Keep every seeded field and list column at the existing `TEXT` default by inserting no kind, role, case, or autofill setting rows.
-- The Word file is a single Ukrainian reference document covering ordinary fields, repeated fields, multiline text, comma-separated values, paragraph lists, bulleted lists, numbered lists, and table-row lists.
+- The Word file is a single Ukrainian reference document covering ordinary fields, repeated fields, multiline text, comma-separated values, paragraph lists, bulleted lists, numbered lists, table-row lists, and inherited Word formatting for dynamic values.
 - The packaged application must not depend on a source-tree path at runtime; the DOCX bytes are embedded in the main-process bundle.
 - Add no runtime dependency and change no renderer or IPC contract.
 
@@ -25,6 +25,7 @@
 - The embedded bytes, stored SHA-256, and repository DOCX asset must describe the same file.
 - Every discovered tag must remain a text input; no row may appear in any field-kind, role, case, side, or source table for the built-in template.
 - Rendering representative values must repeat paragraph, bullet, number, inline, and table examples without leaving template tags behind.
+- Rendered dynamic values must preserve the demonstrated heading paragraph, bold colored run, italic run, font size, and alignment formatting.
 
 ---
 
@@ -67,6 +68,7 @@ git commit -m "docs: plan built-in example template"
 - Create: `src/infrastructure/database/document-templates/seed-built-in-example-template.ts`
 - Modify: `src/infrastructure/database/create-schema.ts`
 - Modify: `tests/integration/document-template-queries.test.ts`
+- Modify: `tests/integration/document-template-repositories.test.ts`
 - Modify: `tests/integration/document-templates-flow.test.ts`
 
 **Owner and responsibility:** `tools/build-example-document-template.py` owns deterministic DOCX authoring and generation of the bundled byte module. `seed-built-in-example-template.ts` owns the one baseline insert and its stable metadata. `create-schema.ts` only invokes that seed inside fresh-schema creation.
@@ -84,6 +86,7 @@ Add tests that assert:
 - the source parses into the exact expected field and list names and all settings collections are empty;
 - stored bytes equal `assets/document-template-example.docx` and stored SHA-256 matches those bytes;
 - representative values render without braces and repeat each supported list form;
+- representative values retain the heading, bold color, italic, size, and alignment used by the styled examples;
 - deleting the template and reopening the database leaves the list empty;
 - a stamp-5 database migrates without receiving the template.
 
@@ -95,7 +98,7 @@ Expected: FAIL because a fresh database has no built-in template.
 
 - [ ] **Step 3: Author and embed the DOCX**
 
-Immediately before authoring, mark one DOCX create operation with the documents skill. Build the source with the bundled Python runtime, generate the byte module from the same bytes, and keep all visible copy Ukrainian. The document uses a black Word `Title`, black headings, 11 pt body text, light-gray table borders, a dark-blue table header with white text, and no decorative title rule.
+Immediately before authoring, mark one DOCX create operation with the documents skill. Build the source with the bundled Python runtime, generate the byte module from the same bytes, and keep all visible copy Ukrainian. The document uses a black Word `Title`, black headings, 11 pt body text, light-gray table borders, a dark-blue table header with white text, and no decorative title rule. Include a concise formatting section whose repeated sample value appears as a heading, a larger bold colored run, and an italic right-aligned run, with guidance to style the whole placeholder including braces.
 
 - [ ] **Step 4: Insert the example only in fresh baseline creation**
 

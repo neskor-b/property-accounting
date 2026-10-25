@@ -109,15 +109,18 @@ describe('document templates application flow', () => {
 
   it('does not store a document with invalid markup', async () => {
     const f = flow();
+    const countBefore = f.sqlite
+      .prepare('SELECT COUNT(*) AS count FROM document_templates')
+      .get();
     expect(
       await f.manage.import({ fileName: 'Акт.docx', bytes: buildDocx(paragraph('{ПІБ')) }),
     ).toMatchObject({
       ok: false,
       error: { code: 'TEMPLATE_MARKUP_INVALID', issues: [{ problem: 'SYNTAX' }] },
     });
-    expect(f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_templates').get()).toEqual({
-      count: 0,
-    });
+    expect(f.sqlite.prepare('SELECT COUNT(*) AS count FROM document_templates').get()).toEqual(
+      countBefore,
+    );
   });
 
   it('sets, reads and resets a field kind', async () => {

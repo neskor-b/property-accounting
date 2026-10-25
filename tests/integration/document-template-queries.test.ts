@@ -8,7 +8,16 @@ describe('document-template reads', () => {
     const sqlite = new BetterSqlite3(':memory:');
     createSchema(sqlite);
     const reader = new SqliteDocumentTemplateReader(sqlite);
-    expect(reader.listTemplates()).toEqual({ ok: true, value: [] });
+    expect(reader.listTemplates()).toMatchObject({
+      ok: true,
+      value: [
+        {
+          name: 'Навчальний приклад шаблону',
+          sourceFileName: 'Навчальний приклад шаблону.docx',
+          generatedCount: 0,
+        },
+      ],
+    });
     expect(sqlite.inTransaction).toBe(false);
     sqlite.close();
     expect(reader.listTemplates()).toMatchObject({ ok: false, error: { code: 'STORAGE_FAILURE' } });
