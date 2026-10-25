@@ -12,6 +12,8 @@ type PageProps = {
   readonly actions?: ReactNode;
   /** Actions that stay on the title's own line. */
   readonly titleActions?: ReactNode;
+  /** Keeps rendered screen-level actions available while the page scrolls. */
+  readonly stickyHeader?: boolean;
   readonly backTo?: LinkProps['to'];
   readonly backParams?: LinkProps['params'];
   /** Names the destination (a list's tab), never restores a previous state. */
@@ -28,16 +30,20 @@ export function Page({
   subtitle,
   actions,
   titleActions,
+  stickyHeader = false,
   backTo,
   backParams,
   backSearch,
   children,
 }: PageProps) {
   const titleId = useId();
+  const headerIsSticky = stickyHeader && (actions != null || titleActions != null);
 
   return (
     <section className={styles.page} aria-labelledby={titleId}>
-      <header className={styles.header}>
+      <header
+        className={headerIsSticky ? `${styles.header} ${styles.stickyHeader}` : styles.header}
+      >
         <div className={styles.heading}>
           {backTo ? (
             <Link

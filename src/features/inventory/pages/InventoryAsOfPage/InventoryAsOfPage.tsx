@@ -88,6 +88,7 @@ export function InventoryAsOfPage() {
 
   return (
     <Page
+      stickyHeader
       backTo="/tools"
       title="Залишки на дату"
       subtitle="Що було в особи чи на місці зберігання станом на обрану дату"

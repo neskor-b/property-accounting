@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactNode, type UIEvent } from 'react';
 import {
   DatabaseOutlined,
   FileTextOutlined,
@@ -27,6 +27,8 @@ const { Content, Sider } = Layout;
 
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'sidebar.collapsed';
 const SIDEBAR_NAVIGATION_ID = 'sidebar-navigation';
+const HEADER_SHADOW_SHOW_THRESHOLD_PX = 4;
+const HEADER_SHADOW_HIDE_THRESHOLD_PX = 1;
 
 function readStoredSidebarCollapsed(): boolean {
   return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
@@ -60,6 +62,7 @@ export function ApplicationShell() {
   const navigate = useNavigate();
   const selectedKey = selectedNavigationKey(pathname, sectionKey);
   const [collapsed, setCollapsed] = useState(readStoredSidebarCollapsed);
+  const [isContentScrolled, setIsContentScrolled] = useState(false);
 
   function toggleSidebarCollapsed(): void {
     const next = !collapsed;
@@ -78,6 +81,14 @@ export function ApplicationShell() {
     if (pathname === item.path) return;
     navigate({ to: item.path });
   };
+
+  function handleContentScroll(event: UIEvent<HTMLElement>): void {
+    const { scrollTop } = event.currentTarget;
+    setIsContentScrolled((currentIsScrolled) => {
+      if (currentIsScrolled) return scrollTop > HEADER_SHADOW_HIDE_THRESHOLD_PX;
+      return scrollTop >= HEADER_SHADOW_SHOW_THRESHOLD_PX;
+    });
+  }
 
   return (
     <Layout className={styles.shell}>
@@ -132,7 +143,11 @@ export function ApplicationShell() {
       </Sider>
       <Layout className={styles.workspace}>
         <WindowChrome />
-        <Content className={styles.content}>
+        <Content
+          className={styles.content}
+          data-scrolled={isContentScrolled ? 'true' : undefined}
+          onScroll={handleContentScroll}
+        >
           <Outlet />
         </Content>
       </Layout>

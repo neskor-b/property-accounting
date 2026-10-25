@@ -127,6 +127,7 @@ export function DocumentTemplatesPage() {
 
   return (
     <Page
+      stickyHeader
       backTo="/tools"
       title="Документи з шаблонів"
       subtitle="Створюйте документи з власних файлів Word"

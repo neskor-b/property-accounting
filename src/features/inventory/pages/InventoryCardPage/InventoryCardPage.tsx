@@ -61,6 +61,7 @@ export function InventoryCardPage() {
 
   return (
     <Page
+      stickyHeader
       backTo="/inventory"
       title={inventory ? inventory.name : 'Картка майна'}
       subtitle="Картка майна, історія руху, архівний стан і пов’язані операції"

@@ -11,6 +11,7 @@ export function DataQualityPage() {
 
   return (
     <Page
+      stickyHeader
       backTo="/tools"
       title="Перевірка даних"
       subtitle="Дрібні проблеми наповнення: картки без категорії чи ціни, схожі назви, особи без залишків, невикористані записи довідників"

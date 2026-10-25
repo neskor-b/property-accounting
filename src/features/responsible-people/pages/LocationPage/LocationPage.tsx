@@ -52,6 +52,7 @@ export function LocationPage() {
 
   return (
     <Page
+      stickyHeader
       title={location.name}
       subtitle={
         <Space size="small" wrap>

@@ -28,6 +28,7 @@ export function OperationsPage() {
 
   return (
     <Page
+      stickyHeader
       title="Журнал операцій"
       subtitle="Історія операцій, проведення, чернетки та пошук за журналом"
       actions={

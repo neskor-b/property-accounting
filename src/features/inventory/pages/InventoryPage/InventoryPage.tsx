@@ -89,6 +89,7 @@ export function InventoryPage() {
 
   return (
     <Page
+      stickyHeader
       title="Майно"
       subtitle="Перелік карток майна, інвентарний облік, пошук і фільтрація"
       actions={

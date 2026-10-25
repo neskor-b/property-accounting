@@ -46,6 +46,7 @@ export function TemplateSetupPage() {
 
   return (
     <Page
+      stickyHeader
       title={template.data?.template.name ?? 'Налаштування шаблону'}
       subtitle="Налаштуйте заповнення"
       backTo="/tools/document-templates"

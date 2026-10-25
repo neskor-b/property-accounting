@@ -9,6 +9,7 @@ export function LabelsPage() {
   const { form, submit, isBlocked, isGenerating } = useLabelForm();
   return (
     <Page
+      stickyHeader
       backTo="/tools"
       title="Етикетки"
       subtitle="PDF-аркуш A4 зі смужками «номер, назва, QR» для вирізання й наклеювання на майно"

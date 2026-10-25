@@ -12,6 +12,7 @@ import { RecentOperations } from '../../ui/RecentOperations';
 import { HomeTools } from '../../ui/HomeTools';
 import { KpiStrip } from '../../ui/KpiStrip';
 import { SetupChecklist } from '../../ui/SetupChecklist';
+import styles from './HomePage.module.css';
 
 /** Composes independent dashboard sections; journal health qualifies figures without hiding work. */
 export function HomePage() {
@@ -32,11 +33,12 @@ export function HomePage() {
   }
   return (
     <Page
+      stickyHeader
       title="Головна"
       actions={<HomeQuickActions actions={dashboard.overview.data?.quickActions ?? []} />}
     >
       <Flex vertical gap="large">
-        <div role="status" aria-live="polite" aria-atomic="true">
+        <div className={styles.liveAnnouncement} role="status" aria-live="polite" aria-atomic="true">
           <Typography.Text>{dashboard.announcement}</Typography.Text>
         </div>
         {dashboard.overview.data && !dashboard.overview.data.setupProgress.complete && (

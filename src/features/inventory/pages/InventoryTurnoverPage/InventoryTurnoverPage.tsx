@@ -84,6 +84,7 @@ export function InventoryTurnoverPage() {
 
   return (
     <Page
+      stickyHeader
       backTo="/tools"
       title="Оборотна відомість"
       subtitle="Залишок на початок, надійшло, вибуло й залишок на кінець за період у розрізі відповідальних осіб і місць зберігання"

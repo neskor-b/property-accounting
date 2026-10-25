@@ -11,8 +11,28 @@
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 12px 24px;
-  padding-bottom: 12px;
+  margin-inline: calc(-1 * var(--page-inline-padding, 0px));
+  padding: 8px var(--page-inline-padding, 0px) 12px;
   border-bottom: 1px solid var(--ant-color-border-secondary);
+  background: var(--ant-color-bg-layout);
+}
+
+.stickyHeader {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.stickyHeader::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  bottom: -10px;
+  height: 10px;
+  background: linear-gradient(to bottom, rgb(30 49 68 / 14%), transparent);
+  opacity: var(--page-header-shadow-opacity, 0);
+  pointer-events: none;
+  transition: opacity 160ms ease;
 }
 
 .heading {

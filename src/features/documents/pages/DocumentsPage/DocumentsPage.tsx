@@ -32,6 +32,7 @@ export function DocumentsPage() {
 
   return (
     <Page
+      stickyHeader
       title="Документи"
       subtitle="Перелік документів, журнал записів, пошук і фільтрація"
       actions={
