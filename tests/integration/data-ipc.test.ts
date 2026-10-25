@@ -14,6 +14,7 @@ const calls: string[] = [];
 const chooseBackupSource = vi.fn<() => Promise<string | null>>();
 const chooseBackupDestination = vi.fn<(suggested: string | null) => Promise<string | null>>();
 const replaceWorkingDatabase = vi.fn(async () => ok({ emergencyCopy: null }));
+const userRecordPresence = vi.fn(async () => ok({ hasUserRecords: true }));
 const createBackup = vi.fn(async () =>
   ok({ path: '/копії/a.pabak', byteLength: 1, createdAt: 't', schemaStamp: 1 }),
 );
@@ -36,7 +37,11 @@ beforeEach(() => {
   });
   registerDataIpc(handle, {
     commands: { createBackup, replaceWorkingDatabase, rebuildBalances: vi.fn() },
-    queries: { checkIntegrity: vi.fn(), databaseLocation: () => ({ path: '/db' }) },
+    queries: {
+      checkIntegrity: vi.fn(),
+      databaseLocation: () => ({ path: '/db' }),
+      userRecordPresence,
+    },
     desktop: {
       chooseBackupSource,
       chooseBackupDestination,
@@ -95,6 +100,14 @@ describe('data IPC backup choices', () => {
   it('create-database with a copy passes the suggested folder to the dialog', async () => {
     await invoke(dataChannels.createDatabase, { createBackup: true, suggestedDirectory: '/копії' });
     expect(chooseBackupDestination).toHaveBeenCalledWith('/копії');
+  });
+});
+
+describe('data IPC user record presence', () => {
+  it('passes the presence answer through unchanged', async () => {
+    await expect(invoke(dataChannels.getUserRecordPresence, undefined)).resolves.toEqual(
+      ok({ hasUserRecords: true }),
+    );
   });
 });
 

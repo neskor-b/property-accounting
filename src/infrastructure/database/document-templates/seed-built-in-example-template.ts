@@ -3,7 +3,7 @@ import { Buffer } from 'node:buffer';
 import type BetterSqlite3 from 'better-sqlite3';
 import { builtInExampleTemplateBytes } from './built-in-example-template-bytes';
 
-const BUILT_IN_TEMPLATE_ID = 'built-in-example-template-v1';
+export const BUILT_IN_TEMPLATE_ID = 'built-in-example-template-v1';
 const BUILT_IN_TEMPLATE_NAME = 'Навчальний приклад шаблону';
 const BUILT_IN_TEMPLATE_FILE_NAME = 'Навчальний приклад шаблону.docx';
 

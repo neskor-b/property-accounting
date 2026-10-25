@@ -1396,6 +1396,7 @@ describe('preload accounting API', () => {
       'revealDatabase',
       'createBackup',
       'checkIntegrity',
+      'getUserRecordPresence',
       'restoreBackup',
       'createDatabase',
       'relaunch',
@@ -1928,6 +1929,11 @@ describe('preload accounting API', () => {
       {
         invoke: () => api.data.checkIntegrity(),
         channel: dataChannels.checkIntegrity.name,
+        request: undefined,
+      },
+      {
+        invoke: () => api.data.getUserRecordPresence(),
+        channel: dataChannels.getUserRecordPresence.name,
         request: undefined,
       },
       {
@@ -2504,6 +2510,7 @@ function createStubIpcServices(): TestIpcServices {
         },
       }),
       databaseLocation: () => ({ path: '/tmp/accounting.sqlite' }),
+      userRecordPresence: async () => ({ ok: true, value: { hasUserRecords: true } }),
       replaceWorkingDatabase: async () => ({
         ok: true as const,
         value: {
@@ -4310,6 +4317,7 @@ describe('data channels', () => {
       dataChannels.getLocation.name,
       dataChannels.revealDatabase.name,
       dataChannels.checkIntegrity.name,
+      dataChannels.getUserRecordPresence.name,
       dataChannels.relaunch.name,
     ];
 

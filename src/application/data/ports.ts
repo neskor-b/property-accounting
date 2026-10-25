@@ -55,6 +55,11 @@ export interface DatabaseSnapshotGateway {
   discardSnapshot(snapshot: DatabaseSnapshot): Promise<void>;
 }
 
+/** Whether the working database holds anything the user could lose; the seeded example template does not count. */
+export interface UserRecordPresence {
+  hasUserRecords(): Promise<Result<boolean, DataFailure>>;
+}
+
 export interface DatabaseIntegrityChecks {
   checkStructure(): Promise<Result<StructureCheckDto, DataFailure>>;
 }

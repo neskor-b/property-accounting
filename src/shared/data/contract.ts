@@ -49,6 +49,9 @@ export type DataIntegrityReportDto = {
   readonly balances: BalanceHealthDto;
 };
 
+/** `hasUserRecords` is `false` while the database holds nothing but the seeded example template. */
+export type UserRecordPresenceDto = { readonly hasUserRecords: boolean };
+
 /** Page and reference integrity read by reports and snapshot verification. */
 export type StructureCheckDto = Pick<DataIntegrityReportDto, 'pages' | 'references'>;
 export type EmergencyCopyDto = NonNullable<
@@ -87,6 +90,10 @@ export const dataChannels = {
   }),
   checkIntegrity: defineChannel<DataIntegrityReportDto>()({
     name: 'accounting:data:check-integrity',
+    request: z.undefined(),
+  }),
+  getUserRecordPresence: defineChannel<UserRecordPresenceDto>()({
+    name: 'accounting:data:get-user-record-presence',
     request: z.undefined(),
   }),
   restoreBackup: defineChannel<DatabaseReplacementOutcomeDto>()({
