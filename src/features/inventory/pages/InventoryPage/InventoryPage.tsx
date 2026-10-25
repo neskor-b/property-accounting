@@ -1,7 +1,13 @@
 import { Alert, App as AntdApp, Button, Flex, Space, Typography } from 'antd';
-import { Link, useLinkProps } from '@tanstack/react-router';
+import { FileExcelOutlined } from '@ant-design/icons';
+import { Link } from '@tanstack/react-router';
 import { failureNotification, RendererError } from '../../../../renderer/lib/invoke-accounting-api';
-import { ColumnPicker, Page, RouteSearchField } from '../../../../renderer/lib/components';
+import {
+  AddInventoryMenu,
+  ColumnPicker,
+  Page,
+  RouteSearchField,
+} from '../../../../renderer/lib/components';
 import {
   useExportInventoryListMutation,
   useOpenInventoryExportMutation,
@@ -22,7 +28,6 @@ function inventorySearchErrorMessage(error: Error | null): string {
 }
 
 export function InventoryPage() {
-  const createLinkProps = useLinkProps({ to: '/inventory/new' });
   const { notification } = AntdApp.useApp();
   const {
     allInventory,
@@ -95,15 +100,14 @@ export function InventoryPage() {
       actions={
         <Flex gap="small">
           <Button
+            icon={<FileExcelOutlined aria-hidden="true" />}
             loading={exportInventoryList.isPending}
             disabled={isListEmpty}
             onClick={() => void exportList()}
           >
-            Експортувати
+            Експортувати в Excel
           </Button>
-          <Button type="primary" href={createLinkProps.href} onClick={createLinkProps.onClick}>
-            Створити майно
-          </Button>
+          <AddInventoryMenu />
         </Flex>
       }
     >

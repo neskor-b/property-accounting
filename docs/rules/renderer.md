@@ -186,10 +186,10 @@ Every route component renders `renderer/lib`'s `Page` as its outermost element a
 
 **The boundary between `actions` and the body is the subject of the screen, not the visual position:**
 
-- **`Page.actions`** carries actions on **what the screen is about** — creating the entity a list lists (`Створити майно`, `Створити операцію`, `Створити документ`), and changing the record a card shows (`Архівувати`, `Провести операцію`, `Редагувати`).
+- **`Page.actions`** carries actions on **what the screen is about** — creating the entity a list lists (`Додати майно`, `Створити операцію`, `Створити документ`), and changing the record a card shows (`Архівувати`, `Провести операцію`, `Редагувати`).
 - **The body** carries the controls of the parts inside it — the search field, `Фільтри`, applied-filter chips, a form's own submit buttons, a section's own actions.
 
-The test: would this action still make sense if the block below it were replaced by something else? `Створити майно` would; `Фільтри` would not, because it operates the table it stands next to. Screen-level actions therefore share one row with the title on every screen, and a list's toolbar keeps its own row above its table — the same two rows, in the same order, everywhere.
+The test: would this action still make sense if the block below it were replaced by something else? `Додати майно` would; `Фільтри` would not, because it operates the table it stands next to. Screen-level actions therefore share one row with the title on every screen, and a list's toolbar keeps its own row above its table — the same two rows, in the same order, everywhere.
 
 **At most one `type="primary"` button per header, at most three actions in total.** A header with four actions is a screen that has not decided what it is for; the fourth goes into the body next to what it acts on.
 

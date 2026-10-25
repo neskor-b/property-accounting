@@ -16,3 +16,4 @@ export * from './FormActions';
 export * from './FormField';
 export * from './DangerZone';
 export * from './ColumnPicker';
+export * from './AddInventoryMenu';
