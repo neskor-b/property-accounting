@@ -2,6 +2,7 @@ import { ArrowLeftOutlined, ArrowRightOutlined } from '@ant-design/icons';
 import { Button, Typography } from 'antd';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { navigationItems, selectedNavigationKey } from '../navigation-items';
+import { BackupReminderBadge } from '../../../features/data';
 import { useHistoryPosition } from './use-history-position';
 import styles from './WindowChrome.module.css';
 
@@ -43,6 +44,7 @@ export function WindowChrome() {
       <Typography.Text type="secondary" className={styles.location} ellipsis>
         {screenLabel === undefined ? sectionLabel : `${sectionLabel} · ${screenLabel}`}
       </Typography.Text>
+      <BackupReminderBadge />
     </div>
   );
 }

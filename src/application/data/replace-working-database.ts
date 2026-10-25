@@ -17,9 +17,9 @@ const EMERGENCY_COPY_FAILED_MESSAGE =
 /**
  * The order of the steps is the §10 rule: candidate → check the candidate → emergency
  * copy → swap. The working database does not change until the first three steps have passed,
- * and the candidate is removed in every branch. The emergency copy of a restore is always
- * mandatory — a safeguard against a foreign file; a copy before a new empty database
- * is made only if the user chose a place for it themselves (§10, decision 92).
+ * and the candidate is removed in every branch. The emergency copy, for a restore
+ * and for a new empty database alike, is made only if the user chose a place for it
+ * themselves (§10, decision 92).
  */
 export class ReplaceWorkingDatabase {
   public constructor(
@@ -50,7 +50,7 @@ export class ReplaceWorkingDatabase {
         });
       }
 
-      const destinationPath = this.emergencyCopyDestination(input.source);
+      const destinationPath = input.source.emergencyCopyDestinationPath;
       const emergencyCopy =
         destinationPath === null ? ok(null) : await this.captureEmergencyCopy(destinationPath);
       if (!emergencyCopy.ok) {
@@ -66,12 +66,6 @@ export class ReplaceWorkingDatabase {
     } finally {
       await this.replacement.discardCandidate(candidate.value);
     }
-  }
-
-  private emergencyCopyDestination(source: ReplacementSource): string | null {
-    return source.kind === 'BACKUP_CONTAINER'
-      ? this.replacement.emergencyCopyPath()
-      : source.emergencyCopyDestinationPath;
   }
 
   /**

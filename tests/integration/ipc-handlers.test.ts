@@ -1396,6 +1396,7 @@ describe('preload accounting API', () => {
       'revealDatabase',
       'createBackup',
       'checkIntegrity',
+      'getUserRecordPresence',
       'restoreBackup',
       'createDatabase',
       'relaunch',
@@ -1921,9 +1922,9 @@ describe('preload accounting API', () => {
         request: undefined,
       },
       {
-        invoke: () => api.data.createBackup(),
+        invoke: () => api.data.createBackup({ suggestedDirectory: null }),
         channel: dataChannels.createBackup.name,
-        request: undefined,
+        request: { suggestedDirectory: null },
       },
       {
         invoke: () => api.data.checkIntegrity(),
@@ -1931,14 +1932,19 @@ describe('preload accounting API', () => {
         request: undefined,
       },
       {
-        invoke: () => api.data.restoreBackup(),
-        channel: dataChannels.restoreBackup.name,
+        invoke: () => api.data.getUserRecordPresence(),
+        channel: dataChannels.getUserRecordPresence.name,
         request: undefined,
       },
       {
-        invoke: () => api.data.createDatabase({ createBackup: false }),
+        invoke: () => api.data.restoreBackup({ createBackup: false, suggestedDirectory: null }),
+        channel: dataChannels.restoreBackup.name,
+        request: { createBackup: false, suggestedDirectory: null },
+      },
+      {
+        invoke: () => api.data.createDatabase({ createBackup: false, suggestedDirectory: null }),
         channel: dataChannels.createDatabase.name,
-        request: { createBackup: false },
+        request: { createBackup: false, suggestedDirectory: null },
       },
       {
         invoke: () => api.data.relaunch(),
@@ -2504,6 +2510,7 @@ function createStubIpcServices(): TestIpcServices {
         },
       }),
       databaseLocation: () => ({ path: '/tmp/accounting.sqlite' }),
+      userRecordPresence: async () => ({ ok: true, value: { hasUserRecords: true } }),
       replaceWorkingDatabase: async () => ({
         ok: true as const,
         value: {
@@ -2663,7 +2670,9 @@ function registerForTest(
     >,
   trusted = true,
   capabilities: {
-    readonly chooseBackupDestination?: () => Promise<string | null>;
+    readonly chooseBackupDestination?: (
+      suggestedDirectory: string | null,
+    ) => Promise<string | null>;
     readonly chooseExportDestination?: (suggestedFileName: string) => Promise<string | null>;
     readonly revealDatabase?: () => void;
     readonly chooseBackupSource?: () => Promise<string | null>;
@@ -4275,10 +4284,9 @@ describe('data channels', () => {
       chooseBackupDestination: vi.fn(async () => null),
     });
 
-    const result = await handlers.get(dataChannels.createBackup.name)?.(
-      {} as IpcMainInvokeEvent,
-      undefined,
-    );
+    const result = await handlers.get(dataChannels.createBackup.name)?.({} as IpcMainInvokeEvent, {
+      suggestedDirectory: null,
+    });
 
     expect(result).toEqual({ ok: true, value: { status: 'CANCELLED' } });
   });
@@ -4295,10 +4303,9 @@ describe('data channels', () => {
       chooseBackupDestination: vi.fn(async () => '/home/копія.pabak'),
     });
 
-    const result = await handlers.get(dataChannels.createBackup.name)?.(
-      {} as IpcMainInvokeEvent,
-      undefined,
-    );
+    const result = await handlers.get(dataChannels.createBackup.name)?.({} as IpcMainInvokeEvent, {
+      suggestedDirectory: null,
+    });
 
     expect(result).toEqual({ ok: true, value: { status: 'CREATED', ...receipt } });
     expect(createBackup).toHaveBeenCalledWith({ destinationPath: '/home/копія.pabak' });
@@ -4309,9 +4316,8 @@ describe('data channels', () => {
     const channels = [
       dataChannels.getLocation.name,
       dataChannels.revealDatabase.name,
-      dataChannels.createBackup.name,
       dataChannels.checkIntegrity.name,
-      dataChannels.restoreBackup.name,
+      dataChannels.getUserRecordPresence.name,
       dataChannels.relaunch.name,
     ];
 
@@ -4360,7 +4366,10 @@ describe('data channels', () => {
     });
 
     await expect(
-      handlers.get(dataChannels.restoreBackup.name)?.({} as never, undefined),
+      handlers.get(dataChannels.restoreBackup.name)?.({} as never, {
+        createBackup: false,
+        suggestedDirectory: null,
+      }),
     ).resolves.toEqual({ ok: true, value: { status: 'CANCELLED' } });
   });
 
@@ -4374,7 +4383,10 @@ describe('data channels', () => {
     });
 
     await expect(
-      handlers.get(dataChannels.restoreBackup.name)?.({} as never, undefined),
+      handlers.get(dataChannels.restoreBackup.name)?.({} as never, {
+        createBackup: false,
+        suggestedDirectory: null,
+      }),
     ).resolves.toEqual({
       ok: true,
       value: {
@@ -4383,7 +4395,11 @@ describe('data channels', () => {
       },
     });
     expect(replaceWorkingDatabase).toHaveBeenCalledWith({
-      source: { kind: 'BACKUP_CONTAINER', containerPath: '/home/копія.pabak' },
+      source: {
+        kind: 'BACKUP_CONTAINER',
+        containerPath: '/home/копія.pabak',
+        emergencyCopyDestinationPath: null,
+      },
     });
   });
 
@@ -4400,7 +4416,10 @@ describe('data channels', () => {
     });
 
     await expect(
-      handlers.get(dataChannels.createDatabase.name)?.({} as never, { createBackup: false }),
+      handlers.get(dataChannels.createDatabase.name)?.({} as never, {
+        createBackup: false,
+        suggestedDirectory: null,
+      }),
     ).resolves.toEqual({ ok: true, value: { status: 'REPLACED', emergencyCopy: null } });
     expect(chooseBackupDestination).not.toHaveBeenCalled();
     expect(replaceWorkingDatabase).toHaveBeenCalledWith({
@@ -4420,7 +4439,10 @@ describe('data channels', () => {
     });
 
     await expect(
-      handlers.get(dataChannels.createDatabase.name)?.({} as never, { createBackup: true }),
+      handlers.get(dataChannels.createDatabase.name)?.({} as never, {
+        createBackup: true,
+        suggestedDirectory: null,
+      }),
     ).resolves.toEqual({ ok: true, value: { status: 'CANCELLED' } });
     expect(replaceWorkingDatabase).not.toHaveBeenCalled();
   });
@@ -4435,7 +4457,10 @@ describe('data channels', () => {
     });
 
     await expect(
-      handlers.get(dataChannels.createDatabase.name)?.({} as never, { createBackup: true }),
+      handlers.get(dataChannels.createDatabase.name)?.({} as never, {
+        createBackup: true,
+        suggestedDirectory: null,
+      }),
     ).resolves.toEqual({
       ok: true,
       value: {

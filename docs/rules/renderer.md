@@ -54,6 +54,8 @@ src/features/<feature>/
 
 Create only the segments a feature actually needs. Dependencies run `routes → pages → { model, ui, lib }`, `routes → model` (for its search-param schemas), and `model → api`. Nothing imports backwards; `ui` never imports `pages`.
 
+One recorded exception runs `api → model`: `features/data/api/data-api.ts` imports `features/data/model/backup-reminder.ts`. The backup mutations must read the last backup folder to suggest it to the save dialog, and must record a created backup or a replaced database when they succeed — the cache consequence of a mutation lives in the mutation (`CLAUDE.md`, "Pull complexity downward"). The ledger is a leaf: it imports nothing from `api`, so there is no cycle. Scope: this one file pair. Revisit when the feature gains a second state module that `api` would need — then move the ledger to `features/data/lib` or invert the dependency by passing the folder and the recorders in from `model`.
+
 A feature's public API is its route factory and its navigation item, plus any narrowly-scoped function another feature genuinely imports today — an `invalidateX(queryClient, id)` is the recurring example. Nothing wider: pages are mounted by the feature's own routes, so exporting them widens the API for no consumer, and an export with no real cross-feature caller is still "unnecessarily broad public API".
 
 `ui` не читає стан маршруту й не володіє транспортом свого екрана, але **може викликати публічний хук іншої фічі, коли той віддає конфігурацію, спільну для всього застосунку** — довідники, типи документів. Така конфігурація не є доменним значенням цього екрана: вона однакова скрізь, тож приходить хуком (§2, ambient), а не пропсом, який довелося б протягувати крізь сторінку, що ним не користується. Доменні значення цього екрана — ідентифікатор сутності, DTO для показу, обробник збереження — і далі приходять пропсами.
@@ -199,12 +201,13 @@ The test: would this action still make sense if the block below it were replaced
 
 ## 6e. The window chrome belongs to the composition root
 
-The 44 px strip above the working area is not decoration and not a screen's to use. `renderer/app/WindowChrome` owns it, and only the composition root renders it. It carries exactly two things: the two history arrows (back and forward through the routes the user actually visited) and a non-clickable line saying where they are — the menu section, plus the current route's own `screenLabel` when the route is not that section's root.
+The 44 px strip above the working area is not decoration and not a screen's to use. `renderer/app/WindowChrome` owns it, and only the composition root renders it. It carries exactly three things: the two history arrows (back and forward through the routes the user actually visited), a non-clickable line saying where they are — the menu section, plus the current route's own `screenLabel` when the route is not that section's root — and, right after that line, the backup reminder badge while a backup is due (specification §8.6, decision 155).
 
+- **The badge belongs to the `data` feature; only `WindowChrome` renders it.** `BackupReminderBadge` comes through `features/data/index.ts` and decides for itself whether to render; the shell neither reads the reminder state nor passes it props. It pulses three times when it appears and then stays still — never a continuous blink — and does not animate under `prefers-reduced-motion: reduce`.
 - **History lives here, the parent list lives in the page header (§6).** The two answer different questions — "take me back to where I was" and "take me up to the list" — and giving each its own control is what makes either predictable.
 - **The position line is not a breadcrumb trail and gains no links.** The nesting is two levels deep and its only clickable target would be the section, which the header arrow already reaches; a second control for one action is the defect this codebase removed once already.
 - **A route declares its own label** in `staticData` (`screenLabel`, and `sectionKey` where the path does not reveal the section). No feature imports `WindowChrome`, and no lookup table in the shell maps paths to names.
-- **Both window control regions stay clear.** The strip is a drag region; only the arrows opt out with `-webkit-app-region: no-drag`. The group stays left-aligned, because the platform puts its own window buttons over the sidebar (macOS) or in the right edge (Windows, Linux).
+- **Both window control regions stay clear.** The strip is a drag region; only the arrows and the badge opt out with `-webkit-app-region: no-drag`. The group stays left-aligned, because the platform puts its own window buttons over the sidebar (macOS) or in the right edge (Windows, Linux).
 
 ## 6f. Long forms: sections, field widths, one action bar
 

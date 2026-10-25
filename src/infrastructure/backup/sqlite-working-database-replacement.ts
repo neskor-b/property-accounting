@@ -70,7 +70,6 @@ export class SqliteWorkingDatabaseReplacement implements WorkingDatabaseReplacem
     private readonly databasePath: string,
     private readonly supportsSchemaStamp: (stamp: number) => boolean,
     private readonly closeWorkingDatabase: () => void,
-    private readonly now: () => Date = () => new Date(),
   ) {}
 
   public async prepareCandidate(
@@ -134,13 +133,6 @@ export class SqliteWorkingDatabaseReplacement implements WorkingDatabaseReplacem
     } finally {
       connection?.close();
     }
-  }
-
-  public emergencyCopyPath(): string {
-    const stamp = this.now().toISOString().replace(/[:.]/g, '-');
-    return this.pathBeside(
-      `property-accounting-before-replacement-${stamp}.${BACKUP_FILE_EXTENSION}`,
-    );
   }
 
   public async swapWorkingDatabase(

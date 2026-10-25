@@ -13,6 +13,7 @@ export function useGenerateLabelsMutation() {
         () => window.accountingApi.labels.generate(request),
         'Не вдалося сформувати етикетки',
       ),
+    meta: { changesData: false },
   });
 }
 
@@ -24,5 +25,6 @@ export function useOpenLabelsFileMutation() {
         () => window.accountingApi.inventory.openExport({ filePath }),
         'Не вдалося відкрити файл',
       ),
+    meta: { changesData: false },
   });
 }

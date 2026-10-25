@@ -15,7 +15,8 @@ export type ModuleContext = {
     readonly today: () => string;
   };
   readonly dialogs: {
-    readonly chooseBackupDestination: () => Promise<string | null>;
+    /** `suggestedDirectory` is the folder the dialog opens in; `null` means the documents folder. */
+    readonly chooseBackupDestination: (suggestedDirectory: string | null) => Promise<string | null>;
     readonly chooseBackupSource: () => Promise<string | null>;
     readonly chooseExportDestination: (suggestedFileName: string) => Promise<string | null>;
     readonly chooseTemplateSource: () => Promise<{ fileName: string; bytes: Uint8Array } | null>;

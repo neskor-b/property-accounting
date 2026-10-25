@@ -3,14 +3,16 @@ import { CreateBackup } from '../../application/data/create-backup';
 import { CheckDataIntegrity } from '../../application/data/check-data-integrity';
 import { ReplaceWorkingDatabase } from '../../application/data/replace-working-database';
 import type { OperationCommands } from '../../application/operations/operation-commands';
+import { SqliteUserRecordPresence } from '../../infrastructure/database/data/sqlite-user-record-presence';
 import { SqliteIntegrityChecks } from '../../infrastructure/database/data/sqlite-integrity-checks';
 import { SqliteOperationReader } from '../../infrastructure/database/operations/sqlite-operation-reader';
 import { SqliteDatabaseSnapshotGateway } from '../../infrastructure/backup/sqlite-database-snapshot-gateway';
 import { SqliteWorkingDatabaseReplacement } from '../../infrastructure/backup/sqlite-working-database-replacement';
 import { SCHEMA_STAMP } from '../../infrastructure/database/create-schema';
 import { isSupportedSchemaStamp } from '../../infrastructure/database/schema-migrations';
-import { ok } from '../../domain/result';
-import { dataChannels } from '../../shared/data/contract';
+import { ok, type Result } from '../../domain/result';
+import type { DataFailure } from '../../application/data/failures';
+import { dataChannels, type UserRecordPresenceDto } from '../../shared/data/contract';
 import type { ApplicationResult } from '../ipc/secure-handler';
 import type { Handle } from '../ipc/handle';
 import type { ModuleContext } from './module-context';
@@ -25,6 +27,7 @@ export type DataModule = {
   readonly queries: {
     readonly checkIntegrity: CheckDataIntegrity['execute'];
     readonly databaseLocation: () => { readonly path: string };
+    readonly userRecordPresence: () => Promise<Result<UserRecordPresenceDto, DataFailure>>;
   };
   readonly desktop: Pick<
     ModuleContext['dialogs'],
@@ -55,6 +58,7 @@ export function createDataModule(
     new SqliteWorkingDatabaseReplacement(working.path, isSupportedSchemaStamp, working.close),
     snapshots,
   );
+  const userRecords = new SqliteUserRecordPresence(context.sqlite);
   return {
     commands: {
       rebuildBalances: dependencies.operations.rebuildBalances.bind(dependencies.operations),
@@ -64,6 +68,10 @@ export function createDataModule(
     queries: {
       checkIntegrity: integrity.execute.bind(integrity),
       databaseLocation: () => ({ path: working.path }),
+      userRecordPresence: async () => {
+        const presence = await userRecords.hasUserRecords();
+        return presence.ok ? ok({ hasUserRecords: presence.value }) : presence;
+      },
     },
     desktop: { ...context.dialogs, ...working },
   };
@@ -86,10 +94,11 @@ export function registerDataIpc(handle: Handle, module: DataModule): void {
     desktop.reveal();
     return ok(null);
   });
+  handle(dataChannels.getUserRecordPresence, () => queries.userRecordPresence());
   handle(dataChannels.checkIntegrity, () => queries.checkIntegrity());
-  handle(dataChannels.createBackup, () =>
+  handle(dataChannels.createBackup, ({ suggestedDirectory }) =>
     withChosenPath({
-      choose: desktop.chooseBackupDestination,
+      choose: () => desktop.chooseBackupDestination(suggestedDirectory),
       run: async (destinationPath) => {
         const result = await commands.createBackup({ destinationPath });
         return result.ok ? ok({ status: 'CREATED' as const, ...result.value }) : result;
@@ -104,16 +113,27 @@ export function registerDataIpc(handle: Handle, module: DataModule): void {
       ? ok({ status: 'REPLACED' as const, emergencyCopy: result.value.emergencyCopy })
       : result;
   };
-  handle(dataChannels.restoreBackup, () =>
+  handle(dataChannels.restoreBackup, ({ createBackup, suggestedDirectory }) =>
     withChosenPath({
       choose: desktop.chooseBackupSource,
-      run: (containerPath) => replace({ kind: 'BACKUP_CONTAINER', containerPath }),
+      run: (containerPath) =>
+        createBackup
+          ? withChosenPath({
+              choose: () => desktop.chooseBackupDestination(suggestedDirectory),
+              run: (emergencyCopyDestinationPath) =>
+                replace({ kind: 'BACKUP_CONTAINER', containerPath, emergencyCopyDestinationPath }),
+            })
+          : replace({
+              kind: 'BACKUP_CONTAINER',
+              containerPath,
+              emergencyCopyDestinationPath: null,
+            }),
     }),
   );
-  handle(dataChannels.createDatabase, ({ createBackup }) =>
+  handle(dataChannels.createDatabase, ({ createBackup, suggestedDirectory }) =>
     createBackup
       ? withChosenPath({
-          choose: desktop.chooseBackupDestination,
+          choose: () => desktop.chooseBackupDestination(suggestedDirectory),
           run: (emergencyCopyDestinationPath) =>
             replace({ kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath }),
         })

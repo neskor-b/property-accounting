@@ -15,6 +15,7 @@ import {
   reconcileRequestOf,
   type ImportFormValues,
 } from '../../model/import-form';
+import { useBackupGuard } from '../../../data';
 import { useOperationTypes } from '../../../operation-types';
 import { useImportFlow } from '../../model/useImportFlow';
 import { useImportFormValues } from '../../model/useImportFormValues';
@@ -41,6 +42,7 @@ function ImportScreen() {
   const source = useStatementSource();
   const navigate = useNavigate();
   const failureToast = useFailureToast();
+  const { guard } = useBackupGuard();
   const { getValues } = useFormContext<ImportFormValues>();
   // The review follows every decision, override and parameter the form holds, and the request is
   // built from these values, so the screen and the query never disagree.
@@ -93,8 +95,14 @@ function ImportScreen() {
       review.data.rejectedDecisions.references.length > 0);
 
   async function runImport(): Promise<void> {
+    if (review.data === undefined) return;
+    const { newCards, receipts, writeOffs } = review.data.totals;
     try {
-      flow.finish(await commit.mutateAsync(importRequestOf(getValues())));
+      await guard({
+        reason: 'EXCEL_IMPORT',
+        scale: { newCards, receipts, writeOffs },
+        run: async () => flow.finish(await commit.mutateAsync(importRequestOf(getValues()))),
+      });
     } catch (error) {
       failureToast('Не вдалося виконати імпорт')(error);
     }

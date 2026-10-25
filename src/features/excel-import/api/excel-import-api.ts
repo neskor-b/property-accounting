@@ -46,6 +46,7 @@ export function useInspectFileMutation() {
         'Не вдалося відкрити файл',
       ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: excelImportKeys.all }),
+    meta: { changesData: false },
   });
 }
 

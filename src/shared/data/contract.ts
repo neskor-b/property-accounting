@@ -16,7 +16,7 @@ export type BackupOutcomeDto =
       readonly schemaStamp: number;
     };
 
-/** `emergencyCopy` — `null` when no copy preceded the new database (§10, decision 92). */
+/** `emergencyCopy` — `null` when the user declined a copy before the replacement, restore or new database (§10, decision 92). */
 export type DatabaseReplacementOutcomeDto =
   | { readonly status: 'CANCELLED' }
   | {
@@ -49,12 +49,27 @@ export type DataIntegrityReportDto = {
   readonly balances: BalanceHealthDto;
 };
 
+/** `hasUserRecords` is `false` while the database holds nothing but the seeded example template. */
+export type UserRecordPresenceDto = { readonly hasUserRecords: boolean };
+
 /** Page and reference integrity read by reports and snapshot verification. */
 export type StructureCheckDto = Pick<DataIntegrityReportDto, 'pages' | 'references'>;
 export type EmergencyCopyDto = NonNullable<
   Extract<DatabaseReplacementOutcomeDto, { status: 'REPLACED' }>['emergencyCopy']
 >;
-export const dataCreateDatabaseRequestSchema = z.strictObject({ createBackup: z.boolean() });
+/** The folder the save dialog opens in; `null` means the documents folder. */
+const suggestedDirectorySchema = z.string().max(4096).nullable();
+export const dataCreateBackupRequestSchema = z.strictObject({
+  suggestedDirectory: suggestedDirectorySchema,
+});
+export const dataCreateDatabaseRequestSchema = z.strictObject({
+  createBackup: z.boolean(),
+  suggestedDirectory: suggestedDirectorySchema,
+});
+export const dataRestoreBackupRequestSchema = z.strictObject({
+  createBackup: z.boolean(),
+  suggestedDirectory: suggestedDirectorySchema,
+});
 /** Describes every data-maintenance channel once; destructive work remains in its use case. */
 export const dataChannels = {
   rebuildBalances: defineChannel<BalanceCheckDto>()({
@@ -71,15 +86,19 @@ export const dataChannels = {
   }),
   createBackup: defineChannel<BackupOutcomeDto>()({
     name: 'accounting:data:create-backup',
-    request: z.undefined(),
+    request: dataCreateBackupRequestSchema,
   }),
   checkIntegrity: defineChannel<DataIntegrityReportDto>()({
     name: 'accounting:data:check-integrity',
     request: z.undefined(),
   }),
+  getUserRecordPresence: defineChannel<UserRecordPresenceDto>()({
+    name: 'accounting:data:get-user-record-presence',
+    request: z.undefined(),
+  }),
   restoreBackup: defineChannel<DatabaseReplacementOutcomeDto>()({
     name: 'accounting:data:restore-backup',
-    request: z.undefined(),
+    request: dataRestoreBackupRequestSchema,
   }),
   createDatabase: defineChannel<DatabaseReplacementOutcomeDto>()({
     name: 'accounting:data:create-database',

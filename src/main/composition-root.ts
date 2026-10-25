@@ -18,7 +18,7 @@ import { SqliteTransactionRunner } from '../infrastructure/database/sqlite-trans
 
 import {
   BACKUP_FILE_EXTENSION,
-  defaultBackupFileName,
+  backupDialogDefaultPath,
 } from '../infrastructure/backup/backup-container';
 import { createDiagnosticsLogger } from '../infrastructure/logging';
 import { getDatabasePath } from '../infrastructure/paths';
@@ -121,13 +121,17 @@ async function printHtmlToPdf(html: string): Promise<Uint8Array> {
 // The native dialogs feature modules may open, each parented to the current main window.
 function nativeDialogs(): ModuleContext['dialogs'] {
   return {
-    chooseBackupDestination: async () => {
+    chooseBackupDestination: async (suggestedDirectory) => {
       if (mainWindow === undefined) {
         return null;
       }
       const chosen = await dialog.showSaveDialog(mainWindow, {
         title: 'Створити резервну копію',
-        defaultPath: join(app.getPath('documents'), defaultBackupFileName(new Date())),
+        defaultPath: backupDialogDefaultPath({
+          suggestedDirectory,
+          documentsDirectory: app.getPath('documents'),
+          now: new Date(),
+        }),
         filters: [{ name: 'Резервна копія обліку майна', extensions: [BACKUP_FILE_EXTENSION] }],
       });
       return chosen.canceled || !chosen.filePath ? null : chosen.filePath;

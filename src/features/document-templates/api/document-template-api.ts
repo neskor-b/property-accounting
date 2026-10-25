@@ -180,6 +180,7 @@ export function useTemplateOpenOriginalMutation() {
         () => window.accountingApi.documentTemplates.openOriginal({ id }),
         'Не вдалося відкрити оригінал шаблону',
       ),
+    meta: { changesData: false },
   });
 }
 
@@ -275,6 +276,7 @@ export function useInflectMutation() {
         () => window.accountingApi.documentTemplates.inflect({ items: [...items] }),
         'Не вдалося відмінити значення',
       ),
+    meta: { changesData: false },
   });
 }
 
@@ -415,6 +417,7 @@ export function useGeneratedDocumentOpenMutation() {
         () => window.accountingApi.generatedDocuments.open({ id }),
         'Не вдалося відкрити сформований документ',
       ),
+    meta: { changesData: false },
   });
 }
 
@@ -425,5 +428,6 @@ export function useGeneratedDocumentSaveAsMutation() {
         () => window.accountingApi.generatedDocuments.saveAs({ id }),
         'Не вдалося зберегти сформований документ',
       ),
+    meta: { changesData: false },
   });
 }
