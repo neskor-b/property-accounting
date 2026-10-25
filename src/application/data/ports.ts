@@ -20,13 +20,16 @@ export type BackupReceipt = {
 export type DatabaseCandidate = { readonly path: string };
 
 /**
- * A restore from a container always gets an emergency copy at the automatic
- * path (`emergencyCopyPath()`) — a safeguard against a foreign file. A new
- * empty database is the user's choice: `null` when they declined the copy,
- * otherwise the path they chose themselves for saving a copy of the current database.
+ * A copy of the current database before any replacement is made only by the user's
+ * choice (§10): `emergencyCopyDestinationPath` is `null` when they declined it,
+ * otherwise the path they chose themselves for saving the copy.
  */
 export type ReplacementSource =
-  | { readonly kind: 'BACKUP_CONTAINER'; readonly containerPath: string }
+  | {
+      readonly kind: 'BACKUP_CONTAINER';
+      readonly containerPath: string;
+      readonly emergencyCopyDestinationPath: string | null;
+    }
   | { readonly kind: 'EMPTY_DATABASE'; readonly emergencyCopyDestinationPath: string | null };
 
 /** An emergency copy records the state "before the action", so only its structure is reported (decision 83). */
@@ -38,8 +41,6 @@ export type ReplacementReceipt = {
 export interface WorkingDatabaseReplacement {
   prepareCandidate(source: ReplacementSource): Promise<Result<DatabaseCandidate, DataFailure>>;
   verifyCandidate(candidate: DatabaseCandidate): Promise<Result<StructureCheckDto, DataFailure>>;
-  /** The adapter knows the emergency copy path: this is knowledge about where the working database lives. */
-  emergencyCopyPath(): string;
   swapWorkingDatabase(candidate: DatabaseCandidate): Promise<Result<null, DataFailure>>;
   discardCandidate(candidate: DatabaseCandidate): Promise<void>;
 }

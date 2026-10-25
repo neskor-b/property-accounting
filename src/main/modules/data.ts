@@ -107,7 +107,8 @@ export function registerDataIpc(handle: Handle, module: DataModule): void {
   handle(dataChannels.restoreBackup, () =>
     withChosenPath({
       choose: desktop.chooseBackupSource,
-      run: (containerPath) => replace({ kind: 'BACKUP_CONTAINER', containerPath }),
+      run: (containerPath) =>
+        replace({ kind: 'BACKUP_CONTAINER', containerPath, emergencyCopyDestinationPath: null }),
     }),
   );
   handle(dataChannels.createDatabase, ({ createBackup }) =>

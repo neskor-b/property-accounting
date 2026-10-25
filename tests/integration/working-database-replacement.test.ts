@@ -1,7 +1,7 @@
 import BetterSqlite3 from 'better-sqlite3';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CreateBackup } from '../../src/application/data/create-backup';
 import { ReplaceWorkingDatabase } from '../../src/application/data/replace-working-database';
@@ -47,7 +47,6 @@ function replacementFor(input: { readonly context: DatabaseContext; readonly pat
     input.path,
     isSupportedSchemaStamp,
     closeWorkingDatabase,
-    () => new Date('2026-09-08T09:00:00.000Z'),
   );
   return { replacement, closeWorkingDatabase };
 }
@@ -71,13 +70,29 @@ describe('working database replacement', () => {
     const target = openWorkingDatabase();
     target.context.sqlite.prepare('DELETE FROM locations').run();
     const { replacement, closeWorkingDatabase } = replacementFor(target);
+    const copyDestination = join(temporaryDirectory('chosen'), 'перед-відновленням.pabak');
 
     const result = await new ReplaceWorkingDatabase(
       replacement,
       snapshotsFor(target.context),
-    ).execute({ source: { kind: 'BACKUP_CONTAINER', containerPath: container } });
+    ).execute({
+      source: {
+        kind: 'BACKUP_CONTAINER',
+        containerPath: container,
+        emergencyCopyDestinationPath: copyDestination,
+      },
+    });
 
-    expect(result).toMatchObject({ ok: true });
+    expect(result).toMatchObject({
+      ok: true,
+      value: { emergencyCopy: { path: copyDestination } },
+    });
+    expect(existsSync(copyDestination)).toBe(true);
+    expect(
+      readdirSync(dirname(target.path)).filter((name) =>
+        name.startsWith('property-accounting-before-replacement-'),
+      ),
+    ).toEqual([]);
     expect(closeWorkingDatabase).toHaveBeenCalledOnce();
     expect(existsSync(`${target.path}-wal`)).toBe(false);
     expect(existsSync(`${target.path}-shm`)).toBe(false);
@@ -88,6 +103,28 @@ describe('working database replacement', () => {
     } finally {
       restored.close();
     }
+  });
+
+  it('leaves no .pabak beside the working database when the copy is declined', async () => {
+    const source = openWorkingDatabase();
+    const container = join(temporaryDirectory('destination'), 'копія.pabak');
+    await backupOf(source.context, container);
+    const target = openWorkingDatabase();
+    const { replacement } = replacementFor(target);
+
+    const result = await new ReplaceWorkingDatabase(
+      replacement,
+      snapshotsFor(target.context),
+    ).execute({
+      source: {
+        kind: 'BACKUP_CONTAINER',
+        containerPath: container,
+        emergencyCopyDestinationPath: null,
+      },
+    });
+
+    expect(result).toEqual({ ok: true, value: { emergencyCopy: null } });
+    expect(readdirSync(dirname(target.path)).filter((name) => name.endsWith('.pabak'))).toEqual([]);
   });
 
   it('writes the emergency copy at the destination chosen for a fresh database', async () => {
@@ -150,7 +187,13 @@ describe('working database replacement', () => {
     const result = await new ReplaceWorkingDatabase(
       replacement,
       snapshotsFor(target.context),
-    ).execute({ source: { kind: 'BACKUP_CONTAINER', containerPath: foreign } });
+    ).execute({
+      source: {
+        kind: 'BACKUP_CONTAINER',
+        containerPath: foreign,
+        emergencyCopyDestinationPath: null,
+      },
+    });
 
     expect(result).toMatchObject({ ok: false, error: { code: 'RESTORE_NOT_A_BACKUP' } });
     expect(closeWorkingDatabase).not.toHaveBeenCalled();
@@ -170,7 +213,13 @@ describe('working database replacement', () => {
     const result = await new ReplaceWorkingDatabase(
       replacement,
       snapshotsFor(target.context),
-    ).execute({ source: { kind: 'BACKUP_CONTAINER', containerPath: container } });
+    ).execute({
+      source: {
+        kind: 'BACKUP_CONTAINER',
+        containerPath: container,
+        emergencyCopyDestinationPath: null,
+      },
+    });
 
     expect(result).toMatchObject({ ok: false, error: { code: 'RESTORE_CHECKSUM_MISMATCH' } });
   });
@@ -185,13 +234,18 @@ describe('working database replacement', () => {
       target.path,
       (stamp) => stamp === SCHEMA_STAMP + 1,
       () => target.context.close(),
-      () => new Date('2026-09-08T09:00:00.000Z'),
     );
 
     const result = await new ReplaceWorkingDatabase(
       replacement,
       snapshotsFor(target.context),
-    ).execute({ source: { kind: 'BACKUP_CONTAINER', containerPath: container } });
+    ).execute({
+      source: {
+        kind: 'BACKUP_CONTAINER',
+        containerPath: container,
+        emergencyCopyDestinationPath: null,
+      },
+    });
 
     expect(result).toMatchObject({ ok: false, error: { code: 'RESTORE_SCHEMA_MISMATCH' } });
   });
@@ -217,6 +271,7 @@ describe('working database replacement', () => {
     const candidate = await replacement.prepareCandidate({
       kind: 'BACKUP_CONTAINER',
       containerPath,
+      emergencyCopyDestinationPath: null,
     });
 
     expect(candidate.ok).toBe(true);

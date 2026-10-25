@@ -4383,7 +4383,11 @@ describe('data channels', () => {
       },
     });
     expect(replaceWorkingDatabase).toHaveBeenCalledWith({
-      source: { kind: 'BACKUP_CONTAINER', containerPath: '/home/копія.pabak' },
+      source: {
+        kind: 'BACKUP_CONTAINER',
+        containerPath: '/home/копія.pabak',
+        emergencyCopyDestinationPath: null,
+      },
     });
   });
 
