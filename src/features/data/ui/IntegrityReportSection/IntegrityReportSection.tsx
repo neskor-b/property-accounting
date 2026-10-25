@@ -64,8 +64,9 @@ export function IntegrityReportSection({
 
   async function rebuildBalances(): Promise<void> {
     try {
-      await rebuild.rebuild();
-      notification.success({ message: 'Залишки відновлено з журналу' });
+      if ((await rebuild.rebuild()) === 'REBUILT') {
+        notification.success({ message: 'Залишки відновлено з журналу' });
+      }
     } catch (error) {
       notification.error(failureNotification(error, 'Не вдалося відновити залишки'));
     }

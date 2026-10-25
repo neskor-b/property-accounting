@@ -1,7 +1,8 @@
 import { createContext, useContext } from 'react';
 
 export type BalanceRebuildCapability = {
-  readonly rebuild: () => Promise<void>;
+  /** `CANCELLED` when the user declined the backup step and nothing was rebuilt; failures throw. */
+  readonly rebuild: () => Promise<'REBUILT' | 'CANCELLED'>;
   readonly isPending: boolean;
 };
 
