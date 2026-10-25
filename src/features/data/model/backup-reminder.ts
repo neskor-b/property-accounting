@@ -43,10 +43,10 @@ const DEFAULT_LEDGER: BackupReminderLedger = {
 };
 
 const ledgerSchema = z.object({
-  lastBackupAt: z.string().nullable(),
-  countFrom: z.string().nullable(),
+  lastBackupAt: z.iso.datetime().nullable(),
+  countFrom: z.iso.datetime().nullable(),
   hasUnsavedChanges: z.boolean(),
-  snoozedUntil: z.string().nullable(),
+  snoozedUntil: z.iso.datetime().nullable(),
   termDays: z
     .number()
     .int()

@@ -16,7 +16,7 @@ export type BackupOutcomeDto =
       readonly schemaStamp: number;
     };
 
-/** `emergencyCopy` — `null` when no copy preceded the new database (§10, decision 92). */
+/** `emergencyCopy` — `null` when the user declined a copy before the replacement, restore or new database (§10, decision 92). */
 export type DatabaseReplacementOutcomeDto =
   | { readonly status: 'CANCELLED' }
   | {

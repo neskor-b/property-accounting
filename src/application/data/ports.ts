@@ -32,8 +32,10 @@ export type ReplacementSource =
     }
   | { readonly kind: 'EMPTY_DATABASE'; readonly emergencyCopyDestinationPath: string | null };
 
-/** An emergency copy records the state "before the action", so only its structure is reported (decision 83). */
-/** `null` when the user declined a copy before the new database. */
+/**
+ * An emergency copy records the state "before the action", so only its structure is reported (decision 83).
+ * `emergencyCopy` is `null` when the user declined a copy before the replacement (restore or new database).
+ */
 export type ReplacementReceipt = {
   readonly emergencyCopy: EmergencyCopyDto | null;
 };

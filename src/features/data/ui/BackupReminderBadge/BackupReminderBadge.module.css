@@ -1,4 +1,4 @@
-/* Кнопка мусить лишитись клікабельною всередині зони перетягування вікна. */
+/* The button must stay clickable inside the window drag region. */
 .badge {
   display: inline-flex;
   flex: none;
