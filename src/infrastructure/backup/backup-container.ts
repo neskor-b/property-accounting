@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { statSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
 import { z } from 'zod';
 import { err, ok, type Result } from '../../domain/result';
 
@@ -100,4 +102,32 @@ export function decodeBackupContainer(
 /** The date in the name is the only memory of a copy the application keeps (decision 79). */
 export function defaultBackupFileName(now: Date): string {
   return `property-accounting-${now.toISOString().slice(0, 10)}.${BACKUP_FILE_EXTENSION}`;
+}
+
+/**
+ * The save dialog's initial path: the suggested folder when it is a non-empty
+ * absolute path of an existing directory, otherwise the documents folder.
+ */
+export function backupDialogDefaultPath(input: {
+  readonly suggestedDirectory: string | null;
+  readonly documentsDirectory: string;
+  readonly now: Date;
+}): string {
+  const { suggestedDirectory } = input;
+  const directory =
+    suggestedDirectory !== null &&
+    suggestedDirectory !== '' &&
+    isAbsolute(suggestedDirectory) &&
+    isDirectory(suggestedDirectory)
+      ? suggestedDirectory
+      : input.documentsDirectory;
+  return join(directory, defaultBackupFileName(input.now));
+}
+
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
 }

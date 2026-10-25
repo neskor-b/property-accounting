@@ -1,6 +1,10 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   BACKUP_FORMAT_VERSION,
+  backupDialogDefaultPath,
   decodeBackupContainer,
   defaultBackupFileName,
   encodeBackupContainer,
@@ -121,4 +125,26 @@ describe('default backup file name', () => {
       error: { reason: 'SCHEMA_MISMATCH', schemaStamp: 4 },
     });
   });
+});
+
+describe('backupDialogDefaultPath', () => {
+  const now = new Date('2026-10-25T10:00:00.000Z');
+  const documentsDirectory = join(tmpdir(), 'documents-fallback');
+  const fallback = join(documentsDirectory, defaultBackupFileName(now));
+
+  it('opens in the suggested folder when it is an existing absolute directory', () => {
+    const suggestedDirectory = mkdtempSync(join(tmpdir(), 'suggested-'));
+    expect(backupDialogDefaultPath({ suggestedDirectory, documentsDirectory, now })).toBe(
+      join(suggestedDirectory, defaultBackupFileName(now)),
+    );
+  });
+
+  it.each([null, '', 'relative/dir', join(tmpdir(), 'no-such-folder-xyz', 'nested')])(
+    'falls back to documents for %j',
+    (suggestedDirectory) => {
+      expect(backupDialogDefaultPath({ suggestedDirectory, documentsDirectory, now })).toBe(
+        fallback,
+      );
+    },
+  );
 });

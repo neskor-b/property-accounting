@@ -87,9 +87,9 @@ export function registerDataIpc(handle: Handle, module: DataModule): void {
     return ok(null);
   });
   handle(dataChannels.checkIntegrity, () => queries.checkIntegrity());
-  handle(dataChannels.createBackup, () =>
+  handle(dataChannels.createBackup, ({ suggestedDirectory }) =>
     withChosenPath({
-      choose: desktop.chooseBackupDestination,
+      choose: () => desktop.chooseBackupDestination(suggestedDirectory),
       run: async (destinationPath) => {
         const result = await commands.createBackup({ destinationPath });
         return result.ok ? ok({ status: 'CREATED' as const, ...result.value }) : result;
@@ -104,17 +104,27 @@ export function registerDataIpc(handle: Handle, module: DataModule): void {
       ? ok({ status: 'REPLACED' as const, emergencyCopy: result.value.emergencyCopy })
       : result;
   };
-  handle(dataChannels.restoreBackup, () =>
+  handle(dataChannels.restoreBackup, ({ createBackup, suggestedDirectory }) =>
     withChosenPath({
       choose: desktop.chooseBackupSource,
       run: (containerPath) =>
-        replace({ kind: 'BACKUP_CONTAINER', containerPath, emergencyCopyDestinationPath: null }),
+        createBackup
+          ? withChosenPath({
+              choose: () => desktop.chooseBackupDestination(suggestedDirectory),
+              run: (emergencyCopyDestinationPath) =>
+                replace({ kind: 'BACKUP_CONTAINER', containerPath, emergencyCopyDestinationPath }),
+            })
+          : replace({
+              kind: 'BACKUP_CONTAINER',
+              containerPath,
+              emergencyCopyDestinationPath: null,
+            }),
     }),
   );
-  handle(dataChannels.createDatabase, ({ createBackup }) =>
+  handle(dataChannels.createDatabase, ({ createBackup, suggestedDirectory }) =>
     createBackup
       ? withChosenPath({
-          choose: desktop.chooseBackupDestination,
+          choose: () => desktop.chooseBackupDestination(suggestedDirectory),
           run: (emergencyCopyDestinationPath) =>
             replace({ kind: 'EMPTY_DATABASE', emergencyCopyDestinationPath }),
         })

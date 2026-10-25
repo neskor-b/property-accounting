@@ -54,7 +54,19 @@ export type StructureCheckDto = Pick<DataIntegrityReportDto, 'pages' | 'referenc
 export type EmergencyCopyDto = NonNullable<
   Extract<DatabaseReplacementOutcomeDto, { status: 'REPLACED' }>['emergencyCopy']
 >;
-export const dataCreateDatabaseRequestSchema = z.strictObject({ createBackup: z.boolean() });
+/** The folder the save dialog opens in; `null` means the documents folder. */
+const suggestedDirectorySchema = z.string().max(4096).nullable();
+export const dataCreateBackupRequestSchema = z.strictObject({
+  suggestedDirectory: suggestedDirectorySchema,
+});
+export const dataCreateDatabaseRequestSchema = z.strictObject({
+  createBackup: z.boolean(),
+  suggestedDirectory: suggestedDirectorySchema,
+});
+export const dataRestoreBackupRequestSchema = z.strictObject({
+  createBackup: z.boolean(),
+  suggestedDirectory: suggestedDirectorySchema,
+});
 /** Describes every data-maintenance channel once; destructive work remains in its use case. */
 export const dataChannels = {
   rebuildBalances: defineChannel<BalanceCheckDto>()({
@@ -71,7 +83,7 @@ export const dataChannels = {
   }),
   createBackup: defineChannel<BackupOutcomeDto>()({
     name: 'accounting:data:create-backup',
-    request: z.undefined(),
+    request: dataCreateBackupRequestSchema,
   }),
   checkIntegrity: defineChannel<DataIntegrityReportDto>()({
     name: 'accounting:data:check-integrity',
@@ -79,7 +91,7 @@ export const dataChannels = {
   }),
   restoreBackup: defineChannel<DatabaseReplacementOutcomeDto>()({
     name: 'accounting:data:restore-backup',
-    request: z.undefined(),
+    request: dataRestoreBackupRequestSchema,
   }),
   createDatabase: defineChannel<DatabaseReplacementOutcomeDto>()({
     name: 'accounting:data:create-database',

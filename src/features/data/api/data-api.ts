@@ -7,6 +7,11 @@ import type {
 } from '../../../shared/data/contract';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 
+type BackupChoice = {
+  readonly createBackup: boolean;
+  readonly suggestedDirectory: string | null;
+};
+
 const dataKeys = {
   all: ['data'] as const,
   location: () => [...dataKeys.all, 'location'] as const,
@@ -39,9 +44,9 @@ export function useRevealDatabaseMutation() {
 
 export function useCreateBackupMutation() {
   return useMutation({
-    mutationFn: (): Promise<BackupOutcomeDto> =>
+    mutationFn: (suggestedDirectory: string | null): Promise<BackupOutcomeDto> =>
       invokeAccountingApi(
-        () => window.accountingApi.data.createBackup(),
+        () => window.accountingApi.data.createBackup({ suggestedDirectory }),
         'Не вдалося створити резервну копію',
       ),
   });
@@ -49,9 +54,9 @@ export function useCreateBackupMutation() {
 
 export function useRestoreBackupMutation() {
   return useMutation({
-    mutationFn: (): Promise<DatabaseReplacementOutcomeDto> =>
+    mutationFn: (request: BackupChoice): Promise<DatabaseReplacementOutcomeDto> =>
       invokeAccountingApi(
-        () => window.accountingApi.data.restoreBackup(),
+        () => window.accountingApi.data.restoreBackup(request),
         'Не вдалося відновити резервну копію',
       ),
   });
@@ -59,9 +64,9 @@ export function useRestoreBackupMutation() {
 
 export function useCreateDatabaseMutation() {
   return useMutation({
-    mutationFn: (createBackup: boolean): Promise<DatabaseReplacementOutcomeDto> =>
+    mutationFn: (request: BackupChoice): Promise<DatabaseReplacementOutcomeDto> =>
       invokeAccountingApi(
-        () => window.accountingApi.data.createDatabase({ createBackup }),
+        () => window.accountingApi.data.createDatabase(request),
         'Не вдалося створити нову базу',
       ),
   });
