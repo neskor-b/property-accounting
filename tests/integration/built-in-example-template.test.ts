@@ -188,7 +188,10 @@ describe('built-in example document template', () => {
       ).toBe(true);
       expect(
         renderedTitleRuns.some(
-          (run) => run.includes('<w:b/>') && run.includes('<w:color w:val="7030A0"/>'),
+          (run) =>
+            run.includes('<w:b/>') &&
+            run.includes('<w:color w:val="7030A0"/>') &&
+            run.includes('<w:sz w:val="28"/>'),
         ),
       ).toBe(true);
       expect(renderedTitleRuns.some((run) => run.includes('<w:i/>'))).toBe(true);
