@@ -49,6 +49,7 @@ export function BalanceAnalyticsPanel({
         {
           key: 'DISTRIBUTION',
           label: 'Розподіл',
+          destroyOnHidden: true,
           children: (
             <DistributionPanel
               overview={overview}

@@ -20,6 +20,7 @@ import {
 } from '../../model/distribution-presentation';
 import { DistributionTable } from '../DistributionTable';
 import { ChartBoundary } from '../ChartBoundary';
+import styles from './DistributionPanel.module.css';
 
 const loadChart = () => import('../DistributionChart/DistributionChart');
 /** Owns only chart attempts; all durable analytics choices are reported to the route owner. */
@@ -71,6 +72,7 @@ export function DistributionPanel({
         <label>
           Групувати за{' '}
           <Select
+            className={styles.dimensionSelect}
             aria-label="Групувати за"
             value={selection.dimension}
             onChange={(dimension) => onSelectionChange({ dimension })}
