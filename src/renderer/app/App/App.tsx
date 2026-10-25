@@ -1,14 +1,21 @@
 import { App as AntdApp, ConfigProvider } from 'antd';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, type RouterHistory } from '@tanstack/react-router';
 import { useState } from 'react';
 import ukUA from 'antd/locale/uk_UA';
 import { createAppRouter } from '../router';
 import { appTheme } from '../theme';
 import { BalanceRebuildProvider } from '../BalanceRebuildProvider';
+import { recordDataChange } from '../../../features/data';
 
 function createRendererQueryClient(): QueryClient {
   return new QueryClient({
+    // The one place a database change is recorded for the backup reminder; see `mutation-meta.ts`.
+    mutationCache: new MutationCache({
+      onSuccess: (_data, _variables, _context, mutation) => {
+        if (mutation.meta?.changesData !== false) recordDataChange(new Date());
+      },
+    }),
     defaultOptions: {
       // `always`: the data source is local IPC, so the browser's online state must never pause a call.
       queries: {

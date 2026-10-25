@@ -22,7 +22,7 @@ export function FreshDatabaseSection({ onReplacementFinished }: FreshDatabaseSec
 
   async function createFreshDatabase(createBackup: boolean): Promise<void> {
     try {
-      const result = await createDatabase.mutateAsync({ createBackup, suggestedDirectory: null });
+      const result = await createDatabase.mutateAsync({ createBackup });
       finishReplacement(replacementOutcomeOf({ value: result, error: null }));
     } catch (error) {
       const failure = publicErrorOf(error, 'Не вдалося створити нову базу');

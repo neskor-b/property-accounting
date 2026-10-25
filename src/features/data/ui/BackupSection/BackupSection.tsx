@@ -18,7 +18,7 @@ export function BackupSection({ onReplacementFinished }: BackupSectionProps) {
 
   async function createBackup(): Promise<void> {
     try {
-      const outcome = await backup.mutateAsync(null);
+      const outcome = await backup.mutateAsync();
       if (outcome.status === 'CREATED') {
         notification.success({
           message: 'Резервну копію створено',
@@ -39,7 +39,7 @@ export function BackupSection({ onReplacementFinished }: BackupSectionProps) {
 
   async function restoreBackup(): Promise<void> {
     try {
-      const result = await restore.mutateAsync({ createBackup: false, suggestedDirectory: null });
+      const result = await restore.mutateAsync({ createBackup: false });
       const outcome = replacementOutcomeOf({ value: result, error: null });
       if (outcome) onReplacementFinished(outcome);
     } catch (error) {

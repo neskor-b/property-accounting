@@ -478,6 +478,7 @@ export function useExportInventoryListMutation() {
         () => window.accountingApi.inventory.exportList(request),
         'Не вдалося експортувати перелік майна',
       ),
+    meta: { changesData: false },
   });
 }
 
@@ -488,6 +489,7 @@ export function useExportInventoryAsOfMutation() {
         () => window.accountingApi.inventory.exportAsOf(request),
         'Не вдалося експортувати залишки на дату',
       ),
+    meta: { changesData: false },
   });
 }
 
@@ -498,6 +500,7 @@ export function useExportInventoryTurnoverMutation() {
         () => window.accountingApi.inventory.exportTurnover(request),
         'Не вдалося експортувати оборотну відомість',
       ),
+    meta: { changesData: false },
   });
 }
 
@@ -510,6 +513,7 @@ export function useOpenInventoryExportMutation() {
         () => window.accountingApi.inventory.openExport(request),
         'Не вдалося відкрити файл',
       ),
+    meta: { changesData: false },
   });
 }
 
