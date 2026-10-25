@@ -6,7 +6,7 @@ import ukUA from 'antd/locale/uk_UA';
 import { createAppRouter } from '../router';
 import { appTheme } from '../theme';
 import { BalanceRebuildProvider } from '../BalanceRebuildProvider';
-import { recordDataChange } from '../../../features/data';
+import { BackupGuardProvider, recordDataChange } from '../../../features/data';
 
 function createRendererQueryClient(): QueryClient {
   return new QueryClient({
@@ -46,9 +46,11 @@ export function App({
           component={false}
           notification={{ placement: 'topRight', duration: 6, pauseOnHover: true }}
         >
-          <BalanceRebuildProvider>
-            <RouterProvider router={router} />
-          </BalanceRebuildProvider>
+          <BackupGuardProvider>
+            <BalanceRebuildProvider>
+              <RouterProvider router={router} />
+            </BalanceRebuildProvider>
+          </BackupGuardProvider>
         </AntdApp>
       </ConfigProvider>
     </QueryClientProvider>

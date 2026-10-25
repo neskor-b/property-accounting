@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { App as AntdApp, Button, Card, Flex, Modal, Typography } from 'antd';
+import { App as AntdApp, Button, Card, Flex, Typography } from 'antd';
 import { InfoHint } from '../../../../renderer/lib/components';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useCreateDatabaseMutation } from '../../api/data-api';
+import { useBackupGuard } from '../../model/backup-guard';
 import { replacementOutcomeOf, type ReplacementOutcome } from '../../model/replacement-outcome';
 
 type FreshDatabaseSectionProps = {
@@ -11,13 +11,11 @@ type FreshDatabaseSectionProps = {
 
 export function FreshDatabaseSection({ onReplacementFinished }: FreshDatabaseSectionProps) {
   const { notification } = AntdApp.useApp();
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const createDatabase = useCreateDatabaseMutation();
+  const { guard } = useBackupGuard();
 
   function finishReplacement(outcome: ReplacementOutcome | null): void {
-    if (!outcome) return;
-    setConfirmOpen(false);
-    onReplacementFinished(outcome);
+    if (outcome) onReplacementFinished(outcome);
   }
 
   async function createFreshDatabase(createBackup: boolean): Promise<void> {
@@ -48,40 +46,19 @@ export function FreshDatabaseSection({ onReplacementFinished }: FreshDatabaseSec
           Нова база починається порожньою: без майна, документів і операцій. Поточні дані буде
           видалено.
         </Typography.Paragraph>
-        <Button danger onClick={() => setConfirmOpen(true)}>
+        <Button
+          danger
+          loading={createDatabase.isPending}
+          onClick={() =>
+            void guard({
+              reason: 'NEW_DATABASE',
+              run: ({ createBackup }) => createFreshDatabase(createBackup),
+            })
+          }
+        >
           Створити нову базу
         </Button>
       </Flex>
-      <Modal
-        open={confirmOpen}
-        title="Створити резервну копію перед новою базою?"
-        onCancel={() => setConfirmOpen(false)}
-        footer={
-          <Flex justify="end" gap="small">
-            <Button disabled={createDatabase.isPending} onClick={() => setConfirmOpen(false)}>
-              Скасувати
-            </Button>
-            <Button
-              loading={createDatabase.isPending}
-              onClick={() => void createFreshDatabase(false)}
-            >
-              Ні, не потрібно
-            </Button>
-            <Button
-              type="primary"
-              loading={createDatabase.isPending}
-              onClick={() => void createFreshDatabase(true)}
-            >
-              Так, обрати місце
-            </Button>
-          </Flex>
-        }
-      >
-        <Typography.Paragraph style={{ marginBottom: 0 }}>
-          Поточні дані буде замінено порожньою базою. Повернутись до них можна лише з резервної
-          копії.
-        </Typography.Paragraph>
-      </Modal>
     </Card>
   );
 }

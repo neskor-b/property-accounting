@@ -1,11 +1,10 @@
-import { App as AntdApp, Button, Card, Flex, Popconfirm, Typography } from 'antd';
+import { App as AntdApp, Button, Card, Flex, Typography } from 'antd';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
-import { useCreateBackupMutation, useRestoreBackupMutation } from '../../api/data-api';
+import { useRestoreBackupMutation } from '../../api/data-api';
+import { useBackupGuard } from '../../model/backup-guard';
 import { replacementOutcomeOf, type ReplacementOutcome } from '../../model/replacement-outcome';
-
-function megabytes(byteLength: number): string {
-  return `${(byteLength / (1024 * 1024)).toFixed(2)} МБ`;
-}
+import { useCreateBackupAction } from '../../model/use-create-backup-action';
+import { BackupReminderTermField } from '../BackupReminderTermField';
 
 type BackupSectionProps = {
   readonly onReplacementFinished: (outcome: ReplacementOutcome) => void;
@@ -13,33 +12,13 @@ type BackupSectionProps = {
 
 export function BackupSection({ onReplacementFinished }: BackupSectionProps) {
   const { notification } = AntdApp.useApp();
-  const backup = useCreateBackupMutation();
+  const backup = useCreateBackupAction();
   const restore = useRestoreBackupMutation();
+  const { guard } = useBackupGuard();
 
-  async function createBackup(): Promise<void> {
+  async function restoreBackup(createBackup: boolean): Promise<void> {
     try {
-      const outcome = await backup.mutateAsync();
-      if (outcome.status === 'CREATED') {
-        notification.success({
-          message: 'Резервну копію створено',
-          description: `${outcome.path} · ${megabytes(outcome.byteLength)}`,
-        });
-      }
-    } catch (error) {
-      const failure = publicErrorOf(error, 'Не вдалося створити резервну копію');
-      notification.error({
-        ...failureNotification(error, 'Не вдалося створити резервну копію'),
-        description:
-          failure?.code === 'BACKUP_SNAPSHOT_CORRUPT'
-            ? 'Поки цілісність бази порушена, копія не створюється. Файл робочої бази можна зберегти вручну через розділ «Робоча база».'
-            : failure?.message,
-      });
-    }
-  }
-
-  async function restoreBackup(): Promise<void> {
-    try {
-      const result = await restore.mutateAsync({ createBackup: false });
+      const result = await restore.mutateAsync({ createBackup });
       const outcome = replacementOutcomeOf({ value: result, error: null });
       if (outcome) onReplacementFinished(outcome);
     } catch (error) {
@@ -65,19 +44,22 @@ export function BackupSection({ onReplacementFinished }: BackupSectionProps) {
           довідники. Один файл, який відкривається на macOS і на Windows.
         </Typography.Paragraph>
         <Flex gap="small">
-          <Button type="primary" loading={backup.isPending} onClick={() => void createBackup()}>
+          <Button type="primary" loading={backup.isPending} onClick={() => void backup.create()}>
             Створити резервну копію
           </Button>
-          <Popconfirm
-            title="Відновити базу з резервної копії?"
-            description="Поточні дані буде замінено вмістом копії. Перед заміною застосунок збереже аварійну копію поточної бази поруч із робочою."
-            okText="Відновити"
-            cancelText="Скасувати"
-            onConfirm={() => void restoreBackup()}
+          <Button
+            loading={restore.isPending}
+            onClick={() =>
+              void guard({
+                reason: 'RESTORE',
+                run: ({ createBackup }) => restoreBackup(createBackup),
+              })
+            }
           >
-            <Button loading={restore.isPending}>Відновити з копії</Button>
-          </Popconfirm>
+            Відновити з копії
+          </Button>
         </Flex>
+        <BackupReminderTermField />
       </Flex>
     </Card>
   );
