@@ -1,0 +1,24 @@
+/* Кнопка мусить лишитись клікабельною всередині зони перетягування вікна. */
+.badge {
+  display: inline-flex;
+  flex: none;
+  -webkit-app-region: no-drag;
+  animation: pulse 1s ease-in-out 3;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge {
+    animation: none;
+  }
+}

@@ -1,0 +1,1 @@
+export { BackupReminderBadge } from './BackupReminderBadge';
