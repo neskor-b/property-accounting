@@ -17,3 +17,7 @@ export { referenceCopy } from './lib/reference-copy';
 // The single-field name modal knows neither the catalog kind nor the mutation, so the
 // `operation-types` panel renames an operation type with it too.
 export { ReferenceNameModal } from './ui/ReferenceNameModal';
+
+// The «Видалити» menu entry with its confirmation; `responsible-people` mounts it in the menu of
+// its own people table, which does not use ReferenceSection.
+export { useReferenceDeleteItem } from './model/use-reference-delete-item';

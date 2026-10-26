@@ -44,6 +44,12 @@ export function useResponsiblePeopleQuery(input: { readonly includeInactive: boo
   );
 }
 
+/** Refreshes the people cache after a person is deleted through the catalogs' channel. */
+export function useInvalidateResponsiblePeople(): () => Promise<void> {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: responsiblePeopleKeys.people() });
+}
+
 function useInvalidateAttributes() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: responsiblePeopleKeys.attributes() });

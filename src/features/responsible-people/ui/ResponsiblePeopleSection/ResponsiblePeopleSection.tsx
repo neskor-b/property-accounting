@@ -1,29 +1,18 @@
 import { catalogTableProps, type CatalogPagination } from '../../../../renderer/lib/catalog-table';
-import { MoreOutlined } from '@ant-design/icons';
 import { Link, useNavigate } from '@tanstack/react-router';
-import {
-  App as AntdApp,
-  Button,
-  Dropdown,
-  Empty,
-  Flex,
-  Popconfirm,
-  Table,
-  Tag,
-  Typography,
-} from 'antd';
+import { Button, Empty, Flex, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { type ReactNode, useState } from 'react';
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
-import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { referenceCopy } from '../../../references';
 import {
-  useDeactivateResponsiblePerson,
   usePersonAttributesQuery,
   useResponsiblePeopleQuery,
 } from '../../api/responsible-people-api';
 import { PersonAttributesModal } from '../PersonAttributesModal';
+import { PersonRowActions } from '../PersonRowActions';
 import { formatDateTime } from '../../../../renderer/lib/format-date';
 import type { ResponsiblePersonDto } from '../../../../shared/responsible-people/contract';
 
@@ -40,30 +29,12 @@ export function ResponsiblePeopleSection({
   searchField,
   pagination,
 }: ResponsiblePeopleSectionProps) {
-  const { notification } = AntdApp.useApp();
   const people = useResponsiblePeopleQuery({ includeInactive: true });
   const attributes = usePersonAttributesQuery();
-  const deactivation = useDeactivateResponsiblePerson();
   const [attributesOpen, setAttributesOpen] = useState(false);
-  const [deactivationTarget, setDeactivationTarget] = useState<ResponsiblePersonDto | null>(null);
 
   const navigate = useNavigate();
   const createPerson = () => void navigate({ to: '/settings/people/new' });
-  const editPerson = (personId: string) =>
-    void navigate({
-      to: '/settings/people/$personId',
-      params: { personId },
-      search: { mode: 'edit' },
-    });
-
-  async function deactivatePerson(person: ResponsiblePersonDto): Promise<void> {
-    try {
-      await deactivation.mutateAsync(person.id);
-      setDeactivationTarget(null);
-    } catch (error) {
-      notification.error(failureNotification(error, 'Не вдалося деактивувати довідниковий запис'));
-    }
-  }
 
   if (people.isLoading || attributes.isLoading)
     return <LoadingState description="Завантаження довідника…" />;
@@ -113,46 +84,7 @@ export function ResponsiblePeopleSection({
       title: 'Дії',
       align: 'center',
       width: 72,
-      render: (_, person) => (
-        <Popconfirm
-          open={deactivationTarget?.id === person.id}
-          title={`Деактивувати «${person.name}»?`}
-          description={copy.deactivateConfirm}
-          okText="Деактивувати"
-          cancelText="Скасувати"
-          onConfirm={() => void deactivatePerson(person)}
-          onCancel={() => setDeactivationTarget(null)}
-        >
-          <Dropdown
-            trigger={['click']}
-            menu={{
-              items: [
-                { key: 'open', label: 'Відкрити' },
-                { key: 'edit', label: 'Редагувати' },
-                ...(person.isActive
-                  ? [{ key: 'deactivate', label: 'Деактивувати', danger: true }]
-                  : []),
-              ],
-              onClick: ({ key }) => {
-                if (key === 'open')
-                  void navigate({
-                    to: '/settings/people/$personId',
-                    params: { personId: person.id },
-                  });
-                if (key === 'edit') editPerson(person.id);
-                if (key === 'deactivate') setDeactivationTarget(person);
-              },
-            }}
-          >
-            <Button
-              type="text"
-              icon={<MoreOutlined />}
-              aria-label={`Дії для ${person.name}`}
-              loading={deactivation.isPending && deactivation.variables === person.id}
-            />
-          </Dropdown>
-        </Popconfirm>
-      ),
+      render: (_, person) => <PersonRowActions person={person} />,
     },
   ];
 

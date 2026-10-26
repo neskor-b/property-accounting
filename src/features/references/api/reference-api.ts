@@ -5,8 +5,12 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
-import type { ReferenceDto, ReferenceKind } from '../../../shared/references/contract';
-import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
+import type {
+  ReferenceDto,
+  ReferenceKind,
+  ReferenceLinkDto,
+} from '../../../shared/references/contract';
+import { invokeAccountingApi, publicErrorOf } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateHome } from '../../home';
 
 // Kind is part of the key: LOCATION, RESPONSIBLE_PERSON, STATUS, ACCOUNTING_BOOK and
@@ -16,6 +20,7 @@ const referenceKeys = {
   all: ['references'] as const,
   lists: () => [...referenceKeys.all, 'list'] as const,
   list: (kind: ReferenceKind) => [...referenceKeys.lists(), kind] as const,
+  usage: (kind: ReferenceKind) => [...referenceKeys.all, 'usage', kind] as const,
 };
 
 // The `responsible-people` feature edits a person through its own channel, and `ReferenceSelect` reads people through this
@@ -92,7 +97,53 @@ export function useDeactivateReference(kind: ReferenceKind) {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) });
+      void queryClient.invalidateQueries({ queryKey: referenceKeys.usage(kind) });
       void invalidateHome(queryClient);
+    },
+  });
+}
+
+// What links to each used record of a kind, read next to the list. A record missing from the map is
+// unused. The backend decides again at deletion, so a stale map is safe (specification §5.6).
+export function useReferenceUsage(kind: ReferenceKind) {
+  return useQuery(
+    queryOptions({
+      queryKey: referenceKeys.usage(kind),
+      queryFn: async (): Promise<ReadonlyMap<string, readonly ReferenceLinkDto[]>> => {
+        const usage = await invokeAccountingApi(
+          () => window.accountingApi.references.usage({ kind }),
+          'Не вдалося перевірити використання запису',
+        );
+        return new Map(usage.map(({ recordId, links }) => [recordId, links]));
+      },
+    }),
+  );
+}
+
+// Deleting an unused catalog record. A refusal means the data changed after the list was read, so
+// the list and the usage are refetched and the menu item reflects the current state.
+export function useDeleteReference(kind: ReferenceKind) {
+  const queryClient = useQueryClient();
+  const refreshKind = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: referenceKeys.list(kind) }),
+      queryClient.invalidateQueries({ queryKey: referenceKeys.usage(kind) }),
+    ]);
+  return useMutation({
+    mutationFn: (id: string): Promise<void> =>
+      invokeAccountingApi(
+        () => window.accountingApi.references.delete({ kind, id }),
+        'Не вдалося видалити довідниковий запис',
+      ),
+    onSuccess: () => {
+      void refreshKind();
+      void invalidateHome(queryClient);
+    },
+    onError: (error) => {
+      const code = publicErrorOf(error, '')?.code;
+      if (code === 'CATALOG_RECORD_IN_USE' || code === 'CATALOG_RECORD_NOT_FOUND') {
+        void refreshKind();
+      }
     },
   });
 }
