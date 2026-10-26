@@ -25,7 +25,9 @@ export type ReferenceForeignKey = {
 export const referenceForeignKeys: Readonly<Record<ReferenceKind, readonly ReferenceForeignKey[]>> =
   {
     ACCOUNTING_BOOK: [{ table: 'inventory_items', column: 'book_id', role: 'LINK' }],
-    INVENTORY_CATEGORY: [{ table: 'inventory_item_categories', column: 'category_id', role: 'LINK' }],
+    INVENTORY_CATEGORY: [
+      { table: 'inventory_item_categories', column: 'category_id', role: 'LINK' },
+    ],
     INVENTORY_SOURCE: [{ table: 'inventory_item_sources', column: 'source_id', role: 'LINK' }],
     DOCUMENT_REGISTER: [{ table: 'documents', column: 'register_id', role: 'LINK' }],
     STATUS: [{ table: 'document_type_statuses', column: 'status_id', role: 'LINK' }],

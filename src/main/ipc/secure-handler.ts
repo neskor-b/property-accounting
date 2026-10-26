@@ -97,6 +97,13 @@ export function publicResult<Value>(input: {
       operationCount: input.result.error.operationCount,
     });
   }
+  if (input.result.error.code === 'CATALOG_RECORD_IN_USE') {
+    return failure({
+      code: input.result.error.code,
+      message: input.result.error.message,
+      links: input.result.error.links,
+    });
+  }
   if (input.result.error.code === 'TEMPLATE_MARKUP_INVALID') {
     return failure({
       code: input.result.error.code,

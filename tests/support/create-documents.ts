@@ -13,5 +13,9 @@ export function createDocuments(
     readonly today: () => string;
   } = { createId: randomUUID, now: () => new Date().toISOString(), today: localCalendarDate },
 ): DocumentsModule {
-  return createDocumentsModule({ sqlite, transactions: new SqliteTransactionRunner(sqlite), system });
+  return createDocumentsModule({
+    sqlite,
+    transactions: new SqliteTransactionRunner(sqlite),
+    system,
+  });
 }

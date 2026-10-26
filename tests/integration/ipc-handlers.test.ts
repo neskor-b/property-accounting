@@ -386,6 +386,29 @@ describe('document template IPC boundary', () => {
       }),
     ).toEqual(failure);
   });
+  it('publicResult carries links of CATALOG_RECORD_IN_USE and nothing else of the failure', () => {
+    const links = [{ code: 'OPERATION' as const, count: 3, draftCount: 1 }];
+    const failure = {
+      ok: false as const,
+      error: {
+        code: 'CATALOG_RECORD_IN_USE' as const,
+        message: 'Запис використовується',
+        recordType: 'LOCATION',
+        recordId: 'location-1',
+        links,
+      },
+    };
+    expect(
+      publicResult({
+        result: failure,
+        diagnostics: { error: vi.fn() },
+        channel: referencesChannels.delete.name,
+      }),
+    ).toEqual({
+      ok: false,
+      error: { code: 'CATALOG_RECORD_IN_USE', message: 'Запис використовується', links },
+    });
+  });
   it('records an inflection failure without exposing details', () => {
     const failure = {
       ok: false as const,
@@ -2641,7 +2664,9 @@ function registerReferencesForTest(trusted = true) {
       update: vi.fn(async () => ({ ok: true as const, value: reference })),
       deactivate: vi.fn(async () => ({ ok: true as const, value: undefined })),
     },
+    deletion: { delete: vi.fn(async () => ({ ok: true as const, value: undefined })) },
     queries: { list: vi.fn(async () => ({ ok: true as const, value: [] })) },
+    usage: { usage: vi.fn(() => ({ ok: true as const, value: [] })) },
   };
   const handle = createHandle({
     registrar: { handle: (channel, handler) => handlers.set(channel, handler) },
@@ -3070,7 +3095,14 @@ describe('main-process IPC handlers', () => {
       kind: 'STATUS',
       id: 's1',
     });
+    await handlers.get(referencesChannels.usage.name)?.({} as never, { kind: 'LOCATION' });
+    await handlers.get(referencesChannels.delete.name)?.({} as never, {
+      kind: 'STATUS',
+      id: 's1',
+    });
 
+    expect(module.usage.usage).toHaveBeenCalledWith('LOCATION');
+    expect(module.deletion.delete).toHaveBeenCalledWith({ kind: 'STATUS', id: 's1' });
     expect(module.queries.list).toHaveBeenCalledWith({ kind: 'LOCATION', includeInactive: false });
     expect(module.commands.create).toHaveBeenCalledWith({ kind: 'STATUS', name: 'Новий' });
     expect(module.commands.update).toHaveBeenCalledWith({

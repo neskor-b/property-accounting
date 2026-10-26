@@ -5,23 +5,13 @@ import type {
   ReferenceCreateRequest,
   ReferenceDeactivateRequest,
   ReferenceDto,
-  ReferenceKind,
   ReferenceUpdateRequest,
 } from '../../shared/references/contract';
 import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
-import type { ReferencesFailure } from './failures';
+import { recordNotFound, type ReferencesFailure } from './failures';
 
 type StoreTransaction = Parameters<SqliteReferenceStore['insert']>[0];
-
-function recordNotFound(kind: ReferenceKind, id: string): ReferencesFailure {
-  return {
-    code: 'CATALOG_RECORD_NOT_FOUND',
-    message: 'Довідниковий запис не знайдено',
-    recordType: kind,
-    recordId: id,
-  };
-}
 
 /**
  * Creates, renames and deactivates records of any reference kind. Tier 3: the only rule is a

@@ -62,11 +62,13 @@ const linkQueries: Readonly<Record<ReferenceKind, readonly LinkQuery[]>> = {
   ],
   INVENTORY_CATEGORY: [inventoryItemQuery('inventory_item_categories', 'category_id')],
   INVENTORY_SOURCE: [inventoryItemQuery('inventory_item_sources', 'source_id')],
-  DOCUMENT_REGISTER: [
-    countQuery({ table: 'documents', column: 'register_id', code: 'DOCUMENT' }),
-  ],
+  DOCUMENT_REGISTER: [countQuery({ table: 'documents', column: 'register_id', code: 'DOCUMENT' })],
   STATUS: [
-    countQuery({ table: 'document_type_statuses', column: 'status_id', code: 'DOCUMENT_TYPE_ROUTE' }),
+    countQuery({
+      table: 'document_type_statuses',
+      column: 'status_id',
+      code: 'DOCUMENT_TYPE_ROUTE',
+    }),
     countQuery({ table: 'documents', column: 'status_id', code: 'DOCUMENT' }),
   ],
   LOCATION: [
@@ -101,7 +103,10 @@ export class SqliteReferenceUsageReader {
 
   /** Every used record of `kind`, ordered by record id. */
   public usage(kind: ReferenceKind): Result<readonly ReferenceUsageDto[], StorageFailure> {
-    return readOrStorageFailure({ sqlite: this.sqlite, read: () => this.collect(this.sqlite, kind, null) });
+    return readOrStorageFailure({
+      sqlite: this.sqlite,
+      read: () => this.collect(this.sqlite, kind, null),
+    });
   }
 
   /** The links of one record; an empty array means it is unused. */

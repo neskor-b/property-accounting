@@ -1,3 +1,5 @@
+import type { ReferenceLinkDto } from '../references/contract';
+
 /**
  * The public outcome of every `AccountingApi` call: a value, or a failure with a stable
  * `PublicErrorCode`. Renderer and main both read this shape; no infrastructure detail crosses it.
@@ -45,6 +47,7 @@ export type PublicErrorCode =
   | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
   | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
   | 'CATALOG_RECORD_NOT_FOUND'
+  | 'CATALOG_RECORD_IN_USE'
   | 'REFERENCE_NAME_REQUIRED'
   | 'DUPLICATE_STATUS_CONFIGURATION'
   | 'STATUS_CONFIGURATION_IN_USE'
@@ -148,7 +151,10 @@ export type PublicError =
   | {
       readonly code: Exclude<
         PublicErrorCode,
-        'DOCUMENT_HAS_OPERATIONS' | 'TEMPLATE_MARKUP_INVALID' | 'GENERATION_VALUES_INVALID'
+        | 'DOCUMENT_HAS_OPERATIONS'
+        | 'CATALOG_RECORD_IN_USE'
+        | 'TEMPLATE_MARKUP_INVALID'
+        | 'GENERATION_VALUES_INVALID'
       >;
       readonly message: string;
     }
@@ -156,6 +162,11 @@ export type PublicError =
       readonly code: 'DOCUMENT_HAS_OPERATIONS';
       readonly message: string;
       readonly operationCount: number;
+    }
+  | {
+      readonly code: 'CATALOG_RECORD_IN_USE';
+      readonly message: string;
+      readonly links: readonly ReferenceLinkDto[];
     }
   | {
       readonly code: 'TEMPLATE_MARKUP_INVALID';

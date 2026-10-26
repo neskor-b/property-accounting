@@ -173,9 +173,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
     }),
     'order document type',
   ).id;
-  const statusRoute = ['Оформлено', 'Підписано', 'Закрито'].map(
-    (name) => statuses.get(name) ?? '',
-  );
+  const statusRoute = ['Оформлено', 'Підписано', 'Закрито'].map((name) => statuses.get(name) ?? '');
   for (const documentTypeId of [actTypeId, orderTypeId]) {
     unwrap(
       await documentTypes.replaceStatusRoute({ documentTypeId, statusIds: statusRoute }),
