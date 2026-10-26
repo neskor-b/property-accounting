@@ -24,6 +24,7 @@ export type ReferenceInUseFailure = {
 /** Every typed failure `ReferenceDeletionCommands.delete` can return. */
 export type ReferenceDeletionFailure = RecordNotFound | ReferenceInUseFailure | StorageFailure;
 
+/** The refusal for an id that names no record of `kind`; shared by every command of the feature. */
 export function recordNotFound(kind: ReferenceKind, id: string): RecordNotFound {
   return {
     code: 'CATALOG_RECORD_NOT_FOUND',
