@@ -34,7 +34,7 @@ export function HomePage() {
   }
   return (
     <Page
-      stickyHeader
+      stickyHeader={false}
       title="Головна"
       actions={<HomeQuickActions actions={dashboard.overview.data?.quickActions ?? []} />}
     >

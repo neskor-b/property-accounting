@@ -140,7 +140,7 @@ function ImportScreen() {
 
   return (
     <Page
-      stickyHeader
+      stickyHeader={false}
       backTo="/tools"
       title="Імпорт з Excel"
       subtitle="Картки й надходження з відомості довільної форми зі звіркою й узгодженням перед записом"

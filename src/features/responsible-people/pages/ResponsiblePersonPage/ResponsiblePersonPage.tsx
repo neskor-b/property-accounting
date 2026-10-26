@@ -63,7 +63,7 @@ export function ResponsiblePersonPage() {
 
   return (
     <Page
-      stickyHeader
+      stickyHeader={false}
       title={person.name}
       subtitle={
         <Space size="small" wrap>

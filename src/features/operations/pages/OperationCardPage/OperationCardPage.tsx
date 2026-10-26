@@ -98,7 +98,7 @@ export function OperationCardPage() {
 
   return (
     <Page
-      stickyHeader
+      stickyHeader={false}
       backTo="/operations"
       title={cardOperation ? cardOperation.operationTypeName : 'Картка операції'}
       subtitle={

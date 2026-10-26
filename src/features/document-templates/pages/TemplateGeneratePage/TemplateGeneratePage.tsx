@@ -85,7 +85,7 @@ export function TemplateGeneratePage() {
 
   return (
     <Page
-      stickyHeader
+      stickyHeader={false}
       backTo="/tools/document-templates"
       title={template.data?.template.name ?? 'Формування документа'}
       subtitle={subtitle}

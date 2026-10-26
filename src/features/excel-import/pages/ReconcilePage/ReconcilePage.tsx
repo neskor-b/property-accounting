@@ -49,7 +49,7 @@ function ReconcileScreen() {
 
   return (
     <Page
-      stickyHeader
+      stickyHeader={false}
       backTo="/tools"
       title="Звірка з відомістю"
       subtitle="Порівняйте зовнішню відомість Excel з обліком: нічого не записується"
