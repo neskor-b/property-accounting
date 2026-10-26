@@ -7,9 +7,8 @@ import {
 import type {
   InventoryAsOfReader,
   InventoryExportRow,
-  SpreadsheetTable,
-  SpreadsheetWriter,
 } from '../../src/application/inventory/ports';
+import type { SpreadsheetTable, SpreadsheetWriter } from '../../src/application/export/spreadsheet';
 import type { ReferenceQuery } from '../../src/application/references/reference-query';
 import { ok } from '../../src/domain/result';
 import type { InventoryAsOfContradictionDto } from '../../src/shared/inventory/contract';
@@ -46,8 +45,7 @@ function fakeReader(
       calls.push({ method: 'contradictions', asOf });
       return ok(input.contradictions ?? []);
     },
-    filterOptions: () =>
-      ok({ BOOK: [], CATEGORY: [], SOURCE: [], LOCATION: [], PERSON: [] }),
+    filterOptions: () => ok({ BOOK: [], CATEGORY: [], SOURCE: [], LOCATION: [], PERSON: [] }),
   };
   return reader;
 }

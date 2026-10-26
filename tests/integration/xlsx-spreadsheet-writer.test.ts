@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { SpreadsheetTable } from '../../src/application/inventory/ports';
+import type { SpreadsheetTable } from '../../src/application/export/spreadsheet';
 import {
   XlsxSpreadsheetWriter,
   toSheetCell,
@@ -19,6 +19,27 @@ describe('toSheetCell', () => {
 
   it('carries a TEXT cell through unchanged', () => {
     expect(toSheetCell({ kind: 'TEXT', value: 'Стілець' })).toMatchObject({ value: 'Стілець' });
+  });
+
+  it('divides part by whole once for a SHARE cell, formatted as a percentage', () => {
+    expect(toSheetCell({ kind: 'SHARE', part: 1, whole: 4 })).toMatchObject({
+      value: 0.25,
+      format: '0.00%',
+    });
+  });
+
+  it('writes «—» text for a SHARE cell whose whole is zero', () => {
+    expect(toSheetCell({ kind: 'SHARE', part: 0, whole: 0 })).toMatchObject({
+      value: '—',
+      type: String,
+    });
+  });
+
+  it('writes a COUNT cell as an integer number', () => {
+    expect(toSheetCell({ kind: 'COUNT', value: 12 })).toMatchObject({
+      value: 12,
+      format: '#,##0',
+    });
   });
 });
 

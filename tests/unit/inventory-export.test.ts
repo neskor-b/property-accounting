@@ -7,12 +7,12 @@ import type { PageDto } from '../../src/shared/page';
 import type { DocumentDto } from '../../src/shared/documents/contract';
 import type { ReferenceQuery } from '../../src/application/references/reference-query';
 import type { ReferenceDto, ReferenceKind } from '../../src/shared/references/contract';
+import type { InventoryExportRow } from '../../src/application/inventory/ports';
 import type {
-  InventoryExportRow,
   SpreadsheetTable,
   SpreadsheetWriter,
   SpreadsheetWriteError,
-} from '../../src/application/inventory/ports';
+} from '../../src/application/export/spreadsheet';
 import {
   InventoryExport,
   type InventoryExportEdition,

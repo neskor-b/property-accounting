@@ -21,8 +21,8 @@ import type {
   InventoryTurnoverFilters,
   InventoryTurnoverPeriod,
   InventoryTurnoverReader,
-  SpreadsheetWriter,
 } from './ports';
+import type { SpreadsheetWriter } from '../export/spreadsheet';
 
 /** Both dates real calendar dates, start not after end, end not after today. */
 function checkPeriod(

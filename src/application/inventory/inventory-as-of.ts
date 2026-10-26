@@ -19,12 +19,8 @@ import {
 } from './inventory-export';
 import { formatDateLabel } from './inventory-export-heading';
 import { normalizeInventoryFilters, normalizeInventorySearch } from './inventory-filters';
-import type {
-  InventoryAsOfReader,
-  InventoryFilters,
-  InventoryHolderScope,
-  SpreadsheetWriter,
-} from './ports';
+import type { InventoryAsOfReader, InventoryFilters, InventoryHolderScope } from './ports';
+import type { SpreadsheetWriter } from '../export/spreadsheet';
 
 /** The date must be a real calendar date, not later than today. */
 function checkAsOfDate(asOf: string, today: string): Result<string, InventoryFailure> {

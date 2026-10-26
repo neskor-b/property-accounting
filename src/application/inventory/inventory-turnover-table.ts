@@ -4,7 +4,7 @@ import type {
   InventoryTurnoverHolderDto,
   InventoryTurnoverItemDto,
 } from '../../shared/inventory/contract';
-import type { SpreadsheetCell, SpreadsheetRow, SpreadsheetTable } from './ports';
+import type { SpreadsheetCell, SpreadsheetRow, SpreadsheetTable } from '../export/spreadsheet';
 
 const columns: SpreadsheetTable['columns'] = [
   { title: '№ п/п', width: 6 },

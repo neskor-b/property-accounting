@@ -14,11 +14,13 @@ import type {
   InventoryAsOfReadFailure,
   InventoryFilters,
   InventoryHolderScope,
+} from './ports';
+import type {
   SpreadsheetCell,
   SpreadsheetRow,
   SpreadsheetTable,
   SpreadsheetWriter,
-} from './ports';
+} from '../export/spreadsheet';
 
 const columns: SpreadsheetTable['columns'] = [
   { title: '№ п/п', width: 6 },

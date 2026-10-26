@@ -8,11 +8,14 @@ import type {
   SpreadsheetTable,
   SpreadsheetWriteError,
   SpreadsheetWriter,
-} from '../../application/inventory/ports';
+} from '../../application/export/spreadsheet';
 
 const KOPIYKAS_PER_HRYVNIA = 100;
 const MONEY_FORMAT = '#,##0.00';
 const QUANTITY_FORMAT = '#,##0.###';
+const SHARE_FORMAT = '0.00%';
+const COUNT_FORMAT = '#,##0';
+const EMPTY_SHARE_TEXT = '—';
 
 /**
  * Turns one scaled-integer cell into the decimal number the file shows — the single division per
@@ -27,6 +30,12 @@ export function toSheetCell(cell: SpreadsheetCell): Row[number] {
       return { value: cell.minor / KOPIYKAS_PER_HRYVNIA, type: Number, format: MONEY_FORMAT };
     case 'QUANTITY':
       return { value: cell.milli / quantityScale, type: Number, format: QUANTITY_FORMAT };
+    case 'SHARE':
+      return cell.whole === 0
+        ? { value: EMPTY_SHARE_TEXT, type: String }
+        : { value: cell.part / cell.whole, type: Number, format: SHARE_FORMAT };
+    case 'COUNT':
+      return { value: cell.value, type: Number, format: COUNT_FORMAT };
   }
 }
 
