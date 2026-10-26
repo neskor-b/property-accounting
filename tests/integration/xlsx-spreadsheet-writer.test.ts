@@ -93,6 +93,37 @@ describe('XlsxSpreadsheetWriter', () => {
     expect(statSync(destinationPath).size).toBeGreaterThan(0);
   });
 
+  it('writes SHARE and COUNT cells and a note row shorter than the header', async () => {
+    const destinationPath = tempDestination();
+    const writer = new XlsxSpreadsheetWriter();
+
+    const result = await writer.write({
+      destinationPath,
+      table: {
+        sheetName: 'Розподіл',
+        heading: ['Аналітика залишків — Розподіл'],
+        columns: [
+          { title: 'Місце зберігання', width: 32 },
+          { title: 'Позиції', width: 12 },
+          { title: 'Частка вартості', width: 16 },
+        ],
+        rows: [
+          {
+            cells: [
+              { kind: 'TEXT', value: 'Склад' },
+              { kind: 'COUNT', value: 3 },
+              { kind: 'SHARE', part: 1, whole: 4 },
+            ],
+          },
+          { cells: [{ kind: 'TEXT', value: 'Одна позиція може входити до кількох груп' }] },
+        ],
+      },
+    });
+
+    expect(result).toEqual({ ok: true, value: undefined });
+    expect(statSync(destinationPath).size).toBeGreaterThan(0);
+  });
+
   it('reports a typed failure when the destination directory does not exist', async () => {
     const writer = new XlsxSpreadsheetWriter();
 
