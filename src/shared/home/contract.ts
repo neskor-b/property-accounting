@@ -81,6 +81,16 @@ export const homeDistributionDimensionSchema = z.enum([
 
 export type HomeDistributionDimension = z.infer<typeof homeDistributionDimensionSchema>;
 
+/** What a distribution orders and sizes its groups by. */
+export const homeDistributionMetricSchema = z.enum(['VALUE', 'POSITIONS']);
+
+export type HomeDistributionMetric = z.infer<typeof homeDistributionMetricSchema>;
+
+/** What relationship parents are ordered by. */
+export const homeRelationshipSortSchema = z.enum(['RELATIONS', 'POSITIONS', 'VALUE']);
+
+export type HomeRelationshipSort = z.infer<typeof homeRelationshipSortSchema>;
+
 /** One secondary group inside a current-balance relationship. */
 export type HomeRelationshipChildDto = HomeValueDistributionDto & {
   readonly key: string;

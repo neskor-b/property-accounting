@@ -11,13 +11,13 @@ import {
   Typography,
 } from 'antd';
 import { lazy, Suspense, useState } from 'react';
+import {
+  hasOverlappingPositions,
+  homeDimensionLabels,
+} from '../../../../shared/home/balance-analytics';
 import type { HomeOverviewDto, HomeDistributionDimension } from '../../../../shared/home/contract';
 import type { HomeSelection } from '../../model/home-search-params';
-import {
-  dimensionLabels,
-  getDistributionPresentation,
-  hasOverlappingPositions,
-} from '../../model/distribution-presentation';
+import { getDistributionPresentation } from '../../model/distribution-presentation';
 import { DistributionTable } from '../DistributionTable';
 import { ChartBoundary } from '../ChartBoundary';
 import styles from './DistributionPanel.module.css';
@@ -76,10 +76,12 @@ export function DistributionPanel({
             aria-label="Групувати за"
             value={selection.dimension}
             onChange={(dimension) => onSelectionChange({ dimension })}
-            options={(Object.keys(dimensionLabels) as HomeDistributionDimension[]).map((value) => ({
-              value,
-              label: dimensionLabels[value],
-            }))}
+            options={(Object.keys(homeDimensionLabels) as HomeDistributionDimension[]).map(
+              (value) => ({
+                value,
+                label: homeDimensionLabels[value],
+              }),
+            )}
           />
         </label>
         <label>

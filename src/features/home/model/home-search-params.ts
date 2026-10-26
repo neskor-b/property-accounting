@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  homeDistributionMetricSchema,
+  homeRelationshipSortSchema,
+} from '../../../shared/home/contract';
 
 const homeDimensionSearchSchema = z.enum([
   'SOURCE',
@@ -28,15 +32,12 @@ export const homeSearchParamsSchema = z
       .catch('DISTRIBUTION')
       .default('DISTRIBUTION'),
     dimension: homeDimensionSearchSchema.catch('LOCATION').default('LOCATION'),
-    metric: z.enum(['VALUE', 'POSITIONS']).catch('VALUE').default('VALUE'),
+    metric: homeDistributionMetricSchema.catch('VALUE').default('VALUE'),
     view: z.enum(['BAR', 'DONUT', 'TABLE']).catch('BAR').default('BAR'),
     page: z.number().int().positive().catch(1).default(1),
     relationshipPrimary: relationshipDimensionSearchSchema,
     relationshipSecondary: relationshipDimensionSearchSchema,
-    relationshipSort: z
-      .enum(['RELATIONS', 'POSITIONS', 'VALUE'])
-      .catch('RELATIONS')
-      .default('RELATIONS'),
+    relationshipSort: homeRelationshipSortSchema.catch('RELATIONS').default('RELATIONS'),
     relationshipPage: z.number().int().positive().catch(1).default(1),
     attention: z
       .enum(['UNSIGNED', 'SIGNED_WITHOUT_POSTING', 'UNFINISHED', 'DRAFTS'])

@@ -3,9 +3,9 @@ import type {
   HomeDistributionDimension,
   HomeOverviewDto,
   HomeRelationshipGroupDto,
+  HomeRelationshipSort,
 } from '../../../../shared/home/contract';
 import type { HomeSelection } from '../../model/home-search-params';
-import type { HomeRelationshipSort } from '../../model/relationship-presentation';
 import { DistributionPanel } from '../DistributionPanel';
 import { RelationshipPanel } from '../RelationshipPanel';
 

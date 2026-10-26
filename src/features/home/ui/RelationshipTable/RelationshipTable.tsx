@@ -4,13 +4,17 @@ import { Link } from '@tanstack/react-router';
 import { useState, type Key } from 'react';
 import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
 import { longTableProps } from '../../../../renderer/lib/long-list';
+import { homeDimensionLabels } from '../../../../shared/home/balance-analytics';
 import type {
   HomeDistributionDimension,
   HomeRelationshipGroupDto,
+  HomeRelationshipSort,
 } from '../../../../shared/home/contract';
-import { dimensionLabels, formatDistributionShare } from '../../model/distribution-presentation';
-import { homeInventorySearch, type HomeDimensionSelection } from '../../model/home-inventory-search';
-import type { HomeRelationshipSort } from '../../model/relationship-presentation';
+import { formatDistributionShare } from '../../model/distribution-presentation';
+import {
+  homeInventorySearch,
+  type HomeDimensionSelection,
+} from '../../model/home-inventory-search';
 
 type RelationshipTableRow = {
   readonly uiKey: string;
@@ -90,7 +94,8 @@ export function RelationshipTable({
   const visibleRowCount = rows
     .slice((page - 1) * 10, page * 10)
     .reduce(
-      (count, row) => count + 1 + (expandedKeys.includes(row.uiKey) ? (row.children?.length ?? 0) : 0),
+      (count, row) =>
+        count + 1 + (expandedKeys.includes(row.uiKey) ? (row.children?.length ?? 0) : 0),
       0,
     );
   const columns: ColumnsType<RelationshipTableRow> = [
@@ -103,7 +108,7 @@ export function RelationshipTable({
       ),
     },
     {
-      title: `Пов'язаних: ${dimensionLabels[secondaryDimension]}`,
+      title: `Пов'язаних: ${homeDimensionLabels[secondaryDimension]}`,
       key: 'RELATIONS',
       dataIndex: 'relatedCount',
       sorter: true,

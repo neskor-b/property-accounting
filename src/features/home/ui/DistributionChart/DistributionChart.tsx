@@ -3,12 +3,13 @@ import { Pie } from '@ant-design/plots/es/core/plots/pie';
 import { theme } from 'antd';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from '@tanstack/react-router';
+import { homeDimensionLabels } from '../../../../shared/home/balance-analytics';
 import type {
   HomeDistributionDimension,
   HomeDistributionRowDto,
 } from '../../../../shared/home/contract';
 import type { HomeSelection } from '../../model/home-search-params';
-import { dimensionLabels, formatDistributionShare } from '../../model/distribution-presentation';
+import { formatDistributionShare } from '../../model/distribution-presentation';
 import { homeInventorySearch } from '../../model/home-inventory-search';
 import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
 
@@ -157,7 +158,7 @@ export default function DistributionChart({
     <div
       ref={container}
       role="img"
-      aria-label={`${dimensionLabels[dimension]}: ${metric === 'VALUE' ? 'вартість' : 'позиції'}. Точні дані та посилання доступні в таблиці.`}
+      aria-label={`${homeDimensionLabels[dimension]}: ${metric === 'VALUE' ? 'вартість' : 'позиції'}. Точні дані та посилання доступні в таблиці.`}
     />
   );
 }

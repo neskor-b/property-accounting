@@ -1,13 +1,13 @@
 import { SwapOutlined } from '@ant-design/icons';
 import { Alert, Button, Empty, Flex, Select, Skeleton, Typography } from 'antd';
+import { homeDimensionLabels } from '../../../../shared/home/balance-analytics';
 import type {
   HomeDistributionDimension,
   HomeOverviewDto,
   HomeRelationshipGroupDto,
+  HomeRelationshipSort,
 } from '../../../../shared/home/contract';
-import { dimensionLabels } from '../../model/distribution-presentation';
 import type { HomeSelection } from '../../model/home-search-params';
-import type { HomeRelationshipSort } from '../../model/relationship-presentation';
 import { RelationshipTable } from '../RelationshipTable';
 
 type RelationshipPresentation = {
@@ -32,10 +32,10 @@ type RelationshipActions = {
   readonly onPageChange: (page: number) => void;
 };
 
-const dimensions = Object.keys(dimensionLabels) as HomeDistributionDimension[];
+const dimensions = Object.keys(homeDimensionLabels) as HomeDistributionDimension[];
 const relationshipOptions = dimensions.map((value) => ({
   value,
-  label: dimensionLabels[value],
+  label: homeDimensionLabels[value],
 }));
 
 /** Owns the controls and local request states for the selected relationship pair. */
