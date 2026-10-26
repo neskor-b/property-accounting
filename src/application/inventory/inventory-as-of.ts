@@ -12,15 +12,11 @@ import type {
 import type { DocumentQueries } from '../documents/document-queries';
 import type { ReferenceQuery } from '../references/reference-query';
 import type { InventoryFailure } from './failures';
-import {
-  InventoryExport,
-  sanitizeFileNameFragment,
-  type InventoryExportEdition,
-} from './inventory-export';
+import { InventoryExport, type InventoryExportEdition } from './inventory-export';
 import { formatDateLabel } from './inventory-export-heading';
 import { normalizeInventoryFilters, normalizeInventorySearch } from './inventory-filters';
 import type { InventoryAsOfReader, InventoryFilters, InventoryHolderScope } from './ports';
-import type { SpreadsheetWriter } from '../export/spreadsheet';
+import { sanitizeFileNameFragment, type SpreadsheetWriter } from '../export/spreadsheet';
 
 /** The date must be a real calendar date, not later than today. */
 function checkAsOfDate(asOf: string, today: string): Result<string, InventoryFailure> {

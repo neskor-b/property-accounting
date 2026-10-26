@@ -122,6 +122,32 @@ export const homeRelationshipsRequestSchema = z
 
 export type HomeRelationshipsRequest = z.infer<typeof homeRelationshipsRequestSchema>;
 
+/** The on-screen analytics selection an export writes: one mode and exactly its parameters. */
+export const homeAnalyticsExportRequestSchema = z
+  .discriminatedUnion('mode', [
+    z.strictObject({
+      mode: z.literal('DISTRIBUTION'),
+      dimension: homeDistributionDimensionSchema,
+      metric: homeDistributionMetricSchema,
+    }),
+    z.strictObject({
+      mode: z.literal('RELATIONSHIPS'),
+      primaryDimension: homeDistributionDimensionSchema,
+      secondaryDimension: homeDistributionDimensionSchema,
+      sort: homeRelationshipSortSchema,
+    }),
+  ])
+  .refine(
+    (request) =>
+      request.mode !== 'RELATIONSHIPS' || request.primaryDimension !== request.secondaryDimension,
+  );
+
+export type HomeAnalyticsExportRequest = z.infer<typeof homeAnalyticsExportRequestSchema>;
+
+/** `CANCELLED` — the clerk closed the save dialog; nothing was written. */
+export type HomeAnalyticsExportOutcomeDto =
+  { readonly status: 'CANCELLED' } | { readonly status: 'CREATED'; readonly filePath: string };
+
 /** Describes the home dashboard channel and its serializable screen response. */
 export const homeChannels = {
   getOverview: defineChannel<HomeOverviewDto>()({

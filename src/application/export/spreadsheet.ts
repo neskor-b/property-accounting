@@ -49,6 +49,23 @@ export type SpreadsheetWriteError = {
   readonly message: string;
 };
 
+/** Strips the characters a file name cannot carry on any supported platform. */
+export function sanitizeFileNameFragment(value: string): string {
+  return value.replace(/[\\/:*?"<>|]/g, ' ').trim();
+}
+
+/** `26.10.2026` in local time: the day the file is made, as the clerk reads it. */
+export function formatHeadingDate(now: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()}`;
+}
+
+/** `26.10.2026 14:05` in local time. */
+export function formatHeadingTimestamp(now: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${formatHeadingDate(now)} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+}
+
 export interface SpreadsheetWriter {
   write(input: {
     readonly destinationPath: string;

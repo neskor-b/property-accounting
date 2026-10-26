@@ -6,6 +6,7 @@ import type {
 } from '../../shared/inventory/contract';
 import type { DocumentQueries } from '../documents/document-queries';
 import type { ReferenceQuery } from '../references/reference-query';
+import { formatHeadingTimestamp, sanitizeFileNameFragment } from '../export/spreadsheet';
 import type { InventoryFailure } from './failures';
 import { describeInventoryFilters, holderFilterSuffix } from './inventory-export-heading';
 import { normalizeInventoryFilters } from './inventory-filters';
@@ -50,14 +51,6 @@ function quantity(milli: number): SpreadsheetCell {
   return { kind: 'QUANTITY', milli };
 }
 
-function formatHeadingTimestamp(now: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return (
-    `${pad(now.getDate())}.${pad(now.getMonth() + 1)}.${now.getFullYear()} ` +
-    `${pad(now.getHours())}:${pad(now.getMinutes())}`
-  );
-}
-
 /** §8.1 already names a balance with no responsible person this way; the file reuses the term
  * rather than inventing a second one for the same thing. */
 const unassignedPersonLabel = 'Не закріплено';
@@ -73,10 +66,6 @@ type ExportLine = {
   readonly quantityMilli: number;
   readonly valueMinor: number;
 };
-
-export function sanitizeFileNameFragment(value: string): string {
-  return value.replace(/[\\/:*?"<>|]/g, ' ').trim();
-}
 
 /**
  * What distinguishes one export from another over the same table: the first heading line, the

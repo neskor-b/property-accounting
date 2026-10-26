@@ -9,7 +9,6 @@ import type {
 import type { DocumentQueries } from '../documents/document-queries';
 import type { ReferenceQuery } from '../references/reference-query';
 import type { InventoryFailure } from './failures';
-import { sanitizeFileNameFragment } from './inventory-export';
 import {
   describeInventoryFilters,
   formatDateLabel,
@@ -22,7 +21,7 @@ import type {
   InventoryTurnoverPeriod,
   InventoryTurnoverReader,
 } from './ports';
-import type { SpreadsheetWriter } from '../export/spreadsheet';
+import { sanitizeFileNameFragment, type SpreadsheetWriter } from '../export/spreadsheet';
 
 /** Both dates real calendar dates, start not after end, end not after today. */
 function checkPeriod(
