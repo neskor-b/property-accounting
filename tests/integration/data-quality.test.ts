@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteDataQualityReader } from '../../src/infrastructure/database/data-quality/sqlite-data-quality-reader';
+import { SqliteReferenceUsageReader } from '../../src/infrastructure/database/references/sqlite-reference-usage-reader';
 import type { DataQualityGroupDto } from '../../src/shared/data-quality/contract';
 import { seedConfiguration } from '../support/seed-configuration';
 
@@ -12,7 +13,7 @@ function fixture(options: { seeded?: boolean } = {}) {
   contexts.push(context);
   const { sqlite } = context;
   if (options.seeded) seedConfiguration(sqlite);
-  const reader = new SqliteDataQualityReader(sqlite);
+  const reader = new SqliteDataQualityReader(sqlite, new SqliteReferenceUsageReader(sqlite));
   const card = (
     id: string,
     inventoryNumber: string,
@@ -190,6 +191,8 @@ describe('data quality reader', () => {
       INSERT INTO location_person_assignments (location_id, person_id) VALUES ('with-person', 'p');
       INSERT INTO operations (id, operation_type_id, state, operation_date, destination_location_id)
       VALUES ('draft', 'opening', 'DRAFT', '2026-03-01', 'with-draft');
+      INSERT INTO operations (id, operation_type_id, state, operation_date, destination_location_id, posted_at)
+      VALUES ('posted', 'opening', 'POSTED', '2026-03-01', 'with-balance', '2026-03-01T10:00:00.000Z');
     `);
     card('a', 'N-A', 'Річ');
     sqlite.exec(`

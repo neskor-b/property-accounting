@@ -1,4 +1,5 @@
 import { DataQualityQueries } from '../../application/data-quality/data-quality-queries';
+import { SqliteReferenceUsageReader } from '../../infrastructure/database/references/sqlite-reference-usage-reader';
 import { SqliteDataQualityReader } from '../../infrastructure/database/data-quality/sqlite-data-quality-reader';
 import { dataQualityChannels } from '../../shared/data-quality/contract';
 import type { Handle } from '../ipc/handle';
@@ -9,7 +10,11 @@ export type DataQualityModule = { readonly queries: Pick<DataQualityQueries, 're
 
 /** Wires the report to the read-only SQLite adapter of the given database. */
 export function createDataQualityModule(context: Pick<ModuleContext, 'sqlite'>): DataQualityModule {
-  return { queries: new DataQualityQueries(new SqliteDataQualityReader(context.sqlite)) };
+  return {
+    queries: new DataQualityQueries(
+      new SqliteDataQualityReader(context.sqlite, new SqliteReferenceUsageReader(context.sqlite)),
+    ),
+  };
 }
 
 /** Registers the one typed `dataQuality` channel. */
