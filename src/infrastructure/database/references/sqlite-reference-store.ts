@@ -4,18 +4,9 @@ import type { StorageFailure } from '../../../application/storage-failure';
 import type { Result } from '../../../domain/result';
 import type { ReferenceDto, ReferenceKind } from '../../../shared/references/contract';
 import { readOrStorageFailure } from '../read-or-storage-failure';
+import { referenceTables } from './reference-foreign-keys';
 
 type ReferenceRow = Omit<ReferenceDto, 'isActive'> & { readonly isActive: number };
-
-const referenceTables: Record<ReferenceKind, string> = {
-  LOCATION: 'locations',
-  RESPONSIBLE_PERSON: 'responsible_people',
-  STATUS: 'statuses',
-  ACCOUNTING_BOOK: 'accounting_books',
-  DOCUMENT_REGISTER: 'document_registers',
-  INVENTORY_CATEGORY: 'inventory_categories',
-  INVENTORY_SOURCE: 'inventory_sources',
-};
 
 const referenceColumns = `id, name, is_active AS isActive,
   created_at AS createdAt, updated_at AS updatedAt`;

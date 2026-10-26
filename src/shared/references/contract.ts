@@ -45,6 +45,30 @@ export type ReferenceUpdateRequest = z.infer<typeof referenceUpdateRequestSchema
 /** Deactivates record `id` of `kind`; the row is kept. */
 export type ReferenceDeactivateRequest = z.infer<typeof referenceDeactivateRequestSchema>;
 
+const referenceDeleteRequestSchema = z.strictObject({
+  kind: referenceKindSchema,
+  id: identifierSchema,
+});
+
+/** Deletes record `id` of `kind` together with its own data; refused while anything links to it. */
+export type ReferenceDeleteRequest = z.infer<typeof referenceDeleteRequestSchema>;
+
+/** One kind of link to a record: how many rows point at it, and the subset worth naming. */
+export type ReferenceLinkDto =
+  | { readonly code: 'INVENTORY_ITEM'; readonly count: number; readonly archivedCount: number }
+  | { readonly code: 'OPERATION'; readonly count: number; readonly draftCount: number }
+  | { readonly code: 'DOCUMENT'; readonly count: number }
+  | { readonly code: 'DOCUMENT_TYPE_ROUTE'; readonly count: number }
+  | { readonly code: 'LOCATION_ASSIGNMENT'; readonly count: number };
+
+export type ReferenceLinkCode = ReferenceLinkDto['code'];
+
+/** A used record; a record absent from a usage list is unused. `links` is non-empty, in the fixed order of its kind. */
+export type ReferenceUsageDto = {
+  readonly recordId: string;
+  readonly links: readonly ReferenceLinkDto[];
+};
+
 /** The `references` namespace of `AccountingApi`. */
 export const referencesChannels = {
   list: defineChannel<readonly ReferenceDto[]>()({
@@ -65,5 +89,13 @@ export const referencesChannels = {
   deactivate: defineChannel<void>()({
     name: 'accounting:references:deactivate',
     request: referenceDeactivateRequestSchema,
+  }),
+  usage: defineChannel<readonly ReferenceUsageDto[]>()({
+    name: 'accounting:references:usage',
+    request: z.strictObject({ kind: referenceKindSchema }),
+  }),
+  delete: defineChannel<void>()({
+    name: 'accounting:references:delete',
+    request: referenceDeleteRequestSchema,
   }),
 } as const;

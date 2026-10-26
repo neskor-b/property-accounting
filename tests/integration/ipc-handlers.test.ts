@@ -1389,7 +1389,14 @@ describe('preload accounting API', () => {
       'setStatusFinality',
       'deactivate',
     ]);
-    expect(Object.keys(api.references)).toEqual(['list', 'create', 'update', 'deactivate']);
+    expect(Object.keys(api.references)).toEqual([
+      'list',
+      'create',
+      'update',
+      'deactivate',
+      'usage',
+      'delete',
+    ]);
     expect(Object.keys(api.data)).toEqual([
       'rebuildBalances',
       'getLocation',
@@ -1806,6 +1813,16 @@ describe('preload accounting API', () => {
       {
         invoke: () => api.references.deactivate({ kind: 'STATUS', id: 'status-1' }),
         channel: referencesChannels.deactivate.name,
+        request: { kind: 'STATUS', id: 'status-1' },
+      },
+      {
+        invoke: () => api.references.usage({ kind: 'LOCATION' }),
+        channel: referencesChannels.usage.name,
+        request: { kind: 'LOCATION' },
+      },
+      {
+        invoke: () => api.references.delete({ kind: 'STATUS', id: 'status-1' }),
+        channel: referencesChannels.delete.name,
         request: { kind: 'STATUS', id: 'status-1' },
       },
       {
