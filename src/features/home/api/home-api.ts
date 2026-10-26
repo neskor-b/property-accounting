@@ -1,6 +1,10 @@
-import { queryOptions, useQuery, type QueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, type QueryClient } from '@tanstack/react-query';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
-import type { HomeRelationshipsRequest } from '../../../shared/home/contract';
+import type {
+  HomeAnalyticsExportOutcomeDto,
+  HomeAnalyticsExportRequest,
+  HomeRelationshipsRequest,
+} from '../../../shared/home/contract';
 
 const homeKeys = {
   all: ['home'] as const,
@@ -82,6 +86,30 @@ export function useHomeBalanceHealthQuery() {
     }),
   );
 }
+/** Writes the on-screen analytics selection; resolves `CANCELLED` when the save dialog was dismissed. Changes nothing cached. */
+export function useExportBalanceAnalyticsMutation() {
+  return useMutation({
+    mutationFn: (request: HomeAnalyticsExportRequest): Promise<HomeAnalyticsExportOutcomeDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.home.exportAnalytics(request),
+        'Не вдалося експортувати аналітику залишків',
+      ),
+    meta: { changesData: false },
+  });
+}
+
+/** Opens a file this session wrote, or shows it in its folder; main refuses any other path. */
+export function useOpenHomeExportMutation() {
+  return useMutation({
+    mutationFn: (filePath: string) =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.openExport({ filePath }),
+        'Не вдалося відкрити файл',
+      ),
+    meta: { changesData: false },
+  });
+}
+
 /** Invalidates all home sections after a mutation owned by another feature. */
 export async function invalidateHome(queryClient: QueryClient): Promise<void> {
   await queryClient.invalidateQueries({ queryKey: homeKeys.all });

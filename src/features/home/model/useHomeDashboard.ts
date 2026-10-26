@@ -9,6 +9,7 @@ import {
 } from '../api/home-api';
 import type { HomeDistributionDimension } from '../../../shared/home/contract';
 import type { HomeSelection } from './home-search-params';
+import { analyticsExportRequestFrom } from './analytics-export-request';
 import { getDistributionPresentation } from './distribution-presentation';
 import { getRelationshipPresentation } from './relationship-presentation';
 
@@ -52,6 +53,15 @@ export function useHomeDashboard() {
         })
       : undefined;
   const normalizedRelationshipPage = relationshipPresentation?.page;
+  // Nothing to export without a positive balance; a relationships tab exports only once it has loaded.
+  const analyticsExport = {
+    request: analyticsExportRequestFrom(selection),
+    disabled:
+      overview.data === undefined ||
+      overview.data.summary.positionCount === 0 ||
+      (selection.analyticsMode === 'RELATIONSHIPS' &&
+        (relationshipPresentation === undefined || relationships.isError)),
+  };
   // The authoritative query may make a persisted page or donut choice invalid.
   useEffect(() => {
     const distributionChanged =
@@ -170,6 +180,7 @@ export function useHomeDashboard() {
     health,
     relationships,
     selection,
+    analyticsExport,
     onSelectionChange,
     onRelationshipDimensionChange,
     swapRelationshipDimensions,

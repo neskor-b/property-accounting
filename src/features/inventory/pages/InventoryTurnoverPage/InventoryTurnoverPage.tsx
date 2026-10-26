@@ -1,6 +1,7 @@
 import { Alert, App as AntdApp, Button, DatePicker, Flex, Space } from 'antd';
 import dayjs from 'dayjs';
 import { failureNotification, RendererError } from '../../../../renderer/lib/invoke-accounting-api';
+import { useExportedFileNotice } from '../../../../renderer/lib/use-exported-file-notice';
 import { Page, RouteSearchField } from '../../../../renderer/lib/components';
 import {
   useExportInventoryTurnoverMutation,
@@ -15,7 +16,6 @@ import { InventoryTurnoverTable } from '../../ui/InventoryTurnoverTable';
 
 const searchFieldLabel = 'Інвентарний номер або найменування';
 const exportFailureMessage = 'Не вдалося експортувати оборотну відомість';
-const openFailureMessage = 'Не вдалося відкрити файл';
 const dateFormat = 'YYYY-MM-DD';
 
 function searchErrorMessage(error: Error | null): string {
@@ -42,17 +42,10 @@ export function InventoryTurnoverPage() {
   } = useInventoryTurnoverSearch();
   const exportTurnover = useExportInventoryTurnoverMutation();
   const openInventoryExport = useOpenInventoryExportMutation();
+  const showExportedFile = useExportedFileNotice((filePath) =>
+    openInventoryExport.mutateAsync({ filePath }),
+  );
   const isStatementEmpty = (turnover.data?.items.length ?? 0) === 0;
-
-  /** Opens the file itself; if the system has nothing to open it with, shows it in the folder, and that is also a success. */
-  async function openExportedFile(filePath: string, notificationKey: string): Promise<void> {
-    try {
-      await openInventoryExport.mutateAsync({ filePath });
-      notification.destroy(notificationKey);
-    } catch (error) {
-      notification.error(failureNotification(error, openFailureMessage));
-    }
-  }
 
   async function exportStatement(): Promise<void> {
     try {
@@ -61,20 +54,10 @@ export function InventoryTurnoverPage() {
       );
       // A cancelled save dialog is not a failure, so it shows nothing.
       if (outcome.status === 'CREATED') {
-        const notificationKey = `inventory-turnover-export:${outcome.filePath}`;
-        notification.success({
-          key: notificationKey,
-          message: 'Оборотну відомість експортовано',
-          description: `${outcome.filePath} · ${outcome.rowCount} поз.`,
-          btn: (
-            <Button
-              size="small"
-              type="primary"
-              onClick={() => void openExportedFile(outcome.filePath, notificationKey)}
-            >
-              Відкрити
-            </Button>
-          ),
+        showExportedFile({
+          title: 'Оборотну відомість експортовано',
+          filePath: outcome.filePath,
+          detail: `${outcome.rowCount} поз.`,
         });
       }
     } catch (error) {

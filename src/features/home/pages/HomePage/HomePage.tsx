@@ -7,6 +7,7 @@ import { useHomeDashboard } from '../../model/useHomeDashboard';
 import { HomeSectionState } from '../../ui/HomeSectionState';
 import { HomeQuickActions } from '../../ui/HomeQuickActions';
 import { AttentionPanel } from '../../ui/AttentionPanel';
+import { AnalyticsExportButton } from '../../ui/AnalyticsExportButton';
 import { BalanceAnalyticsPanel } from '../../ui/BalanceAnalyticsPanel';
 import { RecentOperations } from '../../ui/RecentOperations';
 import { HomeTools } from '../../ui/HomeTools';
@@ -89,7 +90,10 @@ export function HomePage() {
             )}
           </HomeSectionState>
         </Card>
-        <Card title="Аналітика залишків">
+        <Card
+          title="Аналітика залишків"
+          extra={<AnalyticsExportButton {...dashboard.analyticsExport} />}
+        >
           <HomeSectionState query={dashboard.overview} label="аналітику залишків">
             {(overview) => (
               <Flex vertical gap="middle">

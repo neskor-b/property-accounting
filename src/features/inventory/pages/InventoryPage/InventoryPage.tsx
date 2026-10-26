@@ -2,6 +2,7 @@ import { Alert, App as AntdApp, Button, Flex, Space, Typography } from 'antd';
 import { FileExcelOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { failureNotification, RendererError } from '../../../../renderer/lib/invoke-accounting-api';
+import { useExportedFileNotice } from '../../../../renderer/lib/use-exported-file-notice';
 import {
   AddInventoryMenu,
   ColumnPicker,
@@ -21,7 +22,6 @@ import { InventoryTable } from '../../ui/InventoryTable';
 
 const searchFieldLabel = 'Інвентарний номер або найменування';
 const exportFailureMessage = 'Не вдалося експортувати перелік майна';
-const openFailureMessage = 'Не вдалося відкрити файл';
 
 function inventorySearchErrorMessage(error: Error | null): string {
   return error instanceof RendererError ? error.message : 'Не вдалося завантажити майно';
@@ -50,18 +50,11 @@ export function InventoryPage() {
   } = useInventorySearch();
   const exportInventoryList = useExportInventoryListMutation();
   const openInventoryExport = useOpenInventoryExportMutation();
+  const showExportedFile = useExportedFileNotice((filePath) =>
+    openInventoryExport.mutateAsync({ filePath }),
+  );
   const isSelectionRestricted = query !== '' || hasAppliedFilters;
   const isListEmpty = (search.data?.total ?? 0) === 0;
-
-  /** Opens the file itself; if the system has nothing to open it with, shows it in the folder, and that is also a success. */
-  async function openExportedFile(filePath: string, notificationKey: string): Promise<void> {
-    try {
-      await openInventoryExport.mutateAsync({ filePath });
-      notification.destroy(notificationKey);
-    } catch (error) {
-      notification.error(failureNotification(error, openFailureMessage));
-    }
-  }
 
   async function exportList(): Promise<void> {
     try {
@@ -70,21 +63,10 @@ export function InventoryPage() {
       );
       // A cancelled save dialog is not a failure, so it shows nothing.
       if (outcome.status === 'CREATED') {
-        // Keyed by path: notifications accumulate, and each must be dismissed by its own button.
-        const notificationKey = `inventory-export:${outcome.filePath}`;
-        notification.success({
-          key: notificationKey,
-          message: 'Перелік майна експортовано',
-          description: `${outcome.filePath} · ${outcome.rowCount} поз.`,
-          btn: (
-            <Button
-              size="small"
-              type="primary"
-              onClick={() => void openExportedFile(outcome.filePath, notificationKey)}
-            >
-              Відкрити
-            </Button>
-          ),
+        showExportedFile({
+          title: 'Перелік майна експортовано',
+          filePath: outcome.filePath,
+          detail: `${outcome.rowCount} поз.`,
         });
       }
     } catch (error) {
