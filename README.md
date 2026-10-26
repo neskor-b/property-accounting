@@ -68,9 +68,17 @@ I built AssetLedger for my own daily use and share it with others who find it us
 
 ## Installing on macOS
 
-1. Download the DMG from this repository or obtain it directly from the author.
-2. Open it and drag **AssetLedger.app** into **Applications**.
+1. Download the ZIP (`AssetLedger-darwin-arm64-<version>.zip`) from this repository or obtain it directly from the author.
+2. Double-click it; macOS unpacks **AssetLedger.app** next to the archive.
+3. Drag **AssetLedger.app** into **Applications** and launch it.
+
+### Updating to a new version
+
+1. Quit AssetLedger (⌘Q).
+2. Unpack the new ZIP and drag the new **AssetLedger.app** into **Applications**; choose **Replace** when asked.
 3. Launch AssetLedger.
+
+Your data is not stored inside the app: the database lives in `~/Library/Application Support/AssetLedger`, so replacing the app keeps it. Make a backup before updating anyway.
 
 ### Why macOS may block the first launch
 

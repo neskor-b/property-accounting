@@ -1,7 +1,6 @@
 import type { ForgeConfig } from '@electron-forge/shared-types';
 import { MakerSquirrel } from '@electron-forge/maker-squirrel';
 import { MakerZIP } from '@electron-forge/maker-zip';
-import { MakerDMG } from '@electron-forge/maker-dmg';
 import { AutoUnpackNativesPlugin } from '@electron-forge/plugin-auto-unpack-natives';
 import { VitePlugin } from '@electron-forge/plugin-vite';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
@@ -49,7 +48,6 @@ const config: ForgeConfig = {
   makers: [
     new MakerSquirrel({ setupIcon: 'assets/app-icon.ico' }, ['win32']),
     new MakerZIP({}, ['darwin', 'win32']),
-    new MakerDMG({}, ['darwin']),
   ],
   plugins: [
     new AutoUnpackNativesPlugin({}),
