@@ -19,10 +19,11 @@ export function HomePage() {
   const dashboard = useHomeDashboard();
   const { notification } = AntdApp.useApp();
   const rebuild = useBalanceRebuild();
-  const confirmed =
-    !dashboard.health.isError &&
-    !dashboard.health.isFetching &&
-    dashboard.health.data?.status === 'CONSISTENT';
+  // A check in flight is not a verdict: the notice appears only once a check has failed or
+  // found a discrepancy, so opening the screen does not flash it.
+  const unconfirmed =
+    dashboard.health.isError ||
+    (dashboard.health.data !== undefined && dashboard.health.data.status !== 'CONSISTENT');
   async function rebuildBalances(): Promise<void> {
     try {
       if ((await rebuild.rebuild()) === 'REBUILT') {
@@ -45,7 +46,7 @@ export function HomePage() {
         {dashboard.overview.data && !dashboard.overview.data.setupProgress.complete && (
           <SetupChecklist progress={dashboard.overview.data.setupProgress} />
         )}
-        {!confirmed && (
+        {unconfirmed && (
           <Alert
             role="group"
             aria-live="off"

@@ -1,7 +1,7 @@
 import { App as AntdApp, Typography } from 'antd';
 import type { MenuItemType } from 'antd/es/menu/interface';
 import { failureNotification, publicErrorOf } from '../../../renderer/lib/invoke-accounting-api';
-import type { ReferenceKind, ReferenceLinkDto } from '../../../shared/references/contract';
+import type { CatalogRecordKind, ReferenceLinkDto } from '../../../shared/references/contract';
 import { useDeleteReference, useReferenceUsage } from '../api/reference-api';
 import { describeReferenceLinks } from '../lib/reference-link-copy';
 
@@ -13,15 +13,31 @@ type DeleteItemState =
 
 const deleteFailureTitle = 'Не вдалося видалити довідниковий запис';
 
-function deleteConfirmText(kind: ReferenceKind): string {
-  return kind === 'RESPONSIBLE_PERSON'
-    ? 'Особу буде видалено назавжди разом із її реквізитами. Її не використовують ні майно, ' +
-        'ні документи, ні операції, ні налаштування. Відновити її можна лише з резервної копії.'
-    : 'Запис буде видалено назавжди. Його не використовують ні майно, ні документи, ні операції, ' +
-        'ні налаштування. Відновити його можна лише з резервної копії.';
-}
+const genericConfirm =
+  'Запис буде видалено назавжди. Його не використовують ні майно, ні документи, ні операції, ' +
+  'ні налаштування. Відновити його можна лише з резервної копії.';
 
-function explanation(state: DeleteItemState, kind: ReferenceKind): string | null {
+const deleteConfirmText: Readonly<Record<CatalogRecordKind, string>> = {
+  LOCATION: genericConfirm,
+  STATUS: genericConfirm,
+  ACCOUNTING_BOOK: genericConfirm,
+  DOCUMENT_REGISTER: genericConfirm,
+  INVENTORY_CATEGORY: genericConfirm,
+  INVENTORY_SOURCE: genericConfirm,
+  RESPONSIBLE_PERSON:
+    'Особу буде видалено назавжди разом із її реквізитами. Її не використовують ні майно, ' +
+    'ні документи, ні операції, ні налаштування. Відновити її можна лише з резервної копії.',
+  DOCUMENT_TYPE:
+    'Тип документа буде видалено назавжди разом із маршрутом статусів. Документів цього типу ' +
+    'немає, і жоден тип операції не дозволяє його як підставу. Відновити його можна лише ' +
+    'з резервної копії.',
+  OPERATION_TYPE:
+    'Тип операції буде видалено назавжди разом зі списком дозволених типів документів. ' +
+    'Операцій цього типу немає, і шаблони документів його не використовують. Відновити його ' +
+    'можна лише з резервної копії.',
+};
+
+function explanation(state: DeleteItemState, kind: CatalogRecordKind): string | null {
   switch (state.status) {
     case 'checking':
       return 'Перевіряємо, чи використовується запис…';
@@ -38,19 +54,23 @@ function explanation(state: DeleteItemState, kind: ReferenceKind): string | null
 }
 
 /**
- * The «Видалити» entry of a catalog record's action menu and the confirmation behind it. The entry is
+ * The «Видалити» entry of a catalog record's action menu and the confirmation behind it, also for
+ * a card page's button through `reason` and `canDelete`. The entry is
  * disabled with its reason as a second line until the record is known to be unused; the backend
  * checks again on confirm, so a stale answer only costs a refusal. `onDeleted` lets a feature that
  * keeps its own cache of this kind refresh it after a deletion.
  */
 export function useReferenceDeleteItem(input: {
-  readonly kind: ReferenceKind;
+  readonly kind: CatalogRecordKind;
   readonly record: { readonly id: string; readonly name: string };
   readonly onDeleted?: () => Promise<void>;
 }): {
   readonly item: MenuItemType;
   readonly confirm: () => void;
   readonly isDeleting: boolean;
+  /** Why deletion is unavailable; `null` once the record is known to be unused. */
+  readonly reason: string | null;
+  readonly canDelete: boolean;
 } {
   const { kind, record, onDeleted } = input;
   const { modal, notification } = AntdApp.useApp();
@@ -71,7 +91,7 @@ export function useReferenceDeleteItem(input: {
     if (state.status !== 'unused') return;
     modal.confirm({
       title: `Видалити «${record.name}»?`,
-      content: deleteConfirmText(kind),
+      content: deleteConfirmText[kind],
       okText: 'Видалити',
       cancelText: 'Скасувати',
       okButtonProps: { danger: true },
@@ -117,5 +137,7 @@ export function useReferenceDeleteItem(input: {
     },
     confirm,
     isDeleting: deletion.isPending,
+    reason,
+    canDelete: state.status === 'unused',
   };
 }

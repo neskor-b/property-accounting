@@ -1,5 +1,5 @@
 import { formatUkrainianCount } from '../../../renderer/lib/format-ukrainian-count';
-import type { ReferenceKind, ReferenceLinkDto } from '../../../shared/references/contract';
+import type { CatalogRecordKind, ReferenceLinkDto } from '../../../shared/references/contract';
 
 type Lead = 'в' | 'у маршруті' | '';
 
@@ -15,6 +15,13 @@ const documentForms = {
 };
 const routeForms = { one: 'типу', few: 'типів', many: 'типів', other: 'типу' };
 const personForms = { one: 'особу', few: 'особи', many: 'осіб', other: 'особи' };
+const templateForms = { one: 'шаблоні', few: 'шаблонах', many: 'шаблонах', other: 'шаблона' };
+const operationTypeForms = {
+  one: 'типі операції',
+  few: 'типах операцій',
+  many: 'типах операцій',
+  other: 'типу операцій',
+};
 const locationForms = { one: 'місцем', few: 'місцями', many: 'місцями', other: 'місця' };
 
 function withSubcount(text: string, count: number, forms: typeof draftForms): string {
@@ -23,7 +30,7 @@ function withSubcount(text: string, count: number, forms: typeof draftForms): st
 
 /** One link as a phrase and the preposition it hangs on; the phrase of a link kind is fixed per kind. */
 function phrase(
-  kind: ReferenceKind,
+  kind: CatalogRecordKind,
   link: ReferenceLinkDto,
 ): { readonly lead: Lead; readonly text: string } {
   switch (link.code) {
@@ -52,6 +59,13 @@ function phrase(
         lead: 'у маршруті',
         text: `${formatUkrainianCount(link.count, routeForms)} документа`,
       };
+    case 'TEMPLATE_SETTING':
+      return { lead: 'в', text: `${formatUkrainianCount(link.count, templateForms)} документів` };
+    case 'ALLOWED_OPERATION_TYPE':
+      return {
+        lead: '',
+        text: `дозволений як підстава в ${formatUkrainianCount(link.count, operationTypeForms)}`,
+      };
     case 'LOCATION_ASSIGNMENT':
       return {
         lead: '',
@@ -65,25 +79,23 @@ function phrase(
 
 /**
  * «використовується в 12 картках майна (з них 2 архівні), 3 операціях (з них 1 чернетка); закріплено
- * 1 особу» — the links in their given order. Links hanging on «в» share one preposition; the
- * assignment, which is not a use but a pinning, follows after «; ».
+ * 1 особу» — the links in their given order. Links hanging on a preposition share it; a link without
+ * one is a standing fact about the record (a pinning, an allowance) rather than a use, and follows
+ * after «; ».
  */
 export function describeReferenceLinks(
-  kind: ReferenceKind,
+  kind: CatalogRecordKind,
   links: readonly ReferenceLinkDto[],
 ): string {
+  const phrases = links.map((link) => phrase(kind, link));
   const usage: string[] = [];
   let previousLead: Lead | null = null;
-  for (const link of links.filter(({ code }) => code !== 'LOCATION_ASSIGNMENT')) {
-    const { lead, text } = phrase(kind, link);
-    usage.push(lead === '' || lead === previousLead ? text : `${lead} ${text}`);
+  for (const { lead, text } of phrases.filter(({ lead }) => lead !== '')) {
+    usage.push(lead === previousLead ? text : `${lead} ${text}`);
     previousLead = lead;
   }
-  const assignment = links.find(({ code }) => code === 'LOCATION_ASSIGNMENT');
   return [
-    usage.length > 0 ? `використовується ${usage.join(', ')}` : null,
-    assignment ? phrase(kind, assignment).text : null,
-  ]
-    .filter((part) => part !== null)
-    .join('; ');
+    ...(usage.length > 0 ? [`використовується ${usage.join(', ')}`] : []),
+    ...phrases.filter(({ lead }) => lead === '').map(({ text }) => text),
+  ].join('; ');
 }

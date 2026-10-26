@@ -2,14 +2,16 @@ import BetterSqlite3 from 'better-sqlite3';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createSchema } from '../../src/infrastructure/database/create-schema';
 import {
-  referenceForeignKeys,
+  catalogForeignKeys,
+  catalogTables,
   referenceTables,
 } from '../../src/infrastructure/database/references/reference-foreign-keys';
 import { SqliteReferenceUsageReader } from '../../src/infrastructure/database/references/sqlite-reference-usage-reader';
-import type { ReferenceKind } from '../../src/shared/references/contract';
+import type { CatalogRecordKind, ReferenceKind } from '../../src/shared/references/contract';
 import { createReferenceLinkFixture } from '../support/reference-link-fixture';
 
 const kinds = Object.keys(referenceTables) as ReferenceKind[];
+const catalogKinds = Object.keys(catalogTables) as CatalogRecordKind[];
 const databases: BetterSqlite3.Database[] = [];
 afterEach(() => {
   for (const sqlite of databases.splice(0)) sqlite.close();
@@ -28,9 +30,9 @@ function setup() {
 }
 
 describe('reference usage', () => {
-  it('maps every foreign key to a reference table in referenceForeignKeys', () => {
+  it('maps every foreign key to a catalog table in catalogForeignKeys', () => {
     const { sqlite } = setup();
-    const kindByTable = new Map(kinds.map((kind) => [referenceTables[kind], kind] as const));
+    const kindByTable = new Map(catalogKinds.map((kind) => [catalogTables[kind], kind] as const));
     const schemaKeys = new Set<string>();
     const tables = sqlite.prepare(`SELECT name FROM sqlite_master WHERE type = 'table'`).all() as {
       name: string;
@@ -45,12 +47,12 @@ describe('reference usage', () => {
       }
     }
     const declaredKeys = new Set(
-      kinds.flatMap((kind) =>
-        referenceForeignKeys[kind].map(({ table, column }) => `${table}.${column}→${kind}`),
+      catalogKinds.flatMap((kind) =>
+        catalogForeignKeys[kind].map(({ table, column }) => `${table}.${column}→${kind}`),
       ),
     );
-    // The document→status link goes through document_type_statuses, so it is not a schema key of
-    // its own; the declared set therefore equals the schema set exactly.
+    // The document→status and document→type links go through document_type_statuses, so they are
+    // not schema keys of their own; the declared set therefore equals the schema set exactly.
     expect([...schemaKeys].filter((key) => !declaredKeys.has(key))).toEqual([]);
     expect([...declaredKeys].filter((key) => !schemaKeys.has(key))).toEqual([]);
   });
@@ -192,5 +194,70 @@ describe('reference usage', () => {
       }
       expect(reader.usedIds(kind)).toEqual(new Set(usage.value.map(({ recordId }) => recordId)));
     }
+  });
+
+  it('reports nothing for unused document types and operation types', async () => {
+    const { sqlite, reader, documentType, operationType } = setup();
+    const type = documentType(true);
+    const inactiveType = documentType(false);
+    const operationTypeId = operationType();
+    for (const [kind, id] of [
+      ['DOCUMENT_TYPE', type],
+      ['DOCUMENT_TYPE', inactiveType],
+      ['OPERATION_TYPE', operationTypeId],
+    ] as const) {
+      expect(reader.usage(kind)).toEqual({ ok: true, value: [] });
+      expect(reader.linksOf(sqlite, { kind, id })).toEqual([]);
+    }
+  });
+
+  it('counts documents and allowing operation types for a document type', async () => {
+    const {
+      sqlite,
+      reader,
+      record,
+      documentType,
+      route,
+      document,
+      operationType,
+      allowDocumentType,
+    } = setup();
+    const status = await record('STATUS', 'Чернетка');
+    const type = documentType(false);
+    route(type, status);
+    expect(reader.linksOf(sqlite, { kind: 'DOCUMENT_TYPE', id: type })).toEqual([]);
+    document({ documentTypeId: type, statusId: status });
+    document({ documentTypeId: type, statusId: status });
+    allowDocumentType(operationType(), type);
+    expect(reader.usage('DOCUMENT_TYPE')).toEqual({
+      ok: true,
+      value: [
+        {
+          recordId: type,
+          links: [
+            { code: 'DOCUMENT', count: 2 },
+            { code: 'ALLOWED_OPERATION_TYPE', count: 1 },
+          ],
+        },
+      ],
+    });
+  });
+
+  it('counts operations with drafts and templates once for an operation type', async () => {
+    const { sqlite, reader, operationType, operation, templateSetting } = setup();
+    const type = operationType();
+    operation({ state: 'POSTED', operationTypeId: type });
+    operation({ state: 'DRAFT', operationTypeId: type });
+    templateSetting({ operationTypeId: type, roleSides: 2, fieldSources: 3 });
+    templateSetting({ operationTypeId: type, roleSides: 0, fieldSources: 1 });
+    const expected = [
+      { code: 'OPERATION', count: 2, draftCount: 1 },
+      { code: 'TEMPLATE_SETTING', count: 2 },
+    ];
+    expect(reader.usage('OPERATION_TYPE')).toEqual({
+      ok: true,
+      value: [{ recordId: type, links: expected }],
+    });
+    expect(reader.linksOf(sqlite, { kind: 'OPERATION_TYPE', id: type })).toEqual(expected);
   });
 });

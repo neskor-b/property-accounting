@@ -2,7 +2,7 @@ import type BetterSqlite3 from 'better-sqlite3';
 import type { StorageFailure } from '../../../application/storage-failure';
 import type { Result } from '../../../domain/result';
 import type {
-  ReferenceKind,
+  CatalogRecordKind,
   ReferenceLinkDto,
   ReferenceUsageDto,
 } from '../../../shared/references/contract';
@@ -39,7 +39,8 @@ const operationQuery = (columns: readonly [string, string]): LinkQuery => ({
 const countQuery = (input: {
   readonly table: string;
   readonly column: string;
-  readonly code: 'DOCUMENT' | 'DOCUMENT_TYPE_ROUTE' | 'LOCATION_ASSIGNMENT';
+  readonly code:
+    'DOCUMENT' | 'DOCUMENT_TYPE_ROUTE' | 'LOCATION_ASSIGNMENT' | 'ALLOWED_OPERATION_TYPE';
 }): LinkQuery => ({
   sql: `SELECT ${input.column} AS record_id, COUNT(*) AS count, 0 AS sub_count
         FROM ${input.table}
@@ -48,8 +49,8 @@ const countQuery = (input: {
   toLink: (count) => ({ code: input.code, count }),
 });
 
-/** The link kinds of each reference kind, in the order a record's `links` lists them. */
-const linkQueries: Readonly<Record<ReferenceKind, readonly LinkQuery[]>> = {
+/** The link kinds of each catalog kind, in the order a record's `links` lists them. */
+const linkQueries: Readonly<Record<CatalogRecordKind, readonly LinkQuery[]>> = {
   ACCOUNTING_BOOK: [
     {
       sql: `SELECT book_id AS record_id, COUNT(*) AS count,
@@ -87,6 +88,38 @@ const linkQueries: Readonly<Record<ReferenceKind, readonly LinkQuery[]>> = {
       code: 'LOCATION_ASSIGNMENT',
     }),
   ],
+  DOCUMENT_TYPE: [
+    countQuery({ table: 'documents', column: 'document_type_id', code: 'DOCUMENT' }),
+    countQuery({
+      table: 'operation_type_document_types',
+      column: 'document_type_id',
+      code: 'ALLOWED_OPERATION_TYPE',
+    }),
+  ],
+  OPERATION_TYPE: [
+    {
+      sql: `SELECT operation_type_id AS record_id, COUNT(*) AS count,
+                   COALESCE(SUM(state = 'DRAFT'), 0) AS sub_count
+            FROM operations
+            WHERE (:id IS NULL OR operation_type_id = :id)
+            GROUP BY operation_type_id`,
+      toLink: (count, draftCount) => ({ code: 'OPERATION', count, draftCount }),
+    },
+    {
+      // A template counts once however many roles and fields of it name the type.
+      sql: `SELECT record_id, COUNT(*) AS count, 0 AS sub_count
+            FROM (
+              SELECT side.operation_type_id AS record_id, role.template_id AS template_id
+              FROM document_template_role_sides side
+              JOIN document_template_roles role ON role.id = side.role_id
+              UNION
+              SELECT operation_type_id AS record_id, template_id FROM document_template_field_sources
+            )
+            WHERE (:id IS NULL OR record_id = :id)
+            GROUP BY record_id`,
+      toLink: (count) => ({ code: 'TEMPLATE_SETTING', count }),
+    },
+  ],
 };
 
 type LinkRow = { readonly record_id: string; readonly count: number; readonly sub_count: number };
@@ -102,7 +135,7 @@ export class SqliteReferenceUsageReader {
   public constructor(private readonly sqlite: BetterSqlite3.Database) {}
 
   /** Every used record of `kind`, ordered by record id. */
-  public usage(kind: ReferenceKind): Result<readonly ReferenceUsageDto[], StorageFailure> {
+  public usage(kind: CatalogRecordKind): Result<readonly ReferenceUsageDto[], StorageFailure> {
     return readOrStorageFailure({
       sqlite: this.sqlite,
       read: () => this.collect(this.sqlite, kind, null),
@@ -112,19 +145,19 @@ export class SqliteReferenceUsageReader {
   /** The links of one record; an empty array means it is unused. */
   public linksOf(
     transaction: BetterSqlite3.Database,
-    input: { readonly kind: ReferenceKind; readonly id: string },
+    input: { readonly kind: CatalogRecordKind; readonly id: string },
   ): readonly ReferenceLinkDto[] {
     return this.collect(transaction, input.kind, input.id).flatMap(({ links }) => links);
   }
 
   /** Ids of the used records of `kind`, for a reader already inside `readOrStorageFailure`. */
-  public usedIds(kind: ReferenceKind): ReadonlySet<string> {
+  public usedIds(kind: CatalogRecordKind): ReadonlySet<string> {
     return new Set(this.collect(this.sqlite, kind, null).map(({ recordId }) => recordId));
   }
 
   private collect(
     database: BetterSqlite3.Database,
-    kind: ReferenceKind,
+    kind: CatalogRecordKind,
     id: string | null,
   ): readonly ReferenceUsageDto[] {
     const links = new Map<string, ReferenceLinkDto[]>();

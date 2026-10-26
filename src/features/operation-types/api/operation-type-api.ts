@@ -31,6 +31,12 @@ export function useOperationTypes(includeInactive = false) {
   );
 }
 
+/** Refreshes every operation type cache after a type is deleted through the catalogs' channel. */
+export function useInvalidateOperationTypes(): () => Promise<void> {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: operationTypeKeys.all });
+}
+
 export function useCreateOperationType() {
   const queryClient = useQueryClient();
   return useMutation({

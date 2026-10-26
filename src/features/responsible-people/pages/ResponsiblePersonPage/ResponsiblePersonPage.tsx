@@ -2,9 +2,10 @@ import { getRouteApi } from '@tanstack/react-router';
 import { App as AntdApp, Button, Card, Popconfirm, Space, Tag } from 'antd';
 import { AlertState, EmptyState, LoadingState, Page } from '../../../../renderer/lib/components';
 import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
-import { referenceCopy } from '../../../references';
+import { ReferenceDeleteButton, referenceCopy } from '../../../references';
 import {
   useDeactivateResponsiblePerson,
+  useInvalidateResponsiblePeople,
   usePersonAttributesQuery,
   useResponsiblePeopleQuery,
 } from '../../api/responsible-people-api';
@@ -23,6 +24,7 @@ export function ResponsiblePersonPage() {
   const people = useResponsiblePeopleQuery({ includeInactive: true });
   const attributes = usePersonAttributesQuery();
   const deactivation = useDeactivateResponsiblePerson();
+  const invalidatePeople = useInvalidateResponsiblePeople();
   const person = people.data?.find((candidate) => candidate.id === personId) ?? null;
 
   const header = { backTo: '/settings', backSearch: { tab: 'persons' } } as const;
@@ -91,6 +93,14 @@ export function ResponsiblePersonPage() {
                 </Button>
               </Popconfirm>
             ) : null}
+            <ReferenceDeleteButton
+              kind="RESPONSIBLE_PERSON"
+              record={person}
+              onDeleted={async () => {
+                await invalidatePeople();
+                await navigate({ to: '/settings', search: { tab: 'persons' } });
+              }}
+            />
             <Button
               type="primary"
               onClick={() => void navigate({ search: (current) => ({ ...current, mode: 'edit' }) })}

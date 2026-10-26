@@ -212,4 +212,109 @@ describe('reference deletion', () => {
     }
     expect(rowCounts(fixture.sqlite)).toEqual(before);
   });
+
+  it('deletes an unused document type with its status route and keeps the statuses and other types', async () => {
+    const { sqlite, references, record, documentType, route } = setup();
+    const status = await record('STATUS', 'Чернетка');
+    const target = documentType(true);
+    const kept = documentType(false);
+    route(target, status);
+    route(kept, status);
+
+    expect(await references.deletion.delete({ kind: 'DOCUMENT_TYPE', id: target })).toEqual({
+      ok: true,
+      value: undefined,
+    });
+
+    expect(sqlite.prepare('SELECT id FROM document_types').all()).toEqual([{ id: kept }]);
+    expect(sqlite.prepare('SELECT document_type_id FROM document_type_statuses').all()).toEqual([
+      { document_type_id: kept },
+    ]);
+    expect(recordExists(sqlite, 'STATUS', status)).toBe(true);
+  });
+
+  it('deletes an unused operation type with its allow-list and keeps the document types', async () => {
+    const { sqlite, references, documentType, operationType, allowDocumentType } = setup();
+    const type = documentType(true);
+    const target = operationType();
+    const kept = operationType();
+    allowDocumentType(target, type);
+    allowDocumentType(kept, type);
+
+    expect(await references.deletion.delete({ kind: 'OPERATION_TYPE', id: target })).toEqual({
+      ok: true,
+      value: undefined,
+    });
+
+    expect(sqlite.prepare('SELECT id FROM operation_types').all()).toEqual([{ id: kept }]);
+    expect(
+      sqlite.prepare('SELECT operation_type_id FROM operation_type_document_types').all(),
+    ).toEqual([{ operation_type_id: kept }]);
+    expect(sqlite.prepare('SELECT id FROM document_types').all()).toEqual([{ id: type }]);
+  });
+
+  const linkedTypes: readonly {
+    readonly name: string;
+    readonly kind: 'DOCUMENT_TYPE' | 'OPERATION_TYPE';
+    readonly link: (fixture: ReturnType<typeof setup>, id: string) => Promise<void> | void;
+  }[] = [
+    {
+      name: 'a document of a document type',
+      kind: 'DOCUMENT_TYPE',
+      link: async (f, id) => {
+        const status = await f.record('STATUS', 'Статус');
+        f.route(id, status);
+        f.document({ documentTypeId: id, statusId: status });
+      },
+    },
+    {
+      name: 'an operation type that allows a document type',
+      kind: 'DOCUMENT_TYPE',
+      link: (f, id) => f.allowDocumentType(f.operationType(), id),
+    },
+    {
+      name: 'a posted operation of an operation type',
+      kind: 'OPERATION_TYPE',
+      link: (f, id) => f.operation({ state: 'POSTED', operationTypeId: id }),
+    },
+    {
+      name: 'a draft of an operation type',
+      kind: 'OPERATION_TYPE',
+      link: (f, id) => f.operation({ state: 'DRAFT', operationTypeId: id }),
+    },
+    {
+      name: 'a template role side naming an operation type',
+      kind: 'OPERATION_TYPE',
+      link: (f, id) => f.templateSetting({ operationTypeId: id, roleSides: 1, fieldSources: 0 }),
+    },
+    {
+      name: 'a template field source naming an operation type',
+      kind: 'OPERATION_TYPE',
+      link: (f, id) => f.templateSetting({ operationTypeId: id, roleSides: 0, fieldSources: 1 }),
+    },
+  ];
+
+  it.each(linkedTypes)('refuses $name and changes nothing', async ({ kind, link }) => {
+    const fixture = setup();
+    const id = kind === 'DOCUMENT_TYPE' ? fixture.documentType(true) : fixture.operationType();
+    await link(fixture, id);
+    const before = rowCounts(fixture.sqlite);
+
+    expect(await fixture.references.deletion.delete({ kind, id })).toMatchObject({
+      ok: false,
+      error: { code: 'CATALOG_RECORD_IN_USE', recordType: kind, recordId: id },
+    });
+    expect(rowCounts(fixture.sqlite)).toEqual(before);
+  });
+
+  it('reports CATALOG_RECORD_NOT_FOUND for a type id of the other configuration kind', async () => {
+    const fixture = setup();
+    const documentTypeId = fixture.documentType(true);
+    const before = rowCounts(fixture.sqlite);
+
+    expect(
+      await fixture.references.deletion.delete({ kind: 'OPERATION_TYPE', id: documentTypeId }),
+    ).toMatchObject({ ok: false, error: { code: 'CATALOG_RECORD_NOT_FOUND' } });
+    expect(rowCounts(fixture.sqlite)).toEqual(before);
+  });
 });

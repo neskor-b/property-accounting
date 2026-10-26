@@ -3,11 +3,15 @@ import { MoreOutlined } from '@ant-design/icons';
 import { type ReactElement, useState } from 'react';
 import type { OperationTypeDto } from '../../../../shared/operation-types/contract';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
-import { useDeactivateOperationType } from '../../api/operation-type-api';
+import { useReferenceDeleteItem } from '../../../references';
+import {
+  useDeactivateOperationType,
+  useInvalidateOperationTypes,
+} from '../../api/operation-type-api';
 
 /**
- * Row actions menu of an operation type: rename (delegated to `onRename`) and
- * deactivation, which this component confirms and performs itself.
+ * Row actions menu of an operation type: rename (delegated to `onRename`), deactivation and
+ * deletion of an unused type, which this component confirms and performs itself.
  */
 export function OperationTypeActions({
   operationType,
@@ -18,6 +22,11 @@ export function OperationTypeActions({
 }): ReactElement {
   const toastFailure = useFailureToast();
   const deactivation = useDeactivateOperationType();
+  const deletion = useReferenceDeleteItem({
+    kind: 'OPERATION_TYPE',
+    record: operationType,
+    onDeleted: useInvalidateOperationTypes(),
+  });
   const [isConfirming, setIsConfirming] = useState(false);
 
   return (
@@ -46,10 +55,13 @@ export function OperationTypeActions({
             ...(operationType.isActive
               ? [{ key: 'deactivate', label: 'Деактивувати', danger: true }]
               : []),
+            { type: 'divider' },
+            deletion.item,
           ],
           onClick: ({ key }) => {
             if (key === 'rename') onRename();
             if (key === 'deactivate') setIsConfirming(true);
+            if (key === 'delete') deletion.confirm();
           },
         }}
       >
@@ -57,7 +69,7 @@ export function OperationTypeActions({
           type="text"
           icon={<MoreOutlined />}
           aria-label={`Дії для ${operationType.name}`}
-          loading={deactivation.isPending}
+          loading={deactivation.isPending || deletion.isDeleting}
         />
       </Dropdown>
     </Popconfirm>

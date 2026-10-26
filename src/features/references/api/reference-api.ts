@@ -6,6 +6,7 @@ import {
   type QueryClient,
 } from '@tanstack/react-query';
 import type {
+  CatalogRecordKind,
   ReferenceDto,
   ReferenceKind,
   ReferenceLinkDto,
@@ -19,8 +20,8 @@ import { invalidateHome } from '../../home';
 const referenceKeys = {
   all: ['references'] as const,
   lists: () => [...referenceKeys.all, 'list'] as const,
-  list: (kind: ReferenceKind) => [...referenceKeys.lists(), kind] as const,
-  usage: (kind: ReferenceKind) => [...referenceKeys.all, 'usage', kind] as const,
+  list: (kind: CatalogRecordKind) => [...referenceKeys.lists(), kind] as const,
+  usage: (kind: CatalogRecordKind) => [...referenceKeys.all, 'usage', kind] as const,
 };
 
 // The `responsible-people` feature edits a person through its own channel, and `ReferenceSelect` reads people through this
@@ -103,9 +104,10 @@ export function useDeactivateReference(kind: ReferenceKind) {
   });
 }
 
-// What links to each used record of a kind, read next to the list. A record missing from the map is
+// What links to each used record of a kind, read next to the list. The kind also covers document
+// types and operation types, whose lists belong to their own features. A record missing from the map is
 // unused. The backend decides again at deletion, so a stale map is safe (specification §5.6).
-export function useReferenceUsage(kind: ReferenceKind) {
+export function useReferenceUsage(kind: CatalogRecordKind) {
   return useQuery(
     queryOptions({
       queryKey: referenceKeys.usage(kind),
@@ -122,7 +124,7 @@ export function useReferenceUsage(kind: ReferenceKind) {
 
 // Deleting an unused catalog record. A refusal means the data changed after the list was read, so
 // the list and the usage are refetched and the menu item reflects the current state.
-export function useDeleteReference(kind: ReferenceKind) {
+export function useDeleteReference(kind: CatalogRecordKind) {
   const queryClient = useQueryClient();
   const refreshKind = () =>
     Promise.all([

@@ -86,7 +86,7 @@ Rigor follows the cost of a bug. Tiers are assigned by explicit module list, nev
 
 Значення реквізитів осіб мають правила понад назву (рішення 47), тому модуль `responsible-people` на рівні 2. Місце зберігання здобуло правило закріплення осіб (рішення 56), тому модуль `locations` теж на рівні 2; звичайні довідникові операції над місцем (створення, швидке перейменування, деактивація) лишаються в `references` рівня 3.
 
-Видалення довідникового запису має правило «лише невикористаний», тому воно на рівні 2 (`application/references/reference-deletion-commands.ts`), а створення, перейменування й деактивація лишаються на рівні 3.
+Видалення довідникового запису, типу документа чи типу операції має правило «лише невикористаний», тому воно на рівні 2 (`application/references/reference-deletion-commands.ts`), а створення, перейменування й деактивація лишаються на рівні 3.
 
 Promotion rule: the moment a Tier 3 module acquires a rule beyond "name is non-empty, name is unique, deactivate instead of delete", move it to Tier 2 and record why. Never leave a business rule in Tier 3. Never apply Tier 1 ceremony to Tier 3 work — a port with one implementation and no rule behind it is noise.
 

@@ -12,6 +12,12 @@ const referenceKindSchema = z.enum([
   'INVENTORY_SOURCE',
 ]);
 
+const catalogRecordKindSchema = z.enum([
+  ...referenceKindSchema.options,
+  'DOCUMENT_TYPE',
+  'OPERATION_TYPE',
+]);
+
 /** Which reference catalog a record belongs to; each kind is one table of the same shape. */
 export type ReferenceKind = z.infer<typeof referenceKindSchema>;
 
@@ -45,8 +51,15 @@ export type ReferenceUpdateRequest = z.infer<typeof referenceUpdateRequestSchema
 /** Deactivates record `id` of `kind`; the row is kept. */
 export type ReferenceDeactivateRequest = z.infer<typeof referenceDeactivateRequestSchema>;
 
+/**
+ * Every catalog whose records can be deleted when unused: the reference catalogs and the two
+ * configuration catalogs with their own features. Only usage and deletion address this wider set;
+ * list, create, rename and deactivate stay on `ReferenceKind`.
+ */
+export type CatalogRecordKind = z.infer<typeof catalogRecordKindSchema>;
+
 const referenceDeleteRequestSchema = z.strictObject({
-  kind: referenceKindSchema,
+  kind: catalogRecordKindSchema,
   id: identifierSchema,
 });
 
@@ -59,7 +72,9 @@ export type ReferenceLinkDto =
   | { readonly code: 'OPERATION'; readonly count: number; readonly draftCount: number }
   | { readonly code: 'DOCUMENT'; readonly count: number }
   | { readonly code: 'DOCUMENT_TYPE_ROUTE'; readonly count: number }
-  | { readonly code: 'LOCATION_ASSIGNMENT'; readonly count: number };
+  | { readonly code: 'LOCATION_ASSIGNMENT'; readonly count: number }
+  | { readonly code: 'ALLOWED_OPERATION_TYPE'; readonly count: number }
+  | { readonly code: 'TEMPLATE_SETTING'; readonly count: number };
 
 export type ReferenceLinkCode = ReferenceLinkDto['code'];
 
@@ -92,7 +107,7 @@ export const referencesChannels = {
   }),
   usage: defineChannel<readonly ReferenceUsageDto[]>()({
     name: 'accounting:references:usage',
-    request: z.strictObject({ kind: referenceKindSchema }),
+    request: z.strictObject({ kind: catalogRecordKindSchema }),
   }),
   delete: defineChannel<void>()({
     name: 'accounting:references:delete',

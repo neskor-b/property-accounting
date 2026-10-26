@@ -61,6 +61,12 @@ export function useDocumentTypeStatuses(documentTypeId: string | null, includeIn
   );
 }
 
+/** Refreshes every document type cache after a type is deleted through the catalogs' channel. */
+export function useInvalidateDocumentTypes(): () => Promise<void> {
+  const queryClient = useQueryClient();
+  return () => queryClient.invalidateQueries({ queryKey: documentTypeKeys.all });
+}
+
 export function useCreateDocumentType() {
   const queryClient = useQueryClient();
   return useMutation({

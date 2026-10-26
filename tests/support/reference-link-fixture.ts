@@ -47,17 +47,23 @@ export function createReferenceLinkFixture(sqlite: BetterSqlite3.Database) {
     return id;
   }
 
+  function operationType(): string {
+    const id = nextId('operation-type');
+    sqlite
+      .prepare(`INSERT INTO operation_types (id, name, primitive) VALUES (?, ?, 'TRANSFER')`)
+      .run(id, id);
+    return id;
+  }
+
   function operation(input: {
     readonly state: 'DRAFT' | 'POSTED';
+    readonly operationTypeId?: string;
     readonly sourceLocationId?: string;
     readonly sourcePersonId?: string;
     readonly destinationLocationId?: string;
     readonly destinationPersonId?: string;
   }): void {
-    const typeId = nextId('operation-type');
-    sqlite
-      .prepare(`INSERT INTO operation_types (id, name, primitive) VALUES (?, ?, 'TRANSFER')`)
-      .run(typeId, typeId);
+    const typeId = input.operationTypeId ?? operationType();
     sqlite
       .prepare(
         `INSERT INTO operations (id, operation_type_id, state, operation_date, source_location_id,
@@ -104,11 +110,68 @@ export function createReferenceLinkFixture(sqlite: BetterSqlite3.Database) {
       .run(nextId('document'), input.documentTypeId, input.statusId, input.registerId ?? null);
   }
 
+  function allowDocumentType(operationTypeId: string, documentTypeId: string): void {
+    sqlite
+      .prepare(
+        'INSERT INTO operation_type_document_types (operation_type_id, document_type_id) VALUES (?, ?)',
+      )
+      .run(operationTypeId, documentTypeId);
+  }
+
+  /** One template whose roles and field sources name the operation type; it counts as one link. */
+  function templateSetting(input: {
+    readonly operationTypeId: string;
+    readonly roleSides: number;
+    readonly fieldSources: number;
+  }): void {
+    const templateId = nextId('template');
+    sqlite
+      .prepare(
+        `INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256, created_at, updated_at)
+         VALUES (?, ?, 'a.docx', x'00', 'sha', 'now', 'now')`,
+      )
+      .run(templateId, templateId);
+    for (let index = 0; index < input.roleSides; index += 1) {
+      const roleId = nextId('role');
+      sqlite
+        .prepare(
+          `INSERT INTO document_template_roles (id, template_id, list_name, name, name_folded, kind, created_at)
+           VALUES (?, ?, '', ?, ?, 'PERSON', 'now')`,
+        )
+        .run(roleId, templateId, roleId, roleId);
+      sqlite
+        .prepare(
+          `INSERT INTO document_template_role_sides (role_id, operation_type_id, side) VALUES (?, ?, 'SOURCE')`,
+        )
+        .run(roleId, input.operationTypeId);
+    }
+    for (let index = 0; index < input.fieldSources; index += 1) {
+      sqlite
+        .prepare(
+          `INSERT INTO document_template_field_sources (template_id, operation_type_id, field_name, source)
+           VALUES (?, ?, ?, 'SOURCE')`,
+        )
+        .run(templateId, input.operationTypeId, nextId('field'));
+    }
+  }
+
   function assign(locationId: string, personId: string): void {
     sqlite
       .prepare('INSERT INTO location_person_assignments (location_id, person_id) VALUES (?, ?)')
       .run(locationId, personId);
   }
 
-  return { references, record, card, operation, documentType, route, document, assign };
+  return {
+    references,
+    record,
+    card,
+    operationType,
+    operation,
+    documentType,
+    route,
+    document,
+    allowDocumentType,
+    templateSetting,
+    assign,
+  };
 }

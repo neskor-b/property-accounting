@@ -1,11 +1,11 @@
 import type { ReferenceNameFailure } from '../../domain/reference-name';
-import type { ReferenceKind, ReferenceLinkDto } from '../../shared/references/contract';
+import type { CatalogRecordKind, ReferenceLinkDto } from '../../shared/references/contract';
 import type { StorageFailure } from '../storage-failure';
 
 type RecordNotFound = {
   readonly code: 'CATALOG_RECORD_NOT_FOUND';
   readonly message: string;
-  readonly recordType: ReferenceKind;
+  readonly recordType: CatalogRecordKind;
   readonly recordId: string;
 };
 
@@ -16,7 +16,7 @@ export type ReferencesFailure = ReferenceNameFailure | RecordNotFound | StorageF
 export type ReferenceInUseFailure = {
   readonly code: 'CATALOG_RECORD_IN_USE';
   readonly message: string;
-  readonly recordType: ReferenceKind;
+  readonly recordType: CatalogRecordKind;
   readonly recordId: string;
   readonly links: readonly ReferenceLinkDto[];
 };
@@ -25,7 +25,7 @@ export type ReferenceInUseFailure = {
 export type ReferenceDeletionFailure = RecordNotFound | ReferenceInUseFailure | StorageFailure;
 
 /** The refusal for an id that names no record of `kind`; shared by every command of the feature. */
-export function recordNotFound(kind: ReferenceKind, id: string): RecordNotFound {
+export function recordNotFound(kind: CatalogRecordKind, id: string): RecordNotFound {
   return {
     code: 'CATALOG_RECORD_NOT_FOUND',
     message: 'Довідниковий запис не знайдено',

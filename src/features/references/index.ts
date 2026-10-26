@@ -18,6 +18,9 @@ export { referenceCopy } from './lib/reference-copy';
 // `operation-types` panel renames an operation type with it too.
 export { ReferenceNameModal } from './ui/ReferenceNameModal';
 
-// The «Видалити» menu entry with its confirmation; `responsible-people` mounts it in the menu of
-// its own people table, which does not use ReferenceSection.
+// The «Видалити» menu entry with its confirmation; `responsible-people`, `document-types` and
+// `operation-types` mount it in the menus of their own tables, which do not use ReferenceSection.
 export { useReferenceDeleteItem } from './model/use-reference-delete-item';
+
+// The same entry as a button on the card page of a record.
+export { ReferenceDeleteButton } from './ui/ReferenceDeleteButton';
