@@ -1118,7 +1118,9 @@ describe('document template IPC boundary', () => {
   it('preserves literal field, list, and cell names through generation, persistence, and getValues', async () => {
     const database = openDatabase(':memory:');
     try {
-      const services = { home: createHomeModule({ sqlite: database.sqlite }).queries };
+      const services = {
+        home: createHomeModule({ sqlite: database.sqlite, ...unusedExportCapabilities }).queries,
+      };
       const templateModule = createDocumentTemplatesModule({
         sqlite: database.sqlite,
         transactions: new SqliteTransactionRunner(database.sqlite),
@@ -1437,6 +1439,7 @@ describe('preload accounting API', () => {
       'getReminders',
       'getRecentOperations',
       'getBalanceHealth',
+      'exportAnalytics',
     ]);
     expect(Object.keys(api.dataQuality)).toEqual(['report']);
     expect(Object.keys(api.labels)).toEqual(['generate']);
@@ -2021,6 +2024,12 @@ describe('preload accounting API', () => {
         request: {},
       },
       {
+        invoke: () =>
+          api.home.exportAnalytics({ mode: 'DISTRIBUTION', dimension: 'SOURCE', metric: 'VALUE' }),
+        channel: homeChannels.exportAnalytics.name,
+        request: { mode: 'DISTRIBUTION', dimension: 'SOURCE', metric: 'VALUE' },
+      },
+      {
         invoke: () => api.dataQuality.report(),
         channel: dataQualityChannels.report.name,
         request: undefined,
@@ -2322,6 +2331,11 @@ const documentTypeStatusDto = {
   sortOrder: 3,
   isFinal: true,
 } as const;
+
+const unusedExportCapabilities = {
+  dialogs: { chooseExportDestination: async () => null },
+  exportedFiles: { rememberExportedFile: vi.fn() },
+};
 
 type TestIpcServices = {
   home: HomeModule['queries'];
@@ -2720,6 +2734,7 @@ function registerForTest(
     readonly chooseBackupSource?: () => Promise<string | null>;
     readonly relaunchApplication?: () => void;
     readonly rememberExportedFile?: (filePath: string) => void;
+    readonly analyticsExport?: HomeModule['analyticsExport'];
     readonly diagnostics?: { readonly error: ReturnType<typeof vi.fn<() => void>> };
     readonly openExportedFile?: (filePath: string) => Promise<OpenExportedFileOutcome>;
     readonly chooseTemplateSource?: () => Promise<{ fileName: string; bytes: Uint8Array } | null>;
@@ -2741,7 +2756,16 @@ function registerForTest(
       isTrustedSender: () => trusted,
       diagnostics,
     }),
-    { queries: services.home },
+    {
+      queries: services.home,
+      analyticsExport: capabilities.analyticsExport ?? {
+        execute: async () => ({ ok: true, value: { status: 'CANCELLED' } }),
+      },
+      files: {
+        chooseExportDestination: capabilities.chooseExportDestination ?? (async () => null),
+        rememberExportedFile: capabilities.rememberExportedFile ?? vi.fn(),
+      },
+    },
   );
   registerDataQualityIpc(
     createHandle({
@@ -3037,6 +3061,91 @@ describe('main-process IPC handlers', () => {
         await untrusted.handlers.get(labelsChannels.generate.name)?.(
           {} as IpcMainInvokeEvent,
           labelsRequest,
+        ),
+      ).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED_IPC_SENDER' } });
+      expect(execute).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('home export-analytics', () => {
+    const exportRequest = { mode: 'DISTRIBUTION', dimension: 'SOURCE', metric: 'VALUE' } as const;
+
+    it('passes the request and the destination dialog to the export and remembers the file', async () => {
+      const execute = vi.fn(
+        async (input: { chooseDestination: (name: string) => Promise<string | null> }) => {
+          await input.chooseDestination('Аналітика залишків — Джерело надходження 26.10.2026.xlsx');
+          return {
+            ok: true as const,
+            value: { status: 'CREATED' as const, filePath: '/home/аналітика.xlsx' },
+          };
+        },
+      );
+      const chooseExportDestination = vi.fn(async () => '/home/аналітика.xlsx');
+      const rememberExportedFile = vi.fn();
+      const { handlers } = registerForTest(createStubIpcServices(), true, {
+        analyticsExport: { execute },
+        chooseExportDestination,
+        rememberExportedFile,
+      });
+
+      const result = await handlers.get(homeChannels.exportAnalytics.name)?.(
+        {} as IpcMainInvokeEvent,
+        exportRequest,
+      );
+
+      expect(execute).toHaveBeenCalledWith({
+        request: exportRequest,
+        chooseDestination: chooseExportDestination,
+      });
+      expect(rememberExportedFile).toHaveBeenCalledWith('/home/аналітика.xlsx');
+      expect(result).toEqual({
+        ok: true,
+        value: { status: 'CREATED', filePath: '/home/аналітика.xlsx' },
+      });
+    });
+
+    it('does not remember anything when the dialog was dismissed', async () => {
+      const rememberExportedFile = vi.fn();
+      const { handlers } = registerForTest(createStubIpcServices(), true, { rememberExportedFile });
+
+      const result = await handlers.get(homeChannels.exportAnalytics.name)?.(
+        {} as IpcMainInvokeEvent,
+        exportRequest,
+      );
+
+      expect(result).toEqual({ ok: true, value: { status: 'CANCELLED' } });
+      expect(rememberExportedFile).not.toHaveBeenCalled();
+    });
+
+    it('rejects an unknown key, a repeated dimension and an untrusted sender before the export runs', async () => {
+      const execute = vi.fn();
+      const strict = registerForTest(createStubIpcServices(), true, {
+        analyticsExport: { execute },
+      });
+      const handler = strict.handlers.get(homeChannels.exportAnalytics.name);
+
+      expect(
+        await handler?.({} as IpcMainInvokeEvent, { ...exportRequest, extra: true }),
+      ).toMatchObject({
+        ok: false,
+        error: { code: 'INVALID_REQUEST' },
+      });
+      expect(
+        await handler?.({} as IpcMainInvokeEvent, {
+          mode: 'RELATIONSHIPS',
+          primaryDimension: 'SOURCE',
+          secondaryDimension: 'SOURCE',
+          sort: 'VALUE',
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+
+      const untrusted = registerForTest(createStubIpcServices(), false, {
+        analyticsExport: { execute },
+      });
+      expect(
+        await untrusted.handlers.get(homeChannels.exportAnalytics.name)?.(
+          {} as IpcMainInvokeEvent,
+          exportRequest,
         ),
       ).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED_IPC_SENDER' } });
       expect(execute).not.toHaveBeenCalled();
@@ -4948,7 +5057,7 @@ it('validates and sender-checks each independent home read', async () => {
           isTrustedSender: () => trusted,
           diagnostics: { error: vi.fn() },
         }),
-        createHomeModule({ sqlite: database.sqlite }),
+        createHomeModule({ sqlite: database.sqlite, ...unusedExportCapabilities }),
       );
       for (const suffix of [
         'get-overview',

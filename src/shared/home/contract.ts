@@ -170,6 +170,10 @@ export const homeChannels = {
     name: 'accounting:home:get-balance-health',
     request: z.strictObject({}),
   }),
+  exportAnalytics: defineChannel<HomeAnalyticsExportOutcomeDto>()({
+    name: 'accounting:home:export-analytics',
+    request: homeAnalyticsExportRequestSchema,
+  }),
 } as const;
 
 /** A distinct-position group with exactly allocated integer money. */
