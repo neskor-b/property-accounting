@@ -50,9 +50,9 @@ export function readImportCatalog(database: BetterSqlite3.Database): StatementCa
   const cards = (
     database
       .prepare(
-        `SELECT id, inventory_number AS inventoryNumber, name, unit,
+        `SELECT id, nomenclature_number AS nomenclatureNumber, name, unit,
                 unit_price_minor AS unitPriceMinor, is_active AS isActive
-         FROM inventory_items ORDER BY inventory_number`,
+         FROM inventory_items ORDER BY nomenclature_number`,
       )
       .all() as CardRow[]
   ).map(

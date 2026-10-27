@@ -63,7 +63,7 @@ A read is the same with `<f>-queries.ts` and `sqlite-<f>-reader.ts`. The IPC bou
 
 The business specification splits the system in two, and the code preserves that split.
 
-**Core — in code, never configurable:** the balance formula `(inventory number, location, responsible person, service calendar date or storage) → quantity`; the five movement mechanisms (`INCOMING`, `TRANSFER`, `OUTGOING`, `COMMISSION`, `DECOMMISSION`); no-negative-balance; operation atomicity; inventory number uniqueness; the operations journal as source of truth.
+**Core — in code, never configurable:** the balance formula `(nomenclature number, location, responsible person, service calendar date or storage) → quantity`; the five movement mechanisms (`INCOMING`, `TRANSFER`, `OUTGOING`, `COMMISSION`, `DECOMMISSION`); no-negative-balance; operation atomicity; nomenclature number uniqueness; the operations journal as source of truth.
 
 **Configurable — rows in tables, edited by the user:** operation types (name plus one primitive), document types with their required requisites, statuses and their routes, reference books.
 
@@ -116,8 +116,8 @@ The single most important structural fact about this system: it is a journal wit
 - Screen reads take a separate path: a query module returning DTOs shaped for the screen, straight from an optimised query. No domain entity reconstruction, no N+1.
 - A read module never writes. A write use case never serves a screen query.
 - Read DTOs live in `src/shared/<feature>/contract.ts` and are serialisable.
-- **A read DTO never reuses a request type.** `OperationDto.lines` typed as `OperationPostRequest['lines']` is the current example of the defect: the write shape carries `inventoryItemId` and a quantity, which is everything posting needs and not enough for any screen — a card built on it would list identifiers instead of inventory numbers. Give the read its own type, shaped by what the screen renders.
-- **A name in a read DTO implies an identifier next to it,** whenever that entity has a screen of its own. The specification requires every on-screen mention of inventory, a document or an operation to be a link (§8), and a name without an id makes that link impossible. `LinkedOperationLineDto` is the shape to copy: `inventoryItemId` alongside `inventoryNumber` and `inventoryName`.
+- **A read DTO never reuses a request type.** `OperationDto.lines` typed as `OperationPostRequest['lines']` is the current example of the defect: the write shape carries `inventoryItemId` and a quantity, which is everything posting needs and not enough for any screen — a card built on it would list identifiers instead of nomenclature numbers. Give the read its own type, shaped by what the screen renders.
+- **A name in a read DTO implies an identifier next to it,** whenever that entity has a screen of its own. The specification requires every on-screen mention of inventory, a document or an operation to be a link (§8), and a name without an id makes that link impossible. `LinkedOperationLineDto` is the shape to copy: `inventoryItemId` alongside `nomenclatureNumber` and `inventoryName`.
 
 ## 6. The IPC boundary
 

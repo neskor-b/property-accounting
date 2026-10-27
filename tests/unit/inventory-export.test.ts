@@ -67,7 +67,7 @@ function reference(name: string): ReferenceDto {
 function buildRow(overrides: Partial<InventoryExportRow> = {}): InventoryExportRow {
   return {
     id: 'inventory-1',
-    inventoryNumber: '100001',
+    nomenclatureNumber: '100001',
     name: 'Стілець',
     unit: 'шт.',
     unitPriceMinor: 1000,
@@ -424,7 +424,7 @@ describe('InventoryExport.execute', () => {
     const useCase = new InventoryExport(
       {
         listForExport: () =>
-          ok([buildRow(), buildRow({ id: 'inventory-2', inventoryNumber: '100002' })]),
+          ok([buildRow(), buildRow({ id: 'inventory-2', nomenclatureNumber: '100002' })]),
       },
       new FakeReferenceQuery(),
       writer,
@@ -520,7 +520,7 @@ describe('InventoryExport.execute', () => {
       serviceStateText: 'в експлуатації: 20 з 25 · найдовше: 7 днів',
       holders: twoHolders,
     });
-    const plain = buildRow({ id: 'inventory-2', inventoryNumber: '100002' });
+    const plain = buildRow({ id: 'inventory-2', nomenclatureNumber: '100002' });
     const writer = new FakeSpreadsheetWriter();
     const useCase = new InventoryExport(
       { listForExport: () => ok([row, plain]) },
@@ -561,7 +561,7 @@ describe('InventoryExport.execute', () => {
       sourceName: 'Гуманітарна допомога',
       holders: twoHolders,
     });
-    const plain = buildRow({ id: 'inventory-2', inventoryNumber: '100002' });
+    const plain = buildRow({ id: 'inventory-2', nomenclatureNumber: '100002' });
     const writer = new FakeSpreadsheetWriter();
     const useCase = new InventoryExport(
       { listForExport: () => ok([row, plain]) },

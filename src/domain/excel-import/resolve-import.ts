@@ -67,7 +67,7 @@ type Success = {
 };
 
 type NewCardDraft = {
-  readonly inventoryNumber: string | null;
+  readonly nomenclatureNumber: string | null;
   readonly details: CardDetails;
   readonly sheet: string | null;
   readonly book: ResolvedReference | null;
@@ -134,7 +134,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
   const existingGroups = new Map<string, ExistingGroup>();
 
   const labelOf = (row: StatementRow): string =>
-    row.values.INVENTORY_NUMBER || row.values.NAME || `Рядок ${row.row}`;
+    row.values.NOMENCLATURE_NUMBER || row.values.NAME || `Рядок ${row.row}`;
   const detailsOf = (row: StatementRow): CardDetails => ({
     name: row.values.NAME,
     unit: row.values.UNIT,
@@ -149,7 +149,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
     if (
       decision !== undefined &&
       rule.allowed.includes(decision.kind) &&
-      (decision.kind !== 'USE_CARD' || candidates.includes(decision.inventoryNumber))
+      (decision.kind !== 'USE_CARD' || candidates.includes(decision.nomenclatureNumber))
     ) {
       appliedDecisions.add(key);
       return decision;
@@ -218,7 +218,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
     if (source.failed) return null;
     const position = newCards.length;
     newCards.push({
-      inventoryNumber: number === '' ? null : number,
+      nomenclatureNumber: number === '' ? null : number,
       details: detailsOf(row),
       sheet: row.values.SHEET === '' ? null : row.values.SHEET,
       book: book.target,
@@ -230,7 +230,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
       fileCardPosition.set(id, position);
       index.add({
         id,
-        inventoryNumber: number,
+        nomenclatureNumber: number,
         ...detailsOf(row),
         isActive: true,
         origin: 'FILE',
@@ -302,7 +302,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
     const at = { row: row.row, label: labelOf(row) };
     const match = index.match(identity);
     if (match.kind === 'ARCHIVED') {
-      report(at, { kind: 'ARCHIVED_CARD', inventoryNumber: identity.inventoryNumber });
+      report(at, { kind: 'ARCHIVED_CARD', nomenclatureNumber: identity.nomenclatureNumber });
       skipped.add(row.row);
       return;
     }
@@ -314,7 +314,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
       }
       const action = report(at, {
         kind: 'CONFLICTS_WITH_EARLIER_ROW',
-        inventoryNumber: identity.inventoryNumber,
+        nomenclatureNumber: identity.nomenclatureNumber,
         earlierRow: card.firstRow ?? row.row,
         file: details,
         earlier: { name: card.name, unit: card.unit, unitPriceMinor: card.unitPriceMinor },
@@ -329,17 +329,19 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
       priceMinor: details.unitPriceMinor,
     });
     if (similar.length > 0) {
-      const numbers = similar.map((card) => card.inventoryNumber);
+      const numbers = similar.map((card) => card.nomenclatureNumber);
       const action = report(at, { kind: 'POSSIBLE_DUPLICATE', candidates: numbers }, numbers);
       if (action.kind === 'USE_CARD') {
-        const chosen = similar.find((card) => card.inventoryNumber === action.inventoryNumber);
+        const chosen = similar.find(
+          (card) => card.nomenclatureNumber === action.nomenclatureNumber,
+        );
         if (chosen !== undefined) {
           placeOnCard(row, chosen, placement);
           return;
         }
       }
     }
-    const created = createCard(row, identity.inventoryNumber);
+    const created = createCard(row, identity.nomenclatureNumber);
     if (created === null) return;
     addNew(row, placement, created);
   }
@@ -351,7 +353,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
       return;
     }
     if (match.kind === 'AMBIGUOUS') {
-      const numbers = match.candidates.map((card) => card.inventoryNumber);
+      const numbers = match.candidates.map((card) => card.nomenclatureNumber);
       const action = report(
         { row: row.row, label: labelOf(row) },
         { kind: 'AMBIGUOUS_CARD', candidates: numbers },
@@ -359,7 +361,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
       );
       if (action.kind === 'USE_CARD') {
         const chosen = match.candidates.find(
-          (card) => card.inventoryNumber === action.inventoryNumber,
+          (card) => card.nomenclatureNumber === action.nomenclatureNumber,
         );
         if (chosen !== undefined) {
           placeOnCard(row, chosen, placement);
@@ -395,12 +397,12 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
     ready.push(row);
   }
 
-  const numbered = ready.filter((row) => row.values.INVENTORY_NUMBER !== '');
-  const unnumbered = ready.filter((row) => row.values.INVENTORY_NUMBER === '');
+  const numbered = ready.filter((row) => row.values.NOMENCLATURE_NUMBER !== '');
+  const unnumbered = ready.filter((row) => row.values.NOMENCLATURE_NUMBER === '');
   for (const row of [...numbered, ...unnumbered]) {
     const placement = placementOf(row);
     if (placement === null) continue;
-    if (row.values.INVENTORY_NUMBER === '') processUnnumbered(row, placement);
+    if (row.values.NOMENCLATURE_NUMBER === '') processUnnumbered(row, placement);
     else processNumbered(row, placement);
   }
 
@@ -441,7 +443,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
       { row: firstRow, label: group.label },
       {
         kind: 'EXISTING_CARD',
-        inventoryNumber: group.card.inventoryNumber,
+        nomenclatureNumber: group.card.nomenclatureNumber,
         rows: group.rows,
         fileQuantityMilli: group.quantityMilli,
         registryQuantityMilli,
@@ -509,7 +511,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
     }));
 
   const plannedCards: NewCard[] = newCards.map((draft) => ({
-    inventoryNumber: draft.inventoryNumber,
+    nomenclatureNumber: draft.nomenclatureNumber,
     name: draft.details.name,
     unit: draft.details.unit,
     unitPriceMinor: draft.details.unitPriceMinor,
@@ -550,7 +552,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
       rowsSkipped: skipped.size,
       rowsMerged: Math.max(0, rowsImported - receiptLines.length - writeOffLines.length),
       newCards: plannedCards.length,
-      generatedNumbers: plannedCards.filter((card) => card.inventoryNumber === null).length,
+      generatedNumbers: plannedCards.filter((card) => card.nomenclatureNumber === null).length,
       existingCardsIncreased: existingCardsOf(receiptLines),
       existingCardsDecreased: existingCardsOf(writeOffLines),
       writeOffs: plannedWriteOffs.length,

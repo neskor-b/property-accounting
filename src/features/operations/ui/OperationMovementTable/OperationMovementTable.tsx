@@ -124,12 +124,12 @@ function operationLineColumns({
       title: 'Майно',
       key: 'inventory',
       render: (_: unknown, line) => (
-        // §8: a mention of property leads to its card. The inventory number lives inside
+        // §8: a mention of property leads to its card. The nomenclature number lives inside
         // the same link: one control per entity in a row.
         <Link to="/inventory/$inventoryId" params={{ inventoryId: line.inventoryItemId }}>
           {line.inventoryName}
-          <Typography.Text type="secondary" className={styles.inventoryNumber}>
-            {`· ${line.inventoryNumber}`}
+          <Typography.Text type="secondary" className={styles.nomenclatureNumber}>
+            {`· ${line.nomenclatureNumber}`}
           </Typography.Text>
         </Link>
       ),

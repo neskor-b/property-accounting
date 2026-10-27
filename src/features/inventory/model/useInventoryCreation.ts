@@ -61,7 +61,7 @@ export function useInventoryCreation(): {
     notification.success({
       key: 'inventory-card-created',
       message: 'Картку створено',
-      description: `${card.inventoryNumber} · ${card.name}`,
+      description: `${card.nomenclatureNumber} · ${card.name}`,
     });
     return card;
   }

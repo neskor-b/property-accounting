@@ -107,8 +107,8 @@ export function InventoryCreateForm({
       <Form layout="vertical">
         {createdInventory ? null : (
           <InventoryDetailsFields
-            onGenerateInventoryNumber={() =>
-              setValue('inventoryNumber', generateAccountingNumber('INVENTORY'), {
+            onGenerateNomenclatureNumber={() =>
+              setValue('nomenclatureNumber', generateAccountingNumber('INVENTORY'), {
                 shouldDirty: true,
                 shouldValidate: true,
               })
@@ -154,7 +154,7 @@ export function InventoryCreateForm({
             title="Операція надходження"
             description={
               createdInventory
-                ? `Картку ${createdInventory.inventoryNumber} уже створено — лишилося провести залишок.`
+                ? `Картку ${createdInventory.nomenclatureNumber} уже створено — лишилося провести залишок.`
                 : 'Без документа-підстави операцію можна зберегти чернеткою й провести пізніше.'
             }
           >

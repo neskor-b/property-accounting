@@ -53,7 +53,7 @@ function fakeReader(
 function exportRow(): InventoryExportRow {
   return {
     id: 'inventory-1',
-    inventoryNumber: 'N-A',
+    nomenclatureNumber: 'N-A',
     name: 'Стілець',
     unit: 'шт.',
     unitPriceMinor: 1000,
@@ -92,7 +92,7 @@ function exportRow(): InventoryExportRow {
 function contradiction(): InventoryAsOfContradictionDto {
   return {
     inventoryItemId: 'A',
-    inventoryNumber: 'N-A',
+    nomenclatureNumber: 'N-A',
     name: 'Майно А',
     locationName: 'Склад',
     personName: null,

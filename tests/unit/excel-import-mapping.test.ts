@@ -15,7 +15,7 @@ describe('missingMappings', () => {
     expect(missingMappings(emptyMapping, 'RECONCILE')).toEqual(['QUANTITY', 'IDENTITY']);
   });
 
-  it('accepts a name instead of an inventory number', () => {
+  it('accepts a name instead of an nomenclature number', () => {
     const mapping = { ...emptyMapping, QUANTITY: column(2), NAME: column(1) };
     expect(missingMappings(mapping, 'RECONCILE')).toEqual([]);
   });
@@ -74,7 +74,7 @@ describe('suggestMapping', () => {
       'МВО',
     ]);
     expect(mapping).toMatchObject({
-      INVENTORY_NUMBER: { kind: 'COLUMN', column: 1 },
+      NOMENCLATURE_NUMBER: { kind: 'COLUMN', column: 1 },
       NAME: { kind: 'COLUMN', column: 2 },
       UNIT: { kind: 'COLUMN', column: 3 },
       PRICE: { kind: 'COLUMN', column: 4 },

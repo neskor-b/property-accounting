@@ -30,7 +30,7 @@ async function stockCard(
 ): Promise<string> {
   const inventory = createInventory(input.sqlite);
   const card = await inventory.commands.create({
-    inventoryNumber: 'INV-1',
+    nomenclatureNumber: 'INV-1',
     name: 'Шолом',
     unit: 'шт.',
     unitPriceMinor: 10000,
@@ -66,7 +66,7 @@ describe('readImportCatalog', () => {
     expect(catalog.cards).toEqual([
       {
         id: cardId,
-        inventoryNumber: 'INV-1',
+        nomenclatureNumber: 'INV-1',
         name: 'Шолом',
         unit: 'шт.',
         unitPriceMinor: 10000,

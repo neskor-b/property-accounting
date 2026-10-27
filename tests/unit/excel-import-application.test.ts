@@ -34,7 +34,7 @@ const emptyCatalog: StatementCatalog = {
 };
 const existingCard: MatchableCard = {
   id: 'c1',
-  inventoryNumber: 'INV-1',
+  nomenclatureNumber: 'INV-1',
   name: 'Шолом',
   unit: 'шт.',
   unitPriceMinor: 10000,
@@ -92,7 +92,7 @@ describe('ExcelImportInspection', () => {
           { name: 'Відомість', rowCount: 5 },
         ],
         suggestedMapping: {
-          INVENTORY_NUMBER: { kind: 'COLUMN', column: 0 },
+          NOMENCLATURE_NUMBER: { kind: 'COLUMN', column: 0 },
           NAME: { kind: 'COLUMN', column: 1 },
           QUANTITY: { kind: 'COLUMN', column: 3 },
         },
@@ -133,7 +133,7 @@ const source = { filePath: '/a.xlsx', sheet: 'Аркуш', headerRow: 1 };
 const column = (index: number) => ({ kind: 'COLUMN' as const, column: index });
 const none = { kind: 'NONE' as const };
 const importMapping = {
-  INVENTORY_NUMBER: column(0),
+  NOMENCLATURE_NUMBER: column(0),
   NAME: column(1),
   UNIT: column(2),
   PRICE: column(3),

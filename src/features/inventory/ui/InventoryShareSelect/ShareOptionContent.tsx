@@ -20,7 +20,7 @@ export function CardOptionContent({
 }) {
   const line = (
     <div className={styles.card}>
-      <span className={styles.number}>{summary.inventoryNumber}</span>
+      <span className={styles.number}>{summary.nomenclatureNumber}</span>
       <span className={styles.name}>{summary.name}</span>
       {note === null ? null : <span className={styles.note}>{note}</span>}
       {aside === null ? null : <span className={styles.aside}>{aside}</span>}

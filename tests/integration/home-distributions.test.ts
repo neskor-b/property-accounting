@@ -17,7 +17,7 @@ it('reconciles six distributions across service shares and retains zero-price po
   directory = mkdtempSync(join(tmpdir(), 'home-distributions-'));
   context = openDatabase(join(directory, 'accounting.sqlite'));
   context.sqlite.exec(`
-    INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+    INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
     VALUES ('a', 'A', 'А', 'шт.', 1), ('b', 'B', 'Б', 'шт.', 0);
     INSERT INTO locations (id, name) VALUES ('a', 'Склад А'), ('b', 'Склад Б');
     INSERT INTO responsible_people (id, name) VALUES ('p', 'Петро');
@@ -120,7 +120,7 @@ it('keeps inactive references with balances and omits empty references and zero 
   context = openDatabase(join(directory, 'accounting.sqlite'));
   context.sqlite.exec(`
     INSERT INTO inventory_sources (id, name, is_active) VALUES ('old', 'Старе джерело', 0), ('empty', 'Порожнє', 1);
-    INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+    INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
     VALUES ('a', 'A', 'А', 'шт.', 100), ('zero', 'Z', 'Нуль', 'шт.', 100);
     INSERT INTO inventory_item_sources (inventory_item_id, source_id) VALUES ('a', 'old');
     INSERT INTO locations (id, name) VALUES ('a', 'Склад А');
@@ -141,7 +141,7 @@ it('returns a typed overflow instead of an unsafe total', async () => {
   directory = mkdtempSync(join(tmpdir(), 'home-overflow-'));
   context = openDatabase(join(directory, 'accounting.sqlite'));
   context.sqlite.exec(`
-    INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+    INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
     VALUES ('a', 'A', 'А', 'шт.', 9007199254740991);
     INSERT INTO locations (id, name) VALUES ('a', 'Склад А');
     INSERT INTO balances (inventory_item_id, location_id, responsible_person_id, quantity_milli)

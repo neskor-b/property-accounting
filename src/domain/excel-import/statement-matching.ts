@@ -2,7 +2,7 @@
  * The one place that decides which card a statement row means. Reconciliation and import both
  * call `CardIndex.match`, so a file is read the same way by both and the rule is never copied.
  *
- * A row with an inventory number means exactly the card with that number (an archived card is
+ * A row with an nomenclature number means exactly the card with that number (an archived card is
  * reported, never matched). A row without one means the active cards of the same folded name,
  * narrowed by unit and price when the row has them: none is `NOT_FOUND`, one is `FOUND`, several
  * is `AMBIGUOUS`. Different numbers with the same name and price are never merged here.
@@ -13,7 +13,7 @@ import type { CatalogReference, ReferenceField } from './import-fields';
 /** A card the index can match: one from the registry, or one an import is about to create. */
 export type MatchableCard = {
   readonly id: string;
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;
@@ -44,7 +44,7 @@ export type StatementCatalog = {
 
 /** What a row says about its card; `''` means the file does not say. */
 export type StatementIdentity = {
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly name: string;
   readonly unit: string;
   readonly priceMinor: number | null;
@@ -66,7 +66,7 @@ export class CardIndex {
 
   /** Registers a card; the index is how a file's own earlier rows become matchable. */
   public add(card: MatchableCard): void {
-    this.byNumber.set(card.inventoryNumber, card);
+    this.byNumber.set(card.nomenclatureNumber, card);
     if (!card.isActive) return;
     const key = foldName(card.name);
     const sameName = this.activeByName.get(key) ?? [];
@@ -76,8 +76,8 @@ export class CardIndex {
 
   /** `NOT_FOUND.similar` names active cards of the same name when the number is unknown. */
   public match(identity: StatementIdentity): CardMatch {
-    if (identity.inventoryNumber !== '') {
-      const card = this.byNumber.get(identity.inventoryNumber);
+    if (identity.nomenclatureNumber !== '') {
+      const card = this.byNumber.get(identity.nomenclatureNumber);
       if (card === undefined) {
         const similar = this.sameKey({ name: identity.name, unit: '', priceMinor: null });
         return { kind: 'NOT_FOUND', similar };

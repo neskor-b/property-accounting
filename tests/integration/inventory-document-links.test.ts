@@ -14,7 +14,7 @@ function fixture() {
   const { sqlite } = context;
   seedConfiguration(sqlite);
   sqlite.exec(`
-    INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+    INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
     VALUES ('item-a', 'A', 'Майно А', 'шт.', 100), ('item-b', 'B', 'Майно Б', 'шт.', 200);
     INSERT INTO documents (id, document_type_id, status_id)
     VALUES ('doc-a', 'demand-invoice', 'drafted'), ('doc-b', 'demand-invoice', 'drafted');

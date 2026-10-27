@@ -24,7 +24,7 @@ export type InventoryFailure =
   | BalanceQuantityRangeError
   | {
       readonly code:
-        | 'ACTIVE_INVENTORY_NUMBER_EXISTS'
+        | 'ACTIVE_NOMENCLATURE_NUMBER_EXISTS'
         | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
         | 'DOCUMENT_NOT_FOUND'
         | 'EXPORT_EMPTY_SELECTION'

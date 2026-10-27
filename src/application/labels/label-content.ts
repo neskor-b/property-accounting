@@ -32,8 +32,8 @@ function formatPrice(minor: number): string {
 
 function fieldValue(card: InventorySummaryDto, field: LabelQrField): string | null {
   switch (field) {
-    case 'INVENTORY_NUMBER':
-      return card.inventoryNumber;
+    case 'NOMENCLATURE_NUMBER':
+      return card.nomenclatureNumber;
     case 'NAME':
       return card.name;
     case 'UNIT':
@@ -71,8 +71,8 @@ export function buildLabelSpec(
   if (utf8.encode(payload).length > maxQrPayloadBytes) {
     return err({
       code: 'LABEL_QR_TOO_LONG',
-      message: `Дані картки «${card.inventoryNumber}» завеликі для QR-коду; зніміть частину реквізитів`,
+      message: `Дані картки «${card.nomenclatureNumber}» завеликі для QR-коду; зніміть частину реквізитів`,
     });
   }
-  return ok({ payload, captionNumber: card.inventoryNumber, captionName: card.name });
+  return ok({ payload, captionNumber: card.nomenclatureNumber, captionName: card.name });
 }

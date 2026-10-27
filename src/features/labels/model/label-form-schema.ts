@@ -13,7 +13,7 @@ export const labelFormSchema = z.object({
     .array(
       z.object({
         inventoryItemId: z.string(),
-        inventoryNumber: z.string(),
+        nomenclatureNumber: z.string(),
         name: z.string(),
         copies: z
           .number({ error: copiesMessage })
@@ -31,7 +31,7 @@ export type LabelFormValues = z.infer<typeof labelFormSchema>;
 
 export const labelFormDefaults: LabelFormValues = {
   cards: [],
-  fields: ['INVENTORY_NUMBER', 'NAME'],
+  fields: ['NOMENCLATURE_NUMBER', 'NAME'],
   layout: 'STANDARD',
 };
 

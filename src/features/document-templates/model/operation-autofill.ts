@@ -174,7 +174,7 @@ export function targetOptionLabel(input: {
       const index = operation.lines.findIndex((line) => line.lineId === option);
       if (index < 0) return 'Рядок операції недоступний';
       const { item, quantityMilli } = operation.lines[index];
-      const card = `${item.name} · інв. № ${item.inventoryNumber}`;
+      const card = `${item.name} · номенкл. № ${item.nomenclatureNumber}`;
       const repeated = operation.lines.some(
         (line, position) => position !== index && line.item.id === item.id,
       );

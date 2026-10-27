@@ -20,7 +20,7 @@ const column = (index: number): FieldSource => ({ kind: 'COLUMN', column: index 
 
 const mapping: ColumnMapping = {
   ...emptyMapping,
-  INVENTORY_NUMBER: column(0),
+  NOMENCLATURE_NUMBER: column(0),
   NAME: column(1),
   UNIT: column(2),
   PRICE: column(3),
@@ -31,13 +31,13 @@ const mapping: ColumnMapping = {
 
 function registryCard(
   id: string,
-  inventoryNumber: string,
+  nomenclatureNumber: string,
   name: string,
   overrides: Partial<MatchableCard> = {},
 ): MatchableCard {
   return {
     id,
-    inventoryNumber,
+    nomenclatureNumber,
     name,
     unit: 'шт.',
     unitPriceMinor: 10000,
@@ -103,7 +103,7 @@ describe('resolveImport — new cards', () => {
     const result = resolve([['INV-1', 'Шолом', 'шт.', '1 234,50', 3, 'Склад', 'Іваненко']]);
     expect(result.plan.newCards).toEqual([
       {
-        inventoryNumber: 'INV-1',
+        nomenclatureNumber: 'INV-1',
         name: 'Шолом',
         unit: 'шт.',
         unitPriceMinor: 123450,
@@ -151,7 +151,7 @@ describe('resolveImport — new cards', () => {
       ['', 'аптечка', 'шт.', 50, 2, 'Склад', ''],
     ]);
     expect(result.plan.newCards).toHaveLength(1);
-    expect(result.plan.newCards[0]?.inventoryNumber).toBeNull();
+    expect(result.plan.newCards[0]?.nomenclatureNumber).toBeNull();
     expect(result.plan.receipts[0]?.lines[0]?.quantityMilli).toBe(3000);
     expect(result.totals.generatedNumbers).toBe(1);
   });
@@ -204,7 +204,7 @@ describe('resolveImport — conflicts inside the file', () => {
           {
             row: 3,
             problem: 'POSSIBLE_DUPLICATE',
-            action: { kind: 'USE_CARD', inventoryNumber: 'INV-1' },
+            action: { kind: 'USE_CARD', nomenclatureNumber: 'INV-1' },
           },
         ],
         references: [],
@@ -222,7 +222,7 @@ describe('resolveImport — cards already in the registry', () => {
     const result = resolve([row('INV-1', 5)], { catalog: catalogWith([existing]) });
     expect(result.problems[0]).toMatchObject({
       kind: 'EXISTING_CARD',
-      inventoryNumber: 'INV-1',
+      nomenclatureNumber: 'INV-1',
       fileQuantityMilli: 5000,
       registryQuantityMilli: 0,
       storageQuantityMilli: 0,
@@ -370,7 +370,7 @@ describe('resolveImport — cards already in the registry', () => {
           {
             row: 2,
             problem: 'AMBIGUOUS_CARD',
-            action: { kind: 'USE_CARD', inventoryNumber: 'INV-2' },
+            action: { kind: 'USE_CARD', nomenclatureNumber: 'INV-2' },
           },
           { row: 2, problem: 'EXISTING_CARD', action: { kind: 'SET_TO_FILE' } },
         ],

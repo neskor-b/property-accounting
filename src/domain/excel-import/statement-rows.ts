@@ -92,7 +92,7 @@ export function readStatementRows(input: {
 /** What a row says about which card it is: number, name and, when mapped, unit and price. */
 export function identityOf(row: StatementRow): StatementIdentity {
   return {
-    inventoryNumber: row.values.INVENTORY_NUMBER,
+    nomenclatureNumber: row.values.NOMENCLATURE_NUMBER,
     name: row.values.NAME,
     unit: row.values.UNIT,
     priceMinor: row.priceMinor,

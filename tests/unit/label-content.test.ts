@@ -6,7 +6,7 @@ import type { LabelQrField } from '../../src/shared/labels/contract';
 function card(overrides: Partial<InventorySummaryDto> = {}): InventorySummaryDto {
   return {
     id: 'card-1',
-    inventoryNumber: 'INV-001',
+    nomenclatureNumber: 'INV-001',
     name: 'Стілець',
     unit: 'шт.',
     unitPriceMinor: 123450,
@@ -38,14 +38,14 @@ function payloadOf(overrides: Partial<InventorySummaryDto>, fields: readonly Lab
 
 describe('QR label content', () => {
   it('writes one «Назва: значення» line per chosen field', () => {
-    expect(payloadOf({}, ['INVENTORY_NUMBER', 'NAME'])).toBe(
-      'Інвентарний номер: INV-001\nНайменування: Стілець',
+    expect(payloadOf({}, ['NOMENCLATURE_NUMBER', 'NAME'])).toBe(
+      'Номенклатурний номер: INV-001\nНайменування: Стілець',
     );
   });
 
   it('orders lines canonically whatever order the fields were chosen in', () => {
-    expect(payloadOf({}, ['NAME', 'INVENTORY_NUMBER'])).toBe(
-      'Інвентарний номер: INV-001\nНайменування: Стілець',
+    expect(payloadOf({}, ['NAME', 'NOMENCLATURE_NUMBER'])).toBe(
+      'Номенклатурний номер: INV-001\nНайменування: Стілець',
     );
   });
 
@@ -88,7 +88,7 @@ describe('QR label content', () => {
   it('includes every field when present', () => {
     expect(
       payloadOf({}, [
-        'INVENTORY_NUMBER',
+        'NOMENCLATURE_NUMBER',
         'NAME',
         'UNIT',
         'PRICE',
@@ -99,7 +99,7 @@ describe('QR label content', () => {
       ]),
     ).toBe(
       [
-        'Інвентарний номер: INV-001',
+        'Номенклатурний номер: INV-001',
         'Найменування: Стілець',
         'Одиниця виміру: шт.',
         'Ціна: 1 234,50 грн',

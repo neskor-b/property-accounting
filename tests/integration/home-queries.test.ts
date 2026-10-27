@@ -50,7 +50,7 @@ describe('home dashboard queries', () => {
   it("sums a holder's value over all of the holder's shares", async () => {
     const context = openTestDatabase();
     context.sqlite.exec(`
-      INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+      INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
       VALUES ('item-a', 'A', 'Бронежилет', 'шт.', 100);
       INSERT INTO locations (id, name) VALUES ('location-a', 'Підрозділ А');
       INSERT INTO responsible_people (id, name) VALUES ('person-petro', 'Петро'), ('person-ivan', 'Іван');
@@ -86,7 +86,7 @@ describe('home dashboard queries', () => {
   it('aggregates all positive holders with exact value allocation', async () => {
     const context = openTestDatabase();
     context.sqlite.exec(`
-      INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+      INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
       VALUES ('item-a', 'A', 'А', 'шт.', 1), ('item-b', 'B', 'Б', 'шт.', 100);
       INSERT INTO locations (id, name) VALUES ('location-b', 'Склад Б'), ('location-a', 'Склад А');
       INSERT INTO responsible_people (id, name) VALUES ('person-a', 'Олена');

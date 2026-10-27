@@ -16,14 +16,14 @@ import type { SqliteReferenceUsageReader } from '../references/sqlite-reference-
 
 type CardRow = {
   readonly inventoryItemId: string;
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly name: string;
 };
 type NamedRow = { readonly id: string; readonly name: string };
 
 const cardSelect = `
   SELECT inventory_items.id AS inventoryItemId,
-         inventory_items.inventory_number AS inventoryNumber,
+         inventory_items.nomenclature_number AS nomenclatureNumber,
          inventory_items.name AS name
   FROM inventory_items`;
 
@@ -65,7 +65,7 @@ export class SqliteDataQualityReader implements DataQualityReader {
         .prepare(
           `${cardSelect}
            WHERE inventory_items.is_active = 1 AND inventory_items.book_id IS NULL
-           ORDER BY inventory_items.inventory_number, inventory_items.id`,
+           ORDER BY inventory_items.nomenclature_number, inventory_items.id`,
         )
         .all() as CardRow[]
     ).map(toCard);
@@ -80,7 +80,7 @@ export class SqliteDataQualityReader implements DataQualityReader {
              AND NOT EXISTS (
                SELECT 1 FROM inventory_item_categories
                WHERE inventory_item_categories.inventory_item_id = inventory_items.id)
-           ORDER BY inventory_items.inventory_number, inventory_items.id`,
+           ORDER BY inventory_items.nomenclature_number, inventory_items.id`,
         )
         .all() as CardRow[]
     ).map(toCard);
@@ -95,7 +95,7 @@ export class SqliteDataQualityReader implements DataQualityReader {
              AND NOT EXISTS (
                SELECT 1 FROM inventory_item_sources
                WHERE inventory_item_sources.inventory_item_id = inventory_items.id)
-           ORDER BY inventory_items.inventory_number, inventory_items.id`,
+           ORDER BY inventory_items.nomenclature_number, inventory_items.id`,
         )
         .all() as CardRow[]
     ).map(toCard);
@@ -107,7 +107,7 @@ export class SqliteDataQualityReader implements DataQualityReader {
         .prepare(
           `${cardSelect}
            WHERE inventory_items.is_active = 1 AND inventory_items.unit_price_minor = 0
-           ORDER BY inventory_items.inventory_number, inventory_items.id`,
+           ORDER BY inventory_items.nomenclature_number, inventory_items.id`,
         )
         .all() as CardRow[]
     ).map(toCard);
@@ -120,14 +120,14 @@ export class SqliteDataQualityReader implements DataQualityReader {
     return groupSimilarNames(
       rows.map((row) => ({
         id: row.inventoryItemId,
-        inventoryNumber: row.inventoryNumber,
+        nomenclatureNumber: row.nomenclatureNumber,
         name: row.name,
       })),
     ).map((group) =>
       group.cards.map((member): DataQualityCardDto => ({
         kind: 'CARD',
         inventoryItemId: member.id,
-        inventoryNumber: member.inventoryNumber,
+        nomenclatureNumber: member.nomenclatureNumber,
         name: member.name,
       })),
     );

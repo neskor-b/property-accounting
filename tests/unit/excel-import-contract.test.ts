@@ -5,7 +5,7 @@ const column = (index: number) => ({ kind: 'COLUMN' as const, column: index });
 const none = { kind: 'NONE' as const };
 
 const mapping = {
-  INVENTORY_NUMBER: column(0),
+  NOMENCLATURE_NUMBER: column(0),
   NAME: column(1),
   UNIT: column(2),
   PRICE: column(3),
@@ -44,7 +44,7 @@ describe('excelImport channels', () => {
   it('accepts a reconciliation that maps only a quantity and a name', () => {
     const reconcile = {
       source,
-      mapping: { ...mapping, INVENTORY_NUMBER: none, UNIT: none, PRICE: none, LOCATION: none },
+      mapping: { ...mapping, NOMENCLATURE_NUMBER: none, UNIT: none, PRICE: none, LOCATION: none },
     };
     expect(excelImportChannels.reconcile.request.safeParse(reconcile).success).toBe(true);
   });
@@ -73,7 +73,7 @@ describe('excelImport channels', () => {
     expect(excelImportChannels.commit.request.safeParse(withoutQuantity).success).toBe(false);
     const noIdentity = {
       source,
-      mapping: { ...mapping, INVENTORY_NUMBER: none, NAME: none },
+      mapping: { ...mapping, NOMENCLATURE_NUMBER: none, NAME: none },
     };
     expect(excelImportChannels.reconcile.request.safeParse(noIdentity).success).toBe(false);
   });

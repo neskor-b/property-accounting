@@ -18,7 +18,7 @@ const Field = formFieldFor<ImportFormValues>();
 
 /** Fields each tool asks for; the rest are hidden, so a reconciliation never shows price or book. */
 const fieldsOf: Readonly<Record<ImportMode, readonly ImportField[]>> = {
-  RECONCILE: ['INVENTORY_NUMBER', 'NAME', 'QUANTITY', 'UNIT', 'PRICE', 'LOCATION', 'PERSON'],
+  RECONCILE: ['NOMENCLATURE_NUMBER', 'NAME', 'QUANTITY', 'UNIT', 'PRICE', 'LOCATION', 'PERSON'],
   IMPORT: importFields,
 };
 
@@ -121,7 +121,7 @@ export function SourceStep({ mode, source }: SourceStepProps) {
               description={gaps
                 .map((gap) =>
                   gap === 'IDENTITY'
-                    ? 'інвентарний номер або найменування'
+                    ? 'номенклатурний номер або найменування'
                     : importFieldTitles[gap],
                 )
                 .join(', ')}

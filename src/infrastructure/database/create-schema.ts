@@ -8,7 +8,7 @@ import {
 } from './schema-migrations';
 import { seedBuiltInExampleTemplate } from './document-templates/seed-built-in-example-template';
 
-export const SCHEMA_STAMP = 8;
+export const SCHEMA_STAMP = 9;
 
 const inventoryDocumentLinkTables = `
   CREATE TABLE IF NOT EXISTS inventory_document_links (
@@ -164,7 +164,7 @@ const documentTemplateTables = `
     template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
     list_name TEXT NOT NULL,
     field_name TEXT NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('DATE','RESPONSIBLE_PERSON','LOCATION','ACCOUNTING_BOOK','DOCUMENT_REGISTER','INVENTORY_NAME','INVENTORY_NUMBER','INVENTORY_UNIT','INVENTORY_PRICE')),
+    kind TEXT NOT NULL CHECK (kind IN ('DATE','RESPONSIBLE_PERSON','LOCATION','ACCOUNTING_BOOK','DOCUMENT_REGISTER','INVENTORY_NAME','INVENTORY_NOMENCLATURE_NUMBER','INVENTORY_UNIT','INVENTORY_PRICE')),
     PRIMARY KEY (template_id, list_name, field_name)
   );
 
@@ -317,7 +317,7 @@ export const baselineSchema = `
 
   CREATE TABLE inventory_items (
     id TEXT PRIMARY KEY NOT NULL,
-    inventory_number TEXT NOT NULL,
+    nomenclature_number TEXT NOT NULL,
     name TEXT NOT NULL,
     unit TEXT NOT NULL,
     unit_price_minor INTEGER NOT NULL
@@ -331,8 +331,8 @@ export const baselineSchema = `
     updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
   );
 
-  CREATE UNIQUE INDEX inventory_number_unique
-    ON inventory_items(inventory_number);
+  CREATE UNIQUE INDEX nomenclature_number_unique
+    ON inventory_items(nomenclature_number);
 
   CREATE TABLE locations (
     id TEXT PRIMARY KEY NOT NULL,

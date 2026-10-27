@@ -35,7 +35,7 @@ async function fixture() {
            ('decommission', 'Повернення на зберігання', 'DECOMMISSION', 0);
     INSERT INTO locations (id, name) VALUES ('loc-store', 'Склад'), ('loc-unit', 'Підрозділ');
     INSERT INTO responsible_people (id, name) VALUES ('person-a', 'Іваненко'), ('person-b', 'Петренко');
-    INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+    INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
     VALUES ('item-1', 'INV-1', 'Стіл', 'шт.', 1000), ('item-2', 'INV-2', 'Лампа', 'шт.', 500);
     INSERT INTO documents (id, document_type_id, status_id, document_date)
     VALUES ('${documentId}', 'demand-invoice', 'drafted', '2026-10-01'),
@@ -220,11 +220,11 @@ describe('TemplateAutofillQueries.forDocument', () => {
     });
     expect(outgoing.lines).toHaveLength(2);
     expect(outgoing.lines[0]).toMatchObject({
-      item: { id: 'item-1', inventoryNumber: 'INV-1', name: 'Стіл' },
+      item: { id: 'item-1', nomenclatureNumber: 'INV-1', name: 'Стіл' },
       quantityMilli: 3000,
     });
     expect(outgoing.lines[1]).toMatchObject({
-      item: { inventoryNumber: 'INV-2' },
+      item: { nomenclatureNumber: 'INV-2' },
       quantityMilli: 1500,
     });
     expect(transfer).toMatchObject({
@@ -330,7 +330,7 @@ describe('TemplateAutofillQueries.forDocument', () => {
       (_, index) => `bulk-${String(index).padStart(3, '0')}`,
     );
     const insertItem = sqlite.prepare(
-      `INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+      `INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
        VALUES (?, ?, 'Стілець', 'шт.', 100)`,
     );
     itemIds.forEach((id) => insertItem.run(id, `N-${id}`));
@@ -350,7 +350,9 @@ describe('TemplateAutofillQueries.forDocument', () => {
     const { lines } = result.value.operations[0];
     expect(lines).toHaveLength(250);
     expect(lines.map((line) => line.item.id)).toEqual(itemIds);
-    expect(lines.map((line) => line.item.inventoryNumber)).toEqual(itemIds.map((id) => `N-${id}`));
+    expect(lines.map((line) => line.item.nomenclatureNumber)).toEqual(
+      itemIds.map((id) => `N-${id}`),
+    );
   });
 
   it('applies saved choices of the same operation type only', async () => {

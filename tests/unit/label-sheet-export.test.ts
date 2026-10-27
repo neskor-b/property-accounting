@@ -15,7 +15,7 @@ import type { PageDto } from '../../src/shared/page';
 function card(id: string, overrides: Partial<InventorySummaryDto> = {}): InventorySummaryDto {
   return {
     id,
-    inventoryNumber: `N-${id}`,
+    nomenclatureNumber: `N-${id}`,
     name: `Назва ${id}`,
     unit: 'шт.',
     unitPriceMinor: 100,
@@ -68,7 +68,7 @@ function request(
 ): LabelsGenerateRequest {
   return {
     cards,
-    fields: ['INVENTORY_NUMBER', 'NAME'],
+    fields: ['NOMENCLATURE_NUMBER', 'NAME'],
     layout: 'STANDARD',
     ...overrides,
   };

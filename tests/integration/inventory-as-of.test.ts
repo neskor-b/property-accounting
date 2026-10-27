@@ -24,7 +24,7 @@ function fixture() {
     VALUES ('commissioning', 'Введення в експлуатацію', 'COMMISSION', 0);
     INSERT INTO locations (id, name) VALUES ('loc-1', 'Склад'), ('loc-2', 'Підрозділ');
     INSERT INTO responsible_people (id, name) VALUES ('p-1', 'Бачурний');
-    INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+    INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
     VALUES ('A', 'N-A', 'Майно А', 'шт.', 100), ('B', 'N-B', 'Майно Б', 'шт.', 250);
   `);
   const clock = {
@@ -232,7 +232,7 @@ describe('inventory as of a date', () => {
     expect(early.contradictions).toEqual([
       {
         inventoryItemId: 'A',
-        inventoryNumber: 'N-A',
+        nomenclatureNumber: 'N-A',
         name: 'Майно А',
         locationName: 'Склад',
         personName: null,

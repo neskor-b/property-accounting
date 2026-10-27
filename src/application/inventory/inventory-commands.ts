@@ -102,14 +102,14 @@ export class InventoryCommands<Transaction = unknown> {
     const selectable = this.checkSelectable(transaction, { card, stored: null });
     if (!selectable.ok) return selectable;
     if (
-      this.cards.inventoryNumberTaken(transaction, {
-        inventoryNumber: card.inventoryNumber,
+      this.cards.nomenclatureNumberTaken(transaction, {
+        nomenclatureNumber: card.nomenclatureNumber,
         exceptId: null,
       })
     ) {
       return err({
-        code: 'ACTIVE_INVENTORY_NUMBER_EXISTS',
-        message: 'Активна картка з таким інвентарним номером уже існує',
+        code: 'ACTIVE_NOMENCLATURE_NUMBER_EXISTS',
+        message: 'Активна картка з таким номенклатурним номером уже існує',
       });
     }
     const documentId = request.attachedDocumentId;
@@ -142,14 +142,14 @@ export class InventoryCommands<Transaction = unknown> {
         const selectable = this.checkSelectable(transaction, { card, stored });
         if (!selectable.ok) return selectable;
         if (
-          this.cards.inventoryNumberTaken(transaction, {
-            inventoryNumber: card.inventoryNumber,
+          this.cards.nomenclatureNumberTaken(transaction, {
+            nomenclatureNumber: card.nomenclatureNumber,
             exceptId: id,
           })
         ) {
           return err({
-            code: 'ACTIVE_INVENTORY_NUMBER_EXISTS',
-            message: 'Активна картка з таким інвентарним номером уже існує',
+            code: 'ACTIVE_NOMENCLATURE_NUMBER_EXISTS',
+            message: 'Активна картка з таким номенклатурним номером уже існує',
           });
         }
         if (!this.cards.update(transaction, { id, card, timestamp: this.system.now() })) {

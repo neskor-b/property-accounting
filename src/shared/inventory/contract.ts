@@ -32,7 +32,7 @@ export type InventoryServiceStateDto =
 
 export type InventorySummaryDto = {
   readonly id: string;
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;
@@ -130,7 +130,7 @@ export type InventoryExportOpenOutcomeDto = {
  * date earlier than the receipt it depends on. `quantityMilli` is negative. */
 export type InventoryAsOfContradictionDto = {
   readonly inventoryItemId: string;
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly name: string;
   readonly locationName: string;
   readonly personName: string | null;
@@ -169,7 +169,7 @@ export type InventoryTurnoverHolderDto = InventoryTurnoverFiguresDto & {
 /** A card with its shown holders; `figures` sums them, counting a missing value as zero. */
 export type InventoryTurnoverItemDto = {
   readonly inventoryItemId: string;
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;
@@ -244,7 +244,7 @@ const inventorySearchRequestSchema = z.strictObject({
   serviceState: serviceStateFilterSchema.optional(),
   positiveBalanceOnly: z.literal(true).optional(),
   balanceServiceState: z.enum(['STORED', 'IN_SERVICE']).optional(),
-  // Absent — by inventory number.
+  // Absent — by nomenclature number.
   sort: z
     .strictObject({ key: inventorySortKeySchema, direction: z.enum(['ASC', 'DESC']) })
     .optional(),
@@ -308,7 +308,7 @@ const inventoryOpenExportRequestSchema = z.strictObject({
 });
 
 const inventoryDetailsRequestSchema = z.strictObject({
-  inventoryNumber: z.string(),
+  nomenclatureNumber: z.string(),
   name: z.string(),
   unit: z.string(),
   unitPriceMinor: z.number().int().nonnegative().refine(Number.isSafeInteger),

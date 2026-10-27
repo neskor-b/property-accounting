@@ -251,7 +251,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
   }): Promise<string> {
     return unwrap(
       await inventory.commands.create({
-        inventoryNumber: card.number,
+        nomenclatureNumber: card.number,
         name: card.name,
         unit: card.unit,
         unitPriceMinor: card.priceMinor,

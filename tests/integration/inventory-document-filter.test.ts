@@ -17,7 +17,7 @@ function fixture() {
   seedConfiguration(sqlite);
   sqlite.exec(`
     INSERT INTO locations (id, name) VALUES ('loc-1', 'Склад');
-    INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+    INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
     VALUES ('A', 'N-A', 'Майно А', 'шт.', 100), ('B', 'N-B', 'Майно Б', 'шт.', 100),
            ('C', 'N-C', 'Майно В', 'шт.', 100), ('X', 'N-X', 'Стороннє', 'шт.', 100);
     INSERT INTO documents (id, document_type_id, status_id)

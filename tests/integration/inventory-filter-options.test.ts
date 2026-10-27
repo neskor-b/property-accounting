@@ -30,7 +30,7 @@ function fixture() {
     INSERT INTO accounting_books (id, name) VALUES ('b1', 'Книга 1'), ('b2', 'Книга 2');
     INSERT INTO inventory_categories (id, name) VALUES ('c1', 'Категорія 1');
     INSERT INTO inventory_sources (id, name) VALUES ('s1', 'Джерело 1');
-    INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor, book_id, is_active)
+    INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor, book_id, is_active)
     VALUES
       ('A', 'N-A', 'Майно А', 'шт.', 100, 'b1', 1),
       ('B', 'N-B', 'Майно Б', 'шт.', 100, 'b1', 1),
@@ -177,7 +177,7 @@ describe('inventory filter options as of a date', () => {
     seedConfiguration(sqlite);
     sqlite.exec(`
       INSERT INTO locations (id, name) VALUES ('loc-1', 'Склад'), ('loc-2', 'Підрозділ');
-      INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+      INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
       VALUES ('A', 'N-A', 'Майно А', 'шт.', 100);
     `);
     const clock = {

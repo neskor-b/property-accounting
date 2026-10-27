@@ -14,7 +14,7 @@ import { InventoryFilterChips } from '../../ui/InventoryFilterChips';
 import { InventoryFilterDrawer } from '../../ui/InventoryFilterDrawer';
 import { InventoryTable } from '../../ui/InventoryTable';
 
-const searchFieldLabel = 'Інвентарний номер або найменування';
+const searchFieldLabel = 'Номенклатурний номер або найменування';
 const exportFailureMessage = 'Не вдалося експортувати залишки на дату';
 
 function searchErrorMessage(error: Error | null): string {

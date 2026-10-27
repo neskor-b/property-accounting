@@ -19,7 +19,7 @@ afterEach(() => contexts.splice(0).forEach((context) => context.close()));
 const column = (index: number) => ({ kind: 'COLUMN' as const, column: index });
 const none = { kind: 'NONE' as const };
 const mapping = {
-  INVENTORY_NUMBER: column(0),
+  NOMENCLATURE_NUMBER: column(0),
   NAME: column(1),
   UNIT: column(2),
   PRICE: column(3),
@@ -73,9 +73,9 @@ async function fixture() {
   const inventory = createInventory(sqlite);
   const operations = createOperationCommands(createOperationFixture(sqlite));
 
-  async function seedCard(inventoryNumber: string, name: string, quantityMilli: number) {
+  async function seedCard(nomenclatureNumber: string, name: string, quantityMilli: number) {
     const card = await inventory.commands.create({
-      inventoryNumber,
+      nomenclatureNumber,
       name,
       unit: 'шт.',
       unitPriceMinor: 10000,
@@ -107,14 +107,14 @@ async function fixture() {
 const count = (sqlite: BetterSqlite3.Database, table: string): number =>
   (sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get() as { n: number }).n;
 
-const quantityOf = (sqlite: BetterSqlite3.Database, inventoryNumber: string): number =>
+const quantityOf = (sqlite: BetterSqlite3.Database, nomenclatureNumber: string): number =>
   (
     sqlite
       .prepare(
         `SELECT COALESCE(SUM(b.quantity_milli), 0) AS q FROM balances b
-         JOIN inventory_items i ON i.id = b.inventory_item_id WHERE i.inventory_number = ?`,
+         JOIN inventory_items i ON i.id = b.inventory_item_id WHERE i.nomenclature_number = ?`,
       )
-      .get(inventoryNumber) as { q: number }
+      .get(nomenclatureNumber) as { q: number }
   ).q;
 
 describe('ExcelImportCommands.commit — source', () => {
@@ -138,7 +138,7 @@ describe('ExcelImportCommands.commit — source', () => {
           `SELECT inventory_sources.name AS name FROM inventory_items
            JOIN inventory_item_sources ON inventory_item_sources.inventory_item_id = inventory_items.id
            JOIN inventory_sources ON inventory_sources.id = inventory_item_sources.source_id
-           WHERE inventory_items.inventory_number = 'INV-1'`,
+           WHERE inventory_items.nomenclature_number = 'INV-1'`,
         )
         .get(),
     ).toEqual({ name: 'Закупівля' });
@@ -175,7 +175,7 @@ describe('ExcelImportCommands.commit — new cards', () => {
     expect(count(sqlite, 'responsible_people')).toBe(1);
     expect(quantityOf(sqlite, 'INV-1')).toBe(3000);
     const price = sqlite
-      .prepare(`SELECT unit_price_minor AS p FROM inventory_items WHERE inventory_number = 'INV-1'`)
+      .prepare(`SELECT unit_price_minor AS p FROM inventory_items WHERE nomenclature_number = 'INV-1'`)
       .get() as { p: number };
     expect(price.p).toBe(123450);
   });

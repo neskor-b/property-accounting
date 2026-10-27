@@ -26,7 +26,7 @@ import type {
 const columns: SpreadsheetTable['columns'] = [
   { title: '№ п/п', width: 6 },
   { title: 'Найменування', width: 32 },
-  { title: 'Інвентарний номер', width: 18 },
+  { title: 'Номенклатурний номер', width: 18 },
   { title: 'Книга / Аркуш', width: 16 },
   { title: 'Категорія', width: 20 },
   { title: 'Джерело надходження', width: 20 },
@@ -179,7 +179,7 @@ export class InventoryExport {
       }
     });
     // Decision 132: only the position count and the value total — quantity never sums across
-    // units outside one inventory number, and the file is the worst place for an exception.
+    // units outside one nomenclature number, and the file is the worst place for an exception.
     const summaryRow: SpreadsheetRow = {
       role: 'TOTAL',
       cells: [
@@ -283,7 +283,7 @@ export class InventoryExport {
    * Decision 138, which revises 137: a card split across several balances is written as a
    * position row carrying its own subtotal, followed by one row per balance. The flat version
    * repeated the card's details on every row and read as unrelated duplicates of the same
-   * inventory number; the two levels say what the flat file could not — this is the position,
+   * nomenclature number; the two levels say what the flat file could not — this is the position,
    * and this is how it is spread.
    */
   private buildPositionRow(
@@ -291,14 +291,14 @@ export class InventoryExport {
     position: number,
     lines: readonly ExportLine[],
   ): readonly SpreadsheetCell[] {
-    // Summing quantity inside one inventory number is the one place §8.1 allows it: one card,
+    // Summing quantity inside one nomenclature number is the one place §8.1 allows it: one card,
     // one unit of measure.
     const quantityMilli = lines.reduce((sum, line) => sum + line.quantityMilli, 0);
     const valueMinor = lines.reduce((sum, line) => sum + line.valueMinor, 0);
     return [
       text(String(position)),
       text(row.name),
-      text(row.inventoryNumber),
+      text(row.nomenclatureNumber),
       text(`${row.bookName ?? '—'} / ${row.sheet ?? '—'}`),
       text(row.categoryName ?? '—'),
       text(row.sourceName ?? '—'),
@@ -340,7 +340,7 @@ export class InventoryExport {
     return [
       text(String(position)),
       text(row.name),
-      text(row.inventoryNumber),
+      text(row.nomenclatureNumber),
       text(`${row.bookName ?? '—'} / ${row.sheet ?? '—'}`),
       text(row.categoryName ?? '—'),
       text(row.sourceName ?? '—'),

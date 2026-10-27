@@ -5,5 +5,5 @@ import type { InventorySummaryDto } from '../../../shared/inventory/contract';
  * label is shown by the operation wizard in the consequences table.
  */
 export function formatInventoryItemLabel(item: InventorySummaryDto): string {
-  return `${item.inventoryNumber} — ${item.name}`;
+  return `${item.nomenclatureNumber} — ${item.name}`;
 }

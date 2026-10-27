@@ -3,7 +3,7 @@ import { defineTableColumns } from '../../../renderer/lib/table-columns';
 /** Column keys and header text of the inventory list; the table adds the holder-scope suffix. */
 export const inventoryColumns = defineTableColumns('inventory.list', {
   name: 'Найменування',
-  inventoryNumber: 'Інвентарний номер',
+  nomenclatureNumber: 'Номенклатурний номер',
   book: 'Книга',
   source: 'Джерело',
   quantity: 'Кількість',

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { groupSimilarNames, normalizeCardName } from '../../src/domain/data-quality/similar-names';
 
-const card = (id: string, inventoryNumber: string, name: string) => ({ id, inventoryNumber, name });
+const card = (id: string, nomenclatureNumber: string, name: string) => ({
+  id,
+  nomenclatureNumber,
+  name,
+});
 
 describe('normalizeCardName', () => {
   it('ignores case, punctuation, surrounding and repeated spaces', () => {
@@ -26,7 +30,7 @@ describe('normalizeCardName', () => {
 });
 
 describe('groupSimilarNames', () => {
-  it('groups cards of equal normalized names and orders cards by inventory number', () => {
+  it('groups cards of equal normalized names and orders cards by nomenclature number', () => {
     const groups = groupSimilarNames([
       card('b', 'N-2', 'стіл '),
       card('a', 'N-1', 'Стіл'),

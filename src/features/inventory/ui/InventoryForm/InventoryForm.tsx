@@ -83,10 +83,10 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
 // warning alone instead of every section of the form.
 function NumberOrPriceChangeWarning({ inventory }: { readonly inventory: InventoryCardDto }) {
   const { control } = useFormContext<InventoryDetailsFormInput>();
-  const inventoryNumber = useWatch({ control, name: 'inventoryNumber' });
+  const nomenclatureNumber = useWatch({ control, name: 'nomenclatureNumber' });
   const unitPrice = useWatch({ control, name: 'unitPrice' });
   const hasPriceOrNumberChange =
-    inventoryNumber !== inventory.inventoryNumber ||
+    nomenclatureNumber !== inventory.nomenclatureNumber ||
     unitPrice !== inventoryDetailsFormDefaults(inventory).unitPrice;
 
   return hasPriceOrNumberChange ? (

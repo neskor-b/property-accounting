@@ -27,10 +27,10 @@ export const rowActionKinds = [
 ] as const;
 export type RowActionKind = (typeof rowActionKinds)[number];
 
-/** `USE_CARD` names the card by its inventory number, one of the problem's candidates. */
+/** `USE_CARD` names the card by its nomenclature number, one of the problem's candidates. */
 export type RowAction =
   | { readonly kind: Exclude<RowActionKind, 'USE_CARD'> }
-  | { readonly kind: 'USE_CARD'; readonly inventoryNumber: string };
+  | { readonly kind: 'USE_CARD'; readonly nomenclatureNumber: string };
 
 /**
  * What an import does with a card already in the registry, unless told otherwise per row. The
@@ -104,7 +104,7 @@ export type RowProblemDetail =
   | { readonly kind: 'INVALID_NUMBER'; readonly failures: readonly NumberFailureDetail[] }
   | {
       readonly kind: 'EXISTING_CARD';
-      readonly inventoryNumber: string;
+      readonly nomenclatureNumber: string;
       readonly rows: readonly number[];
       readonly fileQuantityMilli: number;
       /** The holder's total (or the card's, when quantities are compared per card). */
@@ -122,14 +122,14 @@ export type RowProblemDetail =
     }
   | {
       readonly kind: 'CONFLICTS_WITH_EARLIER_ROW';
-      readonly inventoryNumber: string;
+      readonly nomenclatureNumber: string;
       readonly earlierRow: number;
       readonly file: CardDetails;
       readonly earlier: CardDetails;
     }
   | { readonly kind: 'POSSIBLE_DUPLICATE'; readonly candidates: readonly string[] }
   | { readonly kind: 'AMBIGUOUS_CARD'; readonly candidates: readonly string[] }
-  | { readonly kind: 'ARCHIVED_CARD'; readonly inventoryNumber: string }
+  | { readonly kind: 'ARCHIVED_CARD'; readonly nomenclatureNumber: string }
   | {
       readonly kind: 'INACTIVE_REFERENCE';
       readonly field: ReferenceField;
@@ -138,7 +138,7 @@ export type RowProblemDetail =
 
 export type RowProblem = {
   readonly row: number;
-  /** The row's inventory number or name, for the screen. */
+  /** The row's nomenclature number or name, for the screen. */
   readonly label: string;
   readonly actions: readonly RowActionKind[];
   readonly effective: RowAction;
@@ -168,7 +168,7 @@ export type NewReference = { readonly field: ReferenceField; readonly name: stri
 
 /** A card to create; a `null` number means the use case generates one. */
 export type NewCard = {
-  readonly inventoryNumber: string | null;
+  readonly nomenclatureNumber: string | null;
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;

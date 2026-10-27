@@ -88,6 +88,32 @@ export const schemaMigrations: readonly SchemaMigration[] = [
         ON inventory_item_sources(source_id);
     `,
   },
+  {
+    from: 8,
+    sql: `
+      ALTER TABLE inventory_items RENAME COLUMN inventory_number TO nomenclature_number;
+      DROP INDEX inventory_number_unique;
+      CREATE UNIQUE INDEX nomenclature_number_unique
+        ON inventory_items(nomenclature_number);
+
+      CREATE TABLE document_template_field_kinds_old AS
+        SELECT template_id, list_name, field_name, kind
+        FROM document_template_field_kinds;
+      DROP TABLE document_template_field_kinds;
+      CREATE TABLE document_template_field_kinds (
+        template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
+        list_name TEXT NOT NULL,
+        field_name TEXT NOT NULL,
+        kind TEXT NOT NULL CHECK (kind IN ('DATE','RESPONSIBLE_PERSON','LOCATION','ACCOUNTING_BOOK','DOCUMENT_REGISTER','INVENTORY_NAME','INVENTORY_NOMENCLATURE_NUMBER','INVENTORY_UNIT','INVENTORY_PRICE')),
+        PRIMARY KEY (template_id, list_name, field_name)
+      );
+      INSERT INTO document_template_field_kinds
+        SELECT template_id, list_name, field_name,
+          CASE kind WHEN 'INVENTORY_NUMBER' THEN 'INVENTORY_NOMENCLATURE_NUMBER' ELSE kind END
+        FROM document_template_field_kinds_old;
+      DROP TABLE document_template_field_kinds_old;
+    `,
+  },
 ];
 
 /** Whether a stamp is within the chain: the oldest migratable one up to the current one. */

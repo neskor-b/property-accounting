@@ -19,13 +19,13 @@ function candidatesOf(problem: RowProblem): readonly string[] {
 
 function optionValueOf(action: RowAction): string {
   return action.kind === 'USE_CARD'
-    ? `USE_CARD${useCardSeparator}${action.inventoryNumber}`
+    ? `USE_CARD${useCardSeparator}${action.nomenclatureNumber}`
     : action.kind;
 }
 
 function actionOf(optionValue: string): RowAction {
   if (optionValue.startsWith(`USE_CARD${useCardSeparator}`)) {
-    return { kind: 'USE_CARD', inventoryNumber: optionValue.slice('USE_CARD'.length + 1) };
+    return { kind: 'USE_CARD', nomenclatureNumber: optionValue.slice('USE_CARD'.length + 1) };
   }
   return { kind: optionValue as Exclude<RowAction['kind'], 'USE_CARD'> };
 }

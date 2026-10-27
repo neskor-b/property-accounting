@@ -21,7 +21,7 @@ export function DataQualityTargetLink({ target }: DataQualityTargetLinkProps) {
     case 'CARD':
       return (
         <Link to="/inventory/$inventoryId" params={{ inventoryId: target.inventoryItemId }}>
-          {target.inventoryNumber} · {target.name}
+          {target.nomenclatureNumber} · {target.name}
         </Link>
       );
     case 'PERSON':

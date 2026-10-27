@@ -64,7 +64,7 @@ function displayedValueMinor(inventory: InventorySummaryDto, scope: InventoryHol
 
 const sortKeyByColumn = {
   name: 'NAME',
-  inventoryNumber: 'NUMBER',
+  nomenclatureNumber: 'NUMBER',
   book: 'BOOK',
   quantity: 'QUANTITY',
   unitPrice: 'UNIT_PRICE',
@@ -116,11 +116,13 @@ function buildColumns(
       ),
     },
     {
-      title: inventoryColumns.labels.inventoryNumber,
-      ...sortColumn('inventoryNumber', sort),
-      render: (_: unknown, { inventoryNumber }) => (
-        <Typography.Text copyable={{ tooltips: `Скопіювати інвентарний номер ${inventoryNumber}` }}>
-          {inventoryNumber}
+      title: inventoryColumns.labels.nomenclatureNumber,
+      ...sortColumn('nomenclatureNumber', sort),
+      render: (_: unknown, { nomenclatureNumber }) => (
+        <Typography.Text
+          copyable={{ tooltips: `Скопіювати номенклатурний номер ${nomenclatureNumber}` }}
+        >
+          {nomenclatureNumber}
         </Typography.Text>
       ),
     },

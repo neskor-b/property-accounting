@@ -166,7 +166,7 @@ it('legacy same-date lines replay without losing journal rows', () => {
   expect(journal.lines).toEqual(original);
 });
 
-it('keeps different holders and inventory numbers separate', () => {
+it('keeps different holders and nomenclature numbers separate', () => {
   expect(
     applyBalanceStages(
       [],

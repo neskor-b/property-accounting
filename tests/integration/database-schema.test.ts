@@ -38,7 +38,7 @@ function seedBalanceReferences(context: DatabaseContext): void {
   context.sqlite
     .prepare(
       `INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor)
+        (id, nomenclature_number, name, unit, unit_price_minor)
         VALUES (?, ?, ?, ?, ?)`,
     )
     .run('inventory-a', '10001', 'Стіл', 'шт.', 120000);
@@ -50,7 +50,7 @@ function seedBalanceReferences(context: DatabaseContext): void {
 function seedInactiveActiveFlagRows(context: DatabaseContext): void {
   context.sqlite.exec(`
     INSERT INTO inventory_items
-      (id, inventory_number, name, unit, unit_price_minor, is_active)
+      (id, nomenclature_number, name, unit, unit_price_minor, is_active)
       VALUES ('inventory-active-flag', 'active-flag', 'Стіл', 'шт.', 120000, 0);
     INSERT INTO locations (id, name, is_active)
       VALUES ('location-active-flag', 'Склад', 0);
@@ -110,43 +110,43 @@ describe('database schema', () => {
     expect(getDatabasePath(userDataPath)).toBe(expectedPath);
   });
 
-  it('stores inventory numbers as text and rejects duplicate active numbers', () => {
+  it('stores nomenclature numbers as text and rejects duplicate active numbers', () => {
     const context = openTestDatabase();
     context.sqlite
       .prepare(
         `INSERT INTO inventory_items
-          (id, inventory_number, name, unit, unit_price_minor, is_active)
+          (id, nomenclature_number, name, unit, unit_price_minor, is_active)
           VALUES (?, ?, ?, ?, ?, 1)`,
       )
       .run('a', '11160641706814400000', 'Тренажер', 'к-т', 900000000);
 
     const stored = context.sqlite
       .prepare(
-        `SELECT inventory_number, typeof(inventory_number) AS storage_type
+        `SELECT nomenclature_number, typeof(nomenclature_number) AS storage_type
          FROM inventory_items WHERE id = ?`,
       )
-      .get('a') as { inventory_number: string; storage_type: string };
+      .get('a') as { nomenclature_number: string; storage_type: string };
 
     expect(stored).toEqual({
-      inventory_number: '11160641706814400000',
+      nomenclature_number: '11160641706814400000',
       storage_type: 'text',
     });
     expect(() =>
       context.sqlite
         .prepare(
           `INSERT INTO inventory_items
-            (id, inventory_number, name, unit, unit_price_minor, is_active)
+            (id, nomenclature_number, name, unit, unit_price_minor, is_active)
             VALUES (?, ?, ?, ?, ?, 1)`,
         )
         .run('b', '11160641706814400000', 'Дубль', 'к-т', 900000000),
     ).toThrow();
   });
 
-  it('rejects a reused inventory number even when the card is archived', () => {
+  it('rejects a reused nomenclature number even when the card is archived', () => {
     const context = openTestDatabase();
     const insertInventoryItem = context.sqlite.prepare(
       `INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor, is_active)
+        (id, nomenclature_number, name, unit, unit_price_minor, is_active)
         VALUES (?, ?, ?, ?, ?, ?)`,
     );
 
@@ -216,7 +216,7 @@ describe('database schema', () => {
       context.sqlite
         .prepare(
           `INSERT INTO inventory_items
-            (id, inventory_number, name, unit, unit_price_minor)
+            (id, nomenclature_number, name, unit, unit_price_minor)
             VALUES (?, ?, ?, ?, ?)`,
         )
         .run('fractional-price', '10003', 'Шафа', 'шт.', 125.5),
@@ -230,7 +230,7 @@ describe('database schema', () => {
       context.sqlite
         .prepare(
           `INSERT INTO inventory_items
-            (id, inventory_number, name, unit, unit_price_minor, book_id)
+            (id, nomenclature_number, name, unit, unit_price_minor, book_id)
             VALUES (?, ?, ?, ?, ?, ?)`,
         )
         .run('inventory-bad-book', '10004', 'Стелаж', 'шт.', 1000, 'no-such-book'),
@@ -662,7 +662,7 @@ describe('baseline schema', () => {
         'statuses',
         'balance_share_unique',
         'operation_lines_service_operation_idx',
-        'inventory_number_unique',
+        'nomenclature_number_unique',
         'operation_type_name_unique',
         'operation_posted_at_insert_valid',
         'operation_posted_at_update_valid',
@@ -760,7 +760,7 @@ describe('baseline schema', () => {
       INSERT INTO legacy_records VALUES ('retained', 'original');
     `);
     const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
-    expect(SCHEMA_STAMP).toBe(8);
+    expect(SCHEMA_STAMP).toBe(9);
     expect(() => createSchema(sqlite)).toThrow(/несумісн/);
     expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(
       schema,

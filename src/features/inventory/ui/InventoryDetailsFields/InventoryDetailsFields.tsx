@@ -7,14 +7,16 @@ import type { InventoryDetailsFormInput } from '../../model/inventory-form-schem
 const Field = formFieldFor<InventoryDetailsFormInput>();
 
 type InventoryDetailsFieldsProps = {
-  readonly onGenerateInventoryNumber?: () => void;
+  readonly onGenerateNomenclatureNumber?: () => void;
 };
 
 /**
  * The eight requisites the card's edit form and the creation form both show (§4.1), already split
  * into their two sections. Reads the surrounding `FormProvider`.
  */
-export function InventoryDetailsFields({ onGenerateInventoryNumber }: InventoryDetailsFieldsProps) {
+export function InventoryDetailsFields({
+  onGenerateNomenclatureNumber,
+}: InventoryDetailsFieldsProps) {
   return (
     <>
       <FormSection
@@ -23,17 +25,22 @@ export function InventoryDetailsFields({ onGenerateInventoryNumber }: InventoryD
       >
         <Row gutter={16}>
           <Col span={12}>
-            <Field name="inventoryNumber" id="inventory-number" label="Інвентарний номер" required>
+            <Field
+              name="nomenclatureNumber"
+              id="nomenclature-number"
+              label="Номенклатурний номер"
+              required
+            >
               {(field) => {
-                const input = <Input id="inventory-number" {...field} />;
+                const input = <Input id="nomenclature-number" {...field} />;
 
-                return onGenerateInventoryNumber ? (
+                return onGenerateNomenclatureNumber ? (
                   <Space.Compact block>
                     {input}
                     <Button
                       htmlType="button"
                       disabled={field.value.trim().length > 0}
-                      onClick={onGenerateInventoryNumber}
+                      onClick={onGenerateNomenclatureNumber}
                     >
                       Згенерувати
                     </Button>

@@ -11,7 +11,7 @@ type AsOfContradictionsAlertProps = {
 
 function shareLabel(share: InventoryAsOfContradictionDto): string {
   return [
-    share.inventoryNumber,
+    share.nomenclatureNumber,
     share.name,
     share.locationName,
     share.personName,

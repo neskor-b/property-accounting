@@ -183,7 +183,7 @@ function selectLinkedOperationLines(
   return sqlite
     .prepare(
       `SELECT operation_lines.inventory_item_id AS inventoryItemId,
-              inventory_items.inventory_number AS inventoryNumber,
+              inventory_items.nomenclature_number AS nomenclatureNumber,
               inventory_items.name AS inventoryName,
               inventory_items.unit,
               operation_lines.quantity_milli AS quantityMilli,

@@ -1,7 +1,7 @@
 /** A card as the similar-name check sees it: identity, number for ordering, and the name. */
 export type NamedCard = {
   readonly id: string;
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly name: string;
 };
 
@@ -28,7 +28,7 @@ export function normalizeCardName(name: string): string {
 
 /**
  * Groups of two or more cards with equal normalized names, ordered by that name, the cards of a
- * group by inventory number. A name that normalizes to nothing joins no group.
+ * group by nomenclature number. A name that normalizes to nothing joins no group.
  */
 export function groupSimilarNames(cards: readonly NamedCard[]): SimilarNameGroup[] {
   const byName = new Map<string, NamedCard[]>();
@@ -42,7 +42,7 @@ export function groupSimilarNames(cards: readonly NamedCard[]): SimilarNameGroup
     .sort(([left], [right]) => left.localeCompare(right, 'uk'))
     .map(([, members]) => ({
       cards: [...members].sort((left, right) =>
-        left.inventoryNumber.localeCompare(right.inventoryNumber, 'uk'),
+        left.nomenclatureNumber.localeCompare(right.nomenclatureNumber, 'uk'),
       ),
     }));
 }

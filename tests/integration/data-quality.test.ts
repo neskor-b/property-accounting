@@ -16,16 +16,16 @@ function fixture(options: { seeded?: boolean } = {}) {
   const reader = new SqliteDataQualityReader(sqlite, new SqliteReferenceUsageReader(sqlite));
   const card = (
     id: string,
-    inventoryNumber: string,
+    nomenclatureNumber: string,
     name: string,
     extra: { priceMinor?: number; active?: boolean } = {},
   ) =>
     sqlite
       .prepare(
-        `INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor, is_active)
+        `INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor, is_active)
          VALUES (?, ?, ?, 'шт.', ?, ?)`,
       )
-      .run(id, inventoryNumber, name, extra.priceMinor ?? 100, extra.active === false ? 0 : 1);
+      .run(id, nomenclatureNumber, name, extra.priceMinor ?? 100, extra.active === false ? 0 : 1);
   return { sqlite, reader, card };
 }
 
@@ -68,7 +68,7 @@ describe('data quality reader', () => {
     sqlite.exec(`UPDATE inventory_items SET book_id = 'book' WHERE id = 'b'`);
 
     expect(itemsOf(reader, 'CARD_WITHOUT_ACCOUNTING_BOOK')).toEqual([
-      { kind: 'CARD', inventoryItemId: 'a', inventoryNumber: 'N-A', name: 'Без книги' },
+      { kind: 'CARD', inventoryItemId: 'a', nomenclatureNumber: 'N-A', name: 'Без книги' },
     ]);
   });
 
@@ -83,7 +83,7 @@ describe('data quality reader', () => {
     );
 
     expect(itemsOf(reader, 'CARD_WITHOUT_CATEGORY')).toEqual([
-      { kind: 'CARD', inventoryItemId: 'a', inventoryNumber: 'N-A', name: 'Без категорії' },
+      { kind: 'CARD', inventoryItemId: 'a', nomenclatureNumber: 'N-A', name: 'Без категорії' },
     ]);
   });
 
@@ -98,7 +98,7 @@ describe('data quality reader', () => {
     );
 
     expect(itemsOf(reader, 'CARD_WITHOUT_SOURCE')).toEqual([
-      { kind: 'CARD', inventoryItemId: 'a', inventoryNumber: 'N-A', name: 'Без джерела' },
+      { kind: 'CARD', inventoryItemId: 'a', nomenclatureNumber: 'N-A', name: 'Без джерела' },
     ]);
   });
 

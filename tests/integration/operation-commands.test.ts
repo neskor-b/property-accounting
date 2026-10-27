@@ -26,7 +26,7 @@ function openSeededDatabase(): Database {
   contexts.push(context);
   seedConfiguration(context.sqlite);
   context.sqlite.exec(`
-    INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+    INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
     VALUES ('inventory-a', '10001', 'Стіл', 'шт.', 120000);
     INSERT INTO locations (id, name) VALUES ('warehouse', 'Склад');
   `);

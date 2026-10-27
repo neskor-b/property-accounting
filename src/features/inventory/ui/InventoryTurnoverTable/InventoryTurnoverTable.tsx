@@ -89,7 +89,7 @@ function IdentityCell({ row }: { readonly row: TurnoverTreeRow }) {
         )}
       </span>
       <span className={styles.meta}>
-        {isCard ? `${row.inventoryNumber} · ${row.unit}` : row.holderLabel}
+        {isCard ? `${row.nomenclatureNumber} · ${row.unit}` : row.holderLabel}
       </span>
       {isCard && row.holderLabel !== null ? (
         <span className={styles.meta}>{row.holderLabel}</span>

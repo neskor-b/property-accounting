@@ -56,7 +56,7 @@ export function LabelCards() {
         .filter((card) => !present.has(card.id))
         .map((card) => ({
           inventoryItemId: card.id,
-          inventoryNumber: card.inventoryNumber,
+          nomenclatureNumber: card.nomenclatureNumber,
           name: card.name,
           copies: 1,
         })),
@@ -132,7 +132,7 @@ export function LabelCards() {
           ),
         }}
         columns={[
-          { title: 'Інвентарний номер', dataIndex: 'inventoryNumber', width: 200 },
+          { title: 'Номенклатурний номер', dataIndex: 'nomenclatureNumber', width: 200 },
           { title: 'Назва', dataIndex: 'name' },
           {
             title: 'Копій',
@@ -146,7 +146,7 @@ export function LabelCards() {
                 {(field) => (
                   <InputNumber
                     id={`label-copies-${row.id}`}
-                    aria-label={`Копій для ${row.inventoryNumber}`}
+                    aria-label={`Копій для ${row.nomenclatureNumber}`}
                     min={1}
                     max={maxLabelCopies}
                     precision={0}
@@ -164,7 +164,7 @@ export function LabelCards() {
             render: (_, row) => (
               <Button
                 type="link"
-                aria-label={`Прибрати ${row.inventoryNumber}`}
+                aria-label={`Прибрати ${row.nomenclatureNumber}`}
                 onClick={() => remove(rowIndex(row.id))}
               >
                 Прибрати

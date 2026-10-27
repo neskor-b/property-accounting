@@ -39,7 +39,7 @@ const tableBodyMaxHeight = 'calc(100vh - 380px)';
 const tableBodyMaxHeightWithChips = 'calc(100vh - 425px)';
 
 const columns: ColumnsType<InventorySummaryDto> = [
-  { title: 'Інвентарний номер', dataIndex: 'inventoryNumber', width: 180 },
+  { title: 'Номенклатурний номер', dataIndex: 'nomenclatureNumber', width: 180 },
   { title: 'Назва', dataIndex: 'name' },
   { title: 'Од. виміру', dataIndex: 'unit', width: 110 },
 ];
@@ -138,7 +138,7 @@ function PickerModal({ onCancel, onPick, offersHolderQuantity }: Omit<Props, 'op
       <Flex gap="small" style={{ marginBottom: 12 }}>
         <Input.Search
           aria-label="Пошук майна"
-          placeholder="Пошук за назвою або інвентарним номером"
+          placeholder="Пошук за назвою або номенклатурним номером"
           allowClear
           autoFocus
           onSearch={(value) => {

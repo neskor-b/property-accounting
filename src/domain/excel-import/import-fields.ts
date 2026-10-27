@@ -6,7 +6,7 @@
 import { foldName } from './import-cell';
 
 export const importFields = [
-  'INVENTORY_NUMBER',
+  'NOMENCLATURE_NUMBER',
   'NAME',
   'UNIT',
   'PRICE',
@@ -41,7 +41,7 @@ export type ColumnMapping = Readonly<Record<ImportField, FieldSource>>;
 const none: FieldSource = { kind: 'NONE' };
 
 export const emptyMapping: ColumnMapping = {
-  INVENTORY_NUMBER: none,
+  NOMENCLATURE_NUMBER: none,
   NAME: none,
   UNIT: none,
   PRICE: none,
@@ -59,18 +59,18 @@ export const fixedValueFields: readonly ImportField[] = ['LOCATION', 'PERSON', '
 
 export type ImportMode = 'RECONCILE' | 'IMPORT';
 
-/** A field still unmapped, or `IDENTITY` — neither an inventory number nor a name is mapped. */
+/** A field still unmapped, or `IDENTITY` — neither an nomenclature number nor a name is mapped. */
 export type MappingGap = ImportField | 'IDENTITY';
 
 /**
- * What a mode still needs: reconciliation needs a quantity and an inventory number or a name;
+ * What a mode still needs: reconciliation needs a quantity and an nomenclature number or a name;
  * import needs name, unit, price, quantity and a location (a column or one fixed value).
  */
 export function missingMappings(mapping: ColumnMapping, mode: ImportMode): readonly MappingGap[] {
   const gaps: MappingGap[] = [];
   if (mapping.QUANTITY.kind !== 'COLUMN') gaps.push('QUANTITY');
   if (mode === 'RECONCILE') {
-    if (mapping.INVENTORY_NUMBER.kind !== 'COLUMN' && mapping.NAME.kind !== 'COLUMN') {
+    if (mapping.NOMENCLATURE_NUMBER.kind !== 'COLUMN' && mapping.NAME.kind !== 'COLUMN') {
       gaps.push('IDENTITY');
     }
     return gaps;
@@ -92,16 +92,25 @@ export function isHolderLevel(mapping: ColumnMapping): boolean {
 }
 
 const headingSynonyms: Readonly<Record<ImportField, readonly string[]>> = {
-  INVENTORY_NUMBER: [
+  NOMENCLATURE_NUMBER: [
+    'номенклатурний номер',
+    'номенклатурний №',
+    'номенклатурний',
+    'номенкл. номер',
+    'номенкл. №',
+    'номенкл №',
+    'номенкл.номер',
+    'номенкл',
     'інвентарний номер',
+    'інвентарний №',
+    'інвентарний',
     'інв. номер',
     'інв. №',
     'інв №',
     'інв.номер',
-    'інвентарний №',
-    'інвентарний',
     'інв',
     'номер',
+    'nomenclature number',
     'inventory number',
   ],
   NAME: ['найменування', 'найменування майна', 'назва', 'назва майна', 'майно', 'name'],
@@ -149,7 +158,7 @@ export function suggestMapping(headers: readonly string[]): ColumnMapping {
     return { kind: 'COLUMN', column };
   };
   return {
-    INVENTORY_NUMBER: pick('INVENTORY_NUMBER'),
+    NOMENCLATURE_NUMBER: pick('NOMENCLATURE_NUMBER'),
     NAME: pick('NAME'),
     UNIT: pick('UNIT'),
     PRICE: pick('PRICE'),

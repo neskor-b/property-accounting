@@ -16,7 +16,7 @@ export type TurnoverTreeRow = {
   readonly inventoryItemId: string;
   /** The card's name, or the holder's place. */
   readonly label: string;
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly unit: string;
   /** The holder's person, or the whole holder («Склад · Бачурний») of a single-holder card. */
   readonly holderLabel: string | null;
@@ -39,7 +39,7 @@ export function turnoverTreeRows(items: readonly InventoryTurnoverItemDto[]): Tu
       kind: 'CARD' as const,
       inventoryItemId: item.inventoryItemId,
       label: item.name,
-      inventoryNumber: item.inventoryNumber,
+      nomenclatureNumber: item.nomenclatureNumber,
       unit: item.unit,
       figures: item.figures,
       hasContradiction: item.hasContradiction,
@@ -60,7 +60,7 @@ export function turnoverTreeRows(items: readonly InventoryTurnoverItemDto[]): Tu
         kind: 'HOLDER',
         inventoryItemId: item.inventoryItemId,
         label: holder.locationName,
-        inventoryNumber: item.inventoryNumber,
+        nomenclatureNumber: item.nomenclatureNumber,
         unit: item.unit,
         holderLabel: personLabel(holder),
         figures: holder,

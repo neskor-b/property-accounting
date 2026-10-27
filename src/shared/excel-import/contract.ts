@@ -67,7 +67,7 @@ export const sampleRowCount = 5;
 
 /** The field names as the mapping screen and the problem list show them. */
 export const importFieldTitles: Readonly<Record<ImportField, string>> = {
-  INVENTORY_NUMBER: 'Інвентарний номер',
+  NOMENCLATURE_NUMBER: 'Номенклатурний номер',
   NAME: 'Найменування',
   UNIT: 'Одиниця виміру',
   PRICE: 'Ціна за одиницю',
@@ -91,7 +91,7 @@ const fieldSourceSchema = z.discriminatedUnion('kind', [
 ]);
 
 const mappingShape = z.strictObject({
-  INVENTORY_NUMBER: fieldSourceSchema,
+  NOMENCLATURE_NUMBER: fieldSourceSchema,
   NAME: fieldSourceSchema,
   UNIT: fieldSourceSchema,
   PRICE: fieldSourceSchema,
@@ -133,7 +133,7 @@ const rowActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('SET_TO_FILE') }),
   z.strictObject({ kind: z.literal('USE_FIRST_ROW') }),
   z.strictObject({ kind: z.literal('CREATE_NEW_CARD') }),
-  z.strictObject({ kind: z.literal('USE_CARD'), inventoryNumber: z.string().min(1).max(200) }),
+  z.strictObject({ kind: z.literal('USE_CARD'), nomenclatureNumber: z.string().min(1).max(200) }),
 ]);
 
 const referenceActionSchema = z.discriminatedUnion('kind', [

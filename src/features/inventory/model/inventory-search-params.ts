@@ -21,7 +21,7 @@ export const inventorySearchParamsSchema = z.object({
   // `search: { page: 'x' }` still compiles); kept because URL search values always arrive
   // as strings before Zod runs, and `.catch(1)` keeps the runtime value safe regardless.
   page: z.coerce.number().int().positive().catch(1).default(1),
-  // Absent — by inventory number. A direction without a key is meaningless, so it is read only
+  // Absent — by nomenclature number. A direction without a key is meaningless, so it is read only
   // together with `sortKey`.
   sortKey: z
     .enum(['NAME', 'NUMBER', 'BOOK', 'QUANTITY', 'UNIT_PRICE', 'VALUE'])

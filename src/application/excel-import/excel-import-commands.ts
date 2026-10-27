@@ -54,7 +54,7 @@ export class ExcelImportCommands<Transaction> {
       >;
       readonly system: {
         readonly createId: () => string;
-        readonly createInventoryNumber: () => string;
+        readonly createNomenclatureNumber: () => string;
       };
     },
   ) {}
@@ -147,7 +147,7 @@ export class ExcelImportCommands<Transaction> {
       const created = cards.createInTransaction(transaction, {
         id,
         request: {
-          inventoryNumber: card.inventoryNumber ?? system.createInventoryNumber(),
+          nomenclatureNumber: card.nomenclatureNumber ?? system.createNomenclatureNumber(),
           name: card.name,
           unit: card.unit,
           unitPriceMinor: card.unitPriceMinor,

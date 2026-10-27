@@ -18,7 +18,7 @@ export type UnusedReferenceKind =
 export type DataQualityCardDto = {
   readonly kind: 'CARD';
   readonly inventoryItemId: string;
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly name: string;
 };
 

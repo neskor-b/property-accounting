@@ -64,7 +64,7 @@ function setup(cardDay = today) {
     const id = `card-${sequence}`;
     sqlite
       .prepare(
-        `INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor) VALUES (?, ?, ?, 'шт.', 1000)`,
+        `INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor) VALUES (?, ?, ?, 'шт.', 1000)`,
       )
       .run(id, `N-${sequence}`, name);
     return id;
@@ -534,7 +534,7 @@ function createWriteServices() {
 }
 
 const details = {
-  inventoryNumber: 'INV-1',
+  nomenclatureNumber: 'INV-1',
   name: 'Шафа',
   unit: 'шт.',
   unitPriceMinor: 5000,
@@ -627,7 +627,7 @@ describe('card writes with category', () => {
     });
   });
 
-  it('refuses a taken inventory number, archived cards included', async () => {
+  it('refuses a taken nomenclature number, archived cards included', async () => {
     const { inventory, sqlite } = createWriteServices();
     const first = await inventory.commands.create(create());
     if (!first.ok) throw new Error('fixture');
@@ -635,7 +635,7 @@ describe('card writes with category', () => {
 
     expect(await inventory.commands.create(create())).toMatchObject({
       ok: false,
-      error: { code: 'ACTIVE_INVENTORY_NUMBER_EXISTS' },
+      error: { code: 'ACTIVE_NOMENCLATURE_NUMBER_EXISTS' },
     });
     expect(cardCount(sqlite)).toBe(1);
   });

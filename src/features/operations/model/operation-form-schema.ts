@@ -103,7 +103,7 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
           context.addIssue({
             code: 'custom',
             path: ['lines', index, 'inventoryItemId'],
-            message: 'Оберіть інвентарний номер',
+            message: 'Оберіть номенклатурний номер',
           });
         } else if (seenShares.has(shareKey)) {
           context.addIssue({

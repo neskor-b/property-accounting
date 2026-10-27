@@ -27,7 +27,7 @@ export type ReconcileStatus =
 export type ReconcileLine = {
   readonly status: ReconcileStatus;
   /** The card's number, or the file's when the card is unknown; `''` when neither has one. */
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly name: string;
   readonly unit: string;
   readonly holder: { readonly location: string; readonly person: string } | null;
@@ -68,7 +68,7 @@ export type ReconcileCounts = {
 };
 
 export type RegistryOnlyCard = {
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly name: string;
   readonly unit: string;
   readonly quantityMilli: number;
@@ -145,7 +145,7 @@ function sum(balances: readonly HolderBalance[]): number {
 
 function identityKey(identity: StatementIdentity): string {
   return [
-    identity.inventoryNumber,
+    identity.nomenclatureNumber,
     foldName(identity.name),
     foldName(identity.unit),
     identity.priceMinor ?? '',
@@ -177,7 +177,7 @@ export function reconcileStatement(input: {
 
   for (const row of input.rows) {
     const identity = identityOf(row);
-    const label = identity.inventoryNumber || identity.name;
+    const label = identity.nomenclatureNumber || identity.name;
     if (label === '') {
       unreadable.push({ row: row.row, label: `Рядок ${row.row}`, reason: 'MISSING_IDENTITY' });
       continue;
@@ -231,12 +231,12 @@ export function reconcileStatement(input: {
       lines.push({
         ...base,
         status: 'ONLY_IN_FILE',
-        inventoryNumber: identity.inventoryNumber,
+        nomenclatureNumber: identity.nomenclatureNumber,
         name: identity.name,
         unit: identity.unit,
         systemQuantityMilli: 0,
         differenceMilli: group.fileQuantityMilli,
-        similar: match.similar.map((similar) => similar.inventoryNumber),
+        similar: match.similar.map((similar) => similar.nomenclatureNumber),
       });
       continue;
     }
@@ -245,12 +245,12 @@ export function reconcileStatement(input: {
       lines.push({
         ...base,
         status: 'AMBIGUOUS',
-        inventoryNumber: '',
+        nomenclatureNumber: '',
         name: identity.name,
         unit: identity.unit,
         systemQuantityMilli: 0,
         differenceMilli: group.fileQuantityMilli,
-        candidates: match.candidates.map((candidate) => candidate.inventoryNumber),
+        candidates: match.candidates.map((candidate) => candidate.nomenclatureNumber),
       });
       continue;
     }
@@ -259,11 +259,11 @@ export function reconcileStatement(input: {
     const balances = balancesOf.get(card.id) ?? [];
     const common = {
       ...base,
-      inventoryNumber: card.inventoryNumber,
+      nomenclatureNumber: card.nomenclatureNumber,
       name: card.name,
       unit: card.unit,
       nameDiffers:
-        identity.inventoryNumber !== '' &&
+        identity.nomenclatureNumber !== '' &&
         identity.name !== '' &&
         foldName(identity.name) !== foldName(card.name),
     };
@@ -304,7 +304,7 @@ export function reconcileStatement(input: {
         if (holders.some((holder) => holder.known && holderMatches(balance, holder))) continue;
         lines.push({
           status: 'SYSTEM_MORE',
-          inventoryNumber: card.inventoryNumber,
+          nomenclatureNumber: card.nomenclatureNumber,
           name: card.name,
           unit: card.unit,
           holder: {
@@ -337,13 +337,13 @@ export function reconcileStatement(input: {
   const duplicates = [...groups.values()]
     .filter((group) => group.rows.length > 1)
     .map((group) => ({
-      label: group.identity.inventoryNumber || group.identity.name,
+      label: group.identity.nomenclatureNumber || group.identity.name,
       rows: group.rows,
     }));
   const registryOnly: RegistryOnlyCard[] = catalog.cards
     .filter((card) => card.isActive && !touchedCards.has(card.id))
     .map((card) => ({
-      inventoryNumber: card.inventoryNumber,
+      nomenclatureNumber: card.nomenclatureNumber,
       name: card.name,
       unit: card.unit,
       quantityMilli: sum(balancesOf.get(card.id) ?? []),

@@ -12,8 +12,8 @@ import type { InventoryDetailsFormInput } from './inventory-form-schema';
 // exists", and the code alone cannot tell them apart. An unmapped code falls through to a generic
 // toast, which stays correct for both cases.
 const detailsFieldByFailureCode: Readonly<Record<string, keyof InventoryDetailsFormInput>> = {
-  INVENTORY_NUMBER_REQUIRED: 'inventoryNumber',
-  ACTIVE_INVENTORY_NUMBER_EXISTS: 'inventoryNumber',
+  NOMENCLATURE_NUMBER_REQUIRED: 'nomenclatureNumber',
+  ACTIVE_NOMENCLATURE_NUMBER_EXISTS: 'nomenclatureNumber',
   INVENTORY_NAME_REQUIRED: 'name',
   INVENTORY_UNIT_REQUIRED: 'unit',
   INVENTORY_PRICE_INVALID: 'unitPrice',

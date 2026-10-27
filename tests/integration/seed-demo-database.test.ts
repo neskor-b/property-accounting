@@ -177,7 +177,7 @@ describe('seedDemoDatabase', () => {
          FROM balances
          JOIN inventory_items ON inventory_items.id = balances.inventory_item_id
          JOIN responsible_people ON responsible_people.id = balances.responsible_person_id
-         WHERE inventory_items.inventory_number = '1001' AND responsible_people.name = 'Олена Коваль'
+         WHERE inventory_items.nomenclature_number = '1001' AND responsible_people.name = 'Олена Коваль'
            AND balances.served_since IS NOT NULL
          ORDER BY balances.served_since`,
       )

@@ -28,7 +28,7 @@ export type DocumentDto = {
 
 export type LinkedOperationLineDto = {
   readonly inventoryItemId: string;
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly inventoryName: string;
   readonly unit: string;
   readonly quantityMilli: number;

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { createGeneratedInventoryNumber } from '../../src/infrastructure/excel-import/generated-inventory-number';
+import { createGeneratedNomenclatureNumber } from '../../src/infrastructure/excel-import/generated-nomenclature-number';
 
-describe('createGeneratedInventoryNumber', () => {
+describe('createGeneratedNomenclatureNumber', () => {
   it('produces a readable GEN-INV number and does not repeat', () => {
-    const numbers = Array.from({ length: 50 }, createGeneratedInventoryNumber);
+    const numbers = Array.from({ length: 50 }, createGeneratedNomenclatureNumber);
     for (const number of numbers) {
       expect(number).toMatch(/^GEN-INV-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/u);
     }

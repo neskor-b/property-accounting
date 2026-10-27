@@ -79,7 +79,7 @@ type InventoryDocumentRow = Omit<InventoryDocumentDto, 'isSigned' | 'isManuallyL
  * value is ordered by price × quantity, which is monotone with the rounded line total. */
 const inventorySortTerms = {
   NAME: ['catalog_casefold(inventory_items.name)'],
-  NUMBER: ['inventory_items.inventory_number'],
+  NUMBER: ['inventory_items.nomenclature_number'],
   BOOK: ['catalog_casefold(accounting_books.name)', 'catalog_casefold(inventory_items.sheet)'],
   QUANTITY: ['totalQuantityMilli'],
   UNIT_PRICE: ['inventory_items.unit_price_minor'],
@@ -139,7 +139,7 @@ function inventoryOrderBy(sort: InventorySearchRequest['sort']): string {
   const terms = sort ? inventorySortTerms[sort.key] : [];
   return [
     ...terms.map((term) => `${term} ${direction}`),
-    'inventory_items.inventory_number',
+    'inventory_items.nomenclature_number',
     'inventory_items.id',
   ].join(', ');
 }
@@ -213,7 +213,7 @@ export class SqliteInventoryReader implements InventoryReader {
     return `
     SELECT
       inventory_items.id,
-      inventory_items.inventory_number AS inventoryNumber,
+      inventory_items.nomenclature_number AS nomenclatureNumber,
       inventory_items.name,
       inventory_items.unit,
       inventory_items.unit_price_minor AS unitPriceMinor,
@@ -285,7 +285,7 @@ export class SqliteInventoryReader implements InventoryReader {
             `${this.inventoryRowSelect}
              ${where}
              GROUP BY inventory_items.id
-             ORDER BY inventory_items.inventory_number, inventory_items.id`,
+             ORDER BY inventory_items.nomenclature_number, inventory_items.id`,
           )
           .all(...parameters) as InventoryRow[];
         const items = this.applyHolderTotals(this.summaries(rows), {
@@ -343,7 +343,7 @@ export class SqliteInventoryReader implements InventoryReader {
 
   /**
    * The cards the card-level filters select — search text, book and sheet, category, document and
-   * state — in inventory-number order, with no balance condition: a card with nothing left may
+   * state — in nomenclature-number order, with no balance condition: a card with nothing left may
    * still have turned over in a period. Holder and service filters are not read. A storage error
    * is thrown; the caller wraps the read.
    */
@@ -367,13 +367,13 @@ export class SqliteInventoryReader implements InventoryReader {
     return this.sqlite
       .prepare(
         `SELECT inventory_items.id AS id,
-                inventory_items.inventory_number AS inventoryNumber,
+                inventory_items.nomenclature_number AS nomenclatureNumber,
                 inventory_items.name AS name,
                 inventory_items.unit AS unit,
                 inventory_items.unit_price_minor AS unitPriceMinor
          FROM inventory_items
          ${where}
-         ORDER BY inventory_items.inventory_number, inventory_items.id`,
+         ORDER BY inventory_items.nomenclature_number, inventory_items.id`,
       )
       .all(...parameters) as InventoryTurnoverCard[];
   }
@@ -500,7 +500,7 @@ export class SqliteInventoryReader implements InventoryReader {
       .prepare(
         `SELECT
            inventory_items.id,
-           inventory_items.inventory_number AS inventoryNumber,
+           inventory_items.nomenclature_number AS nomenclatureNumber,
            inventory_items.name,
            inventory_items.unit,
            inventory_items.unit_price_minor AS unitPriceMinor,
@@ -567,7 +567,7 @@ export class SqliteInventoryReader implements InventoryReader {
     }
     if (query.query.length > 0) {
       clauses.push(`(
-        catalog_casefold(inventory_items.inventory_number) LIKE catalog_casefold(?)
+        catalog_casefold(inventory_items.nomenclature_number) LIKE catalog_casefold(?)
         OR catalog_casefold(inventory_items.name) LIKE catalog_casefold(?)
       )`);
       parameters.push(`%${query.query}%`, `%${query.query}%`);

@@ -39,7 +39,7 @@ const accountingErrors = {
   }),
   inventoryItemIdRequired: (): DomainError => ({
     code: 'INVENTORY_ITEM_ID_REQUIRED',
-    message: 'Інвентарний номер є обов’язковим',
+    message: 'Номенклатурний номер є обов’язковим',
   }),
   duplicateShare: (): DomainError => ({
     code: 'DUPLICATE_SHARE',

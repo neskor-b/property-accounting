@@ -89,7 +89,7 @@ const creators: Record<string, () => Promise<void>> = {
   'inventory card': async () => {
     must(
       await createInventory(context.sqlite).commands.create({
-        inventoryNumber: '1',
+        nomenclatureNumber: '1',
         name: 'Стіл',
         unit: 'шт',
         unitPriceMinor: 100,

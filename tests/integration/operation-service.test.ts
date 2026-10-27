@@ -32,7 +32,7 @@ function openTestDatabase(): DatabaseContext {
 function seedAccountingReferences(context: DatabaseContext): void {
   context.sqlite.exec(`
     INSERT INTO inventory_items
-      (id, inventory_number, name, unit, unit_price_minor)
+      (id, nomenclature_number, name, unit, unit_price_minor)
     VALUES
       ('inventory-a', '10001', 'Стіл', 'шт.', 120000),
       ('inventory-b', '10002', 'Шафа', 'шт.', 180000);

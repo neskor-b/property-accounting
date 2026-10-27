@@ -16,7 +16,7 @@ const handle = ((channel: { name: string }, handler: Handler) => {
 const column = (index: number) => ({ kind: 'COLUMN' as const, column: index });
 const none = { kind: 'NONE' as const };
 const mapping = {
-  INVENTORY_NUMBER: column(0),
+  NOMENCLATURE_NUMBER: column(0),
   NAME: column(1),
   UNIT: column(2),
   PRICE: column(3),

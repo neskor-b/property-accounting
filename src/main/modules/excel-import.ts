@@ -13,7 +13,7 @@ import {
 import { SqliteLocationAssignmentWriter } from '../../infrastructure/database/locations/sqlite-location-assignment-writer';
 import { SqliteOperationTypeReader } from '../../infrastructure/database/operation-types/sqlite-operation-type-reader';
 import { SqliteReferenceStore } from '../../infrastructure/database/references/sqlite-reference-store';
-import { createGeneratedInventoryNumber } from '../../infrastructure/excel-import/generated-inventory-number';
+import { createGeneratedNomenclatureNumber } from '../../infrastructure/excel-import/generated-nomenclature-number';
 import { XlsxWorkbookReader } from '../../infrastructure/excel-import/xlsx-workbook-reader';
 import { excelImportChannels } from '../../shared/excel-import/contract';
 import type { PublicError } from '../../shared/ipc/result';
@@ -63,7 +63,7 @@ export function createExcelImportModule(
       assignments: new SqliteLocationAssignmentWriter(),
       system: {
         createId: context.system.createId,
-        createInventoryNumber: createGeneratedInventoryNumber,
+        createNomenclatureNumber: createGeneratedNomenclatureNumber,
       },
     }),
     files: {

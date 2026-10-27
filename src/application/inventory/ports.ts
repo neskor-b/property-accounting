@@ -67,10 +67,10 @@ export type StoredInventoryCard = {
  * checks inside that transaction.
  */
 export interface InventoryCardWriter<Transaction> {
-  /** Active and archived cards alike: an inventory number is never reused. */
-  inventoryNumberTaken(
+  /** Active and archived cards alike: an nomenclature number is never reused. */
+  nomenclatureNumberTaken(
     transaction: Transaction,
-    input: { readonly inventoryNumber: string; readonly exceptId: string | null },
+    input: { readonly nomenclatureNumber: string; readonly exceptId: string | null },
   ): boolean;
   /** `null` — there is no such card. */
   findCard(transaction: Transaction, input: { readonly id: string }): StoredInventoryCard | null;
@@ -177,7 +177,7 @@ export type InventoryTurnoverPeriod = { readonly from: string; readonly to: stri
 /** What a statement needs of a card besides its turnover. */
 export type InventoryTurnoverCard = {
   readonly id: string;
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;

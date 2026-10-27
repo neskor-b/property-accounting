@@ -9,7 +9,7 @@ import {
 } from '../operations/balance-stages';
 import type { Holder } from './inventory';
 
-/** What one holder had, received, issued and had left for one inventory number over a period. */
+/** What one holder had, received, issued and had left for one nomenclature number over a period. */
 export type HolderTurnover = {
   readonly inventoryItemId: string;
   readonly holder: Holder;

@@ -85,7 +85,7 @@ export type OperationQuantityImpactDto = {
 
 export type OperationCardLineDto = {
   readonly inventoryItemId: string;
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly inventoryName: string;
   readonly unit: string;
   readonly quantityMilli: number;

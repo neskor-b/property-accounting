@@ -33,7 +33,7 @@ export function createExcelImport(
       assignments: new SqliteLocationAssignmentWriter(),
       system: {
         createId: randomUUID,
-        createInventoryNumber: () => `GEN-INV-TEST-${++generated}`,
+        createNomenclatureNumber: () => `GEN-INV-TEST-${++generated}`,
       },
     }),
     preview: new ExcelImportPreview(reader, new SqliteExcelImportReader(sqlite)),

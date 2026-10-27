@@ -10,7 +10,7 @@ import { identifierSchema } from '../ipc/identifier';
 
 /** Card fields a QR code can carry, in the order they appear in the code. */
 export const labelQrFields = [
-  'INVENTORY_NUMBER',
+  'NOMENCLATURE_NUMBER',
   'NAME',
   'UNIT',
   'PRICE',
@@ -24,7 +24,7 @@ export type LabelQrField = (typeof labelQrFields)[number];
 
 /** The line prefix inside a QR code and the checkbox text on the screen. */
 export const labelQrFieldTitles: Readonly<Record<LabelQrField, string>> = {
-  INVENTORY_NUMBER: 'Інвентарний номер',
+  NOMENCLATURE_NUMBER: 'Номенклатурний номер',
   NAME: 'Найменування',
   UNIT: 'Одиниця виміру',
   PRICE: 'Ціна',

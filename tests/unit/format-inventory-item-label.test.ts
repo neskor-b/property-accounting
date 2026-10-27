@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { formatInventoryItemLabel } from '../../src/features/inventory/lib/formatInventoryItemLabel';
 
 describe('formatInventoryItemLabel', () => {
-  it('combines the inventory number and name with an em dash', () => {
+  it('combines the nomenclature number and name with an em dash', () => {
     expect(
       formatInventoryItemLabel({
         id: 'inventory-1',
-        inventoryNumber: 'ІНВ-001',
+        nomenclatureNumber: 'ІНВ-001',
         name: 'Ноутбук',
         unit: 'шт.',
         unitPriceMinor: 0,

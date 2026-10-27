@@ -69,7 +69,7 @@ function item(holders: InventoryTurnoverHolderDto[]): InventoryTurnoverDto['item
     holders.reduce((total, row) => total + (pick(row) ?? 0), 0);
   return {
     inventoryItemId: 'A',
-    inventoryNumber: 'N-A',
+    nomenclatureNumber: 'N-A',
     name: 'Майно А',
     unit: 'шт.',
     unitPriceMinor: 100,

@@ -45,7 +45,9 @@ export function ReconcileResultView({ result }: { readonly result: ReconcileResu
         size="small"
         pagination={{ hideOnSinglePage: false }}
         scroll={{ y: 'calc(100vh - 380px)' }}
-        rowKey={(line, index) => `${line.inventoryNumber}|${line.holder?.location ?? ''}|${index}`}
+        rowKey={(line, index) =>
+          `${line.nomenclatureNumber}|${line.holder?.location ?? ''}|${index}`
+        }
         dataSource={[...result.lines]}
         columns={[
           {
@@ -57,7 +59,7 @@ export function ReconcileResultView({ result }: { readonly result: ReconcileResu
           },
           {
             title: 'Номер',
-            render: (_, line) => (line.inventoryNumber === '' ? '—' : line.inventoryNumber),
+            render: (_, line) => (line.nomenclatureNumber === '' ? '—' : line.nomenclatureNumber),
           },
           {
             title: 'Найменування',
@@ -128,8 +130,8 @@ export function ReconcileResultView({ result }: { readonly result: ReconcileResu
                         Файл може бути неповною відомістю, тому це не помилка.
                       </Typography.Paragraph>
                       {result.registryOnly.map((card) => (
-                        <div key={card.inventoryNumber}>
-                          {card.inventoryNumber} · {card.name}:{' '}
+                        <div key={card.nomenclatureNumber}>
+                          {card.nomenclatureNumber} · {card.name}:{' '}
                           {formatQuantityNumber(card.quantityMilli)} {card.unit}
                         </div>
                       ))}

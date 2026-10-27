@@ -21,7 +21,7 @@ export const fieldKindLabels: Record<TemplateFieldKind, string> = {
   ACCOUNTING_BOOK: 'Книга обліку',
   DOCUMENT_REGISTER: 'Журнал реєстрації',
   INVENTORY_NAME: 'Майно: назва',
-  INVENTORY_NUMBER: 'Майно: інвентарний номер',
+  INVENTORY_NOMENCLATURE_NUMBER: 'Майно: номенклатурний номер',
   INVENTORY_UNIT: 'Майно: одиниця виміру',
   INVENTORY_PRICE: 'Майно: ціна',
   INVENTORY_CATEGORY: 'Майно: категорія',
@@ -38,7 +38,7 @@ export const fieldKindGroups: readonly (readonly TemplateFieldKind[])[] = [
   ['LOCATION', 'ACCOUNTING_BOOK', 'DOCUMENT_REGISTER'],
   [
     'INVENTORY_NAME',
-    'INVENTORY_NUMBER',
+    'INVENTORY_NOMENCLATURE_NUMBER',
     'INVENTORY_UNIT',
     'INVENTORY_PRICE',
     'INVENTORY_CATEGORY',
@@ -216,8 +216,8 @@ export function inventoryValue(subject: InventorySubject, kind: InventoryFieldKi
   switch (kind) {
     case 'INVENTORY_NAME':
       return item.name;
-    case 'INVENTORY_NUMBER':
-      return item.inventoryNumber;
+    case 'INVENTORY_NOMENCLATURE_NUMBER':
+      return item.nomenclatureNumber;
     case 'INVENTORY_UNIT':
       return item.unit;
     case 'INVENTORY_PRICE':

@@ -106,7 +106,7 @@ function seedInventoryCard(context: DatabaseContext): void {
       ('book-12', 'Книга 12');
 
     INSERT INTO inventory_items
-      (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+      (id, nomenclature_number, name, unit, unit_price_minor, book_id, sheet)
     VALUES
       ('inventory-main', '11160641706814400000', 'Office Chair', 'шт.', 12345, 'book-7', '19'),
       ('inventory-prefix', '111606417068144000001', 'Інше майно', 'шт.', 500, 'book-8', '20');
@@ -244,7 +244,7 @@ describe('inventory catalog service', () => {
     expect(all.items.map(({ id }) => id)).toEqual(['inventory-main']);
   });
 
-  it('searches partial matches in inventory number and name case-insensitively', async () => {
+  it('searches partial matches in nomenclature number and name case-insensitively', async () => {
     const context = openTestDatabase();
     seedInventoryCard(context);
     const inventory = createInventoryService(context);
@@ -261,7 +261,7 @@ describe('inventory catalog service', () => {
     expect(name.items.map(({ id }) => id)).toEqual(['inventory-main']);
     expect(byPartialNumber.items.length).toBeGreaterThan(0);
     expect(name.items[0]).toMatchObject({
-      inventoryNumber: '11160641706814400000',
+      nomenclatureNumber: '11160641706814400000',
       bookId: 'book-7',
       bookName: 'Книга 7',
       totalQuantityMilli: 5000,
@@ -269,13 +269,13 @@ describe('inventory catalog service', () => {
     });
   });
 
-  it('finds a card by inventory number tail (long number suffix)', async () => {
+  it('finds a card by nomenclature number tail (long number suffix)', async () => {
     const context = openTestDatabase();
     context.sqlite.exec(`
       INSERT INTO accounting_books (id, name)
       VALUES ('book-9', 'Книга 9');
       INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+        (id, nomenclature_number, name, unit, unit_price_minor, book_id, sheet)
       VALUES
         ('inventory-tail-test', '98765432100000000123', 'Тестовий товар', 'шт.', 5000, 'book-9', '30');
     `);
@@ -285,7 +285,7 @@ describe('inventory catalog service', () => {
 
     expect(byTail.items.map(({ id }) => id)).toEqual(['inventory-tail-test']);
     expect(byTail.items[0]).toMatchObject({
-      inventoryNumber: '98765432100000000123',
+      nomenclatureNumber: '98765432100000000123',
     });
   });
 
@@ -334,7 +334,7 @@ describe('inventory catalog service', () => {
       VALUES ('book-filter-test', 'Книга для тесту');
 
       INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+        (id, nomenclature_number, name, unit, unit_price_minor, book_id, sheet)
       VALUES
         ('inventory-sheet-12', '100001', 'Предмет на аркуші 12', 'шт.', 1000, 'book-filter-test', '12'),
         ('inventory-sheet-120', '100002', 'Предмет на аркуші 120', 'шт.', 2000, 'book-filter-test', '120');
@@ -375,7 +375,7 @@ describe('inventory catalog service', () => {
         ('book-ignore-2', 'Книга 2');
 
       INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+        (id, nomenclature_number, name, unit, unit_price_minor, book_id, sheet)
       VALUES
         ('inventory-ignore-1', '200001', 'Предмет 1', 'шт.', 1000, 'book-ignore-1', '10'),
         ('inventory-ignore-2', '200002', 'Предмет 2', 'шт.', 2000, 'book-ignore-2', '10'),
@@ -409,7 +409,7 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     context.sqlite.exec(`
       INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+        (id, nomenclature_number, name, unit, unit_price_minor, book_id, sheet)
       VALUES
         ('inventory-zero', '300001', 'Предмет без залишку', 'шт.', 1000, NULL, NULL);
 
@@ -436,7 +436,7 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     context.sqlite.exec(`
       INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+        (id, nomenclature_number, name, unit, unit_price_minor, book_id, sheet)
       VALUES
         ('inventory-two-locations', '300002', 'Предмет у двох місцях', 'шт.', 1000, NULL, NULL);
 
@@ -468,7 +468,7 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     context.sqlite.exec(`
       INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+        (id, nomenclature_number, name, unit, unit_price_minor, book_id, sheet)
       VALUES
         ('inventory-no-holder-filter', '300004', 'Предмет без фільтра тримача', 'шт.', 1000, NULL, NULL);
 
@@ -497,7 +497,7 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     context.sqlite.exec(`
       INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor)
+        (id, nomenclature_number, name, unit, unit_price_minor)
       VALUES ('fractional-item-search', 'fractional-item-search', 'Дробове майно', 'шт.', 1);
       INSERT INTO locations (id, name)
       VALUES ('fractional-search-a', 'Склад А'), ('fractional-search-b', 'Склад Б');
@@ -527,7 +527,7 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     context.sqlite.exec(`
       INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+        (id, nomenclature_number, name, unit, unit_price_minor, book_id, sheet)
       VALUES
         ('inventory-holder-pair', '300003', 'Предмет із двома тримачами', 'шт.', 1000, NULL, NULL);
 
@@ -631,7 +631,7 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     context.sqlite.exec(`
       INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor)
+        (id, nomenclature_number, name, unit, unit_price_minor)
       VALUES ('fractional-item', 'fractional-item', 'Дробове майно', 'шт.', 1);
       INSERT INTO locations (id, name)
       VALUES ('fractional-location-a', 'Склад А'), ('fractional-location-b', 'Склад Б');
@@ -760,7 +760,7 @@ describe('inventory catalog service', () => {
     const updated = await inventory.commands.update({
       id: 'inventory-main',
       request: {
-        inventoryNumber: ' 0000000000000000000000000000042 ',
+        nomenclatureNumber: ' 0000000000000000000000000000042 ',
         name: ' Офісне крісло ',
         unit: ' од. ',
         unitPriceMinor: 20000,
@@ -776,7 +776,7 @@ describe('inventory catalog service', () => {
       ok: true,
       value: {
         id: 'inventory-main',
-        inventoryNumber: '0000000000000000000000000000042',
+        nomenclatureNumber: '0000000000000000000000000000042',
         name: 'Офісне крісло',
         unit: 'од.',
         unitPriceMinor: 20000,
@@ -812,7 +812,7 @@ describe('inventory catalog service', () => {
   });
 
   it.each([
-    ['empty inventory number', { inventoryNumber: '  ' }, 'INVENTORY_NUMBER_REQUIRED'],
+    ['empty nomenclature number', { nomenclatureNumber: '  ' }, 'NOMENCLATURE_NUMBER_REQUIRED'],
     ['empty name', { name: '  ' }, 'INVENTORY_NAME_REQUIRED'],
     ['empty unit', { unit: '  ' }, 'INVENTORY_UNIT_REQUIRED'],
     ['negative price', { unitPriceMinor: -1 }, 'INVENTORY_PRICE_INVALID'],
@@ -827,7 +827,7 @@ describe('inventory catalog service', () => {
     const result = await inventory.commands.update({
       id: 'inventory-main',
       request: {
-        inventoryNumber: 'changed-number',
+        nomenclatureNumber: 'changed-number',
         name: 'Changed name',
         unit: 'компл.',
         unitPriceMinor: 999,
@@ -852,7 +852,7 @@ describe('inventory catalog service', () => {
     const conflict = await inventory.commands.update({
       id: 'inventory-main',
       request: {
-        inventoryNumber: '111606417068144000001',
+        nomenclatureNumber: '111606417068144000001',
         name: 'Змінена назва',
         unit: 'компл.',
         unitPriceMinor: 1,
@@ -864,13 +864,13 @@ describe('inventory catalog service', () => {
     });
     expect(conflict).toMatchObject({
       ok: false,
-      error: { code: 'ACTIVE_INVENTORY_NUMBER_EXISTS' },
+      error: { code: 'ACTIVE_NOMENCLATURE_NUMBER_EXISTS' },
     });
     expect(await inventoryCard(inventory, 'inventory-main')).toEqual(before);
     const retained = await inventory.commands.update({
       id: 'inventory-main',
       request: {
-        inventoryNumber: '11160641706814400000',
+        nomenclatureNumber: '11160641706814400000',
         name: 'Оновлена назва',
         unit: 'шт.',
         unitPriceMinor: 12345,
@@ -882,11 +882,11 @@ describe('inventory catalog service', () => {
     });
     expect(retained).toMatchObject({
       ok: true,
-      value: { id: 'inventory-main', inventoryNumber: '11160641706814400000' },
+      value: { id: 'inventory-main', nomenclatureNumber: '11160641706814400000' },
     });
     expect(await inventoryCard(inventory, 'inventory-main')).toMatchObject({
       id: before?.id,
-      inventoryNumber: before?.inventoryNumber,
+      nomenclatureNumber: before?.nomenclatureNumber,
       name: 'Оновлена назва',
       unit: before?.unit,
       unitPriceMinor: before?.unitPriceMinor,
@@ -907,7 +907,7 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     const inventory = createInventoryService(context);
     const created = await inventory.commands.create({
-      inventoryNumber: '00000000000000123',
+      nomenclatureNumber: '00000000000000123',
       name: 'Ноутбук',
       unit: 'шт.',
       unitPriceMinor: 250050,
@@ -924,7 +924,7 @@ describe('inventory catalog service', () => {
     const updated = await inventory.commands.update({
       id: created.value.id,
       request: {
-        inventoryNumber: '00000000000000123',
+        nomenclatureNumber: '00000000000000123',
         name: 'Ноутбук службовий',
         unit: 'шт.',
         unitPriceMinor: 250050,
@@ -935,7 +935,7 @@ describe('inventory catalog service', () => {
       },
     });
     const duplicate = await inventory.commands.create({
-      inventoryNumber: '00000000000000123',
+      nomenclatureNumber: '00000000000000123',
       name: 'Дублікат',
       unit: 'шт.',
       unitPriceMinor: 250050,
@@ -947,7 +947,7 @@ describe('inventory catalog service', () => {
     });
     const archived = await inventory.commands.archive({ id: created.value.id });
     const reused = await inventory.commands.create({
-      inventoryNumber: '00000000000000123',
+      nomenclatureNumber: '00000000000000123',
       name: 'Нова картка',
       unit: 'компл.',
       unitPriceMinor: 250051,
@@ -967,7 +967,7 @@ describe('inventory catalog service', () => {
     expect(updated).toMatchObject({
       ok: true,
       value: {
-        inventoryNumber: '00000000000000123',
+        nomenclatureNumber: '00000000000000123',
         unit: 'шт.',
         unitPriceMinor: 250050,
         bookId: null,
@@ -976,12 +976,12 @@ describe('inventory catalog service', () => {
     });
     expect(duplicate).toMatchObject({
       ok: false,
-      error: { code: 'ACTIVE_INVENTORY_NUMBER_EXISTS' },
+      error: { code: 'ACTIVE_NOMENCLATURE_NUMBER_EXISTS' },
     });
     expect(archived).toEqual({ ok: true, value: undefined });
     expect(reused).toMatchObject({
       ok: false,
-      error: { code: 'ACTIVE_INVENTORY_NUMBER_EXISTS' },
+      error: { code: 'ACTIVE_NOMENCLATURE_NUMBER_EXISTS' },
     });
     expect(page.limit).toBe(200);
     expect(nonFinitePage).toMatchObject({ limit: 50, offset: 0 });
@@ -1038,7 +1038,7 @@ describe('inventory catalog service', () => {
     if (!book.ok) throw new Error('Book fixture could not be created');
 
     const created = await inventory.commands.create({
-      inventoryNumber: '20001',
+      nomenclatureNumber: '20001',
       name: 'Стілець',
       unit: 'шт.',
       unitPriceMinor: 5000,
@@ -1068,7 +1068,7 @@ describe('inventory catalog service', () => {
     const inventory = createInventoryService(context);
 
     const created = await inventory.commands.create({
-      inventoryNumber: '20002',
+      nomenclatureNumber: '20002',
       name: 'Стіл',
       unit: 'шт.',
       unitPriceMinor: 5000,
@@ -1090,7 +1090,7 @@ describe('inventory catalog service', () => {
     const inventory = createInventoryService(context);
 
     const result = await inventory.commands.create({
-      inventoryNumber: '20003',
+      nomenclatureNumber: '20003',
       name: 'Тумба',
       unit: 'шт.',
       unitPriceMinor: 5000,
@@ -1111,7 +1111,7 @@ describe('inventory catalog service', () => {
     });
     expect(
       context.sqlite
-        .prepare('SELECT COUNT(*) AS count FROM inventory_items WHERE inventory_number = ?')
+        .prepare('SELECT COUNT(*) AS count FROM inventory_items WHERE nomenclature_number = ?')
         .get('20003'),
     ).toEqual({ count: 0 });
   });
@@ -1128,7 +1128,7 @@ describe('inventory catalog service', () => {
     await references.commands.deactivate({ kind: 'ACCOUNTING_BOOK', id: book.value.id });
 
     const result = await inventory.commands.create({
-      inventoryNumber: '20004',
+      nomenclatureNumber: '20004',
       name: 'Сейф',
       unit: 'шт.',
       unitPriceMinor: 5000,
@@ -1160,7 +1160,7 @@ describe('inventory catalog service', () => {
     });
     if (!book.ok) throw new Error('Book fixture could not be created');
     const created = await inventory.commands.create({
-      inventoryNumber: '20005',
+      nomenclatureNumber: '20005',
       name: 'Полиця',
       unit: 'шт.',
       unitPriceMinor: 4000,
@@ -1178,7 +1178,7 @@ describe('inventory catalog service', () => {
     const updated = await inventory.commands.update({
       id: created.value.id,
       request: {
-        inventoryNumber: '20005',
+        nomenclatureNumber: '20005',
         name: 'Полиця металева',
         unit: 'шт.',
         unitPriceMinor: 4500,
@@ -1217,7 +1217,7 @@ describe('inventory catalog service', () => {
     }
     await references.commands.deactivate({ kind: 'ACCOUNTING_BOOK', id: otherBook.value.id });
     const created = await inventory.commands.create({
-      inventoryNumber: '20006',
+      nomenclatureNumber: '20006',
       name: 'Стелаж',
       unit: 'шт.',
       unitPriceMinor: 3000,
@@ -1234,7 +1234,7 @@ describe('inventory catalog service', () => {
     const result = await inventory.commands.update({
       id: created.value.id,
       request: {
-        inventoryNumber: '20006',
+        nomenclatureNumber: '20006',
         name: 'Стелаж',
         unit: 'шт.',
         unitPriceMinor: 3000,
@@ -1262,7 +1262,7 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     context.sqlite.exec(`
       INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+        (id, nomenclature_number, name, unit, unit_price_minor, book_id, sheet)
       VALUES
         ('export-a', '400001', 'Стілець', 'шт.', 1000, NULL, NULL),
         ('export-b', '400002', 'Стіл', 'шт.', 1000, NULL, NULL);
@@ -1278,7 +1278,7 @@ describe('inventory catalog service', () => {
 
     const rows = await inventoryExportRows(inventory, { query: '' });
 
-    expect(rows.map((row) => row.inventoryNumber)).toEqual(['400001', '400002']);
+    expect(rows.map((row) => row.nomenclatureNumber)).toEqual(['400001', '400002']);
     expect(rows.every((row) => row.holderQuantityMilli === null)).toBe(true);
     expect(rows[0]?.holders).toEqual([
       expect.objectContaining({ locationId: 'export-location', quantityMilli: 2000 }),
@@ -1289,7 +1289,7 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     context.sqlite.exec(`
       INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor)
+        (id, nomenclature_number, name, unit, unit_price_minor)
       VALUES ('export-holder', '400003', 'Шафа', 'шт.', 1000);
 
       INSERT INTO locations (id, name)
@@ -1317,7 +1317,7 @@ describe('inventory catalog service', () => {
     const context = openTestDatabase();
     context.sqlite.exec(`
       INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+        (id, nomenclature_number, name, unit, unit_price_minor, book_id, sheet)
       VALUES ('export-excluded', '400004', 'Принтер', 'шт.', 1000, NULL, NULL);
     `);
     const inventory = createInventoryService(context);
@@ -1343,7 +1343,7 @@ describe('reference catalog service', () => {
       name: 'Іван Петренко',
     });
     const inventoryItem = await inventory.commands.create({
-      inventoryNumber: '10001',
+      nomenclatureNumber: '10001',
       name: 'Стіл',
       unit: 'шт.',
       unitPriceMinor: 10000,
@@ -1405,7 +1405,7 @@ describe('reference catalog service', () => {
     const context = openTestDatabase();
     context.sqlite.exec(`
       INSERT INTO inventory_items
-        (id, inventory_number, name, unit, unit_price_minor)
+        (id, nomenclature_number, name, unit, unit_price_minor)
       VALUES ('inventory-overflow', 'overflow', 'Переповнення', 'шт.', 0);
     `);
     const insertLocation = context.sqlite.prepare('INSERT INTO locations (id, name) VALUES (?, ?)');
@@ -1455,7 +1455,7 @@ describe('reference catalog service', () => {
     });
     const status = await references.commands.create({ kind: 'STATUS', name: 'В роботі' });
     const inventoryItem = await inventory.commands.create({
-      inventoryNumber: '10002',
+      nomenclatureNumber: '10002',
       name: 'Шафа',
       unit: 'шт.',
       unitPriceMinor: 20000,
@@ -2207,7 +2207,7 @@ describe('document catalog service', () => {
     const status = await references.commands.create({ kind: 'STATUS', name: 'Створено' });
     const location = await references.commands.create({ kind: 'LOCATION', name: 'Склад' });
     const inventoryItem = await inventory.commands.create({
-      inventoryNumber: '10010',
+      nomenclatureNumber: '10010',
       name: 'Принтер',
       unit: 'шт.',
       unitPriceMinor: 100000,
@@ -2297,7 +2297,7 @@ describe('document catalog service', () => {
         lines: [
           expect.objectContaining({
             inventoryItemId: inventoryItem.value.id,
-            inventoryNumber: '10010',
+            nomenclatureNumber: '10010',
             inventoryName: 'Принтер',
             unit: 'шт.',
             quantityMilli: 1000,
@@ -3250,7 +3250,7 @@ describe('catalog failure boundaries', () => {
     context.close();
 
     const inventoryFailure = await inventory.commands.create({
-      inventoryNumber: '90001',
+      nomenclatureNumber: '90001',
       name: 'Недоступне майно',
       unit: 'шт.',
       unitPriceMinor: 1,

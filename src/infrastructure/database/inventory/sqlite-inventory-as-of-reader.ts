@@ -127,7 +127,7 @@ export class SqliteInventoryAsOfReader implements InventoryAsOfReader {
     holder: Pick<InventoryFilters, 'locationId' | 'personId'>,
   ): InventoryAsOfContradictionDto[] {
     const describe = this.sqlite.prepare(
-      `SELECT inventory_items.inventory_number AS inventoryNumber,
+      `SELECT inventory_items.nomenclature_number AS nomenclatureNumber,
               inventory_items.name AS name,
               locations.name AS locationName,
               (SELECT responsible_people.name FROM responsible_people
@@ -151,7 +151,7 @@ export class SqliteInventoryAsOfReader implements InventoryAsOfReader {
           share.holder.locationId,
         ) as Pick<
           InventoryAsOfContradictionDto,
-          'inventoryNumber' | 'name' | 'locationName' | 'personName'
+          'nomenclatureNumber' | 'name' | 'locationName' | 'personName'
         >;
         return {
           inventoryItemId: share.inventoryItemId,
@@ -162,7 +162,7 @@ export class SqliteInventoryAsOfReader implements InventoryAsOfReader {
       })
       .sort(
         (left, right) =>
-          left.inventoryNumber.localeCompare(right.inventoryNumber) ||
+          left.nomenclatureNumber.localeCompare(right.nomenclatureNumber) ||
           left.locationName.localeCompare(right.locationName) ||
           (left.personName ?? '').localeCompare(right.personName ?? '') ||
           (left.servedSince ?? '').localeCompare(right.servedSince ?? ''),

@@ -12,13 +12,13 @@ const column = (index: number): FieldSource => ({ kind: 'COLUMN', column: index 
 
 function card(
   id: string,
-  inventoryNumber: string,
+  nomenclatureNumber: string,
   name: string,
   overrides: Partial<MatchableCard> = {},
 ): MatchableCard {
   return {
     id,
-    inventoryNumber,
+    nomenclatureNumber,
     name,
     unit: 'шт.',
     unitPriceMinor: 10000,
@@ -55,7 +55,7 @@ const catalog: StatementCatalog = {
 
 const cardMapping = {
   ...emptyMapping,
-  INVENTORY_NUMBER: column(0),
+  NOMENCLATURE_NUMBER: column(0),
   NAME: column(1),
   QUANTITY: column(2),
 };
@@ -78,7 +78,7 @@ describe('reconcileStatement', () => {
     const result = run([['INV-1', 'Шолом', 125]]);
     expect(result.lines[0]).toMatchObject({
       status: 'FILE_MORE',
-      inventoryNumber: 'INV-1',
+      nomenclatureNumber: 'INV-1',
       fileQuantityMilli: 125000,
       systemQuantityMilli: 120000,
       differenceMilli: 5000,
@@ -91,7 +91,7 @@ describe('reconcileStatement', () => {
 
   it('lists registry cards with a positive balance that the file never mentions', () => {
     const result = run([['INV-1', 'Шолом', 125]]);
-    expect(result.registryOnly.map((entry) => entry.inventoryNumber)).toEqual(['INV-2', 'INV-3']);
+    expect(result.registryOnly.map((entry) => entry.nomenclatureNumber)).toEqual(['INV-2', 'INV-3']);
   });
 
   it('tells a match from a registry surplus', () => {
@@ -138,12 +138,12 @@ describe('reconcileStatement', () => {
       ],
       mapping,
     );
-    expect(result.lines[0]).toMatchObject({ status: 'MATCH', inventoryNumber: 'INV-1' });
+    expect(result.lines[0]).toMatchObject({ status: 'MATCH', nomenclatureNumber: 'INV-1' });
     expect(result.lines[1]).toMatchObject({
       status: 'AMBIGUOUS',
       candidates: ['INV-3', 'INV-4'],
     });
-    expect(result.registryOnly.map((entry) => entry.inventoryNumber)).toEqual(['INV-2']);
+    expect(result.registryOnly.map((entry) => entry.nomenclatureNumber)).toEqual(['INV-2']);
   });
 
   it('names rows it cannot read', () => {
@@ -166,7 +166,7 @@ describe('reconcileStatement', () => {
       cards: [...catalog.cards, card('c5', 'INV-5', 'Старе', { isActive: false })],
     };
     const result = run([['INV-5', 'Старе', 1]], cardMapping, archived);
-    expect(result.lines[0]).toMatchObject({ status: 'ARCHIVED', inventoryNumber: 'INV-5' });
+    expect(result.lines[0]).toMatchObject({ status: 'ARCHIVED', nomenclatureNumber: 'INV-5' });
     expect(result.counts.archived).toBe(1);
   });
 

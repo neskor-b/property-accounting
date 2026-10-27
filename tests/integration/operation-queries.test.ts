@@ -75,7 +75,7 @@ async function seed(context: DatabaseContext) {
   const itemId = 'item-laptop';
   sqlite
     .prepare(
-      `INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+      `INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
        VALUES (?, '10-000-001', 'Ноутбук', 'шт', 250000)`,
     )
     .run(itemId);
@@ -283,7 +283,7 @@ describe('SqliteOperationReader.getCard', () => {
     expect(card?.lines).toEqual([
       expect.objectContaining({
         inventoryItemId: itemId,
-        inventoryNumber: '10-000-001',
+        nomenclatureNumber: '10-000-001',
         inventoryName: 'Ноутбук',
         unit: 'шт',
         quantityMilli: 5_000,

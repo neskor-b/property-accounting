@@ -123,7 +123,7 @@ function asOfEdition(
       'Вартість — за поточною ціною картки',
       ...contradictions.map(
         (share) =>
-          `Суперечливі дати операцій: ${share.inventoryNumber} · ${share.locationName}${
+          `Суперечливі дати операцій: ${share.nomenclatureNumber} · ${share.locationName}${
             share.personName ? ` · ${share.personName}` : ''
           } · −${formatQuantityMilli(-share.quantityMilli)}`,
       ),

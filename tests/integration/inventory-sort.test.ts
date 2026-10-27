@@ -17,7 +17,7 @@ async function fixture() {
   sqlite.exec(`
     INSERT INTO locations (id, name) VALUES ('loc-1', 'Склад');
     INSERT INTO accounting_books (id, name) VALUES ('book-a', 'Аа'), ('book-b', 'Бб');
-    INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor, book_id, sheet)
+    INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor, book_id, sheet)
     VALUES ('A', '3', 'Бетон', 'шт.', 500, 'book-b', '2'),
            ('B', '1', 'Ґрунт', 'шт.', 100, 'book-a', '9'),
            ('C', '2', 'апарат', 'шт.', 300, 'book-a', '1');
@@ -50,7 +50,7 @@ async function idsSortedBy(sort: InventorySearchRequest['sort']): Promise<string
 }
 
 describe('inventory list sorting', () => {
-  it('defaults to the inventory number', async () => {
+  it('defaults to the nomenclature number', async () => {
     expect(await idsSortedBy(undefined)).toEqual(['B', 'C', 'A']);
   });
 

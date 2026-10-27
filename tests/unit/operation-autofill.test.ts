@@ -220,7 +220,7 @@ describe('autofillTargetsOf', () => {
     const targets = autofillTargetsOf({
       form: { fields: ['Номер картки'], lists: [{ name: 'Рядки', columns: ['Склад'] }] },
       fieldKinds: [
-        { list: null, name: 'Номер картки', kind: 'INVENTORY_NUMBER' },
+        { list: null, name: 'Номер картки', kind: 'INVENTORY_NOMENCLATURE_NUMBER' },
         { list: 'Рядки', name: 'Склад', kind: 'LOCATION' },
       ],
       roles: [],

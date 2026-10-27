@@ -20,7 +20,7 @@ function fixture() {
 }
 
 const create = (overrides: Partial<CreateInventoryInput> = {}): CreateInventoryInput => ({
-  inventoryNumber: 'INV-1',
+  nomenclatureNumber: 'INV-1',
   name: 'Шафа',
   unit: 'шт.',
   unitPriceMinor: 5000,

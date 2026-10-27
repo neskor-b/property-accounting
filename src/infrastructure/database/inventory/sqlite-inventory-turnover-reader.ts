@@ -350,7 +350,7 @@ export class SqliteInventoryTurnoverReader implements InventoryTurnoverReader {
       );
     return {
       inventoryItemId: card.id,
-      inventoryNumber: card.inventoryNumber,
+      nomenclatureNumber: card.nomenclatureNumber,
       name: card.name,
       unit: card.unit,
       unitPriceMinor: card.unitPriceMinor,

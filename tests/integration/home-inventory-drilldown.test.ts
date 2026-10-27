@@ -47,7 +47,7 @@ it('matches every home group to the exact positive-balance selection and export'
     INSERT INTO inventory_sources (id, name, is_active) VALUES ('old', 'Старе', 0);
     INSERT INTO inventory_categories (id, name) VALUES ('category-a', 'Категорія А');
     INSERT INTO accounting_books (id, name) VALUES ('book-a', 'Книга А');
-    INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor, book_id)
+    INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor, book_id)
     VALUES ('partial', 'P', 'Часткове', 'шт.', 1, 'book-a'), ('zero-price', 'Z', 'Без ціни', 'шт.', 0, NULL), ('empty', 'E', 'Порожнє', 'шт.', 100, NULL);
     INSERT INTO inventory_item_sources (inventory_item_id, source_id) VALUES ('partial', 'old');
     INSERT INTO inventory_item_categories (inventory_item_id, category_id) VALUES ('partial', 'category-a');

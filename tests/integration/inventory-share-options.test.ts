@@ -24,7 +24,7 @@ function setup() {
       VALUES ('commissioning', 'Введення в експлуатацію', 'COMMISSION', 0);
     INSERT INTO locations (id, name) VALUES ('loc-1', 'Склад'), ('loc-2', 'Підрозділ А');
     INSERT INTO responsible_people (id, name) VALUES ('person-a', 'Іваненко'), ('person-b', 'Петренко');
-    INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor)
+    INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
       VALUES ('card-1', 'N-1', 'Стіл', 'шт.', 1000), ('card-2', 'N-2', 'Лампа', 'шт.', 500);
   `);
   const inventory = createInventory(sqlite, {

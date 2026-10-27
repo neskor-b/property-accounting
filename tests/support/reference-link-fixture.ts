@@ -28,7 +28,7 @@ export function createReferenceLinkFixture(sqlite: BetterSqlite3.Database) {
     const id = nextId('item');
     sqlite
       .prepare(
-        `INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor, book_id, is_active)
+        `INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor, book_id, is_active)
          VALUES (?, ?, 'Стіл', 'шт', 100, ?, ?)`,
       )
       .run(id, id, input.bookId ?? null, input.archived ? 0 : 1);

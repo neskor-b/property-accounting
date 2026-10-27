@@ -263,7 +263,7 @@ describe('typed IPC request schemas', () => {
 
   it('requires attachedDocumentId on card creation, accepting null', () => {
     const request = {
-      inventoryNumber: 'INV-1',
+      nomenclatureNumber: 'INV-1',
       name: 'Printer',
       unit: 'шт.',
       unitPriceMinor: 100,
@@ -281,7 +281,7 @@ describe('typed IPC request schemas', () => {
 
   it('rejects a service term on card creation', () => {
     const result = inventoryChannels.create.request.safeParse({
-      inventoryNumber: 'INV-1',
+      nomenclatureNumber: 'INV-1',
       name: 'Printer',
       unit: 'шт.',
       unitPriceMinor: 100,
@@ -300,7 +300,7 @@ describe('typed IPC request schemas', () => {
     const request = {
       id: 'inventory-1',
       request: {
-        inventoryNumber: '0000000000000000000000000000042',
+        nomenclatureNumber: '0000000000000000000000000000042',
         name: 'Printer',
         unit: 'шт.',
         unitPriceMinor: 100,
@@ -320,7 +320,7 @@ describe('typed IPC request schemas', () => {
       const result = inventoryChannels.update.request.safeParse({
         id: 'inventory-1',
         request: {
-          inventoryNumber: 'INV-1',
+          nomenclatureNumber: 'INV-1',
           name: 'Printer',
           unit: 'шт.',
           unitPriceMinor: 100,
@@ -340,7 +340,7 @@ describe('typed IPC request schemas', () => {
     const result = inventoryChannels.update.request.safeParse({
       id: 'inventory-1',
       request: {
-        inventoryNumber: 'INV-1',
+        nomenclatureNumber: 'INV-1',
         name: 'Printer',
         unit: 'шт.',
         unitPriceMinor: 100,
@@ -1298,13 +1298,13 @@ describe('document template IPC boundary', () => {
 
 const labelsRequest = {
   cards: [{ inventoryItemId: 'card-1', copies: 2 }],
-  fields: ['INVENTORY_NUMBER' as const, 'NAME' as const],
+  fields: ['NOMENCLATURE_NUMBER' as const, 'NAME' as const],
   layout: 'STANDARD' as const,
 };
 
 const excelImportSource = { filePath: '/tmp/a.xlsx', sheet: 'Аркуш1', headerRow: 1 };
 const excelImportMapping = {
-  INVENTORY_NUMBER: { kind: 'NONE' as const },
+  NOMENCLATURE_NUMBER: { kind: 'NONE' as const },
   NAME: { kind: 'COLUMN' as const, column: 0 },
   UNIT: { kind: 'COLUMN' as const, column: 1 },
   PRICE: { kind: 'COLUMN' as const, column: 2 },
@@ -1508,7 +1508,7 @@ describe('preload accounting API', () => {
       lines: [{ inventoryItemId: 'inventory-1', quantityMilli: 1000, servedSince: null }],
     };
     const inventoryCreateRequest = {
-      inventoryNumber: 'INV-1',
+      nomenclatureNumber: 'INV-1',
       name: 'Printer',
       unit: 'piece',
       unitPriceMinor: 100,
@@ -1519,7 +1519,7 @@ describe('preload accounting API', () => {
       attachedDocumentId: null,
     } as const;
     const inventoryUpdateRequest = {
-      inventoryNumber: '0000000000000000000000000000042',
+      nomenclatureNumber: '0000000000000000000000000000042',
       name: 'Updated printer',
       unit: 'piece',
       unitPriceMinor: 200,
@@ -3553,14 +3553,14 @@ describe('main-process IPC handlers', () => {
     const update = vi.fn(async () => ({
       ok: false as const,
       error: {
-        code: 'ACTIVE_INVENTORY_NUMBER_EXISTS' as const,
-        message: 'Активна картка з таким інвентарним номером уже існує',
+        code: 'ACTIVE_NOMENCLATURE_NUMBER_EXISTS' as const,
+        message: 'Активна картка з таким номенклатурним номером уже існує',
       },
     }));
     services.inventory.update = update;
     const { handlers } = registerForTest(services);
     const request = {
-      inventoryNumber: '0000000000000000000000000000042',
+      nomenclatureNumber: '0000000000000000000000000000042',
       name: 'Оновлений принтер',
       unit: 'шт.',
       unitPriceMinor: 200,
@@ -3579,8 +3579,8 @@ describe('main-process IPC handlers', () => {
     expect(result).toEqual({
       ok: false,
       error: {
-        code: 'ACTIVE_INVENTORY_NUMBER_EXISTS',
-        message: 'Активна картка з таким інвентарним номером уже існує',
+        code: 'ACTIVE_NOMENCLATURE_NUMBER_EXISTS',
+        message: 'Активна картка з таким номенклатурним номером уже існує',
       },
     });
   });
@@ -3599,7 +3599,7 @@ describe('main-process IPC handlers', () => {
     const result = await handlers.get(inventoryChannels.update.name)?.({} as never, {
       id: 'inventory-1',
       request: {
-        inventoryNumber: 'INV-1',
+        nomenclatureNumber: 'INV-1',
         name: '',
         unit: 'шт.',
         unitPriceMinor: 100,
@@ -3627,7 +3627,7 @@ describe('main-process IPC handlers', () => {
     const result = await handlers.get(inventoryChannels.update.name)?.({} as never, {
       id: 'inventory-1',
       request: {
-        inventoryNumber: 'INV-1',
+        nomenclatureNumber: 'INV-1',
         name: 'Printer',
         unit: 'шт.',
         unitPriceMinor: -1,
@@ -3648,7 +3648,7 @@ describe('main-process IPC handlers', () => {
     const result = await handlers.get(inventoryChannels.update.name)?.({} as never, {
       id: 'inventory-1',
       request: {
-        inventoryNumber: 'INV-1',
+        nomenclatureNumber: 'INV-1',
         name: 'Printer',
         unit: 'шт.',
         unitPriceMinor: 100,
@@ -3820,7 +3820,7 @@ describe('main-process IPC handlers', () => {
     const { handlers, diagnostics } = registerForTest(services);
 
     const result = await handlers.get(inventoryChannels.create.name)?.({} as never, {
-      inventoryNumber: 'INV-SECRET',
+      nomenclatureNumber: 'INV-SECRET',
       name: 'Sensitive printer',
       unit: 'шт.',
       unitPriceMinor: 100,
@@ -3854,7 +3854,7 @@ describe('main-process IPC handlers', () => {
 
     await expect(
       handlers.get(inventoryChannels.create.name)?.({} as never, {
-        inventoryNumber: 'INV-SECRET',
+        nomenclatureNumber: 'INV-SECRET',
         name: 'Sensitive printer',
         unit: 'шт.',
         unitPriceMinor: 100,
@@ -4212,7 +4212,7 @@ describe('redacted diagnostics', () => {
         directory,
         now: () => new Date('2026-08-13T09:00:00.000Z'),
       });
-      const inventoryNumber = 'INV-SECRET-007';
+      const nomenclatureNumber = 'INV-SECRET-007';
       const inventoryName = 'Sensitive Printer';
       const responsiblePerson = 'Secret Person';
       const documentNumber = 'DOC-SECRET-42';
@@ -4222,7 +4222,7 @@ describe('redacted diagnostics', () => {
         code: 'INTERNAL_ERROR',
         module: inventoryChannels.search.name,
         error: new Error(
-          `${inventoryNumber} ${inventoryName} ${responsiblePerson} ${documentNumber} quantity=87654321 price=987654321 ${note}`,
+          `${nomenclatureNumber} ${inventoryName} ${responsiblePerson} ${documentNumber} quantity=87654321 price=987654321 ${note}`,
         ),
       });
 
@@ -4235,7 +4235,7 @@ describe('redacted diagnostics', () => {
       });
       expect(JSON.parse(record).stack).toEqual([expect.stringMatching(/^tests:\d+:\d+$/)]);
       expect(record).not.toContain('ipc-handlers.test.ts');
-      expect(record).not.toContain(inventoryNumber);
+      expect(record).not.toContain(nomenclatureNumber);
       expect(record).not.toContain(inventoryName);
       expect(record).not.toContain(responsiblePerson);
       expect(record).not.toContain(documentNumber);

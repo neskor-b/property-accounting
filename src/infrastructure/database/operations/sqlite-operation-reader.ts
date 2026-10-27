@@ -245,7 +245,7 @@ export class SqliteOperationReader implements OperationReader {
          target_lines AS (
            SELECT operation_lines.id AS operationLineId,
                   operation_lines.inventory_item_id AS inventoryItemId,
-                  inventory_items.inventory_number AS inventoryNumber,
+                  inventory_items.nomenclature_number AS nomenclatureNumber,
                   inventory_items.name AS inventoryName,
                   inventory_items.unit,
                   operation_lines.quantity_milli AS quantityMilli,
@@ -325,7 +325,7 @@ export class SqliteOperationReader implements OperationReader {
            GROUP BY inventoryItemId, locationId, personId, servedSince
          )
          SELECT target_lines.inventoryItemId,
-                target_lines.inventoryNumber,
+                target_lines.nomenclatureNumber,
                 target_lines.inventoryName,
                 target_lines.unit,
                 target_lines.quantityMilli,
@@ -380,7 +380,7 @@ export class SqliteOperationReader implements OperationReader {
       )
       .all(operationId, operationId) as {
       readonly inventoryItemId: string;
-      readonly inventoryNumber: string;
+      readonly nomenclatureNumber: string;
       readonly inventoryName: string;
       readonly unit: string;
       readonly quantityMilli: number;
@@ -454,7 +454,7 @@ export class SqliteOperationReader implements OperationReader {
              AND balances.responsible_person_id IS ?
              AND balances.inventory_item_id IN (${placeholders})
              AND balances.quantity_milli > 0
-           ORDER BY inventory_items.inventory_number,
+           ORDER BY inventory_items.nomenclature_number,
                     balances.inventory_item_id,
                     balances.served_since IS NOT NULL,
                     balances.served_since`,

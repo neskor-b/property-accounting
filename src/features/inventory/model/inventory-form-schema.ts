@@ -49,7 +49,7 @@ function minorUnitsToHryvniaText(minorUnits: number): string {
 
 /** The eight requisites both the creation form and the card's edit form show. */
 export const inventoryDetailsFormSchema = z.strictObject({
-  inventoryNumber: z.string().trim().min(1, 'Вкажіть інвентарний номер'),
+  nomenclatureNumber: z.string().trim().min(1, 'Вкажіть номенклатурний номер'),
   name: z.string().trim().min(1, 'Вкажіть найменування'),
   unit: z.string().trim().min(1, 'Вкажіть одиницю виміру'),
   unitPrice: z.string().transform(validateHryvniaText),
@@ -65,7 +65,7 @@ export type InventoryDetailsFormInput = z.input<typeof inventoryDetailsFormSchem
 
 /** The card's edit form shows the requisites as loaded. */
 export function inventoryDetailsFormDefaults(inventory: {
-  readonly inventoryNumber: string;
+  readonly nomenclatureNumber: string;
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;
@@ -75,7 +75,7 @@ export function inventoryDetailsFormDefaults(inventory: {
   readonly sheet: string | null;
 }): InventoryDetailsFormInput {
   return {
-    inventoryNumber: inventory.inventoryNumber,
+    nomenclatureNumber: inventory.nomenclatureNumber,
     name: inventory.name,
     unit: inventory.unit,
     unitPrice: minorUnitsToHryvniaText(inventory.unitPriceMinor),

@@ -14,7 +14,7 @@ function parse(request: unknown) {
 
 const valid = {
   cards: [{ inventoryItemId: id, copies: 1 }],
-  fields: ['INVENTORY_NUMBER', 'NAME'],
+  fields: ['NOMENCLATURE_NUMBER', 'NAME'],
   layout: 'STANDARD',
 };
 

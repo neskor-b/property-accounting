@@ -63,9 +63,9 @@ export function InventorySummary({ inventory }: InventorySummaryProps) {
         colon={false}
         items={[
           {
-            key: 'inventoryNumber',
-            label: 'Інвентарний номер',
-            children: <Typography.Text copyable>{inventory.inventoryNumber}</Typography.Text>,
+            key: 'nomenclatureNumber',
+            label: 'Номенклатурний номер',
+            children: <Typography.Text copyable>{inventory.nomenclatureNumber}</Typography.Text>,
           },
           {
             key: 'accountingBook',

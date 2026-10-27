@@ -131,7 +131,7 @@ describe('data integrity report', () => {
     context.sqlite.pragma('foreign_keys = OFF');
     context.sqlite
       .prepare(
-        `INSERT INTO inventory_items (id, inventory_number, name, unit, unit_price_minor, book_id)
+        `INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor, book_id)
          VALUES (?, ?, ?, ?, ?, ?)`,
       )
       .run('inventory-1', '000123', 'Стіл', 'шт', 150000, 'missing-book');
