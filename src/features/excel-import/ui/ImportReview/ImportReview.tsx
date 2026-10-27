@@ -41,13 +41,15 @@ function describe(problem: RowProblem): string {
         .filter(Boolean)
         .join('; ');
     case 'CONFLICTS_WITH_EARLIER_ROW':
-      return `Номер ${problem.nomenclatureNumber}: перший рядок ${problem.earlierRow} має «${problem.earlier.name}», цей — «${problem.file.name}»`;
+      return `Номер ${problem.nomenclatureNumber || problem.label}: перший рядок ${problem.earlierRow} має «${problem.earlier.name}», цей — «${problem.file.name}»`;
     case 'POSSIBLE_DUPLICATE':
       return `Схоже на картки: ${problem.candidates.join(', ')}`;
     case 'AMBIGUOUS_CARD':
       return `Підходять: ${problem.candidates.join(', ')}`;
     case 'ARCHIVED_CARD':
       return `Картка ${problem.nomenclatureNumber} в архіві`;
+    case 'IDENTITY_CONFLICT':
+      return `Номенклатурний «${problem.nomenclatureNumber || '—'}», інвентарний «${problem.inventoryNumber}»: картки ${problem.candidates.join(', ')}`;
     case 'INACTIVE_REFERENCE':
       return `Деактивовано: «${problem.name}»`;
   }

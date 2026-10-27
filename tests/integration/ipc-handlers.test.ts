@@ -1310,6 +1310,7 @@ const labelsRequest = {
 const excelImportSource = { filePath: '/tmp/a.xlsx', sheet: 'Аркуш1', headerRow: 1 };
 const excelImportMapping = {
   NOMENCLATURE_NUMBER: { kind: 'NONE' as const },
+  INVENTORY_NUMBER: { kind: 'NONE' as const },
   NAME: { kind: 'COLUMN' as const, column: 0 },
   UNIT: { kind: 'COLUMN' as const, column: 1 },
   PRICE: { kind: 'COLUMN' as const, column: 2 },

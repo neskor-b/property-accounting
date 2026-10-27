@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parsePriceText, parseQuantityText } from '../../src/domain/excel-import/decimal-text';
-import { cellText, foldName } from '../../src/domain/excel-import/import-cell';
+import { cellText, foldName, identifierText } from '../../src/domain/excel-import/import-cell';
 
 describe('cellText', () => {
   it('reads strings, numbers and dates as trimmed single-spaced text', () => {
@@ -13,6 +13,22 @@ describe('cellText', () => {
     expect(cellText(null)).toBe('');
     expect(cellText(undefined)).toBe('');
     expect(cellText(true)).toBe('');
+  });
+});
+
+describe('identifierText', () => {
+  it('keeps the stored text of a number cell and the text of a text cell, trimmed only', () => {
+    expect(identifierText({ value: 12345678901234567000, text: '12345678901234567890' })).toBe(
+      '12345678901234567890',
+    );
+    expect(identifierText(125)).toBe('125');
+    expect(identifierText(' 000125 ')).toBe('000125');
+    expect(identifierText('A  1')).toBe('A  1');
+    expect(identifierText(null)).toBe('');
+  });
+
+  it('reads a number cell by its value as ordinary text', () => {
+    expect(cellText({ value: 1.1, text: '1.1000000000000001' })).toBe('1.1');
   });
 });
 

@@ -17,6 +17,7 @@ const column = (index: number) => ({ kind: 'COLUMN' as const, column: index });
 const none = { kind: 'NONE' as const };
 const mapping = {
   NOMENCLATURE_NUMBER: column(0),
+  INVENTORY_NUMBER: none,
   NAME: column(1),
   UNIT: column(2),
   PRICE: column(3),

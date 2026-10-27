@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { excelImportChannels } from '../../src/shared/excel-import/contract';
+import { excelImportChannels, importFieldTitles } from '../../src/shared/excel-import/contract';
 
 const column = (index: number) => ({ kind: 'COLUMN' as const, column: index });
 const none = { kind: 'NONE' as const };
 
 const mapping = {
   NOMENCLATURE_NUMBER: column(0),
+  INVENTORY_NUMBER: none,
   NAME: column(1),
   UNIT: column(2),
   PRICE: column(3),
@@ -47,6 +48,40 @@ describe('excelImport channels', () => {
       mapping: { ...mapping, NOMENCLATURE_NUMBER: none, UNIT: none, PRICE: none, LOCATION: none },
     };
     expect(excelImportChannels.reconcile.request.safeParse(reconcile).success).toBe(true);
+  });
+
+  it('accepts a reconciliation that names cards by the inventory number alone', () => {
+    const reconcile = {
+      source,
+      mapping: {
+        ...mapping,
+        NOMENCLATURE_NUMBER: none,
+        INVENTORY_NUMBER: column(5),
+        NAME: none,
+        UNIT: none,
+        PRICE: none,
+        LOCATION: none,
+      },
+    };
+    expect(excelImportChannels.reconcile.request.safeParse(reconcile).success).toBe(true);
+  });
+
+  it('requires the inventory number in every mapping and titles it on screen', () => {
+    const withoutInventory: Partial<typeof mapping> = { ...mapping };
+    delete withoutInventory.INVENTORY_NUMBER;
+    expect(
+      excelImportChannels.preview.request.safeParse({ ...importRequest, mapping: withoutInventory })
+        .success,
+    ).toBe(false);
+    expect(importFieldTitles.INVENTORY_NUMBER).toBe('Інвентарний номер');
+  });
+
+  it('accepts an override of the inventory number', () => {
+    const request = {
+      ...importRequest,
+      overrides: [{ row: 2, field: 'INVENTORY_NUMBER', value: '000125' }],
+    };
+    expect(excelImportChannels.preview.request.safeParse(request).success).toBe(true);
   });
 
   it('accepts a complete import request on preview and commit', () => {

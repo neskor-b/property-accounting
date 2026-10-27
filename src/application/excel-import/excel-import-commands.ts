@@ -148,7 +148,7 @@ export class ExcelImportCommands<Transaction> {
         id,
         request: {
           nomenclatureNumber: card.nomenclatureNumber ?? system.createNomenclatureNumber(),
-          inventoryNumber: null,
+          inventoryNumber: card.inventoryNumber,
           name: card.name,
           unit: card.unit,
           unitPriceMinor: card.unitPriceMinor,

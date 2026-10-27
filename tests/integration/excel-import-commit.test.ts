@@ -20,6 +20,7 @@ const column = (index: number) => ({ kind: 'COLUMN' as const, column: index });
 const none = { kind: 'NONE' as const };
 const mapping = {
   NOMENCLATURE_NUMBER: column(0),
+  INVENTORY_NUMBER: none,
   NAME: column(1),
   UNIT: column(2),
   PRICE: column(3),
@@ -215,6 +216,49 @@ describe('ExcelImportCommands.commit — new cards', () => {
 
     expect(count(sqlite, 'inventory_items')).toBe(1);
     expect(quantityOf(sqlite, 'GEN-INV-TEST-1')).toBe(3000);
+  });
+
+  it('writes the file’s inventory number on the cards it creates, numbered or generated', async () => {
+    const { sqlite, importer } = await fixture();
+    const { commands } = importer(
+      ['INV-1', 'Шолом', 'шт.', 100, 1, 'Склад', '', '000125'],
+      ['', 'Аптечка', 'шт.', 50, 2, 'Склад', '', '12345678901234567890'],
+    );
+
+    const result = await commands.commit(
+      request({}, { mapping: { ...mapping, INVENTORY_NUMBER: column(7) } }),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(
+      sqlite
+        .prepare(
+          `SELECT nomenclature_number AS nomenclatureNumber, inventory_number AS inventoryNumber
+           FROM inventory_items ORDER BY nomenclature_number`,
+        )
+        .all(),
+    ).toEqual([
+      { nomenclatureNumber: 'GEN-INV-TEST-1', inventoryNumber: '12345678901234567890' },
+      { nomenclatureNumber: 'INV-1', inventoryNumber: '000125' },
+    ]);
+  });
+
+  it('reports a second new card claiming one inventory number instead of failing the write', async () => {
+    const { sqlite, importer } = await fixture();
+    const session = importer(
+      ['INV-1', 'Шолом', 'шт.', 100, 1, 'Склад', '', 'I-1'],
+      ['INV-2', 'Каска', 'шт.', 100, 1, 'Склад', '', 'I-1'],
+    );
+    const withInventory = request({}, { mapping: { ...mapping, INVENTORY_NUMBER: column(7) } });
+
+    const preview = await session.preview.preview(withInventory);
+    const result = await session.commands.commit(withInventory);
+
+    expect(preview.ok && preview.value.problems.map((problem) => problem.kind)).toEqual([
+      'IDENTITY_CONFLICT',
+    ]);
+    expect(result).toMatchObject({ ok: true, value: { newCards: 1, rowsSkipped: 1 } });
+    expect(count(sqlite, 'inventory_items')).toBe(1);
   });
 
   it('leaves balances equal to a full replay of the journal', async () => {

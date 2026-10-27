@@ -7,7 +7,7 @@ const signed = (quantityMilli: number): string =>
   `${quantityMilli > 0 ? '+' : ''}${formatQuantityNumber(quantityMilli)}`;
 
 const unreadableCopy = {
-  MISSING_IDENTITY: 'немає ні номера, ні найменування',
+  MISSING_IDENTITY: 'немає ні номерів, ні найменування',
   MISSING_QUANTITY: 'немає кількості',
   INVALID_QUANTITY: 'кількість не є числом',
 } as const;
@@ -36,6 +36,7 @@ export function ReconcileResultView({ result }: { readonly result: ReconcileResu
         <Tag color="red">Лише у файлі: {counts.onlyInFile}</Tag>
         {counts.ambiguous > 0 ? <Tag color="orange">Неоднозначно: {counts.ambiguous}</Tag> : null}
         {counts.archived > 0 ? <Tag>Архівних: {counts.archived}</Tag> : null}
+        {counts.conflicts > 0 ? <Tag color="red">Номери суперечать: {counts.conflicts}</Tag> : null}
         {counts.duplicatedInFile > 0 ? (
           <Tag>Повторюється у файлі: {counts.duplicatedInFile}</Tag>
         ) : null}
@@ -60,6 +61,10 @@ export function ReconcileResultView({ result }: { readonly result: ReconcileResu
           {
             title: 'Номер',
             render: (_, line) => (line.nomenclatureNumber === '' ? '—' : line.nomenclatureNumber),
+          },
+          {
+            title: 'Інв. номер',
+            render: (_, line) => (line.inventoryNumber === '' ? '—' : line.inventoryNumber),
           },
           {
             title: 'Найменування',

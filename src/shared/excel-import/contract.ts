@@ -68,6 +68,7 @@ export const sampleRowCount = 5;
 /** The field names as the mapping screen and the problem list show them. */
 export const importFieldTitles: Readonly<Record<ImportField, string>> = {
   NOMENCLATURE_NUMBER: 'Номенклатурний номер',
+  INVENTORY_NUMBER: 'Інвентарний номер',
   NAME: 'Найменування',
   UNIT: 'Одиниця виміру',
   PRICE: 'Ціна за одиницю',
@@ -92,6 +93,7 @@ const fieldSourceSchema = z.discriminatedUnion('kind', [
 
 const mappingShape = z.strictObject({
   NOMENCLATURE_NUMBER: fieldSourceSchema,
+  INVENTORY_NUMBER: fieldSourceSchema,
   NAME: fieldSourceSchema,
   UNIT: fieldSourceSchema,
   PRICE: fieldSourceSchema,

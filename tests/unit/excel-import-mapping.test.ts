@@ -20,6 +20,11 @@ describe('missingMappings', () => {
     expect(missingMappings(mapping, 'RECONCILE')).toEqual([]);
   });
 
+  it('accepts an inventory number alone as the identity of a reconciliation', () => {
+    const mapping = { ...emptyMapping, QUANTITY: column(2), INVENTORY_NUMBER: column(0) };
+    expect(missingMappings(mapping, 'RECONCILE')).toEqual([]);
+  });
+
   it('asks an import for name, unit, price, quantity and a location', () => {
     expect(missingMappings(emptyMapping, 'IMPORT')).toEqual([
       'QUANTITY',
@@ -74,7 +79,8 @@ describe('suggestMapping', () => {
       'МВО',
     ]);
     expect(mapping).toMatchObject({
-      NOMENCLATURE_NUMBER: { kind: 'COLUMN', column: 1 },
+      NOMENCLATURE_NUMBER: { kind: 'NONE' },
+      INVENTORY_NUMBER: { kind: 'COLUMN', column: 1 },
       NAME: { kind: 'COLUMN', column: 2 },
       UNIT: { kind: 'COLUMN', column: 3 },
       PRICE: { kind: 'COLUMN', column: 4 },
@@ -82,6 +88,28 @@ describe('suggestMapping', () => {
       PERSON: { kind: 'COLUMN', column: 6 },
       LOCATION: { kind: 'NONE' },
     });
+  });
+
+  it('maps inventory headings to the inventory number, never to the nomenclature number', () => {
+    for (const heading of ['Інвентарний номер', 'Інв. №']) {
+      const mapping = suggestMapping(['Найменування', heading]);
+      expect(mapping.INVENTORY_NUMBER).toEqual({ kind: 'COLUMN', column: 1 });
+      expect(mapping.NOMENCLATURE_NUMBER).toEqual({ kind: 'NONE' });
+    }
+  });
+
+  it('maps nomenclature headings to the nomenclature number only', () => {
+    for (const heading of ['Номенклатурний номер', 'Номенкл. №']) {
+      const mapping = suggestMapping(['Найменування', heading]);
+      expect(mapping.NOMENCLATURE_NUMBER).toEqual({ kind: 'COLUMN', column: 1 });
+      expect(mapping.INVENTORY_NUMBER).toEqual({ kind: 'NONE' });
+    }
+  });
+
+  it('maps both numbers of one file to their own columns', () => {
+    const mapping = suggestMapping(['Інв. №', 'Номенкл. №', 'Найменування']);
+    expect(mapping.INVENTORY_NUMBER).toEqual({ kind: 'COLUMN', column: 0 });
+    expect(mapping.NOMENCLATURE_NUMBER).toEqual({ kind: 'COLUMN', column: 1 });
   });
 
   it('gives a repeated heading to one field only', () => {
@@ -118,6 +146,63 @@ describe('readStatementRows', () => {
       issues: [],
     });
     expect(rows[1]).toMatchObject({ row: 4, priceMinor: null, quantityMilli: null, issues: [] });
+  });
+
+  it('reads the inventory number column as text, or as empty when it is not mapped', () => {
+    const withInventory = { ...mapping, INVENTORY_NUMBER: column(3) };
+    const rows = readStatementRows({
+      rows: [
+        { row: 2, cells: ['Шолом', 100, 1, '000125'] },
+        { row: 3, cells: ['Шолом', 100, 1, ' 12345678901234567890 '] },
+      ],
+      mapping: withInventory,
+      overrides: [],
+    });
+    expect(rows.map((row) => row.values.INVENTORY_NUMBER)).toEqual([
+      '000125',
+      '12345678901234567890',
+    ]);
+    const unmapped = readStatementRows({
+      rows: [{ row: 2, cells: ['Шолом', 100, 1, '000125'] }],
+      mapping,
+      overrides: [],
+    });
+    expect(unmapped[0]?.values.INVENTORY_NUMBER).toBe('');
+  });
+
+  it('reads a number cell of an identifier as the text the file stores, a quantity by value', () => {
+    const numbered = { ...mapping, NOMENCLATURE_NUMBER: column(3), INVENTORY_NUMBER: column(4) };
+    const rows = readStatementRows({
+      rows: [
+        {
+          row: 2,
+          cells: [
+            'Шолом',
+            { value: 1.1, text: '1.1000000000000001' },
+            { value: 2, text: '2.0' },
+            { value: 12345678901234567000, text: '12345678901234567890' },
+            125,
+          ],
+        },
+      ],
+      mapping: numbered,
+      overrides: [],
+    });
+    expect(rows[0]).toMatchObject({
+      priceMinor: 110,
+      quantityMilli: 2000,
+      values: { NOMENCLATURE_NUMBER: '12345678901234567890', INVENTORY_NUMBER: '125' },
+    });
+  });
+
+  it('trims an identifier without touching its inner characters', () => {
+    const numbered = { ...mapping, INVENTORY_NUMBER: column(3) };
+    const rows = readStatementRows({
+      rows: [{ row: 2, cells: ['Шолом', 100, 1, '  INV  0012 '] }],
+      mapping: numbered,
+      overrides: [],
+    });
+    expect(rows[0]?.values.INVENTORY_NUMBER).toBe('INV  0012');
   });
 
   it('lets an override replace a cell', () => {

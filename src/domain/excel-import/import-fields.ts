@@ -7,6 +7,7 @@ import { foldName } from './import-cell';
 
 export const importFields = [
   'NOMENCLATURE_NUMBER',
+  'INVENTORY_NUMBER',
   'NAME',
   'UNIT',
   'PRICE',
@@ -42,6 +43,7 @@ const none: FieldSource = { kind: 'NONE' };
 
 export const emptyMapping: ColumnMapping = {
   NOMENCLATURE_NUMBER: none,
+  INVENTORY_NUMBER: none,
   NAME: none,
   UNIT: none,
   PRICE: none,
@@ -59,18 +61,22 @@ export const fixedValueFields: readonly ImportField[] = ['LOCATION', 'PERSON', '
 
 export type ImportMode = 'RECONCILE' | 'IMPORT';
 
-/** A field still unmapped, or `IDENTITY` — neither an nomenclature number nor a name is mapped. */
+/** The fields a card number is read from: exact text, never a number and never a folded name. */
+export const identifierFields = ['NOMENCLATURE_NUMBER', 'INVENTORY_NUMBER'] as const;
+
+/** A field still unmapped, or `IDENTITY` — neither card number nor a name is mapped. */
 export type MappingGap = ImportField | 'IDENTITY';
 
 /**
- * What a mode still needs: reconciliation needs a quantity and an nomenclature number or a name;
+ * What a mode still needs: reconciliation needs a quantity and either number or a name;
  * import needs name, unit, price, quantity and a location (a column or one fixed value).
  */
 export function missingMappings(mapping: ColumnMapping, mode: ImportMode): readonly MappingGap[] {
   const gaps: MappingGap[] = [];
   if (mapping.QUANTITY.kind !== 'COLUMN') gaps.push('QUANTITY');
   if (mode === 'RECONCILE') {
-    if (mapping.NOMENCLATURE_NUMBER.kind !== 'COLUMN' && mapping.NAME.kind !== 'COLUMN') {
+    const identities = [...identifierFields, 'NAME'] as const;
+    if (identities.every((field) => mapping[field].kind !== 'COLUMN')) {
       gaps.push('IDENTITY');
     }
     return gaps;
@@ -101,6 +107,10 @@ const headingSynonyms: Readonly<Record<ImportField, readonly string[]>> = {
     'номенкл №',
     'номенкл.номер',
     'номенкл',
+    'номер',
+    'nomenclature number',
+  ],
+  INVENTORY_NUMBER: [
     'інвентарний номер',
     'інвентарний №',
     'інвентарний',
@@ -109,8 +119,6 @@ const headingSynonyms: Readonly<Record<ImportField, readonly string[]>> = {
     'інв №',
     'інв.номер',
     'інв',
-    'номер',
-    'nomenclature number',
     'inventory number',
   ],
   NAME: ['найменування', 'найменування майна', 'назва', 'назва майна', 'майно', 'name'],
@@ -159,6 +167,7 @@ export function suggestMapping(headers: readonly string[]): ColumnMapping {
   };
   return {
     NOMENCLATURE_NUMBER: pick('NOMENCLATURE_NUMBER'),
+    INVENTORY_NUMBER: pick('INVENTORY_NUMBER'),
     NAME: pick('NAME'),
     UNIT: pick('UNIT'),
     PRICE: pick('PRICE'),

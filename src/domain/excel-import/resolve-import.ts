@@ -68,6 +68,7 @@ type Success = {
 
 type NewCardDraft = {
   readonly nomenclatureNumber: string | null;
+  readonly inventoryNumber: string | null;
   readonly details: CardDetails;
   readonly sheet: string | null;
   readonly book: ResolvedReference | null;
@@ -102,6 +103,11 @@ function sameDetails(left: CardDetails, right: CardDetails): boolean {
   );
 }
 
+/** Whether the row names its card by either number; only a row with neither is matched by name. */
+function hasNumber(row: StatementRow): boolean {
+  return row.values.NOMENCLATURE_NUMBER !== '' || row.values.INVENTORY_NUMBER !== '';
+}
+
 function sum(balances: readonly HolderBalance[]): number {
   return balances.reduce((total, balance) => total + balance.quantityMilli, 0);
 }
@@ -134,7 +140,12 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
   const existingGroups = new Map<string, ExistingGroup>();
 
   const labelOf = (row: StatementRow): string =>
-    row.values.NOMENCLATURE_NUMBER || row.values.NAME || `Рядок ${row.row}`;
+    row.values.NOMENCLATURE_NUMBER ||
+    row.values.INVENTORY_NUMBER ||
+    row.values.NAME ||
+    `Рядок ${row.row}`;
+  const cardLabel = (card: MatchableCard): string =>
+    card.nomenclatureNumber || `Рядок ${card.firstRow ?? ''}`;
   const detailsOf = (row: StatementRow): CardDetails => ({
     name: row.values.NAME,
     unit: row.values.UNIT,
@@ -209,28 +220,32 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
     return { location: location.target, person: person.target };
   }
 
-  function createCard(row: StatementRow, number: string): PlannedRef | null {
+  /** Plans a card from the row; one with a number becomes matchable for the file's later rows. */
+  function createCard(row: StatementRow): PlannedRef | null {
     const book = referenceOf(row, 'BOOK');
     if (book.failed) return null;
     const category = referenceOf(row, 'CATEGORY');
     if (category.failed) return null;
     const source = referenceOf(row, 'SOURCE');
     if (source.failed) return null;
+    const { nomenclatureNumber, inventoryNumber } = identityOf(row);
     const position = newCards.length;
     newCards.push({
-      nomenclatureNumber: number === '' ? null : number,
+      nomenclatureNumber: nomenclatureNumber === '' ? null : nomenclatureNumber,
+      inventoryNumber: inventoryNumber === '' ? null : inventoryNumber,
       details: detailsOf(row),
       sheet: row.values.SHEET === '' ? null : row.values.SHEET,
       book: book.target,
       category: category.target,
       source: source.target,
     });
-    if (number !== '') {
+    if (nomenclatureNumber !== '' || inventoryNumber !== '') {
       const id = `file:${position}`;
       fileCardPosition.set(id, position);
       index.add({
         id,
-        nomenclatureNumber: number,
+        nomenclatureNumber,
+        inventoryNumber: inventoryNumber === '' ? null : inventoryNumber,
         ...detailsOf(row),
         isActive: true,
         origin: 'FILE',
@@ -271,12 +286,21 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
     group.quantityMilli += quantityOf(row);
   }
 
-  /** The row means `card`: a card the file created earlier, or one of the registry. */
+  /**
+   * The row means `card`: a card the file created earlier, or one of the registry. A card the
+   * file creates without an inventory number takes the row's, which `match` found free.
+   */
   function placeOnCard(row: StatementRow, card: MatchableCard, placement: Placement): void {
     const position = fileCardPosition.get(card.id);
     if (position === undefined) {
       addToExisting(row, card, placement);
       return;
+    }
+    const inventoryNumber = row.values.INVENTORY_NUMBER;
+    const draft = newCards[position];
+    if (inventoryNumber !== '' && card.inventoryNumber === null && draft !== undefined) {
+      newCards[position] = { ...draft, inventoryNumber };
+      index.add({ ...card, inventoryNumber });
     }
     addNew(row, placement, { kind: 'NEW', index: position });
   }
@@ -290,47 +314,50 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
       addNew(row, placement, { kind: 'NEW', index: known });
       return;
     }
-    const created = createCard(row, '');
+    const created = createCard(row);
     if (created === null || created.kind !== 'NEW') return;
     generatedByKey.set(key, created.index);
     addNew(row, placement, created);
   }
 
-  function processNumbered(row: StatementRow, placement: Placement): void {
-    const identity = identityOf(row);
+  /** A row whose card is known: a registry card joins its group, a file card is checked first. */
+  function placeOnFound(row: StatementRow, card: MatchableCard, placement: Placement): void {
     const details = detailsOf(row);
-    const at = { row: row.row, label: labelOf(row) };
-    const match = index.match(identity);
-    if (match.kind === 'ARCHIVED') {
-      report(at, { kind: 'ARCHIVED_CARD', nomenclatureNumber: identity.nomenclatureNumber });
-      skipped.add(row.row);
+    if (card.origin === 'REGISTRY' || sameDetails(card, details)) {
+      placeOnCard(row, card, placement);
       return;
     }
-    if (match.kind === 'FOUND') {
-      const { card } = match;
-      if (card.origin === 'REGISTRY' || sameDetails(card, details)) {
-        placeOnCard(row, card, placement);
-        return;
-      }
-      const action = report(at, {
+    const action = report(
+      { row: row.row, label: labelOf(row) },
+      {
         kind: 'CONFLICTS_WITH_EARLIER_ROW',
-        nomenclatureNumber: identity.nomenclatureNumber,
+        nomenclatureNumber: card.nomenclatureNumber,
         earlierRow: card.firstRow ?? row.row,
         file: details,
         earlier: { name: card.name, unit: card.unit, unitPriceMinor: card.unitPriceMinor },
-      });
-      if (action.kind === 'USE_FIRST_ROW') placeOnCard(row, card, placement);
-      else skipped.add(row.row);
-      return;
-    }
-    const similar = index.sameKey({
-      name: details.name,
-      unit: details.unit,
-      priceMinor: details.unitPriceMinor,
-    });
+      },
+    );
+    if (action.kind === 'USE_FIRST_ROW') placeOnCard(row, card, placement);
+    else skipped.add(row.row);
+  }
+
+  /**
+   * A row with a number no card has: a new card, unless the user merges it into an active card of
+   * the same name, unit and price whose inventory number does not contradict the file's.
+   */
+  function placeOnNewNumberedCard(row: StatementRow, placement: Placement): void {
+    const details = detailsOf(row);
+    const inventoryNumber = row.values.INVENTORY_NUMBER;
+    const similar = index
+      .sameKey({ name: details.name, unit: details.unit, priceMinor: details.unitPriceMinor })
+      .filter((card) => inventoryNumber === '' || card.inventoryNumber === null);
     if (similar.length > 0) {
       const numbers = similar.map((card) => card.nomenclatureNumber);
-      const action = report(at, { kind: 'POSSIBLE_DUPLICATE', candidates: numbers }, numbers);
+      const action = report(
+        { row: row.row, label: labelOf(row) },
+        { kind: 'POSSIBLE_DUPLICATE', candidates: numbers },
+        numbers,
+      );
       if (action.kind === 'USE_CARD') {
         const chosen = similar.find(
           (card) => card.nomenclatureNumber === action.nomenclatureNumber,
@@ -341,39 +368,65 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
         }
       }
     }
-    const created = createCard(row, identity.nomenclatureNumber);
+    const created = createCard(row);
     if (created === null) return;
     addNew(row, placement, created);
   }
 
-  function processUnnumbered(row: StatementRow, placement: Placement): void {
-    const match = index.match(identityOf(row));
-    if (match.kind === 'FOUND') {
-      placeOnCard(row, match.card, placement);
-      return;
-    }
-    if (match.kind === 'AMBIGUOUS') {
-      const numbers = match.candidates.map((card) => card.nomenclatureNumber);
-      const action = report(
-        { row: row.row, label: labelOf(row) },
-        { kind: 'AMBIGUOUS_CARD', candidates: numbers },
-        numbers,
+  /** A row without numbers that fits several cards by name: the user picks, creates or skips. */
+  function placeOnAmbiguous(
+    row: StatementRow,
+    candidates: readonly MatchableCard[],
+    placement: Placement,
+  ): void {
+    const numbers = candidates.map((card) => card.nomenclatureNumber);
+    const action = report(
+      { row: row.row, label: labelOf(row) },
+      { kind: 'AMBIGUOUS_CARD', candidates: numbers },
+      numbers,
+    );
+    if (action.kind === 'USE_CARD') {
+      const chosen = candidates.find(
+        (card) => card.nomenclatureNumber === action.nomenclatureNumber,
       );
-      if (action.kind === 'USE_CARD') {
-        const chosen = match.candidates.find(
-          (card) => card.nomenclatureNumber === action.nomenclatureNumber,
-        );
-        if (chosen !== undefined) {
-          placeOnCard(row, chosen, placement);
-          return;
-        }
-      }
-      if (action.kind !== 'CREATE_NEW_CARD') {
-        skipped.add(row.row);
+      if (chosen !== undefined) {
+        placeOnCard(row, chosen, placement);
         return;
       }
     }
-    placeOnGeneratedCard(row, placement);
+    if (action.kind === 'CREATE_NEW_CARD') placeOnGeneratedCard(row, placement);
+    else skipped.add(row.row);
+  }
+
+  function processRow(row: StatementRow, placement: Placement): void {
+    const identity = identityOf(row);
+    const at = { row: row.row, label: labelOf(row) };
+    const match = index.match(identity);
+    switch (match.kind) {
+      case 'FOUND':
+        placeOnFound(row, match.card, placement);
+        return;
+      case 'ARCHIVED':
+        report(at, { kind: 'ARCHIVED_CARD', nomenclatureNumber: match.card.nomenclatureNumber });
+        skipped.add(row.row);
+        return;
+      case 'IDENTITY_CONFLICT':
+        report(at, {
+          kind: 'IDENTITY_CONFLICT',
+          nomenclatureNumber: match.nomenclatureNumber,
+          inventoryNumber: match.inventoryNumber,
+          candidates: match.candidates.map(cardLabel),
+        });
+        skipped.add(row.row);
+        return;
+      case 'AMBIGUOUS':
+        placeOnAmbiguous(row, match.candidates, placement);
+        return;
+      case 'NOT_FOUND':
+        if (hasNumber(row)) placeOnNewNumberedCard(row, placement);
+        else placeOnGeneratedCard(row, placement);
+        return;
+    }
   }
 
   const ready: StatementRow[] = [];
@@ -397,13 +450,13 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
     ready.push(row);
   }
 
-  const numbered = ready.filter((row) => row.values.NOMENCLATURE_NUMBER !== '');
-  const unnumbered = ready.filter((row) => row.values.NOMENCLATURE_NUMBER === '');
+  // Rows with a number go first, so a row matched only by name sees every card the file numbers.
+  const numbered = ready.filter(hasNumber);
+  const unnumbered = ready.filter((row) => !hasNumber(row));
   for (const row of [...numbered, ...unnumbered]) {
     const placement = placementOf(row);
     if (placement === null) continue;
-    if (row.values.NOMENCLATURE_NUMBER === '') processUnnumbered(row, placement);
-    else processNumbered(row, placement);
+    processRow(row, placement);
   }
 
   /** The stock of the holder the group lands on, when that holder already exists. */
@@ -512,6 +565,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
 
   const plannedCards: NewCard[] = newCards.map((draft) => ({
     nomenclatureNumber: draft.nomenclatureNumber,
+    inventoryNumber: draft.inventoryNumber,
     name: draft.details.name,
     unit: draft.details.unit,
     unitPriceMinor: draft.details.unitPriceMinor,

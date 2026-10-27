@@ -14,6 +14,7 @@ export const rowProblemKinds = [
   'POSSIBLE_DUPLICATE',
   'AMBIGUOUS_CARD',
   'ARCHIVED_CARD',
+  'IDENTITY_CONFLICT',
   'INACTIVE_REFERENCE',
 ] as const;
 export type RowProblemKind = (typeof rowProblemKinds)[number];
@@ -60,6 +61,7 @@ export const rowProblemActions: Readonly<
   POSSIBLE_DUPLICATE: { allowed: ['CREATE_NEW_CARD', 'USE_CARD'], fallback: 'CREATE_NEW_CARD' },
   AMBIGUOUS_CARD: { allowed: ['SKIP', 'USE_CARD', 'CREATE_NEW_CARD'], fallback: 'SKIP' },
   ARCHIVED_CARD: { allowed: ['SKIP'], fallback: 'SKIP' },
+  IDENTITY_CONFLICT: { allowed: ['SKIP'], fallback: 'SKIP' },
   INACTIVE_REFERENCE: { allowed: ['SKIP'], fallback: 'SKIP' },
 };
 
@@ -131,6 +133,14 @@ export type RowProblemDetail =
   | { readonly kind: 'AMBIGUOUS_CARD'; readonly candidates: readonly string[] }
   | { readonly kind: 'ARCHIVED_CARD'; readonly nomenclatureNumber: string }
   | {
+      /** The row's two numbers name different cards, or one contradicts the card the other names. */
+      readonly kind: 'IDENTITY_CONFLICT';
+      readonly nomenclatureNumber: string;
+      readonly inventoryNumber: string;
+      /** The cards involved, by nomenclature number (`Рядок N` for one the file creates unnumbered). */
+      readonly candidates: readonly string[];
+    }
+  | {
       readonly kind: 'INACTIVE_REFERENCE';
       readonly field: ReferenceField;
       readonly name: string;
@@ -138,7 +148,7 @@ export type RowProblemDetail =
 
 export type RowProblem = {
   readonly row: number;
-  /** The row's nomenclature number or name, for the screen. */
+  /** The row's nomenclature number, inventory number or name, for the screen. */
   readonly label: string;
   readonly actions: readonly RowActionKind[];
   readonly effective: RowAction;
@@ -166,9 +176,13 @@ export type PlannedRef =
 
 export type NewReference = { readonly field: ReferenceField; readonly name: string };
 
-/** A card to create; a `null` number means the use case generates one. */
+/**
+ * A card to create; a `null` nomenclature number means the use case generates one. The inventory
+ * number is the file's, already checked to be free among registry cards and the file's own.
+ */
 export type NewCard = {
   readonly nomenclatureNumber: string | null;
+  readonly inventoryNumber: string | null;
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;

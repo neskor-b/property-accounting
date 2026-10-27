@@ -31,7 +31,7 @@ async function stockCard(
   const inventory = createInventory(input.sqlite);
   const card = await inventory.commands.create({
     nomenclatureNumber: 'INV-1',
-    inventoryNumber: null,
+    inventoryNumber: 'I-000125',
     name: 'Шолом',
     unit: 'шт.',
     unitPriceMinor: 10000,
@@ -68,6 +68,7 @@ describe('readImportCatalog', () => {
       {
         id: cardId,
         nomenclatureNumber: 'INV-1',
+        inventoryNumber: 'I-000125',
         name: 'Шолом',
         unit: 'шт.',
         unitPriceMinor: 10000,

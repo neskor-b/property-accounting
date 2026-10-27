@@ -42,6 +42,21 @@ describe('XlsxWorkbookReader', () => {
     expect(rows[3]).toEqual(['INV-1', 3]);
   });
 
+  it('keeps text identifiers as written and numbers as numbers', async () => {
+    const path = tempPath('номери.xlsx');
+    await writeXlsxFile(
+      [
+        [text('Інв. №'), text('Номенкл. №'), text('Кількість')],
+        [text('000125'), text('12345678901234567890'), number(2.5)],
+      ],
+      { sheet: 'Аркуш1' },
+    ).toFile(path);
+
+    const result = await new XlsxWorkbookReader().read(path);
+
+    expect(result.ok && result.value[0]?.rows[1]).toEqual(['000125', '12345678901234567890', 2.5]);
+  });
+
   it('refuses a file that is not .xlsx', async () => {
     expect(await new XlsxWorkbookReader().read('/somewhere/a.csv')).toMatchObject({
       ok: false,

@@ -19,6 +19,7 @@ function card(
   return {
     id,
     nomenclatureNumber,
+    inventoryNumber: null,
     name,
     unit: 'шт.',
     unitPriceMinor: 10000,
@@ -168,6 +169,56 @@ describe('reconcileStatement', () => {
     const result = run([['INV-5', 'Старе', 1]], cardMapping, archived);
     expect(result.lines[0]).toMatchObject({ status: 'ARCHIVED', nomenclatureNumber: 'INV-5' });
     expect(result.counts.archived).toBe(1);
+  });
+
+  describe('by inventory number', () => {
+    const inventoryCatalog: StatementCatalog = {
+      ...catalog,
+      cards: [
+        card('c1', 'INV-1', 'Шолом', { inventoryNumber: '000125' }),
+        card('c2', 'INV-2', 'Бронежилет', { inventoryNumber: 'B-2' }),
+      ],
+    };
+    const inventoryMapping = {
+      ...emptyMapping,
+      INVENTORY_NUMBER: column(0),
+      NAME: column(1),
+      QUANTITY: column(2),
+    };
+    const bothMapping = { ...inventoryMapping, NOMENCLATURE_NUMBER: column(3) };
+
+    it('reconciles a file that names cards by the inventory number alone', () => {
+      const result = run([['000125', 'Шолом', 120]], inventoryMapping, inventoryCatalog);
+      expect(result.lines[0]).toMatchObject({
+        status: 'MATCH',
+        nomenclatureNumber: 'INV-1',
+        inventoryNumber: '000125',
+      });
+    });
+
+    it('lists a row whose numbers name different cards as a conflict, never counted', () => {
+      const result = run([['B-2', 'Шолом', 7, 'INV-1']], bothMapping, inventoryCatalog);
+      expect(result.lines[0]).toMatchObject({
+        status: 'IDENTITY_CONFLICT',
+        nomenclatureNumber: 'INV-1',
+        inventoryNumber: 'B-2',
+        candidates: ['INV-1', 'INV-2'],
+        systemQuantityMilli: 0,
+      });
+      expect(result.counts.conflicts).toBe(1);
+      expect(result.totals).toEqual([]);
+      expect(result.registryOnly).toEqual([]);
+    });
+
+    it('labels an unknown inventory number as only in the file', () => {
+      const result = run([['X-9', 'Шолом', 1]], inventoryMapping, inventoryCatalog);
+      expect(result.lines[0]).toMatchObject({
+        status: 'ONLY_IN_FILE',
+        nomenclatureNumber: '',
+        inventoryNumber: 'X-9',
+        similar: ['INV-1'],
+      });
+    });
   });
 
   describe('per holder', () => {

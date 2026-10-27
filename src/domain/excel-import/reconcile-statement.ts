@@ -22,12 +22,15 @@ export type ReconcileStatus =
   | 'SYSTEM_MORE'
   | 'ONLY_IN_FILE'
   | 'AMBIGUOUS'
-  | 'ARCHIVED';
+  | 'ARCHIVED'
+  | 'IDENTITY_CONFLICT';
 
 export type ReconcileLine = {
   readonly status: ReconcileStatus;
   /** The card's number, or the file's when the card is unknown; `''` when neither has one. */
   readonly nomenclatureNumber: string;
+  /** The card's inventory number, or the file's when the card is unknown; `''` when none. */
+  readonly inventoryNumber: string;
   readonly name: string;
   readonly unit: string;
   readonly holder: { readonly location: string; readonly person: string } | null;
@@ -39,7 +42,7 @@ export type ReconcileLine = {
   readonly nameDiffers: boolean;
   /** Numbers of active cards with the same name when the file's number is unknown. */
   readonly similar: readonly string[];
-  /** Numbers of the cards a row without a number could mean. */
+  /** Numbers of the cards a row without a number could mean, or that its numbers contradict. */
   readonly candidates: readonly string[];
 };
 
@@ -64,6 +67,7 @@ export type ReconcileCounts = {
   readonly onlyInFile: number;
   readonly ambiguous: number;
   readonly archived: number;
+  readonly conflicts: number;
   readonly duplicatedInFile: number;
 };
 
@@ -143,18 +147,47 @@ function sum(balances: readonly HolderBalance[]): number {
   return balances.reduce((total, balance) => total + balance.quantityMilli, 0);
 }
 
+function labelOf(identity: StatementIdentity): string {
+  return identity.nomenclatureNumber || identity.inventoryNumber || identity.name;
+}
+
 function identityKey(identity: StatementIdentity): string {
   return [
     identity.nomenclatureNumber,
+    identity.inventoryNumber,
     foldName(identity.name),
     foldName(identity.unit),
     identity.priceMinor ?? '',
   ].join('|');
 }
 
+/** Whether a status's quantities enter the per-unit totals: only lines that reached one card. */
+const countedStatuses: Readonly<Record<ReconcileStatus, boolean>> = {
+  MATCH: true,
+  FILE_MORE: true,
+  SYSTEM_MORE: true,
+  ONLY_IN_FILE: true,
+  AMBIGUOUS: false,
+  ARCHIVED: false,
+  IDENTITY_CONFLICT: false,
+};
+
 function groupTarget(match: CardMatch, identity: StatementIdentity): string {
   if (match.kind === 'FOUND' || match.kind === 'ARCHIVED') return `card:${match.card.id}`;
   return `${match.kind}:${identityKey(identity)}`;
+}
+
+/** What every line of a group shares, before the card (if any) is known. */
+function baseOf(group: Group) {
+  const { holder } = group;
+  return {
+    holder: holder === null ? null : { location: holder.location, person: holder.person },
+    fileQuantityMilli: group.fileQuantityMilli,
+    rows: group.rows,
+    similar: [] as readonly string[],
+    candidates: [] as readonly string[],
+    nameDiffers: false,
+  };
 }
 
 /** Reconciles parsed rows with the catalog; never writes. Unreadable rows are listed, not thrown. */
@@ -177,7 +210,7 @@ export function reconcileStatement(input: {
 
   for (const row of input.rows) {
     const identity = identityOf(row);
-    const label = identity.nomenclatureNumber || identity.name;
+    const label = labelOf(identity);
     if (label === '') {
       unreadable.push({ row: row.row, label: `Рядок ${row.row}`, reason: 'MISSING_IDENTITY' });
       continue;
@@ -216,66 +249,34 @@ export function reconcileStatement(input: {
     touchedCards.set(card.id, entry);
   };
 
-  for (const group of groups.values()) {
-    const { match, identity, holder } = group;
-    const holderName = holder === null ? null : { location: holder.location, person: holder.person };
-    const base = {
-      holder: holderName,
-      fileQuantityMilli: group.fileQuantityMilli,
-      rows: group.rows,
-      similar: [] as readonly string[],
-      candidates: [] as readonly string[],
-      nameDiffers: false,
-    };
-    if (match.kind === 'NOT_FOUND') {
-      lines.push({
-        ...base,
-        status: 'ONLY_IN_FILE',
-        nomenclatureNumber: identity.nomenclatureNumber,
-        name: identity.name,
-        unit: identity.unit,
-        systemQuantityMilli: 0,
-        differenceMilli: group.fileQuantityMilli,
-        similar: match.similar.map((similar) => similar.nomenclatureNumber),
-      });
-      continue;
-    }
-    if (match.kind === 'AMBIGUOUS') {
-      for (const candidate of match.candidates) touch(candidate, null);
-      lines.push({
-        ...base,
-        status: 'AMBIGUOUS',
-        nomenclatureNumber: '',
-        name: identity.name,
-        unit: identity.unit,
-        systemQuantityMilli: 0,
-        differenceMilli: group.fileQuantityMilli,
-        candidates: match.candidates.map((candidate) => candidate.nomenclatureNumber),
-      });
-      continue;
-    }
+  /** The line of a group that reached one card: archived, or compared with the registry. */
+  const cardLine = (
+    group: Group,
+    match: Extract<CardMatch, { readonly kind: 'FOUND' | 'ARCHIVED' }>,
+  ): ReconcileLine => {
+    const { identity, holder } = group;
     const { card } = match;
     touch(card, holder);
-    const balances = balancesOf.get(card.id) ?? [];
     const common = {
-      ...base,
+      ...baseOf(group),
       nomenclatureNumber: card.nomenclatureNumber,
+      inventoryNumber: card.inventoryNumber ?? '',
       name: card.name,
       unit: card.unit,
       nameDiffers:
-        identity.nomenclatureNumber !== '' &&
+        (identity.nomenclatureNumber !== '' || identity.inventoryNumber !== '') &&
         identity.name !== '' &&
         foldName(identity.name) !== foldName(card.name),
     };
     if (match.kind === 'ARCHIVED') {
-      lines.push({
+      return {
         ...common,
         status: 'ARCHIVED',
         systemQuantityMilli: 0,
         differenceMilli: group.fileQuantityMilli,
-      });
-      continue;
+      };
     }
+    const balances = balancesOf.get(card.id) ?? [];
     const systemQuantityMilli =
       holder === null
         ? sum(balances)
@@ -291,7 +292,49 @@ export function reconcileStatement(input: {
           : differenceMilli > 0
             ? 'FILE_MORE'
             : 'SYSTEM_MORE';
-    lines.push({ ...common, status, systemQuantityMilli, differenceMilli });
+    return { ...common, status, systemQuantityMilli, differenceMilli };
+  };
+
+  for (const group of groups.values()) {
+    const { match, identity } = group;
+    const fromFile = {
+      ...baseOf(group),
+      nomenclatureNumber: identity.nomenclatureNumber,
+      inventoryNumber: identity.inventoryNumber,
+      name: identity.name,
+      unit: identity.unit,
+      systemQuantityMilli: 0,
+      differenceMilli: group.fileQuantityMilli,
+    };
+    switch (match.kind) {
+      case 'NOT_FOUND':
+        lines.push({
+          ...fromFile,
+          status: 'ONLY_IN_FILE',
+          similar: match.similar.map((similar) => similar.nomenclatureNumber),
+        });
+        break;
+      case 'AMBIGUOUS':
+        for (const candidate of match.candidates) touch(candidate, null);
+        lines.push({
+          ...fromFile,
+          status: 'AMBIGUOUS',
+          candidates: match.candidates.map((candidate) => candidate.nomenclatureNumber),
+        });
+        break;
+      case 'IDENTITY_CONFLICT':
+        for (const candidate of match.candidates) touch(candidate, null);
+        lines.push({
+          ...fromFile,
+          status: 'IDENTITY_CONFLICT',
+          candidates: match.candidates.map((candidate) => candidate.nomenclatureNumber),
+        });
+        break;
+      case 'ARCHIVED':
+      case 'FOUND':
+        lines.push(cardLine(group, match));
+        break;
+    }
   }
 
   if (holderLevel) {
@@ -305,6 +348,7 @@ export function reconcileStatement(input: {
         lines.push({
           status: 'SYSTEM_MORE',
           nomenclatureNumber: card.nomenclatureNumber,
+          inventoryNumber: card.inventoryNumber ?? '',
           name: card.name,
           unit: card.unit,
           holder: {
@@ -325,7 +369,7 @@ export function reconcileStatement(input: {
 
   const totals = new Map<string, { file: number; system: number }>();
   for (const line of lines) {
-    if (line.status === 'AMBIGUOUS' || line.status === 'ARCHIVED') continue;
+    if (!countedStatuses[line.status]) continue;
     const unitTotals = totals.get(line.unit) ?? { file: 0, system: 0 };
     unitTotals.file += line.fileQuantityMilli;
     unitTotals.system += line.systemQuantityMilli;
@@ -337,7 +381,7 @@ export function reconcileStatement(input: {
   const duplicates = [...groups.values()]
     .filter((group) => group.rows.length > 1)
     .map((group) => ({
-      label: group.identity.nomenclatureNumber || group.identity.name,
+      label: labelOf(group.identity),
       rows: group.rows,
     }));
   const registryOnly: RegistryOnlyCard[] = catalog.cards
@@ -365,6 +409,7 @@ export function reconcileStatement(input: {
       onlyInFile: count('ONLY_IN_FILE'),
       ambiguous: count('AMBIGUOUS'),
       archived: count('ARCHIVED'),
+      conflicts: count('IDENTITY_CONFLICT'),
       duplicatedInFile: duplicates.length,
     },
     duplicates,

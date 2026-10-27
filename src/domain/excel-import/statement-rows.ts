@@ -1,12 +1,18 @@
 /**
  * Turns the raw rows of a sheet into statement rows: the text of every mapped field (a column, a
- * fixed value, or an override the user typed), with the price and quantity parsed. Blank rows are
+ * fixed value, or an override the user typed), with the price and quantity parsed. A card number
+ * is read as the exact text the file stores (`identifierText`), never through a number. Blank rows are
  * dropped here, so no later step ever sees them. A number that cannot be read is recorded as an
  * issue and leaves the parsed value `null`; deciding what that means is the caller's business.
  */
-import { cellText, type ImportCell } from './import-cell';
+import { cellText, identifierText, type ImportCell } from './import-cell';
 import { parsePriceText, parseQuantityText } from './decimal-text';
-import { importFields, type ColumnMapping, type ImportField } from './import-fields';
+import {
+  identifierFields,
+  importFields,
+  type ColumnMapping,
+  type ImportField,
+} from './import-fields';
 import type { StatementIdentity } from './statement-matching';
 
 /** One data row of the sheet; `row` is its 1-based number in Excel. */
@@ -47,8 +53,12 @@ function valueOf(
       return '';
     case 'FIXED':
       return origin.value.trim();
-    case 'COLUMN':
-      return cellText(source.cells[origin.column]);
+    case 'COLUMN': {
+      const cell = source.cells[origin.column];
+      return (identifierFields as readonly ImportField[]).includes(field)
+        ? identifierText(cell)
+        : cellText(cell);
+    }
   }
 }
 
@@ -89,10 +99,11 @@ export function readStatementRows(input: {
   return result;
 }
 
-/** What a row says about which card it is: number, name and, when mapped, unit and price. */
+/** What a row says about which card it is: numbers, name and, when mapped, unit and price. */
 export function identityOf(row: StatementRow): StatementIdentity {
   return {
     nomenclatureNumber: row.values.NOMENCLATURE_NUMBER,
+    inventoryNumber: row.values.INVENTORY_NUMBER,
     name: row.values.NAME,
     unit: row.values.UNIT,
     priceMinor: row.priceMinor,

@@ -38,6 +38,7 @@ function registryCard(
   return {
     id,
     nomenclatureNumber,
+    inventoryNumber: null,
     name,
     unit: 'шт.',
     unitPriceMinor: 10000,
@@ -104,6 +105,7 @@ describe('resolveImport — new cards', () => {
     expect(result.plan.newCards).toEqual([
       {
         nomenclatureNumber: 'INV-1',
+        inventoryNumber: null,
         name: 'Шолом',
         unit: 'шт.',
         unitPriceMinor: 123450,
@@ -518,10 +520,9 @@ describe('resolveImport — source', () => {
   });
 
   it('plans one unknown source for a fixed value', () => {
-    const result = resolve(
-      [row('INV-1'), row('INV-2'), row('INV-3')],
-      { mapping: { ...mapping, SOURCE: { kind: 'FIXED', value: 'Нове джерело' } } },
-    );
+    const result = resolve([row('INV-1'), row('INV-2'), row('INV-3')], {
+      mapping: { ...mapping, SOURCE: { kind: 'FIXED', value: 'Нове джерело' } },
+    });
 
     expect(result.referenceProblems).toEqual([
       {
@@ -538,5 +539,148 @@ describe('resolveImport — source', () => {
       { kind: 'NEW', index: 0 },
       { kind: 'NEW', index: 0 },
     ]);
+  });
+});
+
+describe('resolveImport — inventory number', () => {
+  const inventoryMapping: ColumnMapping = { ...mapping, INVENTORY_NUMBER: column(7) };
+  const line = (nomenclature: string, inventory: string, quantity = 1): ImportCell[] => [
+    ...row(nomenclature, quantity),
+    inventory,
+  ];
+  const run = (
+    lines: ImportCell[][],
+    catalog: StatementCatalog = baseCatalog,
+    decisions = noDecisions,
+  ) => resolve(lines, { mapping: inventoryMapping, catalog, decisions });
+
+  it('writes the file’s inventory number on a card it creates, as text', () => {
+    const result = run([line('NOM-1', '000125')]);
+    expect(result.plan.newCards[0]).toMatchObject({
+      nomenclatureNumber: 'NOM-1',
+      inventoryNumber: '000125',
+    });
+    expect(result.problems).toEqual([]);
+  });
+
+  it('creates a generated-number card for an unknown inventory number, never a name match', () => {
+    const existing = registryCard('c1', 'NOM-1', 'Шолом');
+    const result = run([line('', 'INV-9'), line('', 'INV-9', 2)], catalogWith([existing]));
+    expect(result.plan.newCards).toHaveLength(1);
+    expect(result.plan.newCards[0]).toMatchObject({
+      nomenclatureNumber: null,
+      inventoryNumber: 'INV-9',
+    });
+    expect(result.plan.receipts[0]?.lines).toEqual([
+      { card: { kind: 'NEW', index: 0 }, quantityMilli: 3000 },
+    ]);
+  });
+
+  it('finds a registry card by the inventory number alone', () => {
+    const existing = registryCard('c1', 'NOM-1', 'Шолом', { inventoryNumber: 'INV-1' });
+    const result = run([line('', 'INV-1', 5)], catalogWith([existing]));
+    expect(result.problems[0]).toMatchObject({
+      kind: 'EXISTING_CARD',
+      nomenclatureNumber: 'NOM-1',
+      fileQuantityMilli: 5000,
+    });
+    expect(result.plan.newCards).toEqual([]);
+  });
+
+  it('skips a row whose two numbers name different cards and reports both', () => {
+    const cards = [
+      registryCard('c1', 'NOM-1', 'Шолом'),
+      registryCard('c2', 'NOM-2', 'Шолом', { inventoryNumber: 'INV-2' }),
+    ];
+    const result = run([line('NOM-1', 'INV-2')], catalogWith(cards));
+    expect(result.problems).toEqual([
+      {
+        kind: 'IDENTITY_CONFLICT',
+        row: 2,
+        label: 'NOM-1',
+        nomenclatureNumber: 'NOM-1',
+        inventoryNumber: 'INV-2',
+        candidates: ['NOM-1', 'NOM-2'],
+        actions: ['SKIP'],
+        effective: { kind: 'SKIP' },
+      },
+    ]);
+    expect(result.plan.newCards).toEqual([]);
+    expect(result.plan.receipts).toEqual([]);
+    expect(result.totals.rowsSkipped).toBe(1);
+  });
+
+  it('reports a conflict when the card already has a different inventory number', () => {
+    const existing = registryCard('c1', 'NOM-1', 'Шолом', { inventoryNumber: 'INV-1' });
+    const result = run([line('NOM-1', 'INV-OTHER')], catalogWith([existing]));
+    expect(result.problems[0]).toMatchObject({
+      kind: 'IDENTITY_CONFLICT',
+      candidates: ['NOM-1'],
+    });
+    expect(result.plan.receipts).toEqual([]);
+  });
+
+  it('matches the card when the inventory number is unknown and the card has none', () => {
+    const existing = registryCard('c1', 'NOM-1', 'Шолом');
+    const result = run([line('NOM-1', 'INV-NEW')], catalogWith([existing]));
+    expect(result.problems[0]).toMatchObject({
+      kind: 'EXISTING_CARD',
+      nomenclatureNumber: 'NOM-1',
+    });
+  });
+
+  it('refuses an inventory number held by an archived card before any write', () => {
+    const archived = registryCard('c1', 'NOM-1', 'Шолом', {
+      inventoryNumber: 'INV-A',
+      isActive: false,
+    });
+    const alone = run([line('', 'INV-A')], catalogWith([archived]));
+    expect(alone.problems[0]).toMatchObject({ kind: 'ARCHIVED_CARD', nomenclatureNumber: 'NOM-1' });
+    expect(alone.plan.newCards).toEqual([]);
+    const claimed = run([line('NOM-NEW', 'INV-A')], catalogWith([archived]));
+    expect(claimed.problems[0]).toMatchObject({
+      kind: 'IDENTITY_CONFLICT',
+      candidates: ['NOM-1'],
+    });
+    expect(claimed.plan.newCards).toEqual([]);
+  });
+
+  it('refuses a second new card that claims an inventory number of the file', () => {
+    const result = run([line('NOM-1', 'INV-1'), line('NOM-2', 'INV-1')]);
+    expect(result.plan.newCards).toHaveLength(1);
+    expect(result.problems[0]).toMatchObject({
+      kind: 'IDENTITY_CONFLICT',
+      row: 3,
+      nomenclatureNumber: 'NOM-2',
+      inventoryNumber: 'INV-1',
+      candidates: ['NOM-1'],
+    });
+  });
+
+  it('gives a card the file creates the inventory number of a later row of the same card', () => {
+    const result = run([line('NOM-1', ''), line('NOM-1', 'INV-1'), line('', 'INV-1')]);
+    expect(result.plan.newCards).toHaveLength(1);
+    expect(result.plan.newCards[0]?.inventoryNumber).toBe('INV-1');
+    expect(result.plan.receipts[0]?.lines[0]?.quantityMilli).toBe(3000);
+    expect(result.problems).toEqual([]);
+  });
+
+  it('never offers to merge into a card whose inventory number differs from the file’s', () => {
+    const existing = registryCard('c1', 'NOM-1', 'Шолом', { inventoryNumber: 'INV-1' });
+    const result = run([line('NOM-2', 'INV-2')], catalogWith([existing]));
+    expect(result.problems).toEqual([]);
+    expect(result.plan.newCards[0]).toMatchObject({
+      nomenclatureNumber: 'NOM-2',
+      inventoryNumber: 'INV-2',
+    });
+  });
+
+  it('matches by name only rows that carry neither number', () => {
+    const existing = registryCard('c1', 'NOM-1', 'Шолом');
+    const result = run([line('', '')], catalogWith([existing]));
+    expect(result.problems[0]).toMatchObject({
+      kind: 'EXISTING_CARD',
+      nomenclatureNumber: 'NOM-1',
+    });
   });
 });

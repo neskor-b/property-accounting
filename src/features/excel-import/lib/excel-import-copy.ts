@@ -14,6 +14,7 @@ export const reconcileStatusCopy: Readonly<
   ONLY_IN_FILE: { label: 'Лише у файлі', color: 'red' },
   AMBIGUOUS: { label: 'Неоднозначно', color: 'orange' },
   ARCHIVED: { label: 'Архівна картка', color: 'default' },
+  IDENTITY_CONFLICT: { label: 'Номери суперечать', color: 'red' },
 };
 
 /** The label of each action a review row can take; `USE_CARD` is completed with a card number. */
@@ -56,6 +57,10 @@ export const problemCopy: Readonly<
   ARCHIVED_CARD: {
     title: 'Картка в архіві',
     hint: 'На архівну картку майно не надходить.',
+  },
+  IDENTITY_CONFLICT: {
+    title: 'Номери суперечать один одному',
+    hint: 'Номенклатурний та інвентарний номери вказують на різні картки або інвентарний номер картки інший. Виправте номер у файлі; рядок пропускається.',
   },
   INACTIVE_REFERENCE: {
     title: 'Деактивований запис довідника',
