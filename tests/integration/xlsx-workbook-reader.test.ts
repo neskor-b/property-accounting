@@ -5,6 +5,8 @@ import writeXlsxFile from 'write-excel-file/node';
 import { afterEach, describe, expect, it } from 'vitest';
 import { XlsxWorkbookReader } from '../../src/infrastructure/excel-import/xlsx-workbook-reader';
 import { maxImportFileBytes } from '../../src/shared/excel-import/contract';
+import { emptyMapping } from '../../src/domain/excel-import/import-fields';
+import { readStatementRows } from '../../src/domain/excel-import/statement-rows';
 
 const directories: string[] = [];
 afterEach(() => {
@@ -23,6 +25,61 @@ const text = (value: string) => ({ value, type: String });
 const number = (value: number) => ({ value, type: Number });
 
 describe('XlsxWorkbookReader', () => {
+  it('removes numeric price serialization tails without rounding real extra decimals', async () => {
+    const path = tempPath('ціни.xlsx');
+    await writeXlsxFile(
+      [[number(4191.1000000000004)], [number(14822.880000000001)], [number(12.345)]],
+      { sheet: 'Аркуш1' },
+    ).toFile(path);
+    const result = await new XlsxWorkbookReader().read(path);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const rows = readStatementRows({
+      rows: (result.value[0]?.rows ?? []).map((cells, index) => ({ row: index + 1, cells })),
+      mapping: { ...emptyMapping, PRICE: { kind: 'COLUMN', column: 0 } },
+      overrides: [],
+    });
+    expect(rows.map((row) => row.priceMinor)).toEqual([419110, 1482288, null]);
+    expect(rows[2]?.issues).toEqual([{ field: 'PRICE', text: '12.345', reason: 'DECIMALS' }]);
+  });
+
+  it('reads fractional quantities from numeric and text Excel cells as exact thousandths', async () => {
+    const path = tempPath('дробові-кількості.xlsx');
+    await writeXlsxFile(
+      [
+        [text('Мастило'), number(0.7)],
+        [text('Мастило'), text('0,7')],
+        [text('Мастило'), text('0.7')],
+        [text('Мастило'), number(0.001)],
+        [text('Мастило'), number(0.70000000000000007)],
+        [text('Мастило'), number(0.23300000000000001)],
+        [text('Мастило'), number(1.7770000000000001)],
+        [text('Мастило'), number(0.35000000000000003)],
+        [text('Мастило'), number(0.0001)],
+        [text('Мастило'), text('0.70000000000000007')],
+      ],
+      { sheet: 'Аркуш1' },
+    ).toFile(path);
+
+    const result = await new XlsxWorkbookReader().read(path);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const rows = readStatementRows({
+      rows: (result.value[0]?.rows ?? []).map((cells, index) => ({ row: index + 1, cells })),
+      mapping: {
+        ...emptyMapping,
+        NAME: { kind: 'COLUMN', column: 0 },
+        QUANTITY: { kind: 'COLUMN', column: 1 },
+      },
+      overrides: [],
+    });
+
+    expect(rows.map((row) => row.quantityMilli)).toEqual([
+      700, 700, 700, 1, 700, 233, 1777, 350, null, null,
+    ]);
+    expect(rows.filter((row) => row.issues.length > 0).map((row) => row.row)).toEqual([9, 10]);
+  });
+
   it('reads sheets with their rows, numbers as numbers and the rows above a heading in place', async () => {
     const path = tempPath('відомість.xlsx');
     await writeXlsxFile(
@@ -47,14 +104,16 @@ describe('XlsxWorkbookReader', () => {
     await writeXlsxFile(
       [
         [text('Інв. №'), text('Номенкл. №'), text('Кількість')],
-        [text('000125'), text('12345678901234567890'), number(2.5)],
+        [text('000125'), text('12345678901234567890'), number(2.5), number(1234567890123456)],
       ],
       { sheet: 'Аркуш1' },
     ).toFile(path);
 
     const result = await new XlsxWorkbookReader().read(path);
 
-    expect(result.ok && result.value[0]?.rows[1]).toEqual(['000125', '12345678901234567890', 2.5]);
+    expect(result.ok && result.value[0]?.rows[1]).toEqual([
+      '000125', '12345678901234567890', 2.5, 1234567890123456,
+    ]);
   });
 
   it('refuses a file that is not .xlsx', async () => {

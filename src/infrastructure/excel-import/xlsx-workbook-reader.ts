@@ -22,7 +22,9 @@ const unreadable: ImportFileFailure = {
 /**
  * Reads every sheet of an `.xlsx` file with `read-excel-file`. Knows the file format only: it
  * refuses a wrong extension and an oversized file before reading, and any failure of the
- * library is the one `IMPORT_FILE_UNREADABLE`, never its message.
+ * library is the one `IMPORT_FILE_UNREADABLE`, never its message. Fractional number cells are
+ * limited to Excel's 15 significant decimal digits to remove binary serialization tails;
+ * integer identifiers and text cells are preserved. Domain precision checks still apply.
  */
 export class XlsxWorkbookReader implements WorkbookReader {
   public async read(
@@ -36,7 +38,13 @@ export class XlsxWorkbookReader implements WorkbookReader {
       return ok(
         sheets.map((sheet) => ({
           name: sheet.sheet,
-          rows: sheet.data as readonly (readonly ImportCell[])[],
+          rows: (sheet.data as readonly (readonly ImportCell[])[]).map((row) =>
+            row.map((cell) =>
+              typeof cell === 'number' && !Number.isInteger(cell)
+                ? Number(cell.toPrecision(15))
+                : cell,
+            ),
+          ),
         })),
       );
     } catch {
