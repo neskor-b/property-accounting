@@ -34,6 +34,8 @@ function fieldValue(card: InventorySummaryDto, field: LabelQrField): string | nu
   switch (field) {
     case 'NOMENCLATURE_NUMBER':
       return card.nomenclatureNumber;
+    case 'INVENTORY_NUMBER':
+      return card.inventoryNumber;
     case 'NAME':
       return card.name;
     case 'UNIT':

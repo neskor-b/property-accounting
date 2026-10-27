@@ -10,6 +10,7 @@ const columns: SpreadsheetTable['columns'] = [
   { title: '№ п/п', width: 6 },
   { title: 'Найменування', width: 32 },
   { title: 'Номенклатурний номер', width: 18 },
+  { title: 'Інвентарний номер', width: 18 },
   { title: 'Одиниця', width: 10 },
   { title: 'Ціна за одиницю', width: 14 },
   { title: 'Місце зберігання', width: 24 },
@@ -52,6 +53,7 @@ function itemCells(item: InventoryTurnoverItemDto, position: number): Spreadshee
     text(String(position)),
     text(item.name),
     text(item.nomenclatureNumber),
+    text(item.inventoryNumber ?? ''),
     text(item.unit),
     money(item.unitPriceMinor),
   ];
@@ -107,6 +109,7 @@ export function buildTurnoverTable(input: {
           text(''),
           text(''),
           text(''),
+          text(''),
           ...holderCells(holder),
           ...figureCells(holder),
           noteCell(holder.hasContradiction),
@@ -120,6 +123,7 @@ export function buildTurnoverTable(input: {
     cells: [
       text(''),
       text(`Разом: ${totals.positionCount} поз.`),
+      text(''),
       text(''),
       text(''),
       text(''),

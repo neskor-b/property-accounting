@@ -284,13 +284,28 @@ describe('buildTurnoverTable', () => {
       heading: ['h'],
     });
 
-    expect(single.columns).toHaveLength(16);
+    expect(single.columns).toHaveLength(17);
     expect(single.rows.map((row) => row.role)).toEqual([undefined, 'TOTAL']);
     expect(split.rows.map((row) => row.role)).toEqual(['GROUP', undefined, undefined, 'TOTAL']);
-    expect(split.rows[1]?.cells[5]).toEqual({ kind: 'TEXT', value: 'Склад' });
-    expect(split.rows[1]?.cells[6]).toEqual({ kind: 'TEXT', value: 'Не закріплено' });
-    expect(split.rows[2]?.cells[6]).toEqual({ kind: 'TEXT', value: 'Бачурний' });
-    expect(split.rows[0]?.cells[7]).toEqual({ kind: 'QUANTITY', milli: 5000 });
+    expect(split.rows[1]?.cells[6]).toEqual({ kind: 'TEXT', value: 'Склад' });
+    expect(split.rows[1]?.cells[7]).toEqual({ kind: 'TEXT', value: 'Не закріплено' });
+    expect(split.rows[2]?.cells[7]).toEqual({ kind: 'TEXT', value: 'Бачурний' });
+    expect(split.rows[0]?.cells[8]).toEqual({ kind: 'QUANTITY', milli: 5000 });
+  });
+
+  it('writes the inventory number as its own text column and leaves it empty without one', () => {
+    const numbered = statementOf([warehouseHolder]);
+    const withNumber = {
+      ...numbered,
+      items: numbered.items.map((card) => ({ ...card, inventoryNumber: '00123' })),
+    };
+
+    const filled = buildTurnoverTable({ statement: withNumber, heading: ['h'] });
+    const empty = buildTurnoverTable({ statement: numbered, heading: ['h'] });
+
+    expect(filled.columns[3]?.title).toBe('Інвентарний номер');
+    expect(filled.rows[0]?.cells[3]).toEqual({ kind: 'TEXT', value: '00123' });
+    expect(empty.rows[0]?.cells[3]).toEqual({ kind: 'TEXT', value: '' });
   });
 
   it('shows «—» and the note for a negative balance and counts it as zero in the totals', () => {
@@ -304,10 +319,10 @@ describe('buildTurnoverTable', () => {
 
     const table = buildTurnoverTable({ statement: statementOf([negative]), heading: ['h'] });
 
-    expect(table.rows[0]?.cells[8]).toEqual({ kind: 'TEXT', value: '—' });
-    expect(table.rows[0]?.cells[14]).toEqual({ kind: 'TEXT', value: '—' });
-    expect(table.rows[0]?.cells[15]).toEqual({ kind: 'TEXT', value: 'Суперечливі дати операцій' });
-    expect(table.rows[1]?.cells[8]).toEqual({ kind: 'MONEY', minor: 0 });
+    expect(table.rows[0]?.cells[9]).toEqual({ kind: 'TEXT', value: '—' });
+    expect(table.rows[0]?.cells[15]).toEqual({ kind: 'TEXT', value: '—' });
+    expect(table.rows[0]?.cells[16]).toEqual({ kind: 'TEXT', value: 'Суперечливі дати операцій' });
+    expect(table.rows[1]?.cells[9]).toEqual({ kind: 'MONEY', minor: 0 });
   });
 
   it('closes the table with the position count and the four money totals and sums no quantity', () => {
@@ -328,6 +343,7 @@ describe('buildTurnoverTable', () => {
       'TEXT',
       'TEXT',
       'TEXT',
+      'TEXT',
       'MONEY',
       'TEXT',
       'MONEY',
@@ -337,9 +353,9 @@ describe('buildTurnoverTable', () => {
       'MONEY',
       'TEXT',
     ]);
-    expect(total?.cells[8]).toEqual({ kind: 'MONEY', minor: 500 });
-    expect(total?.cells[10]).toEqual({ kind: 'MONEY', minor: 200 });
-    expect(total?.cells[12]).toEqual({ kind: 'MONEY', minor: 200 });
-    expect(total?.cells[14]).toEqual({ kind: 'MONEY', minor: 500 });
+    expect(total?.cells[9]).toEqual({ kind: 'MONEY', minor: 500 });
+    expect(total?.cells[11]).toEqual({ kind: 'MONEY', minor: 200 });
+    expect(total?.cells[13]).toEqual({ kind: 'MONEY', minor: 200 });
+    expect(total?.cells[15]).toEqual({ kind: 'MONEY', minor: 500 });
   });
 });

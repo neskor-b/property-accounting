@@ -22,6 +22,7 @@ export const fieldKindLabels: Record<TemplateFieldKind, string> = {
   DOCUMENT_REGISTER: 'Журнал реєстрації',
   INVENTORY_NAME: 'Майно: назва',
   INVENTORY_NOMENCLATURE_NUMBER: 'Майно: номенклатурний номер',
+  INVENTORY_NUMBER: 'Майно: інвентарний номер',
   INVENTORY_UNIT: 'Майно: одиниця виміру',
   INVENTORY_PRICE: 'Майно: ціна',
   INVENTORY_CATEGORY: 'Майно: категорія',
@@ -39,6 +40,7 @@ export const fieldKindGroups: readonly (readonly TemplateFieldKind[])[] = [
   [
     'INVENTORY_NAME',
     'INVENTORY_NOMENCLATURE_NUMBER',
+    'INVENTORY_NUMBER',
     'INVENTORY_UNIT',
     'INVENTORY_PRICE',
     'INVENTORY_CATEGORY',
@@ -218,6 +220,8 @@ export function inventoryValue(subject: InventorySubject, kind: InventoryFieldKi
       return item.name;
     case 'INVENTORY_NOMENCLATURE_NUMBER':
       return item.nomenclatureNumber;
+    case 'INVENTORY_NUMBER':
+      return item.inventoryNumber ?? '';
     case 'INVENTORY_UNIT':
       return item.unit;
     case 'INVENTORY_PRICE':

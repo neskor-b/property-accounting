@@ -171,6 +171,12 @@ describe('templateFieldKinds', () => {
   it('matches the kinds accepted at the IPC boundary', () => {
     expect(templateFieldKindSchema.options).toEqual([...templateFieldKinds]);
   });
+
+  it('keeps the nomenclature kind and adds the inventory number kind beside it', () => {
+    expect(templateFieldKinds).toContain('INVENTORY_NOMENCLATURE_NUMBER');
+    expect(templateFieldKinds).toContain('INVENTORY_NUMBER');
+    expect(fillsFromOperationLine('INVENTORY_NUMBER')).toBe(true);
+  });
 });
 
 describe('fillsFromOperationLine', () => {

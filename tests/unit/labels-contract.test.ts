@@ -27,6 +27,16 @@ describe('labels generate request', () => {
     expect(parse({ ...valid, fields: ['SOURCE'] }).success).toBe(true);
   });
 
+  it('accepts the inventory number as a QR field next to the nomenclature number', () => {
+    expect(parse({ ...valid, fields: ['NOMENCLATURE_NUMBER', 'INVENTORY_NUMBER'] }).success).toBe(
+      true,
+    );
+    expect(labelQrFieldTitles.INVENTORY_NUMBER).toBe('Інвентарний номер');
+    expect(labelQrFields.indexOf('INVENTORY_NUMBER')).toBe(
+      labelQrFields.indexOf('NOMENCLATURE_NUMBER') + 1,
+    );
+  });
+
   it('rejects unknown keys at every level', () => {
     expect(parse({ ...valid, extra: 1 }).success).toBe(false);
     expect(parse({ ...valid, cards: [{ inventoryItemId: id, copies: 1, extra: 1 }] }).success).toBe(

@@ -50,6 +50,18 @@ describe('QR label content', () => {
     );
   });
 
+  it('writes the inventory number as its own line after the nomenclature number', () => {
+    expect(
+      payloadOf({ inventoryNumber: '00123' }, ['NAME', 'INVENTORY_NUMBER', 'NOMENCLATURE_NUMBER']),
+    ).toBe('Номенклатурний номер: INV-001\nІнвентарний номер: 00123\nНайменування: Стілець');
+  });
+
+  it('skips an empty inventory number in the QR content', () => {
+    expect(payloadOf({ inventoryNumber: null }, ['INVENTORY_NUMBER', 'NAME'])).toBe(
+      'Найменування: Стілець',
+    );
+  });
+
   it('formats the price from kopiykas without floats', () => {
     expect(payloadOf({ unitPriceMinor: 123450 }, ['PRICE'])).toBe('Ціна: 1 234,50 грн');
     expect(payloadOf({ unitPriceMinor: 5 }, ['PRICE'])).toBe('Ціна: 0,05 грн');

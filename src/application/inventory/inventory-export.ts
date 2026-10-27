@@ -27,6 +27,7 @@ const columns: SpreadsheetTable['columns'] = [
   { title: '№ п/п', width: 6 },
   { title: 'Найменування', width: 32 },
   { title: 'Номенклатурний номер', width: 18 },
+  { title: 'Інвентарний номер', width: 18 },
   { title: 'Книга / Аркуш', width: 16 },
   { title: 'Категорія', width: 20 },
   { title: 'Джерело надходження', width: 20 },
@@ -193,6 +194,7 @@ export class InventoryExport {
         text(''),
         text(''),
         text(''),
+        text(''),
         money(totalValueMinor),
         text(''),
         text(''),
@@ -299,6 +301,7 @@ export class InventoryExport {
       text(String(position)),
       text(row.name),
       text(row.nomenclatureNumber),
+      text(row.inventoryNumber ?? ''),
       text(`${row.bookName ?? '—'} / ${row.sheet ?? '—'}`),
       text(row.categoryName ?? '—'),
       text(row.sourceName ?? '—'),
@@ -315,6 +318,7 @@ export class InventoryExport {
   /** A share under its position row: only what differs between the shares is filled in. */
   private buildHolderRow(line: ExportLine): readonly SpreadsheetCell[] {
     return [
+      text(''),
       text(''),
       text(''),
       text(''),
@@ -341,6 +345,7 @@ export class InventoryExport {
       text(String(position)),
       text(row.name),
       text(row.nomenclatureNumber),
+      text(row.inventoryNumber ?? ''),
       text(`${row.bookName ?? '—'} / ${row.sheet ?? '—'}`),
       text(row.categoryName ?? '—'),
       text(row.sourceName ?? '—'),

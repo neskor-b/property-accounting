@@ -47,6 +47,7 @@ export function kindOfFieldType(type: FieldTypeChoice): TemplateFieldKind {
 export const inventorySubstituteKinds = [
   'INVENTORY_NAME',
   'INVENTORY_NOMENCLATURE_NUMBER',
+  'INVENTORY_NUMBER',
   'INVENTORY_UNIT',
   'INVENTORY_PRICE',
   'INVENTORY_CATEGORY',
@@ -59,6 +60,7 @@ export const inventorySubstituteLabels: Record<(typeof inventorySubstituteKinds)
   {
     INVENTORY_NAME: 'Назва',
     INVENTORY_NOMENCLATURE_NUMBER: 'Номенклатурний номер',
+    INVENTORY_NUMBER: 'Інвентарний номер',
     INVENTORY_UNIT: 'Одиниця виміру',
     INVENTORY_PRICE: 'Ціна',
     INVENTORY_CATEGORY: 'Категорія',
