@@ -7,12 +7,14 @@ import type {
   RowProblem,
   RowProblemKind,
 } from '../../../../shared/excel-import/contract';
-import { problemCopy, referenceFieldCopy } from '../../lib/excel-import-copy';
+import { problemCopy, referenceFieldCopy, referenceSkipCopy } from '../../lib/excel-import-copy';
 import {
+  hasRejectedDecisions,
   withReferenceDecision,
   withRowDecision,
   type ImportFormValues,
 } from '../../model/import-form';
+import { CardEnrichmentReview } from '../CardEnrichmentReview';
 import { ProblemActions } from '../ProblemActions';
 
 const problemOrder = Object.keys(problemCopy) as RowProblemKind[];
@@ -63,8 +65,8 @@ const changesAny = (problems: readonly RowProblem[], kind: 'SKIP' | 'SET_TO_FILE
 type ImportReviewProps = { readonly review: ImportPreviewDto };
 
 /**
- * The working screen of an import: the totals the next click would write, the problems grouped by
- * kind with the actions each offers, and the unknown names. Every control writes a decision into
+ * The working screen of an import: the totals the next click would write, the unknown names, the
+ * registry cards the file can enrich, and the problems grouped by kind with the actions each offers. Every control writes a decision into
  * the form; the review is recomputed from the whole request, so the screen never disagrees with
  * what `commit` writes.
  */
@@ -124,20 +126,20 @@ export function ImportReview({ review }: ImportReviewProps) {
           },
           { key: 'receipts', label: 'Надходжень', children: totals.receipts },
           { key: 'writeOffs', label: 'Технічних списань', children: totals.writeOffs },
+          { key: 'enriched', label: 'Карток доповнено', children: totals.cardsEnriched },
           { key: 'refs', label: 'Нових записів довідників', children: totals.newReferences },
           { key: 'merged', label: 'Об’єднано дублів у файлі', children: totals.rowsMerged },
           { key: 'duplicates', label: 'Можливих дублів', children: totals.possibleDuplicates },
-          { key: 'skipped', label: 'Пропущено рядків', children: totals.rowsSkipped },
+          { key: 'skipped', label: 'Рядків без руху майна', children: totals.rowsSkipped },
         ]}
       />
 
-      {review.rejectedDecisions.rows.length > 0 ||
-      review.rejectedDecisions.references.length > 0 ? (
+      {hasRejectedDecisions(review) ? (
         <Alert
           type="warning"
           showIcon
           title="Частина рішень більше не потрібна"
-          description="Вони стосуються рядків, які змінилися. Імпорт не запуститься, доки ви не приберете ці рішення."
+          description="Вони стосуються рядків, назв чи доповнень карток, які змінилися. Імпорт не запуститься, доки ви не приберете ці рішення; прибране рішення доповнення повертає картку до типового вибору."
           action={
             <Button size="small" onClick={dropRejectedDecisions}>
               Прибрати ці рішення
@@ -150,8 +152,10 @@ export function ImportReview({ review }: ImportReviewProps) {
         <Flex vertical gap={8}>
           <Typography.Title level={5}>Невідомі назви</Typography.Title>
           <Typography.Text type="secondary">
-            Назви, яких немає в довідниках. За замовчуванням вони створюються; одруківку вкажіть як
-            наявний запис.
+            Назви, яких немає в довідниках. Запис створюється лише тоді, коли назву використає
+            рядок, що імпортується, або доповнення картки, яке ви додаєте; одруківку вкажіть як
+            наявний запис. Для книги, категорії чи джерела пропуск стосується лише рядків нових
+            карток: наявній картці така назва просто не доповнюється, а її рядок імпортується далі.
           </Typography.Text>
           <Table<ReferenceProblem>
             size="small"
@@ -180,7 +184,7 @@ export function ImportReview({ review }: ImportReviewProps) {
                         value: `USE_EXISTING:${record.id}`,
                         label: `Це те саме, що «${record.name}»`,
                       })),
-                      { value: 'SKIP_ROWS', label: 'Пропустити рядки з цією назвою' },
+                      { value: 'SKIP_ROWS', label: referenceSkipCopy[problem.field] },
                     ]}
                     showSearch={{ optionFilterProp: 'label' }}
                     onChange={(value) =>
@@ -203,6 +207,8 @@ export function ImportReview({ review }: ImportReviewProps) {
           />
         </Flex>
       ) : null}
+
+      <CardEnrichmentReview review={review} />
 
       {byKind.map(({ kind, problems }) => (
         <Flex vertical gap={8} key={kind}>

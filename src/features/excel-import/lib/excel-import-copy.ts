@@ -1,5 +1,6 @@
 import type {
   ReconcileStatus,
+  ReferenceField,
   RowActionKind,
   RowProblemKind,
 } from '../../../shared/excel-import/contract';
@@ -80,3 +81,16 @@ export const referenceFieldCopy = {
   CATEGORY: 'Категорія',
   SOURCE: 'Джерело надходження',
 } as const;
+
+/**
+ * The «skip» choice for an unknown name. A place or a person is needed by every row, so its rows
+ * are skipped; a book, category or source skips only the rows that would create a card with it —
+ * on a registry card the name just does not fill the field and the row goes on.
+ */
+export const referenceSkipCopy: Readonly<Record<ReferenceField, string>> = {
+  LOCATION: 'Пропустити рядки з цією назвою',
+  PERSON: 'Пропустити рядки з цією назвою',
+  BOOK: 'Пропустити рядки нових карток із цією назвою',
+  CATEGORY: 'Пропустити рядки нових карток із цією назвою',
+  SOURCE: 'Пропустити рядки нових карток із цією назвою',
+};

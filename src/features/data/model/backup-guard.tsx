@@ -8,6 +8,8 @@ export type BackupGuardReason =
 /** The size of an Excel import, shown so the user sees how much one click will write. */
 export type ExcelImportScale = {
   readonly newCards: number;
+  /** Registry cards whose empty attributes the import fills. */
+  readonly cardsEnriched: number;
   readonly receipts: number;
   readonly writeOffs: number;
 };

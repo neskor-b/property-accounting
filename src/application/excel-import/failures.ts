@@ -51,7 +51,7 @@ export const importFailures = {
   },
   decisionStale: {
     code: 'IMPORT_DECISION_STALE',
-    message: 'Дані змінилися, і частина рішень більше не діє. Перегляньте проблеми ще раз',
+    message: 'Файл, облік або рішення змінилися після перегляду. Перегляньте імпорт ще раз',
   },
   nothingToImport: {
     code: 'IMPORT_NOTHING_TO_IMPORT',

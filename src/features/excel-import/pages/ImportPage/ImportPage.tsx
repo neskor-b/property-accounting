@@ -1,6 +1,6 @@
 import { Button, Card, Flex, Result, Steps } from 'antd';
 import { useNavigate } from '@tanstack/react-router';
-import { FormProvider, useForm, useFormContext } from 'react-hook-form';
+import { FormProvider, useForm } from 'react-hook-form';
 import { LoadingState, Page, QueryState } from '../../../../renderer/lib/components';
 import { useFailureToast, useQueryFailureNotice } from '../../../../renderer/lib/notifications';
 import { missingMappings } from '../../../../shared/excel-import/contract';
@@ -10,7 +10,9 @@ import {
   useReconcileQuery,
 } from '../../api/excel-import-api';
 import {
+  commitRequestOf,
   defaultImportFormValues,
+  hasRejectedDecisions,
   importRequestOf,
   reconcileRequestOf,
   type ImportFormValues,
@@ -43,7 +45,6 @@ function ImportScreen() {
   const navigate = useNavigate();
   const failureToast = useFailureToast();
   const { guard } = useBackupGuard();
-  const { getValues } = useFormContext<ImportFormValues>();
   // The review follows every decision, override and parameter the form holds, and the request is
   // built from these values, so the screen and the query never disagree.
   const values = useImportFormValues();
@@ -69,39 +70,46 @@ function ImportScreen() {
     message: 'Не вдалося звірити файл з обліком',
   });
 
-  // Only the settings step reads the review; `keepPreviousData` may still hold an older result
-  // while a changed request is recomputed, and that result must not enable the import.
-  const reviewReady = flow.state.step === 'SETTINGS' && !review.isPlaceholderData;
+  // Only the settings step reads the review. `keepPreviousData` may still hold an older result
+  // while a changed request is recomputed, and a refetch of the same request (after a refused
+  // import) may replace it: neither may enable the import, because `commitRequestOf` confirms the
+  // packages of exactly the review on screen.
+  const readyReview =
+    flow.state.step === 'SETTINGS' && !review.isPlaceholderData && !review.isFetching
+      ? review.data
+      : undefined;
+  const needsReceipt = review.data === undefined || review.data.totals.receipts > 0;
   const needsWriteOff = (review.data?.totals.writeOffs ?? 0) > 0;
   const { parameters } = values;
   const typeOf = (id: string) => operationTypes.data?.find((type) => type.id === id);
   const receiptType = typeOf(parameters.operationTypeId);
   const writeOffType = typeOf(parameters.writeOffOperationTypeId);
   const receiptReady =
-    receiptType !== undefined &&
-    (!receiptType.basisDocumentRequired || parameters.basisDocumentId !== '');
+    !needsReceipt ||
+    (receiptType !== undefined &&
+      (!receiptType.basisDocumentRequired || parameters.basisDocumentId !== ''));
   const writeOffReady =
     !needsWriteOff ||
     (writeOffType !== undefined &&
       (!writeOffType.basisDocumentRequired || parameters.writeOffBasisDocumentId !== ''));
   const parametersReady = receiptReady && writeOffReady;
   const nothingToWrite =
-    !reviewReady ||
-    review.data === undefined ||
-    review.data.totals.receipts + review.data.totals.writeOffs === 0;
-  const staleDecisions =
-    review.data !== undefined &&
-    (review.data.rejectedDecisions.rows.length > 0 ||
-      review.data.rejectedDecisions.references.length > 0);
+    readyReview === undefined ||
+    readyReview.totals.receipts +
+      readyReview.totals.writeOffs +
+      readyReview.totals.cardsEnriched ===
+      0;
+  const staleDecisions = review.data !== undefined && hasRejectedDecisions(review.data);
 
   async function runImport(): Promise<void> {
-    if (review.data === undefined) return;
-    const { newCards, receipts, writeOffs } = review.data.totals;
+    if (readyReview === undefined) return;
+    const { newCards, receipts, writeOffs, cardsEnriched } = readyReview.totals;
+    const request = commitRequestOf(values, readyReview);
     try {
       await guard({
         reason: 'EXCEL_IMPORT',
-        scale: { newCards, receipts, writeOffs },
-        run: async () => flow.finish(await commit.mutateAsync(importRequestOf(getValues()))),
+        scale: { newCards, cardsEnriched, receipts, writeOffs },
+        run: async () => flow.finish(await commit.mutateAsync(request)),
       });
     } catch (error) {
       failureToast('Не вдалося виконати імпорт')(error);
@@ -177,7 +185,7 @@ function ImportScreen() {
         {flow.state.step === 'SETTINGS' ? (
           <Flex vertical gap={16}>
             <Card title="Параметри імпорту">
-              <ImportSettings needsWriteOff={needsWriteOff} />
+              <ImportSettings needsReceipt={needsReceipt} needsWriteOff={needsWriteOff} />
             </Card>
             <Card title="Перегляд і узгодження">
               <QueryState
@@ -195,7 +203,7 @@ function ImportScreen() {
           <Result
             status="success"
             title="Імпорт завершено"
-            subTitle={`Нових карток: ${flow.state.result.newCards}; надходжень: ${flow.state.result.receipts}; технічних списань: ${flow.state.result.writeOffs}; пропущено рядків: ${flow.state.result.rowsSkipped}`}
+            subTitle={`Нових карток: ${flow.state.result.newCards}; доповнено карток: ${flow.state.result.cardsEnriched}; надходжень: ${flow.state.result.receipts}; технічних списань: ${flow.state.result.writeOffs}; рядків без руху майна: ${flow.state.result.rowsSkipped}`}
             extra={
               <Button type="primary" onClick={() => void navigate({ to: '/inventory' })}>
                 До списку майна

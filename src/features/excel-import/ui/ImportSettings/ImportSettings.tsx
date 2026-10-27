@@ -10,15 +10,18 @@ import type { ImportFormValues } from '../../model/import-form';
 const Field = formFieldFor<ImportFormValues>();
 
 type ImportSettingsProps = {
+  /** The review plans a receipt (or is not ready yet), so the receipt type is required. */
+  readonly needsReceipt: boolean;
   /** The review plans a technical write-off, so a write-off type is needed. */
   readonly needsWriteOff: boolean;
 };
 
 /**
- * The import's file-wide parameters: the receipt type, date and basis document, the policy for
- * cards already in the registry, and — only when the review plans one — the write-off type.
+ * The import's file-wide parameters: the receipt type (required only when the review plans a
+ * receipt), date and basis document, the policy for cards already in the registry, and — only when
+ * the review plans one — the write-off type.
  */
-export function ImportSettings({ needsWriteOff }: ImportSettingsProps) {
+export function ImportSettings({ needsReceipt, needsWriteOff }: ImportSettingsProps) {
   const registryIsEmpty = useRegistryIsEmptyQuery().data === true;
   const types = useOperationTypes();
   const parameters = useWatch<ImportFormValues, 'parameters'>({ name: 'parameters' });
@@ -30,14 +33,14 @@ export function ImportSettings({ needsWriteOff }: ImportSettingsProps) {
 
   return (
     <Flex vertical gap={12}>
-      {receiptTypes.length === 0 ? (
+      {needsReceipt && receiptTypes.length === 0 ? (
         <GuidanceAlert title="Немає активного типу операції «Надходження». Створіть його кнопкою «Створити тип» біля вибору." />
       ) : null}
       <Field
         name="parameters.operationTypeId"
         id="import-operation-type"
         label="Тип операції надходження"
-        required
+        required={needsReceipt}
       >
         {(field) => (
           <Flex gap={8}>

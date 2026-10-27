@@ -304,7 +304,12 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
   /**
    * The row means `card`: a card the file created earlier, or one of the registry. A card the
    * file creates without a number takes the row's, which `match` found free, so the order of the
-   * file's rows never changes the outcome.
+   * rows of one new card does not change the outcome. The order of rows does matter when a new
+   * card of the file and a registry card with an empty inventory number claim the same one: in
+   * both orders the new card gets the number and the registry card does not, but when the new
+   * card's row comes first the registry card's row is an `IDENTITY_CONFLICT` and is skipped with
+   * its movement, and when it comes second only the card's enrichment is blocked
+   * (`INVENTORY_NUMBER_TAKEN`) and the row's movement goes on. Both are shown before any write.
    */
   function placeOnCard(row: StatementRow, card: MatchableCard, placement: Placement): void {
     const position = fileCardPosition.get(card.id);

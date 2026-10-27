@@ -62,7 +62,7 @@ export function lastBackupText(input: {
   return `Остання копія — ${count} тому.`;
 }
 
-/** The import's scale line: how many cards, receipts and write-offs one click will write. */
+/** The import's scale line: how many cards, enrichments, receipts and write-offs one click will write. */
 export function importScaleText(scale: ExcelImportScale): string {
-  return `Нових карток: ${scale.newCards}, надходжень: ${scale.receipts}, списань: ${scale.writeOffs}.`;
+  return `Нових карток: ${scale.newCards}, доповнених карток: ${scale.cardsEnriched}, надходжень: ${scale.receipts}, списань: ${scale.writeOffs}.`;
 }

@@ -46,7 +46,7 @@ const inventorySource: SelectableReference = {
 
 const enrichmentNotApplicable: InventoryFailure = {
   code: 'INVENTORY_ENRICHMENT_NOT_APPLICABLE',
-  message: 'Картку змінено або архівовано: реквізит, який треба доповнити, уже не порожній',
+  message: 'Картку змінено після перегляду; перегляньте імпорт ще раз',
 };
 
 /** The value an enrichment gives each card field; `null` leaves the field as it is. */

@@ -107,7 +107,11 @@ export function useRegistryIsEmptyQuery() {
   );
 }
 
-/** Writes the import; owns every cache it changes: cards, balances, journal (the dashboard follows it) and references. */
+/**
+ * Writes the import; owns every cache it changes: created and enriched cards with the lists,
+ * pickers and summaries that show them, balances, journal (the dashboard follows it) and the
+ * reference catalogs an import or an enrichment may add to.
+ */
 export function useCommitImportMutation() {
   const queryClient = useQueryClient();
   return useMutation({
