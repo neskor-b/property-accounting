@@ -1,4 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
+import { useId } from 'react';
 import { DownOutlined } from '@ant-design/icons';
 import { App as AntdApp, Button, Dropdown, Flex, Typography } from 'antd';
 import type { MenuProps } from 'antd';
@@ -32,6 +33,7 @@ export function InventoryCardPage() {
   const archive = useInventoryArchiveMutation(inventoryId);
   const usage = useInventoryUsageQuery(inventoryId);
   const deletion = useInventoryDeleteMutation(inventoryId);
+  const deletionReasonId = useId();
   const isChanging = update.isPending || archive.isPending || deletion.isPending;
 
   const deletionReason = usage.isError
@@ -136,18 +138,36 @@ export function InventoryCardPage() {
       subtitle="Картка майна, історія руху, архівний стан і пов’язані операції"
       titleActions={
         inventory ? (
-          <Dropdown
-            trigger={['click']}
-            menu={{
-              items: actionItems,
-              onClick: ({ key }) => selectAction(key),
-            }}
-            disabled={isChanging}
-          >
-            <Button loading={archive.isPending || deletion.isPending} disabled={isChanging}>
-              Дії <DownOutlined aria-hidden="true" />
-            </Button>
-          </Dropdown>
+          <Flex vertical align="end" gap="small">
+            <Dropdown
+              trigger={['click']}
+              menu={{
+                items: actionItems,
+                onClick: ({ key }) => selectAction(key),
+              }}
+              disabled={isChanging}
+            >
+              <Button
+                loading={archive.isPending || deletion.isPending}
+                disabled={isChanging}
+                aria-describedby={deletionReason ? deletionReasonId : undefined}
+              >
+                Дії <DownOutlined aria-hidden="true" />
+              </Button>
+            </Dropdown>
+            {/* Disabled menu items are skipped by keyboard navigation, so their reason also has a focus target. */}
+            {deletionReason ? (
+              <Typography.Text
+                id={deletionReasonId}
+                tabIndex={0}
+                role="status"
+                type="secondary"
+                style={{ maxWidth: 320 }}
+              >
+                {deletionReason}
+              </Typography.Text>
+            ) : null}
+          </Flex>
         ) : undefined
       }
     >

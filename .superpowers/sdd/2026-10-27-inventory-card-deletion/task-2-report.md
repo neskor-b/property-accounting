@@ -66,3 +66,32 @@ Manual testing stopped on the user's explicit instruction to proceed. The follow
 ## Self-review
 
 Reviewed inward backend dependencies, registry-derived transport, strict input/sender enforcement, cross-feature public invalidation APIs, private query keys, mutation/cache and page/navigation ownership, plural completeness, no accounting floats, no balance writes, no new transaction ownership, no temporary production hooks or dependencies, and interface comments for new exported API. No known implementation blocker remains. The explicit UI acceptance gaps above remain for later validation; no claim of exhaustive manual acceptance is made.
+
+## Review fix round 1 — Keyboard-reachable explanation
+
+Review identified that the only explanation was inside a disabled menu item. Source inspection confirmed the installed `@rc-component/menu` gives disabled items no `tabIndex`, and its arrow navigation uses focusable nodes. It also overwrites a directly supplied `aria-disabled` with its own `disabled` value, so replacing that property alone would not solve the semantics reliably.
+
+The smallest local correction retains the disabled delete item and existing `deletionReason === null` activation guard, and renders the same reason beside the menu button as a separate `tabIndex={0}` status. A React `useId` connects the button's `aria-describedby` to that status. Thus even an archived card with no actionable menu commands has a Tab-reachable explanation; loading/read-error/used states remain non-executable. This changes only the card presentation, with no new files, dependencies, cache behavior or IPC behavior.
+
+Validation after the fix:
+
+```text
+corepack pnpm typecheck
+> tsc --noEmit
+exit 0
+
+corepack pnpm lint
+> eslint .
+exit 0
+
+corepack pnpm test
+Test Files  138 passed (138)
+Tests       1751 passed (1751)
+Duration    11.63s
+exit 0
+
+git diff --check
+no output; exit 0
+```
+
+No renderer tests were added and manual UI testing was not resumed, following the user's explicit stop instruction. The new focus target, live status and description association were reviewed statically; actual keyboard/screen-reader behavior and revised header layout remain unverified runtime acceptance items. All previously recorded manual limitations remain in force.
