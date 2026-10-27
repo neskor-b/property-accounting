@@ -154,7 +154,6 @@ export function InventoryTurnoverTable({
         dataSource={[...rows]}
         loading={loading}
         size="small"
-        showHeader={false}
         tableLayout="fixed"
         pagination={{ pageSize, showSizeChanger: false, hideOnSinglePage: true }}
         styles={{
