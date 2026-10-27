@@ -401,6 +401,14 @@ export const inventoryChannels = {
     name: 'accounting:inventory:update',
     request: inventoryUpdateRequestSchema,
   }),
+  usage: defineChannel<InventoryUsageDto>()({
+    name: 'accounting:inventory:usage',
+    request: identifierRequestSchema,
+  }),
+  delete: defineChannel<void>()({
+    name: 'accounting:inventory:delete',
+    request: identifierRequestSchema,
+  }),
   archive: defineChannel<void>()({
     name: 'accounting:inventory:archive',
     request: identifierRequestSchema,

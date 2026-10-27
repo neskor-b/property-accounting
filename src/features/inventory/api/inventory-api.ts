@@ -28,6 +28,7 @@ import type {
   InventoryShareDto,
   InventorySummaryDto,
   InventoryUpdateRequest,
+  InventoryUsageDto,
 } from '../../../shared/inventory/contract';
 import {
   type SearchSelectEntry,
@@ -36,7 +37,7 @@ import {
   type SearchSelectPageRequest,
   useSearchSelectSource,
 } from '../../../renderer/lib/components';
-import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
+import { invokeAccountingApi, publicErrorOf } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateDocument } from '../../documents';
 import { invalidateHome } from '../../home';
 
@@ -176,6 +177,52 @@ export function useInventoryFilterOptionsQuery(request: InventoryFilterOptionsQu
 
 export function useInventoryCardQuery(inventoryId: string) {
   return useQuery(inventoryCardOptions(inventoryId));
+}
+
+function inventoryUsageOptions(inventoryId: string) {
+  return queryOptions({
+    queryKey: [...inventoryKeys.detail(inventoryId), 'usage'] as const,
+    queryFn: (): Promise<InventoryUsageDto> =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.usage({ id: inventoryId }),
+        'Не вдалося перевірити використання картки',
+      ),
+    enabled: inventoryId !== '',
+  });
+}
+
+/** Explains current incoming references; deletion always rechecks them transactionally. */
+export function useInventoryUsageQuery(inventoryId: string) {
+  return useQuery(inventoryUsageOptions(inventoryId));
+}
+
+/** Deletes one unused card and refreshes its observers, lists, selectors, summaries and home. */
+export function useInventoryDeleteMutation(inventoryId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      invokeAccountingApi(
+        () => window.accountingApi.inventory.delete({ id: inventoryId }),
+        'Не вдалося видалити картку майна',
+      ),
+    onSuccess: async () => {
+      await Promise.all([
+        invalidateInventory(queryClient, inventoryId),
+        invalidateHome(queryClient),
+      ]);
+    },
+    onError: async (error) => {
+      const refusal = publicErrorOf(error, 'Не вдалося видалити картку майна');
+      if (refusal?.code === 'INVENTORY_ITEM_IN_USE') {
+        queryClient.setQueryData(inventoryUsageOptions(inventoryId).queryKey, {
+          links: refusal.links,
+        });
+      }
+      await queryClient.invalidateQueries({
+        queryKey: inventoryUsageOptions(inventoryId).queryKey,
+      });
+    },
+  });
 }
 
 function uniqueInventoryItemIds(inventoryItemIds: readonly string[]): string[] {

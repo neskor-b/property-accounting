@@ -9,6 +9,7 @@ import {
   InventoryTurnoverQueries,
 } from '../../application/inventory/inventory-turnover';
 import { InventoryCommands } from '../../application/inventory/inventory-commands';
+import { InventoryDeletionCommands } from '../../application/inventory/inventory-deletion-commands';
 import { InventoryDocumentCommands } from '../../application/inventory/inventory-document-commands';
 import { InventoryExport } from '../../application/inventory/inventory-export';
 import { InventoryQueries } from '../../application/inventory/inventory-queries';
@@ -18,6 +19,7 @@ import { SqliteInventoryAsOfReader } from '../../infrastructure/database/invento
 import { SqliteInventoryTurnoverReader } from '../../infrastructure/database/inventory/sqlite-inventory-turnover-reader';
 import { SqliteInventoryCardWriter } from '../../infrastructure/database/inventory/sqlite-inventory-card-writer';
 import { SqliteInventoryDocumentWriter } from '../../infrastructure/database/inventory/sqlite-inventory-document-writer';
+import { SqliteInventoryUsageReader } from '../../infrastructure/database/inventory/sqlite-inventory-usage-reader';
 import { SqliteInventoryReader } from '../../infrastructure/database/inventory/sqlite-inventory-reader';
 import { SqliteReferenceStore } from '../../infrastructure/database/references/sqlite-reference-store';
 import { XlsxSpreadsheetWriter } from '../../infrastructure/export/xlsx-spreadsheet-writer';
@@ -31,6 +33,8 @@ export type InventoryModule = {
     InventoryCommands<BetterSqlite3.Database>,
     'create' | 'update' | 'archive' | 'createInTransaction' | 'enrichInTransaction'
   >;
+  readonly deletion: Pick<InventoryDeletionCommands<BetterSqlite3.Database>, 'delete'>;
+  readonly usage: Pick<SqliteInventoryUsageReader, 'usage'>;
   readonly documents: Pick<InventoryDocumentCommands<BetterSqlite3.Database>, 'attach' | 'detach'>;
   readonly queries: Pick<InventoryQueries, 'search' | 'getCard' | 'getShares' | 'filterOptions'>;
   readonly export: Pick<InventoryExport, 'execute'>;
@@ -49,17 +53,21 @@ export function createInventoryModule(
   context: Pick<ModuleContext, 'sqlite' | 'transactions' | 'system' | 'dialogs' | 'exportedFiles'>,
 ): InventoryModule {
   const reader = new SqliteInventoryReader(context.sqlite);
+  const cardWriter = new SqliteInventoryCardWriter();
+  const usageReader = new SqliteInventoryUsageReader(context.sqlite);
   const documentWriter = new SqliteInventoryDocumentWriter();
   const asOfReader = new SqliteInventoryAsOfReader(context.sqlite);
   const turnoverReader = new SqliteInventoryTurnoverReader(context.sqlite);
   return {
     commands: new InventoryCommands(
       context.transactions,
-      new SqliteInventoryCardWriter(),
+      cardWriter,
       documentWriter,
       reader,
       context.system,
     ),
+    deletion: new InventoryDeletionCommands(context.transactions, usageReader, cardWriter),
+    usage: usageReader,
     documents: new InventoryDocumentCommands(context.transactions, documentWriter),
     queries: new InventoryQueries(reader),
     export: new InventoryExport(
@@ -101,6 +109,8 @@ export function registerInventoryIpc(handle: Handle, module: InventoryModule): v
   handle(inventoryChannels.getShares, (request) => module.queries.getShares(request));
   handle(inventoryChannels.create, (request) => module.commands.create(request));
   handle(inventoryChannels.update, (request) => module.commands.update(request));
+  handle(inventoryChannels.usage, async (request) => module.usage.usage(request));
+  handle(inventoryChannels.delete, (request) => module.deletion.delete(request));
   handle(inventoryChannels.archive, (request) => module.commands.archive(request));
   handle(inventoryChannels.exportList, async ({ holderScope, ...filters }) => {
     const exported = await module.export.execute({

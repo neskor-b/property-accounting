@@ -1398,6 +1398,8 @@ describe('preload accounting API', () => {
       'getShares',
       'create',
       'update',
+      'usage',
+      'delete',
       'archive',
       'exportList',
       'filterOptions',
@@ -1625,6 +1627,16 @@ describe('preload accounting API', () => {
           }),
         channel: inventoryChannels.detachDocument.name,
         request: { inventoryItemId: 'inventory-1', documentId: 'document-1' },
+      },
+      {
+        invoke: () => api.inventory.usage({ id: 'inventory-1' }),
+        channel: inventoryChannels.usage.name,
+        request: { id: 'inventory-1' },
+      },
+      {
+        invoke: () => api.inventory.delete({ id: 'inventory-1' }),
+        channel: inventoryChannels.delete.name,
+        request: { id: 'inventory-1' },
       },
       {
         invoke: () => api.inventory.archive({ id: 'inventory-1' }),
@@ -2392,6 +2404,8 @@ type TestIpcServices = {
   documentQueries: DocumentsModule['queries'];
   recordTags: Pick<RecordTagCommands, 'setDocumentTags' | 'setOperationTags'>;
   inventory: InventoryModule['commands'];
+  inventoryDeletion: InventoryModule['deletion'];
+  inventoryUsage: InventoryModule['usage'];
   inventoryQueries: InventoryModule['queries'];
   inventoryDocuments: InventoryModule['documents'];
   inventoryExport: InventoryModule['export'];
@@ -2447,6 +2461,8 @@ function createStubIpcServices(): TestIpcServices {
       delete: missingGenerated,
     },
     inventoryDocuments: { attach: successfulVoid, detach: successfulVoid },
+    inventoryDeletion: { delete: successfulVoid },
+    inventoryUsage: { usage: () => ({ ok: true, value: { links: [] } }) },
     inventory: {
       create: async () => ({
         ok: false,
@@ -2753,6 +2769,8 @@ function registerForTest(
         | 'recordTags'
         | 'inventory'
         | 'inventoryQueries'
+        | 'inventoryDeletion'
+        | 'inventoryUsage'
         | 'inventoryDocuments'
         | 'inventoryExport'
         | 'inventoryAsOfExport'
@@ -2937,6 +2955,8 @@ function registerForTest(
     }),
     {
       commands: services.inventory ?? defaults.inventory,
+      deletion: services.inventoryDeletion ?? defaults.inventoryDeletion,
+      usage: services.inventoryUsage ?? defaults.inventoryUsage,
       queries: services.inventoryQueries ?? defaults.inventoryQueries,
       documents: services.inventoryDocuments ?? defaults.inventoryDocuments,
       export: services.inventoryExport ?? defaults.inventoryExport,
@@ -5150,4 +5170,72 @@ it('validates and sender-checks each independent home read', async () => {
   } finally {
     database.close();
   }
+});
+
+describe('inventory deletion IPC', () => {
+  it.each([
+    ['accounting:inventory:usage', 'inventoryUsage', { links: [] }],
+    ['accounting:inventory:delete', 'inventoryDeletion', undefined],
+  ] as const)(
+    '%s validates strict identity and sender before delegation',
+    async (channel, namespace, value) => {
+      const services = createStubIpcServices();
+      const call =
+        namespace === 'inventoryUsage'
+          ? vi.spyOn(services.inventoryUsage, 'usage')
+          : vi.spyOn(services.inventoryDeletion, 'delete');
+      const trusted = registerForTest(services);
+      const untrusted = registerForTest(services, false);
+      const request = { id: 'inventory-1' };
+      expect(await untrusted.handlers.get(channel)?.({} as never, request)).toMatchObject({
+        ok: false,
+        error: { code: 'UNAUTHORIZED_IPC_SENDER' },
+      });
+      for (const invalid of [{}, { id: '' }, { id: null }, { ...request, extra: true }]) {
+        expect(await trusted.handlers.get(channel)?.({} as never, invalid)).toMatchObject({
+          ok: false,
+          error: { code: 'INVALID_REQUEST' },
+        });
+      }
+      expect(call).not.toHaveBeenCalled();
+      expect(await trusted.handlers.get(channel)?.({} as never, request)).toEqual({
+        ok: true,
+        value,
+      });
+      expect(call).toHaveBeenCalledExactlyOnceWith(request);
+    },
+  );
+
+  it('preserves every in-use link and draft count from the delete command', async () => {
+    const services = createStubIpcServices();
+    services.inventoryDeletion.delete = async () => ({
+      ok: false,
+      error: {
+        code: 'INVENTORY_ITEM_IN_USE',
+        message: 'Картка майна використовується, тому її не можна видалити.',
+        inventoryItemId: 'inventory-1',
+        links: [
+          { code: 'OPERATION', count: 3, draftCount: 1 },
+          { code: 'DOCUMENT', count: 2 },
+          { code: 'BALANCE', count: 1 },
+        ],
+      },
+    });
+    const { handlers } = registerForTest(services);
+    expect(
+      await handlers.get('accounting:inventory:delete')?.({} as never, { id: 'inventory-1' }),
+    ).toEqual({
+      ok: false,
+      error: {
+        code: 'INVENTORY_ITEM_IN_USE',
+        message: 'Картка майна використовується, тому її не можна видалити.',
+        inventoryItemId: 'inventory-1',
+        links: [
+          { code: 'OPERATION', count: 3, draftCount: 1 },
+          { code: 'DOCUMENT', count: 2 },
+          { code: 'BALANCE', count: 1 },
+        ],
+      },
+    });
+  });
 });
