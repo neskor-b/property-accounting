@@ -284,5 +284,6 @@ describe('working database replacement', () => {
     } finally {
       migrated.close();
     }
-  });
+    // Replays every migration step on disk; the Windows CI runner needs far more than the 5 s default.
+  }, 30_000);
 });
