@@ -48,6 +48,8 @@ function describe(problem: RowProblem): string {
       return `Підходять: ${problem.candidates.join(', ')}`;
     case 'ARCHIVED_CARD':
       return `Картка ${problem.nomenclatureNumber} в архіві`;
+    case 'NUMBER_CELL_LOOKALIKE':
+      return `У файлі ${problem.fileNumber}, в обліку ${problem.lookalikes.join(', ')}`;
     case 'IDENTITY_CONFLICT':
       return `Номенклатурний «${problem.nomenclatureNumber || '—'}», інвентарний «${problem.inventoryNumber}»: картки ${problem.candidates.join(', ')}`;
     case 'INACTIVE_REFERENCE':

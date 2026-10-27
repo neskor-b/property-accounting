@@ -63,6 +63,7 @@ export type ImportMode = 'RECONCILE' | 'IMPORT';
 
 /** The fields a card number is read from: exact text, never a number and never a folded name. */
 export const identifierFields = ['NOMENCLATURE_NUMBER', 'INVENTORY_NUMBER'] as const;
+export type IdentifierField = (typeof identifierFields)[number];
 
 /** A field still unmapped, or `IDENTITY` — neither card number nor a name is mapped. */
 export type MappingGap = ImportField | 'IDENTITY';

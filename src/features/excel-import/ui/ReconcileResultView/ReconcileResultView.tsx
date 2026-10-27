@@ -37,6 +37,9 @@ export function ReconcileResultView({ result }: { readonly result: ReconcileResu
         {counts.ambiguous > 0 ? <Tag color="orange">Неоднозначно: {counts.ambiguous}</Tag> : null}
         {counts.archived > 0 ? <Tag>Архівних: {counts.archived}</Tag> : null}
         {counts.conflicts > 0 ? <Tag color="red">Номери суперечать: {counts.conflicts}</Tag> : null}
+        {counts.numberCellLookalikes > 0 ? (
+          <Tag color="volcano">Номер збережено числом: {counts.numberCellLookalikes}</Tag>
+        ) : null}
         {counts.duplicatedInFile > 0 ? (
           <Tag>Повторюється у файлі: {counts.duplicatedInFile}</Tag>
         ) : null}

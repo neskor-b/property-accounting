@@ -675,6 +675,69 @@ describe('resolveImport — inventory number', () => {
     });
   });
 
+  it('gives the same card whichever of two rows comes first', () => {
+    const forward = run([line('', 'INV-1', 1), line('NOM-1', 'INV-1', 2)]);
+    const backward = run([line('NOM-1', 'INV-1', 2), line('', 'INV-1', 1)]);
+    for (const result of [forward, backward]) {
+      expect(result.problems).toEqual([]);
+      expect(result.plan.newCards).toHaveLength(1);
+      expect(result.plan.newCards[0]).toMatchObject({
+        nomenclatureNumber: 'NOM-1',
+        inventoryNumber: 'INV-1',
+      });
+      expect(result.plan.receipts[0]?.lines).toEqual([
+        { card: { kind: 'NEW', index: 0 }, quantityMilli: 3000 },
+      ]);
+    }
+  });
+
+  it('stops a number cell that lost the leading zeros of a registry number', () => {
+    const existing = registryCard('c1', 'NOM-1', 'Шолом', { inventoryNumber: '000125' });
+    const lines: ImportCell[][] = [['', 'Шолом', 'шт.', 100, 1, 'Склад', '', 125]];
+    const flagged = run(lines, catalogWith([existing]));
+    expect(flagged.problems).toEqual([
+      {
+        kind: 'NUMBER_CELL_LOOKALIKE',
+        row: 2,
+        label: '125',
+        field: 'INVENTORY_NUMBER',
+        fileNumber: '125',
+        lookalikes: ['000125'],
+        actions: ['SKIP'],
+        effective: { kind: 'SKIP' },
+      },
+    ]);
+    expect(flagged.plan.newCards).toEqual([]);
+    expect(flagged.plan.receipts).toEqual([]);
+
+    const fixed = resolve(lines, {
+      mapping: inventoryMapping,
+      catalog: catalogWith([existing]),
+      overrides: [{ row: 2, field: 'INVENTORY_NUMBER', value: '000125' }],
+    });
+    expect(fixed.problems[0]).toMatchObject({ kind: 'EXISTING_CARD', nomenclatureNumber: 'NOM-1' });
+  });
+
+  it('flags a nomenclature number cell that lost its leading zeros', () => {
+    const existing = registryCard('c1', '00777', 'Шолом');
+    const result = run([[777, 'Шолом', 'шт.', 100, 1, 'Склад', '', '']], catalogWith([existing]));
+    expect(result.problems[0]).toMatchObject({
+      kind: 'NUMBER_CELL_LOOKALIKE',
+      field: 'NOMENCLATURE_NUMBER',
+      lookalikes: ['00777'],
+    });
+    expect(result.plan.newCards).toEqual([]);
+  });
+
+  it('imports an ordinary numeric number without a problem', () => {
+    const result = run([[10001, 'Шолом', 'шт.', 100, 1, 'Склад', '', 20002]]);
+    expect(result.problems).toEqual([]);
+    expect(result.plan.newCards[0]).toMatchObject({
+      nomenclatureNumber: '10001',
+      inventoryNumber: '20002',
+    });
+  });
+
   it('matches by name only rows that carry neither number', () => {
     const existing = registryCard('c1', 'NOM-1', 'Шолом');
     const result = run([line('', '')], catalogWith([existing]));

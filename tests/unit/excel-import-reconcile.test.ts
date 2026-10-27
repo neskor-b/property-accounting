@@ -210,6 +210,18 @@ describe('reconcileStatement', () => {
       expect(result.registryOnly).toEqual([]);
     });
 
+    it('reports a number cell that lost leading zeros instead of counting it', () => {
+      const result = run([[125, 'Шолом', 1]], inventoryMapping, inventoryCatalog);
+      expect(result.lines[0]).toMatchObject({
+        status: 'NUMBER_CELL_LOOKALIKE',
+        inventoryNumber: '125',
+        candidates: ['INV-1'],
+        systemQuantityMilli: 0,
+      });
+      expect(result.counts.numberCellLookalikes).toBe(1);
+      expect(result.totals).toEqual([]);
+    });
+
     it('labels an unknown inventory number as only in the file', () => {
       const result = run([['X-9', 'Шолом', 1]], inventoryMapping, inventoryCatalog);
       expect(result.lines[0]).toMatchObject({

@@ -170,28 +170,23 @@ describe('readStatementRows', () => {
     expect(unmapped[0]?.values.INVENTORY_NUMBER).toBe('');
   });
 
-  it('reads a number cell of an identifier as the text the file stores, a quantity by value', () => {
+  it('remembers which identifiers came from a number cell, never an override', () => {
     const numbered = { ...mapping, NOMENCLATURE_NUMBER: column(3), INVENTORY_NUMBER: column(4) };
     const rows = readStatementRows({
       rows: [
-        {
-          row: 2,
-          cells: [
-            'Шолом',
-            { value: 1.1, text: '1.1000000000000001' },
-            { value: 2, text: '2.0' },
-            { value: 12345678901234567000, text: '12345678901234567890' },
-            125,
-          ],
-        },
+        { row: 2, cells: ['Шолом', 100, 1, 125, '000125'] },
+        { row: 3, cells: ['Шолом', 100, 1, 'N-1', 10001] },
       ],
       mapping: numbered,
-      overrides: [],
+      overrides: [{ row: 3, field: 'INVENTORY_NUMBER', value: '010001' }],
     });
     expect(rows[0]).toMatchObject({
-      priceMinor: 110,
-      quantityMilli: 2000,
-      values: { NOMENCLATURE_NUMBER: '12345678901234567890', INVENTORY_NUMBER: '125' },
+      values: { NOMENCLATURE_NUMBER: '125', INVENTORY_NUMBER: '000125' },
+      numberCellFields: ['NOMENCLATURE_NUMBER'],
+    });
+    expect(rows[1]).toMatchObject({
+      values: { NOMENCLATURE_NUMBER: 'N-1', INVENTORY_NUMBER: '010001' },
+      numberCellFields: [],
     });
   });
 

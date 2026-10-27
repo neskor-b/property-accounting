@@ -23,7 +23,8 @@ export type ReconcileStatus =
   | 'ONLY_IN_FILE'
   | 'AMBIGUOUS'
   | 'ARCHIVED'
-  | 'IDENTITY_CONFLICT';
+  | 'IDENTITY_CONFLICT'
+  | 'NUMBER_CELL_LOOKALIKE';
 
 export type ReconcileLine = {
   readonly status: ReconcileStatus;
@@ -42,7 +43,10 @@ export type ReconcileLine = {
   readonly nameDiffers: boolean;
   /** Numbers of active cards with the same name when the file's number is unknown. */
   readonly similar: readonly string[];
-  /** Numbers of the cards a row without a number could mean, or that its numbers contradict. */
+  /**
+   * Numbers of the cards a row without a number could mean, that its numbers contradict, or whose
+   * number a number cell resembles up to leading zeros.
+   */
   readonly candidates: readonly string[];
 };
 
@@ -68,6 +72,7 @@ export type ReconcileCounts = {
   readonly ambiguous: number;
   readonly archived: number;
   readonly conflicts: number;
+  readonly numberCellLookalikes: number;
   readonly duplicatedInFile: number;
 };
 
@@ -132,7 +137,8 @@ function holderOf(row: StatementRow, mapping: ColumnMapping, catalog: StatementC
     locationAny: mapping.LOCATION.kind === 'NONE' || locationText === '',
     personAny: mapping.PERSON.kind === 'NONE',
     known:
-      (locationText === '' || location !== undefined) && (personText === '' || person !== undefined),
+      (locationText === '' || location !== undefined) &&
+      (personText === '' || person !== undefined),
   };
 }
 
@@ -170,6 +176,7 @@ const countedStatuses: Readonly<Record<ReconcileStatus, boolean>> = {
   AMBIGUOUS: false,
   ARCHIVED: false,
   IDENTITY_CONFLICT: false,
+  NUMBER_CELL_LOOKALIKE: false,
 };
 
 function groupTarget(match: CardMatch, identity: StatementIdentity): string {
@@ -323,10 +330,11 @@ export function reconcileStatement(input: {
         });
         break;
       case 'IDENTITY_CONFLICT':
+      case 'NUMBER_CELL_LOOKALIKE':
         for (const candidate of match.candidates) touch(candidate, null);
         lines.push({
           ...fromFile,
-          status: 'IDENTITY_CONFLICT',
+          status: match.kind,
           candidates: match.candidates.map((candidate) => candidate.nomenclatureNumber),
         });
         break;
@@ -334,6 +342,10 @@ export function reconcileStatement(input: {
       case 'FOUND':
         lines.push(cardLine(group, match));
         break;
+      default: {
+        const unreachable: never = match;
+        throw new Error(`Unhandled card match: ${JSON.stringify(unreachable)}`);
+      }
     }
   }
 
@@ -410,6 +422,7 @@ export function reconcileStatement(input: {
       ambiguous: count('AMBIGUOUS'),
       archived: count('ARCHIVED'),
       conflicts: count('IDENTITY_CONFLICT'),
+      numberCellLookalikes: count('NUMBER_CELL_LOOKALIKE'),
       duplicatedInFile: duplicates.length,
     },
     duplicates,

@@ -4,7 +4,7 @@
  * that says which actions each problem offers and which one applies when the user said nothing;
  * main validates decisions against it and the renderer draws its buttons from it.
  */
-import type { ImportField, ReferenceField } from './import-fields';
+import type { IdentifierField, ImportField, ReferenceField } from './import-fields';
 
 export const rowProblemKinds = [
   'MISSING_VALUE',
@@ -15,6 +15,7 @@ export const rowProblemKinds = [
   'AMBIGUOUS_CARD',
   'ARCHIVED_CARD',
   'IDENTITY_CONFLICT',
+  'NUMBER_CELL_LOOKALIKE',
   'INACTIVE_REFERENCE',
 ] as const;
 export type RowProblemKind = (typeof rowProblemKinds)[number];
@@ -62,6 +63,7 @@ export const rowProblemActions: Readonly<
   AMBIGUOUS_CARD: { allowed: ['SKIP', 'USE_CARD', 'CREATE_NEW_CARD'], fallback: 'SKIP' },
   ARCHIVED_CARD: { allowed: ['SKIP'], fallback: 'SKIP' },
   IDENTITY_CONFLICT: { allowed: ['SKIP'], fallback: 'SKIP' },
+  NUMBER_CELL_LOOKALIKE: { allowed: ['SKIP'], fallback: 'SKIP' },
   INACTIVE_REFERENCE: { allowed: ['SKIP'], fallback: 'SKIP' },
 };
 
@@ -139,6 +141,17 @@ export type RowProblemDetail =
       readonly inventoryNumber: string;
       /** The cards involved, by nomenclature number (`Рядок N` for one the file creates unnumbered). */
       readonly candidates: readonly string[];
+    }
+  | {
+      /**
+       * A number cell's number that no card has but that equals a card's number once leading
+       * zeros are dropped; the user types the number as text (an override) or skips the row.
+       */
+      readonly kind: 'NUMBER_CELL_LOOKALIKE';
+      readonly field: IdentifierField;
+      readonly fileNumber: string;
+      /** The cards' numbers in `field` that it resembles, e.g. `000125` for `125`. */
+      readonly lookalikes: readonly string[];
     }
   | {
       readonly kind: 'INACTIVE_REFERENCE';

@@ -288,7 +288,8 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
 
   /**
    * The row means `card`: a card the file created earlier, or one of the registry. A card the
-   * file creates without an inventory number takes the row's, which `match` found free.
+   * file creates without a number takes the row's, which `match` found free, so the order of the
+   * file's rows never changes the outcome.
    */
   function placeOnCard(row: StatementRow, card: MatchableCard, placement: Placement): void {
     const position = fileCardPosition.get(card.id);
@@ -296,11 +297,24 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
       addToExisting(row, card, placement);
       return;
     }
-    const inventoryNumber = row.values.INVENTORY_NUMBER;
+    const { nomenclatureNumber, inventoryNumber } = identityOf(row);
+    const adopted: MatchableCard = {
+      ...card,
+      nomenclatureNumber: card.nomenclatureNumber || nomenclatureNumber,
+      inventoryNumber: card.inventoryNumber ?? (inventoryNumber || null),
+    };
     const draft = newCards[position];
-    if (inventoryNumber !== '' && card.inventoryNumber === null && draft !== undefined) {
-      newCards[position] = { ...draft, inventoryNumber };
-      index.add({ ...card, inventoryNumber });
+    if (
+      draft !== undefined &&
+      (adopted.nomenclatureNumber !== card.nomenclatureNumber ||
+        adopted.inventoryNumber !== card.inventoryNumber)
+    ) {
+      newCards[position] = {
+        ...draft,
+        nomenclatureNumber: adopted.nomenclatureNumber || null,
+        inventoryNumber: adopted.inventoryNumber,
+      };
+      index.add(adopted);
     }
     addNew(row, placement, { kind: 'NEW', index: position });
   }
@@ -419,6 +433,19 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
         });
         skipped.add(row.row);
         return;
+      case 'NUMBER_CELL_LOOKALIKE':
+        report(at, {
+          kind: 'NUMBER_CELL_LOOKALIKE',
+          field: match.field,
+          fileNumber: match.fileNumber,
+          lookalikes: match.candidates.map((card) =>
+            match.field === 'NOMENCLATURE_NUMBER'
+              ? card.nomenclatureNumber
+              : (card.inventoryNumber ?? ''),
+          ),
+        });
+        skipped.add(row.row);
+        return;
       case 'AMBIGUOUS':
         placeOnAmbiguous(row, match.candidates, placement);
         return;
@@ -426,6 +453,10 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
         if (hasNumber(row)) placeOnNewNumberedCard(row, placement);
         else placeOnGeneratedCard(row, placement);
         return;
+      default: {
+        const unreachable: never = match;
+        throw new Error(`Unhandled card match: ${JSON.stringify(unreachable)}`);
+      }
     }
   }
 

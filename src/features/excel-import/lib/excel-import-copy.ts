@@ -15,6 +15,7 @@ export const reconcileStatusCopy: Readonly<
   AMBIGUOUS: { label: 'Неоднозначно', color: 'orange' },
   ARCHIVED: { label: 'Архівна картка', color: 'default' },
   IDENTITY_CONFLICT: { label: 'Номери суперечать', color: 'red' },
+  NUMBER_CELL_LOOKALIKE: { label: 'Номер збережено числом', color: 'volcano' },
 };
 
 /** The label of each action a review row can take; `USE_CARD` is completed with a card number. */
@@ -61,6 +62,10 @@ export const problemCopy: Readonly<
   IDENTITY_CONFLICT: {
     title: 'Номери суперечать один одному',
     hint: 'Номенклатурний та інвентарний номери вказують на різні картки або інвентарний номер картки інший. Виправте номер у файлі; рядок пропускається.',
+  },
+  NUMBER_CELL_LOOKALIKE: {
+    title: 'Номер збережено як число — перевірте нулі на початку',
+    hint: 'Комірка з номером числова, тож нулі на початку могли зникнути, а такий номер без нулів схожий на номер наявної картки. Впишіть номер текстом тут (файл не зміниться) або пропустіть рядок.',
   },
   INACTIVE_REFERENCE: {
     title: 'Деактивований запис довідника',

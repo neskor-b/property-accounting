@@ -38,13 +38,16 @@ function fixableFields(problem: RowProblem): readonly { field: ImportField; text
   if (problem.kind === 'INVALID_NUMBER') {
     return problem.failures.map((failure) => ({ field: failure.field, text: failure.text }));
   }
+  if (problem.kind === 'NUMBER_CELL_LOOKALIKE') {
+    return [{ field: problem.field, text: problem.fileNumber }];
+  }
   return [];
 }
 
 /**
  * The controls of one problem row: a choice among the actions the problem offers (the card to
- * join is one option per candidate) and, for a missing or unreadable value, a field to type the
- * correct one. Writes into the form's decisions and overrides; the review recomputes from them.
+ * join is one option per candidate) and, for a missing or unreadable value or a number that lost
+ * its leading zeros, a field to type the correct one. Writes into the form's decisions and overrides; the review recomputes from them.
  */
 export function ProblemActions({ problem }: { readonly problem: RowProblem }) {
   const { getValues, setValue } = useFormContext<ImportFormValues>();

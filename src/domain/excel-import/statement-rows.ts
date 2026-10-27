@@ -1,7 +1,7 @@
 /**
  * Turns the raw rows of a sheet into statement rows: the text of every mapped field (a column, a
  * fixed value, or an override the user typed), with the price and quantity parsed. A card number
- * is read as the exact text the file stores (`identifierText`), never through a number. Blank rows are
+ * is read by `identifierText`, and the row remembers which numbers came from number cells. Blank rows are
  * dropped here, so no later step ever sees them. A number that cannot be read is recorded as an
  * issue and leaves the parsed value `null`; deciding what that means is the caller's business.
  */
@@ -11,6 +11,7 @@ import {
   identifierFields,
   importFields,
   type ColumnMapping,
+  type IdentifierField,
   type ImportField,
 } from './import-fields';
 import type { StatementIdentity } from './statement-matching';
@@ -37,6 +38,8 @@ export type StatementRow = {
   readonly priceMinor: number | null;
   readonly quantityMilli: number | null;
   readonly issues: readonly NumberIssue[];
+  /** Card numbers the file holds in number cells; a typed override is text, so never listed. */
+  readonly numberCellFields: readonly IdentifierField[];
 };
 
 function valueOf(
@@ -60,6 +63,21 @@ function valueOf(
         : cellText(cell);
     }
   }
+}
+
+function numberCellFieldsOf(
+  source: SourceRow,
+  mapping: ColumnMapping,
+  overrides: ReadonlyMap<string, string>,
+): readonly IdentifierField[] {
+  return identifierFields.filter((field) => {
+    const origin = mapping[field];
+    return (
+      origin.kind === 'COLUMN' &&
+      !overrides.has(`${source.row}:${field}`) &&
+      typeof source.cells[origin.column] === 'number'
+    );
+  });
 }
 
 export function readStatementRows(input: {
@@ -94,6 +112,7 @@ export function readStatementRows(input: {
       priceMinor: price.ok ? price.value : null,
       quantityMilli: quantity.ok ? quantity.value : null,
       issues,
+      numberCellFields: numberCellFieldsOf(source, input.mapping, overrides),
     });
   }
   return result;
@@ -107,5 +126,6 @@ export function identityOf(row: StatementRow): StatementIdentity {
     name: row.values.NAME,
     unit: row.values.UNIT,
     priceMinor: row.priceMinor,
+    numberCellFields: row.numberCellFields,
   };
 }

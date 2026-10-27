@@ -5,14 +5,24 @@
  * Numbers are compared exactly (the reader only trims them). A row with either number means the
  * card that number names, and the other number must not contradict it: when both name cards they
  * must name the same one, and a number the index does not know is accepted only where that card's
- * field is empty (a registry card always has an nomenclature number). Anything else is an
- * `IDENTITY_CONFLICT` naming both numbers and the cards involved, never an arbitrary pick. An
- * archived card is reported, never matched. An unknown number is never traded for a name match.
+ * field is empty (a registry card always has an nomenclature number; a card the file creates may
+ * lack either). Anything else is an `IDENTITY_CONFLICT` naming both numbers and the cards
+ * involved, never an arbitrary pick. An archived card is reported, never matched. An unknown
+ * number is never traded for a name match.
+ *
+ * A number read from a number cell has lost any leading zeros the cell only displayed. When such a
+ * number is unknown but equals a card's number of the same field once leading zeros are dropped,
+ * the row is a `NUMBER_CELL_LOOKALIKE`: neither matched to that card nor taken as a new number.
  * Only a row with neither number means the active cards of the same folded name, narrowed by unit
  * and price when the row has them: none is `NOT_FOUND`, one is `FOUND`, several is `AMBIGUOUS`.
  */
 import { foldName } from './import-cell';
-import type { CatalogReference, ReferenceField } from './import-fields';
+import {
+  identifierFields,
+  type CatalogReference,
+  type IdentifierField,
+  type ReferenceField,
+} from './import-fields';
 
 /** A card the index can match: one from the registry, or one an import is about to create. */
 export type MatchableCard = {
@@ -55,6 +65,8 @@ export type StatementIdentity = {
   readonly name: string;
   readonly unit: string;
   readonly priceMinor: number | null;
+  /** The numbers the file holds in number cells rather than text cells (never a typed override). */
+  readonly numberCellFields: readonly IdentifierField[];
 };
 
 export type CardMatch =
@@ -68,13 +80,38 @@ export type CardMatch =
       readonly inventoryNumber: string;
       /** The cards the numbers name, the nomenclature number's first; one when only one is known. */
       readonly candidates: readonly MatchableCard[];
+    }
+  | {
+      readonly kind: 'NUMBER_CELL_LOOKALIKE';
+      readonly field: IdentifierField;
+      /** The number as the number cell gave it. */
+      readonly fileNumber: string;
+      /** Active or archived cards whose number in `field` differs from it only by leading zeros. */
+      readonly candidates: readonly MatchableCard[];
     };
+
+/** A card's number in one identifier field; `''` when the card has none. */
+function numberOf(card: MatchableCard, field: IdentifierField): string {
+  return field === 'NOMENCLATURE_NUMBER' ? card.nomenclatureNumber : (card.inventoryNumber ?? '');
+}
+
+/** The number with its leading zeros dropped; a number of zeros alone keeps one. */
+function withoutLeadingZeros(number: string): string {
+  return number.replace(/^0+(?=.)/u, '');
+}
 
 export class CardIndex {
   private readonly byId = new Map<string, MatchableCard>();
-  private readonly byNomenclatureNumber = new Map<string, string>();
-  private readonly byInventoryNumber = new Map<string, string>();
+  private readonly byNumber: Record<IdentifierField, Map<string, string>> = {
+    NOMENCLATURE_NUMBER: new Map(),
+    INVENTORY_NUMBER: new Map(),
+  };
+  private readonly byNumberWithoutZeros: Record<IdentifierField, Map<string, string[]>> = {
+    NOMENCLATURE_NUMBER: new Map(),
+    INVENTORY_NUMBER: new Map(),
+  };
   private readonly activeByName = new Map<string, string[]>();
+  private readonly namedIds = new Set<string>();
 
   public constructor(cards: readonly MatchableCard[]) {
     for (const card of cards) this.add(card);
@@ -82,16 +119,22 @@ export class CardIndex {
 
   /**
    * Registers a card; the index is how a file's own earlier rows become matchable. Adding a card
-   * again under the same id replaces it, which is how a card the file creates gains the inventory
-   * number of a later row. A card without an nomenclature number is never matched by name.
+   * again under the same id replaces it, which is how a card the file creates gains a number of a
+   * later row. A card without an nomenclature number is not matched by name until it gets one.
    */
   public add(card: MatchableCard): void {
-    const isNew = !this.byId.has(card.id);
     this.byId.set(card.id, card);
-    if (card.nomenclatureNumber !== '')
-      this.byNomenclatureNumber.set(card.nomenclatureNumber, card.id);
-    if (card.inventoryNumber !== null) this.byInventoryNumber.set(card.inventoryNumber, card.id);
-    if (!isNew || !card.isActive || card.nomenclatureNumber === '') return;
+    for (const field of identifierFields) {
+      const number = numberOf(card, field);
+      if (number === '') continue;
+      this.byNumber[field].set(number, card.id);
+      const key = withoutLeadingZeros(number);
+      const lookalikes = this.byNumberWithoutZeros[field].get(key) ?? [];
+      if (!lookalikes.includes(card.id)) lookalikes.push(card.id);
+      this.byNumberWithoutZeros[field].set(key, lookalikes);
+    }
+    if (this.namedIds.has(card.id) || !card.isActive || card.nomenclatureNumber === '') return;
+    this.namedIds.add(card.id);
     const key = foldName(card.name);
     const sameName = this.activeByName.get(key) ?? [];
     sameName.push(card.id);
@@ -102,8 +145,10 @@ export class CardIndex {
   public match(identity: StatementIdentity): CardMatch {
     const { nomenclatureNumber, inventoryNumber } = identity;
     if (nomenclatureNumber === '' && inventoryNumber === '') return this.matchByName(identity);
-    const byNomenclature = this.find(this.byNomenclatureNumber, nomenclatureNumber);
-    const byInventory = this.find(this.byInventoryNumber, inventoryNumber);
+    const byNomenclature = this.find('NOMENCLATURE_NUMBER', nomenclatureNumber);
+    const byInventory = this.find('INVENTORY_NUMBER', inventoryNumber);
+    const lookalike = this.lookalikeOf(identity, { byNomenclature, byInventory });
+    if (lookalike !== null) return lookalike;
     const conflict = (candidates: readonly MatchableCard[]): CardMatch => ({
       kind: 'IDENTITY_CONFLICT',
       nomenclatureNumber,
@@ -121,7 +166,9 @@ export class CardIndex {
         : found(byNomenclature);
     }
     if (byInventory !== undefined) {
-      return nomenclatureNumber !== '' ? conflict([byInventory]) : found(byInventory);
+      return nomenclatureNumber !== '' && byInventory.nomenclatureNumber !== ''
+        ? conflict([byInventory])
+        : found(byInventory);
     }
     return {
       kind: 'NOT_FOUND',
@@ -144,10 +191,42 @@ export class CardIndex {
     );
   }
 
-  private find(numbers: ReadonlyMap<string, string>, number: string): MatchableCard | undefined {
+  private find(field: IdentifierField, number: string): MatchableCard | undefined {
     if (number === '') return undefined;
-    const id = numbers.get(number);
+    const id = this.byNumber[field].get(number);
     return id === undefined ? undefined : this.byId.get(id);
+  }
+
+  /** The first number-cell number with no exact card but a card equal to it up to leading zeros. */
+  private lookalikeOf(
+    identity: StatementIdentity,
+    exact: {
+      readonly byNomenclature: MatchableCard | undefined;
+      readonly byInventory: MatchableCard | undefined;
+    },
+  ): CardMatch | null {
+    const found: Record<IdentifierField, MatchableCard | undefined> = {
+      NOMENCLATURE_NUMBER: exact.byNomenclature,
+      INVENTORY_NUMBER: exact.byInventory,
+    };
+    const numbers: Record<IdentifierField, string> = {
+      NOMENCLATURE_NUMBER: identity.nomenclatureNumber,
+      INVENTORY_NUMBER: identity.inventoryNumber,
+    };
+    for (const field of identity.numberCellFields) {
+      const fileNumber = numbers[field];
+      if (fileNumber === '' || found[field] !== undefined) continue;
+      const candidates = (
+        this.byNumberWithoutZeros[field].get(withoutLeadingZeros(fileNumber)) ?? []
+      ).flatMap((id) => {
+        const card = this.byId.get(id);
+        return card === undefined ? [] : [card];
+      });
+      if (candidates.length > 0) {
+        return { kind: 'NUMBER_CELL_LOOKALIKE', field, fileNumber, candidates };
+      }
+    }
+    return null;
   }
 
   private matchByName(identity: StatementIdentity): CardMatch {

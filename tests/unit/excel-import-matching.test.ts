@@ -31,6 +31,7 @@ const identity = (fields: Partial<StatementIdentity>): StatementIdentity => ({
   name: '',
   unit: '',
   priceMinor: null,
+  numberCellFields: [],
   ...fields,
 });
 
@@ -129,6 +130,55 @@ describe('CardIndex.match — inventory number', () => {
       kind: 'FOUND',
       card: withoutInventory,
     });
+  });
+
+  it('flags a number cell that equals a card number up to leading zeros', () => {
+    expect(
+      index.match(identity({ inventoryNumber: '125', numberCellFields: ['INVENTORY_NUMBER'] })),
+    ).toEqual({
+      kind: 'NUMBER_CELL_LOOKALIKE',
+      field: 'INVENTORY_NUMBER',
+      fileNumber: '125',
+      candidates: [withInventory],
+    });
+    const nomenclature = new CardIndex([card('c7', '00777', null)]);
+    expect(
+      nomenclature.match(
+        identity({ nomenclatureNumber: '777', numberCellFields: ['NOMENCLATURE_NUMBER'] }),
+      ),
+    ).toMatchObject({ kind: 'NUMBER_CELL_LOOKALIKE', field: 'NOMENCLATURE_NUMBER' });
+  });
+
+  it('flags a lookalike of an archived card too', () => {
+    const zeros = new CardIndex([card('c6', 'N-6', '0042', { isActive: false })]);
+    expect(
+      zeros.match(identity({ inventoryNumber: '42', numberCellFields: ['INVENTORY_NUMBER'] })).kind,
+    ).toBe('NUMBER_CELL_LOOKALIKE');
+  });
+
+  it('keeps an ordinary number cell working: exact match, or unknown without a lookalike', () => {
+    const plain = new CardIndex([card('c5', 'N-5', '10001')]);
+    expect(
+      plain.match(identity({ inventoryNumber: '10001', numberCellFields: ['INVENTORY_NUMBER'] }))
+        .kind,
+    ).toBe('FOUND');
+    expect(
+      plain.match(identity({ inventoryNumber: '10002', numberCellFields: ['INVENTORY_NUMBER'] }))
+        .kind,
+    ).toBe('NOT_FOUND');
+  });
+
+  it('never flags a text cell: leading zeros there are the user’s', () => {
+    expect(index.match(identity({ inventoryNumber: '125' })).kind).toBe('NOT_FOUND');
+  });
+
+  it('accepts a nomenclature number for a card the file creates without one', () => {
+    const fileIndex = new CardIndex([]);
+    const created = card('file:0', '', 'INV-F', { origin: 'FILE', firstRow: 2 });
+    fileIndex.add(created);
+    expect(
+      fileIndex.match(identity({ nomenclatureNumber: 'NOM-F', inventoryNumber: 'INV-F' })),
+    ).toEqual({ kind: 'FOUND', card: created });
   });
 
   it('makes a card the file creates findable by its inventory number', () => {

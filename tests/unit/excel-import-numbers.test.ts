@@ -17,18 +17,12 @@ describe('cellText', () => {
 });
 
 describe('identifierText', () => {
-  it('keeps the stored text of a number cell and the text of a text cell, trimmed only', () => {
-    expect(identifierText({ value: 12345678901234567000, text: '12345678901234567890' })).toBe(
-      '12345678901234567890',
-    );
-    expect(identifierText(125)).toBe('125');
+  it('keeps a text cell as written, trimmed only, and a number cell as its number', () => {
     expect(identifierText(' 000125 ')).toBe('000125');
+    expect(identifierText('12345678901234567890')).toBe('12345678901234567890');
     expect(identifierText('A  1')).toBe('A  1');
+    expect(identifierText(10001)).toBe('10001');
     expect(identifierText(null)).toBe('');
-  });
-
-  it('reads a number cell by its value as ordinary text', () => {
-    expect(cellText({ value: 1.1, text: '1.1000000000000001' })).toBe('1.1');
   });
 });
 
