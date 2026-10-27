@@ -55,10 +55,26 @@ export type InventoryCardRecord = InventoryDetailsInput & {
 
 /** What a command needs to know about a stored card before it changes it. */
 export type StoredInventoryCard = {
+  readonly isActive: boolean;
+  readonly inventoryNumber: string | null;
+  readonly sheet: string | null;
   readonly bookId: string | null;
   readonly categoryId: string | null;
   readonly sourceId: string | null;
   readonly totalQuantityMilli: number;
+};
+
+/**
+ * Values for the empty optional attributes of one card, as an import fills them; `null` leaves
+ * the attribute as it is. References are ids of records that exist by the time it is written.
+ */
+export type InventoryCardEnrichment = {
+  readonly cardId: string;
+  readonly inventoryNumber: string | null;
+  readonly sheet: string | null;
+  readonly bookId: string | null;
+  readonly categoryId: string | null;
+  readonly sourceId: string | null;
 };
 
 /**
@@ -93,6 +109,11 @@ export interface InventoryCardWriter<Transaction> {
     transaction: Transaction,
     input: { readonly id: string; readonly card: InventoryCardRecord; readonly timestamp: string },
   ): boolean;
+  /** Writes the enrichment's non-null attributes and the timestamp; leaves every other one. */
+  enrich(
+    transaction: Transaction,
+    input: { readonly enrichment: InventoryCardEnrichment; readonly timestamp: string },
+  ): void;
   /** `false` — there is no such card, nothing was written. */
   archive(
     transaction: Transaction,

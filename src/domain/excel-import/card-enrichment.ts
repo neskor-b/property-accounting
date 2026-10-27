@@ -20,7 +20,7 @@ import {
   type EnrichableField,
 } from './import-problems';
 import type { ResolvedReference } from './import-references';
-import type { RegistryCard } from './statement-matching';
+import type { CardAttributes, MatchableCard, RegistryCard } from './statement-matching';
 
 /**
  * A value one row offers for one field. `TEXT` is an inventory number or a sheet; `REFERENCE` is
@@ -76,7 +76,10 @@ export type CardEnrichmentResolution = {
   readonly rejected: readonly string[];
 };
 
-const isEmpty: Readonly<Record<EnrichableField, (card: RegistryCard) => boolean>> = {
+/** What deciding whether a card's field may be filled needs to know about the card. */
+export type EnrichableCard = Pick<MatchableCard, 'isActive' | 'inventoryNumber'> & CardAttributes;
+
+const isEmpty: Readonly<Record<EnrichableField, (card: EnrichableCard) => boolean>> = {
   INVENTORY_NUMBER: (card) => (card.inventoryNumber ?? '') === '',
   BOOK: (card) => card.bookId === null,
   SHEET: (card) => (card.sheet ?? '').trim() === '',
@@ -85,7 +88,7 @@ const isEmpty: Readonly<Record<EnrichableField, (card: RegistryCard) => boolean>
 };
 
 /** Whether an import may fill `field` of `card`: it is active and the field is empty. */
-export function isEnrichable(card: RegistryCard, field: EnrichableField): boolean {
+export function isEnrichable(card: EnrichableCard, field: EnrichableField): boolean {
   return card.isActive && isEmpty[field](card);
 }
 

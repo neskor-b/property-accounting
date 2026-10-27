@@ -2429,6 +2429,10 @@ function createStubIpcServices(): TestIpcServices {
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
+      enrichInTransaction: () => ({
+        ok: false,
+        error: { code: 'STORAGE_FAILURE', message: 'failure' },
+      }),
     },
     inventoryQueries: {
       search: async () => ({ ok: true, value: { items: [], total: 0, limit: 50, offset: 0 } }),

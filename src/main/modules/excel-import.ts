@@ -42,7 +42,10 @@ export type ExcelImportModule = {
 export function createExcelImportModule(
   context: Pick<ModuleContext, 'sqlite' | 'transactions' | 'system' | 'dialogs'>,
   collaborators: {
-    readonly inventory: Pick<InventoryCommands<BetterSqlite3.Database>, 'createInTransaction'>;
+    readonly inventory: Pick<
+      InventoryCommands<BetterSqlite3.Database>,
+      'createInTransaction' | 'enrichInTransaction'
+    >;
     readonly operations: Pick<OperationCommands<BetterSqlite3.Database>, 'postWithin'>;
   },
 ): ExcelImportModule {

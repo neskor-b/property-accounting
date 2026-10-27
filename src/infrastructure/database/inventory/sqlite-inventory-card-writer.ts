@@ -1,6 +1,7 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import type {
   CardReferenceKind,
+  InventoryCardEnrichment,
   InventoryCardRecord,
   InventoryCardWriter,
   StoredInventoryCard,
@@ -130,6 +131,9 @@ export class SqliteInventoryCardWriter implements InventoryCardWriter<BetterSqli
     const row = transaction
       .prepare(
         `SELECT
+           inventory_items.is_active AS isActive,
+           inventory_items.inventory_number AS inventoryNumber,
+           inventory_items.sheet AS sheet,
            inventory_items.book_id AS bookId,
            (SELECT category_id FROM inventory_item_categories
              WHERE inventory_item_id = inventory_items.id) AS categoryId,
@@ -140,8 +144,35 @@ export class SqliteInventoryCardWriter implements InventoryCardWriter<BetterSqli
          FROM inventory_items
          WHERE inventory_items.id = ?`,
       )
-      .get(input.id) as StoredInventoryCard | undefined;
-    return row ?? null;
+      .get(input.id) as (Omit<StoredInventoryCard, 'isActive'> & { isActive: number }) | undefined;
+    return row === undefined ? null : { ...row, isActive: row.isActive === 1 };
+  }
+
+  public enrich(
+    transaction: BetterSqlite3.Database,
+    input: { readonly enrichment: InventoryCardEnrichment; readonly timestamp: string },
+  ): void {
+    const { enrichment } = input;
+    transaction
+      .prepare(
+        `UPDATE inventory_items
+         SET inventory_number = COALESCE(?, inventory_number), sheet = COALESCE(?, sheet),
+             book_id = COALESCE(?, book_id), updated_at = ?
+         WHERE id = ?`,
+      )
+      .run(
+        enrichment.inventoryNumber,
+        enrichment.sheet,
+        enrichment.bookId,
+        input.timestamp,
+        enrichment.cardId,
+      );
+    if (enrichment.categoryId !== null) {
+      writeCategory(transaction, enrichment.cardId, enrichment.categoryId);
+    }
+    if (enrichment.sourceId !== null) {
+      writeSource(transaction, enrichment.cardId, enrichment.sourceId);
+    }
   }
 
   public findReference(

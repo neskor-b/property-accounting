@@ -29,7 +29,7 @@ import type { ModuleContext } from './module-context';
 export type InventoryModule = {
   readonly commands: Pick<
     InventoryCommands<BetterSqlite3.Database>,
-    'create' | 'update' | 'archive' | 'createInTransaction'
+    'create' | 'update' | 'archive' | 'createInTransaction' | 'enrichInTransaction'
   >;
   readonly documents: Pick<InventoryDocumentCommands<BetterSqlite3.Database>, 'attach' | 'detach'>;
   readonly queries: Pick<InventoryQueries, 'search' | 'getCard' | 'getShares' | 'filterOptions'>;

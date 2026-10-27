@@ -1,6 +1,8 @@
+import type { IpcMainInvokeEvent } from 'electron';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { err, ok } from '../../src/domain/result';
-import type { Handle } from '../../src/main/ipc/handle';
+import { createHandle, type Handle } from '../../src/main/ipc/handle';
+import type { IpcHandler } from '../../src/main/ipc/secure-handler';
 import {
   registerExcelImportIpc,
   type ExcelImportModule,
@@ -143,5 +145,85 @@ describe('excelImport IPC', () => {
     commit.mockResolvedValueOnce(err({ code: 'IMPORT_DECISION_STALE', message: 'x' }) as never);
     const result = await call(excelImportChannels.commit, importRequestOf('/picked.xlsx'));
     expect(result).toMatchObject({ ok: false, error: { code: 'IMPORT_DECISION_STALE' } });
+  });
+});
+
+describe('excelImport commit IPC with enrichment decisions', () => {
+  const fingerprint = '0123456789abcdef';
+
+  /** The production `createHandle`, so the sender check and the request schema both run. */
+  async function commitThroughHandle(input: {
+    readonly trusted: boolean;
+    readonly request: unknown;
+  }) {
+    const secured = new Map<string, IpcHandler>();
+    const securedHandle = createHandle({
+      registrar: { handle: (channel, handler) => secured.set(channel, handler) },
+      isTrustedSender: () => input.trusted,
+      diagnostics: { error: vi.fn() },
+    });
+    const module = {
+      inspection: { inspect },
+      reconciliation: { reconcile },
+      preview: { preview },
+      commands: { commit },
+      files: { chooseSource, isChosen: () => true, remember: () => undefined },
+    } as unknown as ExcelImportModule;
+    registerExcelImportIpc(securedHandle, module);
+    const handler = secured.get(excelImportChannels.commit.name);
+    if (handler === undefined) throw new Error('The commit channel was not registered');
+    return handler({} as IpcMainInvokeEvent, input.request);
+  }
+
+  const withEnrichments = (enrichments: unknown) => ({
+    ...importRequestOf('/picked.xlsx'),
+    parameters: { ...importRequestOf('/picked.xlsx').parameters, operationTypeId: null },
+    decisions: { rows: [], references: [], enrichments },
+  });
+
+  it('passes reviewed ADD and SKIP decisions without a receipt type to the use case', async () => {
+    const request = withEnrichments([
+      { cardId: 'card-1', action: 'ADD', fingerprint },
+      { cardId: 'card-2', action: 'SKIP', fingerprint: 'fedcba9876543210' },
+    ]);
+
+    const result = await commitThroughHandle({ trusted: true, request });
+
+    expect(result.ok).toBe(true);
+    expect(commit).toHaveBeenCalledWith(request);
+  });
+
+  it.each([
+    [
+      'a fingerprint that is not 16 hex digits',
+      [{ cardId: 'card-1', action: 'ADD', fingerprint: 'XYZ' }],
+    ],
+    ['an unknown action', [{ cardId: 'card-1', action: 'MERGE', fingerprint }]],
+    ['an extra key', [{ cardId: 'card-1', action: 'ADD', fingerprint, values: {} }]],
+    ['a missing fingerprint', [{ cardId: 'card-1', action: 'ADD' }]],
+    [
+      'two decisions for one card',
+      [
+        { cardId: 'card-1', action: 'ADD', fingerprint },
+        { cardId: 'card-1', action: 'SKIP', fingerprint },
+      ],
+    ],
+  ])('refuses %s before the use case', async (_case, enrichments) => {
+    const result = await commitThroughHandle({
+      trusted: true,
+      request: withEnrichments(enrichments),
+    });
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    expect(commit).not.toHaveBeenCalled();
+  });
+
+  it('refuses an untrusted sender before parsing', async () => {
+    const request = withEnrichments([{ cardId: 'card-1', action: 'ADD', fingerprint }]);
+
+    const result = await commitThroughHandle({ trusted: false, request });
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'UNAUTHORIZED_IPC_SENDER' } });
+    expect(commit).not.toHaveBeenCalled();
   });
 });

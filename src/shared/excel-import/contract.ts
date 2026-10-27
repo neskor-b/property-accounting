@@ -289,6 +289,8 @@ export type ImportCommitDto = {
   readonly newReferences: number;
   readonly rowsImported: number;
   readonly rowsSkipped: number;
+  /** Registry cards whose empty attributes the import filled. */
+  readonly cardsEnriched: number;
 };
 
 /** The `excelImport` namespace of `AccountingApi`. */

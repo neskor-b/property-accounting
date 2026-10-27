@@ -1,3 +1,5 @@
+import { isEnrichable } from '../../domain/excel-import/card-enrichment';
+import { enrichableFields, type EnrichableField } from '../../domain/excel-import/import-problems';
 import { validateInventoryDetails } from '../../domain/inventory/inventory';
 import { err, ok, type Result } from '../../domain/result';
 import type {
@@ -10,6 +12,7 @@ import { storageFailure } from '../storage-failure';
 import type { InventoryFailure } from './failures';
 import type {
   CardReferenceKind,
+  InventoryCardEnrichment,
   InventoryCardRecord,
   InventoryCardWriter,
   InventoryDocumentWriter,
@@ -39,6 +42,22 @@ const inventorySource: SelectableReference = {
   kind: 'INVENTORY_SOURCE',
   notFoundMessage: 'Джерело надходження не знайдено',
   inactiveMessage: 'Джерело надходження деактивовано',
+};
+
+const enrichmentNotApplicable: InventoryFailure = {
+  code: 'INVENTORY_ENRICHMENT_NOT_APPLICABLE',
+  message: 'Картку змінено або архівовано: реквізит, який треба доповнити, уже не порожній',
+};
+
+/** The value an enrichment gives each card field; `null` leaves the field as it is. */
+const enrichedValue: Readonly<
+  Record<EnrichableField, (enrichment: InventoryCardEnrichment) => string | null>
+> = {
+  INVENTORY_NUMBER: (enrichment) => enrichment.inventoryNumber,
+  BOOK: (enrichment) => enrichment.bookId,
+  SHEET: (enrichment) => enrichment.sheet,
+  CATEGORY: (enrichment) => enrichment.categoryId,
+  SOURCE: (enrichment) => enrichment.sourceId,
 };
 
 function cardNotFound(id: string): InventoryFailure {
@@ -125,6 +144,32 @@ export class InventoryCommands<Transaction = unknown> {
     if (documentId !== null) {
       this.documents.attach(transaction, { inventoryItemId: id, documentId });
     }
+    return ok(undefined);
+  }
+
+  /**
+   * Fills empty optional attributes of an active card inside a transaction the caller owns, for an
+   * import that the user already reviewed. Every check runs again before the write: the card is
+   * active, each attribute it fills is still empty, a newly named record exists and is active, and
+   * the inventory number is free among active and archived cards. A returned failure does not
+   * roll the transaction back; the caller does.
+   */
+  public enrichInTransaction(
+    transaction: Transaction,
+    enrichment: InventoryCardEnrichment,
+  ): Result<void, InventoryFailure> {
+    const stored = this.cards.findCard(transaction, { id: enrichment.cardId });
+    if (stored === null) return err(cardNotFound(enrichment.cardId));
+    const filled = enrichableFields.filter((field) => enrichedValue[field](enrichment) !== null);
+    if (filled.some((field) => !isEnrichable(stored, field))) return err(enrichmentNotApplicable);
+    const selectable = this.checkSelectable(transaction, { card: enrichment, stored: null });
+    if (!selectable.ok) return selectable;
+    const inventoryNumber = this.checkInventoryNumber(transaction, {
+      inventoryNumber: enrichment.inventoryNumber,
+      exceptId: enrichment.cardId,
+    });
+    if (!inventoryNumber.ok) return inventoryNumber;
+    this.cards.enrich(transaction, { enrichment, timestamp: this.system.now() });
     return ok(undefined);
   }
 

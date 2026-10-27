@@ -1,10 +1,12 @@
 /**
  * The write path of the Excel import: one transaction for the whole file. The file and the
  * registry are re-read and resolved inside it with the same `resolveImport` the preview used, so
- * what is written is what the user approved. A decision that no longer applies, a missing or
- * wrong operation type and an empty plan are refused before the first write. After the first
- * write a refusal from the card or operation rules throws `ImportRollback`, because a returned
- * `Result` does not roll the transaction back; `commit` turns it back into that failure.
+ * what is written is what the user approved. Before the first write it refuses a decision that no
+ * longer applies, an enrichment the review did not confirm by its fingerprint (so the enrichments
+ * written are exactly the ones shown), a plan with no movement and no enrichment, and a missing or
+ * wrong operation type for the movements the plan actually has. After the first write a refusal
+ * from the card or operation rules throws `ImportRollback`, because a returned `Result` does not
+ * roll the transaction back; `commit` turns it back into that failure.
  */
 import type { ImportPlan, PlannedRef, Receipt } from '../../domain/excel-import/import-problems';
 import { resolveImport } from '../../domain/excel-import/resolve-import';
@@ -45,7 +47,10 @@ export class ExcelImportCommands<Transaction> {
       readonly reader: WorkbookReader;
       readonly transactions: TransactionRunner<Transaction>;
       readonly writer: ImportWriter<Transaction>;
-      readonly cards: Pick<InventoryCommands<Transaction>, 'createInTransaction'>;
+      readonly cards: Pick<
+        InventoryCommands<Transaction>,
+        'createInTransaction' | 'enrichInTransaction'
+      >;
       readonly operations: Pick<OperationCommands<Transaction>, 'postWithin'>;
       readonly operationTypes: OperationTypeQuery;
       readonly assignments: Pick<
@@ -80,15 +85,8 @@ export class ExcelImportCommands<Transaction> {
     request: ExcelImportRequest,
     rows: readonly SourceRow[],
   ): Result<ImportCommitDto, ExcelImportFailure> {
-    const { writer, operationTypes } = this.dependencies;
+    const { writer } = this.dependencies;
     const { parameters } = request;
-
-    if (parameters.operationTypeId === null) return err(importFailures.operationTypeInvalid);
-    const receiptType = operationTypes.find(parameters.operationTypeId);
-    if (!receiptType.ok) return receiptType;
-    if (receiptType.value.primitive !== 'INCOMING' || !receiptType.value.isActive) {
-      return err(importFailures.operationTypeInvalid);
-    }
 
     const resolved = resolveImport({
       rows,
@@ -99,25 +97,34 @@ export class ExcelImportCommands<Transaction> {
       existingCardPolicy: parameters.existingCardPolicy,
     });
     const { rejectedDecisions, plan } = resolved;
+    const unreviewedEnrichment = resolved.enrichments.some(
+      (proposal) => proposal.effective === 'ADD' && !proposal.decided,
+    );
     if (
       rejectedDecisions.rows.length > 0 ||
       rejectedDecisions.references.length > 0 ||
-      rejectedDecisions.enrichments.length > 0
+      rejectedDecisions.enrichments.length > 0 ||
+      unreviewedEnrichment
     ) {
       return err(importFailures.decisionStale);
     }
-    if (plan.receipts.length === 0 && plan.writeOffs.length === 0) {
+    if (
+      plan.receipts.length === 0 &&
+      plan.writeOffs.length === 0 &&
+      plan.cardEnrichments.length === 0
+    ) {
       return err(importFailures.nothingToImport);
+    }
+    if (plan.receipts.length > 0) {
+      const receiptType = this.checkType(parameters.operationTypeId, 'INCOMING');
+      if (!receiptType.ok) return receiptType;
     }
     if (plan.writeOffs.length > 0) {
       if (parameters.writeOffOperationTypeId === null) {
         return err(importFailures.writeOffTypeRequired);
       }
-      const writeOffType = operationTypes.find(parameters.writeOffOperationTypeId);
+      const writeOffType = this.checkType(parameters.writeOffOperationTypeId, 'OUTGOING');
       if (!writeOffType.ok) return writeOffType;
-      if (writeOffType.value.primitive !== 'OUTGOING' || !writeOffType.value.isActive) {
-        return err(importFailures.operationTypeInvalid);
-      }
     }
 
     this.apply(transaction, request, plan);
@@ -131,7 +138,22 @@ export class ExcelImportCommands<Transaction> {
       newReferences: plan.newReferences.length,
       rowsImported: resolved.totals.rowsImported,
       rowsSkipped: resolved.totals.rowsSkipped,
+      cardsEnriched: plan.cardEnrichments.length,
     });
+  }
+
+  /** The type must be chosen, active and of the mechanism the movements need. */
+  private checkType(
+    operationTypeId: string | null,
+    primitive: 'INCOMING' | 'OUTGOING',
+  ): Result<void, ExcelImportFailure> {
+    if (operationTypeId === null) return err(importFailures.operationTypeInvalid);
+    const found = this.dependencies.operationTypes.find(operationTypeId);
+    if (!found.ok) return found;
+    if (found.value.primitive !== primitive || !found.value.isActive) {
+      return err(importFailures.operationTypeInvalid);
+    }
+    return ok(undefined);
   }
 
   /** Every check has passed; a refusal from here on rolls the whole transaction back. */
@@ -166,6 +188,18 @@ export class ExcelImportCommands<Transaction> {
       if (!created.ok) throw new ImportRollback(created.error);
       return id;
     });
+
+    for (const enrichment of plan.cardEnrichments) {
+      const enriched = cards.enrichInTransaction(transaction, {
+        cardId: enrichment.cardId,
+        inventoryNumber: enrichment.inventoryNumber,
+        sheet: enrichment.sheet,
+        bookId: optionalIdOf(enrichment.book, referenceIds),
+        categoryId: optionalIdOf(enrichment.category, referenceIds),
+        sourceId: optionalIdOf(enrichment.source, referenceIds),
+      });
+      if (!enriched.ok) throw new ImportRollback(enriched.error);
+    }
 
     const lineOf = (line: Receipt['lines'][number]) => ({
       inventoryItemId: idOf(line.card, cardIds),

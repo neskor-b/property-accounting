@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type BetterSqlite3 from 'better-sqlite3';
 import type { ImportCell } from '../../src/domain/excel-import/import-cell';
+import { storageFailure } from '../../src/application/storage-failure';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
+import { SqliteTransactionRunner } from '../../src/infrastructure/database/sqlite-transaction-runner';
 import type { ExcelImportRequest } from '../../src/shared/excel-import/contract';
 import { createExcelImport } from '../support/create-excel-import';
 import { createInventory } from '../support/create-inventory';
@@ -99,11 +101,16 @@ async function fixture() {
       lines: [{ inventoryItemId: card.value.id, quantityMilli, servedSince: null }],
     });
     if (!posted.ok) throw new Error(posted.error.code);
+    return card.value.id;
   }
 
   const importer = (...rows: ImportCell[][]) =>
     createExcelImport(sqlite, [{ name: 'Аркуш', rows: [heading, ...rows] }]);
-  return { sqlite, seedCard, importer };
+  const importerWithHooks = (
+    hooks: Parameters<typeof createExcelImport>[2],
+    ...rows: ImportCell[][]
+  ) => createExcelImport(sqlite, [{ name: 'Аркуш', rows: [heading, ...rows] }], hooks);
+  return { sqlite, seedCard, importer, importerWithHooks, inventory };
 }
 
 const count = (sqlite: BetterSqlite3.Database, table: string): number =>
@@ -169,6 +176,7 @@ describe('ExcelImportCommands.commit — new cards', () => {
         newReferences: 2,
         rowsImported: 3,
         rowsSkipped: 0,
+        cardsEnriched: 0,
       },
     });
     expect(count(sqlite, 'inventory_items')).toBe(3);
@@ -423,5 +431,304 @@ describe('ExcelImportCommands.commit — refusals', () => {
     );
     expect(result).toMatchObject({ ok: false, error: { code: 'IMPORT_SHEET_NOT_FOUND' } });
     expect(count(sqlite, 'inventory_items')).toBe(0);
+  });
+});
+
+const enrichMapping = { ...mapping, INVENTORY_NUMBER: column(7), CATEGORY: column(8) };
+const enrichRow: ImportCell[] = ['INV-1', 'Шолом', 'шт.', 100, 10, 'Склад', '', 'I-100', 'Меблі'];
+
+type ImportSession = ReturnType<typeof createExcelImport>;
+
+/** The request as the review sends it: every shown enrichment with its reviewed fingerprint. */
+async function reviewed(
+  session: ImportSession,
+  base: ExcelImportRequest,
+  actions: Readonly<Record<string, 'ADD' | 'SKIP'>> = {},
+): Promise<ExcelImportRequest> {
+  const preview = await session.preview.preview(base);
+  if (!preview.ok) throw new Error(preview.error.code);
+  return {
+    ...base,
+    decisions: {
+      ...base.decisions,
+      enrichments: preview.value.enrichments.map((proposal) => ({
+        cardId: proposal.cardId,
+        action: actions[proposal.cardId] ?? proposal.effective,
+        fingerprint: proposal.fingerprint,
+      })),
+    },
+  };
+}
+
+const cardOf = (sqlite: BetterSqlite3.Database, nomenclatureNumber: string) =>
+  sqlite
+    .prepare(
+      `SELECT inventory_number AS inventoryNumber, sheet, book_id AS bookId,
+              (SELECT c.name FROM inventory_item_categories ic
+                 JOIN inventory_categories c ON c.id = ic.category_id
+                WHERE ic.inventory_item_id = inventory_items.id) AS category
+       FROM inventory_items WHERE nomenclature_number = ?`,
+    )
+    .get(nomenclatureNumber);
+
+const untouchedCard = { inventoryNumber: null, sheet: null, bookId: null, category: null };
+
+describe('ExcelImportCommands.commit — card enrichments', () => {
+  it('applies an enrichment-only import without a receipt type and creates no operation', async () => {
+    const { sqlite, seedCard, importer } = await fixture();
+    await seedCard('INV-1', 'Шолом', 10000);
+    const session = importer(enrichRow);
+    const base = request({ operationTypeId: null }, { mapping: enrichMapping });
+
+    const result = await session.commands.commit(await reviewed(session, base));
+
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        newCards: 0,
+        existingCardsIncreased: 0,
+        existingCardsDecreased: 0,
+        receipts: 0,
+        writeOffs: 0,
+        newReferences: 1,
+        rowsImported: 0,
+        rowsSkipped: 1,
+        cardsEnriched: 1,
+      },
+    });
+    expect(count(sqlite, 'operations')).toBe(1);
+    expect(cardOf(sqlite, 'INV-1')).toEqual({
+      inventoryNumber: 'I-100',
+      sheet: null,
+      bookId: null,
+      category: 'Меблі',
+    });
+    expect(quantityOf(sqlite, 'INV-1')).toBe(10000);
+    const check = await checkFixtureBalances(createOperationFixture(sqlite));
+    expect(check).toMatchObject({ ok: true, value: { wasConsistent: true } });
+  });
+
+  it('enriches a card whose quantity the policy skips', async () => {
+    const { sqlite, seedCard, importer } = await fixture();
+    await seedCard('INV-1', 'Шолом', 10000);
+    const session = importer(['INV-1', 'Шолом', 'шт.', 100, 25, 'Склад', '', 'I-100', 'Меблі']);
+    const base = request({ existingCardPolicy: 'SKIP' }, { mapping: enrichMapping });
+
+    const result = await session.commands.commit(await reviewed(session, base));
+
+    expect(result).toMatchObject({ ok: true, value: { receipts: 0, cardsEnriched: 1 } });
+    expect(quantityOf(sqlite, 'INV-1')).toBe(10000);
+    expect(cardOf(sqlite, 'INV-1')).toMatchObject({ inventoryNumber: 'I-100', category: 'Меблі' });
+  });
+
+  it('posts the movement of a card whose enrichment the user skipped, and creates no reference for it', async () => {
+    const { sqlite, seedCard, importer } = await fixture();
+    const cardId = await seedCard('INV-1', 'Шолом', 10000);
+    const session = importer(['INV-1', 'Шолом', 'шт.', 100, 15, 'Склад', '', 'I-100', 'Меблі']);
+    const base = request({ existingCardPolicy: 'SET_TO_FILE' }, { mapping: enrichMapping });
+
+    const result = await session.commands.commit(
+      await reviewed(session, base, { [cardId]: 'SKIP' }),
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { receipts: 1, cardsEnriched: 0, newReferences: 0 },
+    });
+    expect(quantityOf(sqlite, 'INV-1')).toBe(15000);
+    expect(cardOf(sqlite, 'INV-1')).toEqual(untouchedCard);
+    expect(count(sqlite, 'inventory_categories')).toBe(0);
+  });
+
+  it('refuses a default ADD the review did not confirm and writes nothing', async () => {
+    const { sqlite, seedCard, importer } = await fixture();
+    await seedCard('INV-1', 'Шолом', 10000);
+    const session = importer(enrichRow);
+
+    const result = await session.commands.commit(
+      request({ operationTypeId: null }, { mapping: enrichMapping }),
+    );
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'IMPORT_DECISION_STALE' } });
+    expect(cardOf(sqlite, 'INV-1')).toEqual(untouchedCard);
+    expect(count(sqlite, 'inventory_categories')).toBe(0);
+  });
+
+  it('refuses a review of another file version and writes nothing', async () => {
+    const { sqlite, seedCard, importer } = await fixture();
+    await seedCard('INV-1', 'Шолом', 10000);
+    const base = request({ operationTypeId: null }, { mapping: enrichMapping });
+    const approved = await reviewed(importer(enrichRow), base);
+    const changedFile = importer(['INV-1', 'Шолом', 'шт.', 100, 10, 'Склад', '', 'I-200', 'Меблі']);
+
+    const result = await changedFile.commands.commit(approved);
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'IMPORT_DECISION_STALE' } });
+    expect(cardOf(sqlite, 'INV-1')).toEqual(untouchedCard);
+    expect(count(sqlite, 'inventory_categories')).toBe(0);
+  });
+
+  it('refuses a review after a target field of the card was filled and writes nothing', async () => {
+    const { sqlite, seedCard, importer } = await fixture();
+    await seedCard('INV-1', 'Шолом', 10000);
+    const session = importer(enrichRow);
+    const approved = await reviewed(
+      session,
+      request({ operationTypeId: null }, { mapping: enrichMapping }),
+    );
+    sqlite.exec(
+      `UPDATE inventory_items SET inventory_number = 'X-1' WHERE nomenclature_number = 'INV-1'`,
+    );
+
+    const result = await session.commands.commit(approved);
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'IMPORT_DECISION_STALE' } });
+    expect(cardOf(sqlite, 'INV-1')).toEqual({ ...untouchedCard, inventoryNumber: 'X-1' });
+    expect(count(sqlite, 'inventory_categories')).toBe(0);
+  });
+
+  it('changes nothing when the enriched file is imported again', async () => {
+    const { sqlite, seedCard, importer } = await fixture();
+    await seedCard('INV-1', 'Шолом', 10000);
+    const session = importer(enrichRow);
+    const base = request({ operationTypeId: null }, { mapping: enrichMapping });
+    const first = await reviewed(session, base);
+    expect((await session.commands.commit(first)).ok).toBe(true);
+    const after = cardOf(sqlite, 'INV-1');
+
+    const again = await session.commands.commit(await reviewed(session, base));
+    const replayed = await session.commands.commit(first);
+
+    expect(again).toMatchObject({ ok: false, error: { code: 'IMPORT_NOTHING_TO_IMPORT' } });
+    expect(replayed).toMatchObject({ ok: false, error: { code: 'IMPORT_DECISION_STALE' } });
+    expect(cardOf(sqlite, 'INV-1')).toEqual(after);
+    expect(count(sqlite, 'inventory_categories')).toBe(1);
+    expect(count(sqlite, 'operations')).toBe(1);
+  });
+
+  it('rolls back the enrichment and its new reference when a later movement is refused', async () => {
+    const { sqlite, seedCard, importer } = await fixture();
+    await seedCard('INV-1', 'Шолом', 10000);
+    const session = importer(['INV-1', 'Шолом', 'шт.', 100, 15, 'Склад', '', 'I-100', 'Меблі']);
+    // `receipt-external` requires a basis document; with none, the receipt is refused after the
+    // reference and the enrichment were written in the same transaction.
+    const base = request(
+      { operationTypeId: 'receipt-external', existingCardPolicy: 'SET_TO_FILE' },
+      { mapping: enrichMapping },
+    );
+
+    const result = await session.commands.commit(await reviewed(session, base));
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'BASIS_DOCUMENT_REQUIRED' } });
+    expect(cardOf(sqlite, 'INV-1')).toEqual(untouchedCard);
+    expect(count(sqlite, 'inventory_categories')).toBe(0);
+    expect(count(sqlite, 'operations')).toBe(1);
+    expect(quantityOf(sqlite, 'INV-1')).toBe(10000);
+  });
+
+  it('rolls back the whole file when the inventory number is taken by the time it is written', async () => {
+    const { sqlite, seedCard, importerWithHooks } = await fixture();
+    await seedCard('INV-1', 'Шолом', 10000);
+    await seedCard('INV-2', 'Каска', 10000);
+    const rows: ImportCell[][] = [
+      enrichRow,
+      ['INV-3', 'Маска', 'шт.', 100, 2, 'Склад', '', '', ''],
+    ];
+    const base = request({}, { mapping: enrichMapping });
+    const approved = await reviewed(importerWithHooks({}, ...rows), base);
+    // Another card takes the number after the registry was read: only the write-time check sees it.
+    const racing = importerWithHooks(
+      {
+        afterCatalogRead: () =>
+          sqlite.exec(
+            `UPDATE inventory_items SET inventory_number = 'I-100' WHERE nomenclature_number = 'INV-2'`,
+          ),
+      },
+      ...rows,
+    );
+
+    const result = await racing.commands.commit(approved);
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVENTORY_NUMBER_EXISTS' } });
+    expect(count(sqlite, 'inventory_items')).toBe(2);
+    expect(count(sqlite, 'operations')).toBe(2);
+    expect(count(sqlite, 'inventory_categories')).toBe(0);
+    expect(cardOf(sqlite, 'INV-1')).toEqual(untouchedCard);
+  });
+});
+
+describe('InventoryCommands.enrichInTransaction', () => {
+  async function enrich(
+    sqlite: BetterSqlite3.Database,
+    inventory: ReturnType<typeof createInventory>,
+    enrichment: Parameters<
+      ReturnType<typeof createInventory>['commands']['enrichInTransaction']
+    >[1],
+  ) {
+    return new SqliteTransactionRunner(sqlite).run({
+      persistenceFailure: storageFailure,
+      work: (transaction) => inventory.commands.enrichInTransaction(transaction, enrichment),
+    });
+  }
+  const fill = (cardId: string) => ({
+    cardId,
+    inventoryNumber: null,
+    sheet: null,
+    bookId: null,
+    categoryId: null,
+    sourceId: null,
+  });
+
+  it('fills only the empty fields it is given and leaves the rest', async () => {
+    const { sqlite, seedCard, inventory } = await fixture();
+    const cardId = await seedCard('INV-1', 'Шолом', 10000);
+
+    const result = await enrich(sqlite, inventory, { ...fill(cardId), sheet: '12' });
+
+    expect(result.ok).toBe(true);
+    expect(cardOf(sqlite, 'INV-1')).toEqual({ ...untouchedCard, sheet: '12' });
+    expect(count(sqlite, 'operations')).toBe(1);
+  });
+
+  it('refuses a field that is no longer empty', async () => {
+    const { sqlite, seedCard, inventory } = await fixture();
+    const cardId = await seedCard('INV-1', 'Шолом', 10000);
+    sqlite.exec(`UPDATE inventory_items SET sheet = '7' WHERE id = '${cardId}'`);
+
+    const result = await enrich(sqlite, inventory, { ...fill(cardId), sheet: '12' });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'INVENTORY_ENRICHMENT_NOT_APPLICABLE' },
+    });
+    expect(cardOf(sqlite, 'INV-1')).toMatchObject({ sheet: '7' });
+  });
+
+  it('refuses an archived card', async () => {
+    const { sqlite, seedCard, inventory } = await fixture();
+    const cardId = await seedCard('INV-1', 'Шолом', 10000);
+    sqlite.exec(`UPDATE inventory_items SET is_active = 0 WHERE id = '${cardId}'`);
+
+    const result = await enrich(sqlite, inventory, { ...fill(cardId), sheet: '12' });
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: { code: 'INVENTORY_ENRICHMENT_NOT_APPLICABLE' },
+    });
+  });
+
+  it('refuses an inventory number an archived card holds', async () => {
+    const { sqlite, seedCard, inventory } = await fixture();
+    const cardId = await seedCard('INV-1', 'Шолом', 10000);
+    await seedCard('INV-2', 'Каска', 10000);
+    sqlite.exec(
+      `UPDATE inventory_items SET inventory_number = 'I-1', is_active = 0
+       WHERE nomenclature_number = 'INV-2'`,
+    );
+
+    const result = await enrich(sqlite, inventory, { ...fill(cardId), inventoryNumber: 'I-1' });
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVENTORY_NUMBER_EXISTS' } });
+    expect(cardOf(sqlite, 'INV-1')).toEqual(untouchedCard);
   });
 });
