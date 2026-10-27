@@ -34,7 +34,7 @@ export type ImportFormValues = {
   readonly overrides: readonly ValueOverride[];
 };
 
-export const noDecisions: ImportDecisions = { rows: [], references: [] };
+export const noDecisions: ImportDecisions = { rows: [], references: [], enrichments: [] };
 
 export function defaultImportFormValues(): ImportFormValues {
   return {
@@ -82,6 +82,7 @@ export function importRequestOf(values: ImportFormValues): ExcelImportRequest {
     decisions: {
       rows: [...values.decisions.rows],
       references: [...values.decisions.references],
+      enrichments: [...values.decisions.enrichments],
     },
     overrides: [...values.overrides],
   };

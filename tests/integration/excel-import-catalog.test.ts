@@ -75,6 +75,10 @@ describe('readImportCatalog', () => {
         isActive: true,
         origin: 'REGISTRY',
         firstRow: null,
+        sheet: null,
+        bookId: null,
+        categoryId: null,
+        sourceId: null,
       },
     ]);
     expect(catalog.holders).toEqual([
@@ -90,6 +94,46 @@ describe('readImportCatalog', () => {
       { id: input.locationId, name: 'Склад', isActive: true },
     ]);
     expect(catalog.references.PERSON).toEqual([]);
+  });
+
+  it('reads the attributes an import may fill', async () => {
+    const input = await fixture();
+    const ids: Record<'book' | 'category' | 'source', string> = {
+      book: '',
+      category: '',
+      source: '',
+    };
+    for (const [key, kind] of [
+      ['book', 'ACCOUNTING_BOOK'],
+      ['category', 'INVENTORY_CATEGORY'],
+      ['source', 'INVENTORY_SOURCE'],
+    ] as const) {
+      const created = await input.references.commands.create({ kind, name: `Запис ${key}` });
+      if (!created.ok) throw new Error(created.error.code);
+      ids[key] = created.value.id;
+    }
+    const card = await createInventory(input.sqlite).commands.create({
+      nomenclatureNumber: 'INV-2',
+      inventoryNumber: null,
+      name: 'Стіл',
+      unit: 'шт.',
+      unitPriceMinor: 0,
+      bookId: ids.book,
+      sheet: '12',
+      categoryId: ids.category,
+      sourceId: ids.source,
+      attachedDocumentId: null,
+    });
+    if (!card.ok) throw new Error(card.error.code);
+
+    expect(readImportCatalog(input.sqlite).cards[0]).toMatchObject({
+      id: card.value.id,
+      inventoryNumber: null,
+      sheet: '12',
+      bookId: ids.book,
+      categoryId: ids.category,
+      sourceId: ids.source,
+    });
   });
 
   it('counts only the storage share as writable', async () => {

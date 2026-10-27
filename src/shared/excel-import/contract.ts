@@ -18,7 +18,11 @@ import {
   type ImportMode,
   type ReferenceField,
 } from '../../domain/excel-import/import-fields';
-import { rowProblemKinds, type ResolvedImport } from '../../domain/excel-import/import-problems';
+import {
+  cardEnrichmentActions,
+  rowProblemKinds,
+  type ResolvedImport,
+} from '../../domain/excel-import/import-problems';
 import type { ReconcileResult } from '../../domain/excel-import/reconcile-statement';
 import { defineChannel } from '../ipc/channel';
 import { identifierSchema } from '../ipc/identifier';
@@ -39,6 +43,13 @@ export type {
   ReferenceField,
 } from '../../domain/excel-import/import-fields';
 export type {
+  CardEnrichmentAction,
+  CardEnrichmentChange,
+  CardEnrichmentConflict,
+  CardEnrichmentConflictKind,
+  CardEnrichmentDecision,
+  CardEnrichmentProposal,
+  EnrichableField,
   ExistingCardPolicy,
   ImportDecisions,
   ImportTotals,
@@ -144,6 +155,33 @@ const referenceActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('SKIP_ROWS') }),
 ]);
 
+/** The 16 lowercase hex digits of `CardEnrichmentProposal.fingerprint`. */
+const enrichmentFingerprintSchema = z.string().regex(/^[0-9a-f]{16}$/u);
+
+/** One decision per card: a package is per card and a file has at most `maxImportRows` cards. */
+const enrichmentDecisionsSchema = z
+  .array(
+    z.strictObject({
+      cardId: identifierSchema.max(200),
+      action: z.enum(cardEnrichmentActions),
+      fingerprint: enrichmentFingerprintSchema,
+    }),
+  )
+  .max(maxImportRows)
+  .superRefine((decisions, context) => {
+    const seen = new Set<string>();
+    for (const [position, decision] of decisions.entries()) {
+      if (seen.has(decision.cardId)) {
+        context.addIssue({
+          code: 'custom',
+          path: [position, 'cardId'],
+          message: 'Рішення про доповнення картки повторюється',
+        });
+      }
+      seen.add(decision.cardId);
+    }
+  });
+
 const decisionsSchema = z.strictObject({
   rows: z
     .array(
@@ -163,6 +201,7 @@ const decisionsSchema = z.strictObject({
       }),
     )
     .max(1000),
+  enrichments: enrichmentDecisionsSchema,
 });
 
 const overridesSchema = z

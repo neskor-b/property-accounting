@@ -86,9 +86,94 @@ export type ReferenceDecision = {
   readonly action: ReferenceAction;
 };
 
+/**
+ * The optional attributes of a registry card an import fills when the card's field is empty.
+ * Name, unit, nomenclature number and price are never filled; place, person and quantity are not
+ * card attributes.
+ */
+export const enrichableFields = [
+  'INVENTORY_NUMBER',
+  'BOOK',
+  'SHEET',
+  'CATEGORY',
+  'SOURCE',
+] as const;
+export type EnrichableField = (typeof enrichableFields)[number];
+
+export const cardEnrichmentActions = ['ADD', 'SKIP'] as const;
+export type CardEnrichmentAction = (typeof cardEnrichmentActions)[number];
+
+/**
+ * The user's decision about the enrichment package of one card. `fingerprint` is the package's
+ * `CardEnrichmentProposal.fingerprint` as reviewed: a decision whose fingerprint no longer matches
+ * is rejected, so a changed file or card never receives values the user did not see.
+ */
+export type CardEnrichmentDecision = {
+  readonly cardId: string;
+  readonly action: CardEnrichmentAction;
+  readonly fingerprint: string;
+};
+
 export type ImportDecisions = {
   readonly rows: readonly RowDecision[];
   readonly references: readonly ReferenceDecision[];
+  /** One per card at most; the reviewed default `ADD`s travel here too, so commit can check them. */
+  readonly enrichments: readonly CardEnrichmentDecision[];
+};
+
+/** One empty field the package fills; `to` is the value as the screen shows it. */
+export type CardEnrichmentChange = {
+  readonly field: EnrichableField;
+  /** The card's value before: always empty, since a filled field is never proposed. */
+  readonly from: null;
+  readonly to: string;
+  readonly sourceRows: readonly number[];
+};
+
+export const cardEnrichmentConflictKinds = [
+  'DIFFERENT_VALUES',
+  'INVENTORY_NUMBER_TAKEN',
+  'INACTIVE_REFERENCE',
+] as const;
+export type CardEnrichmentConflictKind = (typeof cardEnrichmentConflictKinds)[number];
+
+/** Why a package can only be skipped. */
+export type CardEnrichmentConflict =
+  | {
+      /** The file's rows of this card give different values for one empty field. */
+      readonly kind: 'DIFFERENT_VALUES';
+      readonly field: EnrichableField;
+      readonly values: readonly { readonly value: string; readonly rows: readonly number[] }[];
+    }
+  | {
+      /** Another card has the number, or another card of this import would take it. */
+      readonly kind: 'INVENTORY_NUMBER_TAKEN';
+      readonly inventoryNumber: string;
+      /** The other cards, by nomenclature number (`Рядок N` for a new card without one). */
+      readonly holders: readonly string[];
+    }
+  | {
+      /** The name matches only a deactivated record. */
+      readonly kind: 'INACTIVE_REFERENCE';
+      readonly field: EnrichableField;
+      readonly name: string;
+      readonly rows: readonly number[];
+    };
+
+/** What the review shows about one card the import may enrich. */
+export type CardEnrichmentProposal = {
+  readonly cardId: string;
+  readonly nomenclatureNumber: string;
+  readonly inventoryNumber: string | null;
+  readonly name: string;
+  readonly changes: readonly CardEnrichmentChange[];
+  readonly conflicts: readonly CardEnrichmentConflict[];
+  /** A deterministic signature of the fields, values and rows; not a secret, only a check. */
+  readonly fingerprint: string;
+  /** `SKIP` for a package with a conflict; otherwise the decision, or `ADD` without one. */
+  readonly effective: CardEnrichmentAction;
+  /** Whether a valid decision of the user stands behind `effective`. */
+  readonly decided: boolean;
 };
 
 export type CardDetails = {
@@ -180,6 +265,8 @@ export type ReferenceProblem = {
 export type RejectedDecisions = {
   readonly rows: readonly number[];
   readonly references: readonly { readonly field: ReferenceField; readonly name: string }[];
+  /** Cards whose enrichment decision is unknown, stale, repeated or an `ADD` of a conflict. */
+  readonly enrichments: readonly string[];
 };
 
 /** A record the plan points to: one that exists, or the `index`-th the import will create. */
@@ -215,15 +302,30 @@ export type Receipt = {
 };
 
 /**
+ * The empty attributes of a registry card an import fills, after the user's `ADD`. A `null` field
+ * is left as it is; every non-null one was empty when the import was resolved.
+ */
+export type CardEnrichment = {
+  readonly cardId: string;
+  readonly inventoryNumber: string | null;
+  readonly sheet: string | null;
+  readonly book: PlannedRef | null;
+  readonly category: PlannedRef | null;
+  readonly source: PlannedRef | null;
+};
+
+/**
  * `receipts` post new stock at a holder; `writeOffs` take stock out of a holder's storage share
  * (the `Receipt` shape, with the holder as the source) and only ever name cards and holders that
- * already exist.
+ * already exist. `cardEnrichments` fill empty attributes of registry cards, with or without a
+ * movement; `newReferences` holds only records that a card, a movement or an added enrichment uses.
  */
 export type ImportPlan = {
   readonly newReferences: readonly NewReference[];
   readonly newCards: readonly NewCard[];
   readonly receipts: readonly Receipt[];
   readonly writeOffs: readonly Receipt[];
+  readonly cardEnrichments: readonly CardEnrichment[];
 };
 
 export type ImportTotals = {
@@ -241,11 +343,14 @@ export type ImportTotals = {
   readonly receipts: number;
   readonly newReferences: number;
   readonly possibleDuplicates: number;
+  /** Registry cards whose empty attributes the plan fills. */
+  readonly cardsEnriched: number;
 };
 
 export type ResolvedImport = {
   readonly problems: readonly RowProblem[];
   readonly referenceProblems: readonly ReferenceProblem[];
+  readonly enrichments: readonly CardEnrichmentProposal[];
   readonly rejectedDecisions: RejectedDecisions;
   readonly plan: ImportPlan;
   readonly totals: ImportTotals;

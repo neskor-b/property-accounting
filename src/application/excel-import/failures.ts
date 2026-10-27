@@ -21,11 +21,7 @@ type ImportRefusal = {
 
 /** Every typed failure a reconciliation or an import can return. */
 export type ExcelImportFailure =
-  | StorageFailure
-  | InventoryFailure
-  | OperationFailure
-  | ImportFileFailure
-  | ImportRefusal;
+  StorageFailure | InventoryFailure | OperationFailure | ImportFileFailure | ImportRefusal;
 
 /** The refusals the use cases raise themselves, each with its stable code and screen message. */
 export const importFailures = {

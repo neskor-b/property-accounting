@@ -38,6 +38,7 @@ export class ExcelImportPreview {
     return ok({
       problems: resolved.problems,
       referenceProblems: resolved.referenceProblems,
+      enrichments: resolved.enrichments,
       rejectedDecisions: resolved.rejectedDecisions,
       totals: resolved.totals,
       references: {

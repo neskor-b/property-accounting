@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { excelImportChannels, importFieldTitles } from '../../src/shared/excel-import/contract';
+import {
+  excelImportChannels,
+  importFieldTitles,
+  maxImportRows,
+} from '../../src/shared/excel-import/contract';
 
 const column = (index: number) => ({ kind: 'COLUMN' as const, column: index });
 const none = { kind: 'NONE' as const };
@@ -31,7 +35,7 @@ const importRequest = {
   source,
   mapping,
   parameters,
-  decisions: { rows: [], references: [] },
+  decisions: { rows: [], references: [], enrichments: [] },
   overrides: [],
 };
 
@@ -139,7 +143,10 @@ describe('excelImport channels', () => {
 
   it('rejects a heading row beyond the limit, a bad date and an unknown policy', () => {
     const farHeader = { ...importRequest, source: { ...source, headerRow: 16 } };
-    const badDate = { ...importRequest, parameters: { ...parameters, operationDate: '2026-02-30' } };
+    const badDate = {
+      ...importRequest,
+      parameters: { ...parameters, operationDate: '2026-02-30' },
+    };
     const badPolicy = {
       ...importRequest,
       parameters: { ...parameters, existingCardPolicy: 'ADD_QUANTITY' },
@@ -151,8 +158,69 @@ describe('excelImport channels', () => {
 
   it('rejects a USE_CARD decision without a number', () => {
     const decision = { row: 2, problem: 'AMBIGUOUS_CARD', action: { kind: 'USE_CARD' } };
-    const request = { ...importRequest, decisions: { rows: [decision], references: [] } };
+    const request = {
+      ...importRequest,
+      decisions: { rows: [decision], references: [], enrichments: [] },
+    };
     expect(excelImportChannels.preview.request.safeParse(request).success).toBe(false);
+  });
+
+  describe('card enrichment decisions', () => {
+    const fingerprint = '0123456789abcdef';
+    const withEnrichments = (enrichments: unknown) => ({
+      ...importRequest,
+      decisions: { rows: [], references: [], enrichments },
+    });
+    const parses = (enrichments: unknown) =>
+      excelImportChannels.commit.request.safeParse(withEnrichments(enrichments)).success;
+
+    it('accepts an ADD and a SKIP with their reviewed fingerprints', () => {
+      expect(
+        parses([
+          { cardId: 'c1', action: 'ADD', fingerprint },
+          { cardId: 'c2', action: 'SKIP', fingerprint },
+        ]),
+      ).toBe(true);
+    });
+
+    it('requires the list of enrichment decisions', () => {
+      const request = { ...importRequest, decisions: { rows: [], references: [] } };
+      expect(excelImportChannels.preview.request.safeParse(request).success).toBe(false);
+    });
+
+    it('rejects a forged action, an extra key and a missing fingerprint', () => {
+      expect(parses([{ cardId: 'c1', action: 'REPLACE', fingerprint }])).toBe(false);
+      expect(parses([{ cardId: 'c1', action: 'ADD', fingerprint, sheet: '4' }])).toBe(false);
+      expect(parses([{ cardId: 'c1', action: 'ADD' }])).toBe(false);
+      expect(parses([{ cardId: '', action: 'ADD', fingerprint }])).toBe(false);
+    });
+
+    it('rejects a fingerprint that is not a signature the review hands out', () => {
+      expect(parses([{ cardId: 'c1', action: 'ADD', fingerprint: 'stale' }])).toBe(false);
+      expect(parses([{ cardId: 'c1', action: 'ADD', fingerprint: '0123456789ABCDEF' }])).toBe(
+        false,
+      );
+    });
+
+    it('rejects two decisions about one card', () => {
+      expect(
+        parses([
+          { cardId: 'c1', action: 'ADD', fingerprint },
+          { cardId: 'c1', action: 'SKIP', fingerprint },
+        ]),
+      ).toBe(false);
+    });
+
+    it('allows one decision per row at most', () => {
+      const decisions = (count: number) =>
+        Array.from({ length: count }, (_, index) => ({
+          cardId: `c${index}`,
+          action: 'SKIP',
+          fingerprint,
+        }));
+      expect(parses(decisions(maxImportRows))).toBe(true);
+      expect(parses(decisions(maxImportRows + 1))).toBe(false);
+    });
   });
 
   it('names its channels under one prefix', () => {

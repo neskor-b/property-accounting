@@ -1333,7 +1333,7 @@ const excelImportRequest = {
     writeOffOperationTypeId: null,
     writeOffBasisDocumentId: null,
   },
-  decisions: { rows: [], references: [] },
+  decisions: { rows: [], references: [], enrichments: [] },
   overrides: [],
 };
 

@@ -40,6 +40,20 @@ export type MatchableCard = {
 };
 
 /**
+ * A registry card's optional attributes an import may fill when they are empty; `null` (or a blank
+ * sheet) is empty. The inventory number, the other such attribute, is on `MatchableCard`.
+ */
+export type CardAttributes = {
+  readonly sheet: string | null;
+  readonly bookId: string | null;
+  readonly categoryId: string | null;
+  readonly sourceId: string | null;
+};
+
+/** A card of the registry: matchable, with the attributes an import may fill. */
+export type RegistryCard = MatchableCard & CardAttributes;
+
+/**
  * A holder's stock of one card: the total of all its shares, and the part of it in storage (the
  * share without a service date), which is the only part an import may write off.
  */
@@ -53,7 +67,7 @@ export type HolderBalance = {
 
 /** Everything the registry offers a statement to be compared with. */
 export type StatementCatalog = {
-  readonly cards: readonly MatchableCard[];
+  readonly cards: readonly RegistryCard[];
   readonly holders: readonly HolderBalance[];
   readonly references: Readonly<Record<ReferenceField, readonly CatalogReference[]>>;
 };

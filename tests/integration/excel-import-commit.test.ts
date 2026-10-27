@@ -50,7 +50,7 @@ function request(
       writeOffBasisDocumentId: null,
       ...parameters,
     },
-    decisions: { rows: [], references: [] },
+    decisions: { rows: [], references: [], enrichments: [] },
     overrides: [],
     ...extra,
   };
@@ -177,7 +177,9 @@ describe('ExcelImportCommands.commit — new cards', () => {
     expect(count(sqlite, 'responsible_people')).toBe(1);
     expect(quantityOf(sqlite, 'INV-1')).toBe(3000);
     const price = sqlite
-      .prepare(`SELECT unit_price_minor AS p FROM inventory_items WHERE nomenclature_number = 'INV-1'`)
+      .prepare(
+        `SELECT unit_price_minor AS p FROM inventory_items WHERE nomenclature_number = 'INV-1'`,
+      )
       .get() as { p: number };
     expect(price.p).toBe(123450);
   });
@@ -316,7 +318,10 @@ describe('ExcelImportCommands.commit — cards already in the registry', () => {
     );
 
     const result = await commands.commit(
-      request({ existingCardPolicy: 'SET_TO_FILE', writeOffOperationTypeId: 'technical-write-off' }),
+      request({
+        existingCardPolicy: 'SET_TO_FILE',
+        writeOffOperationTypeId: 'technical-write-off',
+      }),
     );
 
     expect(result).toMatchObject({
@@ -380,6 +385,7 @@ describe('ExcelImportCommands.commit — refusals', () => {
           decisions: {
             rows: [{ row: 99, problem: 'MISSING_VALUE', action: { kind: 'SKIP' } }],
             references: [],
+            enrichments: [],
           },
         },
       ),

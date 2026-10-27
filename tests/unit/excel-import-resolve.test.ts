@@ -11,7 +11,7 @@ import type {
 } from '../../src/domain/excel-import/import-problems';
 import { resolveImport } from '../../src/domain/excel-import/resolve-import';
 import type {
-  MatchableCard,
+  RegistryCard,
   StatementCatalog,
 } from '../../src/domain/excel-import/statement-matching';
 import type { ValueOverride } from '../../src/domain/excel-import/statement-rows';
@@ -33,8 +33,8 @@ function registryCard(
   id: string,
   nomenclatureNumber: string,
   name: string,
-  overrides: Partial<MatchableCard> = {},
-): MatchableCard {
+  overrides: Partial<RegistryCard> = {},
+): RegistryCard {
   return {
     id,
     nomenclatureNumber,
@@ -45,6 +45,10 @@ function registryCard(
     isActive: true,
     origin: 'REGISTRY',
     firstRow: null,
+    sheet: null,
+    bookId: null,
+    categoryId: null,
+    sourceId: null,
     ...overrides,
   };
 }
@@ -61,7 +65,7 @@ const baseCatalog: StatementCatalog = {
   },
 };
 
-const noDecisions: ImportDecisions = { rows: [], references: [] };
+const noDecisions: ImportDecisions = { rows: [], references: [], enrichments: [] };
 
 type Options = {
   mapping?: ColumnMapping;
@@ -93,7 +97,7 @@ const row = (number: string, quantity: ImportCell = 1, price: ImportCell = 100):
   '',
 ];
 
-const catalogWith = (cards: MatchableCard[], holders: StatementCatalog['holders'] = []) => ({
+const catalogWith = (cards: RegistryCard[], holders: StatementCatalog['holders'] = []) => ({
   ...baseCatalog,
   cards,
   holders,
@@ -176,6 +180,7 @@ describe('resolveImport — conflicts inside the file', () => {
   it('takes the first row’s details when the user says so', () => {
     const result = resolve([row('INV-1', 1, 100), row('INV-1', 4, 200)], {
       decisions: {
+        enrichments: [],
         rows: [
           { row: 3, problem: 'CONFLICTS_WITH_EARLIER_ROW', action: { kind: 'USE_FIRST_ROW' } },
         ],
@@ -202,6 +207,7 @@ describe('resolveImport — conflicts inside the file', () => {
   it('merges a possible duplicate when the user picks the other card', () => {
     const result = resolve([row('INV-1', 2), row('INV-2', 3)], {
       decisions: {
+        enrichments: [],
         rows: [
           {
             row: 3,
@@ -308,6 +314,7 @@ describe('resolveImport — cards already in the registry', () => {
     const decisions: ImportDecisions = {
       rows: [{ row: 2, problem: 'EXISTING_CARD', action: { kind: 'SET_TO_FILE' } }],
       references: [],
+      enrichments: [],
     };
     const result = resolve([row('INV-1', 10)], {
       catalog: catalogWith([existing], [holder(4000)]),
@@ -368,6 +375,7 @@ describe('resolveImport — cards already in the registry', () => {
     const chosen = resolve([line], {
       catalog: catalogWith(cards),
       decisions: {
+        enrichments: [],
         rows: [
           {
             row: 2,
@@ -439,6 +447,7 @@ describe('resolveImport — places and people', () => {
   it('skips the rows of a place the user chose to skip, creating nothing', () => {
     const result = resolve([unknownPlace], {
       decisions: {
+        enrichments: [],
         rows: [],
         references: [{ field: 'LOCATION', name: 'новий склад', action: { kind: 'SKIP_ROWS' } }],
       },
@@ -451,6 +460,7 @@ describe('resolveImport — places and people', () => {
   it('uses the existing place the user names instead of creating one', () => {
     const result = resolve([unknownPlace], {
       decisions: {
+        enrichments: [],
         rows: [],
         references: [
           { field: 'LOCATION', name: 'новий склад', action: { kind: 'USE_EXISTING', id: 'loc-1' } },
@@ -472,6 +482,7 @@ describe('resolveImport — decisions that no longer apply', () => {
   it('rejects a decision for a row or problem that does not exist', () => {
     const result = resolve([row('INV-1')], {
       decisions: {
+        enrichments: [],
         rows: [
           { row: 99, problem: 'MISSING_VALUE', action: { kind: 'SKIP' } },
           { row: 2, problem: 'EXISTING_CARD', action: { kind: 'SET_TO_FILE' } },
@@ -482,12 +493,14 @@ describe('resolveImport — decisions that no longer apply', () => {
     expect(result.rejectedDecisions).toEqual({
       rows: [99, 2],
       references: [{ field: 'PERSON', name: 'ніхто' }],
+      enrichments: [],
     });
   });
 
   it('rejects an action the problem does not offer', () => {
     const result = resolve([row('INV-1', 1, 100), row('INV-1', 1, 200)], {
       decisions: {
+        enrichments: [],
         rows: [{ row: 3, problem: 'CONFLICTS_WITH_EARLIER_ROW', action: { kind: 'SET_TO_FILE' } }],
         references: [],
       },
@@ -745,5 +758,211 @@ describe('resolveImport — inventory number', () => {
       kind: 'EXISTING_CARD',
       nomenclatureNumber: 'NOM-1',
     });
+  });
+});
+
+describe('resolveImport — card enrichments', () => {
+  const enrichMapping: ColumnMapping = {
+    ...mapping,
+    INVENTORY_NUMBER: column(7),
+    BOOK: column(8),
+    SHEET: column(9),
+  };
+  /** A row of `row(number)` with an inventory number, a book and a sheet. */
+  const line = (
+    number: string,
+    values: { inventory?: string; book?: string; sheet?: string; quantity?: ImportCell } = {},
+  ): ImportCell[] => [
+    ...row(number, values.quantity ?? 1),
+    values.inventory ?? '',
+    values.book ?? '',
+    values.sheet ?? '',
+  ];
+  const books = (cards: RegistryCard[]): StatementCatalog => ({
+    ...catalogWith(cards),
+    references: {
+      ...baseCatalog.references,
+      BOOK: [{ id: 'b-1', name: 'Книга 1', isActive: true }],
+    },
+  });
+  const run = (lines: ImportCell[][], cards: RegistryCard[], options: Options = {}) =>
+    resolve(lines, { mapping: enrichMapping, catalog: books(cards), ...options });
+  const existing = registryCard('c1', 'NOM-1', 'Шолом');
+
+  it('enriches empty fields of a card even when its quantity is kept', () => {
+    const result = run(
+      [line('NOM-1', { inventory: 'INV-1', book: 'книга 1', sheet: '4' })],
+      [existing],
+    );
+
+    expect(result.problems).toMatchObject([{ kind: 'EXISTING_CARD', effective: { kind: 'SKIP' } }]);
+    expect(result.enrichments).toMatchObject([
+      {
+        cardId: 'c1',
+        nomenclatureNumber: 'NOM-1',
+        changes: [
+          { field: 'INVENTORY_NUMBER', to: 'INV-1', sourceRows: [2] },
+          { field: 'BOOK', to: 'Книга 1', sourceRows: [2] },
+          { field: 'SHEET', to: '4', sourceRows: [2] },
+        ],
+        effective: 'ADD',
+      },
+    ]);
+    expect(result.plan.cardEnrichments).toEqual([
+      {
+        cardId: 'c1',
+        inventoryNumber: 'INV-1',
+        sheet: '4',
+        book: { kind: 'EXISTING', id: 'b-1' },
+        category: null,
+        source: null,
+      },
+    ]);
+    expect(result.plan.receipts).toEqual([]);
+    expect(result.totals.cardsEnriched).toBe(1);
+  });
+
+  it('never enriches name, unit or price, and treats a zero price as filled', () => {
+    const free = registryCard('c1', 'NOM-1', 'Шолом', { unitPriceMinor: 0 });
+    const result = run([line('NOM-1')], [free]);
+
+    expect(result.problems[0]).toMatchObject({ kind: 'EXISTING_CARD' });
+    expect(result.enrichments).toEqual([]);
+    expect(result.plan.cardEnrichments).toEqual([]);
+  });
+
+  it('ignores blank cells and repeated equal values of several holders', () => {
+    const result = run(
+      [
+        line('NOM-1', { sheet: '4' }),
+        [...line('NOM-1', { sheet: '' }).slice(0, 5), 'Склад', 'Іваненко', '', '', ''],
+        line('NOM-1', { sheet: '4' }),
+      ],
+      [existing],
+    );
+
+    expect(result.enrichments).toHaveLength(1);
+    expect(result.enrichments[0]).toMatchObject({
+      changes: [{ field: 'SHEET', to: '4', sourceRows: [2, 4] }],
+      conflicts: [],
+    });
+  });
+
+  it('leaves out rows skipped for an error', () => {
+    const result = run(
+      [line('NOM-1', { sheet: '4', quantity: '' }), line('NOM-1', { sheet: '5', quantity: 'x' })],
+      [existing],
+    );
+
+    expect(result.problems.map((problem) => problem.kind)).toEqual([
+      'MISSING_VALUE',
+      'INVALID_NUMBER',
+    ]);
+    expect(result.enrichments).toEqual([]);
+  });
+
+  it('leaves out rows of a place the user chose to skip', () => {
+    const elsewhere = [...line('NOM-1', { sheet: '4' })];
+    elsewhere[5] = 'Новий склад';
+    const result = run([elsewhere], [existing], {
+      decisions: {
+        ...noDecisions,
+        references: [{ field: 'LOCATION', name: 'новий склад', action: { kind: 'SKIP_ROWS' } }],
+      },
+    });
+
+    expect(result.enrichments).toEqual([]);
+  });
+
+  it('keeps the row’s other problems when a conflicting package is skipped', () => {
+    const result = run([line('NOM-1', { sheet: '4' }), line('NOM-1', { sheet: '5' })], [existing]);
+
+    expect(result.problems.map((problem) => problem.kind)).toEqual(['EXISTING_CARD']);
+    expect(result.enrichments[0]).toMatchObject({
+      conflicts: [{ kind: 'DIFFERENT_VALUES', field: 'SHEET' }],
+      effective: 'SKIP',
+    });
+    expect(result.plan.cardEnrichments).toEqual([]);
+  });
+
+  it('creates a book for an added package and none for a skipped one', () => {
+    const lines = [line('NOM-1', { book: 'Нова книга' })];
+    const added = run(lines, [existing]);
+    expect(added.referenceProblems).toMatchObject([{ field: 'BOOK', name: 'Нова книга' }]);
+    expect(added.plan.newReferences).toEqual([{ field: 'BOOK', name: 'Нова книга' }]);
+    expect(added.plan.cardEnrichments[0]?.book).toEqual({ kind: 'NEW', index: 0 });
+
+    const fingerprint = added.enrichments[0]?.fingerprint ?? '';
+    const skipped = run(lines, [existing], {
+      decisions: { ...noDecisions, enrichments: [{ cardId: 'c1', action: 'SKIP', fingerprint }] },
+    });
+    expect(skipped.plan.newReferences).toEqual([]);
+    expect(skipped.plan.cardEnrichments).toEqual([]);
+    expect(skipped.rejectedDecisions.enrichments).toEqual([]);
+    expect(skipped.totals).toMatchObject({ cardsEnriched: 0, newReferences: 0 });
+  });
+
+  it('does not resolve the name of a field the card already has', () => {
+    const filled = registryCard('c1', 'NOM-1', 'Шолом', { bookId: 'b-1' });
+    const result = run([line('NOM-1', { book: 'Нова книга' })], [filled]);
+
+    expect(result.referenceProblems).toEqual([]);
+    expect(result.enrichments).toEqual([]);
+  });
+
+  it('refuses an inventory number that a new card of the same file takes', () => {
+    const result = run(
+      [line('NOM-1', { inventory: 'INV-9' }), line('NOM-NEW', { inventory: 'INV-9' })],
+      [existing],
+    );
+
+    expect(result.plan.newCards).toMatchObject([{ inventoryNumber: 'INV-9' }]);
+    expect(result.enrichments[0]).toMatchObject({
+      conflicts: [
+        { kind: 'INVENTORY_NUMBER_TAKEN', inventoryNumber: 'INV-9', holders: ['NOM-NEW'] },
+      ],
+      effective: 'SKIP',
+    });
+    expect(result.plan.cardEnrichments).toEqual([]);
+  });
+
+  it('refuses one inventory number for two registry cards', () => {
+    const other = registryCard('c2', 'NOM-2', 'Каска');
+    const result = run(
+      [line('NOM-1', { inventory: 'INV-9' }), line('NOM-2', { inventory: 'INV-9' })],
+      [existing, other],
+    );
+
+    expect(result.enrichments.map((proposal) => proposal.effective)).toEqual(['SKIP', 'SKIP']);
+    expect(result.plan.cardEnrichments).toEqual([]);
+  });
+
+  it('gives a card chosen among duplicates the row’s inventory number', () => {
+    const result = run([line('NOM-X', { inventory: 'INV-5' })], [existing], {
+      decisions: {
+        ...noDecisions,
+        rows: [
+          {
+            row: 2,
+            problem: 'POSSIBLE_DUPLICATE',
+            action: { kind: 'USE_CARD', nomenclatureNumber: 'NOM-1' },
+          },
+        ],
+      },
+    });
+
+    expect(result.plan.newCards).toEqual([]);
+    expect(result.plan.cardEnrichments).toMatchObject([{ cardId: 'c1', inventoryNumber: 'INV-5' }]);
+  });
+
+  it('rejects a decision whose fingerprint no longer matches the file', () => {
+    const result = run([line('NOM-1', { sheet: '4' })], [existing], {
+      decisions: {
+        ...noDecisions,
+        enrichments: [{ cardId: 'c1', action: 'SKIP', fingerprint: '0000000000000000' }],
+      },
+    });
+
+    expect(result.rejectedDecisions.enrichments).toEqual(['c1']);
   });
 });

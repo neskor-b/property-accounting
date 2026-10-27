@@ -99,7 +99,11 @@ export class ExcelImportCommands<Transaction> {
       existingCardPolicy: parameters.existingCardPolicy,
     });
     const { rejectedDecisions, plan } = resolved;
-    if (rejectedDecisions.rows.length > 0 || rejectedDecisions.references.length > 0) {
+    if (
+      rejectedDecisions.rows.length > 0 ||
+      rejectedDecisions.references.length > 0 ||
+      rejectedDecisions.enrichments.length > 0
+    ) {
       return err(importFailures.decisionStale);
     }
     if (plan.receipts.length === 0 && plan.writeOffs.length === 0) {

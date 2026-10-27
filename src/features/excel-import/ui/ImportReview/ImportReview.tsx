@@ -91,7 +91,7 @@ export function ImportReview({ review }: ImportReviewProps) {
 
   /** Drops only the decisions the review rejected; every other one stays. */
   function dropRejectedDecisions(): void {
-    const { rows, references } = review.rejectedDecisions;
+    const { rows, references, enrichments } = review.rejectedDecisions;
     const decisions = getValues('decisions');
     setValue('decisions', {
       rows: decisions.rows.filter((decision) => !rows.includes(decision.row)),
@@ -100,6 +100,9 @@ export function ImportReview({ review }: ImportReviewProps) {
           !references.some(
             (rejected) => rejected.field === decision.field && rejected.name === decision.name,
           ),
+      ),
+      enrichments: decisions.enrichments.filter(
+        (decision) => !enrichments.includes(decision.cardId),
       ),
     });
   }

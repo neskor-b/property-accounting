@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { emptyMapping, type FieldSource } from '../../src/domain/excel-import/import-fields';
 import { reconcileStatement } from '../../src/domain/excel-import/reconcile-statement';
 import type {
-  MatchableCard,
+  RegistryCard,
   StatementCatalog,
 } from '../../src/domain/excel-import/statement-matching';
 import { readStatementRows } from '../../src/domain/excel-import/statement-rows';
@@ -14,8 +14,8 @@ function card(
   id: string,
   nomenclatureNumber: string,
   name: string,
-  overrides: Partial<MatchableCard> = {},
-): MatchableCard {
+  overrides: Partial<RegistryCard> = {},
+): RegistryCard {
   return {
     id,
     nomenclatureNumber,
@@ -26,6 +26,10 @@ function card(
     isActive: true,
     origin: 'REGISTRY',
     firstRow: null,
+    sheet: null,
+    bookId: null,
+    categoryId: null,
+    sourceId: null,
     ...overrides,
   };
 }
@@ -38,9 +42,27 @@ const catalog: StatementCatalog = {
     card('c4', 'INV-4', 'Аптечка', { unitPriceMinor: 20000 }),
   ],
   holders: [
-    { cardId: 'c1', locationId: 'l1', personId: 'p1', quantityMilli: 120000, storageQuantityMilli: 120000 },
-    { cardId: 'c2', locationId: 'l1', personId: null, quantityMilli: 5000, storageQuantityMilli: 5000 },
-    { cardId: 'c3', locationId: 'l1', personId: null, quantityMilli: 1000, storageQuantityMilli: 1000 },
+    {
+      cardId: 'c1',
+      locationId: 'l1',
+      personId: 'p1',
+      quantityMilli: 120000,
+      storageQuantityMilli: 120000,
+    },
+    {
+      cardId: 'c2',
+      locationId: 'l1',
+      personId: null,
+      quantityMilli: 5000,
+      storageQuantityMilli: 5000,
+    },
+    {
+      cardId: 'c3',
+      locationId: 'l1',
+      personId: null,
+      quantityMilli: 1000,
+      storageQuantityMilli: 1000,
+    },
   ],
   references: {
     LOCATION: [
@@ -85,14 +107,22 @@ describe('reconcileStatement', () => {
       differenceMilli: 5000,
     });
     expect(result.totals).toEqual([
-      { unit: 'шт.', fileQuantityMilli: 125000, systemQuantityMilli: 120000, differenceMilli: 5000 },
+      {
+        unit: 'шт.',
+        fileQuantityMilli: 125000,
+        systemQuantityMilli: 120000,
+        differenceMilli: 5000,
+      },
     ]);
     expect(result.counts.fileMore).toBe(1);
   });
 
   it('lists registry cards with a positive balance that the file never mentions', () => {
     const result = run([['INV-1', 'Шолом', 125]]);
-    expect(result.registryOnly.map((entry) => entry.nomenclatureNumber)).toEqual(['INV-2', 'INV-3']);
+    expect(result.registryOnly.map((entry) => entry.nomenclatureNumber)).toEqual([
+      'INV-2',
+      'INV-3',
+    ]);
   });
 
   it('tells a match from a registry surplus', () => {

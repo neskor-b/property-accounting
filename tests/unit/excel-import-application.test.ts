@@ -9,7 +9,7 @@ import type {
 } from '../../src/application/excel-import/ports';
 import type { ImportCell } from '../../src/domain/excel-import/import-cell';
 import type {
-  MatchableCard,
+  RegistryCard,
   StatementCatalog,
 } from '../../src/domain/excel-import/statement-matching';
 import { ok } from '../../src/domain/result';
@@ -32,7 +32,7 @@ const emptyCatalog: StatementCatalog = {
     SOURCE: [],
   },
 };
-const existingCard: MatchableCard = {
+const existingCard: RegistryCard = {
   id: 'c1',
   nomenclatureNumber: 'INV-1',
   inventoryNumber: null,
@@ -42,6 +42,10 @@ const existingCard: MatchableCard = {
   isActive: true,
   origin: 'REGISTRY',
   firstRow: null,
+  sheet: null,
+  bookId: null,
+  categoryId: null,
+  sourceId: null,
 };
 const filledCatalog: StatementCatalog = {
   ...emptyCatalog,
@@ -163,7 +167,7 @@ const request: ExcelImportRequest = {
     writeOffOperationTypeId: null,
     writeOffBasisDocumentId: null,
   },
-  decisions: { rows: [], references: [] },
+  decisions: { rows: [], references: [], enrichments: [] },
   overrides: [],
 };
 

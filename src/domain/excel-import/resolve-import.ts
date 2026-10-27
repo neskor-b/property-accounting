@@ -6,13 +6,24 @@
  * Rows are matched to cards by `CardIndex` (the same rule reconciliation uses). Rows that reach a
  * card of the registry are grouped per card and holder and decided together; every other row
  * either creates a card or joins one the file created earlier. A row that cannot import is
- * skipped and reported; nothing it touched (cards, new places or people) is created.
+ * skipped and reported; nothing it touched (cards, new places or people) is created. Every row
+ * that reached a registry card, whatever its quantity decision, also offers values for the card's
+ * empty attributes, which `resolveCardEnrichments` turns into one package per card.
  */
+import {
+  isEnrichable,
+  resolveCardEnrichments,
+  type EnrichmentOffer,
+  type OfferedValue,
+} from './card-enrichment';
 import { foldName } from './import-cell';
 import { isHolderLevel, type ColumnMapping, type ReferenceField } from './import-fields';
 import {
+  enrichableFields,
   rowProblemActions,
   type CardDetails,
+  type CardEnrichment,
+  type EnrichableField,
   type ExistingCardPolicy,
   type ImportDecisions,
   type NewCard,
@@ -67,6 +78,7 @@ type Success = {
 };
 
 type NewCardDraft = {
+  readonly firstRow: number;
   readonly nomenclatureNumber: string | null;
   readonly inventoryNumber: string | null;
   readonly details: CardDetails;
@@ -116,6 +128,8 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
   const statementRows = readStatementRows(input);
   const refs = new ReferenceResolver(input.catalog.references, input.decisions.references);
   const index = new CardIndex(input.catalog.cards);
+  const registryCards = new Map(input.catalog.cards.map((card) => [card.id, card]));
+  const rowsByNumber = new Map(statementRows.map((row) => [row.row, row]));
   const holderLevel = isHolderLevel(input.mapping);
   const decisionOf = new Map<string, RowAction>(
     input.decisions.rows.map((decision) => [
@@ -231,6 +245,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
     const { nomenclatureNumber, inventoryNumber } = identityOf(row);
     const position = newCards.length;
     newCards.push({
+      firstRow: row.row,
       nomenclatureNumber: nomenclatureNumber === '' ? null : nomenclatureNumber,
       inventoryNumber: inventoryNumber === '' ? null : inventoryNumber,
       details: detailsOf(row),
@@ -552,6 +567,60 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
     }
   }
 
+  /** What a row's cell offers for an empty field of its registry card; `null` offers nothing. */
+  const offeredValue = (row: StatementRow, field: EnrichableField): OfferedValue | null => {
+    const text = row.values[field];
+    if (text === '') return null;
+    if (field === 'INVENTORY_NUMBER' || field === 'SHEET') return { kind: 'TEXT', text };
+    const outcome = refs.resolve({ field, text, row: row.row });
+    switch (outcome.kind) {
+      case 'EMPTY':
+      case 'SKIP':
+        return null;
+      case 'INACTIVE':
+        return { kind: 'INACTIVE_REFERENCE', name: text };
+      case 'TARGET': {
+        const { target } = outcome;
+        const record =
+          target.kind === 'EXISTING'
+            ? input.catalog.references[field].find((reference) => reference.id === target.id)
+            : undefined;
+        return { kind: 'REFERENCE', name: text, target, title: record?.name ?? text };
+      }
+    }
+  };
+
+  // Every row that reached a registry card offers its values, whatever the quantity decision.
+  const offers: EnrichmentOffer[] = [];
+  for (const group of groups) {
+    const card = registryCards.get(group.card.id);
+    if (card === undefined) continue;
+    for (const rowNumber of group.rows) {
+      const row = rowsByNumber.get(rowNumber);
+      if (row === undefined) continue;
+      for (const field of enrichableFields) {
+        if (!isEnrichable(card, field)) continue;
+        const value = offeredValue(row, field);
+        if (value !== null) offers.push({ cardId: card.id, row: row.row, field, value });
+      }
+    }
+  }
+  const enrichment = resolveCardEnrichments({
+    cards: input.catalog.cards,
+    offers,
+    plannedInventoryNumbers: newCards.flatMap((draft) =>
+      draft.inventoryNumber === null
+        ? []
+        : [
+            {
+              inventoryNumber: draft.inventoryNumber,
+              label: draft.nomenclatureNumber ?? `Рядок ${draft.firstRow}`,
+            },
+          ],
+    ),
+    decisions: input.decisions.enrichments,
+  });
+
   successes.sort((left, right) => (left.rows[0] ?? 0) - (right.rows[0] ?? 0));
   const pendingPosition = new Map<string, number>();
   const newReferences: NewReference[] = [];
@@ -605,6 +674,14 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
     category: settle(draft.category),
     source: settle(draft.source),
   }));
+  const cardEnrichments: CardEnrichment[] = enrichment.planned.map((planned) => ({
+    cardId: planned.cardId,
+    inventoryNumber: planned.inventoryNumber,
+    sheet: planned.sheet,
+    book: settle(planned.book),
+    category: settle(planned.category),
+    source: settle(planned.source),
+  }));
   const plannedReceipts = planned(buckets.RECEIPT);
   const plannedWriteOffs = planned(buckets.WRITE_OFF);
 
@@ -624,12 +701,18 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
   return {
     problems: problems.sort((left, right) => left.row - right.row),
     referenceProblems: refs.problems(),
-    rejectedDecisions: { rows: rejectedRows, references: refs.rejected() },
+    enrichments: enrichment.proposals,
+    rejectedDecisions: {
+      rows: rejectedRows,
+      references: refs.rejected(),
+      enrichments: enrichment.rejected,
+    },
     plan: {
       newReferences,
       newCards: plannedCards,
       receipts: plannedReceipts,
       writeOffs: plannedWriteOffs,
+      cardEnrichments,
     },
     totals: {
       rowsRead: rowsImported + skipped.size,
@@ -645,6 +728,7 @@ export function resolveImport(input: ResolveInput): ResolvedImport {
       newReferences: newReferences.length,
       possibleDuplicates: problems.filter((problem) => problem.kind === 'POSSIBLE_DUPLICATE')
         .length,
+      cardsEnriched: cardEnrichments.length,
     },
   };
 }

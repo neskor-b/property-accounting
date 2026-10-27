@@ -41,7 +41,7 @@ const importRequestOf = (filePath: string) => ({
     writeOffOperationTypeId: null,
     writeOffBasisDocumentId: null,
   },
-  decisions: { rows: [], references: [] },
+  decisions: { rows: [], references: [], enrichments: [] },
   overrides: [],
 });
 
