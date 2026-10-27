@@ -155,18 +155,6 @@ export function InventoryCardPage() {
                 Дії <DownOutlined aria-hidden="true" />
               </Button>
             </Dropdown>
-            {/* Disabled menu items are skipped by keyboard navigation, so their reason also has a focus target. */}
-            {deletionReason ? (
-              <Typography.Text
-                id={deletionReasonId}
-                tabIndex={0}
-                role="status"
-                type="secondary"
-                style={{ maxWidth: 320 }}
-              >
-                {deletionReason}
-              </Typography.Text>
-            ) : null}
           </Flex>
         ) : undefined
       }
