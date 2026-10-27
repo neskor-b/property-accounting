@@ -42,12 +42,14 @@ function itemsOf(reader: SqliteDataQualityReader, code: string) {
 }
 
 describe('data quality reader', () => {
-  it('returns the seven groups, empty, in a fixed order on an empty database', () => {
+  it('returns the nine groups, empty, in a fixed order on an empty database', () => {
     const { reader } = fixture();
 
     expect(reader.groups()).toEqual({
       ok: true,
       value: [
+        { code: 'CARD_WITHOUT_INVENTORY_NUMBER', items: [] },
+        { code: 'CARD_WITHOUT_NOMENCLATURE_NUMBER', items: [] },
         { code: 'CARD_WITHOUT_ACCOUNTING_BOOK', items: [] },
         { code: 'CARD_WITHOUT_CATEGORY', items: [] },
         { code: 'CARD_WITHOUT_SOURCE', items: [] },
@@ -57,6 +59,27 @@ describe('data quality reader', () => {
         { code: 'UNUSED_REFERENCE', items: [] },
       ],
     });
+  });
+
+  it('finds missing numbers independently, excludes archived cards and accepts generated numbers', () => {
+    const { sqlite, reader, card } = fixture();
+    card('empty', '', 'Порожній');
+    card('spaces', '   ', 'Пробіли');
+    card('generated', 'GEN-INV-123', 'Згенерований');
+    card('filled', 'N-1', 'Заповнений');
+    card('archived', ' ', 'Архівний', { active: false });
+    sqlite.exec(`
+      UPDATE inventory_items SET inventory_number = '' WHERE id = 'empty';
+      UPDATE inventory_items SET inventory_number = '   ' WHERE id = 'spaces';
+      UPDATE inventory_items SET inventory_number = 'I-1' WHERE id = 'filled';
+    `);
+    const ids = (code: string) =>
+      itemsOf(reader, code).map((target) =>
+        target.kind === 'CARD' ? target.inventoryItemId : null,
+      );
+
+    expect(ids('CARD_WITHOUT_INVENTORY_NUMBER')).toEqual(['empty', 'spaces', 'generated']);
+    expect(ids('CARD_WITHOUT_NOMENCLATURE_NUMBER')).toEqual(['empty', 'spaces']);
   });
 
   it('lists active cards with no accounting book and leaves out assigned and archived ones', () => {

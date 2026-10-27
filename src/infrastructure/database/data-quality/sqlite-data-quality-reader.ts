@@ -33,7 +33,7 @@ const byName = (left: { readonly name: string }, right: { readonly name: string 
 const toCard = (row: CardRow): DataQualityCardDto => ({ kind: 'CARD', ...row });
 
 /**
- * SQLite `DataQualityReader`: seven read-only checks over active cards and active catalog records.
+ * SQLite `DataQualityReader`: read-only checks over active cards and active catalog records.
  * "Unused catalog record" is whatever `SqliteReferenceUsageReader` says, the same definition the
  * settings screen and record deletion use.
  * It writes nothing and opens no transaction; a storage error becomes `StorageFailure`.
@@ -48,6 +48,14 @@ export class SqliteDataQualityReader implements DataQualityReader {
     return readOrStorageFailure({
       sqlite: this.sqlite,
       read: (): readonly DataQualityGroupDto[] => [
+        {
+          code: 'CARD_WITHOUT_INVENTORY_NUMBER',
+          items: this.cardsWithoutNumber('inventory_number'),
+        },
+        {
+          code: 'CARD_WITHOUT_NOMENCLATURE_NUMBER',
+          items: this.cardsWithoutNumber('nomenclature_number'),
+        },
         { code: 'CARD_WITHOUT_ACCOUNTING_BOOK', items: this.cardsWithoutAccountingBook() },
         { code: 'CARD_WITHOUT_CATEGORY', items: this.cardsWithoutCategory() },
         { code: 'CARD_WITHOUT_SOURCE', items: this.cardsWithoutSource() },
@@ -57,6 +65,21 @@ export class SqliteDataQualityReader implements DataQualityReader {
         { code: 'UNUSED_REFERENCE', items: this.unusedReferences() },
       ],
     });
+  }
+
+  private cardsWithoutNumber(
+    column: 'inventory_number' | 'nomenclature_number',
+  ): DataQualityTargetDto[] {
+    return (
+      this.sqlite
+        .prepare(
+          `${cardSelect}
+           WHERE inventory_items.is_active = 1
+             AND (inventory_items.${column} IS NULL OR trim(inventory_items.${column}) = '')
+           ORDER BY inventory_items.nomenclature_number, inventory_items.id`,
+        )
+        .all() as CardRow[]
+    ).map(toCard);
   }
 
   private cardsWithoutAccountingBook(): DataQualityTargetDto[] {

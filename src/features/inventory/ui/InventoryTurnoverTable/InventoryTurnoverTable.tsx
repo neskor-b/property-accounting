@@ -2,7 +2,6 @@ import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import { Link } from '@tanstack/react-router';
 import { Button, Empty, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import { useState } from 'react';
 import type { InventoryTurnoverDto } from '../../../../shared/inventory/contract';
 import { formatHryvnia } from '../../../../renderer/lib/format-hryvnia';
 import { formatQuantityNumber } from '../../../../renderer/lib/format-quantity';
@@ -132,87 +131,65 @@ export function InventoryTurnoverTable({
   hasAppliedFilters,
   onClearFilters,
 }: InventoryTurnoverTableProps) {
-  const [expandedKeys, setExpandedKeys] = useState<readonly string[]>([]);
-  const parentKeys = rows.filter((row) => row.children !== undefined).map((row) => row.key);
-
   return (
-    <div className={styles.tableContainer}>
-      {parentKeys.length > 0 ? (
-        <div className={styles.toolbar}>
-          <Button
-            type="link"
-            size="small"
-            onClick={() => setExpandedKeys(expandedKeys.length > 0 ? [] : parentKeys)}
-          >
-            {expandedKeys.length > 0 ? 'Згорнути все' : 'Розгорнути все'}
-          </Button>
-        </div>
-      ) : null}
-      <Table<TurnoverTreeRow>
-        rowKey="key"
-        columns={buildColumns()}
-        dataSource={[...rows]}
-        loading={loading}
-        size="small"
-        tableLayout="fixed"
-        pagination={{ pageSize, showSizeChanger: false, hideOnSinglePage: true }}
-        styles={{
-          body: { cell: { padding: '8px 16px', verticalAlign: 'middle' } },
-        }}
-        scroll={{ x: 360 + figureColumnWidth * figureColumns.length }}
-        rowClassName={(row) => (row.kind === 'CARD' ? styles.cardRow : '')}
-        locale={{
-          emptyText: (
-            <Empty description="За цей період немає руху майна">
-              {hasAppliedFilters ? <Button onClick={onClearFilters}>Скинути фільтри</Button> : null}
-            </Empty>
+    <Table<TurnoverTreeRow>
+      rowKey="key"
+      columns={buildColumns()}
+      dataSource={[...rows]}
+      loading={loading}
+      size="small"
+      tableLayout="fixed"
+      pagination={{ pageSize, showSizeChanger: false, hideOnSinglePage: true }}
+      styles={{
+        body: { cell: { padding: '8px 16px', verticalAlign: 'middle' } },
+      }}
+      scroll={{ x: 360 + figureColumnWidth * figureColumns.length }}
+      rowClassName={(row) => (row.kind === 'CARD' ? styles.cardRow : '')}
+      locale={{
+        emptyText: (
+          <Empty description="За цей період немає руху майна">
+            {hasAppliedFilters ? <Button onClick={onClearFilters}>Скинути фільтри</Button> : null}
+          </Empty>
+        ),
+      }}
+      expandable={{
+        indentSize: 28,
+        expandIcon: ({ expanded, expandable, record, onExpand }) =>
+          expandable ? (
+            <button
+              type="button"
+              className={styles.expandButton}
+              aria-expanded={expanded}
+              aria-label={`${expanded ? 'Згорнути' : 'Розгорнути'} тримачів: ${record.label}`}
+              onClick={(event) => onExpand(record, event)}
+            >
+              {expanded ? <DownOutlined /> : <RightOutlined />}
+            </button>
+          ) : (
+            <span className={styles.expandSpacer} />
           ),
-        }}
-        expandable={{
-          expandedRowKeys: [...expandedKeys],
-          indentSize: 28,
-          onExpandedRowsChange: (keys) => setExpandedKeys(keys.map(String)),
-          expandIcon: ({ expanded, expandable, record, onExpand }) =>
-            expandable ? (
-              <button
-                type="button"
-                className={styles.expandButton}
-                aria-expanded={expanded}
-                aria-label={`${expanded ? 'Згорнути' : 'Розгорнути'} тримачів: ${record.label}`}
-                onClick={(event) => onExpand(record, event)}
-              >
-                {expanded ? <DownOutlined /> : <RightOutlined />}
-              </button>
-            ) : (
-              <span className={styles.expandSpacer} />
-            ),
-        }}
-        summary={() =>
-          rows.length === 0 ? null : (
-            <Table.Summary.Row>
-              <Table.Summary.Cell index={0}>
-                <Typography.Text strong>Разом: {totals.positionCount} поз.</Typography.Text>
+      }}
+      summary={() =>
+        rows.length === 0 ? null : (
+          <Table.Summary.Row>
+            <Table.Summary.Cell index={0}>
+              <Typography.Text strong>Разом: {totals.positionCount} поз.</Typography.Text>
+            </Table.Summary.Cell>
+            {[
+              totals.openingValueMinor,
+              totals.receivedValueMinor,
+              totals.issuedValueMinor,
+              totals.closingValueMinor,
+            ].map((valueMinor, index) => (
+              <Table.Summary.Cell key={figureColumns[index]?.title} index={index + 1} align="right">
+                <Typography.Text className={styles.figure} strong>
+                  {formatHryvnia(valueMinor)}
+                </Typography.Text>
               </Table.Summary.Cell>
-              {[
-                totals.openingValueMinor,
-                totals.receivedValueMinor,
-                totals.issuedValueMinor,
-                totals.closingValueMinor,
-              ].map((valueMinor, index) => (
-                <Table.Summary.Cell
-                  key={figureColumns[index]?.title}
-                  index={index + 1}
-                  align="right"
-                >
-                  <Typography.Text className={styles.figure} strong>
-                    {formatHryvnia(valueMinor)}
-                  </Typography.Text>
-                </Table.Summary.Cell>
-              ))}
-            </Table.Summary.Row>
-          )
-        }
-      />
-    </div>
+            ))}
+          </Table.Summary.Row>
+        )
+      }
+    />
   );
 }

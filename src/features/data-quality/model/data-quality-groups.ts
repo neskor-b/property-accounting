@@ -6,6 +6,14 @@ import type {
 
 /** Title and hint of every check; the single place the closed set of checks maps to copy. */
 export const dataQualityGroupTexts = {
+  CARD_WITHOUT_INVENTORY_NUMBER: {
+    title: 'Картки без інвентарного номера',
+    hint: 'Відкрийте картку й заповніть інвентарний номер, якщо він є у джерелі.',
+  },
+  CARD_WITHOUT_NOMENCLATURE_NUMBER: {
+    title: 'Картки без номенклатурного номера',
+    hint: 'Відкрийте картку й заповніть номенклатурний номер.',
+  },
   CARD_WITHOUT_ACCOUNTING_BOOK: {
     title: 'Картки без книги обліку',
     hint: 'Відкрийте картку й оберіть книгу обліку.',
