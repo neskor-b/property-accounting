@@ -11,7 +11,7 @@ type InventoryDetailsFieldsProps = {
 };
 
 /**
- * The eight requisites the card's edit form and the creation form both show (§4.1), already split
+ * The nine requisites the card's edit form and the creation form both show (§4.1), already split
  * into their two sections. Reads the surrounding `FormProvider`.
  */
 export function InventoryDetailsFields({
@@ -49,6 +49,11 @@ export function InventoryDetailsFields({
                   input
                 );
               }}
+            </Field>
+          </Col>
+          <Col span={12}>
+            <Field name="inventoryNumber" id="inventory-number" label="Інвентарний номер">
+              {(field) => <Input id="inventory-number" {...field} />}
             </Field>
           </Col>
           <Col span={24}>

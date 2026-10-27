@@ -135,4 +135,79 @@ describe('inventory number — optional unique requisite', () => {
     const page = await searchInventory(inventory, { query: '0001', limit: 50 });
     expect(page.items.map((card) => card.inventoryNumber)).toEqual(['000125']);
   });
+
+  describe('search', () => {
+    const numbersOf = (page: { items: readonly { nomenclatureNumber: string }[] }) =>
+      page.items.map((card) => card.nomenclatureNumber).sort();
+
+    it('matches fragments of the inventory number, nomenclature number and name', async () => {
+      const { inventory } = fixture();
+      await inventory.commands.create(
+        create({ nomenclatureNumber: 'N-A', inventoryNumber: 'INV-900', name: 'Стіл' }),
+      );
+      await inventory.commands.create(
+        create({ nomenclatureNumber: 'N-900', inventoryNumber: null, name: 'Лампа' }),
+      );
+      await inventory.commands.create(
+        create({ nomenclatureNumber: 'N-C', inventoryNumber: 'X1', name: 'Шафа 900' }),
+      );
+      await inventory.commands.create(
+        create({ nomenclatureNumber: 'N-D', inventoryNumber: 'X2', name: 'Крісло' }),
+      );
+      expect(numbersOf(await searchInventory(inventory, { query: '900', limit: 50 }))).toEqual([
+        'N-900',
+        'N-A',
+        'N-C',
+      ]);
+      expect(numbersOf(await searchInventory(inventory, { query: 'inv-9', limit: 50 }))).toEqual([
+        'N-A',
+      ]);
+    });
+
+    it('counts and pages matches by inventory number', async () => {
+      const { inventory } = fixture();
+      for (let index = 0; index < 5; index += 1) {
+        await inventory.commands.create(create({ inventoryNumber: `P-${index}` }));
+      }
+      await inventory.commands.create(create({ inventoryNumber: 'Q-1' }));
+      const first = await searchInventory(inventory, { query: 'P-', limit: 2 });
+      const second = await searchInventory(inventory, { query: 'P-', limit: 2, offset: 2 });
+      const last = await searchInventory(inventory, { query: 'P-', limit: 2, offset: 4 });
+      expect(first.total).toBe(5);
+      expect([first.items.length, second.items.length, last.items.length]).toEqual([2, 2, 1]);
+      const seen = [...first.items, ...second.items, ...last.items].map((card) => card.id);
+      expect(new Set(seen).size).toBe(5);
+    });
+
+    it('follows the archive state filter and combines with other conditions', async () => {
+      const { inventory } = fixture();
+      const active = await inventory.commands.create(create({ inventoryNumber: 'Z-1' }));
+      const archived = await inventory.commands.create(create({ inventoryNumber: 'Z-2' }));
+      await inventory.commands.create(create({ inventoryNumber: 'Y-3' }));
+      await inventory.commands.archive({ id: archived.ok ? archived.value.id : '' });
+      const activeId = active.ok ? active.value.id : '';
+      const archivedId = archived.ok ? archived.value.id : '';
+
+      const idsOf = (page: { items: readonly { id: string }[] }) => page.items.map((c) => c.id);
+      expect(idsOf(await searchInventory(inventory, { query: 'Z-', limit: 50 }))).toEqual([
+        activeId,
+      ]);
+      expect(
+        idsOf(await searchInventory(inventory, { query: 'Z-', state: 'ARCHIVED', limit: 50 })),
+      ).toEqual([archivedId]);
+      expect(
+        idsOf(await searchInventory(inventory, { query: 'Z-', state: 'ALL', limit: 50 })).sort(),
+      ).toEqual([activeId, archivedId].sort());
+      expect(
+        idsOf(
+          await searchInventory(inventory, {
+            query: 'Z-',
+            state: 'ALL',
+            ids: [archivedId],
+            limit: 50,
+          }),
+        ),
+      ).toEqual([archivedId]);
+    });
+  });
 });

@@ -183,6 +183,7 @@ export type InventoryTurnoverPeriod = { readonly from: string; readonly to: stri
 export type InventoryTurnoverCard = {
   readonly id: string;
   readonly nomenclatureNumber: string;
+  readonly inventoryNumber: string | null;
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;

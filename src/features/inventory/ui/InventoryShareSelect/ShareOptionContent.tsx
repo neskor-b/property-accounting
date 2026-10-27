@@ -22,6 +22,9 @@ export function CardOptionContent({
     <div className={styles.card}>
       <span className={styles.number}>{summary.nomenclatureNumber}</span>
       <span className={styles.name}>{summary.name}</span>
+      {summary.inventoryNumber === null ? null : (
+        <span className={styles.note}>інв. № {summary.inventoryNumber}</span>
+      )}
       {note === null ? null : <span className={styles.note}>{note}</span>}
       {aside === null ? null : <span className={styles.aside}>{aside}</span>}
     </div>

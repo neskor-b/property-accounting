@@ -94,6 +94,7 @@ function contradiction(): InventoryAsOfContradictionDto {
   return {
     inventoryItemId: 'A',
     nomenclatureNumber: 'N-A',
+    inventoryNumber: null,
     name: 'Майно А',
     locationName: 'Склад',
     personName: null,

@@ -68,6 +68,16 @@ export function InventorySummary({ inventory }: InventorySummaryProps) {
             children: <Typography.Text copyable>{inventory.nomenclatureNumber}</Typography.Text>,
           },
           {
+            key: 'inventoryNumber',
+            label: 'Інвентарний номер',
+            children:
+              inventory.inventoryNumber === null ? (
+                '—'
+              ) : (
+                <Typography.Text copyable>{inventory.inventoryNumber}</Typography.Text>
+              ),
+          },
+          {
             key: 'accountingBook',
             label: 'Книга обліку',
             children: accountingBook,

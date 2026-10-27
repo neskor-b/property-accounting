@@ -127,6 +127,20 @@ function buildColumns(
       ),
     },
     {
+      title: inventoryColumns.labels.inventoryNumber,
+      key: 'inventoryNumber',
+      render: (_: unknown, { inventoryNumber }) =>
+        inventoryNumber === null ? (
+          '—'
+        ) : (
+          <Typography.Text
+            copyable={{ tooltips: `Скопіювати інвентарний номер ${inventoryNumber}` }}
+          >
+            {inventoryNumber}
+          </Typography.Text>
+        ),
+    },
+    {
       title: inventoryColumns.labels.book,
       // The header is one short word, so automatic layout squeezes this column until the sheet
       // number wraps onto a second line and the pair stops reading as one value. `minWidth` (not

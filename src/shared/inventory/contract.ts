@@ -132,6 +132,7 @@ export type InventoryExportOpenOutcomeDto = {
 export type InventoryAsOfContradictionDto = {
   readonly inventoryItemId: string;
   readonly nomenclatureNumber: string;
+  readonly inventoryNumber: string | null;
   readonly name: string;
   readonly locationName: string;
   readonly personName: string | null;
@@ -171,6 +172,7 @@ export type InventoryTurnoverHolderDto = InventoryTurnoverFiguresDto & {
 export type InventoryTurnoverItemDto = {
   readonly inventoryItemId: string;
   readonly nomenclatureNumber: string;
+  readonly inventoryNumber: string | null;
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;

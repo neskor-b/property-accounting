@@ -128,6 +128,7 @@ export class SqliteInventoryAsOfReader implements InventoryAsOfReader {
   ): InventoryAsOfContradictionDto[] {
     const describe = this.sqlite.prepare(
       `SELECT inventory_items.nomenclature_number AS nomenclatureNumber,
+              inventory_items.inventory_number AS inventoryNumber,
               inventory_items.name AS name,
               locations.name AS locationName,
               (SELECT responsible_people.name FROM responsible_people
@@ -151,7 +152,7 @@ export class SqliteInventoryAsOfReader implements InventoryAsOfReader {
           share.holder.locationId,
         ) as Pick<
           InventoryAsOfContradictionDto,
-          'nomenclatureNumber' | 'name' | 'locationName' | 'personName'
+          'nomenclatureNumber' | 'inventoryNumber' | 'name' | 'locationName' | 'personName'
         >;
         return {
           inventoryItemId: share.inventoryItemId,

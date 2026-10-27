@@ -4,6 +4,7 @@ import { defineTableColumns } from '../../../renderer/lib/table-columns';
 export const inventoryColumns = defineTableColumns('inventory.list', {
   name: 'Найменування',
   nomenclatureNumber: 'Номенклатурний номер',
+  inventoryNumber: 'Інвентарний номер',
   book: 'Книга',
   source: 'Джерело',
   quantity: 'Кількість',

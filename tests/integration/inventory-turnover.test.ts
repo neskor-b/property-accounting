@@ -144,6 +144,28 @@ describe('inventory turnover statement', () => {
     expect(result.items.map((item) => item.inventoryItemId)).toEqual(['A']);
   });
 
+  it('carries the inventory number of a card, null when it has none', () => {
+    const { reader, post, warehouse, sqlite } = fixture();
+    sqlite.prepare(`UPDATE inventory_items SET inventory_number = 'INV-A' WHERE id = 'A'`).run();
+    post({
+      type: 'opening',
+      date: '2026-01-01',
+      source: null,
+      destination: warehouse,
+      lines: [
+        { item: 'A', quantityMilli: 5000 },
+        { item: 'B', quantityMilli: 1000 },
+      ],
+    });
+
+    const result = statement(reader, march, {});
+
+    expect(result.items.map((item) => [item.inventoryItemId, item.inventoryNumber])).toEqual([
+      ['A', 'INV-A'],
+      ['B', null],
+    ]);
+  });
+
   it('shows opening, received, issued and closing per holder with their values', () => {
     const { reader, post, warehouse, unit } = fixture();
     post({

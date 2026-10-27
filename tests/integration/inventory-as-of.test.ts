@@ -26,6 +26,7 @@ function fixture() {
     INSERT INTO responsible_people (id, name) VALUES ('p-1', 'Бачурний');
     INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
     VALUES ('A', 'N-A', 'Майно А', 'шт.', 100), ('B', 'N-B', 'Майно Б', 'шт.', 250);
+    UPDATE inventory_items SET inventory_number = 'INV-A' WHERE id = 'A';
   `);
   const clock = {
     createId: randomUUID,
@@ -233,6 +234,7 @@ describe('inventory as of a date', () => {
       {
         inventoryItemId: 'A',
         nomenclatureNumber: 'N-A',
+        inventoryNumber: 'INV-A',
         name: 'Майно А',
         locationName: 'Склад',
         personName: null,

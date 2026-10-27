@@ -70,6 +70,7 @@ function item(holders: InventoryTurnoverHolderDto[]): InventoryTurnoverDto['item
   return {
     inventoryItemId: 'A',
     nomenclatureNumber: 'N-A',
+    inventoryNumber: null,
     name: 'Майно А',
     unit: 'шт.',
     unitPriceMinor: 100,

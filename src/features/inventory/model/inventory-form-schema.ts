@@ -47,7 +47,7 @@ function minorUnitsToHryvniaText(minorUnits: number): string {
   return `${value.slice(0, -2)}.${value.slice(-2)}`;
 }
 
-/** The eight requisites both the creation form and the card's edit form show. */
+/** The nine requisites both the creation form and the card's edit form show. */
 export const inventoryDetailsFormSchema = z.strictObject({
   nomenclatureNumber: z.string().trim().min(1, 'Вкажіть номенклатурний номер'),
   inventoryNumber: z.string().transform(blankTextToNull),

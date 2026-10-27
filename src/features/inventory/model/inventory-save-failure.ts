@@ -14,6 +14,7 @@ import type { InventoryDetailsFormInput } from './inventory-form-schema';
 const detailsFieldByFailureCode: Readonly<Record<string, keyof InventoryDetailsFormInput>> = {
   NOMENCLATURE_NUMBER_REQUIRED: 'nomenclatureNumber',
   ACTIVE_NOMENCLATURE_NUMBER_EXISTS: 'nomenclatureNumber',
+  INVENTORY_NUMBER_EXISTS: 'inventoryNumber',
   INVENTORY_NAME_REQUIRED: 'name',
   INVENTORY_UNIT_REQUIRED: 'unit',
   INVENTORY_PRICE_INVALID: 'unitPrice',

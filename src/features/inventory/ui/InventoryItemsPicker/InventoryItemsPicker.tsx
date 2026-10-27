@@ -40,6 +40,12 @@ const tableBodyMaxHeightWithChips = 'calc(100vh - 425px)';
 
 const columns: ColumnsType<InventorySummaryDto> = [
   { title: 'Номенклатурний номер', dataIndex: 'nomenclatureNumber', width: 180 },
+  {
+    title: 'Інвентарний номер',
+    dataIndex: 'inventoryNumber',
+    width: 160,
+    render: (inventoryNumber: string | null) => inventoryNumber ?? '—',
+  },
   { title: 'Назва', dataIndex: 'name' },
   { title: 'Од. виміру', dataIndex: 'unit', width: 110 },
 ];

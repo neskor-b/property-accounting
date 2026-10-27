@@ -369,6 +369,7 @@ export class SqliteInventoryReader implements InventoryReader {
       .prepare(
         `SELECT inventory_items.id AS id,
                 inventory_items.nomenclature_number AS nomenclatureNumber,
+                inventory_items.inventory_number AS inventoryNumber,
                 inventory_items.name AS name,
                 inventory_items.unit AS unit,
                 inventory_items.unit_price_minor AS unitPriceMinor
