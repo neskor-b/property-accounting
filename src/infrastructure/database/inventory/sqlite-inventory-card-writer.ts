@@ -4,8 +4,10 @@ import type {
   InventoryCardEnrichment,
   InventoryCardRecord,
   InventoryCardWriter,
+  InventoryDeletionWriter,
   StoredInventoryCard,
 } from '../../../application/inventory/ports';
+import { inventoryForeignKeys } from './inventory-foreign-keys';
 
 function writeCategory(
   transaction: BetterSqlite3.Database,
@@ -41,8 +43,29 @@ const referenceTables = {
   INVENTORY_SOURCE: 'inventory_sources',
 } as const satisfies Record<CardReferenceKind, string>;
 
-/** SQLite `InventoryCardWriter`; the caller supplies every timestamp. */
-export class SqliteInventoryCardWriter implements InventoryCardWriter<BetterSqlite3.Database> {
+/** Writes a card's own attributes and deletes unused cards; the caller owns checks and transactions. */
+export class SqliteInventoryCardWriter
+  implements
+    InventoryCardWriter<BetterSqlite3.Database>,
+    InventoryDeletionWriter<BetterSqlite3.Database>
+{
+  public exists(transaction: BetterSqlite3.Database, input: { readonly id: string }): boolean {
+    return (
+      transaction.prepare('SELECT 1 FROM inventory_items WHERE id = ?').get(input.id) !== undefined
+    );
+  }
+
+  public delete(transaction: BetterSqlite3.Database, input: { readonly id: string }): void {
+    for (const relation of inventoryForeignKeys) {
+      if (relation.role === 'OWNED') {
+        transaction
+          .prepare(`DELETE FROM ${relation.table} WHERE ${relation.column} = ?`)
+          .run(input.id);
+      }
+    }
+    transaction.prepare('DELETE FROM inventory_items WHERE id = ?').run(input.id);
+  }
+
   public nomenclatureNumberTaken(
     transaction: BetterSqlite3.Database,
     input: { readonly nomenclatureNumber: string; readonly exceptId: string | null },

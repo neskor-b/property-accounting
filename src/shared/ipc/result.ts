@@ -1,3 +1,4 @@
+import type { InventoryUsageLinkDto } from '../inventory/contract';
 import type { ReferenceLinkDto } from '../references/contract';
 
 /**
@@ -48,6 +49,7 @@ export type PublicErrorCode =
   | 'INVENTORY_NUMBER_EXISTS'
   | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
   | 'INVENTORY_ENRICHMENT_NOT_APPLICABLE'
+  | 'INVENTORY_ITEM_IN_USE'
   | 'CATALOG_RECORD_NOT_FOUND'
   | 'CATALOG_RECORD_IN_USE'
   | 'REFERENCE_NAME_REQUIRED'
@@ -154,6 +156,7 @@ export type PublicError =
       readonly code: Exclude<
         PublicErrorCode,
         | 'DOCUMENT_HAS_OPERATIONS'
+        | 'INVENTORY_ITEM_IN_USE'
         | 'CATALOG_RECORD_IN_USE'
         | 'TEMPLATE_MARKUP_INVALID'
         | 'GENERATION_VALUES_INVALID'
@@ -164,6 +167,12 @@ export type PublicError =
       readonly code: 'DOCUMENT_HAS_OPERATIONS';
       readonly message: string;
       readonly operationCount: number;
+    }
+  | {
+      readonly code: 'INVENTORY_ITEM_IN_USE';
+      readonly message: string;
+      readonly inventoryItemId: string;
+      readonly links: readonly InventoryUsageLinkDto[];
     }
   | {
       readonly code: 'CATALOG_RECORD_IN_USE';

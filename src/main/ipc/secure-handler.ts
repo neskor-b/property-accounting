@@ -97,6 +97,14 @@ export function publicResult<Value>(input: {
       operationCount: input.result.error.operationCount,
     });
   }
+  if (input.result.error.code === 'INVENTORY_ITEM_IN_USE') {
+    return failure({
+      code: input.result.error.code,
+      message: input.result.error.message,
+      inventoryItemId: input.result.error.inventoryItemId,
+      links: input.result.error.links,
+    });
+  }
   if (input.result.error.code === 'CATALOG_RECORD_IN_USE') {
     return failure({
       code: input.result.error.code,

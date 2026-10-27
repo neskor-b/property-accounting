@@ -414,6 +414,38 @@ describe('document template IPC boundary', () => {
       error: { code: 'CATALOG_RECORD_IN_USE', message: 'Запис використовується', links },
     });
   });
+  it('publicResult preserves inventory usage and card id without exposing extra fields', () => {
+    const links = [
+      { code: 'OPERATION' as const, count: 3, draftCount: 1 },
+      { code: 'DOCUMENT' as const, count: 2 },
+      { code: 'BALANCE' as const, count: 1 },
+    ];
+    const failure = {
+      ok: false as const,
+      error: {
+        code: 'INVENTORY_ITEM_IN_USE' as const,
+        message: 'Картка майна використовується',
+        inventoryItemId: 'card-1',
+        links,
+        storageDetail: 'private',
+      },
+    };
+    expect(
+      publicResult({
+        result: failure,
+        diagnostics: { error: vi.fn() },
+        channel: inventoryChannels.archive.name,
+      }),
+    ).toEqual({
+      ok: false,
+      error: {
+        code: 'INVENTORY_ITEM_IN_USE',
+        message: 'Картка майна використовується',
+        inventoryItemId: 'card-1',
+        links,
+      },
+    });
+  });
   it('records an inflection failure without exposing details', () => {
     const failure = {
       ok: false as const,

@@ -9,7 +9,7 @@ import type {
 } from '../../shared/inventory/contract';
 import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
-import type { InventoryFailure } from './failures';
+import { inventoryCardNotFound, type InventoryFailure } from './failures';
 import type {
   CardReferenceKind,
   InventoryCardEnrichment,
@@ -59,15 +59,6 @@ const enrichedValue: Readonly<
   CATEGORY: (enrichment) => enrichment.categoryId,
   SOURCE: (enrichment) => enrichment.sourceId,
 };
-
-function cardNotFound(id: string): InventoryFailure {
-  return {
-    code: 'CATALOG_RECORD_NOT_FOUND',
-    message: 'Картку майна не знайдено',
-    recordType: 'INVENTORY_ITEM',
-    recordId: id,
-  };
-}
 
 /**
  * Tier 1 write paths of the catalog. Every command is one transaction, and every check runs before
@@ -159,7 +150,7 @@ export class InventoryCommands<Transaction = unknown> {
     enrichment: InventoryCardEnrichment,
   ): Result<void, InventoryFailure> {
     const stored = this.cards.findCard(transaction, { id: enrichment.cardId });
-    if (stored === null) return err(cardNotFound(enrichment.cardId));
+    if (stored === null) return err(inventoryCardNotFound(enrichment.cardId));
     const filled = enrichableFields.filter((field) => enrichedValue[field](enrichment) !== null);
     if (filled.some((field) => !isEnrichable(stored, field))) return err(enrichmentNotApplicable);
     const selectable = this.checkSelectable(transaction, { card: enrichment, stored: null });
@@ -183,7 +174,7 @@ export class InventoryCommands<Transaction = unknown> {
         const validation = validateInventoryDetails(input.request);
         if (!validation.ok) return validation;
         const stored = this.cards.findCard(transaction, { id });
-        if (stored === null) return err(cardNotFound(id));
+        if (stored === null) return err(inventoryCardNotFound(id));
         const card: InventoryCardRecord = {
           ...validation.value,
           categoryId: input.request.categoryId,
@@ -208,7 +199,7 @@ export class InventoryCommands<Transaction = unknown> {
         });
         if (!inventoryNumber.ok) return inventoryNumber;
         if (!this.cards.update(transaction, { id, card, timestamp: this.system.now() })) {
-          return err(cardNotFound(id));
+          return err(inventoryCardNotFound(id));
         }
         return ok(undefined);
       },
@@ -222,7 +213,7 @@ export class InventoryCommands<Transaction = unknown> {
       persistenceFailure: storageFailure,
       work: (transaction) => {
         const stored = this.cards.findCard(transaction, input);
-        if (stored === null) return err(cardNotFound(input.id));
+        if (stored === null) return err(inventoryCardNotFound(input.id));
         if (stored.totalQuantityMilli !== 0) {
           return err({
             code: 'INVENTORY_ARCHIVE_NONZERO_BALANCE',
@@ -231,7 +222,7 @@ export class InventoryCommands<Transaction = unknown> {
           });
         }
         if (!this.cards.archive(transaction, { id: input.id, timestamp: this.system.now() })) {
-          return err(cardNotFound(input.id));
+          return err(inventoryCardNotFound(input.id));
         }
         return ok(undefined);
       },

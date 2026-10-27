@@ -9,6 +9,15 @@ const optionalTextSchema = z.string().nullable();
 const pageLimitSchema = z.number().int().positive().max(200).optional();
 const pageOffsetSchema = z.number().int().nonnegative().optional();
 
+/** Incoming references to a card; operations count once even when several lines name it. */
+export type InventoryUsageLinkDto =
+  | { readonly code: 'OPERATION'; readonly count: number; readonly draftCount: number }
+  | { readonly code: 'DOCUMENT'; readonly count: number }
+  | { readonly code: 'BALANCE'; readonly count: number };
+
+/** All current kinds of incoming references; an empty list means the card is unused. */
+export type InventoryUsageDto = { readonly links: readonly InventoryUsageLinkDto[] };
+
 type ServiceTermPartsDto = {
   readonly years: number;
   readonly months: number;

@@ -1,3 +1,4 @@
+import type { InventoryUsageLinkDto } from '../../shared/inventory/contract';
 import type { InventoryDetailsValidationError } from '../../domain/inventory/inventory';
 import type {
   BalanceQuantityRangeError,
@@ -38,6 +39,12 @@ export type InventoryFailure =
         | 'TURNOVER_PERIOD_IN_FUTURE';
       readonly message: string;
     }
+  | {
+      readonly code: 'INVENTORY_ITEM_IN_USE';
+      readonly message: string;
+      readonly inventoryItemId: string;
+      readonly links: readonly InventoryUsageLinkDto[];
+    }
   | RecordNotFound<'INVENTORY_ITEM'>
   | RecordNotFound<'ACCOUNTING_BOOK'>
   | RecordNotFound<'INVENTORY_CATEGORY'>
@@ -45,3 +52,13 @@ export type InventoryFailure =
   /** A document link names a card or a document that is gone; the message says which. */
   | { readonly code: 'CATALOG_RECORD_NOT_FOUND'; readonly message: string }
   | ReferenceInactiveError;
+
+/** Typed absence of a card, shared by commands and the usage read. */
+export function inventoryCardNotFound(id: string): RecordNotFound<'INVENTORY_ITEM'> {
+  return {
+    code: 'CATALOG_RECORD_NOT_FOUND',
+    message: 'Картку майна не знайдено',
+    recordType: 'INVENTORY_ITEM',
+    recordId: id,
+  };
+}

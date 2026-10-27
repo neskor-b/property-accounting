@@ -17,6 +17,7 @@ import type {
   InventorySearchRequest,
   InventoryTurnoverDto,
   InventorySummaryDto,
+  InventoryUsageLinkDto,
 } from '../../shared/inventory/contract';
 import type { InventoryReadFailure } from './failures';
 
@@ -83,12 +84,12 @@ export type InventoryCardEnrichment = {
  * checks inside that transaction.
  */
 export interface InventoryCardWriter<Transaction> {
-  /** Active and archived cards alike: an nomenclature number is never reused. */
+  /** A nomenclature number held by any retained active or archived card is unavailable. */
   nomenclatureNumberTaken(
     transaction: Transaction,
     input: { readonly nomenclatureNumber: string; readonly exceptId: string | null },
   ): boolean;
-  /** Active and archived cards alike: an inventory number is never reused. */
+  /** An inventory number held by any retained active or archived card is unavailable. */
   inventoryNumberTaken(
     transaction: Transaction,
     input: { readonly inventoryNumber: string; readonly exceptId: string | null },
@@ -119,6 +120,20 @@ export interface InventoryCardWriter<Transaction> {
     transaction: Transaction,
     input: { readonly id: string; readonly timestamp: string },
   ): boolean;
+}
+
+/** Reads incoming references inside the caller's transaction; storage errors reach its runner. */
+export interface InventoryUsageReader<Transaction> {
+  linksOf(
+    transaction: Transaction,
+    input: { readonly id: string },
+  ): readonly InventoryUsageLinkDto[];
+}
+
+/** Removes a card and its owned attributes after the command has checked that it is unused. */
+export interface InventoryDeletionWriter<Transaction> {
+  exists(transaction: Transaction, input: { readonly id: string }): boolean;
+  delete(transaction: Transaction, input: { readonly id: string }): void;
 }
 
 /** The pair a manual association names. */
