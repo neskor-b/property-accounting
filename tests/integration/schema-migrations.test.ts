@@ -139,7 +139,10 @@ describe('schema migrations', () => {
                ('tpl-1', 'Позиції', 'Назва', 'INVENTORY_NAME');
     `);
 
-    migrateSchema(sqlite, schemaMigrations);
+    migrateSchema(
+      sqlite,
+      schemaMigrations.filter((step) => step.from < 9),
+    );
 
     expect(readSchemaStamp(sqlite)).toBe(9);
     expect(
@@ -160,6 +163,53 @@ describe('schema migrations', () => {
         "INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor) VALUES ('item-2', 'INV-1', 'Стіл', 'шт', 100)",
       ),
     ).toThrow(/UNIQUE/u);
+    expect(sqlite.pragma('foreign_key_check')).toEqual([]);
+  });
+
+  it('migrates a stamp-9 database adding a nullable unique inventory number', () => {
+    createSchema5Database(sqlite);
+    migrateSchema(
+      sqlite,
+      schemaMigrations.filter((step) => step.from < 9),
+    );
+    expect(readSchemaStamp(sqlite)).toBe(9);
+    sqlite.exec(`
+      INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)
+        VALUES ('item-1', '000125', 'Шафа', 'шт', 100), ('item-2', 'INV-2', 'Стіл', 'шт', 100);
+      INSERT INTO document_templates (id, name, source_file_name, source_bytes, source_sha256,
+        created_at, updated_at)
+        VALUES ('tpl-1', 'Акт', 'act.docx', x'00', 'sha', '2026-01-01', '2026-01-01');
+      INSERT INTO document_template_field_kinds (template_id, list_name, field_name, kind)
+        VALUES ('tpl-1', '', 'Номер', 'INVENTORY_NOMENCLATURE_NUMBER');
+    `);
+
+    migrateSchema(sqlite, schemaMigrations);
+
+    expect(readSchemaStamp(sqlite)).toBe(10);
+    expect(
+      sqlite
+        .prepare(
+          'SELECT id, nomenclature_number AS nomenclature, inventory_number AS inventory FROM inventory_items ORDER BY id',
+        )
+        .all(),
+    ).toEqual([
+      { id: 'item-1', nomenclature: '000125', inventory: null },
+      { id: 'item-2', nomenclature: 'INV-2', inventory: null },
+    ]);
+    sqlite.exec(
+      "INSERT INTO inventory_items (id, nomenclature_number, inventory_number, name, unit, unit_price_minor) VALUES ('item-3', 'N3', NULL, 'А', 'шт', 1), ('item-4', 'N4', NULL, 'Б', 'шт', 1), ('item-5', 'N5', 'X', 'В', 'шт', 1)",
+    );
+    expect(() =>
+      sqlite.exec(
+        "INSERT INTO inventory_items (id, nomenclature_number, inventory_number, name, unit, unit_price_minor) VALUES ('item-6', 'N6', 'X', 'Г', 'шт', 1)",
+      ),
+    ).toThrow(/UNIQUE/u);
+    expect(
+      sqlite.prepare('SELECT kind FROM document_template_field_kinds').all(),
+    ).toEqual([{ kind: 'INVENTORY_NOMENCLATURE_NUMBER' }]);
+    sqlite.exec(
+      "INSERT INTO document_template_field_kinds (template_id, list_name, field_name, kind) VALUES ('tpl-1', '', 'Інв', 'INVENTORY_NUMBER')",
+    );
     expect(sqlite.pragma('foreign_key_check')).toEqual([]);
   });
 
@@ -205,7 +255,7 @@ describe('schema migrations', () => {
     createSchema(sqlite);
 
     expect(readSchemaStamp(sqlite)).toBe(SCHEMA_STAMP);
-    expect(SCHEMA_STAMP).toBe(9);
+    expect(SCHEMA_STAMP).toBe(10);
     expect({
       attributes: attributeRows(),
       documents: documentRows(),
@@ -243,13 +293,15 @@ describe('schema migrations', () => {
   });
 
   it('supports exactly the stamps the chain brings to the current schema', () => {
-    expect([4, 5, 6, 7, 8, 9].map(isSupportedSchemaStamp)).toEqual([
+    expect([4, 5, 6, 7, 8, 9, 10, 11].map(isSupportedSchemaStamp)).toEqual([
       false,
       true,
       true,
       true,
       true,
       true,
+      true,
+      false,
     ]);
   });
 });

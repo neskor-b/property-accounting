@@ -69,6 +69,7 @@ export type InventoryCreateFormValues = z.output<typeof inventoryCreateSchema>;
 export function inventoryCreateDefaults(today: string): InventoryCreateFormInput {
   return {
     nomenclatureNumber: '',
+    inventoryNumber: '',
     name: '',
     unit: '',
     unitPrice: '',

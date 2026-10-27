@@ -761,6 +761,7 @@ describe('inventory catalog service', () => {
       id: 'inventory-main',
       request: {
         nomenclatureNumber: ' 0000000000000000000000000000042 ',
+        inventoryNumber: null,
         name: ' Офісне крісло ',
         unit: ' од. ',
         unitPriceMinor: 20000,
@@ -828,6 +829,7 @@ describe('inventory catalog service', () => {
       id: 'inventory-main',
       request: {
         nomenclatureNumber: 'changed-number',
+        inventoryNumber: null,
         name: 'Changed name',
         unit: 'компл.',
         unitPriceMinor: 999,
@@ -853,6 +855,7 @@ describe('inventory catalog service', () => {
       id: 'inventory-main',
       request: {
         nomenclatureNumber: '111606417068144000001',
+        inventoryNumber: null,
         name: 'Змінена назва',
         unit: 'компл.',
         unitPriceMinor: 1,
@@ -871,6 +874,7 @@ describe('inventory catalog service', () => {
       id: 'inventory-main',
       request: {
         nomenclatureNumber: '11160641706814400000',
+        inventoryNumber: null,
         name: 'Оновлена назва',
         unit: 'шт.',
         unitPriceMinor: 12345,
@@ -908,6 +912,7 @@ describe('inventory catalog service', () => {
     const inventory = createInventoryService(context);
     const created = await inventory.commands.create({
       nomenclatureNumber: '00000000000000123',
+      inventoryNumber: null,
       name: 'Ноутбук',
       unit: 'шт.',
       unitPriceMinor: 250050,
@@ -925,6 +930,7 @@ describe('inventory catalog service', () => {
       id: created.value.id,
       request: {
         nomenclatureNumber: '00000000000000123',
+        inventoryNumber: null,
         name: 'Ноутбук службовий',
         unit: 'шт.',
         unitPriceMinor: 250050,
@@ -936,6 +942,7 @@ describe('inventory catalog service', () => {
     });
     const duplicate = await inventory.commands.create({
       nomenclatureNumber: '00000000000000123',
+      inventoryNumber: null,
       name: 'Дублікат',
       unit: 'шт.',
       unitPriceMinor: 250050,
@@ -948,6 +955,7 @@ describe('inventory catalog service', () => {
     const archived = await inventory.commands.archive({ id: created.value.id });
     const reused = await inventory.commands.create({
       nomenclatureNumber: '00000000000000123',
+      inventoryNumber: null,
       name: 'Нова картка',
       unit: 'компл.',
       unitPriceMinor: 250051,
@@ -1039,6 +1047,7 @@ describe('inventory catalog service', () => {
 
     const created = await inventory.commands.create({
       nomenclatureNumber: '20001',
+      inventoryNumber: null,
       name: 'Стілець',
       unit: 'шт.',
       unitPriceMinor: 5000,
@@ -1069,6 +1078,7 @@ describe('inventory catalog service', () => {
 
     const created = await inventory.commands.create({
       nomenclatureNumber: '20002',
+      inventoryNumber: null,
       name: 'Стіл',
       unit: 'шт.',
       unitPriceMinor: 5000,
@@ -1091,6 +1101,7 @@ describe('inventory catalog service', () => {
 
     const result = await inventory.commands.create({
       nomenclatureNumber: '20003',
+      inventoryNumber: null,
       name: 'Тумба',
       unit: 'шт.',
       unitPriceMinor: 5000,
@@ -1129,6 +1140,7 @@ describe('inventory catalog service', () => {
 
     const result = await inventory.commands.create({
       nomenclatureNumber: '20004',
+      inventoryNumber: null,
       name: 'Сейф',
       unit: 'шт.',
       unitPriceMinor: 5000,
@@ -1161,6 +1173,7 @@ describe('inventory catalog service', () => {
     if (!book.ok) throw new Error('Book fixture could not be created');
     const created = await inventory.commands.create({
       nomenclatureNumber: '20005',
+      inventoryNumber: null,
       name: 'Полиця',
       unit: 'шт.',
       unitPriceMinor: 4000,
@@ -1179,6 +1192,7 @@ describe('inventory catalog service', () => {
       id: created.value.id,
       request: {
         nomenclatureNumber: '20005',
+        inventoryNumber: null,
         name: 'Полиця металева',
         unit: 'шт.',
         unitPriceMinor: 4500,
@@ -1218,6 +1232,7 @@ describe('inventory catalog service', () => {
     await references.commands.deactivate({ kind: 'ACCOUNTING_BOOK', id: otherBook.value.id });
     const created = await inventory.commands.create({
       nomenclatureNumber: '20006',
+      inventoryNumber: null,
       name: 'Стелаж',
       unit: 'шт.',
       unitPriceMinor: 3000,
@@ -1235,6 +1250,7 @@ describe('inventory catalog service', () => {
       id: created.value.id,
       request: {
         nomenclatureNumber: '20006',
+        inventoryNumber: null,
         name: 'Стелаж',
         unit: 'шт.',
         unitPriceMinor: 3000,
@@ -1344,6 +1360,7 @@ describe('reference catalog service', () => {
     });
     const inventoryItem = await inventory.commands.create({
       nomenclatureNumber: '10001',
+      inventoryNumber: null,
       name: 'Стіл',
       unit: 'шт.',
       unitPriceMinor: 10000,
@@ -1456,6 +1473,7 @@ describe('reference catalog service', () => {
     const status = await references.commands.create({ kind: 'STATUS', name: 'В роботі' });
     const inventoryItem = await inventory.commands.create({
       nomenclatureNumber: '10002',
+      inventoryNumber: null,
       name: 'Шафа',
       unit: 'шт.',
       unitPriceMinor: 20000,
@@ -2208,6 +2226,7 @@ describe('document catalog service', () => {
     const location = await references.commands.create({ kind: 'LOCATION', name: 'Склад' });
     const inventoryItem = await inventory.commands.create({
       nomenclatureNumber: '10010',
+      inventoryNumber: null,
       name: 'Принтер',
       unit: 'шт.',
       unitPriceMinor: 100000,
@@ -3251,6 +3270,7 @@ describe('catalog failure boundaries', () => {
 
     const inventoryFailure = await inventory.commands.create({
       nomenclatureNumber: '90001',
+      inventoryNumber: null,
       name: 'Недоступне майно',
       unit: 'шт.',
       unitPriceMinor: 1,

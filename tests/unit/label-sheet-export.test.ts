@@ -16,6 +16,7 @@ function card(id: string, overrides: Partial<InventorySummaryDto> = {}): Invento
   return {
     id,
     nomenclatureNumber: `N-${id}`,
+    inventoryNumber: null,
     name: `Назва ${id}`,
     unit: 'шт.',
     unitPriceMinor: 100,

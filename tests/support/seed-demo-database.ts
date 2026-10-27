@@ -252,6 +252,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
     return unwrap(
       await inventory.commands.create({
         nomenclatureNumber: card.number,
+        inventoryNumber: null,
         name: card.name,
         unit: card.unit,
         unitPriceMinor: card.priceMinor,

@@ -25,6 +25,7 @@ export type InventoryFailure =
   | {
       readonly code:
         | 'ACTIVE_NOMENCLATURE_NUMBER_EXISTS'
+        | 'INVENTORY_NUMBER_EXISTS'
         | 'INVENTORY_ARCHIVE_NONZERO_BALANCE'
         | 'DOCUMENT_NOT_FOUND'
         | 'EXPORT_EMPTY_SELECTION'

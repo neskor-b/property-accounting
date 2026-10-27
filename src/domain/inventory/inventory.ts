@@ -3,6 +3,8 @@ import { err, ok, type Result } from '../result';
 
 export type InventoryDetailsInput = {
   readonly nomenclatureNumber: string;
+  /** Optional second requisite; a blank value is stored as `null`. */
+  readonly inventoryNumber: string | null;
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;
@@ -49,7 +51,8 @@ export function validateInventoryDetails(
       message: 'Ціна має бути невід’ємним цілим безпечним числом',
     });
   }
-  return ok({ ...input, nomenclatureNumber, name, unit });
+  const inventoryNumber = input.inventoryNumber?.trim() || null;
+  return ok({ ...input, nomenclatureNumber, inventoryNumber, name, unit });
 }
 
 export type Holder = {

@@ -76,6 +76,7 @@ async function fixture() {
   async function seedCard(nomenclatureNumber: string, name: string, quantityMilli: number) {
     const card = await inventory.commands.create({
       nomenclatureNumber,
+      inventoryNumber: null,
       name,
       unit: 'шт.',
       unitPriceMinor: 10000,

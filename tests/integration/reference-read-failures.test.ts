@@ -48,6 +48,7 @@ it('returns STORAGE_FAILURE through IPC when export storage closes in the destin
           {
             id: 'inventory',
             nomenclatureNumber: '1',
+            inventoryNumber: null,
             name: 'Test',
             unit: 'шт.',
             unitPriceMinor: 100,

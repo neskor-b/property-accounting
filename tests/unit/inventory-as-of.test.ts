@@ -54,6 +54,7 @@ function exportRow(): InventoryExportRow {
   return {
     id: 'inventory-1',
     nomenclatureNumber: 'N-A',
+    inventoryNumber: null,
     name: 'Стілець',
     unit: 'шт.',
     unitPriceMinor: 1000,

@@ -8,7 +8,7 @@ import {
 } from './schema-migrations';
 import { seedBuiltInExampleTemplate } from './document-templates/seed-built-in-example-template';
 
-export const SCHEMA_STAMP = 9;
+export const SCHEMA_STAMP = 10;
 
 const inventoryDocumentLinkTables = `
   CREATE TABLE IF NOT EXISTS inventory_document_links (
@@ -164,7 +164,7 @@ const documentTemplateTables = `
     template_id TEXT NOT NULL REFERENCES document_templates(id) ON DELETE CASCADE,
     list_name TEXT NOT NULL,
     field_name TEXT NOT NULL,
-    kind TEXT NOT NULL CHECK (kind IN ('DATE','RESPONSIBLE_PERSON','LOCATION','ACCOUNTING_BOOK','DOCUMENT_REGISTER','INVENTORY_NAME','INVENTORY_NOMENCLATURE_NUMBER','INVENTORY_UNIT','INVENTORY_PRICE')),
+    kind TEXT NOT NULL CHECK (kind IN ('DATE','RESPONSIBLE_PERSON','LOCATION','ACCOUNTING_BOOK','DOCUMENT_REGISTER','INVENTORY_NAME','INVENTORY_NOMENCLATURE_NUMBER','INVENTORY_NUMBER','INVENTORY_UNIT','INVENTORY_PRICE')),
     PRIMARY KEY (template_id, list_name, field_name)
   );
 
@@ -315,6 +315,8 @@ export const baselineSchema = `
     value TEXT NOT NULL
   );
 
+  -- The last column is spelled the way ALTER TABLE ADD COLUMN stores it, so the baseline and the
+  -- migrated schema stay textually identical.
   CREATE TABLE inventory_items (
     id TEXT PRIMARY KEY NOT NULL,
     nomenclature_number TEXT NOT NULL,
@@ -328,11 +330,13 @@ export const baselineSchema = `
     sheet TEXT,
     is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-  );
+    updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) , inventory_number TEXT);
 
   CREATE UNIQUE INDEX nomenclature_number_unique
     ON inventory_items(nomenclature_number);
+
+  CREATE UNIQUE INDEX inventory_number_unique
+    ON inventory_items(inventory_number);
 
   CREATE TABLE locations (
     id TEXT PRIMARY KEY NOT NULL,

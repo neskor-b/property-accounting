@@ -8,6 +8,7 @@ import type { InventoryDetailsFormValues } from './inventory-form-schema';
 function inventoryDetailsRequest(values: InventoryDetailsFormValues) {
   return {
     nomenclatureNumber: values.nomenclatureNumber,
+    inventoryNumber: values.inventoryNumber,
     name: values.name,
     unit: values.unit,
     unitPriceMinor: values.unitPrice,

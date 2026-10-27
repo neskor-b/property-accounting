@@ -112,6 +112,11 @@ export class InventoryCommands<Transaction = unknown> {
         message: 'Активна картка з таким номенклатурним номером уже існує',
       });
     }
+    const inventoryNumber = this.checkInventoryNumber(transaction, {
+      inventoryNumber: card.inventoryNumber,
+      exceptId: null,
+    });
+    if (!inventoryNumber.ok) return inventoryNumber;
     const documentId = request.attachedDocumentId;
     if (documentId !== null && !this.documents.documentExists(transaction, { id: documentId })) {
       return err({ code: 'DOCUMENT_NOT_FOUND', message: 'Документ не знайдено' });
@@ -152,6 +157,11 @@ export class InventoryCommands<Transaction = unknown> {
             message: 'Активна картка з таким номенклатурним номером уже існує',
           });
         }
+        const inventoryNumber = this.checkInventoryNumber(transaction, {
+          inventoryNumber: card.inventoryNumber,
+          exceptId: id,
+        });
+        if (!inventoryNumber.ok) return inventoryNumber;
         if (!this.cards.update(transaction, { id, card, timestamp: this.system.now() })) {
           return err(cardNotFound(id));
         }
@@ -181,6 +191,21 @@ export class InventoryCommands<Transaction = unknown> {
         return ok(undefined);
       },
     });
+  }
+
+  private checkInventoryNumber(
+    transaction: Transaction,
+    input: { readonly inventoryNumber: string | null; readonly exceptId: string | null },
+  ): Result<void, InventoryFailure> {
+    const { inventoryNumber, exceptId } = input;
+    if (inventoryNumber === null) return ok(undefined);
+    if (this.cards.inventoryNumberTaken(transaction, { inventoryNumber, exceptId })) {
+      return err({
+        code: 'INVENTORY_NUMBER_EXISTS',
+        message: 'Картка з таким інвентарним номером уже існує',
+      });
+    }
+    return ok(undefined);
   }
 
   private async readSummary(id: string): Promise<Result<InventorySummaryDto, InventoryFailure>> {

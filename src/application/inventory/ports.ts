@@ -72,6 +72,11 @@ export interface InventoryCardWriter<Transaction> {
     transaction: Transaction,
     input: { readonly nomenclatureNumber: string; readonly exceptId: string | null },
   ): boolean;
+  /** Active and archived cards alike: an inventory number is never reused. */
+  inventoryNumberTaken(
+    transaction: Transaction,
+    input: { readonly inventoryNumber: string; readonly exceptId: string | null },
+  ): boolean;
   /** `null` — there is no such card. */
   findCard(transaction: Transaction, input: { readonly id: string }): StoredInventoryCard | null;
   /** `null` — there is no such record. */

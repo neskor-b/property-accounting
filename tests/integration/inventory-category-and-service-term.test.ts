@@ -535,6 +535,7 @@ function createWriteServices() {
 
 const details = {
   nomenclatureNumber: 'INV-1',
+  inventoryNumber: null,
   name: 'Шафа',
   unit: 'шт.',
   unitPriceMinor: 5000,

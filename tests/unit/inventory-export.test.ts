@@ -68,6 +68,7 @@ function buildRow(overrides: Partial<InventoryExportRow> = {}): InventoryExportR
   return {
     id: 'inventory-1',
     nomenclatureNumber: '100001',
+    inventoryNumber: null,
     name: 'Стілець',
     unit: 'шт.',
     unitPriceMinor: 1000,

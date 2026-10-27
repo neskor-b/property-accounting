@@ -7,6 +7,7 @@ describe('formatInventoryItemLabel', () => {
       formatInventoryItemLabel({
         id: 'inventory-1',
         nomenclatureNumber: 'ІНВ-001',
+        inventoryNumber: null,
         name: 'Ноутбук',
         unit: 'шт.',
         unitPriceMinor: 0,

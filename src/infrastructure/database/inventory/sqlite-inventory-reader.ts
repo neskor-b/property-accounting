@@ -214,6 +214,7 @@ export class SqliteInventoryReader implements InventoryReader {
     SELECT
       inventory_items.id,
       inventory_items.nomenclature_number AS nomenclatureNumber,
+      inventory_items.inventory_number AS inventoryNumber,
       inventory_items.name,
       inventory_items.unit,
       inventory_items.unit_price_minor AS unitPriceMinor,
@@ -501,6 +502,7 @@ export class SqliteInventoryReader implements InventoryReader {
         `SELECT
            inventory_items.id,
            inventory_items.nomenclature_number AS nomenclatureNumber,
+           inventory_items.inventory_number AS inventoryNumber,
            inventory_items.name,
            inventory_items.unit,
            inventory_items.unit_price_minor AS unitPriceMinor,
@@ -568,9 +570,10 @@ export class SqliteInventoryReader implements InventoryReader {
     if (query.query.length > 0) {
       clauses.push(`(
         catalog_casefold(inventory_items.nomenclature_number) LIKE catalog_casefold(?)
+        OR catalog_casefold(inventory_items.inventory_number) LIKE catalog_casefold(?)
         OR catalog_casefold(inventory_items.name) LIKE catalog_casefold(?)
       )`);
-      parameters.push(`%${query.query}%`, `%${query.query}%`);
+      parameters.push(`%${query.query}%`, `%${query.query}%`, `%${query.query}%`);
     }
     if (query.ids !== undefined) {
       clauses.push(

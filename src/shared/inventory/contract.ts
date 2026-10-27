@@ -33,6 +33,7 @@ export type InventoryServiceStateDto =
 export type InventorySummaryDto = {
   readonly id: string;
   readonly nomenclatureNumber: string;
+  readonly inventoryNumber: string | null;
   readonly name: string;
   readonly unit: string;
   readonly unitPriceMinor: number;
@@ -309,6 +310,7 @@ const inventoryOpenExportRequestSchema = z.strictObject({
 
 const inventoryDetailsRequestSchema = z.strictObject({
   nomenclatureNumber: z.string(),
+  inventoryNumber: z.string().nullable(),
   name: z.string(),
   unit: z.string(),
   unitPriceMinor: z.number().int().nonnegative().refine(Number.isSafeInteger),

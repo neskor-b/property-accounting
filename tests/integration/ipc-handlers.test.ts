@@ -264,6 +264,7 @@ describe('typed IPC request schemas', () => {
   it('requires attachedDocumentId on card creation, accepting null', () => {
     const request = {
       nomenclatureNumber: 'INV-1',
+      inventoryNumber: null,
       name: 'Printer',
       unit: 'шт.',
       unitPriceMinor: 100,
@@ -282,6 +283,7 @@ describe('typed IPC request schemas', () => {
   it('rejects a service term on card creation', () => {
     const result = inventoryChannels.create.request.safeParse({
       nomenclatureNumber: 'INV-1',
+      inventoryNumber: null,
       name: 'Printer',
       unit: 'шт.',
       unitPriceMinor: 100,
@@ -301,6 +303,7 @@ describe('typed IPC request schemas', () => {
       id: 'inventory-1',
       request: {
         nomenclatureNumber: '0000000000000000000000000000042',
+        inventoryNumber: null,
         name: 'Printer',
         unit: 'шт.',
         unitPriceMinor: 100,
@@ -321,6 +324,7 @@ describe('typed IPC request schemas', () => {
         id: 'inventory-1',
         request: {
           nomenclatureNumber: 'INV-1',
+          inventoryNumber: null,
           name: 'Printer',
           unit: 'шт.',
           unitPriceMinor: 100,
@@ -341,6 +345,7 @@ describe('typed IPC request schemas', () => {
       id: 'inventory-1',
       request: {
         nomenclatureNumber: 'INV-1',
+        inventoryNumber: null,
         name: 'Printer',
         unit: 'шт.',
         unitPriceMinor: 100,
@@ -1509,6 +1514,7 @@ describe('preload accounting API', () => {
     };
     const inventoryCreateRequest = {
       nomenclatureNumber: 'INV-1',
+      inventoryNumber: null,
       name: 'Printer',
       unit: 'piece',
       unitPriceMinor: 100,
@@ -1520,6 +1526,7 @@ describe('preload accounting API', () => {
     } as const;
     const inventoryUpdateRequest = {
       nomenclatureNumber: '0000000000000000000000000000042',
+      inventoryNumber: null,
       name: 'Updated printer',
       unit: 'piece',
       unitPriceMinor: 200,
@@ -3561,6 +3568,7 @@ describe('main-process IPC handlers', () => {
     const { handlers } = registerForTest(services);
     const request = {
       nomenclatureNumber: '0000000000000000000000000000042',
+      inventoryNumber: null,
       name: 'Оновлений принтер',
       unit: 'шт.',
       unitPriceMinor: 200,
@@ -3600,6 +3608,7 @@ describe('main-process IPC handlers', () => {
       id: 'inventory-1',
       request: {
         nomenclatureNumber: 'INV-1',
+        inventoryNumber: null,
         name: '',
         unit: 'шт.',
         unitPriceMinor: 100,
@@ -3628,6 +3637,7 @@ describe('main-process IPC handlers', () => {
       id: 'inventory-1',
       request: {
         nomenclatureNumber: 'INV-1',
+        inventoryNumber: null,
         name: 'Printer',
         unit: 'шт.',
         unitPriceMinor: -1,
@@ -3649,6 +3659,7 @@ describe('main-process IPC handlers', () => {
       id: 'inventory-1',
       request: {
         nomenclatureNumber: 'INV-1',
+        inventoryNumber: null,
         name: 'Printer',
         unit: 'шт.',
         unitPriceMinor: 100,
@@ -3821,6 +3832,7 @@ describe('main-process IPC handlers', () => {
 
     const result = await handlers.get(inventoryChannels.create.name)?.({} as never, {
       nomenclatureNumber: 'INV-SECRET',
+      inventoryNumber: null,
       name: 'Sensitive printer',
       unit: 'шт.',
       unitPriceMinor: 100,
@@ -3855,6 +3867,7 @@ describe('main-process IPC handlers', () => {
     await expect(
       handlers.get(inventoryChannels.create.name)?.({} as never, {
         nomenclatureNumber: 'INV-SECRET',
+        inventoryNumber: null,
         name: 'Sensitive printer',
         unit: 'шт.',
         unitPriceMinor: 100,
