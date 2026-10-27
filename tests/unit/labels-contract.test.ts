@@ -23,6 +23,10 @@ describe('labels generate request', () => {
     expect(parse(valid).success).toBe(true);
   });
 
+  it('accepts the receipt source as a QR field', () => {
+    expect(parse({ ...valid, fields: ['SOURCE'] }).success).toBe(true);
+  });
+
   it('rejects unknown keys at every level', () => {
     expect(parse({ ...valid, extra: 1 }).success).toBe(false);
     expect(parse({ ...valid, cards: [{ inventoryItemId: id, copies: 1, extra: 1 }] }).success).toBe(

@@ -56,6 +56,17 @@ describe('QR label content', () => {
     expect(payloadOf({ unitPriceMinor: 100000000 }, ['PRICE'])).toBe('Ціна: 1 000 000,00 грн');
   });
 
+  it('includes the receipt source only when selected and filled', () => {
+    expect(payloadOf({ sourceName: 'Благодійна допомога' }, ['SOURCE'])).toBe(
+      'Джерело надходження: Благодійна допомога',
+    );
+    expect(payloadOf({ sourceName: 'Благодійна допомога' }, ['NAME'])).toBe(
+      'Найменування: Стілець',
+    );
+    expect(payloadOf({ sourceName: null }, ['NAME', 'SOURCE'])).toBe('Найменування: Стілець');
+    expect(payloadOf({ sourceName: '' }, ['NAME', 'SOURCE'])).toBe('Найменування: Стілець');
+  });
+
   it('skips empty optional fields', () => {
     const payload = payloadOf(
       {

@@ -18,6 +18,7 @@ export const labelQrFields = [
   'SHEET',
   'CATEGORY',
   'SERVICE_STATE',
+  'SOURCE',
 ] as const;
 export type LabelQrField = (typeof labelQrFields)[number];
 
@@ -31,6 +32,7 @@ export const labelQrFieldTitles: Readonly<Record<LabelQrField, string>> = {
   SHEET: 'Аркуш',
   CATEGORY: 'Категорія',
   SERVICE_STATE: 'Експлуатація',
+  SOURCE: 'Джерело надходження',
 };
 
 /** The strip layouts of an A4 sheet, from the smallest QR to the largest. */

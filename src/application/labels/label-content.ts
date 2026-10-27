@@ -48,6 +48,8 @@ function fieldValue(card: InventorySummaryDto, field: LabelQrField): string | nu
       return card.categoryName;
     case 'SERVICE_STATE':
       return card.serviceState.kind === 'NONE' ? null : card.serviceStateText;
+    case 'SOURCE':
+      return card.sourceName;
   }
 }
 
