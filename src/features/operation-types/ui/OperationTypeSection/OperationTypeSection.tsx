@@ -11,7 +11,7 @@ import {
   useCreateOperationType,
   useOperationTypes,
   useRenameOperationType,
-  useSetAllowedDocumentTypes,
+  useSetBasisDocuments,
 } from '../../api/operation-type-api';
 import { AllowedDocumentTypesModal } from '../AllowedDocumentTypesModal';
 import { OperationTypeCreateModal } from '../OperationTypeCreateModal';
@@ -31,7 +31,7 @@ export function OperationTypeSection({
   const catalog = useOperationTypes(true);
   const creation = useCreateOperationType();
   const rename = useRenameOperationType();
-  const allowedTypes = useSetAllowedDocumentTypes();
+  const allowedTypes = useSetBasisDocuments();
 
   const creationModal = useModalTarget<true>();
   const renameModal = useModalTarget<OperationTypeDto>();
@@ -106,7 +106,7 @@ export function OperationTypeSection({
         open={creationModal.target !== null}
         confirmLoading={creation.isPending}
         onSubmit={async (values) => {
-          await creation.mutateAsync(values);
+          await creation.mutateAsync({ ...values, basisDocuments: [] });
           creationModal.close();
         }}
         onCancel={creationModal.close}
@@ -130,13 +130,19 @@ export function OperationTypeSection({
           key={`allowed-${allowedModal.session}`}
           open
           operationTypeName={allowedModal.target.name}
-          selectedIds={allowedModal.target.allowedDocumentTypeIds}
+          selectedIds={allowedModal.target.basisDocuments.map((rule) => rule.documentTypeId)}
           confirmLoading={allowedTypes.isPending}
           onSubmit={async (documentTypeIds) => {
-            if (!allowedModal.target) return;
+            const target = allowedModal.target;
+            if (!target) return;
             await allowedTypes.mutateAsync({
-              operationTypeId: allowedModal.target.id,
-              documentTypeIds: [...documentTypeIds],
+              operationTypeId: target.id,
+              basisDocuments: documentTypeIds.map((documentTypeId) => ({
+                documentTypeId,
+                required:
+                  target.basisDocuments.find((rule) => rule.documentTypeId === documentTypeId)
+                    ?.required ?? false,
+              })),
             });
             allowedModal.close();
           }}

@@ -1,6 +1,7 @@
 import { err, ok, type Result } from '../../domain/result';
 import type {
-  OperationTypeAllowedDocumentTypesRequest,
+  BasisDocumentRule,
+  OperationTypeBasisDocumentsRequest,
   OperationTypeCreateRequest,
   OperationTypeDto,
 } from '../../shared/operation-types/contract';
@@ -42,11 +43,15 @@ export class OperationTypeCommands<Transaction = unknown> {
         return err(nameTaken(name));
       }
       const id = this.system.createId();
-      this.operationTypes.insert(transaction, {
+      const refusal = this.refuseBasisDocuments(transaction, {
+        basisDocuments: request.basisDocuments,
+        currentDocumentTypeIds: [],
+      });
+      if (refusal !== null) return err(refusal);
+      this.operationTypes.insert(transaction, { id, name, primitive: request.primitive });
+      this.operationTypes.replaceBasisDocuments(transaction, {
         id,
-        name,
-        primitive: request.primitive,
-        basisDocumentRequired: request.basisDocumentRequired,
+        basisDocuments: request.basisDocuments,
       });
       return this.stored(transaction, id);
     });
@@ -68,52 +73,26 @@ export class OperationTypeCommands<Transaction = unknown> {
     });
   }
 
-  public setBasisDocumentRequired(input: {
-    readonly operationTypeId: string;
-    readonly required: boolean;
-  }): Promise<Result<OperationTypeDto, OperationTypeFailure>> {
-    return this.run((transaction) => {
-      const id = input.operationTypeId;
-      if (this.operationTypes.find(transaction, { id }) === null) return err(notFound(id));
-      this.operationTypes.setBasisDocumentRequired(transaction, { id, required: input.required });
-      return this.stored(transaction, id);
-    });
-  }
-
   /**
-   * Replaces the allow-list. Only a document type that causes movement may be on it. Every check
-   * runs before the first write: a returned failure does not roll the transaction back.
+   * Replaces the basis list. Every rule is checked before the first write: a returned failure
+   * does not roll the transaction back.
    */
-  public setAllowedDocumentTypes(
-    request: OperationTypeAllowedDocumentTypesRequest,
+  public setBasisDocuments(
+    request: OperationTypeBasisDocumentsRequest,
   ): Promise<Result<OperationTypeDto, OperationTypeFailure>> {
     return this.run((transaction) => {
       const id = request.operationTypeId;
-      if (this.operationTypes.find(transaction, { id }) === null) return err(notFound(id));
-      const documentTypeIds = [...new Set(request.documentTypeIds)];
-      const states = new Map(
-        this.operationTypes
-          .listDocumentTypeStates(transaction, { ids: documentTypeIds })
-          .map((state) => [state.id, state.causesMovement]),
-      );
-      for (const documentTypeId of documentTypeIds) {
-        const causesMovement = states.get(documentTypeId);
-        if (causesMovement === undefined) {
-          return err({
-            code: 'DOCUMENT_TYPE_NOT_FOUND',
-            message: 'Тип документа не знайдено',
-            documentTypeId,
-          });
-        }
-        if (!causesMovement) {
-          return err({
-            code: 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT',
-            message: 'Для цього типу документа вимкнено можливість бути підставою операції',
-            documentTypeId,
-          });
-        }
-      }
-      this.operationTypes.replaceAllowedDocumentTypes(transaction, { id, documentTypeIds });
+      const current = this.operationTypes.find(transaction, { id });
+      if (current === null) return err(notFound(id));
+      const refusal = this.refuseBasisDocuments(transaction, {
+        basisDocuments: request.basisDocuments,
+        currentDocumentTypeIds: current.basisDocuments.map((rule) => rule.documentTypeId),
+      });
+      if (refusal !== null) return err(refusal);
+      this.operationTypes.replaceBasisDocuments(transaction, {
+        id,
+        basisDocuments: request.basisDocuments,
+      });
       return this.stored(transaction, id);
     });
   }
@@ -127,6 +106,51 @@ export class OperationTypeCommands<Transaction = unknown> {
       this.operationTypes.deactivate(transaction, { id });
       return this.stored(transaction, id);
     });
+  }
+
+  /**
+   * The first rule that cannot join the list, or `null`. A document type must exist and be able
+   * to be a basis; an inactive one stays only if the list already holds it.
+   */
+  private refuseBasisDocuments(
+    transaction: Transaction,
+    input: {
+      readonly basisDocuments: readonly BasisDocumentRule[];
+      readonly currentDocumentTypeIds: readonly string[];
+    },
+  ): OperationTypeFailure | null {
+    const states = new Map(
+      this.operationTypes
+        .listDocumentTypeStates(transaction, {
+          ids: input.basisDocuments.map((rule) => rule.documentTypeId),
+        })
+        .map((state) => [state.id, state]),
+    );
+    for (const { documentTypeId } of input.basisDocuments) {
+      const state = states.get(documentTypeId);
+      if (state === undefined) {
+        return {
+          code: 'DOCUMENT_TYPE_NOT_FOUND',
+          message: 'Тип документа не знайдено',
+          documentTypeId,
+        };
+      }
+      if (!state.causesMovement) {
+        return {
+          code: 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT',
+          message: 'Для цього типу документа вимкнено можливість бути підставою операції',
+          documentTypeId,
+        };
+      }
+      if (!state.isActive && !input.currentDocumentTypeIds.includes(documentTypeId)) {
+        return {
+          code: 'DOCUMENT_TYPE_INACTIVE',
+          message: 'Тип документа деактивовано',
+          documentTypeId,
+        };
+      }
+    }
+    return null;
   }
 
   private run(

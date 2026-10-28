@@ -30,7 +30,7 @@ export function OperationTypeQuickCreate({ primitive, onCreated }: OperationType
         fixedPrimitive={primitive}
         confirmLoading={creation.isPending}
         onSubmit={async (values) => {
-          const created = await creation.mutateAsync(values);
+          const created = await creation.mutateAsync({ ...values, basisDocuments: [] });
           setSession(null);
           onCreated(created);
         }}

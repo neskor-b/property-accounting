@@ -1,4 +1,4 @@
-import { App as AntdApp, Flex, Form, Input, Modal, Select, Switch, Typography } from 'antd';
+import { App as AntdApp, Form, Input, Modal, Select, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -12,7 +12,6 @@ import { failureNotification, publicErrorOf } from '../../../../renderer/lib/inv
 const schema = z.object({
   name: z.string().trim().min(1, 'Назва обовʼязкова'),
   primitive: z.enum(['INCOMING', 'TRANSFER', 'OUTGOING', 'COMMISSION', 'DECOMMISSION']),
-  basisDocumentRequired: z.boolean(),
 });
 
 export type OperationTypeCreateValues = z.infer<typeof schema>;
@@ -44,7 +43,7 @@ export function OperationTypeCreateModal({
   const { notification } = AntdApp.useApp();
   const { control, handleSubmit, formState, setError } = useForm<OperationTypeCreateValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', primitive: fixedPrimitive ?? 'INCOMING', basisDocumentRequired: false },
+    defaultValues: { name: '', primitive: fixedPrimitive ?? 'INCOMING' },
   });
 
   async function submit(values: OperationTypeCreateValues): Promise<void> {
@@ -108,24 +107,6 @@ export function OperationTypeCreateModal({
             Механізм не змінюється після створення: історичні залишки мають відтворюватися однаково
             завжди. Потрібен інший механізм — створіть новий тип.
           </Typography.Text>
-        </Form.Item>
-        <Form.Item>
-          <Flex justify="space-between" align="center" gap={16}>
-            <label htmlFor="operation-type-basis-required">
-              <Typography.Text strong>Документ-підстава обовʼязковий</Typography.Text>
-            </label>
-            <Controller
-              name="basisDocumentRequired"
-              control={control}
-              render={({ field }) => (
-                <Switch
-                  id="operation-type-basis-required"
-                  checked={field.value}
-                  onChange={field.onChange}
-                />
-              )}
-            />
-          </Flex>
         </Form.Item>
       </Form>
     </Modal>

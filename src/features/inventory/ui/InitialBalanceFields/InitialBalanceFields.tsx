@@ -93,13 +93,15 @@ export function InitialBalanceFields() {
           name="documentId"
           id="initial-basis-document"
           label="Документ-підстава"
-          required={selectedOperationType.basisDocumentRequired}
+          required={selectedOperationType.basisDocuments.some((rule) => rule.required)}
         >
           {(field) => (
             <BasisDocumentSelect
               id="initial-basis-document"
               label="Документ-підстава"
-              allowedDocumentTypeIds={selectedOperationType.allowedDocumentTypeIds}
+              allowedDocumentTypeIds={selectedOperationType.basisDocuments.map(
+                (rule) => rule.documentTypeId,
+              )}
               value={field.value}
               onChange={field.onChange}
               onBlur={field.onBlur}

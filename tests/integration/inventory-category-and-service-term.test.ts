@@ -44,11 +44,11 @@ function setup(cardDay = today) {
   const sqlite = context.sqlite;
   seedConfiguration(sqlite);
   sqlite.exec(`
-    INSERT INTO operation_types (id, name, primitive, basis_document_required)
-      VALUES ('free-outgoing', 'Вибуття без підстави', 'OUTGOING', 0),
-             ('commissioning', 'Введення в експлуатацію', 'COMMISSION', 0),
-             ('decommissioning', 'Повернення на зберігання', 'DECOMMISSION', 0),
-             ('free-transfer', 'Передача без підстави', 'TRANSFER', 0);
+    INSERT INTO operation_types (id, name, primitive)
+      VALUES ('free-outgoing', 'Вибуття без підстави', 'OUTGOING'),
+             ('commissioning', 'Введення в експлуатацію', 'COMMISSION'),
+             ('decommissioning', 'Повернення на зберігання', 'DECOMMISSION'),
+             ('free-transfer', 'Передача без підстави', 'TRANSFER');
     INSERT INTO locations (id, name) VALUES ('loc-1', 'Склад'), ('loc-2', 'Підрозділ А');
     INSERT INTO responsible_people (id, name) VALUES ('person-petro', 'Петро');
   `);

@@ -114,14 +114,16 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
           name="documentId"
           id="operation-basis-document"
           label="Документ-підстава"
-          required={selectedOperationType.basisDocumentRequired}
+          required={selectedOperationType.basisDocuments.some((rule) => rule.required)}
           spacing="none"
         >
           {(field) => (
             <BasisDocumentSelect
               id="operation-basis-document"
               label="Документ-підстава"
-              allowedDocumentTypeIds={selectedOperationType.allowedDocumentTypeIds}
+              allowedDocumentTypeIds={selectedOperationType.basisDocuments.map(
+                (rule) => rule.documentTypeId,
+              )}
               value={field.value}
               onChange={field.onChange}
               onBlur={field.onBlur}

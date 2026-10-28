@@ -3,7 +3,7 @@ import type {
   DocumentTypeState,
   OperationTypeWriter,
 } from '../../../application/operation-types/ports';
-import type { OperationTypeDto } from '../../../shared/operation-types/contract';
+import type { BasisDocumentRule, OperationTypeDto } from '../../../shared/operation-types/contract';
 import type { MovementPrimitive } from '../../../shared/operations/movement';
 import { selectOperationType } from './select-operation-types';
 
@@ -35,12 +35,16 @@ export class SqliteOperationTypeWriter implements OperationTypeWriter<BetterSqli
     const placeholders = input.ids.map(() => '?').join(', ');
     const rows = transaction
       .prepare(
-        `SELECT id, causes_movement AS causesMovement
+        `SELECT id, causes_movement AS causesMovement, is_active AS isActive
          FROM document_types
          WHERE id IN (${placeholders})`,
       )
-      .all(...input.ids) as { id: string; causesMovement: number }[];
-    return rows.map((row) => ({ id: row.id, causesMovement: row.causesMovement === 1 }));
+      .all(...input.ids) as { id: string; causesMovement: number; isActive: number }[];
+    return rows.map((row) => ({
+      id: row.id,
+      causesMovement: row.causesMovement === 1,
+      isActive: row.isActive === 1,
+    }));
   }
 
   public insert(
@@ -49,15 +53,11 @@ export class SqliteOperationTypeWriter implements OperationTypeWriter<BetterSqli
       readonly id: string;
       readonly name: string;
       readonly primitive: MovementPrimitive;
-      readonly basisDocumentRequired: boolean;
     },
   ): void {
     transaction
-      .prepare(
-        `INSERT INTO operation_types (id, name, primitive, basis_document_required)
-         VALUES (?, ?, ?, ?)`,
-      )
-      .run(input.id, input.name, input.primitive, input.basisDocumentRequired ? 1 : 0);
+      .prepare('INSERT INTO operation_types (id, name, primitive) VALUES (?, ?, ?)')
+      .run(input.id, input.name, input.primitive);
   }
 
   public rename(
@@ -73,20 +73,6 @@ export class SqliteOperationTypeWriter implements OperationTypeWriter<BetterSqli
       .run(input.name, input.id);
   }
 
-  public setBasisDocumentRequired(
-    transaction: BetterSqlite3.Database,
-    input: { readonly id: string; readonly required: boolean },
-  ): void {
-    transaction
-      .prepare(
-        `UPDATE operation_types
-         SET basis_document_required = ?,
-             updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-         WHERE id = ?`,
-      )
-      .run(input.required ? 1 : 0, input.id);
-  }
-
   public deactivate(transaction: BetterSqlite3.Database, input: { readonly id: string }): void {
     transaction
       .prepare(
@@ -98,19 +84,26 @@ export class SqliteOperationTypeWriter implements OperationTypeWriter<BetterSqli
       .run(input.id);
   }
 
-  public replaceAllowedDocumentTypes(
+  public replaceBasisDocuments(
     transaction: BetterSqlite3.Database,
-    input: { readonly id: string; readonly documentTypeIds: readonly string[] },
+    input: { readonly id: string; readonly basisDocuments: readonly BasisDocumentRule[] },
   ): void {
     transaction
       .prepare('DELETE FROM operation_type_document_types WHERE operation_type_id = ?')
       .run(input.id);
     const insert = transaction.prepare(
-      `INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
-       VALUES (?, ?)`,
+      `INSERT INTO operation_type_document_types (operation_type_id, document_type_id, is_required)
+       VALUES (?, ?, ?)`,
     );
-    for (const documentTypeId of input.documentTypeIds) {
-      insert.run(input.id, documentTypeId);
+    for (const rule of input.basisDocuments) {
+      insert.run(input.id, rule.documentTypeId, rule.required ? 1 : 0);
     }
+    transaction
+      .prepare(
+        `UPDATE operation_types
+         SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+         WHERE id = ?`,
+      )
+      .run(input.id);
   }
 }

@@ -233,7 +233,10 @@ export class OperationCommands<Transaction> {
       return ok([]);
     }
 
-    if (operationType.value.basisDocumentRequired && draft.documentId === null) {
+    if (
+      operationType.value.basisDocuments.some((rule) => rule.required) &&
+      draft.documentId === null
+    ) {
       return err({
         code: 'BASIS_DOCUMENT_REQUIRED',
         message: 'Для проведення операції потрібен документ-підстава',
@@ -253,7 +256,11 @@ export class OperationCommands<Transaction> {
           documentTypeId: documentType.value.id,
         });
       }
-      if (!operationType.value.allowedDocumentTypeIds.includes(documentType.value.id)) {
+      if (
+        !operationType.value.basisDocuments.some(
+          (rule) => rule.documentTypeId === documentType.value.id,
+        )
+      ) {
         return err({
           code: 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED',
           message: 'Цей тип документа не є допустимою підставою для цього типу операції',

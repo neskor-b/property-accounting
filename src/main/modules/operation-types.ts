@@ -11,7 +11,7 @@ import type { ModuleContext } from './module-context';
 export type OperationTypesModule = {
   readonly commands: Pick<
     OperationTypeCommands<BetterSqlite3.Database>,
-    'create' | 'rename' | 'setBasisDocumentRequired' | 'setAllowedDocumentTypes' | 'deactivate'
+    'create' | 'rename' | 'setBasisDocuments' | 'deactivate'
   >;
   readonly queries: Pick<OperationTypeQueries, 'list'>;
 };
@@ -37,11 +37,8 @@ export function registerOperationTypesIpc(handle: Handle, module: OperationTypes
   );
   handle(operationTypesChannels.create, (request) => module.commands.create(request));
   handle(operationTypesChannels.rename, (request) => module.commands.rename(request));
-  handle(operationTypesChannels.setBasisDocumentRequired, (request) =>
-    module.commands.setBasisDocumentRequired(request),
-  );
-  handle(operationTypesChannels.setAllowedDocumentTypes, (request) =>
-    module.commands.setAllowedDocumentTypes(request),
+  handle(operationTypesChannels.setBasisDocuments, (request) =>
+    module.commands.setBasisDocuments(request),
   );
   handle(operationTypesChannels.deactivate, (request) => module.commands.deactivate(request));
 }

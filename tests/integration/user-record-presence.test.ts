@@ -82,7 +82,7 @@ const creators: Record<string, () => Promise<void>> = {
       await createOperationTypeCommands(context.sqlite).create({
         name: 'Надходження',
         primitive: 'INCOMING',
-        basisDocumentRequired: false,
+        basisDocuments: [],
       }),
     );
   },

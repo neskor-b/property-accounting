@@ -54,17 +54,17 @@ async function seed(context: DatabaseContext) {
   const transferType = await operationTypes.create({
     name: 'Тестове переміщення',
     primitive: 'TRANSFER',
-    basisDocumentRequired: false,
+    basisDocuments: [],
   });
   const outgoingType = await operationTypes.create({
     name: 'Тестове вибуття',
     primitive: 'OUTGOING',
-    basisDocumentRequired: false,
+    basisDocuments: [],
   });
   const commissionType = await operationTypes.create({
     name: 'Введення в експлуатацію',
     primitive: 'COMMISSION',
-    basisDocumentRequired: false,
+    basisDocuments: [],
   });
   if (!transferType.ok || !outgoingType.ok || !commissionType.ok) {
     throw new Error('seed: operation type');
@@ -515,10 +515,10 @@ describe('SqliteOperationReader.getCard', () => {
     // Insert an operation type that allows this document
     context.sqlite
       .prepare(
-        `INSERT INTO operation_types (id, name, primitive, basis_document_required, is_active)
-       VALUES (?, ?, ?, ?, ?)`,
+        `INSERT INTO operation_types (id, name, primitive, is_active)
+       VALUES (?, ?, ?, ?)`,
       )
-      .run(opTypeIdWithDoc, 'Тип з документом', 'TRANSFER', 0, 1);
+      .run(opTypeIdWithDoc, 'Тип з документом', 'TRANSFER', 1);
 
     // Allow the document for this operation type
     context.sqlite

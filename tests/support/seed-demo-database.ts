@@ -233,7 +233,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
     typeIds.set(
       name,
       unwrap(
-        await operationTypes.create({ name, primitive, basisDocumentRequired: false }),
+        await operationTypes.create({ name, primitive, basisDocuments: [] }),
         'operation type',
       ).id,
     );

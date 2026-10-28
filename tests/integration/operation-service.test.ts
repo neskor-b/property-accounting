@@ -253,9 +253,9 @@ describe('transactional operation service', () => {
 
     context.sqlite
       .prepare(
-        `UPDATE operation_types
-         SET basis_document_required = 0
-         WHERE id = 'receipt-external'`,
+        `UPDATE operation_type_document_types
+         SET is_required = 0
+         WHERE operation_type_id = 'receipt-external'`,
       )
       .run();
     expect(
@@ -399,9 +399,9 @@ describe('transactional operation service', () => {
     seedAccountingReferences(context);
     context.sqlite
       .prepare(
-        `UPDATE operation_types
-         SET basis_document_required = 0
-         WHERE id = 'receipt-external'`,
+        `UPDATE operation_type_document_types
+         SET is_required = 0
+         WHERE operation_type_id = 'receipt-external'`,
       )
       .run();
     const service = createOperationService(context);
@@ -418,9 +418,9 @@ describe('transactional operation service', () => {
     ).toMatchObject({ ok: true });
     context.sqlite
       .prepare(
-        `UPDATE operation_types
-         SET basis_document_required = 1
-         WHERE id = 'receipt-external'`,
+        `UPDATE operation_type_document_types
+         SET is_required = 1
+         WHERE operation_type_id = 'receipt-external'`,
       )
       .run();
 

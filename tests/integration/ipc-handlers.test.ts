@@ -1427,8 +1427,7 @@ describe('preload accounting API', () => {
       'list',
       'create',
       'rename',
-      'setBasisDocumentRequired',
-      'setAllowedDocumentTypes',
+      'setBasisDocuments',
       'deactivate',
     ]);
     expect(Object.keys(api.documents)).toEqual([
@@ -1762,13 +1761,13 @@ describe('preload accounting API', () => {
           api.operationTypes.create({
             name: 'Повернення',
             primitive: 'TRANSFER',
-            basisDocumentRequired: true,
+            basisDocuments: [{ documentTypeId: 'write-off-act', required: true }],
           }),
         channel: operationTypesChannels.create.name,
         request: {
           name: 'Повернення',
           primitive: 'TRANSFER',
-          basisDocumentRequired: true,
+          basisDocuments: [{ documentTypeId: 'write-off-act', required: true }],
         },
       },
       {
@@ -1779,21 +1778,15 @@ describe('preload accounting API', () => {
       },
       {
         invoke: () =>
-          api.operationTypes.setBasisDocumentRequired({
-            operationTypeId: 'receipt-external',
-            required: false,
-          }),
-        channel: operationTypesChannels.setBasisDocumentRequired.name,
-        request: { operationTypeId: 'receipt-external', required: false },
-      },
-      {
-        invoke: () =>
-          api.operationTypes.setAllowedDocumentTypes({
+          api.operationTypes.setBasisDocuments({
             operationTypeId: 'write-off',
-            documentTypeIds: ['write-off-act'],
+            basisDocuments: [{ documentTypeId: 'write-off-act', required: false }],
           }),
-        channel: operationTypesChannels.setAllowedDocumentTypes.name,
-        request: { operationTypeId: 'write-off', documentTypeIds: ['write-off-act'] },
+        channel: operationTypesChannels.setBasisDocuments.name,
+        request: {
+          operationTypeId: 'write-off',
+          basisDocuments: [{ documentTypeId: 'write-off-act', required: false }],
+        },
       },
       {
         invoke: () => api.operationTypes.deactivate({ operationTypeId: 'issue-consumables' }),
@@ -2542,11 +2535,7 @@ function createStubIpcServices(): TestIpcServices {
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
-      setBasisDocumentRequired: async () => ({
-        ok: false,
-        error: { code: 'STORAGE_FAILURE', message: 'failure' },
-      }),
-      setAllowedDocumentTypes: async () => ({
+      setBasisDocuments: async () => ({
         ok: false,
         error: { code: 'STORAGE_FAILURE', message: 'failure' },
       }),
@@ -3529,7 +3518,7 @@ describe('main-process IPC handlers', () => {
     const result = await handlers.get(operationTypesChannels.create.name)?.({} as never, {
       name: 'Переоцінка',
       primitive: 'REVALUATION',
-      basisDocumentRequired: false,
+      basisDocuments: [],
     });
 
     expect(result).toEqual({
@@ -3587,14 +3576,34 @@ describe('main-process IPC handlers', () => {
     await handlers.get(operationTypesChannels.create.name)?.({} as never, {
       name: 'Введення в експлуатацію',
       primitive: 'COMMISSION',
-      basisDocumentRequired: false,
+      basisDocuments: [],
     });
 
     expect(services.operationTypes.create).toHaveBeenCalledWith({
       name: 'Введення в експлуатацію',
       primitive: 'COMMISSION',
-      basisDocumentRequired: false,
+      basisDocuments: [],
     });
+  });
+
+  it('rejects a repeated document type in a basis list', async () => {
+    const services = createStubIpcServices();
+    services.operationTypes.setBasisDocuments = vi.fn(services.operationTypes.setBasisDocuments);
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(operationTypesChannels.setBasisDocuments.name)?.(
+      {} as never,
+      {
+        operationTypeId: 'write-off',
+        basisDocuments: [
+          { documentTypeId: 'write-off-act', required: true },
+          { documentTypeId: 'write-off-act', required: false },
+        ],
+      },
+    );
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    expect(services.operationTypes.setBasisDocuments).not.toHaveBeenCalled();
   });
 
   it('rejects an unknown field in an operation-type request', async () => {
@@ -4435,23 +4444,26 @@ describe('IPC composition', () => {
           expect.objectContaining({
             id: 'opening',
             primitive: 'INCOMING',
-            basisDocumentRequired: false,
+            basisDocuments: [],
           }),
           expect.objectContaining({
             id: 'receipt-external',
             primitive: 'INCOMING',
-            basisDocumentRequired: true,
+            basisDocuments: [
+              expect.objectContaining({ documentTypeId: 'transfer-act', required: true }),
+              expect.objectContaining({ documentTypeId: 'expense-invoice', required: true }),
+            ],
           }),
         ]),
       );
       await expect(
-        operationTypeModule.commands.setBasisDocumentRequired({
+        operationTypeModule.commands.setBasisDocuments({
           operationTypeId: 'receipt-external',
-          required: false,
+          basisDocuments: [],
         }),
       ).resolves.toMatchObject({
         ok: true,
-        value: { id: 'receipt-external', basisDocumentRequired: false },
+        value: { id: 'receipt-external', basisDocuments: [] },
       });
       await expect(
         operationTypeModule.commands.rename({

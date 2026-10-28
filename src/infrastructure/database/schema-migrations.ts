@@ -138,6 +138,20 @@ export const schemaMigrations: readonly SchemaMigration[] = [
       DROP TABLE document_template_field_kinds_old;
     `,
   },
+  {
+    from: 10,
+    sql: `
+      ALTER TABLE operation_type_document_types ADD COLUMN is_required INTEGER NOT NULL DEFAULT 0
+        CONSTRAINT operation_type_document_type_required_boolean CHECK (is_required IN (0, 1));
+      UPDATE operation_type_document_types SET is_required = 1
+      WHERE operation_type_id IN (
+        SELECT operation_types.id FROM operation_types
+        WHERE operation_types.basis_document_required = 1
+          AND (SELECT COUNT(*) FROM operation_type_document_types AS allowed
+               WHERE allowed.operation_type_id = operation_types.id) = 1);
+      ALTER TABLE operation_types DROP COLUMN basis_document_required;
+    `,
+  },
 ];
 
 /** Whether a stamp is within the chain: the oldest migratable one up to the current one. */

@@ -1,6 +1,6 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  OperationTypeAllowedDocumentTypesRequest,
+  OperationTypeBasisDocumentsRequest,
   OperationTypeCreateRequest,
   OperationTypeDto,
 } from '../../../shared/operation-types/contract';
@@ -73,37 +73,13 @@ export function useRenameOperationType() {
   });
 }
 
-export function useSetBasisDocumentRequired() {
+export function useSetBasisDocuments() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({
-      operationTypeId,
-      required,
-    }: {
-      operationTypeId: string;
-      required: boolean;
-    }): Promise<OperationTypeDto> =>
+    mutationFn: (request: OperationTypeBasisDocumentsRequest): Promise<OperationTypeDto> =>
       invokeAccountingApi(
-        () =>
-          window.accountingApi.operationTypes.setBasisDocumentRequired({
-            operationTypeId,
-            required,
-          }),
-        'Не вдалося змінити обовʼязковість документа-підстави',
-      ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
-    },
-  });
-}
-
-export function useSetAllowedDocumentTypes() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (request: OperationTypeAllowedDocumentTypesRequest): Promise<OperationTypeDto> =>
-      invokeAccountingApi(
-        () => window.accountingApi.operationTypes.setAllowedDocumentTypes(request),
-        'Не вдалося зберегти перелік допустимих підстав',
+        () => window.accountingApi.operationTypes.setBasisDocuments(request),
+        'Не вдалося зберегти перелік підстав',
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });

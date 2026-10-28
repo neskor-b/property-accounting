@@ -25,4 +25,9 @@ export type OperationTypeFailure =
       readonly message: string;
       readonly documentTypeId: string;
     }
+  | {
+      readonly code: 'DOCUMENT_TYPE_INACTIVE';
+      readonly message: string;
+      readonly documentTypeId: string;
+    }
   | StorageFailure;

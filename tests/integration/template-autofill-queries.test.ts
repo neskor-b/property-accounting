@@ -29,10 +29,10 @@ async function fixture() {
   const { sqlite } = context;
   seedConfiguration(sqlite);
   sqlite.exec(`
-    INSERT INTO operation_types (id, name, primitive, basis_document_required)
-    VALUES ('transfer-b', 'Передача між складами', 'TRANSFER', 0),
-           ('commission', 'Введення в експлуатацію', 'COMMISSION', 0),
-           ('decommission', 'Повернення на зберігання', 'DECOMMISSION', 0);
+    INSERT INTO operation_types (id, name, primitive)
+    VALUES ('transfer-b', 'Передача між складами', 'TRANSFER'),
+           ('commission', 'Введення в експлуатацію', 'COMMISSION'),
+           ('decommission', 'Повернення на зберігання', 'DECOMMISSION');
     INSERT INTO locations (id, name) VALUES ('loc-store', 'Склад'), ('loc-unit', 'Підрозділ');
     INSERT INTO responsible_people (id, name) VALUES ('person-a', 'Іваненко'), ('person-b', 'Петренко');
     INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)

@@ -1,14 +1,18 @@
 import type { Result } from '../../domain/result';
 import type { MovementPrimitive } from '../../shared/operations/movement';
-import type { OperationTypeDto } from '../../shared/operation-types/contract';
+import type { BasisDocumentRule, OperationTypeDto } from '../../shared/operation-types/contract';
 import type { StorageFailure } from '../storage-failure';
 import type { OperationTypeNotFound } from './failures';
 
 /** A document type and whether it may be the basis of an operation. */
-export type DocumentTypeState = { readonly id: string; readonly causesMovement: boolean };
+export type DocumentTypeState = {
+  readonly id: string;
+  readonly causesMovement: boolean;
+  readonly isActive: boolean;
+};
 
 /**
- * Writes the `operation_types` rows and the allow-list of document types. The primitive appears
+ * Writes the `operation_types` rows and the basis list of document types. The primitive appears
  * only in `insert`: once an operation is posted with a type, changing it would make historical
  * balances irreproducible. Its reads serve the checks inside a command's transaction.
  */
@@ -30,19 +34,14 @@ export interface OperationTypeWriter<Transaction> {
       readonly id: string;
       readonly name: string;
       readonly primitive: MovementPrimitive;
-      readonly basisDocumentRequired: boolean;
     },
   ): void;
   rename(transaction: Transaction, input: { readonly id: string; readonly name: string }): void;
-  setBasisDocumentRequired(
-    transaction: Transaction,
-    input: { readonly id: string; readonly required: boolean },
-  ): void;
   deactivate(transaction: Transaction, input: { readonly id: string }): void;
-  /** Replaces the whole allow-list of the type. */
-  replaceAllowedDocumentTypes(
+  /** Replaces the whole basis list of the type. */
+  replaceBasisDocuments(
     transaction: Transaction,
-    input: { readonly id: string; readonly documentTypeIds: readonly string[] },
+    input: { readonly id: string; readonly basisDocuments: readonly BasisDocumentRule[] },
   ): void;
 }
 

@@ -185,7 +185,7 @@ describe('schema migrations', () => {
 
     migrateSchema(sqlite, schemaMigrations);
 
-    expect(readSchemaStamp(sqlite)).toBe(10);
+    expect(readSchemaStamp(sqlite)).toBe(SCHEMA_STAMP);
     expect(
       sqlite
         .prepare(
@@ -204,12 +204,54 @@ describe('schema migrations', () => {
         "INSERT INTO inventory_items (id, nomenclature_number, inventory_number, name, unit, unit_price_minor) VALUES ('item-6', 'N6', 'X', 'Г', 'шт', 1)",
       ),
     ).toThrow(/UNIQUE/u);
-    expect(
-      sqlite.prepare('SELECT kind FROM document_template_field_kinds').all(),
-    ).toEqual([{ kind: 'INVENTORY_NOMENCLATURE_NUMBER' }]);
+    expect(sqlite.prepare('SELECT kind FROM document_template_field_kinds').all()).toEqual([
+      { kind: 'INVENTORY_NOMENCLATURE_NUMBER' },
+    ]);
     sqlite.exec(
       "INSERT INTO document_template_field_kinds (template_id, list_name, field_name, kind) VALUES ('tpl-1', '', 'Інв', 'INVENTORY_NUMBER')",
     );
+    expect(sqlite.pragma('foreign_key_check')).toEqual([]);
+  });
+
+  it('moves the basis requirement onto the list of a stamp-10 database', () => {
+    createSchema5Database(sqlite);
+    migrateSchema(
+      sqlite,
+      schemaMigrations.filter((step) => step.from < 10),
+    );
+    expect(readSchemaStamp(sqlite)).toBe(10);
+    sqlite.exec(`
+      INSERT INTO document_types (id, name, causes_movement, requires_number, requires_document_date,
+        requires_register, requires_register_entry_number)
+        VALUES ('dt-1', 'Акт', 1, 0, 0, 0, 0), ('dt-2', 'Накладна', 1, 0, 0, 0, 0),
+               ('dt-3', 'Відомість', 1, 0, 0, 0, 0);
+      INSERT INTO operation_types (id, name, primitive, basis_document_required)
+        VALUES ('type-a', 'А', 'INCOMING', 1), ('type-b', 'Б', 'OUTGOING', 1),
+               ('type-c', 'В', 'TRANSFER', 0);
+      INSERT INTO operation_type_document_types (operation_type_id, document_type_id)
+        VALUES ('type-a', 'dt-1'), ('type-b', 'dt-1'), ('type-b', 'dt-2'), ('type-c', 'dt-3');
+    `);
+
+    migrateSchema(sqlite, schemaMigrations);
+
+    expect(
+      sqlite
+        .prepare(
+          `SELECT operation_type_id AS typeId, document_type_id AS documentTypeId, is_required AS required
+           FROM operation_type_document_types ORDER BY operation_type_id, document_type_id`,
+        )
+        .all(),
+    ).toEqual([
+      { typeId: 'type-a', documentTypeId: 'dt-1', required: 1 },
+      { typeId: 'type-b', documentTypeId: 'dt-1', required: 0 },
+      { typeId: 'type-b', documentTypeId: 'dt-2', required: 0 },
+      { typeId: 'type-c', documentTypeId: 'dt-3', required: 0 },
+    ]);
+    expect(
+      sqlite
+        .prepare("SELECT name FROM pragma_table_info('operation_types') WHERE name = ?")
+        .all('basis_document_required'),
+    ).toEqual([]);
     expect(sqlite.pragma('foreign_key_check')).toEqual([]);
   });
 
@@ -255,7 +297,7 @@ describe('schema migrations', () => {
     createSchema(sqlite);
 
     expect(readSchemaStamp(sqlite)).toBe(SCHEMA_STAMP);
-    expect(SCHEMA_STAMP).toBe(10);
+    expect(SCHEMA_STAMP).toBe(11);
     expect({
       attributes: attributeRows(),
       documents: documentRows(),
@@ -293,8 +335,9 @@ describe('schema migrations', () => {
   });
 
   it('supports exactly the stamps the chain brings to the current schema', () => {
-    expect([4, 5, 6, 7, 8, 9, 10, 11].map(isSupportedSchemaStamp)).toEqual([
+    expect([4, 5, 6, 7, 8, 9, 10, 11, 12].map(isSupportedSchemaStamp)).toEqual([
       false,
+      true,
       true,
       true,
       true,

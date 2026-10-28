@@ -304,9 +304,9 @@ describe('database schema', () => {
       .run('location-a', 'Склад');
     initialContext.sqlite
       .prepare(
-        `UPDATE operation_types
-         SET basis_document_required = 0
-         WHERE id = 'receipt-external'`,
+        `UPDATE operation_type_document_types
+         SET is_required = 0
+         WHERE operation_type_id = 'receipt-external'`,
       )
       .run();
     initialContext.close();
@@ -323,9 +323,9 @@ describe('database schema', () => {
     expect(
       reopenedContext.sqlite
         .prepare(
-          `SELECT basis_document_required AS required
-           FROM operation_types
-           WHERE id = 'receipt-external'`,
+          `SELECT is_required AS required
+           FROM operation_type_document_types
+           WHERE operation_type_id = 'receipt-external'`,
         )
         .get(),
     ).toEqual({ required: 0 });
@@ -582,8 +582,8 @@ describe('database schema', () => {
       const insertType = (id: string, primitive: string) =>
         context.sqlite
           .prepare(
-            `INSERT INTO operation_types (id, name, primitive, basis_document_required)
-             VALUES (?, ?, ?, 0)`,
+            `INSERT INTO operation_types (id, name, primitive)
+             VALUES (?, ?, ?)`,
           )
           .run(id, id, primitive);
 
@@ -598,8 +598,8 @@ describe('database schema', () => {
       expect(() =>
         context.sqlite
           .prepare(
-            `INSERT INTO operation_types (id, name, primitive, basis_document_required)
-             VALUES ('bogus', 'Вигадка', 'REVALUATION', 0)`,
+            `INSERT INTO operation_types (id, name, primitive)
+             VALUES ('bogus', 'Вигадка', 'REVALUATION')`,
           )
           .run(),
       ).toThrow();
@@ -760,7 +760,7 @@ describe('baseline schema', () => {
       INSERT INTO legacy_records VALUES ('retained', 'original');
     `);
     const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
-    expect(SCHEMA_STAMP).toBe(10);
+    expect(SCHEMA_STAMP).toBe(11);
     expect(() => createSchema(sqlite)).toThrow(/несумісн/);
     expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(
       schema,

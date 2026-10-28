@@ -3,41 +3,53 @@ import { defineChannel } from '../ipc/channel';
 import { identifierSchema } from '../ipc/identifier';
 import { movementPrimitiveSchema, type MovementPrimitive } from '../operations/movement';
 
+/** One entry of a type's basis list, in basis order (spec «Порядок підстав»). */
+export type OperationTypeBasisDocumentDto = {
+  readonly documentTypeId: string;
+  readonly documentTypeName: string;
+  readonly documentTypeIsActive: boolean;
+  readonly required: boolean;
+};
+
 /** A configurable operation type: a name bound to one of the five movement mechanisms. */
 export type OperationTypeDto = {
   readonly id: string;
   readonly name: string;
   readonly primitive: MovementPrimitive;
-  readonly basisDocumentRequired: boolean;
-  readonly allowedDocumentTypeIds: readonly string[];
+  readonly basisDocuments: readonly OperationTypeBasisDocumentDto[];
   readonly isActive: boolean;
   readonly updatedAt: string;
 };
 
+const basisDocumentRulesSchema = z
+  .array(z.strictObject({ documentTypeId: identifierSchema, required: z.boolean() }))
+  .max(50)
+  .refine(
+    (rules) => new Set(rules.map((rule) => rule.documentTypeId)).size === rules.length,
+    'Тип документа повторюється',
+  );
 const operationTypeCreateRequestSchema = z.strictObject({
   name: z.string().trim().min(1),
   primitive: movementPrimitiveSchema,
-  basisDocumentRequired: z.boolean(),
+  basisDocuments: basisDocumentRulesSchema,
 });
 const operationTypeRenameRequestSchema = z.strictObject({
   operationTypeId: identifierSchema,
   name: z.string().trim().min(1),
 });
-const operationTypeBasisDocumentRequestSchema = z.strictObject({
+const operationTypeBasisDocumentsRequestSchema = z.strictObject({
   operationTypeId: identifierSchema,
-  required: z.boolean(),
-});
-const operationTypeAllowedDocumentTypesRequestSchema = z.strictObject({
-  operationTypeId: identifierSchema,
-  documentTypeIds: z.array(identifierSchema),
+  basisDocuments: basisDocumentRulesSchema,
 });
 const operationTypeDeactivateRequestSchema = z.strictObject({ operationTypeId: identifierSchema });
 
 /** A new type: its primitive is chosen once and never changes. */
 export type OperationTypeCreateRequest = z.infer<typeof operationTypeCreateRequestSchema>;
-/** The document types an operation of this type may rest on; replaces the whole list. */
-export type OperationTypeAllowedDocumentTypesRequest = z.infer<
-  typeof operationTypeAllowedDocumentTypesRequestSchema
+/** One basis-list rule: a document type and whether the type requires it. */
+export type BasisDocumentRule = z.infer<typeof basisDocumentRulesSchema>[number];
+/** Replaces the whole basis list of a type; the order of the rules is not significant. */
+export type OperationTypeBasisDocumentsRequest = z.infer<
+  typeof operationTypeBasisDocumentsRequestSchema
 >;
 
 /** The `operationTypes` namespace of `AccountingApi`. */
@@ -54,13 +66,9 @@ export const operationTypesChannels = {
     name: 'accounting:operation-types:rename',
     request: operationTypeRenameRequestSchema,
   }),
-  setBasisDocumentRequired: defineChannel<OperationTypeDto>()({
-    name: 'accounting:operation-types:set-basis-document-required',
-    request: operationTypeBasisDocumentRequestSchema,
-  }),
-  setAllowedDocumentTypes: defineChannel<OperationTypeDto>()({
-    name: 'accounting:operation-types:set-allowed-document-types',
-    request: operationTypeAllowedDocumentTypesRequestSchema,
+  setBasisDocuments: defineChannel<OperationTypeDto>()({
+    name: 'accounting:operation-types:set-basis-documents',
+    request: operationTypeBasisDocumentsRequestSchema,
   }),
   deactivate: defineChannel<OperationTypeDto>()({
     name: 'accounting:operation-types:deactivate',

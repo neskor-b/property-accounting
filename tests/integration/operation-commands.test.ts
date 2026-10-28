@@ -154,7 +154,10 @@ describe('OperationCommands transaction ownership', () => {
       new SqliteTransactionRunner(sqlite),
       (transaction) =>
         transaction
-          .prepare("UPDATE operation_types SET basis_document_required = 1 WHERE id = 'opening'")
+          .prepare(
+            `INSERT INTO operation_type_document_types (operation_type_id, document_type_id, is_required)
+             VALUES ('opening', 'expense-invoice', 1)`,
+          )
           .run(),
     );
 

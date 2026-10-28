@@ -77,18 +77,18 @@ export function ImportSettings({ needsReceipt, needsWriteOff }: ImportSettingsPr
           />
         )}
       </Field>
-      {receiptType !== undefined && receiptType.allowedDocumentTypeIds.length > 0 ? (
+      {receiptType !== undefined && receiptType.basisDocuments.length > 0 ? (
         <Field
           name="parameters.basisDocumentId"
           id="import-basis-document"
           label="Документ-підстава"
-          required={receiptType.basisDocumentRequired}
+          required={receiptType.basisDocuments.some((rule) => rule.required)}
         >
           {(field) => (
             <BasisDocumentSelect
               id="import-basis-document"
               label="Документ-підстава"
-              allowedDocumentTypeIds={receiptType.allowedDocumentTypeIds}
+              allowedDocumentTypeIds={receiptType.basisDocuments.map((rule) => rule.documentTypeId)}
               value={field.value}
               onChange={field.onChange}
               onBlur={field.onBlur}
@@ -143,18 +143,20 @@ export function ImportSettings({ needsReceipt, needsWriteOff }: ImportSettingsPr
               </Flex>
             )}
           </Field>
-          {writeOffType !== undefined && writeOffType.allowedDocumentTypeIds.length > 0 ? (
+          {writeOffType !== undefined && writeOffType.basisDocuments.length > 0 ? (
             <Field
               name="parameters.writeOffBasisDocumentId"
               id="import-write-off-document"
               label="Документ-підстава списання"
-              required={writeOffType.basisDocumentRequired}
+              required={writeOffType.basisDocuments.some((rule) => rule.required)}
             >
               {(field) => (
                 <BasisDocumentSelect
                   id="import-write-off-document"
                   label="Документ-підстава списання"
-                  allowedDocumentTypeIds={writeOffType.allowedDocumentTypeIds}
+                  allowedDocumentTypeIds={writeOffType.basisDocuments.map(
+                    (rule) => rule.documentTypeId,
+                  )}
                   value={field.value}
                   onChange={field.onChange}
                   onBlur={field.onBlur}

@@ -87,11 +87,13 @@ function ImportScreen() {
   const receiptReady =
     !needsReceipt ||
     (receiptType !== undefined &&
-      (!receiptType.basisDocumentRequired || parameters.basisDocumentId !== ''));
+      (!receiptType.basisDocuments.some((rule) => rule.required) ||
+        parameters.basisDocumentId !== ''));
   const writeOffReady =
     !needsWriteOff ||
     (writeOffType !== undefined &&
-      (!writeOffType.basisDocumentRequired || parameters.writeOffBasisDocumentId !== ''));
+      (!writeOffType.basisDocuments.some((rule) => rule.required) ||
+        parameters.writeOffBasisDocumentId !== ''));
   const parametersReady = receiptReady && writeOffReady;
   const nothingToWrite =
     readyReview === undefined ||

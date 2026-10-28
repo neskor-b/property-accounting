@@ -24,8 +24,8 @@ export function canPostInitialBalance({
   if (operationType === null) {
     return false;
   }
-  if (!operationType.basisDocumentRequired) {
+  if (!operationType.basisDocuments.some((rule) => rule.required)) {
     return true;
   }
-  return documentId !== '' && operationType.allowedDocumentTypeIds.length > 0;
+  return documentId !== '' && operationType.basisDocuments.length > 0;
 }

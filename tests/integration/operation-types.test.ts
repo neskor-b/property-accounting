@@ -51,7 +51,7 @@ describe('OperationTypeCommands and OperationTypeQueries', () => {
     const result = await createService().commands.create({
       name: 'Повернення з підрозділу',
       primitive: 'TRANSFER',
-      basisDocumentRequired: true,
+      basisDocuments: [{ documentTypeId: 'write-off-act', required: true }],
     });
 
     expect(result.ok).toBe(true);
@@ -62,7 +62,7 @@ describe('OperationTypeCommands and OperationTypeQueries', () => {
     const result = await createService().commands.create({
       name: 'Списання',
       primitive: 'OUTGOING',
-      basisDocumentRequired: true,
+      basisDocuments: [],
     });
 
     expect(result.ok === false && result.error.code).toBe('OPERATION_TYPE_NAME_TAKEN');
@@ -117,34 +117,125 @@ describe('OperationTypeCommands and OperationTypeQueries', () => {
     expect(active.ok && active.value.map(({ id }) => id)).not.toContain('issue-consumables');
   });
 
-  it('lists the fixture allowlist with each type', async () => {
+  it('lists the fixture basis documents with each type', async () => {
     const result = await createService().queries.list({ includeInactive: false });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
     expect(
-      result.value.find((type) => type.id === 'receipt-external')?.allowedDocumentTypeIds,
-    ).toEqual(['expense-invoice', 'transfer-act']);
-    expect(result.value.find((type) => type.id === 'opening')?.allowedDocumentTypeIds).toEqual([]);
+      result.value
+        .find((type) => type.id === 'receipt-external')
+        ?.basisDocuments.map((rule) => rule.documentTypeId),
+    ).toEqual(['transfer-act', 'expense-invoice']);
+    expect(result.value.find((type) => type.id === 'opening')?.basisDocuments).toEqual([]);
   });
 
-  it('replaces the allowlist', async () => {
-    expect(
-      await createService().commands.setAllowedDocumentTypes({
-        operationTypeId: 'write-off',
-        documentTypeIds: ['write-off-act', 'transfer-act', 'write-off-act'],
-      }),
-    ).toMatchObject({
+  it('creates a type with its basis documents in basis order', async () => {
+    const service = createService();
+    service.sqlite.exec(`
+      UPDATE document_types SET name = 'Акт' WHERE id = 'transfer-act';
+      UPDATE document_types SET name = 'Накладна' WHERE id = 'expense-invoice';
+      UPDATE document_types SET name = 'Відомість' WHERE id = 'distribution-sheet';
+    `);
+
+    const result = await service.commands.create({
+      name: 'Нове надходження',
+      primitive: 'INCOMING',
+      basisDocuments: [
+        { documentTypeId: 'transfer-act', required: false },
+        { documentTypeId: 'expense-invoice', required: true },
+        { documentTypeId: 'distribution-sheet', required: false },
+      ],
+    });
+
+    expect(result).toMatchObject({
       ok: true,
-      value: { allowedDocumentTypeIds: ['transfer-act', 'write-off-act'] },
+      value: {
+        basisDocuments: [
+          {
+            documentTypeId: 'expense-invoice',
+            documentTypeName: 'Накладна',
+            documentTypeIsActive: true,
+            required: true,
+          },
+          {
+            documentTypeId: 'transfer-act',
+            documentTypeName: 'Акт',
+            documentTypeIsActive: true,
+            required: false,
+          },
+          {
+            documentTypeId: 'distribution-sheet',
+            documentTypeName: 'Відомість',
+            documentTypeIsActive: true,
+            required: false,
+          },
+        ],
+      },
     });
   });
 
-  it('refuses a document type that does not cause movement', async () => {
+  it('replaces the whole list with setBasisDocuments', async () => {
+    const result = await createService().commands.setBasisDocuments({
+      operationTypeId: 'receipt-external',
+      basisDocuments: [{ documentTypeId: 'write-off-act', required: false }],
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { basisDocuments: [{ documentTypeId: 'write-off-act', required: false }] },
+    });
+    expect(result.ok && result.value.basisDocuments).toHaveLength(1);
+  });
+
+  it('refuses an inactive document type that is not on the list yet', async () => {
+    const service = createService();
+    service.sqlite.exec("UPDATE document_types SET is_active = 0 WHERE id = 'write-off-act'");
+    const before = await service.queries.list({ includeInactive: true });
+
+    const result = await service.commands.setBasisDocuments({
+      operationTypeId: 'receipt-external',
+      basisDocuments: [{ documentTypeId: 'write-off-act', required: true }],
+    });
+
+    expect(result).toEqual({
+      ok: false,
+      error: {
+        code: 'DOCUMENT_TYPE_INACTIVE',
+        message: 'Тип документа деактивовано',
+        documentTypeId: 'write-off-act',
+      },
+    });
+    expect(await service.queries.list({ includeInactive: true })).toEqual(before);
+  });
+
+  it('keeps an inactive document type that is already on the list', async () => {
+    const service = createService();
+    service.sqlite.exec("UPDATE document_types SET is_active = 0 WHERE id = 'write-off-act'");
+
+    const result = await service.commands.setBasisDocuments({
+      operationTypeId: 'write-off',
+      basisDocuments: [{ documentTypeId: 'write-off-act', required: false }],
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        basisDocuments: [
+          { documentTypeId: 'write-off-act', documentTypeIsActive: false, required: false },
+        ],
+      },
+    });
+  });
+
+  it('refuses a document type that cannot be a basis', async () => {
+    const service = createService();
+    const before = await service.queries.list({ includeInactive: true });
+
     expect(
-      await createService().commands.setAllowedDocumentTypes({
+      await service.commands.setBasisDocuments({
         operationTypeId: 'write-off',
-        documentTypeIds: ['request'],
+        basisDocuments: [{ documentTypeId: 'request', required: true }],
       }),
     ).toEqual({
       ok: false,
@@ -154,18 +245,23 @@ describe('OperationTypeCommands and OperationTypeQueries', () => {
         documentTypeId: 'request',
       },
     });
+    expect(await service.queries.list({ includeInactive: true })).toEqual(before);
   });
 
   it('refuses an unknown document type', async () => {
+    const service = createService();
+    const before = await service.queries.list({ includeInactive: true });
+
     expect(
-      await createService().commands.setAllowedDocumentTypes({
+      await service.commands.setBasisDocuments({
         operationTypeId: 'write-off',
-        documentTypeIds: ['no-such-type'],
+        basisDocuments: [{ documentTypeId: 'no-such-type', required: true }],
       }),
     ).toMatchObject({ ok: false, error: { code: 'DOCUMENT_TYPE_NOT_FOUND' } });
+    expect(await service.queries.list({ includeInactive: true })).toEqual(before);
   });
 
-  it('keeps the previous allowlist when the replacement write fails', async () => {
+  it('keeps the previous list when the replacement write fails', async () => {
     const service = createService();
     const before = await service.queries.list({ includeInactive: true });
     service.sqlite.exec(
@@ -173,9 +269,9 @@ describe('OperationTypeCommands and OperationTypeQueries', () => {
        BEGIN SELECT RAISE(ABORT, 'insert refused'); END`,
     );
 
-    const result = await service.commands.setAllowedDocumentTypes({
+    const result = await service.commands.setBasisDocuments({
       operationTypeId: 'receipt-external',
-      documentTypeIds: ['write-off-act'],
+      basisDocuments: [{ documentTypeId: 'write-off-act', required: true }],
     });
 
     expect(result).toMatchObject({ ok: false, error: { code: 'STORAGE_FAILURE' } });
@@ -199,9 +295,9 @@ describe('OperationTypeCommands and OperationTypeQueries', () => {
       throw new TypeError('type lookup bug');
     });
     try {
-      await expect(
-        service.commands.deactivate({ operationTypeId: 'write-off' }),
-      ).rejects.toThrow(TypeError);
+      await expect(service.commands.deactivate({ operationTypeId: 'write-off' })).rejects.toThrow(
+        TypeError,
+      );
     } finally {
       prepare.mockRestore();
     }

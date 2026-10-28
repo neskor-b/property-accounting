@@ -8,7 +8,7 @@ import {
 } from './schema-migrations';
 import { seedBuiltInExampleTemplate } from './document-templates/seed-built-in-example-template';
 
-export const SCHEMA_STAMP = 10;
+export const SCHEMA_STAMP = 11;
 
 const inventoryDocumentLinkTables = `
   CREATE TABLE IF NOT EXISTS inventory_document_links (
@@ -449,9 +449,6 @@ export const baselineSchema = `
     primitive TEXT NOT NULL
       CONSTRAINT operation_type_primitive_valid
         CHECK (primitive IN ('INCOMING', 'TRANSFER', 'OUTGOING', 'COMMISSION', 'DECOMMISSION')),
-    basis_document_required INTEGER NOT NULL DEFAULT 0
-      CONSTRAINT operation_type_basis_document_required_boolean
-        CHECK (basis_document_required IN (0, 1)),
     is_active INTEGER NOT NULL DEFAULT 1
       CONSTRAINT operation_type_is_active_boolean CHECK (is_active IN (0, 1)),
     created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
@@ -463,7 +460,8 @@ export const baselineSchema = `
   CREATE TABLE operation_type_document_types (
     operation_type_id TEXT NOT NULL REFERENCES operation_types(id),
     document_type_id TEXT NOT NULL REFERENCES document_types(id),
-    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')), is_required INTEGER NOT NULL DEFAULT 0
+        CONSTRAINT operation_type_document_type_required_boolean CHECK (is_required IN (0, 1)),
     PRIMARY KEY (operation_type_id, document_type_id)
   );
 

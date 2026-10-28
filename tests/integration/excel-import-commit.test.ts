@@ -64,8 +64,8 @@ async function fixture() {
   const { sqlite } = context;
   seedConfiguration(sqlite);
   sqlite.exec(
-    `INSERT INTO operation_types (id, name, primitive, basis_document_required)
-     VALUES ('technical-write-off', 'Технічне списання', 'OUTGOING', 0);`,
+    `INSERT INTO operation_types (id, name, primitive)
+     VALUES ('technical-write-off', 'Технічне списання', 'OUTGOING');`,
   );
   const created = await createReferences(sqlite).commands.create({
     kind: 'LOCATION',

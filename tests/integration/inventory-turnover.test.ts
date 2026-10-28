@@ -26,8 +26,8 @@ function fixture() {
   const { sqlite } = context;
   seedConfiguration(sqlite);
   sqlite.exec(`
-    INSERT INTO operation_types (id, name, primitive, basis_document_required)
-    VALUES ('commissioning', 'Введення в експлуатацію', 'COMMISSION', 0);
+    INSERT INTO operation_types (id, name, primitive)
+    VALUES ('commissioning', 'Введення в експлуатацію', 'COMMISSION');
     INSERT INTO locations (id, name) VALUES ('loc-1', 'Склад'), ('loc-2', 'Підрозділ');
     INSERT INTO responsible_people (id, name) VALUES ('p-1', 'Бачурний');
     INSERT INTO inventory_items (id, nomenclature_number, name, unit, unit_price_minor)

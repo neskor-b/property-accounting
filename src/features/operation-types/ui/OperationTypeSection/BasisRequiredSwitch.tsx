@@ -2,7 +2,7 @@ import { Switch } from 'antd';
 import type { ReactElement } from 'react';
 import type { OperationTypeDto } from '../../../../shared/operation-types/contract';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
-import { useSetBasisDocumentRequired } from '../../api/operation-type-api';
+import { useSetBasisDocuments } from '../../api/operation-type-api';
 
 /**
  * Table cell switch for whether an operation type demands a basis document.
@@ -14,17 +14,23 @@ export function BasisRequiredSwitch({
   readonly operationType: OperationTypeDto;
 }): ReactElement {
   const toastFailure = useFailureToast();
-  const basisRequired = useSetBasisDocumentRequired();
+  const setBasisDocuments = useSetBasisDocuments();
 
   return (
     <Switch
       size="small"
-      checked={operationType.basisDocumentRequired}
+      checked={operationType.basisDocuments.some((rule) => rule.required)}
       disabled={!operationType.isActive}
-      loading={basisRequired.isPending}
+      loading={setBasisDocuments.isPending}
       onChange={(required) =>
-        void basisRequired
-          .mutateAsync({ operationTypeId: operationType.id, required })
+        void setBasisDocuments
+          .mutateAsync({
+            operationTypeId: operationType.id,
+            basisDocuments: operationType.basisDocuments.map((rule) => ({
+              documentTypeId: rule.documentTypeId,
+              required,
+            })),
+          })
           .catch(toastFailure('Не вдалося змінити обовʼязковість підстави'))
       }
     />
