@@ -146,11 +146,7 @@ export function BasisDocumentRulesEditor({
     );
   }
   function kindCell(row: BasisRow) {
-    return row.kind === 'single' ? (
-      <Tag>Конкретний тип</Tag>
-    ) : (
-      <Tag color="processing">Один із переліку</Tag>
-    );
+    return row.kind === 'single' ? <Tag>Конкретний тип</Tag> : <Tag>Один із переліку</Tag>;
   }
   function requiredCell(row: BasisRow) {
     return row.kind === 'group' ? (
