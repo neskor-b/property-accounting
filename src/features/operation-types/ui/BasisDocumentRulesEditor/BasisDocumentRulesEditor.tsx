@@ -7,6 +7,7 @@ import type {
 } from '../../../../shared/operation-types/contract';
 import { maxBasisDocumentTypes } from '../../../../shared/operation-types/basis-document-policy';
 import { compareBasisDocuments } from '../../../../shared/operation-types/basis-document-order';
+import { useNarrowContainer } from '../../../../renderer/lib/hooks';
 import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
 import { DocumentTypeQuickCreate, useDocumentTypes } from '../../../document-types';
 import { compareBasisRules } from '../../lib/basis-document-order';
@@ -32,6 +33,9 @@ type BasisRow =
 
 const inactiveSuffix = ' · Неактивний';
 
+/** Below this container width the kind and the required flag move under the requirement's name. */
+const compactWidth = 640;
+
 /**
  * The basis requirements of one operation type as a table in basis order, edited in place: a
  * single type's requirement toggles in its row, a type is added with one choice, and a «один із
@@ -52,6 +56,7 @@ export function BasisDocumentRulesEditor({
   readonly disabled?: boolean;
 }) {
   const { notification } = App.useApp();
+  const [containerRef, isCompact] = useNarrowContainer<HTMLElement>(compactWidth);
   const dialog = useModalTarget<BasisDocumentGroupRule>();
   const documentTypes = useDocumentTypes(true).data ?? [];
   const typeOf = (id: string) => documentTypes.find((type) => type.id === id);
@@ -117,63 +122,104 @@ export function BasisDocumentRulesEditor({
     dialog.close();
   }
 
-  const columns: ColumnsType<BasisRow> = [
-    {
-      title: 'Поле в майстрі',
-      render: (_, row) =>
-        row.kind === 'single' ? (
-          <Flex gap={8} align="center" wrap>
-            <Typography.Text strong>{row.documentTypeName}</Typography.Text>
-            {isInactive(row.documentTypeId) ? <Tag>Неактивний</Tag> : null}
-          </Flex>
-        ) : (
-          <Flex vertical gap={6}>
-            <Typography.Text strong>{row.documentTypeName}</Typography.Text>
-            <Flex wrap gap={4}>
-              {row.group.documentTypeIds.map((id) => (
-                <Tag key={id}>
-                  {nameOf(id)}
-                  {isInactive(id) ? inactiveSuffix : ''}
-                </Tag>
-              ))}
-            </Flex>
-            <Typography.Text type="secondary">
-              Обирають один документ будь-якого з цих типів
-            </Typography.Text>
-          </Flex>
-        ),
-    },
-    {
-      title: 'Вид',
-      width: 150,
-      render: (_, row) =>
-        row.kind === 'single' ? (
-          <Tag>Конкретний тип</Tag>
-        ) : (
-          <Tag color="processing">Один із переліку</Tag>
-        ),
-    },
-    {
-      title: 'Обовʼязковість',
-      width: 220,
-      render: (_, row) =>
-        row.kind === 'group' ? (
-          <Typography.Text type="secondary">Завжди обовʼязкова</Typography.Text>
-        ) : disabled ? (
-          <Typography.Text>{row.required ? 'Обовʼязкова' : 'За бажанням'}</Typography.Text>
-        ) : (
-          <Segmented
+  function requirementCell(row: BasisRow) {
+    return row.kind === 'single' ? (
+      <Flex gap={8} align="center" wrap>
+        <Typography.Text strong>{row.documentTypeName}</Typography.Text>
+        {isInactive(row.documentTypeId) ? <Tag>Неактивний</Tag> : null}
+      </Flex>
+    ) : (
+      <Flex vertical gap={6}>
+        <Typography.Text strong>{row.documentTypeName}</Typography.Text>
+        <Flex wrap gap={4}>
+          {row.group.documentTypeIds.map((id) => (
+            <Tag key={id}>
+              {nameOf(id)}
+              {isInactive(id) ? inactiveSuffix : ''}
+            </Tag>
+          ))}
+        </Flex>
+        <Typography.Text type="secondary">
+          Обирають один документ будь-якого з цих типів
+        </Typography.Text>
+      </Flex>
+    );
+  }
+  function kindCell(row: BasisRow) {
+    return row.kind === 'single' ? (
+      <Tag>Конкретний тип</Tag>
+    ) : (
+      <Tag color="processing">Один із переліку</Tag>
+    );
+  }
+  function requiredCell(row: BasisRow) {
+    return row.kind === 'group' ? (
+      <Typography.Text type="secondary">Завжди обовʼязкова</Typography.Text>
+    ) : disabled ? (
+      <Typography.Text>{row.required ? 'Обовʼязкова' : 'За бажанням'}</Typography.Text>
+    ) : (
+      <Segmented
+        size="small"
+        aria-label={`Обовʼязковість «${row.documentTypeName}»`}
+        options={[
+          { value: 'required', label: 'Обовʼязкова' },
+          { value: 'optional', label: 'За бажанням' },
+        ]}
+        value={row.required ? 'required' : 'optional'}
+        onChange={(next) => setRequired(row.documentTypeId, next === 'required')}
+      />
+    );
+  }
+  function actionsCell(row: BasisRow) {
+    return (
+      <Flex gap={2} justify="end">
+        {row.kind === 'group' ? (
+          <Button
+            type="text"
             size="small"
-            aria-label={`Обовʼязковість «${row.documentTypeName}»`}
-            options={[
-              { value: 'required', label: 'Обовʼязкова' },
-              { value: 'optional', label: 'За бажанням' },
-            ]}
-            value={row.required ? 'required' : 'optional'}
-            onChange={(next) => setRequired(row.documentTypeId, next === 'required')}
+            icon={<EditOutlined />}
+            aria-label={`Редагувати «${row.documentTypeName}»`}
+            onClick={() => dialog.open(row.group)}
           />
-        ),
-    },
+        ) : null}
+        <Button
+          type="text"
+          size="small"
+          danger
+          icon={<DeleteOutlined />}
+          aria-label={`Прибрати «${row.documentTypeName}»`}
+          onClick={() => remove(row)}
+        />
+      </Flex>
+    );
+  }
+
+  // A narrow container keeps one wide column: the kind and the required flag sit under the name.
+  const columns: ColumnsType<BasisRow> = [
+    ...(isCompact
+      ? [
+          {
+            title: 'Вимога',
+            render: (_: unknown, row: BasisRow) => (
+              <Flex vertical gap={8}>
+                {requirementCell(row)}
+                <Flex gap={8} align="center" wrap>
+                  {kindCell(row)}
+                  {requiredCell(row)}
+                </Flex>
+              </Flex>
+            ),
+          },
+        ]
+      : [
+          { title: 'Поле в майстрі', render: (_: unknown, row: BasisRow) => requirementCell(row) },
+          { title: 'Вид', width: 150, render: (_: unknown, row: BasisRow) => kindCell(row) },
+          {
+            title: 'Обовʼязковість',
+            width: 220,
+            render: (_: unknown, row: BasisRow) => requiredCell(row),
+          },
+        ]),
     ...(disabled
       ? []
       : [
@@ -181,33 +227,13 @@ export function BasisDocumentRulesEditor({
             key: 'actions',
             width: 80,
             align: 'right' as const,
-            render: (_: unknown, row: BasisRow) => (
-              <Flex gap={2} justify="end">
-                {row.kind === 'group' ? (
-                  <Button
-                    type="text"
-                    size="small"
-                    icon={<EditOutlined />}
-                    aria-label={`Редагувати «${row.documentTypeName}»`}
-                    onClick={() => dialog.open(row.group)}
-                  />
-                ) : null}
-                <Button
-                  type="text"
-                  size="small"
-                  danger
-                  icon={<DeleteOutlined />}
-                  aria-label={`Прибрати «${row.documentTypeName}»`}
-                  onClick={() => remove(row)}
-                />
-              </Flex>
-            ),
+            render: (_: unknown, row: BasisRow) => actionsCell(row),
           },
         ]),
   ];
 
   return (
-    <Flex vertical gap={12}>
+    <Flex vertical gap={12} ref={containerRef}>
       <Flex justify="space-between" align="baseline" gap={16} wrap>
         <Typography.Text type="secondary">
           Поля, які зʼявляться в майстрі операції цього типу. Зміни діють на наступні проведення;

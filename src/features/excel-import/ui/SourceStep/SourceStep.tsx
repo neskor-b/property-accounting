@@ -14,6 +14,9 @@ import type { ImportFormValues } from '../../model/import-form';
 import type { StatementSource } from '../../model/useStatementSource';
 import { FieldSourceSelect } from '../FieldSourceSelect';
 
+/** Width of one sheet column in the preview; past what fits, the preview scrolls sideways. */
+const previewColumnWidth = 160;
+
 const Field = formFieldFor<ImportFormValues>();
 
 /** Fields each tool asks for; the rest are hidden, so a reconciliation never shows price or book. */
@@ -113,11 +116,15 @@ export function SourceStep({ mode, source }: SourceStepProps) {
           <Table
             size="small"
             pagination={false}
-            scroll={{ x: true }}
+            // A wide sheet scrolls sideways instead of squeezing every column to a sliver; the
+            // table still fills the card when the sheet is narrow.
+            scroll={{ x: file.headers.length * previewColumnWidth }}
             rowKey={(_, index) => String(index)}
             columns={file.headers.map((header, column) => ({
               title: `${column + 1}. ${header}`,
               dataIndex: column,
+              width: previewColumnWidth,
+              ellipsis: { showTitle: true },
             }))}
             dataSource={file.sampleRows.map((row) => ({ ...row }))}
           />

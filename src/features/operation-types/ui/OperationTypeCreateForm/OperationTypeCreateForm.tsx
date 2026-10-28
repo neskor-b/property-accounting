@@ -1,4 +1,4 @@
-import { Col, Flex, Form, Input, Radio, Row, theme, Typography } from 'antd';
+import { Flex, Form, Input, Radio, theme, Typography } from 'antd';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { formFieldFor, FormSection } from '../../../../renderer/lib/components';
@@ -103,39 +103,40 @@ export function OperationTypeCreateForm({
                       <Typography.Text type="secondary" strong>
                         {group.label}
                       </Typography.Text>
-                      <Row gutter={[8, 8]}>
+                      {/* Tiles wrap by the width of the form's own container, so a modal gets fewer per row. */}
+                      <Flex wrap gap={8}>
                         {group.primitives.map((primitive) => {
                           const isSelected = field.value === primitive;
                           return (
-                            <Col key={primitive} xs={24} sm={12} md={8}>
-                              <Radio
-                                value={primitive}
-                                style={{
-                                  display: 'flex',
-                                  alignItems: 'flex-start',
-                                  height: '100%',
-                                  margin: 0,
-                                  padding: token.paddingSM,
-                                  borderRadius: token.borderRadius,
-                                  border: `1px solid ${isSelected ? token.colorPrimary : token.colorBorderSecondary}`,
-                                  background: isSelected
-                                    ? token.colorPrimaryBg
-                                    : token.colorBgContainer,
-                                }}
-                              >
-                                <Flex vertical gap={2}>
-                                  <Typography.Text strong>
-                                    {primitiveLabel(primitive)}
-                                  </Typography.Text>
-                                  <Typography.Text type="secondary">
-                                    {primitiveHint(primitive)}
-                                  </Typography.Text>
-                                </Flex>
-                              </Radio>
-                            </Col>
+                            <Radio
+                              key={primitive}
+                              value={primitive}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'flex-start',
+                                flex: '1 1 200px',
+                                maxWidth: '100%',
+                                margin: 0,
+                                padding: token.paddingSM,
+                                borderRadius: token.borderRadius,
+                                border: `1px solid ${isSelected ? token.colorPrimary : token.colorBorderSecondary}`,
+                                background: isSelected
+                                  ? token.colorPrimaryBg
+                                  : token.colorBgContainer,
+                              }}
+                            >
+                              <Flex vertical gap={2}>
+                                <Typography.Text strong>
+                                  {primitiveLabel(primitive)}
+                                </Typography.Text>
+                                <Typography.Text type="secondary">
+                                  {primitiveHint(primitive)}
+                                </Typography.Text>
+                              </Flex>
+                            </Radio>
                           );
                         })}
-                      </Row>
+                      </Flex>
                     </Flex>
                   ))}
                 </Flex>
