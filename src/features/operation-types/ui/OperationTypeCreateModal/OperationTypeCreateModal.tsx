@@ -48,6 +48,7 @@ export function OperationTypeCreateModal({
       }
     >
       <OperationTypeCreateForm
+        layout="modal"
         formId={formId}
         fixedPrimitive={fixedPrimitive}
         onSubmit={onSubmit}

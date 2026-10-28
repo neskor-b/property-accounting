@@ -1,4 +1,5 @@
-import { Flex, Form, Input, Radio, theme, Typography } from 'antd';
+import { Divider, Flex, Form, Input, Radio, theme, Typography } from 'antd';
+import type { ReactNode } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { formFieldFor, FormSection } from '../../../../renderer/lib/components';
@@ -24,7 +25,33 @@ type OperationTypeCreateFormProps = {
   readonly fixedPrimitive?: OperationTypeCreateValues['primitive'];
   /** Saves the type; a rejection keeps the entered values and lands on a field or in a toast. */
   readonly onSubmit: (values: OperationTypeCreateValues) => Promise<void>;
+  /**
+   * `'page'` (default) puts each section's title beside its fields; `'modal'` puts it above them,
+   * so a window gives the fields its whole width.
+   */
+  readonly layout?: 'page' | 'modal';
 };
+
+type SectionProps = {
+  readonly title: ReactNode;
+  readonly description?: ReactNode;
+  readonly children: ReactNode;
+};
+
+/** A section of the form inside a window: title and description above the fields. */
+function StackedSection({ title, description, children }: SectionProps) {
+  return (
+    <section>
+      <Flex vertical gap={4} style={{ marginBottom: 12 }}>
+        <Typography.Title level={5} style={{ margin: 0 }}>
+          {title}
+        </Typography.Title>
+        {description ? <Typography.Text type="secondary">{description}</Typography.Text> : null}
+      </Flex>
+      {children}
+    </section>
+  );
+}
 
 /**
  * The fields of a new operation type (§5.1.1): name, mechanism chosen once, and the basis list,
@@ -35,7 +62,11 @@ export function OperationTypeCreateForm({
   formId,
   fixedPrimitive,
   onSubmit,
+  layout = 'page',
 }: OperationTypeCreateFormProps) {
+  const Section = layout === 'modal' ? StackedSection : FormSection;
+  // In a window the sections stack, so a line between them takes the place of FormSection's own.
+  const separator = layout === 'modal' ? <Divider style={{ margin: '16px 0' }} /> : null;
   const form = useForm<OperationTypeCreateValues>({
     resolver: zodResolver(operationTypeCreateSchema),
     defaultValues: {
@@ -65,7 +96,7 @@ export function OperationTypeCreateForm({
   return (
     <FormProvider {...form}>
       <Form id={formId} layout="vertical" onFinish={() => void form.handleSubmit(submit)()}>
-        <FormSection title="Назва">
+        <Section title="Назва">
           <Field name="name" id="operation-type-name">
             {(field) => (
               <Input
@@ -82,8 +113,9 @@ export function OperationTypeCreateForm({
               />
             )}
           </Field>
-        </FormSection>
-        <FormSection
+        </Section>
+        {separator}
+        <Section
           title="Механізм"
           description="Визначає, як операція змінить облік. Обирається один раз — після створення не змінюється."
         >
@@ -143,8 +175,9 @@ export function OperationTypeCreateForm({
               </Radio.Group>
             )}
           </Field>
-        </FormSection>
-        <FormSection
+        </Section>
+        {separator}
+        <Section
           title="Документи-підстави"
           description="Необовʼязково. Можна налаштувати й пізніше на картці типу."
         >
@@ -172,7 +205,7 @@ export function OperationTypeCreateForm({
               Перевірте назви переліків і виберіть від двох типів у кожному
             </Typography.Paragraph>
           ) : null}
-        </FormSection>
+        </Section>
       </Form>
     </FormProvider>
   );
