@@ -35,6 +35,8 @@ const documentTypeCreateRequestSchema = z.strictObject({
   name: z.string().trim().min(1),
   causesMovement: z.boolean(),
   requirements: documentTypeRequirementsSchema,
+  statusIds: z.array(identifierSchema).min(1).optional(),
+  finalStatusIds: z.array(identifierSchema).optional(),
 });
 const documentTypeRenameRequestSchema = z.strictObject({
   documentTypeId: identifierSchema,
@@ -71,6 +73,10 @@ const documentTypeUpdateRequestSchema = z.strictObject({
   finalStatusIds: z.array(identifierSchema),
 });
 
+/**
+ * A new type, optionally with its status route in order and the route's final steps, created in
+ * one transaction. Without `statusIds` the type starts with no route.
+ */
 export type DocumentTypeCreateRequest = z.infer<typeof documentTypeCreateRequestSchema>;
 export type DocumentTypeRenameRequest = z.infer<typeof documentTypeRenameRequestSchema>;
 export type DocumentTypeRequiredFieldsRequest = z.infer<

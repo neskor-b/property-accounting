@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type {
+  DocumentTypeCreateRequest,
   DocumentTypeDto,
   DocumentTypeStatusDto,
   DocumentTypeUpdateRequest,
@@ -47,6 +48,32 @@ export function documentTypeCardValues(
       statusIsActive: step.statusIsActive,
       isFinal: step.isFinal,
     })),
+  };
+}
+
+/** A new type's starting values: a basis document with every requisite required, no route yet. */
+export const documentTypeCreateDefaults: DocumentTypeCardValues = {
+  name: '',
+  causesMovement: true,
+  requirements: {
+    requiresNumber: true,
+    requiresDocumentDate: true,
+    requiresRegister: true,
+    requiresRegisterEntryNumber: true,
+  },
+  steps: [],
+};
+
+/** The values of a new type as the create command, route included. */
+export function documentTypeCreateRequest(
+  values: DocumentTypeCardValues,
+): DocumentTypeCreateRequest {
+  return {
+    name: values.name,
+    causesMovement: values.causesMovement,
+    requirements: values.requirements,
+    statusIds: values.steps.map((step) => step.statusId),
+    finalStatusIds: values.steps.filter((step) => step.isFinal).map((step) => step.statusId),
   };
 }
 

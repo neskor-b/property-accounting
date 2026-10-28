@@ -3,14 +3,12 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { Button, Empty, Flex, Table, Tag, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { ReactNode } from 'react';
-import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
 import type { DocumentTypeDto } from '../../../../shared/document-types/contract';
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, LoadingState } from '../../../../renderer/lib/components';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
-import { useCreateDocumentType, useDocumentTypes } from '../../api/document-type-api';
+import { useDocumentTypes } from '../../api/document-type-api';
 import { requirementsSummary } from '../../lib/requirements-summary';
-import { DocumentTypeCreateModal } from '../DocumentTypeCreateModal';
 import { DocumentTypeRowActions } from '../DocumentTypeRowActions';
 
 type DocumentTypeSectionProps = {
@@ -21,13 +19,10 @@ type DocumentTypeSectionProps = {
 
 export function DocumentTypeSection({ query, searchField, pagination }: DocumentTypeSectionProps) {
   const catalog = useDocumentTypes(true);
-  const creation = useCreateDocumentType();
   const navigate = useNavigate();
-  const creationModal = useModalTarget<true>();
 
   function openCreate(): void {
-    creation.reset();
-    creationModal.open(true);
+    void navigate({ to: '/document-types/new' });
   }
 
   if (catalog.isLoading) {
@@ -115,26 +110,6 @@ export function DocumentTypeSection({ query, searchField, pagination }: Document
         Назва, ознака руху, обовʼязкові реквізити й маршрут статусів редагуються на картці типу —
         відкрийте її назвою в переліку.
       </Typography.Text>
-      <DocumentTypeCreateModal
-        key={creationModal.session}
-        open={creationModal.target !== null}
-        confirmLoading={creation.isPending}
-        onSubmit={async (values) => {
-          const created = await creation.mutateAsync({
-            name: values.name,
-            causesMovement: values.causesMovement,
-            requirements: values.requirements,
-          });
-          // Second phase: `create` does not accept statuses, and §5.2 forbids a type without statuses, so
-          // the screen leads to the card, where the «route not configured» state is visible at once.
-          creationModal.close();
-          await navigate({
-            to: '/document-types/$documentTypeId',
-            params: { documentTypeId: created.id },
-          });
-        }}
-        onCancel={creationModal.close}
-      />
     </section>
   );
 }

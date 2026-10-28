@@ -229,6 +229,68 @@ describe('document type configuration', () => {
     ).toMatchObject({ ok: false, error: { code: 'STATUS_CONFIGURATION_NOT_FOUND' } });
   });
 
+  describe('creating a type with its route', () => {
+    const requirements = {
+      requiresNumber: true,
+      requiresDocumentDate: true,
+      requiresRegister: false,
+      requiresRegisterEntryNumber: false,
+    };
+
+    it('creates the type with the route in order and its final step', async () => {
+      const created = await service.create({
+        name: 'Довідка',
+        causesMovement: false,
+        requirements,
+        statusIds: ['drafted', 'closed'],
+        finalStatusIds: ['closed'],
+      });
+      expect(created.ok).toBe(true);
+      if (!created.ok) return;
+
+      const route = await queries.listStatuses({
+        documentTypeId: created.value.id,
+        includeInactive: true,
+      });
+      expect(
+        route.ok && route.value.map((step) => [step.statusId, step.sortOrder, step.isFinal]),
+      ).toEqual([
+        ['drafted', 0, false],
+        ['closed', 1, true],
+      ]);
+    });
+
+    it('creates nothing when a final step is not on the route', async () => {
+      const before = await queries.list({ includeInactive: true });
+
+      expect(
+        await service.create({
+          name: 'Довідка',
+          causesMovement: false,
+          requirements,
+          statusIds: ['drafted'],
+          finalStatusIds: ['closed'],
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'STATUS_CONFIGURATION_NOT_FOUND' } });
+      expect(await queries.list({ includeInactive: true })).toEqual(before);
+    });
+
+    it('creates nothing when the route names an unknown status', async () => {
+      const before = await queries.list({ includeInactive: true });
+
+      expect(
+        await service.create({
+          name: 'Довідка',
+          causesMovement: false,
+          requirements,
+          statusIds: ['drafted', 'no-such-status'],
+          finalStatusIds: [],
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'STATUS_CONFIGURATION_NOT_FOUND' } });
+      expect(await queries.list({ includeInactive: true })).toEqual(before);
+    });
+  });
+
   describe('saving the whole card at once', () => {
     const requirements = {
       requiresNumber: false,

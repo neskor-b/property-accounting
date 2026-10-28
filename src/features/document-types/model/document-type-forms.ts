@@ -14,10 +14,3 @@ export const documentTypeRequirementsSchema = z.object({
 });
 
 export type DocumentTypeRequirementsValues = z.infer<typeof documentTypeRequirementsSchema>;
-
-export const documentTypeCreateSchema = documentTypeNameSchema.extend({
-  causesMovement: z.boolean(),
-  requirements: documentTypeRequirementsSchema,
-});
-
-export type DocumentTypeCreateValues = z.infer<typeof documentTypeCreateSchema>;

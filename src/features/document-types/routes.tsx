@@ -1,8 +1,9 @@
 import { type AnyRoute, createRoute } from '@tanstack/react-router';
 import { DocumentTypeCardPage } from './pages/DocumentTypeCardPage';
+import { DocumentTypeCreatePage } from './pages/DocumentTypeCreatePage';
 
-// The feature has no navigation item: the type card is reachable only from the «Типи документів» tab
-// of the settings screen, which is already in the menu.
+// The feature has no navigation item: the create screen and the type card are reachable only from
+// the «Типи документів» tab of the settings screen, which is already in the menu.
 export function createDocumentTypeRoutes<TParent extends AnyRoute>(parentRoute: TParent) {
   const cardRoute = createRoute({
     getParentRoute: () => parentRoute,
@@ -11,5 +12,12 @@ export function createDocumentTypeRoutes<TParent extends AnyRoute>(parentRoute: 
     component: DocumentTypeCardPage,
   });
 
-  return [cardRoute] as const;
+  const newTypeRoute = createRoute({
+    getParentRoute: () => parentRoute,
+    path: '/document-types/new',
+    staticData: { screenLabel: 'Новий тип документа', sectionKey: 'settings' },
+    component: DocumentTypeCreatePage,
+  });
+
+  return [newTypeRoute, cardRoute] as const;
 }

@@ -36,6 +36,11 @@ const statusNotFound: DocumentTypeFailure = {
   message: 'Статус не знайдено',
 };
 
+const statusInUse: DocumentTypeFailure = {
+  code: 'STATUS_CONFIGURATION_IN_USE',
+  message: 'Статус використовується документом і не може бути прибраний',
+};
+
 /**
  * Tier 2. The document type is the configurable justification of a movement. `causesMovement` is
  * deliberately locked once the type has backed a posted operation: history would otherwise point
@@ -55,6 +60,15 @@ export class DocumentTypeCommands<Transaction = unknown> {
     return this.runForType((transaction) => {
       const name = this.checkName(transaction, { name: request.name, exceptId: null });
       if (!name.ok) return name;
+      const route =
+        request.statusIds === undefined
+          ? null
+          : this.checkNewRoute(transaction, {
+              statusIds: request.statusIds,
+              finalStatusIds: request.finalStatusIds ?? [],
+            });
+      if (route !== null && !route.ok) return route;
+
       const id = this.system.createId();
       this.documentTypes.insert(transaction, {
         id,
@@ -62,6 +76,13 @@ export class DocumentTypeCommands<Transaction = unknown> {
         causesMovement: request.causesMovement,
         requirements: request.requirements,
       });
+      if (route !== null) {
+        this.writeRoute(transaction, {
+          documentTypeId: id,
+          statusIds: route.value,
+          finalStatusIds: request.finalStatusIds ?? [],
+        });
+      }
       return this.stored(transaction, id);
     });
   }
@@ -192,16 +213,15 @@ export class DocumentTypeCommands<Transaction = unknown> {
           causesMovement: request.causesMovement,
         });
         if (!movement.ok) return movement;
-        const route = validateStatusRoute(request.statusIds);
+        const route = this.checkNewRoute(transaction, request);
         if (!route.ok) return route;
-        const checked = this.checkRoute(transaction, {
-          documentTypeId: id,
-          statusIds: route.value,
-        });
-        if (!checked.ok) return checked;
-        const finalIds = new Set(request.finalStatusIds);
-        if (request.finalStatusIds.some((statusId) => !route.value.includes(statusId))) {
-          return err(statusNotFound);
+        if (
+          this.documentTypes.hasDocumentsOutsideRoute(transaction, {
+            documentTypeId: id,
+            statusIds: route.value,
+          })
+        ) {
+          return err(statusInUse);
         }
 
         this.documentTypes.rename(transaction, { id, name: name.value });
@@ -210,17 +230,11 @@ export class DocumentTypeCommands<Transaction = unknown> {
           causesMovement: request.causesMovement,
         });
         this.documentTypes.setRequirements(transaction, { id, requirements: request.requirements });
-        this.documentTypes.replaceStatusRoute(transaction, {
+        this.writeRoute(transaction, {
           documentTypeId: id,
           statusIds: route.value,
+          finalStatusIds: request.finalStatusIds,
         });
-        for (const statusId of route.value) {
-          this.documentTypes.setStatusFinality(transaction, {
-            documentTypeId: id,
-            statusId,
-            isFinal: finalIds.has(statusId),
-          });
-        }
         const documentType = this.stored(transaction, id);
         if (!documentType.ok) return documentType;
         return ok({
@@ -277,13 +291,49 @@ export class DocumentTypeCommands<Transaction = unknown> {
       ids: input.statusIds,
     });
     if (existing.length !== input.statusIds.length) return err(statusNotFound);
-    if (this.documentTypes.hasDocumentsOutsideRoute(transaction, input)) {
-      return err({
-        code: 'STATUS_CONFIGURATION_IN_USE',
-        message: 'Статус використовується документом і не може бути прибраний',
+    if (this.documentTypes.hasDocumentsOutsideRoute(transaction, input)) return err(statusInUse);
+    return ok(undefined);
+  }
+
+  /**
+   * A route as a card or a new type submits it: no repeated status, every status exists, every
+   * final step is on the route. Whether documents block it is the caller's check.
+   */
+  private checkNewRoute(
+    transaction: Transaction,
+    input: { readonly statusIds: readonly string[]; readonly finalStatusIds: readonly string[] },
+  ): Result<readonly string[], DocumentTypeFailure> {
+    const route = validateStatusRoute(input.statusIds);
+    if (!route.ok) return route;
+    const existing = this.documentTypes.listExistingStatusIds(transaction, { ids: route.value });
+    if (existing.length !== route.value.length) return err(statusNotFound);
+    if (input.finalStatusIds.some((statusId) => !route.value.includes(statusId))) {
+      return err(statusNotFound);
+    }
+    return route;
+  }
+
+  /** Writes the route in order and sets every step's finality; a step not listed is non-final. */
+  private writeRoute(
+    transaction: Transaction,
+    input: {
+      readonly documentTypeId: string;
+      readonly statusIds: readonly string[];
+      readonly finalStatusIds: readonly string[];
+    },
+  ): void {
+    const finalIds = new Set(input.finalStatusIds);
+    this.documentTypes.replaceStatusRoute(transaction, {
+      documentTypeId: input.documentTypeId,
+      statusIds: input.statusIds,
+    });
+    for (const statusId of input.statusIds) {
+      this.documentTypes.setStatusFinality(transaction, {
+        documentTypeId: input.documentTypeId,
+        statusId,
+        isFinal: finalIds.has(statusId),
       });
     }
-    return ok(undefined);
   }
 
   private runForType(
