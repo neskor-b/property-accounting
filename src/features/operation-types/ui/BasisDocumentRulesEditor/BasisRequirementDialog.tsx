@@ -99,9 +99,12 @@ export function BasisRequirementDialog({
       title={target.kind === 'group' ? 'Один із переліку' : 'Конкретний тип документа'}
       onCancel={onClose}
       footer={null}
+      afterOpenChange={(open) => {
+        if (open) form.setFocus(target.kind === 'single' ? 'documentTypeId' : 'name');
+      }}
     >
       <FormProvider {...form}>
-        <Form layout="vertical" component="div">
+        <Form layout="vertical" onFinish={() => void form.handleSubmit(submit)()}>
           {target.kind === 'single' ? (
             <>
               <Field name="documentTypeId" id="basis-rule-type" label="Тип документа" required>
@@ -208,7 +211,7 @@ export function BasisRequirementDialog({
           )}
           <Flex justify="end" gap={8}>
             <Button onClick={onClose}>Скасувати</Button>
-            <Button type="primary" onClick={() => void form.handleSubmit(submit)()}>
+            <Button type="primary" htmlType="submit">
               Застосувати
             </Button>
           </Flex>
