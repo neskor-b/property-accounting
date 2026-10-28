@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { compareBasisDocuments } from '../../../../shared/operation-types/basis-document-order';
 import { Flex, Tag, Tooltip, Typography } from 'antd';
 import type {
   OperationTypeBasisDocumentDto,
@@ -13,51 +14,66 @@ type BasisDocumentsCellProps = {
   readonly basisDocuments: readonly OperationTypeBasisDocumentDto[];
 };
 
-function ruleText(rule: OperationTypeBasisDocumentDto): string {
-  return rule.required ? `${rule.documentTypeName} · обовʼязк.` : rule.documentTypeName;
-}
-
 /**
  * The «Документи-підстави» cell of the operation types table: a tag per type, a required one in bold
  * with «обовʼязк.» so the flag does not rest on colour alone; past three, «+N» with a tooltip naming
- * the whole list; an empty list reads «Без підстав».
+ * the remaining requirements; an empty list reads «Без підстав».
  */
 export function BasisDocumentsCell({ basisDocuments, groups }: BasisDocumentsCellProps) {
   const [tooltipOpen, setTooltipOpen] = useState(false);
   if (basisDocuments.length === 0 && groups.length === 0) {
     return <Typography.Text type="secondary">Без підстав</Typography.Text>;
   }
-  const hidden = basisDocuments.length - visibleCount;
+  const requirements = [
+    ...basisDocuments.map((rule) => ({
+      ...rule,
+      key: `single-${rule.documentTypeId}`,
+      summary: rule.required ? `${rule.documentTypeName} · обовʼязк.` : rule.documentTypeName,
+      detail: null,
+    })),
+    ...groups.map((group) => ({
+      documentTypeId: group.id,
+      documentTypeName: group.name,
+      required: true,
+      key: `group-${group.id}`,
+      summary: `${group.name} · Один із переліку · рівно один`,
+      detail: group.documentTypes.map((type) => type.documentTypeName).join(', '),
+    })),
+  ].sort(compareBasisDocuments);
+  const hidden = requirements.length - visibleCount;
   return (
     <Flex wrap gap={4}>
-      {groups.map((group) => (
-        <Tooltip
-          key={group.id}
-          title={group.documentTypes.map((type) => type.documentTypeName).join(', ')}
-        >
-          <Tag style={{ whiteSpace: 'normal' }}>{group.name} · Один із переліку · рівно один</Tag>
+      {requirements.slice(0, visibleCount).map((requirement) => (
+        <Tooltip key={requirement.key} title={requirement.detail} trigger={['hover', 'focus']}>
+          <Tag
+            tabIndex={requirement.detail === null ? undefined : 0}
+            style={{ whiteSpace: 'normal' }}
+          >
+            {requirement.required ? (
+              <Typography.Text strong>{requirement.summary}</Typography.Text>
+            ) : (
+              requirement.summary
+            )}
+          </Tag>
         </Tooltip>
-      ))}
-      {basisDocuments.slice(0, visibleCount).map((rule) => (
-        <Tag key={rule.documentTypeId} style={{ whiteSpace: 'normal' }}>
-          {rule.required ? (
-            <>
-              <Typography.Text strong>{rule.documentTypeName}</Typography.Text> · обовʼязк.
-            </>
-          ) : (
-            rule.documentTypeName
-          )}
-        </Tag>
       ))}
       {hidden > 0 ? (
         <Tooltip
-          title={basisDocuments.map(ruleText).join(', ')}
+          title={requirements
+            .slice(visibleCount)
+            .map((requirement) =>
+              requirement.detail
+                ? `${requirement.summary}: ${requirement.detail}`
+                : requirement.summary,
+            )
+            .join('; ')}
           trigger={['hover', 'focus']}
           open={tooltipOpen}
           onOpenChange={setTooltipOpen}
         >
           <Tag
             tabIndex={0}
+            aria-label={`Ще ${hidden} підстав`}
             onKeyDown={(event) => {
               if (event.key === 'Escape') {
                 event.stopPropagation();

@@ -340,11 +340,12 @@ describe('schema migrations', () => {
     expect(sqlite.prepare('SELECT * FROM operation_type_basis_groups').all()).toEqual([]);
     sqlite.exec(`INSERT INTO operation_type_basis_groups VALUES ('type-a', 'g', 'Підстава');
       INSERT INTO operation_type_basis_group_types VALUES ('type-a', 'g', 'dt-1');`);
+    sqlite.exec("INSERT INTO document_types (id, name) VALUES ('dt-unused', 'Інший акт')");
     expect(() =>
       sqlite.exec(
-        "INSERT INTO operation_type_basis_group_types VALUES ('type-a', 'missing', 'dt-1')",
+        "INSERT INTO operation_type_basis_group_types VALUES ('type-a', 'missing', 'dt-unused')",
       ),
-    ).toThrow();
+    ).toThrow('FOREIGN KEY constraint failed');
     expect(sqlite.pragma('foreign_key_check')).toEqual([]);
     sqlite.exec("DELETE FROM operation_type_basis_groups WHERE id = 'g'");
     expect(sqlite.prepare('SELECT * FROM operation_type_basis_group_types').all()).toEqual([]);

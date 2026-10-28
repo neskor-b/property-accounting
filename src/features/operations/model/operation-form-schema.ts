@@ -39,6 +39,10 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
       // operation type at posting time (§6.2), so the schema does not duplicate that check: the
       // form only marks the fields.
       basisDocuments: z.record(z.string(), z.string()),
+      // Empty RHF focus anchors may remain after a type change; they are not selections.
+      basisDocumentsGroupFields: z
+        .record(z.string().regex(/^[a-zA-Z0-9_-]+$/), z.literal(''))
+        .optional(),
       note: z.string(),
       sourceLocationId: z.string(),
       sourcePersonId: z.string(),
@@ -145,6 +149,11 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
           });
         }
       });
+    })
+    .transform(({ basisDocumentsGroupFields, ...values }) => {
+      // Strict validation accepts only the declared empty UI record, then omits it from output.
+      void basisDocumentsGroupFields;
+      return values;
     });
 }
 

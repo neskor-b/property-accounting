@@ -14,6 +14,10 @@ export const inventoryCreateSchema = inventoryDetailsFormSchema
     operationTypeId: z.string(),
     // Document type id → chosen document id; posting checks which are required (§6.2).
     basisDocuments: z.record(z.string(), z.string()),
+    // Empty RHF focus anchors may remain after a type change; they are not selections.
+    basisDocumentsGroupFields: z
+      .record(z.string().regex(/^[a-zA-Z0-9_-]+$/), z.literal(''))
+      .optional(),
     attachedDocumentId: z.string(),
     locationId: z.string(),
     personId: z.string(),
@@ -61,6 +65,11 @@ export const inventoryCreateSchema = inventoryDetailsFormSchema
         message: 'Кількість має бути більшою за нуль',
       });
     }
+  })
+  .transform(({ basisDocumentsGroupFields, ...values }) => {
+    // Strict validation accepts only the declared empty UI record, then omits it from output.
+    void basisDocumentsGroupFields;
+    return values;
   });
 
 export type InventoryCreateFormInput = z.input<typeof inventoryCreateSchema>;
