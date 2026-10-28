@@ -1,4 +1,4 @@
-import { Flex, Form, Input, Modal, Radio, Typography } from 'antd';
+import { Flex, Form, Input, Modal, Radio, Space, Typography } from 'antd';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { formFieldFor, FormSection } from '../../../../renderer/lib/components';
@@ -117,10 +117,12 @@ export function OperationTypeCreateModal({
                         <Typography.Text type="secondary">{group.label}</Typography.Text>
                         {group.primitives.map((primitive) => (
                           <Radio key={primitive} value={primitive}>
-                            {primitiveLabel(primitive)}
-                            <Typography.Text type="secondary">
-                              {primitiveHint(primitive)}
-                            </Typography.Text>
+                            <Space size={8}>
+                              {primitiveLabel(primitive)}
+                              <Typography.Text type="secondary">
+                                {primitiveHint(primitive)}
+                              </Typography.Text>
+                            </Space>
                           </Radio>
                         ))}
                       </Flex>
