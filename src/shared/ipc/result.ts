@@ -31,6 +31,9 @@ export type PublicErrorCode =
   | 'REFERENCE_NOT_FOUND'
   | 'REFERENCE_INACTIVE'
   | 'BASIS_DOCUMENT_REQUIRED'
+  | 'BASIS_DOCUMENT_GROUP_REQUIRED'
+  | 'BASIS_DOCUMENT_GROUP_MULTIPLE'
+  | 'BASIS_DOCUMENT_CONFIGURATION_INVALID'
   | 'OPERATION_TYPE_NOT_FOUND'
   | 'OPERATION_TYPE_NAME_TAKEN'
   | 'OPERATION_TYPE_PRIMITIVE_LOCKED'
@@ -155,6 +158,17 @@ export type TemplateMarkupIssueDto = {
 
 export type PublicError =
   | {
+      readonly code: 'BASIS_DOCUMENT_GROUP_REQUIRED';
+      readonly message: string;
+      readonly basisGroupIds: readonly string[];
+    }
+  | {
+      readonly code: 'BASIS_DOCUMENT_GROUP_MULTIPLE';
+      readonly message: string;
+      readonly basisGroupId: string;
+      readonly documentTypeIds: readonly string[];
+    }
+  | {
       readonly code: Exclude<
         PublicErrorCode,
         | 'DOCUMENT_HAS_OPERATIONS'
@@ -163,6 +177,8 @@ export type PublicError =
         | 'TEMPLATE_MARKUP_INVALID'
         | 'GENERATION_VALUES_INVALID'
         | 'BASIS_DOCUMENT_REQUIRED'
+        | 'BASIS_DOCUMENT_GROUP_REQUIRED'
+        | 'BASIS_DOCUMENT_GROUP_MULTIPLE'
         | 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED'
         | 'BASIS_DOCUMENT_TYPE_DUPLICATE'
         | 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT'

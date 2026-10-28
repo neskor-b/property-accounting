@@ -166,6 +166,24 @@ export const schemaMigrations: readonly SchemaMigration[] = [
       ALTER TABLE operations DROP COLUMN document_id;
     `,
   },
+  {
+    from: 12,
+    sql: `
+      CREATE TABLE operation_type_basis_groups (
+        operation_type_id TEXT NOT NULL REFERENCES operation_types(id) ON DELETE CASCADE,
+        id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        PRIMARY KEY (operation_type_id, id)
+      );
+      CREATE TABLE operation_type_basis_group_types (
+        operation_type_id TEXT NOT NULL,
+        group_id TEXT NOT NULL,
+        document_type_id TEXT NOT NULL REFERENCES document_types(id),
+        PRIMARY KEY (operation_type_id, document_type_id),
+        FOREIGN KEY (operation_type_id, group_id) REFERENCES operation_type_basis_groups(operation_type_id, id) ON DELETE CASCADE
+      );
+`,
+  },
 ];
 
 /** Whether a stamp is within the chain: the oldest migratable one up to the current one. */

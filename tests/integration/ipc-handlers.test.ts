@@ -3540,6 +3540,17 @@ describe('main-process IPC handlers', () => {
       message: 'Для цього типу документа вимкнено можливість бути підставою операції',
       documentTypeId: 'request',
     },
+    {
+      code: 'BASIS_DOCUMENT_GROUP_REQUIRED' as const,
+      message: 'Не додано Передача',
+      basisGroupIds: ['g', 'other'],
+    },
+    {
+      code: 'BASIS_DOCUMENT_GROUP_MULTIPLE' as const,
+      message: 'Передача: рівно один',
+      basisGroupId: 'g',
+      documentTypeIds: ['a', 'b'],
+    },
   ])('passes the document types of $code across the boundary', async (failure) => {
     const services = createStubIpcServices();
     services.operations.post = async () => ({ ok: false, error: failure });

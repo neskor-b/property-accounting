@@ -1,6 +1,10 @@
 import type { Result } from '../../domain/result';
 import type { MovementPrimitive } from '../../shared/operations/movement';
-import type { BasisDocumentRule, OperationTypeDto } from '../../shared/operation-types/contract';
+import type {
+  BasisDocumentGroupRule,
+  BasisDocumentRule,
+  OperationTypeDto,
+} from '../../shared/operation-types/contract';
 import type { StorageFailure } from '../storage-failure';
 import type { OperationTypeNotFound } from './failures';
 
@@ -41,7 +45,11 @@ export interface OperationTypeWriter<Transaction> {
   /** Replaces the whole basis list of the type. */
   replaceBasisDocuments(
     transaction: Transaction,
-    input: { readonly id: string; readonly basisDocuments: readonly BasisDocumentRule[] },
+    input: {
+      readonly id: string;
+      readonly basisDocuments: readonly BasisDocumentRule[];
+      readonly basisDocumentGroups: readonly BasisDocumentGroupRule[];
+    },
   ): void;
 }
 

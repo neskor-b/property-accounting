@@ -310,6 +310,50 @@ describe('schema migrations', () => {
     fresh.close();
   });
 
+  it('restores a populated stamp-12 database without rewriting singles or operation bases', () => {
+    createSchema5Database(sqlite);
+    migrateSchema(
+      sqlite,
+      schemaMigrations.filter((step) => step.from < 10),
+    );
+    sqlite.exec(`INSERT INTO document_types (id, name) VALUES ('dt-1', 'Акт');
+      INSERT INTO operation_types (id, name, primitive, basis_document_required) VALUES ('type-a', 'Рух', 'INCOMING', 1);
+      INSERT INTO operation_type_document_types (operation_type_id, document_type_id) VALUES ('type-a', 'dt-1');
+      ${basisFixtureSql}`);
+    migrateSchema(
+      sqlite,
+      schemaMigrations.filter((step) => step.from < 12),
+    );
+    expect(readSchemaStamp(sqlite)).toBe(12);
+    const before = {
+      counts: counts(sqlite),
+      bases: basisRows(),
+      singles: sqlite.prepare('SELECT * FROM operation_type_document_types').all(),
+    };
+    createSchema(sqlite);
+    expect(readSchemaStamp(sqlite)).toBe(13);
+    expect({
+      counts: counts(sqlite),
+      bases: basisRows(),
+      singles: sqlite.prepare('SELECT * FROM operation_type_document_types').all(),
+    }).toEqual(before);
+    expect(sqlite.prepare('SELECT * FROM operation_type_basis_groups').all()).toEqual([]);
+    sqlite.exec(`INSERT INTO operation_type_basis_groups VALUES ('type-a', 'g', 'Підстава');
+      INSERT INTO operation_type_basis_group_types VALUES ('type-a', 'g', 'dt-1');`);
+    expect(() =>
+      sqlite.exec(
+        "INSERT INTO operation_type_basis_group_types VALUES ('type-a', 'missing', 'dt-1')",
+      ),
+    ).toThrow();
+    expect(sqlite.pragma('foreign_key_check')).toEqual([]);
+    sqlite.exec("DELETE FROM operation_type_basis_groups WHERE id = 'g'");
+    expect(sqlite.prepare('SELECT * FROM operation_type_basis_group_types').all()).toEqual([]);
+    const fresh = new BetterSqlite3(':memory:');
+    createSchema(fresh);
+    expect(normalizedSchema(sqlite)).toEqual(normalizedSchema(fresh));
+    fresh.close();
+  });
+
   it('restores a stamp-10 backup with its basis documents and required flag', () => {
     createSchema5Database(sqlite);
     migrateSchema(
@@ -389,7 +433,7 @@ describe('schema migrations', () => {
     createSchema(sqlite);
 
     expect(readSchemaStamp(sqlite)).toBe(SCHEMA_STAMP);
-    expect(SCHEMA_STAMP).toBe(12);
+    expect(SCHEMA_STAMP).toBe(13);
     expect({
       attributes: attributeRows(),
       documents: documentRows(),
@@ -427,8 +471,9 @@ describe('schema migrations', () => {
   });
 
   it('supports exactly the stamps the chain brings to the current schema', () => {
-    expect([4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(isSupportedSchemaStamp)).toEqual([
+    expect([4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(isSupportedSchemaStamp)).toEqual([
       false,
+      true,
       true,
       true,
       true,

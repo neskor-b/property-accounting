@@ -1,6 +1,7 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import type {
   OperationTypeBasisDocumentDto,
+  OperationTypeBasisDocumentGroupDto,
   OperationTypeDto,
 } from '../../../shared/operation-types/contract';
 import type { MovementPrimitive } from '../../../shared/operations/movement';
@@ -23,12 +24,14 @@ const selectColumns = `id,
 function toDto(
   row: OperationTypeRow,
   basisDocuments: readonly OperationTypeBasisDocumentDto[],
+  basisDocumentGroups: readonly OperationTypeBasisDocumentGroupDto[],
 ): OperationTypeDto {
   return {
     id: row.id,
     name: row.name,
     primitive: row.primitive,
     basisDocuments,
+    basisDocumentGroups,
     isActive: row.isActive === 1,
     updatedAt: row.updatedAt,
   };
@@ -74,7 +77,11 @@ export function selectOperationType(
        WHERE requirement.operation_type_id = ?`,
     )
     .all(id) as BasisDocumentRow[];
-  return toDto(row, basisDocuments.map(toBasisDocument).sort(compareBasisDocuments));
+  return toDto(
+    row,
+    basisDocuments.map(toBasisDocument).sort(compareBasisDocuments),
+    selectGroups(sqlite).get(id) ?? [],
+  );
 }
 
 /** Types ordered by name, each with its basis list; deactivated ones only on request. */
@@ -106,7 +113,64 @@ export function selectOperationTypes(
       basisByOperationType.set(basisRow.operationTypeId, [toBasisDocument(basisRow)]);
     }
   }
+  const groups = selectGroups(sqlite);
   return rows.map((row) =>
-    toDto(row, (basisByOperationType.get(row.id) ?? []).sort(compareBasisDocuments)),
+    toDto(
+      row,
+      (basisByOperationType.get(row.id) ?? []).sort(compareBasisDocuments),
+      groups.get(row.id) ?? [],
+    ),
   );
+}
+
+function selectGroups(
+  sqlite: BetterSqlite3.Database,
+): ReadonlyMap<string, readonly OperationTypeBasisDocumentGroupDto[]> {
+  const rows = sqlite
+    .prepare(
+      `SELECT groups.operation_type_id AS operationTypeId, groups.id, groups.name,
+    types.id AS documentTypeId, types.name AS documentTypeName, types.is_active AS documentTypeIsActive
+    FROM operation_type_basis_groups AS groups
+    JOIN operation_type_basis_group_types AS members ON members.operation_type_id = groups.operation_type_id AND members.group_id = groups.id
+    JOIN document_types AS types ON types.id = members.document_type_id`,
+    )
+    .all() as {
+    operationTypeId: string;
+    id: string;
+    name: string;
+    documentTypeId: string;
+    documentTypeName: string;
+    documentTypeIsActive: number;
+  }[];
+  const result = new Map<
+    string,
+    { id: string; name: string; documentTypes: Omit<OperationTypeBasisDocumentDto, 'required'>[] }[]
+  >();
+  for (const row of rows) {
+    const groups = result.get(row.operationTypeId) ?? [];
+    let group = groups.find((group) => group.id === row.id);
+    if (!group) {
+      group = { id: row.id, name: row.name, documentTypes: [] };
+      groups.push(group);
+    }
+    group.documentTypes.push({
+      documentTypeId: row.documentTypeId,
+      documentTypeName: row.documentTypeName,
+      documentTypeIsActive: row.documentTypeIsActive === 1,
+    });
+    result.set(row.operationTypeId, groups);
+  }
+  for (const groups of result.values()) {
+    groups.sort((a, b) =>
+      compareBasisDocuments(
+        { documentTypeId: a.id, documentTypeName: a.name, required: true },
+        { documentTypeId: b.id, documentTypeName: b.name, required: true },
+      ),
+    );
+    for (const group of groups)
+      group.documentTypes.sort((a, b) =>
+        compareBasisDocuments({ ...a, required: true }, { ...b, required: true }),
+      );
+  }
+  return result;
 }

@@ -3,7 +3,11 @@ import type {
   DocumentTypeState,
   OperationTypeWriter,
 } from '../../../application/operation-types/ports';
-import type { BasisDocumentRule, OperationTypeDto } from '../../../shared/operation-types/contract';
+import type {
+  BasisDocumentGroupRule,
+  BasisDocumentRule,
+  OperationTypeDto,
+} from '../../../shared/operation-types/contract';
 import type { MovementPrimitive } from '../../../shared/operations/movement';
 import { selectOperationType } from './select-operation-types';
 
@@ -86,8 +90,25 @@ export class SqliteOperationTypeWriter implements OperationTypeWriter<BetterSqli
 
   public replaceBasisDocuments(
     transaction: BetterSqlite3.Database,
-    input: { readonly id: string; readonly basisDocuments: readonly BasisDocumentRule[] },
+    input: {
+      readonly id: string;
+      readonly basisDocuments: readonly BasisDocumentRule[];
+      readonly basisDocumentGroups: readonly BasisDocumentGroupRule[];
+    },
   ): void {
+    transaction
+      .prepare('DELETE FROM operation_type_basis_groups WHERE operation_type_id = ?')
+      .run(input.id);
+    const insertGroup = transaction.prepare(
+      'INSERT INTO operation_type_basis_groups (operation_type_id, id, name) VALUES (?, ?, ?)',
+    );
+    const insertMember = transaction.prepare(
+      'INSERT INTO operation_type_basis_group_types (operation_type_id, group_id, document_type_id) VALUES (?, ?, ?)',
+    );
+    for (const group of input.basisDocumentGroups) {
+      insertGroup.run(input.id, group.id, group.name.trim());
+      for (const typeId of group.documentTypeIds) insertMember.run(input.id, group.id, typeId);
+    }
     transaction
       .prepare('DELETE FROM operation_type_document_types WHERE operation_type_id = ?')
       .run(input.id);

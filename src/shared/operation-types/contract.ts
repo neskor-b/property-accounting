@@ -12,12 +12,26 @@ export type OperationTypeBasisDocumentDto = {
   readonly required: boolean;
 };
 
+/** One required alternative field and the document types that may satisfy it. */
+export type OperationTypeBasisDocumentGroupDto = {
+  readonly id: string;
+  readonly name: string;
+  readonly documentTypes: readonly Omit<OperationTypeBasisDocumentDto, 'required'>[];
+};
+/** A replacement alternative requirement; ids remain stable across edits. */
+export type BasisDocumentGroupRule = {
+  readonly id: string;
+  readonly name: string;
+  readonly documentTypeIds: readonly string[];
+};
+
 /** A configurable operation type: a name bound to one of the five movement mechanisms. */
 export type OperationTypeDto = {
   readonly id: string;
   readonly name: string;
   readonly primitive: MovementPrimitive;
   readonly basisDocuments: readonly OperationTypeBasisDocumentDto[];
+  readonly basisDocumentGroups: readonly OperationTypeBasisDocumentGroupDto[];
   readonly isActive: boolean;
   readonly updatedAt: string;
 };
@@ -29,19 +43,49 @@ const basisDocumentRulesSchema = z
     (rules) => new Set(rules.map((rule) => rule.documentTypeId)).size === rules.length,
     'Тип документа повторюється',
   );
-const operationTypeCreateRequestSchema = z.strictObject({
-  name: z.string().trim().min(1),
-  primitive: movementPrimitiveSchema,
-  basisDocuments: basisDocumentRulesSchema,
-});
+const basisDocumentGroupsSchema = z
+  .array(
+    z.strictObject({
+      id: identifierSchema.regex(/^[a-zA-Z0-9_-]+$/),
+      name: z.string().trim().min(1).max(200),
+      documentTypeIds: z.array(identifierSchema).min(2).max(maxBasisDocumentTypes),
+    }),
+  )
+  .max(25);
+const validConfiguration = (input: {
+  basisDocuments: readonly { documentTypeId: string }[];
+  basisDocumentGroups?: readonly BasisDocumentGroupRule[];
+}): boolean => {
+  const groups = input.basisDocumentGroups ?? [];
+  const ids = [
+    ...input.basisDocuments.map((rule) => rule.documentTypeId),
+    ...groups.flatMap((group) => group.documentTypeIds),
+  ];
+  return (
+    ids.length <= maxBasisDocumentTypes &&
+    new Set(ids).size === ids.length &&
+    new Set(groups.map((group) => group.id)).size === groups.length
+  );
+};
+const operationTypeCreateRequestSchema = z
+  .strictObject({
+    name: z.string().trim().min(1),
+    primitive: movementPrimitiveSchema,
+    basisDocuments: basisDocumentRulesSchema,
+    basisDocumentGroups: basisDocumentGroupsSchema.optional(),
+  })
+  .refine(validConfiguration, 'Тип документа або перелік повторюється чи перевищено ліміт підстав');
 const operationTypeRenameRequestSchema = z.strictObject({
   operationTypeId: identifierSchema,
   name: z.string().trim().min(1),
 });
-const operationTypeBasisDocumentsRequestSchema = z.strictObject({
-  operationTypeId: identifierSchema,
-  basisDocuments: basisDocumentRulesSchema,
-});
+const operationTypeBasisDocumentsRequestSchema = z
+  .strictObject({
+    operationTypeId: identifierSchema,
+    basisDocuments: basisDocumentRulesSchema,
+    basisDocumentGroups: basisDocumentGroupsSchema.optional(),
+  })
+  .refine(validConfiguration, 'Тип документа або перелік повторюється чи перевищено ліміт підстав');
 const operationTypeDeactivateRequestSchema = z.strictObject({ operationTypeId: identifierSchema });
 
 /** A new type: its primitive is chosen once and never changes. */

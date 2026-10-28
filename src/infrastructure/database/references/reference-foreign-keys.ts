@@ -62,9 +62,11 @@ export const catalogForeignKeys: Readonly<
   DOCUMENT_TYPE: [
     { table: 'document_type_statuses', column: 'document_type_id', role: 'OWN' },
     { table: 'operation_type_document_types', column: 'document_type_id', role: 'LINK' },
+    { table: 'operation_type_basis_group_types', column: 'document_type_id', role: 'LINK' },
   ],
   OPERATION_TYPE: [
     { table: 'operation_type_document_types', column: 'operation_type_id', role: 'OWN' },
+    { table: 'operation_type_basis_groups', column: 'operation_type_id', role: 'OWN' },
     { table: 'operations', column: 'operation_type_id', role: 'LINK' },
     { table: 'document_template_role_sides', column: 'operation_type_id', role: 'LINK' },
     { table: 'document_template_field_sources', column: 'operation_type_id', role: 'LINK' },

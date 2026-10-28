@@ -1,6 +1,7 @@
 import { err, ok, type Result } from '../../domain/result';
 import type {
   BasisDocumentRule,
+  BasisDocumentGroupRule,
   OperationTypeBasisDocumentsRequest,
   OperationTypeCreateRequest,
   OperationTypeDto,
@@ -45,6 +46,7 @@ export class OperationTypeCommands<Transaction = unknown> {
       const id = this.system.createId();
       const refusal = this.refuseBasisDocuments(transaction, {
         basisDocuments: request.basisDocuments,
+        basisDocumentGroups: request.basisDocumentGroups ?? [],
         currentDocumentTypeIds: [],
       });
       if (refusal !== null) return err(refusal);
@@ -52,6 +54,7 @@ export class OperationTypeCommands<Transaction = unknown> {
       this.operationTypes.replaceBasisDocuments(transaction, {
         id,
         basisDocuments: request.basisDocuments,
+        basisDocumentGroups: request.basisDocumentGroups ?? [],
       });
       return this.stored(transaction, id);
     });
@@ -86,12 +89,19 @@ export class OperationTypeCommands<Transaction = unknown> {
       if (current === null) return err(notFound(id));
       const refusal = this.refuseBasisDocuments(transaction, {
         basisDocuments: request.basisDocuments,
-        currentDocumentTypeIds: current.basisDocuments.map((rule) => rule.documentTypeId),
+        basisDocumentGroups: request.basisDocumentGroups ?? [],
+        currentDocumentTypeIds: [
+          ...current.basisDocuments.map((rule) => rule.documentTypeId),
+          ...current.basisDocumentGroups.flatMap((group) =>
+            group.documentTypes.map((type) => type.documentTypeId),
+          ),
+        ],
       });
       if (refusal !== null) return err(refusal);
       this.operationTypes.replaceBasisDocuments(transaction, {
         id,
         basisDocuments: request.basisDocuments,
+        basisDocumentGroups: request.basisDocumentGroups ?? [],
       });
       return this.stored(transaction, id);
     });
@@ -116,17 +126,42 @@ export class OperationTypeCommands<Transaction = unknown> {
     transaction: Transaction,
     input: {
       readonly basisDocuments: readonly BasisDocumentRule[];
+      readonly basisDocumentGroups: readonly BasisDocumentGroupRule[];
       readonly currentDocumentTypeIds: readonly string[];
     },
   ): OperationTypeFailure | null {
+    const ids = [
+      ...input.basisDocuments.map((rule) => rule.documentTypeId),
+      ...input.basisDocumentGroups.flatMap((group) => group.documentTypeIds),
+    ];
+    const groupIds = input.basisDocumentGroups.map((group) => group.id);
+    if (
+      ids.length > 50 ||
+      new Set(ids).size !== ids.length ||
+      new Set(groupIds).size !== groupIds.length ||
+      input.basisDocumentGroups.some(
+        (group) =>
+          !/^[a-zA-Z0-9_-]+$/.test(group.id) ||
+          !group.name.trim() ||
+          group.name.trim().length > 200 ||
+          group.documentTypeIds.length < 2 ||
+          group.documentTypeIds.length > 50,
+      )
+    ) {
+      return {
+        code: 'BASIS_DOCUMENT_CONFIGURATION_INVALID',
+        message:
+          'Підстави мають містити різні типи (до 50 загалом), а переліки — унікальний ідентифікатор, назву до 200 символів і від 2 до 50 типів',
+      };
+    }
     const states = new Map(
       this.operationTypes
         .listDocumentTypeStates(transaction, {
-          ids: input.basisDocuments.map((rule) => rule.documentTypeId),
+          ids,
         })
         .map((state) => [state.id, state]),
     );
-    for (const { documentTypeId } of input.basisDocuments) {
+    for (const documentTypeId of ids) {
       const state = states.get(documentTypeId);
       if (state === undefined) {
         return {

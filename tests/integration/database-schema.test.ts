@@ -284,6 +284,8 @@ describe('database schema', () => {
       'operation_line_service_origins',
       'operation_lines',
       'operation_tags',
+      'operation_type_basis_group_types',
+      'operation_type_basis_groups',
       'operation_type_document_types',
       'operation_types',
       'operations',
@@ -761,7 +763,7 @@ describe('baseline schema', () => {
       INSERT INTO legacy_records VALUES ('retained', 'original');
     `);
     const schema = sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all();
-    expect(SCHEMA_STAMP).toBe(12);
+    expect(SCHEMA_STAMP).toBe(13);
     expect(() => createSchema(sqlite)).toThrow(/несумісн/);
     expect(sqlite.prepare('SELECT name, sql FROM sqlite_master ORDER BY name').all()).toEqual(
       schema,

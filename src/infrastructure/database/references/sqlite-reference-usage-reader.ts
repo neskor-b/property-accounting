@@ -90,11 +90,13 @@ const linkQueries: Readonly<Record<CatalogRecordKind, readonly LinkQuery[]>> = {
   ],
   DOCUMENT_TYPE: [
     countQuery({ table: 'documents', column: 'document_type_id', code: 'DOCUMENT' }),
-    countQuery({
-      table: 'operation_type_document_types',
-      column: 'document_type_id',
-      code: 'ALLOWED_OPERATION_TYPE',
-    }),
+    {
+      sql: `SELECT document_type_id AS record_id, COUNT(*) AS count, 0 AS sub_count FROM (
+        SELECT document_type_id, operation_type_id FROM operation_type_document_types
+        UNION SELECT document_type_id, operation_type_id FROM operation_type_basis_group_types
+      ) WHERE (:id IS NULL OR document_type_id = :id) GROUP BY document_type_id`,
+      toLink: (count) => ({ code: 'ALLOWED_OPERATION_TYPE', count }),
+    },
   ],
   OPERATION_TYPE: [
     {

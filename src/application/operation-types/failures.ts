@@ -9,6 +9,7 @@ export type OperationTypeNotFound = {
 
 /** Every typed failure an `operation-types` command can return. */
 export type OperationTypeFailure =
+  | { readonly code: 'BASIS_DOCUMENT_CONFIGURATION_INVALID'; readonly message: string }
   | OperationTypeNotFound
   | {
       readonly code: 'OPERATION_TYPE_NAME_TAKEN';

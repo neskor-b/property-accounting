@@ -9,6 +9,7 @@ import { SqliteOperationReader } from '../../src/infrastructure/database/operati
 import { createDocuments } from '../support/create-documents';
 import { createInventory, inventoryCard, searchInventory } from '../support/create-inventory';
 import { createOperationCommands, createOperationFixture } from '../support/operation-fixture';
+import { createOperationTypeCommands } from '../support/operation-type-commands';
 import { seedConfiguration } from '../support/seed-configuration';
 
 type Database = BetterSqlite3.Database;
@@ -366,4 +367,97 @@ it('uses Ukrainian basis order for configuration, cards and journal rows with hi
   expect(
     list.ok && list.value.items[0]?.basisDocuments.map((basis) => basis.documentTypeId),
   ).toEqual(expected);
+});
+
+async function configureAlternatives() {
+  expect(
+    (
+      await createOperationTypeCommands(sqlite).setBasisDocuments({
+        operationTypeId: 'receipt-external',
+        basisDocuments: [{ documentTypeId: 'expense-invoice', required: true }],
+        basisDocumentGroups: [
+          {
+            id: 'transfer',
+            name: 'Передача',
+            documentTypeIds: ['transfer-act', 'distribution-sheet'],
+          },
+        ],
+      })
+    ).ok,
+  ).toBe(true);
+}
+
+it('saves conflicting alternative draft but refuses posting without any journal or balance changes', async () => {
+  await configureAlternatives();
+  const id = await posted(receipt(['invoice-1', 'act-1', 'sheet-1'], 'DRAFT'));
+  const before = storedBasis();
+  expect(await commands().update(id, receipt(['invoice-1', 'act-1', 'sheet-1']))).toMatchObject({
+    ok: false,
+    error: { code: 'BASIS_DOCUMENT_GROUP_MULTIPLE', basisGroupId: 'transfer' },
+  });
+  expect(storedBasis()).toEqual(before);
+  expect(sqlite.prepare('SELECT state FROM operations').all()).toEqual([{ state: 'DRAFT' }]);
+  expect(sqlite.prepare('SELECT COUNT(*) AS count FROM balances').get()).toEqual({ count: 0 });
+  expect(links()).toEqual([]);
+});
+
+it('refuses conflicting posted update atomically while retaining pair links', async () => {
+  await configureAlternatives();
+  const id = await posted(receipt(['invoice-1', 'act-1']));
+  const before = storedBasis();
+  const beforeBalances = sqlite.prepare('SELECT * FROM balances').all();
+  const beforeLinks = links();
+  expect(await commands().update(id, receipt(['invoice-1', 'act-1', 'sheet-1']))).toMatchObject({
+    ok: false,
+    error: { code: 'BASIS_DOCUMENT_GROUP_MULTIPLE' },
+  });
+  expect(storedBasis()).toEqual(before);
+  expect(sqlite.prepare('SELECT * FROM balances').all()).toEqual(beforeBalances);
+  expect(links()).toEqual(beforeLinks);
+  expect(beforeLinks).toHaveLength(1);
+});
+
+it('revalidates removed group members on posting a historical draft', async () => {
+  await configureAlternatives();
+  const id = await posted(receipt(['invoice-1', 'act-1'], 'DRAFT'));
+  expect(
+    (
+      await createOperationTypeCommands(sqlite).setBasisDocuments({
+        operationTypeId: 'receipt-external',
+        basisDocuments: [],
+        basisDocumentGroups: [
+          {
+            id: 'transfer',
+            name: 'Передача',
+            documentTypeIds: ['expense-invoice', 'distribution-sheet'],
+          },
+        ],
+      })
+    ).ok,
+  ).toBe(true);
+  expect(await commands().update(id, receipt(['invoice-1', 'act-1']))).toMatchObject({
+    ok: false,
+    error: { code: 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED', documentTypeId: 'transfer-act' },
+  });
+  expect(storedBasis()).toHaveLength(2);
+});
+
+it('sorts selected alternatives as required before optional singles', async () => {
+  expect(
+    (
+      await createOperationTypeCommands(sqlite).setBasisDocuments({
+        operationTypeId: 'receipt-external',
+        basisDocuments: [{ documentTypeId: 'transfer-act', required: false }],
+        basisDocumentGroups: [
+          { id: 'g', name: 'Підстава', documentTypeIds: ['expense-invoice', 'distribution-sheet'] },
+        ],
+      })
+    ).ok,
+  ).toBe(true);
+  const id = await posted(receipt(['act-1', 'invoice-1']));
+  const card = await new SqliteOperationReader(sqlite).getCard(id);
+  expect(card.ok && card.value?.basisDocuments.map((basis) => basis.documentId)).toEqual([
+    'invoice-1',
+    'act-1',
+  ]);
 });

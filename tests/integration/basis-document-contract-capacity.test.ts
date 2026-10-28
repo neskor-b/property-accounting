@@ -129,3 +129,36 @@ describe('basis capacity across configuration and posting contracts', () => {
     },
   );
 });
+
+describe('alternative basis configuration contracts', () => {
+  const group = { id: 'g', name: 'Підстава', documentTypeIds: ['a', 'b'] };
+  const valid = { operationTypeId: 'type', basisDocuments: [], basisDocumentGroups: [group] };
+  it('accepts groups and a total of fifty types across requirements', () => {
+    expect(operationTypesChannels.setBasisDocuments.request.safeParse(valid).success).toBe(true);
+    const basisDocuments = requests(48).basisDocuments;
+    expect(
+      operationTypesChannels.setBasisDocuments.request.safeParse({ ...valid, basisDocuments })
+        .success,
+    ).toBe(true);
+    expect(
+      operationTypesChannels.setBasisDocuments.request.safeParse({
+        ...valid,
+        basisDocuments: requests(49).basisDocuments,
+      }).success,
+    ).toBe(false);
+  });
+  it.each([
+    { basisDocuments: [{ documentTypeId: 'a', required: true }] },
+    { basisDocumentGroups: [group, { ...group, documentTypeIds: ['c', 'd'] }] },
+    { basisDocumentGroups: [group, { ...group, id: 'other' }] },
+    { basisDocumentGroups: [{ ...group, name: ' ' }] },
+    { basisDocumentGroups: [{ ...group, documentTypeIds: [] }] },
+    { basisDocumentGroups: [{ ...group, documentTypeIds: ['a'] }] },
+    { basisDocumentGroups: [{ ...group, documentTypeIds: ['a', 'a'] }] },
+    { basisDocumentGroups: [{ ...group, surprise: true }] },
+  ])('rejects ambiguous or invalid configuration %j', (change) => {
+    expect(
+      operationTypesChannels.setBasisDocuments.request.safeParse({ ...valid, ...change }).success,
+    ).toBe(false);
+  });
+});

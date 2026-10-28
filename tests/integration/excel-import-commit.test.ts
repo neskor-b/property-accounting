@@ -13,6 +13,7 @@ import {
   createOperationCommands,
   createOperationFixture,
 } from '../support/operation-fixture';
+import { createOperationTypeCommands } from '../support/operation-type-commands';
 import { seedConfiguration } from '../support/seed-configuration';
 
 const contexts: DatabaseContext[] = [];
@@ -755,5 +756,89 @@ describe('InventoryCommands.enrichInTransaction', () => {
 
     expect(result).toMatchObject({ ok: false, error: { code: 'INVENTORY_NUMBER_EXISTS' } });
     expect(cardOf(sqlite, 'INV-1')).toEqual(untouchedCard);
+  });
+});
+
+describe('alternative basis authority in Excel import', () => {
+  it.each([[[]], [['invoice-x', 'act-x']]])(
+    'rolls back imported cards and references for invalid alternatives %j',
+    async (basisDocumentIds) => {
+      const { sqlite, importer } = await fixture();
+      expect(
+        (
+          await createOperationTypeCommands(sqlite).setBasisDocuments({
+            operationTypeId: 'receipt-external',
+            basisDocuments: [],
+            basisDocumentGroups: [
+              {
+                id: 'g',
+                name: 'Документ на передачу',
+                documentTypeIds: ['expense-invoice', 'transfer-act'],
+              },
+            ],
+          })
+        ).ok,
+      ).toBe(true);
+      sqlite.exec(
+        "INSERT INTO documents (id, document_type_id, status_id) VALUES ('invoice-x', 'expense-invoice', 'drafted'), ('act-x', 'transfer-act', 'drafted')",
+      );
+      const beforeLocations = count(sqlite, 'locations');
+      const result = await importer([
+        'INV-1',
+        'Шолом',
+        'шт.',
+        100,
+        3,
+        'Новий склад',
+        '',
+      ]).commands.commit(request({ operationTypeId: 'receipt-external', basisDocumentIds }));
+      expect(result).toMatchObject({
+        ok: false,
+        error: {
+          code: basisDocumentIds.length
+            ? 'BASIS_DOCUMENT_GROUP_MULTIPLE'
+            : 'BASIS_DOCUMENT_GROUP_REQUIRED',
+        },
+      });
+      for (const table of [
+        'inventory_items',
+        'operations',
+        'operation_basis_documents',
+        'document_links',
+        'balances',
+      ])
+        expect(count(sqlite, table)).toBe(0);
+      expect(count(sqlite, 'locations')).toBe(beforeLocations);
+    },
+  );
+  it('posts an import with exactly one alternative', async () => {
+    const { sqlite, importer } = await fixture();
+    expect(
+      (
+        await createOperationTypeCommands(sqlite).setBasisDocuments({
+          operationTypeId: 'receipt-external',
+          basisDocuments: [],
+          basisDocumentGroups: [
+            {
+              id: 'g',
+              name: 'Документ на передачу',
+              documentTypeIds: ['expense-invoice', 'transfer-act'],
+            },
+          ],
+        })
+      ).ok,
+    ).toBe(true);
+    sqlite.exec(
+      "INSERT INTO documents (id, document_type_id, status_id) VALUES ('act-x', 'transfer-act', 'drafted')",
+    );
+    expect(
+      (
+        await importer(['INV-1', 'Шолом', 'шт.', 100, 3, 'Склад', '']).commands.commit(
+          request({ operationTypeId: 'receipt-external', basisDocumentIds: ['act-x'] }),
+        )
+      ).ok,
+    ).toBe(true);
+    expect(count(sqlite, 'operations')).toBe(1);
+    expect(count(sqlite, 'operation_basis_documents')).toBe(1);
   });
 });

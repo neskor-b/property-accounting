@@ -8,7 +8,7 @@ import {
 } from './schema-migrations';
 import { seedBuiltInExampleTemplate } from './document-templates/seed-built-in-example-template';
 
-export const SCHEMA_STAMP = 12;
+export const SCHEMA_STAMP = 13;
 
 const inventoryDocumentLinkTables = `
   CREATE TABLE IF NOT EXISTS inventory_document_links (
@@ -464,6 +464,21 @@ export const baselineSchema = `
         CONSTRAINT operation_type_document_type_required_boolean CHECK (is_required IN (0, 1)),
     PRIMARY KEY (operation_type_id, document_type_id)
   );
+
+
+      CREATE TABLE operation_type_basis_groups (
+        operation_type_id TEXT NOT NULL REFERENCES operation_types(id) ON DELETE CASCADE,
+        id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        PRIMARY KEY (operation_type_id, id)
+      );
+      CREATE TABLE operation_type_basis_group_types (
+        operation_type_id TEXT NOT NULL,
+        group_id TEXT NOT NULL,
+        document_type_id TEXT NOT NULL REFERENCES document_types(id),
+        PRIMARY KEY (operation_type_id, document_type_id),
+        FOREIGN KEY (operation_type_id, group_id) REFERENCES operation_type_basis_groups(operation_type_id, id) ON DELETE CASCADE
+      );
 
   CREATE TABLE operations (
     id TEXT PRIMARY KEY NOT NULL,

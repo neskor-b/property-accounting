@@ -279,6 +279,97 @@ describe('OperationTypeCommands and OperationTypeQueries', () => {
     expect(await service.queries.list({ includeInactive: true })).toEqual(before);
   });
 
+  it('persists separate groups and singles and clears omitted groups', async () => {
+    const service = createService();
+    const result = await service.commands.setBasisDocuments({
+      operationTypeId: 'receipt-external',
+      basisDocuments: [{ documentTypeId: 'write-off-act', required: false }],
+      basisDocumentGroups: [
+        { id: 'transfer', name: 'Передача', documentTypeIds: ['transfer-act', 'expense-invoice'] },
+      ],
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      value: {
+        basisDocumentGroups: [
+          {
+            id: 'transfer',
+            name: 'Передача',
+            documentTypes: expect.arrayContaining([
+              {
+                documentTypeId: 'transfer-act',
+                documentTypeName: 'Акт приймання-передачі',
+                documentTypeIsActive: true,
+              },
+            ]),
+          },
+        ],
+      },
+    });
+    const cleared = await service.commands.setBasisDocuments({
+      operationTypeId: 'receipt-external',
+      basisDocuments: [],
+    });
+    expect(cleared).toMatchObject({ ok: true, value: { basisDocumentGroups: [] } });
+  });
+
+  it('rejects duplicate memberships and ids before any configuration write', async () => {
+    const service = createService();
+    const before = await service.queries.list({ includeInactive: true });
+    for (const basisDocumentGroups of [
+      [{ id: 'g', name: 'Поле', documentTypeIds: ['transfer-act', 'expense-invoice'] }],
+      [
+        { id: 'g', name: 'Поле', documentTypeIds: ['transfer-act', 'distribution-sheet'] },
+        { id: 'g', name: 'Друге', documentTypeIds: ['expense-invoice', 'write-off-act'] },
+      ],
+    ]) {
+      const result = await service.commands.setBasisDocuments({
+        operationTypeId: 'receipt-external',
+        basisDocuments: [{ documentTypeId: 'expense-invoice', required: false }],
+        basisDocumentGroups,
+      });
+      expect(result).toMatchObject({
+        ok: false,
+        error: { code: 'BASIS_DOCUMENT_CONFIGURATION_INVALID' },
+      });
+      expect(await service.queries.list({ includeInactive: true })).toEqual(before);
+    }
+  });
+
+  it('retains inactive members across singles and groups but refuses new inactive members', async () => {
+    const service = createService();
+    service.sqlite.exec(
+      "UPDATE document_types SET is_active = 0 WHERE id IN ('expense-invoice', 'write-off-act')",
+    );
+    const retained = await service.commands.setBasisDocuments({
+      operationTypeId: 'receipt-external',
+      basisDocuments: [],
+      basisDocumentGroups: [
+        { id: 'g', name: 'Поле', documentTypeIds: ['expense-invoice', 'transfer-act'] },
+      ],
+    });
+    expect(retained.ok).toBe(true);
+    const before = await service.queries.list({ includeInactive: true });
+    expect(
+      await service.commands.setBasisDocuments({
+        operationTypeId: 'receipt-external',
+        basisDocuments: [],
+        basisDocumentGroups: [
+          { id: 'g', name: 'Поле', documentTypeIds: ['expense-invoice', 'write-off-act'] },
+        ],
+      }),
+    ).toMatchObject({ ok: false, error: { code: 'DOCUMENT_TYPE_INACTIVE' } });
+    expect(await service.queries.list({ includeInactive: true })).toEqual(before);
+    expect(
+      (
+        await service.commands.setBasisDocuments({
+          operationTypeId: 'receipt-external',
+          basisDocuments: [{ documentTypeId: 'expense-invoice', required: true }],
+        })
+      ).ok,
+    ).toBe(true);
+  });
+
   it('reports a failed read as STORAGE_FAILURE', async () => {
     const service = createService();
     service.sqlite.exec('DROP TABLE operation_type_document_types');

@@ -112,6 +112,19 @@ export function publicResult<Value>(input: {
       links: input.result.error.links,
     });
   }
+  if (input.result.error.code === 'BASIS_DOCUMENT_GROUP_REQUIRED')
+    return failure({
+      code: input.result.error.code,
+      message: input.result.error.message,
+      basisGroupIds: input.result.error.basisGroupIds,
+    });
+  if (input.result.error.code === 'BASIS_DOCUMENT_GROUP_MULTIPLE')
+    return failure({
+      code: input.result.error.code,
+      message: input.result.error.message,
+      basisGroupId: input.result.error.basisGroupId,
+      documentTypeIds: input.result.error.documentTypeIds,
+    });
   if (input.result.error.code === 'BASIS_DOCUMENT_REQUIRED') {
     return failure({
       code: input.result.error.code,

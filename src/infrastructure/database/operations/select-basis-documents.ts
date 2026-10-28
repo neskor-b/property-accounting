@@ -24,7 +24,7 @@ export function selectBasisDocuments(
               documents.number,
               documents.document_date AS documentDate,
               statuses.name AS statusName,
-              requirement.is_required AS required
+              CASE WHEN group_member.document_type_id IS NOT NULL THEN 1 ELSE requirement.is_required END AS required
        FROM operation_basis_documents
        JOIN operations ON operations.id = operation_basis_documents.operation_id
        JOIN documents ON documents.id = operation_basis_documents.document_id
@@ -33,6 +33,9 @@ export function selectBasisDocuments(
        LEFT JOIN operation_type_document_types AS requirement
          ON requirement.operation_type_id = operations.operation_type_id
         AND requirement.document_type_id = documents.document_type_id
+       LEFT JOIN operation_type_basis_group_types AS group_member
+         ON group_member.operation_type_id = operations.operation_type_id
+        AND group_member.document_type_id = documents.document_type_id
        WHERE operation_basis_documents.operation_id IN (SELECT value FROM json_each(?))`,
     )
     .all(JSON.stringify(operationIds)) as BasisDocumentRow[];

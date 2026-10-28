@@ -217,6 +217,11 @@ export class OperationCommands<Transaction> {
 
     const basisRules = checkBasisDocumentsForPosting({
       requirements: operationType.value.basisDocuments,
+      groups: operationType.value.basisDocumentGroups.map((group) => ({
+        id: group.id,
+        name: group.name,
+        documentTypeIds: group.documentTypes.map((type) => type.documentTypeId),
+      })),
       documents: basisDocuments.value,
     });
     if (!basisRules.ok) {

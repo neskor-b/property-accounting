@@ -253,6 +253,33 @@ describe('reference deletion', () => {
     expect(sqlite.prepare('SELECT id FROM document_types').all()).toEqual([{ id: type }]);
   });
 
+  it('counts group usage once and blocks deleting its document types, then cascades operation type deletion', async () => {
+    const { sqlite, references, documentType, operationType } = setup();
+    const type = documentType(true);
+    const other = documentType(true);
+    const operation = operationType();
+    sqlite
+      .prepare('INSERT INTO operation_type_basis_groups VALUES (?, ?, ?)')
+      .run(operation, 'g', 'Підстава');
+    for (const id of [type, other])
+      sqlite
+        .prepare('INSERT INTO operation_type_basis_group_types VALUES (?, ?, ?)')
+        .run(operation, 'g', id);
+    expect(await references.deletion.delete({ kind: 'DOCUMENT_TYPE', id: type })).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CATALOG_RECORD_IN_USE',
+        links: [{ code: 'ALLOWED_OPERATION_TYPE', count: 1 }],
+      },
+    });
+    expect(await references.deletion.delete({ kind: 'OPERATION_TYPE', id: operation })).toEqual({
+      ok: true,
+      value: undefined,
+    });
+    expect(sqlite.prepare('SELECT * FROM operation_type_basis_group_types').all()).toEqual([]);
+    expect(sqlite.pragma('foreign_key_check')).toEqual([]);
+  });
+
   const linkedTypes: readonly {
     readonly name: string;
     readonly kind: 'DOCUMENT_TYPE' | 'OPERATION_TYPE';
