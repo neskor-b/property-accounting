@@ -35,7 +35,8 @@ export function OperationTypeCreateModal({
       destroyOnHidden
       styles={{
         container: { height: '80vh', display: 'flex', flexDirection: 'column' },
-        body: { flex: 1, minHeight: 0, overflowY: 'auto' },
+        // The scrolling body clips the focus ring of its edge fields without this inset.
+        body: { flex: 1, minHeight: 0, overflowY: 'auto', paddingBlockStart: 8, paddingInline: 4 },
       }}
       footer={
         <Flex justify="end" gap={8}>
