@@ -15,9 +15,9 @@ type BasisDocumentsCellProps = {
 };
 
 /**
- * The «Документи-підстави» cell of the operation types table: a tag per type, a required one in bold
- * with «обовʼязк.» so the flag does not rest on colour alone; past three, «+N» with a tooltip naming
- * the remaining requirements; an empty list reads «Без підстав».
+ * The «Документи-підстави» cell of the operation types table: a tag per requirement in basis
+ * order, without the required flag (the card shows it); past three, «+N» with a tooltip naming the
+ * remaining requirements; an empty list reads «Без підстав».
  */
 export function BasisDocumentsCell({ basisDocuments, groups }: BasisDocumentsCellProps) {
   const [tooltipOpen, setTooltipOpen] = useState(false);
@@ -28,7 +28,7 @@ export function BasisDocumentsCell({ basisDocuments, groups }: BasisDocumentsCel
     ...basisDocuments.map((rule) => ({
       ...rule,
       key: `single-${rule.documentTypeId}`,
-      summary: rule.required ? `${rule.documentTypeName} · обовʼязк.` : rule.documentTypeName,
+      summary: rule.documentTypeName,
       detail: null,
     })),
     ...groups.map((group) => ({
@@ -46,14 +46,12 @@ export function BasisDocumentsCell({ basisDocuments, groups }: BasisDocumentsCel
       {requirements.slice(0, visibleCount).map((requirement) => (
         <Tooltip key={requirement.key} title={requirement.detail} trigger={['hover', 'focus']}>
           <Tag
+            variant="filled"
+            color="blue"
             tabIndex={requirement.detail === null ? undefined : 0}
             style={{ whiteSpace: 'normal' }}
           >
-            {requirement.required ? (
-              <Typography.Text strong>{requirement.summary}</Typography.Text>
-            ) : (
-              requirement.summary
-            )}
+            {requirement.summary}
           </Tag>
         </Tooltip>
       ))}
@@ -72,6 +70,8 @@ export function BasisDocumentsCell({ basisDocuments, groups }: BasisDocumentsCel
           onOpenChange={setTooltipOpen}
         >
           <Tag
+            variant="filled"
+            color="blue"
             tabIndex={0}
             aria-label={`Ще ${hidden} підстав`}
             onKeyDown={(event) => {
