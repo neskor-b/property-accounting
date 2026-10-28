@@ -1450,6 +1450,7 @@ describe('preload accounting API', () => {
       'listStatuses',
       'setStatusRoute',
       'setStatusFinality',
+      'update',
       'deactivate',
     ]);
     expect(Object.keys(api.references)).toEqual([
