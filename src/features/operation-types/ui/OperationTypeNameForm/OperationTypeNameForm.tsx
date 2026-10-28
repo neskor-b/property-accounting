@@ -42,7 +42,7 @@ export function OperationTypeNameForm({ operationType }: OperationTypeNameFormPr
         await rename.mutateAsync({ operationTypeId: operationType.id, name: values.name });
       });
     } catch (error) {
-      saveFailure(error, (code) => (code === 'OPERATION_TYPE_NAME_TAKEN' ? 'name' : null));
+      saveFailure(error, ({ code }) => (code === 'OPERATION_TYPE_NAME_TAKEN' ? 'name' : null));
     }
   }
 

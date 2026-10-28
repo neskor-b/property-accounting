@@ -1,0 +1,4 @@
+/* The basis block stands among Form.Items and keeps their bottom spacing. */
+.basis {
+  margin-bottom: var(--ant-margin-lg);
+}

@@ -146,7 +146,7 @@ function PersonFields({
         onSaved((await create.mutateAsync(request)).id);
       }
     } catch (error) {
-      saveFailure(error, (code) => {
+      saveFailure(error, ({ code }) => {
         if (code === 'REFERENCE_NAME_REQUIRED') return 'name';
         if (code === 'PERSON_LOCATION_NOT_FOUND' || code === 'PERSON_LOCATION_INACTIVE')
           return 'locationIds';

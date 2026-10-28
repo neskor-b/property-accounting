@@ -1,4 +1,5 @@
 import type { OperationTypeDto } from '../../../shared/operation-types/contract';
+import { hasRequiredBasisDocuments, type BasisDocumentChoice } from '../../documents';
 
 /**
  * §8.2.1: the fork offers active types that bring property in. The rule belongs to this screen,
@@ -16,16 +17,13 @@ export function incomingOperationTypes(
  */
 export function canPostInitialBalance({
   operationType,
-  documentId,
+  basisDocuments,
 }: {
   readonly operationType: OperationTypeDto | null;
-  readonly documentId: string;
+  readonly basisDocuments: BasisDocumentChoice;
 }): boolean {
-  if (operationType === null) {
-    return false;
-  }
-  if (!operationType.basisDocuments.some((rule) => rule.required)) {
-    return true;
-  }
-  return documentId !== '' && operationType.basisDocuments.length > 0;
+  return (
+    operationType !== null &&
+    hasRequiredBasisDocuments(operationType.basisDocuments, basisDocuments)
+  );
 }

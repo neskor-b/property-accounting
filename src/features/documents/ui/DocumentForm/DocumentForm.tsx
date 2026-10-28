@@ -53,7 +53,7 @@ export function DocumentForm({ document, saveDocumentDetails, isSaving }: Docume
     try {
       await followSave(() => saveDocumentDetails(values));
     } catch (error) {
-      applySaveFailure(error, documentSaveFailureField);
+      applySaveFailure(error, (failure) => documentSaveFailureField(failure.code));
     }
   }
 

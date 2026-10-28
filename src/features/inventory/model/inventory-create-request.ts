@@ -1,3 +1,4 @@
+import { basisDocumentIdsOf } from '../../documents';
 import { parseQuantityMilli } from '../../../renderer/lib/parse-quantity';
 import type { OperationPostRequest } from '../../../shared/operations/contract';
 import type { InventoryCreateFormValues } from './inventory-create-schema';
@@ -21,7 +22,7 @@ export function initialBalanceRequest(
     state,
     operationDate: values.operationDate,
     note: null,
-    basisDocumentIds: values.documentId === '' ? [] : [values.documentId],
+    basisDocumentIds: basisDocumentIdsOf(values.basisDocuments),
     // An incoming movement has no source: the primitive decides the shape (§3.2, §6.2).
     source: null,
     destination: {

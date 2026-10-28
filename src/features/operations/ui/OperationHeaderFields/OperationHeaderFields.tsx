@@ -1,10 +1,10 @@
 import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { operationTypesForPrimitive } from '../../model/operation-type-scope';
 import { Col, DatePicker, Input, Row, Select, Space, Typography } from 'antd';
-import { useFormContext, useWatch } from 'react-hook-form';
+import { useController, useFormContext, useWatch } from 'react-hook-form';
 import dayjs from 'dayjs';
 import { formFieldFor } from '../../../../renderer/lib/components';
-import { BasisDocumentSelect } from '../../../documents';
+import { BasisDocumentFields, keepAllowedChoices } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
 import { mechanismTexts } from '../../model/mechanism-texts';
 import { hasDestinationFields, takesFromSource } from '../../model/mechanism-sides';
@@ -17,12 +17,13 @@ type OperationHeaderFieldsProps = {
 };
 
 /**
- * The operation's header: type, date, basis document and note. Changing the type clears the
- * fields the new mechanism does not have, and the basis document. Reads the surrounding
- * `FormProvider`.
+ * The operation's header: type, date, basis documents and note. Changing the type clears the
+ * fields the new mechanism does not have, and the basis documents of types the new type does not
+ * list. Reads the surrounding `FormProvider`.
  */
 export function OperationHeaderFields({ primitiveScope = null }: OperationHeaderFieldsProps) {
-  const { control, setValue } = useFormContext<OperationFormInput>();
+  const { control, clearErrors, getValues, setValue } = useFormContext<OperationFormInput>();
+  const basisDocuments = useController({ control, name: 'basisDocuments' });
   const operationTypes = useOperationTypes();
   const selectedOperationTypeId = useWatch({ control, name: 'operationTypeId' });
   const availableTypes = operationTypesForPrimitive(operationTypes.data ?? [], primitiveScope);
@@ -52,14 +53,21 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
                   value={field.value === '' ? null : field.value}
                   onChange={(next: string | null) => {
                     field.onChange(next ?? '');
-                    // The chosen document may belong to a type the new operation type does not allow
-                    // — the same protection InitialBalanceFields already applies.
-                    setValue('documentId', '');
+                    // A document whose type the new list also holds stays; the rest leave the
+                    // form and the request. A refusal about the old list no longer applies.
+                    const nextType = availableTypes.find((type) => type.id === next);
+                    clearErrors('basisDocuments');
+                    setValue(
+                      'basisDocuments',
+                      keepAllowedChoices(
+                        getValues('basisDocuments'),
+                        nextType?.basisDocuments ?? [],
+                      ),
+                    );
                     // A state mechanism keeps its holder in the source fields, so the holder
                     // survives a change between a movement and a state mechanism.
                     // See architecture.md, "Редагування проведеної дозволяє змінити примітив".
-                    const nextPrimitive =
-                      availableTypes.find((type) => type.id === next)?.primitive ?? null;
+                    const nextPrimitive = nextType?.primitive ?? null;
                     if (nextPrimitive !== null && !takesFromSource(nextPrimitive)) {
                       setValue('sourceLocationId', '');
                       setValue('sourcePersonId', '');
@@ -110,26 +118,15 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
         </Col>
       </Row>
       {selectedOperationType !== null ? (
-        <Field
-          name="documentId"
-          id="operation-basis-document"
-          label="Документ-підстава"
-          required={selectedOperationType.basisDocuments.some((rule) => rule.required)}
-          spacing="none"
-        >
-          {(field) => (
-            <BasisDocumentSelect
-              id="operation-basis-document"
-              label="Документ-підстава"
-              allowedDocumentTypeIds={selectedOperationType.basisDocuments.map(
-                (rule) => rule.documentTypeId,
-              )}
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-            />
-          )}
-        </Field>
+        <BasisDocumentFields
+          idPrefix="operation-basis"
+          operationTypeId={selectedOperationType.id}
+          requirements={selectedOperationType.basisDocuments}
+          value={basisDocuments.field.value}
+          onChange={basisDocuments.field.onChange}
+          onBlur={basisDocuments.field.onBlur}
+          errors={basisDocuments.formState.errors.basisDocuments}
+        />
       ) : null}
       <Field name="note" id="operation-note" label="Примітка" spacing="none">
         {(field) => (

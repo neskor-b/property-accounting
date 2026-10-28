@@ -12,7 +12,8 @@ export const inventoryCreateSchema = inventoryDetailsFormSchema
     // two-way choice is fixed.
     entry: z.enum(['CARD_ONLY', 'WITH_BALANCE']),
     operationTypeId: z.string(),
-    documentId: z.string(),
+    // Document type id → chosen document id; posting checks which are required (§6.2).
+    basisDocuments: z.record(z.string(), z.string()),
     attachedDocumentId: z.string(),
     locationId: z.string(),
     personId: z.string(),
@@ -79,7 +80,7 @@ export function inventoryCreateDefaults(today: string): InventoryCreateFormInput
     sheet: '',
     entry: 'CARD_ONLY',
     operationTypeId: '',
-    documentId: '',
+    basisDocuments: {},
     attachedDocumentId: '',
     locationId: '',
     personId: '',

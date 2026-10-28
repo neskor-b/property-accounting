@@ -1,7 +1,7 @@
 import { Col, DatePicker, Input, Row, Select, Typography } from 'antd';
-import { useFormContext, useWatch } from 'react-hook-form';
+import { useController, useFormContext, useWatch } from 'react-hook-form';
 import { Link } from '@tanstack/react-router';
-import { BasisDocumentSelect } from '../../../documents';
+import { BasisDocumentFields, keepAllowedChoices } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
 import dayjs from 'dayjs';
 import { formFieldFor } from '../../../../renderer/lib/components';
@@ -9,12 +9,14 @@ import { ReferenceSelect } from '../../../references';
 import { usePeopleAssignedToLocation } from '../../../responsible-people';
 import { incomingOperationTypes } from '../../model/initial-balance-policy';
 import type { InventoryCreateFormInput } from '../../model/inventory-create-schema';
+import styles from './InitialBalanceFields.module.css';
 
 const Field = formFieldFor<InventoryCreateFormInput>();
 
 /** The opening operation's fields of the creation form (§8.2.1). Reads the surrounding `FormProvider`. */
 export function InitialBalanceFields() {
-  const { control, setValue } = useFormContext<InventoryCreateFormInput>();
+  const { control, clearErrors, getValues, setValue } = useFormContext<InventoryCreateFormInput>();
+  const basisDocuments = useController({ control, name: 'basisDocuments' });
   const operationTypes = useOperationTypes();
   const selectedOperationTypeId = useWatch({ control, name: 'operationTypeId' });
   const unit = useWatch({ control, name: 'unit' });
@@ -40,10 +42,17 @@ export function InitialBalanceFields() {
                   value={field.value === '' ? null : field.value}
                   onChange={(next: string | null) => {
                     field.onChange(next ?? '');
-                    // The chosen document may belong to a type the new operation type does not allow
-                    // (finding #2) — clearing it here keeps the client-side policy in
-                    // `initial-balance-policy.ts` honest about what it is actually checking.
-                    setValue('documentId', '');
+                    // A document whose type the new list also holds stays; the rest leave the
+                    // form and the request. A refusal about the old list no longer applies.
+                    const nextType = incoming.find((type) => type.id === next);
+                    clearErrors('basisDocuments');
+                    setValue(
+                      'basisDocuments',
+                      keepAllowedChoices(
+                        getValues('basisDocuments'),
+                        nextType?.basisDocuments ?? [],
+                      ),
+                    );
                   }}
                   onBlur={field.onBlur}
                   options={incoming.map((type) => ({ value: type.id, label: type.name }))}
@@ -89,25 +98,17 @@ export function InitialBalanceFields() {
         </Col>
       </Row>
       {selectedOperationType !== null ? (
-        <Field
-          name="documentId"
-          id="initial-basis-document"
-          label="Документ-підстава"
-          required={selectedOperationType.basisDocuments.some((rule) => rule.required)}
-        >
-          {(field) => (
-            <BasisDocumentSelect
-              id="initial-basis-document"
-              label="Документ-підстава"
-              allowedDocumentTypeIds={selectedOperationType.basisDocuments.map(
-                (rule) => rule.documentTypeId,
-              )}
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-            />
-          )}
-        </Field>
+        <div className={styles.basis}>
+          <BasisDocumentFields
+            idPrefix="initial-basis"
+            operationTypeId={selectedOperationType.id}
+            requirements={selectedOperationType.basisDocuments}
+            value={basisDocuments.field.value}
+            onChange={basisDocuments.field.onChange}
+            onBlur={basisDocuments.field.onBlur}
+            errors={basisDocuments.formState.errors.basisDocuments}
+          />
+        </div>
       ) : null}
       <Row gutter={16}>
         <Col span={12}>

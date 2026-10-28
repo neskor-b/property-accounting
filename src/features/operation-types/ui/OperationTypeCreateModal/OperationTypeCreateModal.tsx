@@ -51,7 +51,7 @@ export function OperationTypeCreateModal({
     try {
       await onSubmit(values);
     } catch (error) {
-      saveFailure(error, (code) =>
+      saveFailure(error, ({ code }) =>
         code === 'OPERATION_TYPE_NAME_TAKEN' ? 'name' : basisDocumentsFieldFor(code),
       );
     }

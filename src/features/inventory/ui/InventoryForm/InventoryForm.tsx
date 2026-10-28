@@ -43,7 +43,7 @@ export function InventoryForm({ inventory, saveInventoryDetails, isSaving }: Inv
     try {
       await followSave(() => saveInventoryDetails(values));
     } catch (error) {
-      applySaveFailure(error, (code) =>
+      applySaveFailure(error, ({ code }) =>
         inventoryDetailsFailureField(code, {
           bookId: values.bookId !== null && values.bookId !== inventory.bookId,
           categoryId: values.categoryId !== null && values.categoryId !== inventory.categoryId,

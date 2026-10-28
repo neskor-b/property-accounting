@@ -77,7 +77,7 @@ export function LocationForm({ location, people, onSaved, onCancel }: Props) {
       });
       onSaved();
     } catch (error) {
-      saveFailure(error, (code) => {
+      saveFailure(error, ({ code }) => {
         if (code === 'REFERENCE_NAME_REQUIRED') return 'name';
         if (
           code === 'PERSON_LOCATION_INACTIVE' ||

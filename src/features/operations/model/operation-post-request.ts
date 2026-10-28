@@ -1,3 +1,4 @@
+import { basisDocumentIdsOf } from '../../documents';
 import { parseQuantityMilli } from '../../../renderer/lib/parse-quantity';
 import type { OperationPostRequest } from '../../../shared/operations/contract';
 import type { MovementPrimitive } from '../../../shared/operations/movement';
@@ -37,7 +38,7 @@ export function operationPostRequest(
     state,
     operationDate: values.operationDate,
     note: values.note === '' ? null : values.note,
-    basisDocumentIds: values.documentId === '' ? [] : [values.documentId],
+    basisDocumentIds: basisDocumentIdsOf(values.basisDocuments),
     source,
     destination: changesServiceState(primitive) ? source : destination,
     lines: values.lines.map((line) => {

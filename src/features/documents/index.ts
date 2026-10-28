@@ -1,11 +1,19 @@
 export { createDocumentRoutes, documentsNavigationItem } from './routes';
-// The one field that picks a basis document, including its in-place creation.
-export { BasisDocumentSelect } from './ui/BasisDocumentSelect';
-// The same creation modal the basis-document field opens; the inventory card's documents tab
+// The basis block of every form that posts an operation (wizard, initial balance, Excel import),
+// with the pure rules those forms apply to its value.
+export { BasisDocumentFields } from './ui/BasisDocumentFields';
+export {
+  basisDocumentIdsOf,
+  basisFailureDocumentTypeIds,
+  hasRequiredBasisDocuments,
+  keepAllowedChoices,
+  type BasisDocumentChoice,
+} from './lib/basis-document-choice';
+// The same creation modal a basis field opens; the inventory card's documents tab
 // creates a document and attaches it (design §3.7), so one form, one duplicate warning.
 export { DocumentCreateModal } from './ui/DocumentCreateModal';
-// Generated files can link to any registered document. BasisDocumentSelect requires a type
-// allowlist, so the generated-file picker reuses this feature-owned unrestricted source.
+// Generated files can link to any registered document. A basis field is bound to one type,
+// so the generated-file picker reuses this feature-owned unrestricted source.
 export { useDocumentOptionSource } from './api/document-api';
 // An operation change alters the related operations on a document card.
 export { invalidateDocument } from './api/document-api';

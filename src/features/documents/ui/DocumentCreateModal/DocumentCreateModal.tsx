@@ -9,8 +9,8 @@ type DocumentCreateModalProps = {
   // Called once the document exists; the caller decides what the new document is for (select it,
   // attach it) and closes the modal.
   readonly onCreated: (document: DocumentDto) => void;
-  // undefined means every active type.
-  readonly allowedDocumentTypeIds?: readonly string[];
+  // The one type the new document takes, chosen in advance; undefined offers every active type.
+  readonly documentTypeId?: string;
   readonly initialDocumentDate?: string;
 };
 
@@ -22,7 +22,7 @@ export function DocumentCreateModal({
   open,
   onClose,
   onCreated,
-  allowedDocumentTypeIds,
+  documentTypeId,
   initialDocumentDate,
 }: DocumentCreateModalProps) {
   const { notification } = AntdApp.useApp();
@@ -56,7 +56,7 @@ export function DocumentCreateModal({
       destroyOnHidden
     >
       <DocumentCreateForm
-        allowedDocumentTypeIds={allowedDocumentTypeIds}
+        documentTypeId={documentTypeId}
         initialDocumentDate={initialDocumentDate}
         submitLabel="Створити документ"
         isSaving={creation.isPending}

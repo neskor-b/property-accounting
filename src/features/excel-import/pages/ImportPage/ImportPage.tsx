@@ -18,6 +18,7 @@ import {
   type ImportFormValues,
 } from '../../model/import-form';
 import { useBackupGuard } from '../../../data';
+import { hasRequiredBasisDocuments } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
 import { useImportFlow } from '../../model/useImportFlow';
 import { useImportFormValues } from '../../model/useImportFormValues';
@@ -87,13 +88,11 @@ function ImportScreen() {
   const receiptReady =
     !needsReceipt ||
     (receiptType !== undefined &&
-      (!receiptType.basisDocuments.some((rule) => rule.required) ||
-        parameters.basisDocumentId !== ''));
+      hasRequiredBasisDocuments(receiptType.basisDocuments, parameters.basisDocuments));
   const writeOffReady =
     !needsWriteOff ||
     (writeOffType !== undefined &&
-      (!writeOffType.basisDocuments.some((rule) => rule.required) ||
-        parameters.writeOffBasisDocumentId !== ''));
+      hasRequiredBasisDocuments(writeOffType.basisDocuments, parameters.writeOffBasisDocuments));
   const parametersReady = receiptReady && writeOffReady;
   const nothingToWrite =
     readyReview === undefined ||

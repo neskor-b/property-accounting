@@ -35,9 +35,10 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
     .strictObject({
       operationTypeId: z.string().min(1, 'Оберіть тип операції'),
       operationDate: z.string().regex(isoDatePattern, 'Вкажіть дату у форматі РРРР-ММ-ДД'),
-      // Whether a basis is required is decided by the operation type at posting time (§6.2), so the schema
-      // does not duplicate that check: the form only shows a hint.
-      documentId: z.string(),
+      // Document type id → chosen document id. Which bases are required is decided by the
+      // operation type at posting time (§6.2), so the schema does not duplicate that check: the
+      // form only marks the fields.
+      basisDocuments: z.record(z.string(), z.string()),
       note: z.string(),
       sourceLocationId: z.string(),
       sourcePersonId: z.string(),
@@ -165,7 +166,7 @@ export function emptyOperationForm(today: string, operationTypeId = ''): Operati
   return {
     operationTypeId,
     operationDate: today,
-    documentId: '',
+    basisDocuments: {},
     note: '',
     sourceLocationId: '',
     sourcePersonId: '',

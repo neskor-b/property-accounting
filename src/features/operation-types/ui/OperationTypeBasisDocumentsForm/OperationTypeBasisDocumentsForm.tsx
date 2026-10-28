@@ -86,7 +86,7 @@ export function OperationTypeBasisDocumentsForm({
         });
       });
     } catch (error) {
-      saveFailure(error, basisDocumentsFieldFor);
+      saveFailure(error, (failure) => basisDocumentsFieldFor(failure.code));
     }
   }
 

@@ -21,9 +21,9 @@ import { failureNotification, publicErrorOf } from '../../../../renderer/lib/inv
 const Field = formFieldFor<DocumentCreateFormInput>();
 
 type DocumentCreateFormProps = {
-  // undefined means "every active type"; the basis-document modal passes the operation type's
-  // allowed types, the only ones it may create.
-  readonly allowedDocumentTypeIds?: readonly string[];
+  // The one type the document takes, chosen in advance — a basis field creates a document of its
+  // own type. undefined means "every active type".
+  readonly documentTypeId?: string;
   // An ISO date the caller already knows; the user can still change it.
   readonly initialDocumentDate?: string;
   readonly submitLabel: string;
@@ -32,7 +32,7 @@ type DocumentCreateFormProps = {
 };
 
 export function DocumentCreateForm({
-  allowedDocumentTypeIds,
+  documentTypeId: fixedDocumentTypeId,
   initialDocumentDate,
   submitLabel,
   isSaving,
@@ -41,7 +41,7 @@ export function DocumentCreateForm({
   const { notification } = AntdApp.useApp();
   const documentTypes = useDocumentTypes();
   const availableTypes = (documentTypes.data ?? []).filter(
-    (type) => allowedDocumentTypeIds === undefined || allowedDocumentTypeIds.includes(type.id),
+    (type) => fixedDocumentTypeId === undefined || type.id === fixedDocumentTypeId,
   );
 
   const form = useForm<DocumentCreateFormInput, undefined, DocumentCreateFormValues>({
@@ -53,7 +53,10 @@ export function DocumentCreateForm({
           availableTypes.find((type) => type.id === values.documentTypeId) ?? null,
         ),
       )(values, context, options),
-    defaultValues: documentCreateDefaults(initialDocumentDate),
+    defaultValues: {
+      ...documentCreateDefaults(initialDocumentDate),
+      documentTypeId: fixedDocumentTypeId ?? '',
+    },
   });
   const { control, handleSubmit, setError, setValue } = form;
 
@@ -129,6 +132,7 @@ export function DocumentCreateForm({
               id="document-type-id"
               aria-label="Тип документа"
               placeholder="Оберіть тип"
+              disabled={fixedDocumentTypeId !== undefined}
               showSearch={{ optionFilterProp: 'label' }}
               value={field.value === '' ? null : field.value}
               onChange={field.onChange}

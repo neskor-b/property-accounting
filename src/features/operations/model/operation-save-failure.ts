@@ -1,3 +1,6 @@
+import type { FieldPath } from 'react-hook-form';
+import type { PublicError } from '../../../shared/ipc/result';
+import { basisFailureDocumentTypeIds } from '../../documents';
 import type { OperationFormInput } from './operation-form-schema';
 
 // Which form field each posting failure code points to (specification §9). Line-level codes
@@ -5,11 +8,6 @@ import type { OperationFormInput } from './operation-form-schema';
 // naming the line, so they become a toast and the inline preview names the line.
 // See architecture.md, "Рядок називає попередній перегляд, причину — відмова".
 const fieldByFailureCode: Readonly<Record<string, keyof OperationFormInput>> = {
-  BASIS_DOCUMENT_REQUIRED: 'documentId',
-  BASIS_DOCUMENT_TYPE_NOT_ALLOWED: 'documentId',
-  DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT: 'documentId',
-  DOCUMENT_NOT_ALLOWED: 'documentId',
-  DOCUMENT_NOT_FOUND: 'documentId',
   SOURCE_REQUIRED: 'sourceLocationId',
   SOURCE_NOT_ALLOWED: 'sourceLocationId',
   SAME_ENDPOINT: 'sourceLocationId',
@@ -21,6 +19,16 @@ const fieldByFailureCode: Readonly<Record<string, keyof OperationFormInput>> = {
   OPERATION_TYPE_PRIMITIVE_LOCKED: 'operationTypeId',
 };
 
-export function operationSaveFailureField(code: string): keyof OperationFormInput | null {
-  return fieldByFailureCode[code] ?? null;
+/**
+ * The wizard's fields a save refusal lands on, for `useSaveFailure`: a basis refusal lands on the
+ * field of every document type it names; `null` — the refusal belongs to no field.
+ */
+export function operationSaveFailureField(
+  failure: PublicError,
+): FieldPath<OperationFormInput> | readonly FieldPath<OperationFormInput>[] | null {
+  const basisTypeIds = basisFailureDocumentTypeIds(failure);
+  if (basisTypeIds !== null) {
+    return basisTypeIds.map((documentTypeId) => `basisDocuments.${documentTypeId}` as const);
+  }
+  return fieldByFailureCode[failure.code] ?? null;
 }

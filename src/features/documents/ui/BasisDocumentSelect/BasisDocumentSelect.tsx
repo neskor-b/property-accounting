@@ -1,6 +1,5 @@
 import { Button, Typography } from 'antd';
 import { useState } from 'react';
-import { Link } from '@tanstack/react-router';
 import type { DocumentDto } from '../../../../shared/documents/contract';
 import { SearchSelect } from '../../../../renderer/lib/components';
 import { useDocumentOptionSource } from '../../api/document-api';
@@ -14,59 +13,51 @@ function basisDocumentLabel(document: DocumentDto): string {
 type BasisDocumentSelectProps = {
   readonly id: string;
   readonly label: string;
-  // Empty means the operation type allows no basis type at all — which is why the query still
-  // runs: `documentTypeIds: []` returns nothing by contract, and the message below says
-  // why rather than showing an unexplained empty list.
-  readonly allowedDocumentTypeIds: readonly string[];
+  /** The one document type this field offers and creates. */
+  readonly documentTypeId: string;
+  /** False for a deactivated type: its existing documents stay selectable, new ones are not made. */
+  readonly canCreate: boolean;
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly onBlur: () => void;
-  readonly disabled?: boolean;
 };
 
+/**
+ * The field of one basis document type: offers the documents of `documentTypeId` and, when
+ * `canCreate`, creates one of that type in place and selects it. `value` uses `''` for none.
+ */
 export function BasisDocumentSelect({
   id,
   label,
-  allowedDocumentTypeIds,
+  documentTypeId,
+  canCreate,
   value,
   onChange,
   onBlur,
-  disabled,
 }: BasisDocumentSelectProps) {
   const documents = useDocumentOptionSource({
     selectedValue: value,
-    documentTypeIds: allowedDocumentTypeIds,
+    documentTypeIds: [documentTypeId],
     toOption: (document) => ({ value: document.id, label: basisDocumentLabel(document) }),
   });
   const [isCreating, setIsCreating] = useState(false);
-  const hasNoAllowedTypes = allowedDocumentTypeIds.length === 0;
-
-  function openCreation(): void {
-    // A locked field must stay locked even if some other trigger ever reaches this handler
-    // (belt-and-suspenders alongside gating `createAction` itself below): `disabled` exists so a
-    // parent can freeze the whole control, and this modal creates and selects a document — the one
-    // effect `disabled` exists to prevent.
-    if (disabled) {
-      return;
-    }
-    setIsCreating(true);
-  }
 
   function chooseCreated(document: DocumentDto): void {
     onChange(document.id);
     setIsCreating(false);
   }
 
-  // Gated on `disabled` too: this is a brand-new interactive affordance a parent's lock must be
-  // able to reach, not just the pre-existing `Select` below.
-  const createAction =
-    hasNoAllowedTypes || disabled ? null : (
-      <div className={styles.createAction}>
-        <Button type="link" size="small" onClick={openCreation}>
-          Створити документ
-        </Button>
-      </div>
-    );
+  const createAction = canCreate ? (
+    <div className={styles.createAction}>
+      <Button type="link" size="small" onClick={() => setIsCreating(true)}>
+        Створити документ
+      </Button>
+    </div>
+  ) : (
+    <Typography.Text type="secondary" className={styles.inactiveNotice}>
+      Тип неактивний: нові документи цього типу не створюються
+    </Typography.Text>
+  );
 
   return (
     <>
@@ -78,7 +69,6 @@ export function BasisDocumentSelect({
         value={value}
         onChange={onChange}
         onBlur={onBlur}
-        disabled={disabled || hasNoAllowedTypes}
         emptyNotice={
           <>
             <Typography.Text type="secondary" className={styles.notice}>
@@ -89,20 +79,14 @@ export function BasisDocumentSelect({
         }
         popupAction={createAction}
       />
-      {hasNoAllowedTypes ? (
-        <Typography.Text type="secondary" className={styles.notice}>
-          Для цього типу операції не налаштовано допустимих типів документів.{' '}
-          <Link to="/settings" search={{ tab: 'operation-types' }}>
-            Налаштувати допустимі підстави
-          </Link>
-        </Typography.Text>
+      {canCreate ? (
+        <DocumentCreateModal
+          open={isCreating}
+          onClose={() => setIsCreating(false)}
+          onCreated={chooseCreated}
+          documentTypeId={documentTypeId}
+        />
       ) : null}
-      <DocumentCreateModal
-        open={isCreating}
-        onClose={() => setIsCreating(false)}
-        onCreated={chooseCreated}
-        allowedDocumentTypeIds={allowedDocumentTypeIds}
-      />
     </>
   );
 }

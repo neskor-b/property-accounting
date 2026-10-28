@@ -1,8 +1,9 @@
 import { DatePicker, Flex, Radio, Select } from 'antd';
 import dayjs from 'dayjs';
-import { useWatch } from 'react-hook-form';
+import { useController, useFormContext, useWatch } from 'react-hook-form';
+import type { OperationTypeDto } from '../../../../shared/operation-types/contract';
 import { formFieldFor, GuidanceAlert } from '../../../../renderer/lib/components';
-import { BasisDocumentSelect } from '../../../documents';
+import { BasisDocumentFields, keepAllowedChoices } from '../../../documents';
 import { OperationTypeQuickCreate, useOperationTypes } from '../../../operation-types';
 import { useRegistryIsEmptyQuery } from '../../api/excel-import-api';
 import type { ImportFormValues } from '../../model/import-form';
@@ -18,7 +19,7 @@ type ImportSettingsProps = {
 
 /**
  * The import's file-wide parameters: the receipt type (required only when the review plans a
- * receipt), date and basis document, the policy for cards already in the registry, and — only when
+ * receipt), date and basis documents, the policy for cards already in the registry, and — only when
  * the review plans one — the write-off type.
  */
 export function ImportSettings({ needsReceipt, needsWriteOff }: ImportSettingsProps) {
@@ -30,6 +31,22 @@ export function ImportSettings({ needsReceipt, needsWriteOff }: ImportSettingsPr
   const writeOffType = active.find((type) => type.id === parameters.writeOffOperationTypeId);
   const receiptTypes = active.filter((type) => type.primitive === 'INCOMING');
   const writeOffTypes = active.filter((type) => type.primitive === 'OUTGOING');
+  const { getValues, setValue } = useFormContext<ImportFormValues>();
+  const receiptBasis = useController<ImportFormValues, 'parameters.basisDocuments'>({
+    name: 'parameters.basisDocuments',
+  });
+  const writeOffBasis = useController<ImportFormValues, 'parameters.writeOffBasisDocuments'>({
+    name: 'parameters.writeOffBasisDocuments',
+  });
+  const typeById = (id: string) => active.find((type) => type.id === id);
+
+  // A document whose type the newly chosen type also lists stays; the rest leave the request.
+  function keepBasisOf(
+    name: 'parameters.basisDocuments' | 'parameters.writeOffBasisDocuments',
+    type: OperationTypeDto | undefined,
+  ): void {
+    setValue(name, keepAllowedChoices(getValues(name), type?.basisDocuments ?? []));
+  }
 
   return (
     <Flex vertical gap={12}>
@@ -48,13 +65,19 @@ export function ImportSettings({ needsReceipt, needsWriteOff }: ImportSettingsPr
               id="import-operation-type"
               value={field.value === '' ? undefined : field.value}
               options={receiptTypes.map((type) => ({ value: type.id, label: type.name }))}
-              onChange={field.onChange}
+              onChange={(next: string) => {
+                field.onChange(next);
+                keepBasisOf('parameters.basisDocuments', typeById(next));
+              }}
               placeholder="Оберіть тип"
               style={{ width: 420, maxWidth: '100%' }}
             />
             <OperationTypeQuickCreate
               primitive="INCOMING"
-              onCreated={(created) => field.onChange(created.id)}
+              onCreated={(created) => {
+                field.onChange(created.id);
+                keepBasisOf('parameters.basisDocuments', created);
+              }}
             />
           </Flex>
         )}
@@ -78,23 +101,15 @@ export function ImportSettings({ needsReceipt, needsWriteOff }: ImportSettingsPr
         )}
       </Field>
       {receiptType !== undefined && receiptType.basisDocuments.length > 0 ? (
-        <Field
-          name="parameters.basisDocumentId"
-          id="import-basis-document"
-          label="Документ-підстава"
-          required={receiptType.basisDocuments.some((rule) => rule.required)}
-        >
-          {(field) => (
-            <BasisDocumentSelect
-              id="import-basis-document"
-              label="Документ-підстава"
-              allowedDocumentTypeIds={receiptType.basisDocuments.map((rule) => rule.documentTypeId)}
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-            />
-          )}
-        </Field>
+        <BasisDocumentFields
+          idPrefix="import-basis"
+          operationTypeId={receiptType.id}
+          requirements={receiptType.basisDocuments}
+          value={receiptBasis.field.value}
+          onChange={receiptBasis.field.onChange}
+          onBlur={receiptBasis.field.onBlur}
+          errors={receiptBasis.formState.errors.parameters?.basisDocuments}
+        />
       ) : null}
 
       {registryIsEmpty ? null : (
@@ -132,37 +147,33 @@ export function ImportSettings({ needsReceipt, needsWriteOff }: ImportSettingsPr
                   id="import-write-off-type"
                   value={field.value === '' ? undefined : field.value}
                   options={writeOffTypes.map((type) => ({ value: type.id, label: type.name }))}
-                  onChange={field.onChange}
+                  onChange={(next: string) => {
+                    field.onChange(next);
+                    keepBasisOf('parameters.writeOffBasisDocuments', typeById(next));
+                  }}
                   placeholder="Оберіть тип"
                   style={{ width: 420, maxWidth: '100%' }}
                 />
                 <OperationTypeQuickCreate
                   primitive="OUTGOING"
-                  onCreated={(created) => field.onChange(created.id)}
+                  onCreated={(created) => {
+                    field.onChange(created.id);
+                    keepBasisOf('parameters.writeOffBasisDocuments', created);
+                  }}
                 />
               </Flex>
             )}
           </Field>
           {writeOffType !== undefined && writeOffType.basisDocuments.length > 0 ? (
-            <Field
-              name="parameters.writeOffBasisDocumentId"
-              id="import-write-off-document"
-              label="Документ-підстава списання"
-              required={writeOffType.basisDocuments.some((rule) => rule.required)}
-            >
-              {(field) => (
-                <BasisDocumentSelect
-                  id="import-write-off-document"
-                  label="Документ-підстава списання"
-                  allowedDocumentTypeIds={writeOffType.basisDocuments.map(
-                    (rule) => rule.documentTypeId,
-                  )}
-                  value={field.value}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                />
-              )}
-            </Field>
+            <BasisDocumentFields
+              idPrefix="import-write-off-basis"
+              operationTypeId={writeOffType.id}
+              requirements={writeOffType.basisDocuments}
+              value={writeOffBasis.field.value}
+              onChange={writeOffBasis.field.onChange}
+              onBlur={writeOffBasis.field.onBlur}
+              errors={writeOffBasis.formState.errors.parameters?.writeOffBasisDocuments}
+            />
           ) : null}
         </>
       ) : null}

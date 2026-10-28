@@ -73,12 +73,15 @@ export function InventoryCreateForm({
 
   const entry = useWatch({ control, name: 'entry' });
   const operationTypeId = useWatch({ control, name: 'operationTypeId' });
-  const documentId = useWatch({ control, name: 'documentId' });
+  const basisDocuments = useWatch({ control, name: 'basisDocuments' });
   const operationTypes = useOperationTypes();
   const selectedOperationType =
     incomingOperationTypes(operationTypes.data ?? []).find((type) => type.id === operationTypeId) ??
     null;
-  const canPost = canPostInitialBalance({ operationType: selectedOperationType, documentId });
+  const canPost = canPostInitialBalance({
+    operationType: selectedOperationType,
+    basisDocuments,
+  });
 
   async function save(values: InventoryCreateFormValues, saving: Promise<void>): Promise<void> {
     try {
@@ -86,7 +89,7 @@ export function InventoryCreateForm({
     } catch (error) {
       if (!(error instanceof InventoryCreationError)) throw error;
       if (error.step === 'CARD') {
-        applyCardFailure(error.failure, (code) =>
+        applyCardFailure(error.failure, ({ code }) =>
           inventoryCreateFailureField(code, {
             bookId: values.bookId !== '',
             categoryId: values.categoryId !== '',

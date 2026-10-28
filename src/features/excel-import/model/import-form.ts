@@ -1,4 +1,5 @@
 import dayjs from 'dayjs';
+import { basisDocumentIdsOf, type BasisDocumentChoice } from '../../documents';
 import {
   emptyMapping,
   type CardEnrichmentAction,
@@ -29,10 +30,12 @@ export type ImportFormValues = {
     readonly operationTypeId: string;
     /** `YYYY-MM-DD`. */
     readonly operationDate: string;
-    readonly basisDocumentId: string;
+    /** The receipts' basis documents: document type id → document id. */
+    readonly basisDocuments: BasisDocumentChoice;
     readonly existingCardPolicy: ExistingCardPolicy;
     readonly writeOffOperationTypeId: string;
-    readonly writeOffBasisDocumentId: string;
+    /** The write-offs' basis documents: document type id → document id. */
+    readonly writeOffBasisDocuments: BasisDocumentChoice;
   };
   /**
    * What the user chose, each with what it was chosen against. `enrichments` holds only the cards
@@ -53,10 +56,10 @@ export function defaultImportFormValues(): ImportFormValues {
     parameters: {
       operationTypeId: '',
       operationDate: dayjs().format('YYYY-MM-DD'),
-      basisDocumentId: '',
+      basisDocuments: {},
       existingCardPolicy: 'SKIP',
       writeOffOperationTypeId: '',
-      writeOffBasisDocumentId: '',
+      writeOffBasisDocuments: {},
     },
     decisions: noDecisions,
     overrides: [],
@@ -81,11 +84,10 @@ export function importRequestOf(values: ImportFormValues): ExcelImportRequest {
     parameters: {
       operationTypeId: idOrNull(parameters.operationTypeId),
       operationDate: parameters.operationDate,
-      basisDocumentIds: parameters.basisDocumentId === '' ? [] : [parameters.basisDocumentId],
+      basisDocumentIds: basisDocumentIdsOf(parameters.basisDocuments),
       existingCardPolicy: parameters.existingCardPolicy,
       writeOffOperationTypeId: idOrNull(parameters.writeOffOperationTypeId),
-      writeOffBasisDocumentIds:
-        parameters.writeOffBasisDocumentId === '' ? [] : [parameters.writeOffBasisDocumentId],
+      writeOffBasisDocumentIds: basisDocumentIdsOf(parameters.writeOffBasisDocuments),
     },
     // The request schema's arrays are mutable; the form's are readonly.
     decisions: {
