@@ -5,14 +5,12 @@ import type { ReactNode } from 'react';
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
-import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
-import { useCreateOperationType, useOperationTypes } from '../../api/operation-type-api';
+import { useOperationTypes } from '../../api/operation-type-api';
 import {
   matchesMechanismFilter,
   mechanismFilterOptions,
   type OperationTypeListFilter,
 } from '../../model/operation-type-list-filter';
-import { OperationTypeCreateModal } from '../OperationTypeCreateModal';
 import { operationTypeColumns } from './operation-type-columns';
 
 type OperationTypeSectionProps = {
@@ -26,7 +24,7 @@ type OperationTypeSectionProps = {
 
 /**
  * The «Типи операцій» settings tab: search, mechanism filter and inactive toggle above the
- * read-only table, and the create window that opens the new type's card.
+ * read-only table, and the way to the create screen.
  */
 export function OperationTypeSection({
   query,
@@ -36,13 +34,10 @@ export function OperationTypeSection({
   pagination,
 }: OperationTypeSectionProps) {
   const catalog = useOperationTypes(true);
-  const creation = useCreateOperationType();
   const navigate = useNavigate();
-  const creationModal = useModalTarget<true>();
 
   function openCreate(): void {
-    creation.reset();
-    creationModal.open(true);
+    void navigate({ to: '/operation-types/new' });
   }
 
   if (catalog.isLoading) {
@@ -127,20 +122,6 @@ export function OperationTypeSection({
             </Empty>
           ),
         }}
-      />
-      <OperationTypeCreateModal
-        key={creationModal.session}
-        open={creationModal.target !== null}
-        confirmLoading={creation.isPending}
-        onSubmit={async (values) => {
-          const created = await creation.mutateAsync(values);
-          creationModal.close();
-          await navigate({
-            to: '/operation-types/$operationTypeId',
-            params: { operationTypeId: created.id },
-          });
-        }}
-        onCancel={creationModal.close}
       />
     </section>
   );

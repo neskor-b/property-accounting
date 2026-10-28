@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Button, Flex, Popconfirm, Tag } from 'antd';
+import { Button, Col, Flex, Popconfirm, Row, Tag } from 'antd';
 import { DangerZone, Page, QueryState } from '../../../../renderer/lib/components';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
 import { primitiveWithGroup } from '../../../../renderer/lib/primitive-label';
@@ -13,7 +13,6 @@ import { operationTypeDeactivateConfirm } from '../../lib/deactivate-confirm';
 import { OperationTypeBasisSection } from '../../ui/OperationTypeBasisDocumentsForm';
 import { OperationTypeNameForm } from '../../ui/OperationTypeNameForm';
 import { OperationTypeUsage } from '../../ui/OperationTypeUsage';
-import styles from './OperationTypeCardPage.module.css';
 
 const operationTypeCardRoute = getRouteApi('/operation-types/$operationTypeId');
 
@@ -56,48 +55,52 @@ export function OperationTypeCardPage() {
         missing="Тип операції не знайдено"
       >
         {(type) => (
-          <div className={styles.layout}>
-            <div className={styles.columns}>
-              <OperationTypeBasisSection key={type.id} operationType={type} />
-              <aside className={styles.aside} aria-label="Відомості про тип">
-                <OperationTypeNameForm operationType={type} />
-                <OperationTypeUsage operationTypeId={type.id} />
-                <DangerZone
-                  title="Керування типом"
-                  description="Деактивація прибирає тип із нових операцій. Видалення можливе лише без використання."
-                  action={
-                    <Flex gap={8} wrap>
-                      {type.isActive ? (
-                        <Popconfirm
-                          title={`Деактивувати «${type.name}»?`}
-                          description={operationTypeDeactivateConfirm}
-                          okText="Деактивувати"
-                          cancelText="Скасувати"
-                          onConfirm={() =>
-                            void deactivation
-                              .mutateAsync(type.id)
-                              .catch(toastFailure('Не вдалося деактивувати тип операції'))
-                          }
-                        >
-                          <Button danger loading={deactivation.isPending}>
-                            Деактивувати
-                          </Button>
-                        </Popconfirm>
-                      ) : null}
-                      <ReferenceDeleteButton
-                        kind="OPERATION_TYPE"
-                        record={type}
-                        onDeleted={async () => {
-                          await invalidateOperationTypes();
-                          await navigate({ to: '/settings', search: { tab: 'operation-types' } });
-                        }}
-                      />
-                    </Flex>
-                  }
-                />
-              </aside>
-            </div>
-          </div>
+          <Flex vertical gap={16}>
+            <Row gutter={[16, 16]} align="top">
+              <Col xs={24} xl={16}>
+                <OperationTypeBasisSection key={type.id} operationType={type} />
+              </Col>
+              <Col xs={24} xl={8}>
+                <Flex vertical gap={16}>
+                  <OperationTypeNameForm operationType={type} />
+                  <OperationTypeUsage operationTypeId={type.id} />
+                </Flex>
+              </Col>
+            </Row>
+            <DangerZone
+              title="Керування типом"
+              description="Деактивація прибирає тип із нових операцій. Видалення можливе лише без використання."
+              action={
+                <Flex gap={8} wrap>
+                  {type.isActive ? (
+                    <Popconfirm
+                      title={`Деактивувати «${type.name}»?`}
+                      description={operationTypeDeactivateConfirm}
+                      okText="Деактивувати"
+                      cancelText="Скасувати"
+                      onConfirm={() =>
+                        void deactivation
+                          .mutateAsync(type.id)
+                          .catch(toastFailure('Не вдалося деактивувати тип операції'))
+                      }
+                    >
+                      <Button danger loading={deactivation.isPending}>
+                        Деактивувати
+                      </Button>
+                    </Popconfirm>
+                  ) : null}
+                  <ReferenceDeleteButton
+                    kind="OPERATION_TYPE"
+                    record={type}
+                    onDeleted={async () => {
+                      await invalidateOperationTypes();
+                      await navigate({ to: '/settings', search: { tab: 'operation-types' } });
+                    }}
+                  />
+                </Flex>
+              }
+            />
+          </Flex>
         )}
       </QueryState>
     </Page>
