@@ -1,4 +1,4 @@
-import { Alert, Button, Checkbox, Flex, Input, Modal, Table, Tooltip } from 'antd';
+import { Alert, Button, Checkbox, Flex, Input, Table, Tooltip, Modal } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
@@ -108,10 +108,9 @@ function PickerModal({ onCancel, onPick, offersHolderQuantity }: Omit<Props, 'op
 
   return (
     <Modal
+      width={760}
       open
       title="Додати майно"
-      width={760}
-      centered
       okText={`Додати (${chosen.size})`}
       cancelText="Скасувати"
       okButtonProps={{ disabled: chosen.size === 0 }}

@@ -1,4 +1,4 @@
-import { Button, Modal, Space, Typography } from 'antd';
+import { Button, Space, Typography, Modal } from 'antd';
 import type { TemplateMarkupIssueDto } from '../../../../shared/ipc/result';
 import { MarkupHelp } from '../MarkupHelp';
 

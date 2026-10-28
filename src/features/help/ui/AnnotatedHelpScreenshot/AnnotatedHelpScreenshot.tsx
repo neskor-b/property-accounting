@@ -1,5 +1,5 @@
-import { useState } from 'react';
 import { Modal } from 'antd';
+import { useState } from 'react';
 import type { HelpScreenshot } from '../../model/help-topic';
 import styles from './AnnotatedHelpScreenshot.module.css';
 
@@ -52,11 +52,11 @@ export function AnnotatedHelpScreenshot({ screenshot }: AnnotatedHelpScreenshotP
         ) : null}
       </figcaption>
       <Modal
+        width="min(1200px, calc(100vw - 48px))"
         open={open}
         title={screenshot.alt}
         closable={{ 'aria-label': 'Закрити' }}
         footer={null}
-        width="min(1200px, calc(100vw - 48px))"
         onCancel={() => setOpen(false)}
       >
         <ScreenshotSurface screenshot={screenshot} />

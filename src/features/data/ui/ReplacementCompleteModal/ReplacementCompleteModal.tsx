@@ -1,4 +1,4 @@
-import { Alert, Button, Flex, Modal, Typography } from 'antd';
+import { Alert, Button, Flex, Typography, Modal } from 'antd';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
 import { useRelaunchMutation } from '../../api/data-api';
 import type { ReplacementOutcome } from '../../model/replacement-outcome';
@@ -19,7 +19,6 @@ export function ReplacementCompleteModal({ outcome }: ReplacementCompleteModalPr
     <Modal
       open
       closable={false}
-      maskClosable={false}
       keyboard={false}
       title={outcome.kind === 'REPLACED' ? 'Робочу базу замінено' : 'Заміну не виконано'}
       footer={

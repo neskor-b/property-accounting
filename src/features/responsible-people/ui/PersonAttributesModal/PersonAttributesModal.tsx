@@ -7,11 +7,11 @@ import {
   Flex,
   Form,
   Input,
-  Modal,
   Dropdown,
   Table,
   Tag,
   Typography,
+  Modal,
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useId } from 'react';
@@ -247,9 +247,9 @@ export function PersonAttributesModal({ open, onClose }: Props) {
   return (
     <>
       <Modal
+        width={860}
         open={open}
         title="Реквізити осіб"
-        width={860}
         footer={
           <Button disabled={busy} onClick={onClose}>
             Закрити
@@ -260,7 +260,6 @@ export function PersonAttributesModal({ open, onClose }: Props) {
         }}
         closable={!busy}
         keyboard={!busy}
-        maskClosable={!busy}
         destroyOnHidden
       >
         <Typography.Paragraph type="secondary">

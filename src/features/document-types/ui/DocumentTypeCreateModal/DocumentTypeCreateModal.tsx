@@ -1,4 +1,3 @@
-import { formModalProps } from '../../../../renderer/lib/form-modal';
 import { Button, Flex, Modal } from 'antd';
 import { FormProvider } from 'react-hook-form';
 import type { DocumentTypeDto } from '../../../../shared/document-types/contract';
@@ -25,9 +24,9 @@ export function DocumentTypeCreateModal({
   const creation = useDocumentTypeCreateForm(onCreated);
   return (
     <Modal
+      width={960}
       open={open}
       title="Створити тип документа"
-      {...formModalProps}
       onCancel={onCancel}
       destroyOnHidden
       footer={

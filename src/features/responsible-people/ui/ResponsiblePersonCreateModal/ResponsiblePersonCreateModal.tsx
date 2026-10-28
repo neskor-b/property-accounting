@@ -10,12 +10,11 @@ type Props = {
 export function ResponsiblePersonCreateModal({ onSaved, onCancel }: Props) {
   return (
     <Modal
+      width={800}
       open
       title="Створити відповідальну особу"
-      width={800}
       closable={false}
       keyboard={false}
-      mask={{ closable: false }}
       footer={null}
     >
       <ResponsiblePersonForm person={null} onSaved={onSaved} onCancel={onCancel} />

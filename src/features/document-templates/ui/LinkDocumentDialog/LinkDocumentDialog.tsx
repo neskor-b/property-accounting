@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { App as AntdApp, Form, Modal, Typography } from 'antd';
+import { App as AntdApp, Form, Typography, Modal } from 'antd';
 import { useId } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';

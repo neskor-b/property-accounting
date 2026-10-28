@@ -1,5 +1,4 @@
 import { useId } from 'react';
-import { formModalProps } from '../../../../renderer/lib/form-modal';
 import { Button, Flex, Modal } from 'antd';
 import type { OperationTypeCreateValues } from '../../model/operation-type-create-schema';
 import { OperationTypeCreateForm } from '../OperationTypeCreateForm';
@@ -28,9 +27,9 @@ export function OperationTypeCreateModal({
   const formId = useId();
   return (
     <Modal
+      width={960}
       open={open}
       title="Створити тип операції"
-      {...formModalProps}
       onCancel={onCancel}
       destroyOnHidden
       footer={

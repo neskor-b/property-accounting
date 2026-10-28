@@ -4,6 +4,7 @@ import { RouterProvider, type RouterHistory } from '@tanstack/react-router';
 import { useState } from 'react';
 import ukUA from 'antd/locale/uk_UA';
 import { createAppRouter } from '../router';
+import { appModalConfig } from '../modal-config';
 import { appTheme } from '../theme';
 import { BalanceRebuildProvider } from '../BalanceRebuildProvider';
 import { BackupGuardProvider, recordDataChange } from '../../../features/data';
@@ -41,7 +42,7 @@ export function App({
   const [router] = useState(() => createAppRouter(history));
   return (
     <QueryClientProvider client={queryClient ?? fallbackQueryClient}>
-      <ConfigProvider locale={ukUA} theme={appTheme}>
+      <ConfigProvider locale={ukUA} theme={appTheme} modal={appModalConfig}>
         <AntdApp
           component={false}
           notification={{ placement: 'topRight', duration: 6, pauseOnHover: true }}

@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { App as AntdApp, Button, Flex, Form, Modal } from 'antd';
-import { formModalProps } from '../../../../renderer/lib/form-modal';
 import { FormProvider, useForm } from 'react-hook-form';
 import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import { generateAccountingNumber } from '../../../../renderer/lib/generate-accounting-number';
@@ -67,9 +66,9 @@ export function InventoryCardCreateModal({
 
   return (
     <Modal
+      width={960}
       open={open}
       title="Створити картку майна"
-      {...formModalProps}
       onCancel={onCancel}
       destroyOnHidden
       footer={

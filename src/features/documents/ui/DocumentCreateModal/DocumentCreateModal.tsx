@@ -43,13 +43,12 @@ export function DocumentCreateModal({
   // belongs here so every dismissal path can be blocked while creation is pending.
   return (
     <Modal
+      width={720}
       open={open}
       title="Створити документ"
-      width={720}
       footer={null}
       closable={!creation.isPending}
       keyboard={!creation.isPending}
-      maskClosable={!creation.isPending}
       onCancel={() => {
         if (!creation.isPending) onClose();
       }}

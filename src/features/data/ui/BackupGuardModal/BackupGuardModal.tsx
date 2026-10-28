@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Flex, Modal, Typography } from 'antd';
+import { Button, Flex, Typography, Modal } from 'antd';
 import {
   playBackupGuardChoice,
   type BackupGuardChoice,
@@ -60,7 +60,6 @@ export function BackupGuardModal({ request, onSettled }: BackupGuardModalProps) 
       open
       title={copy.title}
       closable={!busy}
-      mask={{ closable: !busy }}
       keyboard={!busy}
       onCancel={cancel}
       footer={
