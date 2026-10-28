@@ -1,5 +1,6 @@
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
-import { Alert, Button, Card, Dropdown, Flex, Tag, Typography } from 'antd';
+import { App, Button, Flex, Segmented, Select, Table, Tag, Typography } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
 import type {
   BasisDocumentGroupRule,
   BasisDocumentRule,
@@ -7,11 +8,36 @@ import type {
 import { maxBasisDocumentTypes } from '../../../../shared/operation-types/basis-document-policy';
 import { compareBasisDocuments } from '../../../../shared/operation-types/basis-document-order';
 import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
-import { useDocumentTypes } from '../../../document-types';
+import { DocumentTypeQuickCreate, useDocumentTypes } from '../../../document-types';
 import { compareBasisRules } from '../../lib/basis-document-order';
-import { BasisRequirementDialog, type BasisRequirementDraft } from './BasisRequirementDialog';
+import { BasisRequirementDialog } from './BasisRequirementDialog';
 
-/** Summary cards in basis order; editable drafts open on demand and apply to the parent RHF form. */
+type BasisRow =
+  | {
+      readonly kind: 'single';
+      readonly key: string;
+      readonly rule: BasisDocumentRule;
+      readonly documentTypeId: string;
+      readonly documentTypeName: string;
+      readonly required: boolean;
+    }
+  | {
+      readonly kind: 'group';
+      readonly key: string;
+      readonly group: BasisDocumentGroupRule;
+      readonly documentTypeId: string;
+      readonly documentTypeName: string;
+      readonly required: true;
+    };
+
+const inactiveSuffix = ' · Неактивний';
+
+/**
+ * The basis requirements of one operation type as a table in basis order, edited in place: a
+ * single type's requirement toggles in its row, a type is added with one choice, and a «один із
+ * переліку» requirement opens its own dialog. Every change goes to the parent React Hook Form
+ * through `onChange` / `onGroupsChange`; nothing is saved here. Renders no surface of its own.
+ */
 export function BasisDocumentRulesEditor({
   value,
   onChange,
@@ -25,28 +51,33 @@ export function BasisDocumentRulesEditor({
   readonly onGroupsChange: (groups: readonly BasisDocumentGroupRule[]) => void;
   readonly disabled?: boolean;
 }) {
-  const dialog = useModalTarget<BasisRequirementDraft>();
+  const { notification } = App.useApp();
+  const dialog = useModalTarget<BasisDocumentGroupRule>();
   const documentTypes = useDocumentTypes(true).data ?? [];
-  const nameOf = (id: string) =>
-    documentTypes.find((type) => type.id === id)?.name ?? 'Тип документа';
+  const typeOf = (id: string) => documentTypes.find((type) => type.id === id);
+  const nameOf = (id: string) => typeOf(id)?.name ?? 'Тип документа';
+  const isInactive = (id: string) => typeOf(id)?.isActive === false;
   const used = new Set([
     ...value.map((rule) => rule.documentTypeId),
     ...groups.flatMap((group) => group.documentTypeIds),
   ]);
+  const isFull = used.size >= maxBasisDocumentTypes;
+  const addable = documentTypes.filter(
+    (type) => type.isActive && type.causesMovement && !used.has(type.id),
+  );
   const target = dialog.target;
-  const editingIds =
-    target?.kind === 'single'
-      ? [target.rule.documentTypeId]
-      : (target?.group.documentTypeIds ?? []);
-  const capacity =
-    maxBasisDocumentTypes - used.size + editingIds.filter((id) => used.has(id)).length;
-  const candidates = documentTypes.filter(
+  const editingIds = target?.documentTypeIds ?? [];
+  const groupCandidates = documentTypes.filter(
     (type) =>
       editingIds.includes(type.id) || (type.isActive && type.causesMovement && !used.has(type.id)),
   );
-  const rows = [
+  const groupCapacity =
+    maxBasisDocumentTypes - used.size + editingIds.filter((id) => used.has(id)).length;
+
+  const rows: BasisRow[] = [
     ...value.map((rule) => ({
       kind: 'single' as const,
+      key: `single-${rule.documentTypeId}`,
       rule,
       documentTypeId: rule.documentTypeId,
       documentTypeName: nameOf(rule.documentTypeId),
@@ -54,164 +85,189 @@ export function BasisDocumentRulesEditor({
     })),
     ...groups.map((group) => ({
       kind: 'group' as const,
+      key: `group-${group.id}`,
       group,
       documentTypeId: group.id,
       documentTypeName: group.name,
-      required: true,
+      required: true as const,
     })),
   ].sort(compareBasisDocuments);
-  function save(draft: BasisRequirementDraft): void {
-    if (draft.kind === 'single') {
-      const previousId = target?.kind === 'single' ? target.rule.documentTypeId : '';
-      onChange(
-        [...value.filter((rule) => rule.documentTypeId !== previousId), draft.rule].sort(
-          (left, right) => compareBasisRules(left, right, nameOf),
-        ),
-      );
-    } else onGroupsChange([...groups.filter((group) => group.id !== draft.group.id), draft.group]);
+
+  function addSingle(documentTypeId: string): void {
+    onChange(
+      [...value, { documentTypeId, required: false }].sort((left, right) =>
+        compareBasisRules(left, right, nameOf),
+      ),
+    );
+  }
+  function setRequired(documentTypeId: string, required: boolean): void {
+    onChange(
+      value.map((rule) => (rule.documentTypeId === documentTypeId ? { ...rule, required } : rule)),
+    );
+  }
+  function remove(row: BasisRow): void {
+    if (row.kind === 'single') {
+      onChange(value.filter((rule) => rule.documentTypeId !== row.rule.documentTypeId));
+    } else {
+      onGroupsChange(groups.filter((group) => group.id !== row.group.id));
+    }
+  }
+  function saveGroup(next: BasisDocumentGroupRule): void {
+    onGroupsChange([...groups.filter((group) => group.id !== next.id), next]);
     dialog.close();
   }
-  return (
-    <Card
-      size="small"
-      title="Документи-підстави"
-      extra={
-        disabled ? null : (
-          <Dropdown
-            menu={{
-              items: [
-                {
-                  key: 'single',
-                  label: 'Конкретний тип документа',
-                  disabled: used.size >= maxBasisDocumentTypes,
-                },
-                {
-                  key: 'group',
-                  label: 'Один із переліку',
-                  disabled: used.size > maxBasisDocumentTypes - 2,
-                },
-              ],
-              onClick: ({ key }) =>
-                dialog.open(
-                  key === 'single'
-                    ? { kind: 'single', rule: { documentTypeId: '', required: false } }
-                    : {
-                        kind: 'group',
-                        group: { id: crypto.randomUUID(), name: '', documentTypeIds: [] },
-                      },
-                ),
-            }}
-          >
-            <Button type="text" icon={<PlusOutlined />}>
-              Додати підставу
-            </Button>
-          </Dropdown>
-        )
-      }
-    >
-      <Flex vertical gap="middle">
-        <Typography.Paragraph type="secondary">
-          Поля, які зʼявляться в майстрі операції цього типу.
-        </Typography.Paragraph>
-        {rows.length === 0 ? (
-          <Typography.Text type="secondary">
-            Операції цього типу проводяться без документа-підстави
-          </Typography.Text>
-        ) : (
-          <Flex vertical gap="small">
-            {rows.map((row) => (
-              <Card
-                key={row.documentTypeId}
-                size="small"
-                title={row.documentTypeName}
-                extra={
-                  disabled ? null : (
-                    <Flex gap={8}>
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<EditOutlined />}
-                        aria-label={`Редагувати «${row.documentTypeName}»`}
-                        onClick={() =>
-                          dialog.open(
-                            row.kind === 'single'
-                              ? { kind: 'single', rule: row.rule }
-                              : { kind: 'group', group: row.group },
-                          )
-                        }
-                      />
-                      <Button
-                        type="text"
-                        size="small"
-                        icon={<DeleteOutlined />}
-                        aria-label={`Прибрати «${row.documentTypeName}»`}
-                        onClick={() =>
-                          row.kind === 'single'
-                            ? onChange(
-                                value.filter(
-                                  (rule) => rule.documentTypeId !== row.rule.documentTypeId,
-                                ),
-                              )
-                            : onGroupsChange(groups.filter((group) => group.id !== row.group.id))
-                        }
-                      />
-                    </Flex>
-                  )
-                }
-              >
-                <Flex vertical gap="small">
-                  <Flex gap="small" wrap>
-                    <Tag color={row.kind === 'group' ? 'processing' : 'default'}>
-                      {row.kind === 'group' ? 'Один із переліку' : 'Конкретний тип'}
-                    </Tag>
-                    <Tag>{row.required ? 'Обовʼязкова' : 'За бажанням'}</Tag>
-                  </Flex>
-                  {row.kind === 'group' ? (
-                    <>
-                      <Typography.Text>Допустимі типи документів:</Typography.Text>
-                      <Flex wrap gap={8}>
-                        {row.group.documentTypeIds.map((id) => (
-                          <Tag key={id}>
-                            {nameOf(id)}
-                            {documentTypes.find((type) => type.id === id)?.isActive === false
-                              ? ' · Неактивний'
-                              : ''}
-                          </Tag>
-                        ))}
-                      </Flex>
-                      <Alert
-                        type="info"
-                        showIcon
-                        title="Під час внесення операції потрібно вибрати один документ будь-якого з цих типів."
-                      />
-                    </>
-                  ) : documentTypes.find((type) => type.id === row.rule.documentTypeId)
-                      ?.isActive === false ? (
-                    <Typography.Text type="secondary">
-                      Неактивний · Нові документи цього типу не створюються
-                    </Typography.Text>
-                  ) : null}
-                </Flex>
-              </Card>
-            ))}
+
+  const columns: ColumnsType<BasisRow> = [
+    {
+      title: 'Поле в майстрі',
+      render: (_, row) =>
+        row.kind === 'single' ? (
+          <Flex gap={8} align="center" wrap>
+            <Typography.Text strong>{row.documentTypeName}</Typography.Text>
+            {isInactive(row.documentTypeId) ? <Tag>Неактивний</Tag> : null}
           </Flex>
-        )}
-        {used.size >= maxBasisDocumentTypes ? (
-          <Typography.Text type="secondary">
-            Досягнуто межі: {maxBasisDocumentTypes} типів документів-підстав
-          </Typography.Text>
-        ) : null}
-        {target ? (
-          <BasisRequirementDialog
-            key={dialog.session}
-            target={target}
-            candidates={candidates}
-            capacity={capacity}
-            onSave={save}
-            onClose={dialog.close}
+        ) : (
+          <Flex vertical gap={6}>
+            <Typography.Text strong>{row.documentTypeName}</Typography.Text>
+            <Flex wrap gap={4}>
+              {row.group.documentTypeIds.map((id) => (
+                <Tag key={id}>
+                  {nameOf(id)}
+                  {isInactive(id) ? inactiveSuffix : ''}
+                </Tag>
+              ))}
+            </Flex>
+            <Typography.Text type="secondary">
+              Обирають один документ будь-якого з цих типів
+            </Typography.Text>
+          </Flex>
+        ),
+    },
+    {
+      title: 'Вид',
+      width: 150,
+      render: (_, row) =>
+        row.kind === 'single' ? (
+          <Tag>Конкретний тип</Tag>
+        ) : (
+          <Tag color="processing">Один із переліку</Tag>
+        ),
+    },
+    {
+      title: 'Обовʼязковість',
+      width: 220,
+      render: (_, row) =>
+        row.kind === 'group' ? (
+          <Typography.Text type="secondary">Завжди обовʼязкова</Typography.Text>
+        ) : disabled ? (
+          <Typography.Text>{row.required ? 'Обовʼязкова' : 'За бажанням'}</Typography.Text>
+        ) : (
+          <Segmented
+            size="small"
+            aria-label={`Обовʼязковість «${row.documentTypeName}»`}
+            options={[
+              { value: 'required', label: 'Обовʼязкова' },
+              { value: 'optional', label: 'За бажанням' },
+            ]}
+            value={row.required ? 'required' : 'optional'}
+            onChange={(next) => setRequired(row.documentTypeId, next === 'required')}
           />
-        ) : null}
+        ),
+    },
+    ...(disabled
+      ? []
+      : [
+          {
+            key: 'actions',
+            width: 80,
+            align: 'right' as const,
+            render: (_: unknown, row: BasisRow) => (
+              <Flex gap={2} justify="end">
+                {row.kind === 'group' ? (
+                  <Button
+                    type="text"
+                    size="small"
+                    icon={<EditOutlined />}
+                    aria-label={`Редагувати «${row.documentTypeName}»`}
+                    onClick={() => dialog.open(row.group)}
+                  />
+                ) : null}
+                <Button
+                  type="text"
+                  size="small"
+                  danger
+                  icon={<DeleteOutlined />}
+                  aria-label={`Прибрати «${row.documentTypeName}»`}
+                  onClick={() => remove(row)}
+                />
+              </Flex>
+            ),
+          },
+        ]),
+  ];
+
+  return (
+    <Flex vertical gap={12}>
+      <Flex justify="space-between" align="baseline" gap={16} wrap>
+        <Typography.Text type="secondary">
+          Поля, які зʼявляться в майстрі операції цього типу. Зміни діють на наступні проведення;
+          проведені операції не змінюються.
+        </Typography.Text>
+        <Typography.Text type={isFull ? 'warning' : 'secondary'}>
+          {used.size} з {maxBasisDocumentTypes} типів
+        </Typography.Text>
       </Flex>
-    </Card>
+      <Table
+        rowKey="key"
+        size="small"
+        columns={columns}
+        dataSource={rows}
+        pagination={false}
+        locale={{ emptyText: 'Операції цього типу проводяться без документа-підстави' }}
+      />
+      {disabled ? null : (
+        <Flex gap={8} wrap>
+          <Select<string>
+            aria-label="Додати тип документа"
+            placeholder="Додати тип документа…"
+            prefix={<PlusOutlined aria-hidden="true" />}
+            style={{ flex: '1 1 240px', minWidth: 0 }}
+            value={null}
+            disabled={isFull}
+            showSearch={{ optionFilterProp: 'label' }}
+            notFoundContent="Немає типів, які можна додати"
+            options={addable.map((type) => ({ value: type.id, label: type.name }))}
+            onChange={addSingle}
+          />
+          <DocumentTypeQuickCreate
+            onCreated={(created) => {
+              if (!created.causesMovement) {
+                notification.warning({
+                  message: 'Тип документа створено, але він не може бути підставою операції',
+                });
+                return;
+              }
+              if (!isFull) addSingle(created.id);
+            }}
+          />
+          <Button
+            disabled={used.size > maxBasisDocumentTypes - 2}
+            onClick={() => dialog.open({ id: crypto.randomUUID(), name: '', documentTypeIds: [] })}
+          >
+            Додати перелік…
+          </Button>
+        </Flex>
+      )}
+      {target ? (
+        <BasisRequirementDialog
+          key={dialog.session}
+          group={target}
+          candidates={groupCandidates}
+          capacity={groupCapacity}
+          onSave={saveGroup}
+          onClose={dialog.close}
+        />
+      ) : null}
+    </Flex>
   );
 }

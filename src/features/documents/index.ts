@@ -1,3 +1,5 @@
+// Initialize the leaf schema before routes load forms that consume it through this public API.
+export { basisDocumentChoiceSchema } from './model/basis-document-choice-schema';
 export { createDocumentRoutes, documentsNavigationItem } from './routes';
 // The basis block of every form that posts an operation (wizard, initial balance, Excel import),
 // with the pure rules those forms apply to its value.
@@ -22,6 +24,3 @@ export { useDocumentLabel } from './api/document-api';
 export { formatDocumentLabel } from './lib/format-document-label';
 // An operation's basis documents in a narrow column: first link and «+N» with all of them.
 export { BasisDocumentsSummary } from './ui/BasisDocumentsSummary';
-
-// Shared UI validation for the dynamic choice fields consumed by posting forms.
-export { basisDocumentChoiceSchema } from './model/basis-document-choice-schema';

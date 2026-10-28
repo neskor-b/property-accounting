@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { operationTypeMechanismFilterSchema } from '../../operation-types';
 
 // The nine sections of §8.5 in the spec order: two type constructors, then seven catalogs. The default
 // tab is `operation-types`, the first section of the §8.5 list. The screen already has both constructor
@@ -29,6 +30,9 @@ export const settingsSearchParamsSchema = z.object({
     .union([z.literal(10), z.literal(20), z.literal(50), z.literal(100)])
     .catch(20)
     .default(20),
+  // The operation types tab's own filter; other tabs ignore it and a tab switch resets it.
+  mechanism: operationTypeMechanismFilterSchema.catch('ALL').default('ALL'),
+  showInactive: z.boolean().catch(true).default(true),
 });
 
 export type SettingsSearchParams = z.infer<typeof settingsSearchParamsSchema>;

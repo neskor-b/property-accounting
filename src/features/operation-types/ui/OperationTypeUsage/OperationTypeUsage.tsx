@@ -1,17 +1,13 @@
 import { Link } from '@tanstack/react-router';
-import { Card, Flex, Typography } from 'antd';
-import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
+import { Card, Flex, Statistic, Typography } from 'antd';
 import { useReferenceUsage } from '../../../references';
-
-const operationForms = { one: 'операцію', few: 'операції', many: 'операцій', other: 'операції' };
-const draftForms = { one: 'чернетку', few: 'чернетки', many: 'чернеток', other: 'чернетки' };
 
 type OperationTypeUsageProps = {
   readonly operationTypeId: string;
 };
 
 /**
- * The «Використання» section of the operation type card: how many operations of the type are posted
+ * The «Використання» card of the operation type card: how many operations of the type are posted
  * and drafted, with a way into the journal filtered by the type.
  */
 export function OperationTypeUsage({ operationTypeId }: OperationTypeUsageProps) {
@@ -22,23 +18,18 @@ export function OperationTypeUsage({ operationTypeId }: OperationTypeUsageProps)
 
   return (
     <Card title="Використання">
-      <Flex vertical gap={8}>
+      <Flex vertical gap={12}>
         {usage.isError ? (
           <Typography.Text type="secondary">Не вдалося перевірити використання</Typography.Text>
-        ) : usage.data === undefined ? (
-          <Typography.Text type="secondary">Перевіряємо використання…</Typography.Text>
         ) : (
-          <Typography.Text>
-            Проведено {formatUkrainianCount(total - drafts, operationForms)},{' '}
-            {formatUkrainianCount(drafts, draftForms)}
-          </Typography.Text>
+          <Flex gap={32}>
+            <Statistic title="Проведено" value={total - drafts} loading={usage.isLoading} />
+            <Statistic title="Чернетки" value={drafts} loading={usage.isLoading} />
+          </Flex>
         )}
         <Link to="/operations" search={{ operationTypeId, page: 1 }}>
           Відкрити журнал операцій
         </Link>
-        <Typography.Text type="secondary">
-          Зміни діють на наступні проведення; проведені операції не змінюються
-        </Typography.Text>
       </Flex>
     </Card>
   );

@@ -10,7 +10,16 @@ import { toSettingsTab } from '../../model/settings-tab';
 import { useSettingsSearch } from '../../model/useSettingsSearch';
 
 export function SettingsPage() {
-  const { tab, query, pagination, enteredQuery, setEnteredQuery, selectTab } = useSettingsSearch();
+  const {
+    tab,
+    query,
+    pagination,
+    operationTypeFilter,
+    setOperationTypeFilter,
+    enteredQuery,
+    setEnteredQuery,
+    selectTab,
+  } = useSettingsSearch();
 
   // A person is searched by full name, the other lists by name: it is the only thing that identifies a record (§8).
   const searchLabel = tab === 'persons' ? 'Пошук за ПІБ' : 'Пошук за назвою';
@@ -46,6 +55,8 @@ export function SettingsPage() {
             children: (
               <OperationTypeSection
                 query={query}
+                filter={operationTypeFilter}
+                onFilterChange={setOperationTypeFilter}
                 pagination={pagination}
                 searchField={searchField}
               />

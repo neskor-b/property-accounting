@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { EditOutlined } from '@ant-design/icons';
-import { Button, Card, Col, Flex, Form, Input, Row } from 'antd';
-import { OperationTypeMechanism } from '../OperationTypeMechanism';
+import { Button, Card, Flex, Form, Input, Typography } from 'antd';
 import { FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { OperationTypeDto } from '../../../../shared/operation-types/contract';
@@ -13,6 +12,7 @@ import {
   operationTypeNameSchema,
   type OperationTypeNameValues,
 } from '../../model/operation-type-create-schema';
+import { OperationTypeMechanism } from '../OperationTypeMechanism';
 
 const Field = formFieldFor<OperationTypeNameValues>();
 
@@ -20,7 +20,10 @@ type OperationTypeNameFormProps = {
   readonly operationType: OperationTypeDto;
 };
 
-/** The «Назва» section of the operation type card: renames the type; a taken name lands on the field. */
+/**
+ * The «Основне» card of the operation type card: the name, renamed by an explicit edit and save
+ * (a taken name lands on the field), and the fixed mechanism.
+ */
 export function OperationTypeNameForm({ operationType }: OperationTypeNameFormProps) {
   const [editing, setEditing] = useState(false);
   const rename = useRenameOperationType();
@@ -52,58 +55,51 @@ export function OperationTypeNameForm({ operationType }: OperationTypeNameFormPr
   }
 
   return (
-    <Card>
-      <Row gutter={[16, 16]}>
-        <Col xs={24} md={12}>
+    <Card title="Основне">
+      <Flex vertical gap={16}>
+        {editing ? (
           <FormProvider {...form}>
             <Form layout="vertical" onFinish={() => void form.handleSubmit(submit)()}>
-              <Field name="name" id="operation-type-name" label="Назва" required spacing="none">
-                {(field) => (
-                  <Input
-                    id="operation-type-name"
-                    {...field}
-                    readOnly={!editing}
-                    suffix={
-                      !editing ? (
-                        <Button
-                          type="text"
-                          size="small"
-                          aria-label="Редагувати назву типу операції"
-                          icon={<EditOutlined />}
-                          onClick={() => setEditing(true)}
-                        />
-                      ) : null
-                    }
-                  />
-                )}
+              <Field name="name" id="operation-type-name" label="Назва" required>
+                {(field) => <Input id="operation-type-name" autoFocus {...field} />}
               </Field>
-              {editing ? (
-                <Flex gap={8}>
-                  <Button
-                    onClick={() => {
-                      form.reset();
-                      setEditing(false);
-                    }}
-                  >
-                    Скасувати
-                  </Button>
-                  <Button
-                    type="primary"
-                    htmlType="submit"
-                    disabled={!form.formState.isDirty}
-                    loading={rename.isPending}
-                  >
-                    Зберегти назву
-                  </Button>
-                </Flex>
-              ) : null}
+              <Flex gap={8} justify="end">
+                <Button
+                  onClick={() => {
+                    form.reset();
+                    setEditing(false);
+                  }}
+                >
+                  Скасувати
+                </Button>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  disabled={!form.formState.isDirty}
+                  loading={rename.isPending}
+                >
+                  Зберегти назву
+                </Button>
+              </Flex>
             </Form>
           </FormProvider>
-        </Col>
-        <Col xs={24} md={12}>
-          <OperationTypeMechanism primitive={operationType.primitive} />
-        </Col>
-      </Row>
+        ) : (
+          <Flex vertical gap={2}>
+            <Typography.Text type="secondary">Назва</Typography.Text>
+            <Flex justify="space-between" align="center" gap={8}>
+              <Typography.Text strong>{operationType.name}</Typography.Text>
+              <Button
+                type="text"
+                size="small"
+                aria-label="Перейменувати тип операції"
+                icon={<EditOutlined />}
+                onClick={() => setEditing(true)}
+              />
+            </Flex>
+          </Flex>
+        )}
+        <OperationTypeMechanism primitive={operationType.primitive} />
+      </Flex>
     </Card>
   );
 }

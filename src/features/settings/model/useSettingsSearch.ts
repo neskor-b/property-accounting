@@ -1,11 +1,12 @@
 import { getRouteApi } from '@tanstack/react-router';
+import type { OperationTypeListFilter } from '../../operation-types';
 import { useRouteSearchText } from '../../../renderer/lib/use-route-search-text';
 import { settingsSearchParamsSchema, type SettingsTab } from './settings-tab';
 
 const settingsRoute = getRouteApi('/settings');
 
 export function useSettingsSearch() {
-  const { tab, query, page, pageSize } = settingsRoute.useSearch();
+  const { tab, query, page, pageSize, mechanism, showInactive } = settingsRoute.useSearch();
   const navigate = settingsRoute.useNavigate();
   const { text: enteredQuery, setText: setEnteredQuery } = useRouteSearchText({
     routeText: query,
@@ -30,13 +31,26 @@ export function useSettingsSearch() {
       },
     },
     query,
+    operationTypeFilter: { mechanism, showInactive } satisfies OperationTypeListFilter,
+    setOperationTypeFilter: (next: OperationTypeListFilter) => {
+      void navigate({ search: (current) => ({ ...current, ...next, page: 1 }) });
+    },
     enteredQuery,
     setEnteredQuery,
     // The search applies to the list of one tab: in the neighbouring tab the same text would mean
     // a different selection, so switching the tab resets it.
     selectTab: (nextTab: SettingsTab) => {
       setEnteredQuery('');
-      navigate({ search: (current) => ({ ...current, tab: nextTab, query: '', page: 1 }) });
+      navigate({
+        search: (current) => ({
+          ...current,
+          tab: nextTab,
+          query: '',
+          page: 1,
+          mechanism: 'ALL',
+          showInactive: true,
+        }),
+      });
     },
   };
 }

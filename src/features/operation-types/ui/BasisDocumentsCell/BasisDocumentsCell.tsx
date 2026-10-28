@@ -36,7 +36,7 @@ export function BasisDocumentsCell({ basisDocuments, groups }: BasisDocumentsCel
       documentTypeName: group.name,
       required: true,
       key: `group-${group.id}`,
-      summary: `${group.name} · Один із переліку · рівно один`,
+      summary: `${group.name} · один із ${group.documentTypes.length}`,
       detail: group.documentTypes.map((type) => type.documentTypeName).join(', '),
     })),
   ].sort(compareBasisDocuments);

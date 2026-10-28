@@ -1,4 +1,4 @@
-import { Flex, Form, Input, Modal, Radio, Space, Typography } from 'antd';
+import { Flex, Form, Input, Modal, Radio, Typography } from 'antd';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { formFieldFor, FormSection } from '../../../../renderer/lib/components';
@@ -14,6 +14,7 @@ import {
 } from '../../model/operation-type-create-schema';
 import { basisDocumentsFieldFor } from '../../model/basis-documents-failure';
 import { BasisDocumentRulesEditor } from '../BasisDocumentRulesEditor';
+import styles from './OperationTypeCreateModal.module.css';
 
 const Field = formFieldFor<OperationTypeCreateValues>();
 
@@ -95,7 +96,10 @@ export function OperationTypeCreateModal({
               )}
             </Field>
           </FormSection>
-          <FormSection title="Механізм">
+          <FormSection
+            title="Механізм"
+            description="Визначає, як операція змінить облік. Обирається один раз — після створення не змінюється."
+          >
             <Field name="primitive" id="operation-type-primitive" spacing="none">
               {(field) => (
                 <Radio.Group
@@ -104,61 +108,78 @@ export function OperationTypeCreateModal({
                   value={field.value}
                   onChange={(event) => field.onChange(event.target.value)}
                   disabled={fixedPrimitive !== undefined}
+                  style={{ display: 'block' }}
                 >
                   <Flex vertical gap={12}>
                     {primitiveGroups.map((group) => (
                       <Flex
                         vertical
-                        gap={4}
+                        gap={8}
                         key={group.label}
                         role="group"
                         aria-label={group.label}
                       >
-                        <Typography.Text type="secondary">{group.label}</Typography.Text>
-                        {group.primitives.map((primitive) => (
-                          <Radio key={primitive} value={primitive}>
-                            <Space size={8}>
-                              {primitiveLabel(primitive)}
-                              <Typography.Text type="secondary">
-                                {primitiveHint(primitive)}
-                              </Typography.Text>
-                            </Space>
-                          </Radio>
-                        ))}
+                        <Typography.Text type="secondary" strong>
+                          {group.label}
+                        </Typography.Text>
+                        <div className={styles.tiles}>
+                          {group.primitives.map((primitive) => (
+                            <Radio
+                              key={primitive}
+                              value={primitive}
+                              className={
+                                field.value === primitive
+                                  ? `${styles.tile} ${styles.selected}`
+                                  : styles.tile
+                              }
+                            >
+                              <Flex vertical gap={2}>
+                                <Typography.Text strong>
+                                  {primitiveLabel(primitive)}
+                                </Typography.Text>
+                                <Typography.Text type="secondary">
+                                  {primitiveHint(primitive)}
+                                </Typography.Text>
+                              </Flex>
+                            </Radio>
+                          ))}
+                        </div>
                       </Flex>
                     ))}
-                    <Typography.Text type="secondary">
-                      Механізм не змінюється після створення
-                    </Typography.Text>
                   </Flex>
                 </Radio.Group>
               )}
             </Field>
           </FormSection>
-          <Field name="basisDocuments" id="operation-type-basis-documents" spacing="none">
-            {(field) => (
-              <BasisDocumentRulesEditor
-                value={field.value}
-                onChange={field.onChange}
-                groups={groups}
-                onGroupsChange={(next) =>
-                  form.setValue(
-                    'basisDocumentGroups',
-                    [...next].map((group) => ({
-                      ...group,
-                      documentTypeIds: [...group.documentTypeIds],
-                    })),
-                    { shouldDirty: true, shouldValidate: true },
-                  )
-                }
-              />
-            )}
-          </Field>
-          {form.formState.errors.basisDocumentGroups ? (
-            <Typography.Paragraph type="danger">
-              Перевірте назви переліків і виберіть від двох типів у кожному
-            </Typography.Paragraph>
-          ) : null}
+          <FormSection
+            title="Документи-підстави"
+            description="Необовʼязково. Можна налаштувати й пізніше на картці типу."
+          >
+            <Field name="basisDocuments" id="operation-type-basis-documents" spacing="none">
+              {(field) => (
+                <BasisDocumentRulesEditor
+                  value={field.value}
+                  onChange={field.onChange}
+                  groups={groups}
+                  onGroupsChange={(next) =>
+                    form.setValue(
+                      'basisDocumentGroups',
+                      [...next].map((group) => ({
+                        ...group,
+                        documentTypeIds: [...group.documentTypeIds],
+                      })),
+                      { shouldDirty: true, shouldValidate: true },
+                    )
+                  }
+                />
+              )}
+            </Field>
+            {form.formState.errors.basisDocumentGroups ? (
+              <Typography.Paragraph type="danger">
+                Перевірте назви переліків і виберіть від двох типів у кожному
+              </Typography.Paragraph>
+            ) : null}
+          </FormSection>
         </Form>
       </FormProvider>
     </Modal>
