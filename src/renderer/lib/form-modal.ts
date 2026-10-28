@@ -10,7 +10,8 @@ export const formModalProps = {
   centered: true,
   styles: {
     container: { height: '80vh', display: 'flex', flexDirection: 'column' },
-    // The scrolling body clips the focus ring of its edge fields without this inset.
-    body: { flex: 1, minHeight: 0, overflowY: 'auto', paddingBlockStart: 8, paddingInline: 4 },
+    // The inset holds both the focus ring of an edge field and the -8 px margins of a `Row` with a
+    // 16 px gutter; with less, the form grows wider than the scrolling body and scrolls sideways.
+    body: { flex: 1, minHeight: 0, overflowY: 'auto', paddingBlockStart: 8, paddingInline: 20 },
   },
 } as const satisfies ModalProps;
