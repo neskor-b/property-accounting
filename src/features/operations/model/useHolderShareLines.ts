@@ -9,7 +9,7 @@ import { lineShareDate, shareValue, sortedEligibleShares } from './share-key';
 // The IPC limit on identifiers per available-balances request (`operationAvailableBalancesRequestSchema`).
 const AVAILABLE_BALANCES_ID_LIMIT = 200;
 
-type Holder ={ readonly locationId: string; readonly personId: string | null };
+type Holder = { readonly locationId: string; readonly personId: string | null };
 
 /** The lines after the action, and how many of them it added. */
 export type HolderShareLines = {

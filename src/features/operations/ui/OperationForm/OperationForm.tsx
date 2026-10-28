@@ -90,7 +90,29 @@ export function OperationForm({
         aria-label={mode === 'create' ? 'Форма створення операції' : 'Форма редагування операції'}
       >
         <Flex vertical gap="large">
-          <Flex justify="end" gap="middle" wrap>
+          <Card title="Основні дані" size="small">
+            <OperationHeaderFields primitiveScope={scope} />
+          </Card>
+
+          <OperationBasisFields />
+
+          <Card
+            title={
+              <Flex align="center" gap={6}>
+                {texts.holderCardTitle}
+                <InfoHint text={texts.holderHint} />
+              </Flex>
+            }
+            size="small"
+          >
+            <OperationHolderFields primitive={selectedPrimitive} />
+          </Card>
+
+          <Card title={texts.linesTitle} size="small">
+            <OperationLinesFields primitive={selectedPrimitive} ref={linesRef} />
+          </Card>
+
+          <Flex justify="end" align="center" gap="middle" wrap>
             <Button onClick={() => navigate({ to: '/operations' })}>Скасувати</Button>
             <Button loading={isSaving} onClick={() => submitWith(onSaveDraft)()}>
               Зберегти чернетку
@@ -99,29 +121,6 @@ export function OperationForm({
               {texts.postAction}
             </Button>
             <InfoHint text={texts.draftHint} />
-          </Flex>
-          <Flex vertical gap="large">
-            <Card title="Основні дані" size="small">
-              <OperationHeaderFields primitiveScope={scope} />
-            </Card>
-
-            <Card
-              title={
-                <Flex align="center" gap={6}>
-                  {texts.holderCardTitle}
-                  <InfoHint text={texts.holderHint} />
-                </Flex>
-              }
-              size="small"
-            >
-              <OperationHolderFields primitive={selectedPrimitive} />
-            </Card>
-
-            <OperationBasisFields />
-
-            <Card title={texts.linesTitle} size="small">
-              <OperationLinesFields primitive={selectedPrimitive} ref={linesRef} />
-            </Card>
           </Flex>
         </Flex>
       </Form>
