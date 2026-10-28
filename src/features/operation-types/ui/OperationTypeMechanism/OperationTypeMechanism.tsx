@@ -11,7 +11,7 @@ type OperationTypeMechanismProps = {
 export function OperationTypeMechanism({ primitive }: OperationTypeMechanismProps) {
   return (
     <Form layout="vertical" component="div">
-      <Form.Item label="Механізм" style={{ marginBottom: 0 }}>
+      <Form.Item label="Механізм">
         <Tooltip title={`${primitiveHint(primitive)}. Механізм не змінюється після створення`}>
           <Input
             aria-label="Механізм"

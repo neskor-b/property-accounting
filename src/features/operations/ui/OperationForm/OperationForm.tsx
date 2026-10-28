@@ -1,7 +1,7 @@
 import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { resolveOperationPrimitive } from '../../model/operation-type-scope';
 import { operationFormResolver } from '../../model/operation-form-resolver';
-import { Button, Card, Flex, Form, Space } from 'antd';
+import { Button, Card, Flex, Form } from 'antd';
 import { useNavigate } from '@tanstack/react-router';
 import { useRef } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
@@ -13,7 +13,6 @@ import { operationSaveFailureField } from '../../model/operation-save-failure';
 import { OperationHeaderFields, OperationBasisFields } from '../OperationHeaderFields';
 import { OperationHolderFields } from '../OperationHolderFields';
 import { OperationLinesFields, type OperationLinesHandle } from '../OperationLinesFields';
-import styles from './OperationForm.module.css';
 import { useSaveFailure } from '../../../../renderer/lib/notifications';
 
 type SaveOperation = (values: OperationFormValues, primitive: MovementPrimitive) => Promise<void>;
@@ -89,42 +88,42 @@ export function OperationForm({
       <Form
         layout="vertical"
         aria-label={mode === 'create' ? 'Форма створення операції' : 'Форма редагування операції'}
-        className={styles.form}
       >
-        <Space className={styles.actions} size="middle">
-          <Button onClick={() => navigate({ to: '/operations' })}>Скасувати</Button>
-          <Button loading={isSaving} onClick={() => submitWith(onSaveDraft)()}>
-            Зберегти чернетку
-          </Button>
-          <Button type="primary" loading={isSaving} onClick={() => submitWith(onSaveAndPost)()}>
-            {texts.postAction}
-          </Button>
-          <InfoHint text={texts.draftHint} />
-        </Space>
-        <Space orientation="vertical" size="large" className={styles.stack}>
-          <Card title="Основні дані" size="small" className={styles.card}>
-            <OperationHeaderFields primitiveScope={scope} />
-          </Card>
+        <Flex vertical gap="large">
+          <Flex justify="end" gap="middle" wrap>
+            <Button onClick={() => navigate({ to: '/operations' })}>Скасувати</Button>
+            <Button loading={isSaving} onClick={() => submitWith(onSaveDraft)()}>
+              Зберегти чернетку
+            </Button>
+            <Button type="primary" loading={isSaving} onClick={() => submitWith(onSaveAndPost)()}>
+              {texts.postAction}
+            </Button>
+            <InfoHint text={texts.draftHint} />
+          </Flex>
+          <Flex vertical gap="large">
+            <Card title="Основні дані" size="small">
+              <OperationHeaderFields primitiveScope={scope} />
+            </Card>
 
-          <Card
-            title={
-              <Flex align="center" gap={6}>
-                {texts.holderCardTitle}
-                <InfoHint text={texts.holderHint} />
-              </Flex>
-            }
-            size="small"
-            className={styles.card}
-          >
-            <OperationHolderFields primitive={selectedPrimitive} />
-          </Card>
+            <Card
+              title={
+                <Flex align="center" gap={6}>
+                  {texts.holderCardTitle}
+                  <InfoHint text={texts.holderHint} />
+                </Flex>
+              }
+              size="small"
+            >
+              <OperationHolderFields primitive={selectedPrimitive} />
+            </Card>
 
-          <OperationBasisFields />
+            <OperationBasisFields />
 
-          <Card title={texts.linesTitle} size="small" className={styles.card}>
-            <OperationLinesFields primitive={selectedPrimitive} ref={linesRef} />
-          </Card>
-        </Space>
+            <Card title={texts.linesTitle} size="small">
+              <OperationLinesFields primitive={selectedPrimitive} ref={linesRef} />
+            </Card>
+          </Flex>
+        </Flex>
       </Form>
     </FormProvider>
   );

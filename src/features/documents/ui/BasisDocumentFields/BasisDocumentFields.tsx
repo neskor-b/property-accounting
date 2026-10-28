@@ -1,4 +1,4 @@
-import { Button, Form, Typography } from 'antd';
+import { Button, Flex, Form, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import {
   useController,
@@ -17,7 +17,6 @@ import { useDocumentLabel } from '../../api/document-api';
 import type { BasisDocumentChoice } from '../../lib/basis-document-choice';
 import { BasisDocumentSelect } from '../BasisDocumentSelect';
 import { AlternativeBasisRow } from './AlternativeBasisRow';
-import styles from './BasisDocumentFields.module.css';
 
 type BasisDocumentFieldsProps<Input extends FieldValues> = {
   /** Omit the inner heading when the surrounding card already names this group. */
@@ -92,11 +91,12 @@ export function BasisDocumentFields<Input extends FieldValues>({
   }
 
   return (
-    <div
+    <Flex
+      vertical
+      gap="middle"
       role="group"
       aria-labelledby={heading ? headingId : undefined}
       aria-label={heading ? undefined : 'Документи-підстави'}
-      className={styles.block}
     >
       {heading ? (
         <Typography.Text strong id={headingId}>
@@ -141,7 +141,7 @@ export function BasisDocumentFields<Input extends FieldValues>({
           onRemove={() => remove(basis.documentTypeId)}
         />
       ))}
-    </div>
+    </Flex>
   );
 }
 
@@ -167,7 +167,6 @@ function ListedBasisRow<Input extends FieldValues>({
       required={requirement.required}
       validateStatus={error ? 'error' : ''}
       help={error}
-      style={{ marginBottom: 0 }}
     >
       <BasisDocumentSelect
         id={id}
@@ -200,22 +199,16 @@ function HistoricalBasisRow<Input extends FieldValues>({
   const document = useDocumentLabel(documentId);
   const error = fieldState.error?.message;
   return (
-    <Form.Item
-      label={label}
-      htmlFor={id}
-      validateStatus={error ? 'error' : ''}
-      help={error}
-      style={{ marginBottom: 0 }}
-    >
-      <div className={styles.historical}>
-        <div className={styles.historicalText}>
+    <Form.Item label={label} htmlFor={id} validateStatus={error ? 'error' : ''} help={error}>
+      <Flex wrap align="center" justify="space-between" gap="small">
+        <Flex vertical gap="small">
           <Typography.Text>
             {document.isMissing ? 'Документ не знайдено' : (document.label ?? '…')}
           </Typography.Text>
-          <Typography.Text type="secondary" className={styles.note}>
+          <Typography.Text type="secondary">
             Цього типу вже немає в переліку підстав типу операції
           </Typography.Text>
-        </div>
+        </Flex>
         <Button
           ref={ref}
           id={id}
@@ -226,7 +219,7 @@ function HistoricalBasisRow<Input extends FieldValues>({
         >
           Прибрати
         </Button>
-      </div>
+      </Flex>
     </Form.Item>
   );
 }

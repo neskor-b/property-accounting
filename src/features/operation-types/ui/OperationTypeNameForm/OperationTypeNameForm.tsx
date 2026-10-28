@@ -52,7 +52,7 @@ export function OperationTypeNameForm({ operationType }: OperationTypeNameFormPr
   }
 
   return (
-    <Card styles={{ body: { padding: 16 } }}>
+    <Card>
       <Row gutter={[16, 16]}>
         <Col xs={24} md={12}>
           <FormProvider {...form}>
@@ -78,7 +78,7 @@ export function OperationTypeNameForm({ operationType }: OperationTypeNameFormPr
                 )}
               </Field>
               {editing ? (
-                <Flex gap={8} style={{ marginTop: 8 }}>
+                <Flex gap={8}>
                   <Button
                     onClick={() => {
                       form.reset();

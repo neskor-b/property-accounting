@@ -1,6 +1,6 @@
 import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { operationTypesForPrimitive } from '../../model/operation-type-scope';
-import { Card, Col, DatePicker, Input, Row, Select, Space, Typography } from 'antd';
+import { Card, Col, DatePicker, Flex, Input, Row, Select, Typography } from 'antd';
 import { useFormContext, useWatch, type FieldPath } from 'react-hook-form';
 import dayjs from 'dayjs';
 import { formFieldFor } from '../../../../renderer/lib/components';
@@ -33,7 +33,7 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
     (operationTypes.data ?? []).find((type) => type.id === selectedOperationTypeId) ?? null;
 
   return (
-    <Space orientation="vertical" size="middle" style={{ width: '100%' }}>
+    <Flex vertical gap="middle">
       <Row gutter={16}>
         <Col xs={24} md={12}>
           <Field
@@ -109,16 +109,17 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
             spacing="none"
           >
             {(field) => (
-              <DatePicker
-                id="operation-date"
-                ref={field.ref}
-                value={field.value ? dayjs(field.value, 'YYYY-MM-DD') : null}
-                onChange={(date) => field.onChange(date ? date.format('YYYY-MM-DD') : '')}
-                onBlur={field.onBlur}
-                format="DD.MM.YYYY"
-                placeholder="Оберіть дату"
-                style={{ width: '100%' }}
-              />
+              <Flex vertical>
+                <DatePicker
+                  id="operation-date"
+                  ref={field.ref}
+                  value={field.value ? dayjs(field.value, 'YYYY-MM-DD') : null}
+                  onChange={(date) => field.onChange(date ? date.format('YYYY-MM-DD') : '')}
+                  onBlur={field.onBlur}
+                  format="DD.MM.YYYY"
+                  placeholder="Оберіть дату"
+                />
+              </Flex>
             )}
           </Field>
         </Col>
@@ -133,7 +134,7 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
           />
         )}
       </Field>
-    </Space>
+    </Flex>
   );
 }
 
@@ -144,7 +145,7 @@ export function OperationBasisFields() {
   const selected = useOperationTypes(true).data?.find((type) => type.id === selectedId);
   if (!selected) return null;
   return (
-    <Card title="Документи-підстави" size="small" styles={{ body: { padding: 16 } }}>
+    <Card title="Документи-підстави" size="small">
       <BasisDocumentFields<OperationFormInput>
         heading={false}
         idPrefix="operation-basis"

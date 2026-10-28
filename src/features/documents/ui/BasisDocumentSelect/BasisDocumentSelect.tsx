@@ -4,7 +4,6 @@ import type { DocumentDto } from '../../../../shared/documents/contract';
 import { SearchSelect } from '../../../../renderer/lib/components';
 import { useDocumentOptionSource } from '../../api/document-api';
 import { DocumentCreateModal } from '../DocumentCreateModal';
-import styles from './BasisDocumentSelect.module.css';
 
 function basisDocumentLabel(document: DocumentDto): string {
   return `${document.documentTypeName} ${document.number ?? 'без номера'} від ${document.documentDate ?? 'без дати'}`;
@@ -50,13 +49,11 @@ export function BasisDocumentSelect({
   }
 
   const createAction = canCreate ? (
-    <div className={styles.createAction}>
-      <Button type="link" size="small" onClick={() => setIsCreating(true)}>
-        Створити документ
-      </Button>
-    </div>
+    <Button type="link" size="small" onClick={() => setIsCreating(true)}>
+      Створити документ
+    </Button>
   ) : (
-    <Typography.Text type="secondary" className={styles.inactiveNotice}>
+    <Typography.Text type="secondary">
       Тип неактивний: нові документи цього типу не створюються
     </Typography.Text>
   );
@@ -74,9 +71,7 @@ export function BasisDocumentSelect({
         onBlur={onBlur}
         emptyNotice={
           <>
-            <Typography.Text type="secondary" className={styles.notice}>
-              Документів цього типу ще немає
-            </Typography.Text>
+            <Typography.Text type="secondary">Документів цього типу ще немає</Typography.Text>
             {canCreate ? null : (
               <Typography.Text type="secondary">
                 Тип неактивний: нові документи цього типу не створюються

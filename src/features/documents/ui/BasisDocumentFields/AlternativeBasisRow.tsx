@@ -112,7 +112,6 @@ export function AlternativeBasisRow<Input extends FieldValues>({
           : undefined)
       }
       extra={group.documentTypes.map((type) => type.documentTypeName).join(', ')}
-      style={{ marginBottom: 0 }}
     >
       <SearchSelect
         ref={ref}

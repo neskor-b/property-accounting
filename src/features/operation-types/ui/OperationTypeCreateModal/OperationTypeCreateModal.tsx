@@ -1,4 +1,4 @@
-import { Card, Flex, Form, Input, Modal, Radio, Typography } from 'antd';
+import { Flex, Form, Input, Modal, Radio, Typography } from 'antd';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { formFieldFor, FormSection } from '../../../../renderer/lib/components';
@@ -118,7 +118,7 @@ export function OperationTypeCreateModal({
                         {group.primitives.map((primitive) => (
                           <Radio key={primitive} value={primitive}>
                             {primitiveLabel(primitive)}
-                            <Typography.Text type="secondary" style={{ display: 'block' }}>
+                            <Typography.Text type="secondary">
                               {primitiveHint(primitive)}
                             </Typography.Text>
                           </Radio>
@@ -133,27 +133,25 @@ export function OperationTypeCreateModal({
               )}
             </Field>
           </FormSection>
-          <Card styles={{ body: { padding: 16 } }}>
-            <Field name="basisDocuments" id="operation-type-basis-documents" spacing="none">
-              {(field) => (
-                <BasisDocumentRulesEditor
-                  value={field.value}
-                  onChange={field.onChange}
-                  groups={groups}
-                  onGroupsChange={(next) =>
-                    form.setValue(
-                      'basisDocumentGroups',
-                      [...next].map((group) => ({
-                        ...group,
-                        documentTypeIds: [...group.documentTypeIds],
-                      })),
-                      { shouldDirty: true, shouldValidate: true },
-                    )
-                  }
-                />
-              )}
-            </Field>
-          </Card>
+          <Field name="basisDocuments" id="operation-type-basis-documents" spacing="none">
+            {(field) => (
+              <BasisDocumentRulesEditor
+                value={field.value}
+                onChange={field.onChange}
+                groups={groups}
+                onGroupsChange={(next) =>
+                  form.setValue(
+                    'basisDocumentGroups',
+                    [...next].map((group) => ({
+                      ...group,
+                      documentTypeIds: [...group.documentTypeIds],
+                    })),
+                    { shouldDirty: true, shouldValidate: true },
+                  )
+                }
+              />
+            )}
+          </Field>
           {form.formState.errors.basisDocumentGroups ? (
             <Typography.Paragraph type="danger">
               Перевірте назви переліків і виберіть від двох типів у кожному

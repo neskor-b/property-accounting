@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useBlocker } from '@tanstack/react-router';
-import { App as AntdApp, Button, Card, Form, Typography } from 'antd';
+import { App as AntdApp, Button, Form, Typography } from 'antd';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { OperationTypeDto } from '../../../../shared/operation-types/contract';
@@ -156,37 +156,35 @@ export function OperationTypeBasisActions() {
 export function OperationTypeBasisSection() {
   const { form, operationType, groups, isDirty, submit } = useBasisForm();
   return (
-    <Card styles={{ body: { padding: 16 } }}>
-      <FormProvider {...form}>
-        <Form layout="vertical" onFinish={() => void form.handleSubmit(submit)()}>
-          <Field name="basisDocuments" id="operation-type-basis-documents" spacing="none">
-            {(field) => (
-              <BasisDocumentRulesEditor
-                groups={groups}
-                onGroupsChange={(next) =>
-                  form.setValue(
-                    'basisDocumentGroups',
-                    next.map((group) => ({
-                      ...group,
-                      documentTypeIds: [...group.documentTypeIds],
-                    })),
-                    { shouldDirty: true, shouldValidate: true },
-                  )
-                }
-                value={field.value}
-                onChange={field.onChange}
-                disabled={!operationType.isActive}
-              />
-            )}
-          </Field>
-          {form.formState.errors.basisDocumentGroups ? (
-            <Typography.Paragraph type="danger">
-              Перевірте назви переліків і виберіть від двох типів у кожному
-            </Typography.Paragraph>
-          ) : null}
-          {isDirty ? <Typography.Text type="secondary">Є незбережені зміни</Typography.Text> : null}
-        </Form>
-      </FormProvider>
-    </Card>
+    <FormProvider {...form}>
+      <Form layout="vertical" onFinish={() => void form.handleSubmit(submit)()}>
+        <Field name="basisDocuments" id="operation-type-basis-documents" spacing="none">
+          {(field) => (
+            <BasisDocumentRulesEditor
+              groups={groups}
+              onGroupsChange={(next) =>
+                form.setValue(
+                  'basisDocumentGroups',
+                  next.map((group) => ({
+                    ...group,
+                    documentTypeIds: [...group.documentTypeIds],
+                  })),
+                  { shouldDirty: true, shouldValidate: true },
+                )
+              }
+              value={field.value}
+              onChange={field.onChange}
+              disabled={!operationType.isActive}
+            />
+          )}
+        </Field>
+        {form.formState.errors.basisDocumentGroups ? (
+          <Typography.Paragraph type="danger">
+            Перевірте назви переліків і виберіть від двох типів у кожному
+          </Typography.Paragraph>
+        ) : null}
+        {isDirty ? <Typography.Text type="secondary">Є незбережені зміни</Typography.Text> : null}
+      </Form>
+    </FormProvider>
   );
 }

@@ -47,7 +47,7 @@ export function OperationTypeCardPage() {
         missing="Тип операції не знайдено"
       >
         {(type) => (
-          <Flex vertical gap={24} style={{ width: '100%', maxWidth: 900, margin: '0 auto' }}>
+          <Flex vertical gap={24}>
             <OperationTypeNameForm operationType={type} />
             <OperationTypeBasisSection />
             <OperationTypeUsage operationTypeId={type.id} />
