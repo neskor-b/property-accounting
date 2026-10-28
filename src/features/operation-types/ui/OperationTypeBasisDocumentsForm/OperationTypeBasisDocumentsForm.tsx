@@ -101,48 +101,50 @@ export function OperationTypeBasisSection({ operationType }: OperationTypeBasisS
     <Card title="Документи-підстави">
       <FormProvider {...form}>
         <Form layout="vertical" onFinish={() => void form.handleSubmit(submit)()}>
-          <Flex vertical gap={8}>
-            <Field name="basisDocuments" id="operation-type-basis-documents" spacing="none">
-              {(field) => (
-                <BasisDocumentRulesEditor
-                  groups={groups}
-                  onGroupsChange={(next) =>
-                    form.setValue(
-                      'basisDocumentGroups',
-                      next.map((group) => ({
-                        ...group,
-                        documentTypeIds: [...group.documentTypeIds],
-                      })),
-                      { shouldDirty: true, shouldValidate: true },
-                    )
-                  }
-                  value={field.value}
-                  onChange={field.onChange}
-                  disabled={!operationType.isActive}
-                />
-              )}
-            </Field>
-            {form.formState.errors.basisDocumentGroups ? (
-              <Typography.Text type="danger">
-                Перевірте назви переліків і виберіть від двох типів у кожному
-              </Typography.Text>
+          <Flex vertical gap={16}>
+            <Flex vertical gap={8}>
+              <Field name="basisDocuments" id="operation-type-basis-documents" spacing="none">
+                {(field) => (
+                  <BasisDocumentRulesEditor
+                    groups={groups}
+                    onGroupsChange={(next) =>
+                      form.setValue(
+                        'basisDocumentGroups',
+                        next.map((group) => ({
+                          ...group,
+                          documentTypeIds: [...group.documentTypeIds],
+                        })),
+                        { shouldDirty: true, shouldValidate: true },
+                      )
+                    }
+                    value={field.value}
+                    onChange={field.onChange}
+                    disabled={!operationType.isActive}
+                  />
+                )}
+              </Field>
+              {form.formState.errors.basisDocumentGroups ? (
+                <Typography.Text type="danger">
+                  Перевірте назви переліків і виберіть від двох типів у кожному
+                </Typography.Text>
+              ) : null}
+            </Flex>
+            {operationType.isActive ? (
+              <FormActions status={isDirty ? 'Є незбережені зміни' : null}>
+                <Button disabled={!isDirty} onClick={() => form.reset()}>
+                  Скасувати зміни
+                </Button>
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  disabled={!isDirty}
+                  loading={setBasisDocuments.isPending}
+                >
+                  Зберегти підстави
+                </Button>
+              </FormActions>
             ) : null}
           </Flex>
-          {operationType.isActive ? (
-            <FormActions status={isDirty ? 'Є незбережені зміни' : null}>
-              <Button disabled={!isDirty} onClick={() => form.reset()}>
-                Скасувати зміни
-              </Button>
-              <Button
-                type="primary"
-                htmlType="submit"
-                disabled={!isDirty}
-                loading={setBasisDocuments.isPending}
-              >
-                Зберегти підстави
-              </Button>
-            </FormActions>
-          ) : null}
         </Form>
       </FormProvider>
     </Card>
