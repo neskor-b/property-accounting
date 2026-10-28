@@ -1,5 +1,4 @@
-import { Divider, Flex, Form, Input, Radio, theme, Typography } from 'antd';
-import type { ReactNode } from 'react';
+import { Flex, Form, Input, Radio, theme, Typography } from 'antd';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { formFieldFor, FormSection } from '../../../../renderer/lib/components';
@@ -32,27 +31,6 @@ type OperationTypeCreateFormProps = {
   readonly layout?: 'page' | 'modal';
 };
 
-type SectionProps = {
-  readonly title: ReactNode;
-  readonly description?: ReactNode;
-  readonly children: ReactNode;
-};
-
-/** A section of the form inside a window: title and description above the fields. */
-function StackedSection({ title, description, children }: SectionProps) {
-  return (
-    <section>
-      <Flex vertical gap={4} style={{ marginBottom: 12 }}>
-        <Typography.Title level={5} style={{ margin: 0 }}>
-          {title}
-        </Typography.Title>
-        {description ? <Typography.Text type="secondary">{description}</Typography.Text> : null}
-      </Flex>
-      {children}
-    </section>
-  );
-}
-
 /**
  * The fields of a new operation type (§5.1.1): name, mechanism chosen once, and the basis list,
  * in three sections. Renders no surface and no buttons: the create page and the quick-create
@@ -64,9 +42,7 @@ export function OperationTypeCreateForm({
   onSubmit,
   layout = 'page',
 }: OperationTypeCreateFormProps) {
-  const Section = layout === 'modal' ? StackedSection : FormSection;
-  // In a window the sections stack, so a line between them takes the place of FormSection's own.
-  const separator = layout === 'modal' ? <Divider style={{ margin: '16px 0' }} /> : null;
+  const titlePlacement = layout === 'modal' ? 'top' : 'side';
   const form = useForm<OperationTypeCreateValues>({
     resolver: zodResolver(operationTypeCreateSchema),
     defaultValues: {
@@ -96,7 +72,7 @@ export function OperationTypeCreateForm({
   return (
     <FormProvider {...form}>
       <Form id={formId} layout="vertical" onFinish={() => void form.handleSubmit(submit)()}>
-        <Section title="Назва">
+        <FormSection title="Назва" titlePlacement={titlePlacement}>
           <Field name="name" id="operation-type-name">
             {(field) => (
               <Input
@@ -113,9 +89,9 @@ export function OperationTypeCreateForm({
               />
             )}
           </Field>
-        </Section>
-        {separator}
-        <Section
+        </FormSection>
+        <FormSection
+          titlePlacement={titlePlacement}
           title="Механізм"
           description="Визначає, як операція змінить облік. Обирається один раз — після створення не змінюється."
         >
@@ -175,9 +151,9 @@ export function OperationTypeCreateForm({
               </Radio.Group>
             )}
           </Field>
-        </Section>
-        {separator}
-        <Section
+        </FormSection>
+        <FormSection
+          titlePlacement={titlePlacement}
           title="Документи-підстави"
           description="Необовʼязково. Можна налаштувати й пізніше на картці типу."
         >
@@ -205,7 +181,7 @@ export function OperationTypeCreateForm({
               Перевірте назви переліків і виберіть від двох типів у кожному
             </Typography.Paragraph>
           ) : null}
-        </Section>
+        </FormSection>
       </Form>
     </FormProvider>
   );

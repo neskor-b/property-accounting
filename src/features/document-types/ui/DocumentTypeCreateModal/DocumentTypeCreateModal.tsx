@@ -1,3 +1,4 @@
+import { formModalProps } from '../../../../renderer/lib/form-modal';
 import { Button, Flex, Modal } from 'antd';
 import { FormProvider } from 'react-hook-form';
 import type { DocumentTypeDto } from '../../../../shared/document-types/contract';
@@ -26,15 +27,9 @@ export function DocumentTypeCreateModal({
     <Modal
       open={open}
       title="Створити тип документа"
-      width={960}
-      centered
+      {...formModalProps}
       onCancel={onCancel}
       destroyOnHidden
-      styles={{
-        container: { height: '80vh', display: 'flex', flexDirection: 'column' },
-        // The scrolling body clips the focus ring of its edge fields without this inset.
-        body: { flex: 1, minHeight: 0, overflowY: 'auto', paddingBlockStart: 8, paddingInline: 4 },
-      }}
       footer={
         <Flex justify="end" gap={8}>
           <Button onClick={onCancel}>Скасувати</Button>

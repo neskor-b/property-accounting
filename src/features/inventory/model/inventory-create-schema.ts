@@ -1,7 +1,7 @@
 import { basisDocumentChoiceSchema } from '../../documents';
 import { z } from 'zod';
 import { parseQuantityMilli } from '../../../renderer/lib/parse-quantity';
-import { inventoryDetailsFormSchema } from './inventory-form-schema';
+import { emptyInventoryDetails, inventoryDetailsFormSchema } from './inventory-form-schema';
 
 // The calendar itself is the backend's business (OPERATION_DATE_INVALID); the renderer only keeps
 // obvious nonsense out of the request, exactly as the document form does.
@@ -79,15 +79,7 @@ export type InventoryCreateFormValues = z.output<typeof inventoryCreateSchema>;
 
 export function inventoryCreateDefaults(today: string): InventoryCreateFormInput {
   return {
-    nomenclatureNumber: '',
-    inventoryNumber: '',
-    name: '',
-    unit: '',
-    unitPrice: '',
-    bookId: '',
-    categoryId: '',
-    sourceId: '',
-    sheet: '',
+    ...emptyInventoryDetails,
     entry: 'CARD_ONLY',
     operationTypeId: '',
     basisDocuments: {},

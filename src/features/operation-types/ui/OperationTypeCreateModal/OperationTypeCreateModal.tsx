@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { formModalProps } from '../../../../renderer/lib/form-modal';
 import { Button, Flex, Modal } from 'antd';
 import type { OperationTypeCreateValues } from '../../model/operation-type-create-schema';
 import { OperationTypeCreateForm } from '../OperationTypeCreateForm';
@@ -29,15 +30,9 @@ export function OperationTypeCreateModal({
     <Modal
       open={open}
       title="Створити тип операції"
-      width={960}
-      centered
+      {...formModalProps}
       onCancel={onCancel}
       destroyOnHidden
-      styles={{
-        container: { height: '80vh', display: 'flex', flexDirection: 'column' },
-        // The scrolling body clips the focus ring of its edge fields without this inset.
-        body: { flex: 1, minHeight: 0, overflowY: 'auto', paddingBlockStart: 8, paddingInline: 4 },
-      }}
       footer={
         <Flex justify="end" gap={8}>
           <Button onClick={onCancel}>Скасувати</Button>

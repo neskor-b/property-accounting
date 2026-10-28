@@ -34,6 +34,13 @@ export function inventoryCreateRequestFrom(
   };
 }
 
+/** A card created on its own, without the creation screen's attached document. */
+export function inventoryCardOnlyRequestFrom(
+  values: InventoryDetailsFormValues,
+): InventoryCreateRequest {
+  return { ...inventoryDetailsRequest(values), attachedDocumentId: null };
+}
+
 export function inventoryUpdateRequestFrom(
   values: InventoryDetailsFormValues,
 ): InventoryUpdateRequest['request'] {

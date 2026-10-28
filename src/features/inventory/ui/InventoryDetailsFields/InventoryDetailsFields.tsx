@@ -8,6 +8,8 @@ const Field = formFieldFor<InventoryDetailsFormInput>();
 
 type InventoryDetailsFieldsProps = {
   readonly onGenerateNomenclatureNumber?: () => void;
+  /** Where each section's title stands; a window puts it above the fields. */
+  readonly titlePlacement?: 'side' | 'top';
 };
 
 /**
@@ -16,10 +18,12 @@ type InventoryDetailsFieldsProps = {
  */
 export function InventoryDetailsFields({
   onGenerateNomenclatureNumber,
+  titlePlacement,
 }: InventoryDetailsFieldsProps) {
   return (
     <>
       <FormSection
+        titlePlacement={titlePlacement}
         title="Ідентифікація"
         description="За номером і назвою майно знаходять у списках, операціях і документах."
       >
@@ -64,6 +68,7 @@ export function InventoryDetailsFields({
         </Row>
       </FormSection>
       <FormSection
+        titlePlacement={titlePlacement}
         title="Облік і вартість"
         description="Одиниця й ціна визначають вартість залишку; книга й аркуш — де позицію записано на папері."
       >

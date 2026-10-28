@@ -39,6 +39,10 @@
   min-width: 0;
 }
 
+.top {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @container (max-width: 760px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);

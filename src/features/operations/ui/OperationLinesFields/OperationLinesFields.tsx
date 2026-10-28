@@ -232,6 +232,9 @@ function OperationLineRow({
                 shareField.onChange('');
               }}
               onBlur={itemField.onBlur}
+              // Only an intake takes a card that has no balance yet; the other mechanisms move
+              // existing balance.
+              allowCreate={primitive === 'INCOMING'}
             />
           </Form.Item>
         )}

@@ -64,6 +64,19 @@ export type InventoryDetailsFormValues = z.infer<typeof inventoryDetailsFormSche
 
 export type InventoryDetailsFormInput = z.input<typeof inventoryDetailsFormSchema>;
 
+/** A new card's requisites before anything is typed. */
+export const emptyInventoryDetails: InventoryDetailsFormInput = {
+  nomenclatureNumber: '',
+  inventoryNumber: '',
+  name: '',
+  unit: '',
+  unitPrice: '',
+  bookId: '',
+  categoryId: '',
+  sourceId: '',
+  sheet: '',
+};
+
 /** The card's edit form shows the requisites as loaded. */
 export function inventoryDetailsFormDefaults(inventory: {
   readonly nomenclatureNumber: string;
