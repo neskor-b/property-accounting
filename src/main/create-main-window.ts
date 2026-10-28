@@ -1,6 +1,7 @@
 import { BrowserWindow, screen, shell } from 'electron';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { developerLinkedInUrl } from '../shared/developer-profile';
 import { docxtemplaterDocumentationUrl } from '../shared/document-templates/document-template-documentation';
 
 const maximumWindowWidth = 1920;
@@ -16,7 +17,7 @@ type ApplicationUrlInput = {
 };
 
 type WindowSecurityTarget = Pick<BrowserWindow, 'webContents'>;
-type ExternalDocumentation = {
+type ExternalLinks = {
   readonly openExternal: (url: string) => Promise<void>;
   readonly reportFailure: (error: unknown) => void;
 };
@@ -65,10 +66,10 @@ function isExpectedApplicationDocument(navigationUrl: string, applicationUrl: st
 export function configureWindowSecurity(
   target: WindowSecurityTarget,
   applicationUrl: string,
-  externalDocumentation: ExternalDocumentation = {
+  externalLinks: ExternalLinks = {
     openExternal: (url) => shell.openExternal(url),
     reportFailure: (error) =>
-      console.error('Не вдалося відкрити документацію docxtemplater', error),
+      console.error('Не вдалося відкрити зовнішнє посилання', error),
   },
 ): void {
   const guardNavigation = (event: Electron.Event, navigationUrl: string): void => {
@@ -79,10 +80,10 @@ export function configureWindowSecurity(
   target.webContents.on('will-navigate', guardNavigation);
   target.webContents.on('will-redirect', guardNavigation);
   target.webContents.setWindowOpenHandler(({ url }) => {
-    if (url === docxtemplaterDocumentationUrl) {
+    if (url === docxtemplaterDocumentationUrl || url === developerLinkedInUrl) {
       void Promise.resolve()
-        .then(() => externalDocumentation.openExternal(docxtemplaterDocumentationUrl))
-        .catch(externalDocumentation.reportFailure);
+        .then(() => externalLinks.openExternal(url))
+        .catch(externalLinks.reportFailure);
     }
     return { action: 'deny' };
   });

@@ -4319,7 +4319,10 @@ describe('Electron window trust boundary', () => {
     expect(windowOpenHandler?.({ url: 'https://attacker.example/' })).toEqual({ action: 'deny' });
   });
 
-  it('opens only the exact docxtemplater help URL outside Electron', async () => {
+  it.each([
+    'https://docxtemplater.com/docs/tag-types/',
+    'https://www.linkedin.com/in/bohdan-neskorozhenyy-020575224/',
+  ])('opens only the exact allowed URL outside Electron: %s', async (allowedUrl) => {
     let windowOpenHandler: ((details: { url: string }) => { action: string }) | undefined;
     const openExternal = vi.fn().mockResolvedValue(undefined);
     const target = {
@@ -4335,7 +4338,7 @@ describe('Electron window trust boundary', () => {
       reportFailure: vi.fn(),
     });
 
-    expect(windowOpenHandler?.({ url: 'https://docxtemplater.com/docs/tag-types/' })).toEqual({
+    expect(windowOpenHandler?.({ url: allowedUrl })).toEqual({
       action: 'deny',
     });
     for (const url of [
@@ -4344,13 +4347,14 @@ describe('Electron window trust boundary', () => {
       'https://docxtemplater.com.evil.example/docs/',
       'http://docxtemplater.com/docs/',
       'https://attacker.example/',
+      'https://www.linkedin.com/in/bohdan-neskorozhenyy-020575224/?from=app',
+      'https://www.linkedin.com/in/someone-else/',
+      'https://www.linkedin.com.evil.example/in/bohdan-neskorozhenyy-020575224/',
     ]) {
       expect(windowOpenHandler?.({ url })).toEqual({ action: 'deny' });
     }
     await vi.waitFor(() =>
-      expect(openExternal).toHaveBeenCalledExactlyOnceWith(
-        'https://docxtemplater.com/docs/tag-types/',
-      ),
+      expect(openExternal).toHaveBeenCalledExactlyOnceWith(allowedUrl),
     );
   });
 
