@@ -60,13 +60,17 @@ export function BasisDocumentRulesEditor({
   const typeById = new Map(documentTypes.map((type) => [type.id, type]));
   const nameOf = (id: string) => typeById.get(id)?.name ?? '';
   const rules = [...value].sort((left, right) => compareBasisRules(left, right, nameOf));
-  const previewFields = [
+  const editorRows = [
     ...rules.map((rule) => ({
+      kind: 'single' as const,
+      rule,
       ...rule,
       documentTypeName: nameOf(rule.documentTypeId),
       explanation: null,
     })),
     ...groups.map((group) => ({
+      kind: 'group' as const,
+      group,
       documentTypeId: group.id,
       documentTypeName: group.name || 'Назва поля',
       required: true,
@@ -99,7 +103,33 @@ export function BasisDocumentRulesEditor({
         </Typography.Text>
       ) : (
         <ul className={styles.rows}>
-          {rules.map((rule) => {
+          {editorRows.map((row) => {
+            if (row.kind === 'group') {
+              const { group } = row;
+              return (
+                <li key={group.id}>
+                  <AlternativeRuleEditor
+                    key={group.id}
+                    group={group}
+                    candidates={documentTypes.filter(
+                      (type) =>
+                        group.documentTypeIds.includes(type.id) ||
+                        (type.isActive && type.causesMovement && !used.has(type.id) && !atCapacity),
+                    )}
+                    disabled={disabled}
+                    onChange={(next) =>
+                      onGroupsChange(
+                        groups.map((current) => (current.id === next.id ? next : current)),
+                      )
+                    }
+                    onRemove={() =>
+                      onGroupsChange(groups.filter((current) => current.id !== group.id))
+                    }
+                  />
+                </li>
+              );
+            }
+            const { rule } = row;
             const documentType = typeById.get(rule.documentTypeId);
             const name = documentType?.name ?? 'Тип документа';
             const isInactive = documentType !== undefined && !documentType.isActive;
@@ -151,22 +181,6 @@ export function BasisDocumentRulesEditor({
           })}
         </ul>
       )}
-      {groups.map((group) => (
-        <AlternativeRuleEditor
-          key={group.id}
-          group={group}
-          candidates={documentTypes.filter(
-            (type) =>
-              group.documentTypeIds.includes(type.id) ||
-              (type.isActive && type.causesMovement && !used.has(type.id) && !atCapacity),
-          )}
-          disabled={disabled}
-          onChange={(next) =>
-            onGroupsChange(groups.map((current) => (current.id === next.id ? next : current)))
-          }
-          onRemove={() => onGroupsChange(groups.filter((current) => current.id !== group.id))}
-        />
-      ))}
       {disabled ? null : (
         <Flex vertical gap={8}>
           <Dropdown
@@ -233,7 +247,7 @@ export function BasisDocumentRulesEditor({
         <Card size="small" title="Так виглядатиме в майстрі">
           {/* No element of its own: the editor may sit inside another form. */}
           <Form layout="vertical" component={false} disabled>
-            {previewFields.map((preview) => (
+            {editorRows.map((preview) => (
               <Form.Item
                 key={preview.documentTypeId}
                 label={preview.documentTypeName}
