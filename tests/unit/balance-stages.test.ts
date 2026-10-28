@@ -98,7 +98,7 @@ function operation(
     operationTypeId: primitive,
     state: 'POSTED',
     note: null,
-    documentId: null,
+    basisDocumentIds: [],
     source: primitive === 'INCOMING' ? null : holder,
     destination: primitive === 'OUTGOING' ? null : holder,
     lines: [{ inventoryItemId: 'inventory-a', quantityMilli, servedSince }],

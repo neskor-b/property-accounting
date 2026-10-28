@@ -110,7 +110,7 @@ it('returns ten operations by creation time even when the latest operation is ba
   ]);
   expect(result.value[0]).toMatchObject({
     operationDate: '2020-01-01',
-    documentId: null,
+    basisDocuments: [],
     state: 'DRAFT',
   });
 });

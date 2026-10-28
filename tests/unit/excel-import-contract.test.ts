@@ -26,10 +26,10 @@ const source = { filePath: '/tmp/a.xlsx', sheet: 'Аркуш1', headerRow: 1 };
 const parameters = {
   operationTypeId: 'type-1',
   operationDate: '2026-10-15',
-  basisDocumentId: null,
+  basisDocumentIds: [],
   existingCardPolicy: 'SKIP' as const,
   writeOffOperationTypeId: null,
-  writeOffBasisDocumentId: null,
+  writeOffBasisDocumentIds: [],
 };
 const importRequest = {
   source,

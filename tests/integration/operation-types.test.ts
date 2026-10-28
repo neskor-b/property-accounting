@@ -126,7 +126,7 @@ describe('OperationTypeCommands and OperationTypeQueries', () => {
       result.value
         .find((type) => type.id === 'receipt-external')
         ?.basisDocuments.map((rule) => rule.documentTypeId),
-    ).toEqual(['transfer-act', 'expense-invoice']);
+    ).toEqual(['expense-invoice', 'transfer-act']);
     expect(result.value.find((type) => type.id === 'opening')?.basisDocuments).toEqual([]);
   });
 

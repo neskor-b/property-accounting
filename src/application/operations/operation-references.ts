@@ -13,7 +13,8 @@ const inactiveMessages: Readonly<Record<InactiveKind, string>> = {
   RESPONSIBLE_PERSON: 'Відповідальну особу деактивовано',
 };
 
-function referenceNotFound(reference: Reference): OperationFailure {
+/** The refusal for a reference that does not exist, shared by every check of an operation. */
+export function referenceNotFound(reference: Reference): OperationFailure {
   return {
     code: 'REFERENCE_NOT_FOUND',
     message: 'Пов’язаний запис не знайдено',
@@ -35,7 +36,8 @@ function referenceInactive(kind: InactiveKind, id: string): OperationFailure {
  * A newly chosen inventory item, location or person must be active; a value the operation already
  * had is accepted even if deactivated since (decision 52). A missing reference or document is
  * refused. References are checked in a fixed order — inventory items by id, then source and
- * destination (location before person), then the document — and the first failure is returned.
+ * destination (location before person), then basis documents by id — and the first failure is
+ * returned.
  */
 export function checkOperationReferences(input: {
   readonly state: (reference: {
@@ -87,8 +89,8 @@ export function checkOperationReferences(input: {
   }
 
   // A document has no activity of its own: only its existence matters.
-  if (draft.documentId !== null) {
-    const document = { kind: 'DOCUMENT', id: draft.documentId } as const;
+  for (const documentId of [...draft.basisDocumentIds].sort()) {
+    const document = { kind: 'DOCUMENT', id: documentId } as const;
     if (state(document) === 'MISSING') return err(referenceNotFound(document));
   }
 

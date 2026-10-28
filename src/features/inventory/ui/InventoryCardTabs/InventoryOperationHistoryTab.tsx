@@ -152,18 +152,18 @@ export function InventoryOperationHistoryTab({
                     </Typography.Text>
 
                     <Space size="middle" wrap className={styles.operationMeta}>
-                      {operation.documentId === null ? (
+                      {operation.basisDocuments[0] === undefined ? (
                         <Typography.Text type="secondary">
                           <FileTextOutlined aria-hidden="true" /> Без документа-підстави
                         </Typography.Text>
                       ) : (
                         <Link
                           to="/documents/$documentId"
-                          params={{ documentId: operation.documentId }}
+                          params={{ documentId: operation.basisDocuments[0].documentId }}
                         >
                           <FileTextOutlined aria-hidden="true" />{' '}
-                          {operation.documentTypeName ?? 'Документ'}{' '}
-                          {operation.documentNumber ?? 'без номера'}
+                          {operation.basisDocuments[0].documentTypeName}{' '}
+                          {operation.basisDocuments[0].number ?? 'без номера'}
                         </Link>
                       )}
                       {operation.editedAt ? (

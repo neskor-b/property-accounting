@@ -37,7 +37,7 @@ function fixture() {
       state: 'POSTED',
       operationDate: '2026-01-01',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: null,
       destination: holder,
       lines: [{ inventoryItemId: cardId, quantityMilli: 1000, servedSince: null }],
@@ -50,10 +50,13 @@ function fixture() {
     const id = randomUUID();
     sqlite
       .prepare(
-        `INSERT INTO operations (id, operation_type_id, state, operation_date, document_id, posted_at)
-         VALUES (?, 'opening', ?, '2026-10-02', ?, ?)`,
+        `INSERT INTO operations (id, operation_type_id, state, operation_date, posted_at)
+         VALUES (?, 'opening', ?, '2026-10-02', ?)`,
       )
-      .run(id, state, documentId, state === 'POSTED' ? '2026-10-02T10:00:00.000Z' : null);
+      .run(id, state, state === 'POSTED' ? '2026-10-02T10:00:00.000Z' : null);
+    sqlite
+      .prepare('INSERT INTO operation_basis_documents (operation_id, document_id) VALUES (?, ?)')
+      .run(id, documentId);
     sqlite
       .prepare(
         `INSERT INTO operation_lines (id, operation_id, inventory_item_id, quantity_milli) VALUES (?, ?, ?, 1000)`,

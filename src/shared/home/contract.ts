@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineChannel } from '../ipc/channel';
 import type { MovementPrimitive } from '../operations/movement';
-import type { BalanceHealthDto } from '../operations/contract';
+import type { BalanceHealthDto, OperationBasisDocumentDto } from '../operations/contract';
 export type HomeSummaryDto = {
   readonly positionCount: number;
   readonly totalValueMinor: number;
@@ -28,9 +28,7 @@ export type HomeOperationReminderDto = {
   readonly operationId: string;
   readonly operationTypeName: string;
   readonly operationDate: string;
-  readonly documentId: string | null;
-  readonly documentNumber: string | null;
-  readonly documentTypeName: string | null;
+  readonly basisDocuments: readonly OperationBasisDocumentDto[];
 };
 
 export type HomeReminderGroupDto<Value> = {

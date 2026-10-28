@@ -10,6 +10,9 @@ import type { OperationDraft, OperationState } from '../../../domain/operations/
 
 type Database = BetterSqlite3.Database;
 
+/** A journal row without its basis documents: what replay needs. */
+type JournalMovement = Omit<OperationRecord, 'basisDocumentIds'>;
+
 type PersistedOperationRow = {
   readonly id: string;
   readonly operationTypeId: string;
@@ -17,7 +20,6 @@ type PersistedOperationRow = {
   readonly state: OperationState;
   readonly operationDate: string;
   readonly note: string | null;
-  readonly documentId: string | null;
   readonly sourceLocationId: string | null;
   readonly sourcePersonId: string | null;
   readonly destinationLocationId: string | null;
@@ -27,7 +29,10 @@ type PersistedOperationRow = {
   readonly updatedAt: string;
 };
 
-/** SQLite `OperationJournal` over `operations` and `operation_lines`; line ids come from `createId`. */
+/**
+ * SQLite `OperationJournal` over `operations`, `operation_lines` and `operation_basis_documents`;
+ * line ids come from `createId`.
+ */
 export class SqliteOperationJournal implements OperationJournal<Database> {
   public constructor(private readonly system: { readonly createId: () => string }) {}
 
@@ -41,7 +46,6 @@ export class SqliteOperationJournal implements OperationJournal<Database> {
           state,
           operation_date,
           note,
-          document_id,
           source_location_id,
           source_person_id,
           destination_location_id,
@@ -50,7 +54,7 @@ export class SqliteOperationJournal implements OperationJournal<Database> {
           edited_at,
           created_at,
           updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         operationId,
@@ -58,7 +62,6 @@ export class SqliteOperationJournal implements OperationJournal<Database> {
         draft.state,
         draft.operationDate,
         draft.note,
-        draft.documentId,
         draft.source?.locationId ?? null,
         draft.source?.personId ?? null,
         draft.destination?.locationId ?? null,
@@ -69,6 +72,7 @@ export class SqliteOperationJournal implements OperationJournal<Database> {
         createdAt,
       );
     this.insertLines(transaction, { operationId, draft, timestamp: createdAt });
+    this.insertBasisDocuments(transaction, { operationId, draft });
     return this.recordFromDraft(
       operationId,
       draft,
@@ -89,7 +93,6 @@ export class SqliteOperationJournal implements OperationJournal<Database> {
            state = ?,
            operation_date = ?,
            note = ?,
-           document_id = ?,
            source_location_id = ?,
            source_person_id = ?,
            destination_location_id = ?,
@@ -104,7 +107,6 @@ export class SqliteOperationJournal implements OperationJournal<Database> {
         draft.state,
         draft.operationDate,
         draft.note,
-        draft.documentId,
         draft.source?.locationId ?? null,
         draft.source?.personId ?? null,
         draft.destination?.locationId ?? null,
@@ -116,6 +118,10 @@ export class SqliteOperationJournal implements OperationJournal<Database> {
       );
     transaction.prepare('DELETE FROM operation_lines WHERE operation_id = ?').run(operationId);
     this.insertLines(transaction, { operationId, draft, timestamp: updatedAt });
+    transaction
+      .prepare('DELETE FROM operation_basis_documents WHERE operation_id = ?')
+      .run(operationId);
+    this.insertBasisDocuments(transaction, { operationId, draft });
     return this.recordFromDraft(
       operationId,
       draft,
@@ -158,6 +164,36 @@ export class SqliteOperationJournal implements OperationJournal<Database> {
   }
 
   public find(transaction: Database, operationId: string): OperationRecord | null {
+    const movement = this.findMovement(transaction, operationId);
+    if (!movement) {
+      return null;
+    }
+    // Insertion order is the order the request gave.
+    const basisDocumentIds = transaction
+      .prepare(
+        'SELECT document_id FROM operation_basis_documents WHERE operation_id = ? ORDER BY rowid',
+      )
+      .pluck()
+      .all(operationId) as string[];
+    return { ...movement, basisDocumentIds };
+  }
+
+  /**
+   * Posted operations in posting order without their basis documents. It reads only the movement
+   * columns every schema since stamp 5 has, so the service-date transition can replay a stamp-5
+   * candidate with it.
+   */
+  public readPostedMovementsChronologically(transaction: Database): JournalMovement[] {
+    return this.postedIdsChronologically(transaction).map((id) => {
+      const movement = this.findMovement(transaction, id);
+      if (!movement) {
+        throw new Error('Posted operation disappeared during transaction');
+      }
+      return movement;
+    });
+  }
+
+  private findMovement(transaction: Database, operationId: string): JournalMovement | null {
     const row = transaction
       .prepare(
         `SELECT
@@ -167,7 +203,6 @@ export class SqliteOperationJournal implements OperationJournal<Database> {
           operations.state,
           operations.operation_date AS operationDate,
           operations.note,
-          operations.document_id AS documentId,
           operations.source_location_id AS sourceLocationId,
           operations.source_person_id AS sourcePersonId,
           operations.destination_location_id AS destinationLocationId,
@@ -204,7 +239,6 @@ export class SqliteOperationJournal implements OperationJournal<Database> {
       state: row.state,
       operationDate: row.operationDate,
       note: row.note,
-      documentId: row.documentId,
       source:
         row.sourceLocationId === null
           ? null
@@ -227,15 +261,22 @@ export class SqliteOperationJournal implements OperationJournal<Database> {
   }
 
   public readPostedChronologically(transaction: Database): OperationRecord[] {
-    const operationIds = transaction
+    return this.findAll(
+      transaction,
+      this.postedIdsChronologically(transaction).map((id) => ({ id })),
+    );
+  }
+
+  private postedIdsChronologically(transaction: Database): string[] {
+    return transaction
       .prepare(
         `SELECT id
          FROM operations
          WHERE state = 'POSTED'
          ORDER BY posted_at, id`,
       )
-      .all() as { id: string }[];
-    return this.findAll(transaction, operationIds);
+      .pluck()
+      .all() as string[];
   }
 
   /** Posted operations dated on or before `operationDate` (`YYYY-MM-DD`), in posting order. */
@@ -334,6 +375,18 @@ export class SqliteOperationJournal implements OperationJournal<Database> {
     }
   }
 
+  private insertBasisDocuments(
+    transaction: Database,
+    input: { readonly operationId: string; readonly draft: OperationDraft },
+  ): void {
+    const insertBasis = transaction.prepare(
+      'INSERT INTO operation_basis_documents (operation_id, document_id) VALUES (?, ?)',
+    );
+    for (const documentId of input.draft.basisDocumentIds) {
+      insertBasis.run(input.operationId, documentId);
+    }
+  }
+
   private recordFromDraft(
     operationId: string,
     draft: OperationDraft,
@@ -349,7 +402,7 @@ export class SqliteOperationJournal implements OperationJournal<Database> {
       state: draft.state,
       operationDate: draft.operationDate,
       note: draft.note,
-      documentId: draft.documentId,
+      basisDocumentIds: draft.basisDocumentIds,
       source: draft.source,
       destination: draft.destination,
       lines: draft.lines,

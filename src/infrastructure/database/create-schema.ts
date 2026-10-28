@@ -8,7 +8,7 @@ import {
 } from './schema-migrations';
 import { seedBuiltInExampleTemplate } from './document-templates/seed-built-in-example-template';
 
-export const SCHEMA_STAMP = 11;
+export const SCHEMA_STAMP = 12;
 
 const inventoryDocumentLinkTables = `
   CREATE TABLE IF NOT EXISTS inventory_document_links (
@@ -471,7 +471,6 @@ export const baselineSchema = `
     state TEXT NOT NULL CONSTRAINT operation_state_valid
       CHECK (state IN ('DRAFT', 'POSTED')),
     operation_date TEXT NOT NULL,
-    document_id TEXT REFERENCES documents(id),
     note TEXT,
     source_location_id TEXT REFERENCES locations(id),
     source_person_id TEXT REFERENCES responsible_people(id),
@@ -498,6 +497,14 @@ export const baselineSchema = `
   BEGIN
     SELECT RAISE(ABORT, 'operation posted_at must match state');
   END;
+
+  CREATE TABLE operation_basis_documents (
+    operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE,
+    document_id TEXT NOT NULL REFERENCES documents(id),
+    PRIMARY KEY (operation_id, document_id)
+  );
+
+  CREATE INDEX operation_basis_documents_document_idx ON operation_basis_documents(document_id);
 
   ${serviceDateAccountingSchema}
 

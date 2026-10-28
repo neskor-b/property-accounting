@@ -26,7 +26,7 @@ export function operationFormValuesFromCard(card: OperationCardDto): OperationFo
   return {
     operationTypeId: card.operationTypeId,
     operationDate: card.operationDate,
-    documentId: card.documentId ?? '',
+    documentId: card.basisDocuments[0]?.documentId ?? '',
     note: card.note ?? '',
     sourceLocationId: card.sourceLocationId ?? '',
     sourcePersonId: card.sourcePersonId ?? '',

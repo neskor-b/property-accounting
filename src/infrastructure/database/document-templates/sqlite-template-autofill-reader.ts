@@ -106,7 +106,9 @@ export class SqliteTemplateAutofillReader implements TemplateAutofillReader {
                ON source_location.id = operations.source_location_id
              LEFT JOIN locations AS destination_location
                ON destination_location.id = operations.destination_location_id
-             WHERE operations.document_id = ?
+             JOIN operation_basis_documents
+               ON operation_basis_documents.operation_id = operations.id
+             WHERE operation_basis_documents.document_id = ?
              ORDER BY operations.created_at, operations.id`,
           )
           .all(documentId) as OperationRow[];

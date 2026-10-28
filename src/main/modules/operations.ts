@@ -3,6 +3,7 @@ import { OperationCommands } from '../../application/operations/operation-comman
 import { OperationQueries } from '../../application/operations/operation-queries';
 import { RecordTagCommands } from '../../application/record-tags/record-tag-commands';
 import { SqliteBalanceProjection } from '../../infrastructure/database/operations/sqlite-balance-projection';
+import { SqliteBasisDocumentLinks } from '../../infrastructure/database/operations/sqlite-basis-document-links';
 import { SqliteOperationJournal } from '../../infrastructure/database/operations/sqlite-operation-journal';
 import { SqliteReferenceStates } from '../../infrastructure/database/operations/sqlite-reference-states';
 import { SqliteOperationReader } from '../../infrastructure/database/operations/sqlite-operation-reader';
@@ -17,13 +18,7 @@ import type { ModuleContext } from './module-context';
 export type OperationsModule = {
   readonly commands: Pick<
     OperationCommands<BetterSqlite3.Database>,
-    | 'post'
-    | 'postWithin'
-    | 'update'
-    | 'deleteDraft'
-    | 'deletePosted'
-    | 'setBasisDocument'
-    | 'rebuildBalances'
+    'post' | 'postWithin' | 'update' | 'deleteDraft' | 'deletePosted' | 'rebuildBalances'
   >;
   readonly queries: Pick<
     OperationQueries,
@@ -41,6 +36,7 @@ export function createOperationsModule(
       journal: new SqliteOperationJournal(context.system),
       balances: new SqliteBalanceProjection(),
       references: new SqliteReferenceStates(),
+      basisLinks: new SqliteBasisDocumentLinks(),
       operationTypes: new SqliteOperationTypeReader(context.sqlite),
       documentTypes: new SqliteDocumentTypeReader(context.sqlite),
       system: context.system,
@@ -55,9 +51,6 @@ export function registerOperationsIpc(handle: Handle, module: OperationsModule):
   handle(operationsChannels.update, ({ id, request }) => module.commands.update(id, request));
   handle(operationsChannels.deleteDraft, ({ id }) => module.commands.deleteDraft(id));
   handle(operationsChannels.deletePosted, ({ id }) => module.commands.deletePosted(id));
-  handle(operationsChannels.setBasisDocument, (request) =>
-    module.commands.setBasisDocument(request),
-  );
   handle(operationsChannels.setTags, ({ id, labels }) => module.tags.setOperationTags(id, labels));
   handle(operationsChannels.list, (request) => module.queries.list(request));
   handle(operationsChannels.getCard, ({ id }) => module.queries.getCard(id));

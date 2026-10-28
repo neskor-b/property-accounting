@@ -217,7 +217,8 @@ function selectLinkedOperations(
          operations.note
        FROM operations
        JOIN operation_types ON operation_types.id = operations.operation_type_id
-       WHERE operations.document_id = ?
+       JOIN operation_basis_documents ON operation_basis_documents.operation_id = operations.id
+       WHERE operation_basis_documents.document_id = ?
        ORDER BY operations.operation_date DESC, operations.created_at DESC, operations.id`,
     )
     .all(documentId) as Omit<LinkedOperationDto, 'lines'>[];

@@ -46,10 +46,10 @@ function request(
     parameters: {
       operationTypeId: 'opening',
       operationDate: '2026-08-13',
-      basisDocumentId: null,
+      basisDocumentIds: [],
       existingCardPolicy: 'SKIP',
       writeOffOperationTypeId: null,
-      writeOffBasisDocumentId: null,
+      writeOffBasisDocumentIds: [],
       ...parameters,
     },
     decisions: { rows: [], references: [], enrichments: [] },
@@ -95,7 +95,7 @@ async function fixture() {
       state: 'POSTED',
       operationDate: '2026-08-01',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: null,
       destination: { locationId: warehouse, personId: null },
       lines: [{ inventoryItemId: card.value.id, quantityMilli, servedSince: null }],
@@ -422,6 +422,31 @@ describe('ExcelImportCommands.commit — refusals', () => {
     expect(count(sqlite, 'locations')).toBe(locationsBefore);
     expect(count(sqlite, 'operations')).toBe(0);
     expect(count(sqlite, 'balances')).toBe(0);
+  });
+
+  it('posts the receipts with both basis documents and links them', async () => {
+    const { sqlite, importer } = await fixture();
+    sqlite.exec(`
+      INSERT INTO documents (id, document_type_id, status_id)
+      VALUES ('invoice-x', 'expense-invoice', 'drafted'), ('act-x', 'transfer-act', 'drafted');
+    `);
+    const result = await importer(['INV-1', 'Шолом', 'шт.', 100, 3, 'Склад', '']).commands.commit(
+      request({ operationTypeId: 'receipt-external', basisDocumentIds: ['invoice-x', 'act-x'] }),
+    );
+
+    expect(result.ok).toBe(true);
+    expect(
+      sqlite
+        .prepare('SELECT document_id AS documentId FROM operation_basis_documents ORDER BY rowid')
+        .all(),
+    ).toEqual([{ documentId: 'invoice-x' }, { documentId: 'act-x' }]);
+    expect(
+      sqlite
+        .prepare(
+          'SELECT source_document_id AS source, target_document_id AS target FROM document_links',
+        )
+        .all(),
+    ).toEqual([{ source: 'invoice-x', target: 'act-x' }]);
   });
 
   it('reports a sheet that is not in the file before writing anything', async () => {

@@ -114,7 +114,7 @@ export class GenerateDocument<Transaction = unknown> {
           if (
             !sourceOperation ||
             input.documentId === null ||
-            sourceOperation.documentId !== input.documentId ||
+            !sourceOperation.basisDocumentIds.includes(input.documentId) ||
             !checkGenerationSource({ targets, source: input.source })
           )
             return err({

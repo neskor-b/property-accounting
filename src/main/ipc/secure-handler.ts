@@ -112,6 +112,24 @@ export function publicResult<Value>(input: {
       links: input.result.error.links,
     });
   }
+  if (input.result.error.code === 'BASIS_DOCUMENT_REQUIRED') {
+    return failure({
+      code: input.result.error.code,
+      message: input.result.error.message,
+      documentTypeIds: input.result.error.documentTypeIds,
+    });
+  }
+  if (
+    input.result.error.code === 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED' ||
+    input.result.error.code === 'BASIS_DOCUMENT_TYPE_DUPLICATE' ||
+    input.result.error.code === 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT'
+  ) {
+    return failure({
+      code: input.result.error.code,
+      message: input.result.error.message,
+      documentTypeId: input.result.error.documentTypeId,
+    });
+  }
   if (input.result.error.code === 'TEMPLATE_MARKUP_INVALID') {
     return failure({
       code: input.result.error.code,

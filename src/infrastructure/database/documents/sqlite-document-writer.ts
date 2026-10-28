@@ -73,7 +73,7 @@ export class SqliteDocumentWriter implements DocumentWriter<BetterSqlite3.Databa
   ): number {
     return (
       transaction
-        .prepare('SELECT COUNT(*) AS count FROM operations WHERE document_id = ?')
+        .prepare('SELECT COUNT(*) AS count FROM operation_basis_documents WHERE document_id = ?')
         .get(input.id) as { count: number }
     ).count;
   }

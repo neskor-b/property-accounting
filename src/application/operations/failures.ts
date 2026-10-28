@@ -1,4 +1,5 @@
 import type { DomainError } from '../../domain/operations/accounting';
+import type { BasisDocumentsError } from '../../domain/operations/basis-documents';
 import type {
   BalanceQuantityRangeError,
   InconsistentJournalError,
@@ -20,11 +21,7 @@ export type OperationFailure =
       readonly referenceType: 'INVENTORY_ITEM' | 'LOCATION' | 'RESPONSIBLE_PERSON';
       readonly referenceId: string;
     }
-  | {
-      readonly code: 'BASIS_DOCUMENT_REQUIRED';
-      readonly message: string;
-      readonly operationTypeId: string;
-    }
+  | BasisDocumentsError
   | {
       readonly code: 'OPERATION_TYPE_NOT_FOUND';
       readonly message: string;
@@ -66,20 +63,4 @@ export type OperationFailure =
       readonly code: 'DOCUMENT_TYPE_NOT_FOUND';
       readonly message: string;
       readonly documentTypeId: string;
-    }
-  | {
-      readonly code: 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT';
-      readonly message: string;
-      readonly documentTypeId: string;
-    }
-  | {
-      readonly code: 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED';
-      readonly message: string;
-      readonly operationTypeId: string;
-      readonly documentTypeId: string;
-    }
-  | {
-      readonly code: 'DOCUMENT_NOT_FOUND';
-      readonly message: string;
-      readonly documentId: string;
     };

@@ -81,10 +81,11 @@ export function importRequestOf(values: ImportFormValues): ExcelImportRequest {
     parameters: {
       operationTypeId: idOrNull(parameters.operationTypeId),
       operationDate: parameters.operationDate,
-      basisDocumentId: idOrNull(parameters.basisDocumentId),
+      basisDocumentIds: parameters.basisDocumentId === '' ? [] : [parameters.basisDocumentId],
       existingCardPolicy: parameters.existingCardPolicy,
       writeOffOperationTypeId: idOrNull(parameters.writeOffOperationTypeId),
-      writeOffBasisDocumentId: idOrNull(parameters.writeOffBasisDocumentId),
+      writeOffBasisDocumentIds:
+        parameters.writeOffBasisDocumentId === '' ? [] : [parameters.writeOffBasisDocumentId],
     },
     // The request schema's arrays are mutable; the form's are readonly.
     decisions: {

@@ -37,7 +37,7 @@ export function operationPostRequest(
     state,
     operationDate: values.operationDate,
     note: values.note === '' ? null : values.note,
-    documentId: values.documentId === '' ? null : values.documentId,
+    basisDocumentIds: values.documentId === '' ? [] : [values.documentId],
     source,
     destination: changesServiceState(primitive) ? source : destination,
     lines: values.lines.map((line) => {

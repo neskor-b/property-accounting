@@ -5,10 +5,11 @@
  * document list filter and the document card count.
  */
 export const inventoryDocumentLinkPairs = `
-  SELECT operation_lines.inventory_item_id AS inventory_item_id, operations.document_id AS document_id
+  SELECT operation_lines.inventory_item_id AS inventory_item_id,
+         operation_basis_documents.document_id AS document_id
   FROM operation_lines
-  JOIN operations ON operations.id = operation_lines.operation_id
-  WHERE operations.document_id IS NOT NULL
+  JOIN operation_basis_documents
+    ON operation_basis_documents.operation_id = operation_lines.operation_id
   UNION
   SELECT inventory_item_id, document_id FROM inventory_document_links
 `;

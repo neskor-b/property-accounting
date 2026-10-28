@@ -834,14 +834,25 @@ describe('GenerateDocument with a source operation', () => {
     `);
     const templateId = await importTemplate(f, 'Акт');
     const roleId = roleOf(f, templateId);
-    const operation = (id: string, documentId: string | null, typeId = 'issue-to-unit') =>
+    const operation = (
+      id: string,
+      basisDocumentIds: readonly string[],
+      typeId = 'issue-to-unit',
+    ) => {
       f.sqlite
         .prepare(
-          `INSERT INTO operations (id, operation_type_id, state, operation_date, document_id, source_location_id, destination_location_id)
-           VALUES (?, ?, 'DRAFT', '2026-10-01', ?, 'loc-a', 'loc-b')`,
+          `INSERT INTO operations (id, operation_type_id, state, operation_date, source_location_id, destination_location_id)
+           VALUES (?, ?, 'DRAFT', '2026-10-01', 'loc-a', 'loc-b')`,
         )
-        .run(id, typeId, documentId);
-    operation('op-transfer', D);
+        .run(id, typeId);
+      for (const documentId of basisDocumentIds)
+        f.sqlite
+          .prepare(
+            'INSERT INTO operation_basis_documents (operation_id, document_id) VALUES (?, ?)',
+          )
+          .run(id, documentId);
+    };
+    operation('op-transfer', [D]);
     return { f, templateId, roleId, operation };
   }
 
@@ -897,9 +908,23 @@ describe('GenerateDocument with a source operation', () => {
     ]);
   });
 
+  it('accepts a source operation whose second basis is the document', async () => {
+    const { f, templateId, operation } = await prepared();
+    operation('op-both', ['doc-e', D]);
+    const result = await f.generate.generate({
+      templateId,
+      values: emptyValues,
+      title: 'Накладна',
+      documentId: D,
+      source: { operationId: 'op-both', ...noChoices },
+    });
+    expect(result.ok).toBe(true);
+    expect(rows(f, 'generated_document_operations')).toMatchObject([{ operation_id: 'op-both' }]);
+  });
+
   it('refuses a source operation that is not the basis of the document and writes nothing', async () => {
     const { f, templateId, operation } = await prepared();
-    operation('op-elsewhere', 'doc-e');
+    operation('op-elsewhere', ['doc-e']);
     const result = await f.generate.generate({
       templateId,
       values: emptyValues,

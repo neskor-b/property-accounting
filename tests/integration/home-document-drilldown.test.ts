@@ -18,13 +18,18 @@ it('selects exactly the documents counted by each overlapping reminder category'
     VALUES ('overlap', 'movement', 'open', 0), ('signed', 'movement', 'open', 1),
       ('posted', 'movement', 'done', 1), ('draft', 'movement', 'done', 1), ('plain', 'plain', 'done', 1);
     INSERT INTO operation_types (id, name, primitive) VALUES ('incoming', 'Надходження', 'INCOMING');
-    INSERT INTO operations (id, operation_type_id, operation_date, state, document_id, posted_at)
-    VALUES ('posted', 'incoming', '2026-01-01', 'POSTED', 'posted', '2026-01-01T00:00:00.000Z'), ('draft', 'incoming', '2026-01-01', 'DRAFT', 'draft', NULL);
+    INSERT INTO operations (id, operation_type_id, operation_date, state, posted_at)
+    VALUES ('posted', 'incoming', '2026-01-01', 'POSTED', '2026-01-01T00:00:00.000Z'), ('draft', 'incoming', '2026-01-01', 'DRAFT', NULL);
+    INSERT INTO operation_basis_documents (operation_id, document_id)
+    VALUES ('posted', 'posted'), ('draft', 'draft');
   `);
   const reminders = await new SqliteHomeReader(sqlite).getReminders();
   if (!reminders.ok) throw new Error(reminders.error.code);
   expect(reminders.value.draftOperations.items).toEqual([
-    expect.objectContaining({ operationId: 'draft', documentId: 'draft', documentTypeName: 'Рух' }),
+    expect.objectContaining({
+      operationId: 'draft',
+      basisDocuments: [expect.objectContaining({ documentId: 'draft', documentTypeName: 'Рух' })],
+    }),
   ]);
   const reader = new SqliteDocumentReader(sqlite);
   for (const [attention, category] of [

@@ -34,8 +34,18 @@ export type OperationLineDto = {
   readonly quantityMilli: number;
 };
 
+/** One basis document of an operation, as every screen shows it; lists come in basis order. */
+export type OperationBasisDocumentDto = {
+  readonly documentId: string;
+  readonly documentTypeId: string;
+  readonly documentTypeName: string;
+  readonly number: string | null;
+  readonly documentDate: string | null;
+  readonly statusName: string;
+};
+
 /**
- * What a write returns — post, update, setBasisDocument. This is not a read DTO:
+ * What a write returns — post, update. This is not a read DTO:
  * rows carry an identifier and a quantity and nothing else, because that is all
  * posting needs. The screen reads `OperationCardDto` (docs/rules/backend.md §5).
  */
@@ -46,7 +56,8 @@ export type PostedOperationDto = {
   readonly state: OperationStateDto;
   readonly operationDate: string;
   readonly note: string | null;
-  readonly documentId: string | null;
+  /** In the order the request gave. */
+  readonly basisDocumentIds: readonly string[];
   readonly source: HolderDto | null;
   readonly destination: HolderDto | null;
   readonly lines: readonly OperationLineDto[];
@@ -65,9 +76,7 @@ export type OperationJournalRowDto = {
   readonly primitive: MovementPrimitive;
   readonly state: OperationStateDto;
   readonly operationDate: string;
-  readonly documentId: string | null;
-  readonly documentNumber: string | null;
-  readonly documentTypeName: string | null;
+  readonly basisDocuments: readonly OperationBasisDocumentDto[];
   readonly sourceLocationName: string | null;
   readonly sourcePersonName: string | null;
   readonly destinationLocationName: string | null;
@@ -115,9 +124,7 @@ export type OperationCardDto = {
   readonly state: OperationStateDto;
   readonly operationDate: string;
   readonly note: string | null;
-  readonly documentId: string | null;
-  readonly documentNumber: string | null;
-  readonly documentTypeName: string | null;
+  readonly basisDocuments: readonly OperationBasisDocumentDto[];
   /**
    * Identifiers next to the names — the same rule that gave `inventoryItemId` to the
    * card rows (docs/rules/backend.md §5). They are not needed here for linking:
@@ -128,7 +135,6 @@ export type OperationCardDto = {
   readonly sourcePersonId: string | null;
   readonly destinationLocationId: string | null;
   readonly destinationPersonId: string | null;
-  readonly documentTypeId: string | null;
   readonly sourceLocationName: string | null;
   readonly sourcePersonName: string | null;
   readonly destinationLocationName: string | null;
@@ -150,7 +156,10 @@ export const operationPostRequestSchema = z.strictObject({
   state: z.enum(['DRAFT', 'POSTED']),
   operationDate: z.string(),
   note: optionalTextSchema,
-  documentId: identifierSchema.nullable(),
+  basisDocumentIds: z
+    .array(identifierSchema)
+    .max(20)
+    .refine((ids) => new Set(ids).size === ids.length, 'Документ повторюється'),
   source: holderSchema.nullable(),
   destination: holderSchema.nullable(),
   lines: z.array(operationLineSchema).min(1),
@@ -159,11 +168,6 @@ export const operationPostRequestSchema = z.strictObject({
 export const operationUpdateRequestSchema = z.strictObject({
   id: identifierSchema,
   request: operationPostRequestSchema,
-});
-
-export const operationBasisDocumentRequestSchema = z.strictObject({
-  operationId: identifierSchema,
-  documentId: identifierSchema,
 });
 
 // There is deliberately no search string: an operation has no number or name of its own
@@ -191,7 +195,6 @@ export const operationSourcePeopleRequestSchema = z.strictObject({ locationId: i
 
 export type OperationPostRequest = z.infer<typeof operationPostRequestSchema>;
 export type OperationUpdateRequest = z.infer<typeof operationUpdateRequestSchema>;
-export type OperationBasisDocumentRequest = z.infer<typeof operationBasisDocumentRequestSchema>;
 export type OperationJournalRequest = z.infer<typeof operationJournalRequestSchema>;
 export type OperationAvailableBalancesRequest = z.infer<
   typeof operationAvailableBalancesRequestSchema
@@ -221,10 +224,6 @@ export const operationsChannels = {
   deletePosted: defineChannel<void>()({
     name: 'accounting:operations:delete-posted',
     request: identifierRequestSchema,
-  }),
-  setBasisDocument: defineChannel<PostedOperationDto>()({
-    name: 'accounting:operations:set-basis-document',
-    request: operationBasisDocumentRequestSchema,
   }),
   setTags: defineChannel<readonly string[]>()({
     name: 'accounting:operations:set-tags',

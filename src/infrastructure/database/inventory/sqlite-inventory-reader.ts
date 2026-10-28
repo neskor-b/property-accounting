@@ -41,6 +41,7 @@ import type {
 import { localCalendarDate } from '../../local-calendar-date';
 import { CatalogValueOverflowError, readCatalogOrFailure } from '../read-or-storage-failure';
 import { inventoryDocumentLinkPairs } from './inventory-document-link-pairs';
+import { selectBasisDocuments } from '../operations/select-basis-documents';
 
 export type CatalogSystem = {
   readonly createId: () => string;
@@ -829,7 +830,7 @@ export class SqliteInventoryReader implements InventoryReader {
 
   // The card groups consecutive rows by the month of operation_date, so that date leads the order.
   private readOperationHistory(inventoryId: string): InventoryOperationDto[] {
-    return this.sqlite
+    const rows = this.sqlite
       .prepare(
         `SELECT
            operations.id,
@@ -839,9 +840,6 @@ export class SqliteInventoryReader implements InventoryReader {
            operations.state,
            operations.operation_date AS operationDate,
            operation_lines.quantity_milli AS quantityMilli,
-           operations.document_id AS documentId,
-           documents.number AS documentNumber,
-           document_types.name AS documentTypeName,
            source_locations.name AS sourceLocationName,
            source_people.name AS sourcePersonName,
            destination_locations.name AS destinationLocationName,
@@ -856,8 +854,6 @@ export class SqliteInventoryReader implements InventoryReader {
          FROM operation_lines
          JOIN operations ON operations.id = operation_lines.operation_id
          JOIN operation_types ON operation_types.id = operations.operation_type_id
-         LEFT JOIN documents ON documents.id = operations.document_id
-         LEFT JOIN document_types ON document_types.id = documents.document_type_id
          LEFT JOIN locations AS source_locations
            ON source_locations.id = operations.source_location_id
          LEFT JOIN responsible_people AS source_people
@@ -869,7 +865,12 @@ export class SqliteInventoryReader implements InventoryReader {
          WHERE operation_lines.inventory_item_id = ?
          ORDER BY operations.operation_date DESC, operations.created_at DESC, operations.id DESC`,
       )
-      .all(inventoryId) as InventoryOperationDto[];
+      .all(inventoryId) as Omit<InventoryOperationDto, 'basisDocuments'>[];
+    const basisByOperation = selectBasisDocuments(
+      this.sqlite,
+      rows.map((row) => row.id),
+    );
+    return rows.map((row) => ({ ...row, basisDocuments: basisByOperation.get(row.id) ?? [] }));
   }
 
   private readDocuments(inventoryId: string): InventoryDocumentDto[] {
@@ -877,13 +878,14 @@ export class SqliteInventoryReader implements InventoryReader {
       .prepare(
         `
       WITH related_operations AS (
-        SELECT operations.document_id AS documentId,
+        SELECT operation_basis_documents.document_id AS documentId,
                COUNT(DISTINCT operations.id) AS operationCount,
                MAX(operations.created_at) AS latestOperationCreatedAt
         FROM operation_lines
         JOIN operations ON operations.id = operation_lines.operation_id
-        WHERE operation_lines.inventory_item_id = ? AND operations.document_id IS NOT NULL
-        GROUP BY operations.document_id
+        JOIN operation_basis_documents ON operation_basis_documents.operation_id = operations.id
+        WHERE operation_lines.inventory_item_id = ?
+        GROUP BY operation_basis_documents.document_id
       ), linked_ids AS (
         SELECT documentId FROM related_operations
         UNION

@@ -309,7 +309,7 @@ export class SqliteServiceDateTransitionRepository implements ServiceDateTransit
         createId: () => {
           throw new Error('Transition never creates journal identifiers');
         },
-      }).readPostedChronologically(sqlite),
+      }).readPostedMovementsChronologically(sqlite),
     );
     if (!replayed.ok)
       return failure(

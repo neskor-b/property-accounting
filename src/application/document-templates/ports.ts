@@ -220,7 +220,7 @@ export interface TemplateAutofillWriter<Transaction> {
   findOperation(
     transaction: Transaction,
     input: { operationId: string },
-  ): { operationTypeId: string; documentId: string | null } | null;
+  ): { operationTypeId: string; basisDocumentIds: readonly string[] } | null;
   /** Inserts or replaces the choice of each role and field for this template and operation type. */
   saveChoices(
     transaction: Transaction,

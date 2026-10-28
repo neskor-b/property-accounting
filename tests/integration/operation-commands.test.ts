@@ -7,6 +7,7 @@ import type { OperationDraft } from '../../src/domain/operations/operations';
 import type { Result } from '../../src/domain/result';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteBalanceProjection } from '../../src/infrastructure/database/operations/sqlite-balance-projection';
+import { SqliteBasisDocumentLinks } from '../../src/infrastructure/database/operations/sqlite-basis-document-links';
 import { SqliteOperationJournal } from '../../src/infrastructure/database/operations/sqlite-operation-journal';
 import { SqliteReferenceStates } from '../../src/infrastructure/database/operations/sqlite-reference-states';
 import { SqliteDocumentTypeReader } from '../../src/infrastructure/database/document-types/sqlite-document-type-reader';
@@ -39,7 +40,7 @@ function openingDraft(quantityMilli: number): OperationDraft {
     state: 'POSTED',
     operationDate: '2026-08-13',
     note: null,
-    documentId: null,
+    basisDocumentIds: [],
     source: null,
     destination: { locationId: 'warehouse', personId: null },
     lines: [{ inventoryItemId: 'inventory-a', quantityMilli, servedSince: null }],
@@ -59,6 +60,7 @@ function commands(
     journal: replaced.journal ?? new SqliteOperationJournal({ createId: randomUUID }),
     balances: replaced.balances ?? new SqliteBalanceProjection(),
     references: new SqliteReferenceStates(),
+    basisLinks: new SqliteBasisDocumentLinks(),
     operationTypes: new SqliteOperationTypeReader(sqlite),
     documentTypes: new SqliteDocumentTypeReader(sqlite),
     system: {
@@ -165,7 +167,7 @@ describe('OperationCommands transaction ownership', () => {
 
     expect(posted).toMatchObject({
       ok: false,
-      error: { code: 'BASIS_DOCUMENT_REQUIRED', operationTypeId: 'opening' },
+      error: { code: 'BASIS_DOCUMENT_REQUIRED', documentTypeIds: ['expense-invoice'] },
     });
     expect(sqlite.prepare('SELECT COUNT(*) AS count FROM operations').get()).toEqual({ count: 0 });
   });

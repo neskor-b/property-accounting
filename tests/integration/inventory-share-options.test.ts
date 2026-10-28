@@ -47,7 +47,7 @@ function setup() {
       state: 'POSTED',
       operationDate: input.date,
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: isIncoming ? null : input.holder,
       destination: input.holder,
       lines: [

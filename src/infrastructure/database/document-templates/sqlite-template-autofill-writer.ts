@@ -11,12 +11,17 @@ export class SqliteTemplateAutofillWriter implements TemplateAutofillWriter<Bett
   public findOperation(
     transaction: BetterSqlite3.Database,
     input: { operationId: string },
-  ): { operationTypeId: string; documentId: string | null } | null {
-    const row = transaction
-      .prepare('SELECT operation_type_id, document_id FROM operations WHERE id = ?')
-      .get(input.operationId) as
-      { operation_type_id: string; document_id: string | null } | undefined;
-    return row ? { operationTypeId: row.operation_type_id, documentId: row.document_id } : null;
+  ): { operationTypeId: string; basisDocumentIds: readonly string[] } | null {
+    const operationTypeId = transaction
+      .prepare('SELECT operation_type_id FROM operations WHERE id = ?')
+      .pluck()
+      .get(input.operationId) as string | undefined;
+    if (operationTypeId === undefined) return null;
+    const basisDocumentIds = transaction
+      .prepare('SELECT document_id FROM operation_basis_documents WHERE operation_id = ?')
+      .pluck()
+      .all(input.operationId) as string[];
+    return { operationTypeId, basisDocumentIds };
   }
 
   public saveChoices(

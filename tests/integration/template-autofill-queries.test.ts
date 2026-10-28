@@ -39,7 +39,8 @@ async function fixture() {
     VALUES ('item-1', 'INV-1', 'Стіл', 'шт.', 1000), ('item-2', 'INV-2', 'Лампа', 'шт.', 500);
     INSERT INTO documents (id, document_type_id, status_id, document_date)
     VALUES ('${documentId}', 'demand-invoice', 'drafted', '2026-10-01'),
-           ('${lonelyDocumentId}', 'demand-invoice', 'drafted', NULL);
+           ('${lonelyDocumentId}', 'demand-invoice', 'drafted', NULL),
+           ('doc-act', 'transfer-act', 'drafted', NULL);
   `);
 
   const engine = new DocxtemplaterTemplateEngine();
@@ -87,7 +88,7 @@ async function fixture() {
       readonly quantityMilli: number;
       readonly servedSince?: string;
     }[];
-    readonly document?: string;
+    readonly documents?: readonly string[];
   }): string {
     const id = randomUUID();
     createdSequence += 1;
@@ -95,17 +96,16 @@ async function fixture() {
     sqlite
       .prepare(
         `INSERT INTO operations (
-           id, operation_type_id, state, operation_date, document_id,
+           id, operation_type_id, state, operation_date,
            source_location_id, source_person_id, destination_location_id, destination_person_id,
            posted_at, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
         input.typeId,
         input.state,
         input.date,
-        input.document ?? documentId,
         input.source?.locationId ?? null,
         input.source?.personId ?? null,
         input.destination?.locationId ?? null,
@@ -114,6 +114,10 @@ async function fixture() {
         createdAt,
         createdAt,
       );
+    for (const basisDocumentId of input.documents ?? [documentId])
+      sqlite
+        .prepare('INSERT INTO operation_basis_documents (operation_id, document_id) VALUES (?, ?)')
+        .run(id, basisDocumentId);
     const insertLine = sqlite.prepare(
       `INSERT INTO operation_lines (
          id, operation_id, inventory_item_id, quantity_milli, served_since, created_at
@@ -268,6 +272,21 @@ describe('TemplateAutofillQueries.forDocument', () => {
       outgoingId,
       transferId,
     ]);
+  });
+
+  it('returns the operations a document is the second basis of', async () => {
+    const { queries, operation } = await fixture();
+    const operationId = operation({
+      typeId: 'issue-to-unit',
+      state: 'POSTED',
+      date: '2026-10-05',
+      source: { locationId: 'loc-store', personId: null },
+      destination: { locationId: 'loc-unit', personId: 'person-a' },
+      lines: [{ itemId: 'item-1', quantityMilli: 1000 }],
+      documents: [documentId, 'doc-act'],
+    });
+    const result = await queries.forDocument({ templateId, documentId: 'doc-act' });
+    expect(result).toMatchObject({ ok: true, value: { operations: [{ id: operationId }] } });
   });
 
   it('returns no operations for a document that is no operation basis', async () => {

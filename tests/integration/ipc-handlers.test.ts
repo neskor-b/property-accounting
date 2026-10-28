@@ -86,7 +86,7 @@ describe('typed IPC request schemas', () => {
       state: 'POSTED',
       operationDate: '2026-08-13',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: null,
       destination: { locationId: 'location-1', personId: null },
       lines: [{ inventoryItemId: 'inventory-1', quantityMilli: -1, servedSince: null }],
@@ -1360,10 +1360,10 @@ const excelImportRequest = {
   parameters: {
     operationTypeId: 'type-1',
     operationDate: '2026-10-15',
-    basisDocumentId: null,
+    basisDocumentIds: [],
     existingCardPolicy: 'SKIP' as const,
     writeOffOperationTypeId: null,
-    writeOffBasisDocumentId: null,
+    writeOffBasisDocumentIds: [],
   },
   decisions: { rows: [], references: [], enrichments: [] },
   overrides: [],
@@ -1416,7 +1416,6 @@ describe('preload accounting API', () => {
       'update',
       'deleteDraft',
       'deletePosted',
-      'setBasisDocument',
       'setTags',
       'list',
       'getCard',
@@ -1541,7 +1540,7 @@ describe('preload accounting API', () => {
       state: 'DRAFT',
       operationDate: '2026-08-13',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: null,
       destination: { locationId: 'location-1', personId: null },
       lines: [{ inventoryItemId: 'inventory-1', quantityMilli: 1000, servedSince: null }],
@@ -1710,12 +1709,6 @@ describe('preload accounting API', () => {
         invoke: () => api.operations.deletePosted({ id: 'operation-1' }),
         channel: operationsChannels.deletePosted.name,
         request: { id: 'operation-1' },
-      },
-      {
-        invoke: () =>
-          api.operations.setBasisDocument({ operationId: 'operation-1', documentId: 'document-1' }),
-        channel: operationsChannels.setBasisDocument.name,
-        request: { operationId: 'operation-1', documentId: 'document-1' },
       },
       {
         invoke: () => api.operations.setTags({ id: 'operation-1', labels: ['звірити'] }),
@@ -2521,10 +2514,6 @@ function createStubIpcServices(): TestIpcServices {
       }),
       deletePosted: successfulVoid,
       deleteDraft: successfulVoid,
-      setBasisDocument: async () => ({
-        ok: false,
-        error: { code: 'STORAGE_FAILURE', message: 'failure' },
-      }),
     },
     operationTypes: {
       create: async () => ({
@@ -3494,7 +3483,7 @@ describe('main-process IPC handlers', () => {
       state: 'POSTED',
       operationDate: '2026-08-13',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: null,
       destination: { locationId: 'location-1', personId: null },
       lines: [{ inventoryItemId: 'inventory-1', quantityMilli: -1, servedSince: null }],
@@ -3508,6 +3497,66 @@ describe('main-process IPC handlers', () => {
       },
     });
     expect(services.operations.post).not.toHaveBeenCalled();
+  });
+
+  it('rejects a repeated basis document before calling the operation use case', async () => {
+    const services = createStubIpcServices();
+    services.operations.post = vi.fn(services.operations.post);
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(operationsChannels.post.name)?.({} as never, {
+      operationTypeId: 'receipt-external',
+      state: 'DRAFT',
+      operationDate: '2026-08-13',
+      note: null,
+      basisDocumentIds: ['document-a', 'document-a'],
+      source: null,
+      destination: { locationId: 'location-1', personId: null },
+      lines: [{ inventoryItemId: 'inventory-1', quantityMilli: 1_000, servedSince: null }],
+    });
+
+    expect(result).toMatchObject({ ok: false, error: { code: 'INVALID_REQUEST' } });
+    expect(services.operations.post).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    {
+      code: 'BASIS_DOCUMENT_REQUIRED' as const,
+      message: 'Не додано обовʼязковий документ-підставу',
+      documentTypeIds: ['expense-invoice', 'transfer-act'],
+    },
+    {
+      code: 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED' as const,
+      message: 'Цей тип документа не є допустимою підставою для цього типу операції',
+      documentTypeId: 'transfer-act',
+    },
+    {
+      code: 'BASIS_DOCUMENT_TYPE_DUPLICATE' as const,
+      message: 'В операції може бути лише один документ кожного типу',
+      documentTypeId: 'transfer-act',
+    },
+    {
+      code: 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT' as const,
+      message: 'Для цього типу документа вимкнено можливість бути підставою операції',
+      documentTypeId: 'request',
+    },
+  ])('passes the document types of $code across the boundary', async (failure) => {
+    const services = createStubIpcServices();
+    services.operations.post = async () => ({ ok: false, error: failure });
+    const { handlers } = registerForTest(services);
+
+    const result = await handlers.get(operationsChannels.post.name)?.({} as never, {
+      operationTypeId: 'receipt-external',
+      state: 'POSTED',
+      operationDate: '2026-08-13',
+      note: null,
+      basisDocumentIds: [],
+      source: null,
+      destination: { locationId: 'location-1', personId: null },
+      lines: [{ inventoryItemId: 'inventory-1', quantityMilli: 1_000, servedSince: null }],
+    });
+
+    expect(result).toEqual({ ok: false, error: failure });
   });
 
   it('rejects an unknown movement primitive at the operation-type boundary', async () => {
@@ -3538,7 +3587,7 @@ describe('main-process IPC handlers', () => {
       state: 'POSTED',
       operationDate: '2026-08-13',
       note: null,
-      documentId: 'document-a',
+      basisDocumentIds: ['document-a'],
       source: null,
       destination: { locationId: 'warehouse', personId: null },
       lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1.5, servedSince: null }],
@@ -3558,7 +3607,7 @@ describe('main-process IPC handlers', () => {
       state: 'POSTED',
       operationDate: '2026-08-13',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: null,
       destination: { locationId: 'warehouse', personId: null },
       lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1_000 }],
@@ -4450,8 +4499,8 @@ describe('IPC composition', () => {
             id: 'receipt-external',
             primitive: 'INCOMING',
             basisDocuments: [
-              expect.objectContaining({ documentTypeId: 'transfer-act', required: true }),
               expect.objectContaining({ documentTypeId: 'expense-invoice', required: true }),
+              expect.objectContaining({ documentTypeId: 'transfer-act', required: false }),
             ],
           }),
         ]),
@@ -5105,7 +5154,7 @@ it.each(['2026-02-30', '123e4567-e89b-12d3-a456-426614174000', undefined])(
         state: 'POSTED',
         operationDate: '2026-10-07',
         note: null,
-        documentId: null,
+        basisDocumentIds: [],
         source: { locationId: 'warehouse', personId: null },
         destination: null,
         lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince }],
@@ -5120,7 +5169,7 @@ it('accepts an explicit null servedSince at IPC', () => {
       state: 'POSTED',
       operationDate: '2026-10-07',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: null,
       destination: { locationId: 'warehouse', personId: null },
       lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],

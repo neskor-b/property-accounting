@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type BetterSqlite3 from 'better-sqlite3';
 import { OperationCommands } from '../../src/application/operations/operation-commands';
 import { SqliteBalanceProjection } from '../../src/infrastructure/database/operations/sqlite-balance-projection';
+import { SqliteBasisDocumentLinks } from '../../src/infrastructure/database/operations/sqlite-basis-document-links';
 import { SqliteOperationJournal } from '../../src/infrastructure/database/operations/sqlite-operation-journal';
 import { SqliteReferenceStates } from '../../src/infrastructure/database/operations/sqlite-reference-states';
 import { OperationQueries } from '../../src/application/operations/operation-queries';
@@ -31,6 +32,7 @@ export function createOperationCommands(
     journal: new SqliteOperationJournal(fixture.system),
     balances: new SqliteBalanceProjection(),
     references: new SqliteReferenceStates(),
+    basisLinks: new SqliteBasisDocumentLinks(),
     operationTypes: new SqliteOperationTypeReader(fixture.sqlite),
     documentTypes: new SqliteDocumentTypeReader(fixture.sqlite),
     system: { ...fixture.system, today: () => '2026-08-13', ...clock },

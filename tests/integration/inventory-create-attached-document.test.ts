@@ -63,8 +63,9 @@ describe('InventoryCommands.create — attached document', () => {
     const created = await inventory.commands.create(create({ attachedDocumentId: 'doc-a' }));
     const id = created.ok ? created.value.id : '';
     sqlite.exec(`
-      INSERT INTO operations (id, operation_type_id, state, operation_date, document_id)
-      VALUES ('op-a', 'opening', 'DRAFT', '2026-10-02', 'doc-a');
+      INSERT INTO operations (id, operation_type_id, state, operation_date)
+      VALUES ('op-a', 'opening', 'DRAFT', '2026-10-02');
+      INSERT INTO operation_basis_documents (operation_id, document_id) VALUES ('op-a', 'doc-a');
       INSERT INTO operation_lines (id, operation_id, inventory_item_id, quantity_milli)
       VALUES ('line-a', 'op-a', '${id}', 1000);
     `);

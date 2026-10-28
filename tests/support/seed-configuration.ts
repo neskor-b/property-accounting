@@ -50,7 +50,7 @@ const configurationSql = `
 
   INSERT INTO operation_type_document_types (operation_type_id, document_type_id, is_required) VALUES
     ('receipt-external', 'expense-invoice', 1),
-    ('receipt-external', 'transfer-act', 1),
+    ('receipt-external', 'transfer-act', 0),
     ('issue-to-unit', 'demand-invoice', 1),
     ('transfer-to-other-unit', 'transfer-act', 1),
     ('write-off', 'write-off-act', 1),

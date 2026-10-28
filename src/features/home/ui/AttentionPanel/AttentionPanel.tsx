@@ -124,12 +124,13 @@ export function AttentionPanel({
                           {
                             title: 'Документ-підстава',
                             render: (_: unknown, row: Reminder) =>
-                              'operationId' in row && row.documentId ? (
+                              'operationId' in row && row.basisDocuments[0] ? (
                                 <Link
                                   to="/documents/$documentId"
-                                  params={{ documentId: row.documentId }}
+                                  params={{ documentId: row.basisDocuments[0].documentId }}
                                 >
-                                  {row.documentTypeName} · {row.documentNumber ?? 'Без номера'}
+                                  {row.basisDocuments[0].documentTypeName} ·{' '}
+                                  {row.basisDocuments[0].number ?? 'Без номера'}
                                 </Link>
                               ) : (
                                 'Без документа'

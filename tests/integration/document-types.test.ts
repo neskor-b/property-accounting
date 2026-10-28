@@ -117,8 +117,9 @@ describe('document type configuration', () => {
     sqlite.exec(`
       INSERT INTO documents (id, document_type_id, number, document_date, status_id)
       VALUES ('doc-1', 'write-off-act', '5', '2026-08-14', 'drafted');
-      INSERT INTO operations (id, operation_type_id, state, operation_date, document_id, posted_at)
-      VALUES ('op-1', 'write-off', 'POSTED', '2026-08-14', 'doc-1', '2026-08-14T10:00:00.000Z');
+      INSERT INTO operations (id, operation_type_id, state, operation_date, posted_at)
+      VALUES ('op-1', 'write-off', 'POSTED', '2026-08-14', '2026-08-14T10:00:00.000Z');
+      INSERT INTO operation_basis_documents (operation_id, document_id) VALUES ('op-1', 'doc-1');
     `);
 
     expect(await service.setCausesMovement({ documentTypeId: 'write-off-act', causesMovement: false })).toEqual({

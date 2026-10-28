@@ -152,6 +152,20 @@ export const schemaMigrations: readonly SchemaMigration[] = [
       ALTER TABLE operation_types DROP COLUMN basis_document_required;
     `,
   },
+  {
+    from: 11,
+    sql: `
+      CREATE TABLE operation_basis_documents (
+        operation_id TEXT NOT NULL REFERENCES operations(id) ON DELETE CASCADE,
+        document_id TEXT NOT NULL REFERENCES documents(id),
+        PRIMARY KEY (operation_id, document_id)
+      );
+      CREATE INDEX operation_basis_documents_document_idx ON operation_basis_documents(document_id);
+      INSERT INTO operation_basis_documents (operation_id, document_id)
+        SELECT id, document_id FROM operations WHERE document_id IS NOT NULL;
+      ALTER TABLE operations DROP COLUMN document_id;
+    `,
+  },
 ];
 
 /** Whether a stamp is within the chain: the oldest migratable one up to the current one. */

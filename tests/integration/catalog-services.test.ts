@@ -1,4 +1,3 @@
-import { createOperationCommands, createOperationFixture } from '../support/operation-fixture';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,7 +20,6 @@ import {
 } from '../support/create-inventory';
 import { createReferences } from '../support/create-references';
 import { seedConfiguration } from '../support/seed-configuration';
-import { operationClock } from '../support/operation-clock';
 
 const databaseContexts: DatabaseContext[] = [];
 const databaseDirectories = new Set<string>();
@@ -135,23 +133,25 @@ function seedInventoryCard(context: DatabaseContext): void {
       ('document-b', 'type-receipt', 'R-2', '2026-08-11', 'status-posted', NULL, 1);
 
     INSERT INTO operations (
-      id, operation_type_id, state, operation_date, document_id,
+      id, operation_type_id, state, operation_date,
       source_location_id, source_person_id,
       destination_location_id, destination_person_id,
       posted_at, created_at, updated_at
     ) VALUES
       (
-        'operation-a', 'receipt-external', 'POSTED', '2026-08-10', 'document-a',
+        'operation-a', 'receipt-external', 'POSTED', '2026-08-10',
         NULL, NULL, 'location-a', 'person-a',
         '2026-08-10T10:00:00.000Z',
         '2026-08-10T10:00:00.000Z', '2026-08-10T10:00:00.000Z'
       ),
       (
-        'operation-b', 'receipt-external', 'POSTED', '2026-08-11', 'document-b',
+        'operation-b', 'receipt-external', 'POSTED', '2026-08-11',
         NULL, NULL, 'location-a', 'person-b',
         '2026-08-11T10:00:00.000Z',
         '2026-08-11T10:00:00.000Z', '2026-08-11T10:00:00.000Z'
       );
+    INSERT INTO operation_basis_documents (operation_id, document_id)
+    VALUES ('operation-a', 'document-a'), ('operation-b', 'document-b');
 
     INSERT INTO operation_lines
       (id, operation_id, inventory_item_id, quantity_milli, created_at)
@@ -611,7 +611,7 @@ describe('inventory catalog service', () => {
         operationTypeName: 'Надходження ззовні',
         operationDate: '2026-08-11',
         quantityMilli: 3000,
-        documentId: 'document-b',
+        basisDocuments: [expect.objectContaining({ documentId: 'document-b' })],
         editedAt: null,
       }),
       expect.objectContaining({
@@ -620,7 +620,7 @@ describe('inventory catalog service', () => {
         operationTypeName: 'Надходження ззовні',
         operationDate: '2026-08-10',
         quantityMilli: 2000,
-        documentId: 'document-a',
+        basisDocuments: [expect.objectContaining({ documentId: 'document-a' })],
         editedAt: null,
       }),
     ]);
@@ -659,8 +659,13 @@ describe('inventory catalog service', () => {
     expect(card?.operationHistory[0]).toMatchObject({
       id: 'operation-b',
       primitive: 'INCOMING',
-      documentNumber: 'R-2',
-      documentTypeName: 'Накладна',
+      basisDocuments: [
+        expect.objectContaining({
+          documentId: 'document-b',
+          number: 'R-2',
+          documentTypeName: 'Накладна',
+        }),
+      ],
       sourceLocationName: null,
       sourcePersonName: null,
       destinationLocationName: 'Підрозділ А',
@@ -673,12 +678,12 @@ describe('inventory catalog service', () => {
     seedInventoryCard(context);
     context.sqlite.exec(`
       INSERT INTO operations (
-        id, operation_type_id, state, operation_date, document_id,
+        id, operation_type_id, state, operation_date,
         source_location_id, source_person_id,
         destination_location_id, destination_person_id,
         posted_at, created_at, updated_at
       ) VALUES (
-        'operation-backdated', 'receipt-external', 'POSTED', '2026-08-09', NULL,
+        'operation-backdated', 'receipt-external', 'POSTED', '2026-08-09',
         NULL, NULL, 'location-a', 'person-a',
         '2026-08-12T10:00:00.000Z',
         '2026-08-12T10:00:00.000Z', '2026-08-12T10:00:00.000Z'
@@ -721,15 +726,17 @@ describe('inventory catalog service', () => {
     seedInventoryCard(context);
     context.sqlite.exec(`
       INSERT INTO operations (
-        id, operation_type_id, state, operation_date, document_id,
+        id, operation_type_id, state, operation_date,
         destination_location_id, destination_person_id,
         posted_at, created_at, updated_at
       ) VALUES (
-        'operation-c', 'receipt-external', 'POSTED', '2026-08-12', 'document-a',
+        'operation-c', 'receipt-external', 'POSTED', '2026-08-12',
         'location-a', 'person-a',
         '2026-08-12T10:00:00.000Z',
         '2026-08-12T10:00:00.000Z', '2026-08-12T10:00:00.000Z'
       );
+      INSERT INTO operation_basis_documents (operation_id, document_id)
+      VALUES ('operation-c', 'document-a');
       INSERT INTO operation_lines
         (id, operation_id, inventory_item_id, quantity_milli, created_at)
       VALUES (
@@ -2267,10 +2274,10 @@ describe('document catalog service', () => {
     context.sqlite
       .prepare(
         `INSERT INTO operations (
-           id, operation_type_id, state, operation_date, document_id,
+           id, operation_type_id, state, operation_date,
            destination_location_id, posted_at, created_at, updated_at
          ) VALUES (
-           'linked-operation', 'receipt-external', 'POSTED', '2026-08-12', NULL,
+           'linked-operation', 'receipt-external', 'POSTED', '2026-08-12',
            ?, '2026-08-12T10:00:00.000Z',
            '2026-08-12T10:00:00.000Z', '2026-08-12T10:00:00.000Z'
          )`,
@@ -2295,17 +2302,14 @@ describe('document catalog service', () => {
       sourceDocumentId: source.value.document.id,
       targetDocumentId: target.value.document.id,
     });
-    const operationLink = await createOperationCommands(
-      createOperationFixture(context.sqlite),
-      operationClock,
-    ).setBasisDocument({ operationId: 'linked-operation', documentId: source.value.document.id });
+    context.sqlite
+      .prepare(
+        "INSERT INTO operation_basis_documents (operation_id, document_id) VALUES ('linked-operation', ?)",
+      )
+      .run(source.value.document.id);
     const card = await cardOf(documents, source.value.document.id);
 
     expect(documentLink).toEqual({ ok: true, value: undefined });
-    expect(operationLink).toMatchObject({
-      ok: true,
-      value: { documentId: source.value.document.id },
-    });
     expect(card?.linkedDocuments).toEqual([
       expect.objectContaining({ id: target.value.document.id, number: 'R-2' }),
     ]);
@@ -2326,7 +2330,9 @@ describe('document catalog service', () => {
     ]);
     expect(
       context.sqlite
-        .prepare('SELECT document_id AS documentId FROM operations WHERE id = ?')
+        .prepare(
+          'SELECT document_id AS documentId FROM operation_basis_documents WHERE operation_id = ?',
+        )
         .get('linked-operation'),
     ).toEqual({ documentId: source.value.document.id });
     expect(

@@ -28,7 +28,7 @@ describe('document deletion persistence', () => {
   const operationCount = (documentId: string) =>
     (
       context.sqlite
-        .prepare('SELECT COUNT(*) AS count FROM operations WHERE document_id = ?')
+        .prepare('SELECT COUNT(*) AS count FROM operation_basis_documents WHERE document_id = ?')
         .get(documentId) as { count: number }
     ).count;
   const card = async (id: string) => {
@@ -67,10 +67,13 @@ describe('document deletion persistence', () => {
     async (state) => {
       context.sqlite
         .prepare(
-          `INSERT INTO operations (id, operation_type_id, state, operation_date, document_id, posted_at)
-      VALUES ('operation', 'opening', ?, '2026-09-28', 'remove', ?)`,
+          `INSERT INTO operations (id, operation_type_id, state, operation_date, posted_at)
+      VALUES ('operation', 'opening', ?, '2026-09-28', ?)`,
         )
         .run(state, state === 'POSTED' ? '2026-09-28T10:00:00.000Z' : null);
+      context.sqlite.exec(
+        "INSERT INTO operation_basis_documents (operation_id, document_id) VALUES ('operation', 'remove')",
+      );
       const before = await card('remove');
       expect(operationCount('remove')).toBe(1);
       expect(await documents.commands.delete({ id: 'remove' })).toMatchObject({
@@ -86,10 +89,12 @@ describe('document deletion persistence', () => {
 
   it('counts draft and posted operations only for the selected document', async () => {
     context.sqlite
-      .exec(`INSERT INTO operations (id, operation_type_id, state, operation_date, document_id, posted_at)
-      VALUES ('draft', 'opening', 'DRAFT', '2026-09-28', 'remove', NULL),
-             ('posted', 'opening', 'POSTED', '2026-09-28', 'remove', '2026-09-28T10:00:00.000Z'),
-             ('other', 'opening', 'DRAFT', '2026-09-28', 'keep-a', NULL);`);
+      .exec(`INSERT INTO operations (id, operation_type_id, state, operation_date, posted_at)
+      VALUES ('draft', 'opening', 'DRAFT', '2026-09-28', NULL),
+             ('posted', 'opening', 'POSTED', '2026-09-28', '2026-09-28T10:00:00.000Z'),
+             ('other', 'opening', 'DRAFT', '2026-09-28', NULL);
+      INSERT INTO operation_basis_documents (operation_id, document_id)
+      VALUES ('draft', 'remove'), ('posted', 'remove'), ('other', 'keep-a');`);
     expect(operationCount('remove')).toBe(2);
   });
 

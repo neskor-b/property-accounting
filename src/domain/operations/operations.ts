@@ -23,13 +23,16 @@ export type PostedMovement = {
   lines: OperationLine[];
 };
 
-/** What the user submits and what is persisted, draft or posted. */
+/**
+ * What the user submits and what is persisted, draft or posted. `basisDocumentIds` keeps the
+ * order of the request; it holds at most one document of each type (`basis-documents.ts`).
+ */
 export type OperationDraft = {
   operationTypeId: string;
   state: OperationState;
   operationDate: string;
   note: string | null;
-  documentId: string | null;
+  basisDocumentIds: readonly string[];
   source: Holder | null;
   destination: Holder | null;
   lines: OperationLine[];

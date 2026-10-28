@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineChannel } from '../ipc/channel';
 import type { PageDto } from '../page';
-import type { OperationStateDto } from '../operations/contract';
+import type { OperationBasisDocumentDto, OperationStateDto } from '../operations/contract';
 import { identifierRequestSchema, identifierSchema } from '../ipc/identifier';
 import { type MovementPrimitive } from '../operations/movement';
 
@@ -99,9 +99,7 @@ export type InventoryOperationDto = {
   readonly state: OperationStateDto;
   readonly operationDate: string;
   readonly quantityMilli: number;
-  readonly documentId: string | null;
-  readonly documentNumber: string | null;
-  readonly documentTypeName: string | null;
+  readonly basisDocuments: readonly OperationBasisDocumentDto[];
   readonly sourceLocationName: string | null;
   readonly sourcePersonName: string | null;
   readonly destinationLocationName: string | null;

@@ -36,7 +36,8 @@ export class SqliteDocumentTypeWriter implements DocumentTypeWriter<BetterSqlite
         .prepare(
           `SELECT 1
            FROM operations
-           JOIN documents ON documents.id = operations.document_id
+           JOIN operation_basis_documents ON operation_basis_documents.operation_id = operations.id
+           JOIN documents ON documents.id = operation_basis_documents.document_id
            WHERE documents.document_type_id = ? AND operations.state = 'POSTED'
            LIMIT 1`,
         )

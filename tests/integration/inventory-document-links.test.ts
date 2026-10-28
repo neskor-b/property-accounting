@@ -49,9 +49,11 @@ describe('manual inventory document links', () => {
   it('merges manual and operation links without duplicates and only removes the manual link', async () => {
     const { links, inventory, sqlite } = fixture();
     sqlite.exec(`
-      INSERT INTO operations (id, operation_type_id, state, operation_date, document_id)
-      VALUES ('op-a', 'opening', 'DRAFT', '2026-10-02', 'doc-a'),
-             ('op-b', 'opening', 'DRAFT', '2026-10-02', 'doc-a');
+      INSERT INTO operations (id, operation_type_id, state, operation_date)
+      VALUES ('op-a', 'opening', 'DRAFT', '2026-10-02'),
+             ('op-b', 'opening', 'DRAFT', '2026-10-02');
+      INSERT INTO operation_basis_documents (operation_id, document_id)
+      VALUES ('op-a', 'doc-a'), ('op-b', 'doc-a');
       INSERT INTO operation_lines (id, operation_id, inventory_item_id, quantity_milli)
       VALUES ('line-a', 'op-a', 'item-a', 1000), ('line-b', 'op-b', 'item-b', 1000);
     `);

@@ -21,6 +21,7 @@ import type {
   OperationJournalRowDto,
 } from '../../../shared/operations/contract';
 import { readTagsByRecord, readTagsForRecord } from '../record-tags/sqlite-record-tag-reader';
+import { selectBasisDocuments } from './select-basis-documents';
 
 function quantityImpact(
   currentMilli: number,
@@ -53,10 +54,6 @@ const journalSelect = `
     operation_types.primitive,
     operations.state,
     operations.operation_date AS operationDate,
-    operations.document_id AS documentId,
-    documents.number AS documentNumber,
-    documents.document_type_id AS documentTypeId,
-    document_types.name AS documentTypeName,
     source_location.name AS sourceLocationName,
     source_person.name AS sourcePersonName,
     destination_location.name AS destinationLocationName,
@@ -65,8 +62,6 @@ const journalSelect = `
     (SELECT COUNT(*) FROM operation_lines WHERE operation_lines.operation_id = operations.id) AS lineCount
   FROM operations
   JOIN operation_types ON operation_types.id = operations.operation_type_id
-  LEFT JOIN documents ON documents.id = operations.document_id
-  LEFT JOIN document_types ON document_types.id = documents.document_type_id
   LEFT JOIN locations AS source_location ON source_location.id = operations.source_location_id
   LEFT JOIN responsible_people AS source_person ON source_person.id = operations.source_person_id
   LEFT JOIN locations AS destination_location ON destination_location.id = operations.destination_location_id
@@ -115,8 +110,12 @@ export class SqliteOperationReader implements OperationReader {
           )
           .all(...parameters, query.limit, query.offset) as Omit<
           OperationJournalRowDto,
-          'tags' | 'sourceServedSinceDates'
+          'tags' | 'sourceServedSinceDates' | 'basisDocuments'
         >[];
+        const basisByOperation = selectBasisDocuments(
+          this.sqlite,
+          rows.map((row) => row.id),
+        );
         const tagsByOperation = readTagsByRecord(
           this.sqlite,
           'OPERATION',
@@ -145,6 +144,7 @@ export class SqliteOperationReader implements OperationReader {
         return {
           items: rows.map((row) => ({
             ...row,
+            basisDocuments: basisByOperation.get(row.id) ?? [],
             tags: tagsByOperation.get(row.id) ?? [],
             sourceServedSinceDates: datesByOperation.get(row.id) ?? [],
           })),
@@ -166,9 +166,7 @@ export class SqliteOperationReader implements OperationReader {
            WHERE operations.id = ?`,
           )
           .get(operationId) as
-          | (Omit<OperationJournalRowDto, 'tags'> & {
-              readonly documentTypeId: string | null;
-            })
+          | Omit<OperationJournalRowDto, 'tags' | 'sourceServedSinceDates' | 'basisDocuments'>
           | undefined;
         if (!header) {
           return null;
@@ -202,14 +200,11 @@ export class SqliteOperationReader implements OperationReader {
           state: header.state,
           operationDate: header.operationDate,
           note: detail.note,
-          documentId: header.documentId,
-          documentNumber: header.documentNumber,
-          documentTypeName: header.documentTypeName,
+          basisDocuments: selectBasisDocuments(this.sqlite, [operationId]).get(operationId) ?? [],
           sourceLocationId: detail.sourceLocationId,
           sourcePersonId: detail.sourcePersonId,
           destinationLocationId: detail.destinationLocationId,
           destinationPersonId: detail.destinationPersonId,
-          documentTypeId: header.documentTypeId,
           sourceLocationName: header.sourceLocationName,
           sourcePersonName: header.sourcePersonName,
           destinationLocationName: header.destinationLocationName,

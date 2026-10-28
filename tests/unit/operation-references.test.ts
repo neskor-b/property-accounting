@@ -14,7 +14,7 @@ const draft: OperationDraft = {
   state: 'POSTED',
   operationDate: '2026-08-13',
   note: null,
-  documentId: 'transfer-document',
+  basisDocumentIds: ['transfer-document'],
   source: { locationId: 'warehouse', personId: null },
   destination: { locationId: 'unit-a', personId: 'person-a' },
   lines: [{ inventoryItemId: 'inventory-a', quantityMilli: 1000, servedSince: null }],
@@ -27,7 +27,7 @@ const previous: OperationRecord = {
   state: 'POSTED',
   operationDate: draft.operationDate,
   note: null,
-  documentId: draft.documentId,
+  basisDocumentIds: draft.basisDocumentIds,
   source: draft.source,
   destination: draft.destination,
   lines: draft.lines,
@@ -103,5 +103,28 @@ describe('checkOperationReferences', () => {
       ok: true,
       value: undefined,
     });
+  });
+
+  it('checks every basis document after the holders, in identifier order', () => {
+    const { state, asked } = states({
+      'DOCUMENT:act-b': 'MISSING',
+      'DOCUMENT:act-c': 'MISSING',
+    });
+
+    expect(
+      checkOperationReferences({
+        state,
+        draft: { ...draft, basisDocumentIds: ['act-c', 'act-a', 'act-b'] },
+        previous: null,
+      }),
+    ).toMatchObject({ ok: false, error: { referenceType: 'DOCUMENT', referenceId: 'act-b' } });
+    expect(asked.map((reference) => `${reference.kind}:${reference.id}`)).toEqual([
+      'INVENTORY_ITEM:inventory-a',
+      'LOCATION:warehouse',
+      'LOCATION:unit-a',
+      'RESPONSIBLE_PERSON:person-a',
+      'DOCUMENT:act-a',
+      'DOCUMENT:act-b',
+    ]);
   });
 });

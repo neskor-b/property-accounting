@@ -48,7 +48,7 @@ async function stockCard(
     state: 'POSTED',
     operationDate: '2026-08-01',
     note: null,
-    documentId: null,
+    basisDocumentIds: [],
     source: null,
     destination: { locationId: input.locationId, personId: null },
     lines: [{ inventoryItemId: card.value.id, quantityMilli, servedSince: null }],

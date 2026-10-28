@@ -34,9 +34,13 @@ export function RecentOperations({
           {
             title: 'Документ-підстава',
             render: (_, operation) =>
-              operation.documentId ? (
-                <Link to="/documents/$documentId" params={{ documentId: operation.documentId }}>
-                  {operation.documentTypeName} · {operation.documentNumber ?? 'Без номера'}
+              operation.basisDocuments[0] ? (
+                <Link
+                  to="/documents/$documentId"
+                  params={{ documentId: operation.basisDocuments[0].documentId }}
+                >
+                  {operation.basisDocuments[0].documentTypeName} ·{' '}
+                  {operation.basisDocuments[0].number ?? 'Без номера'}
                 </Link>
               ) : (
                 'Без документа'

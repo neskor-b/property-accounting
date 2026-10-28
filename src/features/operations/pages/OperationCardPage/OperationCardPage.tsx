@@ -192,14 +192,14 @@ export function OperationCardPage() {
                     key: 'document',
                     label: 'Документ-підстава',
                     children:
-                      operation.documentId === null ? (
+                      operation.basisDocuments[0] === undefined ? (
                         '—'
                       ) : (
                         <Link
                           to="/documents/$documentId"
-                          params={{ documentId: operation.documentId }}
+                          params={{ documentId: operation.basisDocuments[0].documentId }}
                         >
-                          {`${operation.documentTypeName ?? 'Документ'} ${operation.documentNumber ?? 'без номера'}`}
+                          {`${operation.basisDocuments[0].documentTypeName} ${operation.basisDocuments[0].number ?? 'без номера'}`}
                         </Link>
                       ),
                   },

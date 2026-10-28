@@ -1,4 +1,5 @@
 import { documentAttentionPredicate } from '../documents/document-attention-predicate';
+import { selectBasisDocuments } from '../operations/select-basis-documents';
 import { aggregateHomeBalances } from './aggregate-home-balances';
 import { aggregateHomeRelationships } from './aggregate-home-relationships';
 import type { HomeBalanceRow } from './home-balance-row';
@@ -23,7 +24,7 @@ type DocumentReminderRow = HomeDocumentReminderDto & {
   readonly totalCount: number;
 };
 
-type OperationReminderRow = HomeOperationReminderDto & {
+type OperationReminderRow = Omit<HomeOperationReminderDto, 'basisDocuments'> & {
   readonly totalCount: number;
 };
 
@@ -36,17 +37,6 @@ function mapDocumentReminder(row: DocumentReminderRow): HomeDocumentReminderDto 
     number: row.number,
     documentDate: row.documentDate,
     statusName: row.statusName,
-  };
-}
-
-function mapOperationReminder(row: OperationReminderRow): HomeOperationReminderDto {
-  return {
-    operationId: row.operationId,
-    operationTypeName: row.operationTypeName,
-    operationDate: row.operationDate,
-    documentId: row.documentId,
-    documentNumber: row.documentNumber,
-    documentTypeName: row.documentTypeName,
   };
 }
 
@@ -66,21 +56,20 @@ export class SqliteHomeReader implements HomeReader {
     return readOrStorageFailure({
       sqlite: this.sqlite,
       read: () =>
-        this.sqlite
-          .prepare(
-            `
+        this.withBasisDocuments(
+          this.sqlite
+            .prepare(
+              `
         SELECT operations.id AS operationId, operation_types.name AS operationTypeName,
           operations.operation_date AS operationDate, operations.created_at AS createdAt,
-          operations.state, operations.document_id AS documentId,
-          documents.number AS documentNumber, document_types.name AS documentTypeName
+          operations.state
         FROM operations
         JOIN operation_types ON operation_types.id = operations.operation_type_id
-        LEFT JOIN documents ON documents.id = operations.document_id
-        LEFT JOIN document_types ON document_types.id = documents.document_type_id
         ORDER BY operations.created_at DESC, operations.id DESC LIMIT 10
       `,
-          )
-          .all() as HomeRecentOperationDto[],
+            )
+            .all() as Omit<HomeRecentOperationDto, 'basisDocuments'>[],
+        ),
     });
   }
 
@@ -202,14 +191,9 @@ export class SqliteHomeReader implements HomeReader {
         operations.id AS operationId,
         operation_types.name AS operationTypeName,
         operations.operation_date AS operationDate,
-        operations.document_id AS documentId,
-        documents.number AS documentNumber,
-        document_types.name AS documentTypeName,
         COUNT(*) OVER() AS totalCount
       FROM operations
       JOIN operation_types ON operation_types.id = operations.operation_type_id
-      LEFT JOIN documents ON documents.id = operations.document_id
-      LEFT JOIN document_types ON document_types.id = documents.document_type_id
       WHERE operations.state = 'DRAFT'
       ORDER BY operations.created_at DESC, operations.id DESC
       LIMIT 5
@@ -218,8 +202,27 @@ export class SqliteHomeReader implements HomeReader {
       .all() as OperationReminderRow[];
     return {
       totalCount: rows[0]?.totalCount ?? 0,
-      items: rows.map(mapOperationReminder),
+      items: this.withBasisDocuments(
+        rows.map(({ operationId, operationTypeName, operationDate }) => ({
+          operationId,
+          operationTypeName,
+          operationDate,
+        })),
+      ),
     };
+  }
+
+  private withBasisDocuments<Row extends { readonly operationId: string }>(
+    rows: readonly Row[],
+  ): (Row & Pick<HomeOperationReminderDto, 'basisDocuments'>)[] {
+    const basisByOperation = selectBasisDocuments(
+      this.sqlite,
+      rows.map((row) => row.operationId),
+    );
+    return rows.map((row) => ({
+      ...row,
+      basisDocuments: basisByOperation.get(row.operationId) ?? [],
+    }));
   }
 
   private readQuickActions(): readonly OperationTypeRow[] {

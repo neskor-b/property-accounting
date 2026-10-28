@@ -221,11 +221,11 @@ const parametersSchema = z.strictObject({
    */
   operationTypeId: identifierSchema.nullable(),
   operationDate: z.string().refine(isValidCalendarDate, 'Дата операції некоректна'),
-  basisDocumentId: identifierSchema.nullable(),
+  basisDocumentIds: z.array(identifierSchema).max(20),
   existingCardPolicy: z.enum(['SKIP', 'SET_TO_FILE']),
   /** Needed only when the review plans a technical write-off. */
   writeOffOperationTypeId: identifierSchema.nullable(),
-  writeOffBasisDocumentId: identifierSchema.nullable(),
+  writeOffBasisDocumentIds: z.array(identifierSchema).max(20),
 });
 
 const inspectRequestSchema = z.strictObject({

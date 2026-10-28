@@ -27,10 +27,11 @@ type OperationTableProps = {
 const positionForms = { one: 'позиція', few: 'позиції', many: 'позицій', other: 'позиції' };
 
 function documentLabel(operation: OperationJournalRowDto): string {
-  if (operation.documentId === null) {
+  const [basis] = operation.basisDocuments;
+  if (basis === undefined) {
     return '—';
   }
-  return `${operation.documentTypeName ?? 'Документ'} ${operation.documentNumber ?? 'без номера'}`;
+  return `${basis.documentTypeName} ${basis.number ?? 'без номера'}`;
 }
 
 function movementLabel(operation: OperationJournalRowDto): string {

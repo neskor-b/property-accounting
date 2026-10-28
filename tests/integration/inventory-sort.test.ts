@@ -33,7 +33,7 @@ async function fixture() {
       state: 'POSTED',
       operationDate: '2026-01-01',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: null,
       destination: { locationId: 'loc-1', personId: null },
       lines: [{ inventoryItemId: cardId, quantityMilli, servedSince: null }],

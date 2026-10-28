@@ -33,7 +33,8 @@ export type OperationRecord = {
   readonly state: OperationState;
   readonly operationDate: string;
   readonly note: string | null;
-  readonly documentId: string | null;
+  /** In the order they were submitted. */
+  readonly basisDocumentIds: readonly string[];
   readonly source: Holder | null;
   readonly destination: Holder | null;
   readonly lines: readonly OperationLine[];
@@ -116,6 +117,15 @@ export interface BalanceProjection<Transaction> {
     input: { readonly balances: readonly BalanceSnapshot[]; readonly at: string },
   ): boolean;
   matches(transaction: Transaction, balances: readonly BalanceSnapshot[]): boolean;
+}
+
+/** Links every pair of an operation's basis documents not yet linked in either direction. */
+export interface BasisDocumentLinks<Transaction> {
+  /** The pair `(i < j)` is written as `source = documentIds[i]`, `target = documentIds[j]`. */
+  linkAll(
+    transaction: Transaction,
+    input: { readonly documentIds: readonly string[]; readonly at: string },
+  ): void;
 }
 
 export type ReferenceState = 'MISSING' | 'INACTIVE' | 'ACTIVE';

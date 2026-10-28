@@ -21,7 +21,7 @@ export function initialBalanceRequest(
     state,
     operationDate: values.operationDate,
     note: null,
-    documentId: values.documentId === '' ? null : values.documentId,
+    basisDocumentIds: values.documentId === '' ? [] : [values.documentId],
     // An incoming movement has no source: the primitive decides the shape (§3.2, §6.2).
     source: null,
     destination: {

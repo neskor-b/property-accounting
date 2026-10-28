@@ -74,6 +74,7 @@ export type PublicErrorCode =
   | 'DOCUMENT_TYPE_CAUSES_MOVEMENT_LOCKED'
   | 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT'
   | 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED'
+  | 'BASIS_DOCUMENT_TYPE_DUPLICATE'
   | 'DOCUMENT_NOT_FOUND'
   | 'TAG_LABEL_REQUIRED'
   | 'TAG_LABEL_TOO_LONG'
@@ -161,8 +162,26 @@ export type PublicError =
         | 'CATALOG_RECORD_IN_USE'
         | 'TEMPLATE_MARKUP_INVALID'
         | 'GENERATION_VALUES_INVALID'
+        | 'BASIS_DOCUMENT_REQUIRED'
+        | 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED'
+        | 'BASIS_DOCUMENT_TYPE_DUPLICATE'
+        | 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT'
       >;
       readonly message: string;
+    }
+  | {
+      readonly code: 'BASIS_DOCUMENT_REQUIRED';
+      readonly message: string;
+      /** Every missing required type, in basis order. */
+      readonly documentTypeIds: readonly string[];
+    }
+  | {
+      readonly code:
+        | 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED'
+        | 'BASIS_DOCUMENT_TYPE_DUPLICATE'
+        | 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT';
+      readonly message: string;
+      readonly documentTypeId: string;
     }
   | {
       readonly code: 'DOCUMENT_HAS_OPERATIONS';

@@ -89,7 +89,7 @@ async function seed(context: DatabaseContext) {
     state: 'POSTED',
     operationDate: '2026-08-10',
     note: 'надходження',
-    documentId: null,
+    basisDocumentIds: [],
     source: null,
     destination,
     lines: [{ inventoryItemId: item.value.id, quantityMilli: 5_000, servedSince: null }],
@@ -101,7 +101,7 @@ async function seed(context: DatabaseContext) {
     state: 'DRAFT',
     operationDate: '2026-08-12',
     note: null,
-    documentId: null,
+    basisDocumentIds: [],
     source: null,
     destination,
     lines: [{ inventoryItemId: item.value.id, quantityMilli: 1_000, servedSince: null }],
@@ -137,7 +137,7 @@ describe('SqliteOperationReader.list', () => {
       state: 'POSTED',
       operationDate: '2026-08-11',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source,
       destination: source,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2000, servedSince: null }],
@@ -148,7 +148,7 @@ describe('SqliteOperationReader.list', () => {
       state: 'POSTED',
       operationDate: '2026-08-13',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source,
       destination,
       lines: [
@@ -248,7 +248,7 @@ describe('SqliteOperationReader.list', () => {
       state: 'POSTED',
       operationDate: '2026-08-10',
       note: 'виправлено',
-      documentId: null,
+      basisDocumentIds: [],
       source: null,
       destination: source,
       lines: [{ inventoryItemId: itemId, quantityMilli: 5_000, servedSince: null }],
@@ -329,7 +329,7 @@ describe('SqliteOperationReader.getCard', () => {
       state: 'POSTED',
       operationDate: '2026-08-13',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source,
       destination,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
@@ -359,7 +359,7 @@ describe('SqliteOperationReader.getCard', () => {
       state: 'POSTED',
       operationDate: '2026-08-13',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source,
       destination,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
@@ -371,7 +371,7 @@ describe('SqliteOperationReader.getCard', () => {
       state: 'DRAFT',
       operationDate: '2026-01-01',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: destination,
       destination: null,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
@@ -383,7 +383,7 @@ describe('SqliteOperationReader.getCard', () => {
       state: 'POSTED',
       operationDate: '2026-01-01',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: destination,
       destination: null,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
@@ -406,7 +406,7 @@ describe('SqliteOperationReader.getCard', () => {
       state: 'POSTED',
       operationDate: '2026-08-13',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source,
       destination: null,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
@@ -448,7 +448,7 @@ describe('SqliteOperationReader.getCard', () => {
       state: 'POSTED',
       operationDate: '2026-08-13',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source,
       destination,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
@@ -469,14 +469,12 @@ describe('SqliteOperationReader.getCard', () => {
     expect(card?.sourcePersonId).toBeNull();
   });
 
-  it('операція без підстави несе documentId: null і documentTypeId: null; операція з підставою — обидва задані', async () => {
+  it('операція без підстави несе порожній список підстав; операція з підставою — її ідентифікатор і тип', async () => {
     const context = openTestDatabase();
     const { queries, postedId, operations, itemId, source, destination } = await seed(context);
 
-    // Verify that an operation without a document carries null for both values
     const cardWithoutDoc = unwrap(await queries.getCard(postedId));
-    expect(cardWithoutDoc?.documentId).toBeNull();
-    expect(cardWithoutDoc?.documentTypeId).toBeNull();
+    expect(cardWithoutDoc?.basisDocuments).toEqual([]);
 
     // Create an operation with a document: insert operation_type, document_type, status and document
     const docTypeId = 'test-doc-type-id';
@@ -534,17 +532,17 @@ describe('SqliteOperationReader.getCard', () => {
       state: 'POSTED',
       operationDate: '2026-08-14',
       note: null,
-      documentId: docId,
+      basisDocumentIds: [docId],
       source,
       destination,
       lines: [{ inventoryItemId: itemId, quantityMilli: 1_000, servedSince: null }],
     });
     if (!operationWithDoc.ok) throw new Error(`operation with doc: ${operationWithDoc.error.code}`);
 
-    // Verify that an operation with a document carries both values
     const cardWithDoc = unwrap(await queries.getCard(operationWithDoc.value.id));
-    expect(cardWithDoc?.documentId).toBe(docId);
-    expect(cardWithDoc?.documentTypeId).toBe(docTypeId);
+    expect(cardWithDoc?.basisDocuments).toMatchObject([
+      { documentId: docId, documentTypeId: docTypeId },
+    ]);
   });
 });
 
@@ -574,7 +572,7 @@ describe('SqliteOperationReader.availableBalances', () => {
       state: 'POSTED',
       operationDate: '2026-08-11',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: null,
       destination: noPersonDest,
       lines: [{ inventoryItemId: itemId, quantityMilli: 3_000, servedSince: null }],
@@ -614,7 +612,7 @@ describe('частки в експлуатації', () => {
       state: 'POSTED',
       operationDate: '2026-10-05',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: seeded.source,
       destination: seeded.source,
       lines: [{ inventoryItemId: seeded.itemId, quantityMilli: 2_000, servedSince: null }],
@@ -663,7 +661,7 @@ describe('частки в експлуатації', () => {
         state: 'POSTED',
         operationDate: date,
         note: null,
-        documentId: null,
+        basisDocumentIds: [],
         source,
         destination: source,
         lines: [{ inventoryItemId: itemId, quantityMilli, servedSince: null }],
@@ -676,7 +674,7 @@ describe('частки в експлуатації', () => {
       state: 'POSTED',
       operationDate: '2026-10-06',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source,
       destination,
       lines: [{ inventoryItemId: itemId, quantityMilli: 500, servedSince: '2026-10-05' }],
@@ -722,7 +720,7 @@ describe('SqliteOperationReader.sourcePeople', () => {
       state: 'POSTED',
       operationDate: '2026-08-11',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: null,
       destination: { locationId: source.locationId, personId: null },
       lines: [{ inventoryItemId: itemId, quantityMilli: 3_000, servedSince: null }],
@@ -732,7 +730,7 @@ describe('SqliteOperationReader.sourcePeople', () => {
       state: 'POSTED',
       operationDate: '2026-08-11',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: null,
       destination,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000, servedSince: null }],
@@ -743,7 +741,7 @@ describe('SqliteOperationReader.sourcePeople', () => {
       state: 'POSTED',
       operationDate: '2026-08-11',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: null,
       destination: { locationId: source.locationId, personId: 'p-3' },
       lines: [{ inventoryItemId: itemId, quantityMilli: 1_000, servedSince: null }],
@@ -753,7 +751,7 @@ describe('SqliteOperationReader.sourcePeople', () => {
       state: 'POSTED',
       operationDate: '2026-08-12',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: { locationId: source.locationId, personId: 'p-3' },
       destination: null,
       lines: [{ inventoryItemId: itemId, quantityMilli: 1_000, servedSince: null }],
@@ -785,7 +783,7 @@ describe('same-date share queries', () => {
         state: 'POSTED',
         operationDate: '2026-09-28',
         note: null,
-        documentId: null,
+        basisDocumentIds: [],
         source: from,
         destination: to,
         lines: [{ inventoryItemId: itemId, quantityMilli, servedSince }],
@@ -837,7 +835,7 @@ describe('same-date share queries', () => {
       state: 'DRAFT',
       operationDate: '2026-10-07',
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: destination,
       destination: source,
       lines: [{ inventoryItemId: itemId, quantityMilli: 2_000_000, servedSince: '2026-09-28' }],

@@ -93,7 +93,7 @@ function setup(cardDay = today) {
       state: input.state ?? 'POSTED',
       operationDate: input.date,
       note: null,
-      documentId: null,
+      basisDocumentIds: [],
       source: isIncoming ? null : holder,
       destination: isOutgoing ? null : (input.destination ?? holder),
       lines: [

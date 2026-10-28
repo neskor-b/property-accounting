@@ -41,7 +41,9 @@ function relatedOperations(
   documentId: string,
   operations: InventoryCardDto['operationHistory'],
 ): readonly InventoryOperationDto[] {
-  return operations.filter((operation) => operation.documentId === documentId);
+  return operations.filter((operation) =>
+    operation.basisDocuments.some((basis) => basis.documentId === documentId),
+  );
 }
 
 export function InventoryDocumentsTab({

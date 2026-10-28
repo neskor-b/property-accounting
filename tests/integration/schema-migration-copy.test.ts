@@ -44,7 +44,7 @@ describe('preserveBeforeSchemaMigration', () => {
     const copy = preserveBeforeSchemaMigration({ databasePath: path, now });
 
     expect(copy).toBe(
-      join(directory, 'property-accounting-before-schema-11-2026-10-19T08-00-00-000Z.sqlite'),
+      join(directory, 'property-accounting-before-schema-12-2026-10-19T08-00-00-000Z.sqlite'),
     );
     if (copy === null) throw new Error('Missing copy');
     expect(stampOf(copy)).toBe('5');

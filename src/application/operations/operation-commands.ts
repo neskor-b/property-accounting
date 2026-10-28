@@ -8,6 +8,11 @@ import {
   invertDeltas,
   replayPostedOperations,
 } from '../../domain/operations/balance-stages';
+import {
+  checkBasisDocumentShape,
+  checkBasisDocumentsForPosting,
+  type ChosenBasisDocument,
+} from '../../domain/operations/basis-documents';
 import type { MovementPrimitive } from '../../domain/operations/movement';
 import type { OperationDraft } from '../../domain/operations/operations';
 import { err, ok, type Result } from '../../domain/result';
@@ -17,9 +22,10 @@ import type { OperationTypeQuery } from '../operation-types/ports';
 import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
 import type { OperationFailure } from './failures';
-import { checkOperationReferences } from './operation-references';
+import { checkOperationReferences, referenceNotFound } from './operation-references';
 import type {
   BalanceProjection,
+  BasisDocumentLinks,
   OperationJournal,
   OperationRecord,
   ReferenceStates,
@@ -52,19 +58,6 @@ function movementDeltas(operation: OperationRecord): Result<BalanceDelta[], Oper
   return operation.state === 'DRAFT' ? ok([]) : historicalOperationDeltas(operation);
 }
 
-function draftOf(operation: OperationRecord): OperationDraft {
-  return {
-    operationTypeId: operation.operationTypeId,
-    state: operation.state,
-    operationDate: operation.operationDate,
-    note: operation.note,
-    documentId: operation.documentId,
-    source: operation.source,
-    destination: operation.destination,
-    lines: [...operation.lines],
-  };
-}
-
 function replacementPreview(input: {
   readonly prepared: PreparedOperation;
   readonly previous: OperationRecord;
@@ -80,7 +73,7 @@ function replacementPreview(input: {
     state: prepared.draft.state,
     operationDate: prepared.draft.operationDate,
     note: prepared.draft.note,
-    documentId: prepared.draft.documentId,
+    basisDocumentIds: prepared.draft.basisDocumentIds,
     source: prepared.draft.source,
     destination: prepared.draft.destination,
     lines: prepared.draft.lines,
@@ -92,8 +85,9 @@ function replacementPreview(input: {
 
 /**
  * Tier 1 accounting core of the operations journal. Each public method is one business operation
- * in one transaction: the operation type, basis document and service date are checked, then the
- * references (decision 52), then the journal row and the `balances` projection change together.
+ * in one transaction: the operation type, basis documents and service date are checked, then the
+ * references (decision 52), then the journal row and the `balances` projection change together;
+ * a posted operation also links its basis documents to each other.
  * A returned failure leaves nothing written; a storage error rolls back and becomes
  * `STORAGE_FAILURE`; any other thrown error rolls back and propagates as a programming error.
  */
@@ -102,6 +96,7 @@ export class OperationCommands<Transaction> {
   private readonly journal: OperationJournal<Transaction>;
   private readonly balances: BalanceProjection<Transaction>;
   private readonly references: ReferenceStates<Transaction>;
+  private readonly basisLinks: BasisDocumentLinks<Transaction>;
   private readonly operationTypes: OperationTypeQuery;
   private readonly documentTypes: DocumentTypeQuery;
   private readonly system: {
@@ -116,6 +111,7 @@ export class OperationCommands<Transaction> {
     readonly journal: OperationJournal<Transaction>;
     readonly balances: BalanceProjection<Transaction>;
     readonly references: ReferenceStates<Transaction>;
+    readonly basisLinks: BasisDocumentLinks<Transaction>;
     readonly operationTypes: OperationTypeQuery;
     readonly documentTypes: DocumentTypeQuery;
     readonly system: {
@@ -128,6 +124,7 @@ export class OperationCommands<Transaction> {
     this.journal = dependencies.journal;
     this.balances = dependencies.balances;
     this.references = dependencies.references;
+    this.basisLinks = dependencies.basisLinks;
     this.operationTypes = dependencies.operationTypes;
     this.documentTypes = dependencies.documentTypes;
     this.system = dependencies.system;
@@ -178,28 +175,6 @@ export class OperationCommands<Transaction> {
   }
 
   /**
-   * Sets the basis document of an existing operation, keeping its stored effect. The type and
-   * basis checks of `update` do not apply; the references are rechecked.
-   */
-  public setBasisDocument(input: {
-    readonly operationId: string;
-    readonly documentId: string;
-  }): Promise<Result<OperationRecord, OperationFailure>> {
-    return this.run((transaction) => {
-      const previous = this.journal.find(transaction, input.operationId);
-      if (!previous) return err(operationNotFound(input.operationId));
-      const draft = { ...draftOf(previous), documentId: input.documentId };
-      const deltas = movementDeltas(previous);
-      if (!deltas.ok) return deltas;
-      return this.updateInTransaction(transaction, {
-        operationId: input.operationId,
-        draft,
-        deltas: deltas.value,
-      });
-    });
-  }
-
-  /**
    * Replaces `balances` with a full replay of the posted journal. `wasConsistent` says whether the
    * stored balances already equalled the replay.
    */
@@ -217,8 +192,9 @@ export class OperationCommands<Transaction> {
   }
 
   /**
-   * A draft is validated but produces no deltas. Only a posted operation is handed to the domain
-   * for a balance effect.
+   * A draft is validated but produces no deltas; it checks only the shape of its basis documents.
+   * Only a posted operation is checked against the basis list of its type, as the list stands now,
+   * and handed to the domain for a balance effect.
    */
   private prepare(
     operationId: string,
@@ -229,45 +205,22 @@ export class OperationCommands<Transaction> {
       return operationType;
     }
 
+    const basisDocuments = this.chosenBasisDocuments(draft.basisDocumentIds);
+    if (!basisDocuments.ok) {
+      return basisDocuments;
+    }
+
     if (draft.state === 'DRAFT') {
-      return ok([]);
+      const shape = checkBasisDocumentShape(basisDocuments.value);
+      return shape.ok ? ok([]) : shape;
     }
 
-    if (
-      operationType.value.basisDocuments.some((rule) => rule.required) &&
-      draft.documentId === null
-    ) {
-      return err({
-        code: 'BASIS_DOCUMENT_REQUIRED',
-        message: 'Для проведення операції потрібен документ-підстава',
-        operationTypeId: draft.operationTypeId,
-      });
-    }
-
-    if (draft.documentId !== null) {
-      const documentType = this.documentTypes.findByDocument(draft.documentId);
-      if (!documentType.ok) {
-        return documentType;
-      }
-      if (!documentType.value.causesMovement) {
-        return err({
-          code: 'DOCUMENT_TYPE_DOES_NOT_CAUSE_MOVEMENT',
-          message: 'Для цього типу документа вимкнено можливість бути підставою операції',
-          documentTypeId: documentType.value.id,
-        });
-      }
-      if (
-        !operationType.value.basisDocuments.some(
-          (rule) => rule.documentTypeId === documentType.value.id,
-        )
-      ) {
-        return err({
-          code: 'BASIS_DOCUMENT_TYPE_NOT_ALLOWED',
-          message: 'Цей тип документа не є допустимою підставою для цього типу операції',
-          operationTypeId: draft.operationTypeId,
-          documentTypeId: documentType.value.id,
-        });
-      }
+    const basisRules = checkBasisDocumentsForPosting({
+      requirements: operationType.value.basisDocuments,
+      documents: basisDocuments.value,
+    });
+    if (!basisRules.ok) {
+      return basisRules;
     }
 
     // The date is checked here, not in `calculateDeltas`, so that rebuilding
@@ -291,6 +244,36 @@ export class OperationCommands<Transaction> {
       destination: draft.destination,
       lines: draft.lines,
     });
+  }
+
+  /**
+   * Each basis document with its type, in the order given. A missing document is refused as a
+   * missing reference, checked in identifier order like the other references.
+   */
+  private chosenBasisDocuments(
+    documentIds: readonly string[],
+  ): Result<readonly ChosenBasisDocument[], OperationFailure> {
+    const chosen = new Map<string, ChosenBasisDocument>();
+    for (const documentId of [...documentIds].sort()) {
+      const documentType = this.documentTypes.findByDocument(documentId);
+      if (!documentType.ok) {
+        if (documentType.error.code === 'DOCUMENT_NOT_FOUND') {
+          return err(referenceNotFound({ kind: 'DOCUMENT', id: documentId }));
+        }
+        return err(documentType.error);
+      }
+      chosen.set(documentId, {
+        documentId,
+        documentTypeId: documentType.value.id,
+        documentTypeCanBeBasis: documentType.value.causesMovement,
+      });
+    }
+    return ok(
+      documentIds.flatMap((documentId) => {
+        const document = chosen.get(documentId);
+        return document ? [document] : [];
+      }),
+    );
   }
 
   private checkReferences(
@@ -337,6 +320,12 @@ export class OperationCommands<Transaction> {
           : null,
     });
     this.balances.write(transaction, { balances: appliedBalances.value, at: createdAt });
+    if (prepared.draft.state === 'POSTED') {
+      this.basisLinks.linkAll(transaction, {
+        documentIds: prepared.draft.basisDocumentIds,
+        at: createdAt,
+      });
+    }
     return ok(operation);
   }
 
@@ -415,6 +404,9 @@ export class OperationCommands<Transaction> {
       balances: replayedJournal.value,
       at: timestamp,
     });
+    if (draft.state === 'POSTED') {
+      this.basisLinks.linkAll(transaction, { documentIds: draft.basisDocumentIds, at: timestamp });
+    }
     return ok(replacement);
   }
 

@@ -1,0 +1,43 @@
+import type BetterSqlite3 from 'better-sqlite3';
+import type { OperationBasisDocumentDto } from '../../../shared/operations/contract';
+import { basisDocumentOrderBy } from '../operation-types/basis-document-order';
+
+type BasisDocumentRow = OperationBasisDocumentDto & { readonly operationId: string };
+
+/**
+ * Basis documents of the given operations in basis order; an operation without any is absent.
+ * One query for the whole set, whatever its size: list reads call it once per page.
+ */
+export function selectBasisDocuments(
+  sqlite: BetterSqlite3.Database,
+  operationIds: readonly string[],
+): ReadonlyMap<string, readonly OperationBasisDocumentDto[]> {
+  const rows = sqlite
+    .prepare(
+      `SELECT operation_basis_documents.operation_id AS operationId,
+              documents.id AS documentId,
+              documents.document_type_id AS documentTypeId,
+              document_types.name AS documentTypeName,
+              documents.number,
+              documents.document_date AS documentDate,
+              statuses.name AS statusName
+       FROM operation_basis_documents
+       JOIN operations ON operations.id = operation_basis_documents.operation_id
+       JOIN documents ON documents.id = operation_basis_documents.document_id
+       JOIN document_types ON document_types.id = documents.document_type_id
+       JOIN statuses ON statuses.id = documents.status_id
+       LEFT JOIN operation_type_document_types AS requirement
+         ON requirement.operation_type_id = operations.operation_type_id
+        AND requirement.document_type_id = documents.document_type_id
+       WHERE operation_basis_documents.operation_id IN (SELECT value FROM json_each(?))
+       ORDER BY operation_basis_documents.operation_id, ${basisDocumentOrderBy}`,
+    )
+    .all(JSON.stringify(operationIds)) as BasisDocumentRow[];
+  const byOperation = new Map<string, OperationBasisDocumentDto[]>();
+  for (const { operationId, ...basis } of rows) {
+    const documents = byOperation.get(operationId) ?? [];
+    documents.push(basis);
+    byOperation.set(operationId, documents);
+  }
+  return byOperation;
+}

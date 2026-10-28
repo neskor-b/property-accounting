@@ -346,7 +346,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
         state: 'POSTED',
         operationDate: movement.date,
         note: null,
-        documentId: null,
+        basisDocumentIds: [],
         source: movement.source,
         destination: movement.destination,
         lines: [
@@ -389,7 +389,7 @@ async function fill(input: { sqlite: BetterSqlite3.Database; today: string }): P
       state: 'DRAFT',
       operationDate: today,
       note: 'Чернетка переміщення до навчального класу',
-      documentId: null,
+      basisDocumentIds: [],
       source: mainStorage,
       destination: classroomStorage,
       lines: [

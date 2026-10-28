@@ -172,19 +172,29 @@ export async function invalidateAvailableBalances(
   ]);
 }
 
-/** The inventory cards and the basis document one state of an operation touches. */
+/** The inventory cards and the basis documents one state of an operation touches. */
 type AffectedRecords = {
   readonly lines: readonly { readonly inventoryItemId: string }[];
-  readonly documentId: string | null;
+  readonly documentIds: readonly string[];
 };
+
+function postedRecords(posted: PostedOperationDto): AffectedRecords {
+  return { lines: posted.lines, documentIds: posted.basisDocumentIds };
+}
+
+function cardRecords(card: OperationCardDto): AffectedRecords {
+  return {
+    lines: card.lines,
+    documentIds: card.basisDocuments.map((basis) => basis.documentId),
+  };
+}
 
 /**
  * Invalidates the other features' records an operation change touched — inventory cards and
- * the basis document — through their owners' public invalidators.
+ * the basis documents — through their owners' public invalidators.
  *
- * On edit, `previous` and `current` can each name a different set of inventory lines and a
- * different (or absent) document: editing may change the whole operation, basis document
- * included. A card or document dropped from the operation still had its
+ * On edit, `previous` and `current` can each name a different set of inventory lines and of
+ * basis documents: editing may change the whole operation, basis documents included. A card or document dropped from the operation still had its
  * history change, so both sides of the union are invalidated, not just the new one.
  */
 async function invalidateAffectedRecords(
@@ -196,9 +206,7 @@ async function invalidateAffectedRecords(
     ...current.lines.map((line) => line.inventoryItemId),
     ...(previous ? previous.lines.map((line) => line.inventoryItemId) : []),
   ]);
-  const documentIds = new Set(
-    [current.documentId, previous?.documentId ?? null].filter((id): id is string => id !== null),
-  );
+  const documentIds = new Set([...current.documentIds, ...(previous?.documentIds ?? [])]);
   await Promise.all([
     ...[...inventoryIds].map((inventoryId) => invalidateInventory(queryClient, inventoryId)),
     ...[...documentIds].map((documentId) => invalidateDocument(queryClient, documentId)),
@@ -222,7 +230,7 @@ export function usePostOperationMutation() {
         invalidateOperations(queryClient),
         invalidateAvailableBalances(queryClient, 'none'),
       ]);
-      await invalidateAffectedRecords(queryClient, posted, null);
+      await invalidateAffectedRecords(queryClient, postedRecords(posted), null);
     },
   });
 }
@@ -251,7 +259,7 @@ export function useUpdateOperationMutation(operationId: string) {
         invalidateOperations(queryClient, operationId),
         invalidateAvailableBalances(queryClient, 'none'),
       ]);
-      await invalidateAffectedRecords(queryClient, posted, previous);
+      await invalidateAffectedRecords(queryClient, postedRecords(posted), cardRecords(previous));
     },
   });
 }
@@ -270,7 +278,7 @@ export function useOperationTagsMutation(operationId: string) {
 
 /**
  * Deletes a draft. `operation` is the deleted draft's card: a draft is visible in the history
- * of its inventory cards and in its basis document's links, so those are refreshed too.
+ * of its inventory cards and in its basis documents' links, so those are refreshed too.
  */
 export function useDeleteDraftOperationMutation(operationId: string) {
   const queryClient = useQueryClient();
@@ -282,7 +290,7 @@ export function useDeleteDraftOperationMutation(operationId: string) {
       ),
     onSuccess: async (_result, operation) => {
       await invalidateOperations(queryClient, operationId);
-      await invalidateAffectedRecords(queryClient, operation, null);
+      await invalidateAffectedRecords(queryClient, cardRecords(operation), null);
     },
   });
 }

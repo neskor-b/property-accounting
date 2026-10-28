@@ -162,10 +162,10 @@ const request: ExcelImportRequest = {
   parameters: {
     operationTypeId: 'opening',
     operationDate: '2026-10-15',
-    basisDocumentId: null,
+    basisDocumentIds: [],
     existingCardPolicy: 'SKIP',
     writeOffOperationTypeId: null,
-    writeOffBasisDocumentId: null,
+    writeOffBasisDocumentIds: [],
   },
   decisions: { rows: [], references: [], enrichments: [] },
   overrides: [],
