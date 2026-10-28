@@ -138,7 +138,7 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
   );
 }
 
-/** A dedicated basis card between the route and accounting lines, using the surrounding form. */
+/** A dedicated basis card right after the main data, before the route, using the surrounding form. */
 export function OperationBasisFields() {
   const { control } = useFormContext<OperationFormInput>();
   const selectedId = useWatch({ control, name: 'operationTypeId' });
