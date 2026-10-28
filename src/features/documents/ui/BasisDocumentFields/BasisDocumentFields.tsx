@@ -20,6 +20,8 @@ import { AlternativeBasisRow } from './AlternativeBasisRow';
 import styles from './BasisDocumentFields.module.css';
 
 type BasisDocumentFieldsProps<Input extends FieldValues> = {
+  /** Omit the inner heading when the surrounding card already names this group. */
+  readonly heading?: boolean;
   /** Prefix of the field ids, unique on the screen. */
   readonly idPrefix: string;
   readonly operationTypeId: string;
@@ -36,6 +38,7 @@ type BasisDocumentFieldsProps<Input extends FieldValues> = {
  * FormProvider; each name must point to a BasisDocumentChoice object in that form's values.
  */
 export function BasisDocumentFields<Input extends FieldValues>({
+  heading = true,
   idPrefix,
   operationTypeId,
   requirements,
@@ -53,7 +56,10 @@ export function BasisDocumentFields<Input extends FieldValues>({
     ...groups.flatMap((group) => group.documentTypes.map((type) => type.documentTypeId)),
   ]);
   const historical = Object.entries(value)
-    .filter(([documentTypeId, documentId]) => !listed.has(documentTypeId) && documentId !== '')
+    .filter(
+      ([documentTypeId, documentId]) =>
+        !listed.has(documentTypeId) && typeof documentId === 'string' && documentId !== '',
+    )
     .map(([documentTypeId, documentId]) => ({
       documentTypeId,
       documentId,
@@ -86,10 +92,17 @@ export function BasisDocumentFields<Input extends FieldValues>({
   }
 
   return (
-    <div role="group" aria-labelledby={headingId} className={styles.block}>
-      <Typography.Text strong id={headingId}>
-        Документи-підстави
-      </Typography.Text>
+    <div
+      role="group"
+      aria-labelledby={heading ? headingId : undefined}
+      aria-label={heading ? undefined : 'Документи-підстави'}
+      className={styles.block}
+    >
+      {heading ? (
+        <Typography.Text strong id={headingId}>
+          Документи-підстави
+        </Typography.Text>
+      ) : null}
       {requirements.length === 0 && groups.length === 0 ? (
         <Typography.Text type="secondary">
           Операції цього типу проводяться без документа-підстави.{' '}

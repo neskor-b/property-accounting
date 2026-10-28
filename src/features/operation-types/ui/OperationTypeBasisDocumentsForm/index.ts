@@ -1,1 +1,5 @@
-export { OperationTypeBasisDocumentsForm } from './OperationTypeBasisDocumentsForm';
+export {
+  OperationTypeBasisDocumentsForm,
+  OperationTypeBasisActions,
+  OperationTypeBasisSection,
+} from './OperationTypeBasisDocumentsForm';

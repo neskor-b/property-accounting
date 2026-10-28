@@ -111,7 +111,7 @@ export function AlternativeBasisRow<Input extends FieldValues>({
           ? 'У переліку вибрано кілька документів. Приберіть зайві або виберіть один документ.'
           : undefined)
       }
-      extra={`Один із переліку: ${group.documentTypes.map((type) => type.documentTypeName).join(', ')}. Потрібен рівно один документ.`}
+      extra={group.documentTypes.map((type) => type.documentTypeName).join(', ')}
       style={{ marginBottom: 0 }}
     >
       <SearchSelect
@@ -131,7 +131,11 @@ export function AlternativeBasisRow<Input extends FieldValues>({
         emptyNotice={
           <>
             <Typography.Text type="secondary">Документів дозволених типів ще немає</Typography.Text>
-            {createActions}
+            {activeTypes.length === 0 ? (
+              <Typography.Text type="secondary">
+                Типи неактивні: можна вибрати лише наявні документи
+              </Typography.Text>
+            ) : null}
           </>
         }
         popupAction={createActions}

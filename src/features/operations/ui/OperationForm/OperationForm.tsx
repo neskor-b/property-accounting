@@ -10,7 +10,7 @@ import { useOperationTypes } from '../../../operation-types';
 import type { OperationFormInput, OperationFormValues } from '../../model/operation-form-schema';
 import { mechanismTexts } from '../../model/mechanism-texts';
 import { operationSaveFailureField } from '../../model/operation-save-failure';
-import { OperationHeaderFields } from '../OperationHeaderFields';
+import { OperationHeaderFields, OperationBasisFields } from '../OperationHeaderFields';
 import { OperationHolderFields } from '../OperationHolderFields';
 import { OperationLinesFields, type OperationLinesHandle } from '../OperationLinesFields';
 import styles from './OperationForm.module.css';
@@ -91,6 +91,16 @@ export function OperationForm({
         aria-label={mode === 'create' ? 'Форма створення операції' : 'Форма редагування операції'}
         className={styles.form}
       >
+        <Space className={styles.actions} size="middle">
+          <Button onClick={() => navigate({ to: '/operations' })}>Скасувати</Button>
+          <Button loading={isSaving} onClick={() => submitWith(onSaveDraft)()}>
+            Зберегти чернетку
+          </Button>
+          <Button type="primary" loading={isSaving} onClick={() => submitWith(onSaveAndPost)()}>
+            {texts.postAction}
+          </Button>
+          <InfoHint text={texts.draftHint} />
+        </Space>
         <Space orientation="vertical" size="large" className={styles.stack}>
           <Card title="Основні дані" size="small" className={styles.card}>
             <OperationHeaderFields primitiveScope={scope} />
@@ -109,20 +119,11 @@ export function OperationForm({
             <OperationHolderFields primitive={selectedPrimitive} />
           </Card>
 
+          <OperationBasisFields />
+
           <Card title={texts.linesTitle} size="small" className={styles.card}>
             <OperationLinesFields primitive={selectedPrimitive} ref={linesRef} />
           </Card>
-        </Space>
-
-        <Space className={styles.actions} size="middle">
-          <Button onClick={() => navigate({ to: '/operations' })}>Скасувати</Button>
-          <Button loading={isSaving} onClick={() => submitWith(onSaveDraft)()}>
-            Зберегти чернетку
-          </Button>
-          <Button type="primary" loading={isSaving} onClick={() => submitWith(onSaveAndPost)()}>
-            {texts.postAction}
-          </Button>
-          <InfoHint text={texts.draftHint} />
         </Space>
       </Form>
     </FormProvider>

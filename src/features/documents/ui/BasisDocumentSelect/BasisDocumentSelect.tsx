@@ -77,7 +77,11 @@ export function BasisDocumentSelect({
             <Typography.Text type="secondary" className={styles.notice}>
               Документів цього типу ще немає
             </Typography.Text>
-            {createAction}
+            {canCreate ? null : (
+              <Typography.Text type="secondary">
+                Тип неактивний: нові документи цього типу не створюються
+              </Typography.Text>
+            )}
           </>
         }
         popupAction={createAction}

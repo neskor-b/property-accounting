@@ -1,3 +1,4 @@
+import { basisDocumentChoiceSchema } from '../../documents';
 import { z } from 'zod';
 import { parseQuantityMilli } from '../../../renderer/lib/parse-quantity';
 import { inventoryDetailsFormSchema } from './inventory-form-schema';
@@ -13,7 +14,7 @@ export const inventoryCreateSchema = inventoryDetailsFormSchema
     entry: z.enum(['CARD_ONLY', 'WITH_BALANCE']),
     operationTypeId: z.string(),
     // Document type id → chosen document id; posting checks which are required (§6.2).
-    basisDocuments: z.record(z.string(), z.string()),
+    basisDocuments: basisDocumentChoiceSchema,
     // Empty RHF focus anchors may remain after a type change; they are not selections.
     basisDocumentsGroupFields: z
       .record(z.string().regex(/^[a-zA-Z0-9_-]+$/), z.literal(''))

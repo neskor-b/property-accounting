@@ -1,4 +1,4 @@
-import { Flex, Form, Input, Modal, Radio, Typography } from 'antd';
+import { Card, Flex, Form, Input, Modal, Radio, Typography } from 'antd';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { formFieldFor, FormSection } from '../../../../renderer/lib/components';
@@ -133,10 +133,7 @@ export function OperationTypeCreateModal({
               )}
             </Field>
           </FormSection>
-          <FormSection
-            title="Документи-підстави"
-            description="Поля, які зʼявляться в майстрі операції цього типу"
-          >
+          <Card styles={{ body: { padding: 16 } }}>
             <Field name="basisDocuments" id="operation-type-basis-documents" spacing="none">
               {(field) => (
                 <BasisDocumentRulesEditor
@@ -156,7 +153,7 @@ export function OperationTypeCreateModal({
                 />
               )}
             </Field>
-          </FormSection>
+          </Card>
           {form.formState.errors.basisDocumentGroups ? (
             <Typography.Paragraph type="danger">
               Перевірте назви переліків і виберіть від двох типів у кожному

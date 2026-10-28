@@ -1,9 +1,10 @@
+import { createContext, useContext, type ReactNode } from 'react';
 import { useBlocker } from '@tanstack/react-router';
 import { App as AntdApp, Button, Card, Form, Typography } from 'antd';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { OperationTypeDto } from '../../../../shared/operation-types/contract';
-import { FormActions, formFieldFor } from '../../../../renderer/lib/components';
+import { formFieldFor } from '../../../../renderer/lib/components';
 import { useSaveFailure } from '../../../../renderer/lib/notifications';
 import { useFollowSavedRecord } from '../../../../renderer/lib/use-follow-saved-record';
 import { useSetBasisDocuments } from '../../api/operation-type-api';
@@ -19,6 +20,7 @@ const Field = formFieldFor<OperationTypeBasisDocumentsValues>();
 
 type OperationTypeBasisDocumentsFormProps = {
   readonly operationType: OperationTypeDto;
+  readonly children: ReactNode;
 };
 
 /** The saved list in the editor's own order, so an untouched list is not dirty. */
@@ -39,12 +41,13 @@ function savedRules(operationType: OperationTypeDto): OperationTypeBasisDocument
 }
 
 /**
- * The «Документи-підстави» section of the operation type card. Saving writes the whole list in one
- * command; «Скасувати» returns to the saved list; leaving the screen with unsaved changes asks first.
+ * DOM-free owner shared by the type card's page header and basis section. Saving writes both
+ * requirement sets in one command; «Скасувати» returns to the saved list; leaving the screen with unsaved changes asks first.
  * An inactive type's list is read-only.
  */
 export function OperationTypeBasisDocumentsForm({
   operationType,
+  children,
 }: OperationTypeBasisDocumentsFormProps) {
   const { modal } = AntdApp.useApp();
   const setBasisDocuments = useSetBasisDocuments();
@@ -99,20 +102,71 @@ export function OperationTypeBasisDocumentsForm({
   }
 
   return (
-    <Card title="Документи-підстави">
+    <BasisFormContext
+      value={{
+        form,
+        operationType,
+        groups,
+        isDirty,
+        isSaving: setBasisDocuments.isPending,
+        submit,
+      }}
+    >
+      {children}
+    </BasisFormContext>
+  );
+}
+
+type BasisFormState = {
+  readonly form: ReturnType<typeof useForm<OperationTypeBasisDocumentsValues>>;
+  readonly operationType: OperationTypeDto;
+  readonly groups: OperationTypeBasisDocumentsValues['basisDocumentGroups'];
+  readonly isDirty: boolean;
+  readonly isSaving: boolean;
+  readonly submit: (values: OperationTypeBasisDocumentsValues) => Promise<void>;
+};
+const BasisFormContext = createContext<BasisFormState | null>(null);
+function useBasisForm(): BasisFormState {
+  const state = useContext(BasisFormContext);
+  if (!state) throw new Error('Форма підстав недоступна');
+  return state;
+}
+
+/** Page header actions for the basis transaction, supplied by the feature-owned form context. */
+export function OperationTypeBasisActions() {
+  const { form, operationType, isDirty, isSaving, submit } = useBasisForm();
+  return (
+    <>
+      <Button disabled={!isDirty} onClick={() => form.reset()}>
+        Скасувати
+      </Button>
+      <Button
+        type="primary"
+        disabled={!isDirty || !operationType.isActive}
+        loading={isSaving}
+        onClick={() => void form.handleSubmit(submit)()}
+      >
+        Зберегти
+      </Button>
+    </>
+  );
+}
+
+/** The basis section uses the page's form owner; save/cancel remain in the page header. */
+export function OperationTypeBasisSection() {
+  const { form, operationType, groups, isDirty, submit } = useBasisForm();
+  return (
+    <Card styles={{ body: { padding: 16 } }}>
       <FormProvider {...form}>
         <Form layout="vertical" onFinish={() => void form.handleSubmit(submit)()}>
-          <Typography.Paragraph type="secondary" style={{ marginTop: 0 }}>
-            Поля, які зʼявляться в майстрі операції цього типу
-          </Typography.Paragraph>
-          <Field name="basisDocuments" id="operation-type-basis-documents">
+          <Field name="basisDocuments" id="operation-type-basis-documents" spacing="none">
             {(field) => (
               <BasisDocumentRulesEditor
                 groups={groups}
                 onGroupsChange={(next) =>
                   form.setValue(
                     'basisDocumentGroups',
-                    [...next].map((group) => ({
+                    next.map((group) => ({
                       ...group,
                       documentTypeIds: [...group.documentTypeIds],
                     })),
@@ -130,19 +184,7 @@ export function OperationTypeBasisDocumentsForm({
               Перевірте назви переліків і виберіть від двох типів у кожному
             </Typography.Paragraph>
           ) : null}
-          <FormActions status={isDirty ? 'Є незбережені зміни' : null}>
-            <Button disabled={!isDirty} onClick={() => form.reset()}>
-              Скасувати
-            </Button>
-            <Button
-              type="primary"
-              htmlType="submit"
-              disabled={!isDirty || !operationType.isActive}
-              loading={setBasisDocuments.isPending}
-            >
-              Зберегти
-            </Button>
-          </FormActions>
+          {isDirty ? <Typography.Text type="secondary">Є незбережені зміни</Typography.Text> : null}
         </Form>
       </FormProvider>
     </Card>

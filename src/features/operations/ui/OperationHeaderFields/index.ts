@@ -1,1 +1,1 @@
-export * from './OperationHeaderFields';
+export { OperationHeaderFields, OperationBasisFields } from './OperationHeaderFields';

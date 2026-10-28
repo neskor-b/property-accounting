@@ -13,7 +13,13 @@ export type BasisDocumentChoice = Readonly<Record<string, string>>;
 
 /** The chosen documents, the request's `basisDocumentIds`; empty choices are dropped. */
 export function basisDocumentIdsOf(choice: BasisDocumentChoice): string[] {
-  return [...new Set(Object.values(choice).filter((documentId) => documentId !== ''))];
+  return [
+    ...new Set(
+      Object.values(choice).filter(
+        (documentId) => typeof documentId === 'string' && documentId !== '',
+      ),
+    ),
+  ];
 }
 
 /**
@@ -52,7 +58,8 @@ export function keepAllowedChoices(
   ]);
   return Object.fromEntries(
     Object.entries(choice).filter(
-      ([documentTypeId, documentId]) => allowed.has(documentTypeId) && documentId !== '',
+      ([documentTypeId, documentId]) =>
+        allowed.has(documentTypeId) && typeof documentId === 'string' && documentId !== '',
     ),
   );
 }

@@ -22,3 +22,6 @@ export { useDocumentLabel } from './api/document-api';
 export { formatDocumentLabel } from './lib/format-document-label';
 // An operation's basis documents in a narrow column: first link and «+N» with all of them.
 export { BasisDocumentsSummary } from './ui/BasisDocumentsSummary';
+
+// Shared UI validation for the dynamic choice fields consumed by posting forms.
+export { basisDocumentChoiceSchema } from './model/basis-document-choice-schema';

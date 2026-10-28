@@ -1,3 +1,4 @@
+import { basisDocumentChoiceSchema } from '../../documents';
 import { z } from 'zod';
 import { parseQuantityMilli } from '../../../renderer/lib/parse-quantity';
 import type { MovementPrimitive } from '../../../shared/operations/movement';
@@ -38,7 +39,7 @@ export function buildOperationFormSchema(shape: OperationFormShape) {
       // Document type id → chosen document id. Which bases are required is decided by the
       // operation type at posting time (§6.2), so the schema does not duplicate that check: the
       // form only marks the fields.
-      basisDocuments: z.record(z.string(), z.string()),
+      basisDocuments: basisDocumentChoiceSchema,
       // Empty RHF focus anchors may remain after a type change; they are not selections.
       basisDocumentsGroupFields: z
         .record(z.string().regex(/^[a-zA-Z0-9_-]+$/), z.literal(''))

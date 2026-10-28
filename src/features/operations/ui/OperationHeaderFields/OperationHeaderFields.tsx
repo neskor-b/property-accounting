@@ -1,6 +1,6 @@
 import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { operationTypesForPrimitive } from '../../model/operation-type-scope';
-import { Col, DatePicker, Input, Row, Select, Space, Typography } from 'antd';
+import { Card, Col, DatePicker, Input, Row, Select, Space, Typography } from 'antd';
 import { useFormContext, useWatch, type FieldPath } from 'react-hook-form';
 import dayjs from 'dayjs';
 import { formFieldFor } from '../../../../renderer/lib/components';
@@ -17,7 +17,7 @@ type OperationHeaderFieldsProps = {
 };
 
 /**
- * The operation's header: type, date, basis documents and note. Changing the type clears the
+ * The operation's metadata: type, date and note. Changing the type clears the
  * fields the new mechanism does not have, and the basis documents of types the new type does not
  * list. Reads the surrounding `FormProvider`.
  */
@@ -123,15 +123,6 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
           </Field>
         </Col>
       </Row>
-      {selectedOperationType !== null ? (
-        <BasisDocumentFields<OperationFormInput>
-          idPrefix="operation-basis"
-          operationTypeId={selectedOperationType.id}
-          requirements={selectedOperationType.basisDocuments}
-          groups={selectedOperationType.basisDocumentGroups}
-          name="basisDocuments"
-        />
-      ) : null}
       <Field name="note" id="operation-note" label="Примітка" spacing="none">
         {(field) => (
           <Input.TextArea
@@ -143,5 +134,25 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
         )}
       </Field>
     </Space>
+  );
+}
+
+/** A dedicated basis card between the route and accounting lines, using the surrounding form. */
+export function OperationBasisFields() {
+  const { control } = useFormContext<OperationFormInput>();
+  const selectedId = useWatch({ control, name: 'operationTypeId' });
+  const selected = useOperationTypes(true).data?.find((type) => type.id === selectedId);
+  if (!selected) return null;
+  return (
+    <Card title="Документи-підстави" size="small" styles={{ body: { padding: 16 } }}>
+      <BasisDocumentFields<OperationFormInput>
+        heading={false}
+        idPrefix="operation-basis"
+        operationTypeId={selected.id}
+        requirements={selected.basisDocuments}
+        groups={selected.basisDocumentGroups}
+        name="basisDocuments"
+      />
+    </Card>
   );
 }
