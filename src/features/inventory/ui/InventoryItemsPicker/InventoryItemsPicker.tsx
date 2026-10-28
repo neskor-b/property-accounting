@@ -196,7 +196,7 @@ function PickerModal({ onCancel, onPick, offersHolderQuantity }: Omit<Props, 'op
       <Flex gap="small" style={{ marginBottom: 12 }}>
         <Input
           aria-label="Пошук майна"
-          placeholder="Пошук за назвою або номенклатурним номером"
+          placeholder="Пошук за назвою, номенклатурним або інвентарним номером"
           prefix={<SearchOutlined aria-hidden="true" />}
           allowClear
           autoFocus
