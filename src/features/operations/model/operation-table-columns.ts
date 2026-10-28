@@ -5,7 +5,7 @@ export const operationColumns = defineTableColumns('operations.journal', {
   type: 'Тип операції',
   state: 'Стан',
   tags: 'Позначки',
-  document: 'Документ-підстава',
+  document: 'Документи-підстави',
   movement: 'Рух / зміна стану',
   lineCount: 'Позиції',
 });

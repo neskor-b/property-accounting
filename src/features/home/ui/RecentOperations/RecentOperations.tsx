@@ -1,6 +1,7 @@
 import { Empty, Flex, Table, Tag, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
 import type { HomeRecentOperationDto } from '../../../../shared/home/contract';
+import { BasisDocumentsSummary } from '../../../documents';
 import { formatDate } from '../../../../renderer/lib/format-date';
 /** Creation-ordered recent work, including drafts; editing an old entry does not make it new. */
 export function RecentOperations({
@@ -32,19 +33,10 @@ export function RecentOperations({
           },
           { title: 'Дата', render: (_, operation) => formatDate(operation.operationDate) },
           {
-            title: 'Документ-підстава',
-            render: (_, operation) =>
-              operation.basisDocuments[0] ? (
-                <Link
-                  to="/documents/$documentId"
-                  params={{ documentId: operation.basisDocuments[0].documentId }}
-                >
-                  {operation.basisDocuments[0].documentTypeName} ·{' '}
-                  {operation.basisDocuments[0].number ?? 'Без номера'}
-                </Link>
-              ) : (
-                'Без документа'
-              ),
+            title: 'Документи-підстави',
+            render: (_, operation) => (
+              <BasisDocumentsSummary documents={operation.basisDocuments} />
+            ),
           },
           {
             title: 'Стан',

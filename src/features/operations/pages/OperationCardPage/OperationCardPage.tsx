@@ -23,6 +23,7 @@ import { mechanismTexts } from '../../model/mechanism-texts';
 import { operationFormValuesFromCard } from '../../model/operation-form-values';
 import { operationPostRequest } from '../../model/operation-post-request';
 import { useCommissionOffer } from '../../ui/CommissionOffer';
+import { OperationBasisDocumentsList } from '../../ui/OperationBasisDocumentsList';
 import { OperationMovementTable } from '../../ui/OperationMovementTable';
 import { formatDate, formatDateTime } from '../../../../renderer/lib/format-date';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
@@ -190,18 +191,9 @@ export function OperationCardPage() {
                 items={[
                   {
                     key: 'document',
-                    label: 'Документ-підстава',
-                    children:
-                      operation.basisDocuments[0] === undefined ? (
-                        '—'
-                      ) : (
-                        <Link
-                          to="/documents/$documentId"
-                          params={{ documentId: operation.basisDocuments[0].documentId }}
-                        >
-                          {`${operation.basisDocuments[0].documentTypeName} ${operation.basisDocuments[0].number ?? 'без номера'}`}
-                        </Link>
-                      ),
+                    label: 'Документи-підстави',
+                    span: 'filled',
+                    children: <OperationBasisDocumentsList documents={operation.basisDocuments} />,
                   },
                   {
                     key: 'editedAt',

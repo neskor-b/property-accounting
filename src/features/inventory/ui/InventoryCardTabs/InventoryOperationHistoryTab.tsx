@@ -12,6 +12,7 @@ import type {
   InventoryCardDto,
   InventoryOperationDto,
 } from '../../../../shared/inventory/contract';
+import { BasisDocumentsSummary } from '../../../documents';
 import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
 import styles from './InventoryCardTabs.module.css';
@@ -152,20 +153,10 @@ export function InventoryOperationHistoryTab({
                     </Typography.Text>
 
                     <Space size="middle" wrap className={styles.operationMeta}>
-                      {operation.basisDocuments[0] === undefined ? (
-                        <Typography.Text type="secondary">
-                          <FileTextOutlined aria-hidden="true" /> Без документа-підстави
-                        </Typography.Text>
-                      ) : (
-                        <Link
-                          to="/documents/$documentId"
-                          params={{ documentId: operation.basisDocuments[0].documentId }}
-                        >
-                          <FileTextOutlined aria-hidden="true" />{' '}
-                          {operation.basisDocuments[0].documentTypeName}{' '}
-                          {operation.basisDocuments[0].number ?? 'без номера'}
-                        </Link>
-                      )}
+                      <Space size={4}>
+                        <FileTextOutlined aria-hidden="true" />
+                        <BasisDocumentsSummary documents={operation.basisDocuments} />
+                      </Space>
                       {operation.editedAt ? (
                         <Typography.Text type="secondary">
                           <EditOutlined aria-hidden="true" /> Редаговано{' '}

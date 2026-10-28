@@ -1,5 +1,6 @@
 import { Badge, Empty, Flex, Grid, Table, Tabs, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
+import { BasisDocumentsSummary } from '../../../documents';
 import { formatDate } from '../../../../renderer/lib/format-date';
 import type {
   HomeRemindersDto,
@@ -122,19 +123,12 @@ export function AttentionPanel({
                     ...(key === 'DRAFTS'
                       ? [
                           {
-                            title: 'Документ-підстава',
-                            render: (_: unknown, row: Reminder) =>
-                              'operationId' in row && row.basisDocuments[0] ? (
-                                <Link
-                                  to="/documents/$documentId"
-                                  params={{ documentId: row.basisDocuments[0].documentId }}
-                                >
-                                  {row.basisDocuments[0].documentTypeName} ·{' '}
-                                  {row.basisDocuments[0].number ?? 'Без номера'}
-                                </Link>
-                              ) : (
-                                'Без документа'
-                              ),
+                            title: 'Документи-підстави',
+                            render: (_: unknown, row: Reminder) => (
+                              <BasisDocumentsSummary
+                                documents={'operationId' in row ? row.basisDocuments : []}
+                              />
+                            ),
                           },
                         ]
                       : []),

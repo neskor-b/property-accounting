@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table';
 import { useNavigate } from '@tanstack/react-router';
 import { TagChips } from '../../../../renderer/lib/components';
 import type { OperationJournalRowDto } from '../../../../shared/operations/contract';
+import { BasisDocumentsSummary } from '../../../documents';
 import { formatShareState } from '../../../inventory';
 import { formatDate } from '../../../../renderer/lib/format-date';
 import { formatUkrainianCount } from '../../../../renderer/lib/format-ukrainian-count';
@@ -25,14 +26,6 @@ type OperationTableProps = {
 // «2 позиції», not a list of numbers: a row that opens its own entity carries no nested links
 // (specification §8).
 const positionForms = { one: 'позиція', few: 'позиції', many: 'позицій', other: 'позиції' };
-
-function documentLabel(operation: OperationJournalRowDto): string {
-  const [basis] = operation.basisDocuments;
-  if (basis === undefined) {
-    return '—';
-  }
-  return `${basis.documentTypeName} ${basis.number ?? 'без номера'}`;
-}
 
 function movementLabel(operation: OperationJournalRowDto): string {
   const source = [
@@ -101,7 +94,9 @@ const columns: ColumnsType<OperationJournalRowDto> = [
     key: 'document',
     title: operationColumns.labels.document,
     width: 196,
-    render: (_: unknown, operation) => documentLabel(operation),
+    render: (_: unknown, operation) => (
+      <BasisDocumentsSummary documents={operation.basisDocuments} />
+    ),
   },
   {
     key: 'movement',

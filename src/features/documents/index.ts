@@ -21,3 +21,5 @@ export { invalidateDocument } from './api/document-api';
 // and its chip names the applied document with the same label the field shows.
 export { useDocumentLabel } from './api/document-api';
 export { formatDocumentLabel } from './lib/format-document-label';
+// An operation's basis documents in a narrow column: first link and «+N» with all of them.
+export { BasisDocumentsSummary } from './ui/BasisDocumentsSummary';
