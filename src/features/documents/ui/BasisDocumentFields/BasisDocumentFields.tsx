@@ -93,7 +93,6 @@ export function BasisDocumentFields<Input extends FieldValues>({
   return (
     <Flex
       vertical
-      gap="middle"
       role="group"
       aria-labelledby={heading ? headingId : undefined}
       aria-label={heading ? undefined : 'Документи-підстави'}
