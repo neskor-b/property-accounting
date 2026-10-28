@@ -1,7 +1,12 @@
 import { Alert, Button, Checkbox, Flex, Input, Table, Tooltip, Modal } from 'antd';
+import { SearchOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
+import { ColumnPicker } from '../../../../renderer/lib/components';
+import { formatQuantity } from '../../../../renderer/lib/format-quantity';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
+import { useVisibleColumns } from '../../../../renderer/lib/use-column-visibility';
+import { useRouteSearchText } from '../../../../renderer/lib/use-route-search-text';
 import type { InventorySummaryDto } from '../../../../shared/inventory/contract';
 import { useInventorySearchQuery, useMatchingInventoryLoader } from '../../api/inventory-api';
 import {
@@ -12,6 +17,7 @@ import {
   inventoryFilterRequestFields,
   type InventoryFilterValues,
 } from '../../model/inventory-list-filters';
+import { inventoryPickerColumns } from '../../model/inventory-picker-columns';
 import { InventoryFilterChips } from '../InventoryFilterChips/InventoryFilterChips';
 import { InventoryFilterDrawer } from '../InventoryFilterDrawer/InventoryFilterDrawer';
 
@@ -38,16 +44,47 @@ const pageSize = 20;
 const tableBodyMaxHeight = 'calc(100vh - 380px)';
 const tableBodyMaxHeightWithChips = 'calc(100vh - 425px)';
 
+// Each width is a column's minimum: the table is at least their sum wide and shares out any room
+// beyond it, so a narrow window scrolls the table sideways instead of crushing the columns.
+const selectionColumnWidth = 48;
+
 const columns: ColumnsType<InventorySummaryDto> = [
-  { title: 'Номенклатурний номер', dataIndex: 'nomenclatureNumber', width: 180 },
+  { key: 'name', title: inventoryPickerColumns.labels.name, dataIndex: 'name', width: 280 },
   {
-    title: 'Інвентарний номер',
+    key: 'nomenclatureNumber',
+    title: inventoryPickerColumns.labels.nomenclatureNumber,
+    dataIndex: 'nomenclatureNumber',
+    width: 180,
+  },
+  {
+    key: 'inventoryNumber',
+    title: inventoryPickerColumns.labels.inventoryNumber,
     dataIndex: 'inventoryNumber',
     width: 160,
     render: (inventoryNumber: string | null) => inventoryNumber ?? '—',
   },
-  { title: 'Назва', dataIndex: 'name' },
-  { title: 'Од. виміру', dataIndex: 'unit', width: 110 },
+  { key: 'unit', title: inventoryPickerColumns.labels.unit, dataIndex: 'unit', width: 110 },
+  {
+    key: 'book',
+    title: inventoryPickerColumns.labels.book,
+    dataIndex: 'bookName',
+    width: 140,
+    render: (bookName: string | null) => bookName ?? '—',
+  },
+  {
+    key: 'category',
+    title: inventoryPickerColumns.labels.category,
+    dataIndex: 'categoryName',
+    width: 150,
+    render: (categoryName: string | null) => categoryName ?? '—',
+  },
+  {
+    key: 'quantity',
+    title: inventoryPickerColumns.labels.quantity,
+    width: 130,
+    align: 'right',
+    render: (_, item) => formatQuantity(item.totalQuantityMilli, item.unit),
+  },
 ];
 
 // Many cards at once, with search and the same filters as the property list; the choice survives
@@ -63,6 +100,22 @@ export function InventoryItemsPicker({ open, onCancel, onPick, offersHolderQuant
 
 function PickerModal({ onCancel, onPick, offersHolderQuantity }: Omit<Props, 'open'>) {
   const [query, setQuery] = useState('');
+  // Searches after a pause in typing, as every search box of the application does.
+  const searchText = useRouteSearchText({
+    routeText: query,
+    commit: (text) => {
+      setQuery(text.trim());
+      setPage(1);
+    },
+  });
+  // The first shown column stays in view while the table scrolls sideways, whichever it is.
+  const visibleColumns = useVisibleColumns(inventoryPickerColumns, columns).map((column, index) =>
+    index === 0 ? { ...column, fixed: 'start' as const } : column,
+  );
+  const tableWidth = visibleColumns.reduce(
+    (sum, column) => sum + (typeof column.width === 'number' ? column.width : 0),
+    selectionColumnWidth,
+  );
   const [filters, setFilters] = useState<InventoryFilterValues>(clearedFilterValues);
   const [page, setPage] = useState(1);
   const [chosen, setChosen] = useState<ReadonlyMap<string, InventorySummaryDto>>(new Map());
@@ -108,7 +161,7 @@ function PickerModal({ onCancel, onPick, offersHolderQuantity }: Omit<Props, 'op
 
   return (
     <Modal
-      width={760}
+      width={1040}
       open
       title="Додати майно"
       okText={`Додати (${chosen.size})`}
@@ -141,15 +194,14 @@ function PickerModal({ onCancel, onPick, offersHolderQuantity }: Omit<Props, 'op
       destroyOnHidden
     >
       <Flex gap="small" style={{ marginBottom: 12 }}>
-        <Input.Search
+        <Input
           aria-label="Пошук майна"
           placeholder="Пошук за назвою або номенклатурним номером"
+          prefix={<SearchOutlined aria-hidden="true" />}
           allowClear
           autoFocus
-          onSearch={(value) => {
-            setQuery(value.trim());
-            setPage(1);
-          }}
+          value={searchText.text}
+          onChange={(event) => searchText.setText(event.target.value)}
         />
         <InventoryFilterDrawer
           filters={filters}
@@ -166,6 +218,7 @@ function PickerModal({ onCancel, onPick, offersHolderQuantity }: Omit<Props, 'op
         <Button disabled={chosen.size === 0} onClick={() => setChosen(new Map())}>
           Зняти вибір
         </Button>
+        <ColumnPicker table={inventoryPickerColumns} />
       </Flex>
       {chipsShown ? (
         <div style={{ marginBottom: 12 }}>
@@ -187,17 +240,22 @@ function PickerModal({ onCancel, onPick, offersHolderQuantity }: Omit<Props, 'op
       <Table
         rowKey="id"
         size="small"
-        columns={columns}
+        columns={visibleColumns}
         dataSource={[...(search.data?.items ?? [])]}
         loading={search.isLoading}
         locale={{ emptyText: 'Майна не знайдено' }}
         rowSelection={{
+          fixed: 'start',
+          columnWidth: selectionColumnWidth,
           selectedRowKeys: [...chosen.keys()],
           onSelect: (item, selected) => toggle([item], selected),
           onSelectAll: (selected, _rows, changed) => toggle(changed, selected),
         }}
         sticky
-        scroll={{ y: chipsShown ? tableBodyMaxHeightWithChips : tableBodyMaxHeight }}
+        scroll={{
+          x: tableWidth,
+          y: chipsShown ? tableBodyMaxHeightWithChips : tableBodyMaxHeight,
+        }}
         pagination={{
           current: page,
           pageSize,
