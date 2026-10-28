@@ -229,6 +229,136 @@ describe('document type configuration', () => {
     ).toMatchObject({ ok: false, error: { code: 'STATUS_CONFIGURATION_NOT_FOUND' } });
   });
 
+  describe('saving the whole card at once', () => {
+    const requirements = {
+      requiresNumber: false,
+      requiresDocumentDate: true,
+      requiresRegister: false,
+      requiresRegisterEntryNumber: false,
+    };
+
+    it('stores every aspect and the finality of each route step', async () => {
+      const result = await service.update({
+        documentTypeId: 'request',
+        name: '  Заява  ',
+        causesMovement: true,
+        requirements,
+        statusIds: ['closed', 'drafted'],
+        finalStatusIds: ['closed'],
+      });
+
+      expect(result).toMatchObject({
+        ok: true,
+        value: {
+          documentType: { name: 'Заява', causesMovement: true, requiresNumber: false },
+        },
+      });
+      if (!result.ok) return;
+      expect(
+        result.value.statuses.map((step) => [step.statusId, step.sortOrder, step.isFinal]),
+      ).toEqual([
+        ['closed', 0, true],
+        ['drafted', 1, false],
+      ]);
+    });
+
+    it('clears finality of a step left out of finalStatusIds', async () => {
+      await service.setStatusFinality({
+        documentTypeId: 'request',
+        statusId: 'drafted',
+        isFinal: true,
+      });
+
+      const result = await service.update({
+        documentTypeId: 'request',
+        name: 'Заявка',
+        causesMovement: false,
+        requirements,
+        statusIds: ['drafted', 'closed'],
+        finalStatusIds: [],
+      });
+
+      expect(result.ok && result.value.statuses.every((step) => !step.isFinal)).toBe(true);
+    });
+
+    it('refuses a final status outside the route and changes nothing', async () => {
+      const before = await queries.list({ includeInactive: true });
+
+      expect(
+        await service.update({
+          documentTypeId: 'request',
+          name: 'Заява',
+          causesMovement: false,
+          requirements,
+          statusIds: ['drafted'],
+          finalStatusIds: ['closed'],
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'STATUS_CONFIGURATION_NOT_FOUND' } });
+      expect(await queries.list({ includeInactive: true })).toEqual(before);
+    });
+
+    it('refuses a route change a document blocks and keeps the new name unsaved', async () => {
+      sqlite.exec(`
+        INSERT INTO documents (id, document_type_id, number, document_date, status_id)
+        VALUES ('doc-3', 'request', '10', '2026-08-14', 'returned');
+      `);
+
+      expect(
+        await service.update({
+          documentTypeId: 'request',
+          name: 'Заява',
+          causesMovement: false,
+          requirements,
+          statusIds: ['drafted', 'closed'],
+          finalStatusIds: [],
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'STATUS_CONFIGURATION_IN_USE' } });
+      const listed = await queries.list({ includeInactive: true });
+      expect(listed.ok && listed.value.find((type) => type.id === 'request')?.name).toBe('Заявка');
+    });
+
+    it('refuses a taken name', async () => {
+      expect(
+        await service.update({
+          documentTypeId: 'request',
+          name: 'Акт списання',
+          causesMovement: false,
+          requirements,
+          statusIds: ['drafted'],
+          finalStatusIds: [],
+        }),
+      ).toMatchObject({ ok: false, error: { code: 'DOCUMENT_TYPE_NAME_TAKEN' } });
+    });
+
+    it('rolls every aspect back when a later write fails', async () => {
+      const types = await queries.list({ includeInactive: true });
+      const route = await queries.listStatuses({
+        documentTypeId: 'request',
+        includeInactive: true,
+      });
+      sqlite.exec(
+        `CREATE TRIGGER fail_finality BEFORE UPDATE OF is_final ON document_type_statuses
+         BEGIN SELECT RAISE(ABORT, 'finality refused'); END`,
+      );
+
+      const result = await service.update({
+        documentTypeId: 'request',
+        name: 'Заява',
+        causesMovement: true,
+        requirements,
+        statusIds: ['drafted', 'closed'],
+        finalStatusIds: ['closed'],
+      });
+
+      expect(result).toMatchObject({ ok: false, error: { code: 'STORAGE_FAILURE' } });
+      sqlite.exec('DROP TRIGGER fail_finality');
+      expect(await queries.list({ includeInactive: true })).toEqual(types);
+      expect(
+        await queries.listStatuses({ documentTypeId: 'request', includeInactive: true }),
+      ).toEqual(route);
+    });
+  });
+
   it('finds the type of a document and reports an unknown document', async () => {
     sqlite.exec(`
       INSERT INTO documents (id, document_type_id, number, document_date, status_id)

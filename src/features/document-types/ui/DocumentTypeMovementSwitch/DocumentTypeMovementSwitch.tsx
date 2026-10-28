@@ -1,18 +1,12 @@
 import { Card, Flex, Space, Switch, Typography } from 'antd';
-import type { DocumentTypeDto } from '../../../../shared/document-types/contract';
-import { useFailureToast } from '../../../../renderer/lib/notifications';
-import { InfoHint } from '../../../../renderer/lib/components';
+import { InfoHint, formFieldFor } from '../../../../renderer/lib/components';
 import { documentTypeBasisHint } from '../../model/document-type-basis';
-import { useSetDocumentTypeCausesMovement } from '../../api/document-type-api';
+import type { DocumentTypeCardValues } from '../../model/document-type-card-form';
 
-type DocumentTypeMovementSwitchProps = {
-  readonly documentType: DocumentTypeDto;
-};
+const Field = formFieldFor<DocumentTypeCardValues>();
 
-export function DocumentTypeMovementSwitch({ documentType }: DocumentTypeMovementSwitchProps) {
-  const toastFailure = useFailureToast();
-  const movement = useSetDocumentTypeCausesMovement();
-
+/** The «Підстава операції» section of the document type card form; saved with the card. */
+export function DocumentTypeMovementSwitch() {
   return (
     <Card
       title={
@@ -22,27 +16,23 @@ export function DocumentTypeMovementSwitch({ documentType }: DocumentTypeMovemen
         </Flex>
       }
     >
-      <Space orientation="vertical" size="small">
-        <Space>
-          <Switch
-            aria-label="Може бути підставою операції"
-            checked={documentType.causesMovement}
-            loading={movement.isPending}
-            onChange={(causesMovement) =>
-              void movement
-                .mutateAsync({ documentTypeId: documentType.id, causesMovement })
-                .catch(
-                  toastFailure('Не вдалося змінити можливість використання як підстави операції'),
-                )
-            }
-          />
-          <Typography.Text>Може бути підставою операції</Typography.Text>
-        </Space>
-        <Typography.Text type="secondary">
-          Вимкнути цю можливість не можна, якщо документ цього типу вже є підставою проведеної
-          операції.
-        </Typography.Text>
-      </Space>
+      <Field name="causesMovement" id="document-type-causes-movement" spacing="none">
+        {(field) => (
+          <Space>
+            <Switch
+              id="document-type-causes-movement"
+              aria-label="Може бути підставою операції"
+              checked={field.value}
+              onChange={field.onChange}
+            />
+            <Typography.Text>Може бути підставою операції</Typography.Text>
+          </Space>
+        )}
+      </Field>
+      <Typography.Paragraph type="secondary" style={{ margin: '12px 0 0' }}>
+        Вимкнути цю можливість не можна, якщо документ цього типу вже є підставою проведеної
+        операції.
+      </Typography.Paragraph>
     </Card>
   );
 }

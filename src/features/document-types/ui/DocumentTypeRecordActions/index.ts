@@ -1,0 +1,1 @@
+export { DocumentTypeRecordActions } from './DocumentTypeRecordActions';

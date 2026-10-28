@@ -18,6 +18,7 @@ export type DocumentTypesModule = {
     | 'deactivate'
     | 'replaceStatusRoute'
     | 'setStatusFinality'
+    | 'update'
   >;
   readonly queries: Pick<DocumentTypeQueries, 'list' | 'listStatuses'>;
 };
@@ -58,5 +59,6 @@ export function registerDocumentTypesIpc(handle: Handle, module: DocumentTypesMo
   handle(documentTypesChannels.setStatusFinality, (request) =>
     module.commands.setStatusFinality(request),
   );
+  handle(documentTypesChannels.update, (request) => module.commands.update(request));
   handle(documentTypesChannels.deactivate, (request) => module.commands.deactivate(request));
 }

@@ -1983,6 +1983,36 @@ describe('preload accounting API', () => {
         request: { documentTypeId: 'request', statusId: 'closed', isFinal: true },
       },
       {
+        invoke: () =>
+          api.documentTypes.update({
+            documentTypeId: 'request',
+            name: 'Заява',
+            causesMovement: false,
+            requirements: {
+              requiresNumber: true,
+              requiresDocumentDate: true,
+              requiresRegister: false,
+              requiresRegisterEntryNumber: false,
+            },
+            statusIds: ['drafted', 'closed'],
+            finalStatusIds: ['closed'],
+          }),
+        channel: documentTypesChannels.update.name,
+        request: {
+          documentTypeId: 'request',
+          name: 'Заява',
+          causesMovement: false,
+          requirements: {
+            requiresNumber: true,
+            requiresDocumentDate: true,
+            requiresRegister: false,
+            requiresRegisterEntryNumber: false,
+          },
+          statusIds: ['drafted', 'closed'],
+          finalStatusIds: ['closed'],
+        },
+      },
+      {
         invoke: () => api.documentTypes.deactivate({ documentTypeId: 'request' }),
         channel: documentTypesChannels.deactivate.name,
         request: { documentTypeId: 'request' },
@@ -2568,6 +2598,10 @@ function createStubIpcServices(): TestIpcServices {
       setCausesMovement: async () => ({ ok: true, value: documentTypeDto }),
       replaceStatusRoute: async () => ({ ok: true, value: [] }),
       setStatusFinality: async () => ({ ok: true, value: documentTypeStatusDto }),
+      update: async () => ({
+        ok: true,
+        value: { documentType: documentTypeDto, statuses: [documentTypeStatusDto] },
+      }),
       deactivate: async () => ({ ok: true, value: documentTypeDto }),
     },
     documentTypeQueries: {

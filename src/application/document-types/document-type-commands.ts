@@ -11,6 +11,8 @@ import type {
   DocumentTypeStatusDto,
   DocumentTypeStatusFinalityRequest,
   DocumentTypeStatusRouteRequest,
+  DocumentTypeUpdateRequest,
+  DocumentTypeUpdateResult,
 } from '../../shared/document-types/contract';
 import type { TransactionRunner } from '../transaction-runner';
 import { storageFailure } from '../storage-failure';
@@ -51,11 +53,8 @@ export class DocumentTypeCommands<Transaction = unknown> {
     request: DocumentTypeCreateRequest,
   ): Promise<Result<DocumentTypeDto, DocumentTypeFailure>> {
     return this.runForType((transaction) => {
-      const name = normalizeDocumentTypeName(request.name);
+      const name = this.checkName(transaction, { name: request.name, exceptId: null });
       if (!name.ok) return name;
-      if (this.documentTypes.isNameTaken(transaction, { name: name.value, exceptId: null })) {
-        return err(nameTaken(name.value));
-      }
       const id = this.system.createId();
       this.documentTypes.insert(transaction, {
         id,
@@ -73,12 +72,9 @@ export class DocumentTypeCommands<Transaction = unknown> {
   }): Promise<Result<DocumentTypeDto, DocumentTypeFailure>> {
     return this.runForType((transaction) => {
       const id = input.documentTypeId;
-      const name = normalizeDocumentTypeName(input.name);
-      if (!name.ok) return name;
       if (this.documentTypes.find(transaction, { id }) === null) return err(notFound(id));
-      if (this.documentTypes.isNameTaken(transaction, { name: name.value, exceptId: id })) {
-        return err(nameTaken(name.value));
-      }
+      const name = this.checkName(transaction, { name: input.name, exceptId: id });
+      if (!name.ok) return name;
       this.documentTypes.rename(transaction, { id, name: name.value });
       return this.stored(transaction, id);
     });
@@ -102,17 +98,11 @@ export class DocumentTypeCommands<Transaction = unknown> {
     return this.runForType((transaction) => {
       const id = request.documentTypeId;
       if (this.documentTypes.find(transaction, { id }) === null) return err(notFound(id));
-      if (
-        !request.causesMovement &&
-        this.documentTypes.hasPostedBasisOperations(transaction, { id })
-      ) {
-        return err({
-          code: 'DOCUMENT_TYPE_CAUSES_MOVEMENT_LOCKED',
-          message:
-            'Документ цього типу вже є підставою проведеної операції, тому вимкнути цю можливість не можна',
-          documentTypeId: id,
-        });
-      }
+      const movement = this.checkCausesMovement(transaction, {
+        id,
+        causesMovement: request.causesMovement,
+      });
+      if (!movement.ok) return movement;
       this.documentTypes.setCausesMovement(transaction, {
         id,
         causesMovement: request.causesMovement,
@@ -148,21 +138,8 @@ export class DocumentTypeCommands<Transaction = unknown> {
         if (this.documentTypes.find(transaction, { id: documentTypeId }) === null) {
           return err(notFound(documentTypeId));
         }
-        const existing = this.documentTypes.listExistingStatusIds(transaction, {
-          ids: route.value,
-        });
-        if (existing.length !== route.value.length) return err(statusNotFound);
-        if (
-          this.documentTypes.hasDocumentsOutsideRoute(transaction, {
-            documentTypeId,
-            statusIds: route.value,
-          })
-        ) {
-          return err({
-            code: 'STATUS_CONFIGURATION_IN_USE',
-            message: 'Статус використовується документом і не може бути прибраний',
-          });
-        }
+        const checked = this.checkRoute(transaction, { documentTypeId, statusIds: route.value });
+        if (!checked.ok) return checked;
         this.documentTypes.replaceStatusRoute(transaction, {
           documentTypeId,
           statusIds: route.value,
@@ -193,6 +170,120 @@ export class DocumentTypeCommands<Transaction = unknown> {
         return stored === null ? err(statusNotFound) : ok(stored);
       },
     });
+  }
+
+  /**
+   * Saves the whole card in one transaction: name, basis flag, required fields, the route and the
+   * finality of each of its steps. Every check of the single-aspect commands runs first, so a
+   * refusal leaves the type exactly as it was; a step outside `finalStatusIds` becomes non-final.
+   */
+  public update(
+    request: DocumentTypeUpdateRequest,
+  ): Promise<Result<DocumentTypeUpdateResult, DocumentTypeFailure>> {
+    return this.transactions.run<DocumentTypeUpdateResult, DocumentTypeFailure>({
+      persistenceFailure: storageFailure,
+      work: (transaction) => {
+        const id = request.documentTypeId;
+        if (this.documentTypes.find(transaction, { id }) === null) return err(notFound(id));
+        const name = this.checkName(transaction, { name: request.name, exceptId: id });
+        if (!name.ok) return name;
+        const movement = this.checkCausesMovement(transaction, {
+          id,
+          causesMovement: request.causesMovement,
+        });
+        if (!movement.ok) return movement;
+        const route = validateStatusRoute(request.statusIds);
+        if (!route.ok) return route;
+        const checked = this.checkRoute(transaction, {
+          documentTypeId: id,
+          statusIds: route.value,
+        });
+        if (!checked.ok) return checked;
+        const finalIds = new Set(request.finalStatusIds);
+        if (request.finalStatusIds.some((statusId) => !route.value.includes(statusId))) {
+          return err(statusNotFound);
+        }
+
+        this.documentTypes.rename(transaction, { id, name: name.value });
+        this.documentTypes.setCausesMovement(transaction, {
+          id,
+          causesMovement: request.causesMovement,
+        });
+        this.documentTypes.setRequirements(transaction, { id, requirements: request.requirements });
+        this.documentTypes.replaceStatusRoute(transaction, {
+          documentTypeId: id,
+          statusIds: route.value,
+        });
+        for (const statusId of route.value) {
+          this.documentTypes.setStatusFinality(transaction, {
+            documentTypeId: id,
+            statusId,
+            isFinal: finalIds.has(statusId),
+          });
+        }
+        const documentType = this.stored(transaction, id);
+        if (!documentType.ok) return documentType;
+        return ok({
+          documentType: documentType.value,
+          statuses: this.documentTypes.listStatuses(transaction, {
+            documentTypeId: id,
+            includeInactive: true,
+          }),
+        });
+      },
+    });
+  }
+
+  /** A normalized name no other type holds; `exceptId` is the type being renamed. */
+  private checkName(
+    transaction: Transaction,
+    input: { readonly name: string; readonly exceptId: string | null },
+  ): Result<string, DocumentTypeFailure> {
+    const name = normalizeDocumentTypeName(input.name);
+    if (!name.ok) return name;
+    if (
+      this.documentTypes.isNameTaken(transaction, { name: name.value, exceptId: input.exceptId })
+    ) {
+      return err(nameTaken(name.value));
+    }
+    return name;
+  }
+
+  /** Turning the basis flag off is refused once a posted operation rests on a document of the type. */
+  private checkCausesMovement(
+    transaction: Transaction,
+    input: { readonly id: string; readonly causesMovement: boolean },
+  ): Result<void, DocumentTypeFailure> {
+    if (
+      !input.causesMovement &&
+      this.documentTypes.hasPostedBasisOperations(transaction, { id: input.id })
+    ) {
+      return err({
+        code: 'DOCUMENT_TYPE_CAUSES_MOVEMENT_LOCKED',
+        message:
+          'Документ цього типу вже є підставою проведеної операції, тому вимкнути цю можливість не можна',
+        documentTypeId: input.id,
+      });
+    }
+    return ok(undefined);
+  }
+
+  /** Every status of a validated route exists, and no document of the type sits in a dropped one. */
+  private checkRoute(
+    transaction: Transaction,
+    input: { readonly documentTypeId: string; readonly statusIds: readonly string[] },
+  ): Result<void, DocumentTypeFailure> {
+    const existing = this.documentTypes.listExistingStatusIds(transaction, {
+      ids: input.statusIds,
+    });
+    if (existing.length !== input.statusIds.length) return err(statusNotFound);
+    if (this.documentTypes.hasDocumentsOutsideRoute(transaction, input)) {
+      return err({
+        code: 'STATUS_CONFIGURATION_IN_USE',
+        message: 'Статус використовується документом і не може бути прибраний',
+      });
+    }
+    return ok(undefined);
   }
 
   private runForType(

@@ -1,0 +1,1 @@
+export { DocumentTypeCardForm } from './DocumentTypeCardForm';

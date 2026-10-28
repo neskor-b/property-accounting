@@ -62,6 +62,14 @@ const documentTypeStatusFinalityRequestSchema = z.strictObject({
   isFinal: z.boolean(),
 });
 const documentTypeDeactivateRequestSchema = z.strictObject({ documentTypeId: identifierSchema });
+const documentTypeUpdateRequestSchema = z.strictObject({
+  documentTypeId: identifierSchema,
+  name: z.string().trim().min(1),
+  causesMovement: z.boolean(),
+  requirements: documentTypeRequirementsSchema,
+  statusIds: z.array(identifierSchema).min(1),
+  finalStatusIds: z.array(identifierSchema),
+});
 
 export type DocumentTypeCreateRequest = z.infer<typeof documentTypeCreateRequestSchema>;
 export type DocumentTypeRenameRequest = z.infer<typeof documentTypeRenameRequestSchema>;
@@ -78,6 +86,17 @@ export type DocumentTypeStatusFinalityRequest = z.infer<
   typeof documentTypeStatusFinalityRequestSchema
 >;
 export type DocumentTypeDeactivateRequest = z.infer<typeof documentTypeDeactivateRequestSchema>;
+/**
+ * The whole editable state of a document type card, saved at once: name, basis flag, required
+ * fields, the route in order and which of its steps are final. `finalStatusIds` lists route steps.
+ */
+export type DocumentTypeUpdateRequest = z.infer<typeof documentTypeUpdateRequestSchema>;
+
+/** The stored type and its stored route after a card update. */
+export type DocumentTypeUpdateResult = {
+  readonly documentType: DocumentTypeDto;
+  readonly statuses: readonly DocumentTypeStatusDto[];
+};
 
 /** The `documentTypes` namespace of `AccountingApi`. */
 export const documentTypesChannels = {
@@ -112,6 +131,10 @@ export const documentTypesChannels = {
   setStatusFinality: defineChannel<DocumentTypeStatusDto>()({
     name: 'accounting:document-types:set-status-finality',
     request: documentTypeStatusFinalityRequestSchema,
+  }),
+  update: defineChannel<DocumentTypeUpdateResult>()({
+    name: 'accounting:document-types:update',
+    request: documentTypeUpdateRequestSchema,
   }),
   deactivate: defineChannel<DocumentTypeDto>()({
     name: 'accounting:document-types:deactivate',

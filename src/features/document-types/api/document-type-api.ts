@@ -1,14 +1,11 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  DocumentTypeCausesMovementRequest,
   DocumentTypeCreateRequest,
   DocumentTypeDeactivateRequest,
   DocumentTypeDto,
-  DocumentTypeRenameRequest,
-  DocumentTypeRequiredFieldsRequest,
   DocumentTypeStatusDto,
-  DocumentTypeStatusFinalityRequest,
-  DocumentTypeStatusRouteRequest,
+  DocumentTypeUpdateRequest,
+  DocumentTypeUpdateResult,
 } from '../../../shared/document-types/contract';
 import { invokeAccountingApi } from '../../../renderer/lib/invoke-accounting-api';
 import { invalidateHome } from '../../home';
@@ -82,75 +79,20 @@ export function useCreateDocumentType() {
   });
 }
 
-export function useRenameDocumentType() {
+/**
+ * Saves the whole type card in one command. The type's name and basis flag reach other features'
+ * screens and the home checklist, the route reaches every status select of its documents.
+ */
+export function useUpdateDocumentType() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (request: DocumentTypeRenameRequest): Promise<DocumentTypeDto> =>
+    mutationFn: (request: DocumentTypeUpdateRequest): Promise<DocumentTypeUpdateResult> =>
       invokeAccountingApi(
-        () => window.accountingApi.documentTypes.rename(request),
-        'Не вдалося перейменувати тип документа',
+        () => window.accountingApi.documentTypes.update(request),
+        'Не вдалося зберегти тип документа',
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.lists() });
-      void invalidateHome(queryClient);
-    },
-  });
-}
-
-export function useSetDocumentTypeCausesMovement() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (request: DocumentTypeCausesMovementRequest): Promise<DocumentTypeDto> =>
-      invokeAccountingApi(
-        () => window.accountingApi.documentTypes.setCausesMovement(request),
-        'Не вдалося змінити можливість використання як підстави операції',
-      ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: documentTypeKeys.lists() });
-      void invalidateHome(queryClient);
-    },
-  });
-}
-
-export function useSetDocumentTypeRequiredFields() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (request: DocumentTypeRequiredFieldsRequest): Promise<DocumentTypeDto> =>
-      invokeAccountingApi(
-        () => window.accountingApi.documentTypes.setRequiredFields(request),
-        'Не вдалося зберегти обовʼязкові реквізити',
-      ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: documentTypeKeys.lists() });
-    },
-  });
-}
-
-export function useSetDocumentTypeStatusRoute() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (
-      request: DocumentTypeStatusRouteRequest,
-    ): Promise<readonly DocumentTypeStatusDto[]> =>
-      invokeAccountingApi(
-        () => window.accountingApi.documentTypes.setStatusRoute(request),
-        'Не вдалося зберегти маршрут статусів',
-      ),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: documentTypeKeys.statusRoutes() });
-    },
-  });
-}
-
-export function useSetDocumentTypeStatusFinality() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (request: DocumentTypeStatusFinalityRequest): Promise<DocumentTypeStatusDto> =>
-      invokeAccountingApi(
-        () => window.accountingApi.documentTypes.setStatusFinality(request),
-        'Не вдалося змінити завершальність статусу',
-      ),
-    onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: documentTypeKeys.statusRoutes() });
       void invalidateHome(queryClient);
     },
