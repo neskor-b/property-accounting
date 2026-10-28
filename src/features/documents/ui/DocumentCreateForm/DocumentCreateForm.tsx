@@ -1,5 +1,18 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { App as AntdApp, Alert, Button, Col, Form, Row, Select, Spin, Tag, Typography } from 'antd';
+import {
+  App as AntdApp,
+  Alert,
+  Button,
+  Col,
+  Flex,
+  Form,
+  Row,
+  Select,
+  Spin,
+  Switch,
+  Tag,
+  Typography,
+} from 'antd';
 import { Link } from '@tanstack/react-router';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import type { DocumentCreateRequest } from '../../../../shared/documents/contract';
@@ -123,9 +136,11 @@ export function DocumentCreateForm({
     );
   }
 
+  // The type heads the section; under it the starting state the card changes later — status and
+  // signed flag side by side. The status waits for a type, whose route offers the choice.
   const typeFields = (
-    <Row gutter={16}>
-      <Col span={14}>
+    <Row gutter={16} align="top">
+      <Col span={24}>
         <Field name="documentTypeId" id="document-type-id" label="Тип документа" required>
           {(field) => (
             <Select
@@ -142,45 +157,60 @@ export function DocumentCreateForm({
           )}
         </Field>
       </Col>
-      <Col span={10}>
-        {documentTypeId === '' ? null : statuses.isLoading ? (
-          <Spin size="small" />
-        ) : statuses.isError ? (
-          <Alert
-            type="error"
-            showIcon
-            title={statuses.error?.message ?? 'Не вдалося завантажити статуси типу документа'}
-          />
-        ) : (
-          <Field name="statusId" id="document-status-id" label="Статус документа">
-            {(field) =>
-              routeHasNoActiveStatus ? (
-                <Typography.Text type="secondary">
-                  Для цього типу не налаштовано жодного активного статусу
-                </Typography.Text>
-              ) : (
-                <Select
-                  id="document-status-id"
-                  aria-label="Статус документа"
-                  value={statusId}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  options={statusOptions.map((status) => ({
-                    value: status.statusId,
-                    label: (
-                      <span>
-                        {status.statusName}
-                        {status.isFinal ? (
-                          <Tag aria-label="Завершальний статус">Завершальний</Tag>
-                        ) : null}
-                      </span>
-                    ),
-                  }))}
-                />
-              )
-            }
-          </Field>
-        )}
+      <Col xs={24} md={12}>
+        <Field name="statusId" id="document-status-id" label="Статус документа">
+          {(field) =>
+            statuses.isError ? (
+              <Alert
+                type="error"
+                showIcon
+                title={statuses.error?.message ?? 'Не вдалося завантажити статуси типу документа'}
+              />
+            ) : routeHasNoActiveStatus ? (
+              <Typography.Text type="secondary">
+                Для цього типу не налаштовано жодного активного статусу
+              </Typography.Text>
+            ) : (
+              <Select
+                id="document-status-id"
+                aria-label="Статус документа"
+                placeholder="Спершу оберіть тип"
+                disabled={documentTypeId === ''}
+                loading={statuses.isLoading}
+                value={statusId === '' ? undefined : statusId}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                options={statusOptions.map((status) => ({
+                  value: status.statusId,
+                  label: (
+                    <span>
+                      {status.statusName}
+                      {status.isFinal ? (
+                        <Tag aria-label="Завершальний статус">Завершальний</Tag>
+                      ) : null}
+                    </span>
+                  ),
+                }))}
+              />
+            )
+          }
+        </Field>
+      </Col>
+      <Col xs={24} md={12}>
+        <Field name="isSigned" id="document-is-signed" label="Підписання">
+          {(field) => (
+            // The card's own control for this flag, so the form reads the same as the card.
+            <Flex align="center" gap={8} style={{ minHeight: 32 }}>
+              <Switch
+                id="document-is-signed"
+                aria-label="Підписано"
+                checked={field.value}
+                onChange={field.onChange}
+              />
+              <Typography.Text>{field.value ? 'Підписано' : 'Підписи не зібрано'}</Typography.Text>
+            </Flex>
+          )}
+        </Field>
       </Col>
     </Row>
   );
