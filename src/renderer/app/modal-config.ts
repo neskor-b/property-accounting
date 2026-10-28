@@ -20,7 +20,16 @@ export const appModalConfig = {
       paddingBottom: 12,
       borderBottom: '1px solid var(--ant-color-split)',
     },
-    body: { flex: 1, minHeight: 0, overflowY: 'auto', paddingBlock: 16, paddingInline: 20 },
+    // No bottom inset: a form's own sticky action strip must sit on the body's very edge, or the
+    // fields scrolling under it show through the gap; a field's own margin spaces the last row.
+    body: {
+      flex: 1,
+      minHeight: 0,
+      overflowY: 'auto',
+      paddingBlockStart: 16,
+      paddingBlockEnd: 0,
+      paddingInline: 20,
+    },
     footer: { marginTop: 0, paddingTop: 12, borderTop: '1px solid var(--ant-color-split)' },
   },
 } as const satisfies ConfigProviderProps['modal'];
