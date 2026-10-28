@@ -37,3 +37,14 @@ export function initialOperationTypeId<
   if (requestedId && matching.some((type) => type.id === requestedId)) return requestedId;
   return matching.length === 1 ? matching[0].id : '';
 }
+
+/** The groups of the operation type picker; the two state mechanisms share one group. */
+export const operationTypeCategories: readonly {
+  readonly label: string;
+  readonly primitives: readonly MovementPrimitive[];
+}[] = [
+  { label: 'Надходження', primitives: ['INCOMING'] },
+  { label: 'Вибуття', primitives: ['OUTGOING'] },
+  { label: 'Переміщення', primitives: ['TRANSFER'] },
+  { label: 'Стан майна', primitives: ['COMMISSION', 'DECOMMISSION'] },
+];

@@ -1,5 +1,5 @@
 import type { MovementPrimitive } from '../../../../shared/operations/movement';
-import { operationTypesForPrimitive } from '../../model/operation-type-scope';
+import { operationTypeCategories, operationTypesForPrimitive } from '../../model/operation-type-scope';
 import { Card, Col, DatePicker, Flex, Input, Row, Select, Typography } from 'antd';
 import { useFormContext, useWatch, type FieldPath } from 'react-hook-form';
 import dayjs from 'dayjs';
@@ -29,6 +29,14 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
     (operationTypes.data ?? []).filter((type) => type.isActive),
     primitiveScope,
   );
+  const typeOptions = operationTypeCategories
+    .map((group) => ({
+      label: group.label,
+      options: availableTypes
+        .filter((type) => group.primitives.includes(type.primitive))
+        .map((type) => ({ value: type.id, label: type.name })),
+    }))
+    .filter((group) => group.options.length > 0);
   const selectedOperationType =
     (operationTypes.data ?? []).find((type) => type.id === selectedOperationTypeId) ?? null;
 
@@ -84,10 +92,7 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
                     }
                   }}
                   onBlur={field.onBlur}
-                  options={availableTypes.map((type) => ({
-                    value: type.id,
-                    label: type.name,
-                  }))}
+                  options={typeOptions}
                 />
                 {operationTypes.isError ? (
                   <Typography.Text type="danger">
