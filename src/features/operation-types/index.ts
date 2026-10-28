@@ -1,8 +1,10 @@
 // Operation types are configuration read by other features, plus the settings-tab panel that
-// edits them. Its public API is the single read hook the inventory creation form actually calls,
-// and the panel itself. The "active, INCOMING primitive" rule of §8.2.1 is a decision of that
-// screen and lives in its `model`, not here.
+// edits them and the type's own card route. Its public API is the single read hook the forms
+// actually call, the panel, the quick-create button and the route factory the app router mounts.
+// The "active, INCOMING primitive" rule of §8.2.1 is a decision of that screen and lives in its
+// `model`, not here.
 export { useOperationTypes } from './api/operation-type-api';
+export { createOperationTypeRoutes } from './routes';
 
 // The settings tab that edits operation types.
 export { OperationTypeSection } from './ui/OperationTypeSection';

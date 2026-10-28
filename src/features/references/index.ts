@@ -9,13 +9,15 @@ export {
 } from './api/reference-api';
 export { ReferenceSelect } from './ui/ReferenceSelect';
 
+// What links to the records of a kind; the operation type card shows its operation counts from it.
+export { useReferenceUsage } from './api/reference-api';
+
 // The settings screen mounts one ReferenceSection per catalog tab and reads only `tabLabel` from
 // `referenceCopy`. See architecture.md, "Тонка фіча `settings`, панелі — у фіч-власниць".
 export { ReferenceSection } from './ui/ReferenceSection';
 export { referenceCopy } from './lib/reference-copy';
 
-// The single-field name modal knows neither the catalog kind nor the mutation, so the
-// `operation-types` panel renames an operation type with it too.
+// The single-field name modal knows neither the catalog kind nor the mutation.
 export { ReferenceNameModal } from './ui/ReferenceNameModal';
 
 // The «Видалити» menu entry with its confirmation; `responsible-people`, `document-types` and

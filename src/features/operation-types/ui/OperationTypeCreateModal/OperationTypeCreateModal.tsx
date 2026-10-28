@@ -1,38 +1,36 @@
-import { App as AntdApp, Form, Input, Modal, Select, Typography } from 'antd';
-import { Controller, useForm } from 'react-hook-form';
+import { Flex, Form, Input, Modal, Radio, Typography } from 'antd';
+import { FormProvider, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
+import { formFieldFor, FormSection } from '../../../../renderer/lib/components';
+import { useSaveFailure } from '../../../../renderer/lib/notifications';
 import {
   primitiveGroups,
   primitiveHint,
   primitiveLabel,
 } from '../../../../renderer/lib/primitive-label';
-import { failureNotification, publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
+import {
+  operationTypeCreateSchema,
+  type OperationTypeCreateValues,
+} from '../../model/operation-type-create-schema';
+import { basisDocumentsFieldFor } from '../../model/basis-documents-failure';
+import { BasisDocumentRulesEditor } from '../BasisDocumentRulesEditor';
 
-const schema = z.object({
-  name: z.string().trim().min(1, 'Назва обовʼязкова'),
-  primitive: z.enum(['INCOMING', 'TRANSFER', 'OUTGOING', 'COMMISSION', 'DECOMMISSION']),
-});
-
-export type OperationTypeCreateValues = z.infer<typeof schema>;
+const Field = formFieldFor<OperationTypeCreateValues>();
 
 type OperationTypeCreateModalProps = {
   readonly open: boolean;
   /** When set, the mechanism is preselected and cannot be changed. */
   readonly fixedPrimitive?: OperationTypeCreateValues['primitive'];
   readonly confirmLoading: boolean;
+  /** Saves the type; a rejection stays in the dialog with the entered values. */
   readonly onSubmit: (values: OperationTypeCreateValues) => Promise<void>;
   readonly onCancel: () => void;
 };
 
-const primitiveOptions = primitiveGroups.map((group) => ({
-  label: group.label,
-  options: group.primitives.map((primitive) => ({
-    value: primitive,
-    label: primitiveLabel(primitive),
-  })),
-}));
-
+/**
+ * The «Створити тип операції» window (§5.1.1): name, mechanism and basis list in three sections.
+ * Used by the settings list and by quick creation, which fixes the mechanism.
+ */
 export function OperationTypeCreateModal({
   open,
   fixedPrimitive,
@@ -40,22 +38,22 @@ export function OperationTypeCreateModal({
   onSubmit,
   onCancel,
 }: OperationTypeCreateModalProps) {
-  const { notification } = AntdApp.useApp();
-  const { control, handleSubmit, formState, setError } = useForm<OperationTypeCreateValues>({
-    resolver: zodResolver(schema),
-    defaultValues: { name: '', primitive: fixedPrimitive ?? 'INCOMING' },
+  const form = useForm<OperationTypeCreateValues>({
+    resolver: zodResolver(operationTypeCreateSchema),
+    defaultValues: { name: '', primitive: fixedPrimitive ?? 'INCOMING', basisDocuments: [] },
+  });
+  const saveFailure = useSaveFailure({
+    setError: form.setError,
+    message: 'Не вдалося створити тип операції',
   });
 
   async function submit(values: OperationTypeCreateValues): Promise<void> {
     try {
       await onSubmit(values);
     } catch (error) {
-      const failure = publicErrorOf(error, 'Не вдалося створити тип операції');
-      if (failure?.code === 'OPERATION_TYPE_NAME_TAKEN') {
-        setError('name', { type: 'server', message: failure.message }, { shouldFocus: true });
-        return;
-      }
-      notification.error(failureNotification(error, 'Не вдалося створити тип операції'));
+      saveFailure(error, (code) =>
+        code === 'OPERATION_TYPE_NAME_TAKEN' ? 'name' : basisDocumentsFieldFor(code),
+      );
     }
   }
 
@@ -65,50 +63,82 @@ export function OperationTypeCreateModal({
       title="Створити тип операції"
       okText="Створити"
       cancelText="Скасувати"
+      width={760}
       confirmLoading={confirmLoading}
-      onOk={() => void handleSubmit(submit)()}
+      onOk={() => void form.handleSubmit(submit)()}
       onCancel={onCancel}
       destroyOnHidden
     >
-      <Form layout="vertical" onFinish={() => void handleSubmit(submit)()}>
-        <Form.Item
-          label="Назва"
-          htmlFor="operation-type-name"
-          required
-          validateStatus={formState.errors.name ? 'error' : undefined}
-          help={formState.errors.name?.message}
-        >
-          <Controller
-            name="name"
-            control={control}
-            render={({ field }) => <Input id="operation-type-name" autoFocus {...field} />}
-          />
-        </Form.Item>
-        <Form.Item label="Механізм" htmlFor="operation-type-primitive" required>
-          <Controller
-            name="primitive"
-            control={control}
-            render={({ field }) => (
-              <>
-                <Select
-                  id="operation-type-primitive"
-                  value={field.value}
-                  onChange={field.onChange}
-                  disabled={fixedPrimitive !== undefined}
-                  options={primitiveOptions}
+      <FormProvider {...form}>
+        <Form layout="vertical" onFinish={() => void form.handleSubmit(submit)()}>
+          <FormSection title="Назва">
+            <Field name="name" id="operation-type-name" spacing="none">
+              {(field) => (
+                <Input
+                  id="operation-type-name"
+                  aria-label="Назва"
+                  autoFocus
+                  {...field}
+                  // Several text fields stop the browser's implicit submit, so Enter in the
+                  // name submits explicitly; preventDefault keeps it from submitting twice.
+                  onPressEnter={(event) => {
+                    event.preventDefault();
+                    void form.handleSubmit(submit)();
+                  }}
                 />
-                <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
-                  {primitiveHint(field.value)}
-                </Typography.Text>
-              </>
-            )}
-          />
-          <Typography.Text type="secondary" style={{ display: 'block', marginTop: 8 }}>
-            Механізм не змінюється після створення: історичні залишки мають відтворюватися однаково
-            завжди. Потрібен інший механізм — створіть новий тип.
-          </Typography.Text>
-        </Form.Item>
-      </Form>
+              )}
+            </Field>
+          </FormSection>
+          <FormSection title="Механізм">
+            <Field name="primitive" id="operation-type-primitive" spacing="none">
+              {(field) => (
+                <Radio.Group
+                  id="operation-type-primitive"
+                  aria-label="Механізм"
+                  value={field.value}
+                  onChange={(event) => field.onChange(event.target.value)}
+                  disabled={fixedPrimitive !== undefined}
+                >
+                  <Flex vertical gap={12}>
+                    {primitiveGroups.map((group) => (
+                      <Flex
+                        vertical
+                        gap={4}
+                        key={group.label}
+                        role="group"
+                        aria-label={group.label}
+                      >
+                        <Typography.Text type="secondary">{group.label}</Typography.Text>
+                        {group.primitives.map((primitive) => (
+                          <Radio key={primitive} value={primitive}>
+                            {primitiveLabel(primitive)}
+                            <Typography.Text type="secondary" style={{ display: 'block' }}>
+                              {primitiveHint(primitive)}
+                            </Typography.Text>
+                          </Radio>
+                        ))}
+                      </Flex>
+                    ))}
+                    <Typography.Text type="secondary">
+                      Механізм не змінюється після створення
+                    </Typography.Text>
+                  </Flex>
+                </Radio.Group>
+              )}
+            </Field>
+          </FormSection>
+          <FormSection
+            title="Документи-підстави"
+            description="Поля, які зʼявляться в майстрі операції цього типу"
+          >
+            <Field name="basisDocuments" id="operation-type-basis-documents" spacing="none">
+              {(field) => (
+                <BasisDocumentRulesEditor value={field.value} onChange={field.onChange} />
+              )}
+            </Field>
+          </FormSection>
+        </Form>
+      </FormProvider>
     </Modal>
   );
 }

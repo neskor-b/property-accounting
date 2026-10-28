@@ -1,5 +1,6 @@
 import { Button, Dropdown, Popconfirm } from 'antd';
 import { MoreOutlined } from '@ant-design/icons';
+import { useNavigate } from '@tanstack/react-router';
 import { type ReactElement, useState } from 'react';
 import type { OperationTypeDto } from '../../../../shared/operation-types/contract';
 import { useFailureToast } from '../../../../renderer/lib/notifications';
@@ -8,18 +9,18 @@ import {
   useDeactivateOperationType,
   useInvalidateOperationTypes,
 } from '../../api/operation-type-api';
+import { operationTypeDeactivateConfirm } from '../../lib/deactivate-confirm';
 
 /**
- * Row actions menu of an operation type: rename (delegated to `onRename`), deactivation and
- * deletion of an unused type, which this component confirms and performs itself.
+ * The «⋯» menu of one operation type row: open the card, deactivate (active types) and delete
+ * (unused types), which this component confirms and performs itself.
  */
 export function OperationTypeActions({
   operationType,
-  onRename,
 }: {
   readonly operationType: OperationTypeDto;
-  readonly onRename: () => void;
 }): ReactElement {
+  const navigate = useNavigate();
   const toastFailure = useFailureToast();
   const deactivation = useDeactivateOperationType();
   const deletion = useReferenceDeleteItem({
@@ -33,10 +34,7 @@ export function OperationTypeActions({
     <Popconfirm
       open={isConfirming}
       title={`Деактивувати «${operationType.name}»?`}
-      description={
-        'Деактивований тип не пропонується в майстрі операції. Повернути його активним ' +
-        'не можна — доведеться створити тип наново.'
-      }
+      description={operationTypeDeactivateConfirm}
       okText="Деактивувати"
       cancelText="Скасувати"
       onConfirm={() =>
@@ -51,7 +49,7 @@ export function OperationTypeActions({
         trigger={['click']}
         menu={{
           items: [
-            { key: 'rename', label: 'Перейменувати' },
+            { key: 'open', label: 'Відкрити' },
             ...(operationType.isActive
               ? [{ key: 'deactivate', label: 'Деактивувати', danger: true }]
               : []),
@@ -59,7 +57,12 @@ export function OperationTypeActions({
             deletion.item,
           ],
           onClick: ({ key }) => {
-            if (key === 'rename') onRename();
+            if (key === 'open') {
+              void navigate({
+                to: '/operation-types/$operationTypeId',
+                params: { operationTypeId: operationType.id },
+              });
+            }
             if (key === 'deactivate') setIsConfirming(true);
             if (key === 'delete') deletion.confirm();
           },

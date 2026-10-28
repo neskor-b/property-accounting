@@ -1,0 +1,46 @@
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.name {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.note {
+  display: block;
+  font-size: var(--ant-font-size-sm);
+}
+
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.addSelect {
+  flex: 1 1 240px;
+  max-width: 360px;
+}
+
+.previewField:last-child {
+  margin-bottom: 0;
+}

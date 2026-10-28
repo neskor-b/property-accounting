@@ -1,0 +1,1 @@
+export { DocumentTypeQuickCreate } from './DocumentTypeQuickCreate';

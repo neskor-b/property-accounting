@@ -73,6 +73,7 @@ export function useRenameOperationType() {
   });
 }
 
+/** Replaces a type's whole basis list; the lists of types and the home screen follow it. */
 export function useSetBasisDocuments() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -83,6 +84,7 @@ export function useSetBasisDocuments() {
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: operationTypeKeys.lists() });
+      void invalidateHome(queryClient);
     },
   });
 }

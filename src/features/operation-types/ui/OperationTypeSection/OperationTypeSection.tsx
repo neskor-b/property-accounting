@@ -1,19 +1,12 @@
 import { catalogTableProps, type CatalogPagination } from '../../../../renderer/lib/catalog-table';
+import { useNavigate } from '@tanstack/react-router';
 import { Button, Empty, Flex, Table, Typography } from 'antd';
 import type { ReactNode } from 'react';
-import type { OperationTypeDto } from '../../../../shared/operation-types/contract';
 import { matchesNameQuery } from '../../../../renderer/lib/match-name-query';
 import { AlertState, InfoHint, LoadingState } from '../../../../renderer/lib/components';
 import { publicErrorOf } from '../../../../renderer/lib/invoke-accounting-api';
 import { useModalTarget } from '../../../../renderer/lib/use-modal-target';
-import { ReferenceNameModal } from '../../../references';
-import {
-  useCreateOperationType,
-  useOperationTypes,
-  useRenameOperationType,
-  useSetBasisDocuments,
-} from '../../api/operation-type-api';
-import { AllowedDocumentTypesModal } from '../AllowedDocumentTypesModal';
+import { useCreateOperationType, useOperationTypes } from '../../api/operation-type-api';
 import { OperationTypeCreateModal } from '../OperationTypeCreateModal';
 import { operationTypeColumns } from './operation-type-columns';
 
@@ -30,12 +23,8 @@ export function OperationTypeSection({
 }: OperationTypeSectionProps) {
   const catalog = useOperationTypes(true);
   const creation = useCreateOperationType();
-  const rename = useRenameOperationType();
-  const allowedTypes = useSetBasisDocuments();
-
+  const navigate = useNavigate();
   const creationModal = useModalTarget<true>();
-  const renameModal = useModalTarget<OperationTypeDto>();
-  const allowedModal = useModalTarget<OperationTypeDto>();
 
   function openCreate(): void {
     creation.reset();
@@ -58,17 +47,6 @@ export function OperationTypeSection({
   // An empty table with a non-empty catalog means «the search found nothing», not «there are no records».
   const isSearchMiss = allRows.length > 0 && visibleRows.length === 0;
 
-  const columns = operationTypeColumns({
-    onEditAllowed: (type) => {
-      allowedTypes.reset();
-      allowedModal.open(type);
-    },
-    onRename: (type) => {
-      rename.reset();
-      renameModal.open(type);
-    },
-  });
-
   return (
     <section aria-labelledby="operation-types-title">
       <Flex justify="space-between" align="center" style={{ marginBottom: 16 }}>
@@ -85,7 +63,7 @@ export function OperationTypeSection({
       <div style={{ marginBottom: 16 }}>{searchField}</div>
       <Table
         rowKey="id"
-        columns={columns}
+        columns={operationTypeColumns}
         dataSource={visibleRows}
         {...catalogTableProps(pagination)}
         locale={{
@@ -102,53 +80,19 @@ export function OperationTypeSection({
         }}
       />
       <OperationTypeCreateModal
-        key={`create-${creationModal.session}`}
+        key={creationModal.session}
         open={creationModal.target !== null}
         confirmLoading={creation.isPending}
         onSubmit={async (values) => {
-          await creation.mutateAsync({ ...values, basisDocuments: [] });
+          const created = await creation.mutateAsync(values);
           creationModal.close();
+          await navigate({
+            to: '/operation-types/$operationTypeId',
+            params: { operationTypeId: created.id },
+          });
         }}
         onCancel={creationModal.close}
       />
-      <ReferenceNameModal
-        key={`rename-${renameModal.session}`}
-        open={renameModal.target !== null}
-        title="Перейменувати тип операції"
-        okText="Перейменувати"
-        initialValue={renameModal.target?.name ?? ''}
-        confirmLoading={rename.isPending}
-        onSubmit={async (name) => {
-          if (!renameModal.target) return;
-          await rename.mutateAsync({ operationTypeId: renameModal.target.id, name });
-          renameModal.close();
-        }}
-        onCancel={renameModal.close}
-      />
-      {allowedModal.target ? (
-        <AllowedDocumentTypesModal
-          key={`allowed-${allowedModal.session}`}
-          open
-          operationTypeName={allowedModal.target.name}
-          selectedIds={allowedModal.target.basisDocuments.map((rule) => rule.documentTypeId)}
-          confirmLoading={allowedTypes.isPending}
-          onSubmit={async (documentTypeIds) => {
-            const target = allowedModal.target;
-            if (!target) return;
-            await allowedTypes.mutateAsync({
-              operationTypeId: target.id,
-              basisDocuments: documentTypeIds.map((documentTypeId) => ({
-                documentTypeId,
-                required:
-                  target.basisDocuments.find((rule) => rule.documentTypeId === documentTypeId)
-                    ?.required ?? false,
-              })),
-            });
-            allowedModal.close();
-          }}
-          onCancel={allowedModal.close}
-        />
-      ) : null}
     </section>
   );
 }

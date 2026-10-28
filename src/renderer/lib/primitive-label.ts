@@ -24,10 +24,12 @@ const hints: Readonly<Record<MovementPrimitive, string>> = {
 
 export const primitiveGroups: readonly {
   readonly label: 'Рух майна' | 'Стан майна';
+  /** The group's word in a compact «Рух · Переміщення» label. */
+  readonly shortLabel: 'Рух' | 'Стан';
   readonly primitives: readonly MovementPrimitive[];
 }[] = [
-  { label: 'Рух майна', primitives: ['INCOMING', 'TRANSFER', 'OUTGOING'] },
-  { label: 'Стан майна', primitives: ['COMMISSION', 'DECOMMISSION'] },
+  { label: 'Рух майна', shortLabel: 'Рух', primitives: ['INCOMING', 'TRANSFER', 'OUTGOING'] },
+  { label: 'Стан майна', shortLabel: 'Стан', primitives: ['COMMISSION', 'DECOMMISSION'] },
 ];
 
 export function primitiveLabel(primitive: MovementPrimitive): string {
@@ -36,4 +38,10 @@ export function primitiveLabel(primitive: MovementPrimitive): string {
 
 export function primitiveHint(primitive: MovementPrimitive): string {
   return hints[primitive];
+}
+
+/** The mechanism with its group, «Рух · Переміщення», for a narrow column. */
+export function primitiveWithGroup(primitive: MovementPrimitive): string {
+  const group = primitiveGroups.find((candidate) => candidate.primitives.includes(primitive));
+  return group ? `${group.shortLabel} · ${labels[primitive]}` : labels[primitive];
 }

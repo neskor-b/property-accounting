@@ -13,7 +13,8 @@ type OperationTypeQuickCreateProps = {
 
 /**
  * A «Створити тип» button with its dialog, for a screen that needs a type of one mechanism
- * and must not send the user away to settings. `onCreated` runs after the type is saved.
+ * and must not send the user away to settings. The dialog configures the basis list too.
+ * `onCreated` runs after the type is saved; the caller only selects it.
  */
 export function OperationTypeQuickCreate({ primitive, onCreated }: OperationTypeQuickCreateProps) {
   const creation = useCreateOperationType();
@@ -30,7 +31,7 @@ export function OperationTypeQuickCreate({ primitive, onCreated }: OperationType
         fixedPrimitive={primitive}
         confirmLoading={creation.isPending}
         onSubmit={async (values) => {
-          const created = await creation.mutateAsync({ ...values, basisDocuments: [] });
+          const created = await creation.mutateAsync(values);
           setSession(null);
           onCreated(created);
         }}

@@ -10,6 +10,7 @@ import type { NavigationSectionKey } from '../lib/navigation-item';
 import { createInventoryRoutes } from '../../features/inventory';
 import { createHomeRoutes } from '../../features/home';
 import { createOperationRoutes } from '../../features/operations';
+import { createOperationTypeRoutes } from '../../features/operation-types';
 import { createSettingsRoutes } from '../../features/settings';
 import { createResponsiblePeopleRoutes } from '../../features/responsible-people';
 import { createDataRoutes } from '../../features/data';
@@ -33,6 +34,7 @@ export function createAppRouter(history: RouterHistory = createHashHistory()) {
     ...createOperationRoutes(rootRoute),
     ...createDocumentRoutes(rootRoute, DocumentGeneratedFilesSection),
     ...createDocumentTypeRoutes(rootRoute),
+    ...createOperationTypeRoutes(rootRoute),
     ...createSettingsRoutes(rootRoute),
     ...createResponsiblePeopleRoutes(rootRoute),
     ...createDataRoutes(rootRoute),

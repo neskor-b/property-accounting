@@ -6,3 +6,6 @@ export { createDocumentTypeRoutes } from './routes';
 
 // The settings tab that edits document types.
 export { DocumentTypeSection } from './ui/DocumentTypeSection';
+
+// The create button with its dialog, for the operation types' basis editor (§8.7).
+export { DocumentTypeQuickCreate } from './ui/DocumentTypeQuickCreate';
