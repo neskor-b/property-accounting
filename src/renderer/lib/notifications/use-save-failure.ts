@@ -5,7 +5,8 @@ import { failureNotification, publicErrorOf } from '../invoke-accounting-api';
 
 /**
  * Handles a failed form save. A public refusal that `fieldFor` maps to a field is put on that
- * field, which is focused; mapped to several fields, it is put on each and the first is focused.
+ * field, which is focused; an array target puts it on each field, focuses the first, and also
+ * shows a summary toast so a cross-field refusal stays visible if configuration removed a field.
  * Any other failure, including a refusal `fieldFor` maps to `null` or to no field, becomes a toast
  * titled `message`. Entered values are never reset, so the user can correct and retry.
  */
@@ -27,7 +28,7 @@ export function useSaveFailure<Input extends FieldValues>(options: {
       fields.forEach((field, index) =>
         setError(field, { type: 'server', message: failure.message }, { shouldFocus: index === 0 }),
       );
-      return;
+      if (typeof target === 'string') return;
     }
     notification.error(failureNotification(error, message));
   };

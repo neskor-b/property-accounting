@@ -4,6 +4,7 @@ import type { OperationDraft } from '../../src/domain/operations/operations';
 import { openDatabase, type DatabaseContext } from '../../src/infrastructure/database/connection';
 import { SqliteDocumentTypeWriter } from '../../src/infrastructure/database/document-types/sqlite-document-type-writer';
 import { SqliteHomeReader } from '../../src/infrastructure/database/home/sqlite-home-reader';
+import { SqliteOperationTypeReader } from '../../src/infrastructure/database/operation-types/sqlite-operation-type-reader';
 import { SqliteOperationReader } from '../../src/infrastructure/database/operations/sqlite-operation-reader';
 import { createDocuments } from '../support/create-documents';
 import { createInventory, inventoryCard, searchInventory } from '../support/create-inventory';
@@ -104,7 +105,8 @@ describe('operation basis documents', () => {
       ok: false,
       error: {
         code: 'BASIS_DOCUMENT_REQUIRED',
-        message: 'Не додано обовʼязковий документ-підставу',
+        message:
+          'Не додано обовʼязкові документи-підстави: Акт приймання-передачі, Видаткова накладна',
         documentTypeIds: ['transfer-act', 'expense-invoice'],
       },
     });
@@ -305,4 +307,63 @@ describe('reads of operation basis documents', () => {
 
     expect(writer.hasPostedBasisOperations(sqlite, { id: 'transfer-act' })).toBe(true);
   });
+});
+
+it('uses Ukrainian basis order for configuration, cards and journal rows with historical types last', async () => {
+  const names = [
+    'Акт',
+    'акт',
+    'Грамота',
+    'Ґрунт',
+    'Дозвіл',
+    'Етап',
+    'Єдність',
+    'Журнал',
+    'Ич',
+    'Індекс',
+    'Їжа',
+    'Йота',
+  ];
+  const ids = names.map((_, index) => `uk-type-${String(index).padStart(2, '0')}`);
+  const type = sqlite.prepare('INSERT INTO document_types (id, name) VALUES (?, ?)');
+  const rule = sqlite.prepare(
+    'INSERT INTO operation_type_document_types (operation_type_id, document_type_id, is_required) VALUES (?, ?, ?)',
+  );
+  const document = sqlite.prepare(
+    'INSERT INTO documents (id, document_type_id, status_id) VALUES (?, ?, ?)',
+  );
+  sqlite
+    .prepare('DELETE FROM operation_type_document_types WHERE operation_type_id = ?')
+    .run('receipt-external');
+  names.forEach((name, index) => {
+    type.run(ids[index], name);
+    sqlite
+      .prepare(
+        'INSERT INTO document_type_statuses (document_type_id, status_id, sort_order) VALUES (?, ?, 0)',
+      )
+      .run(ids[index], 'drafted');
+    rule.run('receipt-external', ids[index], index === names.length - 1 ? 1 : 0);
+    document.run(`uk-document-${index}`, ids[index], 'drafted');
+  });
+  const configuration = new SqliteOperationTypeReader(sqlite).find('receipt-external');
+  expect(
+    configuration.ok && configuration.value.basisDocuments.map((basis) => basis.documentTypeId),
+  ).toEqual([ids[11], ...ids.slice(0, 11)]);
+  const operationId = await posted(
+    receipt(names.map((_, index) => `uk-document-${index}`).reverse()),
+  );
+  // Historical bases no longer in the type's list sort last, still by Ukrainian alphabet.
+  sqlite
+    .prepare('DELETE FROM operation_type_document_types WHERE document_type_id IN (?, ?)')
+    .run(ids[5], ids[6]);
+  const expected = [ids[11], ...ids.slice(0, 5), ...ids.slice(7, 11), ids[5], ids[6]];
+  const reader = new SqliteOperationReader(sqlite);
+  const card = await reader.getCard(operationId);
+  expect(card.ok && card.value?.basisDocuments.map((basis) => basis.documentTypeId)).toEqual(
+    expected,
+  );
+  const list = await reader.list({ limit: 20, offset: 0 });
+  expect(
+    list.ok && list.value.items[0]?.basisDocuments.map((basis) => basis.documentTypeId),
+  ).toEqual(expected);
 });

@@ -220,6 +220,16 @@ export class OperationCommands<Transaction> {
       documents: basisDocuments.value,
     });
     if (!basisRules.ok) {
+      if (basisRules.error.code === 'BASIS_DOCUMENT_REQUIRED') {
+        const missing = new Set(basisRules.error.documentTypeIds);
+        const names = operationType.value.basisDocuments
+          .filter((requirement) => missing.has(requirement.documentTypeId))
+          .map((requirement) => requirement.documentTypeName);
+        return err({
+          ...basisRules.error,
+          message: `Не додано обовʼязкові документи-підстави: ${names.join(', ')}`,
+        });
+      }
       return basisRules;
     }
 

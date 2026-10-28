@@ -26,6 +26,7 @@ import {
 import type { ReconcileResult } from '../../domain/excel-import/reconcile-statement';
 import { defineChannel } from '../ipc/channel';
 import { identifierSchema } from '../ipc/identifier';
+import { basisDocumentIdsSchema } from '../operation-types/basis-document-policy';
 
 export {
   emptyMapping,
@@ -221,11 +222,11 @@ const parametersSchema = z.strictObject({
    */
   operationTypeId: identifierSchema.nullable(),
   operationDate: z.string().refine(isValidCalendarDate, 'Дата операції некоректна'),
-  basisDocumentIds: z.array(identifierSchema).max(20),
+  basisDocumentIds: basisDocumentIdsSchema,
   existingCardPolicy: z.enum(['SKIP', 'SET_TO_FILE']),
   /** Needed only when the review plans a technical write-off. */
   writeOffOperationTypeId: identifierSchema.nullable(),
-  writeOffBasisDocumentIds: z.array(identifierSchema).max(20),
+  writeOffBasisDocumentIds: basisDocumentIdsSchema,
 });
 
 const inspectRequestSchema = z.strictObject({

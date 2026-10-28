@@ -1,5 +1,13 @@
 import { Button, Form, Typography } from 'antd';
 import { Link } from '@tanstack/react-router';
+import {
+  useController,
+  type FieldPath,
+  type FieldPathByValue,
+  type FieldPathValue,
+  type FieldValues,
+} from 'react-hook-form';
+import { compareBasisDocuments } from '../../../../shared/operation-types/basis-document-order';
 import type { OperationTypeBasisDocumentDto } from '../../../../shared/operation-types/contract';
 import { useDocumentTypes } from '../../../document-types';
 import { useDocumentLabel } from '../../api/document-api';
@@ -7,36 +15,30 @@ import type { BasisDocumentChoice } from '../../lib/basis-document-choice';
 import { BasisDocumentSelect } from '../BasisDocumentSelect';
 import styles from './BasisDocumentFields.module.css';
 
-type BasisDocumentFieldsProps = {
+type BasisDocumentFieldsProps<Input extends FieldValues> = {
   /** Prefix of the field ids, unique on the screen. */
   readonly idPrefix: string;
-  /** The operation type whose basis list the user is sent to configure when it is empty. */
   readonly operationTypeId: string;
   /** The operation type's basis list, already in basis order. */
   readonly requirements: readonly OperationTypeBasisDocumentDto[];
-  readonly value: BasisDocumentChoice;
-  readonly onChange: (next: BasisDocumentChoice) => void;
-  readonly onBlur: () => void;
-  /** Errors keyed by document type id, as the form holds them under `basisDocuments`. */
-  readonly errors: Readonly<Record<string, { readonly message?: string } | undefined>> | undefined;
+  /** The choice object in the surrounding FormProvider. */
+  readonly name: FieldPathByValue<Input, BasisDocumentChoice>;
 };
 
 /**
- * The «Документи-підстави» block of a form that posts an operation (§8.2.1, §8.3): a field per
- * entry of the operation type's basis list, in its order, required ones marked; after them a
- * read-only row for every chosen document whose type is no longer in the list, which can only be
- * removed. Writes its own `Form.Item`s, because one form value spans several labelled fields.
+ * A registered RHF field per configured basis type, with required marks and focusable refs.
+ * Historical choices follow the configured list and can only be removed. Reads the surrounding
+ * FormProvider; each name must point to a BasisDocumentChoice object in that form's values.
  */
-export function BasisDocumentFields({
+export function BasisDocumentFields<Input extends FieldValues>({
   idPrefix,
   operationTypeId,
   requirements,
-  value,
-  onChange,
-  onBlur,
-  errors,
-}: BasisDocumentFieldsProps) {
-  // Inactive types too: a historical basis may be of a type deactivated since.
+  name,
+}: BasisDocumentFieldsProps<Input>) {
+  const { field } = useController<Input>({ name });
+  // The name is constrained to choice objects, while RHF resolves a generic path as a wider union.
+  const value = field.value as BasisDocumentChoice;
   const documentTypes = useDocumentTypes(true).data ?? [];
   const nameOf = (documentTypeId: string) =>
     documentTypes.find((type) => type.id === documentTypeId)?.name ?? 'Тип документа';
@@ -46,18 +48,17 @@ export function BasisDocumentFields({
     .map(([documentTypeId, documentId]) => ({
       documentTypeId,
       documentId,
-      name: nameOf(documentTypeId),
+      documentTypeName: nameOf(documentTypeId),
+      required: null,
     }))
-    .sort((left, right) => left.name.localeCompare(right.name, 'uk'));
+    .sort(compareBasisDocuments);
   const headingId = `${idPrefix}-heading`;
   const fieldId = (documentTypeId: string) => `${idPrefix}-${documentTypeId}`;
+  const fieldName = (documentTypeId: string) => `${name}.${documentTypeId}` as FieldPath<Input>;
 
-  function choose(documentTypeId: string, documentId: string): void {
-    onChange(
-      Object.fromEntries([
-        ...Object.entries(value).filter(([key]) => key !== documentTypeId),
-        ...(documentId === '' ? [] : [[documentTypeId, documentId]]),
-      ]),
+  function remove(documentTypeId: string): void {
+    field.onChange(
+      Object.fromEntries(Object.entries(value).filter(([key]) => key !== documentTypeId)),
     );
   }
 
@@ -74,58 +75,85 @@ export function BasisDocumentFields({
           </Link>
         </Typography.Text>
       ) : null}
-      {requirements.map((requirement) => {
-        const id = fieldId(requirement.documentTypeId);
-        const error = errors?.[requirement.documentTypeId]?.message;
-        return (
-          <Form.Item
-            key={requirement.documentTypeId}
-            label={requirement.documentTypeName}
-            htmlFor={id}
-            required={requirement.required}
-            validateStatus={error ? 'error' : ''}
-            help={error}
-            style={{ marginBottom: 0 }}
-          >
-            <BasisDocumentSelect
-              id={id}
-              label={requirement.documentTypeName}
-              documentTypeId={requirement.documentTypeId}
-              canCreate={requirement.documentTypeIsActive}
-              value={value[requirement.documentTypeId] ?? ''}
-              onChange={(documentId) => choose(requirement.documentTypeId, documentId)}
-              onBlur={onBlur}
-            />
-          </Form.Item>
-        );
-      })}
+      {requirements.map((requirement) => (
+        <ListedBasisRow<Input>
+          key={requirement.documentTypeId}
+          id={fieldId(requirement.documentTypeId)}
+          name={fieldName(requirement.documentTypeId)}
+          requirement={requirement}
+        />
+      ))}
       {historical.map((basis) => (
-        <HistoricalBasisRow
+        <HistoricalBasisRow<Input>
           key={basis.documentTypeId}
           id={fieldId(basis.documentTypeId)}
-          name={basis.name}
+          name={fieldName(basis.documentTypeId)}
+          label={basis.documentTypeName}
           documentId={basis.documentId}
-          error={errors?.[basis.documentTypeId]?.message}
-          onRemove={() => choose(basis.documentTypeId, '')}
+          onRemove={() => remove(basis.documentTypeId)}
         />
       ))}
     </div>
   );
 }
 
-type HistoricalBasisRowProps = {
+function ListedBasisRow<Input extends FieldValues>({
+  id,
+  name,
+  requirement,
+}: {
   readonly id: string;
-  readonly name: string;
-  readonly documentId: string;
-  readonly error: string | undefined;
-  readonly onRemove: () => void;
-};
-
-function HistoricalBasisRow({ id, name, documentId, error, onRemove }: HistoricalBasisRowProps) {
-  const document = useDocumentLabel(documentId);
+  readonly name: FieldPath<Input>;
+  readonly requirement: OperationTypeBasisDocumentDto;
+}) {
+  const { field, fieldState } = useController<Input>({
+    name,
+    // A newly registered, untouched choice is empty rather than an undefined record value.
+    defaultValue: '' as FieldPathValue<Input, FieldPath<Input>>,
+  });
+  const error = fieldState.error?.message;
   return (
     <Form.Item
-      label={name}
+      label={requirement.documentTypeName}
+      htmlFor={id}
+      required={requirement.required}
+      validateStatus={error ? 'error' : ''}
+      help={error}
+      style={{ marginBottom: 0 }}
+    >
+      <BasisDocumentSelect
+        id={id}
+        label={requirement.documentTypeName}
+        documentTypeId={requirement.documentTypeId}
+        canCreate={requirement.documentTypeIsActive}
+        field={{ ...field, value: typeof field.value === 'string' ? field.value : '' }}
+      />
+    </Form.Item>
+  );
+}
+
+function HistoricalBasisRow<Input extends FieldValues>({
+  id,
+  name,
+  label,
+  documentId,
+  onRemove,
+}: {
+  readonly id: string;
+  readonly name: FieldPath<Input>;
+  readonly label: string;
+  readonly documentId: string;
+  readonly onRemove: () => void;
+}) {
+  const {
+    field: { ref, onBlur },
+    fieldState,
+  } = useController<Input>({ name });
+  const document = useDocumentLabel(documentId);
+  const error = fieldState.error?.message;
+  return (
+    <Form.Item
+      label={label}
       htmlFor={id}
       validateStatus={error ? 'error' : ''}
       help={error}
@@ -140,7 +168,14 @@ function HistoricalBasisRow({ id, name, documentId, error, onRemove }: Historica
             Цього типу вже немає в переліку підстав типу операції
           </Typography.Text>
         </div>
-        <Button id={id} size="small" aria-label={`Прибрати «${name}»`} onClick={onRemove}>
+        <Button
+          ref={ref}
+          id={id}
+          size="small"
+          aria-label={`Прибрати «${label}»`}
+          onClick={onRemove}
+          onBlur={onBlur}
+        >
           Прибрати
         </Button>
       </div>

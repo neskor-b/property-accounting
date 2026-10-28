@@ -1,3 +1,4 @@
+import { basisDocumentIdsSchema } from '../operation-types/basis-document-policy';
 import type { MovementPrimitive } from './movement';
 import { z } from 'zod';
 import { isValidCalendarDate } from '../../domain/calendar-date';
@@ -156,10 +157,7 @@ export const operationPostRequestSchema = z.strictObject({
   state: z.enum(['DRAFT', 'POSTED']),
   operationDate: z.string(),
   note: optionalTextSchema,
-  basisDocumentIds: z
-    .array(identifierSchema)
-    .max(20)
-    .refine((ids) => new Set(ids).size === ids.length, 'Документ повторюється'),
+  basisDocumentIds: basisDocumentIdsSchema,
   source: holderSchema.nullable(),
   destination: holderSchema.nullable(),
   lines: z.array(operationLineSchema).min(1),

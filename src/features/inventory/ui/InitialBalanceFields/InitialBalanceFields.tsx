@@ -1,5 +1,5 @@
 import { Col, DatePicker, Input, Row, Select, Typography } from 'antd';
-import { useController, useFormContext, useWatch } from 'react-hook-form';
+import { useFormContext, useWatch } from 'react-hook-form';
 import { Link } from '@tanstack/react-router';
 import { BasisDocumentFields, keepAllowedChoices } from '../../../documents';
 import { useOperationTypes } from '../../../operation-types';
@@ -16,7 +16,6 @@ const Field = formFieldFor<InventoryCreateFormInput>();
 /** The opening operation's fields of the creation form (§8.2.1). Reads the surrounding `FormProvider`. */
 export function InitialBalanceFields() {
   const { control, clearErrors, getValues, setValue } = useFormContext<InventoryCreateFormInput>();
-  const basisDocuments = useController({ control, name: 'basisDocuments' });
   const operationTypes = useOperationTypes();
   const selectedOperationTypeId = useWatch({ control, name: 'operationTypeId' });
   const unit = useWatch({ control, name: 'unit' });
@@ -99,14 +98,11 @@ export function InitialBalanceFields() {
       </Row>
       {selectedOperationType !== null ? (
         <div className={styles.basis}>
-          <BasisDocumentFields
+          <BasisDocumentFields<InventoryCreateFormInput>
             idPrefix="initial-basis"
             operationTypeId={selectedOperationType.id}
             requirements={selectedOperationType.basisDocuments}
-            value={basisDocuments.field.value}
-            onChange={basisDocuments.field.onChange}
-            onBlur={basisDocuments.field.onBlur}
-            errors={basisDocuments.formState.errors.basisDocuments}
+            name="basisDocuments"
           />
         </div>
       ) : null}

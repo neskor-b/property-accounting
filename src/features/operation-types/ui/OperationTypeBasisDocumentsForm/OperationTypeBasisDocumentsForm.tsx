@@ -78,6 +78,7 @@ export function OperationTypeBasisDocumentsForm({
   });
 
   async function submit(values: OperationTypeBasisDocumentsValues): Promise<void> {
+    if (!operationType.isActive) return;
     try {
       await followSave(async () => {
         await setBasisDocuments.mutateAsync({
@@ -113,7 +114,7 @@ export function OperationTypeBasisDocumentsForm({
             <Button
               type="primary"
               htmlType="submit"
-              disabled={!isDirty}
+              disabled={!isDirty || !operationType.isActive}
               loading={setBasisDocuments.isPending}
             >
               Зберегти

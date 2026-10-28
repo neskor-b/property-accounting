@@ -1,5 +1,5 @@
-import { Button, Typography } from 'antd';
-import { useState } from 'react';
+import { Button, Typography, type RefSelectProps } from 'antd';
+import { useState, type Ref } from 'react';
 import type { DocumentDto } from '../../../../shared/documents/contract';
 import { SearchSelect } from '../../../../renderer/lib/components';
 import { useDocumentOptionSource } from '../../api/document-api';
@@ -17,9 +17,12 @@ type BasisDocumentSelectProps = {
   readonly documentTypeId: string;
   /** False for a deactivated type: its existing documents stay selectable, new ones are not made. */
   readonly canCreate: boolean;
-  readonly value: string;
-  readonly onChange: (value: string) => void;
-  readonly onBlur: () => void;
+  readonly field: {
+    readonly value: string;
+    readonly onChange: (value: string) => void;
+    readonly onBlur: () => void;
+    readonly ref: Ref<RefSelectProps>;
+  };
 };
 
 /**
@@ -31,10 +34,9 @@ export function BasisDocumentSelect({
   label,
   documentTypeId,
   canCreate,
-  value,
-  onChange,
-  onBlur,
+  field,
 }: BasisDocumentSelectProps) {
+  const { value, onChange, onBlur, ref } = field;
   const documents = useDocumentOptionSource({
     selectedValue: value,
     documentTypeIds: [documentTypeId],
@@ -62,6 +64,7 @@ export function BasisDocumentSelect({
   return (
     <>
       <SearchSelect
+        ref={ref}
         id={id}
         label={label}
         placeholder="Не вказано"

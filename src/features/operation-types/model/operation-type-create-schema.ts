@@ -1,3 +1,4 @@
+import { maxBasisDocumentTypes } from '../../../shared/operation-types/basis-document-policy';
 import { z } from 'zod';
 import { movementPrimitiveSchema } from '../../../shared/operations/movement';
 
@@ -10,7 +11,9 @@ export type OperationTypeNameValues = z.infer<typeof operationTypeNameSchema>;
 
 /** The basis list as the editor holds it; the backend checks every rule again. */
 export const operationTypeBasisDocumentsSchema = z.object({
-  basisDocuments: z.array(z.object({ documentTypeId: z.string(), required: z.boolean() })),
+  basisDocuments: z
+    .array(z.object({ documentTypeId: z.string(), required: z.boolean() }))
+    .max(maxBasisDocumentTypes, `Не більше ${maxBasisDocumentTypes} типів документів-підстав`),
 });
 
 export type OperationTypeBasisDocumentsValues = z.infer<typeof operationTypeBasisDocumentsSchema>;

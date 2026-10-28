@@ -4,7 +4,7 @@ import type {
   OperationTypeDto,
 } from '../../../shared/operation-types/contract';
 import type { MovementPrimitive } from '../../../shared/operations/movement';
-import { basisDocumentOrderBy } from './basis-document-order';
+import { compareBasisDocuments } from '../../../shared/operation-types/basis-document-order';
 
 type OperationTypeRow = {
   readonly id: string;
@@ -71,11 +71,10 @@ export function selectOperationType(
       `SELECT ${basisDocumentColumns}
        FROM operation_type_document_types AS requirement
        JOIN document_types ON document_types.id = requirement.document_type_id
-       WHERE requirement.operation_type_id = ?
-       ORDER BY ${basisDocumentOrderBy}`,
+       WHERE requirement.operation_type_id = ?`,
     )
     .all(id) as BasisDocumentRow[];
-  return toDto(row, basisDocuments.map(toBasisDocument));
+  return toDto(row, basisDocuments.map(toBasisDocument).sort(compareBasisDocuments));
 }
 
 /** Types ordered by name, each with its basis list; deactivated ones only on request. */
@@ -95,8 +94,7 @@ export function selectOperationTypes(
     .prepare(
       `SELECT ${basisDocumentColumns}
        FROM operation_type_document_types AS requirement
-       JOIN document_types ON document_types.id = requirement.document_type_id
-       ORDER BY ${basisDocumentOrderBy}`,
+       JOIN document_types ON document_types.id = requirement.document_type_id`,
     )
     .all() as BasisDocumentRow[];
   const basisByOperationType = new Map<string, OperationTypeBasisDocumentDto[]>();
@@ -108,5 +106,7 @@ export function selectOperationTypes(
       basisByOperationType.set(basisRow.operationTypeId, [toBasisDocument(basisRow)]);
     }
   }
-  return rows.map((row) => toDto(row, basisByOperationType.get(row.id) ?? []));
+  return rows.map((row) =>
+    toDto(row, (basisByOperationType.get(row.id) ?? []).sort(compareBasisDocuments)),
+  );
 }

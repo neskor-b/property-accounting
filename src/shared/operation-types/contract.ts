@@ -1,3 +1,4 @@
+import { maxBasisDocumentTypes } from './basis-document-policy';
 import { z } from 'zod';
 import { defineChannel } from '../ipc/channel';
 import { identifierSchema } from '../ipc/identifier';
@@ -23,7 +24,7 @@ export type OperationTypeDto = {
 
 const basisDocumentRulesSchema = z
   .array(z.strictObject({ documentTypeId: identifierSchema, required: z.boolean() }))
-  .max(50)
+  .max(maxBasisDocumentTypes)
   .refine(
     (rules) => new Set(rules.map((rule) => rule.documentTypeId)).size === rules.length,
     'Тип документа повторюється',

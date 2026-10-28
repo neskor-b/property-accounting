@@ -1,8 +1,11 @@
 import type BetterSqlite3 from 'better-sqlite3';
 import type { OperationBasisDocumentDto } from '../../../shared/operations/contract';
-import { basisDocumentOrderBy } from '../operation-types/basis-document-order';
+import { compareBasisDocuments } from '../../../shared/operation-types/basis-document-order';
 
-type BasisDocumentRow = OperationBasisDocumentDto & { readonly operationId: string };
+type BasisDocumentRow = OperationBasisDocumentDto & {
+  readonly operationId: string;
+  readonly required: number | null;
+};
 
 /**
  * Basis documents of the given operations in basis order; an operation without any is absent.
@@ -20,7 +23,8 @@ export function selectBasisDocuments(
               document_types.name AS documentTypeName,
               documents.number,
               documents.document_date AS documentDate,
-              statuses.name AS statusName
+              statuses.name AS statusName,
+              requirement.is_required AS required
        FROM operation_basis_documents
        JOIN operations ON operations.id = operation_basis_documents.operation_id
        JOIN documents ON documents.id = operation_basis_documents.document_id
@@ -29,12 +33,26 @@ export function selectBasisDocuments(
        LEFT JOIN operation_type_document_types AS requirement
          ON requirement.operation_type_id = operations.operation_type_id
         AND requirement.document_type_id = documents.document_type_id
-       WHERE operation_basis_documents.operation_id IN (SELECT value FROM json_each(?))
-       ORDER BY operation_basis_documents.operation_id, ${basisDocumentOrderBy}`,
+       WHERE operation_basis_documents.operation_id IN (SELECT value FROM json_each(?))`,
     )
     .all(JSON.stringify(operationIds)) as BasisDocumentRow[];
   const byOperation = new Map<string, OperationBasisDocumentDto[]>();
-  for (const { operationId, ...basis } of rows) {
+  rows.sort((left, right) =>
+    compareBasisDocuments(
+      { ...left, required: left.required === null ? null : left.required === 1 },
+      { ...right, required: right.required === null ? null : right.required === 1 },
+    ),
+  );
+  for (const row of rows) {
+    const { operationId } = row;
+    const basis: OperationBasisDocumentDto = {
+      documentId: row.documentId,
+      documentTypeId: row.documentTypeId,
+      documentTypeName: row.documentTypeName,
+      number: row.number,
+      documentDate: row.documentDate,
+      statusName: row.statusName,
+    };
     const documents = byOperation.get(operationId) ?? [];
     documents.push(basis);
     byOperation.set(operationId, documents);

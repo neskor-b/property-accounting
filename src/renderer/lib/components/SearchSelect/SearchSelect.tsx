@@ -1,5 +1,5 @@
-import { Button, Divider, Select, Typography } from 'antd';
-import { useState, type ReactNode } from 'react';
+import { Button, Divider, Select, Typography, type RefSelectProps } from 'antd';
+import { useState, type ReactNode, type Ref } from 'react';
 import {
   isSearchSelectOptionGroup,
   selectableSearchSelectOptions,
@@ -8,6 +8,7 @@ import {
 import styles from './SearchSelect.module.css';
 
 type SearchSelectProps = {
+  readonly ref?: Ref<RefSelectProps>;
   readonly id: string;
   readonly className?: string;
   readonly popupWidth?: number;
@@ -33,6 +34,7 @@ type SearchSelectProps = {
  * the search. `value` uses `''` for nothing selected.
  */
 export function SearchSelect({
+  ref,
   id,
   className,
   popupWidth,
@@ -73,6 +75,7 @@ export function SearchSelect({
   return (
     <>
       <Select
+        ref={ref}
         id={id}
         className={className}
         style={{ width: '100%' }}

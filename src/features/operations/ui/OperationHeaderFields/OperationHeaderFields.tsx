@@ -1,7 +1,7 @@
 import type { MovementPrimitive } from '../../../../shared/operations/movement';
 import { operationTypesForPrimitive } from '../../model/operation-type-scope';
 import { Col, DatePicker, Input, Row, Select, Space, Typography } from 'antd';
-import { useController, useFormContext, useWatch } from 'react-hook-form';
+import { useFormContext, useWatch } from 'react-hook-form';
 import dayjs from 'dayjs';
 import { formFieldFor } from '../../../../renderer/lib/components';
 import { BasisDocumentFields, keepAllowedChoices } from '../../../documents';
@@ -23,7 +23,6 @@ type OperationHeaderFieldsProps = {
  */
 export function OperationHeaderFields({ primitiveScope = null }: OperationHeaderFieldsProps) {
   const { control, clearErrors, getValues, setValue } = useFormContext<OperationFormInput>();
-  const basisDocuments = useController({ control, name: 'basisDocuments' });
   const operationTypes = useOperationTypes();
   const selectedOperationTypeId = useWatch({ control, name: 'operationTypeId' });
   const availableTypes = operationTypesForPrimitive(operationTypes.data ?? [], primitiveScope);
@@ -118,14 +117,11 @@ export function OperationHeaderFields({ primitiveScope = null }: OperationHeader
         </Col>
       </Row>
       {selectedOperationType !== null ? (
-        <BasisDocumentFields
+        <BasisDocumentFields<OperationFormInput>
           idPrefix="operation-basis"
           operationTypeId={selectedOperationType.id}
           requirements={selectedOperationType.basisDocuments}
-          value={basisDocuments.field.value}
-          onChange={basisDocuments.field.onChange}
-          onBlur={basisDocuments.field.onBlur}
-          errors={basisDocuments.formState.errors.basisDocuments}
+          name="basisDocuments"
         />
       ) : null}
       <Field name="note" id="operation-note" label="Примітка" spacing="none">

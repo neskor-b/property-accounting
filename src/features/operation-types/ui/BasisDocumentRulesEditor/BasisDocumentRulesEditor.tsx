@@ -1,3 +1,4 @@
+import { maxBasisDocumentTypes } from '../../../../shared/operation-types/basis-document-policy';
 import { CloseOutlined } from '@ant-design/icons';
 import { App as AntdApp, Button, Card, Form, Segmented, Select, Tag, Typography } from 'antd';
 import type { BasisDocumentRule } from '../../../../shared/operation-types/contract';
@@ -36,6 +37,7 @@ export function BasisDocumentRulesEditor({
   const typeById = new Map(documentTypes.map((type) => [type.id, type]));
   const nameOf = (id: string) => typeById.get(id)?.name ?? '';
   const rules = [...value].sort((left, right) => compareBasisRules(left, right, nameOf));
+  const atCapacity = value.length >= maxBasisDocumentTypes;
   const candidates = documentTypes.filter(
     (type) =>
       type.isActive &&
@@ -48,6 +50,7 @@ export function BasisDocumentRulesEditor({
   }
 
   function add(documentTypeId: string, name = nameOf): void {
+    if (atCapacity) return;
     change([...value, { documentTypeId, required: false }], name);
   }
 
@@ -112,7 +115,11 @@ export function BasisDocumentRulesEditor({
       )}
       {disabled ? null : (
         <div className={styles.add}>
-          {candidates.length === 0 ? (
+          {atCapacity ? (
+            <Typography.Text type="secondary">
+              Досягнуто межі: {maxBasisDocumentTypes} типів документів-підстав
+            </Typography.Text>
+          ) : candidates.length === 0 ? (
             <Typography.Text type="secondary">
               Немає активних типів документів, які можуть бути підставою операції
             </Typography.Text>
@@ -129,18 +136,20 @@ export function BasisDocumentRulesEditor({
               }}
             />
           )}
-          <DocumentTypeQuickCreate
-            onCreated={(created) => {
-              if (!created.causesMovement) {
-                notification.warning({
-                  message: 'Тип документа створено, але він не може бути підставою операції',
-                });
-                return;
-              }
-              // The catalog has not refetched yet, so the new type's name comes from the result.
-              add(created.id, (id) => (id === created.id ? created.name : nameOf(id)));
-            }}
-          />
+          {atCapacity ? null : (
+            <DocumentTypeQuickCreate
+              onCreated={(created) => {
+                if (!created.causesMovement) {
+                  notification.warning({
+                    message: 'Тип документа створено, але він не може бути підставою операції',
+                  });
+                  return;
+                }
+                // The catalog has not refetched yet, so the new type's name comes from the result.
+                add(created.id, (id) => (id === created.id ? created.name : nameOf(id)));
+              }}
+            />
+          )}
         </div>
       )}
       {rules.length === 0 ? null : (
